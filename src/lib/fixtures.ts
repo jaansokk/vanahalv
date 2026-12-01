@@ -28,8 +28,8 @@ export const FIXTURE_SCENES: Record<string, SceneSpec> = {
     slots: {},
     items: [],
     cast: [
-      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", role: "hero" },
-      { id: "fox", seto_name: "rebäne", gloss_en: "fox", type_en: "fox", role: "helper" },
+      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", kind: "human", role: "hero" },
+      { id: "fox", seto_name: "rebäne", gloss_en: "fox", type_en: "fox", kind: "animal", role: "helper" },
     ],
     interactions: [
       {
@@ -65,8 +65,8 @@ export const FIXTURE_SCENES: Record<string, SceneSpec> = {
     slots: {},
     items: [],
     cast: [
-      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", role: "hero" },
-      { id: "giant", seto_name: "vägimiis", gloss_en: "giant", type_en: "giant", role: "villain" },
+      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", kind: "human", role: "hero" },
+      { id: "giant", seto_name: "vägimiis", gloss_en: "giant", type_en: "giant", kind: "human", role: "villain" },
     ],
     interactions: [
       {
@@ -101,8 +101,8 @@ export const FIXTURE_SCENES: Record<string, SceneSpec> = {
     slots: {},
     items: [],
     cast: [
-      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", role: "hero" },
-      { id: "old", seto_name: "vanaimä", gloss_en: "old woman", type_en: "old woman", role: "donor" },
+      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", kind: "human", role: "hero" },
+      { id: "old", seto_name: "vanaimä", gloss_en: "old woman", type_en: "old woman", kind: "human", role: "donor" },
     ],
     interactions: [
       {
@@ -135,8 +135,8 @@ export const FIXTURE_SCENES: Record<string, SceneSpec> = {
     slots: {},
     items: [],
     cast: [
-      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", role: "hero" },
-      { id: "guard", seto_name: "vahimiis", gloss_en: "guard", type_en: "guard", role: "obstacle" },
+      { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", kind: "human", role: "hero" },
+      { id: "guard", seto_name: "vahimiis", gloss_en: "guard", type_en: "guard", kind: "human", role: "obstacle" },
     ],
     interactions: [
       {

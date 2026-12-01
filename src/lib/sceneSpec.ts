@@ -27,6 +27,7 @@ export interface Character {
   seto_name: string;
   gloss_en: string;
   type_en: string;
+  kind: string;
   role: string;
 }
 

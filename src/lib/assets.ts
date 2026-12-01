@@ -25,3 +25,14 @@ export type PhotoMap = "diff" | "nor_gl" | "rough";
 export function textureUrl(id: string, map: PhotoMap): string {
   return lookup(TEXTURES, `../../assets/textures/polyhaven/${id}/${id}_${map}_1k.jpg`);
 }
+
+const LIBRARY = import.meta.glob<string>("../../assets/library/models/characters/*.glb", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+/** A model of the asset library, by its manifest path under assets/library/. */
+export function libraryUrl(path: string): string {
+  return lookup(LIBRARY, `../../assets/library/${path}`);
+}

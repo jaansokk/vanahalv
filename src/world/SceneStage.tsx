@@ -1,9 +1,11 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { castFigure, heightFor } from "../lib/casting";
+import { CastFigure } from "./CastFigure";
 import type { View } from "../lib/controls";
 import { openExits, type SceneSpec } from "../lib/sceneSpec";
-import { currentPlan, stageFor, step, type Stage } from "../lib/stage";
+import { currentPlan, stageFor, step, type Placed, type Stage } from "../lib/stage";
 import { shortVerb } from "../lib/verbs";
 import { playerState } from "./input";
 
@@ -22,22 +24,34 @@ interface SceneStageProps {
 
 const FIGURE_HEIGHT = 1.0;
 
-/** A faceless stand-in figure: a plain capsule, as Jaan accepted for the demo. */
-function Figure({ x, z, label, item, hint }: { x: number; z: number; label: string; item: boolean; hint: string | null }) {
+/** The plain capsule a figure shows while its model loads. */
+function Capsule() {
+  return (
+    <mesh position={[0, FIGURE_HEIGHT / 2 + 0.3, 0]} castShadow>
+      <capsuleGeometry args={[0.3, FIGURE_HEIGHT, 6, 12]} />
+      <meshStandardMaterial color="#2a2c33" roughness={0.9} />
+    </mesh>
+  );
+}
+
+/** A cast member, as the asset library's figure for it, or an item as a small box. */
+function Figure({ placed, hint }: { placed: Placed; hint: string | null }) {
+  const { x, z, label, member } = placed;
+  const cast = member ? castFigure(member) : null;
+  const height = cast && member ? heightFor(cast, member) : 0.4;
   return (
     <group position={[x, 0, z]}>
-      {item ? (
+      {cast && member ? (
+        <Suspense fallback={<Capsule />}>
+          <CastFigure id={cast} kind={member.kind} height={height} />
+        </Suspense>
+      ) : (
         <mesh position={[0, 0.18, 0]} castShadow>
           <boxGeometry args={[0.32, 0.32, 0.32]} />
           <meshStandardMaterial color="#b98a52" emissive="#5a3510" emissiveIntensity={0.6} roughness={0.8} />
         </mesh>
-      ) : (
-        <mesh position={[0, FIGURE_HEIGHT / 2 + 0.3, 0]} castShadow>
-          <capsuleGeometry args={[0.3, FIGURE_HEIGHT, 6, 12]} />
-          <meshStandardMaterial color="#2a2c33" roughness={0.9} />
-        </mesh>
       )}
-      <Html position={[0, item ? 0.7 : 2.0, 0]} center className="stage-label" zIndexRange={[10, 0]}>
+      <Html position={[0, cast ? Math.max(height, 0.6) + 0.35 : 0.7, 0]} center className="stage-label" zIndexRange={[10, 0]}>
         <div>{label}</div>
         {hint && <div className="stage-hint">{hint}</div>}
       </Html>
@@ -159,7 +173,7 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
   return (
     <group>
       {stage.figures.map((f) => (
-        <Figure key={f.key} x={f.x} z={f.z} label={f.label} item={f.kind === "item"} hint={f.key === subjectKey ? hint : null} />
+        <Figure key={f.key} placed={f} hint={f.key === subjectKey ? hint : null} />
       ))}
       {stage.hiding && current?.plan.kind === "verbs" && current.plan.byVerb.hide && <HidingPlace x={stage.hiding.x} z={stage.hiding.z} />}
       {exits.map((e) => {

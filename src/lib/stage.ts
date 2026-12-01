@@ -15,6 +15,8 @@ export interface Placed extends Spot {
   key: string;
   label: string;
   kind: "character" | "item";
+  /** For a character: what casting reads to pick its figure. */
+  member?: { type_en: string; gloss_en: string; kind: string; role: string };
 }
 
 export interface Stage {
@@ -81,7 +83,7 @@ function build(spec: SceneSpec, start: Spot, subjectSpot: Spot, others: Spot[], 
     if (c.id === spec.player) continue;
     const key = `character:${c.id}`;
     const spot = key === subjectKeyed ? subjectSpot : others[next++ % others.length]!;
-    figures.push({ key, label: c.gloss_en, kind: "character", ...spot });
+    figures.push({ key, label: c.gloss_en, kind: "character", member: { type_en: c.type_en, gloss_en: c.gloss_en, kind: c.kind, role: c.role }, ...spot });
   }
   // An item stands by the subject when the interaction is about it, otherwise beside the subject.
   spec.items.forEach((item, i) => {
