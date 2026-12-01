@@ -13,6 +13,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
+import { HeritageProps } from "./world/HeritageProps";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
@@ -25,6 +26,8 @@ const backdropParam = params.get("backdrop");
 const initialPlate = isPlate(backdropParam) ? backdropParam : DEFAULT_PLATE;
 const showStats = params.has("stats");
 const debug = params.has("debug");
+// Household props for Seto scenes (#38), pending review, off by default.
+const showHeritage = params.has("heritage");
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
@@ -61,6 +64,7 @@ export function App() {
             <Ground />
             <Forest />
             <Props />
+            {showHeritage && <HeritageProps />}
             <Lantern />
             <ElliPlayer view={view} active={mode === "scene"} targets={TARGETS} debug={debug} />
           </Physics>
