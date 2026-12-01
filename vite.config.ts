@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
+import { configDefaults } from "vitest/config";
 import { defineConfig } from "vite";
 
 // The app imports what it uses from assets/, so a build carries only those files. Nothing
@@ -13,5 +14,6 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: { "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
   },
-  test: { environment: "node" },
+  // The asset library's checks run under node --test, as its README says, not vitest.
+  test: { environment: "node", exclude: [...configDefaults.exclude, "assets/**"] },
 });
