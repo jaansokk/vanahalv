@@ -5,6 +5,7 @@ import { AnimationMixer, Box3, MeshStandardMaterial, type Group, type Mesh, type
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
+import { relaxArms } from "../lib/pose";
 import { playerState } from "./input";
 
 // Muted and faceless, so figures from mixed packs read as one cast under the scene's light and
@@ -14,6 +15,8 @@ const MATERIALS: Record<string, MeshStandardMaterial> = {
   animal: new MeshStandardMaterial({ color: "#3f3a31", roughness: 0.95 }),
   supernatural: new MeshStandardMaterial({ color: "#33363f", roughness: 0.9 }),
 };
+
+const DEBUG = new URLSearchParams(window.location.search).has("debug");
 
 /** The clip a figure idles with: a plain idle, never a weapon's. */
 function idleClip<T extends { name: string }>(clips: readonly T[]): T | undefined {
@@ -44,13 +47,21 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
         mesh.frustumCulled = false;
       }
     });
+    const clip = idleClip(gltf.animations);
+    if (!clip) relaxArms(model);
+    // A skinned mesh measures through its bones, so their world matrices must be current first,
+    // or a fresh clone measures as if lying down.
+    model.updateMatrixWorld(true);
     const box = new Box3().setFromObject(model);
     const size = box.max.y - box.min.y || 1;
     const scale = height / size;
     model.scale.setScalar(scale);
     model.position.y = -box.min.y * scale;
+    if (DEBUG) {
+      const w = window as unknown as { vanahalvCast?: unknown[] };
+      (w.vanahalvCast ??= []).push({ id, min: box.min.toArray(), max: box.max.toArray(), scale });
+    }
     const mixer = new AnimationMixer(model);
-    const clip = idleClip(gltf.animations);
     if (clip) mixer.clipAction(clip).play();
     return { model, mixer };
   }, [gltf, kind, height]);
