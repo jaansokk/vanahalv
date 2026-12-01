@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
+import type { GameView } from "../lib/driver";
 import { elliDebug } from "../world/ElliPlayer";
 
-// Invented lines that stand in for the goal conversation. No corpus text.
-const DREAM_LINE = "The fire has burnt low. Before you sleep, tell me what you hope to find.";
-const DREAM_CHOICES = ["Someone small who outwits a stronger foe", "A helper repaid for a kindness", "A road that leads under the earth"];
 
 interface HudProps {
   mode: Mode;
@@ -15,8 +13,13 @@ interface HudProps {
   onMode: (m: Mode) => void;
   onView: (v: View) => void;
   onPlate: (id: string) => void;
-  /** Starts the first scene from the dream. */
-  onBegin: () => void;
+  /** The dream's view: its line and goal cards, or null before the driver answers. */
+  dream: Extract<GameView, { phase: "dream" }> | null;
+  /** Where scenes come from, shown so nobody mistakes the invented scenes for the service. */
+  source: "live" | "fixtures" | null;
+  error: string | null;
+  /** Confirms a goal card, which starts the first scene. */
+  onGoal: (card: string) => void;
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -44,11 +47,14 @@ function DebugReadout() {
   );
 }
 
-export function Hud({ mode, view, plate, debug, onMode, onView, onPlate, onBegin }: HudProps) {
+export function Hud({ mode, view, plate, debug, dream, source, error, onMode, onView, onPlate, onGoal }: HudProps) {
   return (
     <div className="hud">
+      {error && <div className="error" role="alert">{error}</div>}
       <header className="hud-top">
-        <div className="title">Vanahalv</div>
+        <div className="title">
+          Vanahalv{source === "fixtures" && <span className="source"> invented scenes</span>}
+        </div>
         <div className="toggles">
           {mode === "scene" && (
             <label className="picker">
@@ -69,11 +75,11 @@ export function Hud({ mode, view, plate, debug, onMode, onView, onPlate, onBegin
 
       {mode === "dream" ? (
         <section className="dream" aria-label="The dream">
-          <p className="dream-line">{DREAM_LINE}</p>
+          <p className="dream-line">{dream?.reply ?? "The fire has burnt low."}</p>
           <div className="dream-choices">
-            {DREAM_CHOICES.map((c) => (
-              <button key={c} onClick={onBegin}>
-                {c}
+            {(dream?.cards ?? []).map((c) => (
+              <button key={c.card} onClick={() => onGoal(c.card)}>
+                {c.label}
               </button>
             ))}
           </div>

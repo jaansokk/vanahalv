@@ -27,9 +27,11 @@ describe("nextInteraction", () => {
 });
 
 describe("view and plate", () => {
-  it("uses the side view for a chase and isometric otherwise", () => {
-    expect(viewFor("chase")).toBe("side");
-    expect(viewFor("exchange")).toBe("iso");
+  it("lets the setting pick the view: side for places one travels through", () => {
+    expect(viewFor("road")).toBe("side");
+    expect(viewFor("water")).toBe("side");
+    expect(viewFor("forest")).toBe("iso");
+    expect(viewFor("castle")).toBe("iso");
   });
 
   it("picks a plate for the setting", () => {

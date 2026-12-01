@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { nextInteraction, openExits, type Exit, type SceneSpec } from "../lib/sceneSpec";
+import { nextInteraction, subjectName, type SceneSpec } from "../lib/sceneSpec";
+import { affordances } from "../lib/stage";
 
 interface ScenePanelProps {
   spec: SceneSpec;
-  onExit: (exit: Exit, chosen: string[]) => void;
+  picks: string[];
 }
 
 /** The excerpt: a light slideout with the Seto passage, its reading, why it matched and the reference. */
@@ -29,44 +30,34 @@ function Excerpt({ spec, onClose }: { spec: SceneSpec; onClose: () => void }) {
   );
 }
 
-export function ScenePanel({ spec, onExit }: ScenePanelProps) {
-  const [chosen, setChosen] = useState<string[]>([]);
+/**
+ * The scene's subtitle: where Elli is, what is asked, what her choice did, and what she can do.
+ * Elli's actions in the clearing pick the options and take the exits; this only says so.
+ */
+export function ScenePanel({ spec, picks }: ScenePanelProps) {
   const [excerptOpen, setExcerptOpen] = useState(false);
-  const interaction = nextInteraction(spec, chosen);
-  const exits = openExits(spec, chosen);
-  const outcomes = spec.interactions.flatMap((i) => i.options.filter((o) => chosen.includes(o.id)));
+  const interaction = nextInteraction(spec, picks);
+  const outcomes = spec.interactions.flatMap((i) => i.options.filter((o) => picks.includes(o.id)));
+  const subject = interaction?.with ? subjectName(spec, interaction.with) : "figure";
+  const player = spec.cast.find((c) => c.id === spec.player);
 
   return (
     <>
       <section className="scene-panel" aria-label="The scene">
         <div className="scene-place">{spec.episode.place_en}</div>
-        <div className="scene-cast">{spec.cast.filter((c) => c.id !== spec.player).map((c) => c.gloss_en).join(" · ")}</div>
+        {player && <div className="scene-cast">Elli dreams she is {player.gloss_en}</div>}
+        {interaction && <p className="scene-prompt">{interaction.prompt_en}</p>}
         {outcomes.map((o) => (
           <p key={o.id} className="scene-outcome">
             {o.outcome_en}
           </p>
         ))}
-        {interaction && (
-          <>
-            <p className="scene-prompt">{interaction.prompt_en}</p>
-            <div className="scene-options">
-              {interaction.options.map((o) => (
-                <button key={o.id} onClick={() => setChosen((c) => [...c, o.id])}>
-                  {o.label_en}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {exits.length > 0 && (
-          <div className="scene-exits" aria-label="Exits">
-            {exits.map((e) => (
-              <button key={e.id} onClick={() => onExit(e, chosen)}>
-                → {e.label_en}
-              </button>
-            ))}
-          </div>
-        )}
+        <ul className="scene-affordances">
+          {affordances(spec, picks, subject).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+          {!interaction && <li>Walk onto a lit path to follow it</li>}
+        </ul>
         <button className="scene-excerpt-toggle" onClick={() => setExcerptOpen((o) => !o)} aria-expanded={excerptOpen}>
           The recorded episode · {spec.episode.archive_ref}
         </button>

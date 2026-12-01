@@ -7,6 +7,11 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   publicDir: false,
-  server: { host: "127.0.0.1" },
+  // The selection prototype's service, on localhost only. VANAHALV_SERVICE points elsewhere, such
+  // as http://127.0.0.1:8001 for the service run with --defaults.
+  server: {
+    host: "127.0.0.1",
+    proxy: { "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
+  },
   test: { environment: "node" },
 });

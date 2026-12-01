@@ -356,3 +356,76 @@ kbd {
     transform: translateX(-16px);
   }
 }
+
+.scene-affordances {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--ember);
+}
+
+.stage-label {
+  pointer-events: none;
+  white-space: nowrap;
+  text-align: center;
+  font: 12px/1.3 var(--sans);
+  color: var(--ink);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.stage-exit {
+  color: var(--ember);
+}
+
+.stage-hint {
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--veil-strong);
+  border: 1px solid var(--ember);
+}
+
+.stage-picker {
+  display: flex;
+  gap: 6px;
+}
+
+.stage-picker button {
+  font: 13px/1.3 var(--sans);
+  color: var(--ink);
+  white-space: nowrap;
+  background: var(--veil-strong);
+  border: 1px solid var(--ember);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.title .source {
+  font-size: 11px;
+  color: var(--ember);
+}
+
+.error {
+  pointer-events: auto;
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 12px;
+  font-size: 12px;
+  background: rgba(120, 30, 20, 0.85);
+  border-radius: 8px;
+}
+
+/* The labels in the clearing sit under the panels, never over their text. */
+.hud {
+  z-index: 30;
+}
+
+.scene-panel,
+.excerpt,
+.error {
+  z-index: 40;
+}

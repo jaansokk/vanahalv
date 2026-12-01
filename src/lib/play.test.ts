@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { FIXTURE_SCENES } from "./fixtures";
+import { REACH, affordances, stageFor, step, type Spot } from "./stage";
+import { planInteraction, verbOf } from "./verbs";
+
+const forest = FIXTURE_SCENES["fx-forest"]!;
+const road = FIXTURE_SCENES["fx-road"]!;
+const castle = FIXTURE_SCENES["fx-castle"]!;
+
+describe("verbs", () => {
+  it("maps choice actions to verbs", () => {
+    const [share, keep] = forest.interactions[0]!.options;
+    expect(verbOf(share!)).toBe("approach");
+    expect(verbOf(keep!)).toBe("leave");
+    expect(verbOf(road.interactions[0]!.options[0]!)).toBe("hide");
+  });
+
+  it("falls back to a picker when both options share a verb", () => {
+    expect(planInteraction(castle.interactions[0]!).kind).toBe("pick");
+    expect(planInteraction(forest.interactions[0]!).kind).toBe("verbs");
+  });
+});
+
+describe("stage", () => {
+  it("gives Elli's character no figure and stands the subject at its spot", () => {
+    const stage = stageFor(forest, "iso");
+    expect(stage.figures.map((f) => f.key)).toEqual(["character:fox"]);
+    expect(stage.spots["character:fox"]).toBeDefined();
+    expect(stage.hiding).toBeNull();
+  });
+
+  it("keeps everything on the side plane in the side view, with a hiding place for a hide", () => {
+    const stage = stageFor(road, "side");
+    for (const f of stage.figures) expect(f.z).toBe(0);
+    expect(stage.hiding).not.toBeNull();
+  });
+});
+
+describe("exit spots", () => {
+  it("stand beyond where walking away lands, in both views, for up to four exits", () => {
+    const four = { ...forest, exits: [0, 1, 2, 3].map((i) => ({ ...forest.exits[0]!, id: `e${i}` })) };
+    for (const view of ["iso", "side"] as const) {
+      const s = stageFor(four, view);
+      const fox = s.spots["character:fox"]!;
+      expect(new Set(s.exits.map((e) => `${e.x},${e.z}`)).size).toBe(4);
+      for (const e of s.exits) expect(Math.hypot(e.x - fox.x, e.z - fox.z)).toBeGreaterThan(REACH.leave + REACH.exit + 0.8);
+    }
+  });
+
+  it("don't count Elli as engaged where she starts", () => {
+    for (const view of ["iso", "side"] as const) {
+      const s = stageFor(forest, view);
+      const fox = s.spots["character:fox"]!;
+      expect(Math.hypot(s.start.x - fox.x, s.start.z - fox.z)).toBeGreaterThan(REACH.engage);
+    }
+  });
+});
+
+describe("step", () => {
+  const stage = stageFor(forest, "iso");
+  const fox = stage.spots["character:fox"]!;
+  const at = (dx: number): Spot => ({ x: fox.x + dx, z: fox.z });
+  const fresh = { chosen: [], engaged: false };
+
+  it("picks the approach option on E near the subject, and hints before", () => {
+    expect(step(forest, stage, fresh, [], at(1), false)).toMatchObject({ event: null, hint: "E · Share the bread" });
+    expect(step(forest, stage, fresh, [], at(1), true).event).toEqual({ type: "pick", option: "share-yes" });
+  });
+
+  it("picks the leave option only after Elli came near and walked away", () => {
+    expect(step(forest, stage, fresh, [], at(REACH.leave + 1), false).event).toBeNull();
+    const engaged = step(forest, stage, fresh, [], at(2), false).engaged;
+    expect(engaged).toBe(true);
+    expect(step(forest, stage, { chosen: [], engaged }, [], at(REACH.leave + 1), false).event).toEqual({ type: "pick", option: "share-no" });
+  });
+
+  it("takes an open exit when Elli walks onto its path", () => {
+    const path = stage.exits.find((e) => e.id === "follow-fox")!;
+    const after = { chosen: ["share-yes"], engaged: true };
+    expect(step(forest, stage, after, ["follow-fox"], path, false).event).toEqual({ type: "exit", id: "follow-fox" });
+    expect(step(forest, stage, after, [], path, false).event).toBeNull();
+  });
+
+  it("hides when Elli steps into the hiding place", () => {
+    const s = stageFor(road, "side");
+    expect(step(road, s, fresh, [], s.hiding!, false).event).toEqual({ type: "pick", option: "hide-ditch" });
+  });
+
+  it("opens the picker when the options share a verb", () => {
+    const s = stageFor(castle, "iso");
+    expect(step(castle, s, fresh, [], s.spots["character:guard"]!, true).event).toEqual({ type: "picker" });
+  });
+});
+
+describe("affordances", () => {
+  it("say what Elli can do, by verb", () => {
+    expect(affordances(forest, [], "fox")).toEqual(["Go to the fox and press E: Share the bread", "Walk away from the fox: Keep it"]);
+    expect(affordances(forest, ["share-yes"], "fox")).toEqual([]);
+    expect(affordances(forest, [], "the marksman")[0]).toBe("Go to the marksman and press E: Share the bread");
+  });
+});
