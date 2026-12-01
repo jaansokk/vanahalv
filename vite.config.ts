@@ -7,6 +7,8 @@ import { defineConfig } from "vite";
 // is served from a public folder: assets/ also holds generation scripts, prompts and credits.
 export default defineConfig({
   plugins: [react()],
+  // VANAHALV_BASE serves the build under a path, such as /game/ beside the text prototype.
+  base: process.env.VANAHALV_BASE ?? "/",
   publicDir: false,
   // The selection prototype's service, on localhost only. VANAHALV_SERVICE points elsewhere, such
   // as http://127.0.0.1:8001 for the service run with --defaults.
