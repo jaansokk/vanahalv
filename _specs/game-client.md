@@ -11,3 +11,5 @@ Vanahalv is a playable search game based on Seto wonder tales. A player enters a
 ## Examples and assets
 
 Use synthetic scenes and signals for development examples and tests. Keep credentials, restricted source material and real session logs outside the repository. Record the source, creator and licence of each redistributed asset.
+
+Painted backdrops for seven settings are in [`assets/backdrops/`](../assets/backdrops/README.md). Each folder of assets keeps its own `CREDITS.md`, which records the model, prompt and references of any generated image.
