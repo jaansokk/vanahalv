@@ -1,0 +1,226 @@
+{
+  "bog-at-dawn-flare": {
+    "usage": {
+      "input_tokens": 4875,
+      "input_tokens_details": {
+        "image_tokens": 4608,
+        "text_tokens": 267
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 6007
+    },
+    "created": 1796131093
+  },
+  "bog-at-dawn-sunburst": {
+    "usage": {
+      "input_tokens": 4875,
+      "input_tokens_details": {
+        "image_tokens": 4608,
+        "text_tokens": 267
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 6007
+    },
+    "created": 1796131117
+  },
+  "dark-misty-forest-flare": {
+    "usage": {
+      "input_tokens": 1231,
+      "input_tokens_details": {
+        "image_tokens": 1008,
+        "text_tokens": 223
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2363
+    },
+    "created": 1796131000
+  },
+  "dark-misty-forest-sunburst": {
+    "usage": {
+      "input_tokens": 1231,
+      "input_tokens_details": {
+        "image_tokens": 1008,
+        "text_tokens": 223
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2363
+    },
+    "created": 1796131019
+  },
+  "far-castle-flare": {
+    "usage": {
+      "input_tokens": 256,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 256
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 1388
+    },
+    "created": 1796131153
+  },
+  "far-castle-sunburst": {
+    "usage": {
+      "input_tokens": 256,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 256
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 1388
+    },
+    "created": 1796131177
+  },
+  "forest-road-flare": {
+    "usage": {
+      "input_tokens": 1779,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 243
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2911
+    },
+    "created": 1796131030
+  },
+  "forest-road-sunburst": {
+    "usage": {
+      "input_tokens": 1779,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 243
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2911
+    },
+    "created": 1796131055
+  },
+  "lake-flare": {
+    "usage": {
+      "input_tokens": 3217,
+      "input_tokens_details": {
+        "image_tokens": 2957,
+        "text_tokens": 260
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 4349
+    },
+    "created": 1796131066
+  },
+  "lake-sunburst": {
+    "usage": {
+      "input_tokens": 3217,
+      "input_tokens_details": {
+        "image_tokens": 2957,
+        "text_tokens": 260
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 4349
+    },
+    "created": 1796131086
+  },
+  "mossy-forest-flare": {
+    "usage": {
+      "input_tokens": 4797,
+      "input_tokens_details": {
+        "image_tokens": 4546,
+        "text_tokens": 251
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5929
+    },
+    "created": 1796130966
+  },
+  "mossy-forest-sunburst": {
+    "usage": {
+      "input_tokens": 4797,
+      "input_tokens_details": {
+        "image_tokens": 4546,
+        "text_tokens": 251
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5929
+    },
+    "created": 1796130991
+  },
+  "village-edge-flare": {
+    "usage": {
+      "input_tokens": 258,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 258
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 1390
+    },
+    "created": 1796131125
+  },
+  "village-edge-sunburst": {
+    "usage": {
+      "input_tokens": 258,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 258
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 1390
+    },
+    "created": 1796131147
+  }
+}
