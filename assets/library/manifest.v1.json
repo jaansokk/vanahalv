@@ -1,0 +1,7102 @@
+{
+  "version": "v1",
+  "covered_settings": [
+    "house",
+    "castle",
+    "forest",
+    "road",
+    "water"
+  ],
+  "setting_fallbacks": {
+    "yard": "house",
+    "sauna": "house",
+    "village": "house",
+    "field": "road",
+    "sea": "water",
+    "underworld": "castle",
+    "sky": "forest",
+    "other": "forest"
+  },
+  "assets": [
+    {
+      "id": "human_farmer",
+      "name": "Peasant man figure",
+      "path": "models/characters/human_farmer.glb",
+      "category": "character",
+      "tags": [
+        "man",
+        "men",
+        "farmer",
+        "peasant",
+        "father",
+        "parents",
+        "old man",
+        "husband",
+        "master",
+        "elder",
+        "saint",
+        "god",
+        "people",
+        "household",
+        "human"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Men Pack (Farmer.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Men Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_men/Farmer.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "human_adventurer",
+      "name": "Young traveller figure",
+      "path": "models/characters/human_adventurer.glb",
+      "category": "character",
+      "tags": [
+        "boy",
+        "boys",
+        "young man",
+        "brother",
+        "brothers",
+        "son",
+        "sons",
+        "prince",
+        "youth",
+        "traveller",
+        "hero",
+        "child",
+        "children",
+        "friend",
+        "suitor",
+        "messenger"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Men Pack (Adventurer.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Men Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_men/Adventurer.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "human_king",
+      "name": "Crowned ruler figure",
+      "path": "models/characters/human_king.glb",
+      "category": "character",
+      "tags": [
+        "king",
+        "tsar",
+        "emperor",
+        "lord",
+        "ruler",
+        "judge",
+        "priest",
+        "sun",
+        "master",
+        "nobleman",
+        "rich man"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "princess_father",
+        "dispatcher",
+        "donor",
+        "antagonist",
+        "obstructor",
+        "helper",
+        "victim",
+        "hero",
+        "false_hero",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Men Pack (King.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Men Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_men/King.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "human_villager",
+      "name": "Townsman or villager figure",
+      "path": "models/characters/human_villager.glb",
+      "category": "character",
+      "tags": [
+        "servant",
+        "servants",
+        "workman",
+        "farmhand",
+        "hired hand",
+        "merchant",
+        "miller",
+        "smith",
+        "blacksmith",
+        "coachman",
+        "shepherd",
+        "herder",
+        "herders",
+        "herdsman",
+        "tailor",
+        "shoemaker",
+        "carpenter",
+        "thief",
+        "robber",
+        "innkeeper",
+        "beggar",
+        "townspeople",
+        "villager",
+        "villagers",
+        "crowd",
+        "relatives",
+        "guest",
+        "guests"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "helper",
+        "donor",
+        "victim",
+        "rival",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "antagonist",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Men Pack (Casual2.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Men Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_men/Casual2.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "human_woman_medieval",
+      "name": "Village woman figure",
+      "path": "models/characters/human_woman_medieval.glb",
+      "category": "character",
+      "tags": [
+        "girl",
+        "girls",
+        "woman",
+        "women",
+        "daughter",
+        "daughters",
+        "princess",
+        "queen",
+        "mother",
+        "stepmother",
+        "godmother",
+        "grandmother",
+        "wife",
+        "sister",
+        "sisters",
+        "bride",
+        "maiden",
+        "old woman",
+        "widow",
+        "maid",
+        "nurse"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Women Pack (Medieval.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Women Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularwomen.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_women/Medieval.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "human_woman_adventurer",
+      "name": "Huntress or guard figure",
+      "path": "models/characters/human_woman_adventurer.glb",
+      "category": "character",
+      "tags": [
+        "soldier",
+        "soldiers",
+        "guard",
+        "guards",
+        "watchman",
+        "hunter",
+        "warrior",
+        "general",
+        "captain",
+        "officer",
+        "executioner",
+        "maiden",
+        "companion"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "helper",
+        "obstructor",
+        "antagonist",
+        "rival",
+        "false_hero",
+        "trickster",
+        "princess",
+        "victim",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Women Pack (Adventurer.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Women Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularwomen.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_women/Adventurer.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "human_knight",
+      "name": "Armoured figure",
+      "path": "models/characters/human_knight.glb",
+      "category": "character",
+      "tags": [
+        "knight",
+        "strongman",
+        "giant",
+        "devil",
+        "devils",
+        "demon",
+        "ogre",
+        "sorcerer",
+        "wizard",
+        "wise man",
+        "wise person",
+        "bandit",
+        "villain",
+        "death"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "human",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Animated Knight Pack (KnightCharacter.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Animated Knight Pack",
+          "source_url": "https://quaternius.com/packs/knightcharacter.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/single_knight_pack/KnightCharacter.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "supernatural_witch",
+      "name": "Cloaked figure",
+      "path": "models/characters/supernatural_witch.glb",
+      "category": "character",
+      "tags": [
+        "witch",
+        "sorceress",
+        "crone",
+        "wise woman",
+        "wise person",
+        "spirit",
+        "fairy",
+        "forest spirit",
+        "water spirit",
+        "ghost",
+        "corpse",
+        "dead man",
+        "angel",
+        "moon",
+        "wind",
+        "frost"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "supernatural",
+        "human"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Modular Women Pack (Witch.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Modular Women Pack",
+          "source_url": "https://quaternius.com/packs/ultimatemodularwomen.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_women/Witch.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_horse",
+      "name": "Bay horse",
+      "path": "models/characters/animal_horse.glb",
+      "category": "character",
+      "tags": [
+        "horse",
+        "horses",
+        "stallion",
+        "mare",
+        "foal",
+        "colt",
+        "steed",
+        "mount"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Horse.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Horse.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_horse_white",
+      "name": "White horse",
+      "path": "models/characters/animal_horse_white.glb",
+      "category": "character",
+      "tags": [
+        "white horse",
+        "magic horse",
+        "horse",
+        "steed"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "hero",
+        "victim",
+        "princess",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Horse_White.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Horse_White.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_dog",
+      "name": "Hound dog",
+      "path": "models/characters/animal_dog.glb",
+      "category": "character",
+      "tags": [
+        "dog",
+        "dogs",
+        "hound",
+        "puppy"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "obstructor",
+        "victim",
+        "antagonist",
+        "hero",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Husky.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Husky.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_wolf",
+      "name": "Forest wolf",
+      "path": "models/characters/animal_wolf.glb",
+      "category": "character",
+      "tags": [
+        "wolf",
+        "wolves",
+        "bear",
+        "bears",
+        "lion",
+        "lions",
+        "beast",
+        "beasts",
+        "predator",
+        "wild animal",
+        "animal",
+        "animals"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Wolf.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Wolf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_fox",
+      "name": "Red fox",
+      "path": "models/characters/animal_fox.glb",
+      "category": "character",
+      "tags": [
+        "fox",
+        "cat",
+        "cats",
+        "hare",
+        "hares",
+        "rabbit",
+        "squirrel"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Fox.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Fox.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_cow",
+      "name": "Farm cow",
+      "path": "models/characters/animal_cow.glb",
+      "category": "character",
+      "tags": [
+        "cow",
+        "cows",
+        "heifer",
+        "calf",
+        "cattle",
+        "herd",
+        "sheep",
+        "lamb",
+        "goat",
+        "goats",
+        "pig",
+        "swine",
+        "boar"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Cow.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Cow.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_bull",
+      "name": "Horned bull",
+      "path": "models/characters/animal_bull.glb",
+      "category": "character",
+      "tags": [
+        "bull",
+        "ox",
+        "oxen",
+        "ram",
+        "horned beast",
+        "devil"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "antagonist",
+        "obstructor",
+        "victim",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Bull.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Bull.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_deer",
+      "name": "Forest deer",
+      "path": "models/characters/animal_deer.glb",
+      "category": "character",
+      "tags": [
+        "deer",
+        "stag",
+        "elk",
+        "reindeer",
+        "roe",
+        "donkey",
+        "ass"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "victim",
+        "helper",
+        "donor",
+        "princess",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Deer.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Deer.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_rat",
+      "name": "Small mouse or rat",
+      "path": "models/characters/animal_rat.glb",
+      "category": "character",
+      "tags": [
+        "mouse",
+        "mice",
+        "rat",
+        "rats",
+        "mole",
+        "hedgehog",
+        "weasel",
+        "small animal"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Easy Enemy Pack (Rat.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Easy Enemy Pack",
+          "source_url": "https://quaternius.com/packs/easyenemy.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/easy_enemies_pack/Rat.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_frog",
+      "name": "Pond frog",
+      "path": "models/characters/animal_frog.glb",
+      "category": "character",
+      "tags": [
+        "frog",
+        "toad",
+        "fish",
+        "fishes",
+        "pike",
+        "salmon",
+        "perch",
+        "crayfish",
+        "crab",
+        "whale"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "princess",
+        "trickster",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Easy Enemy Pack (Frog.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Easy Enemy Pack",
+          "source_url": "https://quaternius.com/packs/easyenemy.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/easy_enemies_pack/Frog.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_snake",
+      "name": "Coiled serpent",
+      "path": "models/characters/animal_snake.glb",
+      "category": "character",
+      "tags": [
+        "snake",
+        "snakes",
+        "serpent",
+        "dragon",
+        "viper",
+        "worm",
+        "monster",
+        "spider",
+        "lizard"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Easy Enemy Pack (Snake.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Easy Enemy Pack",
+          "source_url": "https://quaternius.com/packs/easyenemy.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/easy_enemies_pack/Snake.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_bee",
+      "name": "Winged creature",
+      "path": "models/characters/animal_bee.glb",
+      "category": "character",
+      "tags": [
+        "bee",
+        "bees",
+        "wasp",
+        "ant",
+        "ants",
+        "bird",
+        "birds",
+        "raven",
+        "ravens",
+        "crow",
+        "crows",
+        "eagle",
+        "hawk",
+        "falcon",
+        "rooster",
+        "cock",
+        "hen",
+        "chicken",
+        "duck",
+        "goose",
+        "geese",
+        "swan",
+        "swans",
+        "dove",
+        "pigeon",
+        "magpie",
+        "cuckoo",
+        "nightingale",
+        "sparrow",
+        "fly",
+        "gnat",
+        "mosquito"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Platformer Game Kit (Bee.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Platformer Game Kit",
+          "source_url": "https://quaternius.com/packs/ultimateplatformer.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/platformer_game_pack/Bee.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_cottage_1",
+      "name": "Timbered village cottage",
+      "path": "models/settings/house/cottage_1.glb",
+      "category": "building",
+      "tags": [
+        "house",
+        "cottage",
+        "hut",
+        "cabin",
+        "farmhouse",
+        "dwelling"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "village",
+        "sauna"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (House_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/House_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_cottage_2",
+      "name": "Small outbuilding or bathhouse",
+      "path": "models/settings/house/cottage_2.glb",
+      "category": "building",
+      "tags": [
+        "sauna",
+        "bathhouse",
+        "barn",
+        "granary",
+        "shed",
+        "hut"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "sauna",
+        "yard",
+        "village"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (House_3.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/House_3.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_door_wooden",
+      "name": "Wooden doorway",
+      "path": "models/settings/house/door_wooden.glb",
+      "category": "prop",
+      "tags": [
+        "door",
+        "doorway",
+        "threshold",
+        "exit",
+        "gate"
+      ],
+      "affordances": [
+        "blocks_path",
+        "exit_way",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "house",
+        "sauna",
+        "village",
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Door_Straight.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Door_Straight.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_fence_wooden",
+      "name": "Wooden yard fence",
+      "path": "models/settings/house/fence_wooden.glb",
+      "category": "prop",
+      "tags": [
+        "fence",
+        "paling",
+        "enclosure",
+        "yard"
+      ],
+      "affordances": [
+        "blocks_path",
+        "hide_in"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "village",
+        "road",
+        "field"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Fence.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Fence.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_well_stone",
+      "name": "Stone courtyard well",
+      "path": "models/settings/house/well_stone.glb",
+      "category": "prop",
+      "tags": [
+        "well",
+        "spring",
+        "water",
+        "shaft"
+      ],
+      "affordances": [
+        "hide_in",
+        "container",
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "village",
+        "water"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Well.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Well.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_bench_wooden",
+      "name": "Wooden bench",
+      "path": "models/settings/house/bench_wooden.glb",
+      "category": "prop",
+      "tags": [
+        "bench",
+        "seat",
+        "sauna bench"
+      ],
+      "affordances": [
+        "sit",
+        "hide_in"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Bench_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Bench_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_hay_bale",
+      "name": "Haystack",
+      "path": "models/settings/house/hay_bale.glb",
+      "category": "prop",
+      "tags": [
+        "hay",
+        "straw",
+        "haystack",
+        "fodder"
+      ],
+      "affordances": [
+        "hide_in",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "material"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "field",
+        "village"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Hay.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Hay.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_bed_single",
+      "name": "Wooden bedstead",
+      "path": "models/settings/house/bed_single.glb",
+      "category": "prop",
+      "tags": [
+        "bed",
+        "sleeping place",
+        "cradle",
+        "bunk"
+      ],
+      "affordances": [
+        "hide_in",
+        "sit",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "decoy"
+      ],
+      "settings": [
+        "house",
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Bed_Single.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Bed_Single.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_hearth_fireplace",
+      "name": "Stone hearth",
+      "path": "models/settings/house/hearth_fireplace.glb",
+      "category": "prop",
+      "tags": [
+        "hearth",
+        "fireplace",
+        "stove",
+        "chimney",
+        "ashes"
+      ],
+      "affordances": [
+        "light_source",
+        "hide_in",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "sauna",
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Fireplace.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Fireplace.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_oven_stove",
+      "name": "Cooking oven",
+      "path": "models/settings/house/oven_stove.glb",
+      "category": "prop",
+      "tags": [
+        "oven",
+        "stove",
+        "furnace",
+        "baking"
+      ],
+      "affordances": [
+        "hide_in",
+        "container",
+        "light_source",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "sauna"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Kitchen_Oven.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Kitchen_Oven.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_table_round",
+      "name": "Wooden table",
+      "path": "models/settings/house/table_round.glb",
+      "category": "prop",
+      "tags": [
+        "table",
+        "board",
+        "feast table"
+      ],
+      "affordances": [
+        "hide_in",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Table_RoundLarge.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Table_RoundLarge.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_chair_wooden",
+      "name": "Wooden chair",
+      "path": "models/settings/house/chair_wooden.glb",
+      "category": "prop",
+      "tags": [
+        "chair",
+        "seat"
+      ],
+      "affordances": [
+        "sit"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Chair_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Chair_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_stool_wooden",
+      "name": "Three-legged stool",
+      "path": "models/settings/house/stool_wooden.glb",
+      "category": "prop",
+      "tags": [
+        "stool",
+        "footstool",
+        "seat"
+      ],
+      "affordances": [
+        "sit",
+        "pickup",
+        "throwable"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "sauna",
+        "yard"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Stool.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Stool.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "house_wardrobe_drawer",
+      "name": "Wooden cupboard",
+      "path": "models/settings/house/wardrobe_drawer.glb",
+      "category": "prop",
+      "tags": [
+        "cupboard",
+        "cabinet",
+        "chest of drawers",
+        "closet",
+        "wardrobe"
+      ],
+      "affordances": [
+        "hide_in",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container"
+      ],
+      "settings": [
+        "house",
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Drawer_3.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Drawer_3.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_tower_large",
+      "name": "Stone castle tower",
+      "path": "models/settings/castle/tower_large.glb",
+      "category": "building",
+      "tags": [
+        "castle",
+        "tower",
+        "keep",
+        "palace",
+        "fortress",
+        "prison"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Medieval Building Pack (LargeTower.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Medieval Building Pack",
+          "source_url": "https://quaternius.com/packs/modularmedievalbuildings.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_medieval_buildings_pack/LargeTower.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_wall_stone",
+      "name": "Tall stone wall",
+      "path": "models/settings/castle/wall_stone.glb",
+      "category": "building",
+      "tags": [
+        "wall",
+        "rampart",
+        "stone wall",
+        "hall wall"
+      ],
+      "affordances": [
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Medieval Building Pack (TallWallBricks.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Medieval Building Pack",
+          "source_url": "https://quaternius.com/packs/modularmedievalbuildings.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_medieval_buildings_pack/TallWallBricks.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_gate_entrance",
+      "name": "Arched castle gate",
+      "path": "models/settings/castle/gate_entrance.glb",
+      "category": "building",
+      "tags": [
+        "gate",
+        "archway",
+        "portal",
+        "castle entrance"
+      ],
+      "affordances": [
+        "exit_way",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld",
+        "road"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Medieval Building Pack (WallEntranceBricks.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Medieval Building Pack",
+          "source_url": "https://quaternius.com/packs/modularmedievalbuildings.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_medieval_buildings_pack/WallEntranceBricks.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_floor_stone",
+      "name": "Flagstone hall floor",
+      "path": "models/settings/castle/floor_stone.glb",
+      "category": "terrain",
+      "tags": [
+        "floor",
+        "flagstone",
+        "stone floor",
+        "courtyard"
+      ],
+      "affordances": [],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Dungeon Pack (ModularFloor.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Dungeon Pack",
+          "source_url": "https://quaternius.com/packs/medievaldungeon.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_dungeon_pack/ModularFloor.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_column_stone",
+      "name": "Stone hall pillar",
+      "path": "models/settings/castle/column_stone.glb",
+      "category": "prop",
+      "tags": [
+        "pillar",
+        "column",
+        "stone post"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Dungeon Pack (Column.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Dungeon Pack",
+          "source_url": "https://quaternius.com/packs/medievaldungeon.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_dungeon_pack/Column.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_stairs_stone",
+      "name": "Stone steps",
+      "path": "models/settings/castle/stairs_stone.glb",
+      "category": "prop",
+      "tags": [
+        "stairs",
+        "steps",
+        "descent",
+        "cellar steps"
+      ],
+      "affordances": [
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Dungeon Pack (Stairs.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Dungeon Pack",
+          "source_url": "https://quaternius.com/packs/medievaldungeon.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_dungeon_pack/Stairs.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_iron_bars",
+      "name": "Iron dungeon grating",
+      "path": "models/settings/castle/iron_bars.glb",
+      "category": "prop",
+      "tags": [
+        "bars",
+        "grate",
+        "cell",
+        "prison",
+        "cage",
+        "iron gate"
+      ],
+      "affordances": [
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Dungeon Pack (Bars.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Dungeon Pack",
+          "source_url": "https://quaternius.com/packs/medievaldungeon.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_dungeon_pack/Bars.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_candelabrum",
+      "name": "Standing candelabrum",
+      "path": "models/settings/castle/candelabrum.glb",
+      "category": "prop",
+      "tags": [
+        "candelabrum",
+        "candlestick",
+        "lantern",
+        "light"
+      ],
+      "affordances": [
+        "light_source",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Dungeon Pack (Candelabrum_tall.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Dungeon Pack",
+          "source_url": "https://quaternius.com/packs/medievaldungeon.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_dungeon_pack/Candelabrum_tall.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_hall_carpet",
+      "name": "Woven hall runner",
+      "path": "models/settings/castle/hall_carpet.glb",
+      "category": "prop",
+      "tags": [
+        "carpet",
+        "rug",
+        "runner"
+      ],
+      "affordances": [
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "house"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Dungeon Pack (Carpet.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Dungeon Pack",
+          "source_url": "https://quaternius.com/packs/medievaldungeon.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_dungeon_pack/Carpet.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_throne_chair",
+      "name": "High-backed hall chair",
+      "path": "models/settings/castle/throne_chair.glb",
+      "category": "prop",
+      "tags": [
+        "throne",
+        "royal seat",
+        "chair"
+      ],
+      "affordances": [
+        "sit",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (chair.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/chair.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_banner_wall",
+      "name": "Hanging cloth banner",
+      "path": "models/settings/castle/banner_wall.glb",
+      "category": "prop",
+      "tags": [
+        "banner",
+        "tapestry",
+        "curtain",
+        "drapery"
+      ],
+      "affordances": [
+        "hide_in",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "castle"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (banner_brown.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/banner_brown.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "castle_barrier_stone",
+      "name": "Low stone parapet",
+      "path": "models/settings/castle/barrier_stone.glb",
+      "category": "prop",
+      "tags": [
+        "parapet",
+        "low wall",
+        "barrier",
+        "wall"
+      ],
+      "affordances": [
+        "blocks_path",
+        "hide_in"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "castle",
+        "road",
+        "underworld"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (barrier.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/barrier.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_pine_tree_1",
+      "name": "Tall spruce or pine",
+      "path": "models/settings/forest/pine_tree_1.glb",
+      "category": "foliage",
+      "tags": [
+        "pine",
+        "spruce",
+        "fir",
+        "conifer",
+        "tree",
+        "woods"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "road",
+        "water",
+        "yard",
+        "other",
+        "sky"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (PineTree_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/PineTree_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_pine_tree_2",
+      "name": "Broad conifer tree",
+      "path": "models/settings/forest/pine_tree_2.glb",
+      "category": "foliage",
+      "tags": [
+        "pine",
+        "spruce",
+        "fir",
+        "tree"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "road",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (PineTree_3.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/PineTree_3.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_birch_tree",
+      "name": "White birch tree",
+      "path": "models/settings/forest/birch_tree.glb",
+      "category": "foliage",
+      "tags": [
+        "birch",
+        "tree",
+        "grove"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "road",
+        "yard",
+        "field",
+        "water"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (BirchTree_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/BirchTree_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_broadleaf_tree",
+      "name": "Oak or broadleaf tree",
+      "path": "models/settings/forest/broadleaf_tree.glb",
+      "category": "foliage",
+      "tags": [
+        "oak",
+        "linden",
+        "rowan",
+        "alder",
+        "tree"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "forest",
+        "road",
+        "yard",
+        "field",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (CommonTree_3.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/CommonTree_3.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_bush_green",
+      "name": "Forest thicket bush",
+      "path": "models/settings/forest/bush_green.glb",
+      "category": "foliage",
+      "tags": [
+        "bush",
+        "shrub",
+        "thicket",
+        "undergrowth",
+        "hazel",
+        "juniper"
+      ],
+      "affordances": [
+        "hide_in"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "road",
+        "yard",
+        "water",
+        "field",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Bush_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Bush_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_bush_berries",
+      "name": "Berry bush",
+      "path": "models/settings/forest/bush_berries.glb",
+      "category": "foliage",
+      "tags": [
+        "berries",
+        "berry bush",
+        "strawberry",
+        "bilberry",
+        "cranberry",
+        "cloudberry"
+      ],
+      "affordances": [
+        "hide_in",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "food"
+      ],
+      "settings": [
+        "forest",
+        "field",
+        "road"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (BushBerries_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/BushBerries_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_tree_stump_moss",
+      "name": "Mossy tree stump",
+      "path": "models/settings/forest/tree_stump_moss.glb",
+      "category": "prop",
+      "tags": [
+        "stump",
+        "tree stump",
+        "mossy stump"
+      ],
+      "affordances": [
+        "sit",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "road",
+        "yard",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (TreeStump_Moss.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/TreeStump_Moss.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_fallen_log_moss",
+      "name": "Mossy fallen trunk",
+      "path": "models/settings/forest/fallen_log_moss.glb",
+      "category": "prop",
+      "tags": [
+        "fallen tree",
+        "log",
+        "mossy log",
+        "trunk"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "sit"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "forest",
+        "road",
+        "water"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (WoodLog_Moss.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/WoodLog_Moss.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_rock_moss",
+      "name": "Moss-covered boulder",
+      "path": "models/settings/forest/rock_moss.glb",
+      "category": "prop",
+      "tags": [
+        "boulder",
+        "mossy rock",
+        "stone"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "forest",
+        "water",
+        "underworld",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Rock_Moss_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Rock_Moss_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_grass_tuft",
+      "name": "Woodland grass tuft",
+      "path": "models/settings/forest/grass_tuft.glb",
+      "category": "foliage",
+      "tags": [
+        "grass",
+        "sedge",
+        "fern",
+        "moss"
+      ],
+      "affordances": [],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "road",
+        "field",
+        "yard",
+        "water",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Grass.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Grass.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_mushrooms",
+      "name": "Forest mushrooms",
+      "path": "models/settings/forest/mushrooms.glb",
+      "category": "foliage",
+      "tags": [
+        "mushroom",
+        "toadstool",
+        "fungus"
+      ],
+      "affordances": [
+        "pickup",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "food"
+      ],
+      "settings": [
+        "forest",
+        "underworld",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Crops Pack (Mushroom_2.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Crops Pack",
+          "source_url": "https://quaternius.com/packs/ultimatecrops.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/crops_pack/Mushroom_2.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_campfire_lit",
+      "name": "Lit campfire",
+      "path": "models/settings/forest/campfire_lit.glb",
+      "category": "prop",
+      "tags": [
+        "campfire",
+        "bonfire",
+        "fire",
+        "embers",
+        "watchfire",
+        "flame"
+      ],
+      "affordances": [
+        "light_source",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "other",
+        "tool",
+        "obstacle"
+      ],
+      "settings": [
+        "forest",
+        "road",
+        "field",
+        "yard",
+        "underworld",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Bonfire_Lit.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Bonfire_Lit.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "forest_camp_tent",
+      "name": "Canvas camp tent",
+      "path": "models/settings/forest/camp_tent.glb",
+      "category": "building",
+      "tags": [
+        "tent",
+        "camp",
+        "shelter",
+        "dream tent"
+      ],
+      "affordances": [
+        "hide_in",
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "forest",
+        "field",
+        "road",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Tent.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Tent.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "road_path_straight",
+      "name": "Beaten dirt track",
+      "path": "models/settings/road/path_straight.glb",
+      "category": "terrain",
+      "tags": [
+        "road",
+        "path",
+        "track",
+        "lane",
+        "way",
+        "trail"
+      ],
+      "affordances": [
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "road",
+        "field",
+        "village",
+        "forest",
+        "yard"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Path_Straight.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Path_Straight.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "road_path_crossroad",
+      "name": "Crossroads stone & dirt square",
+      "path": "models/settings/road/path_crossroad.glb",
+      "category": "terrain",
+      "tags": [
+        "crossroads",
+        "junction",
+        "fork",
+        "clearing"
+      ],
+      "affordances": [
+        "exit_way",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "road",
+        "village",
+        "yard",
+        "field"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Path_Square.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Path_Square.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "road_wooden_cart",
+      "name": "Two-wheeled wooden cart",
+      "path": "models/settings/road/wooden_cart.glb",
+      "category": "prop",
+      "tags": [
+        "cart",
+        "wagon",
+        "carriage",
+        "sledge",
+        "coach",
+        "load"
+      ],
+      "affordances": [
+        "hide_in",
+        "container",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "other"
+      ],
+      "settings": [
+        "road",
+        "field",
+        "yard",
+        "village"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Cart.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Cart.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "road_roadside_boulder",
+      "name": "Roadside stone",
+      "path": "models/settings/road/roadside_boulder.glb",
+      "category": "prop",
+      "tags": [
+        "milestone",
+        "stone",
+        "rock",
+        "boulder"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "sit",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle",
+        "other"
+      ],
+      "settings": [
+        "road",
+        "field",
+        "forest",
+        "underworld",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Rock_3.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Rock_3.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "road_wheat_patch",
+      "name": "Standing grain patch",
+      "path": "models/settings/road/wheat_patch.glb",
+      "category": "foliage",
+      "tags": [
+        "field",
+        "rye",
+        "wheat",
+        "barley",
+        "oats",
+        "flax",
+        "crop",
+        "meadow"
+      ],
+      "affordances": [
+        "hide_in"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "field",
+        "road",
+        "yard"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Wheat.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Wheat.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "road_dead_tree",
+      "name": "Bare roadside tree",
+      "path": "models/settings/road/dead_tree.glb",
+      "category": "foliage",
+      "tags": [
+        "dead tree",
+        "snag",
+        "withered tree",
+        "bog tree"
+      ],
+      "affordances": [
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "road",
+        "field",
+        "underworld",
+        "water",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Willow_Dead_3.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Willow_Dead_3.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_wooden_bridge",
+      "name": "Arched wooden footbridge",
+      "path": "models/settings/water/wooden_bridge.glb",
+      "category": "building",
+      "tags": [
+        "bridge",
+        "crossing",
+        "riverbank",
+        "ford",
+        "under bridge"
+      ],
+      "affordances": [
+        "hide_in",
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "water",
+        "road"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Medieval Building Pack (Bridge.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Medieval Building Pack",
+          "source_url": "https://quaternius.com/packs/modularmedievalbuildings.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_medieval_buildings_pack/Bridge.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_rowboat",
+      "name": "Wooden skiff",
+      "path": "models/settings/water/rowboat.glb",
+      "category": "prop",
+      "tags": [
+        "boat",
+        "boats",
+        "rowboat",
+        "skiff",
+        "ferry",
+        "canoe"
+      ],
+      "affordances": [
+        "hide_in",
+        "exit_way",
+        "container"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "tool",
+        "other"
+      ],
+      "settings": [
+        "water",
+        "sea"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ships Pack (Boat.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ships Pack",
+          "source_url": "https://quaternius.com/packs/ships.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/ships_pack/Boat.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_sailboat",
+      "name": "Sailing boat",
+      "path": "models/settings/water/sailboat.glb",
+      "category": "prop",
+      "tags": [
+        "ship",
+        "sailboat",
+        "vessel",
+        "bark"
+      ],
+      "affordances": [
+        "exit_way",
+        "hide_in"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "water",
+        "sea"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ships Pack (BoatWSail.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ships Pack",
+          "source_url": "https://quaternius.com/packs/ships.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/ships_pack/BoatWSail.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_wooden_raft",
+      "name": "Log raft",
+      "path": "models/settings/water/wooden_raft.glb",
+      "category": "prop",
+      "tags": [
+        "raft",
+        "float",
+        "crossing",
+        "pier",
+        "dock"
+      ],
+      "affordances": [
+        "exit_way"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "water",
+        "sea"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Raft.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Raft.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_willow_tree",
+      "name": "Shoreline willow",
+      "path": "models/settings/water/willow_tree.glb",
+      "category": "foliage",
+      "tags": [
+        "willow",
+        "alder",
+        "shore tree",
+        "riverbank"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "water",
+        "forest"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Willow_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Willow_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_lilypad",
+      "name": "Floating water lily pad",
+      "path": "models/settings/water/lilypad.glb",
+      "category": "foliage",
+      "tags": [
+        "lilypad",
+        "reeds",
+        "pond",
+        "lake",
+        "marsh"
+      ],
+      "affordances": [],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [],
+      "settings": [
+        "water"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Lilypad.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Lilypad.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "water_shore_rock",
+      "name": "Shore boulder",
+      "path": "models/settings/water/shore_rock.glb",
+      "category": "prop",
+      "tags": [
+        "shore stone",
+        "sea rock",
+        "reef",
+        "stone"
+      ],
+      "affordances": [
+        "hide_in",
+        "blocks_path",
+        "sit"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle"
+      ],
+      "settings": [
+        "water",
+        "sea",
+        "road"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Nature Pack (Rock_4.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Nature Pack",
+          "source_url": "https://quaternius.com/packs/ultimatenature.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/nature_pack/Rock_4.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_bell_hand",
+      "name": "Small hand bell",
+      "path": "models/items/bell_hand.glb",
+      "category": "item",
+      "tags": [
+        "bell",
+        "little bell",
+        "jingle",
+        "chime",
+        "rattle"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "decoy",
+        "token",
+        "tool",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Bell.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Bell.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_apple_red",
+      "name": "Ripe apple",
+      "path": "models/items/apple_red.glb",
+      "category": "item",
+      "tags": [
+        "apple",
+        "apples",
+        "golden apple",
+        "berry",
+        "berries",
+        "fruit",
+        "fruits",
+        "pear",
+        "pears",
+        "nut",
+        "nuts",
+        "egg",
+        "eggs",
+        "pea",
+        "peas",
+        "turnip",
+        "cabbage"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "food",
+        "decoy",
+        "gift",
+        "treasure",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Crops Pack (Apple_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Crops Pack",
+          "source_url": "https://quaternius.com/packs/ultimatecrops.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/crops_pack/Apple_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wood_log",
+      "name": "Cut wooden billet",
+      "path": "models/items/wood_log.glb",
+      "category": "item",
+      "tags": [
+        "log",
+        "wood",
+        "billet",
+        "firewood",
+        "plank",
+        "board",
+        "block",
+        "timber"
+      ],
+      "affordances": [
+        "pickup",
+        "throwable",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "decoy",
+        "material",
+        "tool",
+        "obstacle",
+        "weapon"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (WoodLog.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/WoodLog.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_axe_hand",
+      "name": "Woodsman's axe",
+      "path": "models/items/axe_hand.glb",
+      "category": "item",
+      "tags": [
+        "axe",
+        "hatchet",
+        "adze",
+        "sickle",
+        "scythe",
+        "saw"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "tool",
+        "weapon",
+        "gift",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Axe_Small.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Axe_Small.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_shovel_tool",
+      "name": "Iron-shod spade",
+      "path": "models/items/shovel_tool.glb",
+      "category": "item",
+      "tags": [
+        "shovel",
+        "spade",
+        "rake",
+        "pitchfork",
+        "plow",
+        "hoe",
+        "flail",
+        "broom",
+        "brush",
+        "comb"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "tool",
+        "obstacle"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Shovel.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Shovel.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_pot",
+      "name": "Cooking pot",
+      "path": "models/items/iron_pot.glb",
+      "category": "item",
+      "tags": [
+        "pot",
+        "kettle",
+        "cauldron",
+        "pan",
+        "bucket",
+        "pail",
+        "tub",
+        "jug"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "tool",
+        "food"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Pot.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Pot.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wooden_staff_paddle",
+      "name": "Carved wooden staff",
+      "path": "models/items/wooden_staff_paddle.glb",
+      "category": "item",
+      "tags": [
+        "stick",
+        "staff",
+        "rod",
+        "wand",
+        "whip",
+        "bridle",
+        "halter",
+        "reins",
+        "oar",
+        "paddle",
+        "pole",
+        "spit"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "tool",
+        "weapon",
+        "trace",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Raft_Paddle.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Raft_Paddle.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_roasted_meat",
+      "name": "Cooked meat joint",
+      "path": "models/items/roasted_meat.glb",
+      "category": "item",
+      "tags": [
+        "meat",
+        "food",
+        "bread",
+        "loaf",
+        "crumb",
+        "bun",
+        "cake",
+        "pie",
+        "fish",
+        "pork",
+        "beef"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "food",
+        "gift",
+        "decoy"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (ChickenLeg.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/ChickenLeg.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_bottle_brown",
+      "name": "Stoppered bottle",
+      "path": "models/items/bottle_brown.glb",
+      "category": "item",
+      "tags": [
+        "bottle",
+        "flask",
+        "milk",
+        "water",
+        "dew",
+        "spirits",
+        "wine",
+        "beer",
+        "honey",
+        "tar",
+        "oil",
+        "ointment",
+        "potion"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "food",
+        "container",
+        "tool",
+        "gift",
+        "trace"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (bottle_A_brown.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/bottle_A_brown.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_food_plate",
+      "name": "Wooden dish",
+      "path": "models/items/food_plate.glb",
+      "category": "item",
+      "tags": [
+        "bowl",
+        "plate",
+        "dish",
+        "porridge",
+        "soup",
+        "butter",
+        "cheese",
+        "meal",
+        "salt"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "food",
+        "container"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate House Interior Pack (Plate_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate House Interior Pack",
+          "source_url": "https://quaternius.com/packs/ultimatehomeinterior.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/house_interior_pack/Plate_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_cloth_sack",
+      "name": "Tied cloth sack",
+      "path": "models/items/cloth_sack.glb",
+      "category": "item",
+      "tags": [
+        "bag",
+        "sack",
+        "knapsack",
+        "pouch",
+        "basket",
+        "bundle",
+        "pack"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "hide_in",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "material",
+        "gift",
+        "disguise"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Bag.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Bag.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wooden_barrel",
+      "name": "Hooped wooden barrel",
+      "path": "models/items/wooden_barrel.glb",
+      "category": "item",
+      "tags": [
+        "barrel",
+        "cask",
+        "keg",
+        "vat",
+        "tub",
+        "churn"
+      ],
+      "affordances": [
+        "container",
+        "hide_in",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "obstacle"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (barrel_small.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/barrel_small.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wooden_box",
+      "name": "Small wooden casket",
+      "path": "models/items/wooden_box.glb",
+      "category": "item",
+      "tags": [
+        "box",
+        "casket",
+        "coffer",
+        "crate",
+        "case",
+        "snuffbox"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "gift",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (box_small.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/box_small.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wooden_chest",
+      "name": "Iron-bound wooden chest",
+      "path": "models/items/wooden_chest.glb",
+      "category": "item",
+      "tags": [
+        "chest",
+        "trunk",
+        "strongbox",
+        "ark",
+        "coffin"
+      ],
+      "affordances": [
+        "container",
+        "hide_in",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "treasure",
+        "obstacle"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Chest_Closed.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Chest_Closed.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_sword",
+      "name": "Iron broadsword",
+      "path": "models/items/iron_sword.glb",
+      "category": "item",
+      "tags": [
+        "sword",
+        "sabre",
+        "blade"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "weapon",
+        "treasure",
+        "token",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Weapons Pack (Sword.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Weapons Pack",
+          "source_url": "https://quaternius.com/packs/medievalweapons.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_weapons_pack/Sword.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wooden_club",
+      "name": "Heavy cudgel",
+      "path": "models/items/wooden_club.glb",
+      "category": "item",
+      "tags": [
+        "club",
+        "cudgel",
+        "mace",
+        "bludgeon",
+        "iron rod",
+        "hammer"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "weapon",
+        "tool"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Animated Knight Pack (Club.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Animated Knight Pack",
+          "source_url": "https://quaternius.com/packs/knightcharacter.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/single_knight_pack/Club.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_dagger",
+      "name": "Sheath knife",
+      "path": "models/items/iron_dagger.glb",
+      "category": "item",
+      "tags": [
+        "knife",
+        "dagger",
+        "shears",
+        "scissors",
+        "needle",
+        "awl"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "weapon",
+        "tool",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Weapons Pack (Dagger.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Weapons Pack",
+          "source_url": "https://quaternius.com/packs/medievalweapons.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_weapons_pack/Dagger.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wooden_bow",
+      "name": "Hunting bow",
+      "path": "models/items/wooden_bow.glb",
+      "category": "item",
+      "tags": [
+        "bow",
+        "crossbow",
+        "gun",
+        "rifle",
+        "musket",
+        "arrow"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "weapon",
+        "tool"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Weapons Pack (Bow_Wooden.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Weapons Pack",
+          "source_url": "https://quaternius.com/packs/medievalweapons.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_weapons_pack/Bow_Wooden.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_spear",
+      "name": "Long spear",
+      "path": "models/items/iron_spear.glb",
+      "category": "item",
+      "tags": [
+        "spear",
+        "pike",
+        "lance",
+        "stake"
+      ],
+      "affordances": [
+        "pickup",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "weapon",
+        "obstacle"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Modular Weapons Pack (Spear.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Modular Weapons Pack",
+          "source_url": "https://quaternius.com/packs/medievalweapons.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_weapons_pack/Spear.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_treasure_chest_gold",
+      "name": "Open chest of gold",
+      "path": "models/items/treasure_chest_gold.glb",
+      "category": "item",
+      "tags": [
+        "treasure",
+        "wealth",
+        "hoard",
+        "riches",
+        "dowry",
+        "goods"
+      ],
+      "affordances": [
+        "container",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "treasure",
+        "container",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (chest_gold.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/chest_gold.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_gold_ingots",
+      "name": "Gold and silver bars",
+      "path": "models/items/gold_ingots.glb",
+      "category": "item",
+      "tags": [
+        "gold",
+        "silver",
+        "copper",
+        "ingot",
+        "bullion"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "treasure",
+        "material",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Gold_Ingots.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Gold_Ingots.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_coin_stack",
+      "name": "Stack of coins",
+      "path": "models/items/coin_stack.glb",
+      "category": "item",
+      "tags": [
+        "money",
+        "coin",
+        "coins",
+        "rouble",
+        "roubles",
+        "kopek",
+        "penny",
+        "purse",
+        "wage",
+        "payment"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "treasure",
+        "gift",
+        "token",
+        "trace",
+        "other"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (coin_stack_medium.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/coin_stack_medium.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_golden_chalice",
+      "name": "Goblet",
+      "path": "models/items/golden_chalice.glb",
+      "category": "item",
+      "tags": [
+        "cup",
+        "goblet",
+        "chalice",
+        "mug",
+        "glass",
+        "horn"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "treasure",
+        "container",
+        "gift",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Chalice.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Chalice.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_royal_crown",
+      "name": "Golden crown",
+      "path": "models/items/royal_crown.glb",
+      "category": "item",
+      "tags": [
+        "crown",
+        "diadem",
+        "wreath",
+        "coronet"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "treasure",
+        "clothing",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Crown.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Crown.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_wrapped_gift",
+      "name": "Tied parcel",
+      "path": "models/items/wrapped_gift.glb",
+      "category": "item",
+      "tags": [
+        "gift",
+        "present",
+        "parcel",
+        "cloth",
+        "tablecloth",
+        "rag",
+        "linen",
+        "towel",
+        "kerchief",
+        "yarn",
+        "ball of yarn",
+        "thread",
+        "rope",
+        "cord",
+        "string"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "gift",
+        "container",
+        "clothing",
+        "material",
+        "tool",
+        "token"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Medieval Village Pack (Package_1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Medieval Village Pack",
+          "source_url": "https://quaternius.com/packs/medievalvillage.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/medieval_village_pack/Package_1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_silver_necklace",
+      "name": "Metal pendant",
+      "path": "models/items/silver_necklace.glb",
+      "category": "item",
+      "tags": [
+        "necklace",
+        "chain",
+        "beads",
+        "ornament",
+        "pendant",
+        "brooch"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "gift",
+        "treasure",
+        "token",
+        "clothing",
+        "material"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Necklace1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Necklace1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_lit_candle",
+      "name": "Lit wax candle",
+      "path": "models/items/lit_candle.glb",
+      "category": "item",
+      "tags": [
+        "candle",
+        "taper",
+        "torch",
+        "lamp",
+        "lantern",
+        "match",
+        "spark",
+        "light"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "light_source",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "tool",
+        "gift",
+        "obstacle",
+        "trace"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "KayKit: Dungeon Remastered 1.0 (candle_lit.gltf.glb)",
+          "creator": "Kay Lousberg (KayKit)",
+          "date": "2023-03-13",
+          "collection": "KayKit: Dungeon Remastered (1.0)",
+          "source_url": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+          "download_url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/candle_lit.gltf.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_gold_ring",
+      "name": "Band ring",
+      "path": "models/items/gold_ring.glb",
+      "category": "item",
+      "tags": [
+        "ring",
+        "betrothal ring",
+        "gold ring",
+        "signet",
+        "seal",
+        "thimble"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "token",
+        "gift",
+        "treasure",
+        "disguise"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Ring1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Ring1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_key",
+      "name": "Wrought iron key",
+      "path": "models/items/iron_key.glb",
+      "category": "item",
+      "tags": [
+        "key",
+        "keys",
+        "keychain",
+        "passkey"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "token",
+        "tool"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Key1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Key1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_small_pouch",
+      "name": "Drawstring pouch",
+      "path": "models/items/small_pouch.glb",
+      "category": "item",
+      "tags": [
+        "pouch",
+        "tobacco pouch",
+        "ash",
+        "seeds",
+        "peas",
+        "crumbs",
+        "sand",
+        "salt",
+        "handkerchief"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "token",
+        "container",
+        "trace",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Pouch.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Pouch.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_traveller_pack",
+      "name": "Traveller's knapsack",
+      "path": "models/items/traveller_pack.glb",
+      "category": "item",
+      "tags": [
+        "knapsack",
+        "backpack",
+        "scrip",
+        "saddlebag",
+        "wallet"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "container",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "container",
+        "clothing",
+        "tool"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (Backpack.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/Backpack.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_leather_tunic",
+      "name": "Plain coat or hide garment",
+      "path": "models/items/leather_tunic.glb",
+      "category": "item",
+      "tags": [
+        "clothes",
+        "coat",
+        "shirt",
+        "dress",
+        "cloak",
+        "fur",
+        "skin",
+        "hide",
+        "wolfskin",
+        "bearskin",
+        "sheepskin",
+        "rags",
+        "garment"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "clothing",
+        "disguise",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Armor_Leather.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Armor_Leather.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_helm",
+      "name": "Cap or helm",
+      "path": "models/items/iron_helm.glb",
+      "category": "item",
+      "tags": [
+        "hat",
+        "hats",
+        "cap",
+        "cap of invisibility",
+        "helmet",
+        "hood",
+        "bonnet"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "clothing",
+        "disguise",
+        "decoy",
+        "weapon"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Animated Knight Pack (Helmet1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Animated Knight Pack",
+          "source_url": "https://quaternius.com/packs/knightcharacter.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/single_knight_pack/Helmet1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_leather_glove",
+      "name": "Boot or gauntlet",
+      "path": "models/items/leather_glove.glb",
+      "category": "item",
+      "tags": [
+        "shoe",
+        "shoes",
+        "boot",
+        "boots",
+        "slipper",
+        "slippers",
+        "glove",
+        "gloves",
+        "mittens",
+        "belt",
+        "girdle",
+        "stocking",
+        "pocket"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "clothing",
+        "token",
+        "trace",
+        "disguise",
+        "gift",
+        "tool",
+        "container"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Glove.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Glove.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_grain_sheaf",
+      "name": "Bound grain sheaf",
+      "path": "models/items/grain_sheaf.glb",
+      "category": "item",
+      "tags": [
+        "sheaf",
+        "rye",
+        "barley",
+        "oats",
+        "wheat",
+        "flax",
+        "wool",
+        "hemp",
+        "straw",
+        "hay",
+        "fleece",
+        "hair",
+        "bristle",
+        "feather",
+        "feathers"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "material",
+        "food",
+        "tool",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Crops Pack (Wheat_Crop.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Crops Pack",
+          "source_url": "https://quaternius.com/packs/ultimatecrops.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/crops_pack/Wheat_Crop.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_rough_mineral",
+      "name": "Rough stone or ore",
+      "path": "models/items/rough_mineral.glb",
+      "category": "item",
+      "tags": [
+        "stone",
+        "stones",
+        "pebble",
+        "pebbles",
+        "flint",
+        "whetstone",
+        "millstone",
+        "coal",
+        "clay",
+        "iron",
+        "pitch",
+        "wax"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "throwable",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "material",
+        "obstacle",
+        "treasure",
+        "weapon",
+        "tool",
+        "other"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Mineral.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Mineral.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_padlock",
+      "name": "Heavy iron padlock",
+      "path": "models/items/iron_padlock.glb",
+      "category": "item",
+      "tags": [
+        "lock",
+        "locks",
+        "padlock",
+        "chain",
+        "chains",
+        "fetters",
+        "bolt"
+      ],
+      "affordances": [
+        "pickup",
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle",
+        "tool"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Padlock.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Padlock.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_iron_trap",
+      "name": "Iron jaw trap",
+      "path": "models/items/iron_trap.glb",
+      "category": "item",
+      "tags": [
+        "trap",
+        "snare",
+        "net",
+        "noose",
+        "pitfall"
+      ],
+      "affordances": [
+        "blocks_path",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "obstacle",
+        "tool",
+        "weapon"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Survival Pack (BearTrap_Closed.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Survival Pack",
+          "source_url": "https://quaternius.com/packs/survival.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/survival_pack/BearTrap_Closed.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_white_bone",
+      "name": "Bleached bone",
+      "path": "models/items/white_bone.glb",
+      "category": "item",
+      "tags": [
+        "bone",
+        "bones",
+        "skull",
+        "rib",
+        "tooth",
+        "horn",
+        "claw",
+        "finger",
+        "tongue",
+        "tongues",
+        "footprint",
+        "ashes"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "trace",
+        "token",
+        "other"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Bone.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Bone.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_rolled_scroll",
+      "name": "Rolled letter or scroll",
+      "path": "models/items/rolled_scroll.glb",
+      "category": "item",
+      "tags": [
+        "letter",
+        "note",
+        "scroll",
+        "paper",
+        "writ",
+        "contract",
+        "mark",
+        "sign",
+        "ticket",
+        "passport"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "trace",
+        "token",
+        "other",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Scroll.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Scroll.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_glowing_crystal",
+      "name": "Glowing magic shard",
+      "path": "models/items/glowing_crystal.glb",
+      "category": "item",
+      "tags": [
+        "magic",
+        "magic object",
+        "wonder",
+        "talisman",
+        "charm",
+        "mirror",
+        "pipe",
+        "whistle",
+        "fiddle",
+        "harp",
+        "stand-in"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "light_source",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "other",
+        "treasure",
+        "token",
+        "gift",
+        "tool",
+        "decoy",
+        "trace",
+        "material",
+        "obstacle",
+        "disguise",
+        "clothing",
+        "container",
+        "food",
+        "weapon"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": true,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Crystal1.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Crystal1.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "item_bound_book",
+      "name": "Bound volume",
+      "path": "models/items/bound_book.glb",
+      "category": "item",
+      "tags": [
+        "book",
+        "ledger",
+        "spellbook",
+        "almanac",
+        "measure"
+      ],
+      "affordances": [
+        "pickup",
+        "give",
+        "examine"
+      ],
+      "suitable_roles": [],
+      "character_kinds": [],
+      "item_functions": [
+        "other",
+        "tool",
+        "token",
+        "gift"
+      ],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate RPG Pack (Book1_Closed.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate RPG Pack",
+          "source_url": "https://quaternius.com/packs/ultimaterpg.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/rpg_items_pack/Book1_Closed.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        }
+      ],
+      "changes": "Used as published (renamed to snake_case)."
+    }
+  ]
+}

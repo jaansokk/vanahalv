@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jaansokk/vanahalv/blob/main/assets/library/manifest.v1.schema.json",
+  "title": "Vanahalv 3D asset library manifest, v1",
+  "description": "Catalogue of redistributed 3D assets that the scene creator and the Vanahalv client read to cast settings, characters and items, and to generate media credits.",
+  "type": "object",
+  "properties": {
+    "version": { "const": "v1" },
+    "covered_settings": {
+      "description": "Settings with dedicated environment kits in this library.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/setting" },
+      "minItems": 5,
+      "uniqueItems": true
+    },
+    "setting_fallbacks": {
+      "description": "Maps each setting outside covered_settings to one of covered_settings.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/setting" },
+      "additionalProperties": { "$ref": "#/$defs/setting" }
+    },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset" },
+      "minItems": 1
+    }
+  },
+  "required": ["version", "covered_settings", "setting_fallbacks", "assets"],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "category": {
+      "enum": ["character", "building", "prop", "foliage", "terrain", "item"]
+    },
+    "affordance": {
+      "enum": [
+        "pickup",
+        "give",
+        "hide_in",
+        "throwable",
+        "container",
+        "blocks_path",
+        "sit",
+        "light_source",
+        "exit_way",
+        "examine"
+      ]
+    },
+    "role": {
+      "enum": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ]
+    },
+    "character_kind": {
+      "enum": ["human", "animal", "supernatural"]
+    },
+    "setting": {
+      "enum": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ]
+    },
+    "item_function": {
+      "enum": [
+        "decoy",
+        "token",
+        "tool",
+        "weapon",
+        "food",
+        "gift",
+        "treasure",
+        "trace",
+        "obstacle",
+        "disguise",
+        "container",
+        "clothing",
+        "material",
+        "other"
+      ]
+    },
+    "view": {
+      "enum": ["isometric", "side"]
+    },
+    "licence": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "spdx": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri" }
+      },
+      "required": ["name", "spdx", "url"],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "creator": { "type": "string", "minLength": 1 },
+        "date": { "type": "string", "minLength": 1 },
+        "collection": { "type": ["string", "null"] },
+        "source_url": { "type": "string", "format": "uri" },
+        "download_url": { "type": "string", "format": "uri" },
+        "rights_statement": { "type": "string", "minLength": 1 },
+        "rights_url": { "type": "string", "format": "uri" },
+        "notice": { "type": ["string", "null"] }
+      },
+      "required": [
+        "title",
+        "creator",
+        "date",
+        "collection",
+        "source_url",
+        "download_url",
+        "rights_statement",
+        "rights_url",
+        "notice"
+      ],
+      "additionalProperties": false
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "path": {
+          "type": "string",
+          "pattern": "^models/[a-z0-9/_-]+\\.glb$"
+        },
+        "category": { "$ref": "#/$defs/category" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "affordances": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/affordance" },
+          "uniqueItems": true
+        },
+        "suitable_roles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/role" },
+          "uniqueItems": true
+        },
+        "character_kinds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/character_kind" },
+          "uniqueItems": true
+        },
+        "item_functions": {
+          "description": "Item functions this asset can cast (required on category 'item', optional on setting props/buildings/foliage that also appear as named scene items, empty on characters).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/item_function" },
+          "uniqueItems": true
+        },
+        "settings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/setting" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "suitable_views": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/view" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "stand_in": {
+          "type": "boolean",
+          "description": "True when the asset may stand in as a fallback for rare characters, items or setting elements that lack a dedicated model."
+        },
+        "licence": { "$ref": "#/$defs/licence" },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/source" },
+          "minItems": 1
+        },
+        "changes": { "type": "string", "minLength": 1 }
+      },
+      "required": [
+        "id",
+        "name",
+        "path",
+        "category",
+        "tags",
+        "affordances",
+        "suitable_roles",
+        "character_kinds",
+        "item_functions",
+        "settings",
+        "suitable_views",
+        "stand_in",
+        "licence",
+        "sources",
+        "changes"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "category": { "const": "character" } } },
+          "then": {
+            "properties": {
+              "suitable_roles": { "minItems": 1 },
+              "character_kinds": { "minItems": 1 },
+              "item_functions": { "maxItems": 0 }
+            }
+          },
+          "else": {
+            "properties": {
+              "suitable_roles": { "maxItems": 0 },
+              "character_kinds": { "maxItems": 0 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "category": { "const": "item" } } },
+          "then": {
+            "properties": {
+              "item_functions": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
