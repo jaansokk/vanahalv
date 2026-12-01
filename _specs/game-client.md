@@ -6,7 +6,17 @@ Vanahalv is a playable search game based on Seto wonder tales. A player enters a
 
 - The client renders the scene, collects player choices and displays the returned scene and match explanation.
 - The service owns retrieval and scene composition. The client sends player choices using the signal contract and reads scenes using the scene contract.
-- The 3D stack is Vite, React Three Fiber, Rapier and pmndrs postprocessing, in TypeScript. The client has two screens: the dream, and a scene with Elli in one forest clearing, in an isometric and a side view. Playing scenes from the scene contract and the service integration are still to be implemented.
+- The 3D stack is Vite, React Three Fiber, Rapier and pmndrs postprocessing, in TypeScript. The client has two screens: the dream, and a scene with Elli in one forest clearing, in an isometric and a side view. The client plays scene specs from the selection prototype's service, through the dev server's `/api` proxy (`VANAHALV_SERVICE` points it elsewhere than `http://127.0.0.1:8000`). When the service doesn't answer, or with `?fixtures`, it plays three linked invented fixtures in `src/lib/fixtures.ts`, with placeholder passages and `INVENTED` references, and the title says so. The client reports only the options picked and the exits taken; the service owns the signals.
+
+Decided by Jaan on 1 December 2026 (#36): Elli's actions, not text, trigger the choices.
+
+- **The dream** shows the service's line and goal cards. A card starts the first scene.
+- **A scene** stands in the clearing. Its setting picks the backdrop plate and the view: side for places one travels through (road, field, water, sea, underworld, sky), isometric for the rest. That split is Claude's assumption, to revisit. Elli stands in for the scene's player character, and the rest of the cast are plain capsules, with the items as small boxes.
+- **Options are verbs**, from the action of each option's choice signal: go up to the character or item and press E, walk away from them (refusal, escape, departure), or step into the hiding place (hiding). When both options share a verb, pressing E opens two short verbs above the figure, picked with 1 or 2.
+- **Exits are lit paths** that appear once they are open. Walking onto one takes it and loads the next scene. Each stands farther from the subject than walking away reaches, so a walk away never takes an exit.
+- **The panel** names the place, the prompt, the outcome and what Elli can do. The excerpt slideout shows the Seto passage, its reading, why the scene matched and the archive reference as text.
+
+Still to be implemented: the meter, the arrival question and the survey, the dream's free-text conversation, scene transitions, lighting per setting, and figures that walk off down the exit they lead.
 
 ## Examples and assets
 

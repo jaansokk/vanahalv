@@ -2,7 +2,11 @@ import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
-export const playerState = { position: new Vector3(0, 0.8, 0) };
+export const playerState: { position: Vector3; teleport: { x: number; z: number } | null } = {
+  position: new Vector3(0, 0.8, 0),
+  /** Set to move Elli to a spot on the ground, such as a new scene's start. The controller clears it. */
+  teleport: null,
+};
 
 /** The keys held down, by `KeyboardEvent.code`. */
 export function useKeys() {
@@ -24,4 +28,9 @@ export function useKeys() {
     };
   }, []);
   return keys;
+}
+
+// With ?debug, checks in the browser can read where Elli stands.
+if (new URLSearchParams(window.location.search).has("debug")) {
+  (window as unknown as { vanahalvPlayer: typeof playerState }).vanahalvPlayer = playerState;
 }

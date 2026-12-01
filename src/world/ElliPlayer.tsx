@@ -61,6 +61,12 @@ export function ElliPlayer({ view, active, targets, debug }: ElliPlayerProps) {
     // A hidden tab can hand over a long frame; don't let the animation leap.
     const dt = Math.min(rawDt, 1 / 20);
     const a = anim.current;
+    if (playerState.teleport) {
+      const { x, z } = playerState.teleport;
+      b.setTranslation({ x, y: CENTER + 0.1, z: view === "side" ? SIDE_PLANE_Z : z }, true);
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      playerState.teleport = null;
+    }
     const pressed = !active ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
     const input = readInput(pressed);
     const running = pressed.has("ShiftLeft") || pressed.has("ShiftRight");

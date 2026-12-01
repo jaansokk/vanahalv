@@ -1,12 +1,15 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import type { Mode, View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
+import { fixtureDriver, liveDriver, serviceUp, type Driver, type GameView } from "./lib/driver";
+import { plateForScene, viewFor } from "./lib/sceneSpec";
 import { Hud } from "./ui/Hud";
+import { ScenePanel } from "./ui/ScenePanel";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
 import { CameraRig } from "./world/CameraRig";
@@ -18,6 +21,7 @@ import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
 import { Props } from "./world/Props";
+import { SceneStage } from "./world/SceneStage";
 
 const params = new URLSearchParams(window.location.search);
 const initialMode: Mode = params.get("mode") === "scene" ? "scene" : "dream";
@@ -28,6 +32,8 @@ const showStats = params.has("stats");
 const debug = params.has("debug");
 // Household props for Seto scenes (#38), pending review, off by default.
 const showHeritage = params.has("heritage");
+// ?fixtures plays the invented scenes even when the service answers.
+const forceFixtures = params.has("fixtures");
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
@@ -41,6 +47,50 @@ export function App() {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<View>(initialView);
   const [plate, setPlate] = useState(initialPlate);
+  // Scenes come from the live service, or from invented fixtures when it doesn't answer (#36).
+  const driver = useRef<Driver | null>(null);
+  const [game, setGame] = useState<GameView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const d = !forceFixtures && (await serviceUp()) ? liveDriver() : fixtureDriver();
+      if (!live) return;
+      driver.current = d;
+      setGame(await d.start());
+    })().catch((e: unknown) => setError(String(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const apply = async (call: (d: Driver) => Promise<GameView>) => {
+    const d = driver.current;
+    if (!d) return;
+    try {
+      const next = await call(d);
+      setError(null);
+      setGame(next);
+      if (next.phase === "scene") {
+        setPlate(plateForScene(next.spec));
+        setView(viewFor(next.spec.episode.setting));
+        setMode("scene");
+      } else {
+        setMode("dream");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setNonce((n) => n + 1);
+    }
+  };
+
+  const scene = game?.phase === "scene" ? game : null;
+  const onGoal = (card: string) => apply((d) => d.goal(card));
+  const onPick = useCallback((option: string) => scene && apply((d) => d.pick(scene.index, option)), [scene]);
+  const onExit = useCallback((exit: string) => scene && apply((d) => d.exit(scene.index, exit)), [scene]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,6 +118,19 @@ export function App() {
             <Lantern />
             <ElliPlayer view={view} active={mode === "scene"} targets={TARGETS} debug={debug} />
           </Physics>
+          {mode === "scene" && scene && (
+            <SceneStage
+              key={`${scene.spec.id}:${scene.index}`}
+              spec={scene.spec}
+              index={scene.index}
+              view={view}
+              picks={scene.picks}
+              open={scene.openExits}
+              nonce={nonce}
+              onPick={onPick}
+              onExit={onExit}
+            />
+          )}
           {mode === "scene" && view === "side" && <Foreground />}
           <Grass />
           <Fire />
@@ -77,7 +140,20 @@ export function App() {
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
-      <Hud mode={mode} view={view} plate={plate} debug={debug} onMode={setMode} onView={setView} onPlate={setPlate} />
+      <Hud
+        mode={mode}
+        view={view}
+        plate={plate}
+        debug={debug}
+        dream={game?.phase === "dream" ? game : null}
+        source={driver.current?.source ?? null}
+        error={error}
+        onMode={setMode}
+        onView={setView}
+        onPlate={setPlate}
+        onGoal={onGoal}
+      />
+      {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
     </>
   );
 }
