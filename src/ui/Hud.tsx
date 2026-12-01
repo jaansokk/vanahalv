@@ -4,6 +4,9 @@ import type { Mode, View } from "../lib/controls";
 import type { GameView } from "../lib/driver";
 import { elliDebug } from "../world/ElliPlayer";
 
+// The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026 (#36).
+const DREAM_LINE = "The fire has burnt low. Before you sleep, tell me what you hope to find.";
+
 
 interface HudProps {
   mode: Mode;
@@ -75,7 +78,7 @@ export function Hud({ mode, view, plate, debug, dream, source, error, onMode, on
 
       {mode === "dream" ? (
         <section className="dream" aria-label="The dream">
-          <p className="dream-line">{dream?.reply ?? "The fire has burnt low."}</p>
+          <p className="dream-line">{DREAM_LINE}</p>
           <div className="dream-choices">
             {(dream?.cards ?? []).map((c) => (
               <button key={c.card} onClick={() => onGoal(c.card)}>
