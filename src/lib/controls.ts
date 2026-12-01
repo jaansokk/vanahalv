@@ -1,0 +1,74 @@
+// Pure input and camera maths, kept apart from React so it can be tested.
+
+export type View = "iso" | "side";
+export type Mode = "scene" | "dream";
+
+export interface Input {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+}
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Camera offset from the player. Both views use perspective, moderately narrow. */
+export const ISO_OFFSET: Vec3 = { x: 9.4, y: 10.6, z: 11.5 };
+export const SIDE_OFFSET: Vec3 = { x: 0, y: 2.0, z: 11.5 };
+export const FOV: Record<View, number> = { iso: 34, side: 38 };
+
+/** The side view keeps the player on this plane. */
+export const SIDE_PLANE_Z = 0;
+
+export function readInput(keys: ReadonlySet<string>): Input {
+  const has = (...codes: string[]) => codes.some((code) => keys.has(code));
+  return {
+    up: has("KeyW", "ArrowUp"),
+    down: has("KeyS", "ArrowDown"),
+    left: has("KeyA", "ArrowLeft"),
+    right: has("KeyD", "ArrowRight"),
+    jump: has("Space"),
+  };
+}
+
+/**
+ * Unit direction on the ground plane. In the isometric view, up moves away from
+ * the camera on screen. In the side view, only left and right move, along x.
+ */
+export function moveDirection(input: Input, view: View): { x: number; z: number } {
+  const h = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (view === "side") return { x: h, z: 0 };
+
+  const v = (input.up ? 1 : 0) - (input.down ? 1 : 0);
+  if (h === 0 && v === 0) return { x: 0, z: 0 };
+
+  const len = Math.hypot(ISO_OFFSET.x, ISO_OFFSET.z);
+  const fx = -ISO_OFFSET.x / len;
+  const fz = -ISO_OFFSET.z / len;
+  // Screen right is forward × up.
+  const rx = -fz;
+  const rz = fx;
+  const x = fx * v + rx * h;
+  const z = fz * v + rz * h;
+  const n = Math.hypot(x, z);
+  return { x: x / n, z: z / n };
+}
+
+/** Where the camera wants to be for a player at `p`. The rig eases towards it. */
+export function cameraPose(view: View, p: Vec3): { position: Vec3; target: Vec3; fov: number } {
+  const o = view === "iso" ? ISO_OFFSET : SIDE_OFFSET;
+  const lift = view === "iso" ? 0.6 : 1.2;
+  // Follow jumps only partly, so the frame stays calm.
+  const y = p.y * 0.4;
+  const z = view === "side" ? SIDE_PLANE_Z : p.z;
+  return {
+    position: { x: p.x + o.x, y: y + o.y, z: z + o.z },
+    target: { x: p.x, y: y + lift, z },
+    fov: FOV[view],
+  };
+}

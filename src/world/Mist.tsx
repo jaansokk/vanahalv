@@ -1,0 +1,115 @@
+import { useFrame } from "@react-three/fiber";
+import { useMemo } from "react";
+import {
+  Color,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector3,
+} from "three";
+import { live } from "../lib/atmosphere";
+import { mulberry32 } from "../lib/random";
+import { NOISE_GLSL } from "./Fire";
+
+const vertex = /* glsl */ `
+  attribute vec3 aOffset;
+  attribute float aScale;
+  attribute float aSeed;
+  uniform float uTime;
+  uniform float uDrift;
+  uniform float uFlat;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vDepth;
+  void main() {
+    vUv = uv;
+    vSeed = aSeed;
+    vec3 c = aOffset;
+    // Drift slowly along x and wrap far away in the fog.
+    c.x = mod(c.x + uDrift * uTime * (0.6 + 0.8 * aSeed) + 60.0, 120.0) - 60.0;
+    c.z += sin(uTime * 0.05 + aSeed * 10.0) * 1.5;
+    c.y += sin(uTime * 0.11 + aSeed * 6.0) * 0.15;
+    // Seen from the side, mist is a billboard facing the camera, wide and low.
+    vec4 billboard = modelViewMatrix * vec4(c, 1.0);
+    billboard.xy += position.xy * aScale * vec2(1.0, 0.42);
+    // Seen from above, it lies flat over the ground, so it doesn't fill the frame.
+    vec3 ground = c + vec3(position.x * aScale, 0.0, position.y * aScale * 0.7);
+    vec4 lying = modelViewMatrix * vec4(ground, 1.0);
+    vec4 mv = mix(billboard, lying, uFlat);
+    vDepth = -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const fragment = /* glsl */ `
+  ${NOISE_GLSL}
+  uniform float uTime;
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vDepth;
+  void main() {
+    vec2 p = vUv - 0.5;
+    float r = length(p * vec2(1.0, 1.6)) * 2.0;
+    float falloff = 1.0 - smoothstep(0.15, 1.0, r);
+    float n = fbm(vUv * vec2(3.0, 1.6) + vec2(uTime * 0.02 + vSeed * 13.0, vSeed * 7.0 - uTime * 0.01));
+    float a = falloff * smoothstep(0.3, 0.8, n) * uOpacity;
+    // Fade out right in front of the camera, so the mist never fills the frame.
+    a *= smoothstep(2.0, 9.0, vDepth);
+    if (a < 0.002) discard;
+    gl_FragColor = vec4(uColor, a);
+  }
+`;
+
+export function Mist({ count = 70 }: { count?: number }) {
+  const { geometry, material } = useMemo(() => {
+    const base = new PlaneGeometry(1, 1);
+    const g = new InstancedBufferGeometry();
+    g.index = base.index;
+    g.setAttribute("position", base.attributes.position!);
+    g.setAttribute("uv", base.attributes.uv!);
+    const rand = mulberry32(3);
+    const offsets: number[] = [];
+    const scales: number[] = [];
+    const seeds: number[] = [];
+    for (let i = 0; i < count; i++) {
+      offsets.push((rand() - 0.5) * 120, 0.5 + rand() * 1.4, -34 + rand() * 40);
+      scales.push(7 + rand() * 11);
+      seeds.push(rand());
+    }
+    g.setAttribute("aOffset", new InstancedBufferAttribute(new Float32Array(offsets), 3));
+    g.setAttribute("aScale", new InstancedBufferAttribute(new Float32Array(scales), 1));
+    g.setAttribute("aSeed", new InstancedBufferAttribute(new Float32Array(seeds), 1));
+    g.instanceCount = count;
+    const m = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uDrift: { value: 0.35 },
+        uFlat: { value: 0 },
+        uColor: { value: new Color() },
+        uOpacity: { value: 0.3 },
+      },
+      vertexShader: vertex,
+      fragmentShader: fragment,
+    });
+    return { geometry: g, material: m };
+  }, [count]);
+
+  const dir = useMemo(() => new Vector3(), []);
+  useFrame((state) => {
+    const u = material.uniforms;
+    u.uTime!.value = state.clock.elapsedTime;
+    (u.uColor!.value as Color).copy(live.mistColor);
+    // How steeply the camera looks down decides between billboards and flat layers.
+    const down = -state.camera.getWorldDirection(dir).y;
+    const flat = Math.min(1, Math.max(0, (down - 0.25) / 0.25));
+    u.uFlat!.value = flat;
+    u.uOpacity!.value = live.mistOpacity * (1 - 0.45 * flat);
+  });
+
+  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={2} />;
+}

@@ -17,3 +17,14 @@ The seven backdrops here were generated on 1 December 2026, with OpenAI's image 
 | `far-castle.jpg` | [far-castle.txt](generation/prompts/far-castle.txt) | None: from the prompt alone | 1,388 |
 
 Each call produced 1,132 image tokens. [`generation/usage.json`](generation/usage.json) records the usage of all 14 calls, including the flare images that weren't kept.
+
+## From the look slice
+
+Two more plates came over from the look slice in the research repository with the port on 1 December 2026. They were generated earlier that day with the image edits endpoint, at the same size and quality, and from both models. Jaan kept the sunburst forest and the flare night sky.
+
+| Backdrop | Prompt | Reference photos | Model | Tokens |
+| --- | --- | --- | --- | --- |
+| `misty-forest.jpg` | [misty-forest.txt](generation/prompts/misty-forest.txt) | [Hamza Cherif Elias](https://unsplash.com/photos/-SVW5wqvaHI), [Keagan Henman](https://unsplash.com/photos/hkGF3Vwkzdk), [Rosie Sun](https://unsplash.com/photos/1L71sPT5XKc) | gpt-image-2.6-sunburst | 5,726 |
+| `night-sky.jpg` | [night-sky.txt](generation/prompts/night-sky.txt) | [Jonathan Gagnon](https://unsplash.com/photos/YME1gPbj_0Q) | gpt-image-2.6-flare | 2,863 |
+
+`usage.json` now records all 18 calls.

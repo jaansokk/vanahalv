@@ -1,0 +1,160 @@
+import { Stars } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import {
+  BackSide,
+  Color,
+  DirectionalLight,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  Mesh,
+  ShaderMaterial,
+  Vector3,
+} from "three";
+import { PRESETS, live, stepLive } from "../lib/atmosphere";
+import type { Mode, View } from "../lib/controls";
+
+/** Eases the shared atmosphere towards the current mode's preset, and applies fog. */
+export function AtmosphereDriver({ mode, view }: { mode: Mode; view: View }) {
+  const scene = useThree((s) => s.scene);
+  const viewFog = useRef(1);
+  useFrame((_, dt) => {
+    stepLive(live, PRESETS[mode], 1 - Math.exp(-dt * 1.4));
+    // The isometric camera sits further from the ground, so it gets thinner fog.
+    const target = mode === "scene" && view === "iso" ? 0.6 : 1;
+    viewFog.current += (target - viewFog.current) * (1 - Math.exp(-dt * 2));
+    if (scene.fog instanceof FogExp2) {
+      scene.fog.color.copy(live.fogColor);
+      scene.fog.density = live.fogDensity * viewFog.current;
+    }
+    if (scene.background instanceof Color) scene.background.copy(live.fogColor);
+  });
+  return (
+    <>
+      <color attach="background" args={["#000"]} />
+      <fogExp2 attach="fog" args={["#000", 0.03]} />
+    </>
+  );
+}
+
+const skyVertex = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const skyFragment = /* glsl */ `
+  uniform vec3 uTop;
+  uniform vec3 uHorizon;
+  uniform vec3 uGlow;
+  uniform vec3 uFog;
+  uniform vec3 uSunDir;
+  varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir);
+    float h = d.y;
+    vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 0.55, h));
+    float g = max(dot(d, uSunDir), 0.0);
+    col += uGlow * (pow(g, 6.0) * 0.9 + pow(g, 48.0) * 1.5) * (1.0 - smoothstep(0.0, 0.5, h));
+    // Below the horizon the sky meets the fog, so the ground's far edge disappears.
+    col = mix(uFog, col, smoothstep(-0.08, 0.06, h));
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+export function Sky() {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        side: BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: {
+          uTop: { value: new Color() },
+          uHorizon: { value: new Color() },
+          uGlow: { value: new Color() },
+          uFog: { value: new Color() },
+          uSunDir: { value: new Vector3() },
+        },
+        vertexShader: skyVertex,
+        fragmentShader: skyFragment,
+      }),
+    [],
+  );
+  const moon = useRef<Mesh>(null);
+  const stars = useRef<Group>(null);
+  const camera = useThree((s) => s.camera);
+  const sky = useRef<Mesh>(null);
+
+  useFrame(() => {
+    const u = material.uniforms;
+    (u.uTop!.value as Color).copy(live.skyTop);
+    (u.uHorizon!.value as Color).copy(live.skyHorizon);
+    (u.uGlow!.value as Color).copy(live.skyGlow);
+    (u.uFog!.value as Color).copy(live.fogColor);
+    (u.uSunDir!.value as Vector3).copy(live.keyPosition).normalize();
+    // The sky and stars follow the camera, so they stay at infinity.
+    sky.current?.position.copy(camera.position);
+    stars.current?.position.copy(camera.position);
+    if (stars.current) stars.current.visible = live.stars > 0.5;
+    if (moon.current) {
+      moon.current.visible = live.stars > 0.5;
+      moon.current.position.copy(live.keyPosition).normalize().multiplyScalar(160).add(camera.position);
+    }
+  });
+
+  return (
+    <>
+      <mesh ref={sky} material={material} renderOrder={-1} frustumCulled={false}>
+        <sphereGeometry args={[200, 32, 16]} />
+      </mesh>
+      <group ref={stars}>
+        <Stars radius={150} depth={30} count={7000} factor={6} saturation={0} fade speed={0.4} />
+      </group>
+      {/* Drawn after the painted backdrop, which doesn't write depth, so the moon stays in front of it. */}
+      <mesh ref={moon} renderOrder={1}>
+        <sphereGeometry args={[3.2, 24, 12]} />
+        <meshBasicMaterial color={[2.4, 2.5, 2.8]} toneMapped={false} fog={false} transparent />
+      </mesh>
+    </>
+  );
+}
+
+/** The key light (sun or moon) and a sky fill. */
+export function Lights() {
+  const hemi = useRef<HemisphereLight>(null);
+  const key = useRef<DirectionalLight>(null);
+  useFrame(() => {
+    if (hemi.current) {
+      hemi.current.color.copy(live.hemiSky);
+      hemi.current.groundColor.copy(live.hemiGround);
+      hemi.current.intensity = live.hemiIntensity;
+    }
+    if (key.current) {
+      key.current.color.copy(live.keyColor);
+      key.current.intensity = live.keyIntensity;
+      key.current.position.copy(live.keyPosition);
+    }
+  });
+  return (
+    <>
+      <hemisphereLight ref={hemi} />
+      <directionalLight
+        ref={key}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-32}
+        shadow-camera-right={32}
+        shadow-camera-top={32}
+        shadow-camera-bottom={-32}
+        shadow-camera-near={1}
+        shadow-camera-far={120}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+      />
+    </>
+  );
+}

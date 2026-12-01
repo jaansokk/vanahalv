@@ -222,5 +222,69 @@
       "total_tokens": 1390
     },
     "created": 1796131147
+  },
+  "misty-forest-flare": {
+    "usage": {
+      "input_tokens": 4594,
+      "input_tokens_details": {
+        "image_tokens": 4353,
+        "text_tokens": 241
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5726
+    },
+    "created": 1796128032
+  },
+  "misty-forest-sunburst": {
+    "usage": {
+      "input_tokens": 4594,
+      "input_tokens_details": {
+        "image_tokens": 4353,
+        "text_tokens": 241
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5726
+    },
+    "created": 1796128045
+  },
+  "night-sky-flare": {
+    "usage": {
+      "input_tokens": 1731,
+      "input_tokens_details": {
+        "image_tokens": 1518,
+        "text_tokens": 213
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2863
+    },
+    "created": 1796128032
+  },
+  "night-sky-sunburst": {
+    "usage": {
+      "input_tokens": 1731,
+      "input_tokens_details": {
+        "image_tokens": 1518,
+        "text_tokens": 213
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2863
+    },
+    "created": 1796128040
   }
 }
