@@ -1,0 +1,66 @@
+// The painted backdrop plates in assets/backdrops/ and the settings they belong to.
+
+/** The scene spec's `setting` values. */
+export const SETTINGS = [
+  "house",
+  "yard",
+  "sauna",
+  "village",
+  "road",
+  "field",
+  "forest",
+  "water",
+  "sea",
+  "castle",
+  "underworld",
+  "sky",
+  "other",
+] as const;
+
+export type Setting = (typeof SETTINGS)[number];
+
+export interface Plate {
+  /** File name in assets/backdrops/, without the extension. */
+  id: string;
+  /** Shown in the HUD. */
+  label: string;
+  setting: Setting;
+}
+
+/**
+ * The plates a scene can stand in front of. The misty forest is the look slice's clearing.
+ * The dream's night sky is not a scene plate.
+ */
+export const PLATES: readonly Plate[] = [
+  { id: "misty-forest", label: "Misty forest", setting: "forest" },
+  { id: "mossy-forest", label: "Mossy forest", setting: "forest" },
+  { id: "dark-misty-forest", label: "Dark misty forest", setting: "forest" },
+  { id: "forest-road", label: "Forest road", setting: "road" },
+  { id: "lake", label: "Lake", setting: "water" },
+  { id: "bog-at-dawn", label: "Bog at dawn", setting: "field" },
+  { id: "village-edge", label: "Village edge", setting: "house" },
+  { id: "far-castle", label: "Far castle", setting: "castle" },
+];
+
+export const DREAM_PLATE = "night-sky";
+
+export const DEFAULT_PLATE = "misty-forest";
+
+export function isPlate(id: string | null): id is string {
+  return PLATES.some((p) => p.id === id);
+}
+
+/**
+ * The first plate painted for a setting, or null where none is. The lighting presets per setting
+ * choose a fallback for the settings without one.
+ */
+export function plateFor(setting: Setting): Plate | null {
+  return PLATES.find((p) => p.setting === setting) ?? null;
+}
+
+/** The plate after `id` in the list, wrapping round, for the HUD's key. */
+export function nextPlate(id: string, step = 1): string {
+  const i = PLATES.findIndex((p) => p.id === id);
+  const n = PLATES.length;
+  return PLATES[(((i < 0 ? 0 : i + step) % n) + n) % n]!.id;
+}

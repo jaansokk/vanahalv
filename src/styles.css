@@ -1,0 +1,229 @@
+:root {
+  --ink: #f2ece2;
+  --ink-dim: rgba(242, 236, 226, 0.62);
+  --veil: rgba(12, 14, 20, 0.38);
+  --veil-strong: rgba(12, 14, 20, 0.55);
+  --line: rgba(242, 236, 226, 0.16);
+  --ember: #ffb070;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0d12;
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+canvas {
+  display: block;
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 22px;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.title {
+  font-family: var(--serif);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
+}
+
+.title span {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-left: 8px;
+}
+
+.toggles {
+  display: flex;
+  gap: 10px;
+}
+
+.segmented {
+  pointer-events: auto;
+  display: flex;
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  backdrop-filter: blur(8px);
+}
+
+.segmented button {
+  font: 500 12px/1 var(--sans);
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: rgba(242, 236, 226, 0.14);
+  color: var(--ink);
+}
+
+.segmented button:focus-visible,
+.picker select:focus-visible,
+.dream-choices button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+/* Picks the scene's backdrop plate, while the per-setting presets are still to come. */
+.picker {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 4px 3px 13px;
+  backdrop-filter: blur(8px);
+  font: 500 12px/1 var(--sans);
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+}
+
+.picker select {
+  font: inherit;
+  color: var(--ink);
+  background: rgba(242, 236, 226, 0.14);
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+/* The conversation sits straight on the night sky, starting at the centre of the screen. */
+.dream {
+  pointer-events: auto;
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 32px));
+  text-align: center;
+  animation: rise 1.8s ease-out both;
+}
+
+.dream-line {
+  margin: 0 0 22px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(20px, 2.3vw, 26px);
+  line-height: 1.45;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.7),
+    0 0 24px rgba(4, 7, 15, 0.9);
+}
+
+.dream-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dream-choices button {
+  font: 16px/1.35 var(--serif);
+  color: var(--ink-dim);
+  background: transparent;
+  border: 0;
+  padding: 6px 10px;
+  cursor: pointer;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.8),
+    0 0 18px rgba(4, 7, 15, 0.95);
+  transition: color 0.25s;
+}
+
+.dream-choices button::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--ember);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.dream-choices button:hover,
+.dream-choices button:focus-visible {
+  color: var(--ink);
+}
+
+.dream-choices button:hover::before,
+.dream-choices button:focus-visible::before {
+  opacity: 1;
+}
+
+.keys {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--ink-dim);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 11px;
+  backdrop-filter: blur(6px);
+}
+
+kbd {
+  font: 600 11px/1 var(--sans);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dream {
+    animation: none;
+  }
+}
+.debug {
+  margin-bottom: 6px;
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink);
+}

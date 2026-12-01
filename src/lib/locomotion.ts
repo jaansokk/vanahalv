@@ -1,0 +1,80 @@
+// Which clip Elli plays: a small state machine over speed, ground contact and jumps.
+
+export const CLIPS = {
+  idle: "Idle_Loop",
+  walk: "Walk_Loop",
+  run: "Jog_Fwd_Loop",
+  jumpStart: "Jump_Start",
+  jumpLoop: "Jump_Loop",
+  jumpLand: "Jump_Land",
+} as const;
+
+export type ClipName = (typeof CLIPS)[keyof typeof CLIPS];
+
+/** Ground speeds in metres per second. Walking is the default. Shift runs at the look slice's speed. */
+export const SPEED = { walk: 1.3, run: 3.4 };
+
+/** Below this speed Elli stands. Between walk and run, the nearer gait plays. */
+const IDLE_BELOW = 0.2;
+
+export interface MotionInput {
+  /** Horizontal speed in metres per second. */
+  speed: number;
+  grounded: boolean;
+  /** True on the frame a jump starts. */
+  jumped: boolean;
+  /** Seconds since the feet last touched the ground. */
+  airTime: number;
+}
+
+export interface MotionState {
+  clip: ClipName;
+  /** Seconds spent in this clip. */
+  time: number;
+}
+
+/** Seconds of each one-shot clip that play before the next state takes over. */
+export const ONE_SHOT = {
+  /** Jump_Start opens with a crouch the physics has already skipped, so it is cut short. */
+  jumpStart: 0.55,
+  jumpLand: 0.6,
+  /** Landing gives way to walking sooner when the player is already moving. */
+  jumpLandMoving: 0.22,
+};
+
+/** Falling for longer than this, without a jump, counts as being in the air. */
+const FALL_AFTER = 0.18;
+
+export function gaitClip(speed: number): ClipName {
+  if (speed < IDLE_BELOW) return CLIPS.idle;
+  return speed > (SPEED.walk + SPEED.run) / 2 ? CLIPS.run : CLIPS.walk;
+}
+
+export function stepMotion(s: MotionState, i: MotionInput, dt: number): MotionState {
+  const next = (clip: ClipName): MotionState => (clip === s.clip ? { clip, time: s.time + dt } : { clip, time: 0 });
+  if (i.jumped) return { clip: CLIPS.jumpStart, time: 0 };
+
+  switch (s.clip) {
+    case CLIPS.jumpStart:
+      if (i.grounded && s.time > 0.2) return next(CLIPS.jumpLand);
+      if (s.time + dt >= ONE_SHOT.jumpStart) return next(CLIPS.jumpLoop);
+      return next(CLIPS.jumpStart);
+    case CLIPS.jumpLoop:
+      return next(i.grounded ? CLIPS.jumpLand : CLIPS.jumpLoop);
+    case CLIPS.jumpLand: {
+      if (!i.grounded && i.airTime > FALL_AFTER) return next(CLIPS.jumpLoop);
+      const hold = i.speed > IDLE_BELOW ? ONE_SHOT.jumpLandMoving : ONE_SHOT.jumpLand;
+      return s.time + dt >= hold ? next(gaitClip(i.speed)) : next(CLIPS.jumpLand);
+    }
+    default:
+      if (!i.grounded && i.airTime > FALL_AFTER) return next(CLIPS.jumpLoop);
+      return next(gaitClip(i.speed));
+  }
+}
+
+/** Playback rate that keeps the feet from sliding: the actual speed over the clip's own. */
+export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | undefined): number {
+  if (clip !== CLIPS.walk && clip !== CLIPS.run) return 1;
+  if (!clipSpeed || clipSpeed <= 0) return 1;
+  return Math.max(0.6, Math.min(1.6, speed / clipSpeed));
+}

@@ -1,0 +1,268 @@
+import { useGLTF } from "@react-three/drei";
+import { createPortal, useThree } from "@react-three/fiber";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import {
+  AnimationAction,
+  AnimationMixer,
+  LoopOnce,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  SkeletonHelper,
+  SkinnedMesh,
+  Vector3,
+  type AnimationClip,
+} from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import bodyUrl from "../../assets/elli/elli-body.glb?url";
+import clipsUrl from "../../assets/elli/elli-clips.glb?url";
+import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
+import { CLIPS, playbackRate, stepMotion, type ClipName, type MotionState } from "../lib/locomotion";
+import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
+import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
+
+/** The base body is 1.77 m tall. Elli stands about 1.66 m. */
+export const ELLI_SCALE = 0.94;
+
+/** What the player controller tells the figure each frame. */
+export interface ElliMotion {
+  /** Measured horizontal speed in metres per second. */
+  speed: number;
+  grounded: boolean;
+  jumped: boolean;
+  airTime: number;
+  /** The way the figure faces, in the slice's yaw convention. */
+  facingYaw: number;
+  /** Where the feet are, in world space. */
+  position: Vec3;
+}
+
+export interface ElliHandle {
+  update(dt: number, motion: ElliMotion): void;
+  /** For the debug readout. */
+  readonly clip: ClipName;
+  readonly target: string | null;
+}
+
+interface ElliProps {
+  targets: readonly LookTarget[];
+  debug?: boolean;
+}
+
+/**
+ * Placeholder clothing, painted onto the bare base body by height in its rest pose: boots,
+ * trousers, a coat with sleeves to the wrist, and bare hands and head. The colours are dark,
+ * so the figure reads as a silhouette, like the other faceless figures. It has no face.
+ */
+function clothingMaterial(): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ roughness: 0.85 });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vRest;
+const vec3 COAT = vec3(0.105, 0.078, 0.052);
+const vec3 TROUSERS = vec3(0.032, 0.031, 0.036);
+const vec3 BOOTS = vec3(0.018, 0.014, 0.012);
+const vec3 SKIN = vec3(0.56, 0.46, 0.39);`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+float e = 0.012;
+vec3 cloth = mix(TROUSERS, COAT, smoothstep(0.80 - e, 0.80 + e, vRest.y));
+cloth = mix(BOOTS, cloth, smoothstep(0.17 - e, 0.17 + e, vRest.y));
+float skin = max(smoothstep(1.475 - e, 1.475 + e, vRest.y), smoothstep(0.645 - e, 0.645 + e, abs(vRest.x)));
+diffuseColor.rgb = mix(cloth, SKIN, skin);`,
+      );
+  };
+  m.customProgramCacheKey = () => "elli-clothing";
+  return m;
+}
+
+const headPos = new Vector3();
+const parentQ = new Quaternion();
+const turn = new Quaternion();
+const share = new Quaternion();
+const IDENTITY = new Quaternion();
+
+export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug }, ref) {
+  const body = useGLTF(bodyUrl);
+  const hairGltf = useGLTF(hairUrl);
+  const { animations } = useGLTF(clipsUrl);
+
+  const model = useMemo(() => {
+    const m = clone(body.scene);
+    m.traverse((o) => {
+      const mesh = o as SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      mesh.material = clothingMaterial();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      // Skinned bounds don't follow the pose; the figure is always near the camera's target.
+      mesh.frustumCulled = false;
+    });
+    return m;
+  }, [body.scene]);
+  const bones = useMemo(() => bonesByName(model), [model]);
+
+  // Hair is a separate skinned part, rebound to the body's bones as clothing would be.
+  useEffect(() => {
+    const part = clone(hairGltf.scene);
+    let mesh: SkinnedMesh | null = null;
+    part.traverse((o) => {
+      if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
+    });
+    const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true);
+    if (!mesh || !bodyMesh?.parent) return;
+    const hairMesh: SkinnedMesh = mesh;
+    const missing = bindToSkeleton(hairMesh, bones);
+    if (missing.length) console.warn("Hair bones missing from the body:", missing);
+    const mat = hairMesh.material as MeshStandardMaterial;
+    mat.roughness = 0.75;
+    hairMesh.castShadow = true;
+    hairMesh.frustumCulled = false;
+    bodyMesh.parent.add(hairMesh);
+    return () => {
+      hairMesh.removeFromParent();
+    };
+  }, [hairGltf.scene, model, bones]);
+
+  const mixer = useMemo(() => new AnimationMixer(model), [model]);
+  const actions = useMemo(() => {
+    const map = new Map<ClipName, AnimationAction>();
+    for (const clip of animations as AnimationClip[]) {
+      const action = mixer.clipAction(clip);
+      if (clip.name === CLIPS.jumpStart || clip.name === CLIPS.jumpLand) {
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+      }
+      map.set(clip.name as ClipName, action);
+    }
+    return map;
+  }, [animations, mixer]);
+
+  // Each gait's own ground speed, measured on a spare copy, so playback can match the movement.
+  const clipSpeed = useMemo(() => {
+    const probe = clone(body.scene);
+    const speeds = new Map<ClipName, number>();
+    for (const name of [CLIPS.walk, CLIPS.run]) {
+      const clip = (animations as AnimationClip[]).find((c) => c.name === name);
+      if (clip) speeds.set(name, clipGroundSpeed(probe, clip) * ELLI_SCALE);
+    }
+    return speeds;
+  }, [animations, body.scene]);
+
+  const state = useRef<MotionState>({ clip: CLIPS.idle, time: 0 });
+  const look = useRef({ id: null as string | null, yaw: 0, pitch: 0, weight: 0 });
+  const marker = useRef<Mesh>(null);
+
+  useEffect(() => {
+    actions.get(CLIPS.idle)?.reset().play();
+    return () => {
+      mixer.stopAllAction();
+    };
+  }, [actions, mixer]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      get clip() {
+        return state.current.clip;
+      },
+      get target() {
+        return look.current.weight > 0.05 ? look.current.id : null;
+      },
+      update(dt, m) {
+        // Choose the clip and crossfade to it.
+        const prev = state.current;
+        const next = stepMotion(prev, m, dt);
+        if (next.clip !== prev.clip) {
+          const from = actions.get(prev.clip);
+          const to = actions.get(next.clip);
+          if (to) {
+            const quick = next.clip === CLIPS.jumpStart || prev.clip === CLIPS.jumpLoop;
+            to.reset().setEffectiveWeight(1).play();
+            if (from) to.crossFadeFrom(from, quick ? 0.12 : 0.25, true);
+          }
+        }
+        state.current = next;
+        const action = actions.get(next.clip);
+        if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip));
+        mixer.update(dt);
+
+        // Look at the nearest target in range: a share of the turn for the chest, neck and head.
+        model.updateMatrixWorld(true);
+        const l = look.current;
+        const target = pickTarget(m.position, targets, l.id);
+        const head = bones.get("Head");
+        let goal = { yaw: 0, pitch: 0, weight: 0 };
+        if (target && head) {
+          head.getWorldPosition(headPos);
+          goal = lookAngles(headPos, m.facingYaw, target.position);
+          l.id = target.id;
+        }
+        l.weight = damp(l.weight, goal.weight, 4, dt);
+        if (goal.weight > 0) {
+          l.yaw = damp(l.yaw, goal.yaw, 5, dt);
+          l.pitch = damp(l.pitch, goal.pitch, 5, dt);
+        }
+        if (l.weight < 0.002) {
+          l.weight = 0;
+          l.id = target?.id ?? null;
+        } else {
+          lookRotation(m.facingYaw, l.yaw, l.pitch, turn);
+          for (const [name, part] of LOOK.chain) {
+            const bone = bones.get(name);
+            if (!bone?.parent) continue;
+            bone.parent.getWorldQuaternion(parentQ);
+            share.copy(IDENTITY).slerp(turn, part * l.weight);
+            // world' = share · parent · local, so local' = parent⁻¹ · share · parent · local.
+            bone.quaternion.premultiply(parentQ).premultiply(share).premultiply(parentQ.invert());
+            bone.updateMatrixWorld(true);
+          }
+        }
+        if (marker.current) {
+          marker.current.visible = !!target && l.weight > 0.05;
+          if (target) marker.current.position.set(target.position.x, target.position.y, target.position.z);
+        }
+      },
+    }),
+    [actions, bones, clipSpeed, mixer, model, targets],
+  );
+
+  // The debug helpers live in world space, outside the moving player body.
+  const scene = useThree((s) => s.scene);
+  const helper = useMemo(() => (debug ? new SkeletonHelper(model) : null), [debug, model]);
+
+  return (
+    <>
+      <primitive object={model} scale={ELLI_SCALE} />
+      {debug &&
+        createPortal(
+          <>
+            {helper && <primitive object={helper} />}
+            <DebugMarker ref={marker} />
+          </>,
+          scene,
+        )}
+    </>
+  );
+});
+
+const DebugMarker = forwardRef<Mesh>(function DebugMarker(_, ref) {
+  return (
+    <mesh ref={ref} visible={false} renderOrder={10}>
+      <sphereGeometry args={[0.06, 12, 8]} />
+      <meshBasicMaterial color="#7cf" depthTest={false} transparent opacity={0.8} />
+    </mesh>
+  );
+});
+
+useGLTF.preload(bodyUrl);
+useGLTF.preload(clipsUrl);
+useGLTF.preload(hairUrl);

@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { CLIPS, ONE_SHOT, SPEED, gaitClip, playbackRate, stepMotion, type MotionInput, type MotionState } from "./locomotion";
+
+const input = (over: Partial<MotionInput> = {}): MotionInput => ({
+  speed: 0,
+  grounded: true,
+  jumped: false,
+  airTime: 0,
+  ...over,
+});
+
+function run(s: MotionState, i: MotionInput, seconds: number, dt = 1 / 60): MotionState {
+  for (let t = 0; t < seconds; t += dt) s = stepMotion(s, i, dt);
+  return s;
+}
+
+describe("gaitClip", () => {
+  it("stands, walks and runs by speed", () => {
+    expect(gaitClip(0)).toBe(CLIPS.idle);
+    expect(gaitClip(SPEED.walk)).toBe(CLIPS.walk);
+    expect(gaitClip(SPEED.run)).toBe(CLIPS.run);
+  });
+});
+
+describe("stepMotion", () => {
+  const idle: MotionState = { clip: CLIPS.idle, time: 0 };
+
+  it("counts time in a clip and resets it on a change", () => {
+    const s = run(idle, input(), 0.5);
+    expect(s.clip).toBe(CLIPS.idle);
+    expect(s.time).toBeCloseTo(0.5, 1);
+    expect(stepMotion(s, input({ speed: SPEED.walk }), 1 / 60)).toEqual({ clip: CLIPS.walk, time: 0 });
+  });
+
+  it("goes through take-off, air and landing, then back to the gait", () => {
+    let s = stepMotion(idle, input({ jumped: true, grounded: true }), 1 / 60);
+    expect(s.clip).toBe(CLIPS.jumpStart);
+    s = run(s, input({ grounded: false, airTime: 0.3 }), ONE_SHOT.jumpStart + 0.05);
+    expect(s.clip).toBe(CLIPS.jumpLoop);
+    s = stepMotion(s, input({ grounded: true }), 1 / 60);
+    expect(s.clip).toBe(CLIPS.jumpLand);
+    s = run(s, input(), ONE_SHOT.jumpLand + 0.05);
+    expect(s.clip).toBe(CLIPS.idle);
+  });
+
+  it("lands into a walk sooner when already moving", () => {
+    let s: MotionState = { clip: CLIPS.jumpLand, time: 0 };
+    s = run(s, input({ speed: SPEED.walk }), ONE_SHOT.jumpLandMoving + 0.05);
+    expect(s.clip).toBe(CLIPS.walk);
+  });
+
+  it("lands early from a short hop", () => {
+    let s = stepMotion(idle, input({ jumped: true }), 1 / 60);
+    s = run(s, input({ grounded: false, airTime: 0.1 }), 0.25);
+    s = stepMotion(s, input({ grounded: true }), 1 / 60);
+    expect(s.clip).toBe(CLIPS.jumpLand);
+  });
+
+  it("falls when walking off a ledge, but not on a bump", () => {
+    const walking: MotionState = { clip: CLIPS.walk, time: 1 };
+    expect(stepMotion(walking, input({ speed: SPEED.walk, grounded: false, airTime: 0.05 }), 1 / 60).clip).toBe(CLIPS.walk);
+    expect(stepMotion(walking, input({ speed: SPEED.walk, grounded: false, airTime: 0.3 }), 1 / 60).clip).toBe(CLIPS.jumpLoop);
+  });
+});
+
+describe("playbackRate", () => {
+  it("matches the clip to the ground speed, within limits", () => {
+    expect(playbackRate(CLIPS.walk, 1.5, 1.2)).toBeCloseTo(1.25);
+    expect(playbackRate(CLIPS.run, 10, 3)).toBe(1.6);
+    expect(playbackRate(CLIPS.idle, 0, 1)).toBe(1);
+    expect(playbackRate(CLIPS.walk, 1.5, undefined)).toBe(1);
+  });
+});

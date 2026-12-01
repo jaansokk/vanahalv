@@ -1,0 +1,27 @@
+// URLs of the image files the app loads from assets/. Vite bundles only the files that match
+// these patterns, so the generation scripts, prompts and credits beside them stay out of a build.
+
+const BACKDROPS = import.meta.glob<string>("../../assets/backdrops/*.jpg", { eager: true, query: "?url", import: "default" });
+const TEXTURES = import.meta.glob<string>("../../assets/textures/polyhaven/*/*_1k.jpg", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+function lookup(table: Record<string, string>, key: string): string {
+  const url = table[key];
+  if (!url) throw new Error(`Missing asset: ${key}`);
+  return url;
+}
+
+/** A painted backdrop in assets/backdrops/, by its file name without the extension. */
+export function backdropUrl(plate: string): string {
+  return lookup(BACKDROPS, `../../assets/backdrops/${plate}.jpg`);
+}
+
+export type PhotoMap = "diff" | "nor_gl" | "rough";
+
+/** One map of a Poly Haven texture set in assets/textures/polyhaven/, at 1K. */
+export function textureUrl(id: string, map: PhotoMap): string {
+  return lookup(TEXTURES, `../../assets/textures/polyhaven/${id}/${id}_${map}_1k.jpg`);
+}
