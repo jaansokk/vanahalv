@@ -35,3 +35,14 @@ describe("relaxArms", () => {
     expect(() => relaxArms(root)).not.toThrow();
   });
 });
+
+describe("repairSkinWeights", () => {
+  it("gives weightless vertices a full weight on their first joint and leaves the rest", async () => {
+    const { BufferAttribute } = await import("three");
+    const { repairSkinWeights } = await import("./pose");
+    const w = new BufferAttribute(new Float32Array([0.5, 0.5, 0, 0, 0, 0, 0, 0]), 4);
+    expect(repairSkinWeights(w)).toBe(1);
+    expect(Array.from(w.array)).toEqual([0.5, 0.5, 0, 0, 1, 0, 0, 0]);
+    expect(repairSkinWeights(w)).toBe(0);
+  });
+});

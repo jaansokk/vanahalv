@@ -23,3 +23,32 @@ export function relaxArms(model: Object3D, amount = 0.85): void {
     model.updateMatrixWorld(true);
   }
 }
+
+/** The part of a skin-weight attribute this needs: four weights per vertex. */
+interface Weights {
+  count: number;
+  getX(i: number): number;
+  getY(i: number): number;
+  getZ(i: number): number;
+  getW(i: number): number;
+  setXYZW(i: number, x: number, y: number, z: number, w: number): unknown;
+  needsUpdate: boolean;
+}
+
+/**
+ * Gives each vertex that has no skin weight at all a full weight on its first joint, and returns
+ * how many it fixed. Some library figures, such as human_woman_adventurer, ship leg vertices with
+ * all four weights at zero: drawn, they collapse to the origin, and measured, they turn the
+ * figure's bounds into NaN.
+ */
+export function repairSkinWeights(weights: Weights): number {
+  let fixed = 0;
+  for (let i = 0; i < weights.count; i++) {
+    const sum = weights.getX(i) + weights.getY(i) + weights.getZ(i) + weights.getW(i);
+    if (sum > 0) continue;
+    weights.setXYZW(i, 1, 0, 0, 0);
+    fixed++;
+  }
+  if (fixed) weights.needsUpdate = true;
+  return fixed;
+}

@@ -5,7 +5,7 @@ import { AnimationMixer, Box3, MeshStandardMaterial, type Group, type Mesh, type
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
-import { relaxArms } from "../lib/pose";
+import { relaxArms, repairSkinWeights } from "../lib/pose";
 import { playerState } from "./input";
 
 // Muted and faceless, so figures from mixed packs read as one cast under the scene's light and
@@ -42,6 +42,8 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
     model.traverse((o) => {
       const mesh = o as Mesh;
       if (mesh.isMesh) {
+        const weights = mesh.geometry.getAttribute("skinWeight");
+        if (weights && "setXYZW" in weights) repairSkinWeights(weights);
         mesh.material = material;
         mesh.castShadow = true;
         mesh.frustumCulled = false;
