@@ -6,7 +6,10 @@ import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import type { Mode, View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
+import { FIXTURE_LINKS, FIXTURE_SCENES, FIXTURE_START } from "./lib/fixtures";
+import { plateForScene, viewFor, type Exit } from "./lib/sceneSpec";
 import { Hud } from "./ui/Hud";
+import { ScenePanel } from "./ui/ScenePanel";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
 import { CameraRig } from "./world/CameraRig";
@@ -41,6 +44,22 @@ export function App() {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<View>(initialView);
   const [plate, setPlate] = useState(initialPlate);
+  // The scene spec being played, from invented fixtures until the live service is connected (#36).
+  const [sceneId, setSceneId] = useState<string | null>(null);
+  const spec = sceneId ? FIXTURE_SCENES[sceneId] ?? null : null;
+
+  const playScene = (id: string | null) => {
+    setSceneId(id);
+    const next = id ? FIXTURE_SCENES[id] : undefined;
+    if (!next) {
+      setMode("dream");
+      return;
+    }
+    setPlate(plateForScene(next));
+    setView(viewFor(next.episode.mechanic));
+    setMode("scene");
+  };
+  const onExit = (exit: Exit) => playScene(FIXTURE_LINKS[exit.id] ?? null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -77,7 +96,8 @@ export function App() {
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
-      <Hud mode={mode} view={view} plate={plate} debug={debug} onMode={setMode} onView={setView} onPlate={setPlate} />
+      <Hud mode={mode} view={view} plate={plate} debug={debug} onMode={setMode} onView={setView} onPlate={setPlate} onBegin={() => playScene(FIXTURE_START)} />
+      {mode === "scene" && spec && <ScenePanel key={spec.id} spec={spec} onExit={onExit} />}
     </>
   );
 }

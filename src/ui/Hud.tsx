@@ -15,6 +15,8 @@ interface HudProps {
   onMode: (m: Mode) => void;
   onView: (v: View) => void;
   onPlate: (id: string) => void;
+  /** Starts the first scene from the dream. */
+  onBegin: () => void;
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -42,7 +44,7 @@ function DebugReadout() {
   );
 }
 
-export function Hud({ mode, view, plate, debug, onMode, onView, onPlate }: HudProps) {
+export function Hud({ mode, view, plate, debug, onMode, onView, onPlate, onBegin }: HudProps) {
   return (
     <div className="hud">
       <header className="hud-top">
@@ -70,7 +72,7 @@ export function Hud({ mode, view, plate, debug, onMode, onView, onPlate }: HudPr
           <p className="dream-line">{DREAM_LINE}</p>
           <div className="dream-choices">
             {DREAM_CHOICES.map((c) => (
-              <button key={c} onClick={() => onMode("scene")}>
+              <button key={c} onClick={onBegin}>
                 {c}
               </button>
             ))}

@@ -6,7 +6,7 @@ Vanahalv is a playable search game based on Seto wonder tales. A player enters a
 
 - The client renders the scene, collects player choices and displays the returned scene and match explanation.
 - The service owns retrieval and scene composition. The client sends player choices using the signal contract and reads scenes using the scene contract.
-- The 3D stack is Vite, React Three Fiber, Rapier and pmndrs postprocessing, in TypeScript. The client has two screens: the dream, and a scene with Elli in one forest clearing, in an isometric and a side view. Playing scenes from the scene contract and the service integration are still to be implemented.
+- The 3D stack is Vite, React Three Fiber, Rapier and pmndrs postprocessing, in TypeScript. The client has two screens: the dream, and a scene with Elli in one forest clearing, in an isometric and a side view. The scene screen plays scene specs: the setting picks the backdrop plate, the mechanic picks the view (side for a chase, isometric otherwise), each interaction's options open their own exits, and taking an exit loads the next scene. A light slideout shows the excerpt: the Seto passage, its reading, why the scene matched and the archive reference as text. For now the specs are three linked invented fixtures in `src/lib/fixtures.ts`, with placeholder passages and `INVENTED` references. Connecting to the live service, sending signals back, and stand-in figures, interactable objects and paths in the 3D scene are still to be implemented.
 
 ## Examples and assets
 
