@@ -163,3 +163,14 @@ export const FIXTURE_LINKS: Record<string, string | null> = {
   "to-castle": "fx-castle",
   wake: null,
 };
+
+/**
+ * The invented quest's cap. Every path reaches the castle on the second jump, so the walk ends
+ * there: at the goal for the cards whose goal it is, and out of jumps for the rest.
+ */
+export const FIXTURE_CAP = 2;
+
+/** The scene that fits each goal card's goal, standing in for the service's goal match. */
+export const FIXTURE_GOALS: Record<string, string> = {
+  wit: "fx-castle",
+};
