@@ -104,13 +104,15 @@ function standing(v: GameView): Standing {
 export const QUICK_CALL_TIMEOUT_MS = 10_000;
 
 /**
- * How long a goal or an exit may take before the tales count as unreachable. Either can wait for the
- * service to compose the next scene with its model, which it gives up on after two minutes by
- * default and doesn't try again. This sits above that, so it never cuts off an answer that is still
- * coming. A slow answer keeps the move between scenes going until then. If the service is given
- * longer for its model, this has to grow with it.
+ * How long a goal or an exit may take before the tales count as unreachable. A goal can wait for the
+ * service to compose the first scene with its model. An exit can wait for two calls to the model in
+ * a row: one to compose the next scene, and, when that scene reaches the goal, one for the dream's
+ * question about it. The service gives each call two minutes by default, as a limit on each wait
+ * for the model's answer, and doesn't try again. This sits above two calls with a minute to spare,
+ * so it never cuts off an answer that is still coming. A slow answer keeps the move between scenes
+ * going until then. If the service is given longer for its model, this has to grow with it.
  */
-export const MOVE_CALL_TIMEOUT_MS = 150_000;
+export const MOVE_CALL_TIMEOUT_MS = 300_000;
 
 /**
  * The answer to a call made before the latest start, such as an arrival answer still on its way
@@ -188,6 +190,8 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
     if (res.ok) return take(await read(path, res, made));
     const detail = `${path}: ${res.status} ${await res.text().catch(() => "")}`;
     if (made !== generation) throw new Superseded(path);
+    // The time ran out while the refusal was read, so the call got no answer in time.
+    if (signal?.aborted) throw new Trouble("unreachable", detail);
     const known = troubleOfStatus(res.status);
     if (known || from === undefined) throw new Trouble(known ?? "failed", detail);
     // The service refused the call. Its own view of the session says whether the walk has ended,

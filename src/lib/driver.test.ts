@@ -285,8 +285,9 @@ describe("liveDriver, when a goal, a pick or an exit takes too long", () => {
       });
     });
 
-  it("waits for a goal or an exit longer than the service waits for its model, two minutes by default", () => {
-    expect(MOVE_CALL_TIMEOUT_MS).toBeGreaterThan(120_000);
+  it("waits for a goal or an exit longer than two calls to the model, two minutes each by default", () => {
+    // An exit that reaches the goal composes its scene and then asks the dream's question.
+    expect(MOVE_CALL_TIMEOUT_MS).toBeGreaterThan(2 * 120_000);
   });
 
   it("says the tales can't be reached when a goal or an exit gets no answer in time", async () => {
@@ -329,6 +330,18 @@ describe("liveDriver, when a goal, a pick or an exit takes too long", () => {
     // Try again: the service refuses the exit it has already taken, and says where the walk stands.
     await expect(d.exit(0, "follow-fox")).resolves.toMatchObject({ phase: "scene", index: 1 });
     expect(fetch.mock.calls[3]?.[0]).toBe("/api/sessions/s");
+  });
+
+  it("says the tales can't be reached when the time runs out while a refusal is read", async () => {
+    // A refusal whose body is still on its way when the deadline aborts it.
+    const stalledRefusal = (_url: string, init: RequestInit) =>
+      Promise.resolve(new Response(new ReadableStream({ start: (c) => init.signal?.addEventListener("abort", () => c.error(init.signal?.reason)) }), { status: 409 }));
+    const fetch = vi.fn().mockImplementationOnce(stalledRefusal);
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 10_000, 20);
+    await expect(d.goal("wit")).rejects.toMatchObject({ kind: "unreachable" });
+    // No check of where the walk stands follows, with a fresh deadline of its own.
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("gives the answer about the final tale no deadline", async () => {
