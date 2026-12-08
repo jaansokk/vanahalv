@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
-import { isTyping } from "../lib/controls";
+import { elliTakesKey } from "../lib/controls";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
 export const playerState: { position: Vector3; teleport: { x: number; z: number } | null } = {
@@ -9,12 +9,16 @@ export const playerState: { position: Vector3; teleport: { x: number; z: number 
   teleport: null,
 };
 
-/** The keys held down, by `KeyboardEvent.code`. */
-export function useKeys() {
+/** The keys held down, by `KeyboardEvent.code`, taken only while `active`, when Elli can move. */
+export function useKeys(active: boolean) {
   const keys = useRef(new Set<string>());
+  const taking = useRef(active);
+  useEffect(() => {
+    taking.current = active;
+  }, [active]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (!elliTakesKey(taking.current, e.target)) return;
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
       keys.current.add(e.code);
     };

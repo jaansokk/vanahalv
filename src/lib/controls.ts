@@ -47,6 +47,15 @@ export function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether Elli takes a key press: only while she can move, in a scene, and never from a text field.
+ * Elsewhere, such as on the dream or the ending, Space presses a focused button and the arrows
+ * scroll, as they do on any page.
+ */
+export function elliTakesKey(active: boolean, target: EventTarget | null): boolean {
+  return active && !isTyping(target);
+}
+
+/**
  * Unit direction on the ground plane. In the isometric view, up moves away from
  * the camera on screen. In the side view, only left and right move, along x.
  */

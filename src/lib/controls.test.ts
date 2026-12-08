@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS, createLive, stepLive } from "./atmosphere";
-import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, isTyping, moveDirection, readInput, type Input } from "./controls";
+import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, elliTakesKey, isTyping, moveDirection, readInput, type Input } from "./controls";
 
 const none: Input = { up: false, down: false, left: false, right: false, jump: false };
 
@@ -60,6 +60,23 @@ describe("isTyping", () => {
     expect(isTyping({ tagName: "BUTTON", isContentEditable: false } as unknown as EventTarget)).toBe(false);
     expect(isTyping({ tagName: "BODY" } as unknown as EventTarget)).toBe(false);
     expect(isTyping({} as EventTarget)).toBe(false);
+  });
+});
+
+describe("elliTakesKey", () => {
+  const body = { tagName: "BODY" } as unknown as EventTarget;
+  const button = { tagName: "BUTTON" } as unknown as EventTarget;
+  const field = { tagName: "TEXTAREA" } as unknown as EventTarget;
+
+  it("takes keys in a scene, wherever focus is but a text field", () => {
+    expect(elliTakesKey(true, body)).toBe(true);
+    expect(elliTakesKey(true, button)).toBe(true);
+    expect(elliTakesKey(true, field)).toBe(false);
+  });
+
+  it("leaves every key alone while Elli can't move, so buttons and scrolling work on the ending", () => {
+    expect(elliTakesKey(false, body)).toBe(false);
+    expect(elliTakesKey(false, button)).toBe(false);
   });
 });
 
