@@ -210,6 +210,42 @@ describe("liveDriver, when a call gets no answer to play", () => {
     await expect(d.arrive(2, "Yes", "yes")).rejects.toMatchObject({ kind: "failed" });
   });
 
+  it("says the tales can't be reached when asking where the walk stands stalls", async () => {
+    const stalled = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+    const fetch = vi.fn().mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest"))).mockResolvedValueOnce(refused(409, "refused")).mockImplementationOnce(stalled);
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 20);
+    await d.goal("wit");
+    await expect(d.exit(0, "follow-fox")).rejects.toMatchObject({ kind: "unreachable" });
+    expect(fetch.mock.calls[2]?.[0]).toBe("/api/sessions/s");
+  });
+
+  it("counts an answer whose body is cut off as no answer, and drops one from a quest the player left", async () => {
+    let cut: (e: Error) => void = () => {};
+    const cutOff = () => new Response(new ReadableStream({ start: (c) => void (cut = (e) => c.error(e)) }));
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(sceneView("old", 0, "fx-forest")))
+      .mockResolvedValueOnce(refused(409, "refused"))
+      .mockImplementationOnce(async () => cutOff())
+      .mockResolvedValueOnce(refused(409, "refused"))
+      .mockImplementationOnce(async () => cutOff())
+      .mockResolvedValueOnce(dreamResponse("new"));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    const first = d.exit(0, "follow-fox");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    cut(new TypeError("terminated"));
+    await expect(first).rejects.toMatchObject({ kind: "unreachable" });
+    const late = d.exit(0, "follow-fox");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(5));
+    await d.start();
+    cut(new TypeError("terminated"));
+    await expect(late).rejects.toBeInstanceOf(Superseded);
+  });
+
   it("drops a refused call whose quest the player left while the service was asked", async () => {
     let answerView: (r: Response) => void = () => {};
     const fetch = vi

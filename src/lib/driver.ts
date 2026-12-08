@@ -91,8 +91,11 @@ function standing(v: GameView): Standing {
   return { phase: v.phase, index: v.phase === "dream" ? null : v.index, asking: v.phase === "over" && v.arrival !== null };
 }
 
-/** How long starting a session may take before the dream says the tales can't be reached. */
-export const START_TIMEOUT_MS = 10_000;
+/**
+ * How long starting a session, or asking the service where one stands, may take before the tales
+ * count as unreachable. Neither calls the model.
+ */
+export const QUICK_CALL_TIMEOUT_MS = 10_000;
 
 /**
  * The answer to a call made before the latest start, such as an arrival answer still on its way
@@ -121,7 +124,7 @@ export class Trouble extends Error {
 }
 
 /** The service behind the dev server's `/api` proxy. */
-export function liveDriver(base = "/api", startTimeoutMs = START_TIMEOUT_MS): Driver {
+export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS): Driver {
   let session = "";
   // The tales of this quest so far, for the recap when it ends. The service lists only their ids.
   let walk: Visit[] = [];
@@ -149,8 +152,16 @@ export function liveDriver(base = "/api", startTimeoutMs = START_TIMEOUT_MS): Dr
     if (made !== generation) throw new Superseded(path);
     return res;
   };
+  // An answer whose body can't be read, cut off or timed out, or not the service's at all, counts
+  // as no answer. Either way, an answer from a quest the player has left is dropped.
   const read = async (path: string, res: Response, made: number): Promise<ServiceView> => {
-    const v = (await res.json()) as ServiceView;
+    let v: ServiceView;
+    try {
+      v = (await res.json()) as ServiceView;
+    } catch (e) {
+      if (made !== generation) throw new Superseded(path);
+      throw new Trouble("unreachable", `${path}: ${res.status}, unreadable: ${e instanceof Error ? e.message : String(e)}`);
+    }
     if (made !== generation) throw new Superseded(path);
     return v;
   };
@@ -166,17 +177,17 @@ export function liveDriver(base = "/api", startTimeoutMs = START_TIMEOUT_MS): Dr
     if (known || from === undefined) throw new Trouble(known ?? "failed", detail);
     // The service refused the call. Its own view of the session says whether the walk has ended,
     // as when it runs out of tales at an exit, has moved on, or is still where it was.
-    const now = await send(`/sessions/${session}`, {}, made);
+    const now = await send(`/sessions/${session}`, { signal: AbortSignal.timeout(quickTimeoutMs) }, made);
     if (!now.ok) throw new Trouble(now.status === 404 ? "lost" : "unreachable", detail);
     const view = take(await read(path, now, made));
-    if (movedOn(standing(view), from)) return view;
-    throw new Trouble("failed", detail);
+    if (!movedOn(standing(view), from)) throw new Trouble("failed", detail);
+    return view;
   };
   // A new start supersedes every call still on its way, from the quest before. Starting a session
   // doesn't call the model, so a stalled start means the service is stuck.
   const begin = () => {
     generation += 1;
-    return call("/sessions", { quest: true }, undefined, AbortSignal.timeout(startTimeoutMs)).finally(() => {
+    return call("/sessions", { quest: true }, undefined, AbortSignal.timeout(quickTimeoutMs)).finally(() => {
       starting = null;
     });
   };
