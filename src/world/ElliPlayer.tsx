@@ -29,16 +29,19 @@ interface ElliPlayerProps {
   view: View;
   /** False in the dream, where Elli is hidden and takes no input. */
   active: boolean;
+  /** True during a move between scenes, when Elli stays in view but stands still and takes no keys. */
+  paused: boolean;
   targets: readonly LookTarget[];
   debug: boolean;
 }
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, targets, debug }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const turn = useRef<Group>(null);
   const elli = useRef<ElliHandle>(null);
-  const keys = useKeys(active);
+  const takesKeys = active && !paused;
+  const keys = useKeys(takesKeys);
   const { rapier, world } = useRapier();
   const anim = useRef({ yaw: START_YAW, jumpHeld: false, airTime: 0, speed: 0 });
   const feet = useRef({ x: 0, y: 0, z: 0 });
@@ -67,7 +70,7 @@ export function ElliPlayer({ view, active, targets, debug }: ElliPlayerProps) {
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       playerState.teleport = null;
     }
-    const pressed = !active ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
+    const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
     const input = readInput(pressed);
     const running = pressed.has("ShiftLeft") || pressed.has("ShiftRight");
     const dir = moveDirection(input, view);
