@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Superseded, fixtureDriver, fromService, liveDriver, type ServiceView } from "./driver";
+import { Superseded, Trouble, fixtureDriver, fromService, liveDriver, type ServiceView } from "./driver";
 import { FIXTURE_CAP, FIXTURE_SCENES } from "./fixtures";
 
 describe("liveDriver", () => {
@@ -15,8 +15,9 @@ describe("liveDriver", () => {
   });
 
   it("fails to start when the service answers with an error", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("down", { status: 502 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 502 })));
     await expect(liveDriver().start()).rejects.toThrow("/sessions: 502 down");
+    await expect(liveDriver().start()).rejects.toMatchObject({ kind: "unreachable" });
   });
 
   it("fails to start when the service takes the request but never answers", async () => {
@@ -123,8 +124,118 @@ describe("liveDriver", () => {
   });
 });
 
+describe("liveDriver, when a call gets no answer to play", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // A driver in the scene at index 1 of session "s", after the scene at index 0.
+  async function walking(...answers: (Response | Error)[]) {
+    const fetch = vi.fn().mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest"))).mockResolvedValueOnce(json(sceneView("s", 1, "fx-road")));
+    for (const a of answers) {
+      if (a instanceof Error) fetch.mockRejectedValueOnce(a);
+      else fetch.mockResolvedValueOnce(a);
+    }
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    await d.exit(0, "follow-fox");
+    return { d, fetch };
+  }
+
+  it("ends the walk when it runs out of tales at an exit, with the service's own message and question", async () => {
+    const outOfTales = { ...sceneView("s", 1, "fx-road"), over: "This session has run out of tales to follow.", meter: { distance: 2 }, arrival: { question: "Was this the story you were looking for?" } };
+    const { d, fetch } = await walking(refused(409, "the session is over: no episode left"), json(outOfTales));
+    const over = await d.exit(1, "to-castle");
+    expect(fetch.mock.calls[3]?.[0]).toBe("/api/sessions/s");
+    expect(over).toMatchObject({ phase: "over", ending: "ended", message: "This session has run out of tales to follow.", index: 1, arrival: "Was this the story you were looking for?" });
+    expect(over.phase === "over" && over.walk.map((v) => v.index)).toEqual([0, 1]);
+  });
+
+  it("says the walk was lost when the service no longer knows the session, as after a restart", async () => {
+    const { d, fetch } = await walking(refused(404, "no session 's'"));
+    await expect(d.pick(1, "share-yes")).rejects.toMatchObject({ kind: "lost" });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("says the walk was lost when the session is gone by the time the service is asked", async () => {
+    const { d } = await walking(refused(409, "refused"), refused(404, "no session 's'"));
+    await expect(d.exit(1, "to-castle")).rejects.toMatchObject({ kind: "lost" });
+  });
+
+  it("says the tales can't be reached when no answer comes, or the site can't reach the service", async () => {
+    const { d, fetch } = await walking(new TypeError("Failed to fetch"), refused(502, "Bad Gateway"), refused(500, ""), refused(500, ""));
+    await expect(d.exit(1, "to-castle")).rejects.toMatchObject({ kind: "unreachable" });
+    await expect(d.exit(1, "to-castle")).rejects.toMatchObject({ kind: "unreachable" });
+    // The dev server's proxy answers 500 while the service is down, and so does asking it again.
+    await expect(d.exit(1, "to-castle")).rejects.toMatchObject({ kind: "unreachable" });
+    expect(fetch).toHaveBeenCalledTimes(6);
+  });
+
+  it("goes on from the next scene when an exit took hold but its answer was lost", async () => {
+    const { d } = await walking(new TypeError("Failed to fetch"), refused(409, "scene 1 is not the current scene, 2"), json(sceneView("s", 2, "fx-castle")));
+    await expect(d.exit(1, "to-castle")).rejects.toBeInstanceOf(Trouble);
+    const next = await d.exit(1, "to-castle");
+    expect(next).toMatchObject({ phase: "scene", index: 2 });
+  });
+
+  it("says a refused call failed when the walk is still where it was, so it can be tried again", async () => {
+    const { d } = await walking(refused(409, "no option"), json(sceneView("s", 1, "fx-road")));
+    await expect(d.pick(1, "share-yes")).rejects.toMatchObject({ kind: "failed" });
+  });
+
+  it("says the first tale failed when the goal is refused and the dream is still open", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(dreamResponse("s")).mockResolvedValueOnce(refused(409, "an episode can't be played")).mockResolvedValueOnce(dreamResponse("s"));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.start();
+    await expect(d.goal("wit")).rejects.toMatchObject({ kind: "failed" });
+    expect(fetch.mock.calls[2]?.[0]).toBe("/api/sessions/s");
+  });
+
+  it("keeps the ending when an answer about the final tale was already taken, and fails one that wasn't", async () => {
+    const asking = goalReached("s", 2, "fx-castle", "Was this it?");
+    const answered = goalReached("s", 2, "fx-castle", null);
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(asking))
+      .mockResolvedValueOnce(refused(409, "there is no arrival question to answer"))
+      .mockResolvedValueOnce(json(answered))
+      .mockResolvedValueOnce(refused(500, ""))
+      .mockResolvedValueOnce(json(asking));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    await expect(d.arrive(2, "Yes", "yes")).resolves.toMatchObject({ phase: "over", arrival: null });
+    await expect(d.arrive(2, "Yes", "yes")).rejects.toMatchObject({ kind: "failed" });
+  });
+
+  it("drops a refused call whose quest the player left while the service was asked", async () => {
+    let answerView: (r: Response) => void = () => {};
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(sceneView("old", 0, "fx-forest")))
+      .mockResolvedValueOnce(refused(409, "refused"))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerView = resolve)))
+      .mockResolvedValueOnce(dreamResponse("new"));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    const late = d.exit(0, "follow-fox");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    await d.start();
+    answerView(refused(404, "no session 'old'"));
+    await expect(late).rejects.toBeInstanceOf(Superseded);
+  });
+});
+
 function json(body: unknown): Response {
   return new Response(JSON.stringify(body));
+}
+
+// The service's refusal, as FastAPI words it.
+function refused(status: number, detail: string): Response {
+  return new Response(JSON.stringify({ detail }), { status });
 }
 
 // An invented dream view, as the service would return it for a new session.
