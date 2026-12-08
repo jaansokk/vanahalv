@@ -1,5 +1,6 @@
-// Where scenes come from: the live service of the selection prototype, or invented fixtures when
-// it doesn't answer. Both speak the same small view, so the game doesn't care which it plays.
+// Where scenes come from: the live service of the selection prototype, or, only with ?fixtures,
+// invented fixtures for development. Both speak the same small view, so the game doesn't care
+// which it plays. The game never falls back to the fixtures when the service doesn't answer.
 // The service owns retrieval, composition and the signals: the client only reports the options
 // the player picks and the exits they take.
 
@@ -43,11 +44,17 @@ export function fromService(v: ServiceView): GameView {
   return { phase: "scene", index: v.index ?? 0, spec: v.spec!, picks: v.picks ?? [], openExits: v.open_exits ?? [] };
 }
 
+/** How long starting a session may take before the dream says the tales can't be reached. */
+export const START_TIMEOUT_MS = 10_000;
+
 /** The service behind the dev server's `/api` proxy. */
-export function liveDriver(base = "/api"): Driver {
+export function liveDriver(base = "/api", startTimeoutMs = START_TIMEOUT_MS): Driver {
   let session = "";
-  const call = async (path: string, body: unknown): Promise<GameView> => {
-    const res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  // The start in flight. Calls to start() while it runs share it, so React's StrictMode, which runs
+  // the starting effect twice in development, opens one session rather than two racing for `session`.
+  let starting: Promise<GameView> | null = null;
+  const call = async (path: string, body: unknown, signal?: AbortSignal): Promise<GameView> => {
+    const res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
     if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
     const v = (await res.json()) as ServiceView;
     session = v.session;
@@ -55,21 +62,15 @@ export function liveDriver(base = "/api"): Driver {
   };
   return {
     source: "live",
-    start: () => call("/sessions", { quest: true }),
+    // Starting a session doesn't call the model, so a stalled start means the service is stuck.
+    start: () =>
+      (starting ??= call("/sessions", { quest: true }, AbortSignal.timeout(startTimeoutMs)).finally(() => {
+        starting = null;
+      })),
     goal: (card) => call(`/sessions/${session}/goal`, { card }),
     pick: (index, option) => call(`/sessions/${session}/picks`, { scene: index, option }),
     exit: (index, exit) => call(`/sessions/${session}/exits`, { scene: index, exit }),
   };
-}
-
-/** Whether the service answers, so the game can fall back to fixtures when it doesn't. */
-export async function serviceUp(base = "/api"): Promise<boolean> {
-  try {
-    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
-  } catch {
-    return false;
-  }
 }
 
 // Invented goal cards for the fixtures. No corpus text.

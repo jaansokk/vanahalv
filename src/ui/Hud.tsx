@@ -21,6 +21,9 @@ interface HudProps {
   /** Where scenes come from, shown so nobody mistakes the invented scenes for the service. */
   source: "live" | "fixtures" | null;
   error: string | null;
+  /** The service didn't answer when the session started, so the dream offers to try again. */
+  unreachable: boolean;
+  onRetry: () => void;
   /** Confirms a goal card, which starts the first scene. */
   onGoal: (card: string) => void;
 }
@@ -50,7 +53,7 @@ function DebugReadout() {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dream, source, error, onMode, onView, onPlate, onGoal }: HudProps) {
+export function Hud({ mode, view, plate, debug, dream, source, error, unreachable, onRetry, onMode, onView, onPlate, onGoal }: HudProps) {
   return (
     <div className="hud">
       {error && <div className="error" role="alert">{error}</div>}
@@ -80,11 +83,20 @@ export function Hud({ mode, view, plate, debug, dream, source, error, onMode, on
         <section className="dream" aria-label="The dream">
           <p className="dream-line">{DREAM_LINE}</p>
           <div className="dream-choices">
-            {(dream?.cards ?? []).map((c) => (
-              <button key={c.card} onClick={() => onGoal(c.card)}>
-                {c.label}
-              </button>
-            ))}
+            {unreachable ? (
+              <>
+                <p className="dream-note" role="status">
+                  The tales can’t be reached right now.
+                </p>
+                <button onClick={onRetry}>Try again</button>
+              </>
+            ) : (
+              (dream?.cards ?? []).map((c) => (
+                <button key={c.card} onClick={() => onGoal(c.card)}>
+                  {c.label}
+                </button>
+              ))
+            )}
           </div>
         </section>
       ) : (
