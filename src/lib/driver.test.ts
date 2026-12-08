@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Superseded, Trouble, fixtureDriver, fromService, liveDriver, type ServiceView } from "./driver";
+import { MOVE_CALL_TIMEOUT_MS, Superseded, Trouble, fixtureDriver, fromService, liveDriver, type ServiceView } from "./driver";
 import { FIXTURE_CAP, FIXTURE_SCENES } from "./fixtures";
 
 describe("liveDriver", () => {
@@ -264,6 +264,80 @@ describe("liveDriver, when a call gets no answer to play", () => {
     await d.start();
     answerView(refused(404, "no session 'old'"));
     await expect(late).rejects.toBeInstanceOf(Superseded);
+  });
+});
+
+describe("liveDriver, when a goal, a pick or an exit takes too long", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // A request the service takes but never answers, until the driver gives up on it.
+  const stalled = (_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+  // An answer that comes after `ms`, unless the driver gives up first.
+  const after = (ms: number, response: () => Response) => (_url: string, init: RequestInit) =>
+    new Promise<Response>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(response()), ms);
+      init.signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(init.signal?.reason);
+      });
+    });
+
+  it("waits for a goal or an exit longer than the service waits for its model, two minutes by default", () => {
+    expect(MOVE_CALL_TIMEOUT_MS).toBeGreaterThan(120_000);
+  });
+
+  it("says the tales can't be reached when a goal or an exit gets no answer in time", async () => {
+    const fetch = vi.fn().mockImplementationOnce(stalled).mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest"))).mockImplementationOnce(stalled);
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 10_000, 20);
+    await expect(d.goal("wit")).rejects.toMatchObject({ kind: "unreachable" });
+    await d.goal("wit");
+    await expect(d.exit(0, "follow-fox")).rejects.toMatchObject({ kind: "unreachable" });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits for a slow exit that answers within the ceiling, as when its scene is composed on arrival", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest"))).mockImplementationOnce(after(40, () => json(sceneView("s", 1, "fx-road"))));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 10, 1_000);
+    await d.goal("wit");
+    await expect(d.exit(0, "follow-fox")).resolves.toMatchObject({ phase: "scene", index: 1 });
+  });
+
+  it("gives up on a pick sooner, since it never waits for the model", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest"))).mockImplementationOnce(stalled);
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 20, 60_000);
+    await d.goal("wit");
+    await expect(d.pick(0, "share-yes")).rejects.toMatchObject({ kind: "unreachable" });
+  });
+
+  it("goes on from the next scene when an exit that ran out of time took hold after all", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest")))
+      .mockImplementationOnce(stalled)
+      .mockResolvedValueOnce(refused(409, "scene 0 is not the current scene, 1"))
+      .mockResolvedValueOnce(json(sceneView("s", 1, "fx-road")));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 10_000, 20);
+    await d.goal("wit");
+    await expect(d.exit(0, "follow-fox")).rejects.toMatchObject({ kind: "unreachable" });
+    // Try again: the service refuses the exit it has already taken, and says where the walk stands.
+    await expect(d.exit(0, "follow-fox")).resolves.toMatchObject({ phase: "scene", index: 1 });
+    expect(fetch.mock.calls[3]?.[0]).toBe("/api/sessions/s");
+  });
+
+  it("gives the answer about the final tale no deadline", async () => {
+    const asking = goalReached("s", 2, "fx-castle", "Was this it?");
+    const fetch = vi.fn().mockResolvedValueOnce(json(asking)).mockImplementationOnce(after(60, () => json(goalReached("s", 2, "fx-castle", null))));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver("/api", 20, 20);
+    await d.goal("wit");
+    await expect(d.arrive(2, "Yes", "yes")).resolves.toMatchObject({ phase: "over", arrival: null });
   });
 });
 

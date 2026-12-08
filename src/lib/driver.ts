@@ -98,10 +98,19 @@ function standing(v: GameView): Standing {
 }
 
 /**
- * How long starting a session, or asking the service where one stands, may take before the tales
- * count as unreachable. Neither calls the model.
+ * How long starting a session, asking the service where one stands, or a pick may take before the
+ * tales count as unreachable. None of them waits for the model.
  */
 export const QUICK_CALL_TIMEOUT_MS = 10_000;
+
+/**
+ * How long a goal or an exit may take before the tales count as unreachable. Either can wait for the
+ * service to compose the next scene with its model, which it gives up on after two minutes by
+ * default and doesn't try again. This sits above that, so it never cuts off an answer that is still
+ * coming. A slow answer keeps the move between scenes going until then. If the service is given
+ * longer for its model, this has to grow with it.
+ */
+export const MOVE_CALL_TIMEOUT_MS = 150_000;
 
 /**
  * The answer to a call made before the latest start, such as an arrival answer still on its way
@@ -130,7 +139,7 @@ export class Trouble extends Error {
 }
 
 /** The service behind the dev server's `/api` proxy. */
-export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS): Driver {
+export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS, moveTimeoutMs = MOVE_CALL_TIMEOUT_MS): Driver {
   let session = "";
   // The tales of this quest so far, for the recap when it ends. The service lists only their ids.
   let walk: Visit[] = [];
@@ -200,9 +209,13 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
   return {
     source: "live",
     start: () => (starting ??= begin()),
-    goal: (card) => call(`/sessions/${session}/goal`, { card }, { phase: "dream" }),
-    pick: (index, option) => call(`/sessions/${session}/picks`, { scene: index, option }, { phase: "scene", index }),
-    exit: (index, exit) => call(`/sessions/${session}/exits`, { scene: index, exit }, { phase: "scene", index }),
+    // A goal, a pick or an exit that gets no answer in time counts as unreachable, so the player
+    // can try again. If it did take hold, the service refuses it then, and the walk goes on from
+    // the service's view. The answer about the final tale has none: "Dream again" works while it
+    // is on its way.
+    goal: (card) => call(`/sessions/${session}/goal`, { card }, { phase: "dream" }, AbortSignal.timeout(moveTimeoutMs)),
+    pick: (index, option) => call(`/sessions/${session}/picks`, { scene: index, option }, { phase: "scene", index }, AbortSignal.timeout(quickTimeoutMs)),
+    exit: (index, exit) => call(`/sessions/${session}/exits`, { scene: index, exit }, { phase: "scene", index }, AbortSignal.timeout(moveTimeoutMs)),
     arrive: (index, answer, rating) => call(`/sessions/${session}/arrival`, { scene: index, answer, rating }, { phase: "over", index, asking: true }),
   };
 }
