@@ -64,8 +64,9 @@ export function App() {
         if (current) setGame(view);
       },
       (e: unknown) => {
+        if (!current) return;
         console.error("Could not start a session", e);
-        if (current) setUnreachable(true);
+        setUnreachable(true);
       },
     );
     return () => {
