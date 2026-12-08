@@ -88,6 +88,17 @@ export function fromService(v: ServiceView, walk: readonly Visit[] = []): GameVi
 /** How long starting a session may take before the dream says the tales can't be reached. */
 export const START_TIMEOUT_MS = 10_000;
 
+/**
+ * The answer to a call made before the latest start, such as an arrival answer still on its way
+ * when the player dreamt again. It belongs to a quest the player has left, so it is dropped.
+ */
+export class Superseded extends Error {
+  constructor(path: string) {
+    super(`${path}: answered after a new quest began`);
+    this.name = "Superseded";
+  }
+}
+
 /** The service behind the dev server's `/api` proxy. */
 export function liveDriver(base = "/api", startTimeoutMs = START_TIMEOUT_MS): Driver {
   let session = "";
@@ -96,22 +107,37 @@ export function liveDriver(base = "/api", startTimeoutMs = START_TIMEOUT_MS): Dr
   // The start in flight. Calls to start() while it runs share it, so React's StrictMode, which runs
   // the starting effect twice in development, opens one session rather than two racing for `session`.
   let starting: Promise<GameView> | null = null;
+  // Counts the starts, so an answer to a call made before the latest one can be told apart.
+  let generation = 0;
   const call = async (path: string, body: unknown, signal?: AbortSignal): Promise<GameView> => {
-    const res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
+    const made = generation;
+    const stale = () => made !== generation;
+    let res: Response;
+    try {
+      res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
+    } catch (e) {
+      throw stale() ? new Superseded(path) : e;
+    }
+    if (stale()) throw new Superseded(path);
     if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
     const v = (await res.json()) as ServiceView;
+    if (stale()) throw new Superseded(path);
     if (v.session !== session) walk = [];
     session = v.session;
     if (v.phase === "scene" && v.spec && v.index !== undefined) walk = recordVisit(walk, v.index, v.spec);
     return fromService(v, walk);
   };
+  // A new start supersedes every call still on its way, from the quest before. Starting a session
+  // doesn't call the model, so a stalled start means the service is stuck.
+  const begin = () => {
+    generation += 1;
+    return call("/sessions", { quest: true }, AbortSignal.timeout(startTimeoutMs)).finally(() => {
+      starting = null;
+    });
+  };
   return {
     source: "live",
-    // Starting a session doesn't call the model, so a stalled start means the service is stuck.
-    start: () =>
-      (starting ??= call("/sessions", { quest: true }, AbortSignal.timeout(startTimeoutMs)).finally(() => {
-        starting = null;
-      })),
+    start: () => (starting ??= begin()),
     goal: (card) => call(`/sessions/${session}/goal`, { card }),
     pick: (index, option) => call(`/sessions/${session}/picks`, { scene: index, option }),
     exit: (index, exit) => call(`/sessions/${session}/exits`, { scene: index, exit }),

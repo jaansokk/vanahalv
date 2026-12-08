@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fixtureDriver, fromService, liveDriver, type ServiceView } from "./driver";
+import { Superseded, fixtureDriver, fromService, liveDriver, type ServiceView } from "./driver";
 import { FIXTURE_CAP, FIXTURE_SCENES } from "./fixtures";
 
 describe("liveDriver", () => {
@@ -75,6 +75,42 @@ describe("liveDriver", () => {
     expect(await d.start()).toMatchObject({ phase: "dream" });
     await d.goal("wit");
     expect(fetch.mock.calls[7]?.[0]).toBe("/api/sessions/second/goal");
+  });
+
+  it("drops an arrival answer that comes back after the player dreamt again, and keeps the new quest", async () => {
+    let answerArrival: (r: Response) => void = () => {};
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(goalReached("old", 0, "fx-forest", "Was this it?")))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerArrival = resolve)))
+      .mockResolvedValueOnce(dreamResponse("new"))
+      .mockResolvedValueOnce(json(sceneView("new", 0, "fx-lake")));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    const late = d.arrive(0, "Late", "yes");
+    expect(await d.start()).toMatchObject({ phase: "dream" });
+    answerArrival(json(goalReached("old", 0, "fx-forest", null)));
+    await expect(late).rejects.toBeInstanceOf(Superseded);
+    const next = await d.goal("kindness");
+    expect(fetch.mock.calls[3]?.[0]).toBe("/api/sessions/new/goal");
+    expect(next).toMatchObject({ phase: "scene", index: 0 });
+  });
+
+  it("drops a failure of a call from the quest before, too", async () => {
+    let failArrival: (e: Error) => void = () => {};
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(goalReached("old", 0, "fx-forest", "Was this it?")))
+      .mockReturnValueOnce(new Promise<Response>((_resolve, reject) => (failArrival = reject)))
+      .mockResolvedValueOnce(dreamResponse("new"));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    const late = d.arrive(0, null, null);
+    await d.start();
+    failArrival(new TypeError("Failed to fetch"));
+    await expect(late).rejects.toBeInstanceOf(Superseded);
   });
 
   it("skips the arrival question with no answer and no rating", async () => {
