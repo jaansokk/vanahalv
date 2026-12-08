@@ -72,6 +72,7 @@ describe("liveDriver", () => {
     expect(fetch.mock.calls[5]?.[0]).toBe("/api/sessions/first/arrival");
     expect(JSON.parse(fetch.mock.calls[5]?.[1].body)).toEqual({ scene: 2, answer: "Close enough", rating: "partly" });
     expect(answered).toMatchObject({ phase: "over", ending: "goal", arrival: null });
+    expect(answered.phase === "over" && answered.recovered).toBeFalsy();
 
     expect(await d.start()).toMatchObject({ phase: "dream" });
     await d.goal("wit");
@@ -206,7 +207,8 @@ describe("liveDriver, when a call gets no answer to play", () => {
     vi.stubGlobal("fetch", fetch);
     const d = liveDriver();
     await d.goal("wit");
-    await expect(d.arrive(2, "Yes", "yes")).resolves.toMatchObject({ phase: "over", arrival: null });
+    // The view says the question is closed, and that this answer wasn't the one that closed it.
+    await expect(d.arrive(2, "Yes", "yes")).resolves.toMatchObject({ phase: "over", arrival: null, recovered: true });
     await expect(d.arrive(2, "Yes", "yes")).rejects.toMatchObject({ kind: "failed" });
   });
 

@@ -81,11 +81,11 @@ export function App() {
   }, [driver, attempt]);
 
   /**
-   * Applies the driver's answer to `call`, and resolves to whether there was one. Without one, the
-   * player gets a plain message, and `again` sends the call again. The scene's guard against firing
-   * twice stays up until then, so Elli standing on an exit doesn't send it over and over.
+   * Applies the driver's answer to `call`, and resolves to it, or to null if there was none. Without
+   * one, the player gets a plain message, and `again` sends the call again. The scene's guard against
+   * firing twice stays up until then, so Elli standing on an exit doesn't send it over and over.
    */
-  const apply = async (call: Call, run: (d: Driver) => Promise<GameView>, again: () => void): Promise<boolean> => {
+  const apply = async (call: Call, run: (d: Driver) => Promise<GameView>, again: () => void): Promise<GameView | null> => {
     const d = driver;
     try {
       const next = await run(d);
@@ -100,17 +100,17 @@ export function App() {
         setMode("dream");
       }
       setNonce((n) => n + 1);
-      return true;
+      return next;
     } catch (e) {
       // An answer from the quest the player has left changes nothing.
-      if (e instanceof Superseded) return false;
+      if (e instanceof Superseded) return null;
       console.error(`The ${call} call got no answer to play`, e);
       const retry = () => {
         setTrouble((t) => t && { ...t, retrying: true });
         again();
       };
       setTrouble({ kind: e instanceof Trouble ? e.kind : "failed", call, retry, retrying: false });
-      return false;
+      return null;
     }
   };
 
@@ -135,8 +135,10 @@ export function App() {
     if (over?.index == null) return;
     const index = over.index;
     setArrival({ sending: true, answered: false });
-    const ok = await apply("arrive", (d) => d.arrive(index, answer, rating), () => void onArrive(answer, rating));
-    setArrival({ sending: false, answered: ok && (answer !== null || rating !== null) });
+    const next = await apply("arrive", (d) => d.arrive(index, answer, rating), () => void onArrive(answer, rating));
+    // Thanks only for an answer the service took, not one it refused since an earlier one closed the question.
+    const taken = next?.phase === "over" && !next.recovered;
+    setArrival({ sending: false, answered: taken && (answer !== null || rating !== null) });
   };
   // A fresh quest starts the way the first did, so an unreachable service gets the same offer to
   // retry. It can start while an arrival answer is still on its way: the driver drops that answer.

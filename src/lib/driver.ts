@@ -31,6 +31,12 @@ export interface OverView {
   jumps: Jumps | null;
   /** Each tale visited, in order, the final one last. */
   walk: Visit[];
+  /**
+   * Set when the service refused the call and this view came from asking it where the quest stands
+   * instead. An answer about the final tale sent then wasn't kept: an earlier one had closed the
+   * question.
+   */
+  recovered?: boolean;
 }
 
 export type GameView =
@@ -181,7 +187,7 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
     if (!now.ok) throw new Trouble(now.status === 404 ? "lost" : "unreachable", detail);
     const view = take(await read(path, now, made));
     if (!movedOn(standing(view), from)) throw new Trouble("failed", detail);
-    return view;
+    return view.phase === "over" ? { ...view, recovered: true } : view;
   };
   // A new start supersedes every call still on its way, from the quest before. Starting a session
   // doesn't call the model, so a stalled start means the service is stuck.
