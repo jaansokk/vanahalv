@@ -187,6 +187,12 @@ canvas {
   opacity: 1;
 }
 
+.dream-note {
+  margin: 0 0 6px;
+  font: 15px/1.4 var(--sans);
+  color: var(--ink-dim);
+}
+
 .keys {
   align-self: flex-start;
   font-size: 12px;

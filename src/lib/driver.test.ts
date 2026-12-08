@@ -1,6 +1,24 @@
-import { describe, expect, it } from "vitest";
-import { fixtureDriver, fromService } from "./driver";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fixtureDriver, fromService, liveDriver } from "./driver";
 import { FIXTURE_SCENES } from "./fixtures";
+
+describe("liveDriver", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("fails to start when the service doesn't answer, instead of playing the fixtures", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const d = liveDriver();
+    expect(d.source).toBe("live");
+    await expect(d.start()).rejects.toThrow("Failed to fetch");
+  });
+
+  it("fails to start when the service answers with an error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("down", { status: 502 })));
+    await expect(liveDriver().start()).rejects.toThrow("/sessions: 502 down");
+  });
+});
 
 describe("fixtureDriver", () => {
   it("walks the dream, a pick and an exit like the service", async () => {

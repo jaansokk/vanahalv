@@ -1,5 +1,6 @@
-// Where scenes come from: the live service of the selection prototype, or invented fixtures when
-// it doesn't answer. Both speak the same small view, so the game doesn't care which it plays.
+// Where scenes come from: the live service of the selection prototype, or, only with ?fixtures,
+// invented fixtures for development. Both speak the same small view, so the game doesn't care
+// which it plays. The game never falls back to the fixtures when the service doesn't answer.
 // The service owns retrieval, composition and the signals: the client only reports the options
 // the player picks and the exits they take.
 
@@ -60,16 +61,6 @@ export function liveDriver(base = "/api"): Driver {
     pick: (index, option) => call(`/sessions/${session}/picks`, { scene: index, option }),
     exit: (index, exit) => call(`/sessions/${session}/exits`, { scene: index, exit }),
   };
-}
-
-/** Whether the service answers, so the game can fall back to fixtures when it doesn't. */
-export async function serviceUp(base = "/api"): Promise<boolean> {
-  try {
-    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
-  } catch {
-    return false;
-  }
 }
 
 // Invented goal cards for the fixtures. No corpus text.

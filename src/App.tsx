@@ -1,12 +1,12 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import type { Mode, View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
-import { fixtureDriver, liveDriver, serviceUp, type Driver, type GameView } from "./lib/driver";
+import { fixtureDriver, liveDriver, type Driver, type GameView } from "./lib/driver";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import { Hud } from "./ui/Hud";
 import { ScenePanel } from "./ui/ScenePanel";
@@ -32,8 +32,8 @@ const showStats = params.has("stats");
 const debug = params.has("debug");
 // Household props for Seto scenes (#38), pending review, off by default.
 const showHeritage = params.has("heritage");
-// ?fixtures plays the invented scenes even when the service answers.
-const forceFixtures = params.has("fixtures");
+// ?fixtures plays the invented scenes instead of the service, for development only.
+const useFixtures = params.has("fixtures");
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
@@ -47,28 +47,34 @@ export function App() {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<View>(initialView);
   const [plate, setPlate] = useState(initialPlate);
-  // Scenes come from the live service, or from invented fixtures when it doesn't answer (#36).
-  const driver = useRef<Driver | null>(null);
+  // Scenes come from the live service. When it doesn't answer, the dream says so and offers to
+  // try again: it never falls back to the invented fixtures, which play only with ?fixtures.
+  const [driver] = useState<Driver>(() => (useFixtures ? fixtureDriver() : liveDriver()));
   const [game, setGame] = useState<GameView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [unreachable, setUnreachable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let live = true;
-    (async () => {
-      const d = !forceFixtures && (await serviceUp()) ? liveDriver() : fixtureDriver();
-      if (!live) return;
-      driver.current = d;
-      setGame(await d.start());
-    })().catch((e: unknown) => setError(String(e)));
+    let current = true;
+    setUnreachable(false);
+    driver.start().then(
+      (view) => {
+        if (current) setGame(view);
+      },
+      (e: unknown) => {
+        console.error("Could not start a session", e);
+        if (current) setUnreachable(true);
+      },
+    );
     return () => {
-      live = false;
+      current = false;
     };
-  }, []);
+  }, [driver, attempt]);
 
   const apply = async (call: (d: Driver) => Promise<GameView>) => {
-    const d = driver.current;
-    if (!d) return;
+    const d = driver;
     try {
       const next = await call(d);
       setError(null);
@@ -146,8 +152,10 @@ export function App() {
         plate={plate}
         debug={debug}
         dream={game?.phase === "dream" ? game : null}
-        source={driver.current?.source ?? null}
+        source={driver.source}
         error={error}
+        unreachable={unreachable}
+        onRetry={() => setAttempt((n) => n + 1)}
         onMode={setMode}
         onView={setView}
         onPlate={setPlate}
