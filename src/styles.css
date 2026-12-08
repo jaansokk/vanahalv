@@ -412,17 +412,60 @@ kbd {
   color: var(--ember);
 }
 
-.error {
+/* What went wrong with the last call, in plain words, with a way on. It stands under the title,
+   over the scene, the dream or the ending, in the game's own dark veil rather than an alarm. */
+.trouble {
   pointer-events: auto;
   position: fixed;
-  top: 56px;
+  top: 64px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(560px, calc(100% - 32px));
-  padding: 8px 12px;
-  font-size: 12px;
-  background: rgba(120, 30, 20, 0.85);
-  border-radius: 8px;
+  width: max-content;
+  max-width: min(480px, calc(100% - 32px));
+  padding: 12px 18px;
+  text-align: center;
+  background: var(--veil-strong);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+
+.trouble-message {
+  margin: 0;
+  font: 17px/1.4 var(--serif);
+}
+
+.trouble-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.trouble button {
+  font: 500 13px/1 var(--sans);
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.trouble button:hover:not(:disabled),
+.trouble .trouble-again {
+  border-color: var(--ember);
+}
+
+.trouble button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.trouble button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
 }
 
 /* The labels in the clearing sit under the panels, never over their text. */
@@ -432,7 +475,7 @@ kbd {
 
 .scene-panel,
 .excerpt,
-.error {
+.trouble {
   z-index: 40;
 }
 

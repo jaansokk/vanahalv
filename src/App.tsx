@@ -6,10 +6,12 @@ import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
-import { Superseded, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
+import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
+import type { Call } from "./lib/trouble";
 import { Hud } from "./ui/Hud";
 import { ScenePanel } from "./ui/ScenePanel";
+import type { TroubleState } from "./ui/TroubleNote";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
 import { CameraRig } from "./world/CameraRig";
@@ -51,7 +53,8 @@ export function App() {
   // try again: it never falls back to the invented fixtures, which play only with ?fixtures.
   const [driver] = useState<Driver>(() => (useFixtures ? fixtureDriver() : liveDriver()));
   const [game, setGame] = useState<GameView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // What went wrong with the last call, in plain words, with a way on. Never the request or its status.
+  const [trouble, setTrouble] = useState<TroubleState | null>(null);
   const [nonce, setNonce] = useState(0);
   const [unreachable, setUnreachable] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -77,12 +80,16 @@ export function App() {
     };
   }, [driver, attempt]);
 
-  /** Applies the driver's answer, and resolves to whether there was one rather than an error. */
-  const apply = async (call: (d: Driver) => Promise<GameView>): Promise<boolean> => {
+  /**
+   * Applies the driver's answer to `call`, and resolves to whether there was one. Without one, the
+   * player gets a plain message, and `again` sends the call again. The scene's guard against firing
+   * twice stays up until then, so Elli standing on an exit doesn't send it over and over.
+   */
+  const apply = async (call: Call, run: (d: Driver) => Promise<GameView>, again: () => void): Promise<boolean> => {
     const d = driver;
     try {
-      const next = await call(d);
-      setError(null);
+      const next = await run(d);
+      setTrouble(null);
       setGame(next);
       if (next.phase === "scene") {
         setPlate(plateForScene(next.spec));
@@ -92,32 +99,49 @@ export function App() {
         // The dream, or the end of the quest, which shows on the dream's sky.
         setMode("dream");
       }
+      setNonce((n) => n + 1);
       return true;
     } catch (e) {
       // An answer from the quest the player has left changes nothing.
-      if (!(e instanceof Superseded)) setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof Superseded) return false;
+      console.error(`The ${call} call got no answer to play`, e);
+      const retry = () => {
+        setTrouble((t) => t && { ...t, retrying: true });
+        again();
+      };
+      setTrouble({ kind: e instanceof Trouble ? e.kind : "failed", call, retry, retrying: false });
       return false;
-    } finally {
-      setNonce((n) => n + 1);
     }
   };
 
   const scene = game?.phase === "scene" ? game : null;
   const over = game?.phase === "over" ? game : null;
-  const onGoal = (card: string) => apply((d) => d.goal(card));
-  const onPick = useCallback((option: string) => scene && apply((d) => d.pick(scene.index, option)), [scene]);
-  const onExit = useCallback((exit: string) => scene && apply((d) => d.exit(scene.index, exit)), [scene]);
+  const onGoal = (card: string) => {
+    void apply("goal", (d) => d.goal(card), () => onGoal(card));
+  };
+  const onPick = useCallback(
+    function pick(option: string) {
+      if (scene) void apply("pick", (d) => d.pick(scene.index, option), () => pick(option));
+    },
+    [scene],
+  );
+  const onExit = useCallback(
+    function exit(id: string) {
+      if (scene) void apply("exit", (d) => d.exit(scene.index, id), () => exit(id));
+    },
+    [scene],
+  );
   const onArrive = async (answer: string | null, rating: ArrivalRating | null) => {
     if (over?.index == null) return;
     const index = over.index;
     setArrival({ sending: true, answered: false });
-    const ok = await apply((d) => d.arrive(index, answer, rating));
+    const ok = await apply("arrive", (d) => d.arrive(index, answer, rating), () => void onArrive(answer, rating));
     setArrival({ sending: false, answered: ok && (answer !== null || rating !== null) });
   };
   // A fresh quest starts the way the first did, so an unreachable service gets the same offer to
   // retry. It can start while an arrival answer is still on its way: the driver drops that answer.
   const onDreamAgain = () => {
-    setError(null);
+    setTrouble(null);
     setGame(null);
     setArrival({ sending: false, answered: false });
     setMode("dream");
@@ -180,7 +204,7 @@ export function App() {
         debug={debug}
         dream={game?.phase === "dream" ? game : null}
         source={driver.source}
-        error={error}
+        trouble={trouble}
         unreachable={unreachable}
         onRetry={() => setAttempt((n) => n + 1)}
         onMode={setMode}
