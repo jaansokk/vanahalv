@@ -79,6 +79,11 @@ export function App() {
   const [settling, setSettling] = useState(false);
   // The same move, for handlers that run between renders, such as a key held down.
   const moving = useRef<Move | null>(null);
+  // The page under the veil. During a move it is inert, so the keyboard can't reach its buttons either.
+  const covered = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (covered.current) covered.current.inert = move !== null;
+  }, [move]);
 
   useEffect(() => {
     let current = true;
@@ -247,27 +252,29 @@ export function App() {
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
-      <Hud
-        mode={mode}
-        view={view}
-        plate={plate}
-        debug={debug}
-        dream={game?.phase === "dream" ? game : null}
-        source={driver.source}
-        // A note from a call tried again gives way to the move; a new one shows if it fails again.
-        trouble={move ? null : trouble}
-        unreachable={unreachable}
-        onRetry={() => setAttempt((n) => n + 1)}
-        onMode={setMode}
-        onView={setView}
-        onPlate={setPlate}
-        onGoal={onGoal}
-        ending={over}
-        arrival={arrival}
-        onArrive={onArrive}
-        onDreamAgain={onDreamAgain}
-      />
-      {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
+      <div ref={covered}>
+        <Hud
+          mode={mode}
+          view={view}
+          plate={plate}
+          debug={debug}
+          dream={game?.phase === "dream" ? game : null}
+          source={driver.source}
+          // A note from a call tried again gives way to the move; a new one shows if it fails again.
+          trouble={move ? null : trouble}
+          unreachable={unreachable}
+          onRetry={() => setAttempt((n) => n + 1)}
+          onMode={setMode}
+          onView={setView}
+          onPlate={setPlate}
+          onGoal={onGoal}
+          ending={over}
+          arrival={arrival}
+          onArrive={onArrive}
+          onDreamAgain={onDreamAgain}
+        />
+        {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
+      </div>
       <MoveVeil line={move ? moveLine(move.call) : null} />
     </>
   );
