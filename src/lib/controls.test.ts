@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS, createLive, stepLive } from "./atmosphere";
-import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, moveDirection, readInput, type Input } from "./controls";
+import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, isTyping, moveDirection, readInput, type Input } from "./controls";
 
 const none: Input = { up: false, down: false, left: false, right: false, jump: false };
 
@@ -45,6 +45,21 @@ describe("readInput", () => {
       right: false,
       jump: true,
     });
+  });
+});
+
+describe("isTyping", () => {
+  it("is true in a text field, so the game's keys leave the press alone", () => {
+    expect(isTyping({ tagName: "TEXTAREA" } as unknown as EventTarget)).toBe(true);
+    expect(isTyping({ tagName: "INPUT" } as unknown as EventTarget)).toBe(true);
+    expect(isTyping({ tagName: "DIV", isContentEditable: true } as unknown as EventTarget)).toBe(true);
+  });
+
+  it("is false on the page, a button or nothing", () => {
+    expect(isTyping(null)).toBe(false);
+    expect(isTyping({ tagName: "BUTTON", isContentEditable: false } as unknown as EventTarget)).toBe(false);
+    expect(isTyping({ tagName: "BODY" } as unknown as EventTarget)).toBe(false);
+    expect(isTyping({} as EventTarget)).toBe(false);
   });
 });
 

@@ -37,6 +37,16 @@ export function readInput(keys: ReadonlySet<string>): Input {
 }
 
 /**
+ * Whether a key press is typing into a text field, such as the answer to the arrival question.
+ * The game's keys leave those presses alone, so Space types a space and M doesn't change screens.
+ */
+export function isTyping(target: EventTarget | null): boolean {
+  const el = target as { tagName?: unknown; isContentEditable?: unknown } | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  return el.isContentEditable === true || el.tagName === "TEXTAREA" || el.tagName === "INPUT";
+}
+
+/**
  * Unit direction on the ground plane. In the isometric view, up moves away from
  * the camera on screen. In the side view, only left and right move, along x.
  */

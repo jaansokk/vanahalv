@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
+import { isTyping } from "../lib/controls";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
 export const playerState: { position: Vector3; teleport: { x: number; z: number } | null } = {
@@ -13,6 +14,7 @@ export function useKeys() {
   const keys = useRef(new Set<string>());
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
       keys.current.add(e.code);
     };
