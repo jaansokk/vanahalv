@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
+import { UNREACHABLE } from "../lib/trouble";
 import { elliDebug } from "../world/ElliPlayer";
 import { Ending } from "./Ending";
+import { TroubleNote, type TroubleState } from "./TroubleNote";
 
 // The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026 (#36).
 const DREAM_LINE = "The fire has burnt low. Before you sleep, tell me what you hope to find.";
@@ -21,7 +23,8 @@ interface HudProps {
   dream: Extract<GameView, { phase: "dream" }> | null;
   /** Where scenes come from, shown so nobody mistakes the invented scenes for the service. */
   source: "live" | "fixtures" | null;
-  error: string | null;
+  /** What went wrong with the last call, told plainly with a way on, or null. */
+  trouble: TroubleState | null;
   /** The service didn't answer when the session started, so the dream offers to try again. */
   unreachable: boolean;
   onRetry: () => void;
@@ -60,10 +63,10 @@ function DebugReadout() {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dream, source, error, unreachable, onRetry, onMode, onView, onPlate, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
+export function Hud({ mode, view, plate, debug, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
   return (
     <div className="hud">
-      {error && <div className="error" role="alert">{error}</div>}
+      {trouble && <TroubleNote trouble={trouble} onDreamAgain={onDreamAgain} />}
       <header className="hud-top">
         <div className="title">
           Vanahalv{source === "fixtures" && <span className="source"> invented scenes</span>}
@@ -95,7 +98,7 @@ export function Hud({ mode, view, plate, debug, dream, source, error, unreachabl
             {unreachable ? (
               <>
                 <p className="dream-note" role="status">
-                  The tales can’t be reached right now.
+                  {UNREACHABLE}
                 </p>
                 <button onClick={onRetry}>Try again</button>
               </>
