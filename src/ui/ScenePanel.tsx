@@ -8,7 +8,7 @@ interface ScenePanelProps {
 }
 
 /** The excerpt: a light slideout with the Seto passage, its reading, why it matched and the reference. */
-function Excerpt({ spec, onClose }: { spec: SceneSpec; onClose: () => void }) {
+export function Excerpt({ spec, onClose }: { spec: SceneSpec; onClose: () => void }) {
   const { episode, why } = spec;
   return (
     <aside className="excerpt" aria-label="The recorded episode">

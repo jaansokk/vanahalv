@@ -435,3 +435,205 @@ kbd {
 .error {
   z-index: 40;
 }
+
+/* The end of a quest, on the dream's night sky like the dream itself. It starts below the
+   moon, which the dream's camera frames about a fifth of the way down, and scrolls if it must.
+   A soft shade, not a box, keeps it legible where it runs down over the fog and the fire. */
+.ending {
+  pointer-events: auto;
+  position: absolute;
+  top: 29%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(71% - 24px);
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+  text-align: center;
+  background: radial-gradient(closest-side, rgba(6, 8, 14, 0.5), rgba(6, 8, 14, 0));
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.7),
+    0 0 24px rgba(4, 7, 15, 0.9);
+  animation: rise 1.8s ease-out both;
+}
+
+/* While the question is open on a wide screen, the walk stands beside it, so a long walk still
+   leaves "Dream again" in view. */
+@media (min-width: 900px) {
+  .ending-asking {
+    width: min(820px, calc(100% - 32px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 48px;
+    align-items: start;
+  }
+
+  .ending-asking .ending-star,
+  .ending-asking .ending-message,
+  .ending-asking .ending-again {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .ending-asking .ending-walk {
+    margin-top: 0;
+  }
+}
+
+.ending-star {
+  font-size: 30px;
+  line-height: 1;
+  color: var(--ink-dim);
+}
+
+.ending-goal .ending-star {
+  color: var(--ember);
+  text-shadow:
+    0 0 14px rgba(255, 176, 112, 0.9),
+    0 0 36px rgba(255, 176, 112, 0.5);
+}
+
+.ending-message {
+  margin: 8px 0 14px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(20px, 2.3vw, 26px);
+  line-height: 1.4;
+}
+
+.ending-out_of_jumps .ending-message,
+.ending-ended .ending-message {
+  color: var(--ink-dim);
+}
+
+.ending-arrival {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ending-question {
+  font: 17px/1.45 var(--serif);
+}
+
+.ending-ratings {
+  display: flex;
+  gap: 6px;
+}
+
+.ending button {
+  font: 500 13px/1 var(--sans);
+  letter-spacing: 0.03em;
+  color: var(--ink-dim);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.ending button:hover:not(:disabled),
+.ending button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ember);
+}
+
+.ending button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ending button:focus-visible,
+.ending textarea:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+.ending textarea {
+  width: 100%;
+  resize: vertical;
+  font: 14px/1.45 var(--sans);
+  color: var(--ink);
+  text-shadow: none;
+  background: var(--veil-strong);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  backdrop-filter: blur(8px);
+}
+
+.ending textarea::placeholder {
+  color: var(--ink-dim);
+}
+
+.ending-notice {
+  margin: 0;
+  font: 12px/1.4 var(--sans);
+  color: var(--ink-dim);
+}
+
+.ending-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ending .ending-primary,
+.ending .ending-again {
+  color: var(--ink);
+  border-color: var(--ember);
+}
+
+.ending-walk {
+  margin: 22px 0 0;
+}
+
+.ending-walk h2 {
+  margin: 0 0 8px;
+  font: 600 11px/1.3 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.ending-walk ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ending-walk li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 2px 0;
+}
+
+.ending-place {
+  font: 15px/1.35 var(--serif);
+}
+
+.ending-ref {
+  font: 12px/1.35 var(--sans);
+  color: var(--ink-dim);
+}
+
+.ending .ending-read {
+  margin-top: 8px;
+  border-style: dashed;
+}
+
+.ending .ending-again {
+  margin: 20px 0 4px;
+  font: 17px/1 var(--serif);
+  padding: 10px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ending {
+    animation: none;
+  }
+}
