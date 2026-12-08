@@ -6,7 +6,7 @@ import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
-import { fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
+import { Superseded, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import { Hud } from "./ui/Hud";
 import { ScenePanel } from "./ui/ScenePanel";
@@ -55,6 +55,9 @@ export function App() {
   const [nonce, setNonce] = useState(0);
   const [unreachable, setUnreachable] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // The arrival answer on its way, and whether one was given, kept with the quest rather than the
+  // ending screen, which switching screens unmounts.
+  const [arrival, setArrival] = useState({ sending: false, answered: false });
 
   useEffect(() => {
     let current = true;
@@ -91,7 +94,8 @@ export function App() {
       }
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // An answer from the quest the player has left changes nothing.
+      if (!(e instanceof Superseded)) setError(e instanceof Error ? e.message : String(e));
       return false;
     } finally {
       setNonce((n) => n + 1);
@@ -103,12 +107,19 @@ export function App() {
   const onGoal = (card: string) => apply((d) => d.goal(card));
   const onPick = useCallback((option: string) => scene && apply((d) => d.pick(scene.index, option)), [scene]);
   const onExit = useCallback((exit: string) => scene && apply((d) => d.exit(scene.index, exit)), [scene]);
-  const onArrive = async (answer: string | null, rating: ArrivalRating | null) =>
-    over?.index != null ? apply((d) => d.arrive(over.index!, answer, rating)) : false;
-  // A fresh quest starts the way the first did, so an unreachable service gets the same offer to retry.
+  const onArrive = async (answer: string | null, rating: ArrivalRating | null) => {
+    if (over?.index == null) return;
+    const index = over.index;
+    setArrival({ sending: true, answered: false });
+    const ok = await apply((d) => d.arrive(index, answer, rating));
+    setArrival({ sending: false, answered: ok && (answer !== null || rating !== null) });
+  };
+  // A fresh quest starts the way the first did, so an unreachable service gets the same offer to
+  // retry. It can start while an arrival answer is still on its way: the driver drops that answer.
   const onDreamAgain = () => {
     setError(null);
     setGame(null);
+    setArrival({ sending: false, answered: false });
     setMode("dream");
     setAttempt((n) => n + 1);
   };
@@ -177,6 +188,7 @@ export function App() {
         onPlate={setPlate}
         onGoal={onGoal}
         ending={over}
+        arrival={arrival}
         onArrive={onArrive}
         onDreamAgain={onDreamAgain}
       />

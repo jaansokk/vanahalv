@@ -4,9 +4,13 @@ import { Excerpt } from "./ScenePanel";
 
 interface EndingProps {
   view: OverView;
-  /** Sends the answer to the question about the final tale. Resolves to whether the service took it. */
-  onArrive: (answer: string | null, rating: ArrivalRating | null) => Promise<boolean>;
-  /** Starts a new quest in the dream. */
+  /** The answer is on its way to the service. */
+  sending: boolean;
+  /** The service took an answer that said something, rather than a skip. */
+  answered: boolean;
+  /** Sends the answer to the question about the final tale. */
+  onArrive: (answer: string | null, rating: ArrivalRating | null) => void;
+  /** Starts a new quest in the dream, also while an answer is on its way. */
   onDreamAgain: () => void;
 }
 
@@ -22,22 +26,11 @@ const RATINGS: [ArrivalRating, string][] = [
  * running out of jumps leaves dim. The question is worded as in the text prototype, and the player
  * can skip it.
  */
-export function Ending({ view, onArrive, onDreamAgain }: EndingProps) {
+export function Ending({ view, sending, answered, onArrive, onDreamAgain }: EndingProps) {
   const { ending, message, arrival, walk, jumps, final } = view;
   const [text, setText] = useState("");
   const [rating, setRating] = useState<ArrivalRating | null>(null);
-  const [sending, setSending] = useState(false);
-  const [answered, setAnswered] = useState(false);
   const [reading, setReading] = useState(false);
-
-  const send = async (answer: string | null, given: ArrivalRating | null) => {
-    setSending(true);
-    try {
-      if (await onArrive(answer, given)) setAnswered(answer !== null || given !== null);
-    } finally {
-      setSending(false);
-    }
-  };
 
   return (
     <>
@@ -52,7 +45,7 @@ export function Ending({ view, onArrive, onDreamAgain }: EndingProps) {
             className="ending-arrival"
             onSubmit={(e) => {
               e.preventDefault();
-              void send(text.trim() || null, rating);
+              onArrive(text.trim() || null, rating);
             }}
           >
             <label htmlFor="arrival-answer" className="ending-question">
@@ -82,7 +75,7 @@ export function Ending({ view, onArrive, onDreamAgain }: EndingProps) {
               <button type="submit" className="ending-primary" disabled={sending}>
                 Continue
               </button>
-              <button type="button" disabled={sending} onClick={() => void send(null, null)}>
+              <button type="button" disabled={sending} onClick={() => onArrive(null, null)}>
                 Skip
               </button>
             </div>
@@ -118,7 +111,7 @@ export function Ending({ view, onArrive, onDreamAgain }: EndingProps) {
           </section>
         )}
 
-        <button type="button" className="ending-again" disabled={sending} onClick={onDreamAgain}>
+        <button type="button" className="ending-again" onClick={onDreamAgain}>
           Dream again
         </button>
       </section>
