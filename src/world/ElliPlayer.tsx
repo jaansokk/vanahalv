@@ -38,7 +38,7 @@ export function ElliPlayer({ view, active, targets, debug }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const turn = useRef<Group>(null);
   const elli = useRef<ElliHandle>(null);
-  const keys = useKeys();
+  const keys = useKeys(active);
   const { rapier, world } = useRapier();
   const anim = useRef({ yaw: START_YAW, jumpHeld: false, airTime: 0, speed: 0 });
   const feet = useRef({ x: 0, y: 0, z: 0 });

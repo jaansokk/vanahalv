@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
-import type { GameView } from "../lib/driver";
+import type { ArrivalRating, GameView, OverView } from "../lib/driver";
 import { elliDebug } from "../world/ElliPlayer";
+import { Ending } from "./Ending";
 
 // The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026 (#36).
 const DREAM_LINE = "The fire has burnt low. Before you sleep, tell me what you hope to find.";
@@ -26,6 +27,12 @@ interface HudProps {
   onRetry: () => void;
   /** Confirms a goal card, which starts the first scene. */
   onGoal: (card: string) => void;
+  /** The quest's end, shown on the dream's sky in place of the dream, or null while it goes on. */
+  ending: OverView | null;
+  /** Whether the arrival answer is on its way, and whether one was given. */
+  arrival: { sending: boolean; answered: boolean };
+  onArrive: (answer: string | null, rating: ArrivalRating | null) => void;
+  onDreamAgain: () => void;
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -53,7 +60,7 @@ function DebugReadout() {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dream, source, error, unreachable, onRetry, onMode, onView, onPlate, onGoal }: HudProps) {
+export function Hud({ mode, view, plate, debug, dream, source, error, unreachable, onRetry, onMode, onView, onPlate, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
   return (
     <div className="hud">
       {error && <div className="error" role="alert">{error}</div>}
@@ -79,7 +86,9 @@ export function Hud({ mode, view, plate, debug, dream, source, error, unreachabl
         </div>
       </header>
 
-      {mode === "dream" ? (
+      {mode === "dream" && ending ? (
+        <Ending view={ending} sending={arrival.sending} answered={arrival.answered} onArrive={onArrive} onDreamAgain={onDreamAgain} />
+      ) : mode === "dream" ? (
         <section className="dream" aria-label="The dream">
           <p className="dream-line">{DREAM_LINE}</p>
           <div className="dream-choices">

@@ -4,9 +4,9 @@ import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
-import type { Mode, View } from "./lib/controls";
+import { isTyping, type Mode, type View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
-import { fixtureDriver, liveDriver, type Driver, type GameView } from "./lib/driver";
+import { Superseded, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import { Hud } from "./ui/Hud";
 import { ScenePanel } from "./ui/ScenePanel";
@@ -55,6 +55,9 @@ export function App() {
   const [nonce, setNonce] = useState(0);
   const [unreachable, setUnreachable] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // The arrival answer on its way, and whether one was given, kept with the quest rather than the
+  // ending screen, which switching screens unmounts.
+  const [arrival, setArrival] = useState({ sending: false, answered: false });
 
   useEffect(() => {
     let current = true;
@@ -74,7 +77,8 @@ export function App() {
     };
   }, [driver, attempt]);
 
-  const apply = async (call: (d: Driver) => Promise<GameView>) => {
+  /** Applies the driver's answer, and resolves to whether there was one rather than an error. */
+  const apply = async (call: (d: Driver) => Promise<GameView>): Promise<boolean> => {
     const d = driver;
     try {
       const next = await call(d);
@@ -85,22 +89,44 @@ export function App() {
         setView(viewFor(next.spec.episode.setting));
         setMode("scene");
       } else {
+        // The dream, or the end of the quest, which shows on the dream's sky.
         setMode("dream");
       }
+      return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // An answer from the quest the player has left changes nothing.
+      if (!(e instanceof Superseded)) setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setNonce((n) => n + 1);
     }
   };
 
   const scene = game?.phase === "scene" ? game : null;
+  const over = game?.phase === "over" ? game : null;
   const onGoal = (card: string) => apply((d) => d.goal(card));
   const onPick = useCallback((option: string) => scene && apply((d) => d.pick(scene.index, option)), [scene]);
   const onExit = useCallback((exit: string) => scene && apply((d) => d.exit(scene.index, exit)), [scene]);
+  const onArrive = async (answer: string | null, rating: ArrivalRating | null) => {
+    if (over?.index == null) return;
+    const index = over.index;
+    setArrival({ sending: true, answered: false });
+    const ok = await apply((d) => d.arrive(index, answer, rating));
+    setArrival({ sending: false, answered: ok && (answer !== null || rating !== null) });
+  };
+  // A fresh quest starts the way the first did, so an unreachable service gets the same offer to
+  // retry. It can start while an arrival answer is still on its way: the driver drops that answer.
+  const onDreamAgain = () => {
+    setError(null);
+    setGame(null);
+    setArrival({ sending: false, answered: false });
+    setMode("dream");
+    setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
       if (e.code === "KeyV" && mode === "scene") setView((v) => (v === "iso" ? "side" : "iso"));
       if (e.code === "KeyB" && mode === "scene") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
       if (e.code === "KeyM") setMode((m) => (m === "dream" ? "scene" : "dream"));
@@ -161,6 +187,10 @@ export function App() {
         onView={setView}
         onPlate={setPlate}
         onGoal={onGoal}
+        ending={over}
+        arrival={arrival}
+        onArrive={onArrive}
+        onDreamAgain={onDreamAgain}
       />
       {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
     </>
