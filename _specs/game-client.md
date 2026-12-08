@@ -18,6 +18,11 @@ Decided by Jaan on 1 December 2026 (#36): Elli's actions, not text, trigger the 
 
 Still to be implemented: the meter, the arrival question and the survey, the dream's free-text conversation, scene transitions, lighting per setting, and figures that walk off down the exit they lead.
 
+## Hosting
+
+- **The build.** The hosted game is the static build from `npm run build`, with the default base `/`, served at the root of its site. Its `/api` calls reach the service on the same site. `VANAHALV_BASE` builds it for a path instead, such as `/game/`, where the game was served before it moved to the root in December 2026. Links to `/game/` and anything under it now redirect to the root, keeping their query.
+- **The text prototype** shares the site, under `/proto/`. Links made for it when it had the root carry `session`, `seed` or `cohort`, or a `start` that names an episode rather than a position, and the site redirects them to `/proto/`. So the game reads none of those parameters, apart from its own `start=x,z`. Change the site's redirect before the game reads one, for example `session` to recover a walk after a reload.
+
 ## Examples and assets
 
 Use synthetic scenes and signals for development examples and tests. Keep credentials, restricted source material and real session logs outside the repository. Record the source, creator and licence of each redistributed asset.
