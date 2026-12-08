@@ -1,0 +1,40 @@
+// The move between scenes: when the player picks a goal in the dream, or Elli takes an exit, the
+// screen fades to the night, Elli stops taking keys, and a short line says the next tale is on its
+// way. The answer is played only once the screen is dark, so even a scene that was ready at once
+// shows the move, and the world settles under the veil before it lifts. Pure, so it can be tested.
+
+import type { Call } from "./trouble";
+
+/** The calls that move between scenes. A pick stays in its scene, and the answer about the final tale on the ending. */
+export type MoveCall = Extract<Call, "goal" | "exit">;
+
+/** How long the screen takes to fade to the night at the start of a move, and back at its end. */
+export const MOVE_FADE_MS = 600;
+
+/**
+ * How long the veil stays dark once the next scene is in place, so that Elli stands at its start
+ * and the camera, the light and the backdrop have caught up before the scene shows.
+ */
+export const MOVE_SETTLE_MS = 150;
+
+export function movesBetweenScenes(call: Call): call is MoveCall {
+  return call === "goal" || call === "exit";
+}
+
+/** The line on the veil while the next tale is on its way. */
+export function moveLine(call: MoveCall): string {
+  return call === "goal" ? "Finding the first tale…" : "Finding the next tale…";
+}
+
+/** How long, from `now`, until a move begun at `since` has faded the screen out. */
+export function untilDark(since: number, now: number): number {
+  return Math.max(0, since + MOVE_FADE_MS - now);
+}
+
+/**
+ * How far something eased, such as the camera, moves towards where it is going in a frame of `dt`
+ * seconds at `rate`. Under the veil it gets there at once, so the next scene shows settled.
+ */
+export function easeStep(dt: number, rate: number, settling: boolean): number {
+  return settling ? 1 : 1 - Math.exp(-dt * rate);
+}

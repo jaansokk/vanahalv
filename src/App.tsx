@@ -1,15 +1,17 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
+import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
 import { Hud } from "./ui/Hud";
+import { MoveVeil } from "./ui/MoveVeil";
 import { ScenePanel } from "./ui/ScenePanel";
 import type { TroubleState } from "./ui/TroubleNote";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
@@ -39,6 +41,15 @@ const useFixtures = params.has("fixtures");
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
+/** A move between scenes under way, begun at `since`, by `performance.now()`. */
+interface Move {
+  call: MoveCall;
+  since: number;
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+const nextFrame = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+
 /** What Elli turns to look at: the placeholder lantern and the fire. */
 const TARGETS: LookTarget[] = [
   { id: "lantern", position: { x: LANTERN_POSITION[0], y: 0.2, z: LANTERN_POSITION[2] } },
@@ -61,6 +72,18 @@ export function App() {
   // The arrival answer on its way, and whether one was given, kept with the quest rather than the
   // ending screen, which switching screens unmounts.
   const [arrival, setArrival] = useState({ sending: false, answered: false });
+  // The move between scenes under way, if any. The screen fades to the night, Elli stands still
+  // and nothing can be triggered, until the next scene is in place or the call comes back without
+  // one. While the next scene settles under the veil, the world cuts to it rather than easing.
+  const [move, setMove] = useState<Move | null>(null);
+  const [settling, setSettling] = useState(false);
+  // The same move, for handlers that run between renders, such as a key held down.
+  const moving = useRef<Move | null>(null);
+  // The page under the veil. During a move it is inert, so the keyboard can't reach its buttons either.
+  const covered = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (covered.current) covered.current.inert = move !== null;
+  }, [move]);
 
   useEffect(() => {
     let current = true;
@@ -80,15 +103,34 @@ export function App() {
     };
   }, [driver, attempt]);
 
+  const endMove = (m: Move) => {
+    if (moving.current !== m) return;
+    moving.current = null;
+    setMove(null);
+    setSettling(false);
+  };
+
   /**
    * Applies the driver's answer to `call`, and resolves to it, or to null if there was none. Without
    * one, the player gets a plain message, and `again` sends the call again. The scene's guard against
    * firing twice stays up until then, so Elli standing on an exit doesn't send it over and over.
+   * A goal or an exit moves between scenes: its answer is played once the screen is dark, and the
+   * veil lifts once the world has settled. A call that gets no answer ends the move at once.
    */
   const apply = async (call: Call, run: (d: Driver) => Promise<GameView>, again: () => void): Promise<GameView | null> => {
     const d = driver;
+    let m: Move | null = null;
+    if (movesBetweenScenes(call)) {
+      m = { call, since: performance.now() };
+      moving.current = m;
+      setMove(m);
+    }
     try {
       const next = await run(d);
+      if (m) {
+        await wait(untilDark(m.since, performance.now()));
+        setSettling(true);
+      }
       setTrouble(null);
       setGame(next);
       if (next.phase === "scene") {
@@ -100,8 +142,17 @@ export function App() {
         setMode("dream");
       }
       setNonce((n) => n + 1);
+      if (m) {
+        // Long enough for Elli to stand at the new start and the camera to cut to her, on a slow
+        // machine too.
+        await wait(MOVE_SETTLE_MS);
+        await nextFrame();
+        await nextFrame();
+        endMove(m);
+      }
       return next;
     } catch (e) {
+      if (m) endMove(m);
       // An answer from the quest the player has left changes nothing.
       if (e instanceof Superseded) return null;
       console.error(`The ${call} call got no answer to play`, e);
@@ -117,6 +168,8 @@ export function App() {
   const scene = game?.phase === "scene" ? game : null;
   const over = game?.phase === "over" ? game : null;
   const onGoal = (card: string) => {
+    // A card pressed again from the keyboard, under the veil, while the first tale is on its way.
+    if (moving.current) return;
     void apply("goal", (d) => d.goal(card), () => onGoal(card));
   };
   const onPick = useCallback(
@@ -152,7 +205,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || moving.current) return;
       if (e.code === "KeyV" && mode === "scene") setView((v) => (v === "iso" ? "side" : "iso"));
       if (e.code === "KeyB" && mode === "scene") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
       if (e.code === "KeyM") setMode((m) => (m === "dream" ? "scene" : "dream"));
@@ -165,9 +218,9 @@ export function App() {
     <>
       <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
-          <AtmosphereDriver mode={mode} view={view} />
+          <AtmosphereDriver mode={mode} view={view} settling={settling} />
           <Sky />
-          <Backdrop mode={mode} plate={plate} />
+          <Backdrop mode={mode} plate={plate} settling={settling} />
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
             <Ground />
@@ -175,7 +228,7 @@ export function App() {
             <Props />
             {showHeritage && <HeritageProps />}
             <Lantern />
-            <ElliPlayer view={view} active={mode === "scene"} targets={TARGETS} debug={debug} />
+            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null} targets={TARGETS} debug={debug} />
           </Physics>
           {mode === "scene" && scene && (
             <SceneStage
@@ -194,31 +247,35 @@ export function App() {
           <Grass />
           <Fire />
           <Mist />
-          <CameraRig mode={mode} view={view} />
+          <CameraRig mode={mode} view={view} settling={settling} />
           <Effects mode={mode} />
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
-      <Hud
-        mode={mode}
-        view={view}
-        plate={plate}
-        debug={debug}
-        dream={game?.phase === "dream" ? game : null}
-        source={driver.source}
-        trouble={trouble}
-        unreachable={unreachable}
-        onRetry={() => setAttempt((n) => n + 1)}
-        onMode={setMode}
-        onView={setView}
-        onPlate={setPlate}
-        onGoal={onGoal}
-        ending={over}
-        arrival={arrival}
-        onArrive={onArrive}
-        onDreamAgain={onDreamAgain}
-      />
-      {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
+      <div ref={covered}>
+        <Hud
+          mode={mode}
+          view={view}
+          plate={plate}
+          debug={debug}
+          dream={game?.phase === "dream" ? game : null}
+          source={driver.source}
+          // A note from a call tried again gives way to the move; a new one shows if it fails again.
+          trouble={move ? null : trouble}
+          unreachable={unreachable}
+          onRetry={() => setAttempt((n) => n + 1)}
+          onMode={setMode}
+          onView={setView}
+          onPlate={setPlate}
+          onGoal={onGoal}
+          ending={over}
+          arrival={arrival}
+          onArrive={onArrive}
+          onDreamAgain={onDreamAgain}
+        />
+        {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
+      </div>
+      <MoveVeil line={move ? moveLine(move.call) : null} />
     </>
   );
 }

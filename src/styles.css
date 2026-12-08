@@ -479,6 +479,64 @@ kbd {
   z-index: 40;
 }
 
+/* The move between scenes: the screen fades to the night, over everything, with one line that says
+   the next tale is on its way. The page sets its fade to MOVE_FADE_MS, the time the game waits for. */
+.move {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #0b0d12;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease-in-out;
+}
+
+.move[data-on="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.move-line {
+  margin: 0;
+  max-width: 640px;
+  text-align: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(18px, 2vw, 22px);
+  line-height: 1.45;
+  color: var(--ink-dim);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+/* Read out by screen readers, not shown: the line above stays while the veil fades away. */
+.move-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .move-line {
+    animation: none;
+  }
+}
+
 /* The end of a quest, on the dream's night sky like the dream itself. It starts below the
    moon, which the dream's camera frames about a fifth of the way down, and scrolls if it must.
    A soft shade, not a box, keeps it legible where it runs down over the fog and the fire. */

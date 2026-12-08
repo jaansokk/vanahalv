@@ -15,6 +15,7 @@ import { backdropUrl } from "../lib/assets";
 import { live } from "../lib/atmosphere";
 import { DREAM_PLATE, PLATES } from "../lib/backdrops";
 import type { Mode } from "../lib/controls";
+import { easeStep } from "../lib/move";
 
 // Painted backdrops: curved bands far behind the trees, facing the side view and the dream.
 // They drift with the camera more slowly than the trees, for parallax, and are hazed into the
@@ -23,7 +24,8 @@ import type { Mode } from "../lib/controls";
 // - A scene gets a low band of its plate, repeated (mirrored) across its width, that fades
 //   out at the top so the live sky shows above it.
 // - The dream gets a tall band of night sky that reaches above the moon.
-// Bands crossfade as the screen or the scene's plate changes.
+// Bands crossfade as the screen or the scene's plate changes, except under the veil of a move
+// between scenes, where they switch at once.
 
 const RADIUS = 95;
 const ARC = 1.9; // radians, about 109°
@@ -70,9 +72,11 @@ interface BandProps {
   topFade: boolean;
   /** Whether the band is showing. It fades in and out. */
   show: boolean;
+  /** A move between scenes is settling under the veil, so the band shows or hides at once. */
+  settling: boolean;
 }
 
-function Band({ plate, height, bottom, topFade, show }: BandProps) {
+function Band({ plate, height, bottom, topFade, show, settling }: BandProps) {
   const mesh = useRef<Mesh>(null);
   const { geometry, material } = useMemo(() => {
     const g = new CylinderGeometry(RADIUS, RADIUS, height, 64, 1, true, Math.PI - ARC / 2, ARC);
@@ -107,7 +111,7 @@ function Band({ plate, height, bottom, topFade, show }: BandProps) {
   useFrame((_, dt) => {
     const u = material.uniforms;
     const target = show ? 1 : 0;
-    u.uOpacity!.value += (target - u.uOpacity!.value) * (1 - Math.exp(-dt * 1.4));
+    u.uOpacity!.value += (target - u.uOpacity!.value) * easeStep(dt, 1.4, settling);
     (u.uTint!.value as Color).copy(live.backdropTint);
     (u.uFog!.value as Color).copy(live.fogColor);
     u.uHaze!.value = live.backdropHaze;
@@ -118,7 +122,7 @@ function Band({ plate, height, bottom, topFade, show }: BandProps) {
   return <mesh ref={mesh} geometry={geometry} material={material} renderOrder={0} frustumCulled={false} />;
 }
 
-export function Backdrop({ mode, plate }: { mode: Mode; plate: string }) {
+export function Backdrop({ mode, plate, settling }: { mode: Mode; plate: string; settling: boolean }) {
   const group = useRef<Group>(null);
   const camera = useThree((s) => s.camera);
   useFrame(() => {
@@ -128,9 +132,9 @@ export function Backdrop({ mode, plate }: { mode: Mode; plate: string }) {
   return (
     <group ref={group}>
       {PLATES.map((p) => (
-        <Band key={p.id} plate={p.id} height={42} bottom={-6} topFade show={mode === "scene" && p.id === plate} />
+        <Band key={p.id} plate={p.id} height={42} bottom={-6} topFade show={mode === "scene" && p.id === plate} settling={settling} />
       ))}
-      <Band plate={DREAM_PLATE} height={(RADIUS * ARC) / ASPECT} bottom={-10} topFade={false} show={mode === "dream"} />
+      <Band plate={DREAM_PLATE} height={(RADIUS * ARC) / ASPECT} bottom={-10} topFade={false} show={mode === "dream"} settling={settling} />
     </group>
   );
 }

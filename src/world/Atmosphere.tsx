@@ -14,16 +14,17 @@ import {
 } from "three";
 import { PRESETS, live, stepLive } from "../lib/atmosphere";
 import type { Mode, View } from "../lib/controls";
+import { easeStep } from "../lib/move";
 
 /** Eases the shared atmosphere towards the current mode's preset, and applies fog. */
-export function AtmosphereDriver({ mode, view }: { mode: Mode; view: View }) {
+export function AtmosphereDriver({ mode, view, settling }: { mode: Mode; view: View; settling: boolean }) {
   const scene = useThree((s) => s.scene);
   const viewFog = useRef(1);
   useFrame((_, dt) => {
-    stepLive(live, PRESETS[mode], 1 - Math.exp(-dt * 1.4));
+    stepLive(live, PRESETS[mode], easeStep(dt, 1.4, settling));
     // The isometric camera sits further from the ground, so it gets thinner fog.
     const target = mode === "scene" && view === "iso" ? 0.6 : 1;
-    viewFog.current += (target - viewFog.current) * (1 - Math.exp(-dt * 2));
+    viewFog.current += (target - viewFog.current) * easeStep(dt, 2, settling);
     if (scene.fog instanceof FogExp2) {
       scene.fog.color.copy(live.fogColor);
       scene.fog.density = live.fogDensity * viewFog.current;
