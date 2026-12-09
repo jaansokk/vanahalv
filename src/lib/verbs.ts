@@ -1,11 +1,13 @@
 // How an interaction's options become things Elli does, as Jaan decided on 1 December (#36).
-// Each option maps to a verb through the action of its choice signal. When the options don't
-// map to different verbs, two short verbs appear above the figure for the player to pick.
+// Each option maps to a verb through the action of its choice signal. When the options don't map
+// to different verbs, the player picks one in the dialogue bar, which E at the figure opens
+// (`./dialogue`).
 
 import type { Interaction, Option } from "./sceneSpec";
 
 /**
- * - approach: go up to the character or item and press E, such as handing something over
+ * - approach: go up to the character or item, press E and pick it in the dialogue bar, such as
+ *   handing something over
  * - leave: walk away from them
  * - hide: step into the hiding place
  */
@@ -31,7 +33,7 @@ export function verbOf(option: Option): Verb {
 export type InteractionPlan =
   /** Each option has its own verb. */
   | { kind: "verbs"; byVerb: Partial<Record<Verb, Option>> }
-  /** The options share a verb, so approaching opens a picker of two short verbs. */
+  /** The options share a verb, so each is picked in the dialogue bar. */
   | { kind: "pick"; options: Option[] };
 
 export function planInteraction(interaction: Interaction): InteractionPlan {
@@ -42,10 +44,4 @@ export function planInteraction(interaction: Interaction): InteractionPlan {
     byVerb[verb] = option;
   }
   return { kind: "verbs", byVerb };
-}
-
-/** A short verb for the picker, from the option's label: its first few words. */
-export function shortVerb(option: Option, words = 4): string {
-  const parts = option.label_en.split(/\s+/);
-  return parts.length <= words ? option.label_en : `${parts.slice(0, words).join(" ")}…`;
 }

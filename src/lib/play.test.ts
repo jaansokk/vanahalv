@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_SCENES } from "./fixtures";
-import { REACH, affordances, stageFor, step, type Spot } from "./stage";
+import { REACH, affordances, stageFor, step, subjectFigure, type Spot } from "./stage";
 import { planInteraction, verbOf } from "./verbs";
 
 const forest = FIXTURE_SCENES["fx-forest"]!;
@@ -15,7 +15,7 @@ describe("verbs", () => {
     expect(verbOf(road.interactions[0]!.options[0]!)).toBe("hide");
   });
 
-  it("falls back to a picker when both options share a verb", () => {
+  it("picks in the bar when both options share a verb", () => {
     expect(planInteraction(castle.interactions[0]!).kind).toBe("pick");
     expect(planInteraction(forest.interactions[0]!).kind).toBe("verbs");
   });
@@ -47,6 +47,19 @@ describe("exit spots", () => {
     }
   });
 
+  it("hang the labels of two exits on the same side of the side lane at different heights", () => {
+    const four = { ...forest, exits: [0, 1, 2, 3].map((i) => ({ ...forest.exits[0]!, id: `e${i}` })) };
+    const s = stageFor(four, "side");
+    const fox = s.spots["character:fox"]!;
+    for (const a of s.exits) {
+      for (const b of s.exits) {
+        if (a === b || Math.sign(a.x - fox.x) !== Math.sign(b.x - fox.x)) continue;
+        // About 90 px at 1440x900 in the side view: more than a label of three lines.
+        expect(Math.abs(a.lift - b.lift)).toBeGreaterThanOrEqual(0.8);
+      }
+    }
+  });
+
   it("don't count Elli as engaged where she starts", () => {
     for (const view of ["iso", "side"] as const) {
       const s = stageFor(forest, view);
@@ -60,23 +73,35 @@ describe("step", () => {
   const stage = stageFor(forest, "iso");
   const fox = stage.spots["character:fox"]!;
   const at = (dx: number): Spot => ({ x: fox.x + dx, z: fox.z });
-  const fresh = { chosen: [], engaged: false };
+  const fresh = { chosen: [], engaged: false, bar: false };
 
-  it("picks the approach option on E near the subject, and hints before", () => {
-    expect(step(forest, stage, fresh, [], at(1), false)).toMatchObject({ event: null, hint: "E · Share the bread" });
-    expect(step(forest, stage, fresh, [], at(1), true).event).toEqual({ type: "pick", option: "share-yes" });
+  it("shows E by the subject when Elli is near, and E opens the bar rather than picking", () => {
+    expect(step(forest, stage, fresh, [], at(1), false)).toMatchObject({ event: null, e: true, bar: false });
+    expect(step(forest, stage, fresh, [], at(1), true)).toMatchObject({ event: null, e: false, bar: true });
+    expect(step(forest, stage, fresh, [], at(REACH.near + 0.2), true)).toMatchObject({ event: null, e: false, bar: false });
+  });
+
+  it("keeps the bar open beside the subject, and closes it when Elli walks away, before she has left", () => {
+    const open = { ...fresh, engaged: true, bar: true };
+    expect(step(forest, stage, open, [], at(REACH.near + 0.3), false)).toMatchObject({ bar: true, e: false, event: null });
+    expect(step(forest, stage, open, [], at(REACH.bar + 0.1), false)).toMatchObject({ bar: false, event: null });
+    expect(REACH.bar).toBeLessThan(REACH.leave);
+  });
+
+  it("closes the bar once every interaction is answered, and shows no E", () => {
+    expect(step(forest, stage, { chosen: ["share-yes"], engaged: true, bar: true }, [], at(1), true)).toMatchObject({ bar: false, e: false, event: null });
   });
 
   it("picks the leave option only after Elli came near and walked away", () => {
     expect(step(forest, stage, fresh, [], at(REACH.leave + 1), false).event).toBeNull();
     const engaged = step(forest, stage, fresh, [], at(2), false).engaged;
     expect(engaged).toBe(true);
-    expect(step(forest, stage, { chosen: [], engaged }, [], at(REACH.leave + 1), false).event).toEqual({ type: "pick", option: "share-no" });
+    expect(step(forest, stage, { ...fresh, engaged }, [], at(REACH.leave + 1), false).event).toEqual({ type: "pick", option: "share-no" });
   });
 
   it("takes an open exit when Elli walks onto its path", () => {
     const path = stage.exits.find((e) => e.id === "follow-fox")!;
-    const after = { chosen: ["share-yes"], engaged: true };
+    const after = { chosen: ["share-yes"], engaged: true, bar: false };
     expect(step(forest, stage, after, ["follow-fox"], path, false).event).toEqual({ type: "exit", id: "follow-fox" });
     expect(step(forest, stage, after, [], path, false).event).toBeNull();
   });
@@ -86,9 +111,21 @@ describe("step", () => {
     expect(step(road, s, fresh, [], s.hiding!, false).event).toEqual({ type: "pick", option: "hide-ditch" });
   });
 
-  it("opens the picker when the options share a verb", () => {
+  it("opens the bar when the options share a verb, and picks nothing by itself", () => {
     const s = stageFor(castle, "iso");
-    expect(step(castle, s, fresh, [], s.spots["character:guard"]!, true).event).toEqual({ type: "picker" });
+    const guard = s.spots["character:guard"]!;
+    expect(step(castle, s, fresh, [], guard, true)).toMatchObject({ bar: true, event: null });
+    expect(step(castle, s, { ...fresh, engaged: true }, [], { x: guard.x + REACH.leave + 1, z: guard.z }, false).event).toBeNull();
+  });
+});
+
+describe("subjectFigure", () => {
+  it("is the subject's own figure, or the first one when the subject has none on the stage", () => {
+    const stage = stageFor(forest, "iso");
+    expect(subjectFigure(stage, "character:fox")).toBe("character:fox");
+    expect(subjectFigure(stage, "character:girl")).toBe("character:fox");
+    expect(subjectFigure(stage, null)).toBe("character:fox");
+    expect(subjectFigure({ ...stage, figures: [], spots: {} }, null)).toBeNull();
   });
 });
 

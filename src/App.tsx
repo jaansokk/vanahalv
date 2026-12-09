@@ -1,17 +1,19 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { devKey, readDevOptions } from "./lib/dev";
+import { dialogueFor } from "./lib/dialogue";
 import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
 import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
+import { DialogueBar } from "./ui/DialogueBar";
 import { GalleryShell } from "./ui/GalleryShell";
 import { Hud } from "./ui/Hud";
 import { Menu } from "./ui/Menu";
@@ -30,7 +32,7 @@ import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
 import { Props } from "./world/Props";
-import { SceneStage } from "./world/SceneStage";
+import { SceneStage, type BarHandle } from "./world/SceneStage";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -103,6 +105,10 @@ export function App() {
   const [menu, setMenu] = useState<MenuView | null>(null);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
   const paused = gallery || menu !== null;
+  // The dialogue bar, which E at the figure opens, with the scene's way back in, or null while it is
+  // closed. It hides under the menu and the gallery, keeping its place among the overlays that Esc
+  // closes, and shows again when the game goes on.
+  const [bar, setBar] = useState<BarHandle | null>(null);
   // Set before the browser paints, and before a closing menu gives the focus back to the page.
   useLayoutEffect(() => {
     if (covered.current) covered.current.inert = move !== null || paused;
@@ -190,6 +196,8 @@ export function App() {
 
   const scene = game?.phase === "scene" ? game : null;
   const over = game?.phase === "over" ? game : null;
+  const dialogue = useMemo(() => (scene ? dialogueFor(scene.spec, scene.picks) : null), [scene]);
+  const barOpen = mode === "scene" && bar !== null && dialogue !== null && bar.interaction === dialogue.interaction && move === null;
   const onGoal = (card: string) => {
     // A card pressed again from the keyboard, under the veil, while the first tale is on its way.
     if (moving.current) return;
@@ -326,6 +334,7 @@ export function App() {
               nonce={nonce}
               onPick={onPick}
               onExit={onExit}
+              onBar={setBar}
               paused={paused}
             />
           )}
@@ -362,9 +371,11 @@ export function App() {
           onArrive={onArrive}
           onDreamAgain={onDreamAgain}
           onMenu={() => setMenu("list")}
-          hints={mode === "scene" && move === null && !paused}
+          // The hints give way to the dialogue bar, which takes the foot of the screen.
+          hints={mode === "scene" && move === null && !paused && !barOpen}
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
+        {barOpen && <DialogueBar dialogue={dialogue} paused={paused} onChoose={bar.choose} onClose={bar.close} />}
       </div>
       {gallery && <GalleryShell asset={galleryAsset} onSelect={setGalleryAsset} onClose={closeGallery} />}
       {menu && (
