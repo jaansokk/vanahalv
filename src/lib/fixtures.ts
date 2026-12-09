@@ -2,7 +2,7 @@
 // Everything here is invented. No text comes from the tale corpus, and the "Seto" passage and
 // archive references are placeholders, labelled as such so nobody mistakes them for a record.
 
-import type { SceneSpec } from "./sceneSpec";
+import type { FacetValue, SceneSpec } from "./sceneSpec";
 
 const PLACEHOLDER_SETO = "[Invented placeholder. A real scene shows the recorded Seto passage here.]";
 
@@ -173,4 +173,26 @@ export const FIXTURE_CAP = 2;
 /** The scene that fits each goal card's goal, standing in for the service's goal match. */
 export const FIXTURE_GOALS: Record<string, string> = {
   wit: "fx-castle",
+};
+
+/**
+ * Invented readings of the goal meter at each scene: the expected jumps to the goal and the best
+ * chance of reaching it on the next jump, standing in for the service's. The goal's own scene reads
+ * zero instead, and the first scene's reading isn't shown, as the service sends none for it.
+ */
+export const FIXTURE_READINGS: Record<string, { distance: number; chance: number }> = {
+  "fx-forest": { distance: 2.6, chance: 0.18 },
+  "fx-road": { distance: 1.4, chance: 0.46 },
+  "fx-lake": { distance: 3.2, chance: 0.08 },
+  "fx-castle": { distance: 1.8, chance: 0.3 },
+};
+
+/** The facets each scene's invented tale carries, which the meter lists where they are the goal's. */
+export const FIXTURE_CARRIES: Record<string, FacetValue[]> = {
+  "fx-road": [{ facet: "role", value: "hero" }],
+  "fx-lake": [{ facet: "action", value: "kindness" }],
+  "fx-castle": [
+    { facet: "action", value: "deception" },
+    { facet: "role", value: "hero" },
+  ],
 };

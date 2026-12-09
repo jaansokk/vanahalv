@@ -441,7 +441,7 @@ function goalReached(session: string, index: number, id: string, question: strin
   return {
     ...sceneView(session, index, id),
     over: "You reached a tale that fits your goal.",
-    meter: { distance: 0 },
+    meter: { distance: 0, chance: null, trend: "closer", matches: [] },
     arrival: question ? { question } : null,
   };
 }
@@ -475,6 +475,25 @@ describe("fixtureDriver", () => {
     }
   });
 
+  it("gives its invented goal, and a reading from the second scene on, compared with the scene before", async () => {
+    const d = fixtureDriver();
+    await d.start();
+    const first = await d.goal("kindness");
+    expect(first).toMatchObject({ goal: { label: "A helper repaid for a kindness", card: "kindness" }, meter: null });
+    await d.pick(0, "share-no");
+    const lake = await d.exit(0, "to-lake");
+    expect(lake).toMatchObject({ meter: { distance: 3.2, chance: 0.08, trend: "further", matches: [{ facet: { facet: "action", value: "kindness" } }] } });
+    const end = await d.exit(1, "to-castle");
+    expect(end).toMatchObject({ phase: "over", ending: "out_of_jumps", meter: { distance: 1.8, trend: "closer", matches: [] } });
+
+    const wit = fixtureDriver();
+    await wit.start();
+    await wit.goal("wit");
+    await wit.pick(0, "share-yes");
+    expect(await wit.exit(0, "follow-fox")).toMatchObject({ meter: { distance: 1.4, trend: "closer", matches: [{ facet: { facet: "role", value: "hero" } }] } });
+    expect(await wit.exit(1, "to-castle")).toMatchObject({ phase: "over", ending: "goal", meter: { distance: 0, chance: null, trend: "closer" } });
+  });
+
   it("leaves an invented walk and starts it afresh", async () => {
     const d = fixtureDriver();
     await d.start();
@@ -497,25 +516,38 @@ describe("fromService", () => {
     const spec = FIXTURE_SCENES["fx-castle"]!;
     const walk = [{ index: 4, place: "Before a far castle", archiveRef: "INVENTED 4/1 (3)" }];
     const final = { session: "s", phase: "scene" as const, index: 4, spec, walk: { jumps: 4, cap: 4 }, arrival: { question: "Was this the story you were looking for?" } };
-    expect(fromService({ ...final, over: "You’ve used all your jumps.", meter: { distance: 1.4 } }, walk)).toEqual({
+    const meter = { distance: 1.4, chance: 0.2, trend: "further" as const, matches: [] };
+    expect(fromService({ ...final, over: "You’ve used all your jumps.", meter }, walk)).toEqual({
       phase: "over",
       message: "You’ve used all your jumps.",
       ending: "out_of_jumps",
       index: 4,
       final: spec,
+      meter,
       arrival: "Was this the story you were looking for?",
       jumps: { used: 4, cap: 4 },
       walk,
     });
-    expect(fromService({ ...final, over: "You reached a tale that fits your goal.", meter: { distance: 0 } })).toMatchObject({ ending: "goal" });
+    expect(fromService({ ...final, over: "You reached a tale that fits your goal.", meter: { ...meter, distance: 0, chance: null } })).toMatchObject({ ending: "goal" });
     expect(fromService({ session: "s", over: "You left the search.", phase: "dream", dream: { reply: "r", cards: [] } })).toMatchObject({
       phase: "over",
       ending: "ended",
       index: null,
       final: null,
+      meter: null,
       arrival: null,
       jumps: null,
       walk: [],
     });
+  });
+
+  it("reads the quest's goal and the meter's reading in a scene, and none in the first", () => {
+    const spec = FIXTURE_SCENES["fx-road"]!;
+    const goal = { facets: [{ facet: "action", value: "kindness" }], label: "Kindness comes back to you", card: "kindness" };
+    const meter = { distance: 2.4, chance: 0.38, trend: "closer" as const, matches: [{ facet: { facet: "action", value: "kindness" }, field: "actions", quote: null }] };
+    const base = { session: "s", over: null, phase: "scene" as const, spec, picks: [], open_exits: [] };
+    expect(fromService({ ...base, index: 1, goal, meter })).toMatchObject({ goal, meter: { distance: 2.4, chance: 0.38, trend: "closer", matches: [{ facet: { facet: "action", value: "kindness" } }] } });
+    expect(fromService({ ...base, index: 0, goal, meter: null })).toMatchObject({ goal, meter: null });
+    expect(fromService({ ...base, index: 0 })).toMatchObject({ goal: null, meter: null });
   });
 });
