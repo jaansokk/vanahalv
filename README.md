@@ -22,7 +22,7 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 ## What is in it
 
 - **Stack.** Vite, React Three Fiber, Rapier and pmndrs postprocessing, in TypeScript.
-- **The look.** A lit diorama: a low key light behind the trees, exponential fog thinned in the isometric view, drifting mist that lies flat when the camera looks down, a fire of shader particles whose point light flickers, AgX tone mapping, bloom, a light grade, a vignette and grain. [`src/lib/atmosphere.ts`](src/lib/atmosphere.ts) holds one preset for the scene (dusk) and one for the dream (night), and eases between them.
+- **The look.** A lit diorama: a low key light behind the trees, exponential fog thinned in the isometric view, drifting mist that lies flat when the camera looks down, a fire of shader particles whose point light flickers, AgX tone mapping, bloom, a light grade, a vignette and grain. [`src/lib/atmosphere.ts`](src/lib/atmosphere.ts) holds a preset for the dream (night) and one for a scene at each of six times of day, from early morning to night, which rain can fall through, and eases between them. None shows a clear sky. `?time=night&weather=rain` pins the time of day and its weather.
 - **Views.** Both use a perspective camera, 34° in the isometric view and 38° in the side view. The side view locks the player to one plane and adds dark trunks and bushes in the foreground. [`src/lib/controls.ts`](src/lib/controls.ts) holds the movement and camera maths.
 - **The world.** Trees from foliage cards, rocks, logs, a stump, the tent and grass are built in code, with photo textures from [`assets/textures/`](assets/textures/CREDITS.md) and procedural ones. They stand in for library assets.
 - **Backdrops.** Painted bands far behind the trees, with parallax, tinted and hazed into the fog ([`src/world/Backdrop.tsx`](src/world/Backdrop.tsx)). The isometric camera doesn't frame them.
@@ -31,5 +31,5 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 ## Limits
 
 - Desktop browser only.
-- One clearing. Scenes from scene specs, presets per setting and library assets are still to come.
+- One clearing. Stages for each setting are still to come, and the time of day doesn't yet move on by itself.
 - When the browser tab is hidden, the browser throttles it and the scene hardly renders.
