@@ -144,7 +144,7 @@ export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unr
       {/* The controls bar is gone: hints stand in for it, and the menu lists every key. */}
       <footer className="hud-bottom">
         {mode === "scene" && debug && <DebugReadout />}
-        <Hints active={hints} />
+        <Hints active={hints} view={view} />
       </footer>
     </div>
   );

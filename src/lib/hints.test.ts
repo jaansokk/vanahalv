@@ -25,20 +25,25 @@ describe("hintStep", () => {
 describe("learn", () => {
   it("notes when Elli first walks, by WASD or the arrows, and keeps that time", () => {
     for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
-      expect(learn(NO_PROGRESS, code, 42).walkedAt).toBe(42);
+      expect(learn(NO_PROGRESS, code, 42, "iso").walkedAt).toBe(42);
     }
-    const walked = learn(NO_PROGRESS, "KeyD", 42);
-    expect(learn(walked, "KeyW", 99)).toBe(walked);
+    const walked = learn(NO_PROGRESS, "KeyD", 42, "iso");
+    expect(learn(walked, "KeyW", 99, "iso")).toBe(walked);
+  });
+
+  it("counts only left and right as walking in the side view, where up and down don't move her", () => {
+    for (const code of ["KeyA", "KeyD", "ArrowLeft", "ArrowRight"]) expect(learn(NO_PROGRESS, code, 42, "side").walkedAt).toBe(42);
+    for (const code of ["KeyW", "KeyS", "ArrowUp", "ArrowDown"]) expect(learn(NO_PROGRESS, code, 42, "side")).toBe(NO_PROGRESS);
   });
 
   it("notes running with either Shift and jumping with Space", () => {
-    expect(learn(NO_PROGRESS, "ShiftLeft", 0).ran).toBe(true);
-    expect(learn(NO_PROGRESS, "ShiftRight", 0).ran).toBe(true);
-    expect(learn(NO_PROGRESS, "Space", 0).jumped).toBe(true);
+    expect(learn(NO_PROGRESS, "ShiftLeft", 0, "iso").ran).toBe(true);
+    expect(learn(NO_PROGRESS, "ShiftRight", 0, "side").ran).toBe(true);
+    expect(learn(NO_PROGRESS, "Space", 0, "side").jumped).toBe(true);
   });
 
   it("learns nothing from other keys", () => {
-    for (const code of ["KeyE", "Digit1", "Escape", "KeyP", "KeyV"]) expect(learn(NO_PROGRESS, code, 0)).toBe(NO_PROGRESS);
+    for (const code of ["KeyE", "Digit1", "Escape", "KeyP", "KeyV"]) expect(learn(NO_PROGRESS, code, 0, "iso")).toBe(NO_PROGRESS);
   });
 });
 
