@@ -99,13 +99,34 @@ export function clockSun(at: number, offset: number): Sun {
 }
 
 /**
- * The time of day at `at` for a player at `place`, whose clock is `offset` minutes ahead of UTC. Where
- * the sun doesn't rise or set that day, or the place is unknown, fixed clock hours stand in: sunrise
- * at 06:00 and sunset at 18:00 by the player's clock.
+ * The time of day at `at` against the sunrises and sunsets of the days around it. Near solar midnight
+ * the evening after one day's sunset, or the early morning before the next day's sunrise, can still
+ * hold, so each day is asked, and night holds only where none has its own time of day. Where two
+ * days' times overlap, as on a short summer night far north, the one whose sunrise or sunset is
+ * nearest wins.
+ */
+export function timeOfSuns(at: number, suns: readonly Sun[]): TimeOfDay {
+  let best: { time: TimeOfDay; distance: number } | null = null;
+  for (const sun of suns) {
+    const time = timeOfSun(at, sun);
+    if (time === "night") continue;
+    const distance = Math.min(Math.abs(at - sun.rise), Math.abs(at - sun.set));
+    if (!best || distance < best.distance) best = { time, distance };
+  }
+  return best?.time ?? "night";
+}
+
+/**
+ * The time of day at `at` for a player at `place`, whose clock is `offset` minutes ahead of UTC,
+ * against the sun of the day and of the days either side of it. Where the sun doesn't rise or set
+ * that day, or the place is unknown, fixed clock hours stand in: sunrise at 06:00 and sunset at 18:00
+ * by the player's clock.
  */
 export function timeOfDayAt(at: number, place: Place | null, offset: number): TimeOfDay {
-  const sun = place ? sunAround(at, place) : null;
-  return timeOfSun(at, typeof sun === "object" && sun !== null ? sun : clockSun(at, offset));
+  const today = place ? sunAround(at, place) : null;
+  if (typeof today !== "object" || today === null) return timeOfSun(at, clockSun(at, offset));
+  const around = [sunAround(at - DAY, place!), today, sunAround(at + DAY, place!)];
+  return timeOfSuns(at, around.filter((sun): sun is Sun => typeof sun === "object"));
 }
 
 /** The browser's time zone, such as `Europe/Tallinn`, or null if it doesn't say. */

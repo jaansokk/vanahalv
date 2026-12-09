@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockSun, placeOfZone, playerTimeOfDay, sunAround, timeOfDayAt, timeOfSun, type Place, type Sun } from "./daylight";
+import { clockSun, placeOfZone, playerTimeOfDay, sunAround, timeOfDayAt, timeOfSun, timeOfSuns, type Place, type Sun } from "./daylight";
 import { TIMES_OF_DAY } from "./timeOfDay";
 
 const MINUTE = 60_000;
@@ -24,6 +24,15 @@ describe("placeOfZone", () => {
     expect(placeOfZone("Asia/Calcutta")).toEqual(placeOfZone("Asia/Kolkata"));
     expect(placeOfZone("Europe/Kiev")).toEqual(placeOfZone("Europe/Kyiv"));
     expect(placeOfZone("Asia/Calcutta")).not.toBeNull();
+  });
+
+  it("places the older name Chrome reports at that place, not at the zone the database links it to", () => {
+    // The database links Pacific/Truk to Port Moresby, which keeps the same clock, but Chrome in
+    // Chuuk reports Pacific/Truk, so it stands at Chuuk.
+    expect(placeOfZone("Pacific/Truk")).toEqual(placeOfZone("Pacific/Chuuk"));
+    expect(placeOfZone("Pacific/Truk")).not.toEqual(placeOfZone("Pacific/Port_Moresby"));
+    expect(placeOfZone("Pacific/Ponape")).toEqual(placeOfZone("Pacific/Pohnpei"));
+    expect(placeOfZone("Africa/Asmera")).toEqual(placeOfZone("Africa/Asmara"));
   });
 
   it("has no place for a zone with no location, or one it doesn't know", () => {
@@ -122,6 +131,18 @@ describe("timeOfDayAt", () => {
     expect(auckland("23:30")).toBe("night");
   });
 
+  it("keeps the evening after sunset past solar midnight on a short summer night", () => {
+    // The Faroes' clock in June is UTC+1: the sun sets about 23:21 and rises about 03:36, and solar
+    // midnight falls about 01:28, before the evening's two hours are up at 01:51.
+    const faroe = (clock: string) => timeOfDayAt(utc(`2026-06-22T${clock}`) - 60 * MINUTE, placeOfZone("Atlantic/Faroe")!, 60);
+    expect(faroe("01:20")).toBe("evening");
+    expect(faroe("01:33")).toBe("evening");
+    expect(faroe("01:50")).toBe("evening");
+    expect(faroe("01:58")).toBe("night");
+    expect(faroe("02:10")).toBe("early-morning");
+    expect(faroe("03:40")).toBe("sunrise");
+  });
+
   it("stands in fixed clock hours where the sun doesn't set, as in a polar summer", () => {
     // Longyearbyen's clock in June is UTC+2. The sun stays up, so sunrise is taken at 06:00 and sunset at 18:00.
     const polar = (clock: string) => timeOfDayAt(utc(`2026-06-21T${clock}`) - 2 * 60 * MINUTE, LONGYEARBYEN, 120);
@@ -146,6 +167,25 @@ describe("timeOfDayAt", () => {
     expect(timeOfDayAt(utc("2026-12-09T12:00"), null, 0)).toBe("daytime");
     expect(timeOfDayAt(utc("2026-12-09T12:00"), null, 9 * 60)).toBe("night");
     expect(timeOfDayAt(utc("2026-12-09T12:00"), null, -6 * 60)).toBe("sunrise");
+  });
+});
+
+describe("timeOfSuns", () => {
+  it("takes the time of day of whichever day has one, and night where none has", () => {
+    const yesterday: Sun = { rise: utc("2026-06-21T02:00"), set: utc("2026-06-21T23:00") };
+    const today: Sun = { rise: utc("2026-06-22T02:30"), set: utc("2026-06-22T23:00") };
+    expect(timeOfSuns(utc("2026-06-22T00:40"), [yesterday, today])).toBe("evening");
+    expect(timeOfSuns(utc("2026-06-22T01:15"), [yesterday, today])).toBe("early-morning");
+    expect(timeOfSuns(utc("2026-06-22T12:00"), [yesterday, today])).toBe("daytime");
+    expect(timeOfSuns(utc("2026-06-22T12:00"), [])).toBe("night");
+  });
+
+  it("lets the nearer sunrise or sunset win where two days' times overlap", () => {
+    // Sunset at 23:50 and sunrise at 00:50: the evening and the next early morning overlap.
+    const yesterday: Sun = { rise: utc("2026-06-21T00:40"), set: utc("2026-06-21T23:50") };
+    const today: Sun = { rise: utc("2026-06-22T00:50"), set: utc("2026-06-22T23:50") };
+    expect(timeOfSuns(utc("2026-06-22T00:05"), [yesterday, today])).toBe("sunset");
+    expect(timeOfSuns(utc("2026-06-22T00:25"), [yesterday, today])).toBe("sunrise");
   });
 });
 
