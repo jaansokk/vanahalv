@@ -38,6 +38,14 @@ describe("liveDriver", () => {
     expect(fetch.mock.calls[1]?.[0]).toBe("/api/sessions/first/goal");
   });
 
+  it("names itself as the 3D game when it starts a quest", async () => {
+    const fetch = vi.fn().mockResolvedValue(dreamResponse("s"));
+    vi.stubGlobal("fetch", fetch);
+    await liveDriver().start();
+    expect(fetch.mock.calls[0]?.[0]).toBe("/api/sessions");
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({ quest: true, client: "3d" });
+  });
+
   it("starts again after a failed start", async () => {
     const fetch = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(dreamResponse("s"));
     vi.stubGlobal("fetch", fetch);
