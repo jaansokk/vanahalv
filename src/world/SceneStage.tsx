@@ -55,8 +55,9 @@ function StageLabel({ y, children }: { y: number; children: ReactNode }) {
 
 /**
  * A cast member or an item, as the asset library's model for it (`modelFor`). Its label is its name,
- * and E while Elli can open the dialogue bar there. Nothing shows until the model has loaded, the
- * label included; a model that can't be loaded leaves the label alone, so the scene stays playable.
+ * and E while Elli can open the dialogue bar there. The label shows alone while the model loads, so
+ * a spot Elli can act at is never unmarked, and a model that can't be loaded leaves it alone, so the
+ * scene stays playable. No box or capsule stands in for the model.
  */
 function Figure({ placed, act }: { placed: Placed; act: boolean }) {
   const { x, z, label, member, item } = placed;
@@ -68,10 +69,11 @@ function Figure({ placed, act }: { placed: Placed; act: boolean }) {
       {act && <kbd>E</kbd>}
     </>
   );
+  const alone = <StageLabel y={labelHeight(model.as === "figure" ? model.height : 0.6)}>{text}</StageLabel>;
   return (
     <group position={[x, 0, z]}>
-      <ModelBoundary key={model.id} id={model.id} fallback={<StageLabel y={labelHeight(model.as === "figure" ? model.height : 0.6)}>{text}</StageLabel>}>
-        <Suspense fallback={null}>
+      <ModelBoundary key={model.id} id={model.id} fallback={alone}>
+        <Suspense fallback={alone}>
           {model.as === "figure" ? (
             <>
               <CastFigure id={model.id} kind={model.kind} height={model.height} />
@@ -91,12 +93,16 @@ function Figure({ placed, act }: { placed: Placed; act: boolean }) {
 /** Over a tree or a house, the hiding place's label stays near eye level. */
 const HIDING_LABEL_TOP = 2.2;
 
-/** The hiding place, as the prop its scene's hiding place stands as (`hidingFor`). Nothing shows until it has loaded. */
+/**
+ * The hiding place, as the prop its scene's hiding place stands as (`hidingFor`). Walking into it
+ * picks the hide option, so its label shows alone while the prop loads, or if it can't be loaded.
+ */
 function HidingPlace({ id, x, z }: { id: string; x: number; z: number }) {
+  const alone = <StageLabel y={1.1}>hiding place</StageLabel>;
   return (
     <group position={[x, 0, z]}>
-      <ModelBoundary key={id} id={id} fallback={<StageLabel y={1.1}>hiding place</StageLabel>}>
-        <Suspense fallback={null}>
+      <ModelBoundary key={id} id={id} fallback={alone}>
+        <Suspense fallback={alone}>
           <CastProp id={id} size={hidingSize(id)} tone="prop">
             {(top) => <StageLabel y={labelHeight(Math.min(top, HIDING_LABEL_TOP))}>hiding place</StageLabel>}
           </CastProp>
