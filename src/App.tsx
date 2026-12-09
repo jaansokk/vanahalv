@@ -1,19 +1,22 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { devKey, readDevOptions } from "./lib/dev";
 import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
+import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
 import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
 import { GalleryShell } from "./ui/GalleryShell";
 import { Hud } from "./ui/Hud";
+import { Menu } from "./ui/Menu";
 import { MoveVeil } from "./ui/MoveVeil";
+import { overlays } from "./ui/overlay";
 import { ScenePanel } from "./ui/ScenePanel";
 import type { TroubleState } from "./ui/TroubleNote";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
@@ -28,6 +31,7 @@ import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
 import { Props } from "./world/Props";
 import { SceneStage } from "./world/SceneStage";
+import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
 const initialMode: Mode = params.get("mode") === "scene" ? "scene" : "dream";
@@ -54,6 +58,9 @@ interface Move {
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 const nextFrame = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+// Whether the browser lets the page go fullscreen, as it doesn't on an iPhone, and whether it is.
+const canFullscreen = document.fullscreenEnabled === true;
+const isFullscreen = () => document.fullscreenElement != null;
 
 /** What Elli turns to look at: the placeholder lantern and the fire. */
 const TARGETS: LookTarget[] = [
@@ -91,9 +98,15 @@ export function App() {
   const [gallery, setGallery] = useState(devOptions.gallery);
   const [galleryAsset, setGalleryAsset] = useState(devOptions.asset);
   const closeGallery = useCallback(() => setGallery(false), []);
-  useEffect(() => {
-    if (covered.current) covered.current.inert = move !== null || gallery;
-  }, [move, gallery]);
+  // The menu, open over the game, and what it shows. Like the gallery, it pauses the game: the
+  // world stands still, Elli and the scene take no keys, and the page under it is inert.
+  const [menu, setMenu] = useState<MenuView | null>(null);
+  const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
+  const paused = gallery || menu !== null;
+  // Set before the browser paints, and before a closing menu gives the focus back to the page.
+  useLayoutEffect(() => {
+    if (covered.current) covered.current.inert = move !== null || paused;
+  }, [move, paused]);
 
   useEffect(() => {
     let current = true;
@@ -216,7 +229,7 @@ export function App() {
   // The developer keys, which do nothing without ?dev.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || moving.current || gallery) return;
+      if (isTyping(e.target) || moving.current || paused) return;
       const key = devKey(dev, e.code, mode);
       if (key === "view") setView((v) => (v === "iso" ? "side" : "iso"));
       if (key === "backdrop") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
@@ -224,11 +237,71 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, gallery]);
+  }, [mode, paused]);
+
+  // Esc and P, in layers: they close an overlay such as the excerpt, then open the menu, and in the
+  // menu go back a step or resume. Over the gallery, which closes on Esc itself, and during a move,
+  // they do nothing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isMenuKey(e, isTyping(e.target), isFullscreen())) return;
+      const action = escapeAction({ gallery, moving: moving.current !== null, menu, overlay: overlays.open });
+      if (action === "none") return;
+      e.preventDefault();
+      if (action === "close-overlay") overlays.closeNewest();
+      else if (action === "resume") setMenu(null);
+      else setMenu("list");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [gallery, menu]);
+
+  // Leaving fullscreen opens the menu, as Esc would, since Esc is what leaves it. Switching to another
+  // window or tab opens it in a scene, to pause the play.
+  useEffect(() => {
+    const away = (why: Away) => {
+      if (opensOn(why, { gallery, moving: moving.current !== null, menu, overlay: overlays.open }, mode)) setMenu("list");
+    };
+    const onBlur = () => away("blur");
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") away("blur");
+    };
+    const onFullscreen = () => {
+      const on = isFullscreen();
+      setFullscreen(on);
+      if (!on) away("fullscreen");
+    };
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+    };
+  }, [gallery, menu, mode]);
+
+  const toggleFullscreen = () => {
+    const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    change.catch((e: unknown) => console.error("Could not change fullscreen", e));
+  };
+  // The menu's way back to the dream. From a walk, once the player has said so, the service ends it
+  // and a new quest starts at once, without waiting: a walk the service couldn't end stays in its
+  // log as it was. From a clearing with no walk, the dream is still where it was.
+  const leave = leaveFor(mode, game?.phase ?? null);
+  const onLeave = () => {
+    setMenu(null);
+    if (leave !== "walk") {
+      setMode("dream");
+      return;
+    }
+    driver.leave().catch((e: unknown) => console.error("Could not end the walk at the service", e));
+    onDreamAgain();
+  };
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={gallery ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} settling={settling} />
           <Sky />
@@ -240,7 +313,7 @@ export function App() {
             <Props />
             {showHeritage && <HeritageProps />}
             <Lantern />
-            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || gallery} targets={TARGETS} debug={debug} />
+            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || paused} targets={TARGETS} debug={debug} />
           </Physics>
           {mode === "scene" && scene && (
             <SceneStage
@@ -253,7 +326,7 @@ export function App() {
               nonce={nonce}
               onPick={onPick}
               onExit={onExit}
-              paused={gallery}
+              paused={paused}
             />
           )}
           {mode === "scene" && view === "side" && <Foreground />}
@@ -262,6 +335,7 @@ export function App() {
           <Mist />
           <CameraRig mode={mode} view={view} settling={settling} />
           <Effects mode={mode} />
+          <WorldClock redraw={menu !== null} />
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
@@ -287,10 +361,24 @@ export function App() {
           arrival={arrival}
           onArrive={onArrive}
           onDreamAgain={onDreamAgain}
+          onMenu={() => setMenu("list")}
+          hints={mode === "scene" && move === null && !paused}
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
       </div>
       {gallery && <GalleryShell asset={galleryAsset} onSelect={setGalleryAsset} onClose={closeGallery} />}
+      {menu && (
+        <Menu
+          view={menu}
+          dev={dev}
+          leave={leave}
+          fullscreen={canFullscreen ? fullscreen : null}
+          onView={setMenu}
+          onResume={() => setMenu(null)}
+          onFullscreen={toggleFullscreen}
+          onLeave={onLeave}
+        />
+      )}
       <MoveVeil line={move ? moveLine(move.call) : null} />
     </>
   );

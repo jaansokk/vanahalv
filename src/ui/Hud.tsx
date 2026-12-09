@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
-import { controlsGuide, devControls } from "../lib/dev";
+import { devControls } from "../lib/dev";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
 import { UNREACHABLE } from "../lib/trouble";
 import { elliDebug } from "../world/ElliPlayer";
 import { Ending } from "./Ending";
+import { Hints } from "./Hints";
 import { TroubleNote, type TroubleState } from "./TroubleNote";
 
 // The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026 (#36).
@@ -40,6 +41,10 @@ interface HudProps {
   arrival: { sending: boolean; answered: boolean };
   onArrive: (answer: string | null, rating: ArrivalRating | null) => void;
   onDreamAgain: () => void;
+  /** Opens the menu, as Esc does. */
+  onMenu: () => void;
+  /** Elli can move in a scene, so the hints show and learn from her keys. */
+  hints: boolean;
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -67,24 +72,18 @@ function DebugReadout() {
   );
 }
 
-/** The keys a scene answers to, at the bottom of the screen. */
-function KeysGuide({ dev }: { dev: boolean }) {
-  return controlsGuide(dev).map((line, i) => (
-    <span key={line.action}>
-      {i > 0 && " · "}
-      {line.hold && "hold "}
-      {line.keys.map((k, j) => (
-        <span key={k}>
-          {j > 0 && " or "}
-          <kbd>{k}</kbd>
-        </span>
-      ))}{" "}
-      {line.action}
-    </span>
-  ));
+/** The menu button: three lines, faint until hovered, which open the menu as Esc does. */
+function MenuButton({ onMenu }: { onMenu: () => void }) {
+  return (
+    <button type="button" className="menu-button" aria-label="Menu (Esc)" title="Menu (Esc)" onClick={onMenu}>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
+      </svg>
+    </button>
+  );
 }
 
-export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
+export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints }: HudProps) {
   // A player sees none of the developer controls. ?dev shows them.
   const controls = devControls(dev, mode);
   return (
@@ -114,6 +113,7 @@ export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unr
               Gallery
             </button>
           )}
+          <MenuButton onMenu={onMenu} />
         </div>
       </header>
 
@@ -139,12 +139,13 @@ export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unr
             )}
           </div>
         </section>
-      ) : (
-        <footer className="keys">
-          {debug && <DebugReadout />}
-          <KeysGuide dev={dev} />
-        </footer>
-      )}
+      ) : null}
+
+      {/* The controls bar is gone: hints stand in for it, and the menu lists every key. */}
+      <footer className="hud-bottom">
+        {mode === "scene" && debug && <DebugReadout />}
+        <Hints active={hints} />
+      </footer>
     </div>
   );
 }

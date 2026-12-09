@@ -61,11 +61,16 @@ describe("devKey", () => {
 describe("controlsGuide", () => {
   const keys = (dev: boolean) => controlsGuide(dev).flatMap((line) => line.keys);
 
-  it("lists only the player's keys without ?dev", () => {
-    expect(keys(false)).toEqual(["WASD", "arrows", "Shift", "Space"]);
+  it("lists every key a player uses without ?dev, the menu's too", () => {
+    expect(keys(false)).toEqual(["WASD", "arrows", "Shift", "Space", "E", "1", "2", "Esc", "P"]);
   });
 
   it("adds the developer keys with ?dev", () => {
-    expect(keys(true)).toEqual(["WASD", "arrows", "Shift", "Space", "V", "B", "M"]);
+    expect(keys(true)).toEqual(["WASD", "arrows", "Shift", "Space", "E", "1", "2", "Esc", "P", "V", "B", "M"]);
+  });
+
+  it("names each line once, so a hint can pick it", () => {
+    const ids = controlsGuide(true).map((line) => line.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

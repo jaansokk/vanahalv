@@ -1,0 +1,108 @@
+// The menu: Esc or P opens it over the game, which pauses meanwhile, and closes it again. It holds
+// Resume, the controls, fullscreen and a way back to the dream. Esc works in layers: it closes an
+// overlay first, such as the excerpt, then opens the menu, and inside the menu goes back a step.
+// Pure, so the rules can be tested.
+
+import type { Mode } from "./controls";
+
+/** What the open menu shows: its list, the card of controls, or the question before dreaming again. */
+export type MenuView = "list" | "controls" | "leave";
+
+/** Where the game stands when Esc or P is pressed, or something else might open the menu. */
+export interface Layers {
+  /** Developer mode's asset gallery is open. It closes on Esc itself. */
+  gallery: boolean;
+  /** A move between scenes is under way, under its veil. */
+  moving: boolean;
+  /** The menu's view, or null while it is closed. */
+  menu: MenuView | null;
+  /** An overlay is open over the game, such as the excerpt. */
+  overlay: boolean;
+}
+
+/** What Esc or P does: nothing, close the newest overlay, open the menu, go back to its list, or resume. */
+export type EscapeAction = "none" | "close-overlay" | "open" | "back" | "resume";
+
+/**
+ * What Esc or P does, in layers: over the gallery or a move, nothing, since the gallery closes on
+ * Esc itself and a move takes no input. In the menu, the controls and the question go back to its
+ * list, and the list resumes the game. Outside it, an open overlay closes first, then the menu opens.
+ */
+export function escapeAction(l: Layers): EscapeAction {
+  if (l.gallery || l.moving) return "none";
+  if (l.menu === "list") return "resume";
+  if (l.menu) return "back";
+  if (l.overlay) return "close-overlay";
+  return "open";
+}
+
+/** The parts of a key press the menu reads. */
+export interface KeyPress {
+  key: string;
+  repeat: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+}
+
+/**
+ * Whether a key press is Esc or P for the menu. P types a letter in a text field, so it counts only
+ * outside one. A key held down counts once. With Ctrl, Cmd or Alt it is another shortcut, such as
+ * printing. In fullscreen the browser takes Esc to leave it, and leaving fullscreen opens the menu
+ * instead (`opensOn`), so the game ignores an Esc that some browsers pass on too.
+ */
+export function isMenuKey(e: KeyPress, typing: boolean, fullscreen: boolean): boolean {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === "Escape") return !fullscreen;
+  if (e.key === "p" || e.key === "P") return !typing;
+  return false;
+}
+
+/** What opens the menu by itself: leaving fullscreen, or switching to another window or tab. */
+export type Away = "fullscreen" | "blur";
+
+/**
+ * Whether the menu opens by itself. Leaving fullscreen opens it on any screen, as Esc would, since
+ * Esc is what leaves it. Switching to another window or tab opens it in a scene only, to pause the
+ * play: the dream and the ending wait for the player anyway. Never over the gallery or a move, and
+ * an open menu stays as it is.
+ */
+export function opensOn(away: Away, l: Layers, mode: Mode): boolean {
+  if (l.gallery || l.moving || l.menu) return false;
+  return away === "fullscreen" || mode === "scene";
+}
+
+/** The menu's way back to the dream: ending the walk under way, or leaving a clearing with none. */
+export type Leave = "walk" | "clearing";
+
+/**
+ * The menu's way back to the dream, from a scene. With a walk under way it is "Dream again": the
+ * menu asks first, then the walk ends at the service and a new quest starts in the dream. In a
+ * clearing with no walk, as `?mode=scene` opens, it goes back to the dream at once. The dream and
+ * the ending have their own ways on, so there it has none.
+ */
+export function leaveFor(mode: Mode, phase: "dream" | "scene" | "over" | null): Leave | null {
+  if (mode !== "scene") return null;
+  return phase === "scene" ? "walk" : "clearing";
+}
+
+/** The items of the menu's list. */
+export type MenuItem = "resume" | "controls" | "fullscreen" | "leave";
+
+/** The menu's list, in order. Fullscreen only where the browser offers it, and the way back to the dream only in a scene. */
+export function menuItems(leave: Leave | null, canFullscreen: boolean): MenuItem[] {
+  const items: MenuItem[] = ["resume", "controls"];
+  if (canFullscreen) items.push("fullscreen");
+  if (leave) items.push("leave");
+  return items;
+}
+
+/** Which of `count` buttons the arrow keys, Home and End move the focus to from `current`, or null for any other key. */
+export function moveFocus(key: string, current: number, count: number): number | null {
+  if (count === 0) return null;
+  if (key === "ArrowDown") return current < 0 ? 0 : (current + 1) % count;
+  if (key === "ArrowUp") return current < 0 ? count - 1 : (current - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
