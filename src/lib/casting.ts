@@ -1,7 +1,9 @@
-// Casting: which figure of the asset library (assets/library/, #37) stands for a scene's character.
+// Casting: which model of the asset library (assets/library/) stands for a scene's character or item.
 // Jaan chose on 1 December 2026 to replace the capsules with the library's figures as they are:
 // the animals play their own clips, and the humans stand in their rest pose until clips are
-// retargeted onto them.
+// retargeted onto them. On 8 December 2026 he decided that no asset is shown as a box: the items
+// are cast from the library too, and an item that names an animal, such as a goat, stands as an
+// animal figure. The hiding place has a table of its own (./hidingPlaces).
 
 import manifest from "../../assets/library/manifest.v1.json";
 
@@ -22,15 +24,34 @@ export interface CastMember {
   role: string;
 }
 
-/** The kinds of cast member that have a muted material of their own. */
-export type MutedTone = "human" | "animal" | "supernatural";
+/**
+ * The muted materials of the library's models in a scene: one for each kind of cast member, one for
+ * the items, and one for the props, such as the hiding place.
+ */
+export type MutedTone = "human" | "animal" | "supernatural" | "item" | "prop";
+
+/** A model of the asset library's manifest, with the fields casting reads. */
+export interface LibraryAsset {
+  id: string;
+  /** Under assets/library/. */
+  path: string;
+  category: string;
+  tags: string[];
+  affordances: string[];
+  character_kinds: string[];
+  item_functions: string[];
+  settings: string[];
+  stand_in: boolean;
+}
+
+export const ASSETS: readonly LibraryAsset[] = manifest.assets as LibraryAsset[];
 
 export const FIGURES: Figure[] = (manifest.assets as (Figure & { category: string })[]).filter((a) => a.category === "character");
 
 /** The fallback when no figure fits even by kind: a plain man. */
 export const DEFAULT_FIGURE = "human_farmer";
 
-const words = (text: string) => text.toLowerCase().match(/[a-zõäöü]+/g) ?? [];
+export const words = (text: string) => text.toLowerCase().match(/[a-zõäöü]+/g) ?? [];
 
 /** Whether `tag`, one word or several, appears in `text` as whole words. */
 function mentions(text: string, tag: string): boolean {
@@ -100,4 +121,310 @@ export function figureHeight(id: string): number {
 export function heightFor(id: string, member: CastMember): number {
   const tall = ["giant", "strongman", "devil", "ogre"].some((t) => mentions(member.type_en, t) || mentions(member.gloss_en, t));
   return figureHeight(id) * (tall ? 1.35 : 1);
+}
+
+// Items --------------------------------------------------------------------------------------
+
+/** What casting reads of a scene's item. */
+export interface ItemLike {
+  gloss_en: string;
+  function: string;
+}
+
+export interface ItemCast {
+  /** The library model it stands as. */
+  id: string;
+  /** Set when the item names an animal or a person: it stands as that figure, of that kind. */
+  figure: CastMember | null;
+  /** Whether a tag named it in its gloss, or it is the stand-in for its function. */
+  by: "gloss" | "stand-in";
+}
+
+/** The models an item can be cast as: the library's items, and the setting props that declare item functions. */
+export const ITEM_MODELS: readonly LibraryAsset[] = ASSETS.filter((a) => a.category === "item" || (a.category !== "character" && a.item_functions.length > 0));
+
+/** The library's generic stand-in for an item, a glowing crystal, for a function it has no stand-in for. */
+export const GENERIC_ITEM = "item_glowing_crystal";
+
+// A few plurals the endings below don't reach.
+const IRREGULAR: Record<string, string> = {
+  men: "man",
+  women: "woman",
+  children: "child",
+  oxen: "ox",
+  geese: "goose",
+  mice: "mouse",
+  lice: "louse",
+  teeth: "tooth",
+  feet: "foot",
+};
+
+/** A word and the singulars it may stand for: "berries" may be "berry", "loaves" a "loaf". */
+export function forms(word: string): string[] {
+  const out = new Set([word]);
+  const irregular = IRREGULAR[word];
+  if (irregular) out.add(irregular);
+  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) {
+    out.add(word.slice(0, -1));
+    if (word.endsWith("es")) out.add(word.slice(0, -2));
+    if (word.endsWith("ies")) out.add(`${word.slice(0, -3)}y`);
+    if (word.endsWith("ves")) {
+      out.add(`${word.slice(0, -3)}f`);
+      out.add(`${word.slice(0, -3)}fe`);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * The words of a text, each with the singulars it may stand for. A hyphenated word stays one, and
+ * stands for its last part too: "ox-hide" is a hide, and "food-bearing" no participle.
+ */
+export function wordForms(text: string): string[][] {
+  // A plural's possessive, "the wolves' den", reads as "the wolves's den" does.
+  const possessive = text.toLowerCase().replace(/s['’](?=\s|$)/g, "s s");
+  return (possessive.match(/[a-zõäöü]+(?:-[a-zõäöü]+)*/g) ?? []).map((w) => {
+    const last = w.slice(w.lastIndexOf("-") + 1);
+    return last === w ? forms(w) : [w, ...forms(last)];
+  });
+}
+
+/**
+ * Each place `tag` appears in `text` as whole words, as the indices of its first and last word, and
+ * whether every word is as written rather than a plural standing for its singular.
+ */
+export function findTag(text: readonly string[][], tag: string): { first: number; last: number; exact: boolean }[] {
+  const t = words(tag);
+  const found: { first: number; last: number; exact: boolean }[] = [];
+  if (t.length === 0) return found;
+  for (let i = 0; i + t.length <= text.length; i++) {
+    if (t.every((w, j) => text[i + j]!.includes(w))) found.push({ first: i, last: i + t.length - 1, exact: t.every((w, j) => text[i + j]![0] === w) });
+  }
+  return found;
+}
+
+/** Words that end the noun an item's gloss names: "bag of oats", "a basket with eggs", "a pipe that calls horses". */
+const HEAD_ENDS = new Set([
+  ...["of", "with", "for", "from", "in", "on", "at", "under", "by", "to", "and", "or", "as", "after", "before"],
+  ...["into", "inside", "behind", "beneath", "beside", "near", "over", "through", "without", "full", "being"],
+  ...["around", "across", "along", "among", "upon", "onto", "toward", "towards", "against", "between", "within", "beyond", "like"],
+  ...["that", "which", "who", "whom", "whose", "where", "when"],
+]);
+
+/** Words for an amount of something, which name what follows "of": "a pair of mittens" are mittens. */
+const AMOUNTS = new Set(["pair", "couple", "piece", "bit", "slice", "lump", "handful", "bunch", "heap", "pile", "lot", "kind", "sort", "half", "part", "drop", "scrap"]);
+
+/** Words before a noun that say which or how many, so a participle can't follow them: "the circling hawk". */
+const DETERMINERS = new Set([
+  ...["the", "a", "an", "his", "her", "its", "their", "my", "your", "our", "this", "these", "those", "some", "any", "each", "every", "no"],
+  ...["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twelve", "many", "several"],
+]);
+
+/** Participles that don't end in -ed or -ing. */
+const PARTICIPLES = new Set([
+  ...["found", "made", "given", "brought", "taken", "hidden", "thrown", "shown", "broken", "left", "sent", "kept", "held", "put"],
+  ...["cut", "used", "worn", "sewn", "woven", "stolen", "grown", "drawn", "eaten", "laid", "lost", "bought", "sold", "told", "set"],
+  ...["stuck", "caught", "hung", "struck", "bound", "spun", "wound", "dug", "fed", "led", "won", "torn", "frozen", "chosen", "shot"],
+  ...["burnt", "spent", "lent", "paid", "got", "gotten", "done", "seen", "known", "fallen", "risen", "ridden", "written", "baked"],
+]);
+
+/** Nouns that end in -ing, besides those the library's tags name, such as a ring. */
+const ING_NOUNS = new Set(["thing", "wing", "sling", "clothing", "stocking", "earring", "offering", "bedding", "building", "pudding", "herring", "dumpling", "sapling", "duckling", "gosling", "lining", "wedding", "evening", "morning", "nothing", "something"]);
+
+/** Every word of the library's tags, which are nouns. */
+const TAG_WORDS = new Set(ASSETS.flatMap((a) => a.tags.flatMap(words)));
+
+/**
+ * Whether the word at `i` starts a participle's phrase, which says what the noun before it does or
+ * had done to it: "a crate holding soldiers", "a ring given to the bride". Not after a
+ * determiner or a possessive ("the circling hawk", "the wolves' hidden den"), and not before one last
+ * singular noun, which it qualifies ("a golden spinning wheel"). Nouns ending in -ing are nouns.
+ */
+function startsParticiple(text: readonly string[][], i: number): boolean {
+  const w = text[i]![0]!;
+  if (i === 0 || i + 1 >= text.length || w.includes("-")) return false;
+  // After a determiner or a possessive it qualifies a noun, and before a possessive it is one.
+  if (DETERMINERS.has(text[i - 1]![0]!) || text[i - 1]![0] === "s" || text[i + 1]![0] === "s") return false;
+  const looks = PARTICIPLES.has(w) || (w.length >= 5 && (w.endsWith("ing") || w.endsWith("ed")));
+  if (!looks || text[i]!.some((f) => ING_NOUNS.has(f) || TAG_WORDS.has(f))) return false;
+  const next = text[i + 1]!;
+  const lastSingular = i + 2 === text.length && next.length === 1 && !HEAD_ENDS.has(next[0]!) && !IRREGULAR[next[0]!];
+  return !lastSingular;
+}
+
+/**
+ * The index of the noun a gloss names, its head: the last word before "of", "with", a participle
+ * and the like, so "the miller's sack of flour" is a sack, "the fox's tail" a tail, not a fox, and
+ * "a letter inviting the miller" a letter. After an amount, such as "a piece of", the head is what
+ * follows.
+ */
+export function headIndex(text: readonly string[][]): number {
+  let from = 0;
+  for (;;) {
+    const end = text.findIndex((w, i) => i > from && (HEAD_ENDS.has(w[0]!) || startsParticiple(text, i)));
+    const head = (end === -1 ? text.length : end) - 1;
+    const amount = head >= 0 && text[head]!.some((f) => AMOUNTS.has(f));
+    if (!amount || end === -1 || text[end]![0] !== "of" || end + 1 >= text.length) return head;
+    from = end + 1;
+  }
+}
+
+/**
+ * How well a model's tags name an item: a tag that names its head counts most, and a tag after the
+ * head less, as "a crust of bread" is bread to look at. A tag before the head names what it is made
+ * of or whose it is, not what it is, so it doesn't count: a glass tower is no cup. A longer tag
+ * beats a shorter one, and a tag as written beats one a plural stands for, so "spirits" to drink
+ * are not a spirit. Zero when no tag counts.
+ */
+function tagScore(tags: readonly string[], text: readonly string[][], head: number, headOnly: boolean): number {
+  let best = 0;
+  for (const tag of tags) {
+    for (const at of findTag(text, tag)) {
+      const length = at.last - at.first + 1 - (at.exact ? 0 : 0.25);
+      if (at.first <= head && head <= at.last) best = Math.max(best, 20 + length);
+      else if (!headOnly && at.first > head) best = Math.max(best, 10 + length);
+    }
+  }
+  return best;
+}
+
+/**
+ * The stand-in for an item function: of the library's stand-ins that declare it, the one that lists
+ * it first, ties going to the manifest's order, so the tool's stand-in is the shovel rather than the
+ * bell. The generic stand-in for a function none declares.
+ */
+export function itemStandIn(fn: string, models: readonly LibraryAsset[] = ITEM_MODELS): string {
+  let best: { id: string; rank: number } | null = null;
+  for (const m of models) {
+    if (!m.stand_in) continue;
+    const rank = m.item_functions.indexOf(fn);
+    if (rank !== -1 && (!best || rank < best.rank)) best = { id: m.id, rank };
+  }
+  return best?.id ?? GENERIC_ITEM;
+}
+
+/**
+ * The model for a scene's item, as Jaan scoped it on 8 December 2026. An item whose head noun names
+ * an animal or a person stands as that figure, of its kind, unless an item's tag names it better.
+ * Otherwise the library's items and the setting props that declare item functions are matched by
+ * their tags in the gloss, those that declare its function winning a tie, and ties after that going
+ * to the manifest's order. When no tag names it, it stands as the stand-in for its function.
+ */
+export function castItem(item: ItemLike, models: readonly LibraryAsset[] = ITEM_MODELS, figures: readonly Figure[] = FIGURES): ItemCast {
+  const text = wordForms(item.gloss_en);
+  const head = headIndex(text);
+  let figure: { f: Figure; score: number } | null = null;
+  for (const f of figures) {
+    const score = tagScore(f.tags, text, head, true);
+    if (score > 0 && (!figure || score > figure.score)) figure = { f, score };
+  }
+  let best: { id: string; score: number } | null = null;
+  let named = 0;
+  for (const m of models) {
+    const name = tagScore(m.tags, text, head, false);
+    if (name === 0) continue;
+    named = Math.max(named, name);
+    const score = name + (m.item_functions.includes(item.function) ? 0.5 : 0);
+    if (!best || score > best.score) best = { id: m.id, score };
+  }
+  if (figure && figure.score >= named) {
+    const kind = figure.f.character_kinds[0] ?? "human";
+    const type = text[head]?.[0] ?? item.gloss_en;
+    return { id: figure.f.id, figure: { type_en: type, gloss_en: item.gloss_en, kind, role: "other" }, by: "gloss" };
+  }
+  if (best) return { id: best.id, figure: null, by: "gloss" };
+  return { id: itemStandIn(item.function, models), figure: null, by: "stand-in" };
+}
+
+/**
+ * The size an item's model is scaled to, in metres: its height, or its length or width where that
+ * is greater, as for a staff that lies on the ground. The packs differ in units, and small things
+ * are kept large enough to read from the isometric camera, about the size of the smallest animals.
+ * Claude's choice, to revisit.
+ */
+export const ITEM_SIZES: Readonly<Record<string, number>> = {
+  // The library's items.
+  item_bell_hand: 0.45,
+  item_apple_red: 0.35,
+  item_wood_log: 1.0,
+  item_axe_hand: 0.9,
+  item_shovel_tool: 1.3,
+  item_iron_pot: 0.7,
+  item_wooden_staff_paddle: 1.5,
+  item_roasted_meat: 0.5,
+  item_bottle_brown: 0.5,
+  item_food_plate: 0.5,
+  item_cloth_sack: 0.65,
+  item_wooden_barrel: 0.9,
+  item_wooden_box: 0.55,
+  item_wooden_chest: 0.85,
+  item_iron_sword: 1.0,
+  item_wooden_club: 0.9,
+  item_iron_dagger: 0.55,
+  item_wooden_bow: 1.1,
+  item_iron_spear: 1.7,
+  item_treasure_chest_gold: 0.85,
+  item_gold_ingots: 0.5,
+  item_coin_stack: 0.45,
+  item_golden_chalice: 0.45,
+  item_royal_crown: 0.45,
+  item_wrapped_gift: 0.5,
+  item_silver_necklace: 0.45,
+  item_lit_candle: 0.45,
+  item_gold_ring: 0.4,
+  item_iron_key: 0.45,
+  item_small_pouch: 0.4,
+  item_traveller_pack: 0.7,
+  item_leather_tunic: 0.8,
+  item_iron_helm: 0.5,
+  item_leather_glove: 0.45,
+  item_grain_sheaf: 0.8,
+  item_rough_mineral: 0.55,
+  item_iron_padlock: 0.45,
+  item_iron_trap: 0.8,
+  item_white_bone: 0.6,
+  item_rolled_scroll: 0.5,
+  item_glowing_crystal: 0.6,
+  item_bound_book: 0.45,
+  // The setting props that declare item functions, smaller than they would stand in a set, so
+  // that they keep near their place beside the subject, 0.7 m from the next item.
+  house_door_wooden: 1.6,
+  house_fence_wooden: 1.3,
+  house_hay_bale: 0.9,
+  house_bed_single: 1.6,
+  house_wardrobe_drawer: 1.4,
+  castle_wall_stone: 1.6,
+  castle_iron_bars: 1.5,
+  castle_barrier_stone: 1.6,
+  forest_broadleaf_tree: 2.2,
+  forest_bush_berries: 1.1,
+  forest_fallen_log_moss: 1.6,
+  forest_rock_moss: 0.9,
+  forest_mushrooms: 0.45,
+  forest_campfire_lit: 0.8,
+  road_wooden_cart: 1.4,
+  road_roadside_boulder: 0.9,
+  water_rowboat: 1.8,
+  water_shore_rock: 1.1,
+};
+
+export function itemSize(id: string): number {
+  return ITEM_SIZES[id] ?? 0.6;
+}
+
+/** The model a figure on the stage stands as: a figure of the library, or a prop that stands still. */
+export type StageModel = { as: "figure"; id: string; kind: string; height: number } | { as: "prop"; id: string; size: number };
+
+/** The model for a cast member or an item on the stage, and the size it is scaled to. */
+export function modelFor(placed: { member?: CastMember; item?: ItemLike }): StageModel | null {
+  if (placed.member) {
+    const id = castFigure(placed.member);
+    return { as: "figure", id, kind: placed.member.kind, height: heightFor(id, placed.member) };
+  }
+  if (placed.item) {
+    const cast = castItem(placed.item);
+    if (cast.figure) return { as: "figure", id: cast.id, kind: cast.figure.kind, height: heightFor(cast.id, cast.figure) };
+    return { as: "prop", id: cast.id, size: itemSize(cast.id) };
+  }
+  return null;
 }

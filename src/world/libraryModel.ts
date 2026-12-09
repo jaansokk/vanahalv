@@ -3,22 +3,29 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { MutedTone } from "../lib/casting";
 import { relaxArms, repairSkinWeights } from "../lib/pose";
 
-// A model of the asset library as the game shows it, shared by the cast in a scene and developer
-// mode's gallery, so the gallery shows a figure as a scene does.
+// A model of the asset library as the game shows it, shared by the cast, the items and the hiding
+// place in a scene and developer mode's gallery, so the gallery shows a model as a scene does.
 
 /**
- * Muted and faceless, so figures from mixed packs read as one cast under the scene's light and
- * fog, as the asset library's README intends. Elli alone keeps her own detail.
+ * Muted and faceless, so models from mixed packs read as one cast under the scene's light and
+ * fog, as the asset library's README intends. Elli alone keeps her own detail. The items are a
+ * warmer, lighter wood-brown, with a faint glow, so that something to go up to reads in the dusk,
+ * as the boxes did; the props, such as the hiding place, a dark moss-grey, like the clearing's
+ * silhouettes. *Claude's choice, to revisit.*
  */
 export const MUTED: Record<MutedTone, MeshStandardMaterial> = {
   human: new MeshStandardMaterial({ color: "#3b3934", roughness: 0.92 }),
   animal: new MeshStandardMaterial({ color: "#3f3a31", roughness: 0.95 }),
   supernatural: new MeshStandardMaterial({ color: "#33363f", roughness: 0.9 }),
+  item: new MeshStandardMaterial({ color: "#8f7351", emissive: "#5a3510", emissiveIntensity: 0.55, roughness: 0.8 }),
+  prop: new MeshStandardMaterial({ color: "#363a30", roughness: 0.95 }),
 };
+
+const CAST_KINDS = new Set(["human", "animal", "supernatural"]);
 
 /** The muted material for a cast member of `kind`, the human figures' for a kind without one. */
 export function mutedFor(kind: string): MeshStandardMaterial {
-  return Object.hasOwn(MUTED, kind) ? MUTED[kind as MutedTone] : MUTED.human;
+  return CAST_KINDS.has(kind) ? MUTED[kind as MutedTone] : MUTED.human;
 }
 
 /** The clip a figure idles with: a plain idle, never a weapon's. */

@@ -24,9 +24,15 @@ describe("verbs", () => {
 describe("stage", () => {
   it("gives Elli's character no figure and stands the subject at its spot", () => {
     const stage = stageFor(forest, "iso");
-    expect(stage.figures.map((f) => f.key)).toEqual(["character:fox"]);
+    expect(stage.figures.map((f) => f.key)).toEqual(["character:fox", "item:bread"]);
     expect(stage.spots["character:fox"]).toBeDefined();
     expect(stage.hiding).toBeNull();
+  });
+
+  it("gives an item what casting reads, its gloss and function", () => {
+    const bread = stageFor(forest, "iso").figures.find((f) => f.key === "item:bread")!;
+    expect(bread).toMatchObject({ kind: "item", label: "a rye loaf", item: { gloss_en: "a rye loaf", function: "food" } });
+    expect(bread.member).toBeUndefined();
   });
 
   it("keeps everything on the side plane in the side view, with a hiding place for a hide", () => {

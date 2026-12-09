@@ -17,6 +17,8 @@ export interface Placed extends Spot {
   kind: "character" | "item";
   /** For a character: what casting reads to pick its figure. */
   member?: { type_en: string; gloss_en: string; kind: string; role: string };
+  /** For an item: what casting reads to pick its model. */
+  item?: { gloss_en: string; function: string };
 }
 
 export interface Stage {
@@ -98,7 +100,7 @@ function build(spec: SceneSpec, start: Spot, subjectSpot: Spot, others: Spot[], 
   spec.items.forEach((item, i) => {
     const key = `item:${item.id}`;
     const spot = key === subjectKeyed ? subjectSpot : { x: subjectSpot.x + 0.7 * (i + 1), z: subjectSpot.z + (start.z === subjectSpot.z ? 0 : 0.5) };
-    figures.push({ key, label: item.gloss_en, kind: "item", ...spot });
+    figures.push({ key, label: item.gloss_en, kind: "item", item: { gloss_en: item.gloss_en, function: item.function }, ...spot });
   });
   const spots: Record<string, Spot> = {};
   for (const f of figures) spots[f.key] = { x: f.x, z: f.z };
