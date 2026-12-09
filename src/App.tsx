@@ -3,7 +3,8 @@ import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
-import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
+import { backdropUrl } from "./lib/assets";
+import { DEFAULT_PLATE, isPlate, nextPlate, plateImage } from "./lib/backdrops";
 import { aheadOf, momentOf, startMoment } from "./lib/blocks";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
@@ -14,6 +15,7 @@ import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, typ
 import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
 import { departureForGoal, departureFrom, landingOf, type Departure, type Landing } from "./lib/meter";
 import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
+import { PLATE_WAIT_MS, backdropImages, whenShown } from "./lib/readiness";
 import { viewFor } from "./lib/sceneSpec";
 import { stageFor } from "./lib/stage";
 import { backdropOf, barrenOf, clearingsOf, lightOf, readStagePin, stageById, stagePickOf, type SceneStagePick } from "./lib/stages";
@@ -226,11 +228,20 @@ export function App() {
         setSettling(true);
       }
       const landed = m?.departure ? landingOf(m.departure, next) : null;
+      // The plate the next scene shows, in the side view, which frames it, at its time of day.
+      const shows =
+        next.phase === "scene"
+          ? {
+              plate: backdropOf(stagePickOf(next.spec, stagePin).stage, next.seed, next.index),
+              time: momentOf(next.seed, walkStart, next.index, pin).time,
+              side: viewFor(next.spec.episode.setting) === "side",
+            }
+          : null;
       setTrouble(null);
       setGame(next);
       setLanding(landed);
-      if (next.phase === "scene") {
-        setPlate(backdropOf(stagePickOf(next.spec, stagePin).stage, next.seed, next.index));
+      if (next.phase === "scene" && shows) {
+        setPlate(shows.plate);
         // The next scene takes its time of day from its block, cut to under the veil.
         if (m) setHandMoment(null);
         setView(viewFor(next.spec.episode.setting));
@@ -244,6 +255,13 @@ export function App() {
         // Long enough for Elli to stand at the new start and the camera to cut to her, on a slow
         // machine too, and for a new reading to be read, counted only while the page is shown.
         await waitShown(settleFor(landed?.meter != null));
+        // The veil waits for the side view's plate, which can still be loading on a slow connection,
+        // as when the time of day has just moved on, but not for ever.
+        if (shows?.side) {
+          const image = plateImage(shows.plate, shows.time);
+          const shown = await whenShown(backdropImages, image.url, image.painted ? backdropUrl(shows.plate) : null, PLATE_WAIT_MS);
+          if (!shown) console.warn(`The backdrop ${image.url} wasn't ready when the veil lifted`);
+        }
         await nextFrame();
         await nextFrame();
         endMove(m);

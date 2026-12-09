@@ -16,6 +16,7 @@ import { live } from "../lib/atmosphere";
 import { DREAM_PLATE, PLATES, plateImage } from "../lib/backdrops";
 import type { Mode } from "../lib/controls";
 import { easeStep } from "../lib/move";
+import { backdropImages } from "../lib/readiness";
 import type { TimeOfDay } from "../lib/timeOfDay";
 
 // Painted backdrops: curved bands far behind the trees, facing the side view and the dream.
@@ -77,6 +78,8 @@ interface BandProps {
   topFade: boolean;
   /** Whether the band is showing. It fades in and out. */
   show: boolean;
+  /** Whether the backdrop still wants the band loaded, to show soon. A band neither shown nor kept is dropped once it has faded out. */
+  keep: boolean;
   /** A move between scenes is settling under the veil, so the band shows or hides at once. */
   settling: boolean;
   /** Called once the band has faded out, so that it can be dropped and its image freed. */
@@ -89,7 +92,7 @@ interface BandProps {
 const PAINTED_TINT = 0.35;
 const white = new Color("#ffffff");
 
-function Band({ url, painted, height, bottom, topFade, show, settling, onGone, onFailed }: BandProps) {
+function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed }: BandProps) {
   const mesh = useRef<Mesh>(null);
   const loaded = useRef(false);
   const gone = useRef(false);
@@ -97,13 +100,19 @@ function Band({ url, painted, height, bottom, topFade, show, settling, onGone, o
     const g = new CylinderGeometry(RADIUS, RADIUS, height, 64, 1, true, Math.PI - ARC / 2, ARC);
     g.translate(0, bottom + height / 2, 0);
     loaded.current = false;
+    // The move between scenes waits for the band of the next scene's plate (../lib/readiness).
+    backdropImages.loading(url);
     const map = new TextureLoader().load(
       url,
       () => {
         loaded.current = true;
+        backdropImages.settle(url, "loaded");
       },
       undefined,
-      () => onFailed(url),
+      () => {
+        backdropImages.settle(url, "failed");
+        onFailed(url);
+      },
     );
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
@@ -136,8 +145,9 @@ function Band({ url, painted, height, bottom, topFade, show, settling, onGone, o
       geometry.dispose();
       material.dispose();
       map.dispose();
+      backdropImages.forget(url);
     },
-    [geometry, material, map],
+    [geometry, material, map, url],
   );
 
   useFrame((_, dt) => {
@@ -152,11 +162,13 @@ function Band({ url, painted, height, bottom, topFade, show, settling, onGone, o
     u.uHaze!.value = live.backdropHaze;
     const visible = u.uOpacity!.value > 0.002;
     if (mesh.current) mesh.current.visible = visible;
-    if (!show && !visible && !gone.current) {
+    // A band that is neither shown nor kept, as one of a time of day gone by, goes once it has faded
+    // out, so its image is freed.
+    if (!show && !keep && !visible && !gone.current) {
       gone.current = true;
       onGone(url);
     }
-    if (show) gone.current = false;
+    if (show || keep) gone.current = false;
   });
 
   return <mesh ref={mesh} geometry={geometry} material={material} renderOrder={0} frustumCulled={false} />;
@@ -214,9 +226,9 @@ export function Backdrop({ mode, plate, time, ahead = null, settling }: { mode: 
     <group ref={group}>
       {bands.map((b) =>
         b.dream ? (
-          <Band key={b.url} url={b.url} painted={false} height={(RADIUS * ARC) / ASPECT} bottom={-10} topFade={false} show={b.url === current.url} settling={settling} onGone={onGone} onFailed={onFailed} />
+          <Band key={b.url} url={b.url} painted={false} height={(RADIUS * ARC) / ASPECT} bottom={-10} topFade={false} show={b.url === current.url} keep={keep.current.has(b.url)} settling={settling} onGone={onGone} onFailed={onFailed} />
         ) : (
-          <Band key={b.url} url={b.url} painted={b.painted} height={42} bottom={-6} topFade show={b.url === current.url} settling={settling} onGone={onGone} onFailed={onFailed} />
+          <Band key={b.url} url={b.url} painted={b.painted} height={42} bottom={-6} topFade show={b.url === current.url} keep={keep.current.has(b.url)} settling={settling} onGone={onGone} onFailed={onFailed} />
         ),
       )}
     </group>
