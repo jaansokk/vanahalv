@@ -26,7 +26,8 @@ export interface Stage {
   /** Where the current interaction's subject stands, keyed as `subjectKey`. */
   spots: Record<string, Spot>;
   hiding: Spot | null;
-  exits: (Spot & { id: string })[];
+  /** Each exit's path, and how high its label hangs over it, in metres. */
+  exits: (Spot & { id: string; lift: number })[];
 }
 
 // The clearing's fire is at (1.5, -1.6), the tent at (-3.6, -3.4), the ledges for jumping at
@@ -52,6 +53,14 @@ const ISO = {
     { x: -0.8, z: -5.2 },
   ],
 };
+
+/**
+ * How high an exit's label hangs over its path, by the exit's spot. The third and fourth spots hang
+ * theirs higher than the first two. In the side lane the first and third stand 1.5 m apart on the
+ * right and the second and fourth 2 m apart on the left, so their labels would otherwise share a
+ * line, and overlap once the screen's edge holds the farther one in (`./labels`).
+ */
+export const EXIT_LABEL_LIFT = [1.3, 1.3, 2.1, 2.1];
 
 // The side lane is free between the log and the first rock, from about x = -8 to 5. Walking
 // right from the subject reaches the hiding place first; walking left is walking away. A third
@@ -100,7 +109,7 @@ function build(spec: SceneSpec, start: Spot, subjectSpot: Spot, others: Spot[], 
     figures,
     spots,
     hiding: needsHiding ? hidingSpot : null,
-    exits: spec.exits.map((e, i) => ({ id: e.id, ...exitSpots[i % exitSpots.length]! })),
+    exits: spec.exits.map((e, i) => ({ id: e.id, ...exitSpots[i % exitSpots.length]!, lift: EXIT_LABEL_LIFT[i % EXIT_LABEL_LIFT.length]! })),
   };
 }
 

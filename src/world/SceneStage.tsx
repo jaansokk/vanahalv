@@ -91,8 +91,8 @@ function HidingPlace({ x, z }: { x: number; z: number }) {
 
 const anchor = new Vector3();
 
-/** An exit: a lit path on the ground that Elli walks onto. Its label wraps, and stays whole on screen near an edge. */
-function ExitPath({ x, z, label }: { x: number; z: number; label: string }) {
+/** An exit: a lit path on the ground that Elli walks onto. Its label wraps, hangs `lift` metres over it, and stays whole on screen near an edge. */
+function ExitPath({ x, z, lift, label }: { x: number; z: number; lift: number; label: string }) {
   // Half the label's size, as it was last laid out, before it has been, or while it is hidden.
   const half = useRef<Point>({ x: EXIT_LABEL_WIDTH / 2, y: 16 });
   const observer = useRef<ResizeObserver | null>(null);
@@ -120,7 +120,7 @@ function ExitPath({ x, z, label }: { x: number; z: number; label: string }) {
         <meshBasicMaterial color="#ffb070" transparent opacity={0.55} />
       </mesh>
       <pointLight position={[0, 0.8, 0]} color="#ffb070" intensity={1.4} distance={4} decay={2} />
-      <Html ref={box} position={[0, 1.3, 0]} center className="stage-label stage-exit" zIndexRange={[10, 0]} calculatePosition={place}>
+      <Html ref={box} position={[0, lift, 0]} center className="stage-label stage-exit" zIndexRange={[10, 0]} calculatePosition={place}>
         → {label}
       </Html>
     </group>
@@ -237,7 +237,7 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
       {stage.hiding && current?.plan.kind === "verbs" && current.plan.byVerb.hide && <HidingPlace x={stage.hiding.x} z={stage.hiding.z} />}
       {exits.map((e) => {
         const spot = stage.exits.find((s) => s.id === e.id);
-        return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} label={e.label_en} /> : null;
+        return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} lift={spot.lift} label={e.label_en} /> : null;
       })}
     </group>
   );

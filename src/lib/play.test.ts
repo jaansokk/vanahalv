@@ -47,6 +47,19 @@ describe("exit spots", () => {
     }
   });
 
+  it("hang the labels of two exits on the same side of the side lane at different heights", () => {
+    const four = { ...forest, exits: [0, 1, 2, 3].map((i) => ({ ...forest.exits[0]!, id: `e${i}` })) };
+    const s = stageFor(four, "side");
+    const fox = s.spots["character:fox"]!;
+    for (const a of s.exits) {
+      for (const b of s.exits) {
+        if (a === b || Math.sign(a.x - fox.x) !== Math.sign(b.x - fox.x)) continue;
+        // About 90 px at 1440x900 in the side view: more than a label of three lines.
+        expect(Math.abs(a.lift - b.lift)).toBeGreaterThanOrEqual(0.8);
+      }
+    }
+  });
+
   it("don't count Elli as engaged where she starts", () => {
     for (const view of ["iso", "side"] as const) {
       const s = stageFor(forest, view);
