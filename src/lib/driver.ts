@@ -5,7 +5,8 @@
 // the player picks and the exits they take.
 
 import { endingOf, recordVisit, type Ending, type Jumps, type Visit } from "./ending";
-import { FIXTURE_CAP, FIXTURE_GOALS, FIXTURE_LINKS, FIXTURE_SCENES, FIXTURE_START } from "./fixtures";
+import { FIXTURE_CAP, FIXTURE_CARRIES, FIXTURE_GOALS, FIXTURE_LINKS, FIXTURE_READINGS, FIXTURE_SCENES, FIXTURE_START } from "./fixtures";
+import { readGoal, readMeter, type Goal, type Meter, type Trend } from "./meter";
 import { openExits, type SceneSpec } from "./sceneSpec";
 import { movedOn, troubleOfStatus, type Standing, type TroubleKind } from "./trouble";
 
@@ -26,6 +27,8 @@ export interface OverView {
   /** The final scene, which the arrival question is about, or null if the quest ended in the dream. */
   index: number | null;
   final: SceneSpec | null;
+  /** The goal meter's reading at the final scene, or null if it has none. */
+  meter: Meter | null;
   /** The question about the final tale, until the player answers or skips it. */
   arrival: string | null;
   jumps: Jumps | null;
@@ -41,7 +44,17 @@ export interface OverView {
 
 export type GameView =
   | { phase: "dream"; reply: string; cards: GoalCard[] }
-  | { phase: "scene"; index: number; spec: SceneSpec; picks: string[]; openExits: string[] }
+  | {
+      phase: "scene";
+      index: number;
+      spec: SceneSpec;
+      picks: string[];
+      openExits: string[];
+      /** The quest's goal, or null in a scene played without one. */
+      goal: Goal | null;
+      /** The goal meter's reading, from the second scene on, or null. */
+      meter: Meter | null;
+    }
   | OverView;
 
 export interface Driver {
@@ -73,28 +86,33 @@ export interface ServiceView {
   open_exits?: string[];
   /** The jumps used and the quest's cap. */
   walk?: { jumps: number; cap: number };
-  /** The goal meter, from the second scene on. Only its distance is read here. */
-  meter?: { distance: number | null } | null;
+  /** The quest's goal, once the player has chosen one. */
+  goal?: Goal | null;
+  /** The goal meter, from the second scene on. */
+  meter?: Meter | null;
   arrival?: { question: string } | null;
 }
 
 /** The client's view of the service's, with `walk`, the tales the client has seen in this quest. */
 export function fromService(v: ServiceView, walk: readonly Visit[] = []): GameView {
+  // Read with care, so that a meter or a goal in another shape never stops the game.
+  const meter = v.phase === "scene" ? readMeter(v.meter) : null;
   if (v.over) {
     const jumps = v.walk ? { used: v.walk.jumps, cap: v.walk.cap } : null;
     return {
       phase: "over",
       message: v.over,
-      ending: endingOf(v.meter?.distance, jumps),
+      ending: endingOf(meter?.distance, jumps),
       index: v.phase === "scene" ? (v.index ?? null) : null,
       final: v.phase === "scene" ? (v.spec ?? null) : null,
+      meter,
       arrival: v.arrival?.question ?? null,
       jumps,
       walk: [...walk],
     };
   }
   if (v.phase === "dream") return { phase: "dream", reply: v.dream?.reply ?? "", cards: v.dream?.cards ?? [] };
-  return { phase: "scene", index: v.index ?? 0, spec: v.spec!, picks: v.picks ?? [], openExits: v.open_exits ?? [] };
+  return { phase: "scene", index: v.index ?? 0, spec: v.spec!, picks: v.picks ?? [], openExits: v.open_exits ?? [], goal: readGoal(v.goal), meter };
 }
 
 /** Where a view of the quest stands, to tell whether a refused call left the walk where it was. */
@@ -243,12 +261,20 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
   };
 }
 
-// Invented goal cards for the fixtures. No corpus text.
-const FIXTURE_CARDS: GoalCard[] = [
-  { card: "kindness", label: "A helper repaid for a kindness" },
-  { card: "wit", label: "Someone small who outwits a stronger foe" },
-  { card: "below", label: "A road that leads under the earth" },
+// Invented goal cards for the fixtures, with invented facets. No corpus text.
+const FIXTURE_CARDS: (GoalCard & { facets: Goal["facets"] })[] = [
+  { card: "kindness", label: "A helper repaid for a kindness", facets: [{ facet: "action", value: "kindness" }, { facet: "role", value: "helper" }] },
+  { card: "wit", label: "Someone small who outwits a stronger foe", facets: [{ facet: "action", value: "deception" }, { facet: "role", value: "hero" }] },
+  { card: "below", label: "A road that leads under the earth", facets: [{ facet: "setting", value: "underworld" }] },
 ];
+
+/** How a reading compares with the one before, as the service compares them. */
+function trendOf(before: number | null, now: number | null): Trend {
+  if (before === null) return now === null ? "same" : "closer";
+  if (now === null) return "further";
+  if (Math.abs(now - before) <= 1e-6) return "same";
+  return now < before ? "closer" : "further";
+}
 
 export function fixtureDriver(): Driver {
   let card = "";
@@ -256,29 +282,53 @@ export function fixtureDriver(): Driver {
   let index = 0;
   let picks: string[] = [];
   let walk: Visit[] = [];
+  // The invented goal and the meter's reading at the current scene, which the first scene doesn't
+  // show, as the service doesn't send it.
+  let goal: Goal | null = null;
+  let distance: number | null = null;
+  let meter: Meter | null = null;
   // Set when the invented walk ends, as the service ends a quest, with the question still to answer.
   let over: OverView | null = null;
   const scene = (): GameView => {
     const spec = FIXTURE_SCENES[id]!;
-    return { phase: "scene", index, spec, picks: [...picks], openExits: openExits(spec, picks).map((e) => e.id) };
+    return { phase: "scene", index, spec, picks: [...picks], openExits: openExits(spec, picks).map((e) => e.id), goal, meter };
   };
-  const dream = (): GameView => ({ phase: "dream", reply: "The fire has burnt low. Before you sleep, tell me what you hope to find.", cards: FIXTURE_CARDS });
+  const dream = (): GameView => ({
+    phase: "dream",
+    reply: "The fire has burnt low. Before you sleep, tell me what you hope to find.",
+    cards: FIXTURE_CARDS.map(({ card, label }) => ({ card, label })),
+  });
+  // The invented reading at the current scene: zero at the goal's scene, and the goal facets it carries.
+  const measure = (atGoal: boolean) => {
+    const before = distance;
+    const reading = FIXTURE_READINGS[id]!;
+    distance = atGoal ? 0 : reading.distance;
+    const wanted = (f: { facet: string; value: string }) => goal?.facets.some((g) => g.facet === f.facet && g.value === f.value) ?? false;
+    meter = {
+      distance,
+      chance: atGoal ? null : reading.chance,
+      trend: trendOf(before, distance),
+      matches: (FIXTURE_CARRIES[id] ?? []).filter(wanted).map((facet) => ({ facet })),
+    };
+  };
   // The service's rules, with its messages: the goal is checked first, then the cap.
   const arriveAt = (to: string): GameView => {
     id = to;
     index += 1;
     picks = [];
     walk = recordVisit(walk, index, FIXTURE_SCENES[id]!);
-    const goal = FIXTURE_GOALS[card] === id;
-    if (!goal && index < FIXTURE_CAP) return scene();
+    const atGoal = FIXTURE_GOALS[card] === id;
+    measure(atGoal);
+    if (!atGoal && index < FIXTURE_CAP) return scene();
     const label = FIXTURE_CARDS.find((c) => c.card === card)?.label ?? card;
     over = {
       phase: "over",
-      message: goal ? "You reached a tale that fits your goal." : "You’ve used all your jumps.",
-      ending: goal ? "goal" : "out_of_jumps",
+      message: atGoal ? "You reached a tale that fits your goal." : "You’ve used all your jumps.",
+      ending: atGoal ? "goal" : "out_of_jumps",
       index,
       final: FIXTURE_SCENES[id]!,
-      arrival: goal ? `You came looking for “${label}”. Was this the story you were looking for?` : "Was this the story you were looking for?",
+      meter,
+      arrival: atGoal ? `You came looking for “${label}”. Was this the story you were looking for?` : "Was this the story you were looking for?",
       jumps: { used: index, cap: FIXTURE_CAP },
       walk: [...walk],
     };
@@ -292,10 +342,15 @@ export function fixtureDriver(): Driver {
     },
     goal: async (chosen) => {
       card = chosen;
+      const found = FIXTURE_CARDS.find((c) => c.card === chosen);
+      goal = found ? { label: found.label, facets: found.facets, card: found.card } : null;
       id = FIXTURE_START;
       index = 0;
       picks = [];
       walk = recordVisit([], 0, FIXTURE_SCENES[id]!);
+      // The first scene's reading compares with the next, but isn't shown.
+      distance = FIXTURE_READINGS[id]!.distance;
+      meter = null;
       return scene();
     },
     pick: async (_i, option) => {

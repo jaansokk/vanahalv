@@ -8,8 +8,11 @@ export interface Point {
   y: number;
 }
 
-/** The space a label keeps from each edge of the screen, in pixels. The top keeps clear of the title and the menu button. */
-export const LABEL_EDGE = { side: 16, top: 64, bottom: 16 };
+/**
+ * The space a label keeps from each edge of the screen, in pixels. The top keeps clear of the title,
+ * the goal and the meter's reading under it, and the menu button.
+ */
+export const LABEL_EDGE = { side: 16, top: 104, bottom: 16 };
 
 /** How wide an exit's label grows before it wraps, in pixels, as `.stage-exit` sets it. */
 export const EXIT_LABEL_WIDTH = 200;

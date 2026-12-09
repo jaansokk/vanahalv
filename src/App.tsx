@@ -10,14 +10,15 @@ import { dialogueFor } from "./lib/dialogue";
 import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
-import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
+import { departureForGoal, departureFrom, landingOf, type Departure, type Landing } from "./lib/meter";
+import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
 import { GalleryShell } from "./ui/GalleryShell";
 import { Hud } from "./ui/Hud";
 import { Menu } from "./ui/Menu";
-import { MoveVeil } from "./ui/MoveVeil";
+import { MoveVeil, type VeilSky } from "./ui/MoveVeil";
 import { overlays } from "./ui/overlay";
 import { ScenePanel } from "./ui/ScenePanel";
 import type { TroubleState } from "./ui/TroubleNote";
@@ -52,14 +53,39 @@ const dev = devOptions.dev;
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
-/** A move between scenes under way, begun at `since`, by `performance.now()`. */
+/**
+ * A move between scenes under way, begun at `since`, by `performance.now()`, and in a quest where
+ * it set out from, for the goal meter's constellation.
+ */
 interface Move {
   call: MoveCall;
   since: number;
+  departure: Departure | null;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 const nextFrame = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+// Waits `ms` of the page being shown: a player who switches to another tab while the veil holds a
+// reading finds it still there on their return.
+const waitShown = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const shown = () => document.visibilityState === "visible";
+    let hold: Hold = { left: ms, at: performance.now(), shown: shown() };
+    const step = () => {
+      hold = holdStep(hold, performance.now(), shown());
+    };
+    const tick = () => {
+      step();
+      if (hold.left > 0) {
+        window.setTimeout(tick, Math.min(100, hold.left));
+        return;
+      }
+      document.removeEventListener("visibilitychange", step);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", step);
+    window.setTimeout(tick, Math.min(100, ms));
+  });
 // Whether the browser lets the page go fullscreen, as it doesn't on an iPhone, and whether it is.
 const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
@@ -91,6 +117,9 @@ export function App() {
   // one. While the next scene settles under the veil, the world cuts to it rather than easing.
   const [move, setMove] = useState<Move | null>(null);
   const [settling, setSettling] = useState(false);
+  // Where the move landed, once its answer is in place: the tale it reached and the meter's new
+  // reading, which the constellation lights and shows before the veil lifts.
+  const [landing, setLanding] = useState<Landing | null>(null);
   // The same move, for handlers that run between renders, such as a key held down.
   const moving = useRef<Move | null>(null);
   // The page under the veil. During a move it is inert, so the keyboard can't reach its buttons either.
@@ -137,6 +166,7 @@ export function App() {
     moving.current = null;
     setMove(null);
     setSettling(false);
+    setLanding(null);
   };
 
   /**
@@ -144,15 +174,18 @@ export function App() {
    * one, the player gets a plain message, and `again` sends the call again. The scene's guard against
    * firing twice stays up until then, so Elli standing on an exit doesn't send it over and over.
    * A goal or an exit moves between scenes: its answer is played once the screen is dark, and the
-   * veil lifts once the world has settled. A call that gets no answer ends the move at once.
+   * veil lifts once the world has settled, or, when the answer brings a new reading of the goal
+   * meter, once the constellation has shown it long enough to read. `departure` is where the move
+   * sets out from, in a quest. A call that gets no answer ends the move at once.
    */
-  const apply = async (call: Call, run: (d: Driver) => Promise<GameView>, again: () => void): Promise<GameView | null> => {
+  const apply = async (call: Call, run: (d: Driver) => Promise<GameView>, again: () => void, departure: Departure | null = null): Promise<GameView | null> => {
     const d = driver;
     let m: Move | null = null;
     if (movesBetweenScenes(call)) {
-      m = { call, since: performance.now() };
+      m = { call, since: performance.now(), departure };
       moving.current = m;
       setMove(m);
+      setLanding(null);
     }
     try {
       const next = await run(d);
@@ -160,8 +193,10 @@ export function App() {
         await wait(untilDark(m.since, performance.now()));
         setSettling(true);
       }
+      const landed = m?.departure ? landingOf(m.departure, next) : null;
       setTrouble(null);
       setGame(next);
+      setLanding(landed);
       if (next.phase === "scene") {
         setPlate(plateForScene(next.spec));
         setView(viewFor(next.spec.episode.setting));
@@ -173,8 +208,8 @@ export function App() {
       setNonce((n) => n + 1);
       if (m) {
         // Long enough for Elli to stand at the new start and the camera to cut to her, on a slow
-        // machine too.
-        await wait(MOVE_SETTLE_MS);
+        // machine too, and for a new reading to be read, counted only while the page is shown.
+        await waitShown(settleFor(landed?.meter != null));
         await nextFrame();
         await nextFrame();
         endMove(m);
@@ -196,12 +231,14 @@ export function App() {
 
   const scene = game?.phase === "scene" ? game : null;
   const over = game?.phase === "over" ? game : null;
+  const sky = useMemo<VeilSky | null>(() => (move?.departure ? { departure: move.departure, landing } : null), [move, landing]);
   const dialogue = useMemo(() => (scene ? dialogueFor(scene.spec, scene.picks) : null), [scene]);
   const barOpen = mode === "scene" && bar !== null && dialogue !== null && bar.interaction === dialogue.interaction && move === null;
   const onGoal = (card: string) => {
     // A card pressed again from the keyboard, under the veil, while the first tale is on its way.
     if (moving.current) return;
-    void apply("goal", (d) => d.goal(card), () => onGoal(card));
+    const label = game?.phase === "dream" ? game.cards.find((c) => c.card === card)?.label : undefined;
+    void apply("goal", (d) => d.goal(card), () => onGoal(card), label ? departureForGoal(label) : null);
   };
   const onPick = useCallback(
     function pick(option: string) {
@@ -211,7 +248,7 @@ export function App() {
   );
   const onExit = useCallback(
     function exit(id: string) {
-      if (scene) void apply("exit", (d) => d.exit(scene.index, id), () => exit(id));
+      if (scene) void apply("exit", (d) => d.exit(scene.index, id), () => exit(id), departureFrom(scene));
     },
     [scene],
   );
@@ -373,6 +410,7 @@ export function App() {
           onMenu={() => setMenu("list")}
           // The hints give way to the dialogue bar, which takes the foot of the screen.
           hints={mode === "scene" && move === null && !paused && !barOpen}
+          quest={scene?.goal ? { goal: scene.goal, meter: scene.meter } : null}
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
         {barOpen && <DialogueBar dialogue={dialogue} paused={paused} onChoose={bar.choose} onClose={bar.close} />}
@@ -391,7 +429,7 @@ export function App() {
           restoreFocus={mode !== "scene"}
         />
       )}
-      <MoveVeil line={move ? moveLine(move.call) : null} />
+      <MoveVeil line={move ? moveLine(move.call) : null} sky={sky} />
     </>
   );
 }
