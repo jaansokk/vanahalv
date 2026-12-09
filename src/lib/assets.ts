@@ -26,6 +26,14 @@ export function textureUrl(id: string, map: PhotoMap): string {
   return lookup(TEXTURES, `../../assets/textures/polyhaven/${id}/${id}_${map}_1k.jpg`);
 }
 
+// The textile patterns cropped from photographs of Seto dress (assets/heritage/CREDITS.md).
+const PATTERNS = import.meta.glob<string>("../../assets/heritage/patterns/*.jpg", { eager: true, query: "?url", import: "default" });
+
+/** A textile pattern in assets/heritage/patterns/, by its file name. */
+export function patternUrl(file: string): string {
+  return lookup(PATTERNS, `../../assets/heritage/patterns/${file}`);
+}
+
 // Every model of the asset library: the scenes cast the figures, and developer mode's gallery
 // shows them all. A build carries each file, and a page fetches one only when it is shown.
 const LIBRARY = import.meta.glob<string>("../../assets/library/models/**/*.glb", {

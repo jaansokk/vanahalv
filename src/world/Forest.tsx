@@ -13,6 +13,7 @@ import {
   Object3D,
   PlaneGeometry,
 } from "three";
+import { inRect, type Rect } from "../lib/buildings";
 import { mulberry32 } from "../lib/random";
 import { foliageMaterial, leafCrown, leafTexture, needleTexture, spruceBranches } from "./foliage";
 import { birchTrunk, bush, spruceFoliage, spruceTrunk } from "./geometry";
@@ -29,12 +30,14 @@ interface Placement {
   scale: number;
 }
 
-/** Keep the side view's lane and the space in front of it clear of trees. */
-function blocked(x: number, z: number): boolean {
+/** Keep the side view's lane and the space in front of it clear of trees, and any rectangles asked for. */
+function blocked(x: number, z: number, clear: readonly Rect[]): boolean {
   if (Math.hypot(x, z) < CLEARING_RADIUS) return true;
   if (Math.abs(x) < 42 && z > -2.6 && z < 15) return true;
-  return false;
+  return clear.some((r) => inRect(r, x, z));
 }
+
+const NONE: readonly Rect[] = [];
 
 function scatter(
   seed: number,
@@ -104,18 +107,20 @@ function Instanced({
   );
 }
 
-export function Forest() {
+/** The forest round the clearing. `clear` keeps rectangles free of trees and bushes, such as where the heritage buildings stand. */
+export function Forest({ clear = NONE }: { clear?: readonly Rect[] }) {
   const data = useMemo(() => {
-    const spruce = scatter(11, 150, CLEARING_RADIUS, 62, [0.85, 1.6], "#ffffff", 0.12, (x, z) => !blocked(x, z));
-    const birch = scatter(23, 46, CLEARING_RADIUS, 45, [0.8, 1.25], "#ffffff", 0.1, (x, z) => !blocked(x, z));
+    const spruce = scatter(11, 150, CLEARING_RADIUS, 62, [0.85, 1.6], "#ffffff", 0.12, (x, z) => !blocked(x, z, clear));
+    const birch = scatter(23, 46, CLEARING_RADIUS, 45, [0.8, 1.25], "#ffffff", 0.1, (x, z) => !blocked(x, z, clear));
     const bushes = scatter(37, 90, 5.5, 40, [0.6, 1.4], "#ffffff", 0.15, (x, z) => {
       if (Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]) < 2.5) return false;
+      if (clear.some((r) => inRect(r, x, z))) return false;
       if (Math.abs(z) < 1.4 && Math.abs(x) < 36) return false;
       // Keep the side lane and the dream camera's foreground clear.
       return Math.hypot(x, z) > 5.5 && !(z > 1.5 && z < 17 && Math.abs(x) < 13);
     });
     return { spruce, birch, bushes };
-  }, []);
+  }, [clear]);
 
   const mats = useMemo(
     () => ({
@@ -235,8 +240,8 @@ export function Ground() {
   );
 }
 
-/** Instanced grass blades that sway in the wind. */
-export function Grass({ count = 18000 }: { count?: number }) {
+/** Instanced grass blades that sway in the wind. `clear` keeps rectangles bare, such as under the heritage buildings' floors. */
+export function Grass({ count = 18000, clear = NONE }: { count?: number; clear?: readonly Rect[] }) {
   const { geometry, material, items } = useMemo(() => {
     const g = new PlaneGeometry(0.045, 0.34, 1, 3).translate(0, 0.17, 0);
     const pos = g.attributes.position!;
@@ -276,6 +281,7 @@ export function Grass({ count = 18000 }: { count?: number }) {
       const fire = Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]);
       if (fire < 1.8) continue;
       if (Math.abs(z) < 0.9 && rand() < 0.85) continue;
+      if (clear.some((r) => inRect(r, x, z))) continue;
       o.position.set(x, 0, z);
       o.rotation.set((rand() - 0.5) * 0.4, rand() * Math.PI, (rand() - 0.5) * 0.4);
       o.scale.setScalar(0.6 + rand() * 0.9);
@@ -284,7 +290,7 @@ export function Grass({ count = 18000 }: { count?: number }) {
       list.push({ matrix: o.matrix.clone(), color: c, x, z, scale: 1 });
     }
     return { geometry: g, material: m, items: list };
-  }, [count]);
+  }, [count, clear]);
 
   useFrame((state) => {
     grassTime.value = state.clock.elapsedTime;
