@@ -49,11 +49,12 @@ export const HIDING_PLACES: readonly HidingRow[] = [
   // Plants, stones and logs.
   { keywords: ["berry bush", "gooseberry bush", "currant bush", "raspberry bush"], prop: "forest_bush_berries" },
   { keywords: ["bush", "shrub", "thicket", "undergrowth", "hazel", "juniper", "garden"], prop: "forest_bush_green" },
+  // A fallen tree before the trees, so "tree" doesn't take it.
+  { keywords: ["log", "fallen tree", "stump"], prop: "forest_fallen_log_moss" },
   { keywords: ["willow"], prop: "water_willow_tree" },
   { keywords: ["birch"], prop: "forest_birch_tree" },
   { keywords: ["oak", "linden", "lime tree", "aspen", "maple", "rowan", "alder", "apple tree", "hollow tree", "orchard"], prop: "forest_broadleaf_tree" },
   { keywords: ["spruce", "pine", "fir", "tree"], prop: "forest_pine_tree_1" },
-  { keywords: ["log", "fallen tree", "stump"], prop: "forest_fallen_log_moss" },
   { keywords: ["stone", "rock", "boulder"], prop: "forest_rock_moss" },
   { keywords: ["rye", "wheat", "barley", "oats", "corn", "grain field", "cornfield"], prop: "road_wheat_patch" },
   // At the water's edge.
@@ -170,3 +171,6 @@ export function hidingFor(spec: Pick<SceneSpec, "slots" | "episode">): HidingCas
 
 /** The props of the library a hiding place can stand as: those with the `hide_in` affordance. */
 export const HIDING_PROPS: readonly string[] = ASSETS.filter((a) => a.affordances.includes("hide_in")).map((a) => a.id);
+
+/** The props a scene's hiding place can be cast as: the table's, the settings' and the default. */
+export const HIDING_CHOICES: ReadonlySet<string> = new Set([...HIDING_PLACES.map((r) => r.prop), ...Object.values(HIDING_BY_SETTING), DEFAULT_HIDING]);

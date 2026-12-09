@@ -127,6 +127,8 @@ describe("sceneSizes", () => {
     expect(sceneSizes(findEntry("forest_bush_green")!)).toEqual(["As a hiding place: scaled to 1.70 m at its largest"]);
     expect(sceneSizes(findEntry("item_wooden_barrel")!)).toHaveLength(2);
     expect(sceneSizes(findEntry("road_path_straight")!)).toEqual([]);
+    // One can hide in the oven, but a scene's hiding place never stands as it.
+    expect(sceneSizes(findEntry("house_oven_stove")!).some((line) => line.startsWith("As a hiding place"))).toBe(false);
     expect(sceneSizes(findEntry("heritage_chest")!)).toEqual([]);
     expect(sceneSizes(findEntry("night-sky")!)).toEqual([]);
   });

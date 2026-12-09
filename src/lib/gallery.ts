@@ -6,7 +6,7 @@ import manifest from "../../assets/library/manifest.v1.json";
 import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
 import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
 import { HERITAGE, HERITAGE_STATUS } from "./heritage";
-import { HIDING_PROPS, hidingSize } from "./hidingPlaces";
+import { HIDING_CHOICES, hidingSize } from "./hidingPlaces";
 
 export type Collection = "library" | "heritage" | "backdrops";
 
@@ -163,7 +163,6 @@ export function mutedTone(entry: GalleryEntry): MutedTone {
 }
 
 const ITEM_IDS = new Set(ITEM_MODELS.map((m) => m.id));
-const HIDING_IDS = new Set(HIDING_PROPS);
 
 /** What a scene scales a library model to, in the gallery's words: as a figure, an item or a hiding place. */
 export function sceneSizes(entry: GalleryEntry): string[] {
@@ -171,7 +170,7 @@ export function sceneSizes(entry: GalleryEntry): string[] {
   if (entry.category === "character") return [`In a scene: scaled to ${figureHeight(entry.id).toFixed(2)} m tall, or 1.35 times that for a giant`];
   const lines: string[] = [];
   if (ITEM_IDS.has(entry.id)) lines.push(`As an item: scaled to ${itemSize(entry.id).toFixed(2)} m at its largest`);
-  if (HIDING_IDS.has(entry.id)) lines.push(`As a hiding place: scaled to ${hidingSize(entry.id).toFixed(2)} m at its largest`);
+  if (HIDING_CHOICES.has(entry.id)) lines.push(`As a hiding place: scaled to ${hidingSize(entry.id).toFixed(2)} m at its largest`);
   return lines;
 }
 

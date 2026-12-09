@@ -6,6 +6,7 @@ import { FIXTURE_SCENES } from "./fixtures";
 import {
   DEFAULT_HIDING,
   HIDING_BY_SETTING,
+  HIDING_CHOICES,
   HIDING_PLACES,
   HIDING_PROPS,
   HIDING_SIZES,
@@ -37,6 +38,13 @@ describe("the hiding-place table", () => {
         seen.add(k);
       }
     }
+  });
+
+  it("lets no row take another's keyword: each keyword alone picks its own row", () => {
+    for (const row of HIDING_PLACES) {
+      for (const k of row.keywords) expect(castHidingPlace(k, "other"), k).toEqual({ id: row.prop, by: "table" });
+    }
+    expect(castHidingPlace("behind the fallen tree", "forest").id).toBe("forest_fallen_log_moss");
   });
 
   it("picks the prop the hiding place names, as whole words", () => {
@@ -89,6 +97,16 @@ describe("the props by setting", () => {
       expect(suits, `${setting}: ${id}`).toBe(true);
     }
     expect(asset(DEFAULT_HIDING)?.affordances).toContain("hide_in");
+  });
+});
+
+describe("the props a hiding place can be cast as", () => {
+  it("are the table's, the settings' and the default, all of them props one can hide in", () => {
+    for (const id of HIDING_CHOICES) expect(HIDING_PROPS, id).toContain(id);
+    expect(HIDING_CHOICES.has(DEFAULT_HIDING)).toBe(true);
+    expect(HIDING_CHOICES.has("house_hearth_fireplace")).toBe(true);
+    // The oven is a modern kitchen range, so the hearth stands in for it.
+    expect(HIDING_CHOICES.has("house_oven_stove")).toBe(false);
   });
 });
 
