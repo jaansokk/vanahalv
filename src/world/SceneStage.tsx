@@ -1,9 +1,12 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Vector3, type Camera, type Object3D } from "three";
-import { castFigure, heightFor } from "../lib/casting";
+import { modelFor } from "../lib/casting";
+import { hidingFor, hidingSize } from "../lib/hidingPlaces";
 import { CastFigure } from "./CastFigure";
+import { CastProp } from "./CastProp";
+import { ModelBoundary } from "./ModelBoundary";
 import type { View } from "../lib/controls";
 import { EXIT_LABEL_WIDTH, keepOnScreen, type Point } from "../lib/labels";
 import { nextInteraction, openExits, type SceneSpec } from "../lib/sceneSpec";
@@ -38,53 +41,73 @@ interface SceneStageProps {
   paused: boolean;
 }
 
-const FIGURE_HEIGHT = 1.0;
+/** The height of a label over a model whose top stands `top` metres up. */
+const labelHeight = (top: number) => Math.max(top, 0.6) + 0.35;
 
-/** The plain capsule a figure shows while its model loads. */
-function Capsule() {
+/** A label over the stage, which a model's label and its fallback share. */
+function StageLabel({ y, children }: { y: number; children: ReactNode }) {
   return (
-    <mesh position={[0, FIGURE_HEIGHT / 2 + 0.3, 0]} castShadow>
-      <capsuleGeometry args={[0.3, FIGURE_HEIGHT, 6, 12]} />
-      <meshStandardMaterial color="#2a2c33" roughness={0.9} />
-    </mesh>
+    <Html position={[0, y, 0]} center className="stage-label" zIndexRange={[10, 0]}>
+      {children}
+    </Html>
   );
 }
 
-/** A cast member, as the asset library's figure for it, or an item as a small box. Its label is its name, and E while Elli can open the dialogue bar there. */
+/**
+ * A cast member or an item, as the asset library's model for it (`modelFor`). Its label is its name,
+ * and E while Elli can open the dialogue bar there. The label shows alone while the model loads, so
+ * a spot Elli can act at is never unmarked, and a model that can't be loaded leaves it alone, so the
+ * scene stays playable. No box or capsule stands in for the model.
+ */
 function Figure({ placed, act }: { placed: Placed; act: boolean }) {
-  const { x, z, label, member } = placed;
-  const cast = member ? castFigure(member) : null;
-  const height = cast && member ? heightFor(cast, member) : 0.4;
+  const { x, z, label, member, item } = placed;
+  const model = useMemo(() => modelFor({ member, item }), [member, item]);
+  if (!model) return null;
+  const text = (
+    <>
+      {label}
+      {act && <kbd>E</kbd>}
+    </>
+  );
+  const alone = <StageLabel y={labelHeight(model.as === "figure" ? model.height : 0.6)}>{text}</StageLabel>;
   return (
     <group position={[x, 0, z]}>
-      {cast && member ? (
-        <Suspense fallback={<Capsule />}>
-          <CastFigure id={cast} kind={member.kind} height={height} />
+      <ModelBoundary key={model.id} id={model.id} fallback={alone}>
+        <Suspense fallback={alone}>
+          {model.as === "figure" ? (
+            <>
+              <CastFigure id={model.id} kind={model.kind} height={model.height} />
+              <StageLabel y={labelHeight(model.height)}>{text}</StageLabel>
+            </>
+          ) : (
+            <CastProp id={model.id} size={model.size} tone="item">
+              {(top) => <StageLabel y={labelHeight(top)}>{text}</StageLabel>}
+            </CastProp>
+          )}
         </Suspense>
-      ) : (
-        <mesh position={[0, 0.18, 0]} castShadow>
-          <boxGeometry args={[0.32, 0.32, 0.32]} />
-          <meshStandardMaterial color="#b98a52" emissive="#5a3510" emissiveIntensity={0.6} roughness={0.8} />
-        </mesh>
-      )}
-      <Html position={[0, cast ? Math.max(height, 0.6) + 0.35 : 0.7, 0]} center className="stage-label" zIndexRange={[10, 0]}>
-        {label}
-        {act && <kbd>E</kbd>}
-      </Html>
+      </ModelBoundary>
     </group>
   );
 }
 
-function HidingPlace({ x, z }: { x: number; z: number }) {
+/** Over a tree or a house, the hiding place's label stays near eye level. */
+const HIDING_LABEL_TOP = 2.2;
+
+/**
+ * The hiding place, as the prop its scene's hiding place stands as (`hidingFor`). Walking into it
+ * picks the hide option, so its label shows alone while the prop loads, or if it can't be loaded.
+ */
+function HidingPlace({ id, x, z }: { id: string; x: number; z: number }) {
+  const alone = <StageLabel y={1.1}>hiding place</StageLabel>;
   return (
     <group position={[x, 0, z]}>
-      <mesh scale={[1.1, 0.55, 0.8]} position={[0, 0.2, 0]} receiveShadow castShadow>
-        <sphereGeometry args={[1, 16, 10]} />
-        <meshStandardMaterial color="#1f2a1c" roughness={1} />
-      </mesh>
-      <Html position={[0, 1.1, 0]} center className="stage-label" zIndexRange={[10, 0]}>
-        hiding place
-      </Html>
+      <ModelBoundary key={id} id={id} fallback={alone}>
+        <Suspense fallback={alone}>
+          <CastProp id={id} size={hidingSize(id)} tone="prop">
+            {(top) => <StageLabel y={labelHeight(Math.min(top, HIDING_LABEL_TOP))}>hiding place</StageLabel>}
+          </CastProp>
+        </Suspense>
+      </ModelBoundary>
     </group>
   );
 }
@@ -128,9 +151,9 @@ function ExitPath({ x, z, lift, label }: { x: number; z: number; lift: number; l
 }
 
 /**
- * The scene in the clearing, built from the spec: the cast as capsules, the items, the hiding
- * place and the open exits. What Elli does among them picks options and takes exits. E at the
- * subject opens the dialogue bar, which the page shows (`BarHandle`).
+ * The scene in the clearing, built from the spec: the cast, the items and the hiding place, cast
+ * from the asset library, and the open exits. What Elli does among them picks options and takes
+ * exits. E at the subject opens the dialogue bar, which the page shows (`BarHandle`).
  */
 export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onExit, onBar, paused }: SceneStageProps) {
   // Each answer from the service is a new spec object, so the stage and Elli's start follow the
@@ -205,6 +228,7 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
 
   const current = currentPlan(spec, picks);
   const actAt = current ? subjectFigure(stage, current.subject) : null;
+  const hiding = hidingFor(spec).id;
 
   useFrame(() => {
     const s = state.current;
@@ -234,7 +258,7 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
       {stage.figures.map((f) => (
         <Figure key={f.key} placed={f} act={act && f.key === actAt} />
       ))}
-      {stage.hiding && current?.plan.kind === "verbs" && current.plan.byVerb.hide && <HidingPlace x={stage.hiding.x} z={stage.hiding.z} />}
+      {stage.hiding && current?.plan.kind === "verbs" && current.plan.byVerb.hide && <HidingPlace id={hiding} x={stage.hiding.x} z={stage.hiding.z} />}
       {exits.map((e) => {
         const spot = stage.exits.find((s) => s.id === e.id);
         return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} lift={spot.lift} label={e.label_en} /> : null;

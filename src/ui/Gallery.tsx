@@ -3,7 +3,6 @@ import { PerspectiveCamera } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { backdropUrl } from "../lib/assets";
 import { SETTINGS } from "../lib/backdrops";
-import { figureHeight } from "../lib/casting";
 import {
   ALL,
   CATEGORIES,
@@ -16,6 +15,7 @@ import {
   framing,
   isCategory,
   isSetting,
+  sceneSizes,
   sizeLabel,
   type Collection,
   type GalleryEntry,
@@ -159,7 +159,9 @@ function Info({ entry, framed }: { entry: GalleryEntry; framed: Framed | null })
         {entry.kinds.length > 0 && <> · {entry.kinds.join(", ")}</>}
         {entry.collection !== "backdrops" && <> · {stands ? sizeLabel(stands.box.min, stands.box.max) : "loading…"}</>}
       </p>
-      {entry.category === "character" && <p>In a scene: scaled to {figureHeight(entry.id).toFixed(2)} m tall, or 1.35 times that for a giant</p>}
+      {sceneSizes(entry).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
       {stands && stands.clips.length > 0 && <p>Clips: {stands.clips.join(", ")}</p>}
       <p>
         Licence:{" "}

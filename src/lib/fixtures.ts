@@ -26,7 +26,7 @@ export const FIXTURE_SCENES: Record<string, SceneSpec> = {
       mechanic: "exchange",
     },
     slots: {},
-    items: [],
+    items: [{ id: "bread", seto_name: "[invented]", gloss_en: "a rye loaf", function: "food", magic: false }],
     cast: [
       { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", kind: "human", role: "hero" },
       { id: "fox", seto_name: "rebäne", gloss_en: "fox", type_en: "fox", kind: "animal", role: "helper" },
@@ -62,7 +62,7 @@ export const FIXTURE_SCENES: Record<string, SceneSpec> = {
       place_en: "A road through the forest",
       mechanic: "chase",
     },
-    slots: {},
+    slots: { hider: "girl", seeker: "giant", hiding_place_en: "the ditch by the road", threat_en: "The giant is searching." },
     items: [],
     cast: [
       { id: "girl", seto_name: "tütrik", gloss_en: "girl", type_en: "girl", kind: "human", role: "hero" },
