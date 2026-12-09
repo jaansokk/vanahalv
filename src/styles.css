@@ -559,7 +559,8 @@ kbd {
 .trouble {
   pointer-events: auto;
   position: fixed;
-  top: 64px;
+  /* Below the title, and the goal and the meter's reading under it in a quest. */
+  top: 104px;
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
