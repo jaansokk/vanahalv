@@ -189,14 +189,15 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
   }, [index, picks.length, open.length, nonce]);
 
   // A press of E waits for the next frame. Under the menu or the gallery none is taken, and one
-  // taken just before it opened is dropped, so nothing fires when it closes.
+  // taken just before it opened is dropped, so nothing fires when it closes. E held down counts once,
+  // so its repeats don't open the bar again after Esc has closed it.
   useEffect(() => {
     if (paused) {
       state.current.e = false;
       return;
     }
     const down = (e: KeyboardEvent) => {
-      if (e.code === "KeyE") state.current.e = true;
+      if (e.code === "KeyE" && !e.repeat) state.current.e = true;
     };
     window.addEventListener("keydown", down);
     return () => window.removeEventListener("keydown", down);
