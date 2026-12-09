@@ -31,6 +31,102 @@
     },
     "created": 1796131117
   },
+  "bog-at-dawn.daytime": {
+    "usage": {
+      "input_tokens": 1837,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 301
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2969
+    },
+    "created": 1796794835
+  },
+  "bog-at-dawn.early-morning": {
+    "usage": {
+      "input_tokens": 1838,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 302
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2970
+    },
+    "created": 1796794795
+  },
+  "bog-at-dawn.evening": {
+    "usage": {
+      "input_tokens": 1831,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 295
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2963
+    },
+    "created": 1796794878
+  },
+  "bog-at-dawn.night": {
+    "usage": {
+      "input_tokens": 1839,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 303
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2971
+    },
+    "created": 1796794896
+  },
+  "bog-at-dawn.sunrise": {
+    "usage": {
+      "input_tokens": 1840,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 304
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2972
+    },
+    "created": 1796794813
+  },
+  "bog-at-dawn.sunset": {
+    "usage": {
+      "input_tokens": 1834,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 298
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2966
+    },
+    "created": 1796794854
+  },
   "dark-misty-forest-flare": {
     "usage": {
       "input_tokens": 1231,
@@ -62,6 +158,102 @@
       "total_tokens": 2363
     },
     "created": 1796131019
+  },
+  "dark-misty-forest.daytime": {
+    "usage": {
+      "input_tokens": 1823,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 287
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2955
+    },
+    "created": 1796794470
+  },
+  "dark-misty-forest.early-morning": {
+    "usage": {
+      "input_tokens": 1824,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 288
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2956
+    },
+    "created": 1796794435
+  },
+  "dark-misty-forest.evening": {
+    "usage": {
+      "input_tokens": 1817,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 281
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2949
+    },
+    "created": 1796794512
+  },
+  "dark-misty-forest.night": {
+    "usage": {
+      "input_tokens": 1825,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 289
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2957
+    },
+    "created": 1796794529
+  },
+  "dark-misty-forest.sunrise": {
+    "usage": {
+      "input_tokens": 1826,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 290
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2958
+    },
+    "created": 1796794451
+  },
+  "dark-misty-forest.sunset": {
+    "usage": {
+      "input_tokens": 1820,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 284
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2952
+    },
+    "created": 1796794491
   },
   "far-castle-flare": {
     "usage": {
@@ -95,6 +287,102 @@
     },
     "created": 1796131177
   },
+  "far-castle.daytime": {
+    "usage": {
+      "input_tokens": 1855,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 319
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2987
+    },
+    "created": 1796795129
+  },
+  "far-castle.early-morning": {
+    "usage": {
+      "input_tokens": 1856,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 320
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2988
+    },
+    "created": 1796795087
+  },
+  "far-castle.evening": {
+    "usage": {
+      "input_tokens": 1849,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 313
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2981
+    },
+    "created": 1796795169
+  },
+  "far-castle.night": {
+    "usage": {
+      "input_tokens": 1857,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 321
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2989
+    },
+    "created": 1796795188
+  },
+  "far-castle.sunrise": {
+    "usage": {
+      "input_tokens": 1858,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 322
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2990
+    },
+    "created": 1796795108
+  },
+  "far-castle.sunset": {
+    "usage": {
+      "input_tokens": 1852,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 316
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2984
+    },
+    "created": 1796795148
+  },
   "forest-road-flare": {
     "usage": {
       "input_tokens": 1779,
@@ -126,6 +414,102 @@
       "total_tokens": 2911
     },
     "created": 1796131055
+  },
+  "forest-road.daytime": {
+    "usage": {
+      "input_tokens": 1836,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 300
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2968
+    },
+    "created": 1796794594
+  },
+  "forest-road.early-morning": {
+    "usage": {
+      "input_tokens": 1837,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 301
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2969
+    },
+    "created": 1796794550
+  },
+  "forest-road.evening": {
+    "usage": {
+      "input_tokens": 1830,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 294
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2962
+    },
+    "created": 1796794642
+  },
+  "forest-road.night": {
+    "usage": {
+      "input_tokens": 1838,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 302
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2970
+    },
+    "created": 1796794664
+  },
+  "forest-road.sunrise": {
+    "usage": {
+      "input_tokens": 1839,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 303
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2971
+    },
+    "created": 1796794571
+  },
+  "forest-road.sunset": {
+    "usage": {
+      "input_tokens": 1833,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 297
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2965
+    },
+    "created": 1796794622
   },
   "lake-flare": {
     "usage": {
@@ -159,69 +543,101 @@
     },
     "created": 1796131086
   },
-  "mossy-forest-flare": {
+  "lake.daytime": {
     "usage": {
-      "input_tokens": 4797,
+      "input_tokens": 1839,
       "input_tokens_details": {
-        "image_tokens": 4546,
-        "text_tokens": 251
+        "image_tokens": 1536,
+        "text_tokens": 303
       },
       "output_tokens": 1132,
       "output_tokens_details": {
         "image_tokens": 1132,
         "text_tokens": 0
       },
-      "total_tokens": 5929
+      "total_tokens": 2971
     },
-    "created": 1796130966
+    "created": 1796794726
   },
-  "mossy-forest-sunburst": {
+  "lake.early-morning": {
     "usage": {
-      "input_tokens": 4797,
+      "input_tokens": 1840,
       "input_tokens_details": {
-        "image_tokens": 4546,
-        "text_tokens": 251
+        "image_tokens": 1536,
+        "text_tokens": 304
       },
       "output_tokens": 1132,
       "output_tokens_details": {
         "image_tokens": 1132,
         "text_tokens": 0
       },
-      "total_tokens": 5929
+      "total_tokens": 2972
     },
-    "created": 1796130991
+    "created": 1796794687
   },
-  "village-edge-flare": {
+  "lake.evening": {
     "usage": {
-      "input_tokens": 258,
+      "input_tokens": 1833,
       "input_tokens_details": {
-        "image_tokens": 0,
-        "text_tokens": 258
+        "image_tokens": 1536,
+        "text_tokens": 297
       },
       "output_tokens": 1132,
       "output_tokens_details": {
         "image_tokens": 1132,
         "text_tokens": 0
       },
-      "total_tokens": 1390
+      "total_tokens": 2965
     },
-    "created": 1796131125
+    "created": 1796794773
   },
-  "village-edge-sunburst": {
+  "lake.night": {
     "usage": {
-      "input_tokens": 258,
+      "input_tokens": 1841,
       "input_tokens_details": {
-        "image_tokens": 0,
-        "text_tokens": 258
+        "image_tokens": 1536,
+        "text_tokens": 305
       },
       "output_tokens": 1132,
       "output_tokens_details": {
         "image_tokens": 1132,
         "text_tokens": 0
       },
-      "total_tokens": 1390
+      "total_tokens": 2973
     },
-    "created": 1796131147
+    "created": 1796794263
+  },
+  "lake.sunrise": {
+    "usage": {
+      "input_tokens": 1842,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 306
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2974
+    },
+    "created": 1796794704
+  },
+  "lake.sunset": {
+    "usage": {
+      "input_tokens": 1836,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 300
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2968
+    },
+    "created": 1796794752
   },
   "misty-forest-flare": {
     "usage": {
@@ -255,6 +671,230 @@
     },
     "created": 1796128045
   },
+  "misty-forest.daytime": {
+    "usage": {
+      "input_tokens": 1836,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 300
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2968
+    },
+    "created": 1796795248
+  },
+  "misty-forest.early-morning": {
+    "usage": {
+      "input_tokens": 1837,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 301
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2969
+    },
+    "created": 1796795209
+  },
+  "misty-forest.evening": {
+    "usage": {
+      "input_tokens": 1830,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 294
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2962
+    },
+    "created": 1796795291
+  },
+  "misty-forest.night": {
+    "usage": {
+      "input_tokens": 1838,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 302
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2970
+    },
+    "created": 1796795311
+  },
+  "misty-forest.sunrise": {
+    "usage": {
+      "input_tokens": 1839,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 303
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2971
+    },
+    "created": 1796795228
+  },
+  "misty-forest.sunset": {
+    "usage": {
+      "input_tokens": 1833,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 297
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2965
+    },
+    "created": 1796795270
+  },
+  "mossy-forest-flare": {
+    "usage": {
+      "input_tokens": 4797,
+      "input_tokens_details": {
+        "image_tokens": 4546,
+        "text_tokens": 251
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5929
+    },
+    "created": 1796130966
+  },
+  "mossy-forest-sunburst": {
+    "usage": {
+      "input_tokens": 4797,
+      "input_tokens_details": {
+        "image_tokens": 4546,
+        "text_tokens": 251
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5929
+    },
+    "created": 1796130991
+  },
+  "mossy-forest.daytime": {
+    "usage": {
+      "input_tokens": 1828,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 292
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2960
+    },
+    "created": 1796794347
+  },
+  "mossy-forest.early-morning": {
+    "usage": {
+      "input_tokens": 1829,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 293
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2961
+    },
+    "created": 1796794300
+  },
+  "mossy-forest.evening": {
+    "usage": {
+      "input_tokens": 1822,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 286
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2954
+    },
+    "created": 1796794392
+  },
+  "mossy-forest.night": {
+    "usage": {
+      "input_tokens": 1830,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 294
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2962
+    },
+    "created": 1796794417
+  },
+  "mossy-forest.sunrise": {
+    "usage": {
+      "input_tokens": 1831,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 295
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2963
+    },
+    "created": 1796794324
+  },
+  "mossy-forest.sunset": {
+    "usage": {
+      "input_tokens": 1825,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 289
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2957
+    },
+    "created": 1796794372
+  },
   "night-sky-flare": {
     "usage": {
       "input_tokens": 1731,
@@ -286,5 +926,133 @@
       "total_tokens": 2863
     },
     "created": 1796128040
+  },
+  "village-edge-flare": {
+    "usage": {
+      "input_tokens": 258,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 258
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 1390
+    },
+    "created": 1796131125
+  },
+  "village-edge-sunburst": {
+    "usage": {
+      "input_tokens": 258,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 258
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 1390
+    },
+    "created": 1796131147
+  },
+  "village-edge.daytime": {
+    "usage": {
+      "input_tokens": 1869,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 333
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 3001
+    },
+    "created": 1796794971
+  },
+  "village-edge.early-morning": {
+    "usage": {
+      "input_tokens": 1870,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 334
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 3002
+    },
+    "created": 1796794925
+  },
+  "village-edge.evening": {
+    "usage": {
+      "input_tokens": 1863,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 327
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2995
+    },
+    "created": 1796795048
+  },
+  "village-edge.night": {
+    "usage": {
+      "input_tokens": 1871,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 335
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 3003
+    },
+    "created": 1796795070
+  },
+  "village-edge.sunrise": {
+    "usage": {
+      "input_tokens": 1872,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 336
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 3004
+    },
+    "created": 1796794948
+  },
+  "village-edge.sunset": {
+    "usage": {
+      "input_tokens": 1866,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 330
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2998
+    },
+    "created": 1796795027
   }
 }

@@ -1,0 +1,9 @@
+Repaint this backdrop plate for another time of day. Keep its composition exactly: the same horizon line, the same shapes in the same places, and the same layered depth planes, each paler and softer than the one in front. Change only the light, the sky and the air.
+
+The plate shows rolling forested hills and misty meadows, with a small, plain castle far away on a distant hill.
+
+The time of day is blue dusk after sunset. The sky is a deep, veiled blue-violet with the last faint glow low on the left. The land is dark and cool, with violet-grey mist in the hollows.
+
+Style: painterly matte painting with simplified shapes and soft brush edges, atmospheric perspective, a limited and muted palette of deep indigo, violet-grey and dim lavender, quiet and cinematic, like the backdrop of a lit diorama. Not photographic, not anime, no outlines.
+
+Composition: keep the plate's even spread across the whole width, so the image works as a wide backdrop behind 3D objects. Keep the lower third calm and hazy. The sky stays veiled by cloud, haze or fog: no clear sky, no sun disc, no moon and no stars, since the game draws its own. Add nothing: no people, animals, text, signatures or frames. Keep the buildings as they are, small, plain and far away, with no churches, domes, crosses, carvings or ornament.
