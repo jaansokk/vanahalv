@@ -170,16 +170,24 @@ export const VIEW_DIRECTION: Vec3 = (() => {
 })();
 
 /**
+ * How far from the middle of a model's bounds the camera stands to fit them in a view `fov`
+ * degrees high and `aspect` times as wide as it is high.
+ */
+export function fitDistance(min: Vec3, max: Vec3, fov: number, aspect = 1): number {
+  const radius = Math.max(Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2, 0.05);
+  // A view narrower than it is high fits less across than up and down.
+  const half = Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1, aspect));
+  return (radius / Math.sin(half)) * 1.1;
+}
+
+/**
  * The orbit camera's start for a model whose bounds run from `min` to `max`: it looks at the
  * middle of the bounds from far enough to fit them in a view `fov` degrees high and `aspect` times
  * as wide as it is high, with near and far planes that suit the model's size.
  */
 export function framing(min: Vec3, max: Vec3, fov: number, aspect = 1): { position: Vec3; target: Vec3; near: number; far: number } {
   const target = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
-  const radius = Math.max(Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2, 0.05);
-  // A view narrower than it is high fits less across than up and down.
-  const half = Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1, aspect));
-  const distance = (radius / Math.sin(half)) * 1.1;
+  const distance = fitDistance(min, max, fov, aspect);
   return {
     position: {
       x: target.x + VIEW_DIRECTION.x * distance,

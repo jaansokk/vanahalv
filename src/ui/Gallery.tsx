@@ -12,6 +12,7 @@ import {
   GALLERY,
   filterGallery,
   findEntry,
+  fitDistance,
   framing,
   isCategory,
   isSetting,
@@ -38,6 +39,11 @@ interface GalleryProps {
   onClose: () => void;
 }
 
+/** The width of one pane over its height: each takes half the width. */
+function paneAspect(el: HTMLElement | null): number {
+  return el && el.clientHeight > 0 ? el.clientWidth / 2 / el.clientHeight : 1;
+}
+
 /** The two panes of a model, on one orbit camera, framed to the model once it stands. */
 function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed: Framed) => void }) {
   const panes = useRef<HTMLDivElement>(null);
@@ -46,6 +52,8 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
   // Where the orbit camera looks, and from how far, once a model stands. The controls take it up
   // whichever comes first, the model or the controls.
   const aim = useRef<{ target: Vec3; distance: number } | null>(null);
+  // The bounds the camera was last fitted to, and the panes' shape then, so a resize can fit them again.
+  const fit = useRef<{ min: Vec3; max: Vec3; aspect: number } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [stood, setStood] = useState<string | null>(null);
 
@@ -72,10 +80,9 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
   const frame = useCallback(
     (f: Framed) => {
       if (f.id !== entry.id) return;
-      // Each pane takes half the width.
-      const el = panes.current;
-      const aspect = el && el.clientHeight > 0 ? el.clientWidth / 2 / el.clientHeight : 1;
+      const aspect = paneAspect(panes.current);
       const { position, target, near, far } = framing(f.box.min, f.box.max, FOV, aspect);
+      fit.current = { min: f.box.min.clone(), max: f.box.max.clone(), aspect };
       rig.position.set(position.x, position.y, position.z);
       rig.near = near;
       rig.far = far;
@@ -88,6 +95,33 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
     },
     [entry.id, rig, onFramed, aimControls],
   );
+
+  // When the window changes shape, the camera fits the model again, looking from where it did,
+  // as far in or out against the fit as the user zoomed.
+  useEffect(() => {
+    const el = panes.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      const f = fit.current;
+      const a = aim.current;
+      const c = controls.current;
+      if (!f || !a || !c) return;
+      const aspect = paneAspect(el);
+      if (Math.abs(aspect - f.aspect) < 0.01) return;
+      const distance = fitDistance(f.min, f.max, FOV, aspect);
+      rig.position.sub(c.target).multiplyScalar(distance / a.distance).add(c.target);
+      rig.near = distance / 100;
+      rig.far = distance * 100;
+      rig.updateProjectionMatrix();
+      fit.current = { ...f, aspect };
+      aim.current = { target: a.target, distance };
+      c.minDistance = distance * 0.15;
+      c.maxDistance = distance * 8;
+      c.update();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [rig]);
 
   const onError = useCallback((id: string, error: unknown) => {
     console.error(`The gallery could not show ${id}`, error);

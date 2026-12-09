@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import manifest from "../../assets/library/manifest.v1.json";
 import { backdropUrl, libraryUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
-import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, framing, isCategory, isSetting, mutedTone, sizeLabel } from "./gallery";
+import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
 
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
@@ -138,6 +138,17 @@ describe("framing", () => {
     expect(away(2)).toBeCloseTo(away(1));
     const half = Math.atan(Math.tan((35 * Math.PI) / 360) * 0.6);
     expect(away(0.6) * Math.sin(half)).toBeGreaterThanOrEqual(Math.hypot(2, 2, 2) / 2);
+  });
+
+  it("stands as far back as fitDistance says, so a resized view can be fitted again", () => {
+    const min = { x: -2, y: 0, z: -0.5 };
+    const max = { x: 2, y: 0.1, z: 0.5 };
+    for (const aspect of [0.4, 0.7, 1, 1.6]) {
+      const f = framing(min, max, 35, aspect);
+      const away = Math.hypot(f.position.x - f.target.x, f.position.y - f.target.y, f.position.z - f.target.z);
+      expect(away).toBeCloseTo(fitDistance(min, max, 35, aspect));
+    }
+    expect(fitDistance(min, max, 35, 0.4)).toBeGreaterThan(fitDistance(min, max, 35, 0.7));
   });
 
   it("keeps a camera back from a model with no size", () => {
