@@ -106,7 +106,8 @@ export function App() {
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
   const paused = gallery || menu !== null;
   // The dialogue bar, which E at the figure opens, with the scene's way back in, or null while it is
-  // closed. It hides under the menu and the gallery, and shows again when the game goes on.
+  // closed. It hides under the menu and the gallery, keeping its place among the overlays that Esc
+  // closes, and shows again when the game goes on.
   const [bar, setBar] = useState<BarHandle | null>(null);
   // Set before the browser paints, and before a closing menu gives the focus back to the page.
   useLayoutEffect(() => {
@@ -196,7 +197,7 @@ export function App() {
   const scene = game?.phase === "scene" ? game : null;
   const over = game?.phase === "over" ? game : null;
   const dialogue = useMemo(() => (scene ? dialogueFor(scene.spec, scene.picks) : null), [scene]);
-  const barShown = mode === "scene" && bar !== null && dialogue !== null && bar.interaction === dialogue.interaction && move === null && !paused;
+  const barOpen = mode === "scene" && bar !== null && dialogue !== null && bar.interaction === dialogue.interaction && move === null;
   const onGoal = (card: string) => {
     // A card pressed again from the keyboard, under the veil, while the first tale is on its way.
     if (moving.current) return;
@@ -371,10 +372,10 @@ export function App() {
           onDreamAgain={onDreamAgain}
           onMenu={() => setMenu("list")}
           // The hints give way to the dialogue bar, which takes the foot of the screen.
-          hints={mode === "scene" && move === null && !paused && !barShown}
+          hints={mode === "scene" && move === null && !paused && !barOpen}
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
-        {barShown && <DialogueBar dialogue={dialogue} onChoose={bar.choose} onClose={bar.close} />}
+        {barOpen && <DialogueBar dialogue={dialogue} paused={paused} onChoose={bar.choose} onClose={bar.close} />}
       </div>
       {gallery && <GalleryShell asset={galleryAsset} onSelect={setGalleryAsset} onClose={closeGallery} />}
       {menu && (

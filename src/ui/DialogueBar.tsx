@@ -5,6 +5,8 @@ import { useOverlay } from "./overlay";
 
 interface DialogueBarProps {
   dialogue: Dialogue;
+  /** The menu or the gallery is open over the game: the bar hides and takes no keys, but stays among the overlays. */
+  paused: boolean;
   /** Picks an option, through the scene's guard against firing twice. */
   onChoose: (option: string) => void;
   onClose: () => void;
@@ -15,10 +17,12 @@ interface DialogueBarProps {
  * options in full, picked with their number keys or a click, and what Elli can do in the world
  * instead. Esc closes it before it opens the menu, and walking away closes it too.
  */
-export function DialogueBar({ dialogue, onChoose, onClose }: DialogueBarProps) {
+export function DialogueBar({ dialogue, paused, onChoose, onClose }: DialogueBarProps) {
+  // Registered once while the bar is open, paused or not, so that Esc closes the newest overlay first.
   useOverlay(onClose);
 
   useEffect(() => {
+    if (paused) return;
     const down = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const option = choiceFor(e, dialogue);
@@ -28,10 +32,10 @@ export function DialogueBar({ dialogue, onChoose, onClose }: DialogueBarProps) {
     };
     window.addEventListener("keydown", down);
     return () => window.removeEventListener("keydown", down);
-  }, [dialogue, onChoose]);
+  }, [dialogue, paused, onChoose]);
 
   return (
-    <section className="dialogue-bar" aria-label="What to do">
+    <section className="dialogue-bar" aria-label="What to do" hidden={paused}>
       <p className="dialogue-prompt">{dialogue.prompt}</p>
       {dialogue.choices.length > 0 && (
         <ol className="dialogue-choices">
