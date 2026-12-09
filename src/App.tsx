@@ -254,6 +254,7 @@ export function App() {
               nonce={nonce}
               onPick={onPick}
               onExit={onExit}
+              paused={gallery}
             />
           )}
           {mode === "scene" && view === "side" && <Foreground />}
