@@ -43,6 +43,20 @@ export interface Variant {
   water?: readonly Rect[];
 }
 
+/**
+ * What every stage adds to the light, since the camp's fire, which lit the clearing round the cast,
+ * belongs to the dream: more fill from the sky. *Claude's value, to revisit.*
+ */
+export const NO_CAMP: Adjustment = { scale: { hemiIntensity: 1.5 } };
+
+/** A stage's adjustment of the light, with what every stage adds for the fire it lacks. */
+export function lightOf(stage: { adjustment: Adjustment | null }): Adjustment {
+  const a = stage.adjustment ?? {};
+  const scale = { ...(a.scale ?? {}) };
+  for (const [k, f] of Object.entries(NO_CAMP.scale ?? {}) as [keyof typeof scale, number][]) scale[k] = (scale[k] ?? 1) * f;
+  return { scale, tint: a.tint };
+}
+
 /** How a stage's ground is worn: a road along the side lane, one across it, a trodden yard. */
 export interface GroundWear {
   /** Half the width of a road along x, through the side lane, or none. */
@@ -229,10 +243,10 @@ export const STAGES: readonly StageDef[] = [
         label: "Court",
         keywords: ["court", "castle", "palace", "hall", "chamber", "throne", "royal", "king", "kingdom", "manor", "prince", "princess"],
         scenery: [
-          model("castle_gate_entrance", 0, -12, 8, 3),
-          model("castle_wall_stone", -9, -12.5, 9, 4.5),
-          model("castle_wall_stone", 9, -12.5, 9, 4.5),
-          model("castle_tower_large", -15, -16, 16, 4),
+          model("castle_gate_entrance", 0, -14, 6.5, 2.6),
+          model("castle_wall_stone", -8.5, -14.5, 7, 3.5),
+          model("castle_wall_stone", 8.5, -14.5, 7, 3.5),
+          model("castle_tower_large", -15, -18, 14, 4),
         ],
       },
       {
@@ -352,10 +366,10 @@ export const STAGES: readonly StageDef[] = [
         label: "Field",
         keywords: ["field", "rye", "wheat", "barley", "oats", "flax", "ploughing", "plowing", "harrowing", "sowing", "harvest", "land"],
         scenery: [
-          model("road_wheat_patch", -6, -10.6, 3, 1.5),
-          model("road_wheat_patch", -2, -11.4, 3, 1.5),
-          model("road_wheat_patch", 2.4, -10.8, 3, 1.5),
-          model("road_wheat_patch", 6.6, -11.4, 3, 1.5),
+          model("road_wheat_patch", -6, -10.6, 1.8, 1.2),
+          model("road_wheat_patch", -2, -11.4, 1.8, 1.2),
+          model("road_wheat_patch", 2.4, -10.8, 1.8, 1.2),
+          model("road_wheat_patch", 6.6, -11.4, 1.8, 1.2),
         ],
       },
       {
@@ -558,8 +572,13 @@ export function clearingsOf(stage: StageDef, variant: Variant, margin = SCENERY_
     if ("rect" in o) out.push({ minX: o.rect.minX - margin, maxX: o.rect.maxX + margin, minZ: o.rect.minZ - margin, maxZ: o.rect.maxZ + margin });
     else out.push({ minX: o.circle.x - o.circle.r - margin, maxX: o.circle.x + o.circle.r + margin, minZ: o.circle.z - o.circle.r - margin, maxZ: o.circle.z + o.circle.r + margin });
   }
-  return [...out, ...waterOf(stage, variant)];
+  // Trees keep back from the water's edge too, so a shore stands open.
+  const shore = waterOf(stage, variant).map((w) => ({ minX: w.minX - SHORE_MARGIN, maxX: w.maxX + SHORE_MARGIN, minZ: w.minZ - SHORE_MARGIN, maxZ: w.maxZ + SHORE_MARGIN }));
+  return [...out, ...shore];
 }
+
+/** How far the forest keeps back from open water. */
+export const SHORE_MARGIN = 3;
 
 /** The ground where no grass grows: the buildings' floors and the water. */
 export function barrenOf(stage: StageDef, variant: Variant): Rect[] {

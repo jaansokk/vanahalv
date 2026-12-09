@@ -9,6 +9,7 @@ import type { SceneSpec } from "./sceneSpec";
 import { REACH, stageFor, type Spot, type Stage } from "./stage";
 import {
   LAYOUTS,
+  NO_CAMP,
   OFFSETS_X,
   OFFSETS_Z,
   STAGES,
@@ -18,6 +19,7 @@ import {
   clearingsOf,
   episodeKey,
   layoutOf,
+  lightOf,
   obstaclesOf,
   readStagePin,
   sceneryOf,
@@ -321,7 +323,16 @@ describe("a scene's stage", () => {
 describe("a stage's light", () => {
   it("never clears the sky, at any time of day or weather", () => {
     for (const stage of STAGES as readonly StageDef[]) {
-      for (const time of TIMES_OF_DAY) for (const weather of WEATHERS) expect(showsClearSky(presetFor({ time, weather }, stage.adjustment)), `${stage.id} ${time} ${weather}`).toBe(false);
+      for (const time of TIMES_OF_DAY) for (const weather of WEATHERS) expect(showsClearSky(presetFor({ time, weather }, lightOf(stage))), `${stage.id} ${time} ${weather}`).toBe(false);
     }
+  });
+
+  it("adds more fill from the sky on every stage, for the camp's fire it lacks, on top of the stage's own", () => {
+    const moment = { time: "sunset" as const, weather: "fog" as const };
+    const plain = presetFor(moment);
+    expect(presetFor(moment, lightOf(stageById("farmyard"))).hemiIntensity).toBeCloseTo(plain.hemiIntensity * NO_CAMP.scale!.hemiIntensity!);
+    const dark = stageById("dark-forest");
+    expect(lightOf(dark).scale!.hemiIntensity).toBeCloseTo(dark.adjustment!.scale!.hemiIntensity! * NO_CAMP.scale!.hemiIntensity!);
+    expect(lightOf(dark).tint).toEqual(dark.adjustment!.tint);
   });
 });

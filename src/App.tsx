@@ -14,7 +14,7 @@ import { departureForGoal, departureFrom, landingOf, type Departure, type Landin
 import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
 import { viewFor } from "./lib/sceneSpec";
 import { stageFor } from "./lib/stage";
-import { backdropOf, barrenOf, clearingsOf, readStagePin, stageById, stagePickOf, type SceneStagePick } from "./lib/stages";
+import { backdropOf, barrenOf, clearingsOf, lightOf, readStagePin, stageById, stagePickOf, type SceneStagePick } from "./lib/stages";
 import { nextTime, readMoment, type Moment } from "./lib/timeOfDay";
 import type { Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
@@ -264,7 +264,7 @@ export function App() {
   const barren = useMemo(() => barrenOf(stage, variant), [stage, variant]);
   const water = useMemo(() => [...(variant.water ?? stage.water)], [stage, variant]);
   // A scene's light, which its stage adjusts, such as more mist on a lakeshore.
-  const sceneLight = useMemo(() => presetFor(moment, stage.adjustment), [moment, stage]);
+  const sceneLight = useMemo(() => presetFor(moment, lightOf(stage)), [moment, stage]);
   // What Elli turns to look at: in a scene, its figures; in the dream, the lantern and the fire.
   const sceneTargets = useMemo<LookTarget[]>(() => {
     if (!scene) return [];

@@ -1,8 +1,10 @@
 import { useGLTF } from "@react-three/drei";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { Suspense, useMemo } from "react";
-import { MeshStandardMaterial } from "three";
+import { useFrame } from "@react-three/fiber";
+import { Color, MeshStandardMaterial } from "three";
 import { libraryUrl } from "../lib/assets";
+import { live } from "../lib/atmosphere";
 import type { Rect } from "../lib/buildings";
 import { ASSETS } from "../lib/casting";
 import { TEXTILE_RAIL, buildingPlacement, sceneryOf, waterOf, type Piece, type StageDef, type Variant } from "../lib/stages";
@@ -77,10 +79,17 @@ const WORLD_EDGE = 36;
 
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 
-const waterMaterial = new MeshStandardMaterial({ color: "#1b252b", roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.94 });
+// Still water mirrors the sky low down: its colour follows the horizon's, darkened, and glows with a
+// little of it, so it reads in the dusk and the fog. *Claude's choice, to revisit.*
+const waterMaterial = new MeshStandardMaterial({ color: "#2a3640", roughness: 0.25, metalness: 0, transparent: true, opacity: 0.95 });
+const WATER_SHADE = new Color("#16202a");
 
-/** Open water: a still, dark surface a little below the ground, which Elli can't walk into. */
+/** Open water: a still surface a little below the ground, which Elli can't walk into. */
 function Water({ rect }: { rect: Rect }) {
+  useFrame(() => {
+    waterMaterial.color.copy(live.skyHorizon).lerp(WATER_SHADE, 0.55);
+    waterMaterial.emissive.copy(live.skyHorizon).multiplyScalar(0.18);
+  });
   const minX = clamp(rect.minX, WATER_REACH);
   const maxX = clamp(rect.maxX, WATER_REACH);
   const minZ = clamp(rect.minZ, WATER_REACH);
