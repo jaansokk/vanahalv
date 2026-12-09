@@ -1,0 +1,64 @@
+import { AnimationMixer, Box3, MeshStandardMaterial, type AnimationClip, type Material, type Mesh, type Object3D } from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import type { MutedTone } from "../lib/casting";
+import { relaxArms, repairSkinWeights } from "../lib/pose";
+
+// A model of the asset library as the game shows it, shared by the cast in a scene and developer
+// mode's gallery, so the gallery shows a figure as a scene does.
+
+/**
+ * Muted and faceless, so figures from mixed packs read as one cast under the scene's light and
+ * fog, as the asset library's README intends. Elli alone keeps her own detail.
+ */
+export const MUTED: Record<MutedTone, MeshStandardMaterial> = {
+  human: new MeshStandardMaterial({ color: "#3b3934", roughness: 0.92 }),
+  animal: new MeshStandardMaterial({ color: "#3f3a31", roughness: 0.95 }),
+  supernatural: new MeshStandardMaterial({ color: "#33363f", roughness: 0.9 }),
+};
+
+/** The muted material for a cast member of `kind`, the human figures' for a kind without one. */
+export function mutedFor(kind: string): MeshStandardMaterial {
+  return Object.hasOwn(MUTED, kind) ? MUTED[kind as MutedTone] : MUTED.human;
+}
+
+/** The clip a figure idles with: a plain idle, never a weapon's. */
+function idleClip(clips: readonly AnimationClip[]): AnimationClip | undefined {
+  const plain = clips.filter((c) => /idle/i.test(c.name) && !/sword|gun|attack/i.test(c.name));
+  return plain.find((c) => /\|idle$/i.test(c.name) || /^idle$/i.test(c.name)) ?? plain[0];
+}
+
+export interface PreparedModel {
+  model: Object3D;
+  /** Plays the figure's idle clip, if it has one. */
+  mixer: AnimationMixer;
+  /** The model's bounds as it stands, before any scaling. */
+  box: Box3;
+}
+
+/**
+ * A copy of a loaded model, standing as the game shows it: in `material` on every mesh, or in its
+ * own materials when that is null, playing its idle clip, or with its arms lowered from the
+ * T-pose when it has none.
+ */
+export function prepareModel(scene: Object3D, animations: readonly AnimationClip[], material: Material | null): PreparedModel {
+  const model = clone(scene);
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    if (mesh.isMesh) {
+      const weights = mesh.geometry.getAttribute("skinWeight");
+      if (weights && "setXYZW" in weights) repairSkinWeights(weights);
+      if (material) mesh.material = material;
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+    }
+  });
+  const clip = idleClip(animations);
+  if (!clip) relaxArms(model);
+  // A skinned mesh measures through its bones, so their world matrices must be current first,
+  // or a fresh clone measures as if lying down.
+  model.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(model);
+  const mixer = new AnimationMixer(model);
+  if (clip) mixer.clipAction(clip).play();
+  return { model, mixer, box };
+}
