@@ -70,7 +70,7 @@ export function controlsGuide(dev: boolean): GuideLine[] {
     { id: "run", hold: true, keys: ["Shift"], action: "run" },
     { id: "jump", keys: ["Space"], action: "jump" },
     { id: "act", keys: ["E"], action: "act, beside a figure or a thing" },
-    { id: "choose", keys: ["1", "2"], action: "choose between two verbs" },
+    { id: "choose", keys: ["1", "2"], action: "choose in the dialogue bar" },
     { id: "menu", keys: ["Esc", "P"], action: "menu" },
   ];
   if (!dev) return play;

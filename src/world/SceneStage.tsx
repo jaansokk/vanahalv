@@ -1,13 +1,23 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { castFigure, heightFor } from "../lib/casting";
 import { CastFigure } from "./CastFigure";
 import type { View } from "../lib/controls";
-import { openExits, type SceneSpec } from "../lib/sceneSpec";
-import { currentPlan, stageFor, step, type Placed, type Stage } from "../lib/stage";
-import { shortVerb } from "../lib/verbs";
+import { nextInteraction, openExits, type SceneSpec } from "../lib/sceneSpec";
+import { currentPlan, stageFor, step, subjectFigure, type Placed, type Stage } from "../lib/stage";
 import { playerState } from "./input";
+
+/**
+ * The open dialogue bar's way back into the scene, which the page's bar uses: a pick goes through the
+ * scene's guard against firing twice, and Esc closes the bar. It names the interaction it was opened
+ * for, so that the page never shows it for the next one, in the moment before the bar closes.
+ */
+export interface BarHandle {
+  interaction: string;
+  choose: (option: string) => void;
+  close: () => void;
+}
 
 interface SceneStageProps {
   spec: SceneSpec;
@@ -20,7 +30,9 @@ interface SceneStageProps {
   nonce: number;
   onPick: (option: string) => void;
   onExit: (exit: string) => void;
-  /** The menu or developer mode's gallery is open over the game: the scene takes no keys, triggers nothing and shows no picker. */
+  /** Called with the bar's handle when E at the figure opens the dialogue bar, and with null when it closes. */
+  onBar: (bar: BarHandle | null) => void;
+  /** The menu or developer mode's gallery is open over the game: the scene takes no keys and triggers nothing. */
   paused: boolean;
 }
 
@@ -36,8 +48,8 @@ function Capsule() {
   );
 }
 
-/** A cast member, as the asset library's figure for it, or an item as a small box. */
-function Figure({ placed, hint }: { placed: Placed; hint: string | null }) {
+/** A cast member, as the asset library's figure for it, or an item as a small box. Its label is its name, and E while Elli can open the dialogue bar there. */
+function Figure({ placed, act }: { placed: Placed; act: boolean }) {
   const { x, z, label, member } = placed;
   const cast = member ? castFigure(member) : null;
   const height = cast && member ? heightFor(cast, member) : 0.4;
@@ -54,8 +66,8 @@ function Figure({ placed, hint }: { placed: Placed; hint: string | null }) {
         </mesh>
       )}
       <Html position={[0, cast ? Math.max(height, 0.6) + 0.35 : 0.7, 0]} center className="stage-label" zIndexRange={[10, 0]}>
-        <div>{label}</div>
-        {hint && <div className="stage-hint">{hint}</div>}
+        {label}
+        {act && <kbd>E</kbd>}
       </Html>
     </group>
   );
@@ -93,16 +105,43 @@ function ExitPath({ x, z, label }: { x: number; z: number; label: string }) {
 
 /**
  * The scene in the clearing, built from the spec: the cast as capsules, the items, the hiding
- * place and the open exits. What Elli does among them picks options and takes exits.
+ * place and the open exits. What Elli does among them picks options and takes exits. E at the
+ * subject opens the dialogue bar, which the page shows (`BarHandle`).
  */
-export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onExit, paused }: SceneStageProps) {
+export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onExit, onBar, paused }: SceneStageProps) {
   // Each answer from the service is a new spec object, so the stage and Elli's start follow the
   // scene's id and index, not the object: a pick mustn't send her back to the start.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stage: Stage = useMemo(() => stageFor(spec, view), [spec.id, index, view]);
-  const [hint, setHint] = useState<string | null>(null);
-  const [picker, setPicker] = useState(false);
-  const state = useRef({ engaged: false, pending: false, e: false });
+  const [act, setAct] = useState(false);
+  const [bar, setBar] = useState(false);
+  const state = useRef({ engaged: false, pending: false, e: false, bar: false });
+  const pick = useRef(onPick);
+  useLayoutEffect(() => {
+    pick.current = onPick;
+  });
+
+  // The open bar's way back in. A pick from it is guarded like one Elli makes in the world.
+  const handle = useMemo<Omit<BarHandle, "interaction">>(
+    () => ({
+      choose(option) {
+        if (state.current.pending) return;
+        state.current.pending = true;
+        pick.current(option);
+      },
+      close() {
+        state.current.bar = false;
+        setBar(false);
+      },
+    }),
+    [],
+  );
+  const interaction = nextInteraction(spec, picks)?.id ?? null;
+  useEffect(() => {
+    if (!bar || !interaction) return;
+    onBar({ ...handle, interaction });
+    return () => onBar(null);
+  }, [bar, handle, onBar, interaction]);
 
   // Each new scene places Elli at its start.
   useEffect(() => {
@@ -118,10 +157,11 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
     }
   }, [stage, open, picks, spec]);
 
-  // A new view from the service clears the guard against firing twice.
+  // A new view from the service clears the guard against firing twice, and closes the bar.
   useEffect(() => {
     state.current.pending = false;
-    setPicker(false);
+    state.current.bar = false;
+    setBar(false);
   }, [index, picks.length, open.length, nonce]);
 
   // A press of E waits for the next frame. Under the menu or the gallery none is taken, and one
@@ -139,72 +179,41 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
   }, [paused]);
 
   const current = currentPlan(spec, picks);
-  const subjectKey = current?.subject ?? null;
-  const pickerOptions = current?.plan.kind === "pick" ? current.plan.options : [];
-
-  useEffect(() => {
-    if (!picker || paused) return;
-    const down = (e: KeyboardEvent) => {
-      const n = Number(e.key) - 1;
-      const option = pickerOptions[n];
-      if (option && !state.current.pending) {
-        state.current.pending = true;
-        onPick(option.id);
-      }
-    };
-    window.addEventListener("keydown", down);
-    return () => window.removeEventListener("keydown", down);
-  }, [picker, paused, pickerOptions, onPick]);
+  const actAt = current ? subjectFigure(stage, current.subject) : null;
 
   useFrame(() => {
     const s = state.current;
     const pressed = s.e;
     s.e = false;
     // A frame drawn while paused, as when the window changes size under the menu, triggers nothing.
-    if (paused || s.pending || playerState.teleport) return;
+    if (paused || playerState.teleport) return;
     const p = playerState.position;
-    const r = step(spec, stage, { chosen: picks, engaged: s.engaged }, open, { x: p.x, z: p.z }, pressed);
+    const r = step(spec, stage, { chosen: picks, engaged: s.engaged, bar: s.bar }, open, { x: p.x, z: p.z }, pressed);
     s.engaged = r.engaged;
-    if (r.hint !== hint) setHint(r.hint);
-    if (!r.event) return;
-    if (r.event.type === "picker") {
-      setPicker(true);
-      return;
+    if (r.bar !== s.bar) {
+      s.bar = r.bar;
+      setBar(r.bar);
     }
+    if (r.e !== act) setAct(r.e);
+    // While a pick or an exit is on its way, or a note says it didn't go through, nothing fires again.
+    if (!r.event || s.pending) return;
     s.pending = true;
     if (r.event.type === "pick") onPick(r.event.option);
     else onExit(r.event.id);
   });
 
   const exits = openExits(spec, picks).filter((e) => open.includes(e.id));
-  const subjectSpot = subjectKey ? stage.spots[subjectKey] : null;
 
   return (
     <group>
       {stage.figures.map((f) => (
-        <Figure key={f.key} placed={f} hint={f.key === subjectKey ? hint : null} />
+        <Figure key={f.key} placed={f} act={act && f.key === actAt} />
       ))}
       {stage.hiding && current?.plan.kind === "verbs" && current.plan.byVerb.hide && <HidingPlace x={stage.hiding.x} z={stage.hiding.z} />}
       {exits.map((e) => {
         const spot = stage.exits.find((s) => s.id === e.id);
         return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} label={e.label_en} /> : null;
       })}
-      {picker && !paused && subjectSpot && (
-        <Html position={[subjectSpot.x, 2.6, subjectSpot.z]} center className="stage-picker" zIndexRange={[20, 0]}>
-          {pickerOptions.map((o, i) => (
-            <button
-              key={o.id}
-              onClick={() => {
-                if (state.current.pending) return;
-                state.current.pending = true;
-                onPick(o.id);
-              }}
-            >
-              <kbd>{i + 1}</kbd> {shortVerb(o)}
-            </button>
-          ))}
-        </Html>
-      )}
     </group>
   );
 }

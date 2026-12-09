@@ -110,10 +110,12 @@ export function stageFor(spec: SceneSpec, view: View): Stage {
 
 /** Distances in metres on the ground. */
 export const REACH = {
-  /** Close enough to press E at a figure. */
+  /** Close enough to press E at a figure, which opens the dialogue bar. */
   near: 1.9,
   /** Close enough that walking away afterwards counts as leaving. */
   engage: 2.6,
+  /** Far enough from the figure that the dialogue bar closes: walking away, short of leaving. */
+  bar: 2.6,
   /** Far enough from the figure, once engaged, to have walked away. */
   leave: 4,
   /** Inside the hiding place. */
@@ -129,18 +131,19 @@ export interface PlayState {
   chosen: string[];
   /** Whether Elli has come near the current subject, so walking away counts. */
   engaged: boolean;
+  /** Whether the dialogue bar is open. */
+  bar: boolean;
 }
 
-export type PlayEvent =
-  | { type: "pick"; option: string }
-  | { type: "picker" }
-  | { type: "exit"; id: string };
+export type PlayEvent = { type: "pick"; option: string } | { type: "exit"; id: string };
 
 export interface Step {
   engaged: boolean;
+  /** Whether the dialogue bar is open after this frame. */
+  bar: boolean;
   event: PlayEvent | null;
-  /** What Elli can do where she stands, for the hint. */
-  hint: string | null;
+  /** Whether E shows by the figure: Elli stands near it, it has something to choose, and the bar is closed. */
+  e: boolean;
 }
 
 /** The interaction to play now and its plan, or null once every interaction is answered. */
@@ -151,36 +154,56 @@ export function currentPlan(spec: SceneSpec, chosen: readonly string[]): { plan:
 }
 
 /**
- * One frame of play: what Elli's position and a press of E trigger. Exits are open only once
- * the service or the fixture says so (`open`).
+ * The figure that stands for the current interaction's subject: its own, or the first figure when
+ * it has none on the stage, such as an interaction with no subject. Null when the stage has no figure.
+ */
+export function subjectFigure(stage: Stage, subject: string | null): string | null {
+  if (subject && stage.spots[subject]) return subject;
+  return stage.figures[0]?.key ?? null;
+}
+
+/**
+ * One frame of play: what Elli's position and a press of E trigger. E near the subject opens the
+ * dialogue bar, and walking away from it closes the bar again. The options picked in the bar are
+ * picked there (`./dialogue`); walking away and hiding are picked here, where Elli does them. Exits
+ * are open only once the service or the fixture says so (`open`).
  */
 export function step(spec: SceneSpec, stage: Stage, state: PlayState, open: readonly string[], player: Spot, pressedE: boolean): Step {
   let engaged = state.engaged;
+  let bar = false;
+  let e = false;
+  let event: PlayEvent | null = null;
   const current = currentPlan(spec, state.chosen);
   if (current) {
-    const subjectSpot = (current.subject && stage.spots[current.subject]) || stage.figures[0] || stage.start;
+    const figure = subjectFigure(stage, current.subject);
+    const subjectSpot = (figure && stage.spots[figure]) || stage.start;
     const d = dist(player, subjectSpot);
     if (d < REACH.engage) engaged = true;
+    const near = d < REACH.near;
+    bar = (state.bar && d <= REACH.bar) || (near && pressedE);
+    e = near && !bar;
     const { plan } = current;
-    if (plan.kind === "pick") {
-      if (d < REACH.near) return { engaged, event: pressedE ? { type: "picker" } : null, hint: "E · choose what to do" };
-    } else {
-      const { approach, leave, hide } = plan.byVerb;
-      if (hide && stage.hiding && dist(player, stage.hiding) < REACH.hide) return { engaged, event: { type: "pick", option: hide.id }, hint: null };
-      if (approach && d < REACH.near) return { engaged, event: pressedE ? { type: "pick", option: approach.id } : null, hint: `E · ${approach.label_en}` };
-      if (leave && engaged && d > REACH.leave) return { engaged, event: { type: "pick", option: leave.id }, hint: null };
+    if (plan.kind === "verbs") {
+      const { leave, hide } = plan.byVerb;
+      if (hide && stage.hiding && dist(player, stage.hiding) < REACH.hide) event = { type: "pick", option: hide.id };
+      else if (leave && engaged && d > REACH.leave) event = { type: "pick", option: leave.id };
     }
   }
-  const exits = openExits(spec, state.chosen).filter((e) => open.includes(e.id));
-  for (const e of exits) {
-    const spot = stage.exits.find((s) => s.id === e.id);
-    if (spot && dist(player, spot) < REACH.exit) return { engaged, event: { type: "exit", id: e.id }, hint: null };
+  if (!event) {
+    const exits = openExits(spec, state.chosen).filter((x) => open.includes(x.id));
+    for (const x of exits) {
+      const spot = stage.exits.find((s) => s.id === x.id);
+      if (spot && dist(player, spot) < REACH.exit) {
+        event = { type: "exit", id: x.id };
+        break;
+      }
+    }
   }
-  return { engaged, event: null, hint: null };
+  return { engaged, bar, event, e };
 }
 
 /** "the fox", but not "the the marksman": the service's names often carry their article. */
-const the = (name: string) => (/^(the|a|an)\s/i.test(name) ? name : `the ${name}`);
+export const the = (name: string) => (/^(the|a|an)\s/i.test(name) ? name : `the ${name}`);
 
 /** What the player can do now, for the scene's subtitle: the affordances, not buttons. */
 export function affordances(spec: SceneSpec, chosen: readonly string[], name: string): string[] {
