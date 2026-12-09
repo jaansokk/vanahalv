@@ -399,8 +399,12 @@ kbd {
   border-color: var(--ember);
 }
 
+/* An exit's label wraps at EXIT_LABEL_WIDTH (src/lib/labels.ts), and the stage keeps it whole on screen. */
 .stage-exit {
   color: var(--ember);
+  white-space: normal;
+  width: max-content;
+  max-width: 200px;
 }
 
 /* The dialogue bar, which E at the figure opens: the prompt and every option in full, at the foot of

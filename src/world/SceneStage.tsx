@@ -1,9 +1,11 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Vector3, type Camera, type Object3D } from "three";
 import { castFigure, heightFor } from "../lib/casting";
 import { CastFigure } from "./CastFigure";
 import type { View } from "../lib/controls";
+import { EXIT_LABEL_WIDTH, keepOnScreen, type Point } from "../lib/labels";
 import { nextInteraction, openExits, type SceneSpec } from "../lib/sceneSpec";
 import { currentPlan, stageFor, step, subjectFigure, type Placed, type Stage } from "../lib/stage";
 import { playerState } from "./input";
@@ -87,8 +89,30 @@ function HidingPlace({ x, z }: { x: number; z: number }) {
   );
 }
 
-/** An exit: a lit path on the ground that Elli walks onto. */
+const anchor = new Vector3();
+
+/** An exit: a lit path on the ground that Elli walks onto. Its label wraps, and stays whole on screen near an edge. */
 function ExitPath({ x, z, label }: { x: number; z: number; label: string }) {
+  // Half the label's size, as it was last laid out, before it has been, or while it is hidden.
+  const half = useRef<Point>({ x: EXIT_LABEL_WIDTH / 2, y: 16 });
+  const observer = useRef<ResizeObserver | null>(null);
+  const box = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) return;
+    const measure = () => {
+      if (el.offsetWidth > 0) half.current = { x: el.offsetWidth / 2, y: el.offsetHeight / 2 };
+    };
+    measure();
+    observer.current = new ResizeObserver(measure);
+    observer.current.observe(el);
+  }, []);
+  useEffect(() => () => observer.current?.disconnect(), []);
+  const place = useCallback((el: Object3D, camera: Camera, size: { width: number; height: number }) => {
+    anchor.setFromMatrixPosition(el.matrixWorld).project(camera);
+    const at = keepOnScreen({ x: ((anchor.x + 1) / 2) * size.width, y: ((1 - anchor.y) / 2) * size.height }, half.current, size);
+    return [at.x, at.y];
+  }, []);
   return (
     <group position={[x, 0.02, z]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
@@ -96,7 +120,7 @@ function ExitPath({ x, z, label }: { x: number; z: number; label: string }) {
         <meshBasicMaterial color="#ffb070" transparent opacity={0.55} />
       </mesh>
       <pointLight position={[0, 0.8, 0]} color="#ffb070" intensity={1.4} distance={4} decay={2} />
-      <Html position={[0, 1.3, 0]} center className="stage-label stage-exit" zIndexRange={[10, 0]}>
+      <Html ref={box} position={[0, 1.3, 0]} center className="stage-label stage-exit" zIndexRange={[10, 0]} calculatePosition={place}>
         → {label}
       </Html>
     </group>
