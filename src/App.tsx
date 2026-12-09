@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
+import { devKey, readDevOptions } from "./lib/dev";
 import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
@@ -38,6 +39,8 @@ const debug = params.has("debug");
 const showHeritage = params.has("heritage");
 // ?fixtures plays the invented scenes instead of the service, for development only.
 const useFixtures = params.has("fixtures");
+// ?dev shows the developer controls and their keys.
+const dev = readDevOptions(window.location.search).dev;
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
@@ -203,12 +206,14 @@ export function App() {
     setAttempt((n) => n + 1);
   };
 
+  // The developer keys, which do nothing without ?dev.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || moving.current) return;
-      if (e.code === "KeyV" && mode === "scene") setView((v) => (v === "iso" ? "side" : "iso"));
-      if (e.code === "KeyB" && mode === "scene") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
-      if (e.code === "KeyM") setMode((m) => (m === "dream" ? "scene" : "dream"));
+      const key = devKey(dev, e.code, mode);
+      if (key === "view") setView((v) => (v === "iso" ? "side" : "iso"));
+      if (key === "backdrop") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
+      if (key === "screen") setMode((m) => (m === "dream" ? "scene" : "dream"));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -258,6 +263,7 @@ export function App() {
           view={view}
           plate={plate}
           debug={debug}
+          dev={dev}
           dream={game?.phase === "dream" ? game : null}
           source={driver.source}
           // A note from a call tried again gives way to the move; a new one shows if it fails again.
