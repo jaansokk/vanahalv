@@ -17,6 +17,7 @@ import {
   type Segment,
 } from "../lib/buildings";
 import { hash3 } from "../lib/random";
+import { useDispose } from "./dispose";
 import { rock } from "./geometry";
 import { TextileRail } from "./HeritagePatterns";
 import { surfaceMaterial, surfaces } from "./surface";
@@ -152,6 +153,7 @@ function buildParts(b: Building): Parts {
   const stones = [
     ...b.plinths.map(box),
     ...b.stones.map((s) => {
+      // As stoneBox in src/lib/buildings.ts has it.
       const g = rock(2).scale(s.r * 1.2, s.r * 0.7, s.r).translate(...s.at);
       g.deleteAttribute("uv");
       return g;
@@ -205,6 +207,7 @@ export function HeritageBuilding({ id, solid = true }: { id: BuildingId; solid?:
   const b = BUILDINGS[id];
   const parts = useMemo(() => buildParts(b), [b]);
   const mats = useMats();
+  useDispose(useMemo(() => [...Object.values(parts), ...Object.values(mats)], [parts, mats]));
   return (
     <group>
       <mesh geometry={parts.logsX} material={mats.logsX} castShadow receiveShadow />

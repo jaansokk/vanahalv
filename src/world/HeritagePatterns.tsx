@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { DoubleSide, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import { patternUrl } from "../lib/assets";
 import { patternFor, type HeritagePattern, type HeritagePatternId } from "../lib/heritage";
+import { useDispose } from "./dispose";
 import { surfaceMaterial } from "./surface";
 
 // The Seto belt and shirt patterns, cropped from photographs and used as they are
@@ -16,7 +17,11 @@ function patternTexture(p: HeritagePattern): Texture {
   const url = patternUrl(p.file);
   const hit = cache.get(url);
   if (hit) return hit;
-  const t = loader.load(url);
+  // A failed download leaves the cache, so that the next swatch or rail to show it tries again.
+  const t = loader.load(url, undefined, undefined, () => {
+    console.warn(`Pattern image failed to load: ${url}`);
+    if (cache.get(url) === t) cache.delete(url);
+  });
   t.colorSpace = SRGBColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
   t.anisotropy = 8;
@@ -50,6 +55,7 @@ export function PatternSwatch({ id }: { id: HeritagePatternId }) {
   const length = SWATCH[id] * p.tile.along;
   const geometry = useMemo(() => strip(p, length), [p, length]);
   const backing = useMemo(() => surfaceMaterial({ colors: ["#3a332b", "#2a241e", "#4a4236"], scale: 20, bump: 0.001 }), []);
+  useDispose(useMemo(() => [material, geometry, backing], [material, geometry, backing]));
   return (
     <group position={[0, p.tile.across / 2 + 0.01, 0]}>
       <mesh geometry={geometry} material={material} position={[0, 0, 0.003]} castShadow receiveShadow />
@@ -77,6 +83,7 @@ export function TextileRail({ solid = true }: { solid?: boolean }) {
     return { hang, drop, band: strip(band.p, 0.7) };
   }, [belt.p, band.p]);
   const wood = useMemo(() => surfaceMaterial({ colors: ["#7a705f", "#544c40", "#8a8a74"], scale: 6, stretch: [1, 0.15, 1], bump: 0.004, detail: 0.7 }), []);
+  useDispose(useMemo(() => [belt.material, band.material, geo.hang, geo.band, wood], [belt.material, band.material, geo, wood]));
   const top = RAIL_HEIGHT;
   return (
     <group>
