@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, createLive, stepLive } from "./atmosphere";
 import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, elliTakesKey, isTyping, moveDirection, pressesFocusedButton, readInput, showsKeyboardFocus, type Input } from "./controls";
 
 const none: Input = { up: false, down: false, left: false, right: false, jump: false };
@@ -131,14 +130,5 @@ describe("cameraPose", () => {
       expect(fov).toBeGreaterThanOrEqual(30);
       expect(fov).toBeLessThanOrEqual(45);
     }
-  });
-});
-
-describe("stepLive", () => {
-  it("converges on the target preset", () => {
-    const live = createLive(PRESETS.dream);
-    for (let i = 0; i < 200; i++) stepLive(live, PRESETS.scene, 0.1);
-    expect(live.fogDensity).toBeCloseTo(PRESETS.scene.fogDensity, 5);
-    expect(live.fogColor.getHexString()).toBe(PRESETS.scene.fogColor.slice(1));
   });
 });

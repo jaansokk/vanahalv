@@ -3,9 +3,10 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Box3, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
-import { ISO_FOG, PRESETS } from "../lib/atmosphere";
+import { ISO_FOG, presetFor } from "../lib/atmosphere";
 import { mutedTone, type GalleryEntry } from "../lib/gallery";
 import type { HeritageId } from "../lib/heritage";
+import { DEFAULT_MOMENT } from "../lib/timeOfDay";
 import { Effects } from "./Effects";
 import { HeritageProp } from "./HeritageProps";
 import { MUTED, prepareModel } from "./libraryModel";
@@ -32,7 +33,8 @@ interface PaneProps {
   onError: (id: string, error: unknown) => void;
 }
 
-const SCENE = PRESETS.scene;
+// A scene's light at the default time of day.
+const SCENE = presetFor(DEFAULT_MOMENT);
 
 /** The pane's camera takes the orbit camera's place each frame, so both panes turn together. */
 function FollowRig({ rig }: { rig: PerspectiveCamera }) {
@@ -195,7 +197,7 @@ export function GalleryPane({ entry, look, rig, onFramed, onError }: PaneProps) 
           )}
         </Suspense>
       </PaneBoundary>
-      {game && <Effects mode="scene" />}
+      {game && <Effects preset={SCENE} />}
     </Canvas>
   );
 }

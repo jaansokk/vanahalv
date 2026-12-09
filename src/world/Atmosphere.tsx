@@ -9,22 +9,27 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   ShaderMaterial,
+  SphereGeometry,
   Vector3,
 } from "three";
-import { ISO_FOG, PRESETS, live, stepLive } from "../lib/atmosphere";
+import { ISO_FOG, live, stepLive, type Preset } from "../lib/atmosphere";
 import type { Mode, View } from "../lib/controls";
 import { easeStep } from "../lib/move";
 
-/** Eases the shared atmosphere towards the current mode's preset, and applies fog. */
-export function AtmosphereDriver({ mode, view, settling }: { mode: Mode; view: View; settling: boolean }) {
+/**
+ * Eases the shared atmosphere towards the screen's preset, `target`, and applies fog. The dream has
+ * its own night; a scene's preset follows the time of day and its weather.
+ */
+export function AtmosphereDriver({ mode, view, target, settling }: { mode: Mode; view: View; target: Preset; settling: boolean }) {
   const scene = useThree((s) => s.scene);
   const viewFog = useRef(1);
   useFrame((_, dt) => {
-    stepLive(live, PRESETS[mode], easeStep(dt, 1.4, settling));
+    stepLive(live, target, easeStep(dt, 1.4, settling));
     // The isometric camera sits further from the ground, so it gets thinner fog.
-    const target = mode === "scene" && view === "iso" ? ISO_FOG : 1;
-    viewFog.current += (target - viewFog.current) * easeStep(dt, 2, settling);
+    const thinned = mode === "scene" && view === "iso" ? ISO_FOG : 1;
+    viewFog.current += (thinned - viewFog.current) * easeStep(dt, 2, settling);
     if (scene.fog instanceof FogExp2) {
       scene.fog.color.copy(live.fogColor);
       scene.fog.density = live.fogDensity * viewFog.current;
@@ -66,7 +71,14 @@ const skyFragment = /* glsl */ `
   }
 `;
 
-export function Sky() {
+// The moon's colour at full strength, past white so that it blooms. A veiled moon is dimmer.
+const MOON = [2.4, 2.5, 2.8] as const;
+
+/**
+ * The sky, the dream's stars and the moon. In the dream the moon stands in front of the painted night
+ * sky. In a scene it stands behind the painted backdrop, so the treetops cover it.
+ */
+export function Sky({ mode }: { mode: Mode }) {
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -85,7 +97,7 @@ export function Sky() {
       }),
     [],
   );
-  const moon = useRef<Mesh>(null);
+  const moon = useRef<Mesh<SphereGeometry, MeshBasicMaterial>>(null);
   const stars = useRef<Group>(null);
   const camera = useThree((s) => s.camera);
   const sky = useRef<Mesh>(null);
@@ -101,9 +113,12 @@ export function Sky() {
     sky.current?.position.copy(camera.position);
     stars.current?.position.copy(camera.position);
     if (stars.current) stars.current.visible = live.stars > 0.5;
-    if (moon.current) {
-      moon.current.visible = live.stars > 0.5;
-      moon.current.position.copy(live.keyPosition).normalize().multiplyScalar(160).add(camera.position);
+    const m = moon.current;
+    if (m) {
+      m.visible = live.moon > 0.01;
+      m.material.opacity = Math.min(1, live.moon);
+      m.material.color.setRGB(MOON[0] * live.moon, MOON[1] * live.moon, MOON[2] * live.moon);
+      m.position.copy(live.keyPosition).normalize().multiplyScalar(160).add(camera.position);
     }
   });
 
@@ -115,10 +130,11 @@ export function Sky() {
       <group ref={stars}>
         <Stars radius={150} depth={30} count={7000} factor={6} saturation={0} fade speed={0.4} />
       </group>
-      {/* Drawn after the painted backdrop, which doesn't write depth, so the moon stays in front of it. */}
-      <mesh ref={moon} renderOrder={1}>
+      {/* The painted backdrop doesn't write depth, so the order of drawing decides which is in front:
+          after the dream's night sky, before a scene's treetops. */}
+      <mesh ref={moon} renderOrder={mode === "dream" ? 1 : -0.5}>
         <sphereGeometry args={[3.2, 24, 12]} />
-        <meshBasicMaterial color={[2.4, 2.5, 2.8]} toneMapped={false} fog={false} transparent />
+        <meshBasicMaterial color={[...MOON]} toneMapped={false} fog={false} transparent />
       </mesh>
     </>
   );

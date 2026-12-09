@@ -50,10 +50,7 @@ export function isPlate(id: string | null): id is string {
   return PLATES.some((p) => p.id === id);
 }
 
-/**
- * The first plate painted for a setting, or null where none is. The lighting presets per setting
- * choose a fallback for the settings without one.
- */
+/** The first plate painted for a setting, or null where none is. */
 export function plateFor(setting: Setting): Plate | null {
   return PLATES.find((p) => p.setting === setting) ?? null;
 }

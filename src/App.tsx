@@ -2,7 +2,7 @@ import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { PRESETS, live, stepLive } from "./lib/atmosphere";
+import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { devKey, readDevOptions } from "./lib/dev";
@@ -13,6 +13,7 @@ import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } 
 import { departureForGoal, departureFrom, landingOf, type Departure, type Landing } from "./lib/meter";
 import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
+import { nextTime, readMoment, type Moment } from "./lib/timeOfDay";
 import type { Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
 import { GalleryShell } from "./ui/GalleryShell";
@@ -33,6 +34,7 @@ import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
 import { Props } from "./world/Props";
+import { Rain } from "./world/Rain";
 import { SceneStage, type BarHandle } from "./world/SceneStage";
 import { WorldClock } from "./world/WorldClock";
 
@@ -50,8 +52,11 @@ const useFixtures = params.has("fixtures");
 // ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
 const devOptions = readDevOptions(window.location.search);
 const dev = devOptions.dev;
+// The time of day and its weather, which light a scene. ?time and ?weather pin them, for development
+// and screenshots, until the game moves the time of day on by itself.
+const initialMoment = readMoment(window.location.search);
 // Start in the opening screen's atmosphere rather than blending in from the dream.
-stepLive(live, PRESETS[initialMode], 1);
+stepLive(live, initialMode === "dream" ? DREAM : presetFor(initialMoment), 1);
 
 /**
  * A move between scenes under way, begun at `since`, by `performance.now()`, and in a quest where
@@ -100,6 +105,9 @@ export function App() {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<View>(initialView);
   const [plate, setPlate] = useState(initialPlate);
+  const [moment, setMoment] = useState<Moment>(initialMoment);
+  // A scene's light. The stages will pass their adjustment here, such as more mist on a lakeshore.
+  const sceneLight = useMemo(() => presetFor(moment), [moment]);
   // Scenes come from the live service. When it doesn't answer, the dream says so and offers to
   // try again: it never falls back to the invented fixtures, which play only with ?fixtures.
   const [driver] = useState<Driver>(() => (useFixtures ? fixtureDriver() : liveDriver()));
@@ -278,6 +286,7 @@ export function App() {
       const key = devKey(dev, e.code, mode);
       if (key === "view") setView((v) => (v === "iso" ? "side" : "iso"));
       if (key === "backdrop") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
+      if (key === "time") setMoment((m) => ({ ...m, time: nextTime(m.time, e.shiftKey ? -1 : 1) }));
       if (key === "screen") setMode((m) => (m === "dream" ? "scene" : "dream"));
     };
     window.addEventListener("keydown", onKey);
@@ -348,8 +357,8 @@ export function App() {
     <>
       <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
-          <AtmosphereDriver mode={mode} view={view} settling={settling} />
-          <Sky />
+          <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
+          <Sky mode={mode} />
           <Backdrop mode={mode} plate={plate} settling={settling} />
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
@@ -379,8 +388,9 @@ export function App() {
           <Grass />
           <Fire />
           <Mist />
+          <Rain />
           <CameraRig mode={mode} view={view} settling={settling} />
-          <Effects mode={mode} />
+          <Effects />
           <WorldClock redraw={menu !== null} />
         </Suspense>
         {showStats && <Stats />}
@@ -392,6 +402,7 @@ export function App() {
           plate={plate}
           debug={debug}
           dev={dev}
+          moment={moment}
           dream={game?.phase === "dream" ? game : null}
           source={driver.source}
           // A note from a call tried again gives way to the move; a new one shows if it fails again.
@@ -401,6 +412,7 @@ export function App() {
           onMode={setMode}
           onView={setView}
           onPlate={setPlate}
+          onMoment={setMoment}
           onGallery={() => setGallery(true)}
           onGoal={onGoal}
           ending={over}

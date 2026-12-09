@@ -25,18 +25,18 @@ describe("readDevOptions", () => {
 describe("devControls", () => {
   it("shows none of the developer controls without ?dev, on either screen", () => {
     for (const mode of ["dream", "scene"] as const) {
-      expect(devControls(false, mode)).toEqual({ backdrop: false, view: false, screen: false, gallery: false });
+      expect(devControls(false, mode)).toEqual({ backdrop: false, light: false, view: false, screen: false, gallery: false });
     }
   });
 
-  it("shows the screen switch and the gallery everywhere, and the backdrop and view in a scene", () => {
-    expect(devControls(true, "scene")).toEqual({ backdrop: true, view: true, screen: true, gallery: true });
-    expect(devControls(true, "dream")).toEqual({ backdrop: false, view: false, screen: true, gallery: true });
+  it("shows the screen switch and the gallery everywhere, and the backdrop, the light and the view in a scene", () => {
+    expect(devControls(true, "scene")).toEqual({ backdrop: true, light: true, view: true, screen: true, gallery: true });
+    expect(devControls(true, "dream")).toEqual({ backdrop: false, light: false, view: false, screen: true, gallery: true });
   });
 });
 
 describe("devKey", () => {
-  const codes = ["KeyV", "KeyB", "KeyM", "KeyW", "KeyE", "Space", "Escape"];
+  const codes = ["KeyV", "KeyB", "KeyT", "KeyM", "KeyW", "KeyE", "Space", "Escape"];
 
   it("takes no key without ?dev", () => {
     for (const mode of ["dream", "scene"] as const) {
@@ -44,13 +44,16 @@ describe("devKey", () => {
     }
   });
 
-  it("switches the view and the backdrop in a scene, and the screen anywhere", () => {
+  it("switches the view, the backdrop and the time of day in a scene, and the screen anywhere", () => {
     expect(devKey(true, "KeyV", "scene")).toBe("view");
     expect(devKey(true, "KeyB", "scene")).toBe("backdrop");
+    expect(devKey(true, "KeyT", "scene")).toBe("time");
     expect(devKey(true, "KeyM", "scene")).toBe("screen");
     expect(devKey(true, "KeyM", "dream")).toBe("screen");
     expect(devKey(true, "KeyV", "dream")).toBeNull();
     expect(devKey(true, "KeyB", "dream")).toBeNull();
+    // The dream keeps its own night.
+    expect(devKey(true, "KeyT", "dream")).toBeNull();
   });
 
   it("leaves the player's keys alone", () => {
@@ -66,7 +69,7 @@ describe("controlsGuide", () => {
   });
 
   it("adds the developer keys with ?dev", () => {
-    expect(keys(true)).toEqual(["WASD", "arrows", "Shift", "Space", "E", "1", "2", "Esc", "P", "V", "B", "M"]);
+    expect(keys(true)).toEqual(["WASD", "arrows", "Shift", "Space", "E", "1", "2", "Esc", "P", "V", "B", "T", "M"]);
   });
 
   it("names each line once, so a hint can pick it", () => {

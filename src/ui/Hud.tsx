@@ -4,6 +4,7 @@ import type { Mode, View } from "../lib/controls";
 import { devControls } from "../lib/dev";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
 import type { Goal, Meter } from "../lib/meter";
+import { TIMES_OF_DAY, TIME_LABELS, WEATHERS, WEATHER_LABELS, isTimeOfDay, isWeather, type Moment } from "../lib/timeOfDay";
 import { UNREACHABLE } from "../lib/trouble";
 import { elliDebug } from "../world/ElliPlayer";
 import { Ending } from "./Ending";
@@ -20,11 +21,14 @@ interface HudProps {
   view: View;
   plate: string;
   debug: boolean;
-  /** Developer mode, from ?dev: the backdrop menu, the view and screen switches, and the gallery. */
+  /** Developer mode, from ?dev: the backdrop menu, the time of day, the view and screen switches, and the gallery. */
   dev: boolean;
+  /** The time of day and its weather, which light a scene. */
+  moment: Moment;
   onMode: (m: Mode) => void;
   onView: (v: View) => void;
   onPlate: (id: string) => void;
+  onMoment: (m: Moment) => void;
   onGallery: () => void;
   /** The dream's view: its line and goal cards, or null before the driver answers. */
   dream: Extract<GameView, { phase: "dream" }> | null;
@@ -87,7 +91,7 @@ function MenuButton({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest }: HudProps) {
+export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onMoment, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest }: HudProps) {
   // A player sees none of the developer controls. ?dev shows them.
   const controls = devControls(dev, mode);
   return (
@@ -112,6 +116,33 @@ export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unr
                 ))}
               </select>
             </label>
+          )}
+          {controls.light && (
+            <div className="picker" role="group" aria-label="Light">
+              <span>Light</span>
+              <select
+                aria-label="Time of day"
+                value={moment.time}
+                onChange={(e) => isTimeOfDay(e.target.value) && onMoment({ ...moment, time: e.target.value })}
+              >
+                {TIMES_OF_DAY.map((t) => (
+                  <option key={t} value={t}>
+                    {TIME_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Weather"
+                value={moment.weather}
+                onChange={(e) => isWeather(e.target.value) && onMoment({ ...moment, weather: e.target.value })}
+              >
+                {WEATHERS.map((w) => (
+                  <option key={w} value={w}>
+                    {WEATHER_LABELS[w]}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
           {controls.view && <Segmented label="View" value={view} options={[["iso", "Isometric"], ["side", "Side"]]} onChange={onView} />}
           {controls.screen && <Segmented label="Screen" value={mode} options={[["dream", "Dream"], ["scene", "Scene"]]} onChange={onMode} />}
