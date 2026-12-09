@@ -240,8 +240,8 @@ export function Ground() {
   );
 }
 
-/** Instanced grass blades that sway in the wind. */
-export function Grass({ count = 18000 }: { count?: number }) {
+/** Instanced grass blades that sway in the wind. `clear` keeps rectangles bare, such as under the heritage buildings' floors. */
+export function Grass({ count = 18000, clear = NONE }: { count?: number; clear?: readonly Rect[] }) {
   const { geometry, material, items } = useMemo(() => {
     const g = new PlaneGeometry(0.045, 0.34, 1, 3).translate(0, 0.17, 0);
     const pos = g.attributes.position!;
@@ -281,6 +281,7 @@ export function Grass({ count = 18000 }: { count?: number }) {
       const fire = Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]);
       if (fire < 1.8) continue;
       if (Math.abs(z) < 0.9 && rand() < 0.85) continue;
+      if (clear.some((r) => inRect(r, x, z))) continue;
       o.position.set(x, 0, z);
       o.rotation.set((rand() - 0.5) * 0.4, rand() * Math.PI, (rand() - 0.5) * 0.4);
       o.scale.setScalar(0.6 + rand() * 0.9);
@@ -289,7 +290,7 @@ export function Grass({ count = 18000 }: { count?: number }) {
       list.push({ matrix: o.matrix.clone(), color: c, x, z, scale: 1 });
     }
     return { geometry: g, material: m, items: list };
-  }, [count]);
+  }, [count, clear]);
 
   useFrame((state) => {
     grassTime.value = state.clock.elapsedTime;

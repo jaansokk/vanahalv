@@ -376,7 +376,7 @@ function granary(): Building {
   const base = 0.35;
   const [x0, x1, z0, z1] = [-2.3, 2.3, -2.0, 2.0];
   const door = between(-0.45, 0.45, 0, 1.75);
-  const loft = between(-0.3, 0.3, 2.55, 3.1);
+  const loft = between(-0.3, 0.3, 2.55, 3.2);
   const walls: Wall[] = [
     { axis: "x", at: z0, from: x0, to: x1, base, courses: 8, offset: 0 },
     { axis: "x", at: z1, from: x0, to: x1, base, courses: 8, offset: 0 },
@@ -425,7 +425,7 @@ function sauna(): Building {
   const [x0, x1, z0, z1] = [-2.3, 2.6, -1.5, 1.5];
   // The end wall with the door stands back from the porch's open end at x1.
   const xd = 1.4;
-  const door = between(-0.4, 0.4, 0, 1.55);
+  const door = between(-0.4, 0.4, 0, 1.6);
   const walls: Wall[] = [
     { axis: "x", at: z0, from: x0, to: x1, base, courses: 8, offset: 0, ends: [true, false] },
     { axis: "x", at: z1, from: x0, to: x1, base, courses: 8, offset: 0, ends: [true, false] },
@@ -446,7 +446,7 @@ function sauna(): Building {
     log,
     walls,
     roof,
-    doors: [{ axis: "z", at: xd, facing: 1, ...door, bottom: base, top: 1.55 }],
+    doors: [{ axis: "z", at: xd, facing: 1, ...door, bottom: base }],
     windows: [],
     plinths: [],
     stones: corners.map((at) => ({ at, r: 0.22 })),
@@ -531,12 +531,14 @@ export const TEXTILE_RAIL: Placement = { x: 23.9, z: -2.4, rotation: 0 };
 /** How far the forest keeps back from a building's footprint. */
 export const YARD_MARGIN = 1.6;
 
+/** The ground each building covers with ?heritage, where no grass grows through its floors. */
+export function yardFootprints(): Rect[] {
+  return (Object.keys(HERITAGE_YARD) as BuildingId[]).map((id) => footprint(BUILDINGS[id], HERITAGE_YARD[id]));
+}
+
 /** The rectangles the forest keeps clear of trees and bushes with ?heritage, so the buildings stand free. */
 export function yardClearings(margin = YARD_MARGIN): Rect[] {
-  return (Object.keys(HERITAGE_YARD) as BuildingId[]).map((id) => {
-    const f = footprint(BUILDINGS[id], HERITAGE_YARD[id]);
-    return { minX: f.minX - margin, maxX: f.maxX + margin, minZ: f.minZ - margin, maxZ: f.maxZ + margin };
-  });
+  return yardFootprints().map((f) => ({ minX: f.minX - margin, maxX: f.maxX + margin, minZ: f.minZ - margin, maxZ: f.maxZ + margin }));
 }
 
 export function inRect(r: Rect, x: number, z: number): boolean {

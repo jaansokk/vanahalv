@@ -190,6 +190,12 @@ describe("the buildings", () => {
         const wall = b.walls.find((w) => w.axis === d.axis && w.at === d.at)!;
         expect(d.bottom).toBeCloseTo(wall.base);
       }
+      // A door fills its opening up to the log over it, leaving no slit to see through.
+      for (const d of b.doors) {
+        const over = logs.filter((l) => l.axis === d.axis && l.at === d.at && l.from < d.to && l.to > d.from && l.y > d.top);
+        const lowest = Math.min(...over.map((l) => l.y - b.log.diameter / 2));
+        expect(d.top, `${id} door at ${d.bottom}`).toBeGreaterThanOrEqual(lowest);
+      }
     });
 
     it(`${id}: is solid where its walls are, and its roof reaches past them`, () => {

@@ -4,7 +4,7 @@ import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
-import { yardClearings } from "./lib/buildings";
+import { yardClearings, yardFootprints } from "./lib/buildings";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { devKey, readDevOptions } from "./lib/dev";
 import { dialogueFor } from "./lib/dialogue";
@@ -51,6 +51,7 @@ const debug = params.has("debug");
 // tent, and the farm buildings and the textile rail beside the clearing, where the forest makes room.
 const showHeritage = params.has("heritage");
 const clearings = showHeritage ? yardClearings() : undefined;
+const footprints = showHeritage ? yardFootprints() : undefined;
 // ?fixtures plays the invented scenes instead of the service, for development only.
 const useFixtures = params.has("fixtures");
 // ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
@@ -390,7 +391,7 @@ export function App() {
             />
           )}
           {mode === "scene" && view === "side" && <Foreground />}
-          <Grass />
+          <Grass clear={footprints} />
           <Fire />
           <Mist />
           <Rain />
