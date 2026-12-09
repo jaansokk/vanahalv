@@ -70,7 +70,7 @@ describe("the presets for each time of day", () => {
     for (const time of TIMES_OF_DAY) expect(TIMES[time].moon > 0).toBe(time === "night");
   });
 
-  it("light a scene at sunset by default, the dusk the clearing was first lit for", () => {
+  it("light the gallery at sunset, the dusk the clearing was first lit for", () => {
     expect(presetFor(DEFAULT_MOMENT)).toBe(TIMES.sunset);
   });
 });

@@ -1,26 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MOMENT, TIMES_OF_DAY, nextTime, readMoment, type TimeOfDay } from "./timeOfDay";
+import { TIMES_OF_DAY, nextTime, readPin, type TimeOfDay } from "./timeOfDay";
 
-describe("readMoment", () => {
-  it("lights a scene at the default time of day without ?time or ?weather", () => {
-    expect(readMoment("")).toEqual(DEFAULT_MOMENT);
-    expect(readMoment("?fixtures&view=side")).toEqual(DEFAULT_MOMENT);
+describe("readPin", () => {
+  it("pins nothing without ?time or ?weather, so the time of day moves on", () => {
+    expect(readPin("")).toBeNull();
+    expect(readPin("?fixtures&view=side")).toBeNull();
   });
 
-  it("pins the time of day and its weather from the address", () => {
-    expect(readMoment("?time=night&weather=rain")).toEqual({ time: "night", weather: "rain" });
-    expect(readMoment("?fixtures&time=early-morning")).toEqual({ time: "early-morning", weather: "fog" });
-    expect(readMoment("?weather=rain")).toEqual({ time: DEFAULT_MOMENT.time, weather: "rain" });
+  it("pins the time of day, its weather or both from the address", () => {
+    expect(readPin("?time=night&weather=rain")).toEqual({ time: "night", weather: "rain" });
+    expect(readPin("?fixtures&time=early-morning")).toEqual({ time: "early-morning", weather: null });
+    expect(readPin("?weather=rain")).toEqual({ time: null, weather: "rain" });
   });
 
-  it("keeps the default for a value it doesn't know, never a clear sky", () => {
-    expect(readMoment("?time=noon&weather=clear")).toEqual(DEFAULT_MOMENT);
-    expect(readMoment("?weather=snow")).toEqual(DEFAULT_MOMENT);
-    expect(readMoment("?time=Night")).toEqual(DEFAULT_MOMENT);
+  it("pins nothing with a value it doesn't know, never a clear sky", () => {
+    expect(readPin("?time=noon&weather=clear")).toBeNull();
+    expect(readPin("?weather=snow")).toBeNull();
+    expect(readPin("?time=Night")).toBeNull();
+    expect(readPin("?time=noon&weather=rain")).toEqual({ time: null, weather: "rain" });
   });
 
   it("reads none of the parameters the site sends on to the text prototype", () => {
-    expect(readMoment("?session=abc&seed=4&cohort=team&start=mjp00001.1")).toEqual(DEFAULT_MOMENT);
+    expect(readPin("?session=abc&seed=4&cohort=team&start=mjp00001.1")).toBeNull();
   });
 });
 

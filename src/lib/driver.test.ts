@@ -46,6 +46,13 @@ describe("liveDriver", () => {
     expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({ quest: true, client: "3d" });
   });
 
+  it("says which time of day the walk starts in, and nothing else of the player's clock or place", async () => {
+    const fetch = vi.fn().mockResolvedValue(dreamResponse("s"));
+    vi.stubGlobal("fetch", fetch);
+    await liveDriver().start("early-morning");
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({ quest: true, client: "3d", time_of_day: "early-morning" });
+  });
+
   it("starts again after a failed start", async () => {
     const fetch = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(dreamResponse("s"));
     vi.stubGlobal("fetch", fetch);

@@ -3,8 +3,11 @@ import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
-import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
+import { backdropUrl } from "./lib/assets";
+import { DEFAULT_PLATE, isPlate, nextPlate, plateImage } from "./lib/backdrops";
+import { aheadOf, momentOf, startMoment } from "./lib/blocks";
 import { isTyping, type Mode, type View } from "./lib/controls";
+import { playerTimeOfDay } from "./lib/daylight";
 import { devKey, readDevOptions } from "./lib/dev";
 import { dialogueFor } from "./lib/dialogue";
 import type { LookTarget } from "./lib/look";
@@ -12,10 +15,11 @@ import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, typ
 import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
 import { departureForGoal, departureFrom, landingOf, type Departure, type Landing } from "./lib/meter";
 import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
+import { PLATE_WAIT_MS, backdropImages, whenShown } from "./lib/readiness";
 import { viewFor } from "./lib/sceneSpec";
 import { stageFor } from "./lib/stage";
 import { backdropOf, barrenOf, clearingsOf, lightOf, readStagePin, stageById, stagePickOf, type SceneStagePick } from "./lib/stages";
-import { nextTime, readMoment, type Moment } from "./lib/timeOfDay";
+import { nextTime, readPin, type Moment, type TimeOfDay } from "./lib/timeOfDay";
 import type { Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
 import { GalleryShell } from "./ui/GalleryShell";
@@ -64,9 +68,13 @@ const useFixtures = params.has("fixtures");
 // ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
 const devOptions = readDevOptions(window.location.search);
 const dev = devOptions.dev;
-// The time of day and its weather, which light a scene. ?time and ?weather pin them, for development
-// and screenshots, until the game moves the time of day on by itself.
-const initialMoment = readMoment(window.location.search);
+// The time of day and its weather, which light a scene. A walk starts at the player's own time of
+// day, from the browser's clock and time zone, and moves on in blocks of scenes (./lib/blocks).
+// ?time and ?weather pin them for the whole walk instead, for development and screenshots.
+const pin = readPin(window.location.search);
+const startOfWalk = (): TimeOfDay => pin?.time ?? playerTimeOfDay();
+const firstStart = startOfWalk();
+const initialMoment = startMoment(firstStart, pin);
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, initialMode === "dream" ? DREAM : presetFor(initialMoment), 1);
 
@@ -117,7 +125,11 @@ export function App() {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [view, setView] = useState<View>(initialView);
   const [plate, setPlate] = useState(initialPlate);
-  const [moment, setMoment] = useState<Moment>(initialMoment);
+  // The time of day the walk starts in, taken from the clock again for each new quest. With the
+  // session's seed and a scene's index, it gives the scene's time of day and weather.
+  const [walkStart, setWalkStart] = useState<TimeOfDay>(firstStart);
+  // A time of day or weather picked by hand with ?dev, which holds until the next scene.
+  const [handMoment, setHandMoment] = useState<Moment | null>(null);
   // Scenes come from the live service. When it doesn't answer, the dream says so and offers to
   // try again: it never falls back to the invented fixtures, which play only with ?fixtures.
   const [driver] = useState<Driver>(() => (useFixtures ? fixtureDriver() : liveDriver()));
@@ -164,7 +176,11 @@ export function App() {
   useEffect(() => {
     let current = true;
     setUnreachable(false);
-    driver.start().then(
+    // The first quest starts at the time of day the page opened in, whose plates the dream loads.
+    const start = attempt === 0 ? firstStart : startOfWalk();
+    setWalkStart(start);
+    setHandMoment(null);
+    driver.start(start).then(
       (view) => {
         if (current) setGame(view);
       },
@@ -212,11 +228,22 @@ export function App() {
         setSettling(true);
       }
       const landed = m?.departure ? landingOf(m.departure, next) : null;
+      // The plate the next scene shows, in the side view, which frames it, at its time of day.
+      const shows =
+        next.phase === "scene"
+          ? {
+              plate: backdropOf(stagePickOf(next.spec, stagePin).stage, next.seed, next.index),
+              time: momentOf(next.seed, walkStart, next.index, pin).time,
+              side: viewFor(next.spec.episode.setting) === "side",
+            }
+          : null;
       setTrouble(null);
       setGame(next);
       setLanding(landed);
-      if (next.phase === "scene") {
-        setPlate(backdropOf(stagePickOf(next.spec, stagePin).stage, next.seed, next.index));
+      if (next.phase === "scene" && shows) {
+        setPlate(shows.plate);
+        // The next scene takes its time of day from its block, cut to under the veil.
+        if (m) setHandMoment(null);
         setView(viewFor(next.spec.episode.setting));
         setMode("scene");
       } else {
@@ -228,6 +255,13 @@ export function App() {
         // Long enough for Elli to stand at the new start and the camera to cut to her, on a slow
         // machine too, and for a new reading to be read, counted only while the page is shown.
         await waitShown(settleFor(landed?.meter != null));
+        // The veil waits for the side view's plate, which can still be loading on a slow connection,
+        // as when the time of day has just moved on, but not for ever.
+        if (shows?.side) {
+          const image = plateImage(shows.plate, shows.time);
+          const shown = await whenShown(backdropImages, image.url, image.painted ? backdropUrl(shows.plate) : null, PLATE_WAIT_MS);
+          if (!shown) console.warn(`The backdrop ${image.url} wasn't ready when the veil lifted`);
+        }
         await nextFrame();
         await nextFrame();
         endMove(m);
@@ -258,6 +292,18 @@ export function App() {
     [spec?.id, spec?.episode.setting, spec?.episode.place_en, spec?.episode.record_id, spec?.episode.episode],
   );
   const { stage, variant } = pick;
+  // The scene's time of day and weather, which follow from its index alone, so they change only when
+  // a move brings the next scene, under the veil. In the dream and the ending, the walk's start, whose
+  // plates the dream loads for the first scene. A hand-picked moment holds until the next scene.
+  const seed = scene?.seed ?? null;
+  const index = scene?.index ?? null;
+  const walkMoment = useMemo(
+    () => (seed !== null && index !== null ? momentOf(seed, walkStart, index, pin) : startMoment(walkStart, pin)),
+    [seed, index, walkStart],
+  );
+  const moment = handMoment ?? walkMoment;
+  // The next block's time of day, whose plates load during this block.
+  const ahead = useMemo(() => (seed !== null && index !== null ? aheadOf(seed, walkStart, index, pin) : null), [seed, index, walkStart]);
   // The dream stands in the camp; a scene on its stage, which the forest makes room for.
   const inScene = mode === "scene";
   const clearings = useMemo(() => clearingsOf(stage, variant), [stage, variant]);
@@ -318,12 +364,12 @@ export function App() {
       const key = devKey(dev, e.code, mode);
       if (key === "view") setView((v) => (v === "iso" ? "side" : "iso"));
       if (key === "backdrop") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
-      if (key === "time") setMoment((m) => ({ ...m, time: nextTime(m.time, e.shiftKey ? -1 : 1) }));
+      if (key === "time") setHandMoment({ ...moment, time: nextTime(moment.time, e.shiftKey ? -1 : 1) });
       if (key === "screen") setMode((m) => (m === "dream" ? "scene" : "dream"));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, paused]);
+  }, [mode, paused, moment]);
 
   // Esc and P, in layers: they close an overlay such as the excerpt, then open the menu, and in the
   // menu go back a step or resume. Over the gallery, which closes on Esc itself, and during a move,
@@ -391,7 +437,7 @@ export function App() {
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />
-          <Backdrop mode={mode} plate={plate} time={moment.time} settling={settling} />
+          <Backdrop mode={mode} plate={plate} time={moment.time} ahead={ahead} settling={settling} />
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
             {inScene ? <Ground hearth={false} wear={stage.ground} water={water} /> : <Ground />}
@@ -444,7 +490,7 @@ export function App() {
           onMode={setMode}
           onView={setView}
           onPlate={setPlate}
-          onMoment={setMoment}
+          onMoment={setHandMoment}
           onGallery={() => setGallery(true)}
           onGoal={onGoal}
           ending={over}
