@@ -20,6 +20,8 @@ interface SceneStageProps {
   nonce: number;
   onPick: (option: string) => void;
   onExit: (exit: string) => void;
+  /** Developer mode's gallery is open over the game: the scene takes no keys and shows no picker. */
+  paused: boolean;
 }
 
 const FIGURE_HEIGHT = 1.0;
@@ -93,7 +95,7 @@ function ExitPath({ x, z, label }: { x: number; z: number; label: string }) {
  * The scene in the clearing, built from the spec: the cast as capsules, the items, the hiding
  * place and the open exits. What Elli does among them picks options and takes exits.
  */
-export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onExit }: SceneStageProps) {
+export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onExit, paused }: SceneStageProps) {
   // Each answer from the service is a new spec object, so the stage and Elli's start follow the
   // scene's id and index, not the object: a pick mustn't send her back to the start.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,20 +124,26 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
     setPicker(false);
   }, [index, picks.length, open.length, nonce]);
 
+  // A press of E waits for the next frame. Under the gallery none is taken, and one taken just
+  // before it opened is dropped, so nothing fires when it closes.
   useEffect(() => {
+    if (paused) {
+      state.current.e = false;
+      return;
+    }
     const down = (e: KeyboardEvent) => {
       if (e.code === "KeyE") state.current.e = true;
     };
     window.addEventListener("keydown", down);
     return () => window.removeEventListener("keydown", down);
-  }, []);
+  }, [paused]);
 
   const current = currentPlan(spec, picks);
   const subjectKey = current?.subject ?? null;
   const pickerOptions = current?.plan.kind === "pick" ? current.plan.options : [];
 
   useEffect(() => {
-    if (!picker) return;
+    if (!picker || paused) return;
     const down = (e: KeyboardEvent) => {
       const n = Number(e.key) - 1;
       const option = pickerOptions[n];
@@ -146,7 +154,7 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
     };
     window.addEventListener("keydown", down);
     return () => window.removeEventListener("keydown", down);
-  }, [picker, pickerOptions, onPick]);
+  }, [picker, paused, pickerOptions, onPick]);
 
   useFrame(() => {
     const s = state.current;
@@ -180,7 +188,7 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
         const spot = stage.exits.find((s) => s.id === e.id);
         return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} label={e.label_en} /> : null;
       })}
-      {picker && subjectSpot && (
+      {picker && !paused && subjectSpot && (
         <Html position={[subjectSpot.x, 2.6, subjectSpot.z]} center className="stage-picker" zIndexRange={[20, 0]}>
           {pickerOptions.map((o, i) => (
             <button

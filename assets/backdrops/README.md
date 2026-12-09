@@ -18,7 +18,7 @@ Painted plates that stand far behind the 3D world, one or two per setting of the
 | `misty-forest.jpg` | forest, the look slice's clearing and the default |
 | `night-sky.jpg` | the dream, a tall band of night sky |
 
-Settings without a plate of their own fall back to one through their lighting preset (still to come). Until then, the scene's backdrop is picked by hand: `?backdrop=PLATE` in the URL, the HUD's Backdrop menu, or `B` (`Shift+B` goes back). [`src/lib/backdrops.ts`](../../src/lib/backdrops.ts) lists the plates and their settings.
+Settings without a plate of their own fall back to one through their lighting preset (still to come). Until then, the scene's backdrop is picked by hand: `?backdrop=PLATE` in the URL, or with `?dev`, the HUD's Backdrop menu or `B` (`Shift+B` goes back). Developer mode's asset gallery shows every plate as painted. [`src/lib/backdrops.ts`](../../src/lib/backdrops.ts) lists the plates and their settings.
 
 The isometric camera looks down on the ground and doesn't frame the backdrop, so the plates show in the side view and the dream only.
 

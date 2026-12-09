@@ -2,7 +2,7 @@
 
 Openly licensed `.glb` models and their structured manifest for casting scenes in *Vanahalv*. Both the scene creator and the 3D client read [`manifest.v1.json`](manifest.v1.json), which conforms to [`manifest.v1.schema.json`](manifest.v1.schema.json).
 
-[CREDITS.md](CREDITS.md) is generated automatically from the manifest.
+[CREDITS.md](CREDITS.md) is generated automatically from the manifest. The game's developer mode shows every model with `?dev&gallery`, in its own materials and as the cast is muted in a scene, with its licence and source.
 
 ## Coverage design
 

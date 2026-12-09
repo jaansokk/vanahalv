@@ -22,6 +22,9 @@ export interface CastMember {
   role: string;
 }
 
+/** The kinds of cast member that have a muted material of their own. */
+export type MutedTone = "human" | "animal" | "supernatural";
+
 export const FIGURES: Figure[] = (manifest.assets as (Figure & { category: string })[]).filter((a) => a.category === "character");
 
 /** The fallback when no figure fits even by kind: a plain man. */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
+import { controlsGuide, devControls } from "../lib/dev";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
 import { UNREACHABLE } from "../lib/trouble";
 import { elliDebug } from "../world/ElliPlayer";
@@ -16,9 +17,12 @@ interface HudProps {
   view: View;
   plate: string;
   debug: boolean;
+  /** Developer mode, from ?dev: the backdrop menu, the view and screen switches, and the gallery. */
+  dev: boolean;
   onMode: (m: Mode) => void;
   onView: (v: View) => void;
   onPlate: (id: string) => void;
+  onGallery: () => void;
   /** The dream's view: its line and goal cards, or null before the driver answers. */
   dream: Extract<GameView, { phase: "dream" }> | null;
   /** Where scenes come from, shown so nobody mistakes the invented scenes for the service. */
@@ -63,7 +67,26 @@ function DebugReadout() {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
+/** The keys a scene answers to, at the bottom of the screen. */
+function KeysGuide({ dev }: { dev: boolean }) {
+  return controlsGuide(dev).map((line, i) => (
+    <span key={line.action}>
+      {i > 0 && " · "}
+      {line.hold && "hold "}
+      {line.keys.map((k, j) => (
+        <span key={k}>
+          {j > 0 && " or "}
+          <kbd>{k}</kbd>
+        </span>
+      ))}{" "}
+      {line.action}
+    </span>
+  ));
+}
+
+export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
+  // A player sees none of the developer controls. ?dev shows them.
+  const controls = devControls(dev, mode);
   return (
     <div className="hud">
       {trouble && <TroubleNote trouble={trouble} onDreamAgain={onDreamAgain} />}
@@ -72,7 +95,7 @@ export function Hud({ mode, view, plate, debug, dream, source, trouble, unreacha
           Vanahalv{source === "fixtures" && <span className="source"> invented scenes</span>}
         </div>
         <div className="toggles">
-          {mode === "scene" && (
+          {controls.backdrop && (
             <label className="picker">
               <span>Backdrop</span>
               <select value={plate} onChange={(e) => onPlate(e.target.value)}>
@@ -84,8 +107,13 @@ export function Hud({ mode, view, plate, debug, dream, source, trouble, unreacha
               </select>
             </label>
           )}
-          {mode === "scene" && <Segmented label="View" value={view} options={[["iso", "Isometric"], ["side", "Side"]]} onChange={onView} />}
-          <Segmented label="Screen" value={mode} options={[["dream", "Dream"], ["scene", "Scene"]]} onChange={onMode} />
+          {controls.view && <Segmented label="View" value={view} options={[["iso", "Isometric"], ["side", "Side"]]} onChange={onView} />}
+          {controls.screen && <Segmented label="Screen" value={mode} options={[["dream", "Dream"], ["scene", "Scene"]]} onChange={onMode} />}
+          {controls.gallery && (
+            <button className="dev-button" onClick={onGallery}>
+              Gallery
+            </button>
+          )}
         </div>
       </header>
 
@@ -114,8 +142,7 @@ export function Hud({ mode, view, plate, debug, dream, source, trouble, unreacha
       ) : (
         <footer className="keys">
           {debug && <DebugReadout />}
-          <kbd>WASD</kbd> or arrows to walk · hold <kbd>Shift</kbd> to run · <kbd>Space</kbd> to jump · <kbd>V</kbd> switches the view ·{" "}
-          <kbd>B</kbd> changes the backdrop · <kbd>M</kbd> returns to the dream
+          <KeysGuide dev={dev} />
         </footer>
       )}
     </div>

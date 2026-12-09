@@ -5,11 +5,13 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
+import { devKey, readDevOptions } from "./lib/dev";
 import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
+import { GalleryShell } from "./ui/GalleryShell";
 import { Hud } from "./ui/Hud";
 import { MoveVeil } from "./ui/MoveVeil";
 import { ScenePanel } from "./ui/ScenePanel";
@@ -38,6 +40,9 @@ const debug = params.has("debug");
 const showHeritage = params.has("heritage");
 // ?fixtures plays the invented scenes instead of the service, for development only.
 const useFixtures = params.has("fixtures");
+// ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
+const devOptions = readDevOptions(window.location.search);
+const dev = devOptions.dev;
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
@@ -81,9 +86,14 @@ export function App() {
   const moving = useRef<Move | null>(null);
   // The page under the veil. During a move it is inert, so the keyboard can't reach its buttons either.
   const covered = useRef<HTMLDivElement>(null);
+  // Developer mode's asset gallery, open over the game, and the asset it shows. While it is open,
+  // the game stands still: its world isn't drawn, Elli takes no keys and its page is inert.
+  const [gallery, setGallery] = useState(devOptions.gallery);
+  const [galleryAsset, setGalleryAsset] = useState(devOptions.asset);
+  const closeGallery = useCallback(() => setGallery(false), []);
   useEffect(() => {
-    if (covered.current) covered.current.inert = move !== null;
-  }, [move]);
+    if (covered.current) covered.current.inert = move !== null || gallery;
+  }, [move, gallery]);
 
   useEffect(() => {
     let current = true;
@@ -203,20 +213,22 @@ export function App() {
     setAttempt((n) => n + 1);
   };
 
+  // The developer keys, which do nothing without ?dev.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || moving.current) return;
-      if (e.code === "KeyV" && mode === "scene") setView((v) => (v === "iso" ? "side" : "iso"));
-      if (e.code === "KeyB" && mode === "scene") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
-      if (e.code === "KeyM") setMode((m) => (m === "dream" ? "scene" : "dream"));
+      if (isTyping(e.target) || moving.current || gallery) return;
+      const key = devKey(dev, e.code, mode);
+      if (key === "view") setView((v) => (v === "iso" ? "side" : "iso"));
+      if (key === "backdrop") setPlate((p) => nextPlate(p, e.shiftKey ? -1 : 1));
+      if (key === "screen") setMode((m) => (m === "dream" ? "scene" : "dream"));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode]);
+  }, [mode, gallery]);
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={gallery ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} settling={settling} />
           <Sky />
@@ -228,7 +240,7 @@ export function App() {
             <Props />
             {showHeritage && <HeritageProps />}
             <Lantern />
-            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null} targets={TARGETS} debug={debug} />
+            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || gallery} targets={TARGETS} debug={debug} />
           </Physics>
           {mode === "scene" && scene && (
             <SceneStage
@@ -241,6 +253,7 @@ export function App() {
               nonce={nonce}
               onPick={onPick}
               onExit={onExit}
+              paused={gallery}
             />
           )}
           {mode === "scene" && view === "side" && <Foreground />}
@@ -258,6 +271,7 @@ export function App() {
           view={view}
           plate={plate}
           debug={debug}
+          dev={dev}
           dream={game?.phase === "dream" ? game : null}
           source={driver.source}
           // A note from a call tried again gives way to the move; a new one shows if it fails again.
@@ -267,6 +281,7 @@ export function App() {
           onMode={setMode}
           onView={setView}
           onPlate={setPlate}
+          onGallery={() => setGallery(true)}
           onGoal={onGoal}
           ending={over}
           arrival={arrival}
@@ -275,6 +290,7 @@ export function App() {
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
       </div>
+      {gallery && <GalleryShell asset={galleryAsset} onSelect={setGalleryAsset} onClose={closeGallery} />}
       <MoveVeil line={move ? moveLine(move.call) : null} />
     </>
   );

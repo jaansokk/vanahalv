@@ -1,28 +1,13 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { AnimationMixer, Box3, MeshStandardMaterial, type Group, type Mesh, type Object3D } from "three";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
+import type { Group } from "three";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
-import { relaxArms, repairSkinWeights } from "../lib/pose";
 import { playerState } from "./input";
-
-// Muted and faceless, so figures from mixed packs read as one cast under the scene's light and
-// fog, as the asset library's README intends. Elli alone keeps her own detail.
-const MATERIALS: Record<string, MeshStandardMaterial> = {
-  human: new MeshStandardMaterial({ color: "#3b3934", roughness: 0.92 }),
-  animal: new MeshStandardMaterial({ color: "#3f3a31", roughness: 0.95 }),
-  supernatural: new MeshStandardMaterial({ color: "#33363f", roughness: 0.9 }),
-};
+import { mutedFor, prepareModel } from "./libraryModel";
 
 const DEBUG = new URLSearchParams(window.location.search).has("debug");
-
-/** The clip a figure idles with: a plain idle, never a weapon's. */
-function idleClip<T extends { name: string }>(clips: readonly T[]): T | undefined {
-  const plain = clips.filter((c) => /idle/i.test(c.name) && !/sword|gun|attack/i.test(c.name));
-  return plain.find((c) => /\|idle$/i.test(c.name) || /^idle$/i.test(c.name)) ?? plain[0];
-}
 
 interface CastFigureProps {
   id: string;
@@ -37,24 +22,7 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
   const turn = useRef<Group>(null);
 
   const { model, mixer } = useMemo(() => {
-    const model: Object3D = clone(gltf.scene);
-    const material = MATERIALS[kind] ?? MATERIALS.human!;
-    model.traverse((o) => {
-      const mesh = o as Mesh;
-      if (mesh.isMesh) {
-        const weights = mesh.geometry.getAttribute("skinWeight");
-        if (weights && "setXYZW" in weights) repairSkinWeights(weights);
-        mesh.material = material;
-        mesh.castShadow = true;
-        mesh.frustumCulled = false;
-      }
-    });
-    const clip = idleClip(gltf.animations);
-    if (!clip) relaxArms(model);
-    // A skinned mesh measures through its bones, so their world matrices must be current first,
-    // or a fresh clone measures as if lying down.
-    model.updateMatrixWorld(true);
-    const box = new Box3().setFromObject(model);
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, mutedFor(kind));
     const size = box.max.y - box.min.y || 1;
     const scale = height / size;
     model.scale.setScalar(scale);
@@ -63,8 +31,6 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
       const w = window as unknown as { vanahalvCast?: unknown[] };
       (w.vanahalvCast ??= []).push({ id, min: box.min.toArray(), max: box.max.toArray(), scale });
     }
-    const mixer = new AnimationMixer(model);
-    if (clip) mixer.clipAction(clip).play();
     return { model, mixer };
   }, [gltf, kind, height]);
 

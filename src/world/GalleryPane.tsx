@@ -1,0 +1,201 @@
+import { useGLTF } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Box3, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
+import { libraryUrl } from "../lib/assets";
+import { ISO_FOG, PRESETS } from "../lib/atmosphere";
+import { mutedTone, type GalleryEntry } from "../lib/gallery";
+import type { HeritageId } from "../lib/heritage";
+import { Effects } from "./Effects";
+import { HeritageProp } from "./HeritageProps";
+import { MUTED, prepareModel } from "./libraryModel";
+
+// One pane of developer mode's asset gallery: a model on a plain ground, seen through the
+// gallery's shared orbit camera. "own" shows it in its own materials under a neutral light. "game"
+// shows it in the cast's muted material, under the scene's light and fog, with the game's grade.
+
+export type Look = "own" | "game";
+
+/** What a pane reports once its model stands: its bounds, and the clips it carries. */
+export interface Framed {
+  id: string;
+  box: Box3;
+  clips: string[];
+}
+
+interface PaneProps {
+  entry: GalleryEntry;
+  look: Look;
+  /** The gallery's orbit camera, which every pane's camera follows. */
+  rig: PerspectiveCamera;
+  onFramed?: (framed: Framed) => void;
+  onError: (id: string, error: unknown) => void;
+}
+
+const SCENE = PRESETS.scene;
+
+/** The pane's camera takes the orbit camera's place each frame, so both panes turn together. */
+function FollowRig({ rig }: { rig: PerspectiveCamera }) {
+  useFrame(({ camera }) => {
+    const c = camera as PerspectiveCamera;
+    c.position.copy(rig.position);
+    c.quaternion.copy(rig.quaternion);
+    if (c.near !== rig.near || c.far !== rig.far || c.fov !== rig.fov) {
+      c.near = rig.near;
+      c.far = rig.far;
+      c.fov = rig.fov;
+      c.updateProjectionMatrix();
+    }
+  });
+  return null;
+}
+
+/**
+ * The ground and the key light, sized to the model so its shadow falls inside the light's frame.
+ * The light aims at its default target, the origin, where the model stands.
+ */
+function Ground({ box, look }: { box: Box3; look: Look }) {
+  const { radius, center } = useMemo(() => {
+    const size = box.getSize(new Vector3());
+    return { radius: Math.max(size.length() / 2, 0.25), center: box.getCenter(new Vector3()) };
+  }, [box]);
+  const key = useMemo(() => {
+    // The game's sun stands low behind the trees; the neutral light stands in front, to the right.
+    const from = look === "game" ? new Vector3(...SCENE.keyPosition) : new Vector3(1.2, 2.2, 1.6);
+    return from.normalize().multiplyScalar(radius * 6).add(center);
+  }, [look, radius, center]);
+  const extent = radius * 1.6;
+  return (
+    <>
+      <directionalLight
+        position={key}
+        color={look === "game" ? SCENE.keyColor : "#ffffff"}
+        intensity={look === "game" ? SCENE.keyIntensity : 2.4}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-extent}
+        shadow-camera-right={extent}
+        shadow-camera-top={extent}
+        shadow-camera-bottom={-extent}
+        shadow-camera-near={radius * 0.5}
+        shadow-camera-far={radius * 12}
+        shadow-bias={-0.0004}
+        shadow-normalBias={radius * 0.01}
+      />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, box.min.y - 0.001, center.z]} receiveShadow>
+        <circleGeometry args={[radius * 5, 48]} />
+        <meshStandardMaterial color={look === "game" ? "#3d382f" : "#8b8d91"} roughness={1} />
+      </mesh>
+    </>
+  );
+}
+
+/** Stands a group on the ground at the origin, and gives its bounds once it is in place. */
+function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | null {
+  const [box, setBox] = useState<Box3 | null>(null);
+  useLayoutEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    g.position.set(0, 0, 0);
+    g.updateMatrixWorld(true);
+    const b = new Box3().setFromObject(g);
+    const c = b.getCenter(new Vector3());
+    g.position.set(-c.x, -b.min.y, -c.z);
+    setBox(b.clone().translate(g.position));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return box;
+}
+
+function LibraryModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onError">) {
+  const gltf = useGLTF(libraryUrl(entry.path!));
+  const group = useRef<Group>(null);
+  const { model, mixer } = useMemo(
+    () => prepareModel(gltf.scene, gltf.animations, look === "game" ? MUTED[mutedTone(entry)] : null),
+    [gltf, look, entry],
+  );
+  const box = useStanding(group, [model]);
+  useEffect(() => () => void mixer.stopAllAction(), [mixer]);
+  useEffect(() => {
+    if (box) onFramed?.({ id: entry.id, box, clips: gltf.animations.map((a) => a.name) });
+  }, [box, entry.id, gltf, onFramed]);
+  useFrame((_, dt) => mixer.update(Math.min(dt, 1 / 20)));
+  return (
+    <>
+      <group ref={group}>
+        <primitive object={model} />
+      </group>
+      {box && <Ground box={box} look={look} />}
+    </>
+  );
+}
+
+function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onError">) {
+  const group = useRef<Group>(null);
+  // The props are built in their own wood. In the game's look they take the muted material.
+  useLayoutEffect(() => {
+    group.current?.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      if (look === "game") mesh.material = MUTED[mutedTone(entry)];
+    });
+  }, [entry, look]);
+  const box = useStanding(group, [entry.id]);
+  useEffect(() => {
+    if (box) onFramed?.({ id: entry.id, box, clips: [] });
+  }, [box, entry.id, onFramed]);
+  return (
+    <>
+      <group ref={group}>
+        <HeritageProp id={entry.id as HeritageId} />
+      </group>
+      {box && <Ground box={box} look={look} />}
+    </>
+  );
+}
+
+/** Catches a model that fails to load, so one bad file leaves the rest of the gallery working. */
+class PaneBoundary extends Component<{ id: string; onError: (id: string, error: unknown) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onError(this.props.id, error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export function GalleryPane({ entry, look, rig, onFramed, onError }: PaneProps) {
+  const game = look === "game";
+  return (
+    <Canvas shadows="soft" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
+      <FollowRig rig={rig} />
+      {game ? (
+        <>
+          <color attach="background" args={[SCENE.fogColor]} />
+          <fogExp2 attach="fog" args={[SCENE.fogColor, SCENE.fogDensity * ISO_FOG]} />
+          <hemisphereLight args={[SCENE.hemiSky, SCENE.hemiGround, SCENE.hemiIntensity]} />
+        </>
+      ) : (
+        <>
+          <color attach="background" args={["#64676d"]} />
+          <hemisphereLight args={["#ffffff", "#5c5a55", 1.5]} />
+        </>
+      )}
+      <PaneBoundary key={entry.id} id={entry.id} onError={onError}>
+        <Suspense fallback={null}>
+          {entry.collection === "heritage" ? (
+            <HeritageModel entry={entry} look={look} onFramed={onFramed} />
+          ) : (
+            <LibraryModel entry={entry} look={look} onFramed={onFramed} />
+          )}
+        </Suspense>
+      </PaneBoundary>
+      {game && <Effects mode="scene" />}
+    </Canvas>
+  );
+}

@@ -12,7 +12,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from "three";
-import { PRESETS, live, stepLive } from "../lib/atmosphere";
+import { ISO_FOG, PRESETS, live, stepLive } from "../lib/atmosphere";
 import type { Mode, View } from "../lib/controls";
 import { easeStep } from "../lib/move";
 
@@ -23,7 +23,7 @@ export function AtmosphereDriver({ mode, view, settling }: { mode: Mode; view: V
   useFrame((_, dt) => {
     stepLive(live, PRESETS[mode], easeStep(dt, 1.4, settling));
     // The isometric camera sits further from the ground, so it gets thinner fog.
-    const target = mode === "scene" && view === "iso" ? 0.6 : 1;
+    const target = mode === "scene" && view === "iso" ? ISO_FOG : 1;
     viewFog.current += (target - viewFog.current) * easeStep(dt, 2, settling);
     if (scene.fog instanceof FogExp2) {
       scene.fog.color.copy(live.fogColor);

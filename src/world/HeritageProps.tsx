@@ -1,10 +1,12 @@
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
-import { useMemo } from "react";
+import { useMemo, type ComponentType } from "react";
+import type { HeritageId } from "../lib/heritage";
 import { surfaceMaterial } from "./surface";
 
 // Household props for Seto scenes (CRASH_research #38). Shapes only: plain wooden vessels with
 // no ornament, taken from the sources listed in assets/heritage/CREDITS.md. Pending Kaisa's
-// review: use them in houses and yards and with Elli, never on villains.
+// review: use them in houses and yards and with Elli, never on villains. src/lib/heritage.ts
+// lists them with their credits, for developer mode's gallery.
 
 /** Where the set stands in the clearing, beside the tent, while no playing scene places props. */
 export const HERITAGE_POSITION: [number, number, number] = [-1.3, 0, -5.0];
@@ -25,10 +27,11 @@ function useMats() {
 }
 
 type Mats = ReturnType<typeof useMats>;
-type At = { position: [number, number, number]; rotation?: number; mats: Mats };
+/** Where a prop stands, and whether it is solid: the gallery shows it without the physics world. */
+type At = { position: [number, number, number]; rotation?: number; mats: Mats; solid?: boolean };
 
 /** A wooden mortar and its pestle, as used for pounding grain. */
-function Mortar({ position, rotation = 0, mats }: At) {
+function Mortar({ position, rotation = 0, mats, solid = true }: At) {
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <mesh material={mats.wood} position={[0, 0.36, 0]} castShadow receiveShadow>
@@ -42,13 +45,13 @@ function Mortar({ position, rotation = 0, mats }: At) {
       <mesh material={mats.dark} position={[0.08, 0.95, 0]} rotation={[0, 0, -0.28]} castShadow>
         <cylinderGeometry args={[0.045, 0.06, 1.1, 8]} />
       </mesh>
-      <CylinderCollider args={[0.36, 0.3]} position={[0, 0.36, 0]} />
+      {solid && <CylinderCollider args={[0.36, 0.3]} position={[0, 0.36, 0]} />}
     </group>
   );
 }
 
 /** A staved tub with two hoops. */
-function Tub({ position, rotation = 0, mats }: At) {
+function Tub({ position, rotation = 0, mats, solid = true }: At) {
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <mesh material={mats.wood} position={[0, 0.22, 0]} castShadow receiveShadow>
@@ -62,13 +65,13 @@ function Tub({ position, rotation = 0, mats }: At) {
           <torusGeometry args={[0.37 + y * 0.12, 0.012, 4, 24]} />
         </mesh>
       ))}
-      <CylinderCollider args={[0.22, 0.42]} position={[0, 0.22, 0]} />
+      {solid && <CylinderCollider args={[0.22, 0.42]} position={[0, 0.22, 0]} />}
     </group>
   );
 }
 
 /** A staved bucket with a wooden bail. */
-function Bucket({ position, rotation = 0, mats }: At) {
+function Bucket({ position, rotation = 0, mats, solid = true }: At) {
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <mesh material={mats.wood} position={[0, 0.17, 0]} castShadow receiveShadow>
@@ -80,13 +83,13 @@ function Bucket({ position, rotation = 0, mats }: At) {
       <mesh material={mats.dark} position={[0, 0.34, 0]}>
         <torusGeometry args={[0.2, 0.015, 4, 16, Math.PI]} />
       </mesh>
-      <CylinderCollider args={[0.17, 0.2]} position={[0, 0.17, 0]} />
+      {solid && <CylinderCollider args={[0.17, 0.2]} position={[0, 0.17, 0]} />}
     </group>
   );
 }
 
 /** A plain board chest with a lid. */
-function Chest({ position, rotation = 0, mats }: At) {
+function Chest({ position, rotation = 0, mats, solid = true }: At) {
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <mesh material={mats.dark} position={[0, 0.25, 0]} castShadow receiveShadow>
@@ -95,7 +98,7 @@ function Chest({ position, rotation = 0, mats }: At) {
       <mesh material={mats.wood} position={[0, 0.53, 0]} castShadow>
         <boxGeometry args={[1.0, 0.06, 0.6]} />
       </mesh>
-      <CuboidCollider args={[0.5, 0.28, 0.3]} position={[0, 0.28, 0]} />
+      {solid && <CuboidCollider args={[0.5, 0.28, 0.3]} position={[0, 0.28, 0]} />}
     </group>
   );
 }
@@ -111,4 +114,18 @@ export function HeritageProps() {
       <Chest position={[-1.1, 0, 0.2]} rotation={0.35} mats={mats} />
     </RigidBody>
   );
+}
+
+const PROPS: Record<HeritageId, ComponentType<At>> = {
+  heritage_mortar: Mortar,
+  heritage_tub: Tub,
+  heritage_bucket: Bucket,
+  heritage_chest: Chest,
+};
+
+/** One heritage asset on its own, at the origin and with no collider, for the gallery. */
+export function HeritageProp({ id }: { id: HeritageId }) {
+  const mats = useMats();
+  const Prop = PROPS[id];
+  return <Prop position={[0, 0, 0]} mats={mats} solid={false} />;
 }
