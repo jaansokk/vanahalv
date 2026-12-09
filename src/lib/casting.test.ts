@@ -89,6 +89,14 @@ describe("castItem", () => {
     expect(castItem(item("a smooth grey stone", "obstacle")).id).toBe("forest_rock_moss");
   });
 
+  it("lets the function outweigh a tag as written over a plural's singular, and nothing more", () => {
+    // The padlock's tags name "chains" as written, the necklace's only "chain".
+    expect(castItem(item("long chains", "other")).id).toBe("item_iron_padlock");
+    expect(castItem(item("long chains", "gift")).id).toBe("item_silver_necklace");
+    // A tag on the head beats one after it, whatever the function.
+    expect(castItem(item("a sack of apples", "food")).id).toBe("item_cloth_sack");
+  });
+
   it("casts setting props that declare item functions", () => {
     expect(castItem(item("a small campfire", "tool")).id).toBe("forest_campfire_lit");
     expect(castItem(item("the leaky rowboat", "tool")).id).toBe("water_rowboat");
@@ -121,6 +129,8 @@ describe("castItem", () => {
     expect(castItem(item("a tub full of coins", "treasure")).id).toBe("item_iron_pot");
     expect(castItem(item("pieces of gold stuck to the scales", "trace")).id).toBe("item_gold_ingots");
     expect(castItem(item("a pipe that calls the horses", "tool")).figure).toBeNull();
+    // An adverb before the participle belongs to its phrase.
+    expect(castItem(item("a sword newly forged by the smith", "weapon"))).toMatchObject({ id: "item_iron_sword", by: "gloss" });
   });
 
   it("keeps a participle that qualifies an animal with the animal", () => {
@@ -128,6 +138,9 @@ describe("castItem", () => {
     expect(castItem(item("the king's flying horse", "gift")).id).toBe("animal_horse");
     expect(castItem(item("a white-maned foal", "gift")).id).toBe("animal_horse");
     expect(castItem(item("the wolves' severed tails", "token")).figure).toBeNull();
+    // After an adverb that follows an article, a participle still qualifies the noun.
+    expect(castItem(item("a badly injured brown horse", "gift")).id).toBe("animal_horse");
+    expect(castItem(item("a freshly cut birch staff", "tool")).id).toBe("item_wooden_staff_paddle");
   });
 
   it("doesn't take what an item is made of for what it is", () => {

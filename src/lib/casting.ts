@@ -234,17 +234,25 @@ const ING_NOUNS = new Set(["thing", "wing", "sling", "clothing", "stocking", "ea
 /** Every word of the library's tags, which are nouns. */
 const TAG_WORDS = new Set(ASSETS.flatMap((a) => a.tags.flatMap(words)));
 
+/** An adverb in -ly, such as "freshly" or "newly". */
+function isAdverb(w: string): boolean {
+  return w.length > 4 && w.endsWith("ly");
+}
+
 /**
  * Whether the word at `i` starts a participle's phrase, which says what the noun before it does or
  * had done to it: "a crate holding soldiers", "a ring given to the bride". Not after a
- * determiner or a possessive ("the circling hawk", "the wolves' hidden den"), and not before one last
- * singular noun, which it qualifies ("a golden spinning wheel"). Nouns ending in -ing are nouns.
+ * determiner or a possessive ("the circling hawk", "the wolves' hidden den"), or after an adverb that
+ * follows one ("a badly torn red cloak"), and not before one last singular noun, which it qualifies
+ * ("a golden spinning wheel"). Nouns ending in -ing are nouns.
  */
 function startsParticiple(text: readonly string[][], i: number): boolean {
   const w = text[i]![0]!;
   if (i === 0 || i + 1 >= text.length || w.includes("-")) return false;
   // After a determiner or a possessive it qualifies a noun, and before a possessive it is one.
   if (DETERMINERS.has(text[i - 1]![0]!) || text[i - 1]![0] === "s" || text[i + 1]![0] === "s") return false;
+  // An adverb that opens the noun's phrase qualifies the participle, and both the noun: "a freshly baked loaf".
+  if (isAdverb(text[i - 1]![0]!) && (i === 1 || DETERMINERS.has(text[i - 2]![0]!))) return false;
   const looks = PARTICIPLES.has(w) || (w.length >= 5 && (w.endsWith("ing") || w.endsWith("ed")));
   if (!looks || text[i]!.some((f) => ING_NOUNS.has(f) || TAG_WORDS.has(f))) return false;
   const next = text[i + 1]!;
@@ -262,7 +270,9 @@ export function headIndex(text: readonly string[][]): number {
   let from = 0;
   for (;;) {
     const end = text.findIndex((w, i) => i > from && (HEAD_ENDS.has(w[0]!) || startsParticiple(text, i)));
-    const head = (end === -1 ? text.length : end) - 1;
+    let head = (end === -1 ? text.length : end) - 1;
+    // An adverb before a participle belongs to its phrase: "a sword newly forged by the smith".
+    if (end !== -1 && head > from && isAdverb(text[head]![0]!) && !HEAD_ENDS.has(text[end]![0]!)) head--;
     const amount = head >= 0 && text[head]!.some((f) => AMOUNTS.has(f));
     if (!amount || end === -1 || text[end]![0] !== "of" || end + 1 >= text.length) return head;
     from = end + 1;
@@ -307,8 +317,10 @@ export function itemStandIn(fn: string, models: readonly LibraryAsset[] = ITEM_M
  * The model for a scene's item, as Jaan scoped it on 8 December 2026. An item whose head noun names
  * an animal or a person stands as that figure, of its kind, unless an item's tag names it better.
  * Otherwise the library's items and the setting props that declare item functions are matched by
- * their tags in the gloss, those that declare its function winning a tie, and ties after that going
- * to the manifest's order. When no tag names it, it stands as the stand-in for its function.
+ * their tags in the gloss. Declaring the item's function counts for less than any word of a tag,
+ * but for more than whether a tag names the word as written or a plural's singular: those that
+ * declare it win a tie, and a match that differs only in that form. Ties after that go to the
+ * manifest's order. When no tag names it, it stands as the stand-in for its function.
  */
 export function castItem(item: ItemLike, models: readonly LibraryAsset[] = ITEM_MODELS, figures: readonly Figure[] = FIGURES): ItemCast {
   const text = wordForms(item.gloss_en);
