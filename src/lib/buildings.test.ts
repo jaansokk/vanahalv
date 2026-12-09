@@ -17,8 +17,10 @@ import {
   wallLogs,
   wallTop,
   yardClearings,
+  type Box,
   type BuildingId,
   type LogStyle,
+  type Point,
   type Rect,
   type Roof,
   type Wall,
@@ -207,7 +209,34 @@ describe("the buildings", () => {
       }
       expect(b.roof.eave).toBeGreaterThan(1.4);
     });
+
+    it(`${id}: keeps its doors closed to colliders, and its floors and stones solid underfoot`, () => {
+      const all = solids(b);
+      const inside = (p: Point) => all.some((s) => s.min.every((m, i) => m <= p[i]!) && s.max.every((m, i) => m >= p[i]!));
+      // The doors Elli could reach: those on the ground or a floor, not the granary's loft door.
+      for (const d of b.doors.filter((d) => d.bottom < 1)) {
+        const mid = (d.from + d.to) / 2;
+        const y = (d.bottom + d.top) / 2;
+        expect(inside(d.axis === "x" ? [mid, y, d.at] : [d.at, y, mid])).toBe(true);
+      }
+      for (const f of b.floors) expect(inside([(f.min[0] + f.max[0]) / 2, f.max[1], (f.min[2] + f.max[2]) / 2])).toBe(true);
+      for (const s of b.stones) expect(inside(s.at)).toBe(true);
+    });
   }
+
+  it("leaves Elli room to walk into the farmhouse's gallery, between its post and the front wall", () => {
+    const b = BUILDINGS.heritage_farmhouse;
+    const long = b.walls.filter((w) => w.axis === "x");
+    const front = long.find((w) => w.at === Math.max(...long.map((v) => v.at)))!;
+    const gap = front.openings!.find((o) => o.bottom <= front.base && o.top > 10)!;
+    const post = b.boards.reduce((p, q) => (q.max[1] > p.max[1] ? q : p));
+    const floor = b.floors[0]!;
+    // Elli as a box as wide as her capsule, standing on the gallery's floor, in the way in.
+    const elli: Box = { min: [post.max[0], floor.max[1] + 0.02, front.at - 0.28], max: [gap.to, floor.max[1] + 1.66, front.at + 0.28] };
+    expect(elli.max[0] - elli.min[0]).toBeGreaterThan(0.6);
+    const overlaps = (s: Box) => s.min.every((m, i) => m < elli.max[i]!) && s.max.every((m, i) => m > elli.min[i]!);
+    expect(solids(b).filter(overlaps)).toEqual([]);
+  });
 
   it("are the size of the buildings their sources show", () => {
     const size = (id: BuildingId) => {

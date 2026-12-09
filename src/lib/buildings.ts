@@ -344,9 +344,10 @@ function farmhouse(): Building {
   ];
   const roof = roofOver(walls, log, { overhang: 0.75, pitch: 1, gablet: 0.3, thatch: 0.17 });
   const window = (at: number, axis: Axis, facing: 1 | -1, o: Opening): Panel => ({ axis, at, facing, ...o });
-  // The gallery's parapet runs from its left wall to the post by the way in, at its right.
+  // The gallery's parapet runs from its left wall to the post by the way in, at its right, which
+  // leaves room for Elli between the post and the front wall's log ends.
   const floor = base + 0.05;
-  const post = g1 - 0.95;
+  const post = g1 - 1.15;
   const postTop = roofHeightAt(roof, post, z1 + 0.1)! - 0.02;
   return {
     id: "heritage_farmhouse",
@@ -357,7 +358,7 @@ function farmhouse(): Building {
     windows: [window(z1, "x", 1, between(0.6, 1.4, 1.2, 2.05)), window(z1, "x", 1, between(2.8, 3.6, 1.2, 2.05)), window(x1, "z", 1, between(-0.4, 0.4, 1.2, 2.0))],
     plinths: [{ min: [x0 - 0.18, 0, z0 - 0.18], max: [x1 + 0.18, base, z1 + 0.18] }],
     // A step up to the gallery, by the way in.
-    stones: [{ at: [g1 - 0.45, 0.08, z1 + 0.5], r: 0.32 }],
+    stones: [{ at: [g1 - 0.65, 0.08, z1 + 0.5], r: 0.32 }],
     floors: [{ min: [g0, base, gz], max: [g1, floor, z1 + 0.16] }],
     boards: [
       { min: [g0 + log.diameter / 2, floor, z1 + 0.02], max: [post, floor + 0.85, z1 + 0.08] },
@@ -469,14 +470,34 @@ export function buildingLogs(b: Building): Log[] {
   return b.walls.flatMap((w) => wallLogs(w, b.log, b.roof));
 }
 
-/** The solid parts of a building, for colliders: each wall as a box, its openings filled, and its plinths. */
+/** The extent of a stone as it is drawn: a rock 1.2 r long, r deep and 0.7 r high about its centre. */
+export function stoneBox(s: { at: Point; r: number }): Box {
+  const [x, y, z] = s.at;
+  return { min: [x - 1.2 * s.r, 0, z - s.r], max: [x + 1.2 * s.r, y + 0.7 * s.r, z + s.r] };
+}
+
+/**
+ * The solid parts of a building, for colliders: each wall as a box, with a gap where an opening runs
+ * its full height, as the gallery's does, but with its doors and windows closed, so no one goes
+ * inside; and its plinths, floors, boards and stones, to stand on or walk round.
+ */
 export function solids(b: Building): Box[] {
   const r = b.log.diameter / 2;
-  const walls = b.walls.map((w): Box => {
+  const walls = b.walls.flatMap((w): Box[] => {
     const top = wallTop(w, b.log);
-    return w.axis === "x" ? { min: [w.from - r, w.base, w.at - r], max: [w.to + r, top, w.at + r] } : { min: [w.at - r, w.base, w.from - r], max: [w.at + r, top, w.to + r] };
+    const gaps = (w.openings ?? []).filter((o) => o.bottom <= w.base && o.top >= top).sort((a, c) => a.from - c.from);
+    const spans: [number, number][] = [];
+    let from = w.from - r;
+    for (const g of gaps) {
+      spans.push([from, g.from]);
+      from = g.to;
+    }
+    spans.push([from, w.to + r]);
+    return spans
+      .filter(([a, c]) => c > a)
+      .map(([a, c]): Box => (w.axis === "x" ? { min: [a, w.base, w.at - r], max: [c, top, w.at + r] } : { min: [w.at - r, w.base, a], max: [w.at + r, top, c] }));
   });
-  return [...walls, ...b.plinths];
+  return [...walls, ...b.plinths, ...b.floors, ...b.boards, ...b.stones.map(stoneBox)];
 }
 
 /** A rectangle on the ground, in the yard's frame. */
