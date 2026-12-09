@@ -133,6 +133,62 @@ describe("liveDriver", () => {
   });
 });
 
+describe("liveDriver, leaving a walk from the menu", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const left = (session: string) => json({ ...sceneView(session, 0, "fx-forest"), over: "You left the search.", arrival: { question: "Was this the story you were looking for?" } });
+
+  it("ends the walk under way at the service, and starts the new quest in a new session", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(dreamResponse("first"))
+      .mockResolvedValueOnce(json(sceneView("first", 0, "fx-forest")))
+      .mockResolvedValueOnce(left("first"))
+      .mockResolvedValueOnce(dreamResponse("second"))
+      .mockResolvedValueOnce(json(sceneView("second", 0, "fx-lake")));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.start();
+    await d.goal("kindness");
+    await expect(d.leave()).resolves.toBeUndefined();
+    expect(fetch.mock.calls[2]?.[0]).toBe("/api/sessions/first/end");
+    expect(fetch.mock.calls[2]?.[1]).toMatchObject({ method: "POST" });
+    expect(await d.start()).toMatchObject({ phase: "dream" });
+    const next = await d.goal("wit");
+    expect(fetch.mock.calls[4]?.[0]).toBe("/api/sessions/second/goal");
+    expect(next).toMatchObject({ phase: "scene", index: 0 });
+  });
+
+  it("lets the new quest start before the walk it left has ended, and keeps it when the end comes back", async () => {
+    let answerEnd: (r: Response) => void = () => {};
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(sceneView("old", 0, "fx-forest")))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerEnd = resolve)))
+      .mockResolvedValueOnce(dreamResponse("new"))
+      .mockResolvedValueOnce(json(sceneView("new", 0, "fx-lake")));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    const leaving = d.leave();
+    expect(await d.start()).toMatchObject({ phase: "dream" });
+    answerEnd(left("old"));
+    await expect(leaving).resolves.toBeUndefined();
+    await d.goal("kindness");
+    expect(fetch.mock.calls[1]?.[0]).toBe("/api/sessions/old/end");
+    expect(fetch.mock.calls[3]?.[0]).toBe("/api/sessions/new/goal");
+  });
+
+  it("says why the walk couldn't be ended, for the console, as when the service no longer knows it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(refused(404, "no session 'gone'")));
+    await expect(liveDriver().leave()).rejects.toMatchObject({ kind: "lost" });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(liveDriver().leave()).rejects.toMatchObject({ kind: "unreachable" });
+  });
+});
+
 describe("liveDriver, when a call gets no answer to play", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -417,6 +473,16 @@ describe("fixtureDriver", () => {
       expect((await d.start()).phase).toBe("dream");
       await expect(d.arrive(FIXTURE_CAP, null, null)).rejects.toThrow();
     }
+  });
+
+  it("leaves an invented walk and starts it afresh", async () => {
+    const d = fixtureDriver();
+    await d.start();
+    await d.goal("wit");
+    await d.pick(0, "share-yes");
+    await expect(d.leave()).resolves.toBeUndefined();
+    expect((await d.start()).phase).toBe("dream");
+    expect(await d.goal("kindness")).toMatchObject({ phase: "scene", index: 0, picks: [] });
   });
 });
 

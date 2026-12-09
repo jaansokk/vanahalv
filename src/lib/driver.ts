@@ -54,6 +54,11 @@ export interface Driver {
   exit(index: number, exit: string): Promise<GameView>;
   /** Answers the question about the final tale. With no answer and no rating, it skips it. */
   arrive(index: number, answer: string | null, rating: ArrivalRating | null): Promise<GameView>;
+  /**
+   * Ends the walk under way at the service, which logs that the player left it, before the game
+   * starts a new quest. Its answer isn't played: it settles once the service has the walk ended.
+   */
+  leave(): Promise<void>;
 }
 
 // The service's own view of a session, as service/app.py returns it, reduced to what's read here.
@@ -222,6 +227,19 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
     pick: (index, option) => call(`/sessions/${session}/picks`, { scene: index, option }, { phase: "scene", index }, AbortSignal.timeout(quickTimeoutMs)),
     exit: (index, exit) => call(`/sessions/${session}/exits`, { scene: index, exit }, { phase: "scene", index }, AbortSignal.timeout(moveTimeoutMs)),
     arrive: (index, answer, rating) => call(`/sessions/${session}/arrival`, { scene: index, answer, rating }, { phase: "over", index, asking: true }),
+    // The service's way to give up. It never waits for the model. Its answer is the left quest's
+    // view, so it never replaces the game's: the session, the walk and the quest's generation stay
+    // as they are, and a new start can go ahead at once.
+    leave: async () => {
+      const path = `/sessions/${session}/end`;
+      let res: Response;
+      try {
+        res = await fetch(`${base}${path}`, { method: "POST", signal: AbortSignal.timeout(quickTimeoutMs) });
+      } catch (e) {
+        throw new Trouble("unreachable", `${path}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      if (!res.ok) throw new Trouble(troubleOfStatus(res.status) ?? "failed", `${path}: ${res.status} ${await res.text().catch(() => "")}`);
+    },
   };
 }
 
@@ -292,6 +310,10 @@ export function fixtureDriver(): Driver {
       if (!over) throw new Error("there is no arrival question to answer");
       over = { ...over, arrival: null };
       return over;
+    },
+    // The next start and goal begin the invented walk afresh, so leaving one keeps nothing.
+    leave: async () => {
+      over = null;
     },
   };
 }
