@@ -1,15 +1,20 @@
 import { useState } from "react";
 import { nextInteraction, subjectName, type SceneSpec } from "../lib/sceneSpec";
 import { affordances } from "../lib/stage";
+import { useOverlay } from "./overlay";
 
 interface ScenePanelProps {
   spec: SceneSpec;
   picks: string[];
 }
 
-/** The excerpt: a light slideout with the Seto passage, its reading, why it matched and the reference. */
+/**
+ * The excerpt: a light slideout with the Seto passage, its reading, why it matched and the reference.
+ * Esc closes it before it opens the menu.
+ */
 export function Excerpt({ spec, onClose }: { spec: SceneSpec; onClose: () => void }) {
   const { episode, why } = spec;
+  useOverlay(onClose);
   return (
     <aside className="excerpt" aria-label="The recorded episode">
       <button className="excerpt-close" onClick={onClose} aria-label="Close the excerpt">

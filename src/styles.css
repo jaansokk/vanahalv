@@ -193,15 +193,28 @@ canvas {
   color: var(--ink-dim);
 }
 
-.keys {
+/* The foot of the screen, where the controls bar was: the hints in a scene, and the debug readout. */
+.hud-bottom {
   align-self: flex-start;
-  font-size: 12px;
+}
+
+/* The hints in place of the bar: a faint line on the scene itself, not a box. */
+.hints {
+  margin: 0;
+  font: 13px/1.4 var(--sans);
   color: var(--ink-dim);
-  background: var(--veil);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 7px 11px;
-  backdrop-filter: blur(6px);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  animation: hint-in 0.6s ease-out both;
+}
+
+.hint + .hint {
+  margin-left: 18px;
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+  }
 }
 
 kbd {
@@ -980,4 +993,186 @@ kbd {
   text-align: center;
   font: 15px/1.45 var(--sans);
   color: var(--ink-dim);
+}
+
+/* The menu button, top right: three lines, faint during play and full on hover. */
+.menu-button {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition:
+    opacity 0.2s,
+    background-color 0.2s;
+}
+
+.menu-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7));
+}
+
+.menu-button:hover,
+.menu-button:focus-visible {
+  opacity: 1;
+  background: var(--veil);
+}
+
+.menu-button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+/* The menu, over the game, which stands still under it: the frozen scene dimmed and slightly
+   blurred, and a short list in the game's own serif, like the dream's choices. Over the panels
+   and the gallery's place, under the veil of a move. */
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: rgba(8, 10, 16, 0.56);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.7),
+    0 0 24px rgba(4, 7, 15, 0.9);
+  animation: menu-in 0.2s ease-out both;
+}
+
+.menu h2 {
+  margin: 0 0 14px;
+  text-align: center;
+  font: 600 11px/1.3 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.menu-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.menu-list button {
+  font: clamp(20px, 2.2vw, 24px) / 1.35 var(--serif);
+  color: var(--ink-dim);
+  background: transparent;
+  border: 0;
+  padding: 6px 12px;
+  cursor: pointer;
+  text-shadow: inherit;
+  transition: color 0.2s;
+}
+
+/* The ember dot of the dream's choices marks the item under the mouse or the keyboard. */
+.menu-list button::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--ember);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.menu-list button:hover,
+.menu-list button:focus-visible {
+  color: var(--ink);
+}
+
+.menu-list button:hover::before,
+.menu-list button:focus-visible::before {
+  opacity: 1;
+}
+
+.menu button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+.menu-card {
+  width: min(460px, 100%);
+}
+
+.menu-keys {
+  margin: 0 0 20px;
+  font: 16px/1.4 var(--serif);
+}
+
+.menu-keys div {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr);
+  column-gap: 18px;
+  padding: 4px 0;
+}
+
+.menu-keys dt {
+  text-align: right;
+  font: 13px/1.6 var(--sans);
+  color: var(--ink-dim);
+}
+
+.menu-keys dd {
+  margin: 0;
+}
+
+.menu-note {
+  margin: 0 0 18px;
+  text-align: center;
+  font: 18px/1.45 var(--serif);
+}
+
+.menu-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.menu-actions button {
+  font: 500 13px/1 var(--sans);
+  letter-spacing: 0.03em;
+  color: var(--ink-dim);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+
+.menu-actions button:hover,
+.menu-actions .menu-primary {
+  color: var(--ink);
+  border-color: var(--ember);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .hints {
+    animation: none;
+  }
 }

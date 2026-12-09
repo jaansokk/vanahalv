@@ -51,25 +51,33 @@ export function devKey(dev: boolean, code: string, mode: Mode): DevKey | null {
 
 /** One line of the controls guide: the keys, either of which works, and what they do. */
 export interface GuideLine {
+  /** Names the line, so a hint can show it (`HINT_LINES` in `./hints`). */
+  id: string;
   /** Whether the key is held down, as Shift is to run. */
   hold?: boolean;
   keys: string[];
-  /** Follows the keys, such as "to walk". */
+  /** What the keys do, such as "walk". */
   action: string;
 }
 
-/** The keys a scene answers to, as the guide lists them. The developer keys only show with `?dev`. */
+/**
+ * Every key the game answers to, as the menu's card of controls lists them. The developer keys only
+ * show with `?dev`.
+ */
 export function controlsGuide(dev: boolean): GuideLine[] {
   const play: GuideLine[] = [
-    { keys: ["WASD", "arrows"], action: "to walk" },
-    { hold: true, keys: ["Shift"], action: "to run" },
-    { keys: ["Space"], action: "to jump" },
+    { id: "walk", keys: ["WASD", "arrows"], action: "walk" },
+    { id: "run", hold: true, keys: ["Shift"], action: "run" },
+    { id: "jump", keys: ["Space"], action: "jump" },
+    { id: "act", keys: ["E"], action: "act, beside a figure or a thing" },
+    { id: "choose", keys: ["1", "2"], action: "choose between two verbs" },
+    { id: "menu", keys: ["Esc", "P"], action: "menu" },
   ];
   if (!dev) return play;
   return [
     ...play,
-    { keys: ["V"], action: "switches the view" },
-    { keys: ["B"], action: "changes the backdrop" },
-    { keys: ["M"], action: "returns to the dream" },
+    { id: "view", keys: ["V"], action: "switch the view" },
+    { id: "backdrop", keys: ["B"], action: "change the backdrop, Shift+B back" },
+    { id: "screen", keys: ["M"], action: "switch between the dream and the scene" },
   ];
 }

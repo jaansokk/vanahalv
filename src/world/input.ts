@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
-import { elliTakesKey } from "../lib/controls";
+import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
 export const playerState: { position: Vector3; teleport: { x: number; z: number } | null } = {
@@ -8,6 +8,23 @@ export const playerState: { position: Vector3; teleport: { x: number; z: number 
   /** Set to move Elli to a spot on the ground, such as a new scene's start. The controller clears it. */
   teleport: null,
 };
+
+// The element the keyboard put the focus on, as Tab does, or null when the focus came otherwise, as
+// with a click. The browser shows any focus as the keyboard's once a key is pressed, so it is read
+// when the focus moves.
+let keyboardFocus: EventTarget | null = null;
+window.addEventListener(
+  "focusin",
+  (e) => {
+    keyboardFocus = showsKeyboardFocus(e.target) ? e.target : null;
+  },
+  true,
+);
+
+/** Whether a key pressed on `target` is Elli's: see `elliTakesKey`. */
+export function elliTakes(active: boolean, e: KeyboardEvent): boolean {
+  return elliTakesKey(active, e.target, e.code, e.target !== null && e.target === keyboardFocus);
+}
 
 /** The keys held down, by `KeyboardEvent.code`, taken only while `active`, when Elli can move. */
 export function useKeys(active: boolean) {
@@ -18,7 +35,7 @@ export function useKeys(active: boolean) {
   }, [active]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (!elliTakesKey(taking.current, e.target)) return;
+      if (!elliTakes(taking.current, e)) return;
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
       keys.current.add(e.code);
     };

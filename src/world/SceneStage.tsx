@@ -20,7 +20,7 @@ interface SceneStageProps {
   nonce: number;
   onPick: (option: string) => void;
   onExit: (exit: string) => void;
-  /** Developer mode's gallery is open over the game: the scene takes no keys and shows no picker. */
+  /** The menu or developer mode's gallery is open over the game: the scene takes no keys, triggers nothing and shows no picker. */
   paused: boolean;
 }
 
@@ -124,8 +124,8 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
     setPicker(false);
   }, [index, picks.length, open.length, nonce]);
 
-  // A press of E waits for the next frame. Under the gallery none is taken, and one taken just
-  // before it opened is dropped, so nothing fires when it closes.
+  // A press of E waits for the next frame. Under the menu or the gallery none is taken, and one
+  // taken just before it opened is dropped, so nothing fires when it closes.
   useEffect(() => {
     if (paused) {
       state.current.e = false;
@@ -160,7 +160,8 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
     const s = state.current;
     const pressed = s.e;
     s.e = false;
-    if (s.pending || playerState.teleport) return;
+    // A frame drawn while paused, as when the window changes size under the menu, triggers nothing.
+    if (paused || s.pending || playerState.teleport) return;
     const p = playerState.position;
     const r = step(spec, stage, { chosen: picks, engaged: s.engaged }, open, { x: p.x, z: p.z }, pressed);
     s.engaged = r.engaged;
