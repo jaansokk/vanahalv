@@ -1,7 +1,7 @@
 // The scene contract (scene-spec v1) as the client reads it, and the pure rules for playing one.
 // Only the fields the client uses are typed here; the service owns the full schema.
 
-import { plateFor, DEFAULT_PLATE, type Setting } from "./backdrops";
+import type { Setting } from "./backdrops";
 import type { View } from "./controls";
 
 export type Mechanic = "exchange" | "hide" | "chase" | "task" | "parley" | "narrated";
@@ -13,6 +13,9 @@ export interface Reading {
 }
 
 export interface Episode {
+  /** The project's internal ID of the tale, never shown, and the episode's number in it: what picks the episode's layout. */
+  record_id?: string;
+  episode?: number;
   archive_ref: string;
   record_url: string | null;
   seto: string;
@@ -123,9 +126,4 @@ export function subjectKey(subject: Subject): string {
 export function subjectName(spec: SceneSpec, subject: Subject): string {
   if ("character" in subject) return spec.cast.find((c) => c.id === subject.character)?.gloss_en ?? subject.character;
   return spec.items.find((i) => i.id === subject.item)?.gloss_en ?? subject.item;
-}
-
-/** The backdrop plate for the scene's setting, falling back to the clearing's forest. */
-export function plateForScene(spec: SceneSpec): string {
-  return plateFor(spec.episode.setting)?.id ?? DEFAULT_PLATE;
 }

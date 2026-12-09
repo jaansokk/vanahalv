@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_LINKS, FIXTURE_SCENES, FIXTURE_START } from "./fixtures";
-import { nextInteraction, openExits, plateForScene, viewFor } from "./sceneSpec";
+import { nextInteraction, openExits, viewFor } from "./sceneSpec";
 
 const forest = FIXTURE_SCENES["fx-forest"]!;
 
@@ -34,10 +34,6 @@ describe("view and plate", () => {
     expect(viewFor("castle")).toBe("iso");
   });
 
-  it("picks a plate for the setting", () => {
-    expect(plateForScene(FIXTURE_SCENES["fx-lake"]!)).toBe("lake");
-    expect(plateForScene(FIXTURE_SCENES["fx-castle"]!)).toBe("far-castle");
-  });
 });
 
 describe("fixtures", () => {

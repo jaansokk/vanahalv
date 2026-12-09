@@ -11,6 +11,7 @@ import type { View } from "../lib/controls";
 import { EXIT_LABEL_WIDTH, keepOnScreen, type Point } from "../lib/labels";
 import { nextInteraction, openExits, type SceneSpec } from "../lib/sceneSpec";
 import { currentPlan, stageFor, step, subjectFigure, type Placed, type Stage } from "../lib/stage";
+import type { Layout } from "../lib/stages";
 import { playerState } from "./input";
 
 /**
@@ -28,6 +29,8 @@ interface SceneStageProps {
   spec: SceneSpec;
   index: number;
   view: View;
+  /** How the episode's layout mirrors and offsets the stage's spots (src/lib/stages.ts). */
+  layout: Layout;
   picks: string[];
   /** The exits the service says are open. */
   open: string[];
@@ -151,15 +154,15 @@ function ExitPath({ x, z, lift, label }: { x: number; z: number; lift: number; l
 }
 
 /**
- * The scene in the clearing, built from the spec: the cast, the items and the hiding place, cast
+ * The scene on its stage, built from the spec: the cast, the items and the hiding place, cast
  * from the asset library, and the open exits. What Elli does among them picks options and takes
  * exits. E at the subject opens the dialogue bar, which the page shows (`BarHandle`).
  */
-export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onExit, onBar, paused }: SceneStageProps) {
+export function SceneStage({ spec, index, view, layout, picks, open, nonce, onPick, onExit, onBar, paused }: SceneStageProps) {
   // Each answer from the service is a new spec object, so the stage and Elli's start follow the
   // scene's id and index, not the object: a pick mustn't send her back to the start.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const stage: Stage = useMemo(() => stageFor(spec, view), [spec.id, index, view]);
+  const stage: Stage = useMemo(() => stageFor(spec, view, layout), [spec.id, index, view, layout]);
   const [act, setAct] = useState(false);
   const [bar, setBar] = useState(false);
   const state = useRef({ engaged: false, pending: false, e: false, bar: false });
@@ -258,7 +261,8 @@ export function SceneStage({ spec, index, view, picks, open, nonce, onPick, onEx
       {stage.figures.map((f) => (
         <Figure key={f.key} placed={f} act={act && f.key === actAt} />
       ))}
-      {stage.hiding && current?.plan.kind === "verbs" && current.plan.byVerb.hide && <HidingPlace id={hiding} x={stage.hiding.x} z={stage.hiding.z} />}
+      {/* A hide scene's hiding place stands throughout, also when the player is the seeker. */}
+      {stage.hiding && <HidingPlace id={hiding} x={stage.hiding.x} z={stage.hiding.z} />}
       {exits.map((e) => {
         const spot = stage.exits.find((s) => s.id === e.id);
         return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} lift={spot.lift} label={e.label_en} /> : null;

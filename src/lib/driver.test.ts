@@ -512,6 +512,14 @@ describe("fromService", () => {
     expect(fromService({ session: "s", over: null, phase: "dream", dream: { reply: "r", cards: [] } })).toEqual({ phase: "dream", reply: "r", cards: [] });
   });
 
+  it("reads the session's seed, which picks a scene's backdrop, and reads a missing or odd one as 0", () => {
+    const spec = FIXTURE_SCENES["fx-forest"]!;
+    const scene = { session: "s", over: null, phase: "scene" as const, index: 1, spec };
+    expect(fromService({ ...scene, seed: 1234 })).toMatchObject({ seed: 1234 });
+    expect(fromService(scene)).toMatchObject({ seed: 0 });
+    expect(fromService({ ...scene, seed: "x" as unknown as number })).toMatchObject({ seed: 0 });
+  });
+
   it("reads the end of a quest: how it ended, the arrival question and the jumps", () => {
     const spec = FIXTURE_SCENES["fx-castle"]!;
     const walk = [{ index: 4, place: "Before a far castle", archiveRef: "INVENTED 4/1 (3)" }];

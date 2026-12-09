@@ -1,4 +1,8 @@
-// The painted backdrop plates in assets/backdrops/ and the settings they belong to.
+// The painted backdrop plates in assets/backdrops/ and the settings they were painted for. Which
+// plates a scene can show is its stage's (./stages), and each has a variant for each time of day.
+
+import { backdropTimeUrl, backdropUrl } from "./assets";
+import type { TimeOfDay } from "./timeOfDay";
 
 /** The scene spec's `setting` values. */
 export const SETTINGS = [
@@ -60,4 +64,13 @@ export function nextPlate(id: string, step = 1): string {
   const i = PLATES.findIndex((p) => p.id === id);
   const n = PLATES.length;
   return PLATES[(((i < 0 ? 0 : i + step) % n) + n) % n]!.id;
+}
+
+/**
+ * The image a plate shows at a time of day: its variant painted for that time, or, where none was,
+ * the plate itself, which the engine grades for the time of day more strongly.
+ */
+export function plateImage(plate: string, time: TimeOfDay): { url: string; painted: boolean } {
+  const painted = backdropTimeUrl(plate, time);
+  return painted ? { url: painted, painted: true } : { url: backdropUrl(plate), painted: false };
 }

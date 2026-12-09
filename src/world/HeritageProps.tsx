@@ -8,9 +8,6 @@ import { surfaceMaterial } from "./surface";
 // review: use them in houses and yards and with Elli, never on villains. src/lib/heritage.ts
 // lists them with their credits, for developer mode's gallery.
 
-/** Where the set stands in the clearing, beside the tent, while no playing scene places props. */
-export const HERITAGE_POSITION: [number, number, number] = [-1.3, 0, -5.0];
-
 // Grey, weathered wood, with the grain stretched along the staves and boards.
 const wood = (colors: [string, string, string]) =>
   surfaceMaterial({ colors, scale: 6, stretch: [1, 0.12, 1], bump: 0.006, accent: 0.1, accentScale: 2, detail: 0.7 });
@@ -103,11 +100,11 @@ function Chest({ position, rotation = 0, mats, solid = true }: At) {
   );
 }
 
-/** The household set, shown in the clearing with `?heritage`. */
-export function HeritageProps() {
+/** The household set, as the farmyard stands it by the farmhouse (src/lib/stages.ts). */
+export function HeritageProps({ x, z, rotation = 0 }: { x: number; z: number; rotation?: number }) {
   const mats = useMats();
   return (
-    <RigidBody type="fixed" colliders={false} position={HERITAGE_POSITION}>
+    <RigidBody type="fixed" colliders={false} position={[x, 0, z]} rotation={[0, rotation, 0]}>
       <Mortar position={[0, 0, 0]} mats={mats} />
       <Tub position={[1.0, 0, 0.35]} mats={mats} />
       <Bucket position={[0.75, 0, 1.05]} rotation={0.6} mats={mats} />

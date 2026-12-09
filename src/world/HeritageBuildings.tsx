@@ -1,11 +1,9 @@
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { CuboidCollider } from "@react-three/rapier";
 import { useMemo } from "react";
 import { BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   BUILDINGS,
-  HERITAGE_YARD,
-  TEXTILE_RAIL,
   buildingLogs,
   roofShape,
   solids,
@@ -19,7 +17,6 @@ import {
 import { hash3 } from "../lib/random";
 import { useDispose } from "./dispose";
 import { rock } from "./geometry";
-import { TextileRail } from "./HeritagePatterns";
 import { surfaceMaterial, surfaces } from "./surface";
 
 // The Seto farm buildings: a farmhouse, a granary and a sauna, laid out by src/lib/buildings.ts
@@ -225,27 +222,5 @@ export function HeritageBuilding({ id, solid = true }: { id: BuildingId; solid?:
           />
         ))}
     </group>
-  );
-}
-
-/**
- * The buildings and the textile rail with ?heritage, where src/lib/buildings.ts places them,
- * beside the clearing. A farmyard stage will place them instead.
- */
-export function HeritageYard() {
-  return (
-    <>
-      {(Object.keys(HERITAGE_YARD) as BuildingId[]).map((id) => {
-        const at = HERITAGE_YARD[id];
-        return (
-          <RigidBody key={id} type="fixed" colliders={false} position={[at.x, 0, at.z]} rotation={[0, at.rotation, 0]}>
-            <HeritageBuilding id={id} />
-          </RigidBody>
-        );
-      })}
-      <RigidBody type="fixed" colliders={false} position={[TEXTILE_RAIL.x, 0, TEXTILE_RAIL.z]} rotation={[0, TEXTILE_RAIL.rotation, 0]}>
-        <TextileRail />
-      </RigidBody>
-    </>
   );
 }
