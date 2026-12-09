@@ -6,9 +6,10 @@ Vanahalv is a 3D playable search game based on Seto wonder tales. The player's a
 npm install && npm run dev
 ```
 
-The page opens on the dream: the camera stands back from the tent and tilts up to the moon and stars, and the conversation starts at the centre of the screen. Pick a line, or press **Scene**, to play Elli in a forest clearing at dusk.
+The page opens on the dream: the camera stands back from the tent and tilts up to the moon and stars, and the conversation starts at the centre of the screen. Pick a line to play Elli in a forest clearing at dusk, or, with `?dev`, press **Scene**.
 
-- **Keys.** WASD or the arrow keys walk, Shift runs, Space jumps, V switches between the isometric and side views, B changes the backdrop (Shift+B goes back), and M returns to the dream.
+- **Keys.** WASD or the arrow keys walk, Shift runs and Space jumps. With `?dev`, V switches between the isometric and side views, B changes the backdrop (Shift+B goes back), and M returns to the dream.
+- **Developer mode.** `?dev` shows the developer controls a player never sees: the backdrop menu, the view and screen switches, their keys, and the asset gallery. The gallery shows every model of the asset library, the heritage props and every backdrop, filtered by category and setting, each model in its own materials and muted in the scene's light, side by side on one orbit camera, with its licence and source. `?dev&gallery` opens it with the page, and `?dev&gallery=animal_fox` on one asset.
 - **URL.** `?mode=scene` starts in the scene, `?view=side` in the side view, `?backdrop=lake` in front of a plate from [`assets/backdrops/`](assets/backdrops/README.md). `?debug` shows Elli's skeleton and a readout of her clip, speed and look target, and `?stats` the frame rate. `?start=x,z`, `?face=degrees` and `?hold=KeyD,ShiftLeft` place her, turn her and hold keys down, for screenshots and checks without a keyboard.
 - **Checks.** `npm test` and `npm run typecheck`. `npm run build` bundles only the assets the app imports.
 
