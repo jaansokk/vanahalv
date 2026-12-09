@@ -3,9 +3,11 @@ import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
 import { devControls } from "../lib/dev";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
+import type { Goal, Meter } from "../lib/meter";
 import { UNREACHABLE } from "../lib/trouble";
 import { elliDebug } from "../world/ElliPlayer";
 import { Ending } from "./Ending";
+import { GoalCorner } from "./GoalCorner";
 import { Hints } from "./Hints";
 import { TroubleNote, type TroubleState } from "./TroubleNote";
 
@@ -45,6 +47,8 @@ interface HudProps {
   onMenu: () => void;
   /** Elli can move in a scene, so the hints show and learn from her keys. */
   hints: boolean;
+  /** The scene's goal and the meter's reading, for the corner under the title, or null outside a quest's scene. */
+  quest: { goal: Goal; meter: Meter | null } | null;
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -83,15 +87,18 @@ function MenuButton({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints }: HudProps) {
+export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest }: HudProps) {
   // A player sees none of the developer controls. ?dev shows them.
   const controls = devControls(dev, mode);
   return (
     <div className="hud">
       {trouble && <TroubleNote trouble={trouble} onDreamAgain={onDreamAgain} />}
       <header className="hud-top">
-        <div className="title">
-          Vanahalv{source === "fixtures" && <span className="source"> invented scenes</span>}
+        <div className="hud-corner">
+          <div className="title">
+            Vanahalv{source === "fixtures" && <span className="source"> invented scenes</span>}
+          </div>
+          {mode === "scene" && quest && <GoalCorner goal={quest.goal} meter={quest.meter} />}
         </div>
         <div className="toggles">
           {controls.backdrop && (

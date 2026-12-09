@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOVE_FADE_MS, easeStep, moveLine, movesBetweenScenes, untilDark } from "./move";
+import { MOVE_FADE_MS, MOVE_READ_MS, MOVE_SETTLE_MS, easeStep, moveLine, movesBetweenScenes, settleFor, untilDark } from "./move";
 
 describe("the move between scenes", () => {
   it("comes with a goal and an exit, not with a pick or the answer about the final tale", () => {
@@ -29,5 +29,11 @@ describe("the move between scenes", () => {
     expect(k).toBeGreaterThan(0);
     expect(k).toBeLessThan(0.1);
     expect(easeStep(1 / 60, 3.2, true)).toBe(1);
+  });
+
+  it("holds the veil long enough to read a new reading of the goal meter, and only settles without one", () => {
+    expect(settleFor(true)).toBe(MOVE_READ_MS);
+    expect(settleFor(false)).toBe(MOVE_SETTLE_MS);
+    expect(MOVE_READ_MS).toBeGreaterThan(MOVE_FADE_MS);
   });
 });

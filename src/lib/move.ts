@@ -1,7 +1,9 @@
 // The move between scenes: when the player picks a goal in the dream, or Elli takes an exit, the
 // screen fades to the night, Elli stops taking keys, and a short line says the next tale is on its
 // way. The answer is played only once the screen is dark, so even a scene that was ready at once
-// shows the move, and the world settles under the veil before it lifts. Pure, so it can be tested.
+// shows the move, and the world settles under the veil before it lifts. In a quest, the veil shows
+// the goal meter's constellation (`./meter`), and holds a new reading long enough to read it. Pure,
+// so it can be tested.
 
 import type { Call } from "./trouble";
 
@@ -16,6 +18,17 @@ export const MOVE_FADE_MS = 600;
  * and the camera, the light and the backdrop have caught up before the scene shows.
  */
 export const MOVE_SETTLE_MS = 150;
+
+/**
+ * How long the veil stays once a move has brought a new reading of the goal meter, from the second
+ * scene on, so that the constellation's new star and the reading can be read before the scene shows.
+ */
+export const MOVE_READ_MS = 3000;
+
+/** How long the veil stays dark once the answer is in place: long enough to read a new reading, if it brought one. */
+export function settleFor(reading: boolean): number {
+  return reading ? MOVE_READ_MS : MOVE_SETTLE_MS;
+}
 
 export function movesBetweenScenes(call: Call): call is MoveCall {
   return call === "goal" || call === "exit";

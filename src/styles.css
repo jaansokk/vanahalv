@@ -53,6 +53,37 @@ canvas {
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
 }
 
+/* The top left: the title, and in a quest's scene the goal and the meter's reading under it. */
+.hud-corner {
+  min-width: 0;
+}
+
+.goal-corner {
+  margin-top: 4px;
+  max-width: 420px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.goal-label,
+.goal-reading {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.goal-label {
+  font: 12px/1.4 var(--sans);
+  color: var(--ink-dim);
+}
+
+.goal-star {
+  color: var(--ember);
+}
+
+.goal-reading {
+  font: 13px/1.4 var(--sans);
+  color: var(--ink);
+}
+
 .title span {
   font-family: var(--sans);
   font-size: 11px;
@@ -326,7 +357,8 @@ kbd {
 .excerpt {
   pointer-events: auto;
   position: fixed;
-  top: 64px;
+  /* Under the title, and the goal and the meter's reading in a quest. */
+  top: 104px;
   left: 22px;
   bottom: 22px;
   width: min(380px, calc(100% - 44px));
@@ -417,8 +449,9 @@ kbd {
   z-index: 40;
   transform: translateX(-50%);
   width: min(480px, calc(100vw - 2 * 398px));
-  /* Clear of the title and the menu button; a bar with more options than fit scrolls. */
-  max-height: calc(100vh - 22px - 64px);
+  /* Clear of the title, the goal and the meter's reading, and the menu button; a bar with more
+     options than fit scrolls. */
+  max-height: calc(100vh - 22px - 104px);
   overflow-y: auto;
   padding: 12px 14px;
   background: var(--veil-strong);
@@ -642,6 +675,145 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .move-line {
+    animation: none;
+  }
+}
+
+/* The goal meter's constellation on the veil, in a quest: Elli's walk as a line of stars up to the
+   goal, a bright star ahead, with the line or, once a new reading has come, the reading under it. */
+.move-content {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  width: min(680px, 100%);
+}
+
+.sky {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sky-night {
+  fill: var(--ink);
+  opacity: 0.4;
+}
+
+.sky-link {
+  stroke: rgba(242, 236, 226, 0.3);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 5;
+}
+
+.sky-link-walked {
+  stroke: var(--ember);
+  stroke-width: 1.6;
+  stroke-dasharray: none;
+}
+
+.sky-star circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sky-walked .sky-core,
+.sky-here .sky-core {
+  fill: var(--ember);
+}
+
+.sky-here .sky-glow {
+  fill: var(--ember);
+  opacity: 0.2;
+}
+
+/* A tale just reached lights up. */
+.sky-here circle {
+  animation: light 0.9s ease-out both;
+}
+
+.sky-seeking .sky-core {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.sky-ahead .sky-core {
+  fill: none;
+  stroke: rgba(242, 236, 226, 0.55);
+  stroke-width: 1.2;
+}
+
+.sky-goal .sky-core,
+.sky-reached .sky-core {
+  fill: #fff3e0;
+}
+
+.sky-goal .sky-glow {
+  fill: #fff3e0;
+  opacity: 0.12;
+}
+
+.sky-reached .sky-glow {
+  fill: var(--ember);
+  opacity: 0.35;
+  animation: light 1.2s ease-out both;
+}
+
+.sky-here-label,
+.sky-goal-label {
+  font: 12px var(--sans);
+}
+
+.sky-here-label {
+  fill: var(--ink-dim);
+}
+
+.sky-goal-label {
+  fill: var(--ink);
+}
+
+@keyframes light {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+.move-reading {
+  text-align: center;
+}
+
+.move-reading-line {
+  margin: 0;
+  font: clamp(18px, 2vw, 22px) / 1.45 var(--serif);
+  color: var(--ink);
+  animation: hint-in 0.6s ease-out both;
+}
+
+.move-carries {
+  margin: 6px 0 0;
+  font: 13px/1.4 var(--sans);
+  color: var(--ink-dim);
+}
+
+/* The trend, set apart: closer in the fire's colour, further and about the same quieter. */
+.reading-closer {
+  color: var(--ember);
+}
+
+.reading-further,
+.reading-same,
+.reading-chance {
+  color: var(--ink-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-here circle,
+  .sky-reached .sky-glow,
+  .sky-seeking .sky-core,
+  .move-reading-line {
     animation: none;
   }
 }
