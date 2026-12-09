@@ -1,8 +1,9 @@
 // The time of day and its weather, which pick a scene's light (`./atmosphere`). Six times of day
 // follow one another round the day, and none stands under a clear sky: each brings its own fog, mist
-// or haze, and daytime comes only with fog or rain. Snow waits for the time of year. Until the game
-// moves the time of day on by itself, `?time` and `?weather` in the address pin it, for development
-// and screenshots, and with `?dev` the top bar and T change it. Pure, so it can be tested.
+// or haze, and daytime comes only with fog or rain. Snow waits for the time of year. A walk starts at
+// the player's own time of day (`./daylight`) and moves on in blocks of scenes (`./blocks`).
+// `?time` and `?weather` in the address pin it for the whole walk, for development and screenshots,
+// and with `?dev` the top bar and T change it until the next scene. Pure, so it can be tested.
 
 /** The times of day, in the order they follow one another. Night is followed by early morning. */
 export const TIMES_OF_DAY = ["early-morning", "sunrise", "daytime", "sunset", "evening", "night"] as const;
@@ -37,10 +38,7 @@ export interface Moment {
   weather: Weather;
 }
 
-/**
- * The light a scene stands in until the game moves the time of day on by itself: the dusk the
- * clearing was first lit for.
- */
+/** The light developer mode's gallery shows a model in: the dusk the clearing was first lit for. */
 export const DEFAULT_MOMENT: Moment = { time: "sunset", weather: "fog" };
 
 export function isTimeOfDay(value: unknown): value is TimeOfDay {
@@ -51,18 +49,23 @@ export function isWeather(value: unknown): value is Weather {
   return (WEATHERS as readonly unknown[]).includes(value);
 }
 
+/** What the page's address pins: a time of day, a weather, or both. */
+export interface Pin {
+  time: TimeOfDay | null;
+  weather: Weather | null;
+}
+
 /**
- * The moment the page's address pins, `?time=night&weather=rain`, with the default for either that
- * is missing or unknown.
+ * The time of day and weather the page's address pins, `?time=night&weather=rain`, either or both,
+ * or null when it pins neither. A value it doesn't know pins nothing. A pin holds the light for the
+ * whole walk, so the time of day doesn't move on.
  */
-export function readMoment(search: string, fallback: Moment = DEFAULT_MOMENT): Moment {
+export function readPin(search: string): Pin | null {
   const params = new URLSearchParams(search);
   const time = params.get("time");
   const weather = params.get("weather");
-  return {
-    time: isTimeOfDay(time) ? time : fallback.time,
-    weather: isWeather(weather) ? weather : fallback.weather,
-  };
+  const pin = { time: isTimeOfDay(time) ? time : null, weather: isWeather(weather) ? weather : null };
+  return pin.time || pin.weather ? pin : null;
 }
 
 /** The time of day `step` after `time`, round the day: T in developer mode, Shift+T back. */

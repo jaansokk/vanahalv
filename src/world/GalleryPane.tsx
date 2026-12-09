@@ -36,7 +36,7 @@ interface PaneProps {
   onError: (id: string, error: unknown) => void;
 }
 
-// A scene's light at the default time of day.
+// A scene's light at sunset in fog, the dusk the clearing was first lit for.
 const SCENE = presetFor(DEFAULT_MOMENT);
 
 /** The pane's camera takes the orbit camera's place each frame, so both panes turn together. */

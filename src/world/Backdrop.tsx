@@ -180,10 +180,11 @@ function withAll(bands: Shown[], wanted: Shown[]): Shown[] {
  * The backdrop: in a scene, the plate its stage picked, in its variant for the time of day; in the
  * dream, the night sky. Every scene plate's image for the time of day loads from the start, as the
  * plates did before they had variants, so a scene's plate is ready by the time the veil of a move
- * lifts. Where a variant can't be loaded, the plate itself stands in. Bands of another time of day are
- * kept only while they fade out.
+ * lifts. So do those for the time of day `ahead`, the next block's, so that they are ready when the
+ * time of day moves on under the veil. Where a variant can't be loaded, the plate itself stands in.
+ * Bands of another time of day are kept only while they fade out.
  */
-export function Backdrop({ mode, plate, time, settling }: { mode: Mode; plate: string; time: TimeOfDay; settling: boolean }) {
+export function Backdrop({ mode, plate, time, ahead = null, settling }: { mode: Mode; plate: string; time: TimeOfDay; ahead?: TimeOfDay | null; settling: boolean }) {
   const group = useRef<Group>(null);
   const camera = useThree((s) => s.camera);
   useFrame(() => {
@@ -192,14 +193,17 @@ export function Backdrop({ mode, plate, time, settling }: { mode: Mode; plate: s
   });
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const imageOf = useCallback(
-    (id: string): Shown => {
-      const image = plateImage(id, time);
+    (id: string, at: TimeOfDay): Shown => {
+      const image = plateImage(id, at);
       return failed.has(image.url) ? { url: backdropUrl(id), painted: false, dream: false } : { ...image, dream: false };
     },
-    [time, failed],
+    [failed],
   );
-  const kept: Shown[] = useMemo(() => [DREAM_SKY, ...PLATES.map((p) => imageOf(p.id))], [imageOf]);
-  const current: Shown = useMemo(() => (mode === "dream" ? DREAM_SKY : imageOf(plate)), [mode, plate, imageOf]);
+  const kept: Shown[] = useMemo(
+    () => [DREAM_SKY, ...PLATES.map((p) => imageOf(p.id, time)), ...(ahead && ahead !== time ? PLATES.map((p) => imageOf(p.id, ahead)) : [])],
+    [imageOf, time, ahead],
+  );
+  const current: Shown = useMemo(() => (mode === "dream" ? DREAM_SKY : imageOf(plate, time)), [mode, plate, time, imageOf]);
   const [bands, setBands] = useState<Shown[]>(() => withAll([], [...kept, current]));
   useEffect(() => setBands((b) => withAll(b, [...kept, current])), [kept, current]);
   const keep = useRef(new Set<string>());

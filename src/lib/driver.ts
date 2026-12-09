@@ -8,6 +8,7 @@ import { endingOf, recordVisit, type Ending, type Jumps, type Visit } from "./en
 import { FIXTURE_CAP, FIXTURE_CARRIES, FIXTURE_GOALS, FIXTURE_LINKS, FIXTURE_READINGS, FIXTURE_SCENES, FIXTURE_START } from "./fixtures";
 import { readGoal, readMeter, type Goal, type Meter, type Trend } from "./meter";
 import { openExits, type SceneSpec } from "./sceneSpec";
+import type { TimeOfDay } from "./timeOfDay";
 import { movedOn, troubleOfStatus, type Standing, type TroubleKind } from "./trouble";
 
 export interface GoalCard {
@@ -62,8 +63,11 @@ export type GameView =
 export interface Driver {
   /** "live" plays the service, "fixtures" the invented scenes. */
   source: "live" | "fixtures";
-  /** Starts a new quest in the dream, also after one has ended. */
-  start(): Promise<GameView>;
+  /**
+   * Starts a new quest in the dream, also after one has ended. `time` is the time of day the walk
+   * starts in, which the service logs, so that with the session's seed the walk can be replayed.
+   */
+  start(time?: TimeOfDay): Promise<GameView>;
   goal(card: string): Promise<GameView>;
   pick(index: number, option: string): Promise<GameView>;
   exit(index: number, exit: string): Promise<GameView>;
@@ -232,16 +236,19 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
   };
   // A new start supersedes every call still on its way, from the quest before. Starting a session
   // doesn't call the model, so a stalled start means the service is stuck. The game names itself as
-  // the 3D client, so the service keeps its quests apart from the text prototype's.
-  const begin = () => {
+  // the 3D client, so the service keeps its quests apart from the text prototype's, and says which
+  // time of day the walk starts in, for the service's log. Nothing else about the player's clock or
+  // place is sent.
+  const begin = (time?: TimeOfDay) => {
     generation += 1;
-    return call("/sessions", { quest: true, client: "3d" }, undefined, AbortSignal.timeout(quickTimeoutMs)).finally(() => {
+    const body = time ? { quest: true, client: "3d", time_of_day: time } : { quest: true, client: "3d" };
+    return call("/sessions", body, undefined, AbortSignal.timeout(quickTimeoutMs)).finally(() => {
       starting = null;
     });
   };
   return {
     source: "live",
-    start: () => (starting ??= begin()),
+    start: (time) => (starting ??= begin(time)),
     // A goal, a pick or an exit that gets no answer in time counts as unreachable, so the player
     // can try again. If it did take hold, the service refuses it then, and the walk goes on from
     // the service's view. The answer about the final tale has none: "Dream again" works while it
