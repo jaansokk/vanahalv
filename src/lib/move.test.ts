@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOVE_FADE_MS, MOVE_READ_MS, MOVE_SETTLE_MS, easeStep, moveLine, movesBetweenScenes, settleFor, untilDark } from "./move";
+import { MOVE_FADE_MS, MOVE_READ_MS, MOVE_SETTLE_MS, easeStep, holdStep, moveLine, movesBetweenScenes, settleFor, untilDark } from "./move";
 
 describe("the move between scenes", () => {
   it("comes with a goal and an exit, not with a pick or the answer about the final tale", () => {
@@ -35,5 +35,16 @@ describe("the move between scenes", () => {
     expect(settleFor(true)).toBe(MOVE_READ_MS);
     expect(settleFor(false)).toBe(MOVE_SETTLE_MS);
     expect(MOVE_READ_MS).toBeGreaterThan(MOVE_FADE_MS);
+  });
+
+  it("counts the hold only while the page is shown, so time away in another tab doesn't count", () => {
+    let hold = { left: MOVE_READ_MS, at: 0, shown: true };
+    hold = holdStep(hold, 1000, false);
+    expect(hold).toEqual({ left: MOVE_READ_MS - 1000, at: 1000, shown: false });
+    // An hour in another tab.
+    hold = holdStep(hold, 3_601_000, true);
+    expect(hold.left).toBe(MOVE_READ_MS - 1000);
+    hold = holdStep(hold, 3_602_500, true);
+    expect(hold.left).toBe(MOVE_READ_MS - 2500);
   });
 });

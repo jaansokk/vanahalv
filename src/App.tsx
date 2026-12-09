@@ -11,7 +11,7 @@ import type { LookTarget } from "./lib/look";
 import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, type Driver, type GameView } from "./lib/driver";
 import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
 import { departureForGoal, departureFrom, landingOf, type Departure, type Landing } from "./lib/meter";
-import { moveLine, movesBetweenScenes, settleFor, untilDark, type MoveCall } from "./lib/move";
+import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
@@ -65,6 +65,27 @@ interface Move {
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 const nextFrame = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+// Waits `ms` of the page being shown: a player who switches to another tab while the veil holds a
+// reading finds it still there on their return.
+const waitShown = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const shown = () => document.visibilityState === "visible";
+    let hold: Hold = { left: ms, at: performance.now(), shown: shown() };
+    const step = () => {
+      hold = holdStep(hold, performance.now(), shown());
+    };
+    const tick = () => {
+      step();
+      if (hold.left > 0) {
+        window.setTimeout(tick, Math.min(100, hold.left));
+        return;
+      }
+      document.removeEventListener("visibilitychange", step);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", step);
+    window.setTimeout(tick, Math.min(100, ms));
+  });
 // Whether the browser lets the page go fullscreen, as it doesn't on an iPhone, and whether it is.
 const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
@@ -187,8 +208,8 @@ export function App() {
       setNonce((n) => n + 1);
       if (m) {
         // Long enough for Elli to stand at the new start and the camera to cut to her, on a slow
-        // machine too, and for a new reading to be read.
-        await wait(settleFor(landed?.meter != null));
+        // machine too, and for a new reading to be read, counted only while the page is shown.
+        await waitShown(settleFor(landed?.meter != null));
         await nextFrame();
         await nextFrame();
         endMove(m);

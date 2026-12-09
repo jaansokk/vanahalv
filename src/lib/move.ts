@@ -30,6 +30,22 @@ export function settleFor(reading: boolean): number {
   return reading ? MOVE_READ_MS : MOVE_SETTLE_MS;
 }
 
+/**
+ * The veil's hold, counted only while the page is shown: what is `left` of it, in ms, as of `at`, by
+ * `performance.now()`, and whether the page was shown then. A tab the player switches away from keeps
+ * the reading for their return.
+ */
+export interface Hold {
+  left: number;
+  at: number;
+  shown: boolean;
+}
+
+/** The hold at `now`, when the page is `shown` or not: only time while it was shown counts. */
+export function holdStep(hold: Hold, now: number, shown: boolean): Hold {
+  return { left: hold.shown ? hold.left - Math.max(0, now - hold.at) : hold.left, at: now, shown };
+}
+
 export function movesBetweenScenes(call: Call): call is MoveCall {
   return call === "goal" || call === "exit";
 }
