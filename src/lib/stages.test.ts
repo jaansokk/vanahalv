@@ -5,8 +5,8 @@ import { BUILDINGS, footprint, inRect, type BuildingId } from "./buildings";
 import { ASSETS } from "./casting";
 import { FIXTURE_SCENES } from "./fixtures";
 import { HERITAGE } from "./heritage";
-import type { SceneSpec } from "./sceneSpec";
-import { REACH, stageFor, type Spot, type Stage } from "./stage";
+import { openExits, type SceneSpec } from "./sceneSpec";
+import { REACH, stageFor, subjectFigure, type Spot, type Stage } from "./stage";
 import {
   LAYOUTS,
   NO_CAMP,
@@ -187,6 +187,46 @@ describe("layouts", () => {
         expect(dist(s.start, subject)).toBeGreaterThan(REACH.engage);
         expect(dist(s.start, s.hiding!)).toBeGreaterThan(REACH.hide + 1);
         for (const e of s.exits) expect(dist(s.start, e)).toBeGreaterThan(REACH.exit + 1);
+      }
+    }
+  });
+
+  it("keep seven items apart, and in the side view apart along the lane, where labels part", () => {
+    const seven = { ...full, items: ["1", "2", "3", "4", "5", "6", "7"].map((id) => ({ ...full.items[0]!, id: `i${id}` })) };
+    for (const view of views) {
+      for (const layout of LAYOUTS) {
+        const items = stageFor(seven, view, layout).figures.filter((f) => f.kind === "item");
+        expect(items).toHaveLength(7);
+        for (let i = 0; i < items.length; i++)
+          for (let j = i + 1; j < items.length; j++) {
+            const apart = view === "side" ? Math.abs(items[i]!.x - items[j]!.x) : dist(items[i]!, items[j]!);
+            expect(apart, `${view} items ${i} and ${j}`).toBeGreaterThanOrEqual(1.4);
+          }
+      }
+    }
+  });
+
+  it("stand side-view exits that can be open together on opposite sides of the subject", () => {
+    // In the side lane, walking to the farther of two exits on one side would cross the nearer.
+    const [yes, no] = ["share-yes", "share-no"];
+    const gates = [
+      [[no], [yes], [no]],
+      [[yes], [no], [yes]],
+      [[yes], [no], [no]],
+      [[yes, no], [yes], [no]],
+      [[yes], [yes]],
+      [[], [yes], [no]],
+    ];
+    for (const gate of gates) {
+      const spec = { ...forest, exits: gate.map((opened_by, i) => ({ ...forest.exits[0]!, id: `e${i}`, opened_by })) };
+      for (const layout of LAYOUTS) {
+        const s = stageFor(spec, "side", layout);
+        const subject = s.spots[subjectFigure(s, "character:fox")!]!;
+        for (const chosen of [yes, no]) {
+          const open = openExits(spec, [chosen]).map((x) => s.exits.find((e) => e.id === x.id)!);
+          const sides = open.map((e) => Math.sign(e.x - subject.x));
+          expect(new Set(sides).size, `${JSON.stringify(gate)} after ${chosen}`).toBe(open.length);
+        }
       }
     }
   });

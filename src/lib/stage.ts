@@ -92,9 +92,9 @@ export const SIDE = {
   items: [
     { x: 1.5, z: -0.9 },
     { x: -1.5, z: -0.9 },
-    { x: 2.8, z: -0.9 },
-    { x: -2.9, z: -0.9 },
-    { x: 4.2, z: -0.9 },
+    { x: 3, z: -0.9 },
+    { x: -3, z: -0.9 },
+    { x: 4.5, z: -0.9 },
   ],
   hiding: { x: 1.6, z: SIDE_PLANE_Z },
   exits: [
@@ -105,10 +105,46 @@ export const SIDE = {
   ],
 };
 
+/**
+ * Which of the view's exit spots each exit takes. In the isometric view, Elli can walk round one exit
+ * to reach another, so they take the spots in order. In the side lane, walking to the farther of two
+ * exits on one side of the subject crosses the nearer, which would take it. So an exit takes the side
+ * its order gives it, the first and third spots on one side and the second and fourth on the other,
+ * unless an exit already there can be open with it while the other side has none; then it takes the
+ * other side. Two exits can be open together when either is always open, when they share an option,
+ * or when their options belong to different interactions, which the player can both answer.
+ */
+export function exitSpotIndices(spec: Pick<SceneSpec, "exits" | "interactions">, view: View): number[] {
+  if (view === "iso") return spec.exits.map((_, i) => i % ISO.exits.length);
+  const interactionOf = new Map<string, string>();
+  for (const i of spec.interactions) for (const o of i.options) interactionOf.set(o.id, i.id);
+  const together = (a: SceneSpec["exits"][number], b: SceneSpec["exits"][number]) =>
+    a.opened_by.length === 0 ||
+    b.opened_by.length === 0 ||
+    a.opened_by.some((o) => b.opened_by.includes(o) || b.opened_by.some((p) => interactionOf.get(p) !== interactionOf.get(o)));
+  const sides: (0 | 1)[] = [];
+  const used = [0, 0];
+  return spec.exits.map((exit, i) => {
+    if (i >= SIDE.exits.length) return i % SIDE.exits.length;
+    const clash = (side: 0 | 1) => sides.some((s, j) => s === side && together(exit, spec.exits[j]!));
+    const own = (i % 2) as 0 | 1;
+    const other = (1 - own) as 0 | 1;
+    const side = clash(own) && !clash(other) && used[other]! < 2 ? other : used[own]! < 2 ? own : other;
+    sides.push(side);
+    return side + 2 * used[side]!++;
+  });
+}
+
 /** A spot moved by an episode's layout: mirrored across x = 0, then offset, across the lane only in the isometric view. */
 export function place(spot: Spot, layout: Layout, view: View): Spot {
   const x = (layout.mirror ? -spot.x : spot.x) + layout.dx;
   return { x, z: spot.z + (view === "iso" ? layout.dz : 0) };
+}
+
+/** The spot of the side view's k-th item past its five beside the subject: on along the lane, a side at a time, 1.5 m apart. */
+function sideItemBeyond(k: number): Spot {
+  const step = Math.floor(k / 2) + 1;
+  return k % 2 === 0 ? { x: -3 - 1.5 * step, z: SIDE.items[0]!.z } : { x: 4.5 + 1.5 * step, z: SIDE.items[0]!.z };
 }
 
 /** An offset from the subject, mirrored with it. */
@@ -139,13 +175,20 @@ function build(spec: SceneSpec, view: View, layout: Layout): Stage {
     const key = `item:${item.id}`;
     const n = nextItem;
     const spot = key === subjectKeyed ? subjectSpot : beside(subjectSpot, base.items[nextItem++ % base.items.length]!, layout);
-    // Past the last spot beside the subject, items start a second ring, farther out.
+    // Past the last spot beside the subject, items start a second ring, farther out. In the side view
+    // they go on along the lane instead, alternating sides, since only distance along it keeps labels apart.
     const ring = Math.floor(n / base.items.length);
-    const far = ring > 0 && key !== subjectKeyed ? { x: spot.x + (spot.x - subjectSpot.x) * ring, z: spot.z + (spot.z - subjectSpot.z) * ring } : spot;
+    const far =
+      ring === 0 || key === subjectKeyed
+        ? spot
+        : view === "side"
+          ? beside(subjectSpot, sideItemBeyond(n - base.items.length), layout)
+          : { x: spot.x + (spot.x - subjectSpot.x) * ring, z: spot.z + (spot.z - subjectSpot.z) * ring };
     figures.push({ key, label: item.gloss_en, kind: "item", item: { gloss_en: item.gloss_en, function: item.function }, ...far });
   });
   const spots: Record<string, Spot> = {};
   for (const f of figures) spots[f.key] = { x: f.x, z: f.z };
+  const exitSpot = exitSpotIndices(spec, view);
   const plans = spec.interactions.map(planInteraction);
   // A hide scene's hiding place stands at its spot, also when the player is the seeker and can't hide.
   const needsHiding = spec.template === "hide" || plans.some((p) => p.kind === "verbs" && p.byVerb.hide);
@@ -154,7 +197,7 @@ function build(spec: SceneSpec, view: View, layout: Layout): Stage {
     figures,
     spots,
     hiding: needsHiding ? at(base.hiding) : null,
-    exits: spec.exits.map((e, i) => ({ id: e.id, ...at(base.exits[i % base.exits.length]!), lift: EXIT_LABEL_LIFT[i % EXIT_LABEL_LIFT.length]! })),
+    exits: spec.exits.map((e, i) => ({ id: e.id, ...at(base.exits[exitSpot[i]!]!), lift: EXIT_LABEL_LIFT[exitSpot[i]! % EXIT_LABEL_LIFT.length]! })),
   };
 }
 
