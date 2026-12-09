@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, createLive, stepLive } from "./atmosphere";
-import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, elliTakesKey, isTyping, moveDirection, pressesFocusedButton, readInput, showsKeyboardFocus, type Input } from "./controls";
+import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, elliTakesKey, isTyping, moveDirection, pressesFocusedButton, readInput, selectTakesKey, showsKeyboardFocus, type Input } from "./controls";
 
 const none: Input = { up: false, down: false, left: false, right: false, jump: false };
 
@@ -85,6 +84,24 @@ describe("elliTakesKey", () => {
     expect(elliTakesKey(true, button, "Space", false)).toBe(true);
     expect(elliTakesKey(true, body, "Space", true)).toBe(true);
   });
+
+  it("leaves the arrows, Space and Enter to a focused drop-down menu, and walks on WASD", () => {
+    const select = { tagName: "SELECT" } as unknown as EventTarget;
+    for (const code of ["ArrowDown", "ArrowUp", "Space", "Enter"]) expect(elliTakesKey(true, select, code)).toBe(false);
+    for (const code of ["KeyW", "KeyD", "KeyE", "ShiftLeft"]) expect(elliTakesKey(true, select, code)).toBe(true);
+    expect(elliTakesKey(true, body, "ArrowDown")).toBe(true);
+  });
+});
+
+describe("selectTakesKey", () => {
+  it("is a key a drop-down menu uses, on a drop-down menu only", () => {
+    const select = { tagName: "SELECT" } as unknown as EventTarget;
+    expect(selectTakesKey(select, "ArrowLeft")).toBe(true);
+    expect(selectTakesKey(select, "End")).toBe(true);
+    expect(selectTakesKey(select, "KeyA")).toBe(false);
+    expect(selectTakesKey({ tagName: "BUTTON" } as unknown as EventTarget, "ArrowLeft")).toBe(false);
+    expect(selectTakesKey(null, "ArrowLeft")).toBe(false);
+  });
 });
 
 describe("pressesFocusedButton", () => {
@@ -131,14 +148,5 @@ describe("cameraPose", () => {
       expect(fov).toBeGreaterThanOrEqual(30);
       expect(fov).toBeLessThanOrEqual(45);
     }
-  });
-});
-
-describe("stepLive", () => {
-  it("converges on the target preset", () => {
-    const live = createLive(PRESETS.dream);
-    for (let i = 0; i < 200; i++) stepLive(live, PRESETS.scene, 0.1);
-    expect(live.fogDensity).toBeCloseTo(PRESETS.scene.fogDensity, 5);
-    expect(live.fogColor.getHexString()).toBe(PRESETS.scene.fogColor.slice(1));
   });
 });

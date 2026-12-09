@@ -95,6 +95,8 @@ canvas {
 
 .toggles {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 10px;
 }
 
@@ -131,7 +133,7 @@ canvas {
   outline-offset: 2px;
 }
 
-/* Picks the scene's backdrop plate, while the per-setting presets are still to come. */
+/* Developer mode's menus: the scene's backdrop plate, and its time of day and weather. */
 .picker {
   pointer-events: auto;
   display: flex;

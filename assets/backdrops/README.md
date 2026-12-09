@@ -1,6 +1,6 @@
 # Backdrops
 
-Painted plates that stand far behind the 3D world, one or two per setting of the scene contract. The engine places each as a low band of distant landscape: it repeats the plate mirrored across the width, fades it out at the top so the live sky shows above, tints it towards the setting's lighting preset, and hazes it into the fog. So the plates are not painted to match a scene's colours.
+Painted plates that stand far behind the 3D world, one or two per setting of the scene contract. The engine places each as a low band of distant landscape: it repeats the plate mirrored across the width, fades it out at the top so the live sky shows above, tints it towards the light of the time of day, and hazes it into the fog. So the plates are not painted to match a scene's colours.
 
 [CREDITS.md](CREDITS.md) lists each plate with its model, prompt and reference photographers.
 
@@ -18,7 +18,7 @@ Painted plates that stand far behind the 3D world, one or two per setting of the
 | `misty-forest.jpg` | forest, the look slice's clearing and the default |
 | `night-sky.jpg` | the dream, a tall band of night sky |
 
-Settings without a plate of their own fall back to one through their lighting preset (still to come). Until then, the scene's backdrop is picked by hand: `?backdrop=PLATE` in the URL, or with `?dev`, the HUD's Backdrop menu or `B` (`Shift+B` goes back). Developer mode's asset gallery shows every plate as painted. [`src/lib/backdrops.ts`](../../src/lib/backdrops.ts) lists the plates and their settings.
+A scene's setting picks its plate, and settings without a plate of their own fall back to the misty forest. By hand, `?backdrop=PLATE` in the URL picks the first, and with `?dev`, the HUD's Backdrop menu or `B` (`Shift+B` goes back) picks another. Developer mode's asset gallery shows every plate as painted. [`src/lib/backdrops.ts`](../../src/lib/backdrops.ts) lists the plates and their settings.
 
 The isometric camera looks down on the ground and doesn't frame the backdrop, so the plates show in the side view and the dream only.
 
