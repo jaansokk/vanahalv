@@ -26,7 +26,9 @@ export function textureUrl(id: string, map: PhotoMap): string {
   return lookup(TEXTURES, `../../assets/textures/polyhaven/${id}/${id}_${map}_1k.jpg`);
 }
 
-const LIBRARY = import.meta.glob<string>("../../assets/library/models/characters/*.glb", {
+// Every model of the asset library: the scenes cast the figures, and developer mode's gallery
+// shows them all. A build carries each file, and a page fetches one only when it is shown.
+const LIBRARY = import.meta.glob<string>("../../assets/library/models/**/*.glb", {
   eager: true,
   query: "?url",
   import: "default",

@@ -738,3 +738,226 @@ kbd {
     animation: none;
   }
 }
+
+/* Developer mode, with ?dev: the button that opens the asset gallery, beside the other switches. */
+.dev-button {
+  pointer-events: auto;
+  font: 500 12px/1 var(--sans);
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  background: var(--veil);
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  padding: 9px 14px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.dev-button:hover {
+  color: var(--ink);
+}
+
+.dev-button:focus-visible,
+.gallery button:focus-visible,
+.gallery select:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+/* The asset gallery covers the game, which stands still under it. A list on the left, the asset
+   on the right: a model twice, in its own materials and as the game shows it, or a backdrop. */
+.gallery {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #0f1117;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.gallery-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gallery-top h1 {
+  margin: 0;
+  font: 20px/1.2 var(--serif);
+  letter-spacing: 0.04em;
+}
+
+.gallery-count {
+  margin-right: auto;
+  color: var(--ink-dim);
+}
+
+.gallery-close {
+  font: 500 12px/1 var(--sans);
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 8px 6px 13px;
+  cursor: pointer;
+}
+
+.gallery-close kbd {
+  margin-left: 6px;
+}
+
+.gallery-list {
+  overflow-y: auto;
+  padding: 8px 10px 18px;
+  border-right: 1px solid var(--line);
+}
+
+.gallery-list h2 {
+  margin: 14px 8px 6px;
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.gallery-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: 13px/1.3 var(--sans);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.gallery-list button span {
+  display: block;
+  font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink-dim);
+}
+
+.gallery-list button:hover {
+  background: rgba(242, 236, 226, 0.06);
+}
+
+.gallery-list button[aria-current="true"] {
+  background: rgba(242, 236, 226, 0.14);
+}
+
+.gallery-none {
+  margin: 14px 8px;
+  color: var(--ink-dim);
+}
+
+.gallery-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.gallery-panes {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 320px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: var(--line);
+}
+
+.gallery-pane {
+  position: relative;
+  margin: 0;
+  min-height: 0;
+  background: #0b0d12;
+}
+
+.gallery-pane figcaption,
+.gallery-plate figcaption {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--veil-strong);
+  font-size: 12px;
+  color: var(--ink-dim);
+  pointer-events: none;
+}
+
+.gallery-note {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--veil-strong);
+  color: var(--ink-dim);
+  pointer-events: none;
+}
+
+.gallery-plate {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 320px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: #0b0d12;
+}
+
+.gallery-plate img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.gallery-info {
+  flex: 0 0 auto;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+  line-height: 1.45;
+}
+
+.gallery-info h2 {
+  margin: 0 0 4px;
+  font: 18px/1.3 var(--serif);
+}
+
+.gallery-info h2 code {
+  margin-left: 8px;
+  font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink-dim);
+}
+
+.gallery-info p {
+  margin: 2px 0;
+  color: var(--ink-dim);
+}
+
+.gallery-info a {
+  color: var(--ink);
+}
+
+.gallery-info .gallery-status {
+  color: var(--ember);
+}

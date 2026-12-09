@@ -17,11 +17,12 @@ interface HudProps {
   view: View;
   plate: string;
   debug: boolean;
-  /** Developer mode, from ?dev: the backdrop menu and the view and screen switches. */
+  /** Developer mode, from ?dev: the backdrop menu, the view and screen switches, and the gallery. */
   dev: boolean;
   onMode: (m: Mode) => void;
   onView: (v: View) => void;
   onPlate: (id: string) => void;
+  onGallery: () => void;
   /** The dream's view: its line and goal cards, or null before the driver answers. */
   dream: Extract<GameView, { phase: "dream" }> | null;
   /** Where scenes come from, shown so nobody mistakes the invented scenes for the service. */
@@ -83,7 +84,7 @@ function KeysGuide({ dev }: { dev: boolean }) {
   ));
 }
 
-export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
+export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain }: HudProps) {
   // A player sees none of the developer controls. ?dev shows them.
   const controls = devControls(dev, mode);
   return (
@@ -108,6 +109,11 @@ export function Hud({ mode, view, plate, debug, dev, dream, source, trouble, unr
           )}
           {controls.view && <Segmented label="View" value={view} options={[["iso", "Isometric"], ["side", "Side"]]} onChange={onView} />}
           {controls.screen && <Segmented label="Screen" value={mode} options={[["dream", "Dream"], ["scene", "Scene"]]} onChange={onMode} />}
+          {controls.gallery && (
+            <button className="dev-button" onClick={onGallery}>
+              Gallery
+            </button>
+          )}
         </div>
       </header>
 

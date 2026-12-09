@@ -1,0 +1,199 @@
+// The asset gallery of developer mode: every model of the asset library's manifest, the heritage
+// assets and every backdrop, with what the gallery shows of each, its filters and the framing of
+// its orbit camera. Pure, so it can be tested.
+
+import manifest from "../../assets/library/manifest.v1.json";
+import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
+import type { MutedTone } from "./casting";
+import { HERITAGE, HERITAGE_STATUS } from "./heritage";
+
+export type Collection = "library" | "heritage" | "backdrops";
+
+export const CATEGORIES = ["character", "building", "prop", "foliage", "terrain", "item", "backdrop"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  character: "Characters",
+  building: "Buildings",
+  prop: "Props",
+  foliage: "Foliage",
+  terrain: "Terrain",
+  item: "Items",
+  backdrop: "Backdrops",
+};
+
+export const COLLECTION_LABELS: Record<Collection, string> = {
+  library: "Asset library",
+  heritage: "Heritage",
+  backdrops: "Backdrops",
+};
+
+/** Where an asset comes from: a title, its creator, and a link where there is one. */
+export interface Credit {
+  title: string;
+  creator: string | null;
+  url: string | null;
+}
+
+export interface GalleryEntry {
+  id: string;
+  name: string;
+  collection: Collection;
+  category: Category;
+  /** The scene settings it belongs to, which the setting filter reads. */
+  settings: readonly Setting[];
+  /** A library model's path under assets/library/, or a backdrop's plate id. Null for heritage. */
+  path: string | null;
+  /** A figure's character kinds, which pick its muted material. Empty for anything else. */
+  kinds: readonly string[];
+  /** Null where its credits state none. */
+  licence: { name: string; url: string | null } | null;
+  sources: readonly Credit[];
+  changes: string | null;
+  /** A review it waits on, for the heritage assets. */
+  status: string | null;
+}
+
+interface ManifestAsset {
+  id: string;
+  name: string;
+  path: string;
+  category: Exclude<Category, "backdrop">;
+  settings: Setting[];
+  character_kinds: string[];
+  licence: { name: string; url: string };
+  sources: { title: string; creator: string; source_url: string }[];
+  changes: string;
+}
+
+const library: GalleryEntry[] = (manifest.assets as ManifestAsset[]).map((a) => ({
+  id: a.id,
+  name: a.name,
+  collection: "library",
+  category: a.category,
+  settings: a.settings,
+  path: a.path,
+  kinds: a.character_kinds,
+  licence: { name: a.licence.name, url: a.licence.url },
+  sources: a.sources.map((s) => ({ title: s.title, creator: s.creator, url: s.source_url })),
+  changes: a.changes,
+  status: null,
+}));
+
+const heritage: GalleryEntry[] = HERITAGE.map((h) => ({
+  id: h.id,
+  name: h.name,
+  collection: "heritage",
+  category: h.category,
+  settings: h.settings,
+  path: null,
+  kinds: [],
+  licence: { name: h.licence.name, url: h.licence.url },
+  sources: h.references.map((r) => ({ title: `Shape reference: ${r.title} (${r.licence})`, creator: r.creator, url: r.url })),
+  changes: h.changes,
+  status: HERITAGE_STATUS,
+}));
+
+// The model that painted each plate, as assets/backdrops/CREDITS.md records. Jaan picked the
+// sunburst image for every plate but the night sky.
+const painter = (plate: string) => (plate === DREAM_PLATE ? "gpt-image-2.6-flare" : "gpt-image-2.6-sunburst");
+
+const backdrop = (id: string, name: string, settings: Setting[]): GalleryEntry => ({
+  id,
+  name,
+  collection: "backdrops",
+  category: "backdrop",
+  settings,
+  path: id,
+  kinds: [],
+  // The backdrops' credits record the model, the prompt and the reference photos, but no licence.
+  licence: null,
+  sources: [{ title: `Painted by ${painter(id)} from a prompt, 1 December 2026. Prompt and references: assets/backdrops/CREDITS.md`, creator: null, url: null }],
+  changes: null,
+  status: null,
+});
+
+const backdrops: GalleryEntry[] = [
+  ...PLATES.map((p) => backdrop(p.id, p.label, [p.setting])),
+  backdrop(DREAM_PLATE, "Night sky, the dream's", []),
+];
+
+/** Everything the gallery shows: the library in the manifest's order, the heritage assets, then the backdrops. */
+export const GALLERY: readonly GalleryEntry[] = [...library, ...heritage, ...backdrops];
+
+export function findEntry(id: string | null, entries: readonly GalleryEntry[] = GALLERY): GalleryEntry | null {
+  return entries.find((e) => e.id === id) ?? null;
+}
+
+export interface GalleryFilter {
+  category: Category | "all";
+  setting: Setting | "all";
+}
+
+export const ALL: GalleryFilter = { category: "all", setting: "all" };
+
+/** The entries of a category that belong to a setting, in the gallery's order. */
+export function filterGallery(entries: readonly GalleryEntry[], filter: GalleryFilter): GalleryEntry[] {
+  return entries.filter(
+    (e) => (filter.category === "all" || e.category === filter.category) && (filter.setting === "all" || e.settings.includes(filter.setting)),
+  );
+}
+
+export function isCategory(value: string): value is Category {
+  return (CATEGORIES as readonly string[]).includes(value);
+}
+
+export function isSetting(value: string): value is Setting {
+  return (SETTINGS as readonly string[]).includes(value);
+}
+
+/**
+ * Which of the cast's muted materials (src/world/libraryModel.ts) an entry shows in. A figure takes its first kind's, as a cast member of that
+ * kind would. Nothing else is muted in a scene yet, so it takes the human figures' neutral one.
+ */
+export function mutedTone(entry: GalleryEntry): MutedTone {
+  const kind = entry.category === "character" ? entry.kinds[0] : undefined;
+  return kind === "animal" || kind === "supernatural" ? kind : "human";
+}
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Where the orbit camera starts: in front of the model, to its right and a little above. */
+export const VIEW_DIRECTION: Vec3 = (() => {
+  const d = { x: 0.55, y: 0.38, z: 1 };
+  const n = Math.hypot(d.x, d.y, d.z);
+  return { x: d.x / n, y: d.y / n, z: d.z / n };
+})();
+
+/**
+ * The orbit camera's start for a model whose bounds run from `min` to `max`: it looks at the
+ * middle of the bounds from far enough to fit them in a view `fov` degrees high and `aspect` times
+ * as wide as it is high, with near and far planes that suit the model's size.
+ */
+export function framing(min: Vec3, max: Vec3, fov: number, aspect = 1): { position: Vec3; target: Vec3; near: number; far: number } {
+  const target = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
+  const radius = Math.max(Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2, 0.05);
+  // A view narrower than it is high fits less across than up and down.
+  const half = Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(1, aspect));
+  const distance = (radius / Math.sin(half)) * 1.1;
+  return {
+    position: {
+      x: target.x + VIEW_DIRECTION.x * distance,
+      y: target.y + VIEW_DIRECTION.y * distance,
+      z: target.z + VIEW_DIRECTION.z * distance,
+    },
+    target,
+    near: distance / 100,
+    far: distance * 100,
+  };
+}
+
+/** A model's size, width × height × depth, in the units it comes in, read as metres. */
+export function sizeLabel(min: Vec3, max: Vec3): string {
+  const f = (n: number) => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
+  return `${f(max.x - min.x)} × ${f(max.y - min.y)} × ${f(max.z - min.z)} m`;
+}

@@ -102,6 +102,9 @@ export const PRESETS: Record<Mode, Preset> = {
   },
 };
 
+/** The isometric camera sits further from the ground, so its fog is this much thinner. */
+export const ISO_FOG = 0.6;
+
 export function createLive(p: Preset): LiveAtmosphere {
   const live = { keyPosition: new Vector3(...p.keyPosition) } as LiveAtmosphere;
   for (const k of COLOR_KEYS) live[k] = new Color(p[k]);
