@@ -160,7 +160,7 @@ export const HERITAGE = [
     references: [
       {
         title: "kirivöö, ERM A 751:109 (Saatse parish, Setomaa, before 1935), Eesti Rahva Muuseum",
-        creator: "Woven by Maria Hammas; photograph by the Eesti Rahva Muuseum",
+        creator: "Maria Hammas (weaver) and the Eesti Rahva Muuseum (photograph)",
         url: "https://www.muis.ee/museaalview/529475",
         licence: "No known copyright restrictions (MuIS)",
       },
