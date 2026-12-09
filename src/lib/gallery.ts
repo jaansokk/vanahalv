@@ -4,8 +4,9 @@
 
 import manifest from "../../assets/library/manifest.v1.json";
 import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
-import type { MutedTone } from "./casting";
+import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
 import { HERITAGE, HERITAGE_STATUS } from "./heritage";
+import { HIDING_PROPS, hidingSize } from "./hidingPlaces";
 
 export type Collection = "library" | "heritage" | "backdrops";
 
@@ -148,12 +149,30 @@ export function isSetting(value: string): value is Setting {
 }
 
 /**
- * Which of the cast's muted materials (src/world/libraryModel.ts) an entry shows in. A figure takes its first kind's, as a cast member of that
- * kind would. Nothing else is muted in a scene yet, so it takes the human figures' neutral one.
+ * Which of the muted materials (src/world/libraryModel.ts) an entry shows in, as a scene shows it.
+ * A figure takes its first kind's, as a cast member of that kind would, and an item the items'.
+ * Anything else takes the props', as the hiding place does. A setting prop that a scene casts as an
+ * item shows there in the items' material, and the heritage props in their own wood.
  */
 export function mutedTone(entry: GalleryEntry): MutedTone {
-  const kind = entry.category === "character" ? entry.kinds[0] : undefined;
-  return kind === "animal" || kind === "supernatural" ? kind : "human";
+  if (entry.category === "character") {
+    const kind = entry.kinds[0];
+    return kind === "animal" || kind === "supernatural" ? kind : "human";
+  }
+  return entry.category === "item" ? "item" : "prop";
+}
+
+const ITEM_IDS = new Set(ITEM_MODELS.map((m) => m.id));
+const HIDING_IDS = new Set(HIDING_PROPS);
+
+/** What a scene scales a library model to, in the gallery's words: as a figure, an item or a hiding place. */
+export function sceneSizes(entry: GalleryEntry): string[] {
+  if (entry.collection !== "library") return [];
+  if (entry.category === "character") return [`In a scene: scaled to ${figureHeight(entry.id).toFixed(2)} m tall, or 1.35 times that for a giant`];
+  const lines: string[] = [];
+  if (ITEM_IDS.has(entry.id)) lines.push(`As an item: scaled to ${itemSize(entry.id).toFixed(2)} m at its largest`);
+  if (HIDING_IDS.has(entry.id)) lines.push(`As a hiding place: scaled to ${hidingSize(entry.id).toFixed(2)} m at its largest`);
+  return lines;
 }
 
 export interface Vec3 {

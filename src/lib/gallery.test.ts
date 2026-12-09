@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import manifest from "../../assets/library/manifest.v1.json";
 import { backdropUrl, libraryUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
-import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sizeLabel } from "./gallery";
+import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
 
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
@@ -104,9 +104,31 @@ describe("mutedTone", () => {
     expect(mutedTone(findEntry("human_farmer")!)).toBe("human");
   });
 
-  it("gives anything else the human figures' neutral one", () => {
-    for (const category of ["item", "prop", "building"]) expect(mutedTone(of("library").find((e) => e.category === category)!)).toBe("human");
-    expect(mutedTone(findEntry("heritage_chest")!)).toBe("human");
+  it("gives an item the items' material, as a scene casts it", () => {
+    expect(mutedTone(findEntry("item_wooden_barrel")!)).toBe("item");
+    for (const e of of("library").filter((e) => e.category === "item")) expect(mutedTone(e)).toBe("item");
+  });
+
+  it("gives anything else the props' material, as the hiding place has", () => {
+    for (const category of ["prop", "building", "foliage", "terrain"]) {
+      for (const e of of("library").filter((e) => e.category === category)) expect(mutedTone(e)).toBe("prop");
+    }
+    expect(mutedTone(findEntry("heritage_chest")!)).toBe("prop");
+  });
+});
+
+describe("sceneSizes", () => {
+  it("says the height a figure is scaled to", () => {
+    expect(sceneSizes(findEntry("animal_fox")!)).toEqual(["In a scene: scaled to 0.55 m tall, or 1.35 times that for a giant"]);
+  });
+
+  it("says the size of an item, a hiding place, or both, and nothing for what a scene never casts", () => {
+    expect(sceneSizes(findEntry("item_iron_key")!)).toEqual(["As an item: scaled to 0.45 m at its largest"]);
+    expect(sceneSizes(findEntry("forest_bush_green")!)).toEqual(["As a hiding place: scaled to 1.70 m at its largest"]);
+    expect(sceneSizes(findEntry("item_wooden_barrel")!)).toHaveLength(2);
+    expect(sceneSizes(findEntry("road_path_straight")!)).toEqual([]);
+    expect(sceneSizes(findEntry("heritage_chest")!)).toEqual([]);
+    expect(sceneSizes(findEntry("night-sky")!)).toEqual([]);
   });
 });
 
