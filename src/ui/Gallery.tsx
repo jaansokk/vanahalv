@@ -15,6 +15,7 @@ import {
   framing,
   isCategory,
   isSetting,
+  mutes,
   sceneSizes,
   sizeLabel,
   type Collection,
@@ -141,7 +142,7 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
       </figure>
       <figure className="gallery-pane">
         <GalleryPane entry={entry} look="game" rig={rig} onError={onError} />
-        <figcaption>Muted, in the scene's light and fog</figcaption>
+        <figcaption>{mutes(entry) ? "Muted, in the scene's light and fog" : "In the scene's light and fog"}</figcaption>
       </figure>
     </div>
   );

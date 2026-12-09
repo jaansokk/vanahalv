@@ -4,10 +4,13 @@ import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useSt
 import { Box3, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ISO_FOG, presetFor } from "../lib/atmosphere";
-import { mutedTone, type GalleryEntry } from "../lib/gallery";
-import type { HeritageId } from "../lib/heritage";
+import { BUILDINGS } from "../lib/buildings";
+import { mutedTone, mutes, type GalleryEntry } from "../lib/gallery";
+import type { HeritageBuildingId, HeritagePatternId, HeritagePropId } from "../lib/heritage";
 import { DEFAULT_MOMENT } from "../lib/timeOfDay";
 import { Effects } from "./Effects";
+import { HeritageBuilding } from "./HeritageBuildings";
+import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
 import { MUTED, prepareModel } from "./libraryModel";
 
@@ -132,15 +135,30 @@ function LibraryModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErro
   );
 }
 
+/** A heritage asset as built: a prop, a building turned to show its entrance, or a pattern's swatch. */
+function HeritageShape({ entry }: { entry: GalleryEntry }) {
+  if (entry.category === "building") {
+    const id = entry.id as HeritageBuildingId;
+    return (
+      <group rotation={[0, BUILDINGS[id].front, 0]}>
+        <HeritageBuilding id={id} solid={false} />
+      </group>
+    );
+  }
+  if (entry.category === "pattern") return <PatternSwatch id={entry.id as HeritagePatternId} />;
+  return <HeritageProp id={entry.id as HeritagePropId} />;
+}
+
 function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onError">) {
   const group = useRef<Group>(null);
-  // The props are built in their own wood. In the game's look they take the muted material.
+  // The props and buildings are built in their own surfaces. In the game's look they take the
+  // muted material, and a pattern keeps its own colours.
   useLayoutEffect(() => {
     group.current?.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
-      if (look === "game") mesh.material = MUTED[mutedTone(entry)];
+      if (look === "game" && mutes(entry)) mesh.material = MUTED[mutedTone(entry)];
     });
   }, [entry, look]);
   const box = useStanding(group, [entry.id]);
@@ -150,7 +168,7 @@ function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErr
   return (
     <>
       <group ref={group}>
-        <HeritageProp id={entry.id as HeritageId} />
+        <HeritageShape entry={entry} />
       </group>
       {box && <Ground box={box} look={look} />}
     </>

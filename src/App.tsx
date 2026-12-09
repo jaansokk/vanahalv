@@ -4,6 +4,7 @@ import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
+import { yardClearings } from "./lib/buildings";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { devKey, readDevOptions } from "./lib/dev";
 import { dialogueFor } from "./lib/dialogue";
@@ -29,6 +30,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
+import { HeritageYard } from "./world/HeritageBuildings";
 import { HeritageProps } from "./world/HeritageProps";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
@@ -45,8 +47,10 @@ const backdropParam = params.get("backdrop");
 const initialPlate = isPlate(backdropParam) ? backdropParam : DEFAULT_PLATE;
 const showStats = params.has("stats");
 const debug = params.has("debug");
-// Household props for Seto scenes (#38), pending review, off by default.
+// The heritage assets for Seto scenes, pending review, off by default: the household props by the
+// tent, and the farm buildings and the textile rail beside the clearing, where the forest makes room.
 const showHeritage = params.has("heritage");
+const clearings = showHeritage ? yardClearings() : undefined;
 // ?fixtures plays the invented scenes instead of the service, for development only.
 const useFixtures = params.has("fixtures");
 // ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
@@ -363,9 +367,10 @@ export function App() {
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
             <Ground />
-            <Forest />
+            <Forest clear={clearings} />
             <Props />
             {showHeritage && <HeritageProps />}
+            {showHeritage && <HeritageYard />}
             <Lantern />
             <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || paused} targets={TARGETS} debug={debug} />
           </Physics>

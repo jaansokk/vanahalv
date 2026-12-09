@@ -5,12 +5,12 @@
 import manifest from "../../assets/library/manifest.v1.json";
 import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
 import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
-import { HERITAGE, HERITAGE_STATUS } from "./heritage";
+import { HERITAGE, HERITAGE_STATUS, isNoncommercial } from "./heritage";
 import { HIDING_CHOICES, hidingSize } from "./hidingPlaces";
 
 export type Collection = "library" | "heritage" | "backdrops";
 
-export const CATEGORIES = ["character", "building", "prop", "foliage", "terrain", "item", "backdrop"] as const;
+export const CATEGORIES = ["character", "building", "prop", "foliage", "terrain", "item", "pattern", "backdrop"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -20,6 +20,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   foliage: "Foliage",
   terrain: "Terrain",
   item: "Items",
+  pattern: "Textile patterns",
   backdrop: "Backdrops",
 };
 
@@ -59,7 +60,7 @@ interface ManifestAsset {
   id: string;
   name: string;
   path: string;
-  category: Exclude<Category, "backdrop">;
+  category: Exclude<Category, "backdrop" | "pattern">;
   settings: Setting[];
   character_kinds: string[];
   licence: { name: string; url: string };
@@ -89,8 +90,13 @@ const heritage: GalleryEntry[] = HERITAGE.map((h) => ({
   settings: h.settings,
   path: null,
   kinds: [],
-  licence: { name: h.licence.name, url: h.licence.url },
-  sources: h.references.map((r) => ({ title: `Shape reference: ${r.title} (${r.licence})`, creator: r.creator, url: r.url })),
+  // A shape that follows a noncommercial source is kept to noncommercial use too.
+  licence: { name: isNoncommercial(h) ? `${h.licence.name}; noncommercial use only, as its source` : h.licence.name, url: h.licence.url },
+  sources: h.references.map((r) => ({
+    title: `${h.made === "crop" ? "Cropped from" : "Shape reference"}: ${r.title} (${r.licence})`,
+    creator: r.creator,
+    url: r.url,
+  })),
   changes: h.changes,
   status: HERITAGE_STATUS,
 }));
@@ -160,6 +166,15 @@ export function mutedTone(entry: GalleryEntry): MutedTone {
     return kind === "animal" || kind === "supernatural" ? kind : "human";
   }
   return entry.category === "item" ? "item" : "prop";
+}
+
+/**
+ * Whether the game's pane shows an entry in a muted material. A textile pattern keeps its own
+ * colours there, under the scene's light: the Seto red, white and black belong to dress as its own
+ * colours, and muted it would show nothing of itself.
+ */
+export function mutes(entry: GalleryEntry): boolean {
+  return entry.category !== "pattern";
 }
 
 const ITEM_IDS = new Set(ITEM_MODELS.map((m) => m.id));

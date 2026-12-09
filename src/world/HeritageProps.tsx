@@ -1,6 +1,6 @@
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import { useMemo, type ComponentType } from "react";
-import type { HeritageId } from "../lib/heritage";
+import type { HeritagePropId } from "../lib/heritage";
 import { surfaceMaterial } from "./surface";
 
 // Household props for Seto scenes (CRASH_research #38). Shapes only: plain wooden vessels with
@@ -116,7 +116,7 @@ export function HeritageProps() {
   );
 }
 
-const PROPS: Record<HeritageId, ComponentType<At>> = {
+const PROPS: Record<HeritagePropId, ComponentType<At>> = {
   heritage_mortar: Mortar,
   heritage_tub: Tub,
   heritage_bucket: Bucket,
@@ -124,7 +124,7 @@ const PROPS: Record<HeritageId, ComponentType<At>> = {
 };
 
 /** One heritage asset on its own, at the origin and with no collider, for the gallery. */
-export function HeritageProp({ id }: { id: HeritageId }) {
+export function HeritageProp({ id }: { id: HeritagePropId }) {
   const mats = useMats();
   const Prop = PROPS[id];
   return <Prop position={[0, 0, 0]} mats={mats} solid={false} />;
