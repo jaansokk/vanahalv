@@ -3,7 +3,9 @@
 // its orbit camera. Pure, so it can be tested.
 
 import manifest from "../../assets/library/manifest.v1.json";
+import { backdropTimeUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
+import { TIME_LABELS, TIMES_OF_DAY, type TimeOfDay } from "./timeOfDay";
 import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
 import { HERITAGE, HERITAGE_STATUS, isNoncommercial } from "./heritage";
 import { HIDING_CHOICES, hidingSize } from "./hidingPlaces";
@@ -120,8 +122,16 @@ const backdrop = (id: string, name: string, settings: Setting[]): GalleryEntry =
   status: null,
 });
 
+// Each plate's variants for the times of day, repainted from the plate, where one was kept.
+const variant = (p: (typeof PLATES)[number], time: TimeOfDay): GalleryEntry => ({
+  ...backdrop(`${p.id}.${time}`, `${p.label}, ${TIME_LABELS[time].toLowerCase()}`, [p.setting]),
+  path: `${time}/${p.id}`,
+  sources: [{ title: "Repainted from the plate for its time of day by gpt-image-2.6-sunburst, 9 December 2026. Prompt: assets/backdrops/CREDITS.md", creator: null, url: null }],
+});
+
 const backdrops: GalleryEntry[] = [
   ...PLATES.map((p) => backdrop(p.id, p.label, [p.setting])),
+  ...PLATES.flatMap((p) => TIMES_OF_DAY.filter((t) => backdropTimeUrl(p.id, t)).map((t) => variant(p, t))),
   backdrop(DREAM_PLATE, "Night sky, the dream's", []),
 ];
 

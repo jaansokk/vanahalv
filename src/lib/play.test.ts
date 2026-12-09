@@ -35,9 +35,11 @@ describe("stage", () => {
     expect(bread.member).toBeUndefined();
   });
 
-  it("keeps everything on the side plane in the side view, with a hiding place for a hide", () => {
+  it("keeps the side view's start, subject, hiding place and exits on the lane, and every figure within reach of it", () => {
     const stage = stageFor(road, "side");
-    for (const f of stage.figures) expect(f.z).toBe(0);
+    const subject = subjectFigure(stage, "character:giant")!;
+    for (const s of [stage.start, stage.spots[subject]!, stage.hiding!, ...stage.exits]) expect(s.z).toBe(0);
+    for (const f of stage.figures) expect(Math.abs(f.z)).toBeLessThan(REACH.near);
     expect(stage.hiding).not.toBeNull();
   });
 });

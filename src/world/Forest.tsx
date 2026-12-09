@@ -14,9 +14,11 @@ import {
   PlaneGeometry,
 } from "three";
 import { inRect, type Rect } from "../lib/buildings";
+import type { GroundWear } from "../lib/stages";
 import { mulberry32 } from "../lib/random";
 import { foliageMaterial, leafCrown, leafTexture, needleTexture, spruceBranches } from "./foliage";
 import { birchTrunk, bush, spruceFoliage, spruceTrunk } from "./geometry";
+import { useDispose } from "./dispose";
 import { surfaces } from "./surface";
 
 export const CLEARING_RADIUS = 8.5;
@@ -107,12 +109,23 @@ function Instanced({
   );
 }
 
-/** The forest round the clearing. `clear` keeps rectangles free of trees and bushes, such as where the heritage buildings stand. */
-export function Forest({ clear = NONE }: { clear?: readonly Rect[] }) {
+interface ForestProps {
+  /** Rectangles kept free of trees and bushes, such as where a stage's scenery or water stands. */
+  clear?: readonly Rect[];
+  /** The share of the trees and of the bushes that stand: fewer round a bog, more in the dark forest. */
+  trees?: number;
+  bushes?: number;
+  /** Darker trunks and needles, for the dark forest. */
+  dark?: boolean;
+}
+
+/** The forest round the clearing, which every stage keeps in its own measure. */
+export function Forest({ clear = NONE, trees = 1, bushes: bushShare = 1, dark = false }: ForestProps) {
   const data = useMemo(() => {
-    const spruce = scatter(11, 150, CLEARING_RADIUS, 62, [0.85, 1.6], "#ffffff", 0.12, (x, z) => !blocked(x, z, clear));
-    const birch = scatter(23, 46, CLEARING_RADIUS, 45, [0.8, 1.25], "#ffffff", 0.1, (x, z) => !blocked(x, z, clear));
-    const bushes = scatter(37, 90, 5.5, 40, [0.6, 1.4], "#ffffff", 0.15, (x, z) => {
+    const tint = dark ? "#8a8a8a" : "#ffffff";
+    const spruce = scatter(11, Math.round(150 * trees), CLEARING_RADIUS, 62, [0.85, 1.6], tint, 0.12, (x, z) => !blocked(x, z, clear));
+    const birch = scatter(23, Math.round(46 * trees * (dark ? 0.4 : 1)), CLEARING_RADIUS, 45, [0.8, 1.25], tint, 0.1, (x, z) => !blocked(x, z, clear));
+    const bushes = scatter(37, Math.round(90 * bushShare), 5.5, 40, [0.6, 1.4], tint, 0.15, (x, z) => {
       if (Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]) < 2.5) return false;
       if (clear.some((r) => inRect(r, x, z))) return false;
       if (Math.abs(z) < 1.4 && Math.abs(x) < 36) return false;
@@ -120,7 +133,7 @@ export function Forest({ clear = NONE }: { clear?: readonly Rect[] }) {
       return Math.hypot(x, z) > 5.5 && !(z > 1.5 && z < 17 && Math.abs(x) < 13);
     });
     return { spruce, birch, bushes };
-  }, [clear]);
+  }, [clear, trees, bushShare, dark]);
 
   const mats = useMemo(
     () => ({
@@ -203,7 +216,32 @@ export function Foreground() {
   );
 }
 
-export function Ground() {
+interface GroundProps {
+  /** The dream's camp: the ground round its fire is bare and burnt. */
+  hearth?: boolean;
+  /** How a stage wears the ground: its roads and a trodden yard. The camp's path runs along the side lane. */
+  wear?: GroundWear;
+  /** Open water, where the ground sinks under the surface. */
+  water?: readonly Rect[];
+}
+
+const CAMP_WEAR: GroundWear = { road: 1.1, crossroad: 0, trodden: 0 };
+
+/** How deep the ground lies under open water, and over how much of the shore it slopes down. */
+const LAKE_BED = -0.9;
+const SHORE = 1.6;
+
+/** How far a point stands inside the nearest of `rects`, 0 outside them all. */
+function depthIn(rects: readonly Rect[], x: number, z: number): number {
+  let best = 0;
+  for (const r of rects) {
+    if (!inRect(r, x, z)) continue;
+    best = Math.max(best, Math.min(x - r.minX, r.maxX - x, z - r.minZ, r.maxZ - z));
+  }
+  return best;
+}
+
+export function Ground({ hearth = true, wear = CAMP_WEAR, water = NONE }: GroundProps) {
   const geometry = useMemo(() => {
     const g = new PlaneGeometry(260, 260, 160, 160).rotateX(-Math.PI / 2);
     const pos = g.attributes.position!;
@@ -217,20 +255,24 @@ export function Ground() {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const r = Math.hypot(x, z);
-      // Gentle swells beyond the playable area, flat where the player walks.
+      // Gentle swells beyond the playable area, flat where the player walks, and a bed under water.
       const swell = Math.max(0, r - 30) * 0.05;
-      pos.setY(i, (Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 + z * 0.07)) * swell);
+      const under = Math.min(1, depthIn(water, x, z) / SHORE);
+      const land = (Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.05 + z * 0.07)) * swell;
+      pos.setY(i, land * (1 - under) + LAKE_BED * under);
       const n = 0.5 + 0.25 * Math.sin(x * 0.7 + Math.sin(z * 0.5) * 2) + 0.25 * Math.sin(z * 0.9 - x * 0.3);
       c.copy(moss).lerp(dark, n * 0.6);
-      const fire = Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]);
-      const path = Math.abs(z) < 1.1 ? 0.35 : 0;
-      c.lerp(dirt, Math.max(0, 1 - fire / 3.2) * 0.9 + path);
+      const fire = hearth ? Math.max(0, 1 - Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]) / 3.2) * 0.9 : 0;
+      const road = (wear.road > 0 && Math.abs(z) < wear.road ? 0.35 + (wear.road > 1.2 ? 0.25 : 0) : 0) + (wear.crossroad > 0 && Math.abs(x) < wear.crossroad ? 0.5 : 0);
+      const yard = wear.trodden > 0 ? Math.max(0, 1 - r / wear.trodden) * 0.35 : 0;
+      c.lerp(dirt, Math.min(1, fire + road + yard));
       colors.push(c.r, c.g, c.b);
     }
     g.setAttribute("color", new Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
     return g;
-  }, []);
+  }, [hearth, wear, water]);
+  useDispose(useMemo(() => [geometry], [geometry]));
   const material = useMemo(() => surfaces.ground(), []);
   return (
     <RigidBody type="fixed" colliders={false}>
@@ -240,8 +282,8 @@ export function Ground() {
   );
 }
 
-/** Instanced grass blades that sway in the wind. `clear` keeps rectangles bare, such as under the heritage buildings' floors. */
-export function Grass({ count = 18000, clear = NONE }: { count?: number; clear?: readonly Rect[] }) {
+/** Instanced grass blades that sway in the wind. `clear` keeps rectangles bare, such as under the heritage buildings' floors or water. */
+export function Grass({ count = 18000, clear = NONE, hearth = true }: { count?: number; clear?: readonly Rect[]; hearth?: boolean }) {
   const { geometry, material, items } = useMemo(() => {
     const g = new PlaneGeometry(0.045, 0.34, 1, 3).translate(0, 0.17, 0);
     const pos = g.attributes.position!;
@@ -278,8 +320,7 @@ export function Grass({ count = 18000, clear = NONE }: { count?: number; clear?:
     while (list.length < count) {
       const x = (rand() - 0.5) * 70;
       const z = -24 + rand() * 36;
-      const fire = Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]);
-      if (fire < 1.8) continue;
+      if (hearth && Math.hypot(x - FIRE_POSITION[0], z - FIRE_POSITION[2]) < 1.8) continue;
       if (Math.abs(z) < 0.9 && rand() < 0.85) continue;
       if (clear.some((r) => inRect(r, x, z))) continue;
       o.position.set(x, 0, z);
@@ -290,7 +331,8 @@ export function Grass({ count = 18000, clear = NONE }: { count?: number; clear?:
       list.push({ matrix: o.matrix.clone(), color: c, x, z, scale: 1 });
     }
     return { geometry: g, material: m, items: list };
-  }, [count, clear]);
+  }, [count, clear, hearth]);
+  useDispose(useMemo(() => [geometry, material], [geometry, material]));
 
   useFrame((state) => {
     grassTime.value = state.clock.elapsedTime;

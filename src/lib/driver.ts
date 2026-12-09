@@ -54,6 +54,8 @@ export type GameView =
       goal: Goal | null;
       /** The goal meter's reading, from the second scene on, or null. */
       meter: Meter | null;
+      /** The session's seed, which with the scene's index picks the backdrop its stage shows (./stages). */
+      seed: number;
     }
   | OverView;
 
@@ -77,6 +79,8 @@ export interface Driver {
 // The service's own view of a session, as service/app.py returns it, reduced to what's read here.
 export interface ServiceView {
   session: string;
+  /** The session's seed. Never read from the page's address, which sends a `seed` to the text prototype. */
+  seed?: number;
   over: string | null;
   phase: "dream" | "scene";
   dream?: { reply: string; cards: GoalCard[] };
@@ -112,7 +116,8 @@ export function fromService(v: ServiceView, walk: readonly Visit[] = []): GameVi
     };
   }
   if (v.phase === "dream") return { phase: "dream", reply: v.dream?.reply ?? "", cards: v.dream?.cards ?? [] };
-  return { phase: "scene", index: v.index ?? 0, spec: v.spec!, picks: v.picks ?? [], openExits: v.open_exits ?? [], goal: readGoal(v.goal), meter };
+  const seed = typeof v.seed === "number" && Number.isFinite(v.seed) ? v.seed : 0;
+  return { phase: "scene", index: v.index ?? 0, spec: v.spec!, picks: v.picks ?? [], openExits: v.open_exits ?? [], goal: readGoal(v.goal), meter, seed };
 }
 
 /** Where a view of the quest stands, to tell whether a refused call left the walk where it was. */
@@ -276,6 +281,9 @@ function trendOf(before: number | null, now: number | null): Trend {
   return now < before ? "closer" : "further";
 }
 
+/** The invented walk's seed, so that it shows the same backdrops each time it is played. */
+export const FIXTURE_SEED = 1;
+
 export function fixtureDriver(): Driver {
   let card = "";
   let id = FIXTURE_START;
@@ -291,7 +299,7 @@ export function fixtureDriver(): Driver {
   let over: OverView | null = null;
   const scene = (): GameView => {
     const spec = FIXTURE_SCENES[id]!;
-    return { phase: "scene", index, spec, picks: [...picks], openExits: openExits(spec, picks).map((e) => e.id), goal, meter };
+    return { phase: "scene", index, spec, picks: [...picks], openExits: openExits(spec, picks).map((e) => e.id), goal, meter, seed: FIXTURE_SEED };
   };
   const dream = (): GameView => ({
     phase: "dream",

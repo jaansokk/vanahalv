@@ -5,6 +5,7 @@ import { backdropUrl, libraryUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
 import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
+import { TIMES_OF_DAY } from "./timeOfDay";
 
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
 
@@ -23,12 +24,15 @@ describe("the gallery", () => {
     for (const e of of("heritage")) expect(e.status).toMatch(/Kaisa Langer's review.*never used on villains/i);
   });
 
-  it("shows every backdrop in assets/backdrops/, the dream's night sky included", () => {
-    const files = readdirSync(new URL("../../assets/backdrops/", import.meta.url)).filter((f) => f.endsWith(".jpg"));
-    const ids = of("backdrops").map((e) => e.id);
-    expect([...ids].sort()).toEqual(files.map((f) => f.replace(/\.jpg$/, "")).sort());
-    expect(ids).toContain(DREAM_PLATE);
-    expect(ids).toHaveLength(PLATES.length + 1);
+  it("shows every backdrop in assets/backdrops/, the dream's night sky and the variants for each time of day included", () => {
+    const root = new URL("../../assets/backdrops/", import.meta.url);
+    const plates = readdirSync(root).filter((f) => f.endsWith(".jpg"));
+    const variants = TIMES_OF_DAY.flatMap((t) => readdirSync(new URL(`${t}/`, root)).filter((f) => f.endsWith(".jpg")).map((f) => `${t}/${f}`));
+    const paths = of("backdrops").map((e) => e.path!);
+    expect([...paths].sort()).toEqual([...plates, ...variants].map((f) => f.replace(/\.jpg$/, "")).sort());
+    expect(paths).toContain(DREAM_PLATE);
+    // A variant of each scene plate for each time of day.
+    expect(paths).toHaveLength(PLATES.length + 1 + PLATES.length * TIMES_OF_DAY.length);
     for (const e of of("backdrops")) expect(backdropUrl(e.path!)).toMatch(/\.jpg$/);
   });
 
@@ -71,7 +75,7 @@ describe("filterGallery", () => {
 
   it("filters by category", () => {
     expect(filterGallery(GALLERY, { category: "character", setting: "all" })).toHaveLength(20);
-    expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength(PLATES.length + 1);
+    expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength(PLATES.length * (1 + TIMES_OF_DAY.length) + 1);
     for (const c of CATEGORIES) expect(filterGallery(GALLERY, { category: c, setting: "all" }).length).toBeGreaterThan(0);
   });
 

@@ -4,7 +4,6 @@ import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
-import { yardClearings, yardFootprints } from "./lib/buildings";
 import { isTyping, type Mode, type View } from "./lib/controls";
 import { devKey, readDevOptions } from "./lib/dev";
 import { dialogueFor } from "./lib/dialogue";
@@ -13,7 +12,9 @@ import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, typ
 import { escapeAction, isMenuKey, leaveFor, opensOn, type Away, type MenuView } from "./lib/menu";
 import { departureForGoal, departureFrom, landingOf, type Departure, type Landing } from "./lib/meter";
 import { holdStep, moveLine, movesBetweenScenes, settleFor, untilDark, type Hold, type MoveCall } from "./lib/move";
-import { plateForScene, viewFor } from "./lib/sceneSpec";
+import { viewFor } from "./lib/sceneSpec";
+import { stageFor } from "./lib/stage";
+import { backdropOf, barrenOf, clearingsOf, lightOf, readStagePin, stageById, stagePickOf, type SceneStagePick } from "./lib/stages";
 import { nextTime, readMoment, type Moment } from "./lib/timeOfDay";
 import type { Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
@@ -30,28 +31,34 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
-import { HeritageYard } from "./world/HeritageBuildings";
-import { HeritageProps } from "./world/HeritageProps";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
-import { Props } from "./world/Props";
+import { Camp } from "./world/Props";
 import { Rain } from "./world/Rain";
 import { SceneStage, type BarHandle } from "./world/SceneStage";
+import { StageScenery } from "./world/StageScenery";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
 const initialMode: Mode = params.get("mode") === "scene" ? "scene" : "dream";
 const initialView: View = params.get("view") === "side" ? "side" : "iso";
 const backdropParam = params.get("backdrop");
-const initialPlate = isPlate(backdropParam) ? backdropParam : DEFAULT_PLATE;
 const showStats = params.has("stats");
 const debug = params.has("debug");
-// The heritage assets for Seto scenes, pending review, off by default: the household props by the
-// tent, and the farm buildings and the textile rail beside the clearing, where the forest makes room.
+// The farmyard stands the heritage buildings and household props. ?heritage adds the textile rail
+// with the patterns of Seto dress, pending review, off by default.
 const showHeritage = params.has("heritage");
-const clearings = showHeritage ? yardClearings() : undefined;
-const footprints = showHeritage ? yardFootprints() : undefined;
+// ?stage=farmyard or ?stage=farmyard/sauna pins a scene's stage and variant, for screenshots.
+const stagePin = readStagePin(window.location.search);
+// A scene with no walk, as ?mode=scene opens, stands in the forest clearing unless a stage is pinned.
+const NO_WALK: SceneStagePick = {
+  stage: stageById(stagePin?.stage ?? "forest-clearing"),
+  variant: stageById(stagePin?.stage ?? "forest-clearing").variants.find((v) => v.id === stagePin?.variant) ?? stageById(stagePin?.stage ?? "forest-clearing").variants[0]!,
+  layout: { mirror: false, dx: 0, dz: 0 },
+};
+// ?backdrop picks the first scene's plate by hand; otherwise a pinned stage's first plate, or the clearing's.
+const initialPlate = isPlate(backdropParam) ? backdropParam : stagePin ? NO_WALK.stage.backdrops[0]! : DEFAULT_PLATE;
 // ?fixtures plays the invented scenes instead of the service, for development only.
 const useFixtures = params.has("fixtures");
 // ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
@@ -111,8 +118,6 @@ export function App() {
   const [view, setView] = useState<View>(initialView);
   const [plate, setPlate] = useState(initialPlate);
   const [moment, setMoment] = useState<Moment>(initialMoment);
-  // A scene's light. The stages will pass their adjustment here, such as more mist on a lakeshore.
-  const sceneLight = useMemo(() => presetFor(moment), [moment]);
   // Scenes come from the live service. When it doesn't answer, the dream says so and offers to
   // try again: it never falls back to the invented fixtures, which play only with ?fixtures.
   const [driver] = useState<Driver>(() => (useFixtures ? fixtureDriver() : liveDriver()));
@@ -211,7 +216,7 @@ export function App() {
       setGame(next);
       setLanding(landed);
       if (next.phase === "scene") {
-        setPlate(plateForScene(next.spec));
+        setPlate(backdropOf(stagePickOf(next.spec, stagePin).stage, next.seed, next.index));
         setView(viewFor(next.spec.episode.setting));
         setMode("scene");
       } else {
@@ -244,6 +249,28 @@ export function App() {
 
   const scene = game?.phase === "scene" ? game : null;
   const over = game?.phase === "over" ? game : null;
+  // Where the scene stands: its stage, the variant its place name picks and its episode's layout,
+  // which depend on the episode alone. Each answer is a new spec object, so it follows the episode.
+  const spec = scene?.spec ?? null;
+  const pick = useMemo(
+    () => (spec ? stagePickOf(spec, stagePin) : NO_WALK),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spec?.id, spec?.episode.setting, spec?.episode.place_en, spec?.episode.record_id, spec?.episode.episode],
+  );
+  const { stage, variant } = pick;
+  // The dream stands in the camp; a scene on its stage, which the forest makes room for.
+  const inScene = mode === "scene";
+  const clearings = useMemo(() => clearingsOf(stage, variant), [stage, variant]);
+  const barren = useMemo(() => barrenOf(stage, variant), [stage, variant]);
+  const water = useMemo(() => [...(variant.water ?? stage.water)], [stage, variant]);
+  // A scene's light, which its stage adjusts, such as more mist on a lakeshore.
+  const sceneLight = useMemo(() => presetFor(moment, lightOf(stage)), [moment, stage]);
+  // What Elli turns to look at: in a scene, its figures; in the dream, the lantern and the fire.
+  const sceneTargets = useMemo<LookTarget[]>(() => {
+    if (!scene) return [];
+    return stageFor(scene.spec, view, pick.layout).figures.map((f) => ({ id: f.key, position: { x: f.x, y: 1, z: f.z } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spec?.id, scene?.index, view, pick]);
   const sky = useMemo<VeilSky | null>(() => (move?.departure ? { departure: move.departure, landing } : null), [move, landing]);
   const dialogue = useMemo(() => (scene ? dialogueFor(scene.spec, scene.picks) : null), [scene]);
   const barOpen = mode === "scene" && bar !== null && dialogue !== null && bar.interaction === dialogue.interaction && move === null;
@@ -364,16 +391,14 @@ export function App() {
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />
-          <Backdrop mode={mode} plate={plate} settling={settling} />
+          <Backdrop mode={mode} plate={plate} time={moment.time} settling={settling} />
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
-            <Ground />
-            <Forest clear={clearings} />
-            <Props />
-            {showHeritage && <HeritageProps />}
-            {showHeritage && <HeritageYard />}
-            <Lantern />
-            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || paused} targets={TARGETS} debug={debug} />
+            {inScene ? <Ground hearth={false} wear={stage.ground} water={water} /> : <Ground />}
+            {inScene ? <Forest clear={clearings} trees={stage.forest.trees} bushes={stage.forest.bushes} dark={stage.forest.dark} /> : <Forest />}
+            {inScene ? <StageScenery stage={stage} variant={variant} heritage={showHeritage} /> : <Camp />}
+            {!inScene && <Lantern />}
+            <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || paused} targets={inScene ? sceneTargets : TARGETS} debug={debug} />
           </Physics>
           {mode === "scene" && scene && (
             <SceneStage
@@ -381,6 +406,7 @@ export function App() {
               spec={scene.spec}
               index={scene.index}
               view={view}
+              layout={pick.layout}
               picks={scene.picks}
               open={scene.openExits}
               nonce={nonce}
@@ -391,8 +417,8 @@ export function App() {
             />
           )}
           {mode === "scene" && view === "side" && <Foreground />}
-          <Grass clear={footprints} />
-          <Fire />
+          {inScene ? <Grass clear={barren} hearth={false} /> : <Grass />}
+          {!inScene && <Fire />}
           <Mist />
           <Rain />
           <CameraRig mode={mode} view={view} settling={settling} />

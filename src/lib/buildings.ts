@@ -535,33 +535,6 @@ export function footprint(b: Building, at: Placement = { x: 0, z: 0, rotation: 0
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 }
 
-/**
- * Where the buildings stand with ?heritage: in a row behind the side lane, east of the clearing,
- * and the sauna on its own to the west, each with its entrance towards the lane. A farmyard stage
- * will place them instead; until then they stand where the clearing leaves room.
- */
-export const HERITAGE_YARD: Record<BuildingId, Placement> = {
-  heritage_farmhouse: { x: 17.2, z: -6.7, rotation: BUILDINGS.heritage_farmhouse.front },
-  heritage_granary: { x: 27.0, z: -6.2, rotation: BUILDINGS.heritage_granary.front },
-  heritage_sauna: { x: -16.0, z: -6.0, rotation: BUILDINGS.heritage_sauna.front },
-};
-
-/** Where the textile rail with the belt and shirt patterns stands with ?heritage, between the farmhouse and the granary. */
-export const TEXTILE_RAIL: Placement = { x: 23.9, z: -2.4, rotation: 0 };
-
-/** How far the forest keeps back from a building's footprint. */
-export const YARD_MARGIN = 1.6;
-
-/** The ground each building covers with ?heritage, where no grass grows through its floors. */
-export function yardFootprints(): Rect[] {
-  return (Object.keys(HERITAGE_YARD) as BuildingId[]).map((id) => footprint(BUILDINGS[id], HERITAGE_YARD[id]));
-}
-
-/** The rectangles the forest keeps clear of trees and bushes with ?heritage, so the buildings stand free. */
-export function yardClearings(margin = YARD_MARGIN): Rect[] {
-  return yardFootprints().map((f) => ({ minX: f.minX - margin, maxX: f.maxX + margin, minZ: f.minZ - margin, maxZ: f.maxZ + margin }));
-}
-
 export function inRect(r: Rect, x: number, z: number): boolean {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }

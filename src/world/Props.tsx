@@ -3,6 +3,7 @@ import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier
 import { useMemo } from "react";
 import { ExtrudeGeometry, MeshStandardMaterial, Shape } from "three";
 import { live } from "../lib/atmosphere";
+import { LEDGES } from "../lib/stages";
 import { mulberry32 } from "../lib/random";
 import { FIRE_POSITION } from "./Forest";
 import { rock } from "./geometry";
@@ -103,23 +104,27 @@ function Campfire() {
   );
 }
 
-/** A rock, a higher rock behind it, a fallen log and a stump: things to jump onto. */
-function Ledges() {
+/**
+ * A rock, a higher rock behind it, a fallen log and a stump: things to jump onto, at the ends of the
+ * side lane of the stages that keep them, clear of the spots (`LEDGES` in src/lib/stages.ts).
+ */
+export function Ledges() {
   const geo = useMemo(() => ({ big: rock(2), small: rock(2) }), []);
+  const { rock: low, high, log, stump } = LEDGES;
   return (
     <>
-      <RigidBody type="fixed" colliders="hull" position={[6.5, 0.2, 0.1]}>
+      <RigidBody type="fixed" colliders="hull" position={[low.x, 0.2, low.z]}>
         <mesh geometry={geo.big} material={mats.stone} scale={[1.5, 0.8, 1.2]} castShadow receiveShadow />
       </RigidBody>
-      <RigidBody type="fixed" colliders="hull" position={[9.4, 0.5, -0.6]}>
+      <RigidBody type="fixed" colliders="hull" position={[high.x, 0.5, high.z]}>
         <mesh geometry={geo.small} material={mats.stone} scale={[1.3, 1.25, 1.3]} castShadow receiveShadow />
       </RigidBody>
-      <RigidBody type="fixed" colliders="hull" position={[-8.5, 0.34, 0.2]} rotation={[Math.PI / 2, 0.25, 0]}>
+      <RigidBody type="fixed" colliders="hull" position={[log.x, 0.34, log.z]} rotation={[Math.PI / 2, 0.25, 0]}>
         <mesh material={mats.bark} castShadow receiveShadow>
           <cylinderGeometry args={[0.34, 0.4, 4.6, 16]} />
         </mesh>
       </RigidBody>
-      <RigidBody type="fixed" colliders="hull" position={[3.9, 0.25, -2.6]}>
+      <RigidBody type="fixed" colliders="hull" position={[stump.x, 0.25, stump.z]}>
         <mesh material={mats.bark} castShadow receiveShadow>
           <cylinderGeometry args={[0.32, 0.38, 0.5, 16]} />
         </mesh>
@@ -128,14 +133,12 @@ function Ledges() {
   );
 }
 
-export function Props() {
+/** The dream's camp: the tent and the campfire. It belongs to the dream, and no scene shows it. */
+export function Camp() {
   return (
-    <>
-      <RigidBody type="fixed" colliders={false}>
-        <Tent />
-        <Campfire />
-      </RigidBody>
-      <Ledges />
-    </>
+    <RigidBody type="fixed" colliders={false}>
+      <Tent />
+      <Campfire />
+    </RigidBody>
   );
 }

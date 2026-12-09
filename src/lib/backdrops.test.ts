@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { backdropUrl, textureUrl } from "./assets";
-import { DEFAULT_PLATE, DREAM_PLATE, PLATES, SETTINGS, isPlate, nextPlate, plateFor } from "./backdrops";
+import { backdropTimeUrl, backdropUrl, textureUrl } from "./assets";
+import { DEFAULT_PLATE, DREAM_PLATE, PLATES, SETTINGS, isPlate, nextPlate, plateFor, plateImage } from "./backdrops";
+import { TIMES_OF_DAY } from "./timeOfDay";
 
 describe("backdrop plates", () => {
   it("each have an image in assets/backdrops/", () => {
@@ -31,6 +32,24 @@ describe("backdrop plates", () => {
     expect(nextPlate(last)).toBe(first);
     expect(nextPlate(first, -1)).toBe(last);
     expect(nextPlate("missing")).toBe(first);
+  });
+});
+
+describe("variants for each time of day", () => {
+  it("are painted for every scene plate at every time of day, and the dream's sky has none", () => {
+    for (const p of PLATES) {
+      for (const t of TIMES_OF_DAY) {
+        const image = plateImage(p.id, t);
+        expect(image.painted, `${p.id} ${t}`).toBe(true);
+        expect(image.url).not.toBe(backdropUrl(p.id));
+        expect(backdropUrl(`${t}/${p.id}`)).toBe(image.url);
+      }
+    }
+    expect(backdropTimeUrl(DREAM_PLATE, "night")).toBeNull();
+  });
+
+  it("fall back to the plate itself where none was painted", () => {
+    expect(plateImage(DREAM_PLATE, "night")).toEqual({ url: backdropUrl(DREAM_PLATE), painted: false });
   });
 });
 

@@ -14,9 +14,21 @@ function lookup(table: Record<string, string>, key: string): string {
   return url;
 }
 
-/** A painted backdrop in assets/backdrops/, by its file name without the extension. */
+// Each scene plate repainted for a time of day, in assets/backdrops/TIME/PLATE.jpg.
+const BACKDROP_TIMES = import.meta.glob<string>("../../assets/backdrops/{early-morning,sunrise,daytime,sunset,evening,night}/*.jpg", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+/** A painted backdrop in assets/backdrops/, by its path without the extension: `lake`, or `night/lake` for a variant. */
 export function backdropUrl(plate: string): string {
-  return lookup(BACKDROPS, `../../assets/backdrops/${plate}.jpg`);
+  return lookup({ ...BACKDROPS, ...BACKDROP_TIMES }, `../../assets/backdrops/${plate}.jpg`);
+}
+
+/** A plate's variant for a time of day, or null where none was painted. */
+export function backdropTimeUrl(plate: string, time: string): string | null {
+  return BACKDROP_TIMES[`../../assets/backdrops/${time}/${plate}.jpg`] ?? null;
 }
 
 export type PhotoMap = "diff" | "nor_gl" | "rough";

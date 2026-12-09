@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   BUILDINGS,
-  HERITAGE_YARD,
-  TEXTILE_RAIL,
   buildingLogs,
   courseHeight,
   footprint,
-  inRect,
   planarity,
   polygonNormal,
   roofHeightAt,
@@ -16,12 +13,10 @@ import {
   toYard,
   wallLogs,
   wallTop,
-  yardClearings,
   type Box,
   type BuildingId,
   type LogStyle,
   type Point,
-  type Rect,
   type Roof,
   type Wall,
 } from "./buildings";
@@ -264,29 +259,7 @@ describe("the buildings", () => {
   });
 });
 
-describe("the yard of ?heritage", () => {
-  const placed = ids.map((id) => ({ id, f: footprint(BUILDINGS[id], HERITAGE_YARD[id]) }));
-  const overlaps = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
-
-  it("stands the buildings apart, behind the side lane and inside the playable area", () => {
-    for (const a of placed) {
-      // The side view's lane runs along z = 0; the forest keeps clear from z = -2.6.
-      expect(a.f.maxZ, a.id).toBeLessThan(-2.6);
-      expect(a.f.minZ).toBeGreaterThan(-25);
-      expect(Math.max(Math.abs(a.f.minX), Math.abs(a.f.maxX))).toBeLessThan(33);
-      // Clear of the clearing, its camp and its scene spots, which lie within 10 m of the middle.
-      expect(Math.min(Math.abs(a.f.minX), Math.abs(a.f.maxX))).toBeGreaterThan(10);
-      for (const b of placed) if (a !== b) expect(overlaps(a.f, b.f)).toBe(false);
-    }
-  });
-
-  it("clears the forest round each building, and puts the textile rail in the clear", () => {
-    const clearings = yardClearings();
-    for (const { f } of placed) expect(clearings.some((c) => inRect(c, f.minX, f.minZ) && inRect(c, f.maxX, f.maxZ))).toBe(true);
-    expect(TEXTILE_RAIL.z).toBeGreaterThan(-2.6);
-    for (const { f } of placed) expect(inRect(f, TEXTILE_RAIL.x, TEXTILE_RAIL.z)).toBe(false);
-  });
-
+describe("placing a building", () => {
   it("turns a building's frame into the yard's", () => {
     expect(toYard({ x: 1, z: 2, rotation: 0 }, 3, 4)).toEqual([4, 6]);
     const [x, z] = toYard({ x: 0, z: 0, rotation: -Math.PI / 2 }, 1, 0);
