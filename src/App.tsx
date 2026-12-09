@@ -1,7 +1,7 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { PRESETS, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE, isPlate, nextPlate } from "./lib/backdrops";
 import { isTyping, type Mode, type View } from "./lib/controls";
@@ -11,6 +11,7 @@ import { Superseded, Trouble, fixtureDriver, liveDriver, type ArrivalRating, typ
 import { MOVE_SETTLE_MS, moveLine, movesBetweenScenes, untilDark, type MoveCall } from "./lib/move";
 import { plateForScene, viewFor } from "./lib/sceneSpec";
 import type { Call } from "./lib/trouble";
+import { GalleryShell } from "./ui/GalleryShell";
 import { Hud } from "./ui/Hud";
 import { MoveVeil } from "./ui/MoveVeil";
 import { ScenePanel } from "./ui/ScenePanel";
@@ -42,8 +43,6 @@ const useFixtures = params.has("fixtures");
 // ?dev shows the developer controls and their keys, and ?dev&gallery opens the asset gallery.
 const devOptions = readDevOptions(window.location.search);
 const dev = devOptions.dev;
-// The gallery's code loads only when it opens, so players never fetch it.
-const Gallery = lazy(() => import("./ui/Gallery"));
 // Start in the opening screen's atmosphere rather than blending in from the dream.
 stepLive(live, PRESETS[initialMode], 1);
 
@@ -291,11 +290,7 @@ export function App() {
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
       </div>
-      {gallery && (
-        <Suspense fallback={null}>
-          <Gallery asset={galleryAsset} onSelect={setGalleryAsset} onClose={closeGallery} />
-        </Suspense>
-      )}
+      {gallery && <GalleryShell asset={galleryAsset} onSelect={setGalleryAsset} onClose={closeGallery} />}
       <MoveVeil line={move ? moveLine(move.call) : null} />
     </>
   );

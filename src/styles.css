@@ -961,3 +961,20 @@ kbd {
 .gallery-info .gallery-status {
   color: var(--ember);
 }
+
+/* In the gallery's place while its code loads, or if it can't. */
+.gallery-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.gallery-waiting p {
+  margin: 0;
+  max-width: 440px;
+  text-align: center;
+  font: 15px/1.45 var(--sans);
+  color: var(--ink-dim);
+}

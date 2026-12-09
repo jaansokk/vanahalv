@@ -25,7 +25,8 @@ import { GalleryPane, type Framed } from "../world/GalleryPane";
 
 // Developer mode's asset gallery: every model of the asset library, the heritage assets and every
 // backdrop, filtered by category and setting. A model shows twice, side by side, on one orbit
-// camera: in its own materials, and as the game shows it. Loaded only with ?dev, when it opens.
+// camera: in its own materials, and as the game shows it. GalleryShell loads it only with ?dev,
+// when it opens.
 
 const FOV = 35;
 const COLLECTIONS: Collection[] = ["library", "heritage", "backdrops"];
@@ -173,14 +174,10 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [selected, shown]);
 
+  // Esc is the shell's, which closes the gallery while it loads too.
   useEffect(() => {
     close.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const select = (e: GalleryEntry) => {
     setSelected(e);
