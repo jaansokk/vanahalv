@@ -268,8 +268,8 @@ export const TIMES: Record<TimeOfDay, Preset> = {
 };
 
 /**
- * How a stage changes the light of every time of day, such as more mist on a lakeshore. The floors
- * of `AIR` still hold, so no adjustment can clear the sky.
+ * How a stage changes the light of every time of day, such as more mist on a lakeshore. `presetFor`
+ * still keeps the sky from clearing: the floors of `AIR`, daytime's fog, and a greyed sky overhead.
  */
 export interface Adjustment {
   /** Multiplies numbers of the preset: 1.5 for half as much again. */
@@ -293,6 +293,9 @@ export const DAYTIME_FOG = 0.04;
  */
 export const DARK_SKY = 0.12;
 export const SKY_SATURATION = 0.45;
+
+/** What a sky overhead that a stage would turn clear is greyed to, a little under the limit. */
+const GREYED_SKY = 0.4;
 
 /** What rain does to a time of day's light: greyer and darker, with less sun and a little more fog. */
 export const RAIN = {
@@ -357,13 +360,27 @@ export function adjust(p: Preset, a: Adjustment): Preset {
 }
 
 /**
+ * Keeps an adjusted preset from a clear sky: daytime keeps its fog, and a sky overhead that would be
+ * neither dark nor greyed is greyed.
+ */
+function veiled(p: Preset, time: TimeOfDay): Preset {
+  const top = new Color(p.skyTop).getHSL(hsl, SRGBColorSpace);
+  const clear = top.l > DARK_SKY && top.s > SKY_SATURATION;
+  return {
+    ...p,
+    fogDensity: time === "daytime" ? Math.max(DAYTIME_FOG, p.fogDensity) : p.fogDensity,
+    skyTop: clear ? hex(new Color().setHSL(top.h, GREYED_SKY, top.l, SRGBColorSpace)) : p.skyTop,
+  };
+}
+
+/**
  * A scene's light for a time of day and its weather. A stage passes its adjustment, which applies
- * after the weather.
+ * after the weather, and can't clear the sky.
  */
 export function presetFor(moment: Moment, stage: Adjustment | null = null): Preset {
   const base = TIMES[moment.time];
   const weathered = moment.weather === "rain" ? rainy(base) : base;
-  return stage ? adjust(weathered, stage) : weathered;
+  return stage ? veiled(adjust(weathered, stage), moment.time) : weathered;
 }
 
 /**

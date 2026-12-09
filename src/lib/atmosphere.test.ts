@@ -128,11 +128,22 @@ describe("adjust, for a stage", () => {
     expect(presetFor({ time: "night", weather: "rain" }, LAKESHORE).mistOpacity).toBeCloseTo(wet.mistOpacity * 1.5);
   });
 
-  it("can't clear the sky: the air stays at its floors", () => {
+  it("keeps the air at its floors", () => {
     const p = adjust(TIMES.sunset, { scale: { fogDensity: 0, mistOpacity: 0 } });
     expect(p.fogDensity).toBe(AIR.fogDensity);
     expect(p.mistOpacity).toBe(AIR.mistOpacity);
     expect(showsClearSky(p)).toBe(false);
+  });
+
+  it("can't clear the sky at any time of day: daytime keeps its fog and a clear blue is greyed", () => {
+    const clearing: Adjustment = { scale: { fogDensity: 0.5, mistOpacity: 0 }, tint: { skyTop: ["#3d7fd6", 1] } };
+    for (const moment of MOMENTS) {
+      const p = presetFor(moment, clearing);
+      expect(showsClearSky(p), `${moment.time} in ${moment.weather}`).toBe(false);
+      if (moment.time === "daytime") expect(p.fogDensity).toBeGreaterThanOrEqual(DAYTIME_FOG);
+    }
+    // A dark sky stays as the stage tinted it.
+    expect(presetFor({ time: "night", weather: "fog" }, { tint: { skyTop: ["#0a1430", 1] } }).skyTop).toBe("#0a1430");
   });
 
   it("leaves the preset it starts from as it was", () => {
