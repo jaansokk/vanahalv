@@ -71,13 +71,27 @@ export function pressesFocusedButton(target: EventTarget | null, code: string, b
   return code === "Space" && byKeyboard && el?.tagName === "BUTTON";
 }
 
+/** The keys a focused drop-down menu uses: to open it, to move between its options and to pick one. */
+const SELECT_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Enter", "NumpadEnter", "Home", "End", "PageUp", "PageDown"]);
+
+/**
+ * Whether a key press is one a focused drop-down menu uses, such as an arrow on developer mode's
+ * Light menus. Other keys, such as WASD, still go to Elli, since a menu picked with the mouse keeps
+ * the focus.
+ */
+export function selectTakesKey(target: EventTarget | null, code: string): boolean {
+  const el = target as { tagName?: unknown } | null;
+  return el?.tagName === "SELECT" && SELECT_KEYS.has(code);
+}
+
 /**
  * Whether Elli takes a key press: only while she can move, in a scene, never from a text field, and
- * not Space on a button the keyboard put the focus on (`byKeyboard`). Elsewhere, such as on the
- * dream or the ending, Space presses a focused button and the arrows scroll, as on any page.
+ * not Space on a button the keyboard put the focus on (`byKeyboard`), nor a key a focused drop-down
+ * menu uses. Elsewhere, such as on the dream or the ending, Space presses a focused button and the
+ * arrows scroll, as on any page.
  */
 export function elliTakesKey(active: boolean, target: EventTarget | null, code = "", byKeyboard = false): boolean {
-  return active && !isTyping(target) && !pressesFocusedButton(target, code, byKeyboard);
+  return active && !isTyping(target) && !pressesFocusedButton(target, code, byKeyboard) && !selectTakesKey(target, code);
 }
 
 /**
