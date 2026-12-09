@@ -113,8 +113,17 @@ describe("moveFocus", () => {
     expect(moveFocus("End", 0, 3)).toBe(2);
   });
 
+  it("goes round with Tab, and back with Shift+Tab, rather than out of the menu", () => {
+    expect(moveFocus("Tab", 0, 3)).toBe(1);
+    expect(moveFocus("Tab", 2, 3)).toBe(0);
+    expect(moveFocus("Tab", 0, 3, true)).toBe(2);
+    expect(moveFocus("Tab", 0, 1)).toBe(0);
+    expect(moveFocus("Tab", 0, 1, true)).toBe(0);
+  });
+
   it("leaves other keys, and a view with no buttons, alone", () => {
-    expect(moveFocus("Tab", 0, 3)).toBeNull();
+    expect(moveFocus("Enter", 0, 3)).toBeNull();
     expect(moveFocus("ArrowDown", -1, 0)).toBeNull();
+    expect(moveFocus("Tab", -1, 0)).toBeNull();
   });
 });

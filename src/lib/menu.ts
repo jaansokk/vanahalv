@@ -97,11 +97,17 @@ export function menuItems(leave: Leave | null, canFullscreen: boolean): MenuItem
   return items;
 }
 
-/** Which of `count` buttons the arrow keys, Home and End move the focus to from `current`, or null for any other key. */
-export function moveFocus(key: string, current: number, count: number): number | null {
+/**
+ * Which of `count` buttons the arrow keys, Tab, Home and End move the focus to from `current`, or
+ * null for any other key. Tab goes round the menu, as in any modal dialog, rather than out to the
+ * browser, with Shift backwards.
+ */
+export function moveFocus(key: string, current: number, count: number, shift = false): number | null {
   if (count === 0) return null;
-  if (key === "ArrowDown") return current < 0 ? 0 : (current + 1) % count;
-  if (key === "ArrowUp") return current < 0 ? count - 1 : (current - 1 + count) % count;
+  const forward = key === "ArrowDown" || (key === "Tab" && !shift);
+  const back = key === "ArrowUp" || (key === "Tab" && shift);
+  if (forward) return current < 0 ? 0 : (current + 1) % count;
+  if (back) return current < 0 ? count - 1 : (current - 1 + count) % count;
   if (key === "Home") return 0;
   if (key === "End") return count - 1;
   return null;

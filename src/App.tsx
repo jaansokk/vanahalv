@@ -377,6 +377,7 @@ export function App() {
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}
           onLeave={onLeave}
+          restoreFocus={mode !== "scene"}
         />
       )}
       <MoveVeil line={move ? moveLine(move.call) : null} />

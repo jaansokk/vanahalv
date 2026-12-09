@@ -47,12 +47,37 @@ export function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether Elli takes a key press: only while she can move, in a scene, and never from a text field.
- * Elsewhere, such as on the dream or the ending, Space presses a focused button and the arrows
- * scroll, as they do on any page.
+ * Whether the browser shows the focus on `target` as the keyboard's, as after Tab, and not after a
+ * click. It does so for any focus once a key is pressed, so read it when the focus moves.
  */
-export function elliTakesKey(active: boolean, target: EventTarget | null): boolean {
-  return active && !isTyping(target);
+export function showsKeyboardFocus(target: EventTarget | null): boolean {
+  const el = target as { matches?: unknown } | null;
+  if (!el || typeof el.matches !== "function") return false;
+  try {
+    return (el.matches as (selector: string) => boolean).call(el, ":focus-visible");
+  } catch {
+    // A browser too old to know :focus-visible.
+    return false;
+  }
+}
+
+/**
+ * Whether a key press is Space on a button the keyboard put the focus on, such as the menu button
+ * reached with Tab, which Space presses. A button clicked with the mouse keeps the focus too, and
+ * Space still jumps then.
+ */
+export function pressesFocusedButton(target: EventTarget | null, code: string, byKeyboard: boolean): boolean {
+  const el = target as { tagName?: unknown } | null;
+  return code === "Space" && byKeyboard && el?.tagName === "BUTTON";
+}
+
+/**
+ * Whether Elli takes a key press: only while she can move, in a scene, never from a text field, and
+ * not Space on a button the keyboard put the focus on (`byKeyboard`). Elsewhere, such as on the
+ * dream or the ending, Space presses a focused button and the arrows scroll, as on any page.
+ */
+export function elliTakesKey(active: boolean, target: EventTarget | null, code = "", byKeyboard = false): boolean {
+  return active && !isTyping(target) && !pressesFocusedButton(target, code, byKeyboard);
 }
 
 /**

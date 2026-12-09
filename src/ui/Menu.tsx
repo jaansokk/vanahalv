@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { controlsGuide, type GuideLine } from "../lib/dev";
 import { menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
 
@@ -15,6 +15,11 @@ interface MenuProps {
   onFullscreen: () => void;
   /** Goes back to the dream: from a walk once the player has said so, or from a clearing with none. */
   onLeave: () => void;
+  /**
+   * Gives the focus back to what had it once the menu closes, as on the dream or the ending. In a
+   * scene the keys go to Elli, so the focus goes to the page.
+   */
+  restoreFocus: boolean;
 }
 
 /** A line's keys, as the card of controls and the hints show them, such as "hold Shift". */
@@ -41,20 +46,24 @@ function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null):
 
 /**
  * The menu, over the game, which stands still under it: a short list in the game's own serif, the
- * card of every key, and the question before dreaming again. The arrow keys move between its
- * buttons, and Esc or P goes back a step. It opens on its first button, comes back to the item that
- * led away from the list, and gives the focus back to what had it, other than the menu button, once
- * it closes.
+ * card of every key, and the question before dreaming again. The arrow keys and Tab go round its
+ * buttons, and Esc or P goes back a step. It opens on its first button, and comes back to the item
+ * that led away from the list.
  */
-export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscreen, onLeave }: MenuProps) {
+export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
   const [before] = useState(() => document.activeElement);
+  const restore = useRef(restoreFocus);
+  useLayoutEffect(() => {
+    restore.current = restoreFocus;
+  });
 
   useEffect(
     () => () => {
-      if (before instanceof HTMLElement && before !== document.body && before.isConnected && !before.closest(".menu-button")) before.focus();
+      if (!restore.current || !(before instanceof HTMLElement) || before === document.body || !before.isConnected) return;
+      if (!before.closest(".menu-button")) before.focus();
     },
     [before],
   );
@@ -67,7 +76,7 @@ export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscr
 
   const onKeyDown = (e: KeyboardEvent) => {
     const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-    const next = moveFocus(e.key, buttons.indexOf(document.activeElement as HTMLButtonElement), buttons.length);
+    const next = moveFocus(e.key, buttons.indexOf(document.activeElement as HTMLButtonElement), buttons.length, e.shiftKey);
     if (next === null) return;
     e.preventDefault();
     buttons[next]?.focus();

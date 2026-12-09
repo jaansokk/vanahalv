@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS, createLive, stepLive } from "./atmosphere";
-import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, elliTakesKey, isTyping, moveDirection, readInput, type Input } from "./controls";
+import { ISO_OFFSET, SIDE_OFFSET, SIDE_PLANE_Z, cameraPose, elliTakesKey, isTyping, moveDirection, pressesFocusedButton, readInput, showsKeyboardFocus, type Input } from "./controls";
 
 const none: Input = { up: false, down: false, left: false, right: false, jump: false };
 
@@ -77,6 +77,35 @@ describe("elliTakesKey", () => {
   it("leaves every key alone while Elli can't move, so buttons and scrolling work on the ending", () => {
     expect(elliTakesKey(false, body)).toBe(false);
     expect(elliTakesKey(false, button)).toBe(false);
+  });
+
+  it("leaves Space to a button the keyboard put the focus on, but jumps from one clicked with the mouse", () => {
+    expect(elliTakesKey(true, button, "Space", true)).toBe(false);
+    expect(elliTakesKey(true, button, "KeyD", true)).toBe(true);
+    expect(elliTakesKey(true, button, "Space", false)).toBe(true);
+    expect(elliTakesKey(true, body, "Space", true)).toBe(true);
+  });
+});
+
+describe("pressesFocusedButton", () => {
+  const button = { tagName: "BUTTON" } as unknown as EventTarget;
+
+  it("is Space on a button the keyboard focused, and nothing else", () => {
+    expect(pressesFocusedButton(button, "Space", true)).toBe(true);
+    expect(pressesFocusedButton(button, "Space", false)).toBe(false);
+    expect(pressesFocusedButton(button, "Enter", true)).toBe(false);
+    expect(pressesFocusedButton({ tagName: "DIV" } as unknown as EventTarget, "Space", true)).toBe(false);
+    expect(pressesFocusedButton(null, "Space", true)).toBe(false);
+  });
+});
+
+describe("showsKeyboardFocus", () => {
+  it("reads :focus-visible, and counts a browser that doesn't know it as showing none", () => {
+    expect(showsKeyboardFocus({ matches: (s: string) => s === ":focus-visible" } as unknown as EventTarget)).toBe(true);
+    expect(showsKeyboardFocus({ matches: () => false } as unknown as EventTarget)).toBe(false);
+    const old = { matches: () => { throw new SyntaxError("unknown pseudo-class"); } } as unknown as EventTarget;
+    expect(showsKeyboardFocus(old)).toBe(false);
+    expect(showsKeyboardFocus(null)).toBe(false);
   });
 });
 
