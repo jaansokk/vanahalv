@@ -29,8 +29,8 @@ export function MoveVeil({ line, sky }: MoveVeilProps) {
     if (line) setShown({ line, sky });
   }, [line, sky]);
   const now = on ? { line, sky } : shown;
-  const meter = now.sky?.landing?.meter ?? null;
-  const reading = meter ? readingOf(meter) : null;
+  const landing = now.sky?.landing ?? null;
+  const reading = landing?.meter ? readingOf(landing.meter, landing.ended) : null;
   const status = reading ? [readingLine(reading), reading.carries].filter(Boolean).join(". ") : (line ?? "");
   return (
     <div className="move" data-on={on} style={{ transitionDuration: `${MOVE_FADE_MS}ms` }}>

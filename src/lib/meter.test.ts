@@ -65,6 +65,8 @@ describe("the reading in words", () => {
     expect(readingLine(readingOf(meter({ trend: "same", chance: null })))).toBe("About 2.4 jumps · about the same");
     expect(readingLine(readingOf(meter({ trend: null })))).toBe("About 2.4 jumps · up to 38% on the next jump");
     expect(readingOf(meter()).carries).toBeNull();
+    // A walk that has ended has no next jump to give a chance for.
+    expect(readingLine(readingOf(meter(), true))).toBe("About 2.4 jumps · closer");
   });
 
   it("writes a facet as the text prototype does", () => {
@@ -90,18 +92,18 @@ describe("the constellation", () => {
     const c = constellationOf(departureForGoal(goal.label), null);
     expect(kinds(c)).toEqual(["seeking", "goal"]);
     expect(c.links.map((l) => l.walked)).toEqual([false]);
-    expect(kinds(constellationOf(departureForGoal(goal.label), { visited: 1, meter: null }))).toEqual(["here", "goal"]);
+    expect(kinds(constellationOf(departureForGoal(goal.label), { visited: 1, meter: null, ended: false }))).toEqual(["here", "goal"]);
   });
 
   it("seeks the next tale from the walk so far, then lights it with the new reading", () => {
     const from = { goal: goal.label, visited: 2, before: 2.4 };
     const waiting = constellationOf(from, null);
     expect(kinds(waiting)).toEqual(["walked", "here", "seeking", "goal"]);
-    const landed = constellationOf(from, { visited: 3, meter: meter({ distance: 2.45, trend: "further" }) });
+    const landed = constellationOf(from, { visited: 3, meter: meter({ distance: 2.45, trend: "further" }), ended: false });
     expect(kinds(landed)).toEqual(["walked", "walked", "here", "ahead", "goal"]);
     // The star sought is the one lit, in the same place when the walk came one jump closer.
     expect(waiting.stars[2]!.key).toBe(landed.stars[2]!.key);
-    const closer = constellationOf({ ...from, before: 3.4 }, { visited: 3, meter: meter({ distance: 2.3 }) });
+    const closer = constellationOf({ ...from, before: 3.4 }, { visited: 3, meter: meter({ distance: 2.3 }), ended: false });
     const sought = constellationOf({ ...from, before: 3.4 }, null);
     expect(closer.stars.map((s) => [s.x, s.y])).toEqual(sought.stars.map((s) => [s.x, s.y]));
     expect(landed.links.map((l) => l.walked)).toEqual([true, true, false, false]);
@@ -109,17 +111,23 @@ describe("the constellation", () => {
 
   it("leaves the way to the goal open where there is no estimate", () => {
     expect(kinds(constellationOf({ goal: goal.label, visited: 1, before: undefined }, null))).toEqual(["here", "seeking", "goal"]);
-    expect(kinds(constellationOf({ goal: goal.label, visited: 1, before: 2 }, { visited: 2, meter: meter({ distance: null }) }))).toEqual(["walked", "here", "goal"]);
+    expect(kinds(constellationOf({ goal: goal.label, visited: 1, before: 2 }, { visited: 2, meter: meter({ distance: null }), ended: false }))).toEqual(["walked", "here", "goal"]);
+  });
+
+  it("draws no jumps ahead for a walk that has ended short of the goal", () => {
+    const c = constellationOf({ goal: goal.label, visited: 2, before: 2.4 }, { visited: 3, meter: meter({ distance: 1.8 }), ended: true });
+    expect(kinds(c)).toEqual(["walked", "walked", "here", "goal"]);
+    expect(c.links.map((l) => l.walked)).toEqual([true, true, false]);
   });
 
   it("ends a walk that reaches the goal on the goal's own star, joined to the walk", () => {
-    const c = constellationOf({ goal: goal.label, visited: 2, before: 1.3 }, { visited: 3, meter: meter({ distance: 0, chance: null }) });
+    const c = constellationOf({ goal: goal.label, visited: 2, before: 1.3 }, { visited: 3, meter: meter({ distance: 0, chance: null }), ended: false });
     expect(kinds(c)).toEqual(["walked", "walked", "reached"]);
     expect(c.links.every((l) => l.walked)).toBe(true);
   });
 
   it("runs from the lower left up to the goal at the upper right, inside the sky", () => {
-    const c = constellationOf({ goal: goal.label, visited: 9, before: 40 }, { visited: 10, meter: meter({ distance: 40 }) });
+    const c = constellationOf({ goal: goal.label, visited: 9, before: 40 }, { visited: 10, meter: meter({ distance: 40 }), ended: false });
     expect(c.stars).toHaveLength(10 + MAX_AHEAD + 1);
     const first = c.stars[0]!;
     const last = c.stars[c.stars.length - 1]!;
@@ -145,8 +153,9 @@ describe("a move between scenes", () => {
   it("lands on a new tale with its reading, and nowhere when the answer brings none", () => {
     const from = { goal: goal.label, visited: 2, before: 2.4 };
     const m = meter();
-    expect(landingOf(from, { phase: "scene", index: 2, meter: m })).toEqual({ visited: 3, meter: m });
-    expect(landingOf(from, { phase: "over", index: 2, meter: m })).toEqual({ visited: 3, meter: m });
+    expect(landingOf(from, { phase: "scene", index: 2, meter: m })).toEqual({ visited: 3, meter: m, ended: false });
+    // A jump that ends the walk, as on the last one, lands with no jump ahead.
+    expect(landingOf(from, { phase: "over", index: 2, meter: m })).toEqual({ visited: 3, meter: m, ended: true });
     // A walk that ran out of tales at the exit ends where it stood.
     expect(landingOf(from, { phase: "over", index: 1, meter: m })).toBeNull();
     expect(landingOf(from, { phase: "over", index: null, meter: null })).toBeNull();

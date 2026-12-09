@@ -119,12 +119,13 @@ export function chanceText(meter: Meter): string | null {
   return percent === 0 ? "under 1% on the next jump" : `up to ${percent}% on the next jump`;
 }
 
-export function readingOf(meter: Meter): Reading {
+/** The reading in words. A walk that has `ended` has no next jump, so the chance is left out. */
+export function readingOf(meter: Meter, ended = false): Reading {
   return {
     distance: distanceText(meter.distance),
     trend: meter.trend,
     trendText: meter.trend ? TREND_TEXT[meter.trend] : null,
-    chance: chanceText(meter),
+    chance: ended ? null : chanceText(meter),
     carries: meter.matches.length > 0 ? `This tale has: ${meter.matches.map((m) => facetText(m.facet)).join(", ")}` : null,
   };
 }
@@ -147,10 +148,14 @@ export interface Departure {
   before: number | null | undefined;
 }
 
-/** Where a move between scenes lands, once its answer has come: the tales visited, and the new reading. */
+/**
+ * Where a move between scenes lands, once its answer has come: the tales visited, the new reading,
+ * and whether the walk has ended there, as when it used its last jump, so that no jump lies ahead.
+ */
 export interface Landing {
   visited: number;
   meter: Meter | null;
+  ended: boolean;
 }
 
 /**
@@ -227,7 +232,8 @@ export function constellationOf(departure: Departure, landing: Landing | null): 
     ahead = 0;
   } else {
     walk(landing.visited, true);
-    ahead = aheadOf(landing.meter?.distance);
+    // A walk that has ended has no jumps ahead to draw, only the way it didn't go.
+    ahead = landing.ended ? 0 : aheadOf(landing.meter?.distance);
   }
   for (let i = 0; i < ahead; i++) kinds.push({ key: `a${i}`, kind: "ahead" });
   kinds.push({ key: "goal", kind: reached ? "reached" : "goal" });
@@ -256,7 +262,7 @@ export type Arrived = { phase: "scene"; index: number; meter: Meter | null } | {
 export function landingOf(departure: Departure, next: Arrived): Landing | null {
   if (next.phase === "dream" || next.index === null) return null;
   const visited = next.index + 1;
-  return visited > departure.visited ? { visited, meter: next.meter } : null;
+  return visited > departure.visited ? { visited, meter: next.meter, ended: next.phase === "over" } : null;
 }
 
 /** Where a move sets out from a scene: its goal, the tales visited so far, and its reading. Null in a scene without a goal. */
