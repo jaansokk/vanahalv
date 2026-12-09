@@ -203,10 +203,11 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
     return view.phase === "over" ? { ...view, recovered: true } : view;
   };
   // A new start supersedes every call still on its way, from the quest before. Starting a session
-  // doesn't call the model, so a stalled start means the service is stuck.
+  // doesn't call the model, so a stalled start means the service is stuck. The game names itself as
+  // the 3D client, so the service keeps its quests apart from the text prototype's.
   const begin = () => {
     generation += 1;
-    return call("/sessions", { quest: true }, undefined, AbortSignal.timeout(quickTimeoutMs)).finally(() => {
+    return call("/sessions", { quest: true, client: "3d" }, undefined, AbortSignal.timeout(quickTimeoutMs)).finally(() => {
       starting = null;
     });
   };
