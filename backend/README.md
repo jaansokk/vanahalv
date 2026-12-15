@@ -50,7 +50,7 @@ The service has no rate limit or spending cap yet. Don't put it on a public addr
 
 ## The Control check
 
-Our question at the CRASH hackathon was whether a player can learn to steer which tale comes next. [`search/control_report.py`](search/control_report.py) reads the session logs. It compares each option and exit a player took with the best pair on offer and with a random choice, and compares players with scripted walkers ([`search/control_walkers.py`](search/control_walkers.py)). Its output holds counts and statistics, and no tale text or player words.
+Our question at the CRASH hackathon was whether a player can learn to steer which tale comes next. The check builds on a user test that Maria Antonia Molina proposed. [`search/control_report.py`](search/control_report.py) reads the session logs. It compares each option and exit a player took with the best pair on offer and with a random choice, and compares players with scripted walkers ([`search/control_walkers.py`](search/control_walkers.py)). Its output holds counts and statistics, and no tale text or player words.
 
 ## What a model did
 

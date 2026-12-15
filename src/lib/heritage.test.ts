@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUILDINGS } from "./buildings";
 import { GALLERY, filterGallery, findEntry, mutes } from "./gallery";
-import { HERITAGE, PATTERNS, isNoncommercial } from "./heritage";
+import { HERITAGE, PATTERNS } from "./heritage";
 
 const credits = readFileSync(new URL("../../assets/heritage/CREDITS.md", import.meta.url), "utf8");
 
@@ -47,11 +47,14 @@ describe("the heritage assets", () => {
     for (const p of PATTERNS) expect(credits).toContain(`patterns/${p.file}`);
   });
 
-  it("keep a building that follows a noncommercial drawing to noncommercial use", () => {
-    for (const h of HERITAGE.filter((h) => h.category === "building")) expect(isNoncommercial(h), h.id).toBe(true);
-    for (const h of HERITAGE.filter((h) => h.category !== "building")) expect(isNoncommercial(h), h.id).toBe(false);
+  it("put what is built in code under the code's licence, with each drawing credited as its source", () => {
+    for (const h of HERITAGE.filter((h) => h.category !== "pattern")) expect(h.licence.name, h.id).toMatch(/^Apache-2\.0/);
+    for (const h of HERITAGE.filter((h) => h.category === "building")) {
+      expect(h.references.map((r) => r.creator), h.id).toContain("Richard Indreko");
+    }
     for (const e of filterGallery(GALLERY, { category: "building", setting: "all" }).filter((e) => e.collection === "heritage")) {
-      expect(e.licence?.name).toMatch(/noncommercial use only/);
+      expect(e.licence?.name).toMatch(/^Apache-2\.0/);
+      expect(e.sources.some((s) => s.creator === "Richard Indreko")).toBe(true);
     }
   });
 });

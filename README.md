@@ -48,8 +48,13 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 
 - **Jaan Sokk** designed and programmed the game as part of work at the [Estonian Literary Museum](https://www.kirmus.ee/) (Eesti Kirjandusmuuseum).
 - **Kaisa Langer**, also of the Estonian Literary Museum, is the project's folklore expert. Kaisa corrected translations, assessed the corpus and found publicly usable Seto sources.
+<<<<<<< HEAD
 - **Amain Joe Binu** wrote the first episode index store and the player signals of the search, and put together the 3D asset library, with its manifest and checks.
 - **Maria Antonia** playtested the game at the hackathon and evaluated its control, trust and accessibility.
+=======
+- **Amain Joe Binu** put together the 3D asset library, with its manifest and checks.
+- **Maria Antonia Molina** proposed the user test behind the Control check, which measures whether players can steer the search, and evaluated a playtest for control, trust and accessibility.
+>>>>>>> release-prep
 - **The makers of the models, textures, photographs and drawings** are named in the credits of each folder in [`assets/`](assets/).
 
 **What a model did.** Claude, an AI assistant, wrote much of the code under Jaan's direction. OpenAI's image models painted the backdrops ([credits](assets/backdrops/CREDITS.md)). In the full game, a language model reads the tales into an index and writes the scenes' English. Code, not a model, picks the next tale ([`backend/search/`](backend/search/engine.py)).
@@ -63,5 +68,5 @@ The code is released under the [Apache License 2.0](LICENSE). The [NOTICE](NOTIC
 | [3D asset library](assets/library/CREDITS.md), [Elli](assets/elli/CREDITS.md), [textures](assets/textures/CREDITS.md) | CC0 1.0 |
 | [Shirt sleeve pattern](assets/heritage/CREDITS.md#shirt-sleeve-pattern) | CC BY 4.0 |
 | [Belt pattern](assets/heritage/CREDITS.md#belt-pattern) | No known copyright restrictions, as its museum marks it |
-| [Farmhouse, granary and sauna](assets/heritage/CREDITS.md#farm-buildings), built in code | Noncommercial use only, since each follows a drawing under CC BY-NC 4.0 |
+| [Farm buildings and household props](assets/heritage/CREDITS.md), built in code | Apache-2.0, as the code |
 | [Backdrops](assets/backdrops/CREDITS.md) | Not decided yet |

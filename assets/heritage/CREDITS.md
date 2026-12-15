@@ -24,7 +24,7 @@ A farmhouse, a granary and a sauna, built in code by Claude on 9 December 2026, 
 
 **Status: pending Kaisa Langer's review.** Use them for houses, yards, villages and saunas, never for a villain's dwelling, until she has checked them. Their sizes are estimates: only the porch drawing below gives a scale.
 
-**Licence.** Code under the project's Apache-2.0 licence. Each building's shape follows the sources listed under it, which keep their own licences. The Richard Indreko drawings in the Eesti Rahva Muuseum are licensed CC BY-NC 4.0, so, under the project's rule for heritage assets, a building that follows one is for noncommercial use only, as the drawing is. All three follow one.
+**Licence.** Code under the project's Apache-2.0 licence. Each building's shape follows the sources listed under it, which keep their own licences: the photographs CC BY 4.0, and Richard Indreko's drawings in the Eesti Rahva Muuseum CC BY-NC 4.0. The buildings take only the form of the houses the drawings record, and copy none of the drawings themselves, so Jaan decided on 15 December 2026 that the drawings' noncommercial limit doesn't extend to them.
 
 ### Farmhouse
 
