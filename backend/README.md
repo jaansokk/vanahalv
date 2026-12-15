@@ -35,8 +35,24 @@ Tests that need the real corpus are skipped without it.
 The service reads a `dataset/` folder here, which git ignores:
 
 - `dataset/MjPseto_ime_puhas/`: one `mjpNNNNN.txt` for each tale, and `MjPsisestekstid_Seto_ime_puhas.csv`, separated by semicolons, with at least the columns `ID`, `arhiiviide` (the archive reference) and `viideLK` (the first page).
-- `dataset/en-annotation/runs/<run>/`: the annotation of each tale, which `uv run python -m annotation.run --corpus` writes. It calls the Claude Code or Codex command line, which sends the tale to that model's provider. Check that you may send your texts there.
-- `dataset/en-annotation/index.sqlite`: the index, which `uv run python -m search.index_store build` builds.
+- `dataset/en-annotation/runs/<run>/`: the annotation of each tale.
+- `dataset/en-annotation/index.sqlite`: the index built from one annotation run.
+
+Annotate the tales first. This command reads the first five tales not yet done. Leave out `--limit 5` to read them all:
+
+```bash
+uv run python -m annotation.run --corpus --model terra --effort medium --limit 5
+```
+
+`terra` and `sol` need the [Codex](https://github.com/openai/codex) command line, and `opus` and `sonnet` need [Claude Code](https://claude.com/claude-code), installed and signed in. Either sends the tales to that model's provider and uses your plan or credit, so check that you may send your texts there.
+
+Then build the index:
+
+```bash
+uv run python -m search.index_store build
+```
+
+With more than one annotation run, name the same one with `--run` here and when you start the service. The service doesn't start on an index built from another run.
 
 Then start the service without a model, using the templates' default English:
 

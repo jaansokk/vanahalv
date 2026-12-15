@@ -9,9 +9,9 @@ records are loaded, so the run's own files stay as the model wrote them.
 A correction replaces every occurrence of ``old`` with ``new`` in one string field of a tale's
 records::
 
-    {"id": "b01-mjp01011-george", "run_id": "terra-medium-seto-v4", "record_id": "mjp01011",
-     "episode": 1, "field": "translation_en", "old": "Pühä Juri", "new": "St George",
-     "source": "kaisa", "note": "Püha Jüri = St George (batch 01)", "basis": null}
+    {"id": "b01-mjp99999-mouse", "run_id": "invented-run", "record_id": "mjp99999",
+     "episode": 1, "field": "translation_en", "old": "a rat", "new": "a mouse",
+     "source": "kaisa", "note": "an invented example", "basis": null}
 
 - ``episode`` is the episode number, or null for every episode of the tale where the field
   exists, as for a character's gloss, which each episode repeats.

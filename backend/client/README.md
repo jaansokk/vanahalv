@@ -7,7 +7,7 @@ The page is a React app in this folder. It talks to a FastAPI service in [`servi
 ## What you need
 
 - [uv](https://docs.astral.sh/uv/) for the Python side. It installs Python 3.12 if you don't have it.
-- Node.js 20.19 or later, or 22.12 or later, for the client.
+- Node.js 24 for the client. Node.js 22 works from 22.12, and 20 from 20.19.
 - A `dataset/` folder in `backend/`, with the tales, their annotations and the index. It isn't released with the code. The [backend's README](../README.md#run-it-with-data) says what goes in it.
 - A model API key, if you want to use your own words in the dream and play scenes composed by a model. Without one, `--defaults` plays from goal cards with the templates' default English.
 
@@ -52,7 +52,7 @@ Then open <http://127.0.0.1:8000/>.
 - `--defaults` offers goal cards and uses the templates' default English.
 - `--no-prefetch` composes each scene only when you arrive at it. By default, the service composes the scenes behind every exit while you read.
 - `--port 8001` uses another port.
-- `--run NAME` picks the annotation run, if `dataset/en-annotation/runs/` holds more than one.
+- `--run NAME` picks the annotation run, if `dataset/en-annotation/runs/` holds more than one. Build the index from the same run first, with `uv run python -m search.index_store build --run NAME`.
 - `--goal-report` prints the distance distribution for every goal card, building the local jump graph if it isn't cached, and exits. The service also builds or loads the graph, and solves the cards, before it starts serving. Building the graph took 15 seconds on 1 December.
 
 The address takes these parameters:
