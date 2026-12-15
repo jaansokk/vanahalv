@@ -48,7 +48,7 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 
 - **Jaan Sokk** designed and programmed the game as part of work at the [Estonian Literary Museum](https://www.kirmus.ee/) (Eesti Kirjandusmuuseum).
 - **Kaisa Langer**, also of the Estonian Literary Museum, is the project's folklore expert. Kaisa corrected translations, assessed the corpus and found publicly usable Seto sources.
-- **Amain Joe Binu** put together the 3D asset library, with its manifest and checks.
+- **Amain Joe Binu** wrote the first episode index store and the player signals of the search, and put together the 3D asset library, with its manifest and checks.
 - **Maria Antonia** playtested the game at the hackathon and evaluated its control, trust and accessibility.
 - **The makers of the models, textures, photographs and drawings** are named in the credits of each folder in [`assets/`](assets/).
 
