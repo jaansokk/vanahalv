@@ -12,7 +12,7 @@ import { GoalCorner } from "./GoalCorner";
 import { Hints } from "./Hints";
 import { TroubleNote, type TroubleState } from "./TroubleNote";
 
-// The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026 (#36).
+// The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026.
 const DREAM_LINE = "The fire has burnt low. Before you sleep, tell me what you hope to find.";
 
 

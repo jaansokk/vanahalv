@@ -3,7 +3,7 @@ import { useMemo, type ComponentType } from "react";
 import type { HeritagePropId } from "../lib/heritage";
 import { surfaceMaterial } from "./surface";
 
-// Household props for Seto scenes (CRASH_research #38). Shapes only: plain wooden vessels with
+// Household props for Seto scenes. Shapes only: plain wooden vessels with
 // no ornament, taken from the sources listed in assets/heritage/CREDITS.md. Pending Kaisa's
 // review: use them in houses and yards and with Elli, never on villains. src/lib/heritage.ts
 // lists them with their credits, for developer mode's gallery.

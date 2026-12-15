@@ -14,7 +14,7 @@ Vanahalv is a playable search game based on Seto wonder tales. A player enters a
   - On the ending, the note leaves dreaming again to the ending's own button.
   - While a note shows, a scene doesn't send its pick or exit again by itself, so Elli standing on an exit doesn't repeat it. "Try again" sends it once more.
 
-Decided by Jaan on 1 December 2026 (#36): Elli's actions, not text, trigger the choices.
+Decided by Jaan on 1 December 2026: Elli's actions, not text, trigger the choices.
 
 - **The dream** shows the service's line and goal cards. A card starts the first scene.
 - **A scene** stands on a stage, which its setting picks, with a backdrop that fits it (see [Stages](#stages)). The setting also picks the view: side for places one travels through (road, field, water, sea, underworld, sky), isometric for the rest. That split is Claude's assumption, to revisit. Its light follows the time of day and its weather, not its setting (see [Look](#look)). Elli stands in for the scene's player character. The rest of the cast are figures from the asset library, cast by the tags that name their type, then their gloss, keeping to their kind, with a stand-in of the right kind and role when nothing matches (`src/lib/casting.ts`). They render faceless in one muted material, scaled to a height per figure, giants taller, and turn to face Elli. The animals and the knight play their own idle clips. The other humans have no clips, so they stand in their rest pose, as Jaan chose on 1 December 2026, with the arms lowered most of the way from the rig's T-pose (`src/lib/pose.ts`) until clips are retargeted onto them.
