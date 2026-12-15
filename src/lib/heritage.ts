@@ -207,8 +207,3 @@ export const PATTERNS: readonly Of<"pattern">[] = HERITAGE.filter((h): h is Of<"
 export function patternFor(id: HeritagePatternId): HeritagePattern {
   return PATTERNS.find((p) => p.id === id)!;
 }
-
-/** Whether an asset follows a source licensed for noncommercial use only, which keeps it to noncommercial use. */
-export function isNoncommercial(asset: Pick<HeritageAsset, "references">): boolean {
-  return asset.references.some((r) => /\bNC\b/.test(r.licence));
-}
