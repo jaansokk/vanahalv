@@ -12,7 +12,7 @@ npm install && npm run dev
 
 Then open <http://localhost:5173/?fixtures&time=daytime>. `?fixtures` plays three invented scenes, and `time=daytime` keeps the light bright. Without `?fixtures` the game asks the search service for real tales, and says that the tales can't be reached if the service isn't running.
 
-**The service and the tales are not here.** The service that searches the tales and composes the scenes is still to be added. The tale texts belong to a corpus that isn't released with the code. We plan to release a reviewed dataset later.
+**The tales are not here.** The service that searches the tales and composes the scenes is in [`backend/`](backend/README.md), with a text version of the game and the pipeline that indexes a corpus. The tale texts belong to a corpus that isn't released with the code, so the service needs data of your own for now. We plan to release a reviewed dataset later.
 
 ## How it plays
 
@@ -48,11 +48,11 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 
 - **Jaan Sokk** designed and programmed the game as part of work at the [Estonian Literary Museum](https://www.kirmus.ee/) (Eesti Kirjandusmuuseum).
 - **Kaisa Langer**, also of the Estonian Literary Museum, is the project's folklore expert. Kaisa corrected translations, assessed the corpus and found publicly usable Seto sources.
-- **Amain Joe Binu** put together the 3D asset library, with its manifest and checks.
+- **Amain Joe Binu** wrote the first episode index store and the player signals of the search, and put together the 3D asset library, with its manifest and checks.
 - **Maria Antonia Molina** proposed the user test behind the Control check, which measures whether players can steer the search, and evaluated a playtest for control, trust and accessibility.
 - **The makers of the models, textures, photographs and drawings** are named in the credits of each folder in [`assets/`](assets/).
 
-**What a model did.** Claude, an AI assistant, wrote much of the code under Jaan's direction. OpenAI's image models painted the backdrops ([credits](assets/backdrops/CREDITS.md)). In the full game, a language model reads the tales into an index and writes the scenes' English. Code, not a model, picks the next tale.
+**What a model did.** Claude, an AI assistant, wrote much of the code under Jaan's direction. OpenAI's image models painted the backdrops ([credits](assets/backdrops/CREDITS.md)). In the full game, a language model reads the tales into an index and writes the scenes' English. Code, not a model, picks the next tale ([`backend/search/`](backend/search/engine.py)).
 
 ## Licence
 

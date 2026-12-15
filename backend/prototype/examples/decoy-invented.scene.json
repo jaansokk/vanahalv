@@ -1,0 +1,132 @@
+{
+  "version": "v1",
+  "id": "mjp99999.2.decoy",
+  "episode": {
+    "record_id": "mjp99999",
+    "archive_ref": "invented for the tests",
+    "record_url": null,
+    "episode": 2,
+    "page": 12,
+    "char_start": 129,
+    "char_end": 225,
+    "seto": "Sis tull kahr ja' käsk´ kellä helistä'. Hiir helist´ kellä [13] ja' kahr ei saa' tütrikut kätte.",
+    "translation": {
+      "text": "Then the bear came and ordered the bell rung. The mouse rang the bell, and the bear could not catch the girl.",
+      "by": "model",
+      "source": "invented for the tests"
+    },
+    "setting": "house",
+    "place_en": "a girl's hut by the field, at night",
+    "mechanic": "hide"
+  },
+  "template": "decoy",
+  "player": "c1",
+  "slots": {"protected": "c1", "bearer": "c2", "decoy": "i1", "attacker": "c3"},
+  "cast": [
+    {"id": "c1", "seto_name": "tütrik", "gloss_en": "girl", "type_en": "girl", "kind": "human", "role": "victim"},
+    {"id": "c2", "seto_name": "hiir", "gloss_en": "mouse", "type_en": "mouse", "kind": "animal", "role": "helper"},
+    {"id": "c3", "seto_name": "kahr", "gloss_en": "bear", "type_en": "bear", "kind": "animal", "role": "antagonist"}
+  ],
+  "items": [
+    {"id": "i1", "seto_name": "kellä", "gloss_en": "bell", "function": "decoy", "magic": false}
+  ],
+  "interactions": [
+    {
+      "id": "bell",
+      "with": {"character": "c2"},
+      "prompt_en": "The bear wants the bell rung. The mouse offers to ring it in your place.",
+      "options": [
+        {
+          "id": "give-bell",
+          "label_en": "Give the mouse the bell",
+          "outcome_en": "The mouse rings the bell, and the bear cannot catch you.",
+          "as_recorded": true,
+          "quote": {"text": "Hiir helist´ kellä", "char_start": 169, "char_end": 187},
+          "signals": [
+            {"kind": "choice", "about": null, "facets": [{"facet": "action", "value": "substitution"}]},
+            {
+              "kind": "item",
+              "about": {"item": "i1"},
+              "facets": [{"facet": "action", "value": "gift"}, {"facet": "item_function", "value": "decoy"}]
+            }
+          ]
+        },
+        {
+          "id": "keep-bell",
+          "label_en": "Keep the bell and ring it yourself",
+          "outcome_en": "You ring the bell, and the bear comes for the sound.",
+          "as_recorded": false,
+          "quote": null,
+          "signals": [
+            {"kind": "choice", "about": null, "facets": [{"facet": "action", "value": "refusal"}]},
+            {
+              "kind": "character",
+              "about": {"character": "c2"},
+              "facets": [{"facet": "action", "value": "refusal"}, {"facet": "role", "value": "helper"}]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exits": [
+    {
+      "id": "follow-bell",
+      "label_en": "Follow the bell into the dark",
+      "follows": {"item": "i1"},
+      "facets": [
+        {"facet": "item_function", "value": "decoy", "from_episode": 2},
+        {"facet": "action", "value": "substitution", "from_episode": 2}
+      ],
+      "opened_by": ["give-bell"]
+    },
+    {
+      "id": "follow-crumb",
+      "label_en": "Follow the mouse to the bread it was given",
+      "follows": {"character": "c2"},
+      "facets": [
+        {"facet": "action", "value": "kindness", "from_episode": 1},
+        {"facet": "item_function", "value": "food", "from_episode": 1},
+        {"facet": "role", "value": "helper", "from_episode": 2}
+      ],
+      "opened_by": ["give-bell"]
+    },
+    {
+      "id": "face-bear",
+      "label_en": "Face the bear alone",
+      "follows": {"character": "c3"},
+      "facets": [
+        {"facet": "role", "value": "antagonist", "from_episode": 2},
+        {"facet": "action", "value": "attack", "from_episode": 2}
+      ],
+      "opened_by": ["keep-bell"]
+    }
+  ],
+  "why": {
+    "query": [
+      {"facet": {"facet": "action", "value": "substitution"}, "weight": 1.0, "from": "exit"},
+      {"facet": {"facet": "item_function", "value": "decoy"}, "weight": 1.0, "from": "exit"},
+      {"facet": {"facet": "role", "value": "helper"}, "weight": 0.5, "from": "character"}
+    ],
+    "matches": [
+      {
+        "facet": {"facet": "action", "value": "substitution"},
+        "field": "actions",
+        "quote": {"text": "Hiir helist´ kellä", "char_start": 169, "char_end": 187}
+      },
+      {"facet": {"facet": "item_function", "value": "decoy"}, "field": "items", "quote": null},
+      {"facet": {"facet": "role", "value": "helper"}, "field": "roles", "quote": null}
+    ],
+    "telemetry": [],
+    "score": 2.5,
+    "seed": 7,
+    "text_en": "You followed a helper who takes someone's place. Here a mouse rings the bell so the bear cannot find the girl."
+  },
+  "provenance": {
+    "composer": null,
+    "seed": null,
+    "created": "2026-11-30T18:00:00Z",
+    "annotation_run": "invented for the tests",
+    "record_schema": "v3"
+  }
+}

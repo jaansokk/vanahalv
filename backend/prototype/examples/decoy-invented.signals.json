@@ -1,0 +1,35 @@
+{
+  "version": "v1",
+  "session": "example",
+  "scene": "mjp99999.2.decoy",
+  "exit": "follow-crumb",
+  "at": "2026-11-30T18:02:10Z",
+  "signals": [
+    {"kind": "telemetry", "metric": "dwell_seconds", "value": 14.5, "about": {"character": "c2"}},
+    {
+      "kind": "choice",
+      "about": null,
+      "facets": [{"facet": "action", "value": "substitution"}],
+      "interaction": "bell",
+      "option": "give-bell"
+    },
+    {
+      "kind": "item",
+      "about": {"item": "i1"},
+      "facets": [{"facet": "action", "value": "gift"}, {"facet": "item_function", "value": "decoy"}],
+      "interaction": "bell",
+      "option": "give-bell"
+    },
+    {"kind": "telemetry", "metric": "retries", "value": 0, "about": null},
+    {
+      "kind": "exit",
+      "exit": "follow-crumb",
+      "facets": [
+        {"facet": "action", "value": "kindness", "from_episode": 1},
+        {"facet": "item_function", "value": "food", "from_episode": 1},
+        {"facet": "role", "value": "helper", "from_episode": 2}
+      ]
+    }
+  ],
+  "expectation": {"text": "A story where someone repays a kindness."}
+}
