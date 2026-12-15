@@ -21,7 +21,7 @@ from scenes.source import RUNS_DIR
 from search.control_metrics import choice_score, clopper_pearson, poisson_binomial_upper_tail
 from search.control_walkers import POLICIES, walk
 from search.engine import Store
-from search.index_store import DB_PATH
+from search.index_store import DB_PATH, check_run
 from search.quest import EpisodeKey, scene_queries
 from service.dream import CARDS, Goal
 from service.game import SESSIONS_DIR, Game
@@ -228,6 +228,7 @@ def main(argv: list[str] | None = None) -> None:
         # Only the sessions the report keeps need the index, so a left-out goal doesn't ask for it.
         if any(e["event"] == "goal" for events in kept(sessions, args.text_only) for e in events):
             run = RUNS_DIR / args.run if args.run else _default_run()
+            check_run(args.index, run)
             game = Game(Store.load(args.index), run, None, prefetch=False)
         result = report(sessions, game, text_only=args.text_only)
     except (FileNotFoundError, ValueError) as error:

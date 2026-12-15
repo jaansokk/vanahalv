@@ -8,7 +8,17 @@ import pytest
 
 from annotation.corpus import Tale
 from annotation.validate import validate
-from search.index_store import VOCABULARIES, RecordError, build, coverage, facets_of, template_for
+from search.engine import Store
+from search.index_store import (
+    VOCABULARIES,
+    RecordError,
+    build,
+    check_run,
+    coverage,
+    facets_of,
+    recorded_run,
+    template_for,
+)
 from tests.conftest import SAMPLE_READING, SAMPLE_TEXT, to_v1, to_v2, to_v3
 
 
@@ -34,6 +44,13 @@ def run_dir(tmp_path):
     path = tmp_path / "runs" / "test-run"
     write_run(path, {"mjp99998": sample_records("mjp99998"), "mjp99999": sample_records("mjp99999")})
     return path
+
+
+def forget_run(db):
+    """Make a store like the ones built before stores recorded their run."""
+    connection = sqlite3.connect(db)
+    connection.execute("DROP TABLE meta")
+    connection.close()
 
 
 def rows(db, sql):
@@ -172,3 +189,53 @@ def test_coverage_counts_episodes_by_mechanic_and_template(run_dir, tmp_path):
     assert report["by_mechanic"] == {"exchange": 2, "hide": 2}
     assert report["by_template"] == {"decoy": 2, "exchange": 2}
     assert report["by_setting"] == {"house": 2, "yard": 2}
+
+
+def test_build_records_the_run_and_a_rebuild_replaces_it(run_dir, tmp_path, capsys):
+    db = tmp_path / "index.sqlite"
+    build(run_dir, db)
+    assert recorded_run(db) == "test-run"
+    check_run(db, run_dir)
+    other = tmp_path / "runs" / "other-run"
+    write_run(other, {"mjp99999": sample_records("mjp99999")})
+    build(other, db)
+    assert recorded_run(db) == "other-run"
+    check_run(db, other)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_a_store_of_another_run_is_refused_with_both_names_and_the_command(run_dir, tmp_path):
+    db = tmp_path / "index.sqlite"
+    build(run_dir, db)
+    with pytest.raises(SystemExit) as refused:
+        check_run(db, tmp_path / "runs" / "other-run")
+    message = str(refused.value)
+    assert "built from run test-run, not from the selected run other-run" in message
+    assert message.endswith(f"uv run python -m search.index_store build --run other-run --db {db}")
+
+
+def test_a_store_without_a_recorded_run_gets_a_warning_on_stderr(run_dir, tmp_path, capsys):
+    db = tmp_path / "index.sqlite"
+    build(run_dir, db)
+    forget_run(db)
+    assert recorded_run(db) is None
+    check_run(db, run_dir)
+    out, err = capsys.readouterr()
+    assert out == "" and err.startswith("warning: ") and "build --run test-run" in err
+
+
+def test_checking_the_run_of_a_missing_store_creates_nothing(run_dir, tmp_path):
+    with pytest.raises(FileNotFoundError):
+        check_run(tmp_path / "missing.sqlite", run_dir)
+    assert not (tmp_path / "missing.sqlite").exists()
+
+
+def test_the_recorded_run_leaves_the_store_digest_unchanged(run_dir, tmp_path):
+    """Cached graphs and session logs name the digest, so it must depend on the episodes alone."""
+    db = tmp_path / "index.sqlite"
+    build(run_dir, db)
+    digest = Store.load(db).digest
+    forget_run(db)
+    assert Store.load(db).digest == digest
+    build(run_dir.rename(run_dir.with_name("renamed-run")), db)
+    assert recorded_run(db) == "renamed-run" and Store.load(db).digest == digest

@@ -5,7 +5,7 @@ run, ``dataset/en-annotation/runs/<run>/<record_id>.records.jsonl``, which
 ``annotation/validate.py`` writes, and rebuilds the database from scratch each time, so it
 picks up every tale the run has added.
 
-Two tables:
+Three tables:
 
 - ``episodes``: one row per episode, keyed by record ID and episode number, with the
   offsets, page, setting, place, mechanic, template, texts, and the cast, actions, choice,
@@ -14,6 +14,8 @@ Two tables:
   selection engine can filter and score episodes by exact match. Facets are ``role``,
   ``kind``, ``action``, ``choice_chosen``, ``choice_alternative``, ``item_function``,
   ``setting``, ``mechanic``, ``template``, ``hook_action`` and ``hook_role``.
+- ``meta``: the name of the run the store was built from, under the key ``run``, so that
+  ``check_run`` can refuse to pair the store with another run.
 
 The run's corrections in ``dataset/en-annotation/corrections/``, from Kaisa Langer's review,
 are applied to the records as they load, and the build fails if one no longer applies.
@@ -37,7 +39,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sqlite3
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -93,6 +97,10 @@ CREATE TABLE facets (
     value TEXT NOT NULL,
     PRIMARY KEY (record_id, episode, facet, value),
     FOREIGN KEY (record_id, episode) REFERENCES episodes (record_id, episode)
+);
+CREATE TABLE meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 );
 CREATE INDEX facets_by_value ON facets (facet, value);
 CREATE INDEX episodes_by_template ON episodes (template);
@@ -222,6 +230,7 @@ def build(run_dir: Path, db_path: Path = DB_PATH) -> int:
     count = 0
     try:
         connection.executescript(SCHEMA_SQL)
+        connection.execute("INSERT INTO meta VALUES ('run', ?)", (run_dir.name,))
         insert = f"INSERT INTO episodes VALUES ({', '.join('?' * EPISODE_COLUMNS)})"
         for source, record in read_records(run_dir):
             try:
@@ -247,6 +256,43 @@ def build(run_dir: Path, db_path: Path = DB_PATH) -> int:
         tmp_path.unlink(missing_ok=True)
         raise
     return count
+
+
+def recorded_run(db_path: Path) -> str | None:
+    """Return the name of the run a store was built from, or None if it was built before stores recorded it."""
+    if not db_path.is_file():
+        raise FileNotFoundError(f"no store at {db_path}; run: uv run python -m search.index_store build")
+    connection = sqlite3.connect(db_path)
+    try:
+        if not connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone():
+            return None
+        row = connection.execute("SELECT value FROM meta WHERE key = 'run'").fetchone()
+        return row[0] if row else None
+    finally:
+        connection.close()
+
+
+def check_run(db_path: Path, run_dir: Path) -> None:
+    """Exit if a store was built from another run than ``run_dir``, and warn on stderr if it doesn't say.
+
+    Retrieval reads the store and the scenes read the run, so with two different runs the game would
+    show another reading of an episode than the one it was chosen by.
+    """
+    command = ["uv", "run", "python", "-m", "search.index_store", "build", "--run", run_dir.name]
+    if db_path != DB_PATH:
+        command += ["--db", str(db_path)]
+    built = recorded_run(db_path)
+    if built is None:
+        print(
+            f"warning: the index {db_path} doesn't record its run, so it may not match {run_dir.name}. "
+            f"To be sure, rebuild it: {shlex.join(command)}",
+            file=sys.stderr,
+        )
+    elif built != run_dir.name:
+        raise SystemExit(
+            f"the index {db_path} was built from run {built}, not from the selected run {run_dir.name}. "
+            f"To rebuild it for {run_dir.name}: {shlex.join(command)}"
+        )
 
 
 def coverage(db_path: Path = DB_PATH) -> dict[str, Any]:

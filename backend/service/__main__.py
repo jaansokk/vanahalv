@@ -2,9 +2,10 @@
 
     uv run python -m service [--defaults] [--no-prefetch] [--port 8000] [--run RUN] [--goal-report]
 
-The episode index store must be built (``uv run python -m search.index_store build``). Without
-``--defaults``, scenes are composed by the model that ``COMPOSER_MODEL`` and the other ``COMPOSER_*``
-variables name, read from the environment or ``.env``, as ``scenes.creator`` does.
+The episode index store must be built (``uv run python -m search.index_store build``), and from the
+same run: the service doesn't start on another run's index. Without ``--defaults``, scenes are
+composed by the model that ``COMPOSER_MODEL`` and the other ``COMPOSER_*`` variables name, read from
+the environment or ``.env``, as ``scenes.creator`` does.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import uvicorn
 from scenes.creator import _default_run, _model
 from scenes.source import RUNS_DIR
 from search.engine import Store
-from search.index_store import DB_PATH
+from search.index_store import DB_PATH, check_run
 from service.app import create_app
 from service.game import Game
 
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     run_dir = RUNS_DIR / args.run if args.run else _default_run()
+    check_run(DB_PATH, run_dir)
     game = Game(Store.load(DB_PATH), run_dir, _model(args.defaults or args.goal_report), prefetch=not args.no_prefetch)
     try:
         if args.goal_report:

@@ -11,6 +11,7 @@ import json
 import threading
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,11 +20,14 @@ from prototype.contract import scene_spec_errors
 from scenes.source import load_source
 from search.engine import Store, commit_for, query_from_commit, select
 from search.index_store import build
+from search.control_report import main as report_main
 from search.control_report import read_sessions, report
 from search.quest import Solver, goal_query
+from service import __main__ as service_main
 from service.app import create_app
 from service.dream import CARDS
 from service.game import Game, SessionOver, parse_start, scene_seed
+from tests.test_index_store import forget_run
 from tests.test_scenes import TEXT, Fake, bell_record, crumb_record
 
 PLAYABLE = [f"mjp9999{n}" for n in range(1, 6)]
@@ -554,3 +558,56 @@ def test_a_player_can_leave_the_opening_dream(client, game):
     assert ended["phase"] == "dream" and ended["over"]
     assert client.post(f"{path}/goal", json={"card": "kindness"}).status_code == 409
     assert log_of(game, dream["session"])[-1]["reason"] == "gave_up"
+
+
+# Starting the service
+
+
+def start_service(tmp_path, monkeypatch, run: str, *options: str) -> list:
+    """Run the service's command on the index in ``tmp_path``, and return the apps it would have served."""
+    served: list = []
+    game = partial(
+        Game, load=lambda d, r, e: load_source(d, r, e, text=TEXT, archive_ref="invented for the tests"),
+        tale_text=lambda record_id: TEXT, cache_dir=tmp_path / "composed", sessions_dir=tmp_path / "sessions",
+    )  # fmt: skip
+    monkeypatch.setattr(service_main, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setattr(service_main, "DB_PATH", tmp_path / "index.sqlite")
+    monkeypatch.setattr(service_main, "Game", game)
+    monkeypatch.setattr(service_main.uvicorn, "run", lambda app, **kwargs: served.append(app))
+    service_main.main(["--defaults", "--run", run, *options])
+    return served
+
+
+@pytest.fixture
+def two_runs(tmp_path):
+    """Two runs of the same tales, with the index built from run-a."""
+    for name in ("run-a", "run-b"):
+        write_run(tmp_path / "runs" / name, [tale(r) for r in PLAYABLE])
+    build(tmp_path / "runs" / "run-a", tmp_path / "index.sqlite")
+
+
+def test_the_service_starts_only_on_an_index_of_its_own_run(two_runs, tmp_path, monkeypatch, capsys):
+    assert len(start_service(tmp_path, monkeypatch, "run-a")) == 1
+    assert capsys.readouterr() == ("", "")
+    with pytest.raises(SystemExit, match=r"run-a, not from the selected run run-b.* build --run run-b"):
+        start_service(tmp_path, monkeypatch, "run-b")
+
+
+def test_an_index_without_a_recorded_run_starts_with_a_warning_outside_the_report(
+    two_runs, tmp_path, monkeypatch, capsys
+):
+    forget_run(tmp_path / "index.sqlite")
+    assert len(start_service(tmp_path, monkeypatch, "run-b")) == 1
+    assert "doesn't record its run" in capsys.readouterr().err
+    start_service(tmp_path, monkeypatch, "run-b", "--goal-report")
+    out, err = capsys.readouterr()
+    assert json.loads(out)["episodes"] > 0 and "doesn't record its run" in err
+
+
+def test_the_control_report_refuses_an_index_of_another_run(two_runs, tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    events = [{"event": "start", "cohort": "team"}, {"event": "goal"}]
+    (logs / "a.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
+    with pytest.raises(SystemExit, match="built from run run-a, not from the selected run run-b"):
+        report_main(["--sessions", str(logs), "--index", str(tmp_path / "index.sqlite"), "--run", "run-b"])
