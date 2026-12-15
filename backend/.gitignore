@@ -1,0 +1,9 @@
+# The tale texts, their annotations and the index. They are not released with the code.
+/dataset
+# Composed scenes and session logs quote the tales and hold players' words.
+/prototype/local
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

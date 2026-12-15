@@ -17,6 +17,7 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: { "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
   },
-  // The asset library's checks run under node --test, as its README says, not vitest.
-  test: { environment: "node", exclude: [...configDefaults.exclude, "assets/**"] },
+  // The asset library's checks run under node --test, as its README says, not vitest. The text client
+  // in backend/client/ has its own tests and settings.
+  test: { environment: "node", exclude: [...configDefaults.exclude, "assets/**", "backend/**"] },
 });

@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jaansokk/vanahalv/blob/main/backend/prototype/schemas/scene-spec.v1.schema.json",
+  "title": "Scene spec, v1",
+  "description": "The contract between the scene creator and any client: one scene built from one recorded tale episode by filling a mechanic template. A spec carries its Seto passage and quotes, so specs made from the corpus stay out of git. Translations, glosses and roles are model readings unless marked as reviewed.",
+  "type": "object",
+  "properties": {
+    "version": {"const": "v1"},
+    "id": {"$ref": "signals.v1.schema.json#/$defs/id"},
+    "episode": {"$ref": "#/$defs/episode"},
+    "template": {"enum": ["exchange", "hide", "decoy"]},
+    "player": {"$ref": "signals.v1.schema.json#/$defs/id", "description": "The cast member the player plays."},
+    "slots": {"type": "object", "description": "The template's slots. Their shape depends on the template."},
+    "cast": {"type": "array", "items": {"$ref": "#/$defs/character"}, "minItems": 1},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+    "interactions": {"type": "array", "items": {"$ref": "#/$defs/interaction"}, "minItems": 1},
+    "exits": {"type": "array", "items": {"$ref": "#/$defs/exit"}, "minItems": 1},
+    "why": {
+      "description": "Why the selection engine chose this episode, or null for a session's first scene.",
+      "oneOf": [{"$ref": "#/$defs/why"}, {"type": "null"}]
+    },
+    "provenance": {"$ref": "#/$defs/provenance"}
+  },
+  "required": ["version", "id", "episode", "template", "player", "slots", "cast", "items", "interactions", "exits", "why", "provenance"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {"properties": {"template": {"const": "exchange"}}},
+      "then": {"properties": {"slots": {"$ref": "#/$defs/exchange_slots"}}}
+    },
+    {
+      "if": {"properties": {"template": {"const": "hide"}}},
+      "then": {"properties": {"slots": {"$ref": "#/$defs/hide_slots"}}}
+    },
+    {
+      "if": {"properties": {"template": {"const": "decoy"}}},
+      "then": {"properties": {"slots": {"$ref": "#/$defs/decoy_slots"}}}
+    }
+  ],
+  "$defs": {
+    "id": {"$ref": "signals.v1.schema.json#/$defs/id"},
+    "text": {"type": "string", "minLength": 1},
+
+    "quote": {
+      "description": "Verbatim Seto words from the tale, with their character offsets. Offsets count code points in the tale's text after removing the byte-order mark and turning CRLF line endings into LF, as Python reads text files. The corpus files use CRLF, so slicing the raw file gives the wrong text.",
+      "type": "object",
+      "properties": {
+        "text": {"$ref": "#/$defs/text"},
+        "char_start": {"type": "integer", "minimum": 0},
+        "char_end": {"type": "integer", "minimum": 1}
+      },
+      "required": ["text", "char_start", "char_end"],
+      "additionalProperties": false
+    },
+
+    "episode": {
+      "type": "object",
+      "properties": {
+        "record_id": {"type": "string", "pattern": "^mjp[0-9]{5}$", "description": "The project's internal ID. Never shown to players."},
+        "archive_ref": {"$ref": "#/$defs/text", "description": "The archival reference players see and cite, such as 'S, 18221/5 (9)': the corpus metadata's, without the space before the comma."},
+        "record_url": {"type": ["string", "null"], "description": "A public link to the record, or null where there is none."},
+        "episode": {"type": "integer", "minimum": 1},
+        "page": {"type": ["integer", "null"]},
+        "char_start": {"type": "integer", "minimum": 0, "description": "Counted as for a quote: after removing the byte-order mark, with CRLF turned into LF."},
+        "char_end": {"type": "integer", "minimum": 1},
+        "seto": {"$ref": "#/$defs/text", "description": "The archival passage, cut from the tale by the offsets, with LF line endings. The source of truth."},
+        "translation": {"$ref": "#/$defs/reading"},
+        "setting": {"$ref": "signals.v1.schema.json#/$defs/setting"},
+        "place_en": {"$ref": "#/$defs/text"},
+        "mechanic": {"$ref": "signals.v1.schema.json#/$defs/mechanic"}
+      },
+      "required": ["record_id", "archive_ref", "record_url", "episode", "page", "char_start", "char_end", "seto", "translation", "setting", "place_en", "mechanic"],
+      "additionalProperties": false
+    },
+    "reading": {
+      "description": "An English reading of the Seto passage. A reading aid only.",
+      "type": "object",
+      "properties": {
+        "text": {"$ref": "#/$defs/text"},
+        "by": {"enum": ["model", "reviewed"], "description": "model: a model's reading that nobody has reviewed. reviewed: checked by Kaisa."},
+        "source": {"$ref": "#/$defs/text", "description": "The annotation run or the reviewer, such as 'terra-medium-seto-v4'."}
+      },
+      "required": ["text", "by", "source"],
+      "additionalProperties": false
+    },
+
+    "character": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "seto_name": {"$ref": "#/$defs/text"},
+        "gloss_en": {"$ref": "#/$defs/text"},
+        "type_en": {"$ref": "#/$defs/text", "description": "A short generic noun for casting, such as 'mouse'."},
+        "kind": {"$ref": "signals.v1.schema.json#/$defs/kind"},
+        "role": {"$ref": "signals.v1.schema.json#/$defs/role", "description": "The character's role in this episode."}
+      },
+      "required": ["id", "seto_name", "gloss_en", "type_en", "kind", "role"],
+      "additionalProperties": false
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "seto_name": {"$ref": "#/$defs/text"},
+        "gloss_en": {"$ref": "#/$defs/text"},
+        "function": {"$ref": "signals.v1.schema.json#/$defs/item_function"},
+        "magic": {"type": "boolean"}
+      },
+      "required": ["id", "seto_name", "gloss_en", "function", "magic"],
+      "additionalProperties": false
+    },
+
+    "exchange_slots": {
+      "description": "Something is asked, given, shared or refused.",
+      "type": "object",
+      "properties": {
+        "giver": {"$ref": "#/$defs/id", "description": "A character id."},
+        "receiver": {"$ref": "#/$defs/id", "description": "A character id."},
+        "asked_item": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}], "description": "An item id, or null when help is asked."},
+        "asked_en": {"$ref": "#/$defs/text"},
+        "if_shared_en": {"$ref": "#/$defs/text"},
+        "if_refused_en": {"$ref": "#/$defs/text"}
+      },
+      "required": ["giver", "receiver", "asked_item", "asked_en", "if_shared_en", "if_refused_en"],
+      "additionalProperties": false
+    },
+    "hide_slots": {
+      "description": "Someone hides from a seeker.",
+      "type": "object",
+      "properties": {
+        "hider": {"$ref": "#/$defs/id", "description": "A character id."},
+        "seeker": {"$ref": "#/$defs/id", "description": "A character id."},
+        "hiding_place_en": {"$ref": "#/$defs/text"},
+        "threat_en": {"$ref": "#/$defs/text"}
+      },
+      "required": ["hider", "seeker", "hiding_place_en", "threat_en"],
+      "additionalProperties": false
+    },
+    "decoy_slots": {
+      "description": "A decoy draws an attack away from someone.",
+      "type": "object",
+      "properties": {
+        "protected": {"$ref": "#/$defs/id", "description": "A character id."},
+        "bearer": {"$ref": "#/$defs/id", "description": "The character id of who carries the decoy."},
+        "decoy": {"$ref": "#/$defs/id", "description": "An item id."},
+        "attacker": {"$ref": "#/$defs/id", "description": "A character id."}
+      },
+      "required": ["protected", "bearer", "decoy", "attacker"],
+      "additionalProperties": false
+    },
+
+    "interaction": {
+      "description": "One choice the scene offers. The client shows interactions in order, and the player picks one option of each.",
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "with": {"oneOf": [{"$ref": "signals.v1.schema.json#/$defs/subject"}, {"type": "null"}]},
+        "prompt_en": {"$ref": "#/$defs/text"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/option"}, "minItems": 2}
+      },
+      "required": ["id", "with", "prompt_en", "options"],
+      "additionalProperties": false
+    },
+    "option": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label_en": {"$ref": "#/$defs/text"},
+        "outcome_en": {"$ref": "#/$defs/text"},
+        "as_recorded": {"type": "boolean", "description": "Whether this is what the recorded tale shows, rather than its alternative."},
+        "quote": {
+          "description": "The Seto words of this episode that show the option: required when the tale shows it, and null for an alternative.",
+          "oneOf": [{"$ref": "#/$defs/quote"}, {"type": "null"}]
+        },
+        "signals": {"type": "array", "items": {"$ref": "signals.v1.schema.json#/$defs/declared_signal"}, "minItems": 1}
+      },
+      "required": ["id", "label_en", "outcome_en", "as_recorded", "quote", "signals"],
+      "additionalProperties": false,
+      "if": {"properties": {"as_recorded": {"const": true}}},
+      "then": {"properties": {"quote": {"$ref": "#/$defs/quote"}}},
+      "else": {"properties": {"quote": {"type": "null"}}}
+    },
+
+    "exit": {
+      "description": "A way out of the scene. Its facets are shown to the player and committed as its signal.",
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label_en": {"$ref": "#/$defs/text"},
+        "follows": {
+          "description": "The character or item in the scene that the exit follows.",
+          "$ref": "signals.v1.schema.json#/$defs/subject"
+        },
+        "facets": {
+          "type": "array",
+          "items": {"$ref": "signals.v1.schema.json#/$defs/sourced_facet_value"},
+          "minItems": 1,
+          "description": "Each from this episode or an earlier episode of the same tale."
+        },
+        "opened_by": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/id"},
+          "description": "The option ids that open the exit. Empty when it is open from the start."
+        }
+      },
+      "required": ["id", "label_en", "follows", "facets", "opened_by"],
+      "additionalProperties": false
+    },
+
+    "why": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "The query the previous exit committed, with the weights the engine gave each facet value.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "facet": {"$ref": "signals.v1.schema.json#/$defs/facet_value"},
+              "weight": {"type": "number"},
+              "from": {"enum": ["choice", "item", "character", "exit", "telemetry"]}
+            },
+            "required": ["facet", "weight", "from"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "matches": {
+          "description": "Each query facet that this episode matched, and where.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "facet": {"$ref": "signals.v1.schema.json#/$defs/facet_value"},
+              "field": {"enum": ["roles", "actions", "choice", "items", "setting", "mechanic", "hooks"]},
+              "quote": {"oneOf": [{"$ref": "#/$defs/quote"}, {"type": "null"}]}
+            },
+            "required": ["facet", "field", "quote"],
+            "additionalProperties": false
+          }
+        },
+        "telemetry": {
+          "description": "Each influence of telemetry on the choice, revealed to the player.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "metric": {"enum": ["dwell_seconds", "retries"]},
+              "value": {"type": "number", "minimum": 0},
+              "effect_en": {"$ref": "#/$defs/text"}
+            },
+            "required": ["metric", "value", "effect_en"],
+            "additionalProperties": false
+          }
+        },
+        "score": {"type": "number"},
+        "seed": {"type": "integer"},
+        "text_en": {"$ref": "#/$defs/text", "description": "The scene's 'why it matched' line."}
+      },
+      "required": ["query", "matches", "telemetry", "score", "seed", "text_en"],
+      "additionalProperties": false
+    },
+
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "composer": {
+          "description": "The model that filled the template, or null when no model composed the spec: a hand-written spec, or one that fell back to the template's defaults.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "model": {"$ref": "#/$defs/text"},
+                "prompt_version": {"$ref": "#/$defs/text"}
+              },
+              "required": ["model", "prompt_version"],
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        },
+        "seed": {"type": ["integer", "null"]},
+        "created": {"type": "string", "format": "date-time"},
+        "annotation_run": {"$ref": "#/$defs/text", "description": "The run whose episode record the spec was built from."},
+        "record_schema": {"$ref": "#/$defs/text", "description": "The annotation schema version of that record, such as 'v3'."}
+      },
+      "required": ["composer", "seed", "created", "annotation_run", "record_schema"],
+      "additionalProperties": false
+    }
+  }
+}

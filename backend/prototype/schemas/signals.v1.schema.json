@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jaansokk/vanahalv/blob/main/backend/prototype/schemas/signals.v1.schema.json",
+  "title": "Player signals committed at an exit, v1",
+  "description": "What a client sends when the player takes an exit: every signal the player made in the scene, the exit's own signal, and telemetry. Signals use the episode index's vocabulary, so the selection engine can match them against episodes. The $defs also hold the vocabularies and the shapes that the scene spec reuses.",
+  "type": "object",
+  "properties": {
+    "version": {"const": "v1"},
+    "session": {"type": "string", "minLength": 1},
+    "scene": {"$ref": "#/$defs/id", "description": "The scene spec's id."},
+    "exit": {"$ref": "#/$defs/id", "description": "The id of the exit taken."},
+    "at": {"type": "string", "format": "date-time"},
+    "signals": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/signal"},
+      "minItems": 1,
+      "contains": {"$ref": "#/$defs/exit_signal"},
+      "minContains": 1,
+      "maxContains": 1,
+      "description": "In the order they happened. Exactly one exit signal, which comes last and names the exit taken; prototype/contract.py checks its place and name."
+    },
+    "expectation": {
+      "description": "What the player said they expect before taking the exit, for the Control check, or null when not asked.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"text": {"type": "string", "minLength": 1}},
+          "required": ["text"],
+          "additionalProperties": false
+        },
+        {"type": "null"}
+      ]
+    }
+  },
+  "required": ["version", "session", "scene", "exit", "at", "signals", "expectation"],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"},
+
+    "action": {
+      "description": "Action types, as in annotation/schema.py ACTIONS.",
+      "enum": ["request", "test", "kindness", "refusal", "mistreatment", "gift", "reward", "punishment", "bargain", "advice", "prohibition", "violation", "deception", "disguise", "substitution", "transformation", "theft", "abduction", "capture", "threat", "attack", "killing", "devouring", "hiding", "chase", "escape", "rescue", "revival", "exposure", "marriage", "departure", "return", "other"]
+    },
+    "role": {
+      "description": "Roles, as in annotation/schema.py ROLES_V1, plus princess, princess_father and dispatcher. Kaisa suggested the princess (or prize) and the dispatcher from Propp on 30 November 2026, and Jaan gave the princess's father a role of his own. The episode index does not use these three yet.",
+      "enum": ["hero", "antagonist", "victim", "helper", "donor", "false_hero", "trickster", "obstructor", "rival", "princess", "princess_father", "dispatcher", "other"]
+    },
+    "setting": {
+      "description": "Settings, as in annotation/schema.py SETTINGS_V2.",
+      "enum": ["house", "yard", "sauna", "village", "road", "field", "forest", "water", "sea", "castle", "underworld", "sky", "other"]
+    },
+    "item_function": {
+      "description": "Item functions, as in annotation/schema.py ITEM_FUNCTIONS_V2.",
+      "enum": ["decoy", "token", "tool", "weapon", "food", "gift", "treasure", "trace", "obstacle", "disguise", "container", "clothing", "material", "other"]
+    },
+    "mechanic": {
+      "description": "Mechanic fit, as in annotation/schema.py MECHANICS.",
+      "enum": ["exchange", "hide", "chase", "task", "parley", "narrated"]
+    },
+    "kind": {
+      "description": "Kinds of character, as in annotation/schema.py KINDS.",
+      "enum": ["human", "animal", "supernatural"]
+    },
+
+    "facet_rules": {
+      "type": "object",
+      "properties": {
+        "facet": {"enum": ["action", "role", "setting", "item_function", "mechanic"]},
+        "value": {"type": "string"}
+      },
+      "required": ["facet", "value"],
+      "allOf": [
+        {"if": {"properties": {"facet": {"const": "action"}}}, "then": {"properties": {"value": {"$ref": "#/$defs/action"}}}},
+        {"if": {"properties": {"facet": {"const": "role"}}}, "then": {"properties": {"value": {"$ref": "#/$defs/role"}}}},
+        {"if": {"properties": {"facet": {"const": "setting"}}}, "then": {"properties": {"value": {"$ref": "#/$defs/setting"}}}},
+        {"if": {"properties": {"facet": {"const": "item_function"}}}, "then": {"properties": {"value": {"$ref": "#/$defs/item_function"}}}},
+        {"if": {"properties": {"facet": {"const": "mechanic"}}}, "then": {"properties": {"value": {"$ref": "#/$defs/mechanic"}}}}
+      ]
+    },
+    "facet_value": {
+      "description": "One facet and its value, such as action: kindness.",
+      "$ref": "#/$defs/facet_rules",
+      "unevaluatedProperties": false
+    },
+    "sourced_facet_value": {
+      "description": "A facet value with the episode of the same tale it comes from, so an exit can follow what happened earlier in the tale, as the crumb does.",
+      "$ref": "#/$defs/facet_rules",
+      "properties": {"from_episode": {"type": "integer", "minimum": 1}},
+      "required": ["from_episode"],
+      "unevaluatedProperties": false
+    },
+
+    "subject": {
+      "description": "The character or item a signal, an interaction or an exit is about.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"character": {"$ref": "#/$defs/id"}},
+          "required": ["character"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"item": {"$ref": "#/$defs/id"}},
+          "required": ["item"],
+          "additionalProperties": false
+        }
+      ]
+    },
+
+    "has_action": {"type": "object", "properties": {"facet": {"const": "action"}}, "required": ["facet"]},
+    "has_role": {"type": "object", "properties": {"facet": {"const": "role"}}, "required": ["facet"]},
+    "has_item_function": {"type": "object", "properties": {"facet": {"const": "item_function"}}, "required": ["facet"]},
+
+    "declared_signal_rules": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": ["choice", "item", "character"],
+          "description": "choice: the player took the recorded action or its alternative, with at least an action. item: gave, used or refused an item, with at least an action and an item function. character: engaged a character, with at least an action and a role."
+        },
+        "facets": {"type": "array", "items": {"$ref": "#/$defs/facet_value"}, "minItems": 1},
+        "about": {"oneOf": [{"$ref": "#/$defs/subject"}, {"type": "null"}]}
+      },
+      "required": ["kind", "facets", "about"],
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "choice"}}},
+          "then": {"properties": {"facets": {"contains": {"$ref": "#/$defs/has_action"}}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "item"}}},
+          "then": {
+            "properties": {
+              "about": {"type": "object", "required": ["item"]},
+              "facets": {"allOf": [{"contains": {"$ref": "#/$defs/has_action"}}, {"contains": {"$ref": "#/$defs/has_item_function"}}]}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "character"}}},
+          "then": {
+            "properties": {
+              "about": {"type": "object", "required": ["character"]},
+              "facets": {"allOf": [{"contains": {"$ref": "#/$defs/has_action"}}, {"contains": {"$ref": "#/$defs/has_role"}}]}
+            }
+          }
+        }
+      ]
+    },
+    "declared_signal": {
+      "description": "A signal as a scene spec declares it on an option: emitted when the player picks the option.",
+      "$ref": "#/$defs/declared_signal_rules",
+      "unevaluatedProperties": false
+    },
+
+    "signal": {
+      "description": "A signal as the client emits it.",
+      "oneOf": [
+        {"$ref": "#/$defs/interaction_signal"},
+        {"$ref": "#/$defs/exit_signal"},
+        {"$ref": "#/$defs/telemetry_signal"}
+      ]
+    },
+    "interaction_signal": {
+      "description": "A declared signal, with the option that emitted it.",
+      "$ref": "#/$defs/declared_signal_rules",
+      "properties": {
+        "interaction": {"$ref": "#/$defs/id"},
+        "option": {"$ref": "#/$defs/id"}
+      },
+      "required": ["interaction", "option"],
+      "unevaluatedProperties": false
+    },
+    "exit_signal": {
+      "description": "The exit taken, with the facets it follows, copied from the scene spec.",
+      "type": "object",
+      "properties": {
+        "kind": {"const": "exit"},
+        "exit": {"$ref": "#/$defs/id"},
+        "facets": {"type": "array", "items": {"$ref": "#/$defs/sourced_facet_value"}, "minItems": 1}
+      },
+      "required": ["kind", "exit", "facets"],
+      "additionalProperties": false
+    },
+    "telemetry_signal": {
+      "description": "Measured by the client, not chosen by the player. It may steer, and the next scene reveals each influence.",
+      "type": "object",
+      "properties": {
+        "kind": {"const": "telemetry"},
+        "metric": {"enum": ["dwell_seconds", "retries"]},
+        "value": {"type": "number", "minimum": 0},
+        "about": {"oneOf": [{"$ref": "#/$defs/subject"}, {"type": "null"}]}
+      },
+      "required": ["kind", "metric", "value", "about"],
+      "additionalProperties": false
+    }
+  }
+}
