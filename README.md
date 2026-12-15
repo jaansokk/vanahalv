@@ -48,13 +48,8 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 
 - **Jaan Sokk** designed and programmed the game as part of work at the [Estonian Literary Museum](https://www.kirmus.ee/) (Eesti Kirjandusmuuseum).
 - **Kaisa Langer**, also of the Estonian Literary Museum, is the project's folklore expert. Kaisa corrected translations, assessed the corpus and found publicly usable Seto sources.
-<<<<<<< HEAD
 - **Amain Joe Binu** wrote the first episode index store and the player signals of the search, and put together the 3D asset library, with its manifest and checks.
-- **Maria Antonia** playtested the game at the hackathon and evaluated its control, trust and accessibility.
-=======
-- **Amain Joe Binu** put together the 3D asset library, with its manifest and checks.
 - **Maria Antonia Molina** proposed the user test behind the Control check, which measures whether players can steer the search, and evaluated a playtest for control, trust and accessibility.
->>>>>>> release-prep
 - **The makers of the models, textures, photographs and drawings** are named in the credits of each folder in [`assets/`](assets/).
 
 **What a model did.** Claude, an AI assistant, wrote much of the code under Jaan's direction. OpenAI's image models painted the backdrops ([credits](assets/backdrops/CREDITS.md)). In the full game, a language model reads the tales into an index and writes the scenes' English. Code, not a model, picks the next tale ([`backend/search/`](backend/search/engine.py)).
