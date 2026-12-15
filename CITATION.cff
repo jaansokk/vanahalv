@@ -7,6 +7,9 @@ authors:
   - family-names: Sokk
     given-names: Jaan
     affiliation: Estonian Literary Museum
+  - family-names: Langer
+    given-names: Kaisa
+    affiliation: Estonian Literary Museum
   - family-names: Binu
     given-names: Amain Joe
 license: Apache-2.0
