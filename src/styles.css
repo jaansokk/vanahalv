@@ -280,7 +280,7 @@ kbd {
   color: var(--ink);
 }
 
-/* The scene played from a scene spec (#36): a light panel, exits and the excerpt slideout. */
+/* The scene played from a scene spec: a light panel, exits and the excerpt slideout. */
 .scene-panel {
   pointer-events: auto;
   position: fixed;

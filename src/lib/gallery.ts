@@ -7,7 +7,7 @@ import { backdropTimeUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
 import { TIME_LABELS, TIMES_OF_DAY, type TimeOfDay } from "./timeOfDay";
 import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
-import { HERITAGE, HERITAGE_STATUS, isNoncommercial } from "./heritage";
+import { HERITAGE, HERITAGE_STATUS } from "./heritage";
 import { HIDING_CHOICES, hidingSize } from "./hidingPlaces";
 
 export type Collection = "library" | "heritage" | "backdrops";
@@ -92,8 +92,7 @@ const heritage: GalleryEntry[] = HERITAGE.map((h) => ({
   settings: h.settings,
   path: null,
   kinds: [],
-  // A shape that follows a noncommercial source is kept to noncommercial use too.
-  licence: { name: isNoncommercial(h) ? `${h.licence.name}; noncommercial use only, as its source` : h.licence.name, url: h.licence.url },
+  licence: h.licence,
   sources: h.references.map((r) => ({
     title: `${h.made === "crop" ? "Cropped from" : "Shape reference"}: ${r.title} (${r.licence})`,
     creator: r.creator,

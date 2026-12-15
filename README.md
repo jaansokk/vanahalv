@@ -1,10 +1,20 @@
 # Vanahalv
 
-Vanahalv is a 3D playable search game based on Seto wonder tales. The player's actions steer which tale episode comes next. This repository holds the game client.
+Vanahalv is a 3D playable search game based on Seto wonder tales. You play Elli, who dreams her way from one recorded tale episode to the next, and what you do in a scene steers which tale comes next. We made it at the CRASH hackathon on searching cultural heritage, in Graz on 30 November and 1 December 2026, to ask whether a player can learn to steer a search through play.
+
+## Try it
+
+You need a desktop browser and Node.js 24. Node.js 22 works from 22.12, and 20 from 20.19.
 
 ```bash
 npm install && npm run dev
 ```
+
+Then open <http://localhost:5173/?fixtures&time=daytime>. `?fixtures` plays three invented scenes, and `time=daytime` keeps the light bright. Without `?fixtures` the game asks the search service for real tales, and says that the tales can't be reached if the service isn't running.
+
+**The service and the tales are not here.** The service that searches the tales and composes the scenes is still to be added. The tale texts belong to a corpus that isn't released with the code. We plan to release a reviewed dataset later.
+
+## How it plays
 
 The page opens on the dream: the camera stands back from the tent and tilts up to the moon and stars, and the conversation starts at the centre of the screen. Pick a line to play Elli in the first tale, at your own time of day, or, with `?dev`, press **Scene**.
 
@@ -32,3 +42,26 @@ The scene's plates in the side view, in the order of the Backdrop menu: [backdro
 
 - Desktop browser only.
 - When the browser tab is hidden, the browser throttles it and the scene hardly renders.
+- A folklorist hasn't reviewed the Seto heritage pieces yet: the farm buildings, the household props and the textile patterns.
+
+## Credits
+
+- **Jaan Sokk** designed and programmed the game as part of work at the [Estonian Literary Museum](https://www.kirmus.ee/) (Eesti Kirjandusmuuseum).
+- **Kaisa Langer**, also of the Estonian Literary Museum, is the project's folklore expert. Kaisa corrected translations, assessed the corpus and found publicly usable Seto sources.
+- **Amain Joe Binu** put together the 3D asset library, with its manifest and checks.
+- **Maria Antonia Molina** proposed the user test behind the Control check, which measures whether players can steer the search, and evaluated a playtest for control, trust and accessibility.
+- **The makers of the models, textures, photographs and drawings** are named in the credits of each folder in [`assets/`](assets/).
+
+**What a model did.** Claude, an AI assistant, wrote much of the code under Jaan's direction. OpenAI's image models painted the backdrops ([credits](assets/backdrops/CREDITS.md)). In the full game, a language model reads the tales into an index and writes the scenes' English. Code, not a model, picks the next tale.
+
+## Licence
+
+The code is released under the [Apache License 2.0](LICENSE). The [NOTICE](NOTICE) file names who holds the rights. The licence covers neither the assets, which keep their own, nor the name Vanahalv:
+
+| Assets | Licence |
+| --- | --- |
+| [3D asset library](assets/library/CREDITS.md), [Elli](assets/elli/CREDITS.md), [textures](assets/textures/CREDITS.md) | CC0 1.0 |
+| [Shirt sleeve pattern](assets/heritage/CREDITS.md#shirt-sleeve-pattern) | CC BY 4.0 |
+| [Belt pattern](assets/heritage/CREDITS.md#belt-pattern) | No known copyright restrictions, as its museum marks it |
+| [Farm buildings and household props](assets/heritage/CREDITS.md), built in code | Apache-2.0, as the code |
+| [Backdrops](assets/backdrops/CREDITS.md) | Not decided yet |

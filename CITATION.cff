@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+title: Vanahalv
+type: software
+abstract: A 3D playable search game based on Seto wonder tales. The player's actions steer which recorded tale episode comes next.
+authors:
+  - family-names: Sokk
+    given-names: Jaan
+    affiliation: Estonian Literary Museum
+  - family-names: Langer
+    given-names: Kaisa
+    affiliation: Estonian Literary Museum
+  - family-names: Binu
+    given-names: Amain Joe
+  - family-names: Molina
+    given-names: Maria Antonia
+license: Apache-2.0
+repository-code: https://github.com/jaansokk/vanahalv

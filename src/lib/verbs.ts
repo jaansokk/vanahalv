@@ -1,4 +1,4 @@
-// How an interaction's options become things Elli does, as Jaan decided on 1 December (#36).
+// How an interaction's options become things Elli does, as Jaan decided on 1 December.
 // Each option maps to a verb through the action of its choice signal. When the options don't map
 // to different verbs, the player picks one in the dialogue bar, which E at the figure opens
 // (`./dialogue`).

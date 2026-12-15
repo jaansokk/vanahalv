@@ -100,7 +100,7 @@ const NO_WEAR: GroundWear = { road: 0, crossroad: 0, trodden: 0 };
 const LANE_PATH: GroundWear = { road: 1.1, crossroad: 0, trodden: 0 };
 
 /**
- * The stages, *Claude's proposal on #51, pending Jaan's review*: the settings each covers, the
+ * The stages, *Claude's proposal, pending Jaan's review*: the settings each covers, the
  * backdrops that match it, its variants with their keywords, drafted from the words most common in
  * the episode index's place names, and its scenery. Scenery stands behind the play area, where both
  * the isometric camera and the side view see it, or at the ends of the side lane.
@@ -440,7 +440,7 @@ export function hash(text: string): number {
 /**
  * The backdrop a scene shows: one of its stage's matching plates, drawn from the session's seed and
  * the scene's index, so a session replays the same way while the same episode can show another
- * matching plate in another session (the orchestrator's decision 3 on #51).
+ * matching plate in another session.
  */
 export function backdropOf(stage: StageDef, seed: number, index: number): string {
   return stage.backdrops[hash(`${seed}:${index}`) % stage.backdrops.length]!;
