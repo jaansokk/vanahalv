@@ -4,7 +4,7 @@ Vanahalv is a 3D playable search game based on Seto wonder tales. You play Elli,
 
 ## Try it
 
-You need Node.js 20.19 or later, or 22.12 or later, and a desktop browser.
+You need a desktop browser and Node.js 24. Node.js 22 works from 22.12, and 20 from 20.19.
 
 ```bash
 npm install && npm run dev
