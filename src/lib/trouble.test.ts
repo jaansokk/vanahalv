@@ -46,7 +46,7 @@ describe("troubleText", () => {
   });
 
   it("offers to dream again when a lost walk can't go on, and nothing to try again", () => {
-    expect(troubleText("lost", "exit")).toEqual({ message: "The game was restarted, and this walk was lost.", retry: false, dreamAgain: true });
+    expect(troubleText("lost", "exit")).toEqual({ message: "This walk was left too long, or the game was restarted, so it can’t go on.", retry: false, dreamAgain: true });
     expect(troubleText("lost", "goal")).toMatchObject({ retry: false, dreamAgain: true });
   });
 
@@ -69,7 +69,7 @@ describe("troubleText", () => {
   });
 
   it("leaves dreaming again to the ending's own button", () => {
-    expect(troubleText("lost", "arrive")).toEqual({ message: "The game was restarted, so your answer couldn’t be kept.", retry: false, dreamAgain: false });
+    expect(troubleText("lost", "arrive")).toEqual({ message: "This walk was left too long, or the game was restarted, so your answer couldn’t be kept.", retry: false, dreamAgain: false });
     expect(troubleText("unreachable", "arrive")).toMatchObject({ retry: true, dreamAgain: false });
     expect(troubleText("failed", "arrive")).toMatchObject({ message: "Your answer couldn’t be kept.", retry: true, dreamAgain: false });
   });

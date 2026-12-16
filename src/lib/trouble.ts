@@ -4,7 +4,8 @@
 
 /**
  * Why a call came back without an answer to play:
- * - `lost`: the service no longer knows the session, as after it restarts, so the walk can't go on;
+ * - `lost`: the service no longer knows the session, left for hours or from before it restarted, so
+ *   the walk can't go on;
  * - `unreachable`: no answer came, or the site couldn't reach the service;
  * - `resting`: the service takes no more of these calls for now, from this player or from anyone;
  * - `failed`: the service refused the call, and the walk is still where it was.
@@ -93,7 +94,7 @@ export function troubleText(kind: TroubleKind, call: Call, wait: number | null =
   const onEnding = call === "arrive";
   if (kind === "lost") {
     return {
-      message: onEnding ? "The game was restarted, so your answer couldn’t be kept." : "The game was restarted, and this walk was lost.",
+      message: `This walk was left too long, or the game was restarted, so ${onEnding ? "your answer couldn’t be kept" : "it can’t go on"}.`,
       retry: false,
       dreamAgain: !onEnding,
     };
