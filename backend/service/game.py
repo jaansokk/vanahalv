@@ -19,6 +19,9 @@ annotation run and the composer model, and runs any number of sessions at once. 
 5. **Ends the walk.** The player can give up at any point. The first matching tale or the jump cap
    also ends the walk. A question about the final tale comes before the three end ratings.
 
+Sessions are kept in memory. One that no call has named for a while is dropped, and when as many as
+``service.limits`` allows are open, a new one is refused.
+
 Several players can play at once. Each goal's distances are solved once and shared, and solving one
 holds up neither other goals nor other sessions' draws.
 
@@ -55,8 +58,9 @@ import random
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -87,6 +91,7 @@ from search.quest import (
 )
 from search.signals import SceneSession, thread_card
 from service.dream import CARDS, Dream, Goal
+from service.limits import DEFAULT_LIMITS, HOUR, Limits, Resting
 
 SESSIONS_DIR = LOCAL_DIR / "sessions"
 
@@ -162,6 +167,8 @@ class Session:
     distances: dict[EpisodeKey, float] = field(default_factory=dict)
     jump_cap: int | None = None
     survey: Literal["pending", "submitted"] | None = None
+    # When a call last named the session, by the game's clock.
+    last_call: float = 0.0
 
     @property
     def current(self) -> Shown:
@@ -189,6 +196,7 @@ class Game:
         workers: int = 6,
         prefetch: bool = True,
         clock: Callable[[], float] = time.monotonic,
+        limits: Limits = DEFAULT_LIMITS,
     ) -> None:
         self.store = store
         self.run_dir = run_dir
@@ -200,10 +208,13 @@ class Game:
         self.graph_dir = graph_dir if graph_dir is not None else cache_dir.parent / "quest"
         self.prefetching = prefetch
         self.clock = clock
+        self.limits = limits
         self.sessions: dict[str, Session] = {}
+        # The sessions being opened, which aren't in the dictionary yet.
+        self._opening = 0
         self._executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="prefetch")
         self._composing: dict[Path, Future[Creation]] = {}
-        # Guards the dictionaries of work under way. Held only briefly, never while working.
+        # Guards the sessions and the dictionaries of work under way. Held only briefly, never while working.
         self._lock = threading.Lock()
         # Loads the jump graph once. Sessions only wait for it before the graph is ready.
         self._quest_lock = threading.Lock()
@@ -433,6 +444,28 @@ class Game:
             shown.meter = reading
         return {"meter": reading, "ideal_distance": session.distances.get(key), "pairs": pairs}
 
+    def _drop_idle(self) -> None:
+        """Forget the sessions that no call has named for too long. Their logs stay. Call it with the lock held."""
+        oldest = self.clock() - self.limits.idle_hours * HOUR
+        for session in [s for s in self.sessions.values() if s.last_call <= oldest]:
+            del self.sessions[session.id]
+
+    @contextmanager
+    def _place(self) -> Iterator[None]:
+        """Keep a place in memory for a session while it is opened. Raises Resting when none is left."""
+        with self._lock:
+            self._drop_idle()
+            if len(self.sessions) + self._opening >= self.limits.sessions_in_memory:
+                now = self.clock()
+                longest_idle = min((s.last_call for s in self.sessions.values()), default=now)
+                raise Resting(longest_idle + self.limits.idle_hours * HOUR - now)
+            self._opening += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._opening -= 1
+
     def start(
         self,
         start: str | None = None,
@@ -449,6 +482,8 @@ class Game:
         clients said. A quest in the 3D game has no cohort. Any other quest counts as a newcomer's
         unless its cohort says otherwise. ``time_of_day`` is the time of day the 3D game's walk
         starts in, logged so that with the seed the walk's times of day can be replayed.
+
+        Raises Resting when the service holds as many sessions as it may.
         """
         if quest and start:
             raise ValueError("the quest chooses its first episode from the goal")
@@ -458,30 +493,32 @@ class Game:
             raise ValueError("a session in the 3D game belongs to no cohort")
         if quest and cohort is None and client != "3d":
             cohort = "newcomer"
-        cards = tuple(card for card in CARDS if self._can_start(card)) if quest else ()
-        seed = random.SystemRandom().randrange(2**31) if seed is None else seed
-        session_id = uuid.uuid4().hex[:12]
-        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        session = Session(
-            session_id, seed, self.sessions_dir / f"{stamp}.{session_id}.jsonl", cohort=cohort, client=client
-        )
-        self._log(
-            session, "start", seed=seed, start=start, composer=self.mode, store_digest=self.store.digest,
-            annotation_run=self.run_dir.name, cohort=cohort, client=client, time_of_day=time_of_day,
-        )  # fmt: skip
-        if quest:
-            session.dream = Dream(cards, self.model)
-            self._log(session, "dream", reply=session.dream.reply, cards=[card.view() for card in cards])
-        elif start:
-            record_id, episode = parse_start(start)
-            source = self.load(self.run_dir, record_id, episode)
-            self._show(session, None, source, self.compose(source))
-        else:
-            source, creation = self._random_start(session, seed)
-            self._show(session, None, source, creation)
-        with self._lock:
-            self.sessions[session.id] = session
-        return session
+        with self._place():
+            cards = tuple(card for card in CARDS if self._can_start(card)) if quest else ()
+            seed = random.SystemRandom().randrange(2**31) if seed is None else seed
+            session_id = uuid.uuid4().hex[:12]
+            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+            session = Session(
+                session_id, seed, self.sessions_dir / f"{stamp}.{session_id}.jsonl", cohort=cohort, client=client
+            )
+            self._log(
+                session, "start", seed=seed, start=start, composer=self.mode, store_digest=self.store.digest,
+                annotation_run=self.run_dir.name, cohort=cohort, client=client, time_of_day=time_of_day,
+            )  # fmt: skip
+            if quest:
+                session.dream = Dream(cards, self.model)
+                self._log(session, "dream", reply=session.dream.reply, cards=[card.view() for card in cards])
+            elif start:
+                record_id, episode = parse_start(start)
+                source = self.load(self.run_dir, record_id, episode)
+                self._show(session, None, source, self.compose(source))
+            else:
+                source, creation = self._random_start(session, seed)
+                self._show(session, None, source, creation)
+            with self._lock:
+                session.last_call = self.clock()
+                self.sessions[session.id] = session
+            return session
 
     def _opening_dream(self, session: Session) -> Dream:
         if session.over:
@@ -593,10 +630,13 @@ class Game:
         raise SessionOver("no playable episode found to start from")
 
     def session(self, session_id: str) -> Session:
-        session = self.sessions.get(session_id)
-        if session is None:
-            raise KeyError(f"no session {session_id!r}")
-        return session
+        with self._lock:
+            self._drop_idle()
+            session = self.sessions.get(session_id)
+            if session is None:
+                raise KeyError(f"no session {session_id!r}")
+            session.last_call = self.clock()
+            return session
 
     def _check_scene(self, session: Session, index: int, *, allow_over: bool = False) -> Shown:
         if session.over and not allow_over:

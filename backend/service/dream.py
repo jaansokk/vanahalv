@@ -158,17 +158,25 @@ class Dream:
         return self.turns[-1].proposal if self.turns else None
 
     @property
+    def _awake(self) -> bool:
+        """Whether there is a model to answer, with calls left for the day (``service.limits``)."""
+        return self.model is not None and not getattr(self.model, "spent", False)
+
+    @property
     def opening(self) -> str:
         """The dream's first line, which the player's first answer replies to."""
-        return OPENING if self.model else CARDS_ONLY
+        return OPENING if self._awake or self.turns else CARDS_ONLY
 
     @property
     def reply(self) -> str:
-        return self.turns[-1].reply if self.turns else self.opening
+        if not self.turns:
+            return self.opening
+        # A question the player can no longer answer gives way to the cards.
+        return self.turns[-1].reply if self._awake or self.proposal else CARDS_ONLY
 
     @property
     def free_text(self) -> bool:
-        return self.model is not None and len(self.turns) < MAX_TURNS
+        return self._awake and len(self.turns) < MAX_TURNS
 
     def view(self) -> dict[str, Any]:
         return {
