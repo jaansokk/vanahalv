@@ -6,9 +6,10 @@
  * Why a call came back without an answer to play:
  * - `lost`: the service no longer knows the session, as after it restarts, so the walk can't go on;
  * - `unreachable`: no answer came, or the site couldn't reach the service;
+ * - `resting`: the service takes no more of these calls for now, from this player or from anyone;
  * - `failed`: the service refused the call, and the walk is still where it was.
  */
-export type TroubleKind = "lost" | "unreachable" | "failed";
+export type TroubleKind = "lost" | "unreachable" | "resting" | "failed";
 
 /** The calls a quest makes after it starts: the goal in the dream, picks and exits in a scene, and
  * the answer about the final tale on the ending. */
@@ -16,11 +17,12 @@ export type Call = "goal" | "pick" | "exit" | "arrive";
 
 /**
  * What an answer's status says on its own. The service answers a session it doesn't know with 404,
- * and the site's proxy answers 502 to 504 while the service is down. Anything else means asking the
- * service where the walk stands, so it gives `null`.
+ * and a call past its limits with 429, and the site's proxy answers 502 to 504 while the service is
+ * down. Anything else means asking the service where the walk stands, so it gives `null`.
  */
 export function troubleOfStatus(status: number): TroubleKind | null {
   if (status === 404) return "lost";
+  if (status === 429) return "resting";
   if (status === 502 || status === 503 || status === 504) return "unreachable";
   return null;
 }
@@ -54,6 +56,28 @@ export interface TroubleText {
 
 export const UNREACHABLE = "The tales can’t be reached right now.";
 
+/** The seconds an answer's `Retry-After` asks for, or null when it gives none, or a date. */
+export function waitOf(retryAfter: string | null): number | null {
+  return retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter) : null;
+}
+
+/** That the tales are resting, and when to come back, worded as the service words it for the text client. */
+function resting(wait: number | null): string {
+  if (wait === null) return "The tales are resting. Come back a little later.";
+  const minutes = Math.ceil(wait / 60);
+  const hours = Math.ceil(minutes / 60);
+  let when = `in about ${hours} hours`;
+  if (minutes <= 1) when = "in a minute";
+  else if (minutes < 60) when = `in about ${minutes} minutes`;
+  else if (hours === 1) when = "in about an hour";
+  return `The tales are resting. Come back ${when}.`;
+}
+
+/** What the dream says when a quest couldn't start. `wait` is how many seconds the service asked for. */
+export function startText(kind: TroubleKind, wait: number | null = null): string {
+  return kind === "resting" ? resting(wait) : UNREACHABLE;
+}
+
 const FAILED: Record<Call, string> = {
   goal: "The first tale couldn’t be opened.",
   pick: "That choice didn’t go through.",
@@ -61,8 +85,11 @@ const FAILED: Record<Call, string> = {
   arrive: "Your answer couldn’t be kept.",
 };
 
-/** The plain message for a call's trouble, and what it offers: try again, dream again, or both. */
-export function troubleText(kind: TroubleKind, call: Call): TroubleText {
+/**
+ * The plain message for a call's trouble, and what it offers: try again, dream again, or both.
+ * `wait` is how many seconds a service that is resting asked for.
+ */
+export function troubleText(kind: TroubleKind, call: Call, wait: number | null = null): TroubleText {
   const onEnding = call === "arrive";
   if (kind === "lost") {
     return {
@@ -71,5 +98,6 @@ export function troubleText(kind: TroubleKind, call: Call): TroubleText {
       dreamAgain: !onEnding,
     };
   }
-  return { message: kind === "unreachable" ? UNREACHABLE : FAILED[call], retry: true, dreamAgain: !onEnding };
+  const message = kind === "failed" ? FAILED[call] : startText(kind, wait);
+  return { message, retry: true, dreamAgain: !onEnding };
 }
