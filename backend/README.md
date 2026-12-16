@@ -73,7 +73,7 @@ The service limits what visitors can cost you ([`service/limits.py`](service/lim
 | `LIMIT_DREAM_ANSWERS_PER_HOUR` | 10 | Answers to the dream in the player's own words, from one address |
 | `LIMIT_CALLS_PER_MINUTE` | 120 | Every other call from one address |
 | `LIMIT_SESSIONS_IN_MEMORY` | 500 | Sessions the service holds at once |
-| `LIMIT_IDLE_HOURS` | 6 | How long a session stays in memory after its last call |
+| `LIMIT_IDLE_HOURS` | 6 | How long a session can be left before it is dropped from memory. It goes the next time anyone opens or plays a session. |
 
 The defaults are starting points and haven't been measured against real traffic.
 
