@@ -9,7 +9,7 @@ import { FIXTURE_CAP, FIXTURE_CARRIES, FIXTURE_GOALS, FIXTURE_LINKS, FIXTURE_REA
 import { readGoal, readMeter, type Goal, type Meter, type Trend } from "./meter";
 import { openExits, type SceneSpec } from "./sceneSpec";
 import type { TimeOfDay } from "./timeOfDay";
-import { movedOn, troubleOfStatus, type Standing, type TroubleKind } from "./trouble";
+import { movedOn, troubleOfStatus, waitOf, type Standing, type TroubleKind } from "./trouble";
 
 export interface GoalCard {
   card: string;
@@ -166,11 +166,15 @@ export class Trouble extends Error {
   constructor(
     readonly kind: TroubleKind,
     detail: string,
+    /** How many seconds the service asked to wait, when it is resting and said so. */
+    readonly wait: number | null = null,
   ) {
     super(detail);
     this.name = "Trouble";
   }
 }
+
+const waitIn = (res: Response) => waitOf(res.headers.get("retry-after"));
 
 /** The service behind the dev server's `/api` proxy. */
 export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS, moveTimeoutMs = MOVE_CALL_TIMEOUT_MS): Driver {
@@ -225,11 +229,11 @@ export function liveDriver(base = "/api", quickTimeoutMs = QUICK_CALL_TIMEOUT_MS
     // The time ran out while the refusal was read, so the call got no answer in time.
     if (signal?.aborted) throw new Trouble("unreachable", detail);
     const known = troubleOfStatus(res.status);
-    if (known || from === undefined) throw new Trouble(known ?? "failed", detail);
+    if (known || from === undefined) throw new Trouble(known ?? "failed", detail, waitIn(res));
     // The service refused the call. Its own view of the session says whether the walk has ended,
     // as when it runs out of tales at an exit, has moved on, or is still where it was.
     const now = await send(`/sessions/${session}`, { signal: AbortSignal.timeout(quickTimeoutMs) }, made);
-    if (!now.ok) throw new Trouble(now.status === 404 ? "lost" : "unreachable", detail);
+    if (!now.ok) throw new Trouble(troubleOfStatus(now.status) ?? "unreachable", detail, waitIn(now));
     const view = take(await read(path, now, made));
     if (!movedOn(standing(view), from)) throw new Trouble("failed", detail);
     return view.phase === "over" ? { ...view, recovered: true } : view;

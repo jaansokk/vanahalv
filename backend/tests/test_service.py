@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import threading
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +16,7 @@ from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
+from uvicorn.logging import AccessFormatter
 
 from prototype.contract import scene_spec_errors
 from scenes.source import load_source
@@ -563,8 +565,11 @@ def test_a_player_can_leave_the_opening_dream(client, game):
 # Starting the service
 
 
-def start_service(tmp_path, monkeypatch, run: str, *options: str) -> list:
-    """Run the service's command on the index in ``tmp_path``, and return the apps it would have served."""
+def start_service(tmp_path, monkeypatch, run: str, *options: str, served_with: dict | None = None) -> list:
+    """Run the service's command on the index in ``tmp_path``, and return the apps it would have served.
+
+    ``served_with`` takes the options it gives the server.
+    """
     served: list = []
     game = partial(
         Game, load=lambda d, r, e: load_source(d, r, e, text=TEXT, archive_ref="invented for the tests"),
@@ -573,7 +578,13 @@ def start_service(tmp_path, monkeypatch, run: str, *options: str) -> list:
     monkeypatch.setattr(service_main, "RUNS_DIR", tmp_path / "runs")
     monkeypatch.setattr(service_main, "DB_PATH", tmp_path / "index.sqlite")
     monkeypatch.setattr(service_main, "Game", game)
-    monkeypatch.setattr(service_main.uvicorn, "run", lambda app, **kwargs: served.append(app))
+
+    def serve(app, **kwargs) -> None:
+        served.append(app)
+        if served_with is not None:
+            served_with.update(kwargs)
+
+    monkeypatch.setattr(service_main.uvicorn, "run", serve)
     service_main.main(["--defaults", "--run", run, *options])
     return served
 
@@ -591,6 +602,32 @@ def test_the_service_starts_only_on_an_index_of_its_own_run(two_runs, tmp_path, 
     assert capsys.readouterr() == ("", "")
     with pytest.raises(SystemExit, match=r"run-a, not from the selected run run-b.* build --run run-b"):
         start_service(tmp_path, monkeypatch, "run-b")
+
+
+def test_the_service_starts_with_its_limits_and_logs_no_address(two_runs, tmp_path, monkeypatch, capsys):
+    options: dict = {}
+    model = Fake("{}")
+    monkeypatch.setattr(service_main, "_model", lambda defaults: model)
+    monkeypatch.setattr(service_main, "CALLS_PATH", tmp_path / "model-calls.json")
+    monkeypatch.setenv("LIMIT_MODEL_CALLS_PER_DAY", "0")
+    monkeypatch.setenv("LIMIT_SESSIONS_PER_HOUR", "1")
+    [app] = start_service(tmp_path, monkeypatch, "run-a", "--no-prefetch", served_with=options)
+    assert "0 model calls made today, of 0" in capsys.readouterr().err
+    client = TestClient(app)
+    start = {"start": "mjp99991.1", "seed": 3}
+    assert [client.post("/api/sessions", json=start).status_code for _ in range(2)] == [200, 429]
+    assert not model.calls
+
+    # Only the proxy on this host may name the visitor's address, which the access log leaves out.
+    assert options["host"] == options["forwarded_allow_ips"] == "127.0.0.1" and options["proxy_headers"]
+    call = ("203.0.113.7:0", "GET", "/api/health", "1.1", 200)
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', call, None)
+    line = AccessFormatter(options["log_config"]["formatters"]["access"]["fmt"], use_colors=False).format(record)
+    assert "GET /api/health" in line and "203.0.113.7" not in line
+
+    monkeypatch.setenv("LIMIT_SESSIONS_PER_HOUR", "some")
+    with pytest.raises(SystemExit, match="LIMIT_SESSIONS_PER_HOUR"):
+        start_service(tmp_path, monkeypatch, "run-a")
 
 
 def test_an_index_without_a_recorded_run_starts_with_a_warning_outside_the_report(

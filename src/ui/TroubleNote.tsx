@@ -4,6 +4,8 @@ import { troubleText, type Call, type TroubleKind } from "../lib/trouble";
 export interface TroubleState {
   kind: TroubleKind;
   call: Call;
+  /** How many seconds the service asked to wait, when it is resting and said so. */
+  wait: number | null;
   /** Sends the call again. */
   retry: () => void;
   /** The call is on its way again. */
@@ -20,7 +22,7 @@ interface TroubleNoteProps {
  * both. It never shows the request, its status or the service's own words.
  */
 export function TroubleNote({ trouble, onDreamAgain }: TroubleNoteProps) {
-  const { message, retry, dreamAgain } = troubleText(trouble.kind, trouble.call);
+  const { message, retry, dreamAgain } = troubleText(trouble.kind, trouble.call, trouble.wait);
   return (
     <div className="trouble" role="alert">
       <p className="trouble-message">{message}</p>

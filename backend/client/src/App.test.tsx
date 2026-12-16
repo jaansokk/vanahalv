@@ -160,6 +160,43 @@ describe("the text client", () => {
     expect(calls[1]?.body).toEqual({ start: null, seed: null, quest: true, client: "text" });
   });
 
+  it("offers a new session when the service has dropped the one being played", async () => {
+    window.history.replaceState(null, "", "/");
+    const user = userEvent.setup();
+    const calls = serve((url) => (url.endsWith("/goal") ? { status: 404, json: { detail: "no session 's1'" } } : { json: dream() }));
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: kindness.label }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This session was left too long, or the game was restarted, so it can’t go on.");
+    expect(screen.queryByRole("button", { name: "Give up" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New session" }));
+    expect(await screen.findByRole("button", { name: kindness.label })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(calls.map((call) => call.url)).toEqual(["/api/sessions", "/api/sessions/s1/goal", "/api/sessions"]);
+  });
+
+  it("says the tales are resting and when to come back, at the start and during the dream", async () => {
+    window.history.replaceState(null, "", "/");
+    const user = userEvent.setup();
+    const tales = "The tales are resting. Come back in about 20 minutes.";
+    const words = "The dream is resting. Choose a goal below, or come back in about 40 minutes.";
+    let full = true;
+    serve((url) => {
+      if (url.endsWith("/dream")) return { status: 429, json: { detail: words } };
+      return full ? { status: 429, json: { detail: tales } } : { json: dream() };
+    });
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(tales);
+    expect(screen.queryByText(/Preparing your search/)).not.toBeInTheDocument();
+
+    full = false;
+    await user.click(screen.getByRole("button", { name: "New session" }));
+    await user.type(await screen.findByLabelText("What are you looking for?"), "helping someone");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Answer" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(screen.getByRole("button", { name: kindness.label })).toBeEnabled();
+  });
+
   it("lets a player correct the dream's readback and confirm a goal", async () => {
     window.history.replaceState(null, "", "/?seed=3");
     const user = userEvent.setup();

@@ -20,6 +20,34 @@ describe("liveDriver", () => {
     await expect(liveDriver().start()).rejects.toMatchObject({ kind: "unreachable" });
   });
 
+  it("says the service is resting, and for how long, when it starts no more quests for now", async () => {
+    const fetch = vi.fn(async () => resting(1200));
+    vi.stubGlobal("fetch", fetch);
+    await expect(liveDriver().start()).rejects.toMatchObject({ kind: "resting", wait: 1200 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the service is resting when it takes no more calls for a walk, without asking where the walk stands", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest"))).mockResolvedValueOnce(resting(30));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    await expect(d.exit(0, "follow-fox")).rejects.toMatchObject({ kind: "resting", wait: 30 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the service is resting when it refuses a call, and then has no more for where the walk stands", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(sceneView("s", 0, "fx-forest")))
+      .mockResolvedValueOnce(refused(409, "refused"))
+      .mockResolvedValueOnce(resting(30));
+    vi.stubGlobal("fetch", fetch);
+    const d = liveDriver();
+    await d.goal("wit");
+    await expect(d.exit(0, "follow-fox")).rejects.toMatchObject({ kind: "resting", wait: 30 });
+  });
+
   it("fails to start when the service takes the request but never answers", async () => {
     const stalled = (_url: string, init: RequestInit) =>
       new Promise<Response>((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
@@ -432,6 +460,11 @@ function json(body: unknown): Response {
 // The service's refusal, as FastAPI words it.
 function refused(status: number, detail: string): Response {
   return new Response(JSON.stringify({ detail }), { status });
+}
+
+// The service's answer to a call past one of its limits.
+function resting(seconds: number): Response {
+  return new Response(JSON.stringify({ detail: "The tales are resting." }), { status: 429, headers: { "Retry-After": String(seconds) } });
 }
 
 // An invented dream view, as the service would return it for a new session.

@@ -5,7 +5,6 @@ import { devControls } from "../lib/dev";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
 import type { Goal, Meter } from "../lib/meter";
 import { TIMES_OF_DAY, TIME_LABELS, WEATHERS, WEATHER_LABELS, isTimeOfDay, isWeather, type Moment } from "../lib/timeOfDay";
-import { UNREACHABLE } from "../lib/trouble";
 import { elliDebug } from "../world/ElliPlayer";
 import { Ending } from "./Ending";
 import { GoalCorner } from "./GoalCorner";
@@ -36,8 +35,8 @@ interface HudProps {
   source: "live" | "fixtures" | null;
   /** What went wrong with the last call, told plainly with a way on, or null. */
   trouble: TroubleState | null;
-  /** The service didn't answer when the session started, so the dream offers to try again. */
-  unreachable: boolean;
+  /** Why the quest couldn't start, in plain words, so the dream offers to try again, or null. */
+  noStart: string | null;
   onRetry: () => void;
   /** Confirms a goal card, which starts the first scene. */
   onGoal: (card: string) => void;
@@ -91,7 +90,7 @@ function MenuButton({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trouble, unreachable, onRetry, onMode, onView, onPlate, onMoment, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest }: HudProps) {
+export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trouble, noStart, onRetry, onMode, onView, onPlate, onMoment, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest }: HudProps) {
   // A player sees none of the developer controls. ?dev shows them.
   const controls = devControls(dev, mode);
   return (
@@ -161,10 +160,10 @@ export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trou
         <section className="dream" aria-label="The dream">
           <p className="dream-line">{DREAM_LINE}</p>
           <div className="dream-choices">
-            {unreachable ? (
+            {noStart ? (
               <>
                 <p className="dream-note" role="status">
-                  {UNREACHABLE}
+                  {noStart}
                 </p>
                 <button onClick={onRetry}>Try again</button>
               </>

@@ -48,6 +48,8 @@ function remember(session: string) {
   window.history.replaceState(null, "", url);
 }
 
+const GONE = "This session was left too long, or the game was restarted, so it can’t go on.";
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -66,6 +68,11 @@ export const useGame = create<GameState>((set, get) => {
       if (next) set({ view: next });
       return Boolean(next);
     } catch (error) {
+      // The service no longer has the session. Without a view, the header offers a new one.
+      if (error instanceof ApiError && error.status === 404) {
+        set({ view: null, error: GONE });
+        return false;
+      }
       // A failed jump can exhaust the session. Show the authoritative state in that case.
       const current = status === "travelling" ? await api.current(view.session).catch(() => view) : view;
       set({ view: current, error: current.over && !allowOver ? null : message(error) });

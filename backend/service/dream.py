@@ -22,6 +22,7 @@ MAX_TURNS = 3
 MAX_WORDS_LENGTH = 2_000
 OPENING = "When someone is in trouble, what matters most?"
 CARDS_ONLY = "Choose what matters to you from the goals below."
+HEARD_ENOUGH = "I can hear no more today. Follow this goal, or choose one from below."
 
 Facets = tuple[tuple[str, str], ...]
 
@@ -158,17 +159,25 @@ class Dream:
         return self.turns[-1].proposal if self.turns else None
 
     @property
+    def _awake(self) -> bool:
+        """Whether there is a model to answer, with calls left for the day (``service.limits``)."""
+        return self.model is not None and not getattr(self.model, "spent", False)
+
+    @property
     def opening(self) -> str:
         """The dream's first line, which the player's first answer replies to."""
-        return OPENING if self.model else CARDS_ONLY
+        return OPENING if self._awake or self.turns else CARDS_ONLY
 
     @property
     def reply(self) -> str:
-        return self.turns[-1].reply if self.turns else self.opening
+        if not self.turns:
+            return self.opening
+        # A question the player can no longer answer gives way to the cards.
+        return self.turns[-1].reply if self._awake or self.proposal else CARDS_ONLY
 
     @property
     def free_text(self) -> bool:
-        return self.model is not None and len(self.turns) < MAX_TURNS
+        return self._awake and len(self.turns) < MAX_TURNS
 
     def view(self) -> dict[str, Any]:
         return {
@@ -207,6 +216,12 @@ class Dream:
             context,
             TURN_SCHEMA,
         )
+        if not result and not self._awake:
+            # The day's last model call went before this answer came, so it changes nothing: a goal the
+            # player already had still stands.
+            turn = Turn(text, (), (), self.proposal, HEARD_ENOUGH if self.proposal else CARDS_ONLY)
+            self.turns.append(turn)
+            return turn
         heard = _heard(result.get("heard"))
         unmapped = _unmapped(result.get("unmapped"))
         proposal = _reachable(heard, can_start)

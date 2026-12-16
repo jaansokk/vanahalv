@@ -5,15 +5,20 @@
 The episode index store must be built (``uv run python -m search.index_store build``), and from the
 same run: the service doesn't start on another run's index. Without ``--defaults``, scenes are
 composed by the model that ``COMPOSER_MODEL`` and the other ``COMPOSER_*`` variables name, read from
-the environment or ``.env``, as ``scenes.creator`` does.
+the environment or ``.env``, as ``scenes.creator`` does. The limits on visitors and on model calls
+are in ``service.limits``, with the ``LIMIT_*`` variables that set them.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import json
+import sys
+from typing import Any
 
 import uvicorn
+from uvicorn.config import LOGGING_CONFIG
 
 from scenes.creator import _default_run, _model
 from scenes.source import RUNS_DIR
@@ -21,6 +26,14 @@ from search.engine import Store
 from search.index_store import DB_PATH, check_run
 from service.app import create_app
 from service.game import Game
+from service.limits import CALLS_PATH, Budget, CappedModel, Limits
+
+
+def log_config() -> dict[str, Any]:
+    """Uvicorn's logging, without the visitor's address in the access log."""
+    config = copy.deepcopy(LOGGING_CONFIG)
+    config["formatters"]["access"]["fmt"] = '%(levelprefix)s "%(request_line)s" %(status_code)s'
+    return config
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -34,9 +47,18 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
+    try:
+        limits = Limits.from_env()
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     run_dir = RUNS_DIR / args.run if args.run else _default_run()
     check_run(DB_PATH, run_dir)
-    game = Game(Store.load(DB_PATH), run_dir, _model(args.defaults or args.goal_report), prefetch=not args.no_prefetch)
+    model = _model(args.defaults or args.goal_report)
+    if model:
+        budget = Budget(CALLS_PATH, limits.model_calls_per_day)
+        model = CappedModel(model, budget)
+        print(f"{budget.made} model calls made today, of {budget.cap}", file=sys.stderr)
+    game = Game(Store.load(DB_PATH), run_dir, model, prefetch=not args.no_prefetch, limits=limits)
     try:
         if args.goal_report:
             graph, store = game.quest_store()
@@ -48,8 +70,12 @@ def main(argv: list[str] | None = None) -> None:
         else:
             # Ready the graph and the cards first, so that no player waits for them.
             game.warm_quest()
-            # Localhost only, as Jaan decided on 1 December 2026: the scenes quote the tales.
-            uvicorn.run(create_app(game), host="127.0.0.1", port=args.port)
+            # Localhost only, as Jaan decided on 1 December 2026: the scenes quote the tales. Only a
+            # proxy on the same host is believed when it says which address a call comes from.
+            uvicorn.run(
+                create_app(game, limits=limits), host="127.0.0.1", port=args.port,
+                proxy_headers=True, forwarded_allow_ips="127.0.0.1", log_config=log_config(),
+            )  # fmt: skip
     finally:
         game.close()
 

@@ -20,7 +20,7 @@ import { viewFor } from "./lib/sceneSpec";
 import { stageFor } from "./lib/stage";
 import { backdropOf, barrenOf, clearingsOf, lightOf, readStagePin, stageById, stagePickOf, type SceneStagePick } from "./lib/stages";
 import { nextTime, readPin, type Moment, type TimeOfDay } from "./lib/timeOfDay";
-import type { Call } from "./lib/trouble";
+import { UNREACHABLE, startText, type Call } from "./lib/trouble";
 import { DialogueBar } from "./ui/DialogueBar";
 import { GalleryShell } from "./ui/GalleryShell";
 import { Hud } from "./ui/Hud";
@@ -137,7 +137,8 @@ export function App() {
   // What went wrong with the last call, in plain words, with a way on. Never the request or its status.
   const [trouble, setTrouble] = useState<TroubleState | null>(null);
   const [nonce, setNonce] = useState(0);
-  const [unreachable, setUnreachable] = useState(false);
+  // Why the quest couldn't start, in plain words, or null when it did or is still on its way.
+  const [noStart, setNoStart] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   // The arrival answer on its way, and whether one was given, kept with the quest rather than the
   // ending screen, which switching screens unmounts.
@@ -175,7 +176,7 @@ export function App() {
 
   useEffect(() => {
     let current = true;
-    setUnreachable(false);
+    setNoStart(null);
     // The first quest starts at the time of day the page opened in, whose plates the dream loads.
     const start = attempt === 0 ? firstStart : startOfWalk();
     setWalkStart(start);
@@ -187,7 +188,7 @@ export function App() {
       (e: unknown) => {
         if (!current) return;
         console.error("Could not start a session", e);
-        setUnreachable(true);
+        setNoStart(e instanceof Trouble ? startText(e.kind, e.wait) : UNREACHABLE);
       },
     );
     return () => {
@@ -276,7 +277,8 @@ export function App() {
         setTrouble((t) => t && { ...t, retrying: true });
         again();
       };
-      setTrouble({ kind: e instanceof Trouble ? e.kind : "failed", call, retry, retrying: false });
+      const { kind, wait } = e instanceof Trouble ? e : { kind: "failed" as const, wait: null };
+      setTrouble({ kind, call, wait, retry, retrying: false });
       return null;
     }
   };
@@ -485,7 +487,7 @@ export function App() {
           source={driver.source}
           // A note from a call tried again gives way to the move; a new one shows if it fails again.
           trouble={move ? null : trouble}
-          unreachable={unreachable}
+          noStart={noStart}
           onRetry={() => setAttempt((n) => n + 1)}
           onMode={setMode}
           onView={setView}
