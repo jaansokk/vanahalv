@@ -12,7 +12,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from scenes.composer import ComposerError
 from scenes.validator import plan_scene
 from service.app import MAX_BODY_BYTES, create_app
-from service.dream import CARDS, CARDS_ONLY, OPENING, Dream
+from service.dream import CARDS, CARDS_ONLY, HEARD_ENOUGH, OPENING, Dream
 from service.limits import HOUR, AddressLimits, Budget, CappedModel, Limits, Resting, visitor
 from tests.test_dream import Model
 from tests.test_scenes import Fake, good_reply
@@ -97,6 +97,22 @@ def test_the_days_calls_outlast_a_restart_and_start_again_the_next_day(tmp_path,
     assert not restarted.spent and restarted.take() and restarted.made == 1
 
 
+def test_a_call_that_begins_just_before_midnight_uses_that_days_calls(tmp_path):
+    reads: list[str] = []
+
+    def today() -> str:
+        """Midnight passes after the first look at the clock."""
+        reads.append("2026-12-17" if reads else "2026-12-16")
+        return reads[-1]
+
+    budget = Budget(tmp_path / "calls.json", 1, today=today)
+    reads.clear()
+    assert budget.take()
+    reads.clear()
+    assert not budget.take(), "the 16th has none left, and the 17th's aren't lent to it"
+    assert json.loads((tmp_path / "calls.json").read_text()) == {"day": "2026-12-16", "calls": 1}
+
+
 def test_calls_made_at_once_never_pass_the_cap(tmp_path):
     budget = Budget(tmp_path / "calls.json", 25)
     with ThreadPoolExecutor(8) as pool:
@@ -170,6 +186,9 @@ def test_a_dream_that_reaches_the_cap_turns_to_its_cards_and_keeps_a_proposal(tm
     dream = Dream(CARDS, CappedModel(Model(heard), Budget(tmp_path / "b.json", 1)))
     dream.answer("Saving someone", lambda goal: True)
     assert dream.reply == "Someone to save?" and not dream.free_text
+    # A correction sent before the page knew changes nothing, so the goal isn't lost.
+    dream.answer("A child, rather", lambda goal: True)
+    assert dream.reply == HEARD_ENOUGH and not dream.free_text
     assert dream.confirm().facets == CARDS[2].facets
 
 
@@ -266,6 +285,13 @@ def test_a_request_far_longer_than_any_client_sends_is_refused(game, clock):
     client = client_of(game, clock, Limits())
     assert client.post("/api/sessions", json={"start": "x" * MAX_BODY_BYTES}).status_code == 413
     assert not game.sessions
+
+
+@pytest.mark.parametrize("start", ["mjp00001.1", "mjp99991", "mjp99991.1" + " " * 80])
+def test_a_start_that_is_refused_leaves_no_log(game, clock, start):
+    client = client_of(game, clock, Limits())
+    assert client.post("/api/sessions", json={"start": start}).status_code == 422
+    assert not game.sessions_dir.exists()
 
 
 # The sessions in memory

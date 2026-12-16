@@ -22,6 +22,7 @@ MAX_TURNS = 3
 MAX_WORDS_LENGTH = 2_000
 OPENING = "When someone is in trouble, what matters most?"
 CARDS_ONLY = "Choose what matters to you from the goals below."
+HEARD_ENOUGH = "I can hear no more today. Follow this goal, or choose one from below."
 
 Facets = tuple[tuple[str, str], ...]
 
@@ -215,6 +216,12 @@ class Dream:
             context,
             TURN_SCHEMA,
         )
+        if not result and not self._awake:
+            # The day's last model call went before this answer came, so it changes nothing: a goal the
+            # player already had still stands.
+            turn = Turn(text, (), (), self.proposal, HEARD_ENOUGH if self.proposal else CARDS_ONLY)
+            self.turns.append(turn)
+            return turn
         heard = _heard(result.get("heard"))
         unmapped = _unmapped(result.get("unmapped"))
         proposal = _reachable(heard, can_start)

@@ -48,7 +48,7 @@ MAX_BODY_BYTES = 64 * 1024
 
 
 class StartRequest(BaseModel):
-    start: str | None = Field(None, description="an episode to start from, such as mjp02327.2")
+    start: str | None = Field(None, max_length=80, description="an episode to start from, such as mjp02327.2")
     seed: int | None = Field(None, description="the session's seed; random when not given")
     quest: bool = Field(False, description="open the dream and start from a confirmed goal")
     cohort: Cohort | None = None

@@ -495,6 +495,11 @@ class Game:
             cohort = "newcomer"
         with self._place():
             cards = tuple(card for card in CARDS if self._can_start(card)) if quest else ()
+            named = None
+            if start:
+                # Made first, so that an episode that can't be played leaves no log behind.
+                source = self.load(self.run_dir, *parse_start(start))
+                named = source, self.compose(source)
             seed = random.SystemRandom().randrange(2**31) if seed is None else seed
             session_id = uuid.uuid4().hex[:12]
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -508,10 +513,8 @@ class Game:
             if quest:
                 session.dream = Dream(cards, self.model)
                 self._log(session, "dream", reply=session.dream.reply, cards=[card.view() for card in cards])
-            elif start:
-                record_id, episode = parse_start(start)
-                source = self.load(self.run_dir, record_id, episode)
-                self._show(session, None, source, self.compose(source))
+            elif named:
+                self._show(session, None, *named)
             else:
                 source, creation = self._random_start(session, seed)
                 self._show(session, None, source, creation)

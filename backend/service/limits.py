@@ -101,14 +101,14 @@ class Budget:
             return self._today(), self.cap
         return day, calls
 
-    def _made(self) -> int:
-        return self._calls if self._day == self._today() else 0
+    def _made(self, day: str) -> int:
+        return self._calls if self._day == day else 0
 
     @property
     def made(self) -> int:
         """The calls made today."""
         with self._lock:
-            return self._made()
+            return self._made(self._today())
 
     @property
     def spent(self) -> bool:
@@ -117,7 +117,9 @@ class Budget:
     def take(self) -> bool:
         """Count one call, and say whether it may be made."""
         with self._lock:
-            day, calls = self._today(), self._made() + 1
+            # Read once, so that a call made at midnight is counted on the day whose calls it uses.
+            day = self._today()
+            calls = self._made(day) + 1
             if calls > self.cap:
                 return False
             try:
