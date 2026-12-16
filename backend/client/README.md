@@ -60,7 +60,7 @@ The address takes these parameters:
 - `?start=mjp02327.2` bypasses the dream for debugging and starts at episode 2 of record mjp02327.
 - `?seed=7` fixes the session's seed. The same seed, confirmed goal, scenes and picks produce the same draws.
 - Every quest counts as a newcomer's for the Control check. `?cohort=team` starts it as the team's, and the "I'm on the team" switch in the quest sidebar changes it during play. The browser remembers the switch for its next quests. The page names itself to the service as the text client, since a quest in the 3D game belongs to no cohort.
-- `?session=…` is added by the page, so a reload resumes your session. The service keeps sessions in memory, so after it restarts the link starts a new one.
+- `?session=…` is added by the page, so a reload resumes your session. The service keeps sessions in memory, so after it restarts, or after six hours without a call, the link starts a new one.
 
 The service listens on 127.0.0.1. `TEXT_CLIENT_BASE=/proto/ npm run build` builds the page to be served under a path, such as `/proto/`, beside the 3D game at the root. Leave it out for a local build, which the service serves at the root.
 
@@ -99,4 +99,6 @@ uv run pytest tests/test_service.py tests/test_quest.py tests/test_dream.py
 - **`pass --run: found 0 runs`**: the dataset is missing or in the wrong place. It should be at `dataset/` in `backend/`.
 - **`set COMPOSER_MODEL and COMPOSER_API_KEY or OPENAI_API_KEY in the environment or in .env`**: add the model settings to `.env`, or start the service with `--defaults`.
 - **The page shows an error for a `?start=` link**: write the episode as record and episode number, such as `mjp02327.2`, and check that the annotation run has that episode. Leave out `?start=` to begin in the dream.
+- **The page says the tales are resting**: your address, or the service as a whole, has reached one of the [service's limits](../README.md#limits-for-a-public-address). The message says when to come back.
+- **The dream offers only cards, though a model is set**: the day's model calls are used up. They start again at midnight UTC.
 - **The page says the session is over**: the session has played every tale it can reach. Start a new session.
