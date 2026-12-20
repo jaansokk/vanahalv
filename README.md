@@ -18,8 +18,7 @@ Pick a goal in Elli’s dream. In each scene, interact with characters or object
 
 - **Move with WASD** or **arrow keys**, run with **Shift**, and jump with **Space**. Press **E** to open dialogue and choose with the number keys or a click. **Esc** or **P** opens the pause menu and controls.
 
-- **Developer mode.** `?dev` shows the developer controls a player never sees: the backdrop menu, the view and screen switches, their keys, and the asset gallery. The gallery shows every model of the asset library, the heritage props and every backdrop, filtered by category and setting, each model in its own materials and muted in the scene's light, side by side on one orbit camera, with its licence and source. `?dev&gallery` opens it with the page, and `?dev&gallery=animal_fox` on one asset.
-- **URL.** `?mode=scene` starts in the scene, `?view=side` in the side view, `?backdrop=lake` in front of a plate from [`assets/backdrops/`](assets/backdrops/README.md). `?debug` shows Elli's skeleton and a readout of her clip, speed and look target, and `?stats` the frame rate. `?start=x,z`, `?face=degrees` and `?hold=KeyD,ShiftLeft` place her, turn her and hold keys down, for screenshots and checks without a keyboard.
+Report bugs or accessibility barriers in [GitHub Issues](https://github.com/jaansokk/vanahalv/issues). Include your browser, the steps you took and what happened.
 
 | Dream | Isometric | Side view |
 | --- | --- | --- |
@@ -32,7 +31,7 @@ Pick a goal in Elli’s dream. In each scene, interact with characters or object
 - [3D client](_specs/game-client.md) built with TypeScript, Vite, React Three Fiber and Rapier. Add `&dev` to the demo URL for developer controls and the asset gallery. See [developer mode](_specs/game-client.md#developer-mode) for URL options.
 - [Backend](backend/README.md) with the search service, text client and corpus indexing pipeline.
 
-Run `npm run typecheck`, `npm test` and `npm run build` to check the client. The [Seto heritage assets](assets/heritage/CREDITS.md) await folklore review.
+See [AGENTS.md](AGENTS.md) for the checks to run before opening a pull request. The [Seto heritage assets](assets/heritage/CREDITS.md) await folklore review.
 
 ## Credits
 

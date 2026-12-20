@@ -1,5 +1,5 @@
 # Spec index
 
-| Spec | Purpose | Read when |
-| --- | --- | --- |
-| [Game client](game-client.md) | Player loop, client and service boundary, how the cast, the items and the hiding place are cast from the asset library, the light and weather for each time of day, the player's own time of day a walk starts in and the blocks of scenes it moves on in, what the player sees when a call goes wrong, where the build is hosted and which URL parameters the game can't read, the goal meter's constellation and the move between scenes, the menu, the pause and the hints in place of the controls bar, developer mode and its asset gallery, the stages a scene stands on with their backdrops, variants and layouts, and rules for examples and assets | Designing or building the client, casting a scene's cast, items or hiding place, integrating the service or handling its errors, building it for the hosted site, adding a URL parameter, showing the goal meter, adding a key, an overlay or a menu item, adding a developer control, changing the light, the fog, the weather or how the time of day moves on, changing a stage, its backdrops, variants or scenery, or adding fixtures or assets |
+- [Game client](game-client.md) for the player loop, service integration, stages, controls and hosting.
+- [Backend and shared contracts](../backend/README.md) for the search service, scene and signal schemas, text client and annotation pipeline.
+- [Asset library](../assets/library/README.md) and [backdrops](../assets/backdrops/README.md) for asset formats, credits and maintenance.
