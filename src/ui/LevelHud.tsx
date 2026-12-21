@@ -19,6 +19,10 @@ interface LevelHudProps {
   place: string;
   /** What Interact does here, or null. */
   prompt: string | null;
+  /** The controls the player last used: the prompt names E on the keys. */
+  input: "keys" | "touch";
+  /** What the controls do in the moment, such as while Elli hangs, or null. */
+  hint: string | null;
   line: LevelLine | null;
   /** The ending's text, once the level has ended. */
   ending: string | null;
@@ -27,7 +31,7 @@ interface LevelHudProps {
   onAgain: () => void;
 }
 
-export function LevelHud({ title, place, prompt, line, ending, doneLabel, againLabel, onAgain }: LevelHudProps) {
+export function LevelHud({ title, place, prompt, input, hint, line, ending, doneLabel, againLabel, onAgain }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
@@ -44,9 +48,10 @@ export function LevelHud({ title, place, prompt, line, ending, doneLabel, againL
       <p className="level-line" role="status" aria-live="polite" data-failed={line?.failed ?? false}>
         {line && <span key={line.key}>{line.text}</span>}
       </p>
+      {hint !== null && <p className="level-hint">{hint}</p>}
       {prompt !== null && ending === null && (
         <p className="level-prompt">
-          <kbd>E</kbd> {prompt}
+          {input === "keys" && <kbd>E</kbd>} {prompt}
         </p>
       )}
       {ending !== null && (

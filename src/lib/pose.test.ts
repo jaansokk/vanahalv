@@ -1,6 +1,6 @@
 import { Bone, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { relaxArms } from "./pose";
+import { aimLimb, relaxArms } from "./pose";
 
 /** A root with a shoulder, and an upper and lower arm pointing straight out sideways. */
 function tPose(side: "L" | "R", out: number) {
@@ -44,5 +44,26 @@ describe("repairSkinWeights", () => {
     expect(repairSkinWeights(w)).toBe(1);
     expect(Array.from(w.array)).toEqual([0.5, 0.5, 0, 0, 1, 0, 0, 0]);
     expect(repairSkinWeights(w)).toBe(0);
+  });
+});
+
+describe("aimLimb", () => {
+  it("points a limb along a direction in world space, whatever its parent's turn", () => {
+    const root = new Bone();
+    root.rotation.set(0.4, 1.1, -0.3);
+    const upper = new Bone();
+    upper.position.set(0.2, 1.4, 0);
+    const lower = new Bone();
+    lower.position.set(0.3, 0, 0);
+    root.add(upper);
+    upper.add(lower);
+    root.updateMatrixWorld(true);
+    aimLimb(upper, lower, new Vector3(0, 1, 0));
+    const dir = lower.getWorldPosition(new Vector3()).sub(upper.getWorldPosition(new Vector3())).normalize();
+    expect(dir.y).toBeCloseTo(1);
+    // Part of the way, it stops short.
+    aimLimb(upper, lower, new Vector3(1, 0, 0), 0.5);
+    const half = lower.getWorldPosition(new Vector3()).sub(upper.getWorldPosition(new Vector3())).normalize();
+    expect(half.angleTo(new Vector3(0, 1, 0))).toBeCloseTo(Math.PI / 4, 3);
   });
 });

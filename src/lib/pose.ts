@@ -52,3 +52,29 @@ export function repairSkinWeights(weights: Weights): number {
   if (fixed) weights.needsUpdate = true;
   return fixed;
 }
+
+const from = new Vector3();
+const there = new Vector3();
+const toward = new Vector3();
+const turnQ = new Quaternion();
+const parentQ = new Quaternion();
+const worldQ = new Quaternion();
+
+/**
+ * Turns `upper` so that the line from it to `child` points along `target`, a direction in world
+ * space, `amount` of the way: a stand-in pose for a limb, laid over a clip after the mixer has run.
+ */
+export function aimLimb(upper: Object3D, child: Object3D, target: Vector3, amount = 1): void {
+  if (!upper.parent) return;
+  upper.updateWorldMatrix(true, true);
+  child.getWorldPosition(there);
+  upper.getWorldPosition(from);
+  const dir = there.sub(from).normalize();
+  toward.copy(target).normalize();
+  turnQ.setFromUnitVectors(dir, toward);
+  turnQ.slerpQuaternions(worldQ.identity(), turnQ.clone(), amount);
+  upper.getWorldQuaternion(worldQ);
+  upper.parent.getWorldQuaternion(parentQ).invert();
+  upper.quaternion.copy(parentQ.multiply(turnQ.multiply(worldQ)));
+  upper.updateWorldMatrix(false, true);
+}

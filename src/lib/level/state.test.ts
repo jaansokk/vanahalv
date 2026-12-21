@@ -2,7 +2,7 @@
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
 import type { LevelModule, LevelState, Place } from "./contract";
-import { FELL, failAttempt, footing, hazardAt, interact, isJson, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Step } from "./state";
+import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Step } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
 const PORCH: Place = { location: "porch", x: 8, z: 0 };
@@ -243,6 +243,14 @@ describe("failing and restoring", () => {
     const fell = failAttempt(s, FELL, FELL);
     expect(fell.state.kept.attempts).toEqual({ [FELL]: 1 });
     expect(restoreSave(floored, JSON.parse(JSON.stringify(snapshot(fell.state)))).ok).toBe(true);
+  });
+
+  it("counts a tilted shape's lowest corner as its bottom", () => {
+    // A 10 m ramp tilted 40°: its low end reaches 3.4 m below its centre, not just half its thickness.
+    const ramp = testRoom({ shapes: [{ id: "ramp", at: [5, 0, 0], size: [10, 0.4, 4], slope: { down: "+x", degrees: 40 } }] });
+    const a = (40 * Math.PI) / 180;
+    expect(fallLimit(ramp)).toBeCloseTo(-(5 * Math.sin(a) + 0.2 * Math.cos(a)) - FALL_DEPTH);
+    expect(footing(ramp, start(ramp), { location: "porch", x: 9.5, z: 0, y: -2.9 }, new Set())).toMatchObject({ kind: "safe" });
   });
 
   it("saves on walking into a checkpoint, once until something changes", () => {

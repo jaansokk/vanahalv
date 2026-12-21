@@ -17,7 +17,10 @@ import {
   type ObjectState,
   type Outcome,
   type HazardDef,
+  type PaceDef,
   type Place,
+  type ShapeDef,
+  type Spot,
   type Target,
   type TextKey,
   type WorldState,
@@ -333,10 +336,18 @@ const fallLimits = new WeakMap<LevelModule, number>();
 export function fallLimit(module: LevelModule): number {
   let limit = fallLimits.get(module);
   if (limit === undefined) {
-    limit = Math.min(0, ...(module.shapes ?? []).map((s) => s.at[1] - s.size[1] / 2)) - FALL_DEPTH;
+    limit = Math.min(0, ...(module.shapes ?? []).map(bottomOf)) - FALL_DEPTH;
     fallLimits.set(module, limit);
   }
   return limit;
+}
+
+/** The height of a shape's lowest corner, tilted if it is a slope. */
+function bottomOf(s: ShapeDef): number {
+  if (!s.slope) return s.at[1] - s.size[1] / 2;
+  const a = (s.slope.degrees * Math.PI) / 180;
+  const along = s.slope.down === "+x" || s.slope.down === "-x" ? s.size[0] : s.size[2];
+  return s.at[1] - (s.size[1] / 2) * Math.cos(a) - (along / 2) * Math.sin(a);
 }
 
 /** What Elli's footing means this frame: a failed attempt, or the checkpoint areas she stands in. */
@@ -367,6 +378,13 @@ export function hazardAt(module: LevelModule, state: LevelState, feet: Required<
   const ctx = contextOf(state, null);
   const catches = (h: HazardDef) => inArea(h.area, feet) && (h.below === undefined || feet.y < h.below) && (!h.active || holds(() => h.active!(ctx)));
   return module.hazards?.find(catches) ?? null;
+}
+
+/** The pace set for Elli with her feet at `feet` now, the first that holds, or null. */
+export function paceAt(module: LevelModule, state: LevelState, feet: Spot): PaceDef["pace"] | null {
+  if (state.world.ending !== null || !module.paces?.length) return null;
+  const ctx = contextOf(state, null);
+  return module.paces.find((p) => inArea(p.area, feet) && (!p.active || holds(() => p.active!(ctx))))?.pace ?? null;
 }
 
 /** Where checkpoint `id` puts Elli. */

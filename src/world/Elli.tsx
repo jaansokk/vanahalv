@@ -17,8 +17,9 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
-import { CLIPS, playbackRate, stepMotion, type ClipName, type MotionState } from "../lib/locomotion";
+import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
+import { aimLimb } from "../lib/pose";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
 
 /** The base body is 1.77 m tall. Elli stands about 1.66 m. */
@@ -35,6 +36,13 @@ export interface ElliMotion {
   facingYaw: number;
   /** Where the feet are, in world space. */
   position: Vec3;
+  /**
+   * What a level's traversal has her doing. A movement she has no clip for borrows one and lays a
+   * stand-in pose over it. Standing by default, as in the regular game.
+   */
+  pose?: StandIn | "stand" | "wade";
+  /** A dive's angle of travel above the level, in radians. */
+  heading?: number;
 }
 
 export interface ElliHandle {
@@ -85,6 +93,11 @@ diffuseColor.rgb = mix(cloth, SKIN, skin);`,
 }
 
 const headPos = new Vector3();
+const UP = new Vector3(0, 1, 0);
+const aim = new Vector3();
+const bodyQ = new Quaternion();
+/** Her hips' height above her feet, which a stand-in tips her about. */
+const HIPS = 0.9;
 const parentQ = new Quaternion();
 const turn = new Quaternion();
 const share = new Quaternion();
@@ -158,6 +171,9 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   }, [animations, body.scene]);
 
   const state = useRef<MotionState>({ clip: CLIPS.idle, time: 0 });
+  const tip = useRef(0);
+  // Where the model rests in its own frame, which a stand-in's tip adds to.
+  const rest = useMemo(() => ({ x: model.position.x, y: model.position.y, z: model.position.z, rx: model.rotation.x }), [model]);
   const look = useRef({ id: null as string | null, yaw: 0, pitch: 0, weight: 0 });
   const marker = useRef<Mesh>(null);
 
@@ -180,7 +196,9 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       update(dt, m) {
         // Choose the clip and crossfade to it.
         const prev = state.current;
-        const next = stepMotion(prev, m, dt);
+        const pose = m.pose ?? "stand";
+        const standIn = pose === "stand" || pose === "wade" ? null : pose;
+        const next = standIn ? { clip: STAND_IN_CLIP[standIn], time: STAND_IN_CLIP[standIn] === prev.clip ? prev.time + dt : 0 } : stepMotion(prev, m, dt);
         if (next.clip !== prev.clip) {
           const from = actions.get(prev.clip);
           const to = actions.get(next.clip);
@@ -194,6 +212,29 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         const action = actions.get(next.clip);
         if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip));
         mixer.update(dt);
+
+        // A stand-in, in a level's traversal only: tip her about her hips, and raise her arms
+        // overhead or out to the sides.
+        if (m.pose !== undefined) {
+          tip.current = damp(tip.current, standInPitch(pose, m.heading), 8, dt);
+          model.rotation.x = rest.rx + tip.current;
+          model.position.set(rest.x, rest.y + HIPS * (1 - Math.cos(tip.current)), rest.z - HIPS * Math.sin(tip.current));
+          model.updateMatrixWorld(true);
+        }
+        if (standIn) {
+          model.getWorldQuaternion(bodyQ);
+          for (const side of ["l", "r"] as const) {
+            const upper = bones.get(`upperarm_${side}`);
+            const lower = bones.get(`lowerarm_${side}`);
+            const hand = bones.get(`hand_${side}`);
+            if (!upper || !lower || !hand) continue;
+            if (standIn === "slide") aim.set(side === "l" ? 1 : -1, -0.35, 0.2).applyQuaternion(bodyQ);
+            else if (standIn === "swim" || standIn === "dive") aim.set(side === "l" ? 0.25 : -0.25, 1, 0.15).applyQuaternion(bodyQ);
+            else aim.set(side === "l" ? 0.12 : -0.12, 1, 0.15).applyQuaternion(bodyQ).lerp(UP, 0.5);
+            aimLimb(upper, lower, aim, 0.9);
+            aimLimb(lower, hand, aim, 0.9);
+          }
+        }
 
         // Look at the nearest target in range: a share of the turn for the chest, neck and head.
         model.updateMatrixWorld(true);
@@ -232,7 +273,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
       },
     }),
-    [actions, bones, clipSpeed, mixer, model, targets],
+    [actions, bones, clipSpeed, mixer, model, rest, targets],
   );
 
   // The debug helpers live in world space, outside the moving player body.

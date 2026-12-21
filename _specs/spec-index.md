@@ -1,6 +1,6 @@
 # Spec index
 
 - [Game client](game-client.md) for the player loop, service integration, stages, controls and hosting.
-- [Level modules](../src/lib/level/README.md) for the level contract, its state, validation, private levels and tests.
+- [Level modules](../src/lib/level/README.md) for the level contract, its state, traversal terrain and controls, validation, private levels and tests.
 - [Backend and shared contracts](../backend/README.md) for the search service, scene and signal schemas, text client and annotation pipeline.
 - [Asset library](../assets/library/README.md) and [backdrops](../assets/backdrops/README.md) for asset formats, credits and maintenance.

@@ -1573,3 +1573,114 @@ kbd {
     animation: none;
   }
 }
+
+/* The level runtime's touch controls: a stick wherever the thumb comes down on the left, and Jump
+   and Interact on the right, clear of the prompt and the line at the foot of the screen. */
+.touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-stick-zone {
+  pointer-events: auto;
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 0;
+  width: 50%;
+  touch-action: none;
+}
+
+.touch-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(10, 12, 14, 0.25);
+  opacity: 0.35;
+  /* Its resting place, until a thumb comes down: low on the left. */
+  transform: translate(32px, calc(78vh - 112px - 36px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.touch-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(240, 232, 214, 0.55);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
+}
+
+.touch-button {
+  pointer-events: auto;
+  position: absolute;
+  touch-action: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--veil);
+  color: var(--ink);
+  font: 500 13px/1 var(--sans);
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(6px);
+}
+
+.touch-button:active {
+  background: var(--veil-strong);
+  border-color: var(--ember);
+}
+
+.touch-jump {
+  right: 28px;
+  bottom: 96px;
+  width: 84px;
+  height: 84px;
+}
+
+.touch-interact {
+  right: 124px;
+  bottom: 150px;
+  width: 66px;
+  height: 66px;
+  opacity: 0.45;
+}
+
+.touch-interact[data-ready="true"] {
+  opacity: 1;
+  border-color: var(--ember);
+}
+
+/* What the controls do in the moment, such as while Elli hangs, above the prompt. */
+.level-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 122px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(520px, calc(100% - 32px));
+  margin: 0;
+  padding: 4px 12px;
+  font: 13px/1.4 var(--sans);
+  color: var(--ink-dim);
+  background: var(--veil);
+  border-radius: 999px;
+  text-align: center;
+}
+
+/* Under water: the screen darkens and greens with the depth over Elli's head. */
+.level-underwater {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(70, 110, 105, 0.35), rgba(12, 32, 38, 0.75));
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}

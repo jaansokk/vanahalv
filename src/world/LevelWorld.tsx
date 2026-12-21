@@ -4,9 +4,10 @@ import { useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Group } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { Box, Id, LevelModule, LevelState, ObjectDef, ObjectState, Place, TextKey } from "../lib/level/contract";
+import type { Box, Id, LevelModule, LevelState, ObjectDef, ObjectState, Place, ShapeDef, TextKey } from "../lib/level/contract";
 import { locate, locationAt, nearestOffer } from "../lib/level/place";
 import { footing, type Offer } from "../lib/level/state";
+import { isSolid, slopeRotation } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { CENTER } from "./ElliPlayer";
@@ -34,20 +35,68 @@ function BoxMesh({ box, visible = true }: { box: Box; visible?: boolean }) {
   );
 }
 
-/** The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her. */
+/** A shape's tilt, as a slope, for its mesh and its collider. */
+const tiltOf = (s: ShapeDef): [number, number, number] => {
+  if (!s.slope) return [0, 0, 0];
+  const { rx, rz } = slopeRotation(s.slope);
+  return [rx, 0, rz];
+};
+
+/** A shape: a block, a slope, or water, whose surface shows the depth below it. */
+function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
+  if (shape.water) {
+    return (
+      <mesh position={[...shape.at]} visible={visible} renderOrder={1}>
+        <boxGeometry args={[...shape.size]} />
+        <meshStandardMaterial color={shape.colour ?? "#3f5a66"} roughness={0.2} transparent opacity={0.55} depthWrite={false} />
+      </mesh>
+    );
+  }
+  return (
+    <group rotation={tiltOf(shape)} position={[...shape.at]}>
+      <BoxMesh box={{ ...shape, at: [0, 0, 0] }} visible={visible} />
+      {shape.grip === "ledge" && <EdgeMarks shape={shape} visible={visible} />}
+    </group>
+  );
+}
+
+/** Pale strips along a ledge's top edges, which show that they can be caught. */
+function EdgeMarks({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
+  const [w, h, d] = shape.size;
+  const t = 0.05;
+  const strips: [number, number, number, number, number][] = [
+    [0, h / 2, d / 2, w, t],
+    [0, h / 2, -d / 2, w, t],
+    [w / 2, h / 2, 0, t, d],
+    [-w / 2, h / 2, 0, t, d],
+  ];
+  return (
+    <>
+      {strips.map(([x, y, z, sx, sz], i) => (
+        <mesh key={i} position={[x, y + 0.005, z]} visible={visible}>
+          <boxGeometry args={[sx + t, 0.03, sz + t]} />
+          <meshStandardMaterial color="#d8cba4" roughness={0.8} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her.
+ * Water never does: the traversal (./traverse.ts) has her wade and swim in it.
+ */
 export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
   const shapes = module.shapes ?? [];
   return (
     <>
       <RigidBody type="fixed" colliders={false}>
-        {shapes
-          .filter((s) => s.solid !== false)
-          .map((s) => (
-            <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} />
-          ))}
+        {shapes.filter(isSolid).map((s) => (
+          <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} rotation={tiltOf(s)} />
+        ))}
       </RigidBody>
       {shapes.map((s) => (
-        <BoxMesh key={s.id} box={s} visible={!s.hiddenFrom?.includes(location)} />
+        <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
       ))}
     </>
   );

@@ -11,12 +11,15 @@ import { isTyping } from "./lib/controls";
 import type { Id, LevelModule, LevelState, TextKey } from "./lib/level/contract";
 import type { LevelOptions } from "./lib/level/options";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
-import { checkpointPlace, failAttempt, interact, offerAt, offers, reach, startLevel, type Offer, type Step } from "./lib/level/state";
-import { languageOf, textOf } from "./lib/level/text";
+import { checkpointPlace, failAttempt, hazardAt, interact, offerAt, offers, paceAt, reach, startLevel, type Offer, type Step } from "./lib/level/state";
+import { controlHint, languageOf, textOf } from "./lib/level/text";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
 import { isTimeOfDay, isWeather, type Moment } from "./lib/timeOfDay";
+import { wantsTouch } from "./lib/touch";
+import { terrainOf } from "./lib/traversal/terrain";
 import { LevelHud, LevelIndex, LevelProblems, type LevelLine } from "./ui/LevelHud";
+import { TouchControls } from "./ui/TouchControls";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
@@ -26,10 +29,18 @@ import { LevelActors, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelM
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
+import { presses } from "./world/touch";
+import { createTraversal, type PoseNote } from "./world/traverse";
 
 const params = new URLSearchParams(window.location.search);
 const debug = params.has("debug");
 const showStats = params.has("stats");
+/** Whether to show the touch controls: on a touch device, or with ?touch. */
+const touch = wantsTouch({
+  touchPoints: navigator.maxTouchPoints ?? 0,
+  coarse: window.matchMedia?.("(pointer: coarse)").matches ?? false,
+  param: params.get("touch"),
+});
 
 /** How long a line stays, and a failure's reason, in milliseconds. */
 const LINE_MS = 4000;
@@ -104,6 +115,10 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
   const lineKey = useRef(0);
   const holdUntil = useRef(0);
   const ended = state.world.ending !== null;
+  // The controls the player last used, so the hints name them.
+  const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false });
+  const underwater = useRef<HTMLDivElement>(null);
   const t = useCallback((key: string, name: string | null = null) => textOf(module, lang, key, name), [module, lang]);
 
   // The light the playthrough's time and weather call for, from the start rather than eased in.
@@ -115,6 +130,22 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
   useState(() => stepLive(live, preset, 1));
   const view = module.locations.find((l) => l.id === location)!.view;
   const urls = useMemo(() => levelModelUrls(module), [module]);
+
+  // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
+  // ledge is safe to pull up onto, all read from the playthrough as it is.
+  const traversal = useMemo(
+    () =>
+      createTraversal(
+        terrainOf(module),
+        (feet) => paceAt(module, stateRef.current, feet),
+        (feet) => hazardAt(module, stateRef.current, feet) === null,
+        setPose,
+        (depth) => {
+          if (underwater.current) underwater.current.style.opacity = String(depth > 0 ? Math.min(1, 0.45 + depth / 3) : 0);
+        },
+      ),
+    [module],
+  );
 
   const toLocation = useCallback((id: Id) => {
     locationRef.current = id;
@@ -163,19 +194,26 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
     if (!params.has("start")) putAt(start.checkpoint);
   }, [putAt, start.checkpoint]);
 
-  // Interact, once a press: a key held down acts once. It acts on what is in reach as the key goes
-  // down, which the prompt shows a frame later, and on nothing while Elli is being put back.
+  // Interact, once a press: a key held down acts once. It acts on what is in reach as the key or
+  // the touch button goes down, which the prompt shows a frame later, and on nothing while Elli is
+  // being put back.
+  const act = useCallback(() => {
+    if (performance.now() < holdUntil.current) return;
+    const at = feetPlace(module, locationRef.current);
+    const o = offerAt(module, stateRef.current, at);
+    if (!o) return;
+    apply(interact(module, stateRef.current, o.id, at));
+  }, [apply, module]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "KeyE" || e.repeat || isTyping(e.target) || performance.now() < holdUntil.current) return;
-      const at = feetPlace(module, locationRef.current);
-      const o = offerAt(module, stateRef.current, at);
-      if (!o) return;
-      apply(interact(module, stateRef.current, o.id, at));
+      if (isTyping(e.target)) return;
+      setInput("keys");
+      if (e.code === "KeyE" && !e.repeat) act();
+      if (e.code === "Space" && !e.repeat) presses.jump = true;
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [apply, module]);
+  }, [act]);
 
   const onOffer = useCallback((o: Offer | null) => {
     offerRef.current = o;
@@ -206,8 +244,11 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
       get offer() {
         return offerRef.current;
       },
+      get traversal() {
+        return traversal.state;
+      },
     };
-  }, [validation]);
+  }, [validation, traversal]);
 
   useEffect(() => {
     document.title = `${t(module.title)} · Vanahalv`;
@@ -232,7 +273,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
             <LevelShapes module={module} location={location} />
             <LevelObjects module={module} state={state} />
             <LevelActors module={module} />
-            <ElliPlayer view={view} active paused={ended} targets={targets} debug={debug} />
+            <ElliPlayer view={view} active paused={ended} targets={targets} debug={debug} traversal={traversal} />
           </Physics>
           <LevelWatcher
             module={module}
@@ -253,10 +294,25 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
+      <div ref={underwater} className="level-underwater" />
+      {touch && !ended && (
+        <TouchControls
+          prompt={offer ? t(offer.prompt, offer.name) : null}
+          interactLabel={t("@interact")}
+          jumpLabel={t("@jump")}
+          onInteract={act}
+          onUse={() => setInput("touch")}
+        />
+      )}
       <LevelHud
         title={t(module.title)}
         place={t(where.name)}
         prompt={offer ? t(offer.prompt, offer.name) : null}
+        input={input}
+        hint={(() => {
+          const key = controlHint(pose.pose, pose.canDive, input);
+          return key && !ended ? t(key) : null;
+        })()}
         line={line}
         ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
         doneLabel={t("@done")}
