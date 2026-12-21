@@ -200,9 +200,9 @@ export interface CloseView {
 /** The stone Elli sits on at a dead end: a rough stand-in. */
 export function DeadEndStone({ at }: { at: Spot }) {
   return (
-    <mesh position={[at.x - 0.15, (at.y ?? 0) + 0.2, at.z + 0.1]} castShadow receiveShadow>
-      <dodecahedronGeometry args={[0.32, 0]} />
-      <meshStandardMaterial color="#8a877d" roughness={1} />
+    <mesh position={[at.x - 0.25, (at.y ?? 0) + 0.22, at.z - 0.2]} castShadow receiveShadow>
+      <dodecahedronGeometry args={[0.4, 0]} />
+      <meshStandardMaterial color="#a8a497" roughness={1} />
     </mesh>
   );
 }

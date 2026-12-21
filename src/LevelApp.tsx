@@ -129,9 +129,8 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       if (o.how === "resumed" && Object.keys(options.vary).length > 0) console.info(`${id} resumes with the variations it was saved with; ?fresh starts a new playthrough with ?vary.`);
       // A reload resumes rather than starting afresh again.
       if (fresh) {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("fresh");
-        window.history.replaceState(window.history.state, "", url);
+        const search = window.location.search.replace(/([?&])fresh(=[^&]*)?(&|$)/, (_, lead: string, _v, tail: string) => (tail ? lead : "")).replace(/^\?$/, "");
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
       }
       setPhase({ phase: "play", module, opened: o, validation });
     });
@@ -390,7 +389,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   }, [closeUp]);
 
   // The playthrough begins or resumes, and says so on a resume. Progress that can't be kept is said too.
+  // Once, though development's strict mode runs effects twice.
+  const begun = useRef(false);
   useEffect(() => {
+    if (begun.current) return clearTimers;
+    begun.current = true;
     begin(start, opened.how, !params.has("start"));
     if (opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
     if (!opened.writable || opened.written?.ok === false) {
@@ -667,7 +670,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           language={language}
           title={t(module.title)}
           place={t(where.name)}
-          prompt={offer ? t(offer.prompt, offer.name) : null}
+          prompt={offer && !shown ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
             const key = controlHint(pose.pose, pose.canDive, input);

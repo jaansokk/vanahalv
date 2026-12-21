@@ -175,7 +175,7 @@ export default defineLevel({
       target: { object: "pin" },
       prompt: "pull-pin",
       offered: (ctx) => !ctx.solved("bridge"),
-      act: () => ({ fail: "plank-falls", as: "consequence", objects: { plank: { state: "fallen", place: { location: "lane", x: 17, z: 0, y: -2.8 } } } }),
+      act: () => ({ fail: "plank-falls", as: "consequence", objects: { plank: { state: "fallen", place: { location: "lane", x: 17, z: 0, y: -1.3 } } } }),
     },
     {
       id: "wind-winch",

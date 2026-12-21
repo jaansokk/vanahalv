@@ -74,7 +74,7 @@ describe("the encounter trail", () => {
     const f = failed(pulled.events);
     expect(f).toMatchObject({ as: "consequence", encounter: "bridge", text: "plank-falls" });
     // What the decision did is shown, and none of it is kept.
-    expect(f.shown?.objects.plank).toMatchObject({ state: "fallen", place: { y: -2.8 } });
+    expect(f.shown?.objects.plank).toMatchObject({ state: "fallen", place: { y: -1.3 } });
     expect(pulled.state.world.objects.plank).toMatchObject({ state: "up" });
     expect(pulled.state.world).toBe(s.saved);
     // The encounter can be tried again, from its checkpoint.
