@@ -104,7 +104,7 @@ A level is one continuous place. Elli walks from one location to the next over g
 
 ### Lanes and wider areas
 
-A side view keeps Elli on one lane, a line along x at its location's `lane`, 0 by default, within the location's area. An isometric view is a wider area she crosses freely. Without a turn, walking from one view into the other changes the camera at once and eases it over about a third of a second, as before, and she is led onto the lane at up to 2.5 m/s rather than put on it.
+A side view keeps Elli on one lane, a line along x at its location's `lane`, 0 by default, within the location's area. A checkpoint in a side view stands on its lane, where a restore puts her. An isometric view is a wider area she crosses freely. Without a turn, walking from one view into the other changes the camera at once and eases it over about a third of a second, as before, and she is led onto the lane at up to 2.5 m/s rather than put on it.
 
 ### Turns
 
@@ -112,11 +112,11 @@ A turn is where the camera turns from one location's view to another's: `{ id, f
 
 - standing still holds it still, on the boundary or anywhere in the turn, and walking back turns it back the way it came;
 - it swings round her, blending the two views' angles, distance, height and field of view, so Elli stays in the frame throughout;
-- past `settles` the location's own camera takes over with no change.
+- past `settles` the location's own camera takes over with no change, even before her location changes half a metre past its edge, and likewise back past `begins`.
 
 Elli is led onto a side lane through the turn: a band around the lane narrows as she nears where the turn settles, and widens again as she walks off it, so she glides onto the lane rather than snapping to it. Once she is on it, she is held there. Build fences that funnel her into the band. Keep every fence's end outside it, or she can be caught on one: the band is `(1 − blend) × span` either side of the lane, where `span` is how far the turn's area reaches from the lane and `blend` eases from 0 to 1 along the turn.
 
-Her movement follows the view nearer her in the turn. A direction held as the view changes carries on the way it was taking her until the player lets go or asks for another, onto the lane the same way along it, off the lane the same way into the wider area. A carried direction never asks for up or down on a lane, so it can't dive or drop. A stick may wander 25° and still hold its direction.
+Her movement follows the view nearer her in the turn. A direction held as the view changes carries on the way it last took her until the player lets go or asks for another, onto the lane the same way along it, off the lane the same way into the wider area. A carried direction never asks for up or down on a lane, so it can't dive or drop. A stick may wander 25° and still hold its direction.
 
 Where the two views differ, a turn is clear ground: the validator refuses a hazard, water, a slide, a grip or an encounter on its area, and a turn overlapping another. An encounter keeps one view: its area lies in locations of one view. A turn between two locations of one view, as over a sill into a closer interior, may lie anywhere.
 
