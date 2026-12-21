@@ -700,6 +700,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onEnter={onEnter}
             onOffer={onOffer}
             onLight={onLight}
+            shown={shown?.world ?? null}
           />
           <Occlusion />
           <Mist />

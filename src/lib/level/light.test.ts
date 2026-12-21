@@ -49,6 +49,16 @@ describe("the light", () => {
     expect(restartPoint(crossing, after).light).toEqual({ time: "sunset", weather: "fog" });
   });
 
+  it("is the world on show's while a failure is shown, and the checkpoint's once Elli is put back", () => {
+    // Opened after the last save, then failed: the failure shows the world before it, in its light,
+    // and the restored playthrough calls for the day's light again, which comes under the veil.
+    const saved = reach(crossing, start(), "by-the-race").state;
+    const opened = { ...open(saved), checkpoint: "by-the-race", saved: saved.saved };
+    const failed = failAttempt(opened, "deep-race", "race-fail", { module: crossing }).state;
+    expect(lightAt(crossing, { ...failed, world: opened.world }, LANE).time).toBe("sunset");
+    expect(lightAt(crossing, failed, LANE).time).toBe("daytime");
+  });
+
   it("comes back from a save, which holds no light of its own", () => {
     const s = reach(crossing, open(start()), "by-the-race").state;
     const save = snapshot(s);

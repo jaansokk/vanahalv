@@ -322,6 +322,8 @@ interface WatcherProps {
   onOffer: (offer: Offer | null) => void;
   /** The light changed, at a story event or a landmark. */
   onLight: (light: Lighting) => void;
+  /** The world on show while a failure is shown, until Elli is put back, when it isn't the playthrough's. */
+  shown?: WorldState | null;
 }
 
 /**
@@ -329,7 +331,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, offers, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLight }: WatcherProps) {
+export function LevelWatcher({ module, state, offers, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLight, shown = null }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const offered = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
@@ -344,9 +346,10 @@ export function LevelWatcher({ module, state, offers, location, holdUntil, activ
     const at = feetPlace(module, location.current);
     const here = locate(module.locations, at, location.current);
     if (here !== location.current) onLocation(here);
-    // The light the world and where she stands call for, also while a failure is shown, so a
-    // restore brings back the light designed for the checkpoint under the veil.
-    const lit = lightAt(module, state.current, at);
+    // The light the world on show and where she stands call for. While a failure is shown, that is
+    // the world before it or its consequence, until Elli is put back under the veil, when the light
+    // designed for the checkpoint comes back with its world.
+    const lit = lightAt(module, shown ? { ...state.current, world: shown } : state.current, at);
     const key = lightingKey(lit);
     if (key !== light.current) {
       light.current = key;
