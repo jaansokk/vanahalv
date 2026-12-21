@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isFileLoadingAllowed, resolveConfig } from "vite";
+import { createLogger, isFileLoadingAllowed, resolveConfig } from "vite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { privateLevels, privateLevelsDir } from "../../../vite.config";
+import { isOutside, privateLevels, privateLevelsDir } from "../../../vite.config";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const VIRTUAL = "\0virtual:vanahalv-private-levels";
@@ -47,6 +47,15 @@ describe("privateLevelsDir", () => {
     expect(() => privateLevelsDir(root)).toThrow(/outside this repository/);
     expect(() => privateLevelsDir(join(root, "src"))).toThrow(/outside this repository/);
   });
+
+  it("tells a folder outside the repository from one in it whose name starts with two dots", () => {
+    const repo = join(tmpdir(), "repo");
+    expect(isOutside(repo, join(repo, "..notes"))).toBe(false);
+    expect(isOutside(repo, join(repo, "src", "..drafts"))).toBe(false);
+    expect(isOutside(repo, repo)).toBe(false);
+    expect(isOutside(repo, join(tmpdir(), "levels"))).toBe(true);
+    expect(isOutside(repo, tmpdir())).toBe(true);
+  });
 });
 
 describe("the private levels module", () => {
@@ -69,13 +78,13 @@ describe("the private levels module", () => {
   });
 });
 
-describe("the dev server", () => {
-  const configWith = async (value: string | undefined) => {
+describe("the configuration", () => {
+  const configWith = async (value: string | undefined, command: "serve" | "build" = "serve", warn = vi.fn()) => {
     const was = process.env.VANAHALV_PRIVATE_LEVELS;
     if (value === undefined) delete process.env.VANAHALV_PRIVATE_LEVELS;
     else process.env.VANAHALV_PRIVATE_LEVELS = value;
     try {
-      return await resolveConfig({ root, configFile: `${root}vite.config.ts` }, "serve");
+      return await resolveConfig({ root, configFile: `${root}vite.config.ts`, customLogger: { ...createLogger(), warn } }, command);
     } finally {
       if (was === undefined) delete process.env.VANAHALV_PRIVATE_LEVELS;
       else process.env.VANAHALV_PRIVATE_LEVELS = was;
@@ -90,5 +99,11 @@ describe("the dev server", () => {
     expect(isFileLoadingAllowed(named, join(dir, ".env"))).toBe(false);
     const unnamed = await configWith(undefined);
     expect(isFileLoadingAllowed(unnamed, join(dir, "secret-room.level.ts"))).toBe(false);
+  });
+
+  it("lets a build go ahead when the named folder has gone, with the warning", async () => {
+    const warn = vi.fn();
+    await expect(configWith(join(dir, "moved-away"), "build", warn)).resolves.toBeDefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("ignored in a build"));
   });
 });
