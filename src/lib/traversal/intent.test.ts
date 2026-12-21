@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { moveDirection, readInput } from "../controls";
 import { SPEED } from "../locomotion";
 import {
+  NO_INTENT,
   STEALTH_SPEED,
   STICK_DEAD,
   STICK_RADIUS,
   STILL,
   SUSTAIN_AFTER,
   SUSTAIN_RAMP,
+  carryHeld,
   combine,
   groundIntent,
   keysIntent,
@@ -17,6 +19,7 @@ import {
   type Intent,
   type Pace,
 } from "./intent";
+import { divePush } from "./step";
 
 const DT = 1 / 60;
 
@@ -123,5 +126,63 @@ describe("Elli's pace", () => {
     expect(speeds(keys("KeyD", "ShiftLeft"), 1, "iso", "stealth")).toEqual([STEALTH_SPEED]);
     expect(speeds(stick(1, 0), 1, "iso", "stealth")).toEqual([STEALTH_SPEED]);
     expect(speeds(stick(0.2, 0), 1, "iso", "stealth")[0]).toBeLessThan(STEALTH_SPEED);
+  });
+});
+
+describe("a held direction across a change of view", () => {
+  const keys = (...codes: string[]) => keysIntent(new Set(codes));
+  /** Holds `intent` in `from`, then in `to`, and gives the ground direction it moves Elli in each. */
+  function through(intent: Intent, from: "iso" | "side", to: "iso" | "side") {
+    const first = carryHeld(null, intent, from);
+    const then = carryHeld(first.held, intent, to);
+    return { before: groundIntent(first.intent, from).dir, after: groundIntent(then.intent, to).dir, intent: then.intent, held: then.held };
+  }
+
+  it("carries a held key on along the lane the way it was taking her", () => {
+    // Screen right in the isometric view goes east and a little north; on the lane, east.
+    const right = through(keys("KeyD"), "iso", "side");
+    expect(right.before.x).toBeGreaterThan(0);
+    expect(right.after).toEqual({ x: 1, z: 0 });
+    // Up goes north-west from above: on the lane she keeps going west rather than stopping.
+    const up = through(keys("KeyW"), "iso", "side");
+    expect(up.after).toEqual({ x: -1, z: 0 });
+    expect(groundIntent(keys("KeyW"), "side").push).toBe(0);
+  });
+
+  it("carries a held diagonal onto the lane without asking to dive or drop", () => {
+    const diagonal = through(keys("KeyS", "KeyD"), "iso", "side");
+    expect(diagonal.after).toEqual({ x: 1, z: 0 });
+    expect(diagonal.intent.y).toBe(0);
+    expect(divePush(diagonal.intent)).toBe(false);
+  });
+
+  it("carries a direction held off the lane on the way it went, and then the new view's keys apply", () => {
+    const back = through(keys("KeyA"), "side", "iso");
+    expect(back.after.x).toBeCloseTo(-1, 9);
+    expect(back.after.z).toBeCloseTo(0, 9);
+    // Let go, and the next press is the isometric view's.
+    expect(carryHeld(back.held, NO_INTENT, "iso").held).toBeNull();
+    const fresh = carryHeld(null, keys("KeyA"), "iso");
+    expect(groundIntent(fresh.intent, "iso").dir.z).toBeGreaterThan(0);
+    // Pressing another key ends the carry at once.
+    const changed = carryHeld(back.held, keys("KeyA", "KeyW"), "iso");
+    expect(changed.intent).toEqual(keys("KeyA", "KeyW"));
+    expect(changed.held?.view).toBe("iso");
+  });
+
+  it("holds a stick's direction while it wanders a little, and lets go of it past that", () => {
+    const stick = (x: number, y: number) => combine(NO_INTENT, { x, y }, false);
+    const first = carryHeld(null, stick(0.9, -0.3), "iso");
+    const a = Math.atan2(-0.3, 0.9);
+    const near = carryHeld(first.held, stick(Math.cos(a + 0.3), Math.sin(a + 0.3)), "side");
+    expect(near.held?.view).toBe("iso");
+    expect(groundIntent(near.intent, "side").dir).toEqual({ x: 1, z: 0 });
+    const far = carryHeld(first.held, stick(0, 1), "side");
+    expect(far.held?.view).toBe("side");
+  });
+
+  it("changes nothing while the view stays the same", () => {
+    const first = carryHeld(null, keys("KeyD"), "iso");
+    expect(carryHeld(first.held, keys("KeyD"), "iso").intent).toEqual(keys("KeyD"));
   });
 });

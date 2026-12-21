@@ -115,14 +115,22 @@ export type OpenResult = { ok: true; opened: Opened } | { ok: false; message: st
  * `choices` for its variations and saves it at once. A resume keeps the variations it was saved
  * with, whatever `choices` asks. `fresh` starts a new playthrough even where one could resume, as
  * the player's explicit choice. A record that can't be resumed is set aside first, and if that
- * fails, the new playthrough plays without replacing it.
+ * fails, the new playthrough plays without replacing it. `local` is the player's time of day, for a
+ * level whose time follows it.
  */
-export function openPlaythrough(store: SaveStore | null, module: LevelModule, choices: Readonly<Record<string, string>>, now: Date, fresh = false): OpenResult {
+export function openPlaythrough(
+  store: SaveStore | null,
+  module: LevelModule,
+  choices: Readonly<Record<string, string>>,
+  now: Date,
+  fresh = false,
+  local: string | null = null,
+): OpenResult {
   const found = findSave(store, module);
   if (found.kind === "resume" && !fresh) {
     return { ok: true, opened: { state: found.state, record: found.record, how: "resumed", writable: true, setAside: null, written: null } };
   }
-  const started = startLevel(module, choices);
+  const started = startLevel(module, choices, local);
   if (!started.ok) return started;
   let writable = true;
   let setAside: Opened["setAside"] = null;
@@ -146,8 +154,9 @@ export function newPlaythrough(
   previous: SavedPlaythrough,
   now: Date,
   writable: boolean,
+  local: string | null = null,
 ): { ok: true; state: LevelState; record: SavedPlaythrough; written: Written } | { ok: false; message: string } {
-  const started = startLevel(module, choices);
+  const started = startLevel(module, choices, local);
   if (!started.ok) return started;
   const record = recordOf(started.state, previous.playthrough + 1, now.toISOString(), now);
   return { ok: true, state: started.state, record, written: writable ? writeSave(store, record) : { ok: false, message: "Saving is off for this page." } };

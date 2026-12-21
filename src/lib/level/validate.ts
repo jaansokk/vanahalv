@@ -6,6 +6,7 @@
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
+import { MAX_DIM } from "./light";
 import { inArea } from "./place";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
@@ -68,6 +69,10 @@ export interface ValidateOptions {
   /** The id its file's name gives, `ID.level.ts`, which the module's id must match. */
   file?: Id;
 }
+
+/** How near and how far a location's camera may stand, as a share of its view's distance. */
+export const MIN_DISTANCE = 0.5;
+export const MAX_DISTANCE = 1.25;
 
 /** The steepest slope Elli walks, and the steepest she slides down, in degrees. */
 export const MAX_WALK = 40;
@@ -221,6 +226,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!opts.some((o) => o === v.default)) add("bad-variation", `${path}.default`, `The default ${JSON.stringify(v.default)} isn't one of its options.`);
     const known = RUNTIME_VARIATIONS[v.id];
     for (const o of opts as string[]) if (known && !known.check(o)) add("bad-variation", `${path}.options`, `"${o}" isn't ${known.what} the runtime can show.`);
+    if (v.localTime !== undefined && typeof v.localTime !== "boolean") add("bad-variation", `${path}.localTime`, "localTime is true or false.");
+    if (v.localTime === true && v.id !== "time") add("bad-variation", `${path}.localTime`, "Only the time of day can follow the player's local time.");
     result.variations[v.id] = opts as string[];
   });
 
@@ -233,7 +240,15 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     text(l.name, `${path}.name`);
     if (l.kind !== "exterior" && l.kind !== "interior") add("malformed", `${path}.kind`, 'A location is "exterior" or "interior".');
     if (l.view !== "iso" && l.view !== "side") add("malformed", `${path}.view`, 'A location\'s view is "iso" or "side".');
-    area(l.area, `${path}.area`);
+    const fits = area(l.area, `${path}.area`);
+    if (l.lane !== undefined && (!isNumber(l.lane) || l.view !== "side")) add("bad-geometry", `${path}.lane`, "Only a side view has a lane: the z Elli walks along, in metres.");
+    const lane = isNumber(l.lane) ? l.lane : 0;
+    if (l.view === "side" && fits && isRecord(l.area) && isPair(l.area.z) && (lane < l.area.z[0] || lane > l.area.z[1])) {
+      add("bad-geometry", `${path}.lane`, `The lane, at z ${lane}, lies outside the location.`);
+    }
+    if (l.distance !== undefined && !(isNumber(l.distance) && l.distance >= MIN_DISTANCE && l.distance <= MAX_DISTANCE)) {
+      add("bad-geometry", `${path}.distance`, `The camera's distance is a share of its view's, from ${MIN_DISTANCE} to ${MAX_DISTANCE}.`);
+    }
   });
   if (locations.size === 0 && problems.every((p) => p.path !== "locations")) add("malformed", "locations", "A level needs at least one location.");
   const standsIn = (location: unknown, at: unknown, path: string) => {
@@ -285,6 +300,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   };
 
+  // What makes ground a challenge, which a turn of the camera keeps clear of.
+  const challenges: { area: { x: readonly [number, number]; z: readonly [number, number] }; what: string; path: string }[] = [];
   list("shapes", false).forEach((s, i) => {
     const path = `shapes[${i}]`;
     if (!isRecord(s)) return add("malformed", path, "A shape must be an object.");
@@ -296,6 +313,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
     }
     terrain(s, path);
+    if ((s.water === true || s.slippery === true || s.grip !== undefined) && isTriple(s.at) && isTriple(s.size)) {
+      const what = s.water === true ? "water" : s.slippery === true ? "a slide" : "a grip";
+      challenges.push({ area: { x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] }, what, path });
+    }
   });
 
   // Assets.
@@ -360,7 +381,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     const path = `hazards[${i}]`;
     if (!isRecord(h)) return add("malformed", path, "A hazard must be an object.");
     claim(h.id, `${path}.id`);
-    if (area(h.area, `${path}.area`)) hazards.push({ area: h.area, below: h.below, path });
+    if (area(h.area, `${path}.area`)) {
+      hazards.push({ area: h.area, below: h.below, path });
+      challenges.push({ area: h.area as never, what: "a hazard", path });
+    }
     if (h.below !== undefined && !isNumber(h.below)) add("bad-geometry", `${path}.below`, "below is a height in metres.");
     text(h.fail, `${path}.fail`);
     if (h.as !== undefined && !isFailureKind(h.as)) add("malformed", `${path}.as`, 'as is "slip", "capture", "consequence" or "dead-end".');
@@ -384,8 +408,64 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!isRecord(e)) return add("malformed", path, "An encounter must be an object.");
     claim(e.id, `${path}.id`);
     if (!area(e.area, `${path}.area`)) return;
-    const holds = [...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(e.area as never, l.area as never));
-    if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never enters it.");
+    challenges.push({ area: e.area as never, what: "an encounter", path });
+    const within = [...locations.values()].filter((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(e.area as never, l.area as never));
+    if (within.length === 0) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never enters it.");
+    if (new Set(within.map((l) => l.view)).size > 1) add("bad-geometry", `${path}.area`, "An encounter keeps one view: its area lies in locations of one view.");
+  });
+
+  // Turns of the camera between two locations, over clear ground.
+  const turnAreas: { area: unknown; path: string }[] = [];
+  list("turns", false).forEach((t, i) => {
+    const path = `turns[${i}]`;
+    if (!isRecord(t)) return add("malformed", path, "A turn must be an object.");
+    claim(t.id, `${path}.id`);
+    const ends: [string, unknown, unknown][] = [
+      ["from", t.from, t.begins],
+      ["to", t.to, t.settles],
+    ];
+    const fits = area(t.area, `${path}.area`);
+    for (const [key, id, at] of ends) {
+      const point = key === "from" ? "begins" : "settles";
+      const l = typeof id === "string" ? locations.get(id) : undefined;
+      if (!l) add("unknown-reference", `${path}.${key}`, `There is no location ${JSON.stringify(id)}.`);
+      if (!spot(at, `${path}.${point}`)) continue;
+      if (fits && !inArea(t.area as never, at)) add("bad-geometry", `${path}.${point}`, `Where the turn ${point} lies outside its area.`);
+      if (!l || !isRecord(l.area) || !isPair(l.area.x) || !isPair(l.area.z)) continue;
+      if (!inArea(l.area as never, at)) add("bad-geometry", `${path}.${point}`, `Where the turn ${point} lies outside "${id as string}".`);
+      const lane = isNumber(l.lane) ? l.lane : 0;
+      if (l.view === "side" && Math.abs(at.z - lane) > 0.01) add("bad-geometry", `${path}.${point}`, `In the side view of "${id as string}" the turn ${point} on its lane, at z ${lane}.`);
+    }
+    if (t.from === t.to && typeof t.from === "string") add("bad-geometry", `${path}.to`, "A turn goes between two locations.");
+    if (spot(t.begins, `${path}.begins`) && spot(t.settles, `${path}.settles`) && t.begins.x === t.settles.x && t.begins.z === t.settles.z) {
+      add("bad-geometry", `${path}.settles`, "A turn settles somewhere other than where it begins.");
+    }
+    if (!fits) return;
+    // A change of view happens on clear ground, never during a challenge. Coming closer in the same
+    // view, as over a sill, may happen anywhere.
+    const views = new Set([t.from, t.to].map((id) => (typeof id === "string" ? locations.get(id)?.view : undefined)));
+    if (views.size > 1) {
+      for (const c of challenges) if (overlaps(t.area as never, c.area)) add("bad-geometry", `${path}.area`, `A turn of the view is clear ground, but ${c.what} at ${c.path} lies on it.`);
+    }
+    for (const o of turnAreas) if (overlaps(t.area as never, o.area as never)) add("bad-geometry", `${path}.area`, `It overlaps the turn at ${o.path}.`);
+    turnAreas.push({ area: t.area, path });
+  });
+
+  // Changes of light at story events and landmarks.
+  list("lights", false).forEach((l, i) => {
+    const path = `lights[${i}]`;
+    if (!isRecord(l)) return add("malformed", path, "A light must be an object.");
+    claim(l.id, `${path}.id`);
+    if (l.time !== undefined && !isTimeOfDay(l.time)) add("malformed", `${path}.time`, `${JSON.stringify(l.time)} isn't a time of day the runtime can show.`);
+    if (l.later !== undefined && !(typeof l.later === "number" && Number.isInteger(l.later) && l.later >= 1)) add("malformed", `${path}.later`, "later is a whole number of times of day, from 1.");
+    if (l.time !== undefined && l.later !== undefined) add("malformed", `${path}.later`, "A light brings a time of day or a later one, not both.");
+    if (l.dim !== undefined && !(isNumber(l.dim) && l.dim >= 0 && l.dim <= MAX_DIM)) add("malformed", `${path}.dim`, `dim is from 0 to ${MAX_DIM}.`);
+    fn(l.active, `${path}.active`, false);
+    if (l.area === undefined && l.active === undefined) add("malformed", path, "A light changes at an event, with active, or at a landmark, with area.");
+    if (l.area !== undefined && area(l.area, `${path}.area`)) {
+      const holds = [...locations.values()].some((x) => isRecord(x.area) && isPair(x.area.x) && isPair(x.area.z) && overlaps(l.area as never, x.area as never));
+      if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never stands in it.");
+    }
   });
 
   // Movers: a way of two or more points in their location, a speed, and rough boxes.
@@ -556,5 +636,6 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
+    module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
   }
 }

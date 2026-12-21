@@ -28,7 +28,8 @@ import {
   type View,
   type WorldState,
 } from "./contract";
-import { isTimeOfDay, isWeather, type Moment } from "../timeOfDay";
+import type { Moment } from "../timeOfDay";
+import { lightAt } from "./light";
 import { DEFAULT_REACH, checkpointsAt, inArea, nearestOffer, type Placed } from "./place";
 
 /** What a step caused, for the runtime to show. */
@@ -115,15 +116,18 @@ export function initialWorld(module: LevelModule): WorldState {
 
 export type Chosen = { ok: true; variation: Record<Id, string> } | { ok: false; message: string };
 
-/** Each variation's option: the one chosen in `choices`, or its default. */
-export function chooseVariation(module: LevelModule, choices: Readonly<Record<string, string>> = {}): Chosen {
+/**
+ * Each variation's option: the one chosen in `choices`, or else, for a `time` that follows the
+ * player's local time, `local` when it is one of the options, or else its default.
+ */
+export function chooseVariation(module: LevelModule, choices: Readonly<Record<string, string>> = {}, local: string | null = null): Chosen {
   const variations = module.variations ?? [];
   for (const id of Object.keys(choices)) {
     if (!variations.some((v) => v.id === id)) return { ok: false, message: `${module.id} has no variation "${id}".` };
   }
   const variation: Record<Id, string> = {};
   for (const v of variations) {
-    const option = choices[v.id] ?? v.default;
+    const option = choices[v.id] ?? (v.localTime && local !== null && v.options.includes(local) ? local : v.default);
     if (!v.options.includes(option)) {
       return { ok: false, message: `${module.id} doesn't support "${option}" for its variation "${v.id}": choose ${v.options.join(", ")}.` };
     }
@@ -134,9 +138,12 @@ export function chooseVariation(module: LevelModule, choices: Readonly<Record<st
 
 export type Started = { ok: true; state: LevelState } | { ok: false; message: string };
 
-/** A new playthrough at the module's start, with each variation set to `choices` or its default. */
-export function startLevel(module: LevelModule, choices: Readonly<Record<string, string>> = {}): Started {
-  const chosen = chooseVariation(module, choices);
+/**
+ * A new playthrough at the module's start, with each variation set to `choices` or its default, or
+ * for a time that follows it, the player's `local` time of day (../daylight.ts `playerTimeOfDay`).
+ */
+export function startLevel(module: LevelModule, choices: Readonly<Record<string, string>> = {}, local: string | null = null): Started {
+  const chosen = chooseVariation(module, choices, local);
   if (!chosen.ok) return chosen;
   let world = initialWorld(module);
   const kept: KeptState = { attempts: {}, restored: 0, tries: {}, passages: [] };
@@ -464,14 +471,14 @@ export interface RestartPoint {
 
 /**
  * Where play restarts for `state`, after a failure, a return or a resume: on its checkpoint, in that
- * checkpoint's location and view, under the light its variations chose for the playthrough.
+ * checkpoint's location and view, under the light designed for it: the playthrough's time and
+ * weather, changed by the level's lights that hold there (./light.ts).
  */
 export function restartPoint(module: LevelModule, state: LevelState): RestartPoint {
   const place = checkpointPlace(module, state.checkpoint);
   const view = module.locations.find((l) => l.id === place.location)!.view;
-  const time = state.variation.time;
-  const weather = state.variation.weather;
-  return { place, location: place.location, view, light: { time: isTimeOfDay(time) ? time : "daytime", weather: isWeather(weather) ? weather : "fog" } };
+  const { time, weather } = lightAt(module, state, place);
+  return { place, location: place.location, view, light: { time, weather } };
 }
 
 /** Where checkpoint `id` puts Elli. */

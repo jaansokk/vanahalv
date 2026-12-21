@@ -6,6 +6,8 @@ export { SETO_TAG } from "../language/modes";
 export { enacted, experienced, newlyExperienced, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export { REACTION_S, caughtBy, moverAt, moversAt, type MoverSpot } from "./movers";
+export { MAX_DIM, laterTime, lightAt, type Lighting } from "./light";
+export { bandOf, lensOf, movementView, shotAt, shotPose, turnAt, turnProgress, type Band, type Lens, type Pose, type Shot } from "./turns";
 export { cueFor, isCurrent, running, type CueFor, type HoldReason, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 export {
   FELL,

@@ -5,16 +5,19 @@
 // what play is doing. The regular game (./App.tsx) is untouched by it. See src/lib/level/README.md.
 
 import { Stats } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import type { WebGLRenderer } from "three";
 import { live, presetFor, stepLive } from "./lib/atmosphere";
-import { isTyping } from "./lib/controls";
+import { isTyping, type Vec3 } from "./lib/controls";
+import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
 import type { FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { createLifecycle, running } from "./lib/level/lifecycle";
+import { lightAt, shade, type Lighting } from "./lib/level/light";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
@@ -31,13 +34,13 @@ import {
   offers,
   paceAt,
   reach,
-  restartPoint,
   returnToCheckpoint,
   type LevelEvent,
   type Offer,
   type Step,
 } from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
+import { bandOf, movementView, shotAt, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
@@ -53,7 +56,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, fadedBoxes, feetPlace, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -122,7 +125,8 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       }
       const module = loaded.module as LevelModule;
       // The playthrough kept on the device resumes; otherwise a new one starts and is saved at once.
-      const opened = openPlaythrough(store, module, options.vary, new Date(), fresh);
+      // A level whose time follows the player's starts a new playthrough at their own time of day.
+      const opened = openPlaythrough(store, module, options.vary, new Date(), fresh, playerTimeOfDay());
       if (!opened.ok) return setPhase({ phase: "problems", id, message: opened.message, problems: [] });
       const o = opened.opened;
       if (o.setAside) console.warn(`The save for ${id} couldn't be resumed and was ${o.setAside.kept ? "set aside" : "left as it was"}: ${o.setAside.message}`);
@@ -205,6 +209,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
   const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false });
   const underwater = useRef<HTMLDivElement>(null);
+  // The renderer, for checks of what play keeps in memory.
+  const glRef = useRef<WebGLRenderer | null>(null);
   // The language, which the menu changes during play. It is a preference, never part of the
   // playthrough: changing it re-renders the words and nothing else.
   const [language, setLanguage] = useState<ModeId>(firstLanguage);
@@ -224,12 +230,21 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // The passages just acted out, by id, shown at the top one after another, each for a while.
   const [fresh, setFresh] = useState<Id[]>([]);
 
-  // The light the playthrough's time and weather call for, from the start rather than eased in. A
-  // checkpoint and a resume bring back the same light, since the variations are the playthrough's.
-  const moment = restartPoint(module, state).light;
-  const preset = useMemo(() => presetFor(moment), [moment.time, moment.weather]);
+  // The light: the playthrough's time and weather, changed at the level's story events and
+  // landmarks. It starts as designed for the checkpoint rather than eased in, eases as it changes in
+  // play, and comes back as designed for the checkpoint under a failure's veil, since it is worked
+  // out from the world and where Elli stands.
+  const [lighting, setLighting] = useState<Lighting>(() => lightAt(module, start, checkpointPlace(module, start.checkpoint)));
+  const lightingRef = useRef(lighting);
+  const preset = useMemo(() => presetFor({ time: lighting.time, weather: lighting.weather }, shade(lighting.dim)), [lighting.time, lighting.weather, lighting.dim]);
   useState(() => stepLive(live, preset, 1));
+  const onLight = useCallback((l: Lighting) => {
+    lightingRef.current = l;
+    setLighting(l);
+  }, []);
   const view = module.locations.find((l) => l.id === location)!.view;
+  // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
+  const cameraAt = useCallback((p: Vec3) => shotPose(shotAt(module, locationRef.current, p), p), [module]);
   const urls = useMemo(() => levelModelUrls(module), [module]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
@@ -244,6 +259,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         (depth) => {
           if (underwater.current) underwater.current.style.opacity = String(depth > 0 ? Math.min(1, 0.45 + depth / 3) : 0);
         },
+        // The view her movement follows, and where she may stand across a lane, through turns too.
+        (feet) => {
+          const shot = shotAt(module, locationRef.current, feet);
+          return { view: movementView(shot), band: bandOf(shot) };
+        },
       ),
     [module],
   );
@@ -257,7 +277,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const putAt = useCallback(
     (id: Id) => {
       const place = checkpointPlace(module, id);
-      playerState.teleport = { x: place.x, z: place.z, y: place.y };
+      // In a side view, on its lane.
+      const l = module.locations.find((x) => x.id === place.location)!;
+      playerState.teleport = { x: place.x, z: l.view === "side" ? (l.lane ?? 0) : place.z, y: place.y };
       holdUntil.current = performance.now() + RESTORE_HOLD_MS;
       toLocation(place.location);
     },
@@ -459,11 +481,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
 
   /** An explicit new playthrough, from the ending's Play again or the menu: saved at once, and begun afresh. */
   const again = () => {
-    let next = newPlaythrough(store, module, choices, record.current, new Date(), writable.current);
+    const local = playerTimeOfDay();
+    let next = newPlaythrough(store, module, choices, record.current, new Date(), writable.current, local);
     // ?vary that no longer fits the level, as from an old address, gives way to its defaults.
     if (!next.ok && Object.keys(choices).length > 0) {
       console.warn(`${next.message} The new playthrough uses the level's defaults.`);
-      next = newPlaythrough(store, module, {}, record.current, new Date(), writable.current);
+      next = newPlaythrough(store, module, {}, record.current, new Date(), writable.current, local);
     }
     if (!next.ok) return console.error(next.message);
     if (!next.written.ok) console.warn(next.written.message);
@@ -596,6 +619,23 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get movers() {
         return { restart: restartAt.current, seconds: moverClock.current };
       },
+      get shot() {
+        const p = playerState.position;
+        const feet = { x: p.x, y: p.y - CENTER, z: p.z };
+        const shot = shotAt(module, locationRef.current, feet);
+        return { ...shot, movement: movementView(shot), band: bandOf(shot), held: traversal.held, camera: shotPose(shot, p) };
+      },
+      get light() {
+        return lightingRef.current;
+      },
+      get faded() {
+        return fadedBoxes();
+      },
+      get render() {
+        const gl = glRef.current;
+        if (!gl) return null;
+        return { geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, programs: gl.info.programs?.length ?? 0, calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+      },
     };
   }, [validation, traversal, module, life]);
 
@@ -622,7 +662,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} />
-          <AtmosphereDriver mode="scene" view={view} target={preset} settling={false} />
+          <GlInfo into={glRef} />
+          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
           <Sky mode="scene" />
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
@@ -658,10 +699,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onFail={onFail}
             onEnter={onEnter}
             onOffer={onOffer}
+            onLight={onLight}
           />
+          <Occlusion />
           <Mist />
           <Rain />
-          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} />
+          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />
           <Effects />
           <WorldClock redraw={paused} />
         </Suspense>
@@ -740,4 +783,13 @@ function FailureVeil({ showing }: { showing: Showing }) {
       )}
     </div>
   );
+}
+
+/** Keeps the renderer where checks can read what it holds. */
+function GlInfo({ into }: { into: MutableRefObject<WebGLRenderer | null> }) {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    into.current = gl;
+  }, [gl, into]);
+  return null;
 }

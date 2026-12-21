@@ -3,7 +3,7 @@
 // stands where the checkpoint puts it and waits there through the reaction window, so a player put
 // back after a failure, a resume or a new start always has time to act. Pure, so it can be tested.
 
-import type { Id, LevelModule, LevelState, MoverDef, Spot, TextKey } from "./contract";
+import type { Id, LevelModule, LevelState, MoverDef, Place, Spot, TextKey } from "./contract";
 import { groundDistance } from "./place";
 import { contextOf } from "./state";
 
@@ -64,11 +64,13 @@ export function moversAt(module: LevelModule, restart: Id, seconds: number): Rec
 
 /**
  * The mover that catches Elli with her feet at `feet`, `seconds` of play after play restarted at
- * `restart`, or null: never in the reaction window, nor once the level has ended.
+ * `restart`, or null: never in the reaction window, nor once the level has ended. Given a place, its
+ * catch's `active` check reads it as `at`, so a level can let Elli hide.
  */
-export function caughtBy(module: LevelModule, state: LevelState, feet: Spot, restart: Id, seconds: number): { by: Id; text: TextKey } | null {
+export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, restart: Id, seconds: number): { by: Id; text: TextKey } | null {
   if (seconds < REACTION_S || state.world.ending !== null || !module.movers?.length) return null;
-  const ctx = contextOf(state, null);
+  // The catch reads where Elli stands, so a level can let her hide.
+  const ctx = contextOf(state, "location" in feet ? feet : null);
   for (const m of module.movers) {
     const c = m.catches;
     if (!c) continue;
