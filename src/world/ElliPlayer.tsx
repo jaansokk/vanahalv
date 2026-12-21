@@ -64,7 +64,8 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
 
   useEffect(() => {
     const b = body.current;
-    if (!b) return;
+    // A level's traversal leads her onto a lane and holds her there itself (./traverse.ts).
+    if (!b || traversal) return;
     if (view === "side") {
       const t = b.translation();
       b.setTranslation({ x: t.x, y: t.y, z: SIDE_PLANE_Z }, true);
@@ -72,7 +73,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     } else {
       b.setEnabledTranslations(true, true, true, true);
     }
-  }, [view]);
+  }, [view, traversal]);
 
   useFrame((_, rawDt) => {
     const b = body.current;
@@ -84,7 +85,8 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     const a = anim.current;
     if (playerState.teleport) {
       const { x, z, y = 0 } = playerState.teleport;
-      b.setTranslation({ x, y: y + CENTER + 0.1, z: view === "side" ? SIDE_PLANE_Z : z }, true);
+      // A level puts her on the lane itself; the walk's side view keeps her at z = 0.
+      b.setTranslation({ x, y: y + CENTER + 0.1, z: view === "side" && !traversal ? SIDE_PLANE_Z : z }, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       playerState.teleport = null;
       traversal?.reset();

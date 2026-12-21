@@ -1,11 +1,13 @@
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useRef, type MutableRefObject, type ReactNode } from "react";
-import type { Group } from "three";
+import { useEffect, useRef, type MutableRefObject, type ReactNode } from "react";
+import { Box3, type Group, type Mesh, type MeshStandardMaterial } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { caughtBy, moverAt } from "../lib/level/movers";
+import { FADED, blocksSight } from "../lib/level/occlusion";
 import { locate, locationAt, nearestOffer } from "../lib/level/place";
 import { encounterAt, footing, type Offer } from "../lib/level/state";
 import { isSolid, slopeRotation } from "../lib/traversal/terrain";
@@ -27,13 +29,72 @@ export function levelModelUrls(module: LevelModule): string[] {
   return [...paths].map(libraryUrl);
 }
 
+/** The level's boxes that fade while they stand between the camera and Elli. */
+const fading = new Set<Mesh>();
+
+/**
+ * A rough box. It fades while it stands between the camera and Elli, enough to see her through it,
+ * and still blocks her and anyone's sight (see `Occlusion`).
+ */
 function BoxMesh({ box, visible = true }: { box: Box; visible?: boolean }) {
+  const ref = useRef<Mesh>(null);
+  useEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    fading.add(mesh);
+    return () => {
+      fading.delete(mesh);
+    };
+  }, []);
   return (
-    <mesh position={[...box.at]} castShadow receiveShadow visible={visible}>
+    <mesh ref={ref} position={[...box.at]} castShadow receiveShadow visible={visible}>
       <boxGeometry args={[...box.size]} />
       <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />
     </mesh>
   );
+}
+
+const bounds = new Box3();
+
+/** How many of the level's boxes are faded now, for checks. */
+export function fadedBoxes(): number {
+  let n = 0;
+  for (const mesh of fading) if ((mesh.material as MeshStandardMaterial).opacity < 0.99) n += 1;
+  return n;
+}
+
+/**
+ * Each frame, fades the level's boxes that stand between the camera and Elli, such as a wall, a
+ * large figure or the side of a hiding place, and brings them back once they don't. Only the boxes
+ * in the way fade, to `FADED`, so their shape still reads. Nothing about play changes.
+ */
+export function Occlusion() {
+  useFrame((state, rawDt) => {
+    const k = 1 - Math.exp(-Math.min(rawDt, 1 / 20) * 10);
+    const eye = state.camera.position;
+    const to = playerState.position;
+    for (const mesh of fading) {
+      const material = mesh.material as MeshStandardMaterial;
+      let goal = 1;
+      if (mesh.visible) {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+        if (blocksSight(eye, to, bounds)) goal = FADED;
+      }
+      const opacity = Math.abs(goal - material.opacity) < 0.01 ? goal : material.opacity + (goal - material.opacity) * k;
+      if (opacity === material.opacity) continue;
+      material.opacity = opacity;
+      // Transparent only while it fades, so the boxes otherwise draw as they always have. Changing
+      // it needs the material's program changed too.
+      const transparent = opacity < 1;
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        material.depthWrite = !transparent;
+        material.needsUpdate = true;
+      }
+    }
+  });
+  return null;
 }
 
 /** A shape's tilt, as a slope, for its mesh and its collider. */
@@ -259,6 +320,10 @@ interface WatcherProps {
   /** Elli walked into an encounter. */
   onEnter: (encounter: Id) => void;
   onOffer: (offer: Offer | null) => void;
+  /** The light changed, at a story event or a landmark. */
+  onLight: (light: Lighting) => void;
+  /** The world on show while a failure is shown, until Elli is put back, when it isn't the playthrough's. */
+  shown?: WorldState | null;
 }
 
 /**
@@ -266,10 +331,11 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, offers, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer }: WatcherProps) {
+export function LevelWatcher({ module, state, offers, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLight, shown = null }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const offered = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
+  const light = useRef<string | null>(null);
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
@@ -280,6 +346,15 @@ export function LevelWatcher({ module, state, offers, location, holdUntil, activ
     const at = feetPlace(module, location.current);
     const here = locate(module.locations, at, location.current);
     if (here !== location.current) onLocation(here);
+    // The light the world on show and where she stands call for. While a failure is shown, that is
+    // the world before it or its consequence, until Elli is put back under the veil, when the light
+    // designed for the checkpoint comes back with its world.
+    const lit = lightAt(module, shown ? { ...state.current, world: shown } : state.current, at);
+    const key = lightingKey(lit);
+    if (key !== light.current) {
+      light.current = key;
+      onLight(lit);
+    }
     if (!active || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
     if (f.kind === "fail") {

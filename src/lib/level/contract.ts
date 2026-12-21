@@ -67,6 +67,50 @@ export interface LocationDef {
   kind: "exterior" | "interior";
   view: View;
   area: Area;
+  /** In a side view, the z of the lane Elli walks along x: 0 by default. It lies within the area. */
+  lane?: number;
+  /**
+   * How far the camera stands from Elli, as a share of its view's usual distance, at the same angle
+   * and field of view: 1 by default, from 0.5 to 1.25. An interior can bring it a little closer.
+   */
+  distance?: number;
+}
+
+/**
+ * A turn of the camera between two locations, over clear ground. It begins at `begins`, in `from`,
+ * where the camera is all `from`'s, and settles at `settles`, in `to`, where it is all `to`'s and,
+ * in a side view, Elli is on its lane. Between them the camera follows how far along she is, so
+ * stopping holds it still and walking back turns it back. Elli is led onto a side lane as she nears
+ * it, and a direction held through the turn carries on. Where the two views differ, no hazard,
+ * water, slide, grip or encounter lies on its ground: the view never changes during a challenge.
+ * Between two locations of one view, as across a sill into a closer interior, it may.
+ */
+export interface TurnDef {
+  id: Id;
+  from: Id;
+  to: Id;
+  /** The ground the turn happens over. Fence its sides, so Elli leaves it only at its ends. */
+  area: Area;
+  begins: Spot;
+  settles: Spot;
+}
+
+/**
+ * A change of light the level makes at a story event or at a landmark. An event's light holds while
+ * `active` holds on the world, as once work is solved, so a restore from before the event brings
+ * back the light before it. A landmark's holds while Elli's feet are in `area`, as under a great
+ * tree, and walking back out undoes it. With both, both must hold. The weather never changes.
+ */
+export interface LightDef {
+  id: Id;
+  /** The time of day whose light it brings, such as `sunset`. */
+  time?: string;
+  /** Or how many times of day later than the playthrough's it is, not past night: 1 for the next. */
+  later?: number;
+  /** How much darker it is, from 0 to 0.8, as in shade: 0 by default. */
+  dim?: number;
+  area?: Area;
+  active?: (ctx: LevelContext) => boolean;
 }
 
 /** A horizontal direction along an axis, as the way a slope falls. */
@@ -315,6 +359,11 @@ export interface VariationDef {
   scope: "playthrough";
   options: readonly string[];
   default: string;
+  /**
+   * Only on `time`: a new playthrough starts at the player's own time of day, from the device's
+   * clock, when it is one of the options, and at the default otherwise. A resume keeps its own.
+   */
+  localTime?: boolean;
 }
 
 /** An earlier revision whose saves this revision still restores, with an optional upgrade. */
@@ -347,6 +396,10 @@ export interface LevelModule {
   passages?: readonly PassageDef[];
   variations?: readonly VariationDef[];
   locations: readonly LocationDef[];
+  /** Where the camera turns between two locations' views, over clear ground. */
+  turns?: readonly TurnDef[];
+  /** Changes of light at story events and landmarks, over the playthrough's time and weather. */
+  lights?: readonly LightDef[];
   shapes?: readonly ShapeDef[];
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];
@@ -442,7 +495,7 @@ export interface LevelContext {
   readonly world: WorldState;
   readonly kept: KeptState;
   readonly variation: Readonly<Record<Id, string>>;
-  /** Where Elli stands as she acts, or null in `begin` and the checks. */
+  /** Where Elli stands as she acts, or as a mover's catch or a light is checked; null in `begin` and the other checks. */
   readonly at: Place | null;
   /** Whether the work `id` is solved. */
   solved(id: Id): boolean;

@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
 import type { MutableRefObject } from "react";
-import { cameraPose, type Mode, type View } from "../lib/controls";
+import { cameraPose, type Mode, type Vec3, type View } from "../lib/controls";
 import { easeStep } from "../lib/move";
 import { playerState } from "./input";
 
@@ -18,9 +18,22 @@ const CLOSE_FOV = 55;
 /**
  * Eases the camera between the isometric view, the side view and the dream's slow drift. While a
  * move between scenes settles under the veil, it cuts to the new pose instead. In a level, `close`
- * can bring the view close to Elli's eyes, looking the way the play camera looks.
+ * can bring the view close to Elli's eyes, looking the way the play camera looks, and `pose` gives
+ * the play camera's pose in place of the view's, as through a turn (../lib/level/turns.ts).
  */
-export function CameraRig({ mode, view, settling, close }: { mode: Mode; view: View; settling: boolean; close?: MutableRefObject<{ weight: number; seat: number }> }) {
+export function CameraRig({
+  mode,
+  view,
+  settling,
+  close,
+  pose,
+}: {
+  mode: Mode;
+  view: View;
+  settling: boolean;
+  close?: MutableRefObject<{ weight: number; seat: number }>;
+  pose?: (p: Vec3) => { position: Vec3; target: Vec3; fov: number };
+}) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const look = useRef(new Vector3(0, 1, 0));
   const pos = useRef(new Vector3());
@@ -36,7 +49,7 @@ export function CameraRig({ mode, view, settling, close }: { mode: Mode; view: V
       target.current.copy(DREAM_TARGET);
       fov = DREAM_FOV;
     } else {
-      const p = cameraPose(view, playerState.position);
+      const p = pose ? pose(playerState.position) : cameraPose(view, playerState.position);
       pos.current.set(p.position.x, p.position.y, p.position.z);
       target.current.set(p.target.x, p.target.y, p.target.z);
       fov = p.fov;

@@ -75,6 +75,52 @@ export function groundIntent(intent: Intent, view: View): { dir: Flat; push: num
   return { dir: { x: x / n, z: z / n }, push };
 }
 
+/**
+ * A direction the player holds, as last applied in the view it was taken in, carried across a change
+ * of view.
+ */
+export interface Held {
+  x: number;
+  y: number;
+  source: Intent["source"];
+  view: View;
+}
+
+/** How far a stick may wander from the direction it was holding and still hold it, in degrees. */
+export const HOLD_WANDER = 25;
+
+/** Whether `intent` still asks for the direction `held` took: the same keys, or the stick within `HOLD_WANDER` of it. */
+function holds(held: Held, intent: Intent): boolean {
+  if (held.source !== intent.source) return false;
+  if (intent.source === "keys") return held.x === intent.x && held.y === intent.y;
+  const dot = (held.x * intent.x + held.y * intent.y) / (Math.hypot(held.x, held.y) * Math.hypot(intent.x, intent.y));
+  return dot >= Math.cos((HOLD_WANDER * Math.PI) / 180);
+}
+
+/**
+ * Carries a held direction across a change of view, as through a turn of the camera: while the
+ * player holds the direction they held before the view changed, Elli keeps going the way it took
+ * her there, as nearly as the new view lets her: along the lane, the same way, in a side view. Once
+ * they let go or ask for another direction, the new view's directions apply. A carried direction
+ * never asks for up or down in a side view, so it can't dive or drop. Returns the intent to move by
+ * and the direction to remember.
+ */
+export function carryHeld(held: Held | null, intent: Intent, view: View): { intent: Intent; held: Held | null } {
+  if (intent.x === 0 && intent.y === 0) return { intent, held: null };
+  if (!held || !holds(held, intent)) return { intent, held: { x: intent.x, y: intent.y, source: intent.source, view } };
+  // In the view it was taken in, the stick may wander as it likes: remember where it last took her,
+  // so that is the way that carries on.
+  if (held.view === view) return { intent, held: { ...held, x: intent.x, y: intent.y } };
+  const push = Math.min(1, Math.hypot(intent.x, intent.y));
+  const { dir } = groundIntent({ ...intent, x: held.x, y: held.y }, held.view);
+  if (view === "side") return { intent: { ...intent, x: Math.sign(dir.x) * push, y: 0 }, held };
+  // In the isometric view, the screen direction whose ground direction is `dir`.
+  const len = Math.hypot(ISO_OFFSET.x, ISO_OFFSET.z);
+  const f = { x: -ISO_OFFSET.x / len, z: -ISO_OFFSET.z / len };
+  const r = { x: -f.z, z: f.x };
+  return { intent: { ...intent, x: (dir.x * r.x + dir.z * r.z) * push, y: (dir.x * f.x + dir.z * f.z) * push }, held };
+}
+
 /** A pace a level sets for Elli. */
 export type Pace = "pursuit" | "stealth";
 

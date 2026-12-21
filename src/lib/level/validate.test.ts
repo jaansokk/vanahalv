@@ -331,7 +331,7 @@ describe("traversal terrain and paces", () => {
   it("needs a slope in a side view to fall along the lane", () => {
     const v = validateLevel(
       level((m) => {
-        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "side", area: { x: [0, 4], z: [0, 4] } }];
+        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "side", lane: 2, area: { x: [0, 4], z: [0, 4] } }];
         m.shapes = [{ id: "bank", ...at, slope: { down: "+z", degrees: 20 } }, { id: "ramp", ...at, slope: { down: "-x", degrees: 20 } }];
       }),
     );
@@ -498,5 +498,136 @@ describe("encounters, movers and kinds of failure", () => {
   it("asks a mover's catch about the initial state", () => {
     const v = validateLevel(level((m) => (m.movers = [goose({ catches: { reach: 0.5, fail: "wet", active: () => "yes" } })])));
     expect(problem(v, "behaviour-error")?.path).toBe("movers[0].catches.active");
+  });
+});
+
+describe("lanes, the camera's distance and turns", () => {
+  /** The small level with a yard beside it in the isometric view and a lane east of the shed in the side view. */
+  const continuous = (change: (m: Record<string, unknown>) => void = () => {}) =>
+    level((m) => {
+      (m.locations as unknown[]).push(
+        { id: "yard", name: "shed", kind: "exterior", view: "iso", area: { x: [-6, 0], z: [0, 4] } },
+        { id: "lane", name: "shed", kind: "exterior", view: "side", lane: 2, area: { x: [4, 12], z: [1, 3] } },
+      );
+      m.turns = [{ id: "onto-the-lane", from: "shed", to: "lane", area: { x: [2, 6], z: [0.5, 2.9] }, begins: { x: 2.5, z: 2 }, settles: { x: 5, z: 2 } }];
+      change(m);
+    });
+
+  it("passes a lane, a closer interior and a turn onto the lane over clear ground", () => {
+    const v = validateLevel(continuous((m) => ((m.locations as Record<string, unknown>[])[0]!.distance = 0.8)));
+    expect(v.problems).toEqual([]);
+  });
+
+  it("keeps a lane within its side view's area, and a camera's distance within reach", () => {
+    const v = validateLevel(
+      continuous((m) => {
+        const [shed, yard, lane] = m.locations as Record<string, unknown>[];
+        lane!.lane = 5;
+        yard!.lane = 1;
+        shed!.distance = 0.2;
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual(
+      expect.arrayContaining([
+        ["bad-geometry", "locations[0].distance"],
+        ["bad-geometry", "locations[1].lane"],
+        ["bad-geometry", "locations[2].lane"],
+      ]),
+    );
+  });
+
+  it("names two locations it turns between, begins and settles in each, and settles on a side view's lane", () => {
+    const v = validateLevel(
+      continuous((m) => {
+        m.turns = [{ id: "onto-the-lane", from: "shed", to: "nowhere", area: { x: [2, 6], z: [0.5, 2.9] }, begins: { x: 5, z: 2 }, settles: { x: 5, z: 2 } }];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["bad-geometry", "turns[0].begins"],
+      ["unknown-reference", "turns[0].to"],
+      ["bad-geometry", "turns[0].settles"],
+    ]);
+    const off = validateLevel(continuous((m) => ((m.turns as Record<string, unknown>[])[0]!.settles = { x: 5, z: 1.5 })));
+    expect(off.problems.map((p) => [p.code, p.path, p.message])).toEqual([["bad-geometry", "turns[0].settles", 'In the side view of "lane" the turn settles on its lane, at z 2.']]);
+  });
+
+  it("refuses a change of view over a hazard, water or an encounter, or overlapping another turn", () => {
+    const v = validateLevel(
+      continuous((m) => {
+        (m.hazards as Record<string, unknown>[])[0]!.area = { x: [3, 4], z: [1, 2] };
+        (m.shapes as unknown[]).push({ id: "pond", at: [5, -0.5, 1], size: [1, 1, 1], water: true });
+        m.encounters = [{ id: "crossing", area: { x: [5.5, 8], z: [1, 3] } }];
+        (m.turns as unknown[]).push({ id: "again", from: "shed", to: "lane", area: { x: [5, 7], z: [1, 3] }, begins: { x: 3.9, z: 2 }, settles: { x: 6, z: 2 } });
+      }),
+    );
+    const messages = v.problems.filter((p) => p.path === "turns[0].area").map((p) => p.message);
+    expect(messages).toEqual([
+      "A turn of the view is clear ground, but water at shapes[1] lies on it.",
+      "A turn of the view is clear ground, but a hazard at hazards[0] lies on it.",
+      "A turn of the view is clear ground, but an encounter at encounters[0] lies on it.",
+    ]);
+    expect(v.problems.some((p) => p.path === "turns[1].area" && p.message.startsWith("It overlaps the turn at turns[0]"))).toBe(true);
+  });
+
+  it("lets a turn within one view, as over a sill, cross a challenge", () => {
+    const v = validateLevel(
+      continuous((m) => {
+        m.turns = [{ id: "into-the-shed", from: "yard", to: "shed", area: { x: [-1, 1], z: [1, 3] }, begins: { x: -0.5, z: 2 }, settles: { x: 0.5, z: 2 } }];
+        m.encounters = [{ id: "inside", area: { x: [-2, 2], z: [0, 4] } }];
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("puts a checkpoint in a side view on its lane, where a restore puts Elli", () => {
+    const v = validateLevel(continuous((m) => (m.checkpoints as unknown[]).push({ id: "on-the-lane", location: "lane", at: { x: 8, z: 1.4 } })));
+    expect(v.problems.map((p) => [p.code, p.path, p.message])).toEqual([["bad-checkpoint", "checkpoints[1].at", 'In the side view of "lane" a checkpoint stands on its lane, at z 2.']]);
+    expect(validateLevel(continuous((m) => (m.checkpoints as unknown[]).push({ id: "on-the-lane", location: "lane", at: { x: 8, z: 2 } }))).problems).toEqual([]);
+  });
+
+  it("keeps an encounter in one view", () => {
+    const v = validateLevel(continuous((m) => (m.encounters = [{ id: "across", area: { x: [3, 6], z: [1, 3] } }])));
+    expect(v.problems.map((p) => [p.code, p.path])).toContainEqual(["bad-geometry", "encounters[0].area"]);
+  });
+});
+
+describe("lights and the local time", () => {
+  it("passes an event's light and a landmark's", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.lights = [
+          { id: "dusk", later: 1, active: () => false },
+          { id: "shade", area: { x: [0, 2], z: [0, 2] }, dim: 0.4 },
+          { id: "night-falls", time: "night", area: { x: [2, 4], z: [2, 4] }, active: () => true },
+        ];
+        (m.variations as Record<string, unknown>[])[0]!.localTime = true;
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("refuses a light with no event or landmark, an unknown or doubled time, or too deep a shade", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.lights = [{ id: "always", dim: 0.2 }, { id: "noon", time: "noon", area: { x: [0, 1], z: [0, 1] } }, { id: "both", time: "night", later: 1, active: () => true }, { id: "dark", dim: 0.95, area: { x: [9, 10], z: [9, 10] } }];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["malformed", "lights[0]"],
+      ["malformed", "lights[1].time"],
+      ["malformed", "lights[2].later"],
+      ["malformed", "lights[3].dim"],
+      ["bad-geometry", "lights[3].area"],
+    ]);
+  });
+
+  it("checks a light's event on the initial state", () => {
+    const v = validateLevel(level((m) => (m.lights = [{ id: "dusk", later: 1, active: () => "yes" }])));
+    expect(problem(v, "behaviour-error")?.path).toBe("lights[0].active");
+  });
+
+  it("lets only the time of day follow the player's local time", () => {
+    const v = validateLevel(level((m) => (m.variations = [{ id: "wind", scope: "playthrough", options: ["west"], default: "west", localTime: true }])));
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([["bad-variation", "variations[0].localTime"]]);
   });
 });
