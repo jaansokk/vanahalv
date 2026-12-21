@@ -61,6 +61,15 @@ const vane = (id: string, x: number, facing: Facing) => ({
   ],
 } as const);
 
+// Invented placeholders for passages, which test the text path rather than quote any tale: Estonian
+// letters, letters with an acute or a combining mark, apostrophes, a q and a y, decomposed sequences
+// that a Unicode normalisation would change, two spaces and a line break that trimming or collapsing
+// would lose, and a long word to wrap.
+const SPECIMEN =
+  "INVENTED PLACEHOLDER, no tale's text · õ ä ö ü š ž Õ Ä Ö Ü Š Ž · y q Y Q · ’ ' ´ ʼ · ĺ ń ŕ ś ź ć ǵ ḱ · t́ d́ ĺ ń · õ ä ü š (decomposed)  two spaces\nand a second line";
+const LONG =
+  "INVENTED PLACEHOLDER, a long line to wrap: Ülipikksõnaüheegatühikutamismurdubikkagiõigessekohta and more words after it, so that the reading runs over several lines on a phone.";
+
 const GROUND = "#4f5140";
 const LANE = "#5e5643";
 const FENCE = "#4a3f33";
@@ -206,6 +215,34 @@ export default defineLevel({
   ],
   start: "yard-start",
   endings: [{ id: "bell-hung", text: "ending-bell" }],
+  // Invented passages, one for each way a passage shows: with readings in English and Estonian, with
+  // an English reading alone, which Estonian shows marked, and with the reference alone.
+  passages: [
+    {
+      id: "greeting",
+      after: { solved: "greet-dog" },
+      original: SPECIMEN,
+      readings: {
+        en: { text: "Invented placeholder reading: Elli greets the dog.", by: "model", review: { status: "unreviewed" } },
+        et: { text: "Välja mõeldud asendustõlge: Elli tervitab koera.", by: "model", review: { status: "unreviewed" } },
+      },
+      ref: "INVENTED 1, no archive",
+      credit: "Invented for tests",
+      permission: "text",
+      invented: true,
+    },
+    {
+      id: "vanes-turned",
+      after: { solved: "vanes" },
+      original: LONG,
+      readings: { en: { text: "Invented placeholder reading, in English only: the vanes turn with the wind.", by: "model", review: { status: "unreviewed" } } },
+      ref: "INVENTED 2, no archive",
+      credit: "Invented for tests",
+      permission: "text",
+      invented: true,
+    },
+    { id: "ditch-slip", after: { failed: "ditch" }, ref: "INVENTED 3, no archive", credit: "Invented for tests", permission: "reference", invented: true },
+  ],
   // The pennant shows the playthrough's wind, the silent clue to the vanes.
   begin: (ctx) => ({ objects: { pennant: { yaw: YAW[WIND[ctx.variation.wind!]!] } } }),
 });

@@ -1,6 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { controlsGuide, type GuideLine } from "../lib/dev";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { isDraft } from "../lib/language/catalogue";
+import { MODES, OFFERED, type ModeId } from "../lib/language/modes";
+import { KEY_WORDS, controlsGuide, type GuideLine } from "../lib/dev";
 import { menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
+import { Ui } from "./Words";
 
 interface MenuProps {
   view: MenuView;
@@ -10,6 +13,13 @@ interface MenuProps {
   leave: Leave | null;
   /** Whether the page is in fullscreen, or null where the browser offers none. */
   fullscreen: boolean | null;
+  /** The language the interface speaks, which the menu lets the player change. */
+  language: ModeId;
+  onLanguage: (mode: ModeId) => void;
+  /** Whether the menu has the walk's card of controls. True unless a level says otherwise. */
+  controls?: boolean;
+  /** A level's passages so far, for the menu's view of them, or undefined where there are none to have. */
+  readings?: ReactNode;
   onView: (view: MenuView) => void;
   onResume: () => void;
   onFullscreen: () => void;
@@ -23,14 +33,23 @@ interface MenuProps {
 }
 
 /** A line's keys, as the card of controls and the hints show them, such as "hold Shift". */
-export function Keys({ line }: { line: GuideLine }) {
+export function Keys({ line, mode }: { line: GuideLine; mode: ModeId }) {
   return (
     <>
-      {line.hold && "hold "}
+      {line.hold && (
+        <>
+          <Ui k="key.hold" mode={mode} />{" "}
+        </>
+      )}
       {line.keys.map((k, j) => (
         <span key={k}>
-          {j > 0 && " or "}
-          <kbd>{k}</kbd>
+          {j > 0 && (
+            <>
+              {" "}
+              <Ui k="key.or" mode={mode} />{" "}
+            </>
+          )}
+          <kbd>{KEY_WORDS[k] ? <Ui k={KEY_WORDS[k]} mode={mode} /> : k}</kbd>
         </span>
       ))}
     </>
@@ -38,19 +57,18 @@ export function Keys({ line }: { line: GuideLine }) {
 }
 
 function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null): string {
-  if (item === "resume") return "Resume";
-  if (item === "controls") return "Controls";
-  if (item === "fullscreen") return fullscreen ? "Leave fullscreen" : "Fullscreen";
-  return leave === "walk" ? "Dream again" : "Back to the dream";
+  if (item === "fullscreen") return fullscreen ? "menu.leave-fullscreen" : "menu.fullscreen";
+  if (item === "leave") return leave === "walk" ? "menu.dream-again" : "menu.back-to-dream";
+  return `menu.${item}`;
 }
 
 /**
  * The menu, over the game, which stands still under it: a short list in the game's own serif, the
- * card of every key, and the question before dreaming again. The arrow keys and Tab go round its
- * buttons, and Esc or P goes back a step. It opens on its first button, and comes back to the item
- * that led away from the list.
+ * card of every key, the choice of language, a level's passages, and the question before dreaming
+ * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
+ * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ view, dev, leave, fullscreen, language, onLanguage, controls = true, readings, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
@@ -69,7 +87,8 @@ export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscr
   );
 
   useEffect(() => {
-    const back = shown.current && shown.current !== "list" && view === "list" ? box.current?.querySelector<HTMLElement>(`[data-item="${shown.current === "controls" ? "controls" : "leave"}"]`) : null;
+    // Back on the list, the focus returns to the item that led away from it; each view is named for its item.
+    const back = shown.current && shown.current !== "list" && view === "list" ? box.current?.querySelector<HTMLElement>(`[data-item="${shown.current}"]`) : null;
     (back ?? box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("button"))?.focus();
     shown.current = view;
   }, [view]);
@@ -84,22 +103,30 @@ export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscr
 
   const act = (item: MenuItem) => {
     if (item === "resume") onResume();
-    else if (item === "controls") onView("controls");
+    else if (item === "controls" || item === "language" || item === "readings") onView(item);
     else if (item === "fullscreen") onFullscreen();
     else if (leave === "walk") onView("leave");
     else onLeave();
   };
 
+  const backButton = (first = false) => (
+    <button type="button" data-first={first || undefined} onClick={() => onView("list")}>
+      <Ui k="menu.back" mode={language} />
+    </button>
+  );
+
   return (
-    <div className="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" ref={box} onKeyDown={onKeyDown}>
+    <div className="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" lang={MODES[language].tag} ref={box} onKeyDown={onKeyDown}>
       {view === "list" && (
         <nav className="menu-list" aria-labelledby="menu-title">
-          <h2 id="menu-title">Paused</h2>
+          <h2 id="menu-title">
+            <Ui k="menu.title" mode={language} />
+          </h2>
           <ul>
-            {menuItems(leave, fullscreen !== null).map((item) => (
+            {menuItems(leave, fullscreen !== null, { controls, readings: readings !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
-                  {label(item, leave, fullscreen)}
+                  <Ui k={label(item, leave, fullscreen)} mode={language} />
                 </button>
               </li>
             ))}
@@ -108,37 +135,68 @@ export function Menu({ view, dev, leave, fullscreen, onView, onResume, onFullscr
       )}
       {view === "controls" && (
         <section className="menu-card">
-          <h2 id="menu-title">Controls</h2>
+          <h2 id="menu-title">
+            <Ui k="menu.controls" mode={language} />
+          </h2>
           <dl className="menu-keys">
             {controlsGuide(dev).map((line) => (
               <div key={line.id}>
                 <dt>
-                  <Keys line={line} />
+                  <Keys line={line} mode={language} />
                 </dt>
-                <dd>{line.action}</dd>
+                <dd>
+                  <Ui k={`guide.${line.id}`} mode={language} />
+                </dd>
               </div>
             ))}
           </dl>
-          <div className="menu-actions">
-            <button type="button" onClick={() => onView("list")}>
-              Back
-            </button>
-          </div>
+          <div className="menu-actions">{backButton()}</div>
+        </section>
+      )}
+      {view === "language" && (
+        <section className="menu-card">
+          <h2 id="menu-title">
+            <Ui k="menu.language" mode={language} />
+          </h2>
+          <ul className="menu-languages">
+            {OFFERED.map((m) => (
+              <li key={m}>
+                <button type="button" aria-pressed={m === language} data-first={m === language || undefined} data-mode={m} onClick={() => onLanguage(m)}>
+                  <span lang={MODES[m].tag}>{MODES[m].name}</span>
+                  {isDraft(m) && (
+                    <span className="menu-language-note">
+                      <Ui k="lang.draft" mode={language} />
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="menu-actions">{backButton()}</div>
+        </section>
+      )}
+      {view === "readings" && (
+        <section className="menu-card menu-readings">
+          <h2 id="menu-title">
+            <Ui k="menu.readings" mode={language} />
+          </h2>
+          {readings}
+          <div className="menu-actions">{backButton(true)}</div>
         </section>
       )}
       {view === "leave" && (
         <section className="menu-card" aria-describedby="menu-leave-note">
-          <h2 id="menu-title">Dream again?</h2>
+          <h2 id="menu-title">
+            <Ui k="menu.leave-question" mode={language} />
+          </h2>
           <p id="menu-leave-note" className="menu-note">
-            This walk ends here, and a new dream begins by the fire.
+            <Ui k="menu.leave-note" mode={language} />
           </p>
           <div className="menu-actions">
             <button type="button" className="menu-primary" onClick={onLeave}>
-              Dream again
+              <Ui k="menu.dream-again" mode={language} />
             </button>
-            <button type="button" data-first onClick={() => onView("list")}>
-              Back
-            </button>
+            {backButton(true)}
           </div>
         </section>
       )}

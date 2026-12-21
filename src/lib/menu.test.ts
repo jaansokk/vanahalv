@@ -88,13 +88,18 @@ describe("leaveFor", () => {
 });
 
 describe("menuItems", () => {
-  it("lists Resume, the controls, fullscreen and the way back to the dream, in that order", () => {
-    expect(menuItems("walk", true)).toEqual(["resume", "controls", "fullscreen", "leave"]);
+  it("lists Resume, the controls, the language, fullscreen and the way back to the dream, in that order", () => {
+    expect(menuItems("walk", true)).toEqual(["resume", "controls", "language", "fullscreen", "leave"]);
   });
 
   it("leaves out fullscreen where the browser has none, and the way back outside a scene", () => {
-    expect(menuItems(null, false)).toEqual(["resume", "controls"]);
-    expect(menuItems("clearing", false)).toEqual(["resume", "controls", "leave"]);
+    expect(menuItems(null, false)).toEqual(["resume", "controls", "language"]);
+    expect(menuItems("clearing", false)).toEqual(["resume", "controls", "language", "leave"]);
+  });
+
+  it("gives a level its passages and the language, and no card of the walk's controls", () => {
+    expect(menuItems(null, true, { controls: false, readings: true })).toEqual(["resume", "readings", "language", "fullscreen"]);
+    expect(menuItems(null, false, { controls: false, readings: false })).toEqual(["resume", "language"]);
   });
 });
 

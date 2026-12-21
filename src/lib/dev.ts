@@ -55,16 +55,20 @@ export function devKey(dev: boolean, code: string, mode: Mode): DevKey | null {
   return null;
 }
 
-/** One line of the controls guide: the keys, either of which works, and what they do. */
+/**
+ * One line of the controls guide: the keys, either of which works. What they do is the interface's
+ * text `guide.ID`, and a key named in words, as `arrows`, is `key.NAME` (../lib/language/catalogue.ts).
+ */
 export interface GuideLine {
-  /** Names the line, so a hint can show it (`HINT_LINES` in `./hints`). */
+  /** Names the line, so a hint can show it (`HINT_LINES` in `./hints`), and its text. */
   id: string;
   /** Whether the key is held down, as Shift is to run. */
   hold?: boolean;
   keys: string[];
-  /** What the keys do, such as "walk". */
-  action: string;
 }
+
+/** The keys named in words rather than shown as printed on the key, each with its text's key. */
+export const KEY_WORDS: Readonly<Record<string, string>> = { arrows: "key.arrows", Space: "key.space" };
 
 /**
  * Every key the game answers to, as the menu's card of controls lists them. The developer keys only
@@ -72,19 +76,13 @@ export interface GuideLine {
  */
 export function controlsGuide(dev: boolean): GuideLine[] {
   const play: GuideLine[] = [
-    { id: "walk", keys: ["WASD", "arrows"], action: "walk" },
-    { id: "run", hold: true, keys: ["Shift"], action: "run" },
-    { id: "jump", keys: ["Space"], action: "jump" },
-    { id: "act", keys: ["E"], action: "act, beside a figure or a thing" },
-    { id: "choose", keys: ["1", "2"], action: "choose in the dialogue bar" },
-    { id: "menu", keys: ["Esc", "P"], action: "menu" },
+    { id: "walk", keys: ["WASD", "arrows"] },
+    { id: "run", hold: true, keys: ["Shift"] },
+    { id: "jump", keys: ["Space"] },
+    { id: "act", keys: ["E"] },
+    { id: "choose", keys: ["1", "2"] },
+    { id: "menu", keys: ["Esc", "P"] },
   ];
   if (!dev) return play;
-  return [
-    ...play,
-    { id: "view", keys: ["V"], action: "switch the view" },
-    { id: "backdrop", keys: ["B"], action: "change the backdrop, Shift+B back" },
-    { id: "time", keys: ["T"], action: "change the time of day, Shift+T back" },
-    { id: "screen", keys: ["M"], action: "switch between the dream and the scene" },
-  ];
+  return [...play, { id: "view", keys: ["V"] }, { id: "backdrop", keys: ["B"] }, { id: "time", keys: ["T"] }, { id: "screen", keys: ["M"] }];
 }

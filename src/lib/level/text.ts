@@ -1,46 +1,11 @@
-// The words a level shows: its own strings in the player's language, falling back to its default,
-// and the runtime's few, such as "Pick up". Pure, so it can be tested.
+// The words a level shows: its own authored strings in the player's language, and the runtime's few,
+// such as "Pick up", from the interface copy (../language/catalogue.ts). A string the player's
+// language lacks shows in English, or else in the level's default, marked as a fallback. Pure, so it
+// can be tested.
 
+import { MODES, type ModeId } from "../language/modes";
+import { fill, uiText, type Shown, type Words } from "../language/text";
 import type { LevelModule, TextKey } from "./contract";
-
-/** The runtime's own strings, by language. Keys start with @, which a module's ids can't. */
-export const RUNTIME_TEXT: Readonly<Record<string, Readonly<Record<TextKey, string>>>> = {
-  en: {
-    "@take": "Pick up {name}",
-    "@put": "Put down {name}",
-    "@again": "Play again",
-    "@done": "Level complete",
-    "@fell": "Elli finds her way back.",
-    "@jump": "Jump",
-    "@interact": "Act",
-    "@hint-hang-keys": "W or ↑, or Space: climb · S or ↓: let go",
-    "@hint-hang-touch": "Stick up or Jump: climb · stick down: let go",
-    "@hint-swim-keys": "Space by a bank: climb out",
-    "@hint-swim-touch": "Jump by a bank: climb out",
-    "@hint-dive-keys": "Hold S or ↓ to dive · Space by a bank: climb out",
-    "@hint-dive-touch": "Hold the stick down to dive · Jump by a bank: climb out",
-    "@hint-under-keys": "Steer with the keys · let go to float up",
-    "@hint-under-touch": "Steer with the stick · let go to float up",
-  },
-  // Pending a language review.
-  et: {
-    "@take": "Võta {name}",
-    "@put": "Pane {name} maha",
-    "@again": "Mängi uuesti",
-    "@done": "Tase läbitud",
-    "@fell": "Elli leiab tee tagasi.",
-    "@jump": "Hüppa",
-    "@interact": "Tee",
-    "@hint-hang-keys": "W või ↑ või tühik: roni üles · S või ↓: lase lahti",
-    "@hint-hang-touch": "Pulk üles või Hüppa: roni üles · pulk alla: lase lahti",
-    "@hint-swim-keys": "Tühik kalda ääres: roni välja",
-    "@hint-swim-touch": "Hüppa kalda ääres: roni välja",
-    "@hint-dive-keys": "Sukeldumiseks hoia S või ↓ · tühik kalda ääres: roni välja",
-    "@hint-dive-touch": "Sukeldumiseks hoia pulka all · Hüppa kalda ääres: roni välja",
-    "@hint-under-keys": "Juhi klahvidega · lase lahti, et pinnale tõusta",
-    "@hint-under-touch": "Juhi pulgaga · lase lahti, et pinnale tõusta",
-  },
-};
 
 /**
  * The runtime's hint for the controls while Elli does something that needs them explained: hanging,
@@ -53,20 +18,29 @@ export function controlHint(pose: string, canDive: boolean, input: "keys" | "tou
   return null;
 }
 
-/** The language to show `module` in: `wanted` if its strings cover it, otherwise its default. */
-export function languageOf(module: LevelModule, wanted: string | null): string {
-  return wanted !== null && module.languages.includes(wanted) ? wanted : module.languages[0]!;
+/** The tag for a level's language id: a mode's tag, or the id itself. */
+const tagOf = (lang: string): string => (lang in MODES ? MODES[lang as ModeId].tag : lang);
+
+/**
+ * A level's own string for `key` in `mode`: its own, or English, or its default language, marked as
+ * a fallback when it isn't the player's, or the key itself, marked, so a gap shows rather than
+ * hiding the prompt.
+ */
+function levelText(module: LevelModule, mode: ModeId, key: TextKey): { template: string; base: Omit<Shown, "text"> } {
+  for (const lang of [mode, "en", module.languages[0]!]) {
+    const s = module.strings[lang]?.[key];
+    if (typeof s === "string") return { template: s, base: { lang: tagOf(lang), fallback: lang !== mode } };
+  }
+  return { template: key, base: { lang: MODES.en.tag, fallback: true } };
 }
 
 /**
- * The text for `key` in `lang`, with `{name}` replaced by the text for `name`. A key a language
- * lacks falls back to the default language, then to the key itself, so a gap shows rather than
- * hiding the prompt.
+ * The text for `key` in `mode`, with `{name}` filled with the text for `name`. A key starting with
+ * @ is the runtime's, from the interface copy. Any other is the level's own.
  */
-export function textOf(module: LevelModule, lang: string, key: TextKey, name: TextKey | null = null): string {
-  const fallback = module.languages[0]!;
-  const look = (k: TextKey) =>
-    k.startsWith("@") ? (RUNTIME_TEXT[lang]?.[k] ?? RUNTIME_TEXT.en![k] ?? k) : (module.strings[lang]?.[k] ?? module.strings[fallback]?.[k] ?? k);
-  const text = look(key);
-  return name === null ? text : text.replace("{name}", look(name));
+export function textOf(module: LevelModule, mode: ModeId, key: TextKey, name: TextKey | null = null): Words {
+  const named: Record<string, Words> = name === null ? {} : { name: textOf(module, mode, name) };
+  if (key.startsWith("@")) return uiText(mode, key, named);
+  const { template, base } = levelText(module, mode, key);
+  return fill(template, base, named);
 }

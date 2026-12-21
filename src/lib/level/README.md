@@ -3,7 +3,8 @@
 A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, and signals when it ends. The regular game is unchanged by it.
 
 - `?level=practice-yard` plays the invented practice level, and `?level=traversal-course` the invented course of every traversal action. `?level` alone lists the levels.
-- `?lang=et` shows a level in a language its strings cover. Otherwise it uses its default.
+- `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
+- Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, the language, and fullscreen where the browser offers it.
 - `?vary=time:evening,wind:west` chooses its variations for the playthrough.
 - `?touch` shows the touch controls with a mouse, and `?touch=0` hides them on a touch device.
 - `?debug` exposes `window.vanahalvLevel` (validation, state, location, offer, traversal) and `window.vanahalvPlayer`. `?stats`, `?start` and `?hold` work as in the game.
@@ -28,7 +29,8 @@ A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contr
 - `checkpoints`: safe places. Walking into `reach` saves there. `start` names the first.
 - `endings`: at least one. Reaching one completes the level.
 - `variations`: options chosen once per playthrough and kept in its saves. The runtime itself reads `time` (a time of day) and `weather`. A level reads its own, such as the practice yard's `wind`.
-- `languages` and `strings`: text by key, the default language first. Every listed language must cover every key.
+- `languages` and `strings`: the level's authored text by key, in the interface's language ids (`en`, `et`, `seto`), the default first. Every listed language must cover every key. `review` says, by language, whether a person has reviewed them: `{ status: "unreviewed" }`, the default, or `{ status: "reviewed", by, on }`.
+- `passages`: passages of the tale, each shown once Elli acts out its moment. See [Text and languages](#text-and-languages).
 
 **Behaviour.** Functions that read a frozen `LevelContext` and return what changes: `act` and `offered` on an interaction, `active` on a hazard or a pace, `begin` to set up a playthrough for its variations, and `upgrade` on a restore. An `Outcome` can say a line, set facts, change objects, mark work solved, save at a checkpoint, fail the attempt or end the level. Write a level's own mechanics this way, in the module, with any state they need in `facts` or the objects' states. The practice yard's vanes are an example that needed no change to the format. Move behaviour into the runtime only once a second level needs it.
 
@@ -39,6 +41,29 @@ A playthrough's `LevelState` is plain, frozen JSON with the level's id, revision
 The steps in [state.ts](state.ts) are pure: `startLevel`, `offers`, `offerAt`, `interact`, `footing`, `reach`, `failAttempt`, `paceAt`. Each returns the next state and the events it caused, or what Elli's position means. An offer that isn't open, such as a spent mechanism, changes nothing. `footing` resolves a failure before a checkpoint, so no checkpoint saves the step that failed. A failed attempt brings back the saved world and keeps the attempt. If a level's behaviour throws, names something the level lacks or returns a value that a save can't hold, such as a non-finite number, the runtime reports it as an event and changes nothing for that part.
 
 `snapshot(state)` gives the last safe state as a `LevelSave`, never the world between checkpoints. `restoreSave(module, data)` takes it back from storage. It refuses, with a reason, a save for another level or format, an earlier revision the module doesn't restore, one that names something the revision lacks, or one without a supported option for every variation. The caller keeps the save it had. Storing saves on the device comes later.
+
+## Text and languages
+
+A level's words come from four places, kept apart:
+
+| Text | Where | Review |
+| --- | --- | --- |
+| Interface copy: "Pick up", the menu, the hints | [../language/catalogue.ts](../language/catalogue.ts), by language and key. Keys starting with @ are the level runtime's. | Per language: who wrote it, and the keys a person has reviewed. Estonian is a model's draft, all unreviewed. |
+| Authored text: the level's names, prompts, lines and endings | The module's `strings` | The module's `review`, per language |
+| Original passages | `passages[].original`, exactly as the source spells it | The source is the source. A passage carries its `ref`, `credit` and `permission`. |
+| Translations of them | `passages[].readings`, by language | Each reading says who made it, a person or a model, and its review |
+
+**Modes.** The interface speaks English or Estonian, each showing an original with its reading in that language. Entirely Seto is prepared but not offered: it shows an original alone, and its interface has no strings until a Seto language specialist has advised on them. The dev server previews it with `?lang=seto`. A build never offers it.
+
+**Missing text.** A string the player's language lacks shows in English, or else in the level's default, with a small "EN" after it. Hovering it, or a screen reader, says it isn't translated yet. A key no language has shows as itself, marked. The same goes for a reading: an English reading stands in, marked, for a missing Estonian one. Text in another language than the player's carries its own `lang` attribute, and an original carries Seto's (`SETO_TAG`), or its passage's `lang`.
+
+**Switching.** The language is a preference kept on the device, apart from every save. Switching during play changes the words and nothing else: Elli stays where she is, with what she carries, and the playthrough's state is untouched. `?lang` overrides the kept choice.
+
+**Passages.** A passage names the action that enacts it in `after`: work solved (`{ solved }`), an ending (`{ ending }`), or an attempt failed by a hazard or an interaction (`{ failed }`). The state already records each, so `experienced(module, state)` gives the passages a playthrough has experienced, and a save brings them back without a field of its own. A step that enacts one shows it at the top of the screen, and the menu lists them all. A failure that restores a checkpoint from before the action takes its passage away with the solved work, until it is redone. So save at a checkpoint in the outcome that enacts a passage, as a level saves after any step that matters.
+
+**What a passage shows.** Under `permission: "text"`, the original, kept byte for byte from the module to the screen: no trimming, change of case, Unicode normalisation or typographic tidying, with its spaces and line breaks, and with the reading, who made it and its review. Under `permission: "reference"`, what can be said of it instead: why the text isn't shown, its source and its credit. Such a passage carries no original and no readings, which the validator checks, so text that may not be shown never sits in a module. A placeholder marked `invented` says so on screen. Every public fixture's passages are invented, and the registry's test checks that.
+
+**Where real passages go.** Only in a private level, outside this repository (see [Private levels](#private-levels)). The [bundle test](bundle.test.ts) runs a production build with a private folder named and checks that none of its text reaches the bundle.
 
 ## Traversal
 
@@ -111,6 +136,9 @@ The dev server then lists every `*.level.ts` in that folder and its subfolders b
 - The dev server refuses a folder inside the repository.
 - A build ignores the variable, with a warning, and bundles no private level.
 - Only the folder named is added to what the dev server may serve. Its refusals, such as `.env`, still apply.
+- [bundle.test.ts](bundle.test.ts) builds for production with a private folder named, and finds none of its level's text in the output.
+
+A level that quotes a tale's original, or a reading of it, belongs here. A public fixture uses invented placeholders.
 
 To check private levels without a browser, run the registry's test with the same variable. It validates every level it finds:
 
@@ -135,8 +163,11 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
 | [registry.test.ts](registry.test.ts) | Finding and loading levels, and validating every one |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
-| [text.test.ts](text.test.ts) | Strings, fallbacks and the page's options |
+| [text.test.ts](text.test.ts) | A level's strings in each language, the marked fallback, the runtime's prompts and the page's options |
+| [passages.test.tsx](passages.test.tsx) | Passages experienced from the state and a save, what each shows in each mode, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |
+| [bundle.test.ts](bundle.test.ts) | A production build carries no private level's text, and does carry the fixtures' placeholders |
+| [../language/language.test.ts](../language/language.test.ts) | The modes, the interface copy in every language and its review status, the fallback, and the kept preference |
 
 ## Not yet
 
-The runtime has no doors to open, moving figures, timed behaviour or local saves. It has no ladders, pushing or narrow crawls, no breath limit, and no clips for the stand-in poses. A catch checks the level's shapes, not its objects, and the physics still keeps her out of a solid object. A level can't draw its own models beyond boxes and the asset library. A carried object is held at Elli's chest and put down where she stands. Reach stops at a location's edge, an open doorway included, so Elli steps into a room to reach what lies just inside it. These come with the shared work on doors and interiors, objects, guidance, traversal and saving.
+The runtime has no doors to open, moving figures, timed behaviour or local saves. It has no ladders, pushing or narrow crawls, no breath limit, and no clips for the stand-in poses. A catch checks the level's shapes, not its objects, and the physics still keeps her out of a solid object. A level can't draw its own models beyond boxes and the asset library. A carried object is held at Elli's chest and put down where she stands. Reach stops at a location's edge, an open doorway included, so Elli steps into a room to reach what lies just inside it. These come with the shared work on doors and interiors, objects, guidance, traversal and saving. The menu has no card of the level's controls, and the list of levels and the page of a level's problems are in English only.

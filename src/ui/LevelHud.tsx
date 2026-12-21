@@ -1,11 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MODES, type ModeId } from "../lib/language/modes";
+import type { Words as WordRuns } from "../lib/language/text";
+import type { PassageView } from "../lib/level/passages";
 import type { LevelProblem } from "../lib/level/validate";
 import type { LevelSource } from "../lib/level/registry";
+import { MenuButton } from "./Hud";
+import { useOverlay } from "./overlay";
+import { Passage } from "./Passage";
+import { Ui, Words } from "./Words";
 
 // The level runtime's screens: what shows over a level in play, the list of levels, and why a
 // level can't be played.
 
-/** A line the level says, or why an attempt failed. */
+/** A line the level says, or why an attempt failed, by its text's key, so it follows a change of language. */
 export interface LevelLine {
   text: string;
   failed: boolean;
@@ -14,55 +21,128 @@ export interface LevelLine {
 }
 
 interface LevelHudProps {
-  title: string;
+  /** The language the interface speaks. */
+  language: ModeId;
+  title: WordRuns;
   /** The name of Elli's location. */
-  place: string;
+  place: WordRuns;
   /** What Interact does here, or null. */
-  prompt: string | null;
+  prompt: WordRuns | null;
   /** The controls the player last used: the prompt names E on the keys. */
   input: "keys" | "touch";
   /** What the controls do in the moment, such as while Elli hangs, or null. */
-  hint: string | null;
-  line: LevelLine | null;
+  hint: WordRuns | null;
+  /** The line shown, as words, with whether it says why an attempt failed and which line it is. */
+  line: { words: WordRuns; failed: boolean; key: number } | null;
   /** The ending's text, once the level has ended. */
-  ending: string | null;
-  doneLabel: string;
-  againLabel: string;
+  ending: WordRuns | null;
+  /** A passage just acted out, shown until closed or for a while, or null. */
+  passage: PassageView | null;
+  onClosePassage: () => void;
   onAgain: () => void;
+  onMenu: () => void;
 }
 
-export function LevelHud({ title, place, prompt, input, hint, line, ending, doneLabel, againLabel, onAgain }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, input, hint, line, ending, passage, onClosePassage, onAgain, onMenu }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
   }, [ending]);
   return (
-    <div className="hud">
+    <div className="hud" lang={MODES[language].tag}>
       <div className="hud-top">
         <div className="hud-corner">
-          <div className="title">{title}</div>
-          <div className="level-place">{place}</div>
+          <div className="title">
+            <Words words={title} mode={language} />
+          </div>
+          <div className="level-place">
+            <Words words={place} mode={language} />
+          </div>
+        </div>
+        <div className="toggles">
+          <MenuButton onMenu={onMenu} language={language} />
         </div>
       </div>
+      {passage && <PassageNote key={passage.id} view={passage} mode={language} onClose={onClosePassage} />}
       {/* The live region stays, so a screen reader hears each line; the line in it is new each time. */}
       <p className="level-line" role="status" aria-live="polite" data-failed={line?.failed ?? false}>
-        {line && <span key={line.key}>{line.text}</span>}
+        {line && (
+          <span key={line.key}>
+            <Words words={line.words} mode={language} />
+          </span>
+        )}
       </p>
-      {hint !== null && <p className="level-hint">{hint}</p>}
+      {hint !== null && (
+        <p className="level-hint">
+          <Words words={hint} mode={language} />
+        </p>
+      )}
       {prompt !== null && ending === null && (
         <p className="level-prompt">
-          {input === "keys" && <kbd>E</kbd>} {prompt}
+          {input === "keys" && <kbd>E</kbd>} <Words words={prompt} mode={language} />
         </p>
       )}
       {ending !== null && (
         <div className="level-ending" role="dialog" aria-labelledby="level-ending-title">
-          <h2 id="level-ending-title">{doneLabel}</h2>
-          <p>{ending}</p>
+          <h2 id="level-ending-title">
+            <Ui k="@done" mode={language} />
+          </h2>
+          <p>
+            <Words words={ending} mode={language} />
+          </p>
           <button ref={again} type="button" onClick={onAgain}>
-            {againLabel}
+            <Ui k="@again" mode={language} />
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * A passage the player has just acted out, at the top of the screen, which play goes on under. It
+ * closes with its button, with Esc before the menu opens, or by itself after a while. The menu keeps
+ * every passage so far.
+ */
+function PassageNote({ view, mode, onClose }: { view: PassageView; mode: ModeId; onClose: () => void }) {
+  useOverlay(onClose);
+  // Whether the screen cuts it short, so it fades at the foot rather than ending abruptly.
+  const box = useRef<HTMLElement>(null);
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => setClipped(box.current !== null && box.current.scrollHeight > box.current.clientHeight + 1);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [view, mode]);
+  return (
+    <aside ref={box} className="level-passage" role="status" data-clipped={clipped}>
+      <div className="level-passage-head">
+        <span>
+          <Ui k="reading.new" mode={mode} />
+        </span>
+        <button type="button" className="level-passage-close" onClick={onClose}>
+          <Ui k="reading.close" mode={mode} />
+        </button>
+      </div>
+      <Passage view={view} mode={mode} />
+    </aside>
+  );
+}
+
+/** A level's passages so far, for the menu, or a note that there are none yet. */
+export function LevelReadings({ views, mode }: { views: PassageView[]; mode: ModeId }) {
+  if (views.length === 0)
+    return (
+      <p className="menu-note">
+        <Ui k="reading.empty" mode={mode} />
+      </p>
+    );
+  return (
+    <div className="menu-passages">
+      {views.map((v) => (
+        <Passage key={v.id} view={v} mode={mode} />
+      ))}
     </div>
   );
 }

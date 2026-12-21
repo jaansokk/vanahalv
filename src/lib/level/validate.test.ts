@@ -365,3 +365,76 @@ describe("traversal terrain and paces", () => {
     expect(problem(thrown, "behaviour-error")?.path).toBe("paces[0].active");
   });
 });
+
+describe("passages and review", () => {
+  const passage = (over: Record<string, unknown> = {}) => ({
+    id: "spill",
+    after: { failed: "puddle" },
+    original: "INVENTED original",
+    readings: { en: { text: "An invented reading.", by: "model", review: { status: "unreviewed" } } },
+    ref: "INVENTED 1",
+    credit: "Invented for tests",
+    permission: "text",
+    invented: true,
+    ...over,
+  });
+
+  it("passes a passage with its text and readings, one with its reference alone, and reviews of the level's strings", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.review = { en: { status: "reviewed", by: "Invented Reviewer", on: "2026-12-21" }, et: { status: "unreviewed" } };
+        m.passages = [
+          passage(),
+          { id: "filled-up", after: { ending: "filled" }, ref: "INVENTED 2", credit: "Invented for tests", permission: "reference" },
+          passage({ id: "pail-solved", after: { solved: "pail-filled" }, readings: undefined }),
+        ];
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("keeps text out of a passage whose permission covers the reference only", () => {
+    const v = validateLevel(level((m) => (m.passages = [passage({ permission: "reference" })])));
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["bad-passage", "passages[0].original"],
+      ["bad-passage", "passages[0].readings"],
+    ]);
+  });
+
+  it("needs the original where the permission allows the text, and a source, a credit and a known permission", () => {
+    expect(problem(validateLevel(level((m) => (m.passages = [passage({ original: "  \n" })]))), "bad-passage")?.path).toBe("passages[0].original");
+    expect(problem(validateLevel(level((m) => (m.passages = [passage({ original: undefined })]))), "bad-passage")?.path).toBe("passages[0].original");
+    expect(codes(validateLevel(level((m) => (m.passages = [passage({ ref: "", credit: 3 })]))))).toEqual(["bad-passage", "bad-passage"]);
+    expect(problem(validateLevel(level((m) => (m.passages = [passage({ permission: "public" })]))), "bad-passage")?.path).toBe("passages[0].permission");
+  });
+
+  it("checks each reading and review", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.passages = [passage({ readings: { en: { text: "", by: "machine", review: { status: "reviewed" } }, et: "Tekst" } })];
+        m.review = { fi: { status: "unreviewed" }, en: { status: "done" } };
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["unknown-reference", "review.fi"],
+      ["bad-passage", "review.en"],
+      ["bad-passage", "passages[0].readings.en.text"],
+      ["bad-passage", "passages[0].readings.en.by"],
+      ["bad-passage", "passages[0].readings.en.review"],
+      ["bad-passage", "passages[0].readings.et"],
+    ]);
+  });
+
+  it("needs the action that enacts a passage to be in the level", () => {
+    const after = (a: unknown) => validateLevel(level((m) => (m.passages = [passage({ after: a })]))).problems.map((p) => [p.code, p.path]);
+    expect(after({ ending: "spilt" })).toEqual([["unknown-reference", "passages[0].after.ending"]]);
+    expect(after({ failed: "shed" })).toEqual([["unknown-reference", "passages[0].after.failed"]]);
+    expect(after({ failed: "fill" })).toEqual([]);
+    expect(after({ solved: "Not An Id" })).toEqual([["bad-id", "passages[0].after.solved"]]);
+    expect(after({ solved: "a", ending: "filled" })).toEqual([["malformed", "passages[0].after"]]);
+  });
+
+  it("gives a passage an id of its own in the level", () => {
+    expect(problem(validateLevel(level((m) => (m.passages = [passage({ id: "pail" })]))), "duplicate-id")?.path).toBe("passages[0].id");
+  });
+});

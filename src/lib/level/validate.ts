@@ -30,7 +30,9 @@ export type ProblemCode =
   /** Traversal terrain the runtime can't play: water that is solid or caught, a grip that can't hold, a slide with no slope. */
   | "bad-terrain"
   /** A behaviour function threw, or returned something other than it should, on the initial state. */
-  | "behaviour-error";
+  | "behaviour-error"
+  /** A passage whose permission and content disagree, or whose readings or review are malformed. */
+  | "bad-passage";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -403,6 +405,56 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     text(e.text, `${path}.text`);
   });
   if (endings.length === 0 && Array.isArray(m.endings)) add("no-ending", "endings", "A level needs at least one ending, which completes it.");
+
+  // Review of the level's own strings, and its passages: the original, its readings, its source and
+  // what may be shown. The original is only read, never changed.
+  const review = (v: unknown, path: string) => {
+    if (isRecord(v) && (v.status === "unreviewed" || (v.status === "reviewed" && typeof v.by === "string" && v.by !== "" && typeof v.on === "string" && v.on !== ""))) return;
+    add("bad-passage", path, 'A review is { status: "unreviewed" } or { status: "reviewed", by, on }.');
+  };
+  if (m.review !== undefined) {
+    if (!isRecord(m.review)) add("malformed", "review", "review must map languages to their review, if given.");
+    else for (const [lang, r] of Object.entries(m.review)) {
+      if (!result.languages.includes(lang)) add("unknown-reference", `review.${lang}`, `${lang} isn't one of the level's languages.`);
+      review(r, `review.${lang}`);
+    }
+  }
+  const owner = (id: unknown) => (typeof id === "string" ? ids.get(id) ?? "" : "");
+  list("passages", false).forEach((p, i) => {
+    const path = `passages[${i}]`;
+    if (!isRecord(p)) return add("malformed", path, "A passage must be an object.");
+    claim(p.id, `${path}.id`);
+    const a = p.after;
+    const kinds = isRecord(a) ? ["solved", "ending", "failed"].filter((k) => k in a) : [];
+    if (!isRecord(a) || kinds.length !== 1) add("malformed", `${path}.after`, "after is one of { solved }, { ending } or { failed }.");
+    else if ("solved" in a && !(typeof a.solved === "string" && ID_PATTERN.test(a.solved))) add("bad-id", `${path}.after.solved`, "Work solved is named by an id.");
+    else if ("ending" in a && !owner(a.ending).startsWith("endings[")) add("unknown-reference", `${path}.after.ending`, `There is no ending ${JSON.stringify(a.ending)}.`);
+    else if ("failed" in a && !/^(hazards|interactions)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard or interaction ${JSON.stringify(a.failed)}.`);
+    if (typeof p.ref !== "string" || p.ref === "") add("bad-passage", `${path}.ref`, "A passage names its source's reference.");
+    if (typeof p.credit !== "string" || p.credit === "") add("bad-passage", `${path}.credit`, "A passage names who to credit.");
+    if (p.lang !== undefined && (typeof p.lang !== "string" || p.lang === "")) add("bad-passage", `${path}.lang`, "lang is a language tag, if given.");
+    if (p.invented !== undefined && typeof p.invented !== "boolean") add("bad-passage", `${path}.invented`, "invented is true or false, if given.");
+    if (p.permission === "reference") {
+      // Text that may not be shown has no place in a module, which a build could carry.
+      if (p.original !== undefined) add("bad-passage", `${path}.original`, "A passage whose permission covers the reference only carries no original.");
+      if (p.readings !== undefined) add("bad-passage", `${path}.readings`, "A passage whose permission covers the reference only carries no readings.");
+      return;
+    }
+    if (p.permission !== "text") return add("bad-passage", `${path}.permission`, 'permission is "text" or "reference".');
+    if (typeof p.original !== "string" || p.original.trim() === "") add("bad-passage", `${path}.original`, "A passage whose permission allows the text gives its original.");
+    if (p.readings === undefined) return;
+    if (!isRecord(p.readings)) return add("bad-passage", `${path}.readings`, "readings map languages to readings.");
+    for (const [lang, r] of Object.entries(p.readings)) {
+      const at = `${path}.readings.${lang}`;
+      if (!isRecord(r)) {
+        add("bad-passage", at, "A reading is { text, by, review }.");
+        continue;
+      }
+      if (typeof r.text !== "string" || r.text.trim() === "") add("bad-passage", `${at}.text`, "A reading has its text.");
+      if (r.by !== "person" && r.by !== "model") add("bad-passage", `${at}.by`, 'by is "person" or "model".');
+      review(r.review, `${at}.review`);
+    }
+  });
 
   if (m.facts !== undefined && !(isRecord(m.facts) && isJson(m.facts))) add("bad-initial-state", "facts", "The facts must be plain JSON: no functions, undefined or non-finite numbers.");
   fn(m.begin, "begin", false);

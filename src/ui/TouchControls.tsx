@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { STICK_RADIUS, stickVector } from "../lib/traversal/intent";
 import { presses, releaseTouch, touchState } from "../world/touch";
 
@@ -8,16 +8,18 @@ import { presses, releaseTouch, touchState } from "../world/touch";
 // climbs when pushed up and lets go when pushed down. They work with a mouse too, for checks.
 
 interface TouchControlsProps {
-  /** What Interact does here, or null when nothing is in reach. */
+  /** What Interact does here, as plain text, or null when nothing is in reach. */
   prompt: string | null;
-  interactLabel: string;
-  jumpLabel: string;
+  interactLabel: ReactNode;
+  jumpLabel: ReactNode;
+  /** The tag of the language the labels are in. */
+  lang: string;
   onInteract: () => void;
   /** Called on any touch of the controls, so the hints can show the touch controls. */
   onUse: () => void;
 }
 
-export function TouchControls({ prompt, interactLabel, jumpLabel, onInteract, onUse }: TouchControlsProps) {
+export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onUse }: TouchControlsProps) {
   const zone = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
@@ -94,7 +96,7 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, onInteract, on
   };
 
   return (
-    <div className="touch" aria-hidden="true">
+    <div className="touch" aria-hidden="true" lang={lang}>
       <div ref={zone} className="touch-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
         <div ref={base} className="touch-stick">
           <div ref={knob} className="touch-knob" />
@@ -108,7 +110,7 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, onInteract, on
         tabIndex={-1}
         className="touch-button touch-interact"
         data-ready={prompt !== null}
-        aria-label={prompt ?? interactLabel}
+        aria-label={prompt ?? undefined}
         onPointerDown={onInteractDown}
         onContextMenu={(e) => e.preventDefault()}
       >

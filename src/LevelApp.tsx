@@ -5,21 +5,29 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { live, presetFor, stepLive } from "./lib/atmosphere";
 import { isTyping } from "./lib/controls";
+import { MODES, type ModeId } from "./lib/language/modes";
+import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
+import { plain } from "./lib/language/text";
 import type { Id, LevelModule, LevelState, TextKey } from "./lib/level/contract";
 import type { LevelOptions } from "./lib/level/options";
+import { experienced, newlyExperienced, passageView } from "./lib/level/passages";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { checkpointPlace, failAttempt, hazardAt, interact, offerAt, offers, paceAt, reach, startLevel, type Offer, type Step } from "./lib/level/state";
-import { controlHint, languageOf, textOf } from "./lib/level/text";
+import { controlHint, textOf } from "./lib/level/text";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
+import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { isTimeOfDay, isWeather, type Moment } from "./lib/timeOfDay";
 import { wantsTouch } from "./lib/touch";
 import { terrainOf } from "./lib/traversal/terrain";
-import { LevelHud, LevelIndex, LevelProblems, type LevelLine } from "./ui/LevelHud";
+import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
+import { Menu } from "./ui/Menu";
+import { overlays } from "./ui/overlay";
 import { TouchControls } from "./ui/TouchControls";
+import { Words } from "./ui/Words";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
@@ -31,6 +39,7 @@ import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
 import { presses } from "./world/touch";
 import { createTraversal, type PoseNote } from "./world/traverse";
+import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
 const debug = params.has("debug");
@@ -45,6 +54,12 @@ const touch = wantsTouch({
 /** How long a line stays, and a failure's reason, in milliseconds. */
 const LINE_MS = 4000;
 const FAIL_MS = 2500;
+/** How long a passage just acted out stays, unless closed sooner. */
+const PASSAGE_MS = 20000;
+/** Where the language preference is kept, apart from any save. */
+const store = localStore();
+const canFullscreen = document.fullscreenEnabled === true;
+const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
 const RESTORE_HOLD_MS = 600;
 
@@ -92,18 +107,20 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "index") return <LevelIndex sources={phase.sources} />;
   if (phase.phase === "problems") return <LevelProblems id={phase.id} message={phase.message} problems={phase.problems} />;
   if (phase.phase === "loading") return null;
-  return <LevelPlay module={phase.module} start={phase.start} lang={languageOf(phase.module, options.lang)} choices={options.vary} validation={phase.validation} />;
+  // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
+  const language = startLanguage(options.lang, store, import.meta.env.DEV);
+  return <LevelPlay module={phase.module} start={phase.start} firstLanguage={language} choices={options.vary} validation={phase.validation} />;
 }
 
 interface LevelPlayProps {
   module: LevelModule;
   start: LevelState;
-  lang: string;
+  firstLanguage: ModeId;
   choices: Record<string, string>;
   validation: LevelValidation;
 }
 
-function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps) {
+function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelPlayProps) {
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
   const offersRef = useRef<Offer[]>(offers(module, start));
@@ -119,7 +136,25 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
   const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false });
   const underwater = useRef<HTMLDivElement>(null);
-  const t = useCallback((key: string, name: string | null = null) => textOf(module, lang, key, name), [module, lang]);
+  // The language, which the menu changes during play. It is a preference, never part of the
+  // playthrough: changing it re-renders the words and nothing else.
+  const [language, setLanguage] = useState<ModeId>(firstLanguage);
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const t = useCallback((key: string, name: string | null = null) => textOf(module, language, key, name), [module, language]);
+  // The menu, which pauses the level: the frame loop stops, Elli takes no keys and the page under it is inert.
+  const [menu, setMenu] = useState<MenuView | null>(null);
+  const paused = menu !== null;
+  const pausedRef = useRef(false);
+  const covered = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    pausedRef.current = paused;
+    if (covered.current) covered.current.inert = paused;
+  }, [paused]);
+  const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
+  // A passage just acted out, by id, shown at the top for a while.
+  const [fresh, setFresh] = useState<Id | null>(null);
+  const freshKey = useRef(0);
 
   // The light the playthrough's time and weather call for, from the start rather than eased in.
   const moment: Moment = {
@@ -163,30 +198,42 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
     [module, toLocation],
   );
 
-  const say = useCallback((text: string, failed: boolean) => {
+  const say = useCallback((text: TextKey, failed: boolean) => {
     lineKey.current += 1;
     const key = lineKey.current;
     setLine({ text, failed, key });
     window.setTimeout(() => setLine((l) => (l?.key === key ? null : l)), failed ? FAIL_MS : LINE_MS);
   }, []);
 
-  /** Takes a step's state and shows what it caused. */
+  const showPassage = useCallback((id: Id) => {
+    freshKey.current += 1;
+    const key = freshKey.current;
+    setFresh(id);
+    window.setTimeout(() => {
+      if (freshKey.current === key) setFresh(null);
+    }, PASSAGE_MS);
+  }, []);
+
+  /** Takes a step's state and shows what it caused, and any passage it enacted. */
   const apply = useCallback(
     (step: Step) => {
+      const enacted = newlyExperienced(module, stateRef.current, step.state);
       stateRef.current = step.state;
       offersRef.current = offers(module, step.state);
       setState(step.state);
       for (const e of step.events) {
-        if (e.kind === "said") say(t(e.text), false);
-        else if (e.kind === "failed") say(t(e.text), true);
+        if (e.kind === "said") say(e.text, false);
+        else if (e.kind === "failed") say(e.text, true);
         else if (e.kind === "restored") putAt(e.checkpoint);
         else if (e.kind === "ended") {
           const detail: LevelEnd = { level: module.id, revision: module.revision, ending: e.ending };
           window.dispatchEvent(new CustomEvent(LEVEL_END_EVENT, { detail }));
         } else if (e.kind === "error") console.error(`The level ${module.id}: ${e.message}`);
       }
+      const last = enacted[enacted.length - 1];
+      if (last) showPassage(last.id);
     },
-    [module, putAt, say, t],
+    [module, putAt, say, showPassage],
   );
 
   // The start, and Elli on it, unless ?start has placed her for a check.
@@ -198,7 +245,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
   // the touch button goes down, which the prompt shows a frame later, and on nothing while Elli is
   // being put back.
   const act = useCallback(() => {
-    if (performance.now() < holdUntil.current) return;
+    if (pausedRef.current || performance.now() < holdUntil.current) return;
     const at = feetPlace(module, locationRef.current);
     const o = offerAt(module, stateRef.current, at);
     if (!o) return;
@@ -206,7 +253,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
   }, [apply, module]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || pausedRef.current) return;
       setInput("keys");
       if (e.code === "KeyE" && !e.repeat) act();
       if (e.code === "Space" && !e.repeat) presses.jump = true;
@@ -223,11 +270,46 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
   const onFail = useCallback((by: string, text: TextKey) => apply(failAttempt(stateRef.current, by, text)), [apply]);
 
   const again = () => {
-    const fresh = startLevel(module, choices);
-    if (!fresh.ok) return console.error(fresh.message);
+    const restart = startLevel(module, choices);
+    if (!restart.ok) return console.error(restart.message);
     setLine(null);
-    apply({ state: fresh.state, events: [] });
-    putAt(fresh.state.checkpoint);
+    setFresh(null);
+    apply({ state: restart.state, events: [] });
+    putAt(restart.state.checkpoint);
+  };
+
+  // Esc and P, in layers: they close the passage shown, then open the menu, and in the menu go back a
+  // step or resume. Leaving fullscreen, which Esc does there, opens the menu too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isMenuKey(e, isTyping(e.target), isFullscreen())) return;
+      const action = escapeAction({ gallery: false, moving: false, menu, overlay: overlays.open });
+      if (action === "none") return;
+      e.preventDefault();
+      if (action === "close-overlay") overlays.closeNewest();
+      else if (action === "resume") setMenu(null);
+      else setMenu("list");
+    };
+    const onFullscreen = () => {
+      const on = isFullscreen();
+      setFullscreen(on);
+      if (!on) setMenu((m) => m ?? "list");
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+    };
+  }, [menu]);
+  const toggleFullscreen = () => {
+    const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    change.catch((e: unknown) => console.error("Could not change fullscreen", e));
+  };
+  const chooseLanguage = (m: ModeId) => {
+    setLanguage(m);
+    keepLanguage(store, m);
+    setMenu("list");
   };
 
   // With ?debug, checks in the browser can read the playthrough.
@@ -247,11 +329,17 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
       get traversal() {
         return traversal.state;
       },
+      get language() {
+        return languageRef.current;
+      },
+      get passages() {
+        return experienced(module, stateRef.current).map((p) => p.id);
+      },
     };
-  }, [validation, traversal]);
+  }, [validation, traversal, module]);
 
   useEffect(() => {
-    document.title = `${t(module.title)} · Vanahalv`;
+    document.title = `${plain(t(module.title))} · Vanahalv`;
   }, [module, t]);
 
   // What Elli turns to look at: the targets on offer.
@@ -260,10 +348,11 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
     [module, state],
   );
   const where = module.locations.find((l) => l.id === location)!;
+  const freshPassage = fresh === null ? null : (module.passages ?? []).find((p) => p.id === fresh);
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} />
           <AtmosphereDriver mode="scene" view={view} target={preset} settling={false} />
@@ -273,7 +362,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
             <LevelShapes module={module} location={location} />
             <LevelObjects module={module} state={state} />
             <LevelActors module={module} />
-            <ElliPlayer view={view} active paused={ended} targets={targets} debug={debug} traversal={traversal} />
+            <ElliPlayer view={view} active paused={ended || paused} targets={targets} debug={debug} traversal={traversal} />
           </Physics>
           <LevelWatcher
             module={module}
@@ -281,7 +370,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
             offers={offersRef}
             location={locationRef}
             holdUntil={holdUntil}
-            active={!ended}
+            active={!ended && !paused}
             onLocation={toLocation}
             onReach={onReach}
             onFail={onFail}
@@ -291,34 +380,57 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
           <Rain />
           <CameraRig mode="scene" view={view} settling={false} />
           <Effects />
+          <WorldClock redraw={paused} />
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
       <div ref={underwater} className="level-underwater" />
-      {touch && !ended && (
-        <TouchControls
+      <div ref={covered}>
+        {touch && !ended && !paused && (
+          <TouchControls
+            prompt={offer ? plain(t(offer.prompt, offer.name)) : null}
+            interactLabel={<Words words={t("@interact")} mode={language} />}
+            jumpLabel={<Words words={t("@jump")} mode={language} />}
+            lang={MODES[language].tag}
+            onInteract={act}
+            onUse={() => setInput("touch")}
+          />
+        )}
+        <LevelHud
+          language={language}
+          title={t(module.title)}
+          place={t(where.name)}
           prompt={offer ? t(offer.prompt, offer.name) : null}
-          interactLabel={t("@interact")}
-          jumpLabel={t("@jump")}
-          onInteract={act}
-          onUse={() => setInput("touch")}
+          input={input}
+          hint={(() => {
+            const key = controlHint(pose.pose, pose.canDive, input);
+            return key && !ended ? t(key) : null;
+          })()}
+          line={line && { words: t(line.text), failed: line.failed, key: line.key }}
+          ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
+          passage={freshPassage ? passageView(freshPassage, language) : null}
+          onClosePassage={() => setFresh(null)}
+          onAgain={again}
+          onMenu={() => setMenu("list")}
+        />
+      </div>
+      {menu && (
+        <Menu
+          view={menu}
+          dev={false}
+          leave={null}
+          fullscreen={canFullscreen ? fullscreen : null}
+          language={language}
+          onLanguage={chooseLanguage}
+          controls={false}
+          readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
+          onView={setMenu}
+          onResume={() => setMenu(null)}
+          onFullscreen={toggleFullscreen}
+          onLeave={() => setMenu(null)}
+          restoreFocus={ended}
         />
       )}
-      <LevelHud
-        title={t(module.title)}
-        place={t(where.name)}
-        prompt={offer ? t(offer.prompt, offer.name) : null}
-        input={input}
-        hint={(() => {
-          const key = controlHint(pose.pose, pose.canDive, input);
-          return key && !ended ? t(key) : null;
-        })()}
-        line={line}
-        ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
-        doneLabel={t("@done")}
-        againLabel={t("@again")}
-        onAgain={again}
-      />
     </>
   );
 }

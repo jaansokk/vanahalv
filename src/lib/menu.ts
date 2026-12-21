@@ -1,12 +1,16 @@
 // The menu: Esc or P opens it over the game, which pauses meanwhile, and closes it again. It holds
-// Resume, the controls, fullscreen and a way back to the dream. Esc works in layers: it closes an
+// Resume, the controls, the language, fullscreen and a way back to the dream, and in a level its
+// passages so far. Esc works in layers: it closes an
 // overlay first, such as the excerpt, then opens the menu, and inside the menu goes back a step.
 // Pure, so the rules can be tested.
 
 import type { Mode } from "./controls";
 
-/** What the open menu shows: its list, the card of controls, or the question before dreaming again. */
-export type MenuView = "list" | "controls" | "leave";
+/**
+ * What the open menu shows: its list, the card of controls, the question before dreaming again, the
+ * choice of language, or a level's passages so far.
+ */
+export type MenuView = "list" | "controls" | "leave" | "language" | "readings";
 
 /** Where the game stands when Esc or P is pressed, or something else might open the menu. */
 export interface Layers {
@@ -87,11 +91,24 @@ export function leaveFor(mode: Mode, phase: "dream" | "scene" | "over" | null): 
 }
 
 /** The items of the menu's list. */
-export type MenuItem = "resume" | "controls" | "fullscreen" | "leave";
+export type MenuItem = "resume" | "readings" | "controls" | "language" | "fullscreen" | "leave";
 
-/** The menu's list, in order. Fullscreen only where the browser offers it, and the way back to the dream only in a scene. */
-export function menuItems(leave: Leave | null, canFullscreen: boolean): MenuItem[] {
-  const items: MenuItem[] = ["resume", "controls"];
+/** What else a menu has: the walk's card of controls, and a level's passages. */
+export interface MenuParts {
+  controls: boolean;
+  readings: boolean;
+}
+
+/**
+ * The menu's list, in order. A level's passages when it has any, the card of controls in the walk,
+ * the language always, fullscreen only where the browser offers it, and the way back to the dream
+ * only in a scene.
+ */
+export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: MenuParts = { controls: true, readings: false }): MenuItem[] {
+  const items: MenuItem[] = ["resume"];
+  if (parts.readings) items.push("readings");
+  if (parts.controls) items.push("controls");
+  items.push("language");
   if (canFullscreen) items.push("fullscreen");
   if (leave) items.push("leave");
   return items;

@@ -43,3 +43,12 @@ describe("every level there is", () => {
     expect(validateLevel(loaded.module, { file: id }).problems).toEqual([]);
   });
 });
+
+describe("the public fixtures", () => {
+  it.each(levelSources().filter((s) => s.origin === "fixture").map((s) => [s.id] as const))("%s quotes no tale: its passages are invented placeholders", async (id) => {
+    const loaded = await loadLevel(id);
+    if (!loaded.ok) throw new Error(loaded.message);
+    const passages = ((loaded.module as { passages?: { invented?: boolean }[] }).passages ?? []);
+    expect(passages.every((p) => p.invented === true)).toBe(true);
+  });
+});
