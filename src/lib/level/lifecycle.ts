@@ -14,8 +14,11 @@ import type { FailureKind, Id } from "./contract";
 export type HoldReason = "menu" | "hidden" | "presentation";
 
 export type Transition =
-  /** A playthrough begins, new or resumed from a save, at a checkpoint, with its current objective. */
-  | { kind: "begin"; how: "new" | "resumed"; checkpoint: Id; objective: Id | null }
+  /**
+   * A playthrough begins, new or resumed from a save, at a checkpoint, with its current objective.
+   * A completed playthrough resumes with its ending, and play doesn't run.
+   */
+  | { kind: "begin"; how: "new" | "resumed"; checkpoint: Id; objective: Id | null; ending: Id | null }
   /** Play stops for a reason: the menu (a pause), a hidden page (the background) or a failure being shown. */
   | { kind: "hold"; why: HoldReason }
   /** That reason is gone. Play runs again once no reason is left. */
@@ -61,7 +64,7 @@ export function follow(w: Watch, t: Transition): Watch {
   switch (t.kind) {
     case "begin":
       // A new start or a resume clears everything but what still holds play, as a hidden page.
-      return { ...w, begun: true, ended: false, objective: t.objective, step: w.step + 1, active: 0, held: w.held.filter((h) => h !== "presentation") };
+      return { ...w, begun: true, ended: t.ending !== null, objective: t.ending === null ? t.objective : null, step: w.step + 1, active: 0, held: w.held.filter((h) => h !== "presentation") };
     case "hold":
       return w.held.includes(t.why) ? w : { ...w, held: [...w.held, t.why] };
     case "release":

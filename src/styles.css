@@ -1741,6 +1741,11 @@ kbd {
   transform: scaleY(1);
 }
 
+/* Closed, the eyes leave nothing showing at the sides while Elli is put back. */
+.level-veil[data-kind="lids"][data-phase="dark"] {
+  background: #050505;
+}
+
 /* Under water: the screen darkens and greens with the depth over Elli's head. */
 .level-underwater {
   position: fixed;

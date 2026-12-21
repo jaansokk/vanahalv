@@ -312,7 +312,7 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
     const as = isFailureKind(outcome.as) ? outcome.as : "slip";
     // A consequence shows what the decision did before the restore, and nothing of it is kept.
     const shown = as === "consequence" ? change(module, state.world, outcome, at, []) : undefined;
-    const step = failAttempt(state, by, outcome.fail, { as, encounter: at ? encounterAt(module, at) : null, shown });
+    const step = failAttempt(state, by, outcome.fail, { as, encounter: at ? encounterAt(module, at) : null, shown, module });
     if (outcome.as !== undefined && !isFailureKind(outcome.as)) step.events.push({ kind: "error", message: `${by} failed as ${JSON.stringify(outcome.as)}, which isn't a kind of failure: it shows as a slip.` });
     return step;
   }
@@ -356,11 +356,15 @@ export function reach(module: LevelModule, state: LevelState, id: Id): Step {
   return { state: freeze({ ...state, checkpoint: id, saved: state.world }), events: [{ kind: "saved", checkpoint: id }] };
 }
 
-/** How a failure shows, the encounter Elli was in, and for a consequence the world to show first. */
+/**
+ * How a failure shows, the encounter Elli was in, for a consequence the world to show first, and the
+ * level, so the passages the failure enacts are kept among those seen.
+ */
 export interface FailureHow {
   as?: FailureKind;
   encounter?: Id | null;
   shown?: WorldState;
+  module?: LevelModule;
 }
 
 /**
@@ -375,7 +379,8 @@ export function failAttempt(state: LevelState, by: Id, text: TextKey, how: Failu
   const tries = encounter === null ? state.kept.tries : { ...state.kept.tries, [encounter]: (state.kept.tries[encounter] ?? 0) + 1 };
   const kept: KeptState = { ...state.kept, attempts: { ...state.kept.attempts, [by]: before + 1 }, restored: state.kept.restored + 1, tries };
   const failed: LevelEvent = { kind: "failed", by, text, as: how.as ?? "slip", repeat: before > 0, encounter, ...(how.shown ? { shown: how.shown } : {}) };
-  return { state: freeze({ ...state, world: state.saved, kept }), events: [failed, { kind: "restored", checkpoint: state.checkpoint }] };
+  const next: LevelState = { ...state, world: state.saved, kept };
+  return { state: freeze(how.module ? remember(how.module, next) : next), events: [failed, { kind: "restored", checkpoint: state.checkpoint }] };
 }
 
 /**

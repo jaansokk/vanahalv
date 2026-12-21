@@ -53,6 +53,16 @@ describe("experienced passages", () => {
     expect(again.kept.passages).toEqual(["greeting", "ditch-slip"]);
   });
 
+  it("keep one a failure enacts, so a later revision that moves its trigger still lists it", () => {
+    const failed = failAttempt(start(), "ditch", "ditch-fail", { module: yard }).state;
+    expect(failed.kept.passages).toEqual(["ditch-slip"]);
+    // Revision 2 restores revision 1's saves, and the passage now follows other work.
+    const moved: LevelModule = { ...yard, revision: 2, restores: [{ from: 1 }], passages: yard.passages!.map((p) => (p.id === "ditch-slip" ? { ...p, after: { solved: "vanes" } } : p)) };
+    const restored = restoreSave(moved, JSON.parse(JSON.stringify(snapshot(failed))));
+    if (!restored.ok) throw new Error(restored.message);
+    expect(ids(experienced(moved, restored.state))).toEqual(["ditch-slip"]);
+  });
+
   it("start again with a new playthrough", () => {
     const greeted = interact(yard, start(), "greet-dog", DOG).state;
     expect(ids(experienced(yard, greeted))).toEqual(["greeting"]);

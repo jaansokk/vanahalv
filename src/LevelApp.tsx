@@ -278,6 +278,16 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   }, []);
 
   /**
+   * Whether the last write was kept, for the note that progress isn't being kept: it shows when
+   * writes start failing, or with `again` whenever a write fails, as a new playthrough's first.
+   */
+  const noteWrite = (ok: boolean, again = false) => {
+    if (!ok && (again || !unsavedRef.current)) setUnsaved(true);
+    else if (ok && unsavedRef.current) setUnsaved(false);
+    unsavedRef.current = !ok;
+  };
+
+  /**
    * Keeps the playthrough's last safe state on the device, if it changed. A write that fails leaves
    * the save before it, says so once, and is tried again at the next change.
    */
@@ -288,10 +298,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const result = writeSave(store, next);
     if (result.ok) written.current = next;
     else console.warn(result.message);
-    if (unsavedRef.current !== !result.ok) {
-      unsavedRef.current = !result.ok;
-      setUnsaved(!result.ok);
-    }
+    noteWrite(result.ok);
   }, []);
 
   const clearTimers = () => {
@@ -376,7 +383,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     (s: LevelState, how: "new" | "resumed", place = true) => {
       if (place) putAt(s.checkpoint);
       restartMovers(s.checkpoint);
-      life.emit({ kind: "begin", how, checkpoint: s.checkpoint, objective: objective(module, s) });
+      life.emit({ kind: "begin", how, checkpoint: s.checkpoint, objective: objective(module, s), ending: s.world.ending });
     },
     [life, module, putAt, restartMovers],
   );
@@ -444,7 +451,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     (by: string, text: TextKey, as: FailureKind) => {
       if (showingRef.current) return;
       const encounter = encounterAt(module, feetPlace(module, locationRef.current));
-      apply(failAttempt(stateRef.current, by, text, { as, encounter }));
+      apply(failAttempt(stateRef.current, by, text, { as, encounter, module }));
     },
     [apply, module],
   );
@@ -452,8 +459,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
 
   /** An explicit new playthrough, from the ending's Play again or the menu: saved at once, and begun afresh. */
   const again = () => {
-    const next = newPlaythrough(store, module, choices, record.current, new Date(), writable.current);
+    let next = newPlaythrough(store, module, choices, record.current, new Date(), writable.current);
+    // ?vary that no longer fits the level, as from an old address, gives way to its defaults.
+    if (!next.ok && Object.keys(choices).length > 0) {
+      console.warn(`${next.message} The new playthrough uses the level's defaults.`);
+      next = newPlaythrough(store, module, {}, record.current, new Date(), writable.current);
+    }
     if (!next.ok) return console.error(next.message);
+    if (!next.written.ok) console.warn(next.written.message);
+    noteWrite(next.written.ok, true);
     clearTimers();
     showingRef.current = false;
     setShown(null);

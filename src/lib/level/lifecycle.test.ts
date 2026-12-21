@@ -32,7 +32,7 @@ function standIn(life: Lifecycle, after: number) {
   };
 }
 
-const begin = (objective: Id | null, how: "new" | "resumed" = "new"): Transition => ({ kind: "begin", how, checkpoint: "start", objective });
+const begin = (objective: Id | null, how: "new" | "resumed" = "new"): Transition => ({ kind: "begin", how, checkpoint: "start", objective, ending: null });
 
 describe("the playthrough's transitions", () => {
   it("run play only once begun, and while nothing holds it", () => {
@@ -47,6 +47,16 @@ describe("the playthrough's transitions", () => {
     w = follow(w, { kind: "release", why: "menu" });
     expect(running(w)).toBe(true);
     expect(running(follow(w, { kind: "ended", ending: "home" }))).toBe(false);
+  });
+
+  it("don't run a completed playthrough resumed on its ending", () => {
+    let w = follow(IDLE, { kind: "begin", how: "resumed", checkpoint: "past-goose", objective: null, ending: "home" });
+    expect(w).toMatchObject({ begun: true, ended: true, objective: null });
+    expect(running(w)).toBe(false);
+    w = tick(w, 5);
+    expect(w.active).toBe(0);
+    // A new playthrough after it runs again.
+    expect(running(follow(w, begin("bridge")))).toBe(true);
   });
 
   it("count active seconds only while play runs", () => {

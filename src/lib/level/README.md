@@ -6,7 +6,7 @@ A level is one playable place and its story, written by hand as a TypeScript mod
 - A level resumes the playthrough kept on the device. `?fresh` starts a new one instead, and drops itself from the address so a reload resumes. See [The playthrough](#the-playthrough).
 - `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
 - Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, back to the last safe place, the language, fullscreen where the browser offers it, and Start the level again, which asks first. Hiding the page, as a phone does when it switches app, opens it too.
-- `?vary=time:evening,wind:west` chooses its variations for a new playthrough. A resumed one keeps those it was saved with.
+- `?vary=time:evening,wind:west` chooses its variations for a new playthrough. A resumed one keeps those it was saved with. Choices that no longer fit the level give way to its defaults when the player starts again.
 - `?touch` shows the touch controls with a mouse, and `?touch=0` hides them on a touch device.
 - `?debug` exposes `window.vanahalvLevel` (validation, state, location, offer, traversal, language, passages, objective, lifecycle, save, showing, timings, movers) and `window.vanahalvPlayer`. `?stats`, `?start` and `?hold` work as in the game.
 
@@ -85,7 +85,7 @@ A mover walks its way from its first point to its last and back. It moves only w
 
 | Transition | When | Carries |
 | --- | --- | --- |
-| `begin` | A playthrough begins, `new` or `resumed` | The checkpoint and the current objective |
+| `begin` | A playthrough begins, `new` or `resumed` | The checkpoint, the current objective, and the ending of a completed playthrough reopened on it, which doesn't run |
 | `hold`, `release` | Play stops or goes on for a reason: `menu` (a pause), `hidden` (the background) or `presentation` (a failure being shown) | The reason |
 | `checkpoint` | A save at a checkpoint | The checkpoint and the objective |
 | `entered` | Elli walks into an encounter | The encounter |
