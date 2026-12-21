@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { roomFor, segmentBlocked } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, WorldState } from "./contract";
-import { ARM, FACE_CONE, PUT_AHEAD, choose, clearReach, objectSolids, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
-import { initialWorld } from "./state";
+import { ARM, FACE_CONE, PUT_AHEAD, choose, clearReach, objectSolids, ownerOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
+import { initialWorld, offers, startLevel } from "./state";
 
 const crate = (over: Partial<ObjectDef> = {}): ObjectDef => ({
   id: "crate",
@@ -55,6 +55,9 @@ describe("the geometry of a world", () => {
     const level = yard([crate({ yaw: 90 })]);
     const world = initialWorld(level);
     const [box] = objectSolids(level, world);
+    expect(box!.id).toBe("crate#0");
+    expect(ownerOf(box!.id)).toBe("crate");
+    expect(ownerOf("wall-north")).toBe("wall-north");
     // The box sits 0.5 m along the crate's own x, which a quarter turn takes to -z.
     expect(box!.center.x).toBeCloseTo(2);
     expect(box!.center.z).toBeCloseTo(-0.5);
@@ -94,6 +97,25 @@ describe("what Elli can reach", () => {
     expect(clearReach(t, feet(1.5, 0), reachPoint({ x: 2.5, z: 0 }), new Set(["crate"]))).toBe(true);
     // A thing on the crate's top is in reach over it.
     expect(clearReach(t, feet(1.5, 0), reachPoint({ x: 2.4, z: 0, y: 1 }))).toBe(true);
+  });
+
+  it("doesn't reach through one box of an object to a point inside another of its boxes", () => {
+    // A cabinet: a back wall, and a hook's mount on its far side.
+    const cabinet = crate({
+      id: "cabinet",
+      at: { x: 2, z: 5 },
+      boxes: [
+        { at: [0, 0.75, 0], size: [0.1, 1.5, 1] },
+        { at: [0.4, 1, 0], size: [0.2, 0.2, 0.2] },
+      ],
+    });
+    const level = yard([cabinet]);
+    const t = worldTerrain(level, initialWorld(level));
+    const hook = reachPoint({ x: 2.4, z: 5, y: 0.7 });
+    expect(clearReach(t, feet(1.5, 5), hook)).toBe(false);
+    expect(clearReach(t, feet(2.9, 5), hook)).toBe(true);
+    // As the cabinet's own target, its boxes don't block.
+    expect(clearReach(t, feet(1.5, 5), hook, new Set(["cabinet"]))).toBe(true);
   });
 
   it("reaches neither too high nor too low, but does reach into the post a hook is on", () => {
@@ -161,6 +183,17 @@ describe("where a carried thing goes down", () => {
   it("goes into the room ahead, through the doorway, in the room's location", () => {
     expect(put(3.6, 0, { x: 1, z: 0 })).toEqual({ location: "room", x: 4.2, z: 0 });
   });
+
+  it("goes only where it clears her body when it is solid as it is", () => {
+    const box: ObjectDef = { ...lamp, id: "box", state: "closed", solidIn: ["closed"], boxes: [{ at: [0, 0.2, 0], size: [0.3, 0.4, 0.3] }] };
+    const solid = yard([box]);
+    const w = initialWorld(solid);
+    const down = (x: number, z: number, facing: { x: number; z: number } | null) => spotFor(solid, w, feet(x, z), facing, box, safe(solid));
+    expect(down(0, 0, { x: 1, z: 0 })).toEqual({ location: "yard", x: PUT_AHEAD, z: 0 });
+    // Facing a wall, or with no way to face, there is nowhere but where she stands: she keeps it.
+    expect(down(3.6, -1.3, { x: 1, z: 0 })).toBeNull();
+    expect(down(0, 0, null)).toBeNull();
+  });
 });
 
 describe("a short step after a press", () => {
@@ -173,6 +206,12 @@ describe("a short step after a press", () => {
     expect(step.x).toBeCloseTo(1.2 - ARM + 0.05);
     expect(go(0, 0, { x: 0.6, z: 0 })).toBeNull();
     expect(go(0, 0, { x: 3, z: 0 })!.x).toBeCloseTo(0.6);
+  });
+
+  it("checks the whole step, so it never ends just inside a hazard", () => {
+    // A 0.14 m step whose end is 3.5 cm into the nettles, which start 10.5 cm along it.
+    expect(go(0, 4.895, { x: 0, z: 5.685 })).toBeNull();
+    expect(go(0, 4.8, { x: 0, z: 5.5 })).not.toBeNull();
   });
 
   it("never steps up, into water or a hazard, or into something solid", () => {
@@ -188,5 +227,18 @@ describe("a short step after a press", () => {
     const step = go(0, 0, { x: 1.2, z: 0.6 }, true)!;
     expect(step.z).toBe(0);
     expect(step.x).toBeGreaterThan(0);
+  });
+});
+
+describe("what is offered to pick up", () => {
+  it("is only what she can see: a thing hidden in its state isn't offered until it shows", () => {
+    const pail: ObjectDef = { id: "pail", name: "t", location: "yard", at: { x: 1, z: 1 }, carry: true, state: "buried", hiddenIn: ["buried"], boxes: [{ at: [0, 0.15, 0], size: [0.3, 0.3, 0.3] }] };
+    const level = yard([pail]);
+    const started = startLevel(level);
+    if (!started.ok) throw new Error(started.message);
+    const s = started.state;
+    expect(offers(level, s).some((o) => o.id === "take:pail")).toBe(false);
+    const dug = { ...s, world: { ...s.world, objects: { ...s.world.objects, pail: { ...s.world.objects.pail!, state: "rest" } } } };
+    expect(offers(level, dug).some((o) => o.id === "take:pail")).toBe(true);
   });
 });

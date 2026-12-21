@@ -14,7 +14,8 @@ const DEG = Math.PI / 180;
 /**
  * The solid boxes of the level's objects as `world` has them: each box of an object whose state is
  * one of its `solidIn`, where the object stands and turned with it, as the physics has it. An object
- * carried, gone or hidden in its state has none. Each box's id is its object's.
+ * carried, gone or hidden in its state has none. Each box's id is its object's id, `#` and its
+ * index, as `wicket#0`: see `ownerOf`.
  */
 export function objectSolids(module: LevelModule, world: WorldState): Solid[] {
   const solids: Solid[] = [];
@@ -25,10 +26,10 @@ export function objectSolids(module: LevelModule, world: WorldState): Solid[] {
     const yaw = s.yaw * DEG;
     const c = Math.cos(yaw);
     const n = Math.sin(yaw);
-    for (const b of o.boxes) {
+    for (const [i, b] of o.boxes.entries()) {
       const [bx, by, bz] = b.at;
       solids.push({
-        id: o.id,
+        id: `${o.id}#${i}`,
         center: { x: place.x + bx * c + bz * n, y: (place.y ?? 0) + by, z: place.z - bx * n + bz * c },
         half: { x: b.size[0] / 2, y: b.size[1] / 2, z: b.size[2] / 2 },
         rx: 0,
@@ -38,6 +39,19 @@ export function objectSolids(module: LevelModule, world: WorldState): Solid[] {
     }
   }
   return solids;
+}
+
+/** The shape or object a solid belongs to: a shape's own id, or the object whose box it is. */
+export function ownerOf(id: string): string {
+  const mark = id.indexOf("#");
+  return mark < 0 ? id : id.slice(0, mark);
+}
+
+/** The solids a line to `point` passes freely: those `owners` own, and each box the point lies in. */
+function passable(terrain: Terrain, point: Vec3, owners: ReadonlySet<string>): Set<string> {
+  const skip = new Set<string>();
+  for (const s of terrain.solids) if (owners.has(ownerOf(s.id)) || inside(s, point)) skip.add(s.id);
+  return skip;
 }
 
 const worlds = new WeakMap<WorldState, Terrain>();
@@ -75,15 +89,14 @@ export function reachPoint(place: Spot): Vec3 {
 
 /**
  * Whether Elli, her feet at `feet`, can reach `point`: it is within her reach above and below, and
- * nothing solid stands between her shoulders and it. The solids named in `except`, as the target's
- * own boxes, and any solid the point lies in, as the post a hook is on, don't count.
+ * nothing solid stands between her shoulders and it. The solids of the shapes and objects named in
+ * `except`, as the target's own boxes, and any one box the point lies in, as the post a hook is on,
+ * don't count. Another box of the same object still does.
  */
 export function clearReach(terrain: Terrain, feet: Vec3, point: Vec3, except: ReadonlySet<string> = new Set()): boolean {
   const rise = point.y - feet.y;
   if (rise > REACH_HIGH || rise < REACH_LOW) return false;
-  const skip = new Set(except);
-  for (const s of terrain.solids) if (inside(s, point)) skip.add(s.id);
-  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + SHOULDERS, z: feet.z }, point, skip);
+  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + SHOULDERS, z: feet.z }, point, passable(terrain, point, except));
 }
 
 /**
@@ -166,16 +179,20 @@ export type Safe = (feet: Vec3) => boolean;
  * Where Elli, her feet at `feet`, would set `object` down: a little ahead of her if she faces a way
  * and there is room, or else where she stands. Never in water, on a hazard, over an edge or onto a
  * step, inside something solid, outside every location, out of her reach, or on top of another
- * carryable thing, so whatever she puts down she can pick up again. Null where there is no such spot,
- * as while she swims: she keeps it in hand.
+ * carryable thing, so whatever she puts down she can pick up again. A thing that is solid as it is
+ * goes only where it clears her body. Null where there is no such spot, as while she swims: she keeps
+ * it in hand.
  */
 export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, facing: Flat | null, object: ObjectDef, safe: Safe): Place | null {
   const terrain = worldTerrain(module, world);
   const { radius, height } = footprint(object);
+  const state = world.objects[object.id]?.state;
+  const solid = state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
   const spots = facing ? [{ x: feet.x + facing.x * PUT_AHEAD, z: feet.z + facing.z * PUT_AHEAD }, feet] : [feet];
   for (const p of spots) {
     const location = locationAt(module.locations, p);
     if (location === null) continue;
+    if (solid && Math.hypot(p.x - feet.x, p.z - feet.z) < radius + RADIUS + 0.05) continue;
     const ground = groundBelow(terrain, p.x, p.z, feet.y + 0.5);
     if (!Number.isFinite(ground) || Math.abs(ground - feet.y) > PUT_STEP) continue;
     const base = { x: p.x, y: ground, z: p.z };
@@ -196,6 +213,8 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
 export const STEP_MAX = 0.6;
 /** How far above or below her feet the ground along a step may be. */
 const STEP_RISE = 0.2;
+/** How finely a step is checked along its way. */
+const STEP_SAMPLE = 0.02;
 
 /**
  * Where a short step after a press takes Elli towards `target`, her feet at `feet`, or null if she
@@ -211,8 +230,10 @@ export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, ta
   const travel = Math.min(STEP_MAX, d - ARM + 0.05);
   const dir = { x: dx / d, z: dz / d };
   const wet = waterAt(terrain, feet) !== null;
-  for (let s = 0.1; s < travel + 0.05; s += 0.1) {
-    const k = Math.min(s, travel);
+  // Every 2 cm of the way, and where it ends, as her feet will pass each.
+  const samples = Math.ceil(travel / STEP_SAMPLE);
+  for (let i = 1; i <= samples; i++) {
+    const k = (travel * i) / samples;
     const p = { x: feet.x + dir.x * k, z: feet.z + dir.z * k };
     if (locationAt(module.locations, p) === null) return null;
     const ground = groundBelow(terrain, p.x, p.z, feet.y + STEP_RISE);
@@ -233,9 +254,7 @@ export const EYES = 1.55;
  * she can see.
  */
 export function inSight(terrain: Terrain, feet: Vec3, point: Vec3, except: ReadonlySet<string> = new Set()): boolean {
-  const skip = new Set(except);
-  for (const s of terrain.solids) if (inside(s, point)) skip.add(s.id);
-  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + EYES, z: feet.z }, point, skip);
+  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + EYES, z: feet.z }, point, passable(terrain, point, except));
 }
 
 const NOTHING: ReadonlySet<Restriction> = new Set();

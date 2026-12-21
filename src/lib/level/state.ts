@@ -246,7 +246,8 @@ function listOffers(module: LevelModule, state: LevelState): Offer[] {
   const carrying = state.world.carrying;
   for (const o of module.objects ?? []) {
     const place = state.world.objects[o.id]?.place;
-    if (!o.carry || carrying !== null || !place || typeof place !== "object") continue;
+    // Only what she can see: a thing hidden in its state isn't offered.
+    if (!o.carry || carrying !== null || !place || typeof place !== "object" || o.hiddenIn?.includes(state.world.objects[o.id]!.state)) continue;
     list.push({ id: `take:${o.id}`, kind: "take", prompt: TAKE, name: o.name, place, reach: DEFAULT_REACH, object: o.id });
   }
   if (carrying !== null) {
