@@ -1,0 +1,299 @@
+// The invented ferry landing played through: picking up, using and putting down one thing at a time,
+// with what Interact means chosen from where Elli stands and the way she faces.
+import { describe, expect, it } from "vitest";
+import type { Flat } from "../traversal/body";
+import type { LevelState, Place } from "./contract";
+import ferry from "./fixtures/ferry-landing.level";
+import { lightAt } from "./light";
+import { groundDistance, nearestOffer } from "./place";
+import { preventsOf } from "./reach";
+import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Offer } from "./state";
+
+const EAST: Flat = { x: 1, z: 0 };
+const WEST: Flat = { x: -1, z: 0 };
+const NORTH: Flat = { x: 0, z: -1 };
+
+const yard = (x: number, z: number): Place => ({ location: "yard", x, z });
+const house = (x: number, z: number): Place => ({ location: "boathouse", x, z });
+const landing = (x: number, y?: number): Place => (y === undefined ? { location: "landing", x, z: 0 } : { location: "landing", x, z: 0, y });
+
+function start(): LevelState {
+  const s = startLevel(ferry);
+  if (!s.ok) throw new Error(s.message);
+  return s.state;
+}
+
+/** What Interact means at `at`, facing `facing`, with `current` shown. */
+const means = (s: LevelState, at: Place, facing: Flat, current: string | null = null): Offer | null => offerAt(ferry, s, at, { facing, current });
+
+/** Presses Interact at `at`, facing `facing`, expecting it to mean `id`, as the runtime does. */
+function press(s: LevelState, at: Place, facing: Flat, id: string): LevelState {
+  const o = means(s, at, facing);
+  expect(o?.id).toBe(id);
+  return interact(ferry, s, o!.id, at, o!.kind === "put" ? o!.place! : undefined).state;
+}
+
+/** How many lamps there are: in hand, set somewhere, or gone. Exactly one, always. */
+function lamps(s: LevelState): { inHand: boolean; place: Place | "carried" | "gone" } {
+  const place = s.world.objects.lamp!.place;
+  expect(s.world.carrying === "lamp").toBe(place === "carried");
+  return { inHand: s.world.carrying === "lamp", place };
+}
+
+const BENCH = house(-11.2, -5.6);
+const BEAM = house(-9.8, -6.0);
+
+/** The playthrough with the lamp in hand on the landing, the beam read and the bank's checkpoint saved. */
+function onTheBank(): LevelState {
+  let s = press(start(), BENCH, NORTH, "take:lamp");
+  s = press(s, BEAM, NORTH, "read-beam");
+  return reach(ferry, s, "on-the-bank").state;
+}
+
+/** Then the wicket opened, and the lamp hung on the landing post: the signal seen. */
+function lit(): LevelState {
+  let s = press(onTheBank(), landing(18.2), EAST, "open-wicket");
+  return press(s, landing(18.9), EAST, "hang-landing");
+}
+
+/** Then the ferryman called by name, the rope freed and the ferry wound over to the jetty. */
+function moored(): LevelState {
+  let s = press(lit(), landing(20.3), EAST, "call-name");
+  s = press(s, landing(17.3), WEST, "wind");
+  s = press(s, landing(25, -3.4), EAST, "free-rope");
+  return press(s, landing(17.3), WEST, "wind");
+}
+
+describe("the lamp and the boathouse", () => {
+  it("is picked up empty-handed, from in front of the bench, and lights the dark boathouse while carried", () => {
+    const s = start();
+    expect(lightAt(ferry, s, BENCH).dim).toBeCloseTo(0.6);
+    const holding = press(s, BENCH, NORTH, "take:lamp");
+    expect(lamps(holding).inHand).toBe(true);
+    expect(lightAt(ferry, holding, BENCH).dim).toBe(0);
+    // One thing at a time: with the lamp in hand, the bucket isn't offered, even right by it.
+    expect(offers(ferry, holding).some((o) => o.id === "take:bucket")).toBe(false);
+  });
+
+  it("lets Elli read the beam only by the lamp's light, an ability she loses when she puts it down", () => {
+    const s = start();
+    expect(means(s, BEAM, NORTH)).toBeNull();
+    const holding = press(s, BENCH, NORTH, "take:lamp");
+    expect(means(holding, BEAM, NORTH)?.id).toBe("read-beam");
+    // Put down out of reach of the beam, the light goes and the carving with it.
+    const down = press(holding, house(-9.8, -5.0), { x: 0, z: 1 }, "put:lamp");
+    expect(lightAt(ferry, down, BEAM).dim).toBeCloseTo(0.6);
+    expect(means(down, BEAM, NORTH)).toBeNull();
+    // Read once, the name is remembered apart from the lamp, with nothing to show for it in her hands.
+    const read = press(holding, BEAM, NORTH, "read-beam");
+    expect(read.world.facts.name).toBe(true);
+    expect(read.world.carrying).toBe("lamp");
+  });
+
+  it("offers the cord she can reach, not the nearer one behind the plank wall", () => {
+    const s = start();
+    const at = house(-8.05, -5.5);
+    const list = offers(ferry, s);
+    const net = list.find((o) => o.id === "pull-net")!;
+    const shutter = list.find((o) => o.id === "pull-shutter")!;
+    expect(groundDistance(net.place!, at)).toBeLessThan(groundDistance(shutter.place!, at));
+    expect(groundDistance(shutter.place!, at)).toBeLessThanOrEqual(shutter.reach);
+    // The first build's rule, by location and distance alone, would reach through the planks.
+    expect(nearestOffer(list, at)?.id).toBe("pull-net");
+    for (const facing of [EAST, NORTH, WEST]) expect(means(s, at, facing)?.id).toBe("pull-shutter");
+    // Round the end of the wall, in the net store, its own cord is in reach.
+    expect(means(s, house(-7.0, -5.0), WEST)?.id).toBe("pull-net");
+  });
+});
+
+describe("carrying, putting down and loss", () => {
+  it("puts the lamp down a little ahead on the ground, and picks it up again there", () => {
+    const s = onTheBank();
+    const o = means(s, landing(10), EAST)!;
+    expect(o).toMatchObject({ id: "put:lamp", kind: "put", place: { location: "landing", x: 10.6, z: 0 } });
+    const down = press(s, landing(10), EAST, "put:lamp");
+    expect(lamps(down)).toEqual({ inHand: false, place: { location: "landing", x: 10.6, z: 0 } });
+    expect(means(down, landing(10.2), EAST)?.id).toBe("take:lamp");
+    expect(lamps(press(down, landing(10.2), EAST, "take:lamp")).inHand).toBe(true);
+  });
+
+  it("keeps the lamp in hand where it would be lost: never in the river, and only where the ground is level", () => {
+    const s = onTheBank();
+    // Swimming: nothing is offered, so a press keeps it, and the runtime shows why.
+    expect(means(s, landing(24, -1.4), EAST)).toBeNull();
+    // At the jetty's end, facing the water: not ahead, over the river, but where she stands.
+    expect(means(s, landing(20.9), EAST)?.place).toEqual(landing(20.9));
+    // Facing the woodpile: not up on top of it, but at her feet.
+    const yardHolding = press(start(), BENCH, NORTH, "take:lamp");
+    expect(means(yardHolding, yard(-2, 4.8), { x: 0, z: 1 })?.place).toEqual(yard(-2, 4.8));
+  });
+
+  it("is placed badly on the mooring post, taken back from it, and then used on the landing post", () => {
+    let s = press(onTheBank(), landing(15.9), EAST, "hang-mooring");
+    expect(lamps(s).place).toEqual({ location: "landing", x: 15.8, z: -0.4, y: 0.7 });
+    expect(s.world.solved).not.toContain("signal");
+    s = press(s, landing(15.9), EAST, "take:lamp");
+    expect(lamps(s).inHand).toBe(true);
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    s = press(s, landing(18.9), EAST, "hang-landing");
+    expect(s.world.solved).toContain("signal");
+    expect(s.checkpoint).toBe("lamp-lit");
+    expect(lamps(s).place).toEqual({ location: "landing", x: 19.3, z: -0.35, y: 1.2 });
+  });
+
+  it("can't reach the landing post through the shut wicket, and can as soon as it opens", () => {
+    const s = onTheBank();
+    const at = landing(18.2);
+    const hook = offers(ferry, s).find((o) => o.id === "hang-landing")!;
+    expect(groundDistance(hook.place!, at)).toBeLessThanOrEqual(hook.reach);
+    expect(means(s, at, EAST)?.id).toBe("open-wicket");
+    const open = press(s, at, EAST, "open-wicket");
+    expect(means(open, at, EAST)?.id).toBe("hang-landing");
+  });
+
+  it("names what each carried thing rules out", () => {
+    const s = onTheBank();
+    expect([...preventsOf(ferry, s.world)]).toEqual(["dive"]);
+    const bucket = press(start(), yard(-2, 3.6), { x: 0, z: 1 }, "take:bucket");
+    expect([...preventsOf(ferry, bucket.world)]).toEqual(["climb"]);
+    expect(preventsOf(ferry, start().world).size).toBe(0);
+  });
+});
+
+describe("competing targets", () => {
+  it("chooses between the crank and the bell by distance and the way Elli faces, without flicker", () => {
+    let s = lit();
+    s = press(s, landing(20.3), EAST, "call-name");
+    // Between the two: the one she faces.
+    expect(means(s, landing(17.25), WEST)?.id).toBe("wind");
+    expect(means(s, landing(17.25), EAST)?.id).toBe("ring");
+    // Facing the winch post, where the two count alike, the one shown stays until the other is clearly nearer.
+    expect(means(s, landing(17.35), NORTH)?.id).toBe("wind");
+    expect(means(s, landing(17.35), NORTH, "ring")?.id).toBe("ring");
+    expect(means(s, landing(17.25), NORTH, "ring")?.id).toBe("wind");
+    expect(means(s, landing(17.45), NORTH, "wind")?.id).toBe("ring");
+  });
+
+  it("never gives the lamp away by surprise: the gift is offered only while Elli faces the ferryman", () => {
+    let s = moored();
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    s = press(s, landing(18.9), EAST, "take:lamp");
+    // Within reach of both the post and the ferryman: the post, whichever way she faces.
+    expect(means(s, landing(20.3), EAST)?.id).toBe("hang-landing");
+    expect(means(s, landing(20.3), WEST)?.id).toBe("hang-landing");
+    // At the jetty's end, the gift only while she faces him; turned away, she would put the lamp down.
+    expect(means(s, landing(20.8), EAST)?.id).toBe("give-lamp");
+    expect(means(s, landing(20.8), WEST)?.id).toBe("put:lamp");
+  });
+
+  it("never leaves by surprise: stepping aboard is offered only while Elli faces the ferry", () => {
+    let s = moored();
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    expect(means(s, landing(20.0), EAST)?.id).toBe("board");
+    expect(means(s, landing(20.0), WEST)?.id).toBe("take:lamp");
+    // With the lamp in hand, the ferry doesn't take her: she leaves it burning on the post.
+    const holding = press(s, landing(20.0), WEST, "take:lamp");
+    expect(offers(ferry, holding).some((o) => o.id === "board")).toBe(false);
+    const end = press(s, landing(20.0), EAST, "board");
+    expect(end.world.ending).toBe("aboard");
+  });
+});
+
+describe("a mechanism spent, and a remembered gift", () => {
+  it("answers a stranger's call with nothing, and comes when called by the name read on the beam", () => {
+    let s = press(start(), BENCH, NORTH, "take:lamp");
+    s = reach(ferry, s, "on-the-bank").state;
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    s = press(s, landing(18.9), EAST, "hang-landing");
+    expect(means(s, landing(20.3), EAST)?.id).toBe("call");
+    expect(press(s, landing(20.3), EAST, "call").world.solved).not.toContain("called");
+    expect(means(lit(), landing(20.3), EAST)?.id).toBe("call-name");
+  });
+
+  it("surfaces the mender's call at the bell once she has taught it, beside the name, with nothing to choose from", () => {
+    const taught = press(lit(), yard(-6.5, -0.4), NORTH, "greet-mender");
+    expect(taught.world.facts).toMatchObject({ name: true, tune: true });
+    const s = press(taught, landing(20.3), EAST, "call-name");
+    expect(means(s, landing(17.6), EAST)?.id).toBe("ring-call");
+    expect(offers(ferry, s).some((o) => o.id === "ring")).toBe(false);
+  });
+
+  it("winds the ferry halfway, won't wind while the rope is caught, and docks once it is freed under water", () => {
+    let s = press(lit(), landing(20.3), EAST, "call-name");
+    s = press(s, landing(17.3), WEST, "wind");
+    expect(s.world.objects.ferry!.place).toMatchObject({ x: 25.5 });
+    const stuck = interact(ferry, s, "wind", landing(17.3));
+    expect(stuck.state.world).toEqual(s.world);
+    expect(stuck.events).toEqual([{ kind: "said", text: "rope-caught" }]);
+    // The snag is reached by diving to it.
+    expect(means(s, landing(25, -1.4), EAST)).toBeNull();
+    s = press(s, landing(25, -3.4), EAST, "free-rope");
+    expect(s.world.objects["snag-rope"]!.state).toBe("freed");
+    s = press(s, landing(17.3), WEST, "wind");
+    expect(s.world.objects.ferry!.place).toMatchObject({ x: 22.4 });
+    expect(s.checkpoint).toBe("docked");
+  });
+
+  it("changes the spent crank visibly and retires only its exhausted action: the bell still rings", () => {
+    const s = moored();
+    expect(s.world.objects.crank!.state).toBe("spent");
+    expect(ferry.objects!.find((o) => o.id === "crank")!.hiddenIn).toContain("spent");
+    expect(ferry.objects!.find((o) => o.id === "crank-slack")!.hiddenIn).not.toContain("spent");
+    const ids = offers(ferry, s).map((o) => o.id);
+    expect(ids).not.toContain("wind");
+    expect(ids).toContain("ring");
+    expect(means(s, landing(17.3), WEST)?.id).toBe("ring");
+    expect(interact(ferry, s, "wind", landing(17.3)).events).toEqual([{ kind: "ignored", reason: "not-offered" }]);
+  });
+
+  it("keeps the wicket's shutting after docking a temporary block: the post comes back in reach once it is opened", () => {
+    const s = moored();
+    expect(s.world.objects.wicket!.state).toBe("shut");
+    expect(means(s, landing(18.2), EAST)?.id).toBe("open-wicket");
+    expect(means(press(s, landing(18.2), EAST, "open-wicket"), landing(18.2), EAST)?.id).toBe("take:lamp");
+  });
+});
+
+describe("ownership through restores and a resume", () => {
+  it("restores the lamp in hand to a checkpoint saved while carrying it, after a bad placement and a failure", () => {
+    const saved = onTheBank();
+    expect(saved.saved.carrying).toBe("lamp");
+    const placed = press(saved, landing(15.9), EAST, "hang-mooring");
+    const failed = failAttempt(placed, "current", "current-fail", { module: ferry }).state;
+    expect(lamps(failed)).toEqual({ inHand: true, place: "carried" });
+  });
+
+  it("restores the lamp to the post after use, wherever she had taken it since", () => {
+    let s = lit();
+    expect(s.saved.objects.lamp!.place).toMatchObject({ x: 19.3, y: 1.2 });
+    s = press(s, landing(18.9), EAST, "take:lamp");
+    s = press(s, landing(12), WEST, "put:lamp");
+    const failed = failAttempt(s, "current", "current-fail", { module: ferry }).state;
+    expect(lamps(failed)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 1.2 } });
+    expect(failed.world.solved).toContain("signal");
+    expect(failed.world.facts.name).toBe(true);
+  });
+
+  it("shows a gift as a consequence, then gives the lamp back: one lamp, on its post", () => {
+    let s = moored();
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    s = press(s, landing(18.9), EAST, "take:lamp");
+    const step = interact(ferry, s, "give-lamp", landing(20.8));
+    const failed = step.events.find((e) => e.kind === "failed");
+    expect(failed).toMatchObject({ as: "consequence", by: "give-lamp" });
+    expect(failed?.kind === "failed" && failed.shown?.objects.lamp!.place).toBe("gone");
+    expect(lamps(step.state)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 1.2 } });
+    expect(step.state.world.objects.ferry!.place).toMatchObject({ x: 22.4 });
+  });
+
+  it("resumes with the lamp where the save left it, in hand or on its post, and nothing doubled", () => {
+    for (const s of [onTheBank(), lit(), moored()]) {
+      const restored = restoreSave(ferry, JSON.parse(JSON.stringify(snapshot(s))));
+      expect(restored.ok).toBe(true);
+      if (!restored.ok) continue;
+      expect(restored.state.world).toEqual(s.saved);
+      expect(lamps(restored.state)).toEqual(lamps({ ...s, world: s.saved }));
+      expect(restored.state.world.facts).toEqual(s.saved.facts);
+    }
+  });
+});
