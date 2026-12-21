@@ -2,13 +2,13 @@
 
 A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, keeps its playthrough on the device, and signals when it ends. The regular game is unchanged by it.
 
-- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, and `?level=encounter-trail` the invented trail of encounters, failures and checkpoints. `?level` alone lists the levels.
+- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, and `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light. `?level` alone lists the levels.
 - A level resumes the playthrough kept on the device. `?fresh` starts a new one instead, and drops itself from the address so a reload resumes. See [The playthrough](#the-playthrough).
 - `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
 - Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, back to the last safe place, the language, fullscreen where the browser offers it, and Start the level again, which asks first. Hiding the page, as a phone does when it switches app, opens it too.
 - `?vary=time:evening,wind:west` chooses its variations for a new playthrough. A resumed one keeps those it was saved with. Choices that no longer fit the level give way to its defaults when the player starts again.
 - `?touch` shows the touch controls with a mouse, and `?touch=0` hides them on a touch device.
-- `?debug` exposes `window.vanahalvLevel` (validation, state, location, offer, traversal, language, passages, objective, lifecycle, save, showing, timings, movers) and `window.vanahalvPlayer`. `?stats`, `?start` and `?hold` work as in the game.
+- `?debug` exposes `window.vanahalvLevel` (validation, state, location, offer, traversal, language, passages, objective, lifecycle, save, showing, timings, movers, shot, light, faded, render) and `window.vanahalvPlayer`. `?stats`, `?start` and `?hold` work as in the game.
 
 A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contract](contract.ts)). Write it with `defineLevel` from `@vanahalv/level`. The [practice yard](fixtures/practice-yard.level.ts) is a complete example.
 
@@ -20,7 +20,9 @@ A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contr
 
 **Data.**
 
-- `locations`: rectangles on the ground, each `exterior` or `interior`, with the camera's `view` while Elli is in it (`iso` or `side`). The smallest location holding Elli wins, as a room within a yard. Crossing between two views changes the camera, and walking back changes it back. Elli has to be half a metre past a boundary before her location changes, so she can stop or turn on a sill without flicker.
+- `locations`: rectangles on the ground, each `exterior` or `interior`, with the camera's `view` while Elli is in it (`iso` or `side`). The smallest location holding Elli wins, as a room within a yard. Crossing between two views changes the camera, and walking back changes it back. Elli has to be half a metre past a boundary before her location changes, so she can stop or turn on a sill without flicker. A side view's `lane` is the z she walks along, 0 by default, and a location's `distance` brings its camera closer or further at the same angle and field of view. See [Locations, turns and light](#locations-turns-and-light).
+- `turns`: where the camera turns between two locations' views over clear ground, beginning and settling where the level says.
+- `lights`: changes of light at story events and landmarks.
 - `shapes`: rough boxes for ground, walls and roofs. `hiddenFrom` hides a shape while Elli is in the named locations, as a room's roof and the walls that face the camera. A hidden shape still blocks her. A shape can also be traversal terrain: `water`, a `grip` to catch, or a `slope`, `slippery` or not. See [Traversal](#traversal).
 - `actors`: figures from the asset library, as `library:ID`, turning to face Elli.
 - `objects`: a library model or rough boxes. Each has a state (`rest` by default), a turn and a place. `carry` lets Elli pick it up. `solidIn` and `hiddenIn` name the states in which it blocks or vanishes.
@@ -31,7 +33,7 @@ A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contr
 - `movers`: rough boxes that walk a `path` back and forth at a `speed`, not solid, and may catch Elli within a `reach`. See [Movers](#movers).
 - `checkpoints`: safe places. Walking into `reach` saves there. `start` names the first.
 - `endings`: at least one. Reaching one completes the level.
-- `variations`: options chosen once per playthrough and kept in its saves. The runtime itself reads `time` (a time of day) and `weather`. A level reads its own, such as the practice yard's `wind`.
+- `variations`: options chosen once per playthrough and kept in its saves. The runtime itself reads `time` (a time of day) and `weather`. A level reads its own, such as the practice yard's `wind`. With `localTime`, a new playthrough's `time` follows the player's own time of day where it is one of the options.
 - `languages` and `strings`: the level's authored text by key, in the interface's language ids (`en`, `et`, `seto`), the default first. Every listed language must cover every key. `review` says, by language, whether a person has reviewed them: `{ status: "unreviewed" }`, the default, or `{ status: "reviewed", by, on }`.
 - `passages`: passages of the tale, each shown once Elli acts out its moment. See [Text and languages](#text-and-languages).
 
@@ -58,7 +60,7 @@ A playthrough starts when the player starts a level. Walking into a room, a fail
 - Raise the level's `revision` when a change could break a save, and list in `restores` the revisions whose saves still restore, with an `upgrade` of the world where needed. Raise `SAVE_VERSION` only when the record's own shape changes so an older runtime can't read it.
 - Two tabs on one level each write their own playthrough, and the later write wins.
 
-**Restoring.** A failure brings back the checkpoint's world at once, in the state, so an interruption during its showing loses nothing. Elli goes back to the checkpoint's spot, in its location, so the camera takes that location's view. Objects come back with their identity, place, state and owner, so nothing is doubled or lost. Movers start their rounds again from where the checkpoint puts them. The light is the playthrough's, from its variations. The objective follows from the restored world. A restored player has a reaction window: movers wait and catch no one for 1.5 s of play, and hazards and checkpoints wait 0.6 s while Elli is put back. What the player knows stays: failed attempts, tries, restores and passages seen.
+**Restoring.** A failure brings back the checkpoint's world at once, in the state, so an interruption during its showing loses nothing. Elli goes back to the checkpoint's spot, in its location, on its lane in a side view, so the camera takes that location's view. Objects come back with their identity, place, state and owner, so nothing is doubled or lost. Movers start their rounds again from where the checkpoint puts them. The light is the one designed for the checkpoint's world, worked out again under the failure's veil (see [Light](#light)). The objective follows from the restored world. A restored player has a reaction window: movers wait and catch no one for 1.5 s of play, and hazards and checkpoints wait 0.6 s while Elli is put back. What the player knows stays: failed attempts, tries, restores and passages seen.
 
 **Designing for it.** Save before a risk, with a checkpoint's `reach` at the approach, and after a solved step, with the outcome's `checkpoint`. A checkpoint must be a state the player can win from. Withdraw a spent mechanism's prompt with `offered`, so a solved step can't be redone or doubled. Back to the last safe place, in the menu, restores the last checkpoint without counting a failure, as a way out of a step that can't be won from where Elli stands.
 
@@ -77,7 +79,7 @@ Under reduced motion the view doesn't move and no eyelids close: the screen dark
 
 ### Movers
 
-A mover walks its way from its first point to its last and back. It moves only while play runs. Where it is isn't saved: `restart` names, by checkpoint, how far along its way it stands when play restarts there, 0 by default. After a restart it waits through the reaction window, then moves on. `catches` fails the attempt as a capture within `reach` metres of Elli, while its `active` check holds. A mover can also enact a `{ failed }` passage.
+A mover walks its way from its first point to its last and back. It moves only while play runs. Where it is isn't saved: `restart` names, by checkpoint, how far along its way it stands when play restarts there, 0 by default. After a restart it waits through the reaction window, then moves on. `catches` fails the attempt as a capture within `reach` metres of Elli, while its `active` check holds. That check reads where Elli stands as `at`, so a level can let her hide, as the sluice crossing's elk doesn't catch her in its shed. A mover can also enact a `{ failed }` passage.
 
 ### What guidance follows
 
@@ -95,6 +97,50 @@ A mover walks its way from its first point to its last and back. It moves only w
 | `ended` | The level ended | The ending |
 
 Its `watch` says where play stands: `begun`, `ended`, the `objective`, the reasons it is `held`, `active` seconds of play, which pass only while play runs, and `step`. `begin` gives the objective before any second counts, and a failure gives the restored objective while its showing still holds play. `step` goes up on `begin`, `solved`, `failed`, `returned` and `ended`. A cue made with `cueFor(watch)` may show only while `isCurrent(cue, watch)`: play runs and nothing since could have made it obsolete. Pausing and hiding freeze play without making a cue obsolete. Guidance subscribes with `subscribe(listener)` and schedules its own cues. With `?debug`, `vanahalvLevel.lifecycle` shows the watch and the log.
+
+## Locations, turns and light
+
+A level is one continuous place. Elli walks from one location to the next over ground the player sees, the camera turning where the level says, and the light changing at the story's events and landmarks, never with the clock. The rules are pure and tested in [turns.ts](turns.ts), [light.ts](light.ts) and [occlusion.ts](occlusion.ts). The [sluice crossing](fixtures/sluice-crossing.level.ts) is the invented example.
+
+### Lanes and wider areas
+
+A side view keeps Elli on one lane, a line along x at its location's `lane`, 0 by default, within the location's area. An isometric view is a wider area she crosses freely. Without a turn, walking from one view into the other changes the camera at once and eases it over about a third of a second, as before, and she is led onto the lane at up to 2.5 m/s rather than put on it.
+
+### Turns
+
+A turn is where the camera turns from one location's view to another's: `{ id, from, to, area, begins, settles }`. It begins at `begins`, in `from`, where the camera is all `from`'s, and settles at `settles`, in `to`, where it is all `to`'s. On a side view's end, that point lies on its lane. Between them the camera follows how far along the line from one to the other Elli is, not how long since she crossed something, so:
+
+- standing still holds it still, on the boundary or anywhere in the turn, and walking back turns it back the way it came;
+- it swings round her, blending the two views' angles, distance, height and field of view, so Elli stays in the frame throughout;
+- past `settles` the location's own camera takes over with no change.
+
+Elli is led onto a side lane through the turn: a band around the lane narrows as she nears where the turn settles, and widens again as she walks off it, so she glides onto the lane rather than snapping to it. Once she is on it, she is held there. Build fences that funnel her into the band. Keep every fence's end outside it, or she can be caught on one: the band is `(1 − blend) × span` either side of the lane, where `span` is how far the turn's area reaches from the lane and `blend` eases from 0 to 1 along the turn.
+
+Her movement follows the view nearer her in the turn. A direction held as the view changes carries on the way it was taking her until the player lets go or asks for another, onto the lane the same way along it, off the lane the same way into the wider area. A carried direction never asks for up or down on a lane, so it can't dive or drop. A stick may wander 25° and still hold its direction.
+
+Where the two views differ, a turn is clear ground: the validator refuses a hazard, water, a slide, a grip or an encounter on its area, and a turn overlapping another. An encounter keeps one view: its area lies in locations of one view. A turn between two locations of one view, as over a sill into a closer interior, may lie anywhere.
+
+Name each end by a landmark the player can see from both views, as the crossing's alder and milestone. Make the turn long enough for the camera to swing gently: the crossing's first turn is 7 m, its second 4.5 m.
+
+### What an interior uses
+
+An interior is a location of its own, smaller than the one around it. Its `distance`, from 0.5 to 1.25 of its view's, brings the camera closer at the same angle and field of view, and `hiddenFrom` hides its roof and the walls that face the camera while Elli is inside. A turn of one view over its sill moves the camera closer as she crosses, and back as she walks out the same way. Without a turn, the camera eases closer as her location changes, half a metre past the sill. The sluice crossing's open shed does both. Doors that open are still to come.
+
+### Seeing Elli
+
+A shape, an object's box or a mover's box that stands between the camera and Elli fades to 30% while it does, so she can be seen through a wall, a large figure or a hiding place's side, and comes back once it doesn't. It still blocks her and any mover's sight. Its shape stays visible. Library models and figures don't fade.
+
+### Light
+
+A playthrough's light starts from its `time` and `weather`. A level's `lights` change it, each `{ id, time | later, dim, area, active }`:
+
+- At a story event: `active` reads the world, as `(ctx) => ctx.solved("race")`. The light holds while it does. A restore from before the event brings back the light before it, and a save brings it back as it was, since the light is worked out from the world, never saved.
+- At a landmark: `area`, where Elli's feet are, as the shade under a great tree. Walking back out undoes it.
+- `time` brings a time of day, and `later` the time of day that many steps after the playthrough's own, never past night. `dim`, from 0 to 0.8, darkens it as shade does. The latest light's time wins, and the deepest shade.
+
+The weather never changes within a playthrough. Change light only at an event or a landmark: elapsed time is for a timed challenge only, and the runtime offers none yet. The light eases over about a second as it changes in play, and cuts to the one designed for the checkpoint under a failure's veil and on a resume.
+
+A `time` variation with `localTime: true` starts a new playthrough at the player's own time of day, from the device's clock and time zone, when it is one of the options, and at the default otherwise. `?vary` overrides it. A resume keeps its own time.
 
 ## Text and languages
 
@@ -215,9 +261,13 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [presentation.test.ts](presentation.test.ts), [movers.test.ts](movers.test.ts) | Each failure's phases and timings, under reduced motion too; a mover's way, its restart and the reaction window |
 | [practiceYard.test.ts](practiceYard.test.ts) | The fixture played through: the hut, the carried bell, a failed jump, the vanes in both winds, a resume and the ending |
 | [traversalCourse.test.ts](traversalCourse.test.ts) | The traversal course: every action where it teaches it, its paces, the ditch and the ending |
+| [sluiceCrossing.test.ts](sluiceCrossing.test.ts) | The sluice crossing: the race refused until the sluice opens, the same water and log changed for both views, a return by the race, the basket carried onto the lane, the elk on the path and the hidden shed, and the gate |
+| [turns.test.ts](turns.test.ts) | Each location's lens, a closer interior, where a turn begins and settles, a camera that moves a little with each step and holds still or reverses with her, the view movement follows, and the band that leads her onto a lane without a snap |
+| [light.test.ts](light.test.ts) | The light at an event and a landmark, its return as designed through a restore and a save, a permitted variation, shade that never clears the sky, and the player's local time |
+| [occlusion.test.ts](occlusion.test.ts) | What stands between the camera and Elli, in both views, and what doesn't |
 | [compat.test.ts](compat.test.ts) | A level without traversal terrain validates as before, saves as before but for the kept part's two new lists, and restores a save made before them |
-| [../traversal/](../traversal/step.test.ts) | The traversal rules frame by frame with a toy physics: pace on keys and stick, forgiving jumps, water and dives, catches and misses, hanging, climbing, dropping, slopes and slides, and the terrain's geometry |
-| [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations and strings |
+| [../traversal/](../traversal/step.test.ts) | The traversal rules frame by frame with a toy physics: pace on keys and stick, forgiving jumps, water and dives, catches and misses, hanging, climbing, dropping, slopes and slides, and the terrain's geometry; a direction held across a change of view |
+| [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations, strings, lanes, turns and lights |
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
 | [registry.test.ts](registry.test.ts) | Finding and loading levels, and validating every one |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
@@ -228,4 +278,4 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 
 ## Not yet
 
-The runtime has no doors to open, moving figures beyond movers' rounds, or other timed behaviour. A guidance stage isn't saved, so a resume starts its cues afresh. It has no ladders, pushing or narrow crawls, no breath limit, and no clips for the stand-in poses. A catch checks the level's shapes, not its objects, and the physics still keeps her out of a solid object. A level can't draw its own models beyond boxes and the asset library. A carried object is held at Elli's chest and put down where she stands. Reach stops at a location's edge, an open doorway included, so Elli steps into a room to reach what lies just inside it. These come with the shared work on doors and interiors, objects, guidance and traversal. Saves are checked in an emulated phone only. The menu has no card of the level's controls, and the list of levels and the page of a level's problems are in English only.
+The runtime has no doors to open, moving figures beyond movers' rounds, or other timed behaviour, so no light changes with time. A side lane runs along x. A level can't keep a box from fading for a surprise. Turns, lanes and light are checked in an emulated phone only. A guidance stage isn't saved, so a resume starts its cues afresh. It has no ladders, pushing or narrow crawls, no breath limit, and no clips for the stand-in poses. A catch checks the level's shapes, not its objects, and the physics still keeps her out of a solid object. A level can't draw its own models beyond boxes and the asset library. A carried object is held at Elli's chest and put down where she stands. Reach stops at a location's edge, an open doorway included, so Elli steps into a room to reach what lies just inside it. These come with the shared work on doors and interiors, objects, guidance and traversal. Saves are checked in an emulated phone only. The menu has no card of the level's controls, and the list of levels and the page of a level's problems are in English only.
