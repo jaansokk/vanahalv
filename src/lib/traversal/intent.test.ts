@@ -131,6 +131,7 @@ describe("Elli's pace", () => {
 
 describe("a held direction across a change of view", () => {
   const keys = (...codes: string[]) => keysIntent(new Set(codes));
+  const stick = (x: number, y: number) => combine(NO_INTENT, { x, y }, false);
   /** Holds `intent` in `from`, then in `to`, and gives the ground direction it moves Elli in each. */
   function through(intent: Intent, from: "iso" | "side", to: "iso" | "side") {
     const first = carryHeld(null, intent, from);
@@ -171,7 +172,6 @@ describe("a held direction across a change of view", () => {
   });
 
   it("holds a stick's direction while it wanders a little, and lets go of it past that", () => {
-    const stick = (x: number, y: number) => combine(NO_INTENT, { x, y }, false);
     const first = carryHeld(null, stick(0.9, -0.3), "iso");
     const a = Math.atan2(-0.3, 0.9);
     const near = carryHeld(first.held, stick(Math.cos(a + 0.3), Math.sin(a + 0.3)), "side");
@@ -179,6 +179,21 @@ describe("a held direction across a change of view", () => {
     expect(groundIntent(near.intent, "side").dir).toEqual({ x: 1, z: 0 });
     const far = carryHeld(first.held, stick(0, 1), "side");
     expect(far.held?.view).toBe("side");
+  });
+
+  it("carries on the way the stick last took her, after it wandered before the view changed", () => {
+    // Pressed at 60° above screen-right, Elli goes a little west; eased to 45°, a little east. Taken
+    // over into the side view, east it stays, so she doesn't turn back across the turn's middle.
+    const at = (deg: number) => stick(Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180));
+    let held = carryHeld(null, at(60), "iso").held;
+    expect(groundIntent(at(60), "iso").dir.x).toBeLessThan(0);
+    held = carryHeld(held, at(52), "iso").held;
+    held = carryHeld(held, at(45), "iso").held;
+    expect(groundIntent(at(45), "iso").dir.x).toBeGreaterThan(0);
+    const side = carryHeld(held, at(45), "side");
+    expect(groundIntent(side.intent, "side").dir).toEqual({ x: 1, z: 0 });
+    // And back in the isometric view, the same way still.
+    expect(groundIntent(carryHeld(side.held, at(45), "iso").intent, "iso").dir.x).toBeGreaterThan(0);
   });
 
   it("changes nothing while the view stays the same", () => {

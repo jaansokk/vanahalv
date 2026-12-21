@@ -75,7 +75,10 @@ export function groundIntent(intent: Intent, view: View): { dir: Flat; push: num
   return { dir: { x: x / n, z: z / n }, push };
 }
 
-/** A direction the player holds, and the view it was taken in, carried across a change of view. */
+/**
+ * A direction the player holds, as last applied in the view it was taken in, carried across a change
+ * of view.
+ */
 export interface Held {
   x: number;
   y: number;
@@ -86,7 +89,7 @@ export interface Held {
 /** How far a stick may wander from the direction it was holding and still hold it, in degrees. */
 export const HOLD_WANDER = 25;
 
-/** Whether `intent` still asks for the direction `held` took: the same keys, or the stick within `HOLD_WANDER`. */
+/** Whether `intent` still asks for the direction `held` took: the same keys, or the stick within `HOLD_WANDER` of it. */
 function holds(held: Held, intent: Intent): boolean {
   if (held.source !== intent.source) return false;
   if (intent.source === "keys") return held.x === intent.x && held.y === intent.y;
@@ -105,7 +108,9 @@ function holds(held: Held, intent: Intent): boolean {
 export function carryHeld(held: Held | null, intent: Intent, view: View): { intent: Intent; held: Held | null } {
   if (intent.x === 0 && intent.y === 0) return { intent, held: null };
   if (!held || !holds(held, intent)) return { intent, held: { x: intent.x, y: intent.y, source: intent.source, view } };
-  if (held.view === view) return { intent, held };
+  // In the view it was taken in, the stick may wander as it likes: remember where it last took her,
+  // so that is the way that carries on.
+  if (held.view === view) return { intent, held: { ...held, x: intent.x, y: intent.y } };
   const push = Math.min(1, Math.hypot(intent.x, intent.y));
   const { dir } = groundIntent({ ...intent, x: held.x, y: held.y }, held.view);
   if (view === "side") return { intent: { ...intent, x: Math.sign(dir.x) * push, y: 0 }, held };
