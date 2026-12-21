@@ -3,13 +3,22 @@ import { Vector3 } from "three";
 import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
-export const playerState: { position: Vector3; teleport: { x: number; z: number; y?: number } | null } = {
+export const playerState: {
+  position: Vector3;
+  teleport: { x: number; z: number; y?: number } | null;
+  yaw: number;
+  held: { x: number; y: number; z: number } | null;
+} = {
   position: new Vector3(0, 0.8, 0),
   /**
    * Set to move Elli to a spot on the ground, such as a new scene's start, `y` being the ground's
    * height there, 0 by default. The controller clears it.
    */
   teleport: null,
+  /** The way she faces in a level, in radians: 0 faces +z and π/2 faces +x. */
+  yaw: Math.PI / 2,
+  /** In a level, where her hands hold what she carries, or null when they are empty. */
+  held: null,
 };
 
 // The element the keyboard put the focus on, as Tab does, or null when the focus came otherwise, as

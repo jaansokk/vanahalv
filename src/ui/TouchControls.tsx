@@ -15,19 +15,30 @@ interface TouchControlsProps {
   /** The tag of the language the labels are in. */
   lang: string;
   onInteract: () => void;
+  /** Called as the touch on the Interact button ends, so the next touch acts again. */
+  onInteractEnd?: () => void;
   /** Called on any touch of the controls, so the hints can show the touch controls. */
   onUse: () => void;
 }
 
-export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onUse }: TouchControlsProps) {
+export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, onUse }: TouchControlsProps) {
   const zone = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
   const stick = useRef<{ id: number; x: number; y: number } | null>(null);
   const jump = useRef<number | null>(null);
 
-  // Let go of everything when the controls go away, as at the ending.
-  useEffect(() => releaseTouch, []);
+  // Let go of everything when the controls go away, as at the ending or under the menu, so the next
+  // touch of Interact acts.
+  const ended = useRef(onInteractEnd);
+  ended.current = onInteractEnd;
+  useEffect(
+    () => () => {
+      releaseTouch();
+      ended.current?.();
+    },
+    [],
+  );
 
   const capture = (e: ReactPointerEvent) => {
     try {
@@ -91,9 +102,11 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onIntera
   const onInteractDown = (e: ReactPointerEvent) => {
     e.preventDefault();
     onUse();
-    // One press acts once, on what is in reach as it goes down.
+    // One press acts once, on what is in reach as it goes down, until it is let go.
+    capture(e);
     onInteract();
   };
+  const onInteractUp = () => onInteractEnd?.();
 
   return (
     <div className="touch" aria-hidden="true" lang={lang}>
@@ -112,6 +125,8 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onIntera
         data-ready={prompt !== null}
         aria-label={prompt ?? undefined}
         onPointerDown={onInteractDown}
+        onPointerUp={onInteractUp}
+        onPointerCancel={onInteractUp}
         onContextMenu={(e) => e.preventDefault()}
       >
         {interactLabel}

@@ -5,6 +5,8 @@
 import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
+import type { Restriction } from "../lib/level/contract";
+import { gesturePose, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { CENTER, type Vec3 } from "../lib/traversal/body";
 import type { SafeSpot } from "../lib/traversal/catch";
@@ -19,6 +21,13 @@ import { presses, touchState } from "./touch";
 export interface PoseNote {
   pose: Pose;
   canDive: boolean;
+}
+
+/** What Elli's hands hold, for a level's traversal: what it rules out, and whether there is anything. */
+export interface Hands {
+  /** What the thing she carries rules out, as a dive for a lamp. */
+  prevents: () => ReadonlySet<Restriction>;
+  carrying: () => boolean;
 }
 
 /** A level's traversal: its terrain and rules, and where Elli's movement stands. */
@@ -42,6 +51,14 @@ export interface TraversalSetup {
   state: Traverse;
   /** A direction held across a change of view, which carries on until it changes. */
   held: Held | null;
+  /** What her hands hold, if the level lets her carry things. */
+  hands?: Hands;
+  /** A press's turn and short step towards what she acts on, until it is done or she moves. */
+  approach: Approach | null;
+  /** Her body's answer to Interact: a reach, or a hesitation over what she carries. */
+  gesture: Gesture | null;
+  /** How high she holds what she carries, eased: see ../lib/level/gesture.ts `gesturePose`. */
+  lift: number;
   /** Puts her back on her feet, as a restore does. */
   reset(): void;
 }
@@ -53,6 +70,7 @@ export function createTraversal(
   onPose: TraversalSetup["onPose"],
   onSubmerged: TraversalSetup["onSubmerged"],
   steer?: TraversalSetup["steer"],
+  hands?: Hands,
 ): TraversalSetup {
   const setup: TraversalSetup = {
     terrain,
@@ -61,15 +79,28 @@ export function createTraversal(
     onPose,
     onSubmerged,
     steer,
+    hands,
     state: START,
     held: null,
+    approach: null,
+    gesture: null,
+    lift: 0,
     reset() {
       setup.state = restart(setup.state);
       setup.held = null;
+      setup.approach = null;
+      setup.gesture = null;
     },
   };
   return setup;
 }
+
+/** How far above her feet, and towards both cameras, her hands hold what she carries, and how much higher a lift raises it. */
+const HOLD_HEIGHT = 0.93;
+const HOLD_OUT = 0.3;
+const LIFT = 0.75;
+/** How high she holds what she carries while she swims, out of the water. */
+const SWIM_LIFT = 0.8;
 
 type Rapier = ReturnType<typeof useRapier>;
 
@@ -137,9 +168,24 @@ export function traverseFrame(f: Frame): void {
     view,
     pace: tr.pace(feet),
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
+    prevents: tr.hands?.prevents(),
   };
-  const { state, drive } = stepTraverse(tr.terrain, tr.state, intent, sense, tr.safe, dt);
+  const stepped = stepTraverse(tr.terrain, tr.state, intent, sense, tr.safe, dt);
+  const state = stepped.state;
+  let drive = stepped.drive;
   tr.state = state;
+  // A press's approach: a turn towards what she acts on, and a short step if one was safe. Movement
+  // the player asks for, or leaving the ground, ends it.
+  if (tr.approach && (intent.x !== 0 || intent.y !== 0 || state.mode.kind !== "ground")) tr.approach = null;
+  if (tr.approach) {
+    const a = stepApproach(tr.approach, feet, dt);
+    tr.approach = a.next;
+    drive = { ...drive, velocity: { x: a.velocity.x, y: drive.velocity.y, z: a.velocity.z }, face: a.face ?? drive.face };
+  }
+  // Something she carries ruled a move out: she hesitates over it, which shows why.
+  if (drive.refused) tr.gesture = hesitate(tr.gesture, drive.refused);
+  tr.gesture = stepGesture(tr.gesture, dt);
+  const gesture = gesturePose(tr.gesture);
 
   // The body: collisions off while she is held in place, gravity as the rules say, and a place or a velocity.
   const was = last.get(tr) ?? { solid: true, note: "", depth: 0, lane: null };
@@ -182,6 +228,16 @@ export function traverseFrame(f: Frame): void {
   f.feet.x = at.x;
   f.feet.y = at.y;
   f.feet.z = at.z;
+  playerState.yaw = a.yaw;
+  // What she carries, in her hands: raised as she hesitates over it or swims, lowered as she keeps it.
+  const carrying = tr.hands?.carrying() === true;
+  const swimming = drive.pose === "swim";
+  const lift = Math.max(-0.5, Math.min(1, gesture.lift + (carrying && swimming ? SWIM_LIFT : 0)));
+  tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt * 10));
+  const hold = carrying ? { x: at.x, y: at.y + HOLD_HEIGHT + LIFT * tr.lift, z: at.z + HOLD_OUT } : null;
+  playerState.held = hold;
+  const g = tr.gesture;
+  const look = gesture.look === "held" ? hold : gesture.look === "point" && g ? g.at : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   f.elli?.update(dt, {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
@@ -192,6 +248,9 @@ export function traverseFrame(f: Frame): void {
     position: f.feet,
     pose: drive.pose,
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
+    hold,
+    reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
+    look,
   });
 
   // The shadow under her while she is off the ground, on the ground or the water below.
