@@ -16,11 +16,13 @@ import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
 import type { FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
+import { approach, busy, createPressGate, hesitate, reachFor } from "./lib/level/gesture";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
+import { PUT_AHEAD, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
@@ -31,7 +33,6 @@ import {
   interact,
   objective,
   offerAt,
-  offers,
   paceAt,
   reach,
   returnToCheckpoint,
@@ -56,7 +57,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, fadedBoxes, feetPlace, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, facingNow, fadedBoxes, feetPlace, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -196,7 +197,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const timers = useRef<number[]>([]);
   const closeView = useRef<CloseView>({ weight: 0, seat: 0 });
   const timings = useRef<Timing[]>([]);
-  const offersRef = useRef<Offer[]>(offers(module, start));
   const [location, setLocation] = useState(() => checkpointPlace(module, start.checkpoint).location);
   const locationRef = useRef(location);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -264,6 +264,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           const shot = shotAt(module, locationRef.current, feet);
           return { view: movementView(shot), band: bandOf(shot) };
         },
+        // What she carries, and what it rules out.
+        { prevents: () => preventsOf(module, stateRef.current.world), carrying: () => stateRef.current.world.carrying !== null },
       ),
     [module],
   );
@@ -373,7 +375,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       const before = stateRef.current;
       const enacted = newlyExperienced(module, before, step.state);
       stateRef.current = step.state;
-      offersRef.current = offers(module, step.state);
       setState(step.state);
       const failure = step.events.some((e) => e.kind === "failed");
       const goal = objective(module, step.state);
@@ -441,33 +442,62 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     return () => window.clearTimeout(timer);
   }, [unsaved]);
 
-  // Interact, once a press: a key held down acts once. It acts on what is in reach as the key or
-  // the touch button goes down, which the prompt shows a frame later, and on nothing while Elli is
-  // being put back.
+  // Interact, once a press: a key or a touch held down acts once, until it is let go. It acts on what
+  // the prompt shows, asked again as the key or the touch button goes down from where Elli stands and
+  // the way she faces, and on nothing while she is being put back, hangs or climbs, or still reaches
+  // for what she last acted on. Then she turns to it, steps closer if it is beyond her hands and the
+  // step is safe, and reaches. With nothing to act on and something in her hands, as in water or at
+  // an edge, she keeps it and shows why.
+  const gate = useMemo(createPressGate, []);
   const act = useCallback(() => {
     if (pausedRef.current || showingRef.current || performance.now() < holdUntil.current) return;
+    const mode = traversal.state.mode.kind;
+    if (mode === "hang" || mode === "climb" || busy(traversal.gesture)) return;
     const at = feetPlace(module, locationRef.current);
-    const o = offerAt(module, stateRef.current, at);
-    if (!o) return;
-    apply(interact(module, stateRef.current, o.id, at));
-  }, [apply, module]);
+    const feet = { x: at.x, y: at.y ?? 0, z: at.z };
+    const facing = facingNow(module, locationRef.current, at);
+    const o = offerAt(module, stateRef.current, at, { facing, current: offerRef.current?.id ?? null });
+    if (!o?.place) {
+      if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * PUT_AHEAD, y: feet.y, z: feet.z + facing.z * PUT_AHEAD });
+      return;
+    }
+    const step = interact(module, stateRef.current, o.id, at, o.kind === "put" ? o.place : undefined);
+    apply(step);
+    if (step.events.some((e) => e.kind === "failed" || e.kind === "ignored" || e.kind === "error")) return;
+    traversal.gesture = reachFor(reachPoint(o.place));
+    if (mode !== "ground") return;
+    const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null;
+    const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
+    const to = o.kind === "put" ? null : stepToward(module, worldTerrain(module, stateRef.current.world), feet, o.place, safe, alongX);
+    traversal.approach = approach(feet, o.place, to);
+  }, [apply, module, traversal]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || pausedRef.current) return;
       setInput("keys");
       // Space on a button the keyboard focused presses the button, and doesn't make Elli jump too.
       if (!elliTakes(true, e)) return;
-      if (e.code === "KeyE" && !e.repeat) act();
+      if (e.code === "KeyE" && !e.repeat && gate.down("KeyE")) act();
       if (e.code === "Space" && !e.repeat) presses.jump = true;
     };
+    const onUp = (e: KeyboardEvent) => gate.up(e.code);
+    const onBlur = () => gate.clear();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [act]);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [act, gate]);
 
   const onOffer = useCallback((o: Offer | null) => {
     offerRef.current = o;
     setOffer(o);
   }, []);
+  // Where Elli looks: at what Interact would act on, or a glance at something she sees.
+  const [look, setLook] = useState<LookTarget | null>(null);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
   const onFail = useCallback(
     (by: string, text: TextKey, as: FailureKind) => {
@@ -501,7 +531,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     setFresh([]);
     setMenu(null);
     stateRef.current = next.state;
-    offersRef.current = offers(module, next.state);
     setState(next.state);
     begin(next.state, "new");
   };
@@ -592,6 +621,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get offer() {
         return offerRef.current;
       },
+      get hands() {
+        return { held: playerState.held, yaw: playerState.yaw, gesture: traversal.gesture, approach: traversal.approach, look };
+      },
       get traversal() {
         return traversal.state;
       },
@@ -637,17 +669,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         return { geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, programs: gl.info.programs?.length ?? 0, calls: gl.info.render.calls, triangles: gl.info.render.triangles };
       },
     };
-  }, [validation, traversal, module, life]);
+  }, [validation, traversal, module, life, look]);
 
   useEffect(() => {
     document.title = `${plain(t(module.title))} · Vanahalv`;
   }, [module, t]);
 
-  // What Elli turns to look at: the targets on offer.
-  const targets = useMemo<LookTarget[]>(
-    () => offers(module, state).flatMap((o) => (o.place ? [{ id: o.id, position: { x: o.place.x, y: (o.place.y ?? 0) + 0.8, z: o.place.z } }] : [])),
-    [module, state],
-  );
+  // What Elli turns to look at: what Interact would act on, or a glance.
+  const targets = useMemo<LookTarget[]>(() => (look ? [look] : []), [look]);
   const where = module.locations.find((l) => l.id === location)!;
   const freshPassage = fresh.length === 0 ? null : ((module.passages ?? []).find((p) => p.id === fresh[0]) ?? null);
   // Each passage stays a while once it shows, and then makes way for the next.
@@ -686,7 +715,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           <LevelWatcher
             module={module}
             state={stateRef}
-            offers={offersRef}
             location={locationRef}
             holdUntil={holdUntil}
             active={!ended && !paused && shown === null}
@@ -699,6 +727,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onFail={onFail}
             onEnter={onEnter}
             onOffer={onOffer}
+            onLook={setLook}
+            hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
             onLight={onLight}
             shown={shown?.world ?? null}
           />
@@ -720,7 +750,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
             lang={MODES[language].tag}
-            onInteract={act}
+            onInteract={(pointer) => {
+              if (gate.down(`touch:${pointer}`)) act();
+            }}
+            onInteractEnd={(pointer) => (pointer === undefined ? gate.clear() : gate.up(`touch:${pointer}`))}
             onUse={() => setInput("touch")}
           />
         )}

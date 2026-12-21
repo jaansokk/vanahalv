@@ -631,3 +631,35 @@ describe("lights and the local time", () => {
     expect(v.problems.map((p) => [p.code, p.path])).toEqual([["bad-variation", "variations[0].localTime"]]);
   });
 });
+
+describe("carrying and what it rules out", () => {
+  const object = (m: Record<string, unknown>) => (m.objects as Record<string, unknown>[])[0]!;
+
+  it("accepts what a carried thing rules out, and a consequential interaction", () => {
+    const v = validateLevel(
+      level((m) => {
+        object(m).prevents = ["dive", "climb"];
+        (m.interactions as Record<string, unknown>[])[0]!.consequential = true;
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("refuses an unknown restriction, one on a thing Elli can't carry, and a consequential that isn't true or false", () => {
+    expect(problem(validateLevel(level((m) => (object(m).prevents = ["swim"]))), "malformed")?.path).toBe("objects[0].prevents");
+    const fixed = validateLevel(level((m) => Object.assign(object(m), { carry: false, prevents: ["dive"] })));
+    expect(problem(fixed, "malformed")).toMatchObject({ path: "objects[0].prevents", message: expect.stringContaining("Only something Elli can carry") });
+    expect(problem(validateLevel(level((m) => ((m.interactions as Record<string, unknown>[])[0]!.consequential = "yes"))), "malformed")?.path).toBe("interactions[0].consequential");
+  });
+
+  it("refuses a carryable thing that starts in water, or high above anything under it", () => {
+    const wet = validateLevel(
+      level((m) => {
+        (m.shapes as unknown[]).push({ id: "tub", at: [1, 0.3, 1], size: [1, 0.6, 1], water: true });
+      }),
+    );
+    expect(wet.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts in water, where it would be lost.' }]);
+    const high = validateLevel(level((m) => (object(m).at = { x: 1, z: 1, y: 2.5 })));
+    expect(high.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts out of reach of anything under it.' }]);
+  });
+});

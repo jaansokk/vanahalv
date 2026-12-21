@@ -201,7 +201,7 @@ export default defineLevel({
         checkpoint: "by-the-sluice",
       }),
     },
-    { id: "go-through", target: { place: { location: "meadow", x: 47, z: -0.45 } }, prompt: "go-through", act: () => ({ solve: "past-the-elk", end: "through-the-gate" }) },
+    { id: "go-through", target: { place: { location: "meadow", x: 47, z: -0.45 } }, prompt: "go-through", consequential: true, act: () => ({ solve: "past-the-elk", end: "through-the-gate" }) },
   ],
   hazards: [{ id: "deep-race", area: { x: [14, 19], z: [-2, 2] }, below: -1, fail: "race-fail" }],
   encounters: [

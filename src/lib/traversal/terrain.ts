@@ -7,7 +7,10 @@ import type { Flat, Vec3 } from "./body";
 
 const DEG = Math.PI / 180;
 
-/** A solid block. A slope is tilted about one horizontal axis, `rx` or `rz`, in radians. */
+/**
+ * A solid block. A slope is tilted about one horizontal axis, `rx` or `rz`, in radians. An object's
+ * box is turned about the vertical by `ry`, its yaw in radians, and is never tilted.
+ */
 export interface Solid {
   id: string;
   center: Vec3;
@@ -15,6 +18,7 @@ export interface Solid {
   half: Vec3;
   rx: number;
   rz: number;
+  ry?: number;
 }
 
 /** A body of water: a box whose top is the surface. */
@@ -157,6 +161,12 @@ function toLocal(s: Solid, p: Vec3): Vec3 {
   let x = p.x - s.center.x;
   let y = p.y - s.center.y;
   let z = p.z - s.center.z;
+  if (s.ry) {
+    // Turned by ry about the vertical, as three.js turns a group: undone by turning back.
+    const c = Math.cos(s.ry);
+    const n = Math.sin(s.ry);
+    [x, z] = [x * c - z * n, x * n + z * c];
+  }
   if (s.rz !== 0) {
     const c = Math.cos(-s.rz);
     const n = Math.sin(-s.rz);
@@ -176,7 +186,8 @@ function toLocal(s: Solid, p: Vec3): Vec3 {
  */
 export function topAt(s: Solid, x: number, z: number): number | null {
   if (s.rx === 0 && s.rz === 0) {
-    const inside = Math.abs(x - s.center.x) <= s.half.x && Math.abs(z - s.center.z) <= s.half.z;
+    const local = s.ry ? toLocal(s, { x, y: s.center.y, z }) : { x: x - s.center.x, z: z - s.center.z };
+    const inside = Math.abs(local.x) <= s.half.x && Math.abs(local.z) <= s.half.z;
     return inside ? s.center.y + s.half.y : null;
   }
   // The top plane: through the centre lifted by half its height along its tilted up, n.
@@ -266,6 +277,10 @@ function bounds(s: Solid): { min: Vec3; max: Vec3 } {
   let ex = hx;
   let ey = hy;
   let ez = hz;
+  if (s.ry) {
+    ex = Math.abs(hx * Math.cos(s.ry)) + Math.abs(hz * Math.sin(s.ry));
+    ez = Math.abs(hx * Math.sin(s.ry)) + Math.abs(hz * Math.cos(s.ry));
+  }
   if (s.rz !== 0) {
     ex = Math.abs(hx * Math.cos(s.rz)) + Math.abs(hy * Math.sin(s.rz));
     ey = Math.abs(hx * Math.sin(s.rz)) + Math.abs(hy * Math.cos(s.rz));
@@ -293,5 +308,12 @@ export function roomFor(t: Terrain, min: Vec3, max: Vec3, except: ReadonlySet<st
 
 /** Whether (x, z) lies on a solid's footprint, at least `margin` inside it. */
 export function onTop(s: Solid, x: number, z: number, margin: number): boolean {
-  return Math.abs(x - s.center.x) <= s.half.x - margin && Math.abs(z - s.center.z) <= s.half.z - margin;
+  const local = s.ry ? toLocal(s, { x, y: s.center.y, z }) : { x: x - s.center.x, z: z - s.center.z };
+  return Math.abs(local.x) <= s.half.x - margin && Math.abs(local.z) <= s.half.z - margin;
+}
+
+/** Whether the point `p` lies inside a solid. */
+export function inside(s: Solid, p: Vec3): boolean {
+  const l = toLocal(s, p);
+  return Math.abs(l.x) <= s.half.x && Math.abs(l.y) <= s.half.y && Math.abs(l.z) <= s.half.z;
 }

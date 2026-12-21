@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { checkpointsAt, inArea, locate, nearestOffer } from "./place";
-import { failAttempt, hazardAt, interact, offers, reach, restoreSave, snapshot, startLevel, type LevelEvent, type Step } from "./state";
+import { checkpointsAt, inArea, locate } from "./place";
+import { failAttempt, hazardAt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, type LevelEvent, type Step } from "./state";
 import { plain } from "../language/text";
 import { textOf } from "./text";
 
@@ -16,9 +16,9 @@ function start(choices: Record<string, string> = {}): LevelState {
 
 /** Interacts with what Interact would pick with Elli standing at `at`, and checks it is `id`. */
 function press(state: LevelState, at: Place, id: string): Step {
-  const offer = nearestOffer(offers(yard, state), at);
+  const offer = offerAt(yard, state, at);
   expect(offer?.id).toBe(id);
-  return interact(yard, state, id, at);
+  return interact(yard, state, id, at, offer?.kind === "put" ? offer.place! : undefined);
 }
 
 /** Turns `vane` until it faces `facing`, or at most four times, noting the events in `events`. */
@@ -91,7 +91,11 @@ describe("the practice yard", () => {
     expect(s.world.carrying).toBe("bell");
     expect(s.kept.attempts).toEqual({ ditch: 1 });
 
-    // Hanging the bell ends the level, with the bell on its post.
+    // Hanging the bell ends the level, so it is offered only while she faces the post: turned away
+    // by it, she would put the bell down instead.
+    const byPost: Place = { location: "lane", x: 20.8, z: 0 };
+    expect(offerAt(yard, s, byPost, { facing: { x: -1, z: 0 } })?.id).toBe("put:bell");
+    expect(offerAt(yard, s, byPost, { facing: { x: 1, z: 0 } })?.id).toBe("hang-bell");
     s = note(press(s, POST, "hang-bell"));
     expect(s.world.ending).toBe("bell-hung");
     expect(s.world.objects.bell).toEqual({ place: { location: "lane", x: 21.5, z: -0.4, y: 1.55 }, state: "hung", yaw: 0 });
@@ -120,8 +124,9 @@ describe("the practice yard", () => {
   it("can't hang the bell before it is carried, nor reach the hut's bell from the yard", () => {
     const s = start();
     expect(offers(yard, s).some((o) => o.id === "hang-bell")).toBe(false);
-    // Standing outside the hut's north wall, within a metre of the bell.
-    expect(nearestOffer(offers(yard, s), { location: "yard", x: -11, z: -7.4 })).toBeNull();
+    // Standing outside the hut's north wall, within a metre of the bell: the wall is in the way.
+    expect(offerAt(yard, s, { location: "yard", x: -11, z: -7.4 })).toBeNull();
+    expect(offerAt(yard, s, { location: "hut", x: -11, z: -5.6 })?.id).toBe("take:bell");
   });
 
   it("changes the view on the way to the lane and back, and holds the hut on its sill", () => {

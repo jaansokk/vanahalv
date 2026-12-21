@@ -163,6 +163,7 @@ export default defineLevel({
       id: "finish",
       target: { object: "finish-post" },
       prompt: "finish",
+      consequential: true,
       act: () => ({ end: "at-the-post" }),
     },
   ],

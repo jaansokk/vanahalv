@@ -6,8 +6,10 @@
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
+import { groundBelow, waterAt } from "../traversal/terrain";
 import { MAX_DIM } from "./light";
 import { inArea } from "./place";
+import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
 export type ProblemCode =
@@ -356,6 +358,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (o.yaw !== undefined && !isNumber(o.yaw)) add("bad-geometry", `${path}.yaw`, "A yaw is a number of degrees.");
     if (o.state !== undefined && typeof o.state !== "string") add("malformed", `${path}.state`, "A state is a string.");
     if (o.carry !== undefined && typeof o.carry !== "boolean") add("malformed", `${path}.carry`, "carry is true or false.");
+    if (o.prevents !== undefined) {
+      if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb" || r === "dive")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out: "climb", "dive" or both.');
+      else if (o.carry !== true) add("malformed", `${path}.prevents`, "Only something Elli can carry rules a movement out: give it carry: true, or leave prevents out.");
+    }
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
   });
@@ -367,6 +373,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     text(x.prompt, `${path}.prompt`);
     fn(x.act, `${path}.act`, true);
     fn(x.offered, `${path}.offered`, false);
+    if (x.consequential !== undefined && typeof x.consequential !== "boolean") add("malformed", `${path}.consequential`, "consequential is true or false.");
     if (x.reach !== undefined && !(isNumber(x.reach) && x.reach > 0)) add("bad-geometry", `${path}.reach`, "A reach is above 0.");
     const t = x.target;
     const kinds = isRecord(t) ? ["actor", "object", "place"].filter((k) => k in t) : [];
@@ -624,7 +631,17 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       const place = o.place;
       if (typeof place !== "object") continue;
       const l = module.locations.find((x) => x.id === place.location);
-      if (l && !inArea(l.area, place)) once("bad-initial-state", "begin", `"${id}" starts outside "${l.id}"`, label);
+      if (l && !inArea(l.area, place)) {
+        once("bad-initial-state", "begin", `"${id}" starts outside "${l.id}"`, label);
+        continue;
+      }
+      // Something Elli can carry starts where she can pick it up: out of water, and within her reach
+      // of the ground or the surface under it.
+      if (!module.objects?.find((x) => x.id === id)?.carry) continue;
+      const terrain = worldTerrain(module, world);
+      const y = place.y ?? 0;
+      if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) once("bad-initial-state", "begin", `"${id}" can be carried but starts in water, where it would be lost`, label);
+      else if (!(y - groundBelow(terrain, place.x, place.z, y + 0.05) <= REACH_HIGH - REACH_LIFT)) once("bad-initial-state", "begin", `"${id}" can be carried but starts out of reach of anything under it`, label);
     }
     if (world.carrying !== null || world.ending !== null) once("bad-initial-state", "begin", "A playthrough starts empty-handed and unfinished", label);
     const ctx = contextOf(started.state, null);

@@ -8,8 +8,11 @@ import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { caughtBy, moverAt } from "../lib/level/movers";
 import { FADED, blocksSight } from "../lib/level/occlusion";
-import { locate, locationAt, nearestOffer } from "../lib/level/place";
-import { encounterAt, footing, type Offer } from "../lib/level/state";
+import { groundDistance, locate, locationAt } from "../lib/level/place";
+import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
+import { encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
+import { movementView, shotAt } from "../lib/level/turns";
+import { LOOK, type LookTarget } from "../lib/look";
 import { isSolid, slopeRotation } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
@@ -164,12 +167,14 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
   );
 }
 
-/** What Elli carries, held in front of her chest, towards both cameras. */
+/** What Elli carries, in her hands in front of her chest, towards both cameras, raised or lowered as she holds it. */
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   useFrame(() => {
+    const h = playerState.held;
     const p = playerState.position;
-    ref.current?.position.set(p.x, p.y + 0.1, p.z + 0.3);
+    if (h) ref.current?.position.set(h.x, h.y, h.z);
+    else ref.current?.position.set(p.x, p.y + 0.1, p.z + 0.3);
   });
   return <group ref={ref}>{children}</group>;
 }
@@ -297,10 +302,17 @@ export function feetPlace(module: LevelModule, fallback: Id): Place {
   return Math.abs(y) < 0.05 ? { location, x: p.x, z: p.z } : { location, x: p.x, z: p.z, y };
 }
 
+/** The way Elli faces now, a unit direction on the ground. */
+export function facingNow(module: LevelModule, location: Id, at: Place): { x: number; z: number } {
+  const facing = { x: Math.sin(playerState.yaw), z: Math.cos(playerState.yaw) };
+  // Seen from the side, only ahead or behind along the lane, so what she sets down stays on it.
+  if (movementView(shotAt(module, location, { x: at.x, y: at.y ?? 0, z: at.z })) !== "side") return facing;
+  return { x: facing.x < 0 ? -1 : 1, z: 0 };
+}
+
 interface WatcherProps {
   module: LevelModule;
   state: MutableRefObject<LevelState>;
-  offers: MutableRefObject<Offer[]>;
   location: MutableRefObject<Id>;
   /** Until when, by `performance.now()`, to leave checkpoints and hazards alone, as just after a restore. */
   holdUntil: MutableRefObject<number>;
@@ -320,6 +332,10 @@ interface WatcherProps {
   /** Elli walked into an encounter. */
   onEnter: (encounter: Id) => void;
   onOffer: (offer: Offer | null) => void;
+  /** Where Elli looks changed: at what Interact would act on, or else glancing at something she sees but can't reach, or nowhere. */
+  onLook: (target: LookTarget | null) => void;
+  /** Whether her hands are free to act, as they aren't while she hangs or climbs. */
+  hands: () => boolean;
   /** The light changed, at a story event or a landmark. */
   onLight: (light: Lighting) => void;
   /** The world on show while a failure is shown, until Elli is put back, when it isn't the playthrough's. */
@@ -331,9 +347,10 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, offers, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLight, shown = null }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLook, hands, onLight, shown = null }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const offered = useRef<string | null>(null);
+  const looked = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
   const light = useRef<string | null>(null);
   useFrame((_, rawDt) => {
@@ -373,11 +390,38 @@ export function LevelWatcher({ module, state, offers, location, holdUntil, activ
       encounter.current = now;
       if (now !== null) onEnter(now);
     }
-    const offer = nearestOffer(offers.current, at);
+    // What Interact would act on, from the state as it is, where she stands and the way she faces:
+    // the same question a press asks, so the prompt and the action agree.
+    const offer = hands() ? offerAt(module, state.current, at, { facing: facingNow(module, here, at), current: offered.current }) : null;
     if ((offer?.id ?? null) !== offered.current) {
       offered.current = offer?.id ?? null;
       onOffer(offer);
     }
+    // She looks at what Interact would act on. Putting down needs no look. With nothing to act on, she
+    // may glance at the nearest thing on offer that she sees, which commits nothing.
+    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place } : offer ? null : glanceAt(module, state.current, at);
+    // Keyed by where it is too, so her eyes follow a target that is moved.
+    const lookKey = look ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : null;
+    if (lookKey !== looked.current) {
+      looked.current = lookKey;
+      onLook(look && { id: look.id, position: { x: look.place.x, y: (look.place.y ?? 0) + 0.8, z: look.place.z } });
+    }
   });
   return null;
+}
+
+/** The nearest target on offer within a glance of Elli at `at`, that she sees, or null. */
+function glanceAt(module: LevelModule, state: LevelState, at: Place): { id: string; place: Place } | null {
+  const terrain = worldTerrain(module, state.world);
+  const feet = { x: at.x, y: at.y ?? 0, z: at.z };
+  let best: { id: string; place: Place } | null = null;
+  let bestDistance = Infinity;
+  for (const o of offersOf(module, state)) {
+    if (!o.place) continue;
+    const d = groundDistance(o.place, at);
+    if (d > LOOK.range || d >= bestDistance || !inSight(terrain, feet, reachPoint(o.place), new Set(o.object ? [o.object] : []))) continue;
+    best = { id: o.id, place: o.place };
+    bestDistance = d;
+  }
+  return best;
 }

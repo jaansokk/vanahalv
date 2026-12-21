@@ -191,7 +191,7 @@ export default defineLevel({
       offered: (ctx) => !ctx.solved("goose-crossing"),
       act: () => ({ objects: { "far-gate": { state: "open", place: { location: "green", x: 33.9, z: 3.2 } } }, solve: "goose-crossing", say: "gate-opens", checkpoint: "past-goose" }),
     },
-    { id: "go-home", target: { place: { location: "road", x: 42, z: 0 } }, prompt: "go-home", act: () => ({ say: "home-line", end: "home" }) },
+    { id: "go-home", target: { place: { location: "road", x: 42, z: 0 } }, prompt: "go-home", consequential: true, act: () => ({ say: "home-line", end: "home" }) },
   ],
   hazards: [
     { id: "ditch", area: { x: [8, 9], z: [-2.2, 2.2] }, below: -0.3, fail: "ditch-fail" },

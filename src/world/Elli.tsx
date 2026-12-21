@@ -2,6 +2,7 @@ import { useGLTF } from "@react-three/drei";
 import { createPortal, useThree } from "@react-three/fiber";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import {
+  type Object3D,
   AnimationAction,
   AnimationMixer,
   LoopOnce,
@@ -43,6 +44,12 @@ export interface ElliMotion {
   pose?: StandIn | "stand" | "wade";
   /** A dive's angle of travel above the level, in radians. */
   heading?: number;
+  /** In a level, where her hands hold what she carries, in world space, or null with empty hands. */
+  hold?: Vec3 | null;
+  /** In a level, a point her right hand reaches towards as she acts on it, and how far, from 0 to 1. */
+  reach?: { at: Vec3; weight: number } | null;
+  /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
+  look?: Vec3 | null;
 }
 
 export interface ElliHandle {
@@ -102,6 +109,27 @@ const parentQ = new Quaternion();
 const turn = new Quaternion();
 const share = new Quaternion();
 const IDENTITY = new Quaternion();
+const shoulder = new Vector3();
+const toward = new Vector3();
+const GESTURE_LOOK = "@gesture";
+
+/**
+ * Aims an arm, upper then lower, towards the world point `at`, `amount` of the way: a stand-in pose
+ * laid over the clip, for holding and reaching. The upper arm points a little below it, so the elbow
+ * bends.
+ */
+function aimArm(bones: Map<string, Object3D>, side: "l" | "r", at: Vec3, amount: number, drop: number) {
+  const upper = bones.get(`upperarm_${side}`);
+  const lower = bones.get(`lowerarm_${side}`);
+  const hand = bones.get(`hand_${side}`);
+  if (!upper || !lower || !hand) return;
+  upper.getWorldPosition(shoulder);
+  toward.set(at.x - shoulder.x, at.y - drop - shoulder.y, at.z - shoulder.z);
+  aimLimb(upper, lower, toward, amount);
+  lower.getWorldPosition(shoulder);
+  toward.set(at.x - shoulder.x, at.y - shoulder.y, at.z - shoulder.z);
+  aimLimb(lower, hand, toward, amount);
+}
 
 export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug }, ref) {
   const body = useGLTF(bodyUrl);
@@ -235,11 +263,19 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             aimLimb(lower, hand, aim, 0.9);
           }
         }
+        // In a level: both hands hold what she carries where it is, and her right hand reaches
+        // towards what she acts on. Stand-in poses, until clips replace them.
+        if (m.hold && (!standIn || standIn === "swim")) {
+          aimArm(bones, "l", m.hold, 0.8, 0.35);
+          aimArm(bones, "r", m.hold, 0.8, 0.35);
+        }
+        if (m.reach && m.reach.weight > 0) aimArm(bones, "r", m.reach.at, 0.9 * m.reach.weight, 0.1);
 
         // Look at the nearest target in range: a share of the turn for the chest, neck and head.
         model.updateMatrixWorld(true);
         const l = look.current;
-        const target = pickTarget(m.position, targets, l.id);
+        // A gesture's own point, as what she hesitates over, comes before the nearest target.
+        const target = m.look ? { id: GESTURE_LOOK, position: m.look } : pickTarget(m.position, targets, l.id);
         const head = bones.get("Head");
         let goal = { yaw: 0, pitch: 0, weight: 0 };
         if (target && head) {
