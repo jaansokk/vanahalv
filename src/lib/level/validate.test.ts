@@ -331,7 +331,7 @@ describe("traversal terrain and paces", () => {
   it("needs a slope in a side view to fall along the lane", () => {
     const v = validateLevel(
       level((m) => {
-        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "side", area: { x: [0, 4], z: [0, 4] } }];
+        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "side", lane: 2, area: { x: [0, 4], z: [0, 4] } }];
         m.shapes = [{ id: "bank", ...at, slope: { down: "+z", degrees: 20 } }, { id: "ramp", ...at, slope: { down: "-x", degrees: 20 } }];
       }),
     );
@@ -577,6 +577,12 @@ describe("lanes, the camera's distance and turns", () => {
       }),
     );
     expect(v.problems).toEqual([]);
+  });
+
+  it("puts a checkpoint in a side view on its lane, where a restore puts Elli", () => {
+    const v = validateLevel(continuous((m) => (m.checkpoints as unknown[]).push({ id: "on-the-lane", location: "lane", at: { x: 8, z: 1.4 } })));
+    expect(v.problems.map((p) => [p.code, p.path, p.message])).toEqual([["bad-checkpoint", "checkpoints[1].at", 'In the side view of "lane" a checkpoint stands on its lane, at z 2.']]);
+    expect(validateLevel(continuous((m) => (m.checkpoints as unknown[]).push({ id: "on-the-lane", location: "lane", at: { x: 8, z: 2 } }))).problems).toEqual([]);
   });
 
   it("keeps an encounter in one view", () => {

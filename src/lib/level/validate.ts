@@ -492,7 +492,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     fn(c.active, `${path}.catches.active`, false);
   });
 
-  // Checkpoints: where a restore puts Elli must be in its location and out of every hazard.
+  // Checkpoints: where a restore puts Elli must be in its location and out of every hazard. In a
+  // side view she is put on its lane, so the checkpoint must stand there.
   const checkpoints = new Set<string>();
   list("checkpoints", true).forEach((c, i) => {
     const path = `checkpoints[${i}]`;
@@ -502,6 +503,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.reach !== undefined) area(c.reach, `${path}.reach`);
     if (!isRecord(c.at) || !isNumber(c.at.x) || !isNumber(c.at.z)) return;
     const at = c.at as unknown as Spot;
+    const l = typeof c.location === "string" ? locations.get(c.location) : undefined;
+    const lane = l && isNumber(l.lane) ? l.lane : 0;
+    if (l?.view === "side" && Math.abs(at.z - lane) > 0.01) add("bad-checkpoint", `${path}.at`, `In the side view of "${c.location as string}" a checkpoint stands on its lane, at z ${lane}.`);
     for (const h of hazards) {
       const below = isNumber(h.below) ? h.below : undefined;
       if (inArea(h.area as never, at) && (below === undefined || (at.y ?? 0) < below)) {
