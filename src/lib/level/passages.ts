@@ -1,17 +1,16 @@
 // A level's passages of the tale: which ones a playthrough has experienced, and what each shows in a
-// language mode. A passage is experienced once the state records the action that enacts it, so the
-// state, and any save of it, holds them without a field of its own. The original passes through
-// untouched: no trimming, change of case or Unicode normalisation. Pure, so it can be tested.
+// language mode. A passage is experienced once Elli enacts its action, and the playthrough keeps it
+// in the kept part of its state, so a failure that restores an earlier checkpoint leaves it listed,
+// as something the player knows. The original passes through untouched: no trimming, change of
+// case or Unicode normalisation. Pure, so it can be tested.
 
 import { MODES, SETO_TAG, type ModeId } from "../language/modes";
 import type { LevelModule, LevelState, PassageDef, Permission, ReadingDef, Review } from "./contract";
+import { enactedBy } from "./state";
 
-/** Whether the action that enacts `p` is in `state`: its work solved, its ending reached, or its failure kept. */
+/** Whether the player has seen `p`: kept as seen, or its action in `state`, its work solved, its ending reached or its failure kept. */
 export function enacted(p: PassageDef, state: LevelState): boolean {
-  const a = p.after;
-  if ("solved" in a) return state.world.solved.includes(a.solved);
-  if ("ending" in a) return state.world.ending === a.ending;
-  return (state.kept.attempts[a.failed] ?? 0) > 0;
+  return state.kept.passages.includes(p.id) || enactedBy(p.after, state);
 }
 
 /** The passages a playthrough has experienced, in the level's order. */
@@ -27,8 +26,8 @@ export function newlyExperienced(module: LevelModule, before: LevelState, after:
 /**
  * The passages on screen after a step, by id, the first showing now and the rest after it. Those the
  * step enacted, in the level's order, take the place of any shown before. Otherwise the ones shown
- * stay, but only while the playthrough still has them, since a failure that restores an earlier
- * checkpoint can take a passage away.
+ * stay while the playthrough still has them: a restore keeps every passage seen, and only a new
+ * playthrough starts without them.
  */
 export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[]): string[] {
   if (enacted.length > 0) return enacted.map((p) => p.id);

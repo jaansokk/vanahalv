@@ -101,6 +101,12 @@ describe("menuItems", () => {
     expect(menuItems(null, true, { controls: false, readings: true })).toEqual(["resume", "readings", "language", "fullscreen"]);
     expect(menuItems(null, false, { controls: false, readings: false })).toEqual(["resume", "language"]);
   });
+
+  it("gives a level under way its way back to the last checkpoint and a fresh start", () => {
+    expect(menuItems("level", true, { controls: false, readings: true, checkpoint: true })).toEqual(["resume", "readings", "checkpoint", "language", "fullscreen", "leave"]);
+    // Once it has ended, the ending offers the next playthrough instead.
+    expect(menuItems(null, false, { controls: false, readings: true, checkpoint: false })).toEqual(["resume", "readings", "language"]);
+  });
 });
 
 describe("moveFocus", () => {

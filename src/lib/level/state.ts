@@ -5,6 +5,7 @@
 
 import {
   LEVEL_FORMAT,
+  type FailureKind,
   type Facts,
   type Id,
   type Json,
@@ -21,10 +22,13 @@ import {
   type Place,
   type ShapeDef,
   type Spot,
+  type Enactment,
   type Target,
   type TextKey,
+  type View,
   type WorldState,
 } from "./contract";
+import { isTimeOfDay, isWeather, type Moment } from "../timeOfDay";
 import { DEFAULT_REACH, checkpointsAt, inArea, nearestOffer, type Placed } from "./place";
 
 /** What a step caused, for the runtime to show. */
@@ -34,7 +38,11 @@ export type LevelEvent =
   | { kind: "put"; object: Id }
   | { kind: "solved"; id: Id }
   | { kind: "saved"; checkpoint: Id }
-  | { kind: "failed"; by: Id; text: TextKey }
+  /**
+   * A failed attempt: by what, why, how it shows, whether the player has failed it before, and the
+   * encounter Elli was in. A `consequence` carries the world to show before the restore.
+   */
+  | { kind: "failed"; by: Id; text: TextKey; as: FailureKind; repeat: boolean; encounter: Id | null; shown?: WorldState }
   | { kind: "restored"; checkpoint: Id }
   | { kind: "ended"; ending: Id }
   | { kind: "ignored"; reason: "not-offered" | "ended" }
@@ -131,7 +139,7 @@ export function startLevel(module: LevelModule, choices: Readonly<Record<string,
   const chosen = chooseVariation(module, choices);
   if (!chosen.ok) return chosen;
   let world = initialWorld(module);
-  const kept: KeptState = { attempts: {}, restored: 0 };
+  const kept: KeptState = { attempts: {}, restored: 0, tries: {}, passages: [] };
   const base: LevelState = { level: module.id, revision: module.revision, variation: chosen.variation, checkpoint: module.start, saved: world, world, kept };
   if (module.begin) {
     let outcome: Outcome;
@@ -145,7 +153,35 @@ export function startLevel(module: LevelModule, choices: Readonly<Record<string,
     const error = events.find((e) => e.kind === "error");
     if (error) return { ok: false, message: `${module.id} couldn't set up the playthrough: ${error.message}` };
   }
-  return { ok: true, state: freeze({ ...base, saved: world, world }) };
+  return { ok: true, state: freeze(remember(module, { ...base, saved: world, world })) };
+}
+
+/**
+ * Keeps the passages `state` enacts among those the player has seen, so a later restore leaves
+ * them listed: a passage seen is something the player knows, like a failed attempt.
+ */
+export function remember(module: LevelModule, state: LevelState): LevelState {
+  const seen = state.kept.passages;
+  const fresh = (module.passages ?? []).filter((p) => !seen.includes(p.id) && enactedBy(p.after, state)).map((p) => p.id);
+  return fresh.length === 0 ? state : { ...state, kept: { ...state.kept, passages: [...seen, ...fresh] } };
+}
+
+/** Whether the action `after` names is in the state: its work solved, its ending reached, or its failure kept. */
+export function enactedBy(after: Enactment, state: LevelState): boolean {
+  if ("solved" in after) return state.world.solved.includes(after.solved);
+  if ("ending" in after) return state.world.ending === after.ending;
+  return (state.kept.attempts[after.failed] ?? 0) > 0;
+}
+
+/** The encounter Elli's feet at `feet` stand in, the first in the level's order, or null. */
+export function encounterAt(module: LevelModule, feet: Spot): Id | null {
+  return module.encounters?.find((e) => inArea(e.area, feet))?.id ?? null;
+}
+
+/** The current objective: the first encounter not yet solved, in the level's order, or null once none is left or the level has ended. */
+export function objective(module: LevelModule, state: LevelState): Id | null {
+  if (state.world.ending !== null) return null;
+  return module.encounters?.find((e) => !state.world.solved.includes(e.id))?.id ?? null;
 }
 
 /** Where a target stands now, or null where it can't be reached, as an object carried or gone. */
@@ -272,7 +308,14 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
 /** Applies what an interaction did. `by` names it, for a failed attempt. */
 export function applyOutcome(module: LevelModule, state: LevelState, outcome: Outcome, at: Place | null, by: Id): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
-  if (outcome.fail !== undefined) return failAttempt(state, by, outcome.fail);
+  if (outcome.fail !== undefined) {
+    const as = isFailureKind(outcome.as) ? outcome.as : "slip";
+    // A consequence shows what the decision did before the restore, and nothing of it is kept.
+    const shown = as === "consequence" ? change(module, state.world, outcome, at, []) : undefined;
+    const step = failAttempt(state, by, outcome.fail, { as, encounter: at ? encounterAt(module, at) : null, shown });
+    if (outcome.as !== undefined && !isFailureKind(outcome.as)) step.events.push({ kind: "error", message: `${by} failed as ${JSON.stringify(outcome.as)}, which isn't a kind of failure: it shows as a slip.` });
+    return step;
+  }
   const events: LevelEvent[] = [];
   let world = change(module, state.world, outcome, at, events);
   if (outcome.say !== undefined) events.push({ kind: "said", text: outcome.say });
@@ -295,8 +338,12 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
       events.push({ kind: "error", message: `There is no checkpoint "${outcome.checkpoint}".` });
     }
   }
-  return { state: freeze(next), events };
+  return { state: freeze(remember(module, next)), events };
 }
+
+const FAILURES: readonly FailureKind[] = ["slip", "capture", "consequence", "dead-end"];
+/** Whether `v` is a kind of failure. */
+export const isFailureKind = (v: unknown): v is FailureKind => FAILURES.includes(v as FailureKind);
 
 /**
  * Saves at checkpoint `id`, which Elli has walked into. Walking into the checkpoint already saved,
@@ -309,20 +356,35 @@ export function reach(module: LevelModule, state: LevelState, id: Id): Step {
   return { state: freeze({ ...state, checkpoint: id, saved: state.world }), events: [{ kind: "saved", checkpoint: id }] };
 }
 
+/** How a failure shows, the encounter Elli was in, and for a consequence the world to show first. */
+export interface FailureHow {
+  as?: FailureKind;
+  encounter?: Id | null;
+  shown?: WorldState;
+}
+
 /**
- * A failed attempt, by the hazard or interaction `by`: the last checkpoint's world comes back, and
- * the attempt is kept.
+ * A failed attempt, by the hazard, interaction or mover `by`: the last checkpoint's world comes back
+ * at once, and the attempt is kept, by what failed it and by the encounter Elli was in. Whether it
+ * is a repeat, the same failure met before, says how a dead end shows.
  */
-export function failAttempt(state: LevelState, by: Id, text: TextKey): Step {
+export function failAttempt(state: LevelState, by: Id, text: TextKey, how: FailureHow = {}): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
-  const kept: KeptState = { attempts: { ...state.kept.attempts, [by]: (state.kept.attempts[by] ?? 0) + 1 }, restored: state.kept.restored + 1 };
-  return {
-    state: freeze({ ...state, world: state.saved, kept }),
-    events: [
-      { kind: "failed", by, text },
-      { kind: "restored", checkpoint: state.checkpoint },
-    ],
-  };
+  const encounter = how.encounter ?? null;
+  const before = state.kept.attempts[by] ?? 0;
+  const tries = encounter === null ? state.kept.tries : { ...state.kept.tries, [encounter]: (state.kept.tries[encounter] ?? 0) + 1 };
+  const kept: KeptState = { ...state.kept, attempts: { ...state.kept.attempts, [by]: before + 1 }, restored: state.kept.restored + 1, tries };
+  const failed: LevelEvent = { kind: "failed", by, text, as: how.as ?? "slip", repeat: before > 0, encounter, ...(how.shown ? { shown: how.shown } : {}) };
+  return { state: freeze({ ...state, world: state.saved, kept }), events: [failed, { kind: "restored", checkpoint: state.checkpoint }] };
+}
+
+/**
+ * Goes back to the last checkpoint because the player chose to, as when a step can't be won from
+ * where they stand. Its world comes back as a failure would bring it, and nothing is counted.
+ */
+export function returnToCheckpoint(state: LevelState): Step {
+  if (state.world.ending !== null) return ignored(state, "ended");
+  return { state: freeze({ ...state, world: state.saved }), events: [{ kind: "restored", checkpoint: state.checkpoint }] };
 }
 
 /** How far below a level's lowest shape Elli has fallen out of it. */
@@ -351,7 +413,7 @@ function bottomOf(s: ShapeDef): number {
 }
 
 /** What Elli's footing means this frame: a failed attempt, or the checkpoint areas she stands in. */
-export type Footing = { kind: "fail"; by: string; text: TextKey } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
+export type Footing = { kind: "fail"; by: string; text: TextKey; as: FailureKind } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
 
 /**
  * What Elli's feet at `feet` mean, `inside` holding the checkpoint areas she stood in before: a
@@ -361,8 +423,8 @@ export type Footing = { kind: "fail"; by: string; text: TextKey } | { kind: "saf
 export function footing(module: LevelModule, state: LevelState, feet: Place, inside: ReadonlySet<Id>): Footing {
   const y = feet.y ?? 0;
   const hazard = hazardAt(module, state, { x: feet.x, y, z: feet.z });
-  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail };
-  if (state.world.ending === null && y < fallLimit(module)) return { kind: "fail", by: FELL, text: FELL };
+  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail, as: isFailureKind(hazard.as) ? hazard.as : "slip" };
+  if (state.world.ending === null && y < fallLimit(module)) return { kind: "fail", by: FELL, text: FELL, as: "slip" };
   const here = new Set(checkpointsAt(module, feet));
   return { kind: "safe", entered: [...here].filter((id) => !inside.has(id)), inside: here };
 }
@@ -385,6 +447,26 @@ export function paceAt(module: LevelModule, state: LevelState, feet: Spot): Pace
   if (state.world.ending !== null || !module.paces?.length) return null;
   const ctx = contextOf(state, null);
   return module.paces.find((p) => inArea(p.area, feet) && (!p.active || holds(() => p.active!(ctx))))?.pace ?? null;
+}
+
+/** Where play restarts at a state's checkpoint: Elli's place, the location the camera follows and its view, and the light. */
+export interface RestartPoint {
+  place: Place;
+  location: Id;
+  view: View;
+  light: Moment;
+}
+
+/**
+ * Where play restarts for `state`, after a failure, a return or a resume: on its checkpoint, in that
+ * checkpoint's location and view, under the light its variations chose for the playthrough.
+ */
+export function restartPoint(module: LevelModule, state: LevelState): RestartPoint {
+  const place = checkpointPlace(module, state.checkpoint);
+  const view = module.locations.find((l) => l.id === place.location)!.view;
+  const time = state.variation.time;
+  const weather = state.variation.weather;
+  return { place, location: place.location, view, light: { time: isTimeOfDay(time) ? time : "daytime", weather: isWeather(weather) ? weather : "fog" } };
 }
 
 /** Where checkpoint `id` puts Elli. */
@@ -418,7 +500,22 @@ function isWorld(v: unknown): v is WorldState {
   );
 }
 
-const isKept = (v: unknown): v is KeptState => isRecord(v) && isRecord(v.attempts) && Object.values(v.attempts).every(isCount) && isCount(v.restored);
+const isCounts = (v: unknown): v is Record<string, number> => isRecord(v) && Object.values(v).every(isCount);
+
+/**
+ * The kept part of a save, or null if it is broken. Its encounter tries and passages seen may be
+ * left out, as in a save made before they were kept, and read as none. Passages and encounters the
+ * revision no longer has are dropped, since only the player's list of them is lost.
+ */
+function readKept(module: LevelModule, v: unknown): KeptState | null {
+  if (!isRecord(v) || !isCounts(v.attempts) || !isCount(v.restored)) return null;
+  if (v.tries !== undefined && !isCounts(v.tries)) return null;
+  if (v.passages !== undefined && !(Array.isArray(v.passages) && v.passages.every((p) => typeof p === "string"))) return null;
+  const passages = new Set((module.passages ?? []).map((p) => p.id));
+  const encounters = new Set((module.encounters ?? []).map((e) => e.id));
+  const tries = Object.fromEntries(Object.entries((v.tries as Record<string, number> | undefined) ?? {}).filter(([id]) => encounters.has(id)));
+  return { attempts: v.attempts, restored: v.restored as number, tries, passages: ((v.passages as string[] | undefined) ?? []).filter((id) => passages.has(id)) };
+}
 
 /** What in `world` the module doesn't know, or null. */
 function unknownIn(module: LevelModule, world: WorldState): string | null {
@@ -449,7 +546,8 @@ export function restoreSave(module: LevelModule, data: unknown): Restored {
   if (!isRecord(save)) return fail("malformed", "The save isn't an object.");
   if (save.format !== LEVEL_FORMAT) return fail("unsupported-format", `The save is in level format ${String(save.format)}; this runtime reads format ${LEVEL_FORMAT}.`);
   if (save.level !== module.id) return fail("other-level", `The save is for "${String(save.level)}", not "${module.id}".`);
-  if (typeof save.checkpoint !== "string" || !isRecord(save.variation) || !isWorld(save.world) || !isKept(save.kept)) {
+  const kept = readKept(module, save.kept);
+  if (typeof save.checkpoint !== "string" || !isRecord(save.variation) || !isWorld(save.world) || !kept) {
     return fail("malformed", `The save for "${module.id}" is missing or has broken fields.`);
   }
   let world: WorldState = save.world;
@@ -479,6 +577,6 @@ export function restoreSave(module: LevelModule, data: unknown): Restored {
   if (!(module.variations ?? []).every((v) => typeof saved[v.id] === "string")) return fail("bad-variation", `The save doesn't set every variation of "${module.id}".`);
   const chosen = chooseVariation(module, saved as Record<string, string>);
   if (!chosen.ok) return fail("bad-variation", chosen.message);
-  const state: LevelState = { level: module.id, revision: module.revision, variation: chosen.variation, checkpoint: save.checkpoint, saved: world, world, kept: save.kept };
-  return { ok: true, state: freeze(state) };
+  const state: LevelState = { level: module.id, revision: module.revision, variation: chosen.variation, checkpoint: save.checkpoint, saved: world, world, kept };
+  return { ok: true, state: freeze(remember(module, state)) };
 }

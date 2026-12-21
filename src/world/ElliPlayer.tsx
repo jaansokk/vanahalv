@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
@@ -39,10 +39,17 @@ interface ElliPlayerProps {
    * Elli moves as she always has.
    */
   traversal?: TraversalSetup;
+  /** In a level, how far she has sat down, from 0 to 1, as on a stone at a dead end: a rough stand-in that lowers her. */
+  seat?: MutableRefObject<{ seat: number }>;
+  /** Hides her while the view is as through her eyes. */
+  hidden?: boolean;
 }
 
+/** How far sitting lowers her, in metres. */
+const SEAT_DROP = 0.42;
+
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug, traversal }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal, seat, hidden = false }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const shadow = useRef<Mesh>(null);
@@ -53,6 +60,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal }: 
   const { rapier, world } = useRapier();
   const anim = useRef({ yaw: START_YAW, jumpHeld: false, airTime: 0, speed: 0 });
   const feet = useRef({ x: 0, y: 0, z: 0 });
+  const seated = useRef(0);
 
   useEffect(() => {
     const b = body.current;
@@ -84,6 +92,10 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal }: 
     if (traversal) {
       const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
       traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, view, world, rapier, dt });
+      if (seat && turn.current) {
+        seated.current += ((seat.current.seat ?? 0) - seated.current) * (1 - Math.exp(-dt * 8));
+        turn.current.position.y = -CENTER - SEAT_DROP * seated.current;
+      }
       if (debug && elli.current) {
         elliDebug.clip = elli.current.clip;
         elliDebug.target = elli.current.target ?? "";
@@ -143,7 +155,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal }: 
     <>
       <RigidBody ref={body} colliders={false} position={[startX, CENTER + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
         <CapsuleCollider ref={capsule} args={[HALF, RADIUS]} friction={0} />
-        <group ref={turn} position={[0, -CENTER, 0]} visible={active}>
+        <group ref={turn} position={[0, -CENTER, 0]} visible={active && !hidden}>
           <Elli ref={elli} targets={targets} debug={debug} />
         </group>
       </RigidBody>

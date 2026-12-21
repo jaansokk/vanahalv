@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
+import type { MutableRefObject } from "react";
 import { cameraPose, type Mode, type View } from "../lib/controls";
 import { easeStep } from "../lib/move";
 import { playerState } from "./input";
@@ -9,15 +10,23 @@ import { playerState } from "./input";
 const DREAM_TARGET = new Vector3(-0.6, 5.3, -6);
 const DREAM_FOV = 44;
 
+/** How high Elli's eyes are above her body's centre, standing and seated, for the close view. */
+const EYES = 0.67;
+const EYES_SEATED = 0.3;
+const CLOSE_FOV = 55;
+
 /**
  * Eases the camera between the isometric view, the side view and the dream's slow drift. While a
- * move between scenes settles under the veil, it cuts to the new pose instead.
+ * move between scenes settles under the veil, it cuts to the new pose instead. In a level, `close`
+ * can bring the view close to Elli's eyes, looking the way the play camera looks.
  */
-export function CameraRig({ mode, view, settling }: { mode: Mode; view: View; settling: boolean }) {
+export function CameraRig({ mode, view, settling, close }: { mode: Mode; view: View; settling: boolean; close?: MutableRefObject<{ weight: number; seat: number }> }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const look = useRef(new Vector3(0, 1, 0));
   const pos = useRef(new Vector3());
   const target = useRef(new Vector3());
+  const eye = useRef(new Vector3());
+  const ahead = useRef(new Vector3());
 
   useFrame((state, dt) => {
     let fov: number;
@@ -31,6 +40,17 @@ export function CameraRig({ mode, view, settling }: { mode: Mode; view: View; se
       pos.current.set(p.position.x, p.position.y, p.position.z);
       target.current.set(p.target.x, p.target.y, p.target.z);
       fov = p.fov;
+      const w = close?.current.weight ?? 0;
+      if (w > 0) {
+        // Her eyes, looking level the way the play camera faces.
+        const e = playerState.position;
+        const eyes = eye.current.set(e.x, e.y + EYES_SEATED + (EYES - EYES_SEATED) * (1 - close!.current.seat), e.z);
+        ahead.current.set(p.target.x - p.position.x, 0, p.target.z - p.position.z).normalize().multiplyScalar(4).add(eyes);
+        ahead.current.y = eyes.y - 0.3;
+        pos.current.lerp(eyes, w);
+        target.current.lerp(ahead.current, w);
+        fov += (CLOSE_FOV - fov) * w;
+      }
     }
     const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling);
     camera.position.lerp(pos.current, k);

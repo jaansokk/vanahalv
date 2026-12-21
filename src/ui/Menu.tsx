@@ -20,6 +20,8 @@ interface MenuProps {
   controls?: boolean;
   /** A level's passages so far, for the menu's view of them, or undefined where there are none to have. */
   readings?: ReactNode;
+  /** Takes a level back to its last checkpoint, or undefined where there is none to go back to. */
+  onCheckpoint?: () => void;
   onView: (view: MenuView) => void;
   onResume: () => void;
   onFullscreen: () => void;
@@ -58,7 +60,7 @@ export function Keys({ line, mode }: { line: GuideLine; mode: ModeId }) {
 
 function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null): string {
   if (item === "fullscreen") return fullscreen ? "menu.leave-fullscreen" : "menu.fullscreen";
-  if (item === "leave") return leave === "walk" ? "menu.dream-again" : "menu.back-to-dream";
+  if (item === "leave") return leave === "walk" ? "menu.dream-again" : leave === "level" ? "menu.start-over" : "menu.back-to-dream";
   return `menu.${item}`;
 }
 
@@ -68,7 +70,7 @@ function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null):
  * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ view, dev, leave, fullscreen, language, onLanguage, controls = true, readings, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ view, dev, leave, fullscreen, language, onLanguage, controls = true, readings, onCheckpoint, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
@@ -105,7 +107,8 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
     if (item === "resume") onResume();
     else if (item === "controls" || item === "language" || item === "readings") onView(item);
     else if (item === "fullscreen") onFullscreen();
-    else if (leave === "walk") onView("leave");
+    else if (item === "checkpoint") onCheckpoint?.();
+    else if (leave === "walk" || leave === "level") onView("leave");
     else onLeave();
   };
 
@@ -123,7 +126,7 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
             <Ui k="menu.title" mode={language} />
           </h2>
           <ul>
-            {menuItems(leave, fullscreen !== null, { controls, readings: readings !== undefined }).map((item) => (
+            {menuItems(leave, fullscreen !== null, { controls, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
                   <Ui k={label(item, leave, fullscreen)} mode={language} />
@@ -187,14 +190,14 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
       {view === "leave" && (
         <section className="menu-card" aria-describedby="menu-leave-note">
           <h2 id="menu-title">
-            <Ui k="menu.leave-question" mode={language} />
+            <Ui k={leave === "level" ? "menu.start-over-question" : "menu.leave-question"} mode={language} />
           </h2>
           <p id="menu-leave-note" className="menu-note">
-            <Ui k="menu.leave-note" mode={language} />
+            <Ui k={leave === "level" ? "menu.start-over-note" : "menu.leave-note"} mode={language} />
           </p>
           <div className="menu-actions">
             <button type="button" className="menu-primary" onClick={onLeave}>
-              <Ui k="menu.dream-again" mode={language} />
+              <Ui k={leave === "level" ? "menu.start-over" : "menu.dream-again"} mode={language} />
             </button>
             {backButton(true)}
           </div>

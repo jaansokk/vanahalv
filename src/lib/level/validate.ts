@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
 import { inArea } from "./place";
-import { contextOf, isJson, startLevel } from "./state";
+import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
 export type ProblemCode =
   /** The module, or a part of it, isn't the shape the format asks for. */
@@ -363,6 +363,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (area(h.area, `${path}.area`)) hazards.push({ area: h.area, below: h.below, path });
     if (h.below !== undefined && !isNumber(h.below)) add("bad-geometry", `${path}.below`, "below is a height in metres.");
     text(h.fail, `${path}.fail`);
+    if (h.as !== undefined && !isFailureKind(h.as)) add("malformed", `${path}.as`, 'as is "slip", "capture", "consequence" or "dead-end".');
     fn(h.active, `${path}.active`, false);
   });
 
@@ -375,6 +376,40 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!area(p.area, `${path}.area`)) return;
     const holds = [...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(p.area as never, l.area as never));
     if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never stands in it.");
+  });
+
+  // Encounters, the steps to solve, in order.
+  list("encounters", false).forEach((e, i) => {
+    const path = `encounters[${i}]`;
+    if (!isRecord(e)) return add("malformed", path, "An encounter must be an object.");
+    claim(e.id, `${path}.id`);
+    if (!area(e.area, `${path}.area`)) return;
+    const holds = [...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(e.area as never, l.area as never));
+    if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never enters it.");
+  });
+
+  // Movers: a way of two or more points in their location, a speed, and rough boxes.
+  const movers: { restart: unknown; path: string }[] = [];
+  list("movers", false).forEach((v, i) => {
+    const path = `movers[${i}]`;
+    if (!isRecord(v)) return add("malformed", path, "A mover must be an object.");
+    claim(v.id, `${path}.id`);
+    text(v.name, `${path}.name`);
+    if (!Array.isArray(v.path) || v.path.length < 2) add("bad-geometry", `${path}.path`, "A mover's way has at least two points.");
+    else v.path.forEach((p, j) => standsIn(v.location, p, `${path}.path[${j}]`));
+    if (!(isNumber(v.speed) && v.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
+    if (!Array.isArray(v.boxes) || v.boxes.length === 0) add("bad-geometry", `${path}.boxes`, "List at least one box.");
+    else v.boxes.forEach((b, j) => box(b, `${path}.boxes[${j}]`));
+    if (v.restart !== undefined) {
+      if (!isRecord(v.restart) || !Object.values(v.restart).every((m) => isNumber(m) && m >= 0)) add("bad-geometry", `${path}.restart`, "restart gives metres along the way, 0 or more, by checkpoint.");
+      else movers.push({ restart: v.restart, path: `${path}.restart` });
+    }
+    if (v.catches === undefined) return;
+    const c = v.catches;
+    if (!isRecord(c)) return add("malformed", `${path}.catches`, "catches is { reach, fail }.");
+    if (!(isNumber(c.reach) && c.reach > 0)) add("bad-geometry", `${path}.catches.reach`, "A reach is above 0.");
+    text(c.fail, `${path}.catches.fail`);
+    fn(c.active, `${path}.catches.active`, false);
   });
 
   // Checkpoints: where a restore puts Elli must be in its location and out of every hazard.
@@ -395,6 +430,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   });
   if (checkpoints.size === 0 && problems.every((p) => p.path !== "checkpoints")) add("bad-checkpoint", "checkpoints", "A level needs at least one checkpoint to start at.");
+  for (const m of movers) {
+    for (const id of Object.keys(m.restart as object)) if (!checkpoints.has(id)) add("unknown-reference", m.path, `There is no checkpoint ${JSON.stringify(id)}.`);
+  }
   if (typeof m.start !== "string" || !checkpoints.has(m.start)) add("bad-checkpoint", "start", `The start ${JSON.stringify(m.start)} isn't a checkpoint.`);
 
   const endings = list("endings", true);
@@ -429,7 +467,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!isRecord(a) || kinds.length !== 1) add("malformed", `${path}.after`, "after is one of { solved }, { ending } or { failed }.");
     else if ("solved" in a && !(typeof a.solved === "string" && ID_PATTERN.test(a.solved))) add("bad-id", `${path}.after.solved`, "Work solved is named by an id.");
     else if ("ending" in a && !owner(a.ending).startsWith("endings[")) add("unknown-reference", `${path}.after.ending`, `There is no ending ${JSON.stringify(a.ending)}.`);
-    else if ("failed" in a && !/^(hazards|interactions)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard or interaction ${JSON.stringify(a.failed)}.`);
+    else if ("failed" in a && !/^(hazards|interactions|movers)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard, interaction or mover ${JSON.stringify(a.failed)}.`);
     if (typeof p.ref !== "string" || p.ref === "") add("bad-passage", `${path}.ref`, "A passage names its source's reference.");
     if (typeof p.credit !== "string" || p.credit === "") add("bad-passage", `${path}.credit`, "A passage names who to credit.");
     if (p.lang !== undefined && (typeof p.lang !== "string" || p.lang === "")) add("bad-passage", `${path}.lang`, "lang is a language tag, if given.");
@@ -517,5 +555,6 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     module.interactions?.forEach((x, i) => ask(x.offered, `interactions[${i}].offered`));
     module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
+    module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
   }
 }

@@ -88,7 +88,7 @@ describe("starting a playthrough", () => {
       ending: null,
     });
     expect(s.saved).toBe(s.world);
-    expect(s.kept).toEqual({ attempts: {}, restored: 0 });
+    expect(s.kept).toEqual({ attempts: {}, restored: 0, tries: {}, passages: [] });
   });
 
   it("freezes the state, so behaviour can only change it by returning an outcome", () => {
@@ -192,13 +192,13 @@ describe("failing and restoring", () => {
     const holding = play(start(), ["take:cup", ROOM]).state;
     const { state, events } = interact(level, holding, "pour", PORCH);
     expect(events).toEqual([
-      { kind: "failed", by: "pour", text: "too-soon" },
+      { kind: "failed", by: "pour", text: "too-soon", as: "slip", repeat: false, encounter: null },
       { kind: "restored", checkpoint: "door" },
     ]);
     // The cup goes back where it was at the checkpoint; the attempt is kept.
     expect(state.world).toBe(holding.saved);
     expect(state.world.carrying).toBeNull();
-    expect(state.kept).toEqual({ attempts: { pour: 1 }, restored: 1 });
+    expect(state.kept).toEqual({ attempts: { pour: 1 }, restored: 1, tries: {}, passages: [] });
   });
 
   it("keeps solved work and carried things saved at a checkpoint through a failure", () => {
@@ -208,7 +208,7 @@ describe("failing and restoring", () => {
     s = failAttempt(s, "puddle", "splash").state;
     expect(s.world.solved).toEqual(["lever"]);
     expect(s.world.carrying).toBe("cup");
-    expect(s.kept).toEqual({ attempts: { puddle: 2 }, restored: 2 });
+    expect(s.kept).toEqual({ attempts: { puddle: 2 }, restored: 2, tries: {}, passages: [] });
   });
 
   it("finds the active hazard under Elli's feet", () => {
@@ -229,7 +229,7 @@ describe("failing and restoring", () => {
   it("fails before it saves, so a checkpoint over a hazard never saves the step that failed", () => {
     const overlap = testRoom({ checkpoints: [level.checkpoints[0]!, { id: "porch-step", location: "porch", at: { x: 5, z: 0 }, reach: { x: [4.5, 7], z: [-1, 1] } }] });
     const s = start(overlap);
-    expect(footing(overlap, s, { location: "porch", x: 6.5, z: 0 }, new Set())).toEqual({ kind: "fail", by: "puddle", text: "splash" });
+    expect(footing(overlap, s, { location: "porch", x: 6.5, z: 0 }, new Set())).toEqual({ kind: "fail", by: "puddle", text: "splash", as: "slip" });
     expect(footing(overlap, s, { location: "porch", x: 5, z: 0 }, new Set())).toEqual({ kind: "safe", entered: ["porch-step"], inside: new Set(["porch-step"]) });
     expect(footing(overlap, s, { location: "porch", x: 5.2, z: 0 }, new Set(["porch-step"]))).toMatchObject({ kind: "safe", entered: [] });
   });
@@ -239,7 +239,7 @@ describe("failing and restoring", () => {
     const s = start(floored);
     // The floor's underside is at -2, so she has fallen out 2 m below it.
     expect(footing(floored, s, { location: "porch", x: 9, z: 0, y: -3.5 }, new Set())).toMatchObject({ kind: "safe" });
-    expect(footing(floored, s, { location: "porch", x: 9, z: 0, y: -4.5 }, new Set())).toEqual({ kind: "fail", by: FELL, text: FELL });
+    expect(footing(floored, s, { location: "porch", x: 9, z: 0, y: -4.5 }, new Set())).toEqual({ kind: "fail", by: FELL, text: FELL, as: "slip" });
     const fell = failAttempt(s, FELL, FELL);
     expect(fell.state.kept.attempts).toEqual({ [FELL]: 1 });
     expect(restoreSave(floored, JSON.parse(JSON.stringify(snapshot(fell.state)))).ok).toBe(true);

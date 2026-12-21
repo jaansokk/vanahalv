@@ -41,22 +41,27 @@ const SAVE = {
   kept: { attempts: {}, restored: 0 },
 };
 
+/** The same save as this runtime makes it: its kept part also holds the encounter tries and the passages seen. */
+const SAVE_NOW = { ...SAVE, kept: { attempts: {}, restored: 0, tries: {}, passages: [] } };
+
 describe("a format 1 level without traversal terrain", () => {
   it("validates exactly as before", () => {
     expect(JSON.parse(JSON.stringify(validateLevel(yard, { file: "practice-yard" })))).toEqual(VALIDATION);
   });
 
-  it("saves exactly as before, and restores that save to the same state", () => {
+  it("saves as before but for the kept part's two new lists, and restores a save made before them", () => {
     const started = startLevel(yard, { wind: "west", time: "evening" });
     if (!started.ok) throw new Error(started.message);
     const hut = { location: "hut", x: -11, z: -5.5 };
     let state = interact(yard, started.state, nearestOffer(offers(yard, started.state), hut)!.id, hut).state;
     state = reach(yard, state, "lane-start").state;
     const save = JSON.parse(JSON.stringify(snapshot(state)));
-    expect(save).toEqual(SAVE);
-    const restored = restoreSave(yard, SAVE);
-    if (!restored.ok) throw new Error(restored.reason);
-    expect(snapshot(restored.state)).toEqual(SAVE);
-    expect(restored.state.world).toEqual(state.saved);
+    expect(save).toEqual(SAVE_NOW);
+    for (const old of [SAVE, SAVE_NOW]) {
+      const restored = restoreSave(yard, old);
+      if (!restored.ok) throw new Error(restored.reason);
+      expect(snapshot(restored.state)).toEqual(SAVE_NOW);
+      expect(restored.state.world).toEqual(state.saved);
+    }
   });
 });

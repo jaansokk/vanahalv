@@ -76,8 +76,11 @@ export function opensOn(away: Away, l: Layers, mode: Mode): boolean {
   return away === "fullscreen" || mode === "scene";
 }
 
-/** The menu's way back to the dream: ending the walk under way, or leaving a clearing with none. */
-export type Leave = "walk" | "clearing";
+/**
+ * The menu's way out of what is under way: ending the walk, leaving a clearing with none, or in a
+ * level, starting it again as a new playthrough. The walk and the level ask first.
+ */
+export type Leave = "walk" | "clearing" | "level";
 
 /**
  * The menu's way back to the dream, from a scene. With a walk under way it is "Dream again": the
@@ -91,22 +94,25 @@ export function leaveFor(mode: Mode, phase: "dream" | "scene" | "over" | null): 
 }
 
 /** The items of the menu's list. */
-export type MenuItem = "resume" | "readings" | "controls" | "language" | "fullscreen" | "leave";
+export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "fullscreen" | "leave";
 
-/** What else a menu has: the walk's card of controls, and a level's passages. */
+/** What else a menu has: the walk's card of controls, a level's passages, and a level's way back to its last checkpoint. */
 export interface MenuParts {
   controls: boolean;
   readings: boolean;
+  checkpoint?: boolean;
 }
 
 /**
- * The menu's list, in order. A level's passages when it has any, the card of controls in the walk,
- * the language always, fullscreen only where the browser offers it, and the way back to the dream
- * only in a scene.
+ * The menu's list, in order. A level's passages when it has any, and its way back to the last
+ * checkpoint while it is under way, the card of controls in the walk, the language always,
+ * fullscreen only where the browser offers it, and the way out: back to the dream from a scene, or
+ * a level started again.
  */
 export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: MenuParts = { controls: true, readings: false }): MenuItem[] {
   const items: MenuItem[] = ["resume"];
   if (parts.readings) items.push("readings");
+  if (parts.checkpoint) items.push("checkpoint");
   if (parts.controls) items.push("controls");
   items.push("language");
   if (canFullscreen) items.push("fullscreen");
