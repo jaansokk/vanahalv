@@ -750,10 +750,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
             lang={MODES[language].tag}
-            onInteract={() => {
-              if (gate.down("touch")) act();
+            onInteract={(pointer) => {
+              if (gate.down(`touch:${pointer}`)) act();
             }}
-            onInteractEnd={() => gate.up("touch")}
+            onInteractEnd={(pointer) => (pointer === undefined ? gate.clear() : gate.up(`touch:${pointer}`))}
             onUse={() => setInput("touch")}
           />
         )}

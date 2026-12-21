@@ -21,6 +21,15 @@ describe("one action a press", () => {
     gate.clear();
     expect(gate.down("touch")).toBe(true);
   });
+
+  it("keeps each finger's touch apart, so another finger's taps don't free a held one", () => {
+    const gate = createPressGate();
+    expect(gate.down("touch:1")).toBe(true);
+    expect(gate.down("touch:2")).toBe(true);
+    gate.up("touch:2");
+    expect(gate.down("touch:1")).toBe(false);
+    expect(gate.down("touch:2")).toBe(true);
+  });
 });
 
 describe("a reach and a hesitation", () => {

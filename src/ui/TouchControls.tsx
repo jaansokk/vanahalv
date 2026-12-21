@@ -14,9 +14,13 @@ interface TouchControlsProps {
   jumpLabel: ReactNode;
   /** The tag of the language the labels are in. */
   lang: string;
-  onInteract: () => void;
-  /** Called as the touch on the Interact button ends, so the next touch acts again. */
-  onInteractEnd?: () => void;
+  /** Called as a touch on the Interact button begins, with the touch's pointer id. */
+  onInteract: (pointer: number) => void;
+  /**
+   * Called as that touch ends, with its pointer id, so the next touch acts again: each finger's
+   * touch is its own press. Without an id, every touch on it has ended, as when the controls go.
+   */
+  onInteractEnd?: (pointer?: number) => void;
   /** Called on any touch of the controls, so the hints can show the touch controls. */
   onUse: () => void;
 }
@@ -104,9 +108,9 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onIntera
     onUse();
     // One press acts once, on what is in reach as it goes down, until it is let go.
     capture(e);
-    onInteract();
+    onInteract(e.pointerId);
   };
-  const onInteractUp = () => onInteractEnd?.();
+  const onInteractUp = (e: ReactPointerEvent) => onInteractEnd?.(e.pointerId);
 
   return (
     <div className="touch" aria-hidden="true" lang={lang}>
