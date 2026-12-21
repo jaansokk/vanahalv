@@ -209,7 +209,8 @@ export function waterAt(t: Terrain, feet: Vec3): WaterHere | null {
   for (const w of t.water) {
     if (feet.x < w.min.x || feet.x > w.max.x || feet.z < w.min.z || feet.z > w.max.z) continue;
     if (feet.y >= w.max.y || feet.y < w.min.y - 0.5) continue;
-    const ground = Math.max(groundBelow(t, feet.x, feet.z, w.max.y), w.min.y);
+    // The ground under her: something over her head under water is a ceiling, not the bottom.
+    const ground = Math.max(groundBelow(t, feet.x, feet.z, Math.min(w.max.y, feet.y + 0.3)), w.min.y);
     return { id: w.id, surface: w.max.y, depth: w.max.y - ground };
   }
   return null;

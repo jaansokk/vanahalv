@@ -7,7 +7,7 @@ import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
 import { HANDS } from "./catch";
 import { NO_INTENT, combine, type Intent } from "./intent";
-import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_SPEED, WADE_JUMP, WADE_SHARE, type Drive } from "./step";
+import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, type Drive } from "./step";
 import { terrainOf, topAt } from "./terrain";
 import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
 import type { Flat, Vec3 } from "./body";
@@ -36,6 +36,22 @@ describe("walking, running and jumping", () => {
     // Held all the while, it jumped once: she has landed and stays down.
     expect(w.drives.filter((d) => d.jumped)).toHaveLength(1);
     expect(w.feet.y).toBeCloseTo(0);
+  });
+
+  it("doesn't jump again for a Jump held through a restore", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }), keys("Space"), seconds(0.3));
+    // A restore puts her back on her feet while Space is still down.
+    w.s = restart(w.s);
+    w.feet = { x: 0, y: 0, z: 0 };
+    w.v = { x: 0, y: 0, z: 0 };
+    w.drives = [];
+    play(w, keys("Space"), seconds(1));
+    expect(w.drives.some((d) => d.jumped)).toBe(false);
+    expect(w.s.mode.kind).toBe("ground");
+    // Let go and pressed again, it jumps.
+    play(w, NO_INTENT, 1);
+    play(w, keys("Space"), 1);
+    expect(last(w).jumped).toBe(true);
   });
 
   it("forgives a jump pressed a moment late, after walking off an edge", () => {
@@ -126,6 +142,25 @@ describe("water", () => {
     expect(w.feet.y).toBeCloseTo(-FLOAT, 1);
   });
 
+  it("stays in a dive under a barrier that reaches almost to the surface", () => {
+    // A barrier from 1 m down to just under the surface, with 2.2 m of water under it.
+    const pool: ShapeDef[] = [
+      { id: "pool-bed", at: [5, -3.7, 0], size: [20, 1, 4] },
+      { id: "deep", at: [5, -1.6, 0], size: [20, 3.2, 4], water: true },
+      { id: "barrier", at: [5, -0.525, 0], size: [1, 0.95, 4] },
+    ];
+    const w = play(sim(pool, { x: 2, y: -FLOAT, z: 0 }, "side"), keys("KeyS"), seconds(3));
+    expect(w.s.mode.kind).toBe("dive");
+    const modes: string[] = [];
+    for (let i = 0; i < seconds(7); i++) {
+      play(w, keys("KeyS", "KeyD"), 1);
+      if (Math.abs(w.feet.x - 5) < 0.5) modes.push(w.s.mode.kind);
+    }
+    expect(modes.length).toBeGreaterThan(5);
+    expect(new Set(modes)).toEqual(new Set(["dive"]));
+    expect(w.feet.x).toBeGreaterThan(6);
+  });
+
   it("can't dive through the bed", () => {
     const w = play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, "side"), keys("KeyS"), seconds(6));
     expect(w.feet.y).toBeGreaterThanOrEqual(-3 - 1e-9);
@@ -210,6 +245,8 @@ describe("ledges and branches", () => {
   it("catches nothing through a wall, under a ceiling, or onto a hazard", () => {
     expect(jumpAt([WALL, { id: "screen", at: [1.85, 2, 0], size: [0.1, 4, 4] }], "side", keys("KeyD"), 1.2).s.mode.kind).not.toBe("hang");
     expect(jumpAt([WALL, { id: "ceiling", at: [3, 3.6, 0], size: [2, 0.2, 4] }]).s.mode.kind).not.toBe("hang");
+    // A lintel over the edge, clear of where she hangs and where she stands, is in the way of the climb.
+    expect(jumpAt([WALL, { id: "lintel", at: [2.1, 3.55, 0], size: [0.16, 0.3, 4] }]).s.mode.kind).not.toBe("hang");
     const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
     w.safe = (feet) => feet.y < 1;
     play(w, keys("KeyD", "Space"), 1);
@@ -290,6 +327,14 @@ describe("slopes", () => {
     expect(Math.abs(across.feet.z)).toBeGreaterThan(0.1);
     const lane = play(sim([FLOOR, SLIDE], { x: 2, y: onRamp(SLIDE, 2), z: 0 }, "side"), stick(0, -1), seconds(0.5));
     expect(lane.feet.z).toBe(0);
+  });
+
+  it("comes down onto a plain slope after jumping on it, and doesn't hang above it", () => {
+    const gentle: ShapeDef = { ...RAMP, slope: { down: "+x", degrees: 20 } };
+    const w = sim([FLOOR, gentle], { x: 4, y: onRamp(gentle, 4), z: 0 }, "side");
+    play(w, keys("Space"), 1);
+    play(w, NO_INTENT, seconds(2));
+    expect(w.feet.y - onRamp(gentle, w.feet.x)).toBeLessThan(0.03);
   });
 
   it("doesn't take a jump off a slope for a slide", () => {

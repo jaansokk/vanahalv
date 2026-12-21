@@ -5,10 +5,10 @@
 // The physics keeps her out of solid geometry. See ../level/README.md.
 
 import type { View } from "../controls";
-import type { Flat, Vec3 } from "./body";
+import { RADIUS, type Flat, type Vec3 } from "./body";
 import { findCatch, type Catch, type SafeSpot } from "./catch";
 import { STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
-import { slopeAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
+import { slopeAt, topAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
 
 /** A jump's take-off speed, as in the regular game, and the smaller ones from water. */
 export const JUMP = 5.6;
@@ -48,6 +48,10 @@ export const SLIDE_MAX = 5.5;
 export const SLIDE_STEER = 0.9;
 /** Seconds over which the speed of a slide fades once she leaves the slope. */
 export const CARRY_FADE = 0.35;
+/** Seconds she takes to settle onto a walkable slope she comes down near. */
+export const SLOPE_SETTLE = 0.1;
+/** How far above a walkable slope she may ride while she walks on it. */
+export const SLOPE_RIDE = 0.05;
 
 export type Mode =
   | { kind: "ground" }
@@ -130,6 +134,23 @@ const smooth = (u: number) => u * u * (3 - 2 * u);
 /** How fast a slope's surface rises under someone moving at `v` across it. */
 export function surfaceRise(slope: SlopeFace, v: Flat): number {
   return -(v.x * slope.down.x + v.z * slope.down.z) * Math.tan(slope.angle);
+}
+
+/**
+ * Back on her feet after a restore: still, with nothing pending, but with what is held kept, so a
+ * press held through the restore doesn't act again.
+ */
+export function restart(s: Traverse): Traverse {
+  return { ...START, held: s.held };
+}
+
+/**
+ * How far her feet are above where they rest on a slope. Her body is round at the bottom, so on a
+ * slope her feet rest a little above the surface under them.
+ */
+function aboveSlope(slope: SlopeFace, feet: Vec3): number {
+  const surface = topAt(slope.solid, feet.x, feet.z) ?? feet.y;
+  return feet.y - surface - RADIUS * (1 / Math.cos(slope.angle) - 1);
 }
 
 /** Whether `intent` asks to dive: held down, within `DIVE_CONE` of straight down. */
@@ -275,12 +296,17 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz } }) };
   }
 
-  // On a walkable slope she keeps to its surface, and stands still on it when she stops.
+  // On a walkable slope she keeps to its surface, and stands still on it when she stops. Come down
+  // near it, as from a jump, she settles onto it. Walking, she may ride a little above it, as over a
+  // seam onto a block.
   if (slope) {
     const follow = surfaceRise(slope, { x: vx, z: vz });
+    const still = speed === 0 && Math.hypot(carry.x, carry.z) < 0.05;
+    const above = aboveSlope(slope, feet);
+    const vy = still ? (above > 0 ? -above / SLOPE_SETTLE : 0) : follow - 0.1 - Math.max(0, above - SLOPE_RIDE) / SLOPE_SETTLE;
     return {
       state: { ...common, mode: { kind: "ground" }, jumped, jumpWait },
-      drive: drive({ velocity: { x: vx, y: speed === 0 && Math.hypot(carry.x, carry.z) < 0.05 ? 0 : follow - 0.1, z: vz }, gravity: 0, pose: wading ? "wade" : "stand" }),
+      drive: drive({ velocity: { x: vx, y: vy, z: vz }, gravity: 0, pose: wading ? "wade" : "stand" }),
     };
   }
   return { state: { ...common, mode: { kind: "ground" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, pose: wading ? "wade" : "stand" }) };

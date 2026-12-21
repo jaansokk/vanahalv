@@ -139,8 +139,8 @@ function branch(t: Terrain, b: Branch, who: Reacher, view: View): { c: Catch; di
 }
 
 /**
- * Whether a catch is clear: her reach doesn't pass through another solid, she has room to hang and
- * to rise past the grip, there is room to stand on top, and the top is safe.
+ * Whether a catch is clear: her reach doesn't pass through another solid, she has room to hang, to
+ * rise past the grip and to move in over it, there is room to stand on top, and the top is safe.
  */
 function clear(t: Terrain, c: Catch, feet: Vec3, safe: SafeSpot): boolean {
   const own = new Set([c.shape]);
@@ -151,5 +151,12 @@ function clear(t: Terrain, c: Catch, feet: Vec3, safe: SafeSpot): boolean {
   const r = RADIUS;
   const column = roomFor(t, { x: c.hang.x - r, y: c.hang.y + 0.02, z: c.hang.z - r }, { x: c.hang.x + r, y: c.top.y + HEIGHT, z: c.hang.z + r }, own);
   const standing = roomFor(t, { x: c.top.x - r, y: c.top.y + 0.02, z: c.top.z - r }, { x: c.top.x + r, y: c.top.y + HEIGHT, z: c.top.z + r }, own);
-  return column && standing && safe(c.top);
+  // The way in over the edge, from above where she hangs to where she stands.
+  const over = roomFor(
+    t,
+    { x: Math.min(c.hang.x, c.top.x) - r, y: c.top.y + 0.02, z: Math.min(c.hang.z, c.top.z) - r },
+    { x: Math.max(c.hang.x, c.top.x) + r, y: c.top.y + HEIGHT, z: Math.max(c.hang.z, c.top.z) + r },
+    own,
+  );
+  return column && standing && over && safe(c.top);
 }
