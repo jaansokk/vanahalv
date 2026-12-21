@@ -29,8 +29,10 @@ import {
   type WorldState,
 } from "./contract";
 import type { Moment } from "../timeOfDay";
+import type { Flat } from "../traversal/body";
 import { lightAt } from "./light";
-import { DEFAULT_REACH, checkpointsAt, inArea, nearestOffer, type Placed } from "./place";
+import { DEFAULT_REACH, checkpointsAt, groundDistance, inArea, type Placed } from "./place";
+import { choose, clearReach, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
@@ -67,6 +69,10 @@ export interface Offer extends Placed {
   prompt: TextKey;
   /** The object a runtime prompt names, or null. */
   name: TextKey | null;
+  /** The object it is about, whose own boxes don't hide it: the one taken or put down, or an interaction's target. */
+  object?: Id;
+  /** Whether it gives away or spends what Elli carries, or leaves: see `InteractionDef.consequential`. */
+  consequential?: boolean;
 }
 
 /**
@@ -211,27 +217,78 @@ function holds(check: () => boolean): boolean {
   }
 }
 
-/** Everything Interact can do now, wherever Elli stands: the level's interactions, then taking and putting down. */
+const offered = new WeakMap<LevelModule, WeakMap<LevelState, Offer[]>>();
+
+/**
+ * Everything Interact can do now, wherever Elli stands: the level's interactions, then taking and
+ * putting down. Putting down has no place here: `offerAt` finds where. Read once per state.
+ */
 export function offers(module: LevelModule, state: LevelState): Offer[] {
+  let byState = offered.get(module);
+  if (!byState) offered.set(module, (byState = new WeakMap()));
+  let list = byState.get(state);
+  if (!list) byState.set(state, (list = listOffers(module, state)));
+  return list;
+}
+
+function listOffers(module: LevelModule, state: LevelState): Offer[] {
   if (state.world.ending !== null) return [];
   const ctx = contextOf(state, null);
   const list: Offer[] = [];
   for (const i of module.interactions ?? []) {
     const place = targetPlace(module, state.world, i.target);
     if (!place || (i.offered && !holds(() => i.offered!(ctx)))) continue;
-    list.push({ id: i.id, kind: "level", prompt: i.prompt, name: null, place, reach: i.reach ?? DEFAULT_REACH });
+    const offer: Offer = { id: i.id, kind: "level", prompt: i.prompt, name: null, place, reach: i.reach ?? DEFAULT_REACH };
+    if ("object" in i.target) offer.object = i.target.object;
+    if (i.consequential === true) offer.consequential = true;
+    list.push(offer);
   }
   const carrying = state.world.carrying;
   for (const o of module.objects ?? []) {
     const place = state.world.objects[o.id]?.place;
     if (!o.carry || carrying !== null || !place || typeof place !== "object") continue;
-    list.push({ id: `take:${o.id}`, kind: "take", prompt: TAKE, name: o.name, place, reach: DEFAULT_REACH });
+    list.push({ id: `take:${o.id}`, kind: "take", prompt: TAKE, name: o.name, place, reach: DEFAULT_REACH, object: o.id });
   }
   if (carrying !== null) {
     const name = module.objects?.find((o) => o.id === carrying)?.name ?? carrying;
-    list.push({ id: `put:${carrying}`, kind: "put", prompt: PUT, name, place: null, reach: 0 });
+    list.push({ id: `put:${carrying}`, kind: "put", prompt: PUT, name, place: null, reach: 0, object: carrying });
   }
   return list;
+}
+
+/** How Elli stands as Interact is asked what it means: the way she faces, the offer shown now, and what is safe to set a thing on. */
+export interface Stance {
+  /** The way she faces, a unit direction on the ground, or null for no way in particular. */
+  facing?: Flat | null;
+  /** The offer shown now, which stays until another is clearly nearer. */
+  current?: string | null;
+  /** Whether a spot is safe to set a thing on: out of every active hazard, by default. */
+  safe?: Safe;
+}
+
+/**
+ * What Interact means with Elli at `at` now, from the state as it is. Of the targets within their
+ * reach on the ground, with nothing solid between her shoulders and the target, and not too high or
+ * low, the nearest, a target she faces counting nearer (./reach.ts `choose`). With none and something
+ * in her hands, putting it down, at the spot it would go, or nothing where it can't be put down safely.
+ */
+export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
+  const list = offers(module, state);
+  const terrain = worldTerrain(module, state.world);
+  const feet = { x: at.x, y: at.y ?? 0, z: at.z };
+  const facing = stance.facing ?? null;
+  const inReach = list.filter(
+    (o): o is Offer & { place: Place } =>
+      o.place !== null && groundDistance(o.place, at) <= o.reach && clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
+  );
+  const chosen = choose(inReach, at, facing, stance.current ?? null);
+  if (chosen) return chosen;
+  const put = list.find((o) => o.kind === "put");
+  const object = put && module.objects?.find((o) => o.id === put.object);
+  if (!put || !object) return null;
+  const safe = stance.safe ?? ((p) => hazardAt(module, state, p) === null);
+  const spot = spotFor(module, state.world, feet, facing, object, safe);
+  return spot ? { ...put, place: spot } : null;
 }
 
 /** Applies `changes` to `world`, noting in `events` what it couldn't. Elli carries one object at a time. */
@@ -288,17 +345,18 @@ function change(module: LevelModule, world: WorldState, outcome: Pick<Outcome, "
 const ignored = (state: LevelState, reason: "not-offered" | "ended"): Step => ({ state, events: [{ kind: "ignored", reason }] });
 
 /**
- * Interact with the offer `id`, Elli standing at `at`. An offer that isn't open now, as a spent
- * mechanism or a second press, changes nothing.
+ * Interact with the offer `id`, Elli standing at `at`. Putting down sets the object at `put`, the
+ * spot `offerAt` found, or else where she stands. An offer that isn't open now, as a spent mechanism
+ * or a second press, changes nothing.
  */
-export function interact(module: LevelModule, state: LevelState, id: string, at: Place): Step {
+export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
   const offer = offers(module, state).find((o) => o.id === id);
   if (!offer) return ignored(state, "not-offered");
   if (offer.kind !== "level") {
     const events: LevelEvent[] = [];
     const object = id.slice(id.indexOf(":") + 1);
-    const world = changeObjects(module, state.world, { [object]: { place: offer.kind === "take" ? "carried" : at } }, at, events);
+    const world = changeObjects(module, state.world, { [object]: { place: offer.kind === "take" ? "carried" : (put ?? at) } }, at, events);
     events.push(offer.kind === "take" ? { kind: "took", object } : { kind: "put", object });
     return { state: freeze({ ...state, world }), events };
   }
@@ -439,11 +497,6 @@ export function footing(module: LevelModule, state: LevelState, feet: Place, ins
   if (state.world.ending === null && y < fallLimit(module)) return { kind: "fail", by: FELL, text: FELL, as: "slip" };
   const here = new Set(checkpointsAt(module, feet));
   return { kind: "safe", entered: [...here].filter((id) => !inside.has(id)), inside: here };
-}
-
-/** What Interact acts on with Elli at `at` now: the nearest offer in reach, from the state as it is. */
-export function offerAt(module: LevelModule, state: LevelState, at: Place): Offer | null {
-  return nearestOffer(offers(module, state), at);
 }
 
 /** The hazard that catches Elli's feet at `feet` now, or null. */

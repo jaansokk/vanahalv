@@ -5,6 +5,7 @@
 // The physics keeps her out of solid geometry. See ../level/README.md.
 
 import type { View } from "../controls";
+import type { Restriction } from "../level/contract";
 import { RADIUS, type Flat, type Vec3 } from "./body";
 import { findCatch, type Catch, type SafeSpot } from "./catch";
 import { STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
@@ -107,6 +108,8 @@ export interface Sense {
   pace: Pace | null;
   /** The way she faces, a unit direction on the ground. */
   facing: Flat;
+  /** What the thing she carries rules out, if anything: a catch and climb, or a dive. */
+  prevents?: ReadonlySet<Restriction>;
 }
 
 /** How to drive the body this frame. */
@@ -124,8 +127,13 @@ export interface Drive {
   /** The way to face, or null to turn towards her movement. */
   face: Flat | null;
   pose: Pose;
-  /** Whether holding down would dive here: swimming in deep water in the side view. */
+  /** Whether holding down would dive here: swimming in deep water in the side view, with nothing in hand that rules it out. */
   canDive: boolean;
+  /**
+   * A movement asked for that what she carries rules out, this frame: a catch she would have made,
+   * or a dive held for long enough. She doesn't make it, and her posture shows why.
+   */
+  refused: Restriction | null;
 }
 
 const ZERO: Flat = { x: 0, z: 0 };
@@ -177,7 +185,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const held = { jump: intent.jump, up: intent.y > 0.5, down: intent.y < -0.5 };
   const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
   const base = { ...s, held };
-  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, ...d });
+  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, refused: null, ...d });
   const { feet, view } = sense;
 
   // Held: hanging, then a pull-up or a drop.
@@ -227,10 +235,15 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const pace = sense.pace === "pursuit" ? 1.3 : sense.pace === "stealth" ? 0.6 : 1;
     const speed = ground.push === 0 ? 0 : SWIM_SPEED * scale * pace;
     const common = { ...base, gait: STILL, airTime: 0, jumped: false, jumpWait: Infinity, dropped: null, carry: ZERO };
-    const canDive = view === "side" && water.depth >= DIVE_FROM;
-    const diving = canDive && divePush(intent) ? s.diving + dt : 0;
-    const under = s.mode.kind === "dive" && view === "side";
-    if (under || diving >= DIVE_HOLD) {
+    // What she carries may rule a dive out: held for as long as a dive takes, it is refused instead,
+    // and she comes up if she was already under.
+    const noDive = sense.prevents?.has("dive") === true;
+    const deepEnough = view === "side" && water.depth >= DIVE_FROM;
+    const canDive = deepEnough && !noDive;
+    const diving = deepEnough && divePush(intent) ? s.diving + dt : 0;
+    const refused = noDive && diving >= DIVE_HOLD ? "dive" : null;
+    const under = s.mode.kind === "dive" && view === "side" && !noDive;
+    if (under || (canDive && diving >= DIVE_HOLD)) {
       const surfaced = feet.y >= water.surface - FLOAT - 0.05 && intent.y > -0.2;
       if (!(under && surfaced)) {
         const vy = Math.abs(intent.y) >= 0.2 ? intent.y * DIVE_SPEED : BUOYANCY;
@@ -249,7 +262,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const vy = Math.max(-1.5, Math.min(1.5, (water.surface - FLOAT - feet.y) * 3));
     return {
       state: { ...common, mode: { kind: "swim" }, diving },
-      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive }),
+      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive, refused }),
     };
   }
 
@@ -287,6 +300,10 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   if (!grounded) {
     const toward = ground.push > 0 ? ground.dir : sense.facing;
     const hold = findCatch(t, { feet, toward, rising: sense.velocity.y, wet: water !== null }, view, safe, common.dropped);
+    // What she carries may rule a climb out: she doesn't catch, and falls back as from a miss.
+    if (hold && sense.prevents?.has("climb")) {
+      return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, refused: "climb" }) };
+    }
     if (hold) {
       return {
         state: { ...common, mode: { kind: "hang", hold, time: 0 }, carry: ZERO, jumpWait: Infinity },

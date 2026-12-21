@@ -33,5 +33,7 @@ export {
   type LevelEvent,
   type Offer,
   type Restored,
+  type Stance,
   type Step,
 } from "./state";
+export { clearReach, objectSolids, preventsOf, spotFor, stepToward, worldTerrain } from "./reach";

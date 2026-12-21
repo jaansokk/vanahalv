@@ -343,3 +343,52 @@ describe("slopes", () => {
     expect(w.feet.y).toBeGreaterThan(onRamp(RAMP, 4) + 0.3);
   });
 });
+
+describe("what she carries", () => {
+  const POND: ShapeDef[] = [
+    { id: "bed", at: [5, -3.5, 0], size: [10, 1, 4] },
+    { id: "pond", at: [5, -1.5, 0], size: [10, 3, 4], water: true },
+  ];
+  const WALL: ShapeDef = { id: "block", at: [3, 1.3, 0], size: [2, 2.6, 4], grip: "ledge" };
+  const lamp = new Set(["dive"] as const);
+  const bucket = new Set(["climb"] as const);
+
+  it("swims with a lamp but won't dive with it: held down, the dive is refused each frame, and the hint offers none", () => {
+    const w = play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, "side"), NO_INTENT, 10);
+    w.prevents = lamp;
+    play(w, NO_INTENT, 1);
+    expect(last(w)).toMatchObject({ pose: "swim", canDive: false, refused: null });
+    play(w, keys("KeyS"), seconds(DIVE_HOLD) - 2);
+    expect(last(w).refused).toBeNull();
+    play(w, keys("KeyS"), seconds(1));
+    expect(w.s.mode.kind).toBe("swim");
+    expect(last(w)).toMatchObject({ pose: "swim", canDive: false, refused: "dive" });
+    expect(w.feet.y).toBeCloseTo(-FLOAT, 1);
+    // Empty-handed again, the same push dives.
+    w.prevents = undefined;
+    expect(play(w, keys("KeyS"), seconds(DIVE_HOLD) + 2).s.mode.kind).toBe("dive");
+  });
+
+  it("comes up from a dive if she holds something that rules diving out", () => {
+    const w = play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, "side"), keys("KeyS"), seconds(DIVE_HOLD) + 30);
+    expect(w.s.mode.kind).toBe("dive");
+    w.prevents = lamp;
+    play(w, keys("KeyS"), seconds(4));
+    expect(w.s.mode.kind).toBe("swim");
+  });
+
+  it("won't catch a ledge with a bucket in hand: she falls back as from a miss, and the refusal shows", () => {
+    const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    w.prevents = bucket;
+    play(w, keys("KeyD", "Space"), 1);
+    const refused: (string | null)[] = [];
+    for (let i = 0; i < seconds(1.5); i++) refused.push(play(w, keys("KeyD"), 1).drives.at(-1)!.refused);
+    expect(w.s.mode.kind).toBe("ground");
+    expect(w.feet.y).toBeCloseTo(0, 2);
+    expect(refused).toContain("climb");
+    // The same jump empty-handed catches.
+    const free = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    play(free, keys("KeyD", "Space"), 1);
+    expect(untilHang(free, keys("KeyD")).s.mode.kind).toBe("hang");
+  });
+});

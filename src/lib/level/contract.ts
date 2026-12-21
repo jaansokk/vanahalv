@@ -163,6 +163,13 @@ export interface ActorDef {
   height?: number;
 }
 
+/**
+ * A movement that carrying an object rules out: catching a ledge or a branch and climbing (`climb`),
+ * as with a full bucket, or diving (`dive`), as with a lamp. Elli shows why with her posture when
+ * she is asked for it, and she can always put the object down first and come back for it.
+ */
+export type Restriction = "climb" | "dive";
+
 /** A thing in the level: a model of the asset library or rough boxes, one or the other. */
 export interface ObjectDef {
   id: Id;
@@ -181,6 +188,8 @@ export interface ObjectDef {
   state?: string;
   /** Whether Elli can pick it up and carry it. She carries one thing at a time. */
   carry?: boolean;
+  /** What carrying it rules out, such as `["dive"]` for a lamp. Nothing by default. */
+  prevents?: readonly Restriction[];
   /** The states in which it blocks movement, for boxes. */
   solidIn?: readonly string[];
   /** The states in which it isn't shown. */
@@ -191,8 +200,9 @@ export interface ObjectDef {
 export type Target = { actor: Id } | { object: Id } | { place: Place };
 
 /**
- * Something Elli can do with Interact. The runtime offers the nearest interaction in reach, from
- * the location its target stands in, so nothing is reached through a wall.
+ * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
+ * hands and the target, the runtime offers the nearest, the one she faces counting nearer, and keeps
+ * offering it until another is clearly nearer. See ./README.md.
  */
 export interface InteractionDef {
   id: Id;
@@ -201,6 +211,12 @@ export interface InteractionDef {
   prompt: TextKey;
   /** How near Elli must stand, in metres on the ground: 1.2 by default. */
   reach?: number;
+  /**
+   * Whether it gives away or spends what she carries, or leaves the level, so that it mustn't happen
+   * by surprise: it is offered only while Elli faces it, so it never wins over another target, or
+   * over putting down what she carries, by being a step nearer.
+   */
+  consequential?: boolean;
   /** Whether it is offered now. Always, by default. A spent mechanism withdraws its prompt. */
   offered?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */

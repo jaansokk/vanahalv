@@ -1,0 +1,192 @@
+// What Elli can reach, which target Interact means, where she sets a thing down and where a short
+// step may take her, on a small invented yard.
+import { describe, expect, it } from "vitest";
+import { roomFor, segmentBlocked } from "../traversal/terrain";
+import type { LevelModule, ObjectDef, Place, WorldState } from "./contract";
+import { ARM, FACE_CONE, PUT_AHEAD, choose, clearReach, objectSolids, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
+import { initialWorld } from "./state";
+
+const crate = (over: Partial<ObjectDef> = {}): ObjectDef => ({
+  id: "crate",
+  name: "crate",
+  location: "yard",
+  at: { x: 2, z: 0 },
+  state: "closed",
+  solidIn: ["closed"],
+  boxes: [{ at: [0.5, 0.5, 0], size: [1, 1, 0.2] }],
+  ...over,
+});
+
+function yard(objects: ObjectDef[] = [], extra: Partial<LevelModule> = {}): LevelModule {
+  return {
+    format: 1,
+    id: "reach-yard",
+    revision: 1,
+    title: "t",
+    languages: ["en"],
+    strings: { en: { t: "Yard" } },
+    locations: [
+      { id: "yard", name: "t", kind: "exterior", view: "iso", area: { x: [-10, 10], z: [-10, 10] } },
+      { id: "room", name: "t", kind: "interior", view: "iso", area: { x: [4, 8], z: [-2, 2] } },
+    ],
+    shapes: [
+      { id: "ground", at: [0, -0.5, 0], size: [20, 1, 20] },
+      // A wall across x = 4 with a doorway at z -0.6 to 0.6, the roof hidden from the room.
+      { id: "wall-north", at: [4, 1.2, -1.3], size: [0.2, 2.4, 1.4] },
+      { id: "wall-south", at: [4, 1.2, 1.3], size: [0.2, 2.4, 1.4] },
+      { id: "roof", at: [6, 2.5, 0], size: [4.4, 0.2, 4.4], hiddenFrom: ["room"] },
+      { id: "step", at: [-4, 0.25, 0], size: [2, 0.5, 2] },
+      { id: "pond", at: [0, 0.3, -6], size: [4, 0.6, 3], water: true },
+    ],
+    objects,
+    hazards: [{ id: "nettles", area: { x: [-1, 1], z: [5, 7] }, fail: "t" }],
+    checkpoints: [{ id: "start", location: "yard", at: { x: 0, z: 0 } }],
+    start: "start",
+    endings: [{ id: "end", text: "t" }],
+    ...extra,
+  };
+}
+
+const feet = (x: number, z: number, y = 0) => ({ x, y, z });
+const safe = (level: LevelModule) => (p: { x: number; z: number }) => !level.hazards!.some((h) => p.x >= h.area.x[0] && p.x <= h.area.x[1] && p.z >= h.area.z[0] && p.z <= h.area.z[1]);
+
+describe("the geometry of a world", () => {
+  it("adds each solid object's boxes where it stands and as it is turned, and none when it isn't solid", () => {
+    const level = yard([crate({ yaw: 90 })]);
+    const world = initialWorld(level);
+    const [box] = objectSolids(level, world);
+    // The box sits 0.5 m along the crate's own x, which a quarter turn takes to -z.
+    expect(box!.center.x).toBeCloseTo(2);
+    expect(box!.center.z).toBeCloseTo(-0.5);
+    expect(box!.center.y).toBeCloseTo(0.5);
+    const t = worldTerrain(level, world);
+    // Its long side, along its own x, now runs along z: a line along z through it is blocked, one beside it isn't.
+    expect(segmentBlocked(t, feet(2, -2, 0.5), feet(2, 2, 0.5))).toBe(true);
+    expect(segmentBlocked(t, feet(2.4, -2, 0.5), feet(2.4, 2, 0.5))).toBe(false);
+    expect(segmentBlocked(t, feet(0, 0.3, 0.5), feet(4, 0.3, 0.5))).toBe(false);
+    const open: WorldState = { ...world, objects: { ...world.objects, crate: { ...world.objects.crate!, state: "open" } } };
+    expect(objectSolids(level, open)).toEqual([]);
+    const hidden = yard([crate({ hiddenIn: ["closed"] })]);
+    expect(objectSolids(hidden, initialWorld(hidden))).toEqual([]);
+    const carried: WorldState = { ...world, carrying: "crate", objects: { ...world.objects, crate: { ...world.objects.crate!, place: "carried" } } };
+    expect(objectSolids(level, carried)).toEqual([]);
+  });
+
+  it("keeps a shape hidden from view solid, and reads each world once", () => {
+    const level = yard();
+    const world = initialWorld(level);
+    const t = worldTerrain(level, world);
+    expect(worldTerrain(level, world)).toBe(t);
+    expect(roomFor(t, feet(5.5, -0.2, 2.3), feet(6.5, 0.2, 2.45))).toBe(false);
+  });
+});
+
+describe("what Elli can reach", () => {
+  const level = yard([crate()]);
+  const t = worldTerrain(level, initialWorld(level));
+
+  it("reaches through a doorway, not through a wall, and over a low thing but not a tall one", () => {
+    const inside = reachPoint({ x: 4.6, z: 0 });
+    expect(clearReach(t, feet(3.6, 0), inside)).toBe(true);
+    expect(clearReach(t, feet(3.6, -1.3), reachPoint({ x: 4.6, z: -1.3 }))).toBe(false);
+    // The crate stands 1 m tall from x 2 to 3: a thing just behind it is out of reach, unless it is its own.
+    expect(clearReach(t, feet(1.5, 0), reachPoint({ x: 3.2, z: 0 }))).toBe(false);
+    expect(clearReach(t, feet(1.5, 0), reachPoint({ x: 2.5, z: 0 }), new Set(["crate"]))).toBe(true);
+    // A thing on the crate's top is in reach over it.
+    expect(clearReach(t, feet(1.5, 0), reachPoint({ x: 2.4, z: 0, y: 1 }))).toBe(true);
+  });
+
+  it("reaches neither too high nor too low, but does reach into the post a hook is on", () => {
+    expect(clearReach(t, feet(0, 0), reachPoint({ x: 0.5, z: 0, y: 1.9 }))).toBe(true);
+    expect(clearReach(t, feet(0, 0), reachPoint({ x: 0.5, z: 0, y: 2.0 }))).toBe(false);
+    expect(clearReach(t, feet(0, 0, 1.4), reachPoint({ x: 0.5, z: 0 }))).toBe(false);
+    expect(clearReach(t, feet(3.5, -1.3), { x: 3.95, y: 1.2, z: -1.3 })).toBe(true);
+  });
+});
+
+describe("which target Interact means", () => {
+  const at = { x: 0, z: 0 };
+  const a = { id: "a", place: { x: 0.8, z: 0 } };
+  const b = { id: "b", place: { x: -0.9, z: 0 } };
+
+  it("is the nearest, or the one she faces when they are near alike", () => {
+    expect(choose([a, b], at, null)?.id).toBe("a");
+    expect(choose([a, b], at, { x: 1, z: 0 })?.id).toBe("a");
+    expect(choose([a, b], at, { x: -1, z: 0 })?.id).toBe("b");
+  });
+
+  it("keeps the one shown until another is clearly nearer", () => {
+    expect(choose([a, b], at, { x: 0, z: 1 })?.id).toBe("a");
+    expect(choose([a, b], at, { x: 0, z: 1 }, "b")?.id).toBe("b");
+    expect(choose([a, b], { x: 0.3, z: 0 }, { x: 0, z: 1 }, "b")?.id).toBe("a");
+  });
+
+  it("offers a consequential target only while she faces it, even alone", () => {
+    const gift = { id: "gift", place: { x: 0.5, z: 0 }, consequential: true };
+    expect(choose([gift, b], at, { x: 1, z: 0 })?.id).toBe("gift");
+    expect(choose([gift, b], at, { x: 0, z: 1 })?.id).toBe("b");
+    expect(choose([gift], at, { x: -1, z: 0 })).toBeNull();
+    const edge = Math.cos(((FACE_CONE + 5) * Math.PI) / 180);
+    expect(choose([gift], at, { x: edge, z: Math.sqrt(1 - edge * edge) })).toBeNull();
+    expect(choose([gift], at, null)?.id).toBe("gift");
+  });
+});
+
+describe("where a carried thing goes down", () => {
+  const lamp: ObjectDef = { id: "lamp", name: "lamp", location: "yard", at: { x: -8, z: -8 }, carry: true, boxes: [{ at: [0, 0.15, 0], size: [0.2, 0.3, 0.2] }] };
+  const level = yard([lamp, { ...lamp, id: "pail", at: { x: 0.5, z: 3 } }]);
+  const world = initialWorld(level);
+  const put = (x: number, z: number, facing: { x: number; z: number } | null, y = 0) => spotFor(level, world, feet(x, z, y), facing, lamp, safe(level));
+
+  it("goes a little ahead on level ground, or at her feet without a facing", () => {
+    expect(put(0, 0, { x: 1, z: 0 })).toEqual({ location: "yard", x: PUT_AHEAD, z: 0 });
+    expect(put(0, 0, null)).toEqual({ location: "yard", x: 0, z: 0 });
+  });
+
+  it("goes at her feet when ahead is a wall, a step up, water, a hazard or another carried thing", () => {
+    const here = (x: number, z: number) => ({ location: "yard", x, z });
+    expect(put(3.6, -1.3, { x: 1, z: 0 })).toEqual(here(3.6, -1.3));
+    expect(put(-5.4, 0, { x: 1, z: 0 })).toEqual(here(-5.4, 0));
+    expect(put(-2.8, 0, { x: -1, z: 0 })).toEqual(here(-2.8, 0));
+    expect(put(0, -4.2, { x: 0, z: -1 })).toEqual(here(0, -4.2));
+    expect(put(0, 4.5, { x: 0, z: 1 })).toEqual(here(0, 4.5));
+    expect(put(0.5, 2.3, { x: 0, z: 1 })).toEqual(here(0.5, 2.3));
+  });
+
+  it("goes nowhere where she can't set it down safely: in water, or on a hazard", () => {
+    expect(put(0, -6, { x: 1, z: 0 })).toBeNull();
+    expect(put(0, 6, { x: 1, z: 0 })).toBeNull();
+  });
+
+  it("goes into the room ahead, through the doorway, in the room's location", () => {
+    expect(put(3.6, 0, { x: 1, z: 0 })).toEqual({ location: "room", x: 4.2, z: 0 });
+  });
+});
+
+describe("a short step after a press", () => {
+  const level = yard([crate({ at: { x: 2, z: 3 } })]);
+  const t = worldTerrain(level, initialWorld(level));
+  const go = (x: number, z: number, to: Place | { x: number; z: number }, alongX = false) => stepToward(level, t, feet(x, z), to, safe(level), alongX);
+
+  it("takes her to within reach of her hands, at most a short step, and not at all if she reaches already", () => {
+    const step = go(0, 0, { x: 1.2, z: 0 })!;
+    expect(step.x).toBeCloseTo(1.2 - ARM + 0.05);
+    expect(go(0, 0, { x: 0.6, z: 0 })).toBeNull();
+    expect(go(0, 0, { x: 3, z: 0 })!.x).toBeCloseTo(0.6);
+  });
+
+  it("never steps up, into water or a hazard, or into something solid", () => {
+    expect(go(-2.8, 0, { x: -4, z: 0 })).toBeNull();
+    expect(go(0, -4.2, { x: 0, z: -5.4 })).toBeNull();
+    expect(go(0, 4.5, { x: 0, z: 5.7 })).toBeNull();
+    // The crate's side, 1 m tall, stands from x 2 to 3 at z 2.9 to 3.1: not stepped into.
+    expect(go(2.5, 2.3, { x: 2.5, z: 3.6 })).toBeNull();
+    expect(go(2.5, 1.8, { x: 2.5, z: 3.0 })).not.toBeNull();
+  });
+
+  it("steps along the lane only in a side view", () => {
+    const step = go(0, 0, { x: 1.2, z: 0.6 }, true)!;
+    expect(step.z).toBe(0);
+    expect(step.x).toBeGreaterThan(0);
+  });
+});

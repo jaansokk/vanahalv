@@ -7,8 +7,7 @@ import type { LevelState, Place } from "./contract";
 import trail from "./fixtures/encounter-trail.level";
 import { caughtBy, moverAt, REACTION_S } from "./movers";
 import { experienced } from "./passages";
-import { nearestOffer } from "./place";
-import { encounterAt, failAttempt, footing, interact, objective, offers, reach, restartPoint, restoreSave, returnToCheckpoint, snapshot, startLevel, type LevelEvent, type Step } from "./state";
+import { encounterAt, failAttempt, footing, interact, objective, offerAt, offers, reach, restartPoint, restoreSave, returnToCheckpoint, snapshot, startLevel, type LevelEvent, type Step } from "./state";
 import { validateLevel } from "./validate";
 
 function start(choices: Record<string, string> = {}): LevelState {
@@ -19,7 +18,7 @@ function start(choices: Record<string, string> = {}): LevelState {
 
 /** Presses Interact with Elli at `at`, checking that what it acts on is `id`. */
 function press(state: LevelState, at: Place, id: string): Step {
-  expect(nearestOffer(offers(trail, state), at)?.id).toBe(id);
+  expect(offerAt(trail, state, at)?.id).toBe(id);
   return interact(trail, state, id, at);
 }
 
