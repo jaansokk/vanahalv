@@ -1,0 +1,300 @@
+// The traversal rules driven frame by frame over invented terrain, with the toy physics of
+// ./testing.ts.
+
+import { describe, expect, it } from "vitest";
+import type { View } from "../controls";
+import { SPEED } from "../locomotion";
+import type { ShapeDef } from "../level/contract";
+import { HANDS } from "./catch";
+import { NO_INTENT, combine, type Intent } from "./intent";
+import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_SPEED, WADE_JUMP, WADE_SHARE, type Drive } from "./step";
+import { terrainOf, topAt } from "./terrain";
+import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
+import type { Flat, Vec3 } from "./body";
+
+function sim(shapes: ShapeDef[], feet: Vec3, view: View = "iso", facing: Flat = { x: 1, z: 0 }): Sim {
+  return simOn(terrainOf(levelWith(shapes, view)), feet, view, facing);
+}
+
+const FLOOR: ShapeDef = { id: "floor", at: [0, -0.5, 0], size: [40, 1, 40] };
+
+describe("walking, running and jumping", () => {
+  it("walks, runs and stops on the ground", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }, "side"), keys("KeyD"), 30);
+    expect(w.v.x).toBeCloseTo(SPEED.walk);
+    play(w, keys("KeyD", "ShiftLeft"), 10);
+    expect(w.v.x).toBeCloseTo(SPEED.run);
+    play(w, NO_INTENT, 1);
+    expect(w.v.x).toBe(0);
+    expect(w.s.mode.kind).toBe("ground");
+  });
+
+  it("jumps once for a held key, and lands", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }), keys("Space"), 1);
+    expect(last(w)).toMatchObject({ jumped: true, velocity: { y: JUMP } });
+    play(w, keys("Space"), seconds(2));
+    // Held all the while, it jumped once: she has landed and stays down.
+    expect(w.drives.filter((d) => d.jumped)).toHaveLength(1);
+    expect(w.feet.y).toBeCloseTo(0);
+  });
+
+  it("forgives a jump pressed a moment late, after walking off an edge", () => {
+    const shapes: ShapeDef[] = [{ id: "step", at: [-2, -0.5, 0], size: [4, 1, 4] }, { id: "low", at: [4, -2.5, 0], size: [8, 1, 4] }];
+    const late = (frames: number) => {
+      const w = play(sim(shapes, { x: -0.05, y: 0, z: 0 }, "side"), keys("KeyD"), 2);
+      // Off the edge now. Wait, then press.
+      play(w, keys("KeyD"), frames);
+      play(w, keys("KeyD", "Space"), 1);
+      return last(w).jumped;
+    };
+    expect(late(4)).toBe(true);
+    expect(late(12)).toBe(false);
+  });
+
+  it("forgives a jump pressed a moment early, before landing", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }), keys("Space"), 1);
+    // Fall until just above the ground, then press.
+    let i = 0;
+    while (!(w.v.y < 0 && w.feet.y < 0.25) && i++ < 200) play(w, NO_INTENT, 1);
+    play(w, keys("Space"), 1);
+    expect(last(w).jumped).toBe(false);
+    play(w, keys("Space"), 8);
+    expect(w.drives.filter((d) => d.jumped)).toHaveLength(2);
+  });
+
+  it("steers in the air and keeps to the lane in the side view", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }, "side"), keys("Space", "KeyW"), 1);
+    play(w, keys("KeyA", "KeyW"), 10);
+    expect(w.v.x).toBeCloseTo(-SPEED.walk);
+    expect(w.v.z).toBe(0);
+    expect(w.feet.z).toBe(0);
+  });
+});
+
+describe("water", () => {
+  // A bank, a shelf in the shallows, then deep water down to a bed, and a far bank with an edge to catch.
+  const POND: ShapeDef[] = [
+    { id: "bank", at: [-4, -0.5, 0], size: [8, 1, 4] },
+    { id: "shelf", at: [1, -1, 0], size: [2, 1, 4] },
+    { id: "bed", at: [5, -3.5, 0], size: [10, 1, 4] },
+    { id: "far-bank", at: [11, -1, 0], size: [2, 2, 4], grip: "ledge" },
+    { id: "pond", at: [5, -1.5, 0], size: [10, 3, 4], water: true },
+  ];
+
+  it("wades in the shallows at a slower stride, and jumps lower there", () => {
+    const w = play(sim(POND, { x: -1, y: 0, z: 0 }, "side"), keys("KeyD"), 10);
+    expect(last(w).pose).toBe("stand");
+    // On the shelf, half a metre under the surface.
+    w.feet = { x: 0.6, y: -0.5, z: 0 };
+    play(w, keys("KeyD"), 10);
+    expect(last(w).pose).toBe("wade");
+    expect(w.v.x).toBeCloseTo(SPEED.walk * WADE_SHARE);
+    play(w, keys("Space"), 1);
+    expect(last(w).velocity.y).toBe(WADE_JUMP);
+  });
+
+  it("swims at the surface where it is deep, and never dives in the shallows", () => {
+    const w = play(sim(POND, { x: 1.5, y: -0.5, z: 0 }, "side"), keys("KeyS"), seconds(2));
+    // Down held on the shelf: wading, no dive.
+    expect(last(w).pose).toBe("wade");
+    play(w, keys("KeyD"), seconds(1.5));
+    expect(w.s.mode.kind).toBe("swim");
+    expect(last(w).gravity).toBe(0);
+    play(w, keys("KeyD"), seconds(2));
+    expect(w.feet.y).toBeCloseTo(-FLOAT, 1);
+    expect(w.v.x).toBeCloseTo(SWIM_SPEED);
+  });
+
+  it("dives only in the side view, only on a deliberate push down, and surfaces by itself", () => {
+    const deep = (view: View) => play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, view), NO_INTENT, 10);
+    // In the isometric view down only swims towards the camera.
+    const iso = play(deep("iso"), keys("KeyS"), seconds(2));
+    expect(iso.s.mode.kind).toBe("swim");
+    // A brief press, a push at 45°, or a light push of the stick, doesn't dive.
+    expect(play(deep("side"), (i) => (i < seconds(DIVE_HOLD) - 3 ? keys("KeyS") : NO_INTENT), seconds(1)).s.mode.kind).toBe("swim");
+    expect(play(deep("side"), keys("KeyS", "KeyD"), seconds(2)).s.mode.kind).toBe("swim");
+    expect(play(deep("side"), stick(0.5, -0.5), seconds(2)).s.mode.kind).toBe("swim");
+    expect(play(deep("side"), stick(0, -0.4), seconds(2)).s.mode.kind).toBe("swim");
+    // Held down: a dive, steered down, then let go: she floats back up and swims.
+    const w = play(deep("side"), keys("KeyS"), seconds(DIVE_HOLD) + 2);
+    expect(w.s.mode.kind).toBe("dive");
+    play(w, keys("KeyS"), seconds(1));
+    expect(w.feet.y).toBeLessThan(-FLOAT - 0.8);
+    expect(play(w, stick(0.3, -0.9), seconds(0.5)).s.mode.kind).toBe("dive");
+    play(w, NO_INTENT, seconds(5));
+    expect(w.s.mode.kind).toBe("swim");
+    expect(w.feet.y).toBeCloseTo(-FLOAT, 1);
+  });
+
+  it("can't dive through the bed", () => {
+    const w = play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, "side"), keys("KeyS"), seconds(6));
+    expect(w.feet.y).toBeGreaterThanOrEqual(-3 - 1e-9);
+  });
+
+  it("climbs out over a bank's edge with a hop from the water", () => {
+    const w = play(sim(POND, { x: 9.5, y: -FLOAT, z: 0 }, "side"), keys("KeyD"), 20);
+    play(w, keys("KeyD", "Space"), 1);
+    untilHang(w, keys("KeyD"));
+    expect(w.s.mode.kind).toBe("hang");
+    play(w, keys("KeyD", "KeyW"), seconds(CLIMB_TIME) + 10);
+    expect(w.s.mode.kind).toBe("ground");
+    expect(w.feet.y).toBeCloseTo(0, 1);
+    expect(w.feet.x).toBeGreaterThan(10);
+  });
+});
+
+describe("ledges and branches", () => {
+  // A block whose top is 2.6 m up, with ground in front.
+  const WALL: ShapeDef = { id: "block", at: [3, 1.3, 0], size: [2, 2.6, 4], grip: "ledge" };
+
+  /** Walks at the block and jumps, holding `toward` until she hangs or lands, then lets her settle. */
+  function jumpAt(shapes: ShapeDef[], view: View = "side", toward: Intent = keys("KeyD"), from = 1.2): Sim {
+    const w = play(sim([FLOOR, ...shapes], { x: from, y: 0, z: 0 }, view), keys("KeyD"), 5);
+    play(w, keys("KeyD", "Space"), 1);
+    return untilHang(w, toward);
+  }
+
+  it("catches an edge it jumps into, and hangs below it facing the wall", () => {
+    const w = jumpAt([WALL]);
+    expect(w.s.mode.kind).toBe("hang");
+    expect(last(w)).toMatchObject({ pose: "hang", gravity: 0, solid: false, face: { x: 1 } });
+    expect(w.feet.x).toBeLessThan(2);
+    expect(w.feet.y).toBeCloseTo(2.6 - HANDS);
+    // She hangs until asked.
+    play(w, NO_INTENT, seconds(3));
+    expect(w.s.mode.kind).toBe("hang");
+  });
+
+  it("pulls up with up or Jump pressed afresh, onto the top", () => {
+    for (const pull of [keys("KeyW"), keys("Space"), stick(0.1, 0.9)]) {
+      const w = jumpAt([WALL], "side", NO_INTENT);
+      play(w, pull, seconds(CLIMB_TIME) + 5);
+      expect(w.s.mode.kind).toBe("ground");
+      expect(w.feet.y).toBeCloseTo(2.6, 1);
+      expect(w.feet.x).toBeGreaterThan(2);
+    }
+  });
+
+  it("doesn't pull up for a key held through the catch, nor in the moment of the catch", () => {
+    const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    play(w, keys("KeyD", "Space", "KeyW"), 1);
+    play(w, keys("KeyD", "KeyW"), seconds(2));
+    expect(w.s.mode.kind).toBe("hang");
+    const quick = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    play(quick, keys("KeyD", "Space"), 1);
+    let i = 0;
+    while (quick.s.mode.kind !== "hang" && i++ < 120) play(quick, keys("KeyD"), 1);
+    play(quick, keys("KeyW"), 1);
+    expect(quick.s.mode.kind).toBe("hang");
+  });
+
+  it("drops with down, and doesn't catch the same edge again on the way", () => {
+    const w = jumpAt([WALL], "side", NO_INTENT);
+    play(w, keys("KeyS"), seconds(1));
+    expect(w.s.mode.kind).toBe("ground");
+    expect(w.feet.y).toBeCloseTo(0);
+    expect(w.drives.filter((d) => d.pose === "hang").length).toBeGreaterThan(0);
+    expect(w.drives.slice(-seconds(1)).some((d) => d.pose === "hang")).toBe(false);
+  });
+
+  it("misses predictably: too far, facing away, or an edge out of reach", () => {
+    expect(jumpAt([WALL], "side", keys("KeyD"), -1.5).s.mode.kind).not.toBe("hang");
+    expect(jumpAt([{ ...WALL, at: [3, 2, 0], size: [2, 4, 4] }]).s.mode.kind).not.toBe("hang");
+    const away = play(sim([FLOOR, WALL], { x: 1.6, y: 0, z: 0 }, "side", { x: -1, z: 0 }), keys("Space"), 1);
+    play(away, keys("KeyA"), seconds(1));
+    expect(away.s.mode.kind).not.toBe("hang");
+    // Repeated, the same jump does the same thing.
+    expect(jumpAt([WALL]).feet).toEqual(jumpAt([WALL]).feet);
+  });
+
+  it("catches nothing through a wall, under a ceiling, or onto a hazard", () => {
+    expect(jumpAt([WALL, { id: "screen", at: [1.85, 2, 0], size: [0.1, 4, 4] }], "side", keys("KeyD"), 1.2).s.mode.kind).not.toBe("hang");
+    expect(jumpAt([WALL, { id: "ceiling", at: [3, 3.6, 0], size: [2, 0.2, 4] }]).s.mode.kind).not.toBe("hang");
+    const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    w.safe = (feet) => feet.y < 1;
+    play(w, keys("KeyD", "Space"), 1);
+    play(w, keys("KeyD"), seconds(1));
+    expect(w.s.mode.kind).not.toBe("hang");
+  });
+
+  it("catches only the edges along the lane in the side view, and any it faces in the isometric view", () => {
+    const across = { ...WALL, at: [0, 1.3, 3] as const, size: [4, 2.6, 2] as const };
+    const side = play(sim([FLOOR, across], { x: 0, y: 0, z: 1.3 }, "side", { x: 0, z: 1 }), stick(0, 1, true), 1);
+    play(side, stick(0, 1), seconds(1));
+    expect(side.s.mode.kind).not.toBe("hang");
+    // In the isometric view, up on the keys moves away from the camera: towards -x and -z.
+    const west = stick(-0.774, 0.633);
+    const iso = play(sim([FLOOR, { ...WALL, at: [-3, 1.3, 0], size: [2, 2.6, 2] }], { x: -1.4, y: 0, z: 0 }, "iso"), combine(keys("Space"), west, false), 1);
+    untilHang(iso, west);
+    expect(iso.s.mode.kind).toBe("hang");
+    expect(iso.facing.x).toBeCloseTo(-1);
+  });
+
+  it("catches a branch from below, hangs under it, and climbs onto it", () => {
+    const bough: ShapeDef = { id: "bough", at: [0.3, 2.2, 0], size: [3, 0.2, 0.5], grip: "branch" };
+    const w = play(sim([FLOOR, bough], { x: 0, y: 0, z: 0 }, "side"), keys("Space"), 1);
+    untilHang(w, NO_INTENT);
+    expect(w.s.mode.kind).toBe("hang");
+    expect(w.feet).toMatchObject({ x: 0, z: 0 });
+    expect(w.feet.y).toBeCloseTo(2.2 - HANDS);
+    play(w, keys("Space"), seconds(CLIMB_TIME) + 5);
+    expect(w.feet.y).toBeCloseTo(2.3, 1);
+  });
+
+  it("stands where the ground is high under a low ledge, so a low wall can be climbed", () => {
+    const low: ShapeDef = { id: "low-wall", at: [3, 0.7, 0], size: [2, 1.4, 4], grip: "ledge" };
+    // Jumping straight up against it, without moving on, she catches its edge on the way down.
+    const w = play(sim([FLOOR, low], { x: 1.7, y: 0, z: 0 }, "side"), keys("KeyD"), 3);
+    play(w, keys("Space"), 1);
+    untilHang(w, NO_INTENT);
+    expect(w.s.mode.kind).toBe("hang");
+    expect(w.feet.y).toBeGreaterThanOrEqual(0);
+    play(w, keys("KeyW"), seconds(CLIMB_TIME) + 5);
+    expect(w.feet.y).toBeCloseTo(1.4, 1);
+  });
+});
+
+describe("slopes", () => {
+  const RAMP: ShapeDef = { id: "ramp", at: [4, 1.5, 0], size: [6, 0.4, 4], slope: { down: "+x", degrees: 25 } };
+  const SLIDE: ShapeDef = { ...RAMP, id: "chute", slippery: true };
+  const onRamp = (shape: ShapeDef, x: number) => topAt(terrainOf(levelWith([shape])).solids[0]!, x, 0)!;
+
+  it("walks up and down a plain slope, and stands still on it", () => {
+    const w = sim([FLOOR, RAMP], { x: 4, y: onRamp(RAMP, 4), z: 0 }, "side");
+    play(w, NO_INTENT, seconds(1));
+    expect(w.feet.x).toBeCloseTo(4);
+    expect(last(w)).toMatchObject({ gravity: 0, velocity: { y: 0 } });
+    play(w, keys("KeyA"), 30);
+    expect(last(w).velocity.y).toBeGreaterThan(0);
+    expect(w.feet.y).toBeCloseTo(onRamp(RAMP, w.feet.x), 1);
+  });
+
+  it("slides down a slippery slope, faster as it goes, the same way each time", () => {
+    const slide = () => play(sim([FLOOR, SLIDE], { x: 2, y: onRamp(SLIDE, 2), z: 0 }, "iso"), NO_INTENT, seconds(2.5));
+    const w = slide();
+    const sliding = w.drives.filter((d) => d.pose === "slide");
+    expect(sliding.length).toBeGreaterThan(10);
+    const speed = (d: Drive) => Math.hypot(d.velocity.x, d.velocity.y ?? 0);
+    expect(speed(sliding.at(-1)!)).toBeGreaterThan(speed(sliding[0]!));
+    expect(Math.max(...sliding.map(speed))).toBeLessThanOrEqual(SLIDE_MAX + 0.3);
+    // It leaves her on the ground beyond, her speed fading, and repeats exactly.
+    expect(w.s.mode.kind).toBe("ground");
+    expect(w.feet.x).toBeGreaterThan(6);
+    expect(slide().feet).toEqual(w.feet);
+  });
+
+  it("can't climb a slippery slope, and can be steered a little across it in the isometric view only", () => {
+    const up = play(sim([FLOOR, SLIDE], { x: 3, y: onRamp(SLIDE, 3), z: 0 }, "iso"), keys("KeyA", "KeyW"), seconds(0.5));
+    expect(up.feet.x).toBeGreaterThan(3);
+    const across = play(sim([FLOOR, SLIDE], { x: 2, y: onRamp(SLIDE, 2), z: 0 }, "iso"), stick(-0.7, -0.7), seconds(0.5));
+    expect(Math.abs(across.feet.z)).toBeGreaterThan(0.1);
+    const lane = play(sim([FLOOR, SLIDE], { x: 2, y: onRamp(SLIDE, 2), z: 0 }, "side"), stick(0, -1), seconds(0.5));
+    expect(lane.feet.z).toBe(0);
+  });
+
+  it("doesn't take a jump off a slope for a slide", () => {
+    const w = sim([FLOOR, RAMP], { x: 4, y: onRamp(RAMP, 4), z: 0 }, "side");
+    play(w, keys("Space"), 10);
+    expect(w.feet.y).toBeGreaterThan(onRamp(RAMP, 4) + 0.3);
+  });
+});

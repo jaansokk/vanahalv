@@ -1,0 +1,287 @@
+// How Elli moves through a level's terrain, one frame at a time: walking and running, jumping with a
+// little forgiveness either side of the ground, wading into swimming, diving in the side view,
+// catching a ledge or a branch, hanging, pulling up, dropping, and sliding down a slippery slope.
+// Pure: it reads what the physics senses and the player asks, and returns how to drive the body.
+// The physics keeps her out of solid geometry. See ../level/README.md.
+
+import type { View } from "../controls";
+import type { Flat, Vec3 } from "./body";
+import { findCatch, type Catch, type SafeSpot } from "./catch";
+import { STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
+import { slopeAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
+
+/** A jump's take-off speed, as in the regular game, and the smaller ones from water. */
+export const JUMP = 5.6;
+export const WADE_JUMP = 4.4;
+export const SWIM_HOP = 3.6;
+/** Seconds after leaving the ground that a jump still takes off, and before landing that it waits. */
+export const COYOTE = 0.12;
+export const JUMP_WAIT = 0.12;
+
+/** How far below the surface her feet must be to wade. */
+export const WADE_FROM = 0.25;
+/** How deep the water must be to swim, and how shallow before she stands again. */
+export const SWIM_FROM = 1.2;
+export const SWIM_UNTIL = 1.05;
+/** How deep the water must be to dive. */
+export const DIVE_FROM = 2.0;
+/** How far below the surface her feet float while she swims. */
+export const FLOAT = 1.1;
+/** Wading's share of her speed on land. */
+export const WADE_SHARE = 0.6;
+export const SWIM_SPEED = 1.2;
+export const DIVE_SPEED = 1.1;
+/** How fast she rises underwater with no input. */
+export const BUOYANCY = 0.6;
+/** A dive takes the stick or keys held down, within this angle of straight down, for this long. */
+export const DIVE_CONE = 30;
+export const DIVE_HOLD = 0.3;
+const DIVE_PUSH = 0.6;
+
+/** Seconds a catch settles before a pull-up or a drop, and a pull-up takes. */
+export const HANG_SETTLE = 0.2;
+export const CLIMB_TIME = 0.7;
+
+/** A slide's speed down the slope as it starts and at most, and how far she can steer across it. */
+export const SLIDE_START = 1.5;
+export const SLIDE_MAX = 5.5;
+export const SLIDE_STEER = 0.9;
+/** Seconds over which the speed of a slide fades once she leaves the slope. */
+export const CARRY_FADE = 0.35;
+
+export type Mode =
+  | { kind: "ground" }
+  | { kind: "air" }
+  | { kind: "swim" }
+  | { kind: "dive" }
+  | { kind: "hang"; hold: Catch; time: number }
+  | { kind: "climb"; hold: Catch; time: number }
+  | { kind: "slide"; slope: string; speed: number };
+
+/** What the figure shows. A pose other than `stand` or `wade` is a stand-in for a clip Elli lacks. */
+export type Pose = "stand" | "wade" | "swim" | "dive" | "hang" | "climb" | "slide";
+
+/** What the movement remembers between frames. */
+export interface Traverse {
+  mode: Mode;
+  gait: Gait;
+  /** Seconds since her feet left the ground. */
+  airTime: number;
+  /** Seconds since Jump was pressed, while a press waits to take off. */
+  jumpWait: number;
+  /** Whether she has jumped since she was last on the ground. */
+  jumped: boolean;
+  /** What was held last frame, so a hold acts once. */
+  held: { jump: boolean; up: boolean; down: boolean };
+  /** Seconds the dive input has been held. */
+  diving: number;
+  /** The shape she let go of, not caught again until she lands or swims. */
+  dropped: string | null;
+  /** Speed carried from a slide, fading on level ground. */
+  carry: Flat;
+}
+
+export const START: Traverse = {
+  mode: { kind: "ground" },
+  gait: STILL,
+  airTime: 0,
+  jumpWait: Infinity,
+  jumped: false,
+  held: { jump: false, up: false, down: false },
+  diving: 0,
+  dropped: null,
+  carry: { x: 0, z: 0 },
+};
+
+/** What the physics tells the movement about Elli this frame. */
+export interface Sense {
+  feet: Vec3;
+  velocity: Vec3;
+  /** Whether the physics finds ground just under her. */
+  grounded: boolean;
+  view: View;
+  pace: Pace | null;
+  /** The way she faces, a unit direction on the ground. */
+  facing: Flat;
+}
+
+/** How to drive the body this frame. */
+export interface Drive {
+  /** The velocity to set. A null y keeps the body's own, which gravity pulls. */
+  velocity: { x: number; y: number | null; z: number };
+  /** Gravity's share: 1 on land and in the air, 0 in water, on a slope and while held. */
+  gravity: number;
+  /** Where to put her feet instead of moving her, while she hangs or climbs. */
+  place: Vec3 | null;
+  /** Whether her body collides: not while she hangs or climbs, so what she holds doesn't push her. */
+  solid: boolean;
+  /** True on the frame a jump takes off. */
+  jumped: boolean;
+  /** The way to face, or null to turn towards her movement. */
+  face: Flat | null;
+  pose: Pose;
+  /** Whether holding down would dive here: swimming in deep water in the side view. */
+  canDive: boolean;
+}
+
+const ZERO: Flat = { x: 0, z: 0 };
+const smooth = (u: number) => u * u * (3 - 2 * u);
+
+/** How fast a slope's surface rises under someone moving at `v` across it. */
+export function surfaceRise(slope: SlopeFace, v: Flat): number {
+  return -(v.x * slope.down.x + v.z * slope.down.z) * Math.tan(slope.angle);
+}
+
+/** Whether `intent` asks to dive: held down, within `DIVE_CONE` of straight down. */
+export function divePush(intent: Intent): boolean {
+  return intent.y <= -DIVE_PUSH && Math.abs(intent.x) <= Math.tan((DIVE_CONE * Math.PI) / 180) * -intent.y;
+}
+
+/** Where a pull-up has her feet, `u` of the way through: up past the grip, then in onto the top. */
+export function climbPath(hold: Catch, u: number): Vec3 {
+  const lift = hold.top.y + 0.05;
+  if (u < 0.6) {
+    const k = smooth(u / 0.6);
+    return { x: hold.hang.x, y: hold.hang.y + (lift - hold.hang.y) * k, z: hold.hang.z };
+  }
+  const k = smooth(Math.min(1, (u - 0.6) / 0.4));
+  return { x: hold.hang.x + (hold.top.x - hold.hang.x) * k, y: lift, z: hold.hang.z + (hold.top.z - hold.hang.z) * k };
+}
+
+/**
+ * One frame of Elli's movement: the next state, and how to drive her body. `safe` says whether a
+ * spot is safe to pull up onto.
+ */
+export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sense, safe: SafeSpot, dt: number): { state: Traverse; drive: Drive } {
+  const held = { jump: intent.jump, up: intent.y > 0.5, down: intent.y < -0.5 };
+  const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
+  const base = { ...s, held };
+  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, ...d });
+  const { feet, view } = sense;
+
+  // Held: hanging, then a pull-up or a drop.
+  if (s.mode.kind === "hang") {
+    const hold = s.mode.hold;
+    const time = s.mode.time + dt;
+    if (time >= HANG_SETTLE && (pressed.up || pressed.jump)) {
+      return { state: { ...base, mode: { kind: "climb", hold, time: 0 } }, drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "climb" }) };
+    }
+    if (time >= HANG_SETTLE && pressed.down) {
+      const away = hold.kind === "ledge" ? 0.06 : 0;
+      const at = { x: hold.hang.x - hold.facing.x * away, y: hold.hang.y, z: hold.hang.z - hold.facing.z * away };
+      return { state: { ...base, mode: { kind: "air" }, dropped: hold.shape, airTime: COYOTE, jumped: true }, drive: drive({ place: at, velocity: { x: 0, y: 0, z: 0 }, face: hold.facing }) };
+    }
+    return { state: { ...base, mode: { kind: "hang", hold, time } }, drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang" }) };
+  }
+  if (s.mode.kind === "climb") {
+    const hold = s.mode.hold;
+    const time = s.mode.time + dt;
+    if (time >= CLIMB_TIME) {
+      const top = { ...hold.top, y: hold.top.y + 0.02 };
+      return {
+        state: { ...base, mode: { kind: "ground" }, airTime: 0, jumped: false, dropped: null, jumpWait: Infinity },
+        drive: drive({ place: top, velocity: { x: 0, y: 0, z: 0 }, face: hold.facing }),
+      };
+    }
+    return { state: { ...base, mode: { kind: "climb", hold, time } }, drive: drive({ place: climbPath(hold, time / CLIMB_TIME), gravity: 0, solid: false, face: hold.facing, pose: "climb" }) };
+  }
+
+  const ground = groundIntent(intent, view);
+  // A slope underfoot, unless she is rising away from its surface, as in a jump.
+  const beneath = slopeAt(t, feet);
+  const slope = beneath && sense.velocity.y - surfaceRise(beneath, sense.velocity) <= 0.5 ? beneath : null;
+  const grounded = sense.grounded || slope !== null;
+  const water = waterAt(t, feet);
+  const wasSwimming = s.mode.kind === "swim" || s.mode.kind === "dive";
+  const deep = water !== null && water.depth >= (wasSwimming ? SWIM_UNTIL : SWIM_FROM) && feet.y < water.surface - 0.6;
+  // Coming down into deep water, or already in it, she swims. Rising out of it, as after a hop, she doesn't.
+  const swimming = deep && (wasSwimming || sense.velocity.y <= 0);
+  const jumpWait = pressed.jump ? 0 : s.jumpWait + dt;
+  const airTime = grounded ? 0 : s.airTime + dt;
+  const fade = Math.exp(-dt / CARRY_FADE);
+  const carry = { x: s.carry.x * fade, z: s.carry.z * fade };
+
+  if (swimming && water) {
+    const scale = intent.source === "keys" ? 1 : Math.min(1, ground.push / 0.7);
+    const pace = sense.pace === "pursuit" ? 1.3 : sense.pace === "stealth" ? 0.6 : 1;
+    const speed = ground.push === 0 ? 0 : SWIM_SPEED * scale * pace;
+    const common = { ...base, gait: STILL, airTime: 0, jumped: false, jumpWait: Infinity, dropped: null, carry: ZERO };
+    const canDive = view === "side" && water.depth >= DIVE_FROM;
+    const diving = canDive && divePush(intent) ? s.diving + dt : 0;
+    const under = s.mode.kind === "dive" && view === "side";
+    if (under || diving >= DIVE_HOLD) {
+      const surfaced = feet.y >= water.surface - FLOAT - 0.05 && intent.y > -0.2;
+      if (!(under && surfaced)) {
+        const vy = Math.abs(intent.y) >= 0.2 ? intent.y * DIVE_SPEED : BUOYANCY;
+        return {
+          state: { ...common, mode: { kind: "dive" }, diving: 0 },
+          drive: drive({ velocity: { x: intent.x * DIVE_SPEED, y: vy, z: 0 }, gravity: 0, pose: "dive", canDive: true }),
+        };
+      }
+    }
+    if (pressed.jump) {
+      return {
+        state: { ...common, mode: { kind: "air" }, jumped: true, diving: 0 },
+        drive: drive({ velocity: { x: ground.dir.x * speed, y: SWIM_HOP, z: ground.dir.z * speed }, jumped: true }),
+      };
+    }
+    const vy = Math.max(-1.5, Math.min(1.5, (water.surface - FLOAT - feet.y) * 3));
+    return {
+      state: { ...common, mode: { kind: "swim" }, diving },
+      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive }),
+    };
+  }
+
+  // A slippery slope underfoot takes over: a slide down it, steered a little across in the isometric view.
+  if (slope?.slippery && grounded) {
+    const along = s.mode.kind === "slide" ? s.mode.speed : Math.max(SLIDE_START, (sense.velocity.x * slope.down.x + sense.velocity.z * slope.down.z) / Math.cos(slope.angle));
+    const speed = Math.min(SLIDE_MAX, along + 9.81 * Math.sin(slope.angle) * 0.6 * dt);
+    const across = { x: -slope.down.z, z: slope.down.x };
+    const steer = view === "side" ? 0 : (ground.dir.x * across.x + ground.dir.z * across.z) * ground.push * SLIDE_STEER;
+    const h = speed * Math.cos(slope.angle);
+    const v = { x: slope.down.x * h + across.x * steer, z: slope.down.z * h + across.z * steer };
+    return {
+      state: { ...base, mode: { kind: "slide", slope: slope.id, speed }, gait: STILL, airTime: 0, jumped: false, jumpWait: Infinity, dropped: null, carry: v, diving: 0 },
+      drive: drive({ velocity: { x: v.x, y: -speed * Math.sin(slope.angle) - 0.2, z: view === "side" ? 0 : v.z }, gravity: 0, face: slope.down, pose: "slide" }),
+    };
+  }
+
+  const wading = water !== null && feet.y < water.surface - WADE_FROM;
+  const g = stepGait(s.gait, intent, ground, sense.pace, dt);
+  const speed = g.speed * (wading ? WADE_SHARE : 1);
+  const vx = ground.dir.x * speed + carry.x;
+  const vz = view === "side" ? 0 : ground.dir.z * speed + carry.z;
+  const landed = grounded && sense.velocity.y <= 0.5;
+  const jumped = landed ? false : s.jumped;
+  const common = { ...base, gait: g.gait, airTime, carry, diving: 0, dropped: landed ? null : s.dropped };
+
+  // A jump: from the ground, a moment after leaving it, or pressed a moment before landing.
+  if (jumpWait <= JUMP_WAIT && !jumped && (grounded || airTime <= COYOTE)) {
+    return {
+      state: { ...common, mode: { kind: "air" }, jumped: true, jumpWait: Infinity },
+      drive: drive({ velocity: { x: vx, y: wading ? WADE_JUMP : JUMP, z: vz }, jumped: true, pose: wading ? "wade" : "stand" }),
+    };
+  }
+
+  if (!grounded) {
+    const toward = ground.push > 0 ? ground.dir : sense.facing;
+    const hold = findCatch(t, { feet, toward, rising: sense.velocity.y, wet: water !== null }, view, safe, common.dropped);
+    if (hold) {
+      return {
+        state: { ...common, mode: { kind: "hang", hold, time: 0 }, carry: ZERO, jumpWait: Infinity },
+        drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang" }),
+      };
+    }
+    return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz } }) };
+  }
+
+  // On a walkable slope she keeps to its surface, and stands still on it when she stops.
+  if (slope) {
+    const follow = surfaceRise(slope, { x: vx, z: vz });
+    return {
+      state: { ...common, mode: { kind: "ground" }, jumped, jumpWait },
+      drive: drive({ velocity: { x: vx, y: speed === 0 && Math.hypot(carry.x, carry.z) < 0.05 ? 0 : follow - 0.1, z: vz }, gravity: 0, pose: wading ? "wade" : "stand" }),
+    };
+  }
+  return { state: { ...common, mode: { kind: "ground" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, pose: wading ? "wade" : "stand" }) };
+}

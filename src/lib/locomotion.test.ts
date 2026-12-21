@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLIPS, ONE_SHOT, SPEED, gaitClip, playbackRate, stepMotion, type MotionInput, type MotionState } from "./locomotion";
+import { CLIPS, ONE_SHOT, SPEED, STAND_IN_CLIP, gaitClip, playbackRate, standInPitch, stepMotion, type MotionInput, type MotionState } from "./locomotion";
 
 const input = (over: Partial<MotionInput> = {}): MotionInput => ({
   speed: 0,
@@ -69,5 +69,22 @@ describe("playbackRate", () => {
     expect(playbackRate(CLIPS.run, 10, 3)).toBe(1.6);
     expect(playbackRate(CLIPS.idle, 0, 1)).toBe(1);
     expect(playbackRate(CLIPS.walk, 1.5, undefined)).toBe(1);
+  });
+});
+
+describe("stand-in poses", () => {
+  it("borrows a clip for each movement Elli has none for", () => {
+    expect(STAND_IN_CLIP.hang).toBe(CLIPS.jumpLoop);
+    expect(STAND_IN_CLIP.swim).toBe(CLIPS.walk);
+    expect(STAND_IN_CLIP.slide).toBe(CLIPS.idle);
+  });
+
+  it("tips her forward to swim, along a dive, and back to slide", () => {
+    expect(standInPitch("stand")).toBe(0);
+    expect(standInPitch("swim")).toBeGreaterThan(1);
+    expect(standInPitch("dive", 0)).toBeCloseTo(Math.PI / 2);
+    expect(standInPitch("dive", -Math.PI / 2)).toBeGreaterThan(Math.PI / 2);
+    expect(standInPitch("dive", Math.PI / 2)).toBeLessThan(0.5);
+    expect(standInPitch("slide")).toBeLessThan(0);
   });
 });

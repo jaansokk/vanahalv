@@ -78,3 +78,27 @@ export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | 
   if (!clipSpeed || clipSpeed <= 0) return 1;
   return Math.max(0.6, Math.min(1.6, speed / clipSpeed));
 }
+
+/**
+ * The movements Elli has no clip for, and the clip each borrows while a stand-in pose is laid over
+ * it: arms raised to hang and climb, a body tipped forward to swim and dive, a lean to slide.
+ */
+export type StandIn = "hang" | "climb" | "swim" | "dive" | "slide";
+
+export const STAND_IN_CLIP: Record<StandIn, ClipName> = {
+  hang: CLIPS.jumpLoop,
+  climb: CLIPS.jumpLoop,
+  swim: CLIPS.walk,
+  dive: CLIPS.walk,
+  slide: CLIPS.idle,
+};
+
+/** How far a stand-in tips Elli forward about her hips, in radians: `heading` is a dive's angle of travel above the level. */
+export function standInPitch(pose: StandIn | "stand" | "wade", heading = 0): number {
+  if (pose === "swim") return 1.25;
+  // Along the dive: level is face down, straight down is head first, and rising floats upright.
+  if (pose === "dive") return Math.max(0.2, Math.min(Math.PI - 0.3, Math.PI / 2 - heading));
+  if (pose === "slide") return -0.3;
+  if (pose === "climb") return 0.25;
+  return 0;
+}
