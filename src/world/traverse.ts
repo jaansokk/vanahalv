@@ -8,11 +8,11 @@ import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import { CENTER, type Vec3 } from "../lib/traversal/body";
 import type { SafeSpot } from "../lib/traversal/catch";
 import { NO_INTENT, combine, keysIntent, type Pace } from "../lib/traversal/intent";
-import { START, stepTraverse, type Pose, type Traverse } from "../lib/traversal/step";
+import { START, restart, stepTraverse, type Pose, type Traverse } from "../lib/traversal/step";
 import { groundBelow, waterAt, type Terrain } from "../lib/traversal/terrain";
 import type { ElliHandle } from "./Elli";
 import { playerState } from "./input";
-import { touchState } from "./touch";
+import { presses, touchState } from "./touch";
 
 /** What the movement shows the player: what Elli is doing, and whether a dive is possible. */
 export interface PoseNote {
@@ -46,7 +46,7 @@ export function createTraversal(terrain: Terrain, pace: TraversalSetup["pace"], 
     onSubmerged,
     state: START,
     reset() {
-      setup.state = START;
+      setup.state = restart(setup.state);
     },
   };
   return setup;
@@ -74,6 +74,15 @@ interface Frame {
 // What the frame last told the body and the page, so it changes them only when they change.
 const last = new WeakMap<TraversalSetup, { solid: boolean; note: string; depth: number }>();
 
+/** Where under her the ground is looked for: her middle and the rim of her feet. */
+const FOOTPRINT = [
+  [0, 0],
+  [0.2, 0],
+  [-0.2, 0],
+  [0, 0.2],
+  [0, -0.2],
+] as const;
+
 /** How high her head is above her feet, for whether it is under water. */
 const HEAD = 1.55;
 
@@ -82,11 +91,17 @@ export function traverseFrame(f: Frame): void {
   const { traversal: tr, body: b, view, dt } = f;
   const t = b.translation();
   const v = b.linvel();
+  // Ground under her middle or under the rim of her feet, so she stands, and can jump, on an edge.
   const ray = new f.rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
-  const hit = f.world.castRay(ray, CENTER + 0.4, true, undefined, undefined, undefined, b);
-  const toi = hit ? ((hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi) : Infinity;
+  let toi = Infinity;
+  for (const [dx, dz] of FOOTPRINT) {
+    ray.origin = { x: t.x + dx, y: t.y, z: t.z + dz };
+    const hit = f.world.castRay(ray, CENTER + 0.4, true, undefined, undefined, undefined, b);
+    if (hit) toi = Math.min(toi, (hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi);
+  }
   const feet = { x: t.x, y: t.y - CENTER, z: t.z };
-  const intent = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump) : NO_INTENT;
+  const intent = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
+  presses.jump = false;
   const sense = {
     feet,
     velocity: { x: v.x, y: v.y, z: v.z },

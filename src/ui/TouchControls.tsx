@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { STICK_RADIUS, stickVector } from "../lib/traversal/intent";
-import { releaseTouch, touchState } from "../world/touch";
+import { presses, releaseTouch, touchState } from "../world/touch";
 
 // The level runtime's touch controls: a movement stick that appears where the thumb comes down on
 // the left of the screen, and Jump and Interact buttons on the right. Nothing needs a hover or two
@@ -78,6 +78,7 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, onInteract, on
     onUse();
     jump.current = e.pointerId;
     touchState.jump = true;
+    presses.jump = true;
   };
   const onJumpUp = (e: ReactPointerEvent) => {
     if (jump.current !== e.pointerId) return;

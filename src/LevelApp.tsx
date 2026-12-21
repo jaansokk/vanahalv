@@ -29,6 +29,7 @@ import { LevelActors, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelM
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
+import { presses } from "./world/touch";
 import { createTraversal, type PoseNote } from "./world/traverse";
 
 const params = new URLSearchParams(window.location.search);
@@ -208,6 +209,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
       if (isTyping(e.target)) return;
       setInput("keys");
       if (e.code === "KeyE" && !e.repeat) act();
+      if (e.code === "Space" && !e.repeat) presses.jump = true;
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -69,7 +69,7 @@ The validator refuses what the runtime can't play, with the code `bad-terrain`. 
 | Swimming | Space by a bank hops to catch its edge. Hold S or down to dive. | Jump by a bank hops to catch its edge. Hold the stick down to dive. |
 | Under water | The keys steer. Let go to float up. | The stick steers. Let go to float up. |
 
-A held key or button acts once. Nothing needs a hover, and the only two things held together are the stick and a tap of Jump. While Elli hangs, swims or dives, a line above the prompt says what the controls do, in the words of the controls the player last used.
+A held key or button acts once, and a tap acts even if it is shorter than a frame. Nothing needs a hover, and the only two things held together are the stick and a tap of Jump. While Elli hangs, swims or dives, a line above the prompt says what the controls do, in the words of the controls the player last used.
 
 ### How each action works, and how to teach it
 
@@ -79,7 +79,7 @@ Give each action a first use where a mistake costs nothing, and say what it does
 | --- | --- | --- | --- | --- |
 | Walk, run, stop | Walk by default and stop at once on release. Taps move a hand's breadth. Run as under Controls. | Open, flat ground | Shapes and solid objects block her. The side view keeps her on the lane. | Walk and run clips, matched to her speed |
 | Jump | 5.6 m/s up, about 1.6 m high. A press up to 0.12 s after leaving an edge, or before landing, still jumps. She steers in the air. | A low block, under 1 m, she can hop onto. Running jumps further. | A capsule 1.66 m tall and 0.28 m in radius | Jump clips. A soft shadow on the ground below shows where she will land. |
-| Catch a ledge | In the air, rising slower than 1.5 m/s, facing the face within about 66°, and with her hands within 0.45 m of it. The edge is 1.2 m to 2.1 m above her feet, or from 0.4 m when she is in water. Never within 0.15 m of an edge's end. | A ledge over open, safe ground, so a miss lands her where she jumped | Refused through another shape, without room to hang and rise past the edge, without room to stand on top, or onto a hazard | Stand-in: arms raised, borrowing the jump's loop |
+| Catch a ledge | In the air, rising slower than 1.5 m/s, facing the face within about 66°, and with her hands within 0.45 m of it. The edge is 1.2 m to 2.1 m above her feet, or from 0.4 m when she is in water. Never within 0.15 m of an edge's end. | A ledge over open, safe ground, so a miss lands her where she jumped | Refused through another shape, without room to hang, rise past the edge and move in over it, without room to stand on top, or onto a hazard | Stand-in: arms raised, borrowing the jump's loop |
 | Catch a branch | Jumping into reach under or beside a branch, within 0.6 m of its axis | A branch over flat ground | As for a ledge. Her body passes through the branch as she climbs onto it. | As for a ledge |
 | Hang | She holds still until asked, and a press made before the catch doesn't count. | With the ledge | Her body doesn't collide while she is held, so a branch can't push her off. | Arms raised |
 | Pull up | Up or Jump, pressed afresh 0.2 s or more after the catch. She rises past the edge, then steps in onto the top, in 0.7 s. | With the ledge. A checkpoint on top saves the climb. | Checked when she catches | Stand-in: arms raised and a slight lean |
