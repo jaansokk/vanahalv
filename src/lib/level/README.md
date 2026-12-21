@@ -21,8 +21,8 @@ A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contr
 - `shapes`: rough boxes for ground, walls and roofs. `hiddenFrom` hides a shape while Elli is in the named locations, as a room's roof and the walls that face the camera. A hidden shape still blocks her.
 - `actors`: figures from the asset library, as `library:ID`, turning to face Elli.
 - `objects`: a library model or rough boxes. Each has a state (`rest` by default), a turn and a place. `carry` lets Elli pick it up. `solidIn` and `hiddenIn` name the states in which it blocks or vanishes.
-- `interactions`: what Interact (E) does with an actor, an object or a place. The runtime offers the nearest interaction in reach, from the location its target stands in, so nothing is reached through a wall. A key held down acts once.
-- `hazards`: where an attempt fails, such as a ditch's floor, optionally below a height.
+- `interactions`: what Interact (E) does with an actor, an object or a place. The runtime offers the nearest interaction in reach, from the location its target stands in, so nothing is reached through a wall. A press acts on what is in reach as the key goes down. A key held down acts once.
+- `hazards`: where an attempt fails, such as a ditch's floor, optionally below a height. Falling 2 m below the level's lowest shape fails an attempt too, as `@fell`, so Elli can't be stranded outside the level.
 - `checkpoints`: safe places. Walking into `reach` saves there. `start` names the first.
 - `endings`: at least one. Reaching one completes the level.
 - `variations`: options chosen once per playthrough and kept in its saves. The runtime itself reads `time` (a time of day) and `weather`. A level reads its own, such as the practice yard's `wind`.
@@ -34,13 +34,13 @@ A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contr
 
 A playthrough's `LevelState` is plain, frozen JSON with the level's id, revision, the variations chosen, the last checkpoint, and two worlds. `world` is the world now. `saved` is the world at the last checkpoint. A `WorldState` holds what Elli carries, each object's place, state and turn, the solved work, the level's facts and the ending. `kept` holds what a restore keeps: failed attempts by what failed them, and how many times a checkpoint was restored.
 
-The steps in [state.ts](state.ts) are pure: `startLevel`, `offers`, `interact`, `reach`, `failAttempt`, `hazardAt`. Each returns the next state and the events it caused. An offer that isn't open, such as a spent mechanism, changes nothing. A failed attempt brings back the saved world and keeps the attempt. A level's behaviour that throws, or names something the level lacks, is reported as an event and changes nothing for that part.
+The steps in [state.ts](state.ts) are pure: `startLevel`, `offers`, `offerAt`, `interact`, `footing`, `reach`, `failAttempt`. Each returns the next state and the events it caused, or what Elli's position means. An offer that isn't open, such as a spent mechanism, changes nothing. `footing` resolves a failure before a checkpoint, so no checkpoint saves the step that failed. A failed attempt brings back the saved world and keeps the attempt. If a level's behaviour throws, names something the level lacks or returns a value that a save can't hold, such as a non-finite number, the runtime reports it as an event and changes nothing for that part.
 
 `snapshot(state)` gives the last safe state as a `LevelSave`, never the world between checkpoints. `restoreSave(module, data)` takes it back from storage. It refuses, with a reason, a save for another level or format, an earlier revision the module doesn't restore, one that names something the revision lacks, or one without a supported option for every variation. The caller keeps the save it had. Storing saves on the device comes later.
 
 ## Validation
 
-`validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, facts, checkpoints (one to start at, none inside a hazard), endings, variations, and every string in every listed language. Once the data holds together, it starts a playthrough with each option of each variation and asks every check about the initial state.
+`validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, facts, checkpoints (one to start at, none inside a hazard), endings, variations, and every string in every listed language. Once the data holds together, it starts a playthrough with every combination of the variations' options and asks every check about the initial state.
 
 The result, `LevelValidation`, is plain data for one level revision: `ok`, each problem with its code, path and message, and the languages, variations and endings the level supports. The runtime refuses a level with problems and lists them. An eligibility check can combine the result with availability and permissions. Validation doesn't play the level. Whether each ending can be reached and each failure recovered from is checked in play.
 

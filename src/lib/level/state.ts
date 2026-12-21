@@ -22,7 +22,7 @@ import {
   type TextKey,
   type WorldState,
 } from "./contract";
-import { DEFAULT_REACH, inArea, type Placed } from "./place";
+import { DEFAULT_REACH, checkpointsAt, inArea, nearestOffer, type Placed } from "./place";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
@@ -57,16 +57,24 @@ export interface Offer extends Placed {
   name: TextKey | null;
 }
 
-/** Whether `value` is plain JSON, which a save can hold: no functions, no undefined, finite numbers. */
+/**
+ * Whether `value` is plain JSON, which a save can hold: no functions, no undefined, finite
+ * numbers, and nothing that contains itself.
+ */
 export function isJson(value: unknown): value is Json {
+  return plain(value, new Set());
+}
+
+function plain(value: unknown, open: Set<object>): boolean {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
   if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every(isJson);
-  if (typeof value === "object") {
-    const proto = Object.getPrototypeOf(value);
-    return (proto === Object.prototype || proto === null) && Object.values(value).every(isJson);
-  }
-  return false;
+  if (typeof value !== "object" || open.has(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return false;
+  open.add(value);
+  const ok = Object.values(value).every((v) => plain(v, open));
+  open.delete(value);
+  return ok;
 }
 
 function freeze<T>(value: T): T {
@@ -185,10 +193,19 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
   const objects = { ...world.objects };
   let carrying = world.carrying;
   const known = (p: ObjectChange["place"]) => p === undefined || typeof p === "string" || module.locations.some((l) => l.id === p.location);
+  // What a save can hold, so a playthrough never keeps a change it couldn't restore.
+  const sound = (c: ObjectChange) =>
+    (c.place === undefined || c.place === "carried" || c.place === "gone" || isPlace(c.place)) &&
+    (c.state === undefined || typeof c.state === "string") &&
+    (c.yaw === undefined || Number.isFinite(c.yaw));
   for (const [id, c] of Object.entries(changes)) {
     const was = objects[id];
     if (!was) {
       events.push({ kind: "error", message: `There is no object "${id}".` });
+      continue;
+    }
+    if (!sound(c)) {
+      events.push({ kind: "error", message: `"${id}" can't take a change a save couldn't hold: ${JSON.stringify(c)}.` });
       continue;
     }
     if (!known(c.place)) {
@@ -212,7 +229,8 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
 /** Applies an outcome's facts, objects and solved work. */
 function change(module: LevelModule, world: WorldState, outcome: Pick<Outcome, "facts" | "objects" | "solve">, at: Place | null, events: LevelEvent[]): WorldState {
   let next = world;
-  if (outcome.facts) next = { ...next, facts: { ...next.facts, ...outcome.facts } as Facts };
+  if (outcome.facts && !isJson(outcome.facts)) events.push({ kind: "error", message: "The facts must be plain JSON, which a save can hold." });
+  else if (outcome.facts) next = { ...next, facts: { ...next.facts, ...outcome.facts } as Facts };
   if (outcome.objects) next = changeObjects(module, next, outcome.objects, at, events);
   if (outcome.solve !== undefined && !next.solved.includes(outcome.solve)) {
     next = { ...next, solved: [...next.solved, outcome.solve] };
@@ -302,6 +320,45 @@ export function failAttempt(state: LevelState, by: Id, text: TextKey): Step {
       { kind: "restored", checkpoint: state.checkpoint },
     ],
   };
+}
+
+/** How far below a level's lowest shape Elli has fallen out of it. */
+export const FALL_DEPTH = 2;
+/** What fails an attempt when Elli falls out of a level, and the runtime's text for it. */
+export const FELL = "@fell";
+
+const fallLimits = new WeakMap<LevelModule, number>();
+
+/** The height below which Elli has fallen out of `module`: `FALL_DEPTH` under its lowest shape. */
+export function fallLimit(module: LevelModule): number {
+  let limit = fallLimits.get(module);
+  if (limit === undefined) {
+    limit = Math.min(0, ...(module.shapes ?? []).map((s) => s.at[1] - s.size[1] / 2)) - FALL_DEPTH;
+    fallLimits.set(module, limit);
+  }
+  return limit;
+}
+
+/** What Elli's footing means this frame: a failed attempt, or the checkpoint areas she stands in. */
+export type Footing = { kind: "fail"; by: string; text: TextKey } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
+
+/**
+ * What Elli's feet at `feet` mean, `inside` holding the checkpoint areas she stood in before: a
+ * hazard or a fall out of the level fails the attempt, and otherwise she may have walked into a
+ * checkpoint. A failure comes first, so a checkpoint never saves the step that failed.
+ */
+export function footing(module: LevelModule, state: LevelState, feet: Place, inside: ReadonlySet<Id>): Footing {
+  const y = feet.y ?? 0;
+  const hazard = hazardAt(module, state, { x: feet.x, y, z: feet.z });
+  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail };
+  if (state.world.ending === null && y < fallLimit(module)) return { kind: "fail", by: FELL, text: FELL };
+  const here = new Set(checkpointsAt(module, feet));
+  return { kind: "safe", entered: [...here].filter((id) => !inside.has(id)), inside: here };
+}
+
+/** What Interact acts on with Elli at `at` now: the nearest offer in reach, from the state as it is. */
+export function offerAt(module: LevelModule, state: LevelState, at: Place): Offer | null {
+  return nearestOffer(offers(module, state), at);
 }
 
 /** The hazard that catches Elli's feet at `feet` now, or null. */

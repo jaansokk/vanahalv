@@ -4,15 +4,19 @@
 export * from "./contract";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export {
+  FELL,
   checkpointPlace,
   failAttempt,
+  footing,
   hazardAt,
   interact,
+  offerAt,
   offers,
   reach,
   restoreSave,
   snapshot,
   startLevel,
+  type Footing,
   type LevelEvent,
   type Offer,
   type Restored,

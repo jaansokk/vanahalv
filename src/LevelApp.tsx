@@ -8,10 +8,10 @@ import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { live, presetFor, stepLive } from "./lib/atmosphere";
 import { isTyping } from "./lib/controls";
-import type { HazardDef, Id, LevelModule, LevelState } from "./lib/level/contract";
+import type { Id, LevelModule, LevelState, TextKey } from "./lib/level/contract";
 import type { LevelOptions } from "./lib/level/options";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
-import { checkpointPlace, failAttempt, interact, offers, reach, startLevel, type Offer, type Step } from "./lib/level/state";
+import { checkpointPlace, failAttempt, interact, offerAt, offers, reach, startLevel, type Offer, type Step } from "./lib/level/state";
 import { languageOf, textOf } from "./lib/level/text";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
@@ -22,7 +22,8 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { playerState } from "./world/input";
-import { LevelActors, LevelObjects, LevelShapes, LevelWatcher, LoadModels, feetPlace, levelModelUrls } from "./world/LevelWorld";
+import { LevelActors, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelModelUrls } from "./world/LevelWorld";
+import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
 
@@ -157,16 +158,20 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
     [module, putAt, say, t],
   );
 
-  // The start, and Elli on it.
-  useEffect(() => putAt(start.checkpoint), [putAt, start.checkpoint]);
+  // The start, and Elli on it, unless ?start has placed her for a check.
+  useEffect(() => {
+    if (!params.has("start")) putAt(start.checkpoint);
+  }, [putAt, start.checkpoint]);
 
-  // Interact, once a press: a key held down acts once.
+  // Interact, once a press: a key held down acts once. It acts on what is in reach as the key goes
+  // down, which the prompt shows a frame later, and on nothing while Elli is being put back.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "KeyE" || e.repeat || isTyping(e.target)) return;
-      const o = offerRef.current;
+      if (e.code !== "KeyE" || e.repeat || isTyping(e.target) || performance.now() < holdUntil.current) return;
+      const at = feetPlace(module, locationRef.current);
+      const o = offerAt(module, stateRef.current, at);
       if (!o) return;
-      apply(interact(module, stateRef.current, o.id, feetPlace(module, locationRef.current)));
+      apply(interact(module, stateRef.current, o.id, at));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -177,7 +182,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
     setOffer(o);
   }, []);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
-  const onHazard = useCallback((h: HazardDef) => apply(failAttempt(stateRef.current, h.id, h.fail)), [apply]);
+  const onFail = useCallback((by: string, text: TextKey) => apply(failAttempt(stateRef.current, by, text)), [apply]);
 
   const again = () => {
     const fresh = startLevel(module, choices);
@@ -238,7 +243,7 @@ function LevelPlay({ module, start, lang, choices, validation }: LevelPlayProps)
             active={!ended}
             onLocation={toLocation}
             onReach={onReach}
-            onHazard={onHazard}
+            onFail={onFail}
             onOffer={onOffer}
           />
           <Mist />

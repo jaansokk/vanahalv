@@ -1,13 +1,12 @@
-import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Group } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { Box, HazardDef, Id, LevelModule, LevelState, ObjectDef, ObjectState, Place } from "../lib/level/contract";
-import { checkpointsAt, locate, locationAt, nearestOffer } from "../lib/level/place";
-import { hazardAt, type Offer } from "../lib/level/state";
+import type { Box, Id, LevelModule, LevelState, ObjectDef, ObjectState, Place, TextKey } from "../lib/level/contract";
+import { locate, locationAt, nearestOffer } from "../lib/level/place";
+import { footing, type Offer } from "../lib/level/state";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { CENTER } from "./ElliPlayer";
@@ -19,17 +18,11 @@ import { playerState } from "./input";
 const DEG = Math.PI / 180;
 const libraryId = (ref: string) => ref.replace(/^library:/, "");
 
-/** The URL of every library model a level names, to load them all before play starts. */
+/** The URL of every library model a level names, to load them all before play starts (./LoadModels.tsx). */
 export function levelModelUrls(module: LevelModule): string[] {
   const refs = [...(module.actors ?? []).map((a) => a.asset), ...(module.objects ?? []).flatMap((o) => (o.asset ? [o.asset] : []))];
   const paths = new Set(refs.map((r) => ASSETS.find((a) => a.id === libraryId(r))!.path));
   return [...paths].map(libraryUrl);
-}
-
-/** Loads every model in `urls`, holding the level's Suspense until all have, so play needs no request. */
-export function LoadModels({ urls }: { urls: string[] }) {
-  useGLTF(urls);
-  return null;
 }
 
 function BoxMesh({ box, visible = true }: { box: Box; visible?: boolean }) {
@@ -161,15 +154,16 @@ interface WatcherProps {
   active: boolean;
   onLocation: (id: Id) => void;
   onReach: (checkpoint: Id) => void;
-  onHazard: (hazard: HazardDef) => void;
+  /** A failed attempt, by a hazard or a fall out of the level. */
+  onFail: (by: string, text: TextKey) => void;
   onOffer: (offer: Offer | null) => void;
 }
 
 /**
- * Each frame, tells the level where Elli is: the location that holds her, the checkpoint areas she
- * walks into, a hazard that catches her and the offer in her reach.
+ * Each frame, tells the level where Elli is: the location that holds her, a hazard that catches her
+ * or a fall out of the level, the checkpoint areas she walks into and the offer in her reach.
  */
-export function LevelWatcher({ module, state, offers, location, holdUntil, active, onLocation, onReach, onHazard, onOffer }: WatcherProps) {
+export function LevelWatcher({ module, state, offers, location, holdUntil, active, onLocation, onReach, onFail, onOffer }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const offered = useRef<string | null>(null);
   useFrame(() => {
@@ -177,14 +171,13 @@ export function LevelWatcher({ module, state, offers, location, holdUntil, activ
     const here = locate(module.locations, at, location.current);
     if (here !== location.current) onLocation(here);
     if (!active || performance.now() < holdUntil.current) return;
-    const reached = new Set(checkpointsAt(module, at));
-    for (const id of reached) if (!inside.current.has(id)) onReach(id);
-    inside.current = reached;
-    const hazard = hazardAt(module, state.current, { x: at.x, y: at.y ?? 0, z: at.z });
-    if (hazard) {
-      onHazard(hazard);
+    const f = footing(module, state.current, at, inside.current);
+    if (f.kind === "fail") {
+      onFail(f.by, f.text);
       return;
     }
+    inside.current = f.inside;
+    for (const id of f.entered) onReach(id);
     const offer = nearestOffer(offers.current, at);
     if ((offer?.id ?? null) !== offered.current) {
       offered.current = offer?.id ?? null;

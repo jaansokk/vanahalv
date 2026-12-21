@@ -371,8 +371,9 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     seen.add(key);
     add(code, path, `${message}${label}.`);
   };
-  const runs: Record<string, string>[] = [{}];
-  for (const v of module.variations ?? []) for (const o of v.options) if (o !== v.default) runs.push({ [v.id]: o });
+  // Every combination of options, since a playthrough can choose any: the defaults first.
+  let runs: Record<string, string>[] = [{}];
+  for (const v of module.variations ?? []) runs = runs.flatMap((r) => v.options.map((o) => (o === v.default ? r : { ...r, [v.id]: o })));
   for (const choices of runs) {
     const label = Object.keys(choices).length ? ` with ${Object.entries(choices).map(([k, v]) => `${k} ${v}`).join(", ")}` : "";
     const started = startLevel(module, choices);

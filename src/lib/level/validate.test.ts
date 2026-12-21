@@ -168,6 +168,23 @@ describe("initial state and geometry", () => {
     expect(codes(throwing)).toEqual(["behaviour-error"]);
   });
 
+  it("sets up every combination of variations, which a playthrough can choose", () => {
+    const v = validateLevel(
+      level((m) => {
+        (m.variations as object[]).push({ id: "weather", scope: "playthrough", options: ["fog", "rain"], default: "fog" });
+        m.begin = (ctx: { variation: Record<string, string> }) =>
+          ctx.variation.time === "night" && ctx.variation.weather === "rain" ? { objects: { pail: { place: { location: "shed", x: 8, z: 8 } } } } : {};
+      }),
+    );
+    expect(v.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" starts outside "shed" with time night, weather rain.' }]);
+  });
+
+  it("reports facts that contain themselves rather than failing", () => {
+    const facts: Record<string, unknown> = { lamp: { lit: false } };
+    (facts.lamp as Record<string, unknown>).shed = facts;
+    expect(codes(validateLevel(level((m) => (m.facts = facts))))).toEqual(["bad-initial-state"]);
+  });
+
   it("asks every check about the initial state", () => {
     const v = validateLevel(
       level((m) => {

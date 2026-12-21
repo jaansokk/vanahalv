@@ -2,7 +2,7 @@
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
 import type { LevelModule, LevelState, Place } from "./contract";
-import { failAttempt, hazardAt, interact, offers, reach, restoreSave, snapshot, startLevel, type Step } from "./state";
+import { FELL, failAttempt, footing, hazardAt, interact, isJson, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Step } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
 const PORCH: Place = { location: "porch", x: 8, z: 0 };
@@ -145,6 +145,22 @@ describe("what Interact offers", () => {
   });
 });
 
+describe("what Interact acts on", () => {
+  it("is what is in reach now, not a prompt shown before an interaction moved its target", () => {
+    const module = testRoom({
+      interactions: [{ id: "pull", target: { object: "lever" }, prompt: "pull", act: () => ({ objects: { lever: { place: { location: "porch", x: 8, z: 0 } } } }) }],
+    });
+    const by: Place = { location: "room", x: 3, z: 2.5 };
+    const s = start(module);
+    expect(offerAt(module, s, by)?.id).toBe("pull");
+    const moved = interact(module, s, "pull", by).state;
+    // Still offered, but on the porch now, out of reach of where Elli stands.
+    expect(offers(module, moved).map((o) => o.id)).toContain("pull");
+    expect(offerAt(module, moved, by)).toBeNull();
+    expect(offerAt(module, moved, { location: "porch", x: 8, z: 0.5 })?.id).toBe("pull");
+  });
+});
+
 describe("a mechanic of the level's own", () => {
   it("counts in a fact, then changes the world, marks the work solved and saves", () => {
     const first = play(start(), ["pull", ROOM]);
@@ -210,6 +226,25 @@ describe("failing and restoring", () => {
     expect(hazardAt(ditch, s, { x: 6.5, y: -1, z: 0 })?.id).toBe("ditch");
   });
 
+  it("fails before it saves, so a checkpoint over a hazard never saves the step that failed", () => {
+    const overlap = testRoom({ checkpoints: [level.checkpoints[0]!, { id: "porch-step", location: "porch", at: { x: 5, z: 0 }, reach: { x: [4.5, 7], z: [-1, 1] } }] });
+    const s = start(overlap);
+    expect(footing(overlap, s, { location: "porch", x: 6.5, z: 0 }, new Set())).toEqual({ kind: "fail", by: "puddle", text: "splash" });
+    expect(footing(overlap, s, { location: "porch", x: 5, z: 0 }, new Set())).toEqual({ kind: "safe", entered: ["porch-step"], inside: new Set(["porch-step"]) });
+    expect(footing(overlap, s, { location: "porch", x: 5.2, z: 0 }, new Set(["porch-step"]))).toMatchObject({ kind: "safe", entered: [] });
+  });
+
+  it("fails the attempt when Elli falls out of the level, below its lowest shape", () => {
+    const floored = testRoom({ shapes: [{ id: "floor", at: [5, -1, 0], size: [10, 2, 10] }] });
+    const s = start(floored);
+    // The floor's underside is at -2, so she has fallen out 2 m below it.
+    expect(footing(floored, s, { location: "porch", x: 9, z: 0, y: -3.5 }, new Set())).toMatchObject({ kind: "safe" });
+    expect(footing(floored, s, { location: "porch", x: 9, z: 0, y: -4.5 }, new Set())).toEqual({ kind: "fail", by: FELL, text: FELL });
+    const fell = failAttempt(s, FELL, FELL);
+    expect(fell.state.kept.attempts).toEqual({ [FELL]: 1 });
+    expect(restoreSave(floored, JSON.parse(JSON.stringify(snapshot(fell.state)))).ok).toBe(true);
+  });
+
   it("saves on walking into a checkpoint, once until something changes", () => {
     const s = start();
     const saved = reach(level, s, "porch-step");
@@ -259,6 +294,25 @@ describe("behaviour that goes wrong", () => {
     ]);
   });
 
+  it("refuses a change a save couldn't hold, so the playthrough stays restorable", () => {
+    const module = testRoom({
+      interactions: [
+        {
+          id: "pull",
+          target: { object: "lever" },
+          prompt: "pull",
+          act: () => ({ objects: { lever: { yaw: 0 / 0 }, cup: { place: { location: "room", x: Number.NaN, z: 1 } } }, facts: { pulls: Infinity }, checkpoint: "door" }),
+        },
+      ],
+    });
+    const s = start(module);
+    const step = interact(module, s, "pull", ROOM);
+    expect(step.state.world.objects).toEqual(s.world.objects);
+    expect(step.state.world.facts).toEqual({ pulls: 0 });
+    expect(step.events.filter((e) => e.kind === "error")).toHaveLength(3);
+    expect(restoreSave(module, JSON.parse(JSON.stringify(snapshot(step.state)))).ok).toBe(true);
+  });
+
   it("puts down what Elli carries when an outcome hands her something else", () => {
     const module = testRoom({
       interactions: [{ id: "pull", target: { object: "lever" }, prompt: "pull", act: () => ({ objects: { lever: { place: "carried" } } }) }],
@@ -267,6 +321,17 @@ describe("behaviour that goes wrong", () => {
     const { state } = interact(module, holding, "pull", ROOM);
     expect(state.world.carrying).toBe("lever");
     expect(state.world.objects.cup!.place).toEqual(ROOM);
+  });
+});
+
+describe("plain JSON", () => {
+  it("refuses what contains itself, and accepts what is only repeated", () => {
+    const loop: Record<string, unknown> = { a: 1 };
+    loop.self = loop;
+    expect(isJson(loop)).toBe(false);
+    expect(isJson([loop])).toBe(false);
+    const shared = { n: 1 };
+    expect(isJson({ a: shared, b: [shared] })).toBe(true);
   });
 });
 

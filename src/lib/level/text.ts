@@ -5,9 +5,9 @@ import type { LevelModule, TextKey } from "./contract";
 
 /** The runtime's own strings, by language. Keys start with @, which a module's ids can't. */
 export const RUNTIME_TEXT: Readonly<Record<string, Readonly<Record<TextKey, string>>>> = {
-  en: { "@take": "Pick up {name}", "@put": "Put down {name}", "@again": "Play again", "@done": "Level complete" },
+  en: { "@take": "Pick up {name}", "@put": "Put down {name}", "@again": "Play again", "@done": "Level complete", "@fell": "Elli finds her way back." },
   // Pending a language review.
-  et: { "@take": "Võta {name}", "@put": "Pane {name} maha", "@again": "Mängi uuesti", "@done": "Tase läbitud" },
+  et: { "@take": "Võta {name}", "@put": "Pane {name} maha", "@again": "Mängi uuesti", "@done": "Tase läbitud", "@fell": "Elli leiab tee tagasi." },
 };
 
 /** The language to show `module` in: `wanted` if its strings cover it, otherwise its default. */
