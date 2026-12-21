@@ -1675,6 +1675,77 @@ kbd {
   text-align: center;
 }
 
+/* A note about the game itself, as that progress isn't being kept on this device, under the title. */
+.level-note {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(460px, calc(100% - 32px));
+  margin: 0;
+  padding: 5px 14px;
+  font: 13px/1.4 var(--sans);
+  color: var(--ink);
+  background: var(--veil-strong);
+  border-radius: 999px;
+  text-align: center;
+}
+
+/*
+ * A failure's showing: eyelids that close and open at a dead end, or a dip to dark and back. Each
+ * phase sets its own length in --phase-ms. Under reduced motion the runtime uses the dip alone.
+ */
+.level-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.level-veil[data-kind="fade"] {
+  background: #050505;
+  opacity: 0;
+  transition: opacity var(--phase-ms) ease-in-out;
+}
+
+.level-veil[data-kind="fade"][data-phase="close"],
+.level-veil[data-kind="fade"][data-phase="dark"] {
+  opacity: 0.92;
+}
+
+.level-lid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 51%;
+  background: #050505;
+  transform: scaleY(0);
+  transition: transform var(--phase-ms) ease-in-out;
+}
+
+.level-lid-top {
+  top: 0;
+  transform-origin: top;
+  border-radius: 0 0 50% 50% / 0 0 18% 18%;
+}
+
+.level-lid-bottom {
+  bottom: 0;
+  transform-origin: bottom;
+  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
+}
+
+.level-veil[data-phase="close"] .level-lid,
+.level-veil[data-phase="dark"] .level-lid {
+  transform: scaleY(1);
+}
+
+/* Closed, the eyes leave nothing showing at the sides while Elli is put back. */
+.level-veil[data-kind="lids"][data-phase="dark"] {
+  background: #050505;
+}
+
 /* Under water: the screen darkens and greens with the depth over Elli's head. */
 .level-underwater {
   position: fixed;

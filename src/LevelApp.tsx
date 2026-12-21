@@ -1,26 +1,46 @@
 // The level runtime: plays one level, launched directly with ?level=ID, and lists the levels with
-// ?level alone. It needs no service and makes no request once a level has loaded. The regular game
-// (./App.tsx) is untouched by it. See src/lib/level/README.md.
+// ?level alone. It needs no service and makes no request once a level has loaded. It keeps the
+// playthrough on the device and resumes it after a reload or an interruption, shows each failure
+// before play goes on from the checkpoint, and tells anything that follows play, such as guidance,
+// what play is doing. The regular game (./App.tsx) is untouched by it. See src/lib/level/README.md.
 
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { live, presetFor, stepLive } from "./lib/atmosphere";
 import { isTyping } from "./lib/controls";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
-import type { Id, LevelModule, LevelState, TextKey } from "./lib/level/contract";
+import type { FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
+import { createLifecycle, running } from "./lib/level/lifecycle";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
+import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
-import { checkpointPlace, failAttempt, hazardAt, interact, offerAt, offers, paceAt, reach, startLevel, type Offer, type Step } from "./lib/level/state";
+import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
+import {
+  checkpointPlace,
+  encounterAt,
+  failAttempt,
+  hazardAt,
+  interact,
+  objective,
+  offerAt,
+  offers,
+  paceAt,
+  reach,
+  restartPoint,
+  returnToCheckpoint,
+  type LevelEvent,
+  type Offer,
+  type Step,
+} from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
-import { isTimeOfDay, isWeather, type Moment } from "./lib/timeOfDay";
 import { wantsTouch } from "./lib/touch";
 import { terrainOf } from "./lib/traversal/terrain";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
@@ -31,9 +51,9 @@ import { Words } from "./ui/Words";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
-import { ElliPlayer } from "./world/ElliPlayer";
+import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
-import { LevelActors, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelModelUrls } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -56,8 +76,14 @@ const LINE_MS = 4000;
 const FAIL_MS = 2500;
 /** How long a passage just acted out stays, unless closed sooner. */
 const PASSAGE_MS = 20000;
-/** Where the language preference is kept, apart from any save. */
+/** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
 const store = localStore();
+/** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
+const fresh = params.has("fresh");
+/** Whether the player asks for reduced motion, read as each failure shows. */
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+/** How long the note that progress isn't being kept stays. */
+const NOTE_MS = 6000;
 const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
@@ -75,7 +101,7 @@ type Phase =
   | { phase: "loading" }
   | { phase: "index"; sources: LevelSource[] }
   | { phase: "problems"; id: string; message: string | null; problems: LevelProblem[] }
-  | { phase: "play"; module: LevelModule; start: LevelState; validation: LevelValidation };
+  | { phase: "play"; module: LevelModule; opened: Opened; validation: LevelValidation };
 
 export default function LevelApp({ options }: { options: LevelOptions }) {
   const [phase, setPhase] = useState<Phase>({ phase: "loading" });
@@ -95,9 +121,18 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
         return setPhase({ phase: "problems", id, message: null, problems: validation.problems });
       }
       const module = loaded.module as LevelModule;
-      const started = startLevel(module, options.vary);
-      if (!started.ok) return setPhase({ phase: "problems", id, message: started.message, problems: [] });
-      setPhase({ phase: "play", module, start: started.state, validation });
+      // The playthrough kept on the device resumes; otherwise a new one starts and is saved at once.
+      const opened = openPlaythrough(store, module, options.vary, new Date(), fresh);
+      if (!opened.ok) return setPhase({ phase: "problems", id, message: opened.message, problems: [] });
+      const o = opened.opened;
+      if (o.setAside) console.warn(`The save for ${id} couldn't be resumed and was ${o.setAside.kept ? "set aside" : "left as it was"}: ${o.setAside.message}`);
+      if (o.how === "resumed" && Object.keys(options.vary).length > 0) console.info(`${id} resumes with the variations it was saved with; ?fresh starts a new playthrough with ?vary.`);
+      // A reload resumes rather than starting afresh again.
+      if (fresh) {
+        const search = window.location.search.replace(/([?&])fresh(=[^&]*)?(&|$)/, (_, lead: string, _v, tail: string) => (tail ? lead : "")).replace(/^\?$/, "");
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
+      }
+      setPhase({ phase: "play", module, opened: o, validation });
     });
     return () => {
       current = false;
@@ -109,20 +144,54 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} start={phase.start} firstLanguage={language} choices={options.vary} validation={phase.validation} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} />;
 }
 
 interface LevelPlayProps {
   module: LevelModule;
-  start: LevelState;
+  opened: Opened;
   firstLanguage: ModeId;
   choices: Record<string, string>;
   validation: LevelValidation;
 }
 
-function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelPlayProps) {
+/** A failure being shown: its timeline, the phase it is in, the world on show until Elli is put back, and where she failed. */
+interface Showing {
+  timeline: Timeline;
+  phase: ShowPhase;
+  world: WorldState | null;
+  at: Spot;
+}
+
+/** A failure's timing as measured in play, for checks: from the failure to the restore and to control. */
+interface Timing {
+  kind: FailureKind;
+  repeat: boolean;
+  restoreMs: number;
+  controlMs: number;
+}
+
+function LevelPlay({ module, opened, firstLanguage, choices, validation }: LevelPlayProps) {
+  const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
+  // The playthrough kept on the device: its record, the last one written, and whether writes are failing.
+  const record = useRef<SavedPlaythrough>(opened.record);
+  const written = useRef<SavedPlaythrough | null>(opened.how === "resumed" || opened.written?.ok ? opened.record : null);
+  const writable = useRef(opened.writable);
+  const [unsaved, setUnsaved] = useState(false);
+  const unsavedRef = useRef(false);
+  // What play is doing, for guidance and checks to follow.
+  const life = useMemo(createLifecycle, []);
+  // Where movers restart and the seconds of play since, which only pass while play runs.
+  const restartAt = useRef(start.checkpoint);
+  const moverClock = useRef(0);
+  // A failure being shown, the close view and Elli's seat it moves, and the timings measured.
+  const [shown, setShown] = useState<Showing | null>(null);
+  const showingRef = useRef(false);
+  const timers = useRef<number[]>([]);
+  const closeView = useRef<CloseView>({ weight: 0, seat: 0 });
+  const timings = useRef<Timing[]>([]);
   const offersRef = useRef<Offer[]>(offers(module, start));
   const [location, setLocation] = useState(() => checkpointPlace(module, start.checkpoint).location);
   const locationRef = useRef(location);
@@ -155,11 +224,9 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
   // The passages just acted out, by id, shown at the top one after another, each for a while.
   const [fresh, setFresh] = useState<Id[]>([]);
 
-  // The light the playthrough's time and weather call for, from the start rather than eased in.
-  const moment: Moment = {
-    time: isTimeOfDay(state.variation.time) ? state.variation.time : "daytime",
-    weather: isWeather(state.variation.weather) ? state.variation.weather : "fog",
-  };
+  // The light the playthrough's time and weather call for, from the start rather than eased in. A
+  // checkpoint and a resume bring back the same light, since the variations are the playthrough's.
+  const moment = restartPoint(module, state).light;
   const preset = useMemo(() => presetFor(moment), [moment.time, moment.weather]);
   useState(() => stepLive(live, preset, 1));
   const view = module.locations.find((l) => l.id === location)!.view;
@@ -204,37 +271,159 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     window.setTimeout(() => setLine((l) => (l?.key === key ? null : l)), failed ? FAIL_MS : LINE_MS);
   }, []);
 
-  /** Takes a step's state and shows what it caused, and any passage it enacted. */
+  /** Movers start their rounds again from where checkpoint `id` puts them, and wait through the reaction window. */
+  const restartMovers = useCallback((id: Id) => {
+    restartAt.current = id;
+    moverClock.current = 0;
+  }, []);
+
+  /**
+   * Whether the last write was kept, for the note that progress isn't being kept: it shows when
+   * writes start failing, or with `again` whenever a write fails, as a new playthrough's first.
+   */
+  const noteWrite = (ok: boolean, again = false) => {
+    if (!ok && (again || !unsavedRef.current)) setUnsaved(true);
+    else if (ok && unsavedRef.current) setUnsaved(false);
+    unsavedRef.current = !ok;
+  };
+
+  /**
+   * Keeps the playthrough's last safe state on the device, if it changed. A write that fails leaves
+   * the save before it, says so once, and is tried again at the next change.
+   */
+  const persist = useCallback((s: LevelState) => {
+    if (!writable.current) return;
+    const next = recordOf(s, record.current.playthrough, record.current.started, new Date());
+    if (sameState(written.current, next) && !unsavedRef.current) return;
+    const result = writeSave(store, next);
+    if (result.ok) written.current = next;
+    else console.warn(result.message);
+    noteWrite(result.ok);
+  }, []);
+
+  const clearTimers = () => {
+    for (const t of timers.current) window.clearTimeout(t);
+    timers.current = [];
+  };
+
+  /**
+   * Shows a failure, then puts Elli back on the checkpoint and gives back control. The state is
+   * already restored, and saved, so an interruption meanwhile loses nothing. Play is held throughout.
+   */
+  const present = useCallback(
+    (e: Extract<LevelEvent, { kind: "failed" }>, before: WorldState, after: LevelState) => {
+      clearTimers();
+      const timeline = failureTimeline(e.as, e.repeat, reducedMotion());
+      const began = performance.now();
+      const p = playerState.position;
+      showingRef.current = true;
+      life.emit({ kind: "hold", why: "presentation" });
+      life.emit({ kind: "failed", by: e.by, as: e.as, repeat: e.repeat, encounter: e.encounter, checkpoint: after.checkpoint, objective: objective(module, after) });
+      setShown({ timeline, phase: timeline.phases[0]!.phase, world: e.shown ?? before, at: { x: p.x, y: p.y - CENTER, z: p.z } });
+      const later = (ms: number, then: () => void) => timers.current.push(window.setTimeout(then, ms));
+      let at = 0;
+      for (const { phase, ms } of timeline.phases) {
+        if (at > 0) later(at, () => setShown((s) => s && { ...s, phase }));
+        at += ms;
+      }
+      closeView.current = { weight: 0, seat: e.as === "dead-end" && !e.repeat ? 1 : 0 };
+      later(timeline.restoreAt, () => {
+        closeView.current.seat = 0;
+        putAt(after.checkpoint);
+        restartMovers(after.checkpoint);
+        setShown((s) => s && { ...s, world: null });
+        timings.current.push({ kind: e.as, repeat: e.repeat, restoreMs: Math.round(performance.now() - began), controlMs: 0 });
+      });
+      later(timeline.controlAt, () => {
+        showingRef.current = false;
+        setShown(null);
+        life.emit({ kind: "release", why: "presentation" });
+        const last = timings.current.at(-1);
+        if (last) last.controlMs = Math.round(performance.now() - began);
+      });
+    },
+    [life, module, putAt, restartMovers],
+  );
+
+  /** Takes a step's state and shows what it caused, and any passage it enacted, tells what follows play, and saves. */
   const apply = useCallback(
     (step: Step) => {
-      const enacted = newlyExperienced(module, stateRef.current, step.state);
+      const before = stateRef.current;
+      const enacted = newlyExperienced(module, before, step.state);
       stateRef.current = step.state;
       offersRef.current = offers(module, step.state);
       setState(step.state);
+      const failure = step.events.some((e) => e.kind === "failed");
+      const goal = objective(module, step.state);
       for (const e of step.events) {
         if (e.kind === "said") say(e.text, false);
-        else if (e.kind === "failed") say(e.text, true);
-        else if (e.kind === "restored") putAt(e.checkpoint);
+        else if (e.kind === "failed") {
+          say(e.text, true);
+          present(e, before.world, step.state);
+        } else if (e.kind === "restored" && !failure) {
+          putAt(e.checkpoint);
+          restartMovers(e.checkpoint);
+          life.emit({ kind: "returned", checkpoint: e.checkpoint, objective: goal });
+        } else if (e.kind === "saved") life.emit({ kind: "checkpoint", checkpoint: e.checkpoint, objective: goal });
+        else if (e.kind === "solved") life.emit({ kind: "solved", id: e.id, objective: goal });
         else if (e.kind === "ended") {
+          life.emit({ kind: "ended", ending: e.ending });
           const detail: LevelEnd = { level: module.id, revision: module.revision, ending: e.ending };
           window.dispatchEvent(new CustomEvent(LEVEL_END_EVENT, { detail }));
         } else if (e.kind === "error") console.error(`The level ${module.id}: ${e.message}`);
       }
       setFresh((shown) => showing(module, shown, step.state, enacted));
+      persist(step.state);
     },
-    [module, putAt, say],
+    [life, module, persist, present, putAt, restartMovers, say],
   );
 
-  // The start, and Elli on it, unless ?start has placed her for a check.
+  /** Begins play: Elli on the checkpoint, unless ?start has placed her for a check, and the objective told before any second counts. */
+  const begin = useCallback(
+    (s: LevelState, how: "new" | "resumed", place = true) => {
+      if (place) putAt(s.checkpoint);
+      restartMovers(s.checkpoint);
+      life.emit({ kind: "begin", how, checkpoint: s.checkpoint, objective: objective(module, s), ending: s.world.ending });
+    },
+    [life, module, putAt, restartMovers],
+  );
+
+  // A dead end's close view, as through Elli's eyes, from the moment the view comes close until her
+  // eyes open again at the checkpoint. The camera eases into it and back out.
+  const closeUp = shown !== null && shown.timeline.phases.some((p) => p.phase === "look") && ["look", "close", "dark", "open"].includes(shown.phase);
   useEffect(() => {
-    if (!params.has("start")) putAt(start.checkpoint);
-  }, [putAt, start.checkpoint]);
+    closeView.current.weight = closeUp ? 1 : 0;
+  }, [closeUp]);
+
+  // The playthrough begins or resumes, and says so on a resume. Progress that can't be kept is said too.
+  // Once, though development's strict mode runs effects twice.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (begun.current) return clearTimers;
+    begun.current = true;
+    begin(start, opened.how, !params.has("start"));
+    if (opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
+    if (!opened.writable || opened.written?.ok === false) {
+      unsavedRef.current = true;
+      setUnsaved(true);
+    }
+    return clearTimers;
+    // Once, for the playthrough the page opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The note that progress isn't being kept stays a while each time it starts.
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = window.setTimeout(() => setUnsaved(false), NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [unsaved]);
 
   // Interact, once a press: a key held down acts once. It acts on what is in reach as the key or
   // the touch button goes down, which the prompt shows a frame later, and on nothing while Elli is
   // being put back.
   const act = useCallback(() => {
-    if (pausedRef.current || performance.now() < holdUntil.current) return;
+    if (pausedRef.current || showingRef.current || performance.now() < holdUntil.current) return;
     const at = feetPlace(module, locationRef.current);
     const o = offerAt(module, stateRef.current, at);
     if (!o) return;
@@ -258,15 +447,45 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     setOffer(o);
   }, []);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
-  const onFail = useCallback((by: string, text: TextKey) => apply(failAttempt(stateRef.current, by, text)), [apply]);
+  const onFail = useCallback(
+    (by: string, text: TextKey, as: FailureKind) => {
+      if (showingRef.current) return;
+      const encounter = encounterAt(module, feetPlace(module, locationRef.current));
+      apply(failAttempt(stateRef.current, by, text, { as, encounter, module }));
+    },
+    [apply, module],
+  );
+  const onEnter = useCallback((encounter: Id) => life.emit({ kind: "entered", encounter }), [life]);
 
+  /** An explicit new playthrough, from the ending's Play again or the menu: saved at once, and begun afresh. */
   const again = () => {
-    const restart = startLevel(module, choices);
-    if (!restart.ok) return console.error(restart.message);
+    let next = newPlaythrough(store, module, choices, record.current, new Date(), writable.current);
+    // ?vary that no longer fits the level, as from an old address, gives way to its defaults.
+    if (!next.ok && Object.keys(choices).length > 0) {
+      console.warn(`${next.message} The new playthrough uses the level's defaults.`);
+      next = newPlaythrough(store, module, {}, record.current, new Date(), writable.current);
+    }
+    if (!next.ok) return console.error(next.message);
+    if (!next.written.ok) console.warn(next.written.message);
+    noteWrite(next.written.ok, true);
+    clearTimers();
+    showingRef.current = false;
+    setShown(null);
+    closeView.current = { weight: 0, seat: 0 };
+    record.current = next.record;
+    if (next.written.ok) written.current = next.record;
     setLine(null);
     setFresh([]);
-    apply({ state: restart.state, events: [] });
-    putAt(restart.state.checkpoint);
+    setMenu(null);
+    stateRef.current = next.state;
+    offersRef.current = offers(module, next.state);
+    setState(next.state);
+    begin(next.state, "new");
+  };
+  /** Back to the last checkpoint, chosen from the menu, as when a step can't be won from where Elli stands. */
+  const backToCheckpoint = () => {
+    setMenu(null);
+    apply(returnToCheckpoint(stateRef.current));
   };
 
   // Esc and P, in layers: they close the passage shown, then open the menu, and in the menu go back a
@@ -274,7 +493,7 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isMenuKey(e, isTyping(e.target), isFullscreen())) return;
-      const action = escapeAction({ gallery: false, moving: false, menu, overlay: overlays.open });
+      const action = escapeAction({ gallery: false, moving: showingRef.current, menu, overlay: overlays.open });
       if (action === "none") return;
       e.preventDefault();
       if (action === "close-overlay") overlays.closeNewest();
@@ -297,6 +516,39 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     change.catch((e: unknown) => console.error("Could not change fullscreen", e));
   };
+  // The menu holds play while it is open.
+  useEffect(() => {
+    life.emit(paused ? { kind: "hold", why: "menu" } : { kind: "release", why: "menu" });
+  }, [life, paused]);
+
+  // A hidden page, as when a phone switches to another app, holds play, keeps the save and opens the
+  // menu, so play waits for the player on return. A page hidden in the back-forward cache comes back
+  // the same way. Hidden is the last moment a phone reliably gives, and the save has been written at
+  // each change already; this writes nothing unless something is still unwritten.
+  useEffect(() => {
+    const keep = () => persist(stateRef.current);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        life.emit({ kind: "hold", why: "hidden" });
+        keep();
+        if (stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
+      } else life.emit({ kind: "release", why: "hidden" });
+    };
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && document.visibilityState === "visible") life.emit({ kind: "release", why: "hidden" });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", keep);
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("freeze", keep);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", keep);
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("freeze", keep);
+    };
+  }, [life, persist]);
+
   const chooseLanguage = (m: ModeId) => {
     setLanguage(m);
     keepLanguage(store, m);
@@ -326,8 +578,26 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
       get passages() {
         return experienced(module, stateRef.current).map((p) => p.id);
       },
+      get objective() {
+        return objective(module, stateRef.current);
+      },
+      get lifecycle() {
+        return { watch: life.watch, log: life.log, running: running(life.watch) };
+      },
+      get save() {
+        return { record: record.current, written: written.current, writable: writable.current, unsaved: unsavedRef.current };
+      },
+      get showing() {
+        return showingRef.current;
+      },
+      get timings() {
+        return timings.current;
+      },
+      get movers() {
+        return { restart: restartAt.current, seconds: moverClock.current };
+      },
     };
-  }, [validation, traversal, module]);
+  }, [validation, traversal, module, life]);
 
   useEffect(() => {
     document.title = `${plain(t(module.title))} · Vanahalv`;
@@ -357,33 +627,50 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
-            <LevelObjects module={module} state={state} />
+            <LevelObjects module={module} world={shown?.world ?? state.world} />
             <LevelActors module={module} />
-            <ElliPlayer view={view} active paused={ended || paused} targets={targets} debug={debug} traversal={traversal} />
+            <ElliPlayer
+              view={view}
+              active
+              paused={ended || paused || shown !== null}
+              targets={targets}
+              debug={debug}
+              traversal={traversal}
+              seat={closeView}
+              hidden={closeUp}
+            />
           </Physics>
+          <LevelMovers module={module} restart={restartAt} seconds={moverClock} />
+          {shown?.timeline.kind === "dead-end" && !shown.timeline.repeat && shown.world !== null && <DeadEndStone at={shown.at} />}
           <LevelWatcher
             module={module}
             state={stateRef}
             offers={offersRef}
             location={locationRef}
             holdUntil={holdUntil}
-            active={!ended && !paused}
+            active={!ended && !paused && shown === null}
+            running={() => running(life.watch)}
+            restart={restartAt}
+            seconds={moverClock}
+            onTick={(dt) => life.tick(dt)}
             onLocation={toLocation}
             onReach={onReach}
             onFail={onFail}
+            onEnter={onEnter}
             onOffer={onOffer}
           />
           <Mist />
           <Rain />
-          <CameraRig mode="scene" view={view} settling={false} />
+          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} />
           <Effects />
           <WorldClock redraw={paused} />
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
       <div ref={underwater} className="level-underwater" />
+      {shown && <FailureVeil showing={shown} />}
       <div ref={covered}>
-        {touch && !ended && !paused && (
+        {touch && !ended && !paused && !shown && (
           <TouchControls
             prompt={offer ? plain(t(offer.prompt, offer.name)) : null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
@@ -397,13 +684,14 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
           language={language}
           title={t(module.title)}
           place={t(where.name)}
-          prompt={offer ? t(offer.prompt, offer.name) : null}
+          prompt={offer && !shown ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
             const key = controlHint(pose.pose, pose.canDive, input);
             return key && !ended ? t(key) : null;
           })()}
           line={line && { words: t(line.text), failed: line.failed, key: line.key }}
+          note={unsaved ? t("@save-failed") : null}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
           passage={freshPassage ? passageView(freshPassage, language) : null}
           onClosePassage={() => setFresh((shown) => shown.slice(1))}
@@ -415,19 +703,41 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
         <Menu
           view={menu}
           dev={false}
-          leave={null}
+          leave={ended ? null : "level"}
           fullscreen={canFullscreen ? fullscreen : null}
           language={language}
           onLanguage={chooseLanguage}
           controls={false}
           readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
+          onCheckpoint={ended ? undefined : backToCheckpoint}
           onView={setMenu}
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}
-          onLeave={() => setMenu(null)}
+          onLeave={again}
           restoreFocus={ended}
         />
       )}
     </>
+  );
+}
+
+/**
+ * The screen over a failure's showing: at a dead end met for the first time or again, eyelids that
+ * close and open; for any other failure, or under reduced motion, a dip to dark and back. Silent, and
+ * hidden from screen readers, which hear the failure's line instead.
+ */
+function FailureVeil({ showing }: { showing: Showing }) {
+  const { timeline, phase } = showing;
+  const ms = timeline.phases.find((p) => p.phase === phase)?.ms ?? 0;
+  const lids = timeline.kind === "dead-end" && !timeline.reduced;
+  return (
+    <div className="level-veil" aria-hidden="true" data-kind={lids ? "lids" : "fade"} data-phase={phase} style={{ "--phase-ms": `${ms}ms` } as CSSProperties}>
+      {lids && (
+        <>
+          <div className="level-lid level-lid-top" />
+          <div className="level-lid level-lid-bottom" />
+        </>
+      )}
+    </div>
   );
 }

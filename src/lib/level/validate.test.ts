@@ -438,3 +438,65 @@ describe("passages and review", () => {
     expect(problem(validateLevel(level((m) => (m.passages = [passage({ id: "pail" })]))), "duplicate-id")?.path).toBe("passages[0].id");
   });
 });
+
+describe("encounters, movers and kinds of failure", () => {
+  const goose = (change: Record<string, unknown> = {}) => ({
+    id: "goose",
+    name: "pail",
+    location: "shed",
+    path: [
+      { x: 1, z: 1 },
+      { x: 3, z: 1 },
+    ],
+    speed: 1,
+    boxes: [{ at: [0, 0.3, 0], size: [0.4, 0.4, 0.6] }],
+    restart: { door: 1 },
+    catches: { reach: 0.5, fail: "wet", active: () => true },
+    ...change,
+  });
+
+  it("passes encounters in a location, a mover with its way, and a hazard's kind of failure", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.encounters = [{ id: "filling", area: { x: [0, 2], z: [0, 4] } }];
+        m.movers = [goose()];
+        m.hazards = [{ id: "puddle", area: { x: [3, 4], z: [3, 4] }, fail: "wet", as: "capture" }];
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("refuses an encounter outside every location, a mover that can't walk or catch, and an unknown kind of failure", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.encounters = [{ id: "faraway", area: { x: [10, 12], z: [10, 12] } }, { id: "pail", area: { x: [0, 1], z: [0, 1] } }];
+        m.movers = [
+          goose({ path: [{ x: 1, z: 1 }] }),
+          goose({ id: "drifter", speed: 0, boxes: [], restart: { porch: 1 }, catches: { reach: -1, fail: "wet", active: "always" } }),
+          goose({ id: "stray", path: [{ x: 1, z: 1 }, { x: 9, z: 1 }] }),
+        ];
+        m.hazards = [{ id: "puddle", area: { x: [3, 4], z: [3, 4] }, fail: "wet", as: "trip" }];
+      }),
+    );
+    const at = v.problems.map((p) => `${p.code} ${p.path}`);
+    expect(at).toEqual(
+      expect.arrayContaining([
+        "bad-geometry encounters[0].area",
+        "duplicate-id encounters[1].id",
+        "bad-geometry movers[0].path",
+        "bad-geometry movers[1].speed",
+        "bad-geometry movers[1].boxes",
+        "bad-geometry movers[1].catches.reach",
+        "malformed movers[1].catches.active",
+        "unknown-reference movers[1].restart",
+        "bad-geometry movers[2].path[1].at",
+        "malformed hazards[0].as",
+      ]),
+    );
+  });
+
+  it("asks a mover's catch about the initial state", () => {
+    const v = validateLevel(level((m) => (m.movers = [goose({ catches: { reach: 0.5, fail: "wet", active: () => "yes" } })])));
+    expect(problem(v, "behaviour-error")?.path).toBe("movers[0].catches.active");
+  });
+});

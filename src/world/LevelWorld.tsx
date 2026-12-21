@@ -4,9 +4,10 @@ import { useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Group } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { Box, Id, LevelModule, LevelState, ObjectDef, ObjectState, Place, ShapeDef, TextKey } from "../lib/level/contract";
+import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import { caughtBy, moverAt } from "../lib/level/movers";
 import { locate, locationAt, nearestOffer } from "../lib/level/place";
-import { footing, type Offer } from "../lib/level/state";
+import { encounterAt, footing, type Offer } from "../lib/level/state";
 import { isSolid, slopeRotation } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
@@ -152,14 +153,57 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
   );
 }
 
-/** The level's objects, where the state puts them. */
-export function LevelObjects({ module, state }: { module: LevelModule; state: LevelState }) {
+/** The level's objects, where `world` puts them: the playthrough's, or for a moment a failure's. */
+export function LevelObjects({ module, world }: { module: LevelModule; world: WorldState }) {
   return (
     <>
       {(module.objects ?? []).map((def) => (
-        <LevelObject key={def.id} def={def} state={state.world.objects[def.id]!} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} />
       ))}
     </>
+  );
+}
+
+function LevelMover({ def, restart, seconds }: { def: MoverDef; restart: MutableRefObject<Id>; seconds: MutableRefObject<number> }) {
+  const ref = useRef<Group>(null);
+  useFrame(() => {
+    const at = moverAt(def, restart.current, seconds.current);
+    ref.current?.position.set(at.x, at.y ?? 0, at.z);
+    ref.current?.rotation.set(0, at.yaw * DEG, 0);
+  });
+  return (
+    <group ref={ref}>
+      {def.boxes.map((b, i) => (
+        <BoxMesh key={i} box={b} />
+      ))}
+    </group>
+  );
+}
+
+/** The level's movers, each where its rounds have taken it since play last restarted. */
+export function LevelMovers({ module, restart, seconds }: { module: LevelModule; restart: MutableRefObject<Id>; seconds: MutableRefObject<number> }) {
+  return (
+    <>
+      {(module.movers ?? []).map((def) => (
+        <LevelMover key={def.id} def={def} restart={restart} seconds={seconds} />
+      ))}
+    </>
+  );
+}
+
+/** The view close to Elli's eyes, from 0 (the play camera) to 1, and how far she has sat down, from 0 to 1. */
+export interface CloseView {
+  weight: number;
+  seat: number;
+}
+
+/** The stone Elli sits on at a dead end: a rough stand-in. */
+export function DeadEndStone({ at }: { at: Spot }) {
+  return (
+    <mesh position={[at.x - 0.25, (at.y ?? 0) + 0.22, at.z - 0.2]} castShadow receiveShadow>
+      <dodecahedronGeometry args={[0.4, 0]} />
+      <meshStandardMaterial color="#a8a497" roughness={1} />
+    </mesh>
   );
 }
 
@@ -199,34 +243,61 @@ interface WatcherProps {
   location: MutableRefObject<Id>;
   /** Until when, by `performance.now()`, to leave checkpoints and hazards alone, as just after a restore. */
   holdUntil: MutableRefObject<number>;
-  /** False once the level has ended. */
+  /** False once the level has ended, and while the menu or a failure holds play. */
   active: boolean;
+  /** Whether play runs, so that seconds of play pass. */
+  running: () => boolean;
+  /** Where movers restarted, and the seconds of play since, which the watcher counts. */
+  restart: MutableRefObject<Id>;
+  seconds: MutableRefObject<number>;
+  /** Each frame's seconds, while play runs. */
+  onTick: (seconds: number) => void;
   onLocation: (id: Id) => void;
   onReach: (checkpoint: Id) => void;
-  /** A failed attempt, by a hazard or a fall out of the level. */
-  onFail: (by: string, text: TextKey) => void;
+  /** A failed attempt, by a hazard, a fall out of the level or a mover's catch. */
+  onFail: (by: string, text: TextKey, as: FailureKind) => void;
+  /** Elli walked into an encounter. */
+  onEnter: (encounter: Id) => void;
   onOffer: (offer: Offer | null) => void;
 }
 
 /**
- * Each frame, tells the level where Elli is: the location that holds her, a hazard that catches her
- * or a fall out of the level, the checkpoint areas she walks into and the offer in her reach.
+ * Each frame, counts the seconds of play and tells the level where Elli is: the location that holds
+ * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
+ * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, offers, location, holdUntil, active, onLocation, onReach, onFail, onOffer }: WatcherProps) {
+export function LevelWatcher({ module, state, offers, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const offered = useRef<string | null>(null);
-  useFrame(() => {
+  const encounter = useRef<Id | null>(null);
+  useFrame((_, rawDt) => {
+    // A hidden tab can hand over a long frame: count no more than a short one.
+    const dt = Math.min(rawDt, 1 / 20);
+    if (running()) {
+      seconds.current += dt;
+      onTick(dt);
+    }
     const at = feetPlace(module, location.current);
     const here = locate(module.locations, at, location.current);
     if (here !== location.current) onLocation(here);
     if (!active || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
     if (f.kind === "fail") {
-      onFail(f.by, f.text);
+      onFail(f.by, f.text, f.as);
+      return;
+    }
+    const caught = caughtBy(module, state.current, at, restart.current, seconds.current);
+    if (caught) {
+      onFail(caught.by, caught.text, "capture");
       return;
     }
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
+    const now = encounterAt(module, at);
+    if (now !== encounter.current) {
+      encounter.current = now;
+      if (now !== null) onEnter(now);
+    }
     const offer = nearestOffer(offers.current, at);
     if ((offer?.id ?? null) !== offered.current) {
       offered.current = offer?.id ?? null;

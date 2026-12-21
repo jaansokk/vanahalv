@@ -36,6 +36,8 @@ interface LevelHudProps {
   line: { words: WordRuns; failed: boolean; key: number } | null;
   /** The ending's text, once the level has ended. */
   ending: WordRuns | null;
+  /** A note about the game itself, as that progress isn't being kept, or null. */
+  note?: WordRuns | null;
   /** A passage just acted out, shown until closed or for a while, or null. */
   passage: PassageView | null;
   onClosePassage: () => void;
@@ -43,7 +45,7 @@ interface LevelHudProps {
   onMenu: () => void;
 }
 
-export function LevelHud({ language, title, place, prompt, input, hint, line, ending, passage, onClosePassage, onAgain, onMenu }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
@@ -72,6 +74,11 @@ export function LevelHud({ language, title, place, prompt, input, hint, line, en
           </span>
         )}
       </p>
+      {note !== null && (
+        <p className="level-note" role="status">
+          <Words words={note} mode={language} />
+        </p>
+      )}
       {hint !== null && (
         <p className="level-hint">
           <Words words={hint} mode={language} />

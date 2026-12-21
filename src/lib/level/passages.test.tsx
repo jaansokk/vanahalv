@@ -41,21 +41,41 @@ describe("experienced passages", () => {
     expect(experienced(ending, { ...s, world: { ...s.world, ending: "bell-hung" } }).map((p) => p.id)).toEqual(["at-the-end"]);
   });
 
-  it("go with the world when a failure restores a checkpoint from before the action, and come again when it is redone", () => {
+  it("stay listed when a failure restores a checkpoint from before the action, and don't come again when it is redone", () => {
     const greeted = interact(yard, start(), "greet-dog", DOG).state;
+    expect(greeted.kept.passages).toEqual(["greeting"]);
     const failed = failAttempt(greeted, "ditch", "ditch-fail").state;
+    // The world goes back, and what the player has seen stays.
     expect(failed.world.solved).toEqual([]);
-    expect(ids(experienced(yard, failed))).toEqual(["ditch-slip"]);
+    expect(ids(experienced(yard, failed))).toEqual(["greeting", "ditch-slip"]);
     const again = interact(yard, failed, "greet-dog", DOG).state;
-    expect(ids(newlyExperienced(yard, failed, again))).toEqual(["greeting"]);
+    expect(newlyExperienced(yard, failed, again)).toEqual([]);
+    expect(again.kept.passages).toEqual(["greeting", "ditch-slip"]);
   });
 
-  it("come back with a save, which holds them without a field of its own", () => {
+  it("keep one a failure enacts, so a later revision that moves its trigger still lists it", () => {
+    const failed = failAttempt(start(), "ditch", "ditch-fail", { module: yard }).state;
+    expect(failed.kept.passages).toEqual(["ditch-slip"]);
+    // Revision 2 restores revision 1's saves, and the passage now follows other work.
+    const moved: LevelModule = { ...yard, revision: 2, restores: [{ from: 1 }], passages: yard.passages!.map((p) => (p.id === "ditch-slip" ? { ...p, after: { solved: "vanes" } } : p)) };
+    const restored = restoreSave(moved, JSON.parse(JSON.stringify(snapshot(failed))));
+    if (!restored.ok) throw new Error(restored.message);
+    expect(ids(experienced(moved, restored.state))).toEqual(["ditch-slip"]);
+  });
+
+  it("start again with a new playthrough", () => {
+    const greeted = interact(yard, start(), "greet-dog", DOG).state;
+    expect(ids(experienced(yard, greeted))).toEqual(["greeting"]);
+    expect(experienced(yard, start())).toEqual([]);
+  });
+
+  it("come back with a save, seen ones in its kept part", () => {
     let s = reach(yard, interact(yard, start(), "greet-dog", DOG).state, "lane-start").state;
     s = failAttempt(s, "ditch", "ditch-fail").state;
     const save = snapshot(s);
-    // The save's shape is unchanged by passages, and holds no language.
+    // The passages seen are kept with the failed attempts, and the save holds no language.
     expect(Object.keys(save).sort()).toEqual(["checkpoint", "format", "kept", "level", "revision", "variation", "world"]);
+    expect(save.kept.passages).toEqual(["greeting"]);
     expect(JSON.stringify(save)).not.toMatch(/"(en|et|seto|language|lang)"/);
     const restored = restoreSave(yard, JSON.parse(JSON.stringify(save)));
     if (!restored.ok) throw new Error(restored.message);
@@ -120,7 +140,7 @@ describe("the passages on screen", () => {
     expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["ditch-slip"]);
   });
 
-  it("leave the screen when a failure restores a checkpoint from before them", () => {
+  it("stay on the screen when a failure restores a checkpoint from before them", () => {
     // A failure with no passage of its own, so nothing new takes the passage's place.
     const quiet: LevelModule = { ...yard, passages: [passage("greeting")] };
     const s = start(quiet);
@@ -128,7 +148,9 @@ describe("the passages on screen", () => {
     const shown = showing(quiet, [], greeted, newlyExperienced(quiet, s, greeted));
     expect(shown).toEqual(["greeting"]);
     const failed = failAttempt(greeted, "ditch", "ditch-fail").state;
-    expect(showing(quiet, shown, failed, newlyExperienced(quiet, greeted, failed))).toEqual([]);
+    expect(showing(quiet, shown, failed, newlyExperienced(quiet, greeted, failed))).toEqual(["greeting"]);
+    // A new playthrough has seen none, so the screen lets them go.
+    expect(showing(quiet, shown, start(quiet), [])).toEqual([]);
   });
 });
 

@@ -164,6 +164,16 @@ export interface InteractionDef {
 }
 
 /**
+ * How a failed attempt shows before play goes on from the checkpoint. `slip`, the default, is a
+ * missed jump or a fall, and `capture` is being caught: both go briefly and straight back. A
+ * `consequence` is a wrong turn whose outcome is inevitable: it shows quickly, then the world is put
+ * back as it was before the decision. A `dead-end` is a narrative dead end the level chose to make
+ * one: Elli sits on a stone, the view comes close, her eyes close, and she wakes at the checkpoint.
+ * Coming to the same dead end again, she only blinks.
+ */
+export type FailureKind = "slip" | "capture" | "consequence" | "dead-end";
+
+/**
  * Where an attempt fails, such as the bottom of a ditch: Elli's feet in `area` and, when `below` is
  * set, lower than it. The runtime shows why, then restores the last checkpoint.
  */
@@ -173,8 +183,49 @@ export interface HazardDef {
   below?: number;
   /** Why the attempt failed. */
   fail: TextKey;
+  /** How the failure shows: `slip` by default. */
+  as?: FailureKind;
   /** Whether it catches now. Always, by default. */
   active?: (ctx: LevelContext) => boolean;
+}
+
+/**
+ * A step the player has to solve, as a crossing or getting past a watcher. Its id names the work
+ * its success solves, through an outcome's `solve`. Elli walking into `area` enters it, and a
+ * failure while she is in it counts as an attempt at it. The first encounter not yet solved, in the
+ * level's order, is the current objective.
+ */
+export interface EncounterDef {
+  id: Id;
+  area: Area;
+}
+
+/**
+ * Something that moves by itself, as a figure on its rounds: rough boxes that walk `path` from its
+ * first point to its last and back, at `speed` metres a second, facing the way they go. It isn't
+ * solid. It moves only while play runs. When play restarts at a checkpoint, by a failure, a resume
+ * or a new playthrough, it stands where `restart` puts it for that checkpoint and waits there
+ * through the reaction window, so a restored player always has time to act. Where it is between
+ * checkpoints is never saved.
+ */
+export interface MoverDef {
+  id: Id;
+  name: TextKey;
+  location: Id;
+  /** At least two points, in its location. */
+  path: readonly Spot[];
+  speed: number;
+  /** Its rough boxes, relative to its spot, turned to face along its way. */
+  boxes: readonly Box[];
+  /** How far along its way, in metres from its first point, it stands as play restarts at each checkpoint: 0 by default. */
+  restart?: Readonly<Record<Id, number>>;
+  /** It catches Elli within `reach` metres on the ground: a capture, which fails the attempt. */
+  catches?: {
+    reach: number;
+    fail: TextKey;
+    /** Whether it catches now. Always, by default. */
+    active?: (ctx: LevelContext) => boolean;
+  };
 }
 
 /**
@@ -225,9 +276,9 @@ export interface ReadingDef {
 export type Permission = "text" | "reference";
 
 /**
- * The action that enacts a passage: work solved, an ending reached, or an attempt failed by a hazard
- * or an interaction. The state already records each, so the passages a playthrough has experienced
- * follow from it, and a save restores them.
+ * The action that enacts a passage: work solved, an ending reached, or an attempt failed by a hazard,
+ * an interaction or a mover. Once enacted, a passage is kept in the playthrough's kept part, so a
+ * restore leaves it listed and a save brings it back.
  */
 export type Enactment = { solved: Id } | { ending: Id } | { failed: Id };
 
@@ -303,6 +354,10 @@ export interface LevelModule {
   hazards?: readonly HazardDef[];
   /** Areas that set Elli's pace: pursuit or stealth. */
   paces?: readonly PaceDef[];
+  /** The steps to solve, in order: the first unsolved is the current objective. */
+  encounters?: readonly EncounterDef[];
+  /** Things that move by themselves, and may catch Elli. */
+  movers?: readonly MoverDef[];
   checkpoints: readonly CheckpointDef[];
   /** The checkpoint a playthrough starts at. */
   start: Id;
@@ -335,12 +390,19 @@ export interface WorldState {
   ending: Id | null;
 }
 
-/** What a checkpoint doesn't restore: the evidence of play, kept across restores. */
+/**
+ * What a checkpoint doesn't restore: what the player knows and the evidence of play, kept across
+ * restores for the rest of the playthrough.
+ */
 export interface KeptState {
-  /** Failed attempts, by the hazard or interaction that failed them. */
+  /** Failed attempts, by the hazard, interaction or mover that failed them. */
   attempts: Record<Id, number>;
   /** How many times a checkpoint was restored after a failure. */
   restored: number;
+  /** Failed attempts, by the encounter Elli was in when she failed. */
+  tries: Record<Id, number>;
+  /** The passages the player has seen, by id, in the order they were enacted. A restore keeps them. */
+  passages: Id[];
 }
 
 /** A playthrough. */
@@ -411,6 +473,11 @@ export interface Outcome {
   checkpoint?: Id;
   /** Why the attempt failed. */
   fail?: TextKey;
+  /**
+   * How the failure shows: `slip` by default. With `consequence`, the outcome's facts and objects
+   * show briefly, with why it failed, before the checkpoint comes back, and nothing of them is kept.
+   */
+  as?: FailureKind;
   /** The ending reached. */
   end?: Id;
 }

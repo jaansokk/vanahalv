@@ -1,13 +1,14 @@
 # Level modules
 
-A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, and signals when it ends. The regular game is unchanged by it.
+A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, keeps its playthrough on the device, and signals when it ends. The regular game is unchanged by it.
 
-- `?level=practice-yard` plays the invented practice level, and `?level=traversal-course` the invented course of every traversal action. `?level` alone lists the levels.
+- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, and `?level=encounter-trail` the invented trail of encounters, failures and checkpoints. `?level` alone lists the levels.
+- A level resumes the playthrough kept on the device. `?fresh` starts a new one instead, and drops itself from the address so a reload resumes. See [The playthrough](#the-playthrough).
 - `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
-- Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, the language, and fullscreen where the browser offers it.
-- `?vary=time:evening,wind:west` chooses its variations for the playthrough.
+- Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, back to the last safe place, the language, fullscreen where the browser offers it, and Start the level again, which asks first. Hiding the page, as a phone does when it switches app, opens it too.
+- `?vary=time:evening,wind:west` chooses its variations for a new playthrough. A resumed one keeps those it was saved with. Choices that no longer fit the level give way to its defaults when the player starts again.
 - `?touch` shows the touch controls with a mouse, and `?touch=0` hides them on a touch device.
-- `?debug` exposes `window.vanahalvLevel` (validation, state, location, offer, traversal) and `window.vanahalvPlayer`. `?stats`, `?start` and `?hold` work as in the game.
+- `?debug` exposes `window.vanahalvLevel` (validation, state, location, offer, traversal, language, passages, objective, lifecycle, save, showing, timings, movers) and `window.vanahalvPlayer`. `?stats`, `?start` and `?hold` work as in the game.
 
 A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contract](contract.ts)). Write it with `defineLevel` from `@vanahalv/level`. The [practice yard](fixtures/practice-yard.level.ts) is a complete example.
 
@@ -24,23 +25,76 @@ A level module is `ID.level.ts`, whose default export is a `LevelModule` ([contr
 - `actors`: figures from the asset library, as `library:ID`, turning to face Elli.
 - `objects`: a library model or rough boxes. Each has a state (`rest` by default), a turn and a place. `carry` lets Elli pick it up. `solidIn` and `hiddenIn` name the states in which it blocks or vanishes.
 - `interactions`: what Interact (E) does with an actor, an object or a place. The runtime offers the nearest interaction in reach, from the location its target stands in, so nothing is reached through a wall. A press acts on what is in reach as the key goes down. A key held down acts once.
-- `hazards`: where an attempt fails, such as a ditch's floor, optionally below a height. Falling 2 m below the level's lowest shape fails an attempt too, as `@fell`, so Elli can't be stranded outside the level.
+- `hazards`: where an attempt fails, such as a ditch's floor, optionally below a height, and `as`, how the failure shows (see [Failures](#failures)). Falling 2 m below the level's lowest shape fails an attempt too, as `@fell`, so Elli can't be stranded outside the level.
 - `paces`: areas where the level sets Elli's pace, `pursuit` or `stealth`, with an optional `active` check like a hazard's.
+- `encounters`: the steps to solve, in order, each an id and an `area`. Its id is the work its success solves. Walking into its area enters it, and a failure there counts as a try at it. The first unsolved encounter is the current objective.
+- `movers`: rough boxes that walk a `path` back and forth at a `speed`, not solid, and may catch Elli within a `reach`. See [Movers](#movers).
 - `checkpoints`: safe places. Walking into `reach` saves there. `start` names the first.
 - `endings`: at least one. Reaching one completes the level.
 - `variations`: options chosen once per playthrough and kept in its saves. The runtime itself reads `time` (a time of day) and `weather`. A level reads its own, such as the practice yard's `wind`.
 - `languages` and `strings`: the level's authored text by key, in the interface's language ids (`en`, `et`, `seto`), the default first. Every listed language must cover every key. `review` says, by language, whether a person has reviewed them: `{ status: "unreviewed" }`, the default, or `{ status: "reviewed", by, on }`.
 - `passages`: passages of the tale, each shown once Elli acts out its moment. See [Text and languages](#text-and-languages).
 
-**Behaviour.** Functions that read a frozen `LevelContext` and return what changes: `act` and `offered` on an interaction, `active` on a hazard or a pace, `begin` to set up a playthrough for its variations, and `upgrade` on a restore. An `Outcome` can say a line, set facts, change objects, mark work solved, save at a checkpoint, fail the attempt or end the level. Write a level's own mechanics this way, in the module, with any state they need in `facts` or the objects' states. The practice yard's vanes are an example that needed no change to the format. Move behaviour into the runtime only once a second level needs it.
+**Behaviour.** Functions that read a frozen `LevelContext` and return what changes: `act` and `offered` on an interaction, `active` on a hazard, a pace or a mover's catch, `begin` to set up a playthrough for its variations, and `upgrade` on a restore. An `Outcome` can say a line, set facts, change objects, mark work solved, save at a checkpoint, fail the attempt, with `as` for how the failure shows, or end the level. Write a level's own mechanics this way, in the module, with any state they need in `facts` or the objects' states. The practice yard's vanes are an example that needed no change to the format. Move behaviour into the runtime only once a second level needs it.
 
 ## State
 
-A playthrough's `LevelState` is plain, frozen JSON with the level's id, revision, the variations chosen, the last checkpoint, and two worlds. `world` is the world now. `saved` is the world at the last checkpoint. A `WorldState` holds what Elli carries, each object's place, state and turn, the solved work, the level's facts and the ending. `kept` holds what a restore keeps: failed attempts by what failed them, and how many times a checkpoint was restored.
+A playthrough's `LevelState` is plain, frozen JSON with the level's id, revision, the variations chosen, the last checkpoint, and two worlds. `world` is the world now. `saved` is the world at the last checkpoint. A `WorldState` holds what Elli carries, each object's place, state and turn, the solved work, the level's facts and the ending. `kept` holds what the player knows and what a restore keeps: failed attempts by what failed them (`attempts`), and by the encounter Elli was in (`tries`), how many times a checkpoint was restored, and the passages seen.
 
-The steps in [state.ts](state.ts) are pure: `startLevel`, `offers`, `offerAt`, `interact`, `footing`, `reach`, `failAttempt`, `paceAt`. Each returns the next state and the events it caused, or what Elli's position means. An offer that isn't open, such as a spent mechanism, changes nothing. `footing` resolves a failure before a checkpoint, so no checkpoint saves the step that failed. A failed attempt brings back the saved world and keeps the attempt. If a level's behaviour throws, names something the level lacks or returns a value that a save can't hold, such as a non-finite number, the runtime reports it as an event and changes nothing for that part.
+The steps in [state.ts](state.ts) are pure: `startLevel`, `offers`, `offerAt`, `interact`, `footing`, `reach`, `failAttempt`, `returnToCheckpoint`, `paceAt`, `encounterAt`, `objective` and `restartPoint`. Each returns the next state and the events it caused, or what Elli's position means. An offer that isn't open, such as a spent mechanism, changes nothing. `footing` resolves a failure before a checkpoint, so no checkpoint saves the step that failed. A failed attempt brings back the saved world and keeps the attempt. If a level's behaviour throws, names something the level lacks or returns a value that a save can't hold, such as a non-finite number, the runtime reports it as an event and changes nothing for that part.
 
-`snapshot(state)` gives the last safe state as a `LevelSave`, never the world between checkpoints. `restoreSave(module, data)` takes it back from storage. It refuses, with a reason, a save for another level or format, an earlier revision the module doesn't restore, one that names something the revision lacks, or one without a supported option for every variation. The caller keeps the save it had. Storing saves on the device comes later.
+`snapshot(state)` gives the last safe state as a `LevelSave`, never the world between checkpoints. `restoreSave(module, data)` takes it back. It refuses, with a reason, a save for another level or format, an earlier revision the module doesn't restore, one that names something the revision lacks, or one without a supported option for every variation. It reads a `kept` part without `tries` or `passages` as having none, and drops passages and encounters the revision no longer has. The caller keeps the save it had.
+
+## The playthrough
+
+A playthrough starts when the player starts a level. Walking into a room, a failure and a resume continue it. Completing the level and choosing Play again, or Start the level again in the menu, starts a new one. `?fresh` does too.
+
+**Local saves.** [saves.ts](saves.ts) keeps each level's playthrough in the browser's local storage, under `vanahalv:level-save:ID`, apart from the language preference. The record is `{ version, playthrough, started, saved, state }`: `version` is the save's own (`SAVE_VERSION`, 1), `playthrough` counts the level's playthroughs on the device, and `state` is `snapshot`. No sign-in, server or dream is involved, and nothing is sent anywhere.
+
+- A new playthrough is saved at once, and again whenever its last safe state changes: a checkpoint, a failure, a solved step whose passage is now seen, the ending. Hiding the page writes anything still unwritten. Between checkpoints nothing needs writing, since a save never holds the world between them.
+- Opening a level resumes the record if `restoreSave` takes it, with the variations it was saved with. A resumed playthrough begins on its checkpoint, says "Back where you left off", and keeps any ending: a completed level reopens on its ending, which isn't announced again.
+- A record that can't resume, from a revision the level doesn't restore, a newer save version or unreadable, is copied to `vanahalv:level-save:ID:set-aside` before a new playthrough replaces it. If that copy fails, the new playthrough plays without saving, and the record stays.
+- A write that fails, as when local storage is full or a private window offers none, leaves the record before it untouched. Play goes on, a note says progress isn't being kept, and the next change tries again. A reload then resumes the last good save.
+- Raise the level's `revision` when a change could break a save, and list in `restores` the revisions whose saves still restore, with an `upgrade` of the world where needed. Raise `SAVE_VERSION` only when the record's own shape changes so an older runtime can't read it.
+- Two tabs on one level each write their own playthrough, and the later write wins.
+
+**Restoring.** A failure brings back the checkpoint's world at once, in the state, so an interruption during its showing loses nothing. Elli goes back to the checkpoint's spot, in its location, so the camera takes that location's view. Objects come back with their identity, place, state and owner, so nothing is doubled or lost. Movers start their rounds again from where the checkpoint puts them. The light is the playthrough's, from its variations. The objective follows from the restored world. A restored player has a reaction window: movers wait and catch no one for 1.5 s of play, and hazards and checkpoints wait 0.6 s while Elli is put back. What the player knows stays: failed attempts, tries, restores and passages seen.
+
+**Designing for it.** Save before a risk, with a checkpoint's `reach` at the approach, and after a solved step, with the outcome's `checkpoint`. A checkpoint must be a state the player can win from. Withdraw a spent mechanism's prompt with `offered`, so a solved step can't be redone or doubled. Back to the last safe place, in the menu, restores the last checkpoint without counting a failure, as a way out of a step that can't be won from where Elli stands.
+
+### Failures
+
+A hazard's or an outcome's `as` says how a failure shows. Every one shows its line and then plays from the checkpoint. None plays a sound. [presentation.ts](presentation.ts) holds the timings, which are trial values.
+
+| `as` | For | What shows | Control back after |
+| --- | --- | --- | --- |
+| `slip`, the default | A missed jump, a fall | A moment, then a dip to dark and back on the checkpoint | 1.0 s |
+| `capture` | Being caught | As a slip | 1.0 s |
+| `consequence` | A wrong turn whose outcome is inevitable | The outcome's facts and objects for 1.4 s, then the dip. None of it is kept. | 2.0 s |
+| `dead-end` | A narrative dead end the level chose | Elli sits on a stone, the view comes close to her eyes, they close, and she wakes at the checkpoint before the view returns. Met again, a blink. | 3.7 s, or 0.75 s as a blink |
+
+Under reduced motion the view doesn't move and no eyelids close: the screen darkens and clears, and a first dead end takes 2.1 s. The stone, the seat and the eyelids are rough stand-ins.
+
+### Movers
+
+A mover walks its way from its first point to its last and back. It moves only while play runs. Where it is isn't saved: `restart` names, by checkpoint, how far along its way it stands when play restarts there, 0 by default. After a restart it waits through the reaction window, then moves on. `catches` fails the attempt as a capture within `reach` metres of Elli, while its `active` check holds. A mover can also enact a `{ failed }` passage.
+
+### What guidance follows
+
+[lifecycle.ts](lifecycle.ts) tells anything that follows play, such as guidance, what the playthrough is doing. The runtime keeps one `Lifecycle` per page and emits these `Transition`s in order:
+
+| Transition | When | Carries |
+| --- | --- | --- |
+| `begin` | A playthrough begins, `new` or `resumed` | The checkpoint, the current objective, and the ending of a completed playthrough reopened on it, which doesn't run |
+| `hold`, `release` | Play stops or goes on for a reason: `menu` (a pause), `hidden` (the background) or `presentation` (a failure being shown) | The reason |
+| `checkpoint` | A save at a checkpoint | The checkpoint and the objective |
+| `entered` | Elli walks into an encounter | The encounter |
+| `solved` | Work solved | The id and the next objective |
+| `failed` | An attempt failed and the checkpoint's world came back | What failed it, `as`, whether it is a repeat, the encounter, the checkpoint and the restored objective |
+| `returned` | The player chose to go back to the checkpoint | The checkpoint and the objective |
+| `ended` | The level ended | The ending |
+
+Its `watch` says where play stands: `begun`, `ended`, the `objective`, the reasons it is `held`, `active` seconds of play, which pass only while play runs, and `step`. `begin` gives the objective before any second counts, and a failure gives the restored objective while its showing still holds play. `step` goes up on `begin`, `solved`, `failed`, `returned` and `ended`. A cue made with `cueFor(watch)` may show only while `isCurrent(cue, watch)`: play runs and nothing since could have made it obsolete. Pausing and hiding freeze play without making a cue obsolete. Guidance subscribes with `subscribe(listener)` and schedules its own cues. With `?debug`, `vanahalvLevel.lifecycle` shows the watch and the log.
 
 ## Text and languages
 
@@ -59,7 +113,7 @@ A level's words come from four places, kept apart:
 
 **Switching.** The language is a preference kept on the device, apart from every save. Switching during play changes the words and nothing else: Elli stays where she is, with what she carries, and the playthrough's state is untouched. `?lang` overrides the kept choice.
 
-**Passages.** A passage names the action that enacts it in `after`: work solved (`{ solved }`), an ending (`{ ending }`), or an attempt failed by a hazard or an interaction (`{ failed }`). The state already records each, so `experienced(module, state)` gives the passages a playthrough has experienced, and a save brings them back without a field of its own. A step that enacts passages shows them at the top of the screen, one after another in the level's order, each until it is closed or for 20 seconds, and the menu lists them all. A failure that restores a checkpoint from before the action takes its passage away with the solved work, from the screen too, until it is redone. So save at a checkpoint in the outcome that enacts a passage, as a level saves after any step that matters.
+**Passages.** A passage names the action that enacts it in `after`: work solved (`{ solved }`), an ending (`{ ending }`), or an attempt failed by a hazard, an interaction or a mover (`{ failed }`). Once enacted, the playthrough keeps it in `kept.passages`, so `experienced(module, state)` gives every passage seen, a failure that restores a checkpoint from before the action leaves it listed, and a save brings it back. Redoing the action doesn't show it again. A step that enacts passages shows them at the top of the screen, one after another in the level's order, each until it is closed or for 20 seconds, and the menu lists them all. A new playthrough starts with none.
 
 **What a passage shows.** Under `permission: "text"`, the original, kept byte for byte from the module to the screen: no trimming, change of case, Unicode normalisation or typographic tidying, with its spaces and line breaks, and with the reading, who made it and its review. Under `permission: "reference"`, what can be said of it instead: why the text isn't shown, its source and its credit. Such a passage carries no original and no readings, which the validator checks, so text that may not be shown never sits in a module. A placeholder marked `invented` says so on screen. Every public fixture's passages are invented, and the registry's test checks that.
 
@@ -119,7 +173,7 @@ The constants are in [intent.ts](../traversal/intent.ts), [step.ts](../traversal
 
 ## Validation
 
-`validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, traversal terrain and paces, facts, checkpoints (one to start at, none inside a hazard), endings, variations, and every string in every listed language. Once the data holds together, it starts a playthrough with every combination of the variations' options and asks every check about the initial state.
+`validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, traversal terrain and paces, encounters, movers and their restarts, kinds of failure, facts, checkpoints (one to start at, none inside a hazard), endings, variations, and every string in every listed language. Once the data holds together, it starts a playthrough with every combination of the variations' options and asks every check about the initial state.
 
 The result, `LevelValidation`, is plain data for one level revision: `ok`, each problem with its code, path and message, and the languages, variations and endings the level supports. The runtime refuses a level with problems and lists them. An eligibility check can combine the result with availability and permissions. Validation doesn't play the level. Whether each ending can be reached and each failure recovered from is checked in play.
 
@@ -155,19 +209,23 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | Test | Covers |
 | --- | --- |
 | [state.test.ts](state.test.ts) | Starting, offers, a mechanic of a level's own, repeat presses, failure and restore, ending, bad behaviour, saving and restoring across revisions |
+| [encounterTrail.test.ts](encounterTrail.test.ts) | The encounter trail: the objective step by step, a dead end in full and as a blink, a consequence, a solved encounter and a death after it, a capture outside the reaction window, what a restore and a resume bring back, a chosen return, backtracking and repeated attempts, and the whole trail with no request |
+| [saves.test.ts](saves.test.ts) | Local saves: saved at once, resumed after a reload with its variations, the last good save through a failed write, an incompatible revision, a newer or unreadable record and no storage, completion and a new playthrough |
+| [lifecycle.test.ts](lifecycle.test.ts) | The transitions guidance follows: their order, holds, the active clock, and that a hint made for a solved, failed or reloaded step never shows |
+| [presentation.test.ts](presentation.test.ts), [movers.test.ts](movers.test.ts) | Each failure's phases and timings, under reduced motion too; a mover's way, its restart and the reaction window |
 | [practiceYard.test.ts](practiceYard.test.ts) | The fixture played through: the hut, the carried bell, a failed jump, the vanes in both winds, a resume and the ending |
 | [traversalCourse.test.ts](traversalCourse.test.ts) | The traversal course: every action where it teaches it, its paces, the ditch and the ending |
-| [compat.test.ts](compat.test.ts) | A level without traversal terrain validates and saves exactly as before |
+| [compat.test.ts](compat.test.ts) | A level without traversal terrain validates as before, saves as before but for the kept part's two new lists, and restores a save made before them |
 | [../traversal/](../traversal/step.test.ts) | The traversal rules frame by frame with a toy physics: pace on keys and stick, forgiving jumps, water and dives, catches and misses, hanging, climbing, dropping, slopes and slides, and the terrain's geometry |
 | [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations and strings |
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
 | [registry.test.ts](registry.test.ts) | Finding and loading levels, and validating every one |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
 | [text.test.ts](text.test.ts) | A level's strings in each language, the marked fallback, the runtime's prompts and the page's options |
-| [passages.test.tsx](passages.test.tsx) | Passages experienced from the state and a save, the ones on screen after each step, what each shows in each mode with who made the reading and its review, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |
+| [passages.test.tsx](passages.test.tsx) | Passages experienced and kept through a restore and a save, gone with a new playthrough, the ones on screen after each step, what each shows in each mode with who made the reading and its review, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |
 | [bundle.test.ts](bundle.test.ts) | A production build carries no private level's text, and does carry the fixtures' placeholders |
 | [../language/language.test.ts](../language/language.test.ts) | The modes, the interface copy in every language and its review status, the fallback, and the kept preference |
 
 ## Not yet
 
-The runtime has no doors to open, moving figures, timed behaviour or local saves. It has no ladders, pushing or narrow crawls, no breath limit, and no clips for the stand-in poses. A catch checks the level's shapes, not its objects, and the physics still keeps her out of a solid object. A level can't draw its own models beyond boxes and the asset library. A carried object is held at Elli's chest and put down where she stands. Reach stops at a location's edge, an open doorway included, so Elli steps into a room to reach what lies just inside it. These come with the shared work on doors and interiors, objects, guidance, traversal and saving. The menu has no card of the level's controls, and the list of levels and the page of a level's problems are in English only.
+The runtime has no doors to open, moving figures beyond movers' rounds, or other timed behaviour. A guidance stage isn't saved, so a resume starts its cues afresh. It has no ladders, pushing or narrow crawls, no breath limit, and no clips for the stand-in poses. A catch checks the level's shapes, not its objects, and the physics still keeps her out of a solid object. A level can't draw its own models beyond boxes and the asset library. A carried object is held at Elli's chest and put down where she stands. Reach stops at a location's edge, an open doorway included, so Elli steps into a room to reach what lies just inside it. These come with the shared work on doors and interiors, objects, guidance and traversal. Saves are checked in an emulated phone only. The menu has no card of the level's controls, and the list of levels and the page of a level's problems are in English only.
