@@ -6,7 +6,7 @@ import { SETO_TAG } from "../language/modes";
 import { Passage } from "../../ui/Passage";
 import type { LevelModule, LevelState, PassageDef, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { experienced, newlyExperienced, passageView } from "./passages";
+import { experienced, newlyExperienced, passageView, showing } from "./passages";
 import { failAttempt, interact, reach, restoreSave, snapshot, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
@@ -21,6 +21,8 @@ const passage = (id: string) => yard.passages!.find((p) => p.id === id)!;
 
 /** The text React renders, with the five entities it writes turned back into characters. */
 const unescape = (html: string) => html.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+/** The card's text as a reader meets it, without the markup. */
+const textOf = (html: string) => unescape(html.replace(/<[^>]+>/g, ""));
 
 describe("experienced passages", () => {
   it("follow from what the state records: work solved, a failure kept, an ending", () => {
@@ -99,6 +101,37 @@ describe("passageView", () => {
   });
 });
 
+describe("the passages on screen", () => {
+  it("are the ones a step enacted, every one of them, in the level's order", () => {
+    // Two passages on one action, as a last step might both solve work and reach an ending.
+    const both: LevelModule = { ...yard, passages: [passage("greeting"), { ...passage("vanes-turned"), id: "greeting-too", after: { solved: "greet-dog" } }] };
+    const s = start(both);
+    const greeted = interact(both, s, "greet-dog", DOG).state;
+    expect(showing(both, [], greeted, newlyExperienced(both, s, greeted))).toEqual(["greeting", "greeting-too"]);
+  });
+
+  it("make way for the next step's, and stay through a step that enacts none", () => {
+    const s = start();
+    const greeted = interact(yard, s, "greet-dog", DOG).state;
+    const shown = showing(yard, [], greeted, newlyExperienced(yard, s, greeted));
+    const saved = reach(yard, greeted, "lane-start").state;
+    expect(showing(yard, shown, saved, newlyExperienced(yard, greeted, saved))).toEqual(["greeting"]);
+    const failed = failAttempt(saved, "ditch", "ditch-fail").state;
+    expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["ditch-slip"]);
+  });
+
+  it("leave the screen when a failure restores a checkpoint from before them", () => {
+    // A failure with no passage of its own, so nothing new takes the passage's place.
+    const quiet: LevelModule = { ...yard, passages: [passage("greeting")] };
+    const s = start(quiet);
+    const greeted = interact(quiet, s, "greet-dog", DOG).state;
+    const shown = showing(quiet, [], greeted, newlyExperienced(quiet, s, greeted));
+    expect(shown).toEqual(["greeting"]);
+    const failed = failAttempt(greeted, "ditch", "ditch-fail").state;
+    expect(showing(quiet, shown, failed, newlyExperienced(quiet, greeted, failed))).toEqual([]);
+  });
+});
+
 describe("the original's spelling", () => {
   // Decomposed marks that NFC would compose, spaces and line endings that trimming or collapsing
   // would lose, and marks a typographic tidy-up would replace.
@@ -128,7 +161,7 @@ describe("the original's spelling", () => {
     const html = renderToStaticMarkup(<Passage view={view} mode="en" />);
     const original = /<p class="passage-original" lang="et-x-seto">([\s\S]*?)<\/p>/.exec(html);
     expect(Buffer.from(unescape(original![1]!), "utf8").equals(Buffer.from(ARCHIVAL, "utf8"))).toBe(true);
-    expect(html).toContain("Reviewed by Invented Reviewer, 2026-12-21.");
+    expect(textOf(html)).toContain("A translator's reading. Reviewed by Invented Reviewer, 2026-12-21.");
   });
 
   it("is the same in every mode that shows it", () => {
@@ -143,9 +176,17 @@ describe("the passage card", () => {
   it("labels an invented placeholder, says who made the reading, and gives the source and credit", () => {
     const html = unescape(renderToStaticMarkup(<Passage view={passageView(passage("greeting"), "et")} mode="et" />));
     expect(html).toContain("Välja mõeldud asendustekst, mitte ühestki muinasjutust.");
-    expect(html).toContain("Mudeli tõlge, üle vaatamata.");
+    expect(textOf(html)).toContain("Mudeli tõlge. Veel üle vaatamata.");
     expect(html).toContain("INVENTED 1, no archive");
     expect(html).toContain("Invented for tests");
+  });
+
+  it("still says a reading is a model's once a person has reviewed it", () => {
+    const greeting = passage("greeting");
+    const reviewed: PassageDef = { ...greeting, readings: { en: { ...greeting.readings!.en!, review: { status: "reviewed", by: "Invented Reviewer", on: "2026-12-21" } } } };
+    const html = renderToStaticMarkup(<Passage view={passageView(reviewed, "en")} mode="en" />);
+    expect(textOf(html)).toContain("A model's reading. Reviewed by Invented Reviewer, 2026-12-21.");
+    expect(textOf(renderToStaticMarkup(<Passage view={passageView(greeting, "en")} mode="en" />))).toContain("A model's reading. Not yet reviewed.");
   });
 
   it("marks an English reading shown for a missing Estonian one", () => {

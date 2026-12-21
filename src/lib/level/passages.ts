@@ -24,6 +24,18 @@ export function newlyExperienced(module: LevelModule, before: LevelState, after:
   return (module.passages ?? []).filter((p) => enacted(p, after) && !enacted(p, before));
 }
 
+/**
+ * The passages on screen after a step, by id, the first showing now and the rest after it. Those the
+ * step enacted, in the level's order, take the place of any shown before. Otherwise the ones shown
+ * stay, but only while the playthrough still has them, since a failure that restores an earlier
+ * checkpoint can take a passage away.
+ */
+export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[]): string[] {
+  if (enacted.length > 0) return enacted.map((p) => p.id);
+  const kept = new Set(experienced(module, state).map((p) => p.id));
+  return shown.filter((id) => kept.has(id));
+}
+
 /** A reading as shown: its text and language, whether it stands in for the player's language, who made it and its review. */
 export interface ShownReading {
   text: string;

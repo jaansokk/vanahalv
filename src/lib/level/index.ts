@@ -3,7 +3,7 @@
 
 export * from "./contract";
 export { SETO_TAG } from "../language/modes";
-export { enacted, experienced, newlyExperienced, passageView, type PassageView, type ShownReading } from "./passages";
+export { enacted, experienced, newlyExperienced, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export {
   FELL,

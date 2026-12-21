@@ -68,7 +68,9 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal }: 
 
   useFrame((_, rawDt) => {
     const b = body.current;
-    if (!b) return;
+    // A frame in which no time passes, as the paused world's redraw, changes nothing: stepping her
+    // with no keys there would drop a run she has gathered or a dive she is holding for.
+    if (!b || rawDt === 0) return;
     // A hidden tab can hand over a long frame; don't let the animation leap.
     const dt = Math.min(rawDt, 1 / 20);
     const a = anim.current;

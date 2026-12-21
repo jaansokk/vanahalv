@@ -8,12 +8,13 @@ import { Ui, Words } from "./Words";
 // credit. When its permission covers the reference only, what can be said of it instead, and why the
 // text isn't shown.
 
-/** Who made the reading, and whether a person has reviewed it. */
+/** Who made the reading, and whether a person has reviewed it: both, so a reviewed model reading still says it is a model's. */
 function readingStatus(view: PassageView, mode: ModeId) {
   const r = view.reading;
   if (!r) return null;
-  if (r.review.status === "reviewed") return uiText(mode, "reading.reviewed", { name: r.review.by, date: r.review.on });
-  return uiText(mode, r.by === "model" ? "reading.by-model" : "reading.by-person");
+  const who = uiText(mode, r.by === "model" ? "reading.by-model" : "reading.by-person");
+  const review = r.review.status === "reviewed" ? uiText(mode, "reading.reviewed", { name: r.review.by, date: r.review.on }) : uiText(mode, "reading.unreviewed");
+  return { who, review };
 }
 
 export function Passage({ view, mode }: { view: PassageView; mode: ModeId }) {
@@ -43,7 +44,7 @@ export function Passage({ view, mode }: { view: PassageView; mode: ModeId }) {
           )}
           {status && (
             <p className="passage-note">
-              <Words words={status} mode={mode} />
+              <Words words={status.who} mode={mode} /> <Words words={status.review} mode={mode} />
             </p>
           )}
         </>

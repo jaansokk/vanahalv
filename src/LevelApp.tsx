@@ -13,7 +13,7 @@ import { keepLanguage, localStore, startLanguage } from "./lib/language/preferen
 import { plain } from "./lib/language/text";
 import type { Id, LevelModule, LevelState, TextKey } from "./lib/level/contract";
 import type { LevelOptions } from "./lib/level/options";
-import { experienced, newlyExperienced, passageView } from "./lib/level/passages";
+import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { checkpointPlace, failAttempt, hazardAt, interact, offerAt, offers, paceAt, reach, startLevel, type Offer, type Step } from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
@@ -32,7 +32,7 @@ import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
-import { playerState } from "./world/input";
+import { elliTakes, playerState } from "./world/input";
 import { LevelActors, LevelObjects, LevelShapes, LevelWatcher, feetPlace, levelModelUrls } from "./world/LevelWorld";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
@@ -152,9 +152,8 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     if (covered.current) covered.current.inert = paused;
   }, [paused]);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
-  // A passage just acted out, by id, shown at the top for a while.
-  const [fresh, setFresh] = useState<Id | null>(null);
-  const freshKey = useRef(0);
+  // The passages just acted out, by id, shown at the top one after another, each for a while.
+  const [fresh, setFresh] = useState<Id[]>([]);
 
   // The light the playthrough's time and weather call for, from the start rather than eased in.
   const moment: Moment = {
@@ -205,15 +204,6 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     window.setTimeout(() => setLine((l) => (l?.key === key ? null : l)), failed ? FAIL_MS : LINE_MS);
   }, []);
 
-  const showPassage = useCallback((id: Id) => {
-    freshKey.current += 1;
-    const key = freshKey.current;
-    setFresh(id);
-    window.setTimeout(() => {
-      if (freshKey.current === key) setFresh(null);
-    }, PASSAGE_MS);
-  }, []);
-
   /** Takes a step's state and shows what it caused, and any passage it enacted. */
   const apply = useCallback(
     (step: Step) => {
@@ -230,10 +220,9 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
           window.dispatchEvent(new CustomEvent(LEVEL_END_EVENT, { detail }));
         } else if (e.kind === "error") console.error(`The level ${module.id}: ${e.message}`);
       }
-      const last = enacted[enacted.length - 1];
-      if (last) showPassage(last.id);
+      setFresh((shown) => showing(module, shown, step.state, enacted));
     },
-    [module, putAt, say, showPassage],
+    [module, putAt, say],
   );
 
   // The start, and Elli on it, unless ?start has placed her for a check.
@@ -255,6 +244,8 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || pausedRef.current) return;
       setInput("keys");
+      // Space on a button the keyboard focused presses the button, and doesn't make Elli jump too.
+      if (!elliTakes(true, e)) return;
       if (e.code === "KeyE" && !e.repeat) act();
       if (e.code === "Space" && !e.repeat) presses.jump = true;
     };
@@ -273,7 +264,7 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     const restart = startLevel(module, choices);
     if (!restart.ok) return console.error(restart.message);
     setLine(null);
-    setFresh(null);
+    setFresh([]);
     apply({ state: restart.state, events: [] });
     putAt(restart.state.checkpoint);
   };
@@ -348,7 +339,13 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
     [module, state],
   );
   const where = module.locations.find((l) => l.id === location)!;
-  const freshPassage = fresh === null ? null : (module.passages ?? []).find((p) => p.id === fresh);
+  const freshPassage = fresh.length === 0 ? null : ((module.passages ?? []).find((p) => p.id === fresh[0]) ?? null);
+  // Each passage stays a while once it shows, and then makes way for the next.
+  useEffect(() => {
+    if (!freshPassage) return;
+    const timer = window.setTimeout(() => setFresh((shown) => (shown[0] === freshPassage.id ? shown.slice(1) : shown)), PASSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [freshPassage]);
 
   return (
     <>
@@ -409,7 +406,7 @@ function LevelPlay({ module, start, firstLanguage, choices, validation }: LevelP
           line={line && { words: t(line.text), failed: line.failed, key: line.key }}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
           passage={freshPassage ? passageView(freshPassage, language) : null}
-          onClosePassage={() => setFresh(null)}
+          onClosePassage={() => setFresh((shown) => shown.slice(1))}
           onAgain={again}
           onMenu={() => setMenu("list")}
         />
