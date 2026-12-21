@@ -69,13 +69,36 @@ export interface LocationDef {
   area: Area;
 }
 
-/** Static rough geometry: a wall, a floor, a roof. */
+/** A horizontal direction along an axis, as the way a slope falls. */
+export type Downhill = "+x" | "-x" | "+z" | "-z";
+
+/** A box tilted so that its top falls towards `down` by `degrees`, more than 0 and at most 60. */
+export interface Slope {
+  down: Downhill;
+  degrees: number;
+}
+
+/**
+ * Static rough geometry: a wall, a floor, a roof. Traversal terrain is optional and shape by shape:
+ * water to wade, swim and dive in, edges to catch, and slopes to walk or slide down. See ./README.md.
+ */
 export interface ShapeDef extends Box {
   id: Id;
-  /** Whether it blocks movement. True by default. */
+  /** Whether it blocks movement. True by default, and false for water. */
   solid?: boolean;
   /** Locations from inside which it is hidden, such as a room's roof and the walls facing the camera. */
   hiddenFrom?: readonly Id[];
+  /** A body of water, whose top is the surface. Not solid: put solid ground under it. */
+  water?: boolean;
+  /**
+   * Its top can be caught by jumping into reach: a ledge's edges, which Elli hangs against, or a
+   * branch, which she hangs under. Only solid, untilted shapes. Nothing else can be caught.
+   */
+  grip?: "ledge" | "branch";
+  /** Tilts the box about its centre, so its top falls one way: a slope. Walkable unless slippery. */
+  slope?: Slope;
+  /** Standing on it starts a slide downhill. Only with a slope. */
+  slippery?: boolean;
 }
 
 /**
@@ -155,6 +178,19 @@ export interface HazardDef {
 }
 
 /**
+ * Where Elli's pace is set for her while her feet are in `area`: in `pursuit` she runs whenever she
+ * moves, and in `stealth` she moves slowly and can't run. Nothing about it is saved: `active` reads
+ * the state, like a hazard's, so a chase can start once the level sets a fact.
+ */
+export interface PaceDef {
+  id: Id;
+  area: Area;
+  pace: "pursuit" | "stealth";
+  /** Whether it holds now. Always, by default. */
+  active?: (ctx: LevelContext) => boolean;
+}
+
+/**
  * A safe place to return to. Reaching `reach` saves here, as before a risk; an outcome can also
  * save here, as after a solved step. Restoring puts Elli on `at` with the world as it was saved.
  */
@@ -210,6 +246,8 @@ export interface LevelModule {
   objects?: readonly ObjectDef[];
   interactions?: readonly InteractionDef[];
   hazards?: readonly HazardDef[];
+  /** Areas that set Elli's pace: pursuit or stealth. */
+  paces?: readonly PaceDef[];
   checkpoints: readonly CheckpointDef[];
   /** The checkpoint a playthrough starts at. */
   start: Id;

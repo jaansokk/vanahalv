@@ -12,6 +12,7 @@ export {
   interact,
   offerAt,
   offers,
+  paceAt,
   reach,
   restoreSave,
   snapshot,

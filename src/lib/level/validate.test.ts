@@ -266,3 +266,102 @@ it("types a valid module as a LevelModule", () => {
   const typed: LevelModule = yard;
   expect(validateLevel(typed).ok).toBe(true);
 });
+
+describe("traversal terrain and paces", () => {
+  const shapes = (...extra: Record<string, unknown>[]) => level((m) => (m.shapes = [{ id: "floor", at: [2, -0.1, 2], size: [4, 0.2, 4] }, ...extra]));
+  const at = { at: [2, 1, 2], size: [1, 1, 1] };
+
+  it("passes water, edges, branches, slopes and slides that the runtime can play", () => {
+    const v = validateLevel(
+      shapes(
+        { id: "pond", ...at, water: true },
+        { id: "rock", ...at, grip: "ledge" },
+        { id: "bough", ...at, grip: "branch" },
+        { id: "bank", ...at, slope: { down: "+x", degrees: 40 } },
+        { id: "chute", ...at, slope: { down: "-z", degrees: 60 }, slippery: true },
+      ),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("refuses water that is solid, caught or sloped, a grip that can't hold, and a slide without a slope", () => {
+    const v = validateLevel(
+      shapes(
+        { id: "pond", ...at, water: true, solid: true },
+        { id: "pool", ...at, water: true, grip: "ledge", slope: { down: "+x", degrees: 10 } },
+        { id: "mist", ...at, solid: false, grip: "ledge" },
+        { id: "ramp", ...at, grip: "ledge", slope: { down: "+x", degrees: 10 } },
+        { id: "ice", ...at, slippery: true },
+        { id: "ghost", ...at, solid: false, slope: { down: "+x", degrees: 10 }, slippery: true },
+      ),
+    );
+    expect(v.problems.filter((p) => p.code === "bad-terrain").map((p) => p.path)).toEqual([
+      "shapes[1].solid",
+      "shapes[2].grip",
+      "shapes[2].slope",
+      "shapes[3].grip",
+      "shapes[4].grip",
+      "shapes[5].slippery",
+      "shapes[6].slippery",
+    ]);
+    expect(problem(v, "bad-terrain")?.message).toBe("Water isn't solid: leave solid out, and put solid ground under it.");
+  });
+
+  it("refuses badly shaped terrain, and slopes too steep to walk or slide", () => {
+    const v = validateLevel(
+      shapes(
+        { id: "pond", ...at, water: "yes" },
+        { id: "rock", ...at, grip: "handle" },
+        { id: "ramp", ...at, slope: { down: "up", degrees: 10 } },
+        { id: "flat", ...at, slope: { down: "+x", degrees: 0 } },
+        { id: "steep", ...at, slope: { down: "+x", degrees: 45 } },
+        { id: "cliff", ...at, slope: { down: "+x", degrees: 70 }, slippery: true },
+      ),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["malformed", "shapes[1].water"],
+      ["malformed", "shapes[2].grip"],
+      ["malformed", "shapes[3].slope"],
+      ["bad-geometry", "shapes[4].slope.degrees"],
+      ["bad-geometry", "shapes[5].slope.degrees"],
+      ["bad-geometry", "shapes[6].slope.degrees"],
+    ]);
+  });
+
+  it("needs a slope in a side view to fall along the lane", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "side", area: { x: [0, 4], z: [0, 4] } }];
+        m.shapes = [{ id: "bank", ...at, slope: { down: "+z", degrees: 20 } }, { id: "ramp", ...at, slope: { down: "-x", degrees: 20 } }];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([["bad-terrain", "shapes[0].slope.down"]]);
+  });
+
+  it("checks each pace's id, kind, area and check like any other", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.paces = [
+          { id: "chase", area: { x: [0, 2], z: [0, 4] }, pace: "pursuit" },
+          { id: "chase", area: { x: [2, 4], z: [0, 4] }, pace: "stealth" },
+          { id: "Hush 1", area: { x: [0, 4], z: [0, 4] }, pace: "tiptoe" },
+          { id: "far", area: { x: [10, 12], z: [0, 4] }, pace: "stealth" },
+          { id: "odd", area: { x: [0, 4], z: [0, 4] }, pace: "stealth", active: true },
+        ];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["duplicate-id", "paces[1].id"],
+      ["bad-id", "paces[2].id"],
+      ["malformed", "paces[2].pace"],
+      ["bad-geometry", "paces[3].area"],
+      ["malformed", "paces[4].active"],
+    ]);
+    const thrown = validateLevel(
+      level((m) => {
+        m.paces = [{ id: "chase", area: { x: [0, 4], z: [0, 4] }, pace: "pursuit", active: () => { throw new Error("no"); } }];
+      }),
+    );
+    expect(problem(thrown, "behaviour-error")?.path).toBe("paces[0].active");
+  });
+});

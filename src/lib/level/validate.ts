@@ -27,6 +27,8 @@ export type ProblemCode =
   | "no-ending"
   | "bad-variation"
   | "missing-string"
+  /** Traversal terrain the runtime can't play: water that is solid or caught, a grip that can't hold, a slide with no slope. */
+  | "bad-terrain"
   /** A behaviour function threw, or returned something other than it should, on the initial state. */
   | "behaviour-error";
 
@@ -64,6 +66,14 @@ export interface ValidateOptions {
   /** The id its file's name gives, `ID.level.ts`, which the module's id must match. */
   file?: Id;
 }
+
+/** The steepest slope Elli walks, and the steepest she slides down, in degrees. */
+export const MAX_WALK = 40;
+export const MAX_SLIDE = 60;
+
+/** Whether two areas share more than an edge. */
+const overlaps = (a: { x: readonly [number, number]; z: readonly [number, number] }, b: { x: readonly [number, number]; z: readonly [number, number] }) =>
+  a.x[0] < b.x[1] && a.x[1] > b.x[0] && a.z[0] < b.z[1] && a.z[1] > b.z[0];
 
 /** Ids: lowercase letters, digits and single hyphens, starting with a letter. */
 export const ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -232,6 +242,47 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   };
 
+  // Traversal terrain: what the runtime can play. See ./README.md.
+  const terrain = (s: Record<string, unknown>, path: string) => {
+    for (const key of ["water", "slippery"]) {
+      if (s[key] !== undefined && typeof s[key] !== "boolean") add("malformed", `${path}.${key}`, `${key} is true or false.`);
+    }
+    if (s.grip !== undefined && s.grip !== "ledge" && s.grip !== "branch") add("malformed", `${path}.grip`, 'grip is "ledge" or "branch".');
+    const water = s.water === true;
+    const solid = !water && s.solid !== false;
+    if (water && s.solid === true) add("bad-terrain", `${path}.solid`, "Water isn't solid: leave solid out, and put solid ground under it.");
+    if (water && s.grip !== undefined) add("bad-terrain", `${path}.grip`, "Water can't be caught.");
+    if (water && s.slope !== undefined) add("bad-terrain", `${path}.slope`, "Water's surface is level, so water can't slope.");
+    if (!water && !solid && s.grip !== undefined) add("bad-terrain", `${path}.grip`, "Only a solid shape can be caught.");
+    if (!water && s.grip !== undefined && s.slope !== undefined) add("bad-terrain", `${path}.grip`, "A slope's edges can't be caught: catch an untilted shape.");
+    if (s.slippery === true && s.slope === undefined) add("bad-terrain", `${path}.slippery`, "A slide needs a slope to run down: give the shape a slope.");
+    if (s.slippery === true && !water && !solid) add("bad-terrain", `${path}.slippery`, "Only a solid slope can be slid down.");
+    if (s.slope === undefined) return;
+    const slope = s.slope;
+    if (!isRecord(slope) || !["+x", "-x", "+z", "-z"].includes(slope.down as string) || !isNumber(slope.degrees)) {
+      return add("malformed", `${path}.slope`, 'A slope is { down, degrees }, down being "+x", "-x", "+z" or "-z".');
+    }
+    const most = s.slippery === true ? MAX_SLIDE : MAX_WALK;
+    if (slope.degrees <= 0 || slope.degrees > most) {
+      add(
+        "bad-geometry",
+        `${path}.slope.degrees`,
+        s.slippery === true
+          ? `A slide is more than 0° and at most ${MAX_SLIDE}°, or Elli falls rather than slides.`
+          : `A slope Elli walks is more than 0° and at most ${MAX_WALK}°: make a steeper one slippery to slide down.`,
+      );
+    }
+    // In a side view Elli keeps to the lane, so a slope there must fall along it.
+    if ((slope.down === "+z" || slope.down === "-z") && isTriple(s.at) && isTriple(s.size)) {
+      const across = { x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] } as const;
+      for (const [id, l] of locations) {
+        if (l.view === "side" && isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(across, l.area as never)) {
+          add("bad-terrain", `${path}.slope.down`, `In the side view of "${id}" Elli keeps to the lane: a slope there falls along it, "+x" or "-x".`);
+        }
+      }
+    }
+  };
+
   list("shapes", false).forEach((s, i) => {
     const path = `shapes[${i}]`;
     if (!isRecord(s)) return add("malformed", path, "A shape must be an object.");
@@ -242,6 +293,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     for (const l of Array.isArray(s.hiddenFrom) ? s.hiddenFrom : []) {
       if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
     }
+    terrain(s, path);
   });
 
   // Assets.
@@ -310,6 +362,17 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (h.below !== undefined && !isNumber(h.below)) add("bad-geometry", `${path}.below`, "below is a height in metres.");
     text(h.fail, `${path}.fail`);
     fn(h.active, `${path}.active`, false);
+  });
+
+  list("paces", false).forEach((p, i) => {
+    const path = `paces[${i}]`;
+    if (!isRecord(p)) return add("malformed", path, "A pace must be an object.");
+    claim(p.id, `${path}.id`);
+    if (p.pace !== "pursuit" && p.pace !== "stealth") add("malformed", `${path}.pace`, 'pace is "pursuit" or "stealth".');
+    fn(p.active, `${path}.active`, false);
+    if (!area(p.area, `${path}.area`)) return;
+    const holds = [...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(p.area as never, l.area as never));
+    if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never stands in it.");
   });
 
   // Checkpoints: where a restore puts Elli must be in its location and out of every hazard.
@@ -401,5 +464,6 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     };
     module.interactions?.forEach((x, i) => ask(x.offered, `interactions[${i}].offered`));
     module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
+    module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
   }
 }

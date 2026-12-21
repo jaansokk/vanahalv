@@ -17,7 +17,9 @@ import {
   type ObjectState,
   type Outcome,
   type HazardDef,
+  type PaceDef,
   type Place,
+  type Spot,
   type Target,
   type TextKey,
   type WorldState,
@@ -367,6 +369,13 @@ export function hazardAt(module: LevelModule, state: LevelState, feet: Required<
   const ctx = contextOf(state, null);
   const catches = (h: HazardDef) => inArea(h.area, feet) && (h.below === undefined || feet.y < h.below) && (!h.active || holds(() => h.active!(ctx)));
   return module.hazards?.find(catches) ?? null;
+}
+
+/** The pace set for Elli with her feet at `feet` now, the first that holds, or null. */
+export function paceAt(module: LevelModule, state: LevelState, feet: Spot): PaceDef["pace"] | null {
+  if (state.world.ending !== null || !module.paces?.length) return null;
+  const ctx = contextOf(state, null);
+  return module.paces.find((p) => inArea(p.area, feet) && (!p.active || holds(() => p.active!(ctx))))?.pace ?? null;
 }
 
 /** Where checkpoint `id` puts Elli. */
