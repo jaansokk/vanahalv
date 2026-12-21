@@ -12,7 +12,8 @@ const JUMP = 5.6;
 const RADIUS = 0.28;
 // The capsule matches Elli's height of about 1.66 m.
 const HALF = 0.55;
-const CENTER = HALF + RADIUS;
+/** How far the capsule's centre, which `playerState.position` follows, stands above Elli's feet. */
+export const CENTER = HALF + RADIUS;
 
 /** Read by the HUD's debug readout. */
 export const elliDebug = { clip: "", target: "", speed: 0 };
@@ -65,8 +66,8 @@ export function ElliPlayer({ view, active, paused, targets, debug }: ElliPlayerP
     const dt = Math.min(rawDt, 1 / 20);
     const a = anim.current;
     if (playerState.teleport) {
-      const { x, z } = playerState.teleport;
-      b.setTranslation({ x, y: CENTER + 0.1, z: view === "side" ? SIDE_PLANE_Z : z }, true);
+      const { x, z, y = 0 } = playerState.teleport;
+      b.setTranslation({ x, y: y + CENTER + 0.1, z: view === "side" ? SIDE_PLANE_Z : z }, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       playerState.teleport = null;
     }

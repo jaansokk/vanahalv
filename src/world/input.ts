@@ -3,9 +3,12 @@ import { Vector3 } from "three";
 import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
-export const playerState: { position: Vector3; teleport: { x: number; z: number } | null } = {
+export const playerState: { position: Vector3; teleport: { x: number; z: number; y?: number } | null } = {
   position: new Vector3(0, 0.8, 0),
-  /** Set to move Elli to a spot on the ground, such as a new scene's start. The controller clears it. */
+  /**
+   * Set to move Elli to a spot on the ground, such as a new scene's start, `y` being the ground's
+   * height there, 0 by default. The controller clears it.
+   */
   teleport: null,
 };
 
