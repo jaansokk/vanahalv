@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import yard from "./fixtures/practice-yard.level";
 import { readLevelOptions } from "./options";
-import { RUNTIME_TEXT, languageOf, textOf } from "./text";
+import { RUNTIME_TEXT, controlHint, languageOf, textOf } from "./text";
 
 describe("textOf", () => {
   const thin = { ...yard, strings: { en: yard.strings.en!, et: { title: "Harjutusõu" } } };
@@ -47,5 +47,19 @@ describe("readLevelOptions", () => {
 
   it("skips variation pairs it can't read", () => {
     expect(readLevelOptions("?level=x&vary=time,wind:west:east,:night,time:evening").vary).toEqual({ time: "evening" });
+  });
+});
+
+describe("the controls' hints", () => {
+  it("explain hanging, swimming and diving on the keys or by touch, in every runtime language", () => {
+    expect(controlHint("hang", false, "keys")).toBe("@hint-hang-keys");
+    expect(controlHint("swim", false, "touch")).toBe("@hint-swim-touch");
+    expect(controlHint("swim", true, "keys")).toBe("@hint-dive-keys");
+    expect(controlHint("dive", true, "touch")).toBe("@hint-under-touch");
+    expect(controlHint("stand", false, "keys")).toBeNull();
+    expect(controlHint("slide", false, "touch")).toBeNull();
+    const keys = Object.keys(RUNTIME_TEXT.en!);
+    for (const lang of Object.keys(RUNTIME_TEXT)) expect(Object.keys(RUNTIME_TEXT[lang]!)).toEqual(keys);
+    for (const pose of ["hang", "swim", "dive"]) for (const input of ["keys", "touch"] as const) for (const dive of [false, true]) expect(keys).toContain(controlHint(pose, dive, input));
   });
 });

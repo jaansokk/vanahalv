@@ -1,17 +1,17 @@
 import { useFrame } from "@react-three/fiber";
-import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
+import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
 import { useEffect, useRef } from "react";
-import type { Group } from "three";
+import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
+import { HALF, RADIUS } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
+import { traverseFrame, type TraversalSetup } from "./traverse";
 
 const JUMP = 5.6;
-const RADIUS = 0.28;
-// The capsule matches Elli's height of about 1.66 m.
-const HALF = 0.55;
+// The capsule matches Elli's height of about 1.66 m: see ../lib/traversal/body.ts.
 /** How far the capsule's centre, which `playerState.position` follows, stands above Elli's feet. */
 export const CENTER = HALF + RADIUS;
 
@@ -34,11 +34,18 @@ interface ElliPlayerProps {
   paused: boolean;
   targets: readonly LookTarget[];
   debug: boolean;
+  /**
+   * A level's traversal: its terrain, paces and touch controls. Without it, as in the regular game,
+   * Elli moves as she always has.
+   */
+  traversal?: TraversalSetup;
 }
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
+  const capsule = useRef<RapierCollider>(null);
+  const shadow = useRef<Mesh>(null);
   const turn = useRef<Group>(null);
   const elli = useRef<ElliHandle>(null);
   const takesKeys = active && !paused;
@@ -70,6 +77,17 @@ export function ElliPlayer({ view, active, paused, targets, debug }: ElliPlayerP
       b.setTranslation({ x, y: y + CENTER + 0.1, z: view === "side" ? SIDE_PLANE_Z : z }, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       playerState.teleport = null;
+      traversal?.reset();
+    }
+    if (traversal) {
+      const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
+      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, view, world, rapier, dt });
+      if (debug && elli.current) {
+        elliDebug.clip = elli.current.clip;
+        elliDebug.target = elli.current.target ?? "";
+        elliDebug.speed = a.speed;
+      }
+      return;
     }
     const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
     const input = readInput(pressed);
@@ -120,11 +138,20 @@ export function ElliPlayer({ view, active, paused, targets, debug }: ElliPlayerP
   });
 
   return (
-    <RigidBody ref={body} colliders={false} position={[startX, CENTER + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
-      <CapsuleCollider args={[HALF, RADIUS]} friction={0} />
-      <group ref={turn} position={[0, -CENTER, 0]} visible={active}>
-        <Elli ref={elli} targets={targets} debug={debug} />
-      </group>
-    </RigidBody>
+    <>
+      <RigidBody ref={body} colliders={false} position={[startX, CENTER + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
+        <CapsuleCollider ref={capsule} args={[HALF, RADIUS]} friction={0} />
+        <group ref={turn} position={[0, -CENTER, 0]} visible={active}>
+          <Elli ref={elli} targets={targets} debug={debug} />
+        </group>
+      </RigidBody>
+      {traversal && (
+        // A soft shadow on the ground straight under her while she is off it, to judge a jump by.
+        <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={2}>
+          <circleGeometry args={[0.32, 24]} />
+          <meshBasicMaterial color="#000" transparent opacity={0.35} depthWrite={false} />
+        </mesh>
+      )}
+    </>
   );
 }
