@@ -1,0 +1,404 @@
+// Checks a level module before it is played: its format and revision, every id and reference, its
+// assets, geometry, initial state for each supported variation, checkpoints, endings and strings.
+// The result is plain data, one per level revision, for the runtime to refuse a broken level and
+// for an eligibility check to combine with availability and permissions. See ./README.md.
+
+import { ASSETS } from "../casting";
+import { isTimeOfDay, isWeather } from "../timeOfDay";
+import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
+import { inArea } from "./place";
+import { contextOf, isJson, startLevel } from "./state";
+
+export type ProblemCode =
+  /** The module, or a part of it, isn't the shape the format asks for. */
+  | "malformed"
+  /** Written for a level format this runtime doesn't read. */
+  | "unsupported-format"
+  | "bad-revision"
+  | "bad-id"
+  | "duplicate-id"
+  /** The module's id isn't its file's name. */
+  | "id-mismatch"
+  | "unknown-reference"
+  | "missing-asset"
+  | "bad-geometry"
+  | "bad-initial-state"
+  | "bad-checkpoint"
+  | "no-ending"
+  | "bad-variation"
+  | "missing-string"
+  /** A behaviour function threw, or returned something other than it should, on the initial state. */
+  | "behaviour-error";
+
+export interface LevelProblem {
+  code: ProblemCode;
+  /** Where in the module, such as `interactions[2].target`. */
+  path: string;
+  message: string;
+}
+
+/** A level revision's check: whether it can be played, why not, and what it supports. */
+export interface LevelValidation {
+  level: Id | null;
+  revision: number | null;
+  format: number | null;
+  ok: boolean;
+  problems: LevelProblem[];
+  /** The languages its strings cover, the default first. */
+  languages: string[];
+  /** Each variation's options. */
+  variations: Record<Id, string[]>;
+  endings: Id[];
+}
+
+/** The models a module may name. */
+export interface AssetCatalog {
+  /** The asset library's models by id, and whether each is a figure, which an actor needs. */
+  library: ReadonlyMap<string, { figure: boolean }>;
+}
+
+export const LIBRARY_CATALOG: AssetCatalog = { library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])) };
+
+export interface ValidateOptions {
+  catalog?: AssetCatalog;
+  /** The id its file's name gives, `ID.level.ts`, which the module's id must match. */
+  file?: Id;
+}
+
+/** Ids: lowercase letters, digits and single hyphens, starting with a letter. */
+export const ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** The variations the runtime itself reads, and the options each accepts. */
+const RUNTIME_VARIATIONS: Record<string, { check: (v: string) => boolean; what: string }> = {
+  time: { check: isTimeOfDay, what: "a time of day" },
+  weather: { check: isWeather, what: "a weather" },
+};
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNumber) && (v[0] as number) < (v[1] as number);
+const isTriple = (v: unknown): v is [number, number, number] => Array.isArray(v) && v.length === 3 && v.every(isNumber);
+
+/** Checks `candidate`, a module's default export, without trusting its types. */
+export function validateLevel(candidate: unknown, options: ValidateOptions = {}): LevelValidation {
+  const catalog = options.catalog ?? LIBRARY_CATALOG;
+  const problems: LevelProblem[] = [];
+  const add = (code: ProblemCode, path: string, message: string) => problems.push({ code, path, message });
+  const m = isRecord(candidate) ? candidate : {};
+  const result: LevelValidation = {
+    level: typeof m.id === "string" ? m.id : null,
+    revision: typeof m.revision === "number" ? m.revision : null,
+    format: typeof m.format === "number" ? m.format : null,
+    ok: false,
+    problems,
+    languages: [],
+    variations: {},
+    endings: [],
+  };
+  const done = () => ({ ...result, ok: problems.length === 0 });
+  if (!isRecord(candidate)) {
+    add("malformed", "", "A level module's default export must be an object.");
+    return done();
+  }
+  // An older or newer format can be shaped differently, so nothing else is checked against this one.
+  if (m.format !== LEVEL_FORMAT) {
+    add(
+      "unsupported-format",
+      "format",
+      typeof m.format === "number"
+        ? `${result.level ?? "The module"} is written for level format ${m.format}; this runtime reads format ${LEVEL_FORMAT}.`
+        : `${result.level ?? "The module"} doesn't name its level format; this runtime reads format ${LEVEL_FORMAT}.`,
+    );
+    return done();
+  }
+
+  // Every id names one thing in the level.
+  const ids = new Map<string, string>();
+  const claim = (id: unknown, path: string): id is string => {
+    if (typeof id !== "string" || !ID_PATTERN.test(id)) {
+      add("bad-id", path, `${JSON.stringify(id)} isn't an id: use lowercase letters, digits and single hyphens, starting with a letter.`);
+      return false;
+    }
+    const first = ids.get(id);
+    if (first) {
+      add("duplicate-id", path, `"${id}" already names ${first}.`);
+      return false;
+    }
+    ids.set(id, path);
+    return true;
+  };
+  const list = (key: string, required: boolean): unknown[] => {
+    const v = m[key];
+    if (v === undefined && !required) return [];
+    if (!Array.isArray(v)) {
+      add("malformed", key, `${key} must be a list.`);
+      return [];
+    }
+    return v;
+  };
+  // Text keys used where the module states them, checked against every language once all are known.
+  const texts: { key: string; path: string }[] = [];
+  const text = (key: unknown, path: string) => {
+    if (typeof key !== "string" || key === "") add("malformed", path, "A text key must be a non-empty string.");
+    else texts.push({ key, path });
+  };
+  const fn = (v: unknown, path: string, required: boolean) => {
+    if (v === undefined && !required) return;
+    if (typeof v !== "function") add("malformed", path, required ? "It must be a function." : "It must be a function, if given.");
+  };
+  const area = (v: unknown, path: string): boolean => {
+    if (isRecord(v) && isPair(v.x) && isPair(v.z)) return true;
+    add("bad-geometry", path, "An area needs x and z, each [from, to] with from below to.");
+    return false;
+  };
+  const spot = (v: unknown, path: string): v is Spot => {
+    if (isRecord(v) && isNumber(v.x) && isNumber(v.z) && (v.y === undefined || isNumber(v.y))) return true;
+    add("bad-geometry", path, "A spot needs numbers x and z, and y if given.");
+    return false;
+  };
+  const box = (v: unknown, path: string) => {
+    if (isRecord(v) && isTriple(v.at) && isTriple(v.size) && v.size.every((s) => s > 0) && (v.colour === undefined || typeof v.colour === "string")) return;
+    add("bad-geometry", path, "A box needs at and size, each [x, y, z], with every size above 0.");
+  };
+  const strings = (v: unknown, path: string) => {
+    if (v !== undefined && !(Array.isArray(v) && v.every((s) => typeof s === "string"))) add("malformed", path, "It must be a list of strings, if given.");
+  };
+
+  // Identity and revision.
+  if (claim(m.id, "id") && options.file !== undefined && m.id !== options.file) {
+    add("id-mismatch", "id", `The module's id "${m.id}" must match its file's name, ${options.file}.level.ts.`);
+  }
+  const revision = m.revision;
+  if (!(typeof revision === "number" && Number.isInteger(revision) && revision >= 1)) add("bad-revision", "revision", "The revision must be a whole number from 1.");
+  const froms = new Set<number>();
+  list("restores", false).forEach((r, i) => {
+    const path = `restores[${i}]`;
+    if (!isRecord(r) || !(typeof r.from === "number" && Number.isInteger(r.from) && r.from >= 1)) return add("bad-revision", path, "A restore names an earlier revision, a whole number from 1.");
+    if (typeof revision === "number" && r.from >= revision) add("bad-revision", `${path}.from`, `Revision ${revision} can only restore saves from earlier revisions, not ${r.from}.`);
+    if (froms.has(r.from)) add("bad-revision", `${path}.from`, `Revision ${r.from} is listed twice.`);
+    froms.add(r.from);
+    fn(r.upgrade, `${path}.upgrade`, false);
+  });
+
+  // Languages and strings.
+  const languages = Array.isArray(m.languages) ? m.languages : [];
+  if (languages.length === 0 || !languages.every((l) => typeof l === "string" && l !== "") || new Set(languages).size !== languages.length) {
+    add("malformed", "languages", "List each language its strings cover, at least one, once each, the default first.");
+  }
+  result.languages = languages.filter((l): l is string => typeof l === "string");
+  const table = isRecord(m.strings) ? m.strings : {};
+  if (!isRecord(m.strings)) add("malformed", "strings", "Strings must be an object of each language's strings.");
+  for (const lang of result.languages) {
+    const s = table[lang];
+    if (!isRecord(s) || !Object.values(s).every((t) => typeof t === "string")) add("malformed", `strings.${lang}`, `The strings for ${lang} must map keys to text.`);
+  }
+  text(m.title, "title");
+
+  // Variations.
+  const variationIds = new Set<string>();
+  list("variations", false).forEach((v, i) => {
+    const path = `variations[${i}]`;
+    if (!isRecord(v)) return add("malformed", path, "A variation must be an object.");
+    if (typeof v.id !== "string" || !ID_PATTERN.test(v.id) || variationIds.has(v.id)) return add("bad-variation", `${path}.id`, `${JSON.stringify(v.id)} isn't a unique variation id.`);
+    variationIds.add(v.id);
+    if (v.scope !== "playthrough") add("bad-variation", `${path}.scope`, `The runtime supports variations chosen once per playthrough, not ${JSON.stringify(v.scope)}.`);
+    const opts: unknown[] = Array.isArray(v.options) ? v.options : [];
+    if (opts.length === 0 || !opts.every((o) => typeof o === "string") || new Set(opts).size !== opts.length) {
+      return add("bad-variation", `${path}.options`, "A variation lists its options, at least one, once each.");
+    }
+    if (!opts.some((o) => o === v.default)) add("bad-variation", `${path}.default`, `The default ${JSON.stringify(v.default)} isn't one of its options.`);
+    const known = RUNTIME_VARIATIONS[v.id];
+    for (const o of opts as string[]) if (known && !known.check(o)) add("bad-variation", `${path}.options`, `"${o}" isn't ${known.what} the runtime can show.`);
+    result.variations[v.id] = opts as string[];
+  });
+
+  // Locations, which everything else stands in.
+  const locations = new Map<string, Record<string, unknown>>();
+  list("locations", true).forEach((l, i) => {
+    const path = `locations[${i}]`;
+    if (!isRecord(l)) return add("malformed", path, "A location must be an object.");
+    if (claim(l.id, `${path}.id`)) locations.set(l.id, l);
+    text(l.name, `${path}.name`);
+    if (l.kind !== "exterior" && l.kind !== "interior") add("malformed", `${path}.kind`, 'A location is "exterior" or "interior".');
+    if (l.view !== "iso" && l.view !== "side") add("malformed", `${path}.view`, 'A location\'s view is "iso" or "side".');
+    area(l.area, `${path}.area`);
+  });
+  if (locations.size === 0 && problems.every((p) => p.path !== "locations")) add("malformed", "locations", "A level needs at least one location.");
+  const standsIn = (location: unknown, at: unknown, path: string) => {
+    const l = typeof location === "string" ? locations.get(location) : undefined;
+    if (!l) return add("unknown-reference", `${path}.location`, `There is no location ${JSON.stringify(location)}.`);
+    if (spot(at, `${path}.at`) && isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && !inArea(l.area as never, at)) {
+      add("bad-geometry", `${path}.at`, `(${at.x}, ${at.z}) is outside the location "${location as string}".`);
+    }
+  };
+
+  list("shapes", false).forEach((s, i) => {
+    const path = `shapes[${i}]`;
+    if (!isRecord(s)) return add("malformed", path, "A shape must be an object.");
+    claim(s.id, `${path}.id`);
+    box(s, path);
+    if (s.solid !== undefined && typeof s.solid !== "boolean") add("malformed", `${path}.solid`, "solid is true or false.");
+    strings(s.hiddenFrom, `${path}.hiddenFrom`);
+    for (const l of Array.isArray(s.hiddenFrom) ? s.hiddenFrom : []) {
+      if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
+    }
+  });
+
+  // Assets.
+  const library = (ref: unknown, path: string, figure: boolean) => {
+    const match = typeof ref === "string" ? /^library:(.+)$/.exec(ref) : null;
+    if (!match) return add("missing-asset", path, `${JSON.stringify(ref)} isn't an asset reference: name a library model as library:ID.`);
+    const asset = catalog.library.get(match[1]!);
+    if (!asset) add("missing-asset", path, `The asset library has no model "${match[1]}".`);
+    else if (figure && !asset.figure) add("missing-asset", path, `"${match[1]}" isn't a figure, which an actor needs.`);
+  };
+
+  const actors = new Set<string>();
+  list("actors", false).forEach((a, i) => {
+    const path = `actors[${i}]`;
+    if (!isRecord(a)) return add("malformed", path, "An actor must be an object.");
+    if (claim(a.id, `${path}.id`)) actors.add(a.id);
+    text(a.name, `${path}.name`);
+    library(a.asset, `${path}.asset`, true);
+    standsIn(a.location, a.at, path);
+    if (a.height !== undefined && !(isNumber(a.height) && a.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
+  });
+
+  const objects = new Set<string>();
+  list("objects", false).forEach((o, i) => {
+    const path = `objects[${i}]`;
+    if (!isRecord(o)) return add("malformed", path, "An object must be an object.");
+    if (claim(o.id, `${path}.id`)) objects.add(o.id);
+    text(o.name, `${path}.name`);
+    if ((o.asset === undefined) === (o.boxes === undefined)) add("malformed", path, "An object is either a library model (asset) or rough boxes, not both or neither.");
+    if (o.asset !== undefined) library(o.asset, `${path}.asset`, false);
+    if (o.boxes !== undefined) {
+      if (!Array.isArray(o.boxes) || o.boxes.length === 0) add("bad-geometry", `${path}.boxes`, "List at least one box.");
+      else o.boxes.forEach((b, j) => box(b, `${path}.boxes[${j}]`));
+    }
+    standsIn(o.location, o.at, path);
+    if (o.size !== undefined && !(isNumber(o.size) && o.size > 0)) add("bad-geometry", `${path}.size`, "A size is above 0.");
+    if (o.yaw !== undefined && !isNumber(o.yaw)) add("bad-geometry", `${path}.yaw`, "A yaw is a number of degrees.");
+    if (o.state !== undefined && typeof o.state !== "string") add("malformed", `${path}.state`, "A state is a string.");
+    if (o.carry !== undefined && typeof o.carry !== "boolean") add("malformed", `${path}.carry`, "carry is true or false.");
+    strings(o.solidIn, `${path}.solidIn`);
+    strings(o.hiddenIn, `${path}.hiddenIn`);
+  });
+
+  list("interactions", false).forEach((x, i) => {
+    const path = `interactions[${i}]`;
+    if (!isRecord(x)) return add("malformed", path, "An interaction must be an object.");
+    claim(x.id, `${path}.id`);
+    text(x.prompt, `${path}.prompt`);
+    fn(x.act, `${path}.act`, true);
+    fn(x.offered, `${path}.offered`, false);
+    if (x.reach !== undefined && !(isNumber(x.reach) && x.reach > 0)) add("bad-geometry", `${path}.reach`, "A reach is above 0.");
+    const t = x.target;
+    const kinds = isRecord(t) ? ["actor", "object", "place"].filter((k) => k in t) : [];
+    if (!isRecord(t) || kinds.length !== 1) return add("malformed", `${path}.target`, "A target is one of { actor }, { object } or { place }.");
+    if ("actor" in t && !actors.has(t.actor as string)) add("unknown-reference", `${path}.target`, `There is no actor ${JSON.stringify(t.actor)}.`);
+    if ("object" in t && !objects.has(t.object as string)) add("unknown-reference", `${path}.target`, `There is no object ${JSON.stringify(t.object)}.`);
+    if ("place" in t) standsIn(isRecord(t.place) ? t.place.location : undefined, t.place, `${path}.target.place`);
+  });
+
+  const hazards: { area: unknown; below: unknown; path: string }[] = [];
+  list("hazards", false).forEach((h, i) => {
+    const path = `hazards[${i}]`;
+    if (!isRecord(h)) return add("malformed", path, "A hazard must be an object.");
+    claim(h.id, `${path}.id`);
+    if (area(h.area, `${path}.area`)) hazards.push({ area: h.area, below: h.below, path });
+    if (h.below !== undefined && !isNumber(h.below)) add("bad-geometry", `${path}.below`, "below is a height in metres.");
+    text(h.fail, `${path}.fail`);
+    fn(h.active, `${path}.active`, false);
+  });
+
+  // Checkpoints: where a restore puts Elli must be in its location and out of every hazard.
+  const checkpoints = new Set<string>();
+  list("checkpoints", true).forEach((c, i) => {
+    const path = `checkpoints[${i}]`;
+    if (!isRecord(c)) return add("malformed", path, "A checkpoint must be an object.");
+    if (claim(c.id, `${path}.id`)) checkpoints.add(c.id);
+    standsIn(c.location, c.at, path);
+    if (c.reach !== undefined) area(c.reach, `${path}.reach`);
+    if (!isRecord(c.at) || !isNumber(c.at.x) || !isNumber(c.at.z)) return;
+    const at = c.at as unknown as Spot;
+    for (const h of hazards) {
+      const below = isNumber(h.below) ? h.below : undefined;
+      if (inArea(h.area as never, at) && (below === undefined || (at.y ?? 0) < below)) {
+        add("bad-checkpoint", `${path}.at`, `Restoring to "${String(c.id)}" would put Elli in the hazard at ${h.path}.`);
+      }
+    }
+  });
+  if (checkpoints.size === 0 && problems.every((p) => p.path !== "checkpoints")) add("bad-checkpoint", "checkpoints", "A level needs at least one checkpoint to start at.");
+  if (typeof m.start !== "string" || !checkpoints.has(m.start)) add("bad-checkpoint", "start", `The start ${JSON.stringify(m.start)} isn't a checkpoint.`);
+
+  const endings = list("endings", true);
+  endings.forEach((e, i) => {
+    const path = `endings[${i}]`;
+    if (!isRecord(e)) return add("malformed", path, "An ending must be an object.");
+    if (claim(e.id, `${path}.id`)) result.endings.push(e.id);
+    text(e.text, `${path}.text`);
+  });
+  if (endings.length === 0 && Array.isArray(m.endings)) add("no-ending", "endings", "A level needs at least one ending, which completes it.");
+
+  if (m.facts !== undefined && !(isRecord(m.facts) && isJson(m.facts))) add("bad-initial-state", "facts", "The facts must be plain JSON: no functions, undefined or non-finite numbers.");
+  fn(m.begin, "begin", false);
+
+  // Every text in every language. A key a language lacks falls back to the default in play, but a
+  // listed language promises them all.
+  const required = new Map<string, string>();
+  for (const t of texts) if (!required.has(t.key)) required.set(t.key, t.path);
+  const fallback = result.languages[0];
+  const defaults = fallback !== undefined && isRecord(table[fallback]) ? (table[fallback] as Record<string, unknown>) : {};
+  for (const key of Object.keys(defaults)) if (!required.has(key)) required.set(key, `strings.${fallback}`);
+  for (const lang of result.languages) {
+    const s = isRecord(table[lang]) ? (table[lang] as Record<string, unknown>) : {};
+    for (const [key, path] of required) if (typeof s[key] !== "string") add("missing-string", path, `"${key}" has no ${lang} text.`);
+  }
+
+  // Behaviour, only once the data holds together: start a playthrough with each option of each
+  // variation, and ask every check about it.
+  if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
+  return done();
+}
+
+function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  // Each problem once, named with the first variation it shows in.
+  const seen = new Set<string>();
+  const once = (code: ProblemCode, path: string, message: string, label: string) => {
+    const key = `${code} ${path} ${message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    add(code, path, `${message}${label}.`);
+  };
+  const runs: Record<string, string>[] = [{}];
+  for (const v of module.variations ?? []) for (const o of v.options) if (o !== v.default) runs.push({ [v.id]: o });
+  for (const choices of runs) {
+    const label = Object.keys(choices).length ? ` with ${Object.entries(choices).map(([k, v]) => `${k} ${v}`).join(", ")}` : "";
+    const started = startLevel(module, choices);
+    if (!started.ok) {
+      once("behaviour-error", "begin", started.message.replace(/\.$/, ""), label);
+      continue;
+    }
+    const { world } = started.state;
+    if (!isJson(world.facts)) once("bad-initial-state", "begin", "The facts aren't plain JSON", label);
+    for (const [id, o] of Object.entries(world.objects)) {
+      const place = o.place;
+      if (typeof place !== "object") continue;
+      const l = module.locations.find((x) => x.id === place.location);
+      if (l && !inArea(l.area, place)) once("bad-initial-state", "begin", `"${id}" starts outside "${l.id}"`, label);
+    }
+    if (world.carrying !== null || world.ending !== null) once("bad-initial-state", "begin", "A playthrough starts empty-handed and unfinished", label);
+    const ctx = contextOf(started.state, null);
+    const ask = (check: ((c: typeof ctx) => boolean) | undefined, path: string) => {
+      if (!check) return;
+      try {
+        if (typeof check(ctx) !== "boolean") once("behaviour-error", path, "It must return true or false", label);
+      } catch (e) {
+        once("behaviour-error", path, `It threw on the initial state: ${String(e)}`, label);
+      }
+    };
+    module.interactions?.forEach((x, i) => ask(x.offered, `interactions[${i}].offered`));
+    module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
+  }
+}
