@@ -1,0 +1,45 @@
+// Finding and loading levels, and the check of every level there is: the fixtures always, and the
+// private levels too when VANAHALV_PRIVATE_LEVELS names their folder (see ./README.md).
+import { describe, expect, it } from "vitest";
+import { levelSources, loadLevel } from "./registry";
+import { validateLevel } from "./validate";
+
+const fake = (value: unknown) => () => Promise.resolve({ default: value });
+
+describe("levelSources", () => {
+  it("finds the invented fixtures by their files' names", () => {
+    expect(levelSources().filter((s) => s.origin === "fixture").map((s) => s.id)).toContain("practice-yard");
+  });
+
+  it("names private levels by their files, in subfolders too", () => {
+    const sources = levelSources({ "./fixtures/a.level.ts": fake(1) }, { "first/b.level.ts": fake(2) });
+    expect(sources.map((s) => [s.id, s.origin])).toEqual([
+      ["a", "fixture"],
+      ["b", "private"],
+    ]);
+  });
+});
+
+describe("loadLevel", () => {
+  const sources = levelSources({ "./fixtures/a.level.ts": fake("module a") }, { "a.level.ts": fake("other a"), "c.level.ts": () => Promise.reject(new Error("syntax")) });
+
+  it("loads a module's default export", async () => {
+    const [first] = levelSources({ "./fixtures/a.level.ts": fake("module a") }, {});
+    expect(await loadLevel("a", [first!])).toMatchObject({ ok: true, module: "module a" });
+  });
+
+  it("refuses a missing level, two files with one id and a module that doesn't load", async () => {
+    expect(await loadLevel("z", sources)).toEqual({ ok: false, message: 'There is no level "z".' });
+    expect(await loadLevel("a", sources)).toEqual({ ok: false, message: 'More than one file is the level "a": ./fixtures/a.level.ts, a.level.ts.' });
+    expect(await loadLevel("c", sources)).toEqual({ ok: false, message: 'The level "c" didn\'t load: Error: syntax' });
+  });
+});
+
+describe("every level there is", () => {
+  it.each(levelSources().map((s) => [s.origin, s.id] as const))("%s level %s validates", async (_origin, id) => {
+    const loaded = await loadLevel(id);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(validateLevel(loaded.module, { file: id }).problems).toEqual([]);
+  });
+});

@@ -1,0 +1,268 @@
+// The level check on a valid level, broken ones and older ones. Every example is invented.
+import { describe, expect, it } from "vitest";
+import type { LevelModule } from "./contract";
+import yard from "./fixtures/practice-yard.level";
+import { validateLevel, type LevelValidation, type ProblemCode } from "./validate";
+
+/** A small valid level, with `change` applied to a copy. */
+function level(change: (m: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
+  const m: Record<string, unknown> = {
+    format: 1,
+    id: "test-shed",
+    revision: 1,
+    title: "title",
+    languages: ["en", "et"],
+    strings: {
+      en: { title: "Test shed", shed: "Shed", pail: "the pail", fill: "Fill", full: "Full.", wet: "Wet." },
+      et: { title: "Proovikuur", shed: "Kuur", pail: "ämber", fill: "Täida", full: "Täis.", wet: "Märg." },
+    },
+    variations: [{ id: "time", scope: "playthrough", options: ["daytime", "night"], default: "daytime" }],
+    locations: [{ id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] } }],
+    shapes: [{ id: "floor", at: [2, -0.1, 2], size: [4, 0.2, 4], hiddenFrom: ["shed"] }],
+    objects: [{ id: "pail", name: "pail", asset: "library:item_wooden_barrel", carry: true, location: "shed", at: { x: 1, z: 1 } }],
+    interactions: [{ id: "fill", target: { object: "pail" }, prompt: "fill", act: () => ({ say: "full", end: "filled" }) }],
+    hazards: [{ id: "puddle", area: { x: [3, 4], z: [3, 4] }, fail: "wet" }],
+    checkpoints: [{ id: "door", location: "shed", at: { x: 2, z: 2 } }],
+    start: "door",
+    endings: [{ id: "filled", text: "full" }],
+  };
+  change(m);
+  return m;
+}
+
+const codes = (v: LevelValidation) => v.problems.map((p) => p.code);
+const problem = (v: LevelValidation, code: ProblemCode) => v.problems.find((p) => p.code === code);
+
+describe("a valid level", () => {
+  it("passes, and says what it supports", () => {
+    const v = validateLevel(yard, { file: "practice-yard" });
+    expect(v.problems).toEqual([]);
+    expect(v).toMatchObject({
+      level: "practice-yard",
+      revision: 1,
+      format: 1,
+      ok: true,
+      languages: ["en", "et"],
+      variations: { time: ["daytime", "evening"], wind: ["east", "west"] },
+      endings: ["bell-hung"],
+    });
+  });
+
+  it("passes the small test level", () => {
+    expect(validateLevel(level()).problems).toEqual([]);
+  });
+});
+
+describe("an older or unknown format", () => {
+  it("is refused plainly, without checking it against this format", () => {
+    const older = validateLevel({ format: 0, id: "old-mill", revision: 4, scenes: [] });
+    expect(older).toMatchObject({ ok: false, level: "old-mill", revision: 4, format: 0 });
+    expect(older.problems).toEqual([{ code: "unsupported-format", path: "format", message: "old-mill is written for level format 0; this runtime reads format 1." }]);
+    expect(validateLevel(level((m) => delete m.format)).problems[0]?.message).toBe("test-shed doesn't name its level format; this runtime reads format 1.");
+    expect(validateLevel(level((m) => (m.format = 2))).problems).toHaveLength(1);
+  });
+
+  it("refuses a module that isn't an object", () => {
+    expect(codes(validateLevel(undefined))).toEqual(["malformed"]);
+  });
+});
+
+describe("revisions", () => {
+  it("needs a whole revision from 1, and restores only earlier, distinct revisions", () => {
+    expect(codes(validateLevel(level((m) => (m.revision = 0))))).toEqual(["bad-revision"]);
+    expect(codes(validateLevel(level((m) => (m.revision = 1.5))))).toEqual(["bad-revision"]);
+    const restores = validateLevel(level((m) => ((m.revision = 3), (m.restores = [{ from: 1 }, { from: 3 }, { from: 1, upgrade: "x" }]))));
+    expect(restores.problems.map((p) => p.path)).toEqual(["restores[1].from", "restores[2].from", "restores[2].upgrade"]);
+  });
+});
+
+describe("ids and references", () => {
+  it("checks the id against its file and the id rule, never an episode number", () => {
+    expect(problem(validateLevel(level(), { file: "other" }), "id-mismatch")?.message).toBe('The module\'s id "test-shed" must match its file\'s name, other.level.ts.');
+    expect(codes(validateLevel(level((m) => (m.id = "12"))))).toEqual(["bad-id"]);
+    expect(codes(validateLevel(level((m) => (m.id = "Test_Shed"))))).toEqual(["bad-id"]);
+  });
+
+  it("gives each thing one id across the level", () => {
+    const v = validateLevel(level((m) => ((m.checkpoints as object[])[0] = { id: "pail", location: "shed", at: { x: 2, z: 2 } })));
+    expect(problem(v, "duplicate-id")).toEqual({ code: "duplicate-id", path: "checkpoints[0].id", message: '"pail" already names objects[0].id.' });
+  });
+
+  it("reports every reference to something missing, where it is", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.interactions = [
+          { id: "fill", target: { object: "bucket" }, prompt: "fill", act: () => ({}) },
+          { id: "greet", target: { actor: "goat" }, prompt: "fill", act: () => ({}) },
+          { id: "knock", target: { place: { location: "loft", x: 1, z: 1 } }, prompt: "fill", act: () => ({}) },
+        ];
+        (m.shapes as Record<string, unknown>[])[0]!.hiddenFrom = ["cellar"];
+        (m.objects as Record<string, unknown>[])[0]!.location = "barn";
+      }),
+    );
+    expect(v.problems.filter((p) => p.code === "unknown-reference").map((p) => [p.path, p.message])).toEqual([
+      ["shapes[0].hiddenFrom", 'There is no location "cellar".'],
+      ["objects[0].location", 'There is no location "barn".'],
+      ["interactions[0].target", 'There is no object "bucket".'],
+      ["interactions[1].target", 'There is no actor "goat".'],
+      ["interactions[2].target.place.location", 'There is no location "loft".'],
+    ]);
+  });
+});
+
+describe("assets", () => {
+  it("reports a model the library lacks, or one that can't stand in for a figure", () => {
+    const v = validateLevel(
+      level((m) => {
+        (m.objects as Record<string, unknown>[])[0]!.asset = "library:item_golden_teapot";
+        m.actors = [
+          { id: "goat", name: "pail", asset: "library:item_apple_red", location: "shed", at: { x: 2, z: 3 } },
+          { id: "cat", name: "pail", asset: "models/cat.glb", location: "shed", at: { x: 3, z: 1 } },
+        ];
+      }),
+    );
+    expect(v.problems.filter((p) => p.code === "missing-asset").map((p) => p.message)).toEqual([
+      '"item_apple_red" isn\'t a figure, which an actor needs.',
+      '"models/cat.glb" isn\'t an asset reference: name a library model as library:ID.',
+      'The asset library has no model "item_golden_teapot".',
+    ]);
+  });
+
+  it("needs an object to be a model or boxes, not both", () => {
+    const v = validateLevel(level((m) => ((m.objects as Record<string, unknown>[])[0]!.boxes = [{ at: [0, 0, 0], size: [1, 1, 1] }])));
+    expect(codes(v)).toEqual(["malformed"]);
+  });
+});
+
+describe("initial state and geometry", () => {
+  it("reports a spot outside its location and a broken area or box", () => {
+    const v = validateLevel(
+      level((m) => {
+        (m.objects as Record<string, unknown>[])[0]!.at = { x: 9, z: 1 };
+        (m.locations as Record<string, unknown>[])[0]!.view = "top";
+        (m.shapes as Record<string, unknown>[])[0]!.size = [4, 0, 4];
+        (m.hazards as Record<string, unknown>[])[0]!.area = { x: [4, 3], z: [3, 4] };
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["malformed", "locations[0].view"],
+      ["bad-geometry", "shapes[0]"],
+      ["bad-geometry", "objects[0].at"],
+      ["bad-geometry", "hazards[0].area"],
+    ]);
+  });
+
+  it("refuses facts that a save couldn't hold", () => {
+    expect(codes(validateLevel(level((m) => (m.facts = { when: () => 1 }))))).toEqual(["bad-initial-state"]);
+    expect(codes(validateLevel(level((m) => (m.facts = { far: Infinity }))))).toEqual(["bad-initial-state"]);
+  });
+
+  it("sets up each variation and checks the world it makes", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.begin = (ctx: { variation: Record<string, string> }) => (ctx.variation.time === "night" ? { objects: { pail: { place: { location: "shed", x: 8, z: 8 } } } } : {});
+      }),
+    );
+    expect(v.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" starts outside "shed" with time night.' }]);
+    const throwing = validateLevel(level((m) => (m.begin = () => { throw new Error("no lamp"); })));
+    expect(codes(throwing)).toEqual(["behaviour-error"]);
+  });
+
+  it("sets up every combination of variations, which a playthrough can choose", () => {
+    const v = validateLevel(
+      level((m) => {
+        (m.variations as object[]).push({ id: "weather", scope: "playthrough", options: ["fog", "rain"], default: "fog" });
+        m.begin = (ctx: { variation: Record<string, string> }) =>
+          ctx.variation.time === "night" && ctx.variation.weather === "rain" ? { objects: { pail: { place: { location: "shed", x: 8, z: 8 } } } } : {};
+      }),
+    );
+    expect(v.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" starts outside "shed" with time night, weather rain.' }]);
+  });
+
+  it("reports facts that contain themselves rather than failing", () => {
+    const facts: Record<string, unknown> = { lamp: { lit: false } };
+    (facts.lamp as Record<string, unknown>).shed = facts;
+    expect(codes(validateLevel(level((m) => (m.facts = facts))))).toEqual(["bad-initial-state"]);
+  });
+
+  it("asks every check about the initial state", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.interactions = [{ id: "fill", target: { object: "pail" }, prompt: "fill", offered: (ctx: { world: { facts: { tap: { open: boolean } } } }) => ctx.world.facts.tap.open, act: () => ({}) }];
+        (m.hazards as Record<string, unknown>[])[0]!.active = () => "yes";
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["behaviour-error", "interactions[0].offered"],
+      ["behaviour-error", "hazards[0].active"],
+    ]);
+  });
+});
+
+describe("checkpoints and endings", () => {
+  it("needs the start to be a checkpoint, and no checkpoint in a hazard", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.start = "gate";
+        (m.checkpoints as object[]).push({ id: "corner", location: "shed", at: { x: 3.5, z: 3.5 } });
+      }),
+    );
+    expect(v.problems).toEqual([
+      { code: "bad-checkpoint", path: "checkpoints[1].at", message: 'Restoring to "corner" would put Elli in the hazard at hazards[0].' },
+      { code: "bad-checkpoint", path: "start", message: 'The start "gate" isn\'t a checkpoint.' },
+    ]);
+  });
+
+  it("allows a checkpoint over a hazard that catches only lower down", () => {
+    const v = validateLevel(
+      level((m) => {
+        (m.hazards as Record<string, unknown>[])[0]!.below = -0.5;
+        (m.checkpoints as object[]).push({ id: "corner", location: "shed", at: { x: 3.5, z: 3.5 } });
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("needs an ending", () => {
+    expect(validateLevel(level((m) => (m.endings = [])))).toMatchObject({ ok: false, problems: [{ code: "no-ending", path: "endings" }] });
+  });
+});
+
+describe("variations", () => {
+  it("needs a default among its options, and options the runtime can show for its own", () => {
+    const v = validateLevel(level((m) => (m.variations = [{ id: "time", scope: "playthrough", options: ["daytime", "teatime"], default: "dawn" }])));
+    expect(v.problems.map((p) => p.message)).toEqual(['The default "dawn" isn\'t one of its options.', '"teatime" isn\'t a time of day the runtime can show.']);
+  });
+
+  it("supports only variations chosen once per playthrough", () => {
+    expect(codes(validateLevel(level((m) => (m.variations = [{ id: "mood", scope: "encounter", options: ["calm"], default: "calm" }]))))).toEqual(["bad-variation"]);
+  });
+});
+
+describe("language references", () => {
+  it("reports a key missing from the default language where it is used, and from every listed language", () => {
+    const v = validateLevel(
+      level((m) => {
+        const strings = m.strings as Record<string, Record<string, string>>;
+        delete strings.en!.shed;
+        delete strings.et!.wet;
+        strings.en!.spare = "Unused in data, as a line an outcome says.";
+      }),
+    );
+    expect(v.problems).toEqual([
+      { code: "missing-string", path: "locations[0].name", message: '"shed" has no en text.' },
+      { code: "missing-string", path: "hazards[0].fail", message: '"wet" has no et text.' },
+      { code: "missing-string", path: "strings.en", message: '"spare" has no et text.' },
+    ]);
+  });
+
+  it("needs a language list and strings for each", () => {
+    expect(codes(validateLevel(level((m) => (m.languages = []))))).toContain("malformed");
+    expect(codes(validateLevel(level((m) => (m.languages = ["en", "et", "fi"]))))).toContain("malformed");
+  });
+});
+
+it("types a valid module as a LevelModule", () => {
+  const typed: LevelModule = yard;
+  expect(validateLevel(typed).ok).toBe(true);
+});

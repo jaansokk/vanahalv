@@ -1447,3 +1447,129 @@ kbd {
     animation: none;
   }
 }
+
+/* The level runtime (?level=ID): the place under the title, the prompt and lines at the foot of the
+   screen, the ending, and the pages that list levels or say why one can't be played. */
+.level-place {
+  margin-top: 4px;
+  font: 13px/1.4 var(--sans);
+  color: var(--ink-dim);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.level-line {
+  position: fixed;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(520px, calc(100% - 32px));
+  margin: 0;
+  text-align: center;
+  font: italic 17px/1.4 var(--serif);
+}
+
+/* A veil behind the line and the prompt keeps them readable on a pale, foggy day. */
+.level-line span,
+.level-prompt {
+  padding: 6px 14px;
+  background: var(--veil-strong);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.level-line span {
+  display: inline-block;
+  animation: hint-in 0.4s ease-out both;
+}
+
+.level-line[data-failed="true"] {
+  color: var(--ember);
+}
+
+.level-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  margin: 0;
+  font: 14px/1.4 var(--sans);
+  animation: hint-in 0.25s ease-out both;
+}
+
+/* The ending stands high, clear of the consequence the level ends on. */
+.level-ending {
+  pointer-events: auto;
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  padding: 20px 24px;
+  text-align: center;
+  background: var(--veil-strong);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  animation: menu-in 0.4s ease-out both;
+}
+
+.level-ending h2 {
+  margin: 0 0 8px;
+  font: 22px/1.3 var(--serif);
+}
+
+.level-ending p {
+  margin: 0 0 16px;
+  font: 16px/1.45 var(--serif);
+}
+
+.level-ending button {
+  font: 500 13px/1 var(--sans);
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--ember);
+  border-radius: 999px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+
+.level-ending button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+.level-page {
+  max-width: 640px;
+  height: 100%;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 40px 24px;
+  font: 15px/1.5 var(--sans);
+}
+
+.level-page h1 {
+  font: 24px/1.3 var(--serif);
+}
+
+.level-page a {
+  color: var(--ember);
+}
+
+.level-page li + li {
+  margin-top: 8px;
+}
+
+.level-origin {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-line span,
+  .level-prompt,
+  .level-ending {
+    animation: none;
+  }
+}

@@ -62,6 +62,12 @@ Menu buttons support arrows, Home, End, Tab, Enter and Space. Focus stays within
 
 See [menu rules](../src/lib/menu.ts), [overlay order](../src/lib/overlays.ts) and [hints](../src/lib/hints.ts).
 
+## Levels
+
+A level is one playable place and its story, written by hand as a TypeScript module on shared runtime primitives, separate from the walk above. `?level=ID` launches one directly and `?level` lists them. A level plays without the service and makes no request once loaded. It reuses Elli's movement, the cameras and the light, and adds locations whose view the camera follows, interaction, carrying, checkpoints, failed attempts and endings. Reaching an ending dispatches `vanahalv:level-end` on `window` with the level, its revision and the ending.
+
+The runtime checks each level before it plays and refuses a broken one with the reasons. A level's state is plain data, so a checkpoint and a save are copies of it. Levels kept outside the repository load on the local dev server only. The [level modules guide](../src/lib/level/README.md) documents the contract, its validation, private levels and the tests. The [practice yard](../src/lib/level/fixtures/practice-yard.level.ts) is an invented example.
+
 ## Developer mode
 
 `?dev` enables the backdrop and light menus, view and screen switches, and the asset gallery. **V** switches view, **B** cycles backdrops, **T** cycles time of day and **M** switches between dream and scene. Shift reverses **B** and **T**. The regular Controls card includes these keys only in developer mode. See [developer controls](../src/lib/dev.ts).
@@ -78,6 +84,7 @@ These URL options also work without `?dev`.
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
+| `?level=ID`, `?lang=et`, `?vary=time:evening` | Play a [level](#levels) directly, in a language its strings cover, with chosen variations. |
 
 ## Hosting
 
