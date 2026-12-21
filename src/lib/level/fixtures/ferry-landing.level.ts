@@ -223,7 +223,7 @@ export default defineLevel({
     { id: "upturned-boat", at: [0.9, 0.35, -4.2], size: [1.2, 0.7, 2.6], colour: PLANK },
     { id: "milestone", at: [6, 0.6, -1.5], size: [0.4, 1.2, 0.3], colour: STONE },
     // The woodpile, whose edge can be caught, but not with a bucket in hand.
-    { id: "woodpile", at: [-2, 0.8, 5.6], size: [2.4, 1.6, 1.2], colour: "#6e5638", grip: "ledge" },
+    { id: "woodpile", at: [-2, 1, 5.6], size: [2.4, 2, 1.2], colour: "#6e5638", grip: "ledge" },
     // The boathouse, whose roof and camera-facing walls hide while Elli is inside.
     { id: "boathouse-floor", at: [-9, 0.01, -4.75], size: [5.8, 0.02, 4.3], colour: "#5b4c3c", solid: false },
     { id: "boathouse-north", at: [-9, 1.2, -7], size: [6.2, 2.4, 0.2], colour: WALL },
