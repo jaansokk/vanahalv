@@ -78,7 +78,11 @@ A level is one playable place and its story, written by hand as a TypeScript mod
 
 Every level has the full traversal set on top of walking and jumping: wading and swimming, diving in a side view, catching a ledge or a branch, hanging, pulling up, dropping, sliding down a slippery slope, and a pace a level can set for pursuit or stealth. A level builds the terrain an action needs, and teaches it where a mistake costs nothing. Movement, Jump and Interact stay the only controls. On the keys, Elli walks, gathers into a run after sustained movement, and runs at once with Shift. On a touch device, a stick that appears under the thumb on the left sets her pace by how far it is pushed, and Jump and Act buttons sit on the right. While she hangs, up or Jump pulls up and down lets go. Nothing needs a hover. `?touch` shows the touch controls with a mouse. The regular walk above keeps its own movement and has no touch controls. The [level modules guide](../src/lib/level/README.md#traversal) gives the terrain, the controls and the numbers.
 
-Esc, P or the menu button pauses a level and opens its menu, with Resume, the passages so far, Language, and Fullscreen where available. Passages the player has just acted out show at the top of the screen one at a time, each until closed or for a while. See [Languages](#languages).
+Esc, P or the menu button pauses a level and opens its menu, with Resume, the passages so far, Back to the last safe place, Language, Fullscreen where available, and Start the level again, which asks first. Passages the player has just acted out show at the top of the screen one at a time, each until closed or for a while, and stay listed through any failure. See [Languages](#languages).
+
+**Saving and resuming.** A level keeps its playthrough in the browser's local storage, with no account or service, and a reload resumes it on its last checkpoint, with its variations, its solved work and what the player has seen. A completed level reopens on its ending, and Play again starts a new playthrough. Hiding the page, as a phone switching app does, pauses the level and opens its menu. A save the level can no longer resume is set aside rather than overwritten, and a failed write keeps the save before it, with a note that progress isn't being kept. The [level modules guide](../src/lib/level/README.md#the-playthrough) gives the save's version and rules.
+
+**Failures.** A failed attempt shows why, then play goes on from the last checkpoint with solved work kept. A missed jump or a capture returns in about a second. A wrong turn with an inevitable outcome shows it briefly first. At a dead end the level chose, Elli sits on a stone, the view comes close, her eyes close and she wakes at the checkpoint; met again, she blinks. Under reduced motion the screen only darkens and clears. Nothing depends on sound. The runtime exposes pause, background, checkpoint, failure and resume transitions with the current objective, for guidance to follow.
 
 The runtime checks each level before it plays and refuses a broken one with the reasons. A level's state is plain data, so a checkpoint and a save are copies of it. Levels kept outside the repository load on the local dev server only. The [level modules guide](../src/lib/level/README.md) documents the contract, its validation, private levels and the tests. The [practice yard](../src/lib/level/fixtures/practice-yard.level.ts) and the [traversal course](../src/lib/level/fixtures/traversal-course.level.ts) are invented examples.
 
@@ -98,7 +102,8 @@ These URL options also work without `?dev`.
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
-| `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations. |
+| `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations for a new playthrough. |
+| `?fresh` | Start a level's new playthrough instead of resuming the saved one. |
 | `?lang=et`, `?lang=en` | Start in a [language](#languages) for this page, over the player's kept choice. `?lang=seto` previews entirely Seto on the dev server only. |
 | `?touch`, `?touch=0` | Show a level's touch controls with a mouse, or hide them on a touch device. |
 
