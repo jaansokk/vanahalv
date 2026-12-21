@@ -1,0 +1,178 @@
+// The interface copy: every word the game's own interface shows, by language and key, apart from
+// a level's authored text and the passages it quotes. It covers the menu, the hints and the level
+// runtime. The walk's scene text, which the service composes, stays in English. See
+// _specs/game-client.md, Languages.
+//
+// Keys starting with @ are the level runtime's, which a level's own keys can't be. `{name}` marks
+// where a value goes, such as an object's name.
+
+import type { ModeId } from "./modes";
+
+/** One language's copy, and who wrote and reviewed it. */
+export interface Copy {
+  /** Who wrote it: the game's authors, a translator, or a model's draft. */
+  by: "authors" | "translator" | "model";
+  /** When it was written or drafted. */
+  on: string;
+  /** The keys a person has reviewed in this language. Every other key it has is unreviewed. */
+  reviewed: readonly string[];
+  strings: Readonly<Record<string, string>>;
+}
+
+/** How a key stands in a language: the source, reviewed, unreviewed, or missing there. */
+export type CopyStatus = "source" | "reviewed" | "unreviewed" | "missing";
+
+const EN: Copy = {
+  by: "authors",
+  on: "2026-12-21",
+  reviewed: [],
+  strings: {
+    // The level runtime.
+    "@take": "Pick up {name}",
+    "@put": "Put down {name}",
+    "@again": "Play again",
+    "@done": "Level complete",
+    "@fell": "Elli finds her way back.",
+    "@jump": "Jump",
+    "@interact": "Act",
+    "@hint-hang-keys": "W or ↑, or Space: climb · S or ↓: let go",
+    "@hint-hang-touch": "Stick up or Jump: climb · stick down: let go",
+    "@hint-swim-keys": "Space by a bank: climb out",
+    "@hint-swim-touch": "Jump by a bank: climb out",
+    "@hint-dive-keys": "Hold S or ↓ to dive · Space by a bank: climb out",
+    "@hint-dive-touch": "Hold the stick down to dive · Jump by a bank: climb out",
+    "@hint-under-keys": "Steer with the keys · let go to float up",
+    "@hint-under-touch": "Steer with the stick · let go to float up",
+    // The menu.
+    "menu.button": "Menu (Esc)",
+    "menu.title": "Paused",
+    "menu.resume": "Resume",
+    "menu.readings": "Passages",
+    "menu.controls": "Controls",
+    "menu.language": "Language",
+    "menu.fullscreen": "Fullscreen",
+    "menu.leave-fullscreen": "Leave fullscreen",
+    "menu.dream-again": "Dream again",
+    "menu.back-to-dream": "Back to the dream",
+    "menu.leave-question": "Dream again?",
+    "menu.leave-note": "This walk ends here, and a new dream begins by the fire.",
+    "menu.back": "Back",
+    // Languages.
+    "lang.draft": "Draft translation, not yet reviewed",
+    "lang.untranslated": "Not yet translated",
+    // The controls, as the menu's card and the hints show them.
+    "guide.walk": "walk",
+    "guide.run": "run",
+    "guide.jump": "jump",
+    "guide.act": "act, beside a figure or a thing",
+    "guide.choose": "choose in the dialogue bar",
+    "guide.menu": "menu",
+    "guide.view": "switch the view",
+    "guide.backdrop": "change the backdrop, Shift+B back",
+    "guide.time": "change the time of day, Shift+T back",
+    "guide.screen": "switch between the dream and the scene",
+    "key.hold": "hold",
+    "key.or": "or",
+    "key.arrows": "arrows",
+    "key.space": "Space",
+    // A level's passages: an original and its reading, or what can be said of it.
+    "reading.new": "A passage of the tale",
+    "reading.empty": "None yet. A passage of the tale appears when Elli acts out its moment.",
+    "reading.by-model": "A model's reading.",
+    "reading.by-person": "A translator's reading.",
+    "reading.unreviewed": "Not yet reviewed.",
+    "reading.reviewed": "Reviewed by {name}, {date}.",
+    "reading.none": "No reading in this language yet.",
+    "reading.invented": "Invented placeholder, from no tale.",
+    "reading.unavailable": "The text of this passage isn't shown here: its permission covers the reference only.",
+    "reading.source": "Source",
+    "reading.credit": "Credit",
+    "reading.close": "Close",
+  },
+};
+
+// A model's draft of 21 December 2026, not yet reviewed. A reviewer lists each key they have
+// checked in `reviewed`.
+const ET: Copy = {
+  by: "model",
+  on: "2026-12-21",
+  reviewed: [],
+  strings: {
+    "@take": "Võta {name}",
+    "@put": "Pane {name} maha",
+    "@again": "Mängi uuesti",
+    "@done": "Tase läbitud",
+    "@fell": "Elli leiab tee tagasi.",
+    "@jump": "Hüppa",
+    "@interact": "Tee",
+    "@hint-hang-keys": "W või ↑ või tühik: roni üles · S või ↓: lase lahti",
+    "@hint-hang-touch": "Pulk üles või Hüppa: roni üles · pulk alla: lase lahti",
+    "@hint-swim-keys": "Tühik kalda ääres: roni välja",
+    "@hint-swim-touch": "Hüppa kalda ääres: roni välja",
+    "@hint-dive-keys": "Sukeldumiseks hoia S või ↓ · tühik kalda ääres: roni välja",
+    "@hint-dive-touch": "Sukeldumiseks hoia pulka all · Hüppa kalda ääres: roni välja",
+    "@hint-under-keys": "Juhi klahvidega · lase lahti, et pinnale tõusta",
+    "@hint-under-touch": "Juhi pulgaga · lase lahti, et pinnale tõusta",
+    "menu.button": "Menüü (Esc)",
+    "menu.title": "Paus",
+    "menu.resume": "Jätka",
+    "menu.readings": "Katkendid",
+    "menu.controls": "Juhtimine",
+    "menu.language": "Keel",
+    "menu.fullscreen": "Täisekraan",
+    "menu.leave-fullscreen": "Välju täisekraanist",
+    "menu.dream-again": "Uus unenägu",
+    "menu.back-to-dream": "Tagasi unenäkku",
+    "menu.leave-question": "Uus unenägu?",
+    "menu.leave-note": "See rännak lõpeb siin ja lõkke ääres algab uus unenägu.",
+    "menu.back": "Tagasi",
+    "lang.draft": "Tõlke mustand, üle vaatamata",
+    "lang.untranslated": "Veel tõlkimata",
+    "guide.walk": "kõnni",
+    "guide.run": "jookse",
+    "guide.jump": "hüppa",
+    "guide.act": "tegutse kuju või asja kõrval",
+    "guide.choose": "vali dialoogiribal",
+    "guide.menu": "menüü",
+    "guide.view": "vaheta vaadet",
+    "guide.backdrop": "vaheta tausta, Shift+B tagasi",
+    "guide.time": "muuda kellaaega, Shift+T tagasi",
+    "guide.screen": "vaheta unenäo ja stseeni vahel",
+    "key.hold": "hoia",
+    "key.or": "või",
+    "key.arrows": "nooled",
+    "key.space": "tühik",
+    "reading.new": "Muinasjutu katkend",
+    "reading.empty": "Veel pole ühtegi. Muinasjutu katkend ilmub, kui Elli selle hetke läbi mängib.",
+    "reading.by-model": "Mudeli tõlge.",
+    "reading.by-person": "Tõlkija tõlge.",
+    "reading.unreviewed": "Veel üle vaatamata.",
+    "reading.reviewed": "Üle vaadanud {name}, {date}.",
+    "reading.none": "Selles keeles tõlget veel pole.",
+    "reading.invented": "Välja mõeldud asendustekst, mitte ühestki muinasjutust.",
+    "reading.unavailable": "Selle katkendi teksti siin ei näidata: luba hõlmab ainult viidet.",
+    "reading.source": "Allikas",
+    "reading.credit": "Autorid",
+    "reading.close": "Sulge",
+  },
+};
+
+// Entirely Seto: prepared, not offered. Its interface waits for a Seto language specialist, so it
+// has no strings, and every key falls back to English, marked.
+const SETO: Copy = { by: "translator", on: "", reviewed: [], strings: {} };
+
+/** The interface copy, by mode. English is the source every other language falls back to. */
+export const INTERFACE: Readonly<Record<ModeId, Copy>> = { en: EN, et: ET, seto: SETO };
+
+/** How `key` stands in `mode`'s copy. */
+export function copyStatus(mode: ModeId, key: string, catalogue: Readonly<Record<ModeId, Copy>> = INTERFACE): CopyStatus {
+  const copy = catalogue[mode];
+  if (typeof copy.strings[key] !== "string") return "missing";
+  if (mode === "en") return "source";
+  return copy.reviewed.includes(key) ? "reviewed" : "unreviewed";
+}
+
+/** Whether any of `mode`'s strings awaits a review, so the menu marks the language as a draft. */
+export function isDraft(mode: ModeId, catalogue: Readonly<Record<ModeId, Copy>> = INTERFACE): boolean {
+  return Object.keys(catalogue[mode].strings).some((k) => copyStatus(mode, k, catalogue) === "unreviewed");
+}

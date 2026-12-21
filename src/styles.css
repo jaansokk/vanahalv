@@ -1684,3 +1684,225 @@ kbd {
   opacity: 0;
   transition: opacity 0.2s linear;
 }
+
+/* Languages. A string shown in English for a missing translation carries a small mark after it,
+   muted and set apart, which says so on hover and to a screen reader. */
+.fallback-mark {
+  display: inline-block;
+  margin-left: 0.3em;
+  padding: 1px 3px;
+  font: 600 9px/1.1 var(--sans);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  vertical-align: 0.2em;
+  color: var(--ink-dim);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  text-shadow: none;
+  text-transform: none;
+}
+
+/* Read out by screen readers, not shown. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Long words in any language wrap rather than run off a phone's screen. */
+.hud,
+.menu,
+.touch-button {
+  overflow-wrap: break-word;
+}
+
+.menu-languages {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-languages button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  font: clamp(20px, 2.2vw, 24px) / 1.35 var(--serif);
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 16px;
+  cursor: pointer;
+  text-shadow: inherit;
+}
+
+.menu-languages button:hover,
+.menu-languages button:focus-visible,
+.menu-languages button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.menu-languages button[aria-pressed="true"] {
+  border-color: var(--ember);
+}
+
+.menu-language-note {
+  font: 12px/1.3 var(--sans);
+  color: var(--ink-dim);
+}
+
+.menu-readings {
+  width: min(560px, 100%);
+}
+
+.menu-passages {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 0 20px;
+  text-shadow: none;
+}
+
+/* A passage of the tale: the original as written, its reading, who made it, and its source. The
+   original keeps its spaces and line breaks, and no case, ligature or hyphen is laid over it. */
+.passage {
+  padding: 12px 16px;
+  background: var(--veil-strong);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+}
+
+.passage p {
+  margin: 0 0 8px;
+}
+
+.passage-original {
+  font: 18px/1.45 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  hyphens: manual;
+  text-transform: none;
+  font-variant-ligatures: none;
+  font-feature-settings: normal;
+}
+
+.passage-reading {
+  font: italic 15px/1.45 var(--serif);
+  color: var(--ink);
+}
+
+.passage-note,
+.passage-invented,
+.passage-unavailable {
+  font: 12px/1.4 var(--sans);
+  color: var(--ink-dim);
+}
+
+.passage-unavailable {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.passage-meta {
+  margin: 8px 0 0;
+  font: 12px/1.4 var(--sans);
+  color: var(--ink-dim);
+}
+
+.passage-meta div {
+  display: flex;
+  gap: 8px;
+}
+
+.passage-meta dt::after {
+  content: ":";
+}
+
+.passage-meta dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A passage just acted out, at the top of the screen while play goes on. Taps pass through it to
+   the touch controls, but for its button. */
+.level-passage {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 32px));
+  max-height: min(46vh, 420px);
+  overflow: hidden;
+  pointer-events: none;
+  animation: menu-in 0.4s ease-out both;
+}
+
+/* Cut short by the screen: it fades at the foot, so it plainly goes on. */
+.level-passage[data-clipped="true"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.level-passage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font: 600 11px/1.3 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.level-passage-close {
+  pointer-events: auto;
+  font: 500 12px/1 var(--sans);
+  letter-spacing: 0.03em;
+  text-transform: none;
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.level-passage-close:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+/* A short screen, as a phone held sideways: the passage keeps to the left under the place's name,
+   clear of Jump and Act, and fades where it runs out of room. The menu's passages show it whole. */
+@media (max-height: 480px) {
+  .level-passage {
+    top: 92px;
+    left: 16px;
+    transform: none;
+    width: min(400px, 52%);
+    max-height: calc(100vh - 92px - 112px);
+  }
+
+  .level-passage .passage-original {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-passage {
+    animation: none;
+  }
+}

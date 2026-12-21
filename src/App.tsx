@@ -7,6 +7,8 @@ import { backdropUrl } from "./lib/assets";
 import { DEFAULT_PLATE, isPlate, nextPlate, plateImage } from "./lib/backdrops";
 import { aheadOf, momentOf, startMoment } from "./lib/blocks";
 import { isTyping, type Mode, type View } from "./lib/controls";
+import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
+import type { ModeId } from "./lib/language/modes";
 import { playerTimeOfDay } from "./lib/daylight";
 import { devKey, readDevOptions } from "./lib/dev";
 import { dialogueFor } from "./lib/dialogue";
@@ -113,6 +115,10 @@ const waitShown = (ms: number) =>
   });
 // Whether the browser lets the page go fullscreen, as it doesn't on an iPhone, and whether it is.
 const canFullscreen = document.fullscreenEnabled === true;
+// The language of the menu and the hints: ?lang, or the player's earlier choice, or English. The
+// scene text the service composes stays in English.
+const store = localStore();
+const firstLanguage = startLanguage(params.get("lang"), store, import.meta.env.DEV);
 const isFullscreen = () => document.fullscreenElement != null;
 
 /** What Elli turns to look at: the placeholder lantern and the fire. */
@@ -164,6 +170,12 @@ export function App() {
   // world stands still, Elli and the scene take no keys, and the page under it is inert.
   const [menu, setMenu] = useState<MenuView | null>(null);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
+  const [language, setLanguage] = useState<ModeId>(firstLanguage);
+  const chooseLanguage = (m: ModeId) => {
+    setLanguage(m);
+    keepLanguage(store, m);
+    setMenu("list");
+  };
   const paused = gallery || menu !== null;
   // The dialogue bar, which E at the figure opens, with the scene's way back in, or null while it is
   // closed. It hides under the menu and the gallery, keeping its place among the overlays that Esc
@@ -503,6 +515,7 @@ export function App() {
           // The hints give way to the dialogue bar, which takes the foot of the screen.
           hints={mode === "scene" && move === null && !paused && !barOpen}
           quest={scene?.goal ? { goal: scene.goal, meter: scene.meter } : null}
+          language={language}
         />
         {mode === "scene" && scene && <ScenePanel key={`${scene.spec.id}:${scene.index}`} spec={scene.spec} picks={scene.picks} />}
         {barOpen && <DialogueBar dialogue={dialogue} paused={paused} onChoose={bar.choose} onClose={bar.close} />}
@@ -514,6 +527,8 @@ export function App() {
           dev={dev}
           leave={leave}
           fullscreen={canFullscreen ? fullscreen : null}
+          language={language}
+          onLanguage={chooseLanguage}
           onView={setMenu}
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}

@@ -3,6 +3,8 @@ import { PLATES } from "../lib/backdrops";
 import type { Mode, View } from "../lib/controls";
 import { devControls } from "../lib/dev";
 import type { ArrivalRating, GameView, OverView } from "../lib/driver";
+import { MODES, type ModeId } from "../lib/language/modes";
+import { uiPlain } from "../lib/language/text";
 import type { Goal, Meter } from "../lib/meter";
 import { TIMES_OF_DAY, TIME_LABELS, WEATHERS, WEATHER_LABELS, isTimeOfDay, isWeather, type Moment } from "../lib/timeOfDay";
 import { elliDebug } from "../world/ElliPlayer";
@@ -52,6 +54,8 @@ interface HudProps {
   hints: boolean;
   /** The scene's goal and the meter's reading, for the corner under the title, or null outside a quest's scene. */
   quest: { goal: Goal; meter: Meter | null } | null;
+  /** The language of the menu and the hints. The rest of the walk's text stays in English. */
+  language: ModeId;
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -80,9 +84,10 @@ function DebugReadout() {
 }
 
 /** The menu button: three lines, faint until hovered, which open the menu as Esc does. */
-function MenuButton({ onMenu }: { onMenu: () => void }) {
+export function MenuButton({ onMenu, language }: { onMenu: () => void; language: ModeId }) {
+  const name = uiPlain(language, "menu.button");
   return (
-    <button type="button" className="menu-button" aria-label="Menu (Esc)" title="Menu (Esc)" onClick={onMenu}>
+    <button type="button" className="menu-button" lang={MODES[language].tag} aria-label={name} title={name} onClick={onMenu}>
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
       </svg>
@@ -90,7 +95,7 @@ function MenuButton({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trouble, noStart, onRetry, onMode, onView, onPlate, onMoment, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest }: HudProps) {
+export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trouble, noStart, onRetry, onMode, onView, onPlate, onMoment, onGallery, onGoal, ending, arrival, onArrive, onDreamAgain, onMenu, hints, quest, language }: HudProps) {
   // A player sees none of the developer controls. ?dev shows them.
   const controls = devControls(dev, mode);
   return (
@@ -150,7 +155,7 @@ export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trou
               Gallery
             </button>
           )}
-          <MenuButton onMenu={onMenu} />
+          <MenuButton onMenu={onMenu} language={language} />
         </div>
       </header>
 
@@ -181,7 +186,7 @@ export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trou
       {/* The controls bar is gone: hints stand in for it, and the menu lists every key. */}
       <footer className="hud-bottom">
         {mode === "scene" && debug && <DebugReadout />}
-        <Hints active={hints} view={view} />
+        <Hints active={hints} view={view} language={language} />
       </footer>
     </div>
   );

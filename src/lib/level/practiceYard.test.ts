@@ -5,6 +5,7 @@ import type { LevelState, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
 import { checkpointsAt, inArea, locate, nearestOffer } from "./place";
 import { failAttempt, hazardAt, interact, offers, reach, restoreSave, snapshot, startLevel, type LevelEvent, type Step } from "./state";
+import { plain } from "../language/text";
 import { textOf } from "./text";
 
 function start(choices: Record<string, string> = {}): LevelState {
@@ -156,8 +157,8 @@ describe("the practice yard", () => {
   it("names everything in both languages", () => {
     const s = start();
     const take = offers(yard, s).find((o) => o.id === "take:bell")!;
-    expect(textOf(yard, "en", take.prompt, take.name)).toBe("Pick up the bell");
-    expect(textOf(yard, "et", take.prompt, take.name)).toBe("Võta kell");
-    expect(textOf(yard, "et", "title")).toBe("Harjutusõu (välja mõeldud)");
+    expect(plain(textOf(yard, "en", take.prompt, take.name))).toBe("Pick up the bell");
+    expect(plain(textOf(yard, "et", take.prompt, take.name))).toBe("Võta kell");
+    expect(plain(textOf(yard, "et", "title"))).toBe("Harjutusõu (välja mõeldud)");
   });
 });

@@ -1,33 +1,38 @@
 import { describe, expect, it } from "vitest";
+import { INTERFACE } from "../language/catalogue";
+import { plain } from "../language/text";
+import type { LevelModule } from "./contract";
 import yard from "./fixtures/practice-yard.level";
 import { readLevelOptions } from "./options";
-import { RUNTIME_TEXT, controlHint, languageOf, textOf } from "./text";
+import { controlHint, textOf } from "./text";
 
 describe("textOf", () => {
-  const thin = { ...yard, strings: { en: yard.strings.en!, et: { title: "Harjutusõu" } } };
+  const thin: LevelModule = { ...yard, strings: { en: yard.strings.en!, et: { title: "Harjutusõu" } } };
 
-  it("shows a level's text in its language, and falls back to the default, then the key", () => {
-    expect(textOf(yard, "et", "hang-bell")).toBe("Riputa kell posti külge");
-    expect(textOf(thin, "et", "hang-bell")).toBe("Hang the bell on the post");
-    expect(textOf(thin, "et", "nowhere")).toBe("nowhere");
+  it("shows a level's text in the player's language", () => {
+    expect(textOf(yard, "et", "hang-bell")).toEqual([{ text: "Riputa kell posti külge", lang: "et", fallback: false }]);
+    expect(textOf(yard, "en", "hang-bell")).toEqual([{ text: "Hang the bell on the post", lang: "en", fallback: false }]);
   });
 
-  it("fills the runtime's own prompts with the object's name", () => {
-    expect(textOf(yard, "en", "@put", "bell")).toBe("Put down the bell");
-    expect(textOf(yard, "et", "@put", "bell")).toBe("Pane kell maha");
-    expect(textOf(yard, "fi", "@again")).toBe("Play again");
+  it("falls back to English, marked, where the level lacks the player's language, then to the key itself", () => {
+    expect(textOf(thin, "et", "hang-bell")).toEqual([{ text: "Hang the bell on the post", lang: "en", fallback: true }]);
+    expect(textOf(yard, "seto", "hang-bell")).toEqual([{ text: "Hang the bell on the post", lang: "en", fallback: true }]);
+    expect(textOf(thin, "et", "nowhere")).toEqual([{ text: "nowhere", lang: "en", fallback: true }]);
   });
 
-  it("has every runtime string in every runtime language", () => {
-    for (const strings of Object.values(RUNTIME_TEXT)) expect(Object.keys(strings).sort()).toEqual(Object.keys(RUNTIME_TEXT.en!).sort());
+  it("falls back to the level's default when it has no English", () => {
+    const estonian: LevelModule = { ...yard, languages: ["et"], strings: { et: yard.strings.et! } };
+    expect(textOf(estonian, "en", "hang-bell")).toEqual([{ text: "Riputa kell posti külge", lang: "et", fallback: true }]);
   });
-});
 
-describe("languageOf", () => {
-  it("picks a language the level covers, or its default", () => {
-    expect(languageOf(yard, "et")).toBe("et");
-    expect(languageOf(yard, "fi")).toBe("en");
-    expect(languageOf(yard, null)).toBe("en");
+  it("fills the runtime's prompts with the object's name, keeping a fallback name marked", () => {
+    expect(plain(textOf(yard, "en", "@put", "bell"))).toBe("Put down the bell");
+    expect(plain(textOf(yard, "et", "@put", "bell"))).toBe("Pane kell maha");
+    expect(textOf(thin, "et", "@put", "bell")).toEqual([
+      { text: "Pane ", lang: "et", fallback: false },
+      { text: "the bell", lang: "en", fallback: true },
+      { text: " maha", lang: "et", fallback: false },
+    ]);
   });
 });
 
@@ -51,15 +56,19 @@ describe("readLevelOptions", () => {
 });
 
 describe("the controls' hints", () => {
-  it("explain hanging, swimming and diving on the keys or by touch, in every runtime language", () => {
+  it("explain hanging, swimming and diving on the keys or by touch, in each offered language", () => {
     expect(controlHint("hang", false, "keys")).toBe("@hint-hang-keys");
     expect(controlHint("swim", false, "touch")).toBe("@hint-swim-touch");
     expect(controlHint("swim", true, "keys")).toBe("@hint-dive-keys");
     expect(controlHint("dive", true, "touch")).toBe("@hint-under-touch");
     expect(controlHint("stand", false, "keys")).toBeNull();
     expect(controlHint("slide", false, "touch")).toBeNull();
-    const keys = Object.keys(RUNTIME_TEXT.en!);
-    for (const lang of Object.keys(RUNTIME_TEXT)) expect(Object.keys(RUNTIME_TEXT[lang]!)).toEqual(keys);
-    for (const pose of ["hang", "swim", "dive"]) for (const input of ["keys", "touch"] as const) for (const dive of [false, true]) expect(keys).toContain(controlHint(pose, dive, input));
+    for (const pose of ["hang", "swim", "dive"])
+      for (const input of ["keys", "touch"] as const)
+        for (const dive of [false, true]) {
+          const key = controlHint(pose, dive, input)!;
+          expect(INTERFACE.en.strings[key]).toBeTypeOf("string");
+          expect(INTERFACE.et.strings[key]).toBeTypeOf("string");
+        }
   });
 });

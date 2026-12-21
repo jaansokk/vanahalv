@@ -207,6 +207,53 @@ export interface EndingDef {
   text: TextKey;
 }
 
+/** Whether a person has checked a text: unreviewed, or reviewed by someone on a date. */
+export type Review = { status: "unreviewed" } | { status: "reviewed"; by: string; on: string };
+
+/** A reading of an original passage: its translation into one of the interface's languages. */
+export interface ReadingDef {
+  text: string;
+  /** Who made it: a person, or a model. */
+  by: "person" | "model";
+  review: Review;
+}
+
+/**
+ * What a passage's permission lets the game show: `text`, the original and its readings, or
+ * `reference`, its source and credit only. A passage under `reference` carries neither text.
+ */
+export type Permission = "text" | "reference";
+
+/**
+ * The action that enacts a passage: work solved, an ending reached, or an attempt failed by a hazard
+ * or an interaction. The state already records each, so the passages a playthrough has experienced
+ * follow from it, and a save restores them.
+ */
+export type Enactment = { solved: Id } | { ending: Id } | { failed: Id };
+
+/**
+ * A passage of the tale, which the level shows once Elli has acted out its moment: the original in
+ * its own spelling, readings of it, where it comes from, and what may be shown. The original and the
+ * readings are kept apart from the level's own strings, and from the interface's.
+ */
+export interface PassageDef {
+  id: Id;
+  after: Enactment;
+  /** The original, exactly as the source spells it. Nothing on its way to the screen changes it. */
+  original?: string;
+  /** The original's language as a BCP 47 tag: Seto (`SETO_TAG`) by default. */
+  lang?: string;
+  /** Its readings, by interface language, such as `en` and `et`. */
+  readings?: Readonly<Record<string, ReadingDef>>;
+  /** The source's reference, as the archive gives it. */
+  ref: string;
+  /** Who to credit, as the source asks. */
+  credit: string;
+  permission: Permission;
+  /** Marks an invented placeholder, which no tale supports. A public fixture's passages all are. */
+  invented?: boolean;
+}
+
 /**
  * Something that can differ between playthroughs and stays fixed within one, so a resume can't
  * change a puzzle. The runtime itself reads `time` (a time of day) and `weather`; a level reads its
@@ -235,10 +282,18 @@ export interface LevelModule {
   revision: number;
   restores?: readonly Restore[];
   title: TextKey;
-  /** The languages its strings cover. The first is the default, which every other falls back to. */
+  /**
+   * The languages its strings cover, by the interface's language ids, such as `en`, `et` and `seto`.
+   * The first is the default. A string the player's language lacks shows in English, or else in the
+   * default, marked as a fallback.
+   */
   languages: readonly string[];
-  /** Each language's strings, by key. */
+  /** Each language's strings, by key: the level's authored text. */
   strings: Readonly<Record<string, Readonly<Record<TextKey, string>>>>;
+  /** Whether a person has reviewed each language's strings, by language. Unreviewed if left out. */
+  review?: Readonly<Record<string, Review>>;
+  /** Passages of the tale, each shown once Elli has acted out its moment. */
+  passages?: readonly PassageDef[];
   variations?: readonly VariationDef[];
   locations: readonly LocationDef[];
   shapes?: readonly ShapeDef[];

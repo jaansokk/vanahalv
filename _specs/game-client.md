@@ -56,17 +56,29 @@ Scene spots share a layout per view, mirrored and offset deterministically per e
 
 **Esc**, **P** and the menu button open the pause menu. Escape closes overlays newest first. The gallery handles its own close, and scene transitions suppress menu input. Leaving fullscreen opens the menu. Switching tabs or windows opens it during a scene.
 
-The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Fullscreen where available, and Dream again during a walk. Dream again asks for confirmation before ending an active walk.
+The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Language, Fullscreen where available, and Dream again during a walk. Dream again asks for confirmation before ending an active walk.
 
 Menu buttons support arrows, Home, End, Tab, Enter and Space. Focus stays within the menu and returns to the appropriate control or the playing area when it closes. Text fields keep their input keys. First-scene hints show movement and menu controls, then run and jump, and yield to dialogue.
 
 See [menu rules](../src/lib/menu.ts), [overlay order](../src/lib/overlays.ts) and [hints](../src/lib/hints.ts).
+
+## Languages
+
+The game has three language modes. **English** and **Estonian** are offered, each showing a Seto original with its reading in that language. **Entirely Seto** is prepared and not offered: its interface needs a Seto language specialist's advice first. The dev server previews it with `?lang=seto`, and a build never offers it. English is the default, so the game looks the same until a player chooses another.
+
+- **Reach.** The language covers the menu, the hints and everything the level runtime shows. In the walk, the scene text the service composes stays in English, as do the dream's line, the scene panel, the dialogue, the ending and the error messages. A player who switches the walk to Estonian sees an Estonian menu and hints beside English scenes.
+- **Choosing.** The menu's Language lists the offered modes by their own names. Choosing one applies at once, including in the middle of a level, and changes nothing else. The choice is kept in the browser's local storage under `vanahalv:language`, apart from any save. `?lang=et` overrides it for the page.
+- **Text.** The [interface copy](../src/lib/language/catalogue.ts) holds every string of the menu, the hints and the level runtime, by language and key, with who wrote each language and the keys a person has reviewed. Estonian is a model's draft, every string unreviewed, and the menu marks it "Draft translation, not yet reviewed". A level keeps its own authored text, its original passages and their readings apart from it. See [Text and languages](../src/lib/level/README.md#text-and-languages).
+- **Missing text.** A string a language lacks shows in English with a small "EN" after it. Hovering it, or a screen reader, says it isn't translated yet. Text carries the `lang` of the language it is in, and an original passage Seto's, `et-x-seto`, pending a specialist's advice.
+- **Passages.** A level shows a passage of the tale once Elli has acted out its moment: the original exactly as the source spells it, its reading in the player's language with who made it and its review, and its source and credit. Where its permission covers only the reference, it says why the text isn't shown and gives the source and credit. Real passages stay in private levels, which no build carries.
 
 ## Levels
 
 A level is one playable place and its story, written by hand as a TypeScript module on shared runtime primitives, separate from the walk above. `?level=ID` launches one directly and `?level` lists them. A level plays without the service and makes no request once loaded. It reuses Elli's movement, the cameras and the light, and adds locations whose view the camera follows, interaction, carrying, checkpoints, failed attempts and endings. Reaching an ending dispatches `vanahalv:level-end` on `window` with the level, its revision and the ending.
 
 Every level has the full traversal set on top of walking and jumping: wading and swimming, diving in a side view, catching a ledge or a branch, hanging, pulling up, dropping, sliding down a slippery slope, and a pace a level can set for pursuit or stealth. A level builds the terrain an action needs, and teaches it where a mistake costs nothing. Movement, Jump and Interact stay the only controls. On the keys, Elli walks, gathers into a run after sustained movement, and runs at once with Shift. On a touch device, a stick that appears under the thumb on the left sets her pace by how far it is pushed, and Jump and Act buttons sit on the right. While she hangs, up or Jump pulls up and down lets go. Nothing needs a hover. `?touch` shows the touch controls with a mouse. The regular walk above keeps its own movement and has no touch controls. The [level modules guide](../src/lib/level/README.md#traversal) gives the terrain, the controls and the numbers.
+
+Esc, P or the menu button pauses a level and opens its menu, with Resume, the passages so far, Language, and Fullscreen where available. Passages the player has just acted out show at the top of the screen one at a time, each until closed or for a while. See [Languages](#languages).
 
 The runtime checks each level before it plays and refuses a broken one with the reasons. A level's state is plain data, so a checkpoint and a save are copies of it. Levels kept outside the repository load on the local dev server only. The [level modules guide](../src/lib/level/README.md) documents the contract, its validation, private levels and the tests. The [practice yard](../src/lib/level/fixtures/practice-yard.level.ts) and the [traversal course](../src/lib/level/fixtures/traversal-course.level.ts) are invented examples.
 
@@ -86,7 +98,8 @@ These URL options also work without `?dev`.
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
-| `?level=ID`, `?lang=et`, `?vary=time:evening` | Play a [level](#levels) directly, in a language its strings cover, with chosen variations. |
+| `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations. |
+| `?lang=et`, `?lang=en` | Start in a [language](#languages) for this page, over the player's kept choice. `?lang=seto` previews entirely Seto on the dev server only. |
 | `?touch`, `?touch=0` | Show a level's touch controls with a mouse, or hide them on a touch device. |
 
 ## Hosting
