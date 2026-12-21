@@ -66,7 +66,9 @@ See [menu rules](../src/lib/menu.ts), [overlay order](../src/lib/overlays.ts) an
 
 A level is one playable place and its story, written by hand as a TypeScript module on shared runtime primitives, separate from the walk above. `?level=ID` launches one directly and `?level` lists them. A level plays without the service and makes no request once loaded. It reuses Elli's movement, the cameras and the light, and adds locations whose view the camera follows, interaction, carrying, checkpoints, failed attempts and endings. Reaching an ending dispatches `vanahalv:level-end` on `window` with the level, its revision and the ending.
 
-The runtime checks each level before it plays and refuses a broken one with the reasons. A level's state is plain data, so a checkpoint and a save are copies of it. Levels kept outside the repository load on the local dev server only. The [level modules guide](../src/lib/level/README.md) documents the contract, its validation, private levels and the tests. The [practice yard](../src/lib/level/fixtures/practice-yard.level.ts) is an invented example.
+Every level has the full traversal set on top of walking and jumping: wading and swimming, diving in a side view, catching a ledge or a branch, hanging, pulling up, dropping, sliding down a slippery slope, and a pace a level can set for pursuit or stealth. A level builds the terrain an action needs, and teaches it where a mistake costs nothing. Movement, Jump and Interact stay the only controls. On the keys, Elli walks, gathers into a run after sustained movement, and runs at once with Shift. On a touch device, a stick that appears under the thumb on the left sets her pace by how far it is pushed, and Jump and Act buttons sit on the right. While she hangs, up or Jump pulls up and down lets go. Nothing needs a hover. `?touch` shows the touch controls with a mouse. The regular walk above keeps its own movement and has no touch controls. The [level modules guide](../src/lib/level/README.md#traversal) gives the terrain, the controls and the numbers.
+
+The runtime checks each level before it plays and refuses a broken one with the reasons. A level's state is plain data, so a checkpoint and a save are copies of it. Levels kept outside the repository load on the local dev server only. The [level modules guide](../src/lib/level/README.md) documents the contract, its validation, private levels and the tests. The [practice yard](../src/lib/level/fixtures/practice-yard.level.ts) and the [traversal course](../src/lib/level/fixtures/traversal-course.level.ts) are invented examples.
 
 ## Developer mode
 
@@ -85,6 +87,7 @@ These URL options also work without `?dev`.
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
 | `?level=ID`, `?lang=et`, `?vary=time:evening` | Play a [level](#levels) directly, in a language its strings cover, with chosen variations. |
+| `?touch`, `?touch=0` | Show a level's touch controls with a mouse, or hide them on a touch device. |
 
 ## Hosting
 
