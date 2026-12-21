@@ -91,7 +91,11 @@ describe("the practice yard", () => {
     expect(s.world.carrying).toBe("bell");
     expect(s.kept.attempts).toEqual({ ditch: 1 });
 
-    // Hanging the bell ends the level, with the bell on its post.
+    // Hanging the bell ends the level, so it is offered only while she faces the post: turned away
+    // by it, she would put the bell down instead.
+    const byPost: Place = { location: "lane", x: 20.8, z: 0 };
+    expect(offerAt(yard, s, byPost, { facing: { x: -1, z: 0 } })?.id).toBe("put:bell");
+    expect(offerAt(yard, s, byPost, { facing: { x: 1, z: 0 } })?.id).toBe("hang-bell");
     s = note(press(s, POST, "hang-bell"));
     expect(s.world.ending).toBe("bell-hung");
     expect(s.world.objects.bell).toEqual({ place: { location: "lane", x: 21.5, z: -0.4, y: 1.55 }, state: "hung", yaw: 0 });

@@ -199,6 +199,8 @@ export default defineLevel({
       id: "hang-bell",
       target: { place: { location: "lane", x: 21.5, z: 0 } },
       prompt: "hang-bell",
+      // It ends the level, so it is offered only while Elli faces the post.
+      consequential: true,
       offered: (ctx) => ctx.world.carrying === "bell",
       act: () => ({
         objects: { bell: { place: { location: "lane", x: 21.5, z: -0.4, y: 1.55 }, state: "hung" } },
