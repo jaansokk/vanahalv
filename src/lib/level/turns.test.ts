@@ -28,17 +28,21 @@ describe("a location's lens", () => {
     }
   });
 
-  it("comes closer at the same angle and field of view in a closer interior", () => {
+  it("comes closer along the same sightline, at the same field of view, in a closer interior of either view", () => {
+    const sight = (q: Pose) => ({ x: q.position.x - q.target.x, y: q.position.y - q.target.y, z: q.position.z - q.target.z });
     const p = at(39.5, -4.6);
     const shed = shotPose(shotAt(crossing, "shed", p), p);
     const meadow = shotPose(shotAt(crossing, "meadow", p), p);
-    const offset = (q: Pose) => ({ x: q.position.x - q.target.x, y: q.position.y - p.y * 0.4, z: q.position.z - q.target.z });
-    const a = offset(shed);
-    const b = offset(meadow);
     expect(shed.fov).toBe(meadow.fov);
-    expect(a.x / b.x).toBeCloseTo(0.8, 9);
-    expect(a.z / b.z).toBeCloseTo(0.8, 9);
-    expect(Math.atan2(a.y, Math.hypot(a.x, a.z))).toBeCloseTo(Math.atan2(b.y, Math.hypot(b.x, b.z)), 9);
+    expect(shed.target).toEqual(meadow.target);
+    for (const k of ["x", "y", "z"] as const) expect(sight(shed)[k] / sight(meadow)[k]).toBeCloseTo(0.8, 9);
+    // A side view's interior at half the distance still looks down at Elli as the side view does.
+    const room = (distance: number) => ({ locations: [{ id: "room", name: "room", kind: "interior", view: "side", distance, area: { x: [0, 4], z: [-1, 1] } }] }) as unknown as LevelModule;
+    const q = at(2, 0);
+    const near = sight(shotPose(shotAt(room(0.5), "room", q), q));
+    const far = sight(shotPose(shotAt(room(1), "room", q), q));
+    for (const k of ["y", "z"] as const) expect(near[k] / far[k]).toBeCloseTo(0.5, 9);
+    expect(near.y).toBeGreaterThan(0);
   });
 
   it("follows a side view's own lane", () => {
@@ -79,6 +83,21 @@ describe("a turn", () => {
     expect(shotPose(shotAt(crossing, "yard", p), p)).toEqual(there);
     // Walking back, the location may still be the lane's: the pose is the same.
     expect(shotPose(shotAt(crossing, "lane", p), p)).toEqual(there);
+  });
+
+  it("hands the camera to the end she leaves by, even where the turn stops at a location's edge", () => {
+    // The first turn cut short at the yard's edge, where Elli's location is still the yard's for half a metre.
+    const short = { ...crossing, turns: [{ ...turn("onto-the-lane"), area: { x: [-2, 2], z: [-3, 3] }, settles: { x: 2, z: 0 } }] } as LevelModule;
+    for (const x of [2.1, 2.3, 2.49]) {
+      const shot = shotAt(short, "yard", { x, z: 0 });
+      expect([shot.turn, movementView(shot), bandOf(shot)]).toEqual([null, "side", { center: 0, half: 0 }]);
+    }
+    // Walking back out where it begins, before her location has changed back, the yard's again.
+    const back = { ...crossing, turns: [{ ...turn("onto-the-lane"), area: { x: [2, 7], z: [-3, 3] }, begins: { x: 2, z: 0 } }] } as LevelModule;
+    expect(movementView(shotAt(back, "lane", { x: 1.8, z: 0 }))).toBe("iso");
+    // Leaving by the side, or far from the turn, her location's own.
+    expect(movementView(shotAt(short, "yard", { x: 1, z: 3.3 }))).toBe("iso");
+    expect(movementView(shotAt(crossing, "yard", { x: -6, z: 0 }))).toBe("iso");
   });
 
   it("changes the view Elli's movement follows at its middle", () => {

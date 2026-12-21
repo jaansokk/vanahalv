@@ -5,7 +5,7 @@
 
 import { FOV, ISO_OFFSET, SIDE_OFFSET, type Vec3, type View } from "../controls";
 import type { Id, LevelModule, LocationDef, Spot, TurnDef } from "./contract";
-import { inArea } from "./place";
+import { inArea, LOCATION_MARGIN } from "./place";
 
 /** A location's camera: its view, the z of its lane in a side view, and its distance as a share of the view's. */
 export interface Lens {
@@ -36,13 +36,34 @@ export interface Shot {
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u));
 
-/** How far along `turn` the spot `p` is: 0 at its beginning, 1 where it settles, along the line between them. */
-export function turnProgress(turn: TurnDef, p: Spot): number {
+/** How far along the line from where `turn` begins to where it settles `p` lies, unclamped. */
+function along(turn: TurnDef, p: Spot): number {
   const dx = turn.settles.x - turn.begins.x;
   const dz = turn.settles.z - turn.begins.z;
   const len2 = dx * dx + dz * dz;
   if (len2 === 0) return 1;
-  return clamp01(((p.x - turn.begins.x) * dx + (p.z - turn.begins.z) * dz) / len2);
+  return ((p.x - turn.begins.x) * dx + (p.z - turn.begins.z) * dz) / len2;
+}
+
+/** How far along `turn` the spot `p` is: 0 at its beginning, 1 where it settles, along the line between them. */
+export function turnProgress(turn: TurnDef, p: Spot): number {
+  return clamp01(along(turn, p));
+}
+
+/**
+ * The location whose camera shows Elli at `p` outside every turn, her location being `location` as
+ * the camera last followed it. Just past a turn's end, before her location has changed, that is
+ * already the end's: past where it settles, `to`'s, and back past where it begins, `from`'s. So
+ * leaving a turn never turns the camera back.
+ */
+function handedTo(module: LevelModule, location: Id, p: Spot): Id {
+  for (const t of module.turns ?? []) {
+    if (!inArea(t.area, p, LOCATION_MARGIN)) continue;
+    const u = along(t, p);
+    if (location === t.from && u >= 1) return t.to;
+    if (location === t.to && u <= 0) return t.from;
+  }
+  return location;
 }
 
 /** The turn whose ground holds `p`, or null. */
@@ -55,7 +76,7 @@ export function shotAt(module: LevelModule, location: Id, p: Spot): Shot {
   const turn = turnAt(module, p);
   const find = (id: Id) => module.locations.find((l) => l.id === id)!;
   if (!turn) {
-    const lens = lensOf(find(location));
+    const lens = lensOf(find(handedTo(module, location, p)));
     return { from: lens, to: lens, blend: 0, turn: null, progress: 0, span: 0 };
   }
   const from = lensOf(find(turn.from));
@@ -132,15 +153,20 @@ export interface Pose {
   fov: number;
 }
 
-/** A lens's angles about Elli, its distance and how high above her it looks. */
+/**
+ * A lens's camera about the point it looks at, `lift` above Elli: its angles, its distance from
+ * that point and its field of view. A closer lens comes nearer along the same sightline, so its
+ * angle stays the view's.
+ */
 function orbit(lens: Lens) {
   const o = lens.view === "iso" ? ISO_OFFSET : SIDE_OFFSET;
+  const lift = lens.view === "iso" ? 0.6 : 1.2;
   const flat = Math.hypot(o.x, o.z);
   return {
     yaw: Math.atan2(o.x, o.z),
-    pitch: Math.atan2(o.y, flat),
-    distance: Math.hypot(o.x, o.y, o.z) * lens.distance,
-    lift: lens.view === "iso" ? 0.6 : 1.2,
+    pitch: Math.atan2(o.y - lift, flat),
+    distance: Math.hypot(o.x, o.y - lift, o.z) * lens.distance,
+    lift,
     fov: FOV[lens.view],
   };
 }
@@ -164,9 +190,10 @@ export function shotPose(shot: Shot, p: Vec3): Pose {
   const zOf = (lens: Lens) => (lens.view === "side" ? lens.lane : p.z);
   const z = mix(zOf(shot.from), zOf(shot.to));
   const flat = distance * Math.cos(pitch);
+  const target = { x: p.x, y: y + mix(a.lift, b.lift), z };
   return {
-    position: { x: p.x + flat * Math.sin(yaw), y: y + distance * Math.sin(pitch), z: z + flat * Math.cos(yaw) },
-    target: { x: p.x, y: y + mix(a.lift, b.lift), z },
+    position: { x: target.x + flat * Math.sin(yaw), y: target.y + distance * Math.sin(pitch), z: target.z + flat * Math.cos(yaw) },
+    target,
     fov: mix(a.fov, b.fov),
   };
 }
