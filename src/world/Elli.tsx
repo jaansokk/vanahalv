@@ -75,6 +75,12 @@ export interface ElliMotion {
   look?: Vec3 | null;
 }
 
+/** One moment of one clip, to hold her at: `at` is how far through the clip, from 0 at its start to 1 at its end. */
+export interface Still {
+  clip: ClipName;
+  at: number;
+}
+
 export interface ElliHandle {
   update(dt: number, motion: ElliMotion): void;
   /** For the debug readout. */
@@ -92,6 +98,11 @@ interface ElliProps {
   glow?: boolean;
   /** Who she is and what she wears, where it is not the choice in play: for a line-up of the figures side by side. */
   choice?: Partial<Choice>;
+  /**
+   * Holds her at one moment of a clip, for a still of her motion (../lib/strip.ts): each `update`
+   * sets that pose again and nothing plays. A line-up's only: the game never passes it.
+   */
+  still?: Still;
 }
 
 /** The joints whose places stand for her body, for whether she is concealed: head, arms, hips, knees and feet. */
@@ -330,7 +341,7 @@ function aimArm(bones: Map<string, Object3D>, side: "l" | "r", at: Vec3, amount:
   aimLimb(lower, hand, toward, amount);
 }
 
-export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false, choice: shown }, ref) {
+export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false, choice: shown, still }, ref) {
   const body = useGLTF(bodyUrl);
   const hairGltf = useGLTF(hairUrl);
   const { animations } = useGLTF(clipsUrl);
@@ -516,24 +527,37 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         return look.current.weight > 0.05 ? look.current.id : null;
       },
       update(dt, m) {
-        // Choose the clip and crossfade to it.
-        const prev = state.current;
         const pose = m.pose ?? "stand";
         const standIn = pose === "stand" || pose === "wade" ? null : pose;
-        const next = standIn ? { clip: STAND_IN_CLIP[standIn], time: STAND_IN_CLIP[standIn] === prev.clip ? prev.time + dt : 0 } : stepMotion(prev, m, dt);
-        if (next.clip !== prev.clip) {
-          const from = actions.get(prev.clip);
-          const to = actions.get(next.clip);
-          if (to) {
-            const quick = next.clip === CLIPS.jumpStart || prev.clip === CLIPS.jumpLoop;
-            to.reset().setEffectiveWeight(1).play();
-            if (from) to.crossFadeFrom(from, quick ? 0.12 : 0.25, true);
+        if (still) {
+          // A still: that clip alone, at that moment of it, set again each frame. No time passes.
+          for (const [name, action] of actions) {
+            if (name !== still.clip) action.stop();
+            else {
+              action.play().setEffectiveWeight(1);
+              action.time = still.at * action.getClip().duration;
+            }
           }
+          state.current = { clip: still.clip, time: 0 };
+          mixer.update(0);
+        } else {
+          // Choose the clip and crossfade to it.
+          const prev = state.current;
+          const next = standIn ? { clip: STAND_IN_CLIP[standIn], time: STAND_IN_CLIP[standIn] === prev.clip ? prev.time + dt : 0 } : stepMotion(prev, m, dt);
+          if (next.clip !== prev.clip) {
+            const from = actions.get(prev.clip);
+            const to = actions.get(next.clip);
+            if (to) {
+              const quick = next.clip === CLIPS.jumpStart || prev.clip === CLIPS.jumpLoop;
+              to.reset().setEffectiveWeight(1).play();
+              if (from) to.crossFadeFrom(from, quick ? 0.12 : 0.25, true);
+            }
+          }
+          state.current = next;
+          const action = actions.get(next.clip);
+          if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip));
+          mixer.update(dt);
         }
-        state.current = next;
-        const action = actions.get(next.clip);
-        if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip));
-        mixer.update(dt);
 
         // A stand-in, in a level's traversal only: tip her about her hips, and raise her arms
         // overhead or out to the sides.
@@ -639,7 +663,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
       },
     }),
-    [actions, bones, clipSpeed, crownAbove, glow, hipsAbove, joints, mixer, model, rest, targets],
+    [actions, bones, clipSpeed, crownAbove, glow, hipsAbove, joints, mixer, model, rest, still, targets],
   );
 
   // The debug helpers live in world space, outside the moving player body.

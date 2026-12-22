@@ -2023,6 +2023,20 @@ kbd {
   pointer-events: none;
 }
 
+/* A film strip of one figure (FiguresApp.tsx): its rows share the page above its caption. */
+.figures-strip {
+  display: flex;
+  flex-direction: column;
+}
+.figures-row {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.figures-strip .figures-bar {
+  position: static;
+}
+
 /* The switch between the figures of the character trial (ui/FigureSwitch.tsx), under the menu button. */
 .figure-switch {
   position: fixed;
