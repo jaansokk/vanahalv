@@ -9,7 +9,7 @@
 // growth tables and figure-drawing guides, for Jaan to judge.
 
 import { BufferAttribute, Vector3, type AnimationClip, type Bone, type BufferGeometry, type Object3D, type SkinnedMesh } from "three";
-import type { FigureId } from "./figure";
+import type { FigureId, Weight } from "./figure";
 
 /**
  * A child's shape, as trial values. The widths and lengths are shares of the grown body's at her
@@ -33,6 +33,8 @@ export interface Shape {
   /** Her neck's thickness and its length. */
   neck: number;
   neckLength: number;
+  /** Her head across, as a share of the grown head's shape at her head's size: more than 1 is a rounder face. */
+  face: number;
   /** Her arms' thickness and length, and her hands. */
   arm: number;
   armLength: number;
@@ -44,10 +46,52 @@ export interface Shape {
 }
 
 export const SHAPES: Readonly<Record<Exclude<FigureId, "adult">, Shape>> = Object.freeze({
-  "child-10": { heads: 6.7, legs: 0.52, hips: 0.78, seat: 0.84, waist: 1.06, belly: 1.03, ribs: 0.94, shoulders: 0.9, neck: 0.82, neckLength: 0.92, arm: 0.76, armLength: 0.99, hand: 0.94, thigh: 0.78, calf: 0.82, foot: 0.97 },
-  "child-8": { heads: 6.3, legs: 0.505, hips: 0.76, seat: 0.83, waist: 1.08, belly: 1.06, ribs: 0.93, shoulders: 0.88, neck: 0.8, neckLength: 0.88, arm: 0.74, armLength: 0.97, hand: 0.93, thigh: 0.76, calf: 0.8, foot: 0.96 },
-  "child-6": { heads: 5.9, legs: 0.49, hips: 0.75, seat: 0.82, waist: 1.1, belly: 1.09, ribs: 0.92, shoulders: 0.86, neck: 0.78, neckLength: 0.85, arm: 0.72, armLength: 0.96, hand: 0.92, thigh: 0.74, calf: 0.78, foot: 0.95 },
+  "child-10": { heads: 6.7, legs: 0.52, hips: 0.78, seat: 0.84, waist: 1.06, belly: 1.03, ribs: 0.94, shoulders: 0.9, neck: 0.82, neckLength: 0.92, face: 1, arm: 0.76, armLength: 0.99, hand: 0.94, thigh: 0.78, calf: 0.82, foot: 0.97 },
+  "child-8": { heads: 6.3, legs: 0.505, hips: 0.76, seat: 0.83, waist: 1.08, belly: 1.06, ribs: 0.93, shoulders: 0.88, neck: 0.8, neckLength: 0.88, face: 1, arm: 0.74, armLength: 0.97, hand: 0.93, thigh: 0.76, calf: 0.8, foot: 0.96 },
+  "child-6": { heads: 5.9, legs: 0.49, hips: 0.75, seat: 0.82, waist: 1.1, belly: 1.09, ribs: 0.92, shoulders: 0.86, neck: 0.78, neckLength: 0.85, face: 1, arm: 0.72, armLength: 0.96, hand: 0.92, thigh: 0.74, calf: 0.78, foot: 0.95 },
 });
+
+/**
+ * The body-mass index a fuller child is tuned towards, in kg/m²: the median for girls of six in the
+ * WHO 2007 growth reference, 15.3, whose weight is 20.2 kg at 1.15 m. The body's weight is its
+ * mesh's volume at about a child's density, `DENSITY` kilograms a litre.
+ */
+export const MEDIAN_INDEX = 15.3;
+export const DENSITY = 1.04;
+
+/**
+ * What a fuller build is, as trial values: each width of the slight shape times its number here,
+ * and the rest of the shape as it is. The slight six-year-old's mesh weighs about 15 kg, an index
+ * of 11.5, far under the median. A child of six carries more as a round tummy, soft upper arms and
+ * thighs and a rounder face, not as a grown woman's waist and hips, so her belly and her limbs gain
+ * most, her hips least, and her lengths nothing: her height and her joints' heights stay.
+ */
+export const FULLER: Readonly<Partial<Record<keyof Shape, number>>> = Object.freeze({
+  belly: 1.3,
+  waist: 1.15,
+  seat: 1.18,
+  hips: 1.06,
+  ribs: 1.13,
+  shoulders: 1.04,
+  neck: 1.28,
+  face: 1.04,
+  arm: 1.32,
+  thigh: 1.2,
+  calf: 1.14,
+});
+
+/** A shape with a fuller build: `FULLER` over the slight one. */
+export function fuller(shape: Shape): Shape {
+  const to = { ...shape };
+  for (const [part, more] of Object.entries(FULLER) as [keyof Shape, number][]) to[part] = shape[part] * more;
+  return to;
+}
+
+/** A figure's shape at a weight, or null for the grown Elli, who is the body as it is whatever the weight. */
+export function shapeOf(id: FigureId, weight: Weight): Shape | null {
+  if (id === "adult") return null;
+  return weight === "fuller" ? fuller(SHAPES[id]) : SHAPES[id];
+}
 
 /** The grown body is 1.77 m tall, and the grown Elli about 1.66 m: this much of it. */
 export const GROWN_SCALE = 0.94;
@@ -81,7 +125,7 @@ function boneScales(shape: Shape, leg: number, head: number): Map<string, BoneSc
     ["spine_02", [(shape.waist + shape.ribs) / 2, 1, (shape.belly + shape.ribs) / 2]],
     ["spine_03", [shape.ribs, 1, shape.ribs]],
     ["neck_01", [shape.neck, shape.neckLength, shape.neck]],
-    ["Head", [head, head, head]],
+    ["Head", [head * shape.face, head, head]],
   ]);
   for (const side of ["l", "r"]) {
     bones.set(`clavicle_${side}`, [1, shape.shoulders, 1]);

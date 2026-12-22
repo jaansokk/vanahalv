@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { FIGURES, figureOf, type FigureId } from "./figure";
-import { GROWN_SCALE, SHAPES, applyReshape, childGeometry, reshape, reshapeClips, scaleBones, type Reshape } from "./reshape";
+import { DENSITY, FULLER, GROWN_SCALE, MEDIAN_INDEX, SHAPES, applyReshape, childGeometry, fuller, reshape, reshapeClips, scaleBones, shapeOf, type Reshape, type Shape } from "./reshape";
 import { bonesByName, clipGroundSpeed } from "./rig";
 import { CLIPS } from "./locomotion";
 
@@ -134,6 +134,117 @@ describe.each(CHILDREN)("%s", (id) => {
       expect(now).toBeLessThan(was);
       expect(now).toBeGreaterThan(was * 0.5);
     }
+  });
+});
+
+/** Joins the vertices that stand at one place, as a seam's two sides do, and gives each vertex its place's number. */
+function places(mesh: SkinnedMesh): number[] {
+  const position = mesh.geometry.getAttribute("position") as BufferAttribute;
+  const seen = new Map<string, number>();
+  return Array.from({ length: position.count }, (_, i) => {
+    const key = `${Math.round(position.getX(i) * 1e5)},${Math.round(position.getY(i) * 1e5)},${Math.round(position.getZ(i) * 1e5)}`;
+    if (!seen.has(key)) seen.set(key, seen.size);
+    return seen.get(key)!;
+  });
+}
+
+/**
+ * A body as it stands at rest with a shape, in a child's own mesh: its height, and its weight from
+ * the volume its skin encloses, as the sum of the signed tetrahedra its faces make with the origin,
+ * at a child's density. And its body-mass index, weight over height squared.
+ */
+function weighed(height: number, shape: Shape | null): { height: number; kilograms: number; index: number; plan: Reshape; model: Group } {
+  const model = clone(body) as Group;
+  const mesh = meshOf(model);
+  if (shape) mesh.geometry = childGeometry(mesh.geometry, mesh.skeleton.bones.flatMap((b, i) => (b.name.startsWith("upperarm") ? [i] : [])));
+  const plan = reshape(model, height, shape);
+  model.updateMatrixWorld(true);
+  const at = Array.from({ length: mesh.geometry.getAttribute("position").count }, (_, i) => mesh.getVertexPosition(i, new Vector3()));
+  const index = mesh.geometry.getIndex()!;
+  let volume = 0;
+  for (let i = 0; i < index.count; i += 3) volume += at[index.getX(i)]!.dot(new Vector3().crossVectors(at[index.getX(i + 1)]!, at[index.getX(i + 2)]!)) / 6;
+  const ys = at.map((v) => v.y);
+  const stands = (Math.max(...ys) - Math.min(...ys)) * plan.scale;
+  const kilograms = volume * plan.scale ** 3 * 1000 * DENSITY;
+  return { height: stands, kilograms, index: kilograms / stands ** 2, plan, model };
+}
+
+describe("a fuller build", () => {
+  const SIX = "child-6";
+
+  it("is weighed on a mesh that is closed: every edge is shared by two faces, so its volume means something", () => {
+    const mesh = meshOf(body);
+    const place = places(mesh);
+    const index = mesh.geometry.getIndex()!;
+    const edges = new Map<string, number>();
+    for (let i = 0; i < index.count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const [a, b] = [place[index.getX(i + k)]!, place[index.getX(i + ((k + 1) % 3))]!];
+        const edge = a < b ? `${a} ${b}` : `${b} ${a}`;
+        edges.set(edge, (edges.get(edge) ?? 0) + 1);
+      }
+    }
+    expect([...edges.values()].every((faces) => faces === 2)).toBe(true);
+    // The grown body weighs as a slim grown woman does, which says the measure is sound.
+    const grown = weighed(1.66, null);
+    expect(grown.kilograms).toBeGreaterThan(50);
+    expect(grown.kilograms).toBeLessThan(62);
+    expect(grown.index).toBeGreaterThan(19);
+    expect(grown.index).toBeLessThan(22);
+  });
+
+  it("brings the child of six from far under the median for her age to within half a point of it", () => {
+    const slight = weighed(figureOf(SIX).height, shapeOf(SIX, "slight"));
+    const full = weighed(figureOf(SIX).height, shapeOf(SIX, "fuller"));
+    expect(slight.index).toBeLessThan(12);
+    expect(slight.kilograms).toBeLessThan(16);
+    expect(full.index).toBeGreaterThan(slight.index);
+    expect(Math.abs(full.index - MEDIAN_INDEX)).toBeLessThan(0.5);
+    // The median girl of six weighs 20.2 kg.
+    expect(Math.abs(full.kilograms - 20.2)).toBeLessThan(0.7);
+  });
+
+  it("leaves her height, her soles and the heights of her joints where they were", () => {
+    for (const id of CHILDREN) {
+      const slight = weighed(figureOf(id).height, shapeOf(id, "slight"));
+      const full = weighed(figureOf(id).height, shapeOf(id, "fuller"));
+      expect(full.height).toBeCloseTo(slight.height, 3);
+      expect(Math.abs(full.height - figureOf(id).height)).toBeLessThan(0.02);
+      expect(Math.abs(standing(full.model).low * full.plan.scale)).toBeLessThan(0.015);
+      // Her bones lean a little, so a wider one shifts the next by a hair: her joints stay to within 3 mm.
+      expect(full.plan.scale).toBeCloseTo(slight.plan.scale, 2);
+      expect(full.plan.hips).toBeCloseTo(slight.plan.hips, 2);
+      const at = new Vector3();
+      for (const joint of ["pelvis", "thigh_l", "calf_l", "foot_l", "spine_03", "neck_01", "Head", "upperarm_l"]) {
+        const heights = [slight, full].map((built) => built.model.worldToLocal(bonesByName(built.model).get(joint)!.getWorldPosition(at)).y * built.plan.scale);
+        expect(Math.abs(heights[1]! - heights[0]!)).toBeLessThan(0.003);
+      }
+      expect(full.index).toBeGreaterThan(slight.index + 2);
+    }
+  });
+
+  it("widens her and lengthens nothing, most at her belly and her arms and least at her hips", () => {
+    for (const part of ["heads", "legs", "neckLength", "armLength", "hand", "foot"] as const) expect(FULLER[part]).toBeUndefined();
+    for (const more of Object.values(FULLER)) expect(more).toBeGreaterThan(1);
+    expect(FULLER.belly!).toBeGreaterThan(FULLER.waist!);
+    expect(FULLER.hips!).toBeLessThan(FULLER.waist!);
+    const shape = fuller(SHAPES[SIX]);
+    expect(shape.belly).toBeCloseTo(SHAPES[SIX].belly * FULLER.belly!);
+    expect(shape.heads).toBe(SHAPES[SIX].heads);
+    expect(SHAPES[SIX].face).toBe(1);
+  });
+
+  it("is a child's alone: the grown Elli has no shape at either weight, and the slight child has today's", () => {
+    expect(shapeOf("adult", "fuller")).toBeNull();
+    expect(shapeOf("adult", "slight")).toBeNull();
+    for (const id of CHILDREN) expect(shapeOf(id, "slight")).toBe(SHAPES[id]);
+  });
+
+  it("gives her a rounder face on a head of the same height", () => {
+    const head = (weight: "slight" | "fuller") => weighed(figureOf(SIX).height, shapeOf(SIX, weight)).plan.bones.get("Head")!;
+    expect(head("fuller")[1]).toBeCloseTo(head("slight")[1], 2);
+    expect(head("fuller")[0] / head("fuller")[1]).toBeCloseTo(FULLER.face!, 6);
+    expect(head("slight")[0]).toBe(head("slight")[1]);
   });
 });
 

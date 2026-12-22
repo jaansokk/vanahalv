@@ -2,14 +2,16 @@
 // as, at 10, 8 and 6, in a plain light, against marks at their heights and a doorway of the
 // invented cottage's size. `?figures` opens it, and `&body=mesh` or `&body=both` chooses how the
 // children are made: reshaped, each her own mesh, or both, each child twice with a label at her
-// feet. Drag to turn the view, scroll to come closer. A developer's page, not part of the game, so
-// its few words are not in the interface's languages.
+// feet. `&weight=slight` starts the reshaped children at the slight build. `&near=6`, `8`, `10` or
+// `grown` starts the view close to that figure, and `&from=side` or `back` beside or behind her.
+// Drag to turn the view, scroll to come closer. A developer's page, not part of the game, so its
+// few words are not in the interface's languages.
 
 import { Html, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Vector3 } from "three";
-import { BUILDS_READY, FIGURES, OUTFITS, type Build, type Figure, type Outfit } from "./lib/figure";
+import { BUILDS_READY, DEFAULT_CHOICE, FIGURES, OUTFITS, WEIGHTS, type Build, type Figure, type Outfit, type Weight } from "./lib/figure";
 import { SPEED } from "./lib/locomotion";
 import { ADULT } from "./lib/traversal/body";
 import { Elli, type ElliHandle } from "./world/Elli";
@@ -37,22 +39,36 @@ function lineUp(bodies: Bodies): Stood[] {
   return FIGURES.flatMap((figure) => (figure.age === null ? [{ figure, build: "reshaped" as Build, label: "grown" }] : BUILDS_READY.map((build) => ({ figure, build, label: `${figure.age}, ${BUILD_NAME[build]}` }))));
 }
 
+/** Where a close view stands from the figure it looks at: in front of her, beside her or behind her. */
+type From = "front" | "side" | "back";
+const FROMS: readonly From[] = ["front", "side", "back"];
+/** How far back a close view stands, as a share of the height of the figure it looks at. */
+const CLOSE = 2.6;
+
 /**
  * Puts the view where a line-up starts: `far` metres back, looking at a point `aim` metres to the
- * right of its middle. Seven figures need a longer view than four.
+ * right of its middle. Seven figures need a longer view than four. With `near`, a figure `height`
+ * tall standing at `x`, it starts close to her instead, from `from`.
  */
-function Framing({ far, aim }: { far: number; aim: number }) {
+function Framing({ far, aim, near, from }: { far: number; aim: number; near: { x: number; height: number } | null; from: From }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as { target: Vector3; update(): void } | null;
+  const [x, height] = [near?.x ?? null, near?.height ?? 0];
   useEffect(() => {
-    camera.position.set(0, 1.15, far);
-    controls?.target.set(aim, 0.8, 0);
+    if (x === null) {
+      camera.position.set(0, 1.15, far);
+      controls?.target.set(aim, 0.8, 0);
+    } else {
+      const back = height * CLOSE;
+      camera.position.set(x + (from === "side" ? back : 0), height * 0.6, from === "side" ? 0 : from === "back" ? -back : back);
+      controls?.target.set(x, height * 0.52, 0);
+    }
     controls?.update();
-  }, [camera, controls, far, aim]);
+  }, [camera, controls, far, aim, x, height, from]);
   return null;
 }
 
-function Standing({ figure, outfit, build, label, gait, x }: Stood & { outfit: Outfit; gait: Gait; x: number }) {
+function Standing({ figure, outfit, build, weight, label, gait, x }: Stood & { outfit: Outfit; weight: Weight; gait: Gait; x: number }) {
   const elli = useRef<ElliHandle>(null);
   useFrame((_, dt) => {
     // Her own pace for her size, as in play, so her stride is the one she would have there.
@@ -62,7 +78,7 @@ function Standing({ figure, outfit, build, label, gait, x }: Stood & { outfit: O
   });
   return (
     <group position={[x, 0, 0]}>
-      <Elli ref={elli} targets={[]} choice={{ figure: figure.id, outfit, build }} />
+      <Elli ref={elli} targets={[]} choice={{ figure: figure.id, outfit, build, weight }} />
       {label && (
         <Html center position={[0, -0.02, 0.55]} className="figures-label">
           {label}
@@ -81,9 +97,17 @@ export default function FiguresApp() {
   const [outfit, setOutfit] = useState<Outfit>(() => OUTFITS.find((o) => o === new URLSearchParams(window.location.search).get("outfit")) ?? "dark");
   const [gait, setGait] = useState<Gait>("stand");
   const [bodies, setBodies] = useState<Bodies>(() => BODIES.find((b) => b === new URLSearchParams(window.location.search).get("body")) ?? "reshaped");
+  const [weight, setWeight] = useState<Weight>(() => WEIGHTS.find((w) => w === new URLSearchParams(window.location.search).get("weight")) ?? DEFAULT_CHOICE.weight);
   const stood = lineUp(bodies);
   const apart = bodies === "both" ? APART_BOTH : APART;
   const width = (stood.length - 1) * apart;
+  // A close view of one figure, where the address asks for it.
+  const [near, from] = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    const age = params.get("near");
+    return [FIGURES.find((f) => (f.age === null ? age === "grown" : age === String(f.age))) ?? null, FROMS.find((f) => f === params.get("from")) ?? "front"] as const;
+  }, []);
+  const nearAt = near ? stood.findIndex((who) => who.figure === near) : -1;
   return (
     <div className="figures">
       <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 100, position: [0, 1.15, 7.2] }}>
@@ -92,7 +116,7 @@ export default function FiguresApp() {
         <directionalLight position={[3, 5, 4]} intensity={1.5} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-1} shadow-normalBias={0.03} />
         <Suspense fallback={null}>
           {stood.map((who, i) => (
-            <Standing key={`${who.figure.id} ${who.build}`} {...who} outfit={outfit} gait={gait} x={i * apart - width / 2} />
+            <Standing key={`${who.figure.id} ${who.build}`} {...who} outfit={outfit} weight={weight} gait={gait} x={i * apart - width / 2} />
           ))}
         </Suspense>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -122,7 +146,7 @@ export default function FiguresApp() {
           </mesh>
         </group>
         <OrbitControls makeDefault target={[0.4, 0.8, 0]} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.4} maxDistance={14} />
-        <Framing far={bodies === "both" ? 8.6 : 7.2} aim={bodies === "both" ? 0 : 0.4} />
+        <Framing far={bodies === "both" ? 8.6 : 7.2} aim={bodies === "both" ? 0 : 0.4} near={near && nearAt >= 0 ? { x: nearAt * apart - width / 2, height: near.height } : null} from={from} />
       </Canvas>
       <div className="figures-bar">
         <span>
@@ -139,6 +163,13 @@ export default function FiguresApp() {
           {BODIES.map((b) => (
             <button key={b} type="button" aria-pressed={b === bodies} onClick={() => setBodies(b)}>
               {b === "both" ? "both" : BUILD_NAME[b]}
+            </button>
+          ))}
+        </span>
+        <span>
+          {WEIGHTS.map((w) => (
+            <button key={w} type="button" aria-pressed={w === weight} onClick={() => setWeight(w)}>
+              {w}
             </button>
           ))}
         </span>
