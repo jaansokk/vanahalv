@@ -14,8 +14,8 @@ describe("a strip's address", () => {
   });
 
   it("reads the clip, the copies, the view and who she is", () => {
-    const strip = readStrip("?figures&strip=run&frames=4&at=0.25&rows=2&from=side&zoom=feet&elli=adult&outfit=dark&body=mesh&weight=slight");
-    expect(strip).toEqual({ show: "run", frames: 4, at: 0.25, rows: 2, from: "side", zoom: "feet", choice: { figure: "adult", outfit: "dark", build: "mesh", weight: "slight" } });
+    const strip = readStrip("?figures&strip=run&frames=4&at=0.25&rows=2&from=side&zoom=feet&elli=adult&outfit=dark&weight=slight");
+    expect(strip).toEqual({ show: "run", frames: 4, at: 0.25, rows: 2, from: "side", zoom: "feet", choice: { figure: "adult", outfit: "dark", weight: "slight" } });
   });
 
   it("keeps the copies and the moment within bounds", () => {

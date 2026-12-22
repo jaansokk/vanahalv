@@ -9,8 +9,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "models": "node scripts/build-elli-models.mjs",
-    "models:child": "node scripts/build-child-models.mjs"
+    "models": "node scripts/build-elli-models.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.122.0",

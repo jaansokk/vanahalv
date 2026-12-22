@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BUILDS, BUILDS_READY, CHOSEN, DEFAULT_CHOICE, FIGURES, FIGURE_LEVEL, WEIGHTS, figureStore, nextBuild, nextFigure, nextWeight, readChoice, statureOf, switchShown, weighed, writeChoice } from "./figure";
+import { CHOSEN, DEFAULT_CHOICE, FIGURES, FIGURE_LEVEL, WEIGHTS, figureStore, nextFigure, nextWeight, readChoice, statureOf, switchShown, weighed, writeChoice } from "./figure";
 import { ADULT, asAdult, body, bodyOf, paced, setBody, sized } from "./traversal/body";
 
 afterEach(() => {
@@ -26,37 +26,30 @@ describe("the figures", () => {
     expect(nextFigure("child-6")).toBe("adult");
   });
 
-  it("can be made both ways, and a key goes from one to the other and back", () => {
-    expect([...BUILDS_READY].sort()).toEqual([...BUILDS].sort());
-    expect(nextBuild("reshaped")).toBe("mesh");
-    expect(nextBuild("mesh")).toBe("reshaped");
-  });
-
   it("have two builds, slight and fuller, and a key goes from one to the other and back", () => {
     expect([...WEIGHTS]).toEqual(["slight", "fuller"]);
     expect(nextWeight("slight")).toBe("fuller");
     expect(nextWeight("fuller")).toBe("slight");
   });
 
-  it("weigh only a child in the reshaped body: the grown Elli and a child's own mesh have one build", () => {
+  it("weigh only a child: the grown Elli has one build", () => {
     expect(weighed({ ...DEFAULT_CHOICE, figure: "child-6" })).toBe(true);
     expect(weighed({ ...DEFAULT_CHOICE, figure: "child-10", weight: "slight" })).toBe(true);
     expect(weighed(DEFAULT_CHOICE)).toBe(false);
-    expect(weighed({ ...DEFAULT_CHOICE, figure: "child-6", build: "mesh" })).toBe(false);
   });
 });
 
 describe("the page's address", () => {
   it("chooses nothing by default: the grown Elli in her dark clothes", () => {
     expect(readChoice("")).toEqual(DEFAULT_CHOICE);
-    expect(readChoice("?elli=7&outfit=armour&body=clay&weight=heavy")).toEqual(DEFAULT_CHOICE);
+    expect(readChoice("?elli=7&outfit=armour&weight=heavy")).toEqual(DEFAULT_CHOICE);
     expect(readChoice("?level=practice-yard")).toEqual(DEFAULT_CHOICE);
-    expect(DEFAULT_CHOICE).toEqual({ figure: "adult", outfit: "dark", build: "reshaped", weight: "fuller" });
+    expect(DEFAULT_CHOICE).toEqual({ figure: "adult", outfit: "dark", weight: "fuller" });
   });
 
-  it("chooses a child by her age, what she wears and how she is made", () => {
-    expect(readChoice("?elli=6")).toEqual({ figure: "child-6", outfit: "dark", build: "reshaped", weight: "fuller" });
-    expect(readChoice("?level=practice-yard&elli=10&outfit=nightgown&body=mesh")).toEqual({ figure: "child-10", outfit: "nightgown", build: "mesh", weight: "fuller" });
+  it("chooses a child by her age and what she wears", () => {
+    expect(readChoice("?elli=6")).toEqual({ figure: "child-6", outfit: "dark", weight: "fuller" });
+    expect(readChoice("?level=practice-yard&elli=10&outfit=nightgown")).toEqual({ figure: "child-10", outfit: "nightgown", weight: "fuller" });
     expect(readChoice("?elli=adult&outfit=nightgown").figure).toBe("adult");
   });
 
@@ -69,7 +62,7 @@ describe("the page's address", () => {
   });
 
   it("opens the level made for trying the figures in as the chosen figure, when it names nothing of her", () => {
-    expect(CHOSEN).toEqual({ figure: "child-6", outfit: "nightgown", build: "reshaped", weight: "fuller" });
+    expect(CHOSEN).toEqual({ figure: "child-6", outfit: "nightgown", weight: "fuller" });
     expect(readChoice(`?level=${FIGURE_LEVEL}`)).toEqual(CHOSEN);
     expect(readChoice(`?level=${FIGURE_LEVEL}&lang=et&debug`)).toEqual(CHOSEN);
     // Naming any part of her is a choice, and the rest is then the default's.
@@ -90,22 +83,22 @@ describe("the page's address", () => {
     expect(writeChoice(search, CHOSEN)).toBe(`${search}&elli=6&outfit=nightgown`);
     for (const figure of FIGURES) {
       for (const weight of WEIGHTS) {
-        const choice = { figure: figure.id, outfit: "dark", build: "reshaped", weight } as const;
+        const choice = { figure: figure.id, outfit: "dark", weight } as const;
         expect(readChoice(writeChoice(search, choice))).toEqual(choice);
       }
     }
   });
 
   it("is written back with the default left out and the rest kept", () => {
-    expect(writeChoice("?level=practice-yard&debug", { figure: "child-8", outfit: "nightgown", build: "reshaped", weight: "fuller" })).toBe("?level=practice-yard&debug&elli=8&outfit=nightgown");
-    expect(writeChoice("?level=practice-yard&elli=8&outfit=nightgown&body=mesh&weight=slight", DEFAULT_CHOICE)).toBe("?level=practice-yard");
+    expect(writeChoice("?level=practice-yard&debug", { figure: "child-8", outfit: "nightgown", weight: "fuller" })).toBe("?level=practice-yard&debug&elli=8&outfit=nightgown");
+    expect(writeChoice("?level=practice-yard&elli=8&outfit=nightgown&weight=slight", DEFAULT_CHOICE)).toBe("?level=practice-yard");
     expect(writeChoice("?elli=6", DEFAULT_CHOICE)).toBe("");
   });
 
   it("reads back what it wrote", () => {
     for (const figure of FIGURES) {
       for (const weight of WEIGHTS) {
-        const choice = { figure: figure.id, outfit: "nightgown", build: "mesh", weight } as const;
+        const choice = { figure: figure.id, outfit: "nightgown", weight } as const;
         expect(readChoice(writeChoice("?level=x", choice))).toEqual(choice);
       }
     }

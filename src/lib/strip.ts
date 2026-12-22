@@ -5,7 +5,7 @@
 // `?figures&strip=walk&frames=8&from=side`. Pure, so it can be tested.
 
 import { cameraPose } from "./controls";
-import { BUILDS, CHOSEN, FIGURES, OUTFITS, WEIGHTS, type Choice } from "./figure";
+import { CHOSEN, FIGURES, OUTFITS, WEIGHTS, type Choice } from "./figure";
 import { CLIPS, type ClipName } from "./locomotion";
 
 /** What a strip can show, each one clip: the three parts of a jump are its start, its fall and its landing. */
@@ -51,7 +51,7 @@ export interface Strip {
  * `run`, `jump`, `fall` or `land`, `frames=8` for how many copies, `at=0.25` for how far through the
  * clip the first is, `rows=2` to lay them in two rows, `from=front`, `side`, `back` or `above`, and
  * `zoom=head`, `hands`, `body` or `feet`. She is the figure the trial settled on unless `elli`,
- * `outfit`, `body` and `weight` say otherwise, as they do in play (./figure.ts).
+ * `outfit` and `weight` say otherwise, as they do in play (./figure.ts).
  */
 export function readStrip(search: string): Strip | null {
   const params = new URLSearchParams(search);
@@ -72,7 +72,6 @@ export function readStrip(search: string): Strip | null {
     choice: {
       figure: FIGURES.find((f) => (f.age === null ? age === "adult" : age === String(f.age)))?.id ?? CHOSEN.figure,
       outfit: OUTFITS.find((o) => o === params.get("outfit")) ?? CHOSEN.outfit,
-      build: BUILDS.find((b) => b === params.get("body")) ?? CHOSEN.build,
       weight: WEIGHTS.find((w) => w === params.get("weight")) ?? CHOSEN.weight,
     },
   };

@@ -1,6 +1,6 @@
 // Who the player's figure is: the grown Elli, or the child she dreams herself as, at 6, 8 or 10. A
 // trial of the character's design: the page's address or a switch chooses the figure, what she
-// wears, how her body is made and how full it is, and every rule that measures from her body
+// wears and how full her body is, and every rule that measures from her body
 // follows her size (./traversal/body.ts). Pure but for the choice in play, so it can be tested.
 
 import { ADULT, setBody } from "./traversal/body";
@@ -8,9 +8,7 @@ import { ADULT, setBody } from "./traversal/body";
 export type FigureId = "adult" | "child-10" | "child-8" | "child-6";
 /** What she wears: today's dark coat, trousers and boots, or a nightgown and boots. */
 export type Outfit = "dark" | "nightgown";
-/** How a child's body is made: the grown body reshaped on the rig, or a child's own mesh. The grown Elli has one body, whichever is chosen. */
-export type Build = "reshaped" | "mesh";
-/** How much a child's reshaped body carries: the slight build the trial began with, or a fuller one, nearer the middle of girls her age (./reshape.ts). The grown Elli and a child's own mesh have one build each. */
+/** How much a child's body carries: the slight build the trial began with, or a fuller one, nearer the middle of girls her age (./reshape.ts). The grown Elli has one build. */
 export type Weight = "slight" | "fuller";
 
 export interface Figure {
@@ -34,7 +32,6 @@ export const FIGURES: readonly Figure[] = Object.freeze([
 ]);
 
 export const OUTFITS: readonly Outfit[] = Object.freeze(["dark", "nightgown"]);
-export const BUILDS: readonly Build[] = Object.freeze(["reshaped", "mesh"]);
 export const WEIGHTS: readonly Weight[] = Object.freeze(["slight", "fuller"]);
 
 export function figureOf(id: FigureId): Figure {
@@ -46,26 +43,25 @@ export function statureOf(id: FigureId): number {
   return figureOf(id).height / ADULT.height;
 }
 
-/** The figure in play, what she wears, how her body is made and how full it is. */
+/** The figure in play, what she wears and how full her body is. */
 export interface Choice {
   figure: FigureId;
   outfit: Outfit;
-  build: Build;
-  /** A child's build, where her body is the reshaped one. The grown Elli ignores it. */
+  /** A child's build. The grown Elli ignores it. */
   weight: Weight;
 }
 
 /** The game as it is without a choice: the grown Elli in her dark clothes. A child, once chosen, has the fuller build. */
-export const DEFAULT_CHOICE: Readonly<Choice> = Object.freeze({ figure: "adult", outfit: "dark", build: "reshaped", weight: "fuller" });
+export const DEFAULT_CHOICE: Readonly<Choice> = Object.freeze({ figure: "adult", outfit: "dark", weight: "fuller" });
 
-/** The figure the trial settled on: the child of six, the grown body reshaped, at the fuller build, in her nightgown. */
-export const CHOSEN: Readonly<Choice> = Object.freeze({ figure: "child-6", outfit: "nightgown", build: "reshaped", weight: "fuller" });
+/** The figure the trial settled on: the child of six, at the fuller build, in her nightgown. */
+export const CHOSEN: Readonly<Choice> = Object.freeze({ figure: "child-6", outfit: "nightgown", weight: "fuller" });
 
 /** The level made for trying the figures in, where the switch always shows. */
 export const FIGURE_LEVEL = "figure-yard";
 
 /** What the address says of her, one key for each part of the choice. */
-const KEYS = ["elli", "outfit", "body", "weight"] as const;
+const KEYS = ["elli", "outfit", "weight"] as const;
 
 /** Whether the address opens the level made for trying the figures in and names nothing of her: then she is the chosen figure. */
 function opensChosen(params: URLSearchParams): boolean {
@@ -74,7 +70,7 @@ function opensChosen(params: URLSearchParams): boolean {
 
 /**
  * Reads the choice from the page's query string: `?elli=6`, `8`, `10` or `adult`, `?outfit=nightgown`
- * or `dark`, `?body=mesh` or `reshaped`, and `?weight=slight` or `fuller`. Anything else is the
+ * or `dark`, and `?weight=slight` or `fuller`. Anything else is the
  * default, but for the level made for trying the figures in, which opens as the chosen figure when
  * the address names none of these.
  */
@@ -84,9 +80,8 @@ export function readChoice(search: string): Choice {
   const age = params.get("elli");
   const figure = FIGURES.find((f) => (f.age === null ? age === "adult" : age === String(f.age)))?.id ?? DEFAULT_CHOICE.figure;
   const outfit = OUTFITS.find((o) => o === params.get("outfit")) ?? DEFAULT_CHOICE.outfit;
-  const build = BUILDS.find((b) => b === params.get("body")) ?? DEFAULT_CHOICE.build;
   const weight = WEIGHTS.find((w) => w === params.get("weight")) ?? DEFAULT_CHOICE.weight;
-  return { figure, outfit, build, weight };
+  return { figure, outfit, weight };
 }
 
 /**
@@ -100,7 +95,6 @@ export function writeChoice(search: string, choice: Choice): string {
   const age = figureOf(choice.figure).age;
   set("elli", choice.figure === DEFAULT_CHOICE.figure ? null : String(age));
   set("outfit", choice.outfit === DEFAULT_CHOICE.outfit ? null : choice.outfit);
-  set("body", choice.build === DEFAULT_CHOICE.build ? null : choice.build);
   set("weight", choice.weight === DEFAULT_CHOICE.weight ? null : choice.weight);
   if (opensChosen(params)) params.set("elli", "adult");
   const text = params.toString().replace(/=(&|$)/g, "$1");
@@ -121,31 +115,24 @@ export function nextOutfit(outfit: Outfit): Outfit {
   return after(OUTFITS, outfit);
 }
 
-export function nextBuild(build: Build): Build {
-  return after(BUILDS, build);
-}
-
 export function nextWeight(weight: Weight): Weight {
   return after(WEIGHTS, weight);
 }
 
-/** Whether a choice of weight changes the figure: only a child in the reshaped body has two builds. */
+/** Whether a choice of weight changes the figure: only a child has two builds. */
 export function weighed(choice: Choice): boolean {
-  return choice.figure !== "adult" && choice.build === "reshaped";
+  return choice.figure !== "adult";
 }
 
 /**
  * Whether the switch between the figures shows over a level: in the level made for trying them, and
- * anywhere the page's address already names a figure, an outfit, a body or a weight, or asks for it
+ * anywhere the page's address already names a figure, an outfit or a weight, or asks for it
  * with `?figures`. A player who was given none of these never sees it.
  */
 export function switchShown(search: string, level: string | null): boolean {
   const params = new URLSearchParams(search);
   return level === FIGURE_LEVEL || [...KEYS, "figures"].some((key) => params.has(key));
 }
-
-/** How the body can be made today: both ways. A child's own mesh is in ./childMesh.ts. */
-export const BUILDS_READY: readonly Build[] = Object.freeze(["reshaped", "mesh"]);
 
 let choice: Choice = { ...DEFAULT_CHOICE };
 const listeners = new Set<() => void>();
@@ -160,7 +147,7 @@ export const figureStore = {
   },
   set(next: Partial<Choice>): void {
     const to = { ...choice, ...next };
-    if (to.figure === choice.figure && to.outfit === choice.outfit && to.build === choice.build && to.weight === choice.weight) return;
+    if (to.figure === choice.figure && to.outfit === choice.outfit && to.weight === choice.weight) return;
     choice = to;
     setBody(statureOf(choice.figure));
     for (const listener of [...listeners]) listener();

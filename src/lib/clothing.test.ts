@@ -13,7 +13,7 @@ import { gaitClips } from "./gait";
 import { AROUND, CUT, cutGown, type Pattern } from "./gown";
 import { bindPlace, boneIndex, pointsOn, restOf } from "./limbs";
 import { CLIPS } from "./locomotion";
-import { PAINT, gownGeometry } from "./outfit";
+import { PAINT } from "./outfit";
 import { applyReshape, reshape, reshapeClips, shapeOf, type Reshape } from "./reshape";
 import { childBody } from "./sculpt";
 import { SLEEVES, sleeves } from "./sleeves";
@@ -335,22 +335,6 @@ describe("the nightgown's skirt on the six-year-old", () => {
     const worst = worstOf(she.model, she.fitted, 24, she.pose, legsThroughSkirt(she));
     expect(worst.size).toBe(clips.length);
     for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
-  });
-
-  it("is a test the skirt she wore before fails: her legs came through that in the walk, the run and the jumps", () => {
-    const { model, mesh, fitted } = stand("child-6", "slight", "kit");
-    const names = mesh.skeleton.bones.map((bone) => bone.name);
-    const worn = posed(mesh, gownGeometry((bone) => names.indexOf(bone)));
-    const count = worn.geometry.getAttribute("position").count;
-    const legs = pointsOf(mesh, ["thigh_l", "thigh_r", "calf_l", "calf_r"], 2);
-    const v = new Vector3();
-    const lies = gauge(worn.geometry, (p) => p >= count - 32 || p < 32);
-    const pose = () => {
-      worn.pose();
-      lies.refresh();
-    };
-    const worst = worstOf(model, fitted, 24, pose, () => legs.map((point) => lies.outside(mesh.getVertexPosition(point, v))));
-    for (const clip of [CLIPS.walk, CLIPS.run, CLIPS.jumpStart, CLIPS.jumpLoop, CLIPS.jumpLand]) expect(worst.get(clip)!.far, clip).toBeGreaterThan(0.05);
   });
 
   it("is one garment from the foot of her neck to below her knees, and never comes back in under her tummy or her seat", () => {

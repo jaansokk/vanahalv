@@ -4,11 +4,9 @@
 // the arms held out from the body, the run is bent far forward behind clenched fists, on long
 // strides, and the jumps throw the arms straight out over a folded back. On a child of six the first
 // reads as a threat, the second as a march and the others as a grown athlete.
-// Here they are changed as data when a reshaped child's clips are prepared: each is sampled on a
+// Here they are changed as data when a child's clips are prepared: each is sampled on a
 // spare copy of her body, posed again there, and written back as new tracks. Every clip of the
-// grown Elli stays the kit's. A child's own mesh (./childMesh.ts) keeps the kit's clips too: it is
-// loaded in another pose, which this would have to measure from. `?gait=kit` plays the kit's clips
-// on a reshaped child, to compare. Pure three.js, so it can be tested without a renderer. The
+// grown Elli stays the kit's. `?gait=kit` plays the kit's clips on a child, to compare. Pure three.js, so it can be tested without a renderer. The
 // numbers are Claude's, for Jaan to judge.
 
 import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type KeyframeTrack, type Object3D } from "three";
@@ -172,7 +170,7 @@ const KIT = typeof window !== "undefined" && kitGait(window.location.search);
 
 /**
  * A figure's clips: the kit's with her hips at the height her legs reach from (./reshape.ts), and
- * for a reshaped child her own of each. `body` is the grown body as it loaded, which a copy
+ * for a child her own of each. `body` is the grown body as it loaded, which a copy
  * is taken from and reshaped by `plan` to measure her on. The grown Elli's clips are the kit's,
  * untouched, and so are a child's with `kit`.
  */
