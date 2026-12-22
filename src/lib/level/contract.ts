@@ -161,8 +161,10 @@ export interface ShapeDef extends Box {
   /** Standing on it starts a slide downhill. Only with a slope. */
   slippery?: boolean;
   /**
-   * Whether it fades while it stands between the camera and Elli: true by default. False keeps it
-   * whole, as a wall that must not show a surprise behind it, though it then hides her too.
+   * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
+   * shape stays whole, and a glow of her shows through what fully hides her. A room's roof and walls
+   * fade over its sill by `hiddenFrom` alone. Kept so that a level that sets it still loads.
+   * @deprecated Leave it out.
    */
   fades?: boolean;
 }
@@ -217,8 +219,9 @@ export interface ObjectDef {
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
   /**
-   * Whether it fades while it stands between the camera and Elli, its boxes or its model: true by
-   * default. False keeps it whole, as a door whose parts must stay readable. What she carries never fades.
+   * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
+   * object stays whole, its boxes and its model. Kept so that a level that sets it still loads.
+   * @deprecated Leave it out.
    */
   fades?: boolean;
 }

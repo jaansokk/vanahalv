@@ -1,6 +1,6 @@
-// How Elli answers Interact with her body: one action a press, a reach, a hesitation and a short step.
+// How Elli answers Interact with her body: one action a press, a reach, a hesitation, a short step, and where she holds what she carries.
 import { describe, expect, it } from "vitest";
-import { APPROACH_S, HESITATE_S, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, hesitate, reachFor, stepApproach, stepGesture, type Gesture } from "./gesture";
+import { APPROACH_S, HESITATE_S, HOLD, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, heldAt, hesitate, reachFor, stepApproach, stepGesture, type Gesture } from "./gesture";
 
 const DT = 1 / 60;
 const run = (g: Gesture | null, seconds: number) => {
@@ -60,6 +60,38 @@ describe("a reach and a hesitation", () => {
     expect(pose.lift).toBeLessThan(0);
     expect(pose.look).toBe("point");
     expect(gesturePose(run(g, HESITATE_S / 2)).lift).toBe(0);
+  });
+});
+
+describe("what she carries", () => {
+  const feet = { x: 2, y: 0.5, z: -1 };
+  const ahead = (yaw: number) => {
+    const h = heldAt(feet, yaw, 0);
+    return { x: h.x - feet.x, y: h.y - feet.y, z: h.z - feet.z };
+  };
+
+  it("is held in front of her, the way she faces, never towards the camera whatever her way", () => {
+    // Facing +z, towards both cameras; away from them, -z; and along a side lane either way.
+    for (const [yaw, x, z] of [
+      [0, 0, 1],
+      [Math.PI, 0, -1],
+      [Math.PI / 2, 1, 0],
+      [-Math.PI / 2, -1, 0],
+    ] as const) {
+      const h = ahead(yaw);
+      expect(h.x).toBeCloseTo(x * HOLD.out, 10);
+      expect(h.z).toBeCloseTo(z * HOLD.out, 10);
+      expect(h.y).toBeCloseTo(HOLD.height, 10);
+    }
+    // Turning her turns it about her, at the same reach.
+    for (let yaw = -Math.PI; yaw <= Math.PI; yaw += 0.3) expect(Math.hypot(ahead(yaw).x, ahead(yaw).z)).toBeCloseTo(HOLD.out, 10);
+  });
+
+  it("rises as she lifts it, as when a move is ruled out or she swims, and sinks as she keeps it", () => {
+    expect(heldAt(feet, 1, 1).y - heldAt(feet, 1, 0).y).toBeCloseTo(HOLD.lift, 10);
+    expect(heldAt(feet, 1, HOLD.swim).y).toBeGreaterThan(feet.y + 1.5);
+    expect(heldAt(feet, 1, -0.5).y).toBeLessThan(heldAt(feet, 1, 0).y);
+    expect(heldAt(feet, 1, 1).x).toBeCloseTo(heldAt(feet, 1, 0).x, 10);
   });
 });
 

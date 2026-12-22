@@ -239,36 +239,33 @@ export function slopeAt(t: Terrain, feet: Vec3, tolerance = 0.2): SlopeFace | nu
 /** Whether the segment from `a` to `b` passes through a solid, other than those named in `except`. */
 export function segmentBlocked(t: Terrain, a: Vec3, b: Vec3, except: ReadonlySet<string> = new Set()): boolean {
   for (const s of t.solids) {
-    if (except.has(s.id)) continue;
-    const p = toLocal(s, a);
-    const q = toLocal(s, b);
-    // Slabs: clip the segment to each of the box's three axes in turn.
-    let lo = 0;
-    let hi = 1;
-    let hit = true;
-    for (const k of ["x", "y", "z"] as const) {
-      const d = q[k] - p[k];
-      const h = s.half[k];
-      if (Math.abs(d) < 1e-12) {
-        if (p[k] < -h || p[k] > h) {
-          hit = false;
-          break;
-        }
-        continue;
-      }
-      let t0 = (-h - p[k]) / d;
-      let t1 = (h - p[k]) / d;
-      if (t0 > t1) [t0, t1] = [t1, t0];
-      lo = Math.max(lo, t0);
-      hi = Math.min(hi, t1);
-      if (lo > hi) {
-        hit = false;
-        break;
-      }
-    }
-    if (hit) return true;
+    if (!except.has(s.id) && crosses(s, a, b)) return true;
   }
   return false;
+}
+
+/** Whether the segment from `a` to `b` passes through the solid `s`, touching it included. */
+export function crosses(s: Solid, a: Vec3, b: Vec3): boolean {
+  const p = toLocal(s, a);
+  const q = toLocal(s, b);
+  // Slabs: clip the segment to each of the box's three axes in turn.
+  let lo = 0;
+  let hi = 1;
+  for (const k of ["x", "y", "z"] as const) {
+    const d = q[k] - p[k];
+    const h = s.half[k];
+    if (Math.abs(d) < 1e-12) {
+      if (p[k] < -h || p[k] > h) return false;
+      continue;
+    }
+    let t0 = (-h - p[k]) / d;
+    let t1 = (h - p[k]) / d;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    lo = Math.max(lo, t0);
+    hi = Math.min(hi, t1);
+    if (lo > hi) return false;
+  }
+  return true;
 }
 
 /** A solid's extent on the world's axes: its own for a block, and around its tilt for a slope. */

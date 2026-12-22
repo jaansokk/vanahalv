@@ -59,7 +59,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, assetUrl, facingNow, fadedBoxes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
@@ -721,7 +721,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         return lightingRef.current;
       },
       get faded() {
-        return fadedBoxes();
+        return fadedShapes();
+      },
+      get concealment() {
+        return concealedNow();
       },
       get hidden() {
         return hiddenShapes();
@@ -789,6 +792,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
               traversal={traversal}
               seat={closeView}
               hidden={closeUp}
+              glow
             />
           </Physics>
           <LevelMovers module={module} restart={restartAt} seconds={moverClock} />
@@ -817,7 +821,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             withheld={withheld}
           />
           <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} />
-          <Occlusion module={module} location={locationRef} />
+          <Occlusion module={module} location={locationRef} world={objectsWorld} restart={restartAt} seconds={moverClock} />
           <Mist />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />

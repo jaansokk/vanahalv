@@ -729,7 +729,8 @@ describe("doors and interiors", () => {
     expect(problem(v, "bad-door")?.message).toMatch(/no other location/);
   });
 
-  it("checks fades, and refuses a checkpoint partway through a turn, as on a sill", () => {
+  it("still accepts fades, which no longer does anything, checks it, and refuses a checkpoint partway through a turn, as on a sill", () => {
+    expect(validateLevel(withRoom((m) => ((hatch(m).fades = false), ((m.shapes as Record<string, unknown>[])[0]!.fades = true)))).problems).toEqual([]);
     expect(codes(validateLevel(withRoom((m) => (hatch(m).fades = "no"))))).toEqual(["malformed"]);
     expect(codes(validateLevel(withRoom((m) => ((m.shapes as Record<string, unknown>[])[0]!.fades = 0))))).toEqual(["malformed"]);
     const sill = { id: "sill", from: "yard", to: "shed", area: { x: [1.4, 2.6], z: [2.6, 4.2] }, begins: { x: 2, z: 4.1 }, settles: { x: 2, z: 2.7 } };

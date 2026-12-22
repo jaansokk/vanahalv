@@ -204,14 +204,15 @@ export default defineLevel({
     ...wallWithDoor("cottage-east", "z", -4, -8, -2, -5, 2.4, { colour: WALL, hiddenFrom: ["cottage"] }),
     { id: "cottage-roof", at: [-8, 2.5, -5], size: [8.6, 0.2, 6.6], colour: ROOF, hiddenFrom: ["cottage"] },
 
-    // The bake-house. None of it fades when Elli walks behind it, so the owl inside stays unseen
-    // until she goes in, though she is hidden there too.
+    // The bake-house. Its walls and roof stay whole while Elli walks behind it, as everything does,
+    // so the owl inside stays unseen until she goes in. Behind it she is hidden too, and her glow
+    // shows her, never the owl.
     { id: "bake-house-floor", at: [2, 0.01, -7.25], size: [3.8, 0.02, 3.3], colour: "#6b5a47", solid: false },
-    { id: "bake-house-west", at: [0, 1.2, -7.25], size: [0.2, 2.4, 3.7], colour: BAKE, fades: false },
-    { id: "bake-house-north", at: [2, 1.2, -9], size: [4.2, 2.4, 0.2], colour: BAKE, fades: false },
-    { id: "bake-house-east", at: [4, 1.2, -7.25], size: [0.2, 2.4, 3.7], colour: BAKE, fades: false, hiddenFrom: ["bake-house"] },
-    ...wallWithDoor("bake-house-south", "x", -5.5, 0, 4, 2, 2.4, { colour: BAKE, fades: false, hiddenFrom: ["bake-house"] }),
-    { id: "bake-house-roof", at: [2, 2.5, -7.25], size: [4.6, 0.2, 4.1], colour: ROOF, fades: false, hiddenFrom: ["bake-house"] },
+    { id: "bake-house-west", at: [0, 1.2, -7.25], size: [0.2, 2.4, 3.7], colour: BAKE },
+    { id: "bake-house-north", at: [2, 1.2, -9], size: [4.2, 2.4, 0.2], colour: BAKE },
+    { id: "bake-house-east", at: [4, 1.2, -7.25], size: [0.2, 2.4, 3.7], colour: BAKE, hiddenFrom: ["bake-house"] },
+    ...wallWithDoor("bake-house-south", "x", -5.5, 0, 4, 2, 2.4, { colour: BAKE, hiddenFrom: ["bake-house"] }),
+    { id: "bake-house-roof", at: [2, 2.5, -7.25], size: [4.6, 0.2, 4.1], colour: ROOF, hiddenFrom: ["bake-house"] },
     // The oven's body, inside its model, so Elli can't walk into it.
     { id: "oven-body", at: [2.9, 0.5, -8.25], size: [1.1, 1, 0.9], colour: "#4a4038" },
 

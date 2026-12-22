@@ -110,6 +110,22 @@ export function gesturePose(g: Gesture | null): GesturePose {
 }
 
 /**
+ * Where her hands hold what she carries: `height` above her feet and `out` ahead of her, the way she
+ * faces, and `lift` higher at a lift of 1. While she swims she holds it `swim` up, out of the water.
+ */
+export const HOLD = { height: 0.93, out: 0.3, lift: 0.75, swim: 0.8 } as const;
+
+/**
+ * Where her hands hold what she carries, with her feet at `feet`, facing `yaw` (0 faces +z, a
+ * quarter turn +x) and lifted `lift`, from -0.5, lowered, to 1, raised: in front of her, turned with
+ * her, so it is never behind her back. Only where it is drawn and where her arms and eyes go: what
+ * she reaches and where she puts it down are her body's.
+ */
+export function heldAt(feet: Vec3, yaw: number, lift: number): Vec3 {
+  return { x: feet.x + Math.sin(yaw) * HOLD.out, y: feet.y + HOLD.height + HOLD.lift * lift, z: feet.z + Math.cos(yaw) * HOLD.out };
+}
+
+/**
  * A short approach after a press: a turn to `face`, and a step to `to` if one is safe. It lasts at
  * most `left` seconds, and any movement the player asks for ends it.
  */

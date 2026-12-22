@@ -6,7 +6,7 @@ import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/ra
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { gesturePose, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
+import { HOLD, gesturePose, heldAt, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { CENTER, type Vec3 } from "../lib/traversal/body";
 import type { SafeSpot } from "../lib/traversal/catch";
@@ -98,13 +98,6 @@ export function createTraversal(
   };
   return setup;
 }
-
-/** How far above her feet, and towards both cameras, her hands hold what she carries, and how much higher a lift raises it. */
-const HOLD_HEIGHT = 0.93;
-const HOLD_OUT = 0.3;
-const LIFT = 0.75;
-/** How high she holds what she carries while she swims, out of the water. */
-const SWIM_LIFT = 0.8;
 
 type Rapier = ReturnType<typeof useRapier>;
 
@@ -233,12 +226,13 @@ export function traverseFrame(f: Frame): void {
   f.feet.y = at.y;
   f.feet.z = at.z;
   playerState.yaw = a.yaw;
-  // What she carries, in her hands: raised as she hesitates over it or swims, lowered as she keeps it.
+  // What she carries, in her hands in front of her, turned with her: raised as she hesitates over it
+  // or swims, lowered as she keeps it.
   const carrying = tr.hands?.carrying() === true;
   const swimming = drive.pose === "swim";
-  const lift = Math.max(-0.5, Math.min(1, gesture.lift + (carrying && swimming ? SWIM_LIFT : 0)));
+  const lift = Math.max(-0.5, Math.min(1, gesture.lift + (carrying && swimming ? HOLD.swim : 0)));
   tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt * 10));
-  const hold = carrying ? { x: at.x, y: at.y + HOLD_HEIGHT + LIFT * tr.lift, z: at.z + HOLD_OUT } : null;
+  const hold = carrying ? heldAt(at, a.yaw, tr.lift) : null;
   playerState.held = hold;
   const g = tr.gesture;
   const look = gesture.look === "held" ? hold : gesture.look === "point" && g ? g.at : null;
