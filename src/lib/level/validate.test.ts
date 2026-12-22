@@ -587,6 +587,40 @@ describe("encounters, movers and kinds of failure", () => {
     expect(asked.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["behaviour-error sources[0].active"]);
   });
 
+  it("counts a light source in the room it shines in as play does: below its ceiling, and from an object's glowing boxes where it starts", () => {
+    const fire = (id: string, x: number, more: Record<string, unknown> = {}) => ({ id, at: { x, z: 2 }, colour: "#ff9a4a", strength: 4, reach: 3, ...more });
+    const four = [fire("a", 0.5), fire("b", 1), fire("c", 1.5), fire("d", 2)];
+    // A room 2.4 m high with four sources, and `fifth`, with the lamp it may shine from.
+    const shed = (fifth: Record<string, unknown>, lamp: Record<string, unknown> = {}, more: Record<string, unknown> = {}) =>
+      validateLevel(
+        level((m) => {
+          m.locations = [
+            { id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] }, ceiling: 2.4 },
+            { id: "yard", name: "shed", kind: "exterior", view: "iso", area: { x: [4, 8], z: [0, 4] } },
+          ];
+          (m.objects as unknown[]).push({ id: "lamp", name: "pail", location: "shed", at: { x: 3, z: 1 }, boxes: [{ at: [0, 0.6, 0], size: [0.2, 0.2, 0.2], glow: "#ffd38a", glowsWith: "e" }], ...lamp });
+          m.sources = [...four, fire("e", 2.5, fifth)];
+          Object.assign(m, more);
+        }),
+      ).problems.map((p) => `${p.code} ${p.path}`);
+    const crowded = ["bad-geometry sources[4]"];
+    // Under the ceiling it is the room's, and on the roof above it, outside.
+    expect(shed({ at: { x: 2.5, z: 2, y: 2.3 } })).toEqual(crowded);
+    expect(shed({ at: { x: 2.5, z: 2, y: 2.9 } })).toEqual([]);
+    // An object's light shines from its pane, 0.6 m up: a lamp on the rafters lights the roof.
+    const lit = { at: undefined, object: "lamp" };
+    expect(shed(lit)).toEqual(crowded);
+    expect(shed(lit, { at: { x: 3, z: 1, y: 2 } })).toEqual([]);
+    // Turned, its pane can stand past the wall.
+    const pane = { at: { x: 3.9, z: 1 }, boxes: [{ at: [0, 0.6, 0.3], size: [0.2, 0.2, 0.2], glow: "#ffd38a", glowsWith: "e" }] };
+    expect(shed(lit, pane)).toEqual(crowded);
+    expect(shed(lit, { ...pane, yaw: 90 })).toEqual([]);
+    // Where it starts is where the playthrough's variations put it.
+    const begin = (ctx: { variation: Record<string, string> }) => ({ objects: { lamp: { place: ctx.variation.time === "night" ? { location: "shed", x: 3, z: 1 } : { location: "yard", x: 6, z: 1 } } } });
+    expect(shed(lit, {}, { begin })).toEqual(crowded);
+    expect(shed(lit, {}, { begin: () => begin({ variation: {} }) })).toEqual([]);
+  });
+
   it("asks a mover's catch about the initial state", () => {
     const v = validateLevel(level((m) => (m.movers = [goose({ catches: { reach: 0.5, fail: "wet", active: () => "yes" } })])));
     expect(problem(v, "behaviour-error")?.path).toBe("movers[0].catches.active");

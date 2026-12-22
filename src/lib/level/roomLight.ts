@@ -179,6 +179,12 @@ function whereFrom(s: LightSourceDef, module: LevelModule, world: WorldState, fe
   return [origin[0] + d[0], origin[1] + d[1], origin[2] + d[2]];
 }
 
+/** The room a source shines in with the level in `world`, by its index, or -1 outside every room, as above one's ceiling, in Elli's hands or nowhere. */
+export function sourceRoom(s: LightSourceDef, module: LevelModule, world: WorldState): number {
+  const at = whereFrom(s, module, world, null);
+  return !at || at === "carried" ? -1 : roomAt(roomsOf(module), at[0], at[1], at[2]);
+}
+
 /** The strength a source gives now, its shares and its limit applied. */
 const strengthOf = (s: LightSourceDef, share: number) => Math.min(ROOM_LIGHT.strength, Math.max(0, s.strength)) * share;
 

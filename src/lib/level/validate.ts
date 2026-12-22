@@ -12,7 +12,7 @@ import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { along } from "./movers";
-import { ROOM_LIGHT } from "./roomLight";
+import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
@@ -257,7 +257,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Locations, which everything else stands in.
   const locations = new Map<string, Record<string, unknown>>();
-  const rooms: { id: string; area: unknown }[] = [];
+  let rooms = 0;
   list("locations", true).forEach((l, i) => {
     const path = `locations[${i}]`;
     if (!isRecord(l)) return add("malformed", path, "A location must be an object.");
@@ -278,7 +278,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (l.ceiling !== undefined) {
       if (l.kind !== "interior") add("bad-geometry", `${path}.ceiling`, "Only an interior has a ceiling, which makes it a room.");
       else if (!(isNumber(l.ceiling) && l.ceiling >= MIN_CEILING && l.ceiling <= MAX_CEILING)) add("bad-geometry", `${path}.ceiling`, `A ceiling is from ${MIN_CEILING} to ${MAX_CEILING} m above the ground.`);
-      else rooms.push({ id: String(l.id), area: l.area });
+      else rooms++;
     }
     if (l.needs !== undefined && !Array.isArray(l.needs)) add("malformed", `${path}.needs`, "needs lists library models, each library:ID.");
     if ((l.doors !== undefined || l.needs !== undefined) && l.kind !== "interior") add("bad-door", path, "Only an interior has doors and models it needs.");
@@ -544,9 +544,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   });
 
-  // Rooms and what lights them: no more than a few rooms, each lit by no more sources than shine at once.
-  if (rooms.length > ROOM_LIGHT.rooms) add("bad-geometry", "locations", `A level has at most ${ROOM_LIGHT.rooms} rooms, interiors with a ceiling.`);
-  const lighting = new Map<string, number>();
+  // Rooms and what lights them: no more than a few rooms. How many sources start in each is checked
+  // once the data holds, where they shine from as play has it.
+  if (rooms > ROOM_LIGHT.rooms) add("bad-geometry", "locations", `A level has at most ${ROOM_LIGHT.rooms} rooms, interiors with a ceiling.`);
   list("sources", false).forEach((s, i) => {
     const path = `sources[${i}]`;
     if (!isRecord(s)) return add("malformed", path, "A light source must be an object.");
@@ -562,22 +562,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (s.object === undefined) add("malformed", `${path}.states`, "Only a source with an object is dimmed by its states.");
       if (!isRecord(s.states) || !Object.values(s.states).every((v) => isNumber(v) && v >= 0 && v <= 1)) add("malformed", `${path}.states`, "states gives a share of its strength, from 0 to 1, by the object's state.");
     }
-    let from: { x: number; y: number; z: number } | null = null;
     if (s.at !== undefined) {
       if (!(isRecord(s.at) && isNumber(s.at.x) && isNumber(s.at.z) && (s.at.y === undefined || isNumber(s.at.y)))) add("bad-geometry", `${path}.at`, "at is a spot: x and z, and y if it isn't 1 m up.");
-      else from = { x: s.at.x, y: isNumber(s.at.y) ? s.at.y : ROOM_LIGHT.height, z: s.at.z };
     } else if (s.object === undefined) add("bad-geometry", path, "A source shines from a spot, at, or from where its object is.");
-    else {
-      const o = (Array.isArray(m.objects) ? m.objects : []).find((x) => isRecord(x) && x.id === s.object);
-      if (isRecord(o) && isRecord(o.at) && isNumber(o.at.x) && isNumber(o.at.z)) from = { x: o.at.x, y: (isNumber(o.at.y) ? o.at.y : 0) + ROOM_LIGHT.resting, z: o.at.z };
-    }
-    // Where it starts: a room's sources all shine at once, so a room holds no more than shine.
-    const room = from && rooms.find((r) => isRecord(r.area) && isPair(r.area.x) && isPair(r.area.z) && from.x >= r.area.x[0] && from.x < r.area.x[1] && from.z >= r.area.z[0] && from.z < r.area.z[1]);
-    if (room) {
-      const n = (lighting.get(room.id) ?? 0) + 1;
-      lighting.set(room.id, n);
-      if (n === ROOM_LIGHT.most + 1) add("bad-geometry", path, `The room "${room.id}" has more than ${ROOM_LIGHT.most} sources, which is all that shine at once.`);
-    }
   });
 
   // Movers: a way of two or more points in their location, a speed, and rough boxes.
@@ -976,6 +963,14 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) once("bad-initial-state", "begin", `"${id}" can be carried but starts in water, where it would be lost`, label);
       else if (!(y - groundBelow(terrain, place.x, place.z, y + 0.05) <= REACH_HIGH - REACH_LIFT)) once("bad-initial-state", "begin", `"${id}" can be carried but starts out of reach of anything under it`, label);
     }
+    // A room's sources all shine at once, so no more start in it than shine.
+    const lighting = roomsOf(module).map(() => 0);
+    module.sources?.forEach((s, i) => {
+      const room = sourceRoom(s, module, world);
+      if (room < 0) return;
+      const n = (lighting[room] = lighting[room]! + 1);
+      if (n === ROOM_LIGHT.most + 1) once("bad-geometry", `sources[${i}]`, `The room "${roomsOf(module)[room]!.id}" has more than ${ROOM_LIGHT.most} sources, which is all that shine at once`, label);
+    });
     if (world.carrying !== null || world.ending !== null) once("bad-initial-state", "begin", "A playthrough starts empty-handed and unfinished", label);
     const ctx = contextOf(started.state, null);
     const ask = (check: ((c: typeof ctx) => boolean) | undefined, path: string) => {
