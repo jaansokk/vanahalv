@@ -6,7 +6,7 @@
 
 import type { TimeOfDay } from "../timeOfDay";
 import type { Vec3 } from "../traversal/body";
-import type { Id, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
+import type { Id, KeptState, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
 import { contextAt } from "./light";
 import { interact, offers } from "./state";
 
@@ -243,7 +243,15 @@ function putBack(module: LevelModule, object: Id | undefined): Place | null {
   return place;
 }
 
-const litCache = new WeakMap<LevelModule, WeakMap<WorldState, Map<TimeOfDay, RoomLit[]>>>();
+/** What `roomsLit` found, by all that a level's checks can read: the world, what the player knows, the variation, and the time of day. */
+const litCache = new WeakMap<LevelModule, WeakMap<WorldState, WeakMap<KeptState, WeakMap<LevelState["variation"], Map<TimeOfDay, RoomLit[]>>>>>();
+
+/** What `map` keeps under `key`, put there by `make` the first time. */
+function under<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V {
+  let v = map.get(key);
+  if (v === undefined) map.set(key, (v = make()));
+  return v;
+}
 
 /**
  * Whether each room has existing light, at the time of day it is now. A room has it when no light
@@ -258,10 +266,10 @@ const litCache = new WeakMap<LevelModule, WeakMap<WorldState, Map<TimeOfDay, Roo
 export function roomsLit(module: LevelModule, state: LevelState, time: TimeOfDay): RoomLit[] {
   const rooms = roomsOf(module);
   if (rooms.length === 0) return [];
-  let byWorld = litCache.get(module);
-  if (!byWorld) litCache.set(module, (byWorld = new WeakMap()));
-  let byTime = byWorld.get(state.world);
-  if (!byTime) byWorld.set(state.world, (byTime = new Map()));
+  const byWorld = under(litCache, module, () => new WeakMap());
+  const byKept = under(byWorld, state.world, () => new WeakMap());
+  const byVariation = under(byKept, state.kept, () => new WeakMap());
+  const byTime = under(byVariation, state.variation, () => new Map());
   const known = byTime.get(time);
   if (known) return known;
 

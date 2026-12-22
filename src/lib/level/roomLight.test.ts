@@ -5,7 +5,7 @@ import type { InteractionDef, LevelModule, LevelState, LightSourceDef, ObjectDef
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
 import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
-import { interact, startLevel } from "./state";
+import { failAttempt, interact, startLevel } from "./state";
 import { TIMES_OF_DAY } from "../timeOfDay";
 
 /** A small level: a room with a ceiling, an open shed without one, and the sources given. */
@@ -248,6 +248,31 @@ describe("a room the player has no way to light has existing light", () => {
     expect(first[0]).toMatchObject({ existing: true, best: null });
     expect(roomsLit(m, s, "night")).toBe(first);
     expect(roomsLit(m, s, "daytime")).not.toBe(first);
+  });
+
+  it("works it out again for what else a check reads: a failure brings back the same world, but the player has failed once more", () => {
+    // A candle that goes out for good at the first failed attempt.
+    const candle: LightSourceDef = { ...fire, id: "candle", active: (ctx) => (ctx.kept.attempts.pit ?? 0) === 0 };
+    const m = level([candle]);
+    const s = stateOf(m);
+    const lit = roomsLit(m, { ...s, saved: s.world }, "night");
+    expect(lit[0]).toMatchObject({ existing: false, best: { source: "candle" } });
+    const failed = failAttempt({ ...s, saved: s.world }, "pit", "t").state;
+    expect(failed.world).toBe(s.world);
+    expect(shiningAt(m, failed, "night", { x: 2, y: 0, z: 2 })).toEqual([]);
+    const after = roomsLit(m, failed, "night");
+    expect(after[0]).toMatchObject({ existing: true, best: null });
+    // Still once for each, however often it is asked.
+    expect(roomsLit(m, failed, "night")).toBe(after);
+    expect(roomsLit(m, s, "night")).toBe(lit);
+  });
+
+  it("works it out again for another variation of the same world", () => {
+    const wind: LightSourceDef = { ...fire, id: "candle", active: (ctx) => ctx.variation.wind !== "west" };
+    const m = level([wind]);
+    const s = stateOf(m);
+    expect(room(m, { ...s, variation: { wind: "east" } }, "night").existing).toBe(false);
+    expect(room(m, { ...s, variation: { wind: "west" } }, "night").existing).toBe(true);
   });
 
   it("leaves the invented fixtures' rooms to their own light, but for the cottage once its fire is banked", () => {

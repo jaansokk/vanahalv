@@ -87,7 +87,7 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
       }
     });
     const now = state();
-    // Worked out again only when the world or the time of day changes.
+    // Worked out again only when the world, what the player knows or the time of day changes.
     roomsLit(module, now, time).forEach((r, i) => {
       const room = uniforms.uRoomExisting.value[i];
       if (room) room.set(r.existing ? existing.r : 0, r.existing ? existing.g : 0, r.existing ? existing.b : 0);
