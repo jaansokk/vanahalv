@@ -477,6 +477,16 @@ export function failAttempt(state: LevelState, by: Id, text: TextKey, how: Failu
 }
 
 /**
+ * The world play shows as `step` takes effect on `before`: the step's own, or for a failure what it
+ * shows until Elli is put back, its consequence or else the world it failed in. The step's own is
+ * then the checkpoint's, which shows only once she is.
+ */
+export function worldShown(before: WorldState, step: Step): WorldState {
+  const failed = step.events.find((e) => e.kind === "failed");
+  return failed ? (failed.shown ?? before) : step.state.world;
+}
+
+/**
  * Goes back to the last checkpoint because the player chose to, as when a step can't be won from
  * where they stand. Its world comes back as a failure would bring it, and nothing is counted.
  */

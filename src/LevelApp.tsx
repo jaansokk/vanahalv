@@ -40,6 +40,7 @@ import {
   paceAt,
   reach,
   returnToCheckpoint,
+  worldShown,
   type LevelEvent,
   type Offer,
   type Step,
@@ -202,6 +203,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // A failure being shown, the close view and Elli's seat it moves, and the timings measured.
   const [shown, setShown] = useState<Showing | null>(null);
   const showingRef = useRef(false);
+  // The world on show while a failure is shown, until Elli is put back, for what is read each frame.
+  const failing = useRef<WorldState | null>(null);
   const timers = useRef<number[]>([]);
   const closeView = useRef<CloseView>({ weight: 0, seat: 0 });
   const timings = useRef<Timing[]>([]);
@@ -262,6 +265,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const seen = useCallback((s: LevelState) => shownState(module, s, closedRef.current), [module]);
   const withheld = useCallback((o: Offer) => closedOff(module, o, closedRef.current), [module]);
   const shownNow = useCallback(() => seen(stateRef.current), [seen]);
+  // What is drawn: the playthrough, or a failure's world for a moment. The rooms' light and what glows
+  // with it follow it, as the objects do, so nothing shines from where a thing isn't.
+  const drawnNow = useCallback(() => (failing.current ? seen({ ...stateRef.current, world: failing.current }) : shownNow()), [seen, shownNow]);
   // Guidance hears every transition, from the first: a layout effect runs before play begins.
   useLayoutEffect(() => life.subscribe((t, after) => guidance.transition(t, after, shownNow())), [life, guidance, shownNow]);
 
@@ -353,19 +359,21 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   };
 
   /**
-   * Shows a failure, then puts Elli back on the checkpoint and gives back control. The state is
-   * already restored, and saved, so an interruption meanwhile loses nothing. Play is held throughout.
+   * Shows a failure in `world`, then puts Elli back on the checkpoint and gives back control. The
+   * state, `after`, is already restored, and saved, so an interruption meanwhile loses nothing. Play
+   * is held throughout.
    */
   const present = useCallback(
-    (e: Extract<LevelEvent, { kind: "failed" }>, before: WorldState, after: LevelState) => {
+    (e: Extract<LevelEvent, { kind: "failed" }>, world: WorldState, after: LevelState) => {
       clearTimers();
       const timeline = failureTimeline(e.as, e.repeat, reducedMotion());
       const began = performance.now();
       const p = playerState.position;
       showingRef.current = true;
+      failing.current = world;
       life.emit({ kind: "hold", why: "presentation" });
       life.emit({ kind: "failed", by: e.by, as: e.as, repeat: e.repeat, encounter: e.encounter, checkpoint: after.checkpoint, objective: objective(module, after) });
-      setShown({ timeline, phase: timeline.phases[0]!.phase, world: e.shown ?? before, at: { x: p.x, y: p.y - CENTER, z: p.z } });
+      setShown({ timeline, phase: timeline.phases[0]!.phase, world, at: { x: p.x, y: p.y - CENTER, z: p.z } });
       const later = (ms: number, then: () => void) => timers.current.push(window.setTimeout(then, ms));
       let at = 0;
       for (const { phase, ms } of timeline.phases) {
@@ -375,6 +383,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       closeView.current = { weight: 0, seat: e.as === "dead-end" && !e.repeat ? 1 : 0 };
       later(timeline.restoreAt, () => {
         closeView.current.seat = 0;
+        failing.current = null;
         putAt(after.checkpoint);
         restartMovers(after.checkpoint);
         setShown((s) => s && { ...s, world: null });
@@ -406,7 +415,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         if (e.kind === "said") say(e.text, false);
         else if (e.kind === "failed") {
           say(e.text, true);
-          present(e, before.world, step.state);
+          present(e, worldShown(before.world, step), step.state);
         } else if (e.kind === "restored" && !failure) {
           putAt(e.checkpoint);
           restartMovers(e.checkpoint);
@@ -498,7 +507,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       apply(step);
       return;
     }
-    const hands = handover(stateRef.current.world, step.state.world, reachPoint(o.place), feet);
+    // What changes hands is told from the world she will see: a failure's, not the checkpoint's it restores.
+    const world = stateRef.current.world;
+    const hands = handover(world, worldShown(world, step), reachPoint(o.place), feet);
     const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
     traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
     traversal.pending = () => {
@@ -599,6 +610,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     noteWrite(next.written.ok, true);
     clearTimers();
     showingRef.current = false;
+    failing.current = null;
     setShown(null);
     closeView.current = { weight: 0, seat: 0 };
     record.current = next.record;
@@ -743,15 +755,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       },
       /** The light sources shining now, where Elli stands, with each one's room's index or -1 outside. */
       get sources() {
-        return shiningAt(module, shownNow(), lightingRef.current.time, feetNow());
+        return shiningAt(module, drawnNow(), lightingRef.current.time, feetNow());
       },
       /** Each light source's share of its strength now, by id, as what glows with it shows it. */
       get glows() {
-        return glowShares(module, shownNow(), lightingRef.current.time);
+        return glowShares(module, drawnNow(), lightingRef.current.time);
       },
       /** Each room: whether it has existing light, the best light the player could get in it, and why. */
       get rooms() {
-        return roomsLit(module, shownNow(), lightingRef.current.time);
+        return roomsLit(module, drawnNow(), lightingRef.current.time);
       },
       get faded() {
         return fadedShapes();
@@ -812,7 +824,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
           <Sky mode="scene" />
           <Lights />
-          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={shownNow} time={lighting.time} />}
+          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />

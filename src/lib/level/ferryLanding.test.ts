@@ -7,9 +7,9 @@ import ferry from "./fixtures/ferry-landing.level";
 import { lightAt } from "./light";
 import { groundDistance, nearestOffer } from "./place";
 import { preventsOf } from "./reach";
-import { heldAt } from "./gesture";
+import { handover, heldAt } from "./gesture";
 import { glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
-import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Offer } from "./state";
+import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Offer } from "./state";
 
 const EAST: Flat = { x: 1, z: 0 };
 const WEST: Flat = { x: -1, z: 0 };
@@ -321,6 +321,24 @@ describe("ownership through restores and a resume", () => {
     expect(failed?.kind === "failed" && failed.shown?.objects.lamp!.place).toBe("gone");
     expect(lamps(step.state)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 1.2 } });
     expect(step.state.world.objects.ferry!.place).toMatchObject({ x: 22.4 });
+  });
+
+  it("holds a gift out to the ferryman, and lets the lamp's light go with it while the failure shows, though the checkpoint has the lamp on its post", () => {
+    let s = moored();
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    s = press(s, landing(18.9), EAST, "take:lamp");
+    const at = landing(20.8);
+    const step = interact(ferry, s, "give-lamp", at);
+    const shown = worldShown(s.world, step);
+    // Out towards him, not back to the hook, where the checkpoint's world, already restored, has it.
+    const him = { x: 22.6, y: 0.5, z: 0 };
+    expect(step.state.world.objects.lamp!.place).toMatchObject({ x: 19.3, z: -0.35 });
+    expect(handover(s.world, shown, him, { ...at, y: 0 })).toMatchObject({ way: "give", thing: { x: him.x, z: him.z } });
+    // Shown, the lamp is gone, and its light and its pane's glow with it, until the restore.
+    const failing = { ...step.state, world: shown };
+    expect(shining(failing, at).map((l) => l.id)).not.toContain("lamp-light");
+    expect(glowShares(ferry, failing, "evening")["lamp-light"]).toBe(0);
+    expect(shining(step.state, landing(17.6)).find((l) => l.id === "lamp-light")?.at[0]).toBe(19.3);
   });
 
   it("resumes with the lamp where the save left it, in hand or on its post, and nothing doubled", () => {

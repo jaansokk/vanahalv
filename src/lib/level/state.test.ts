@@ -2,7 +2,7 @@
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
 import type { LevelModule, LevelState, Place } from "./contract";
-import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Step } from "./state";
+import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Step } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
 const PORCH: Place = { location: "porch", x: 8, z: 0 };
@@ -199,6 +199,15 @@ describe("failing and restoring", () => {
     expect(state.world).toBe(holding.saved);
     expect(state.world.carrying).toBeNull();
     expect(state.kept).toEqual({ attempts: { pour: 1 }, restored: 1, tries: {}, passages: [] });
+  });
+
+  it("shows a failure in the world it failed in, not the checkpoint's it brings back, and any other step in its own", () => {
+    const taken = interact(level, start(), "take:cup", ROOM);
+    expect(worldShown(start().world, taken)).toBe(taken.state.world);
+    // Pouring too soon fails with the cup in hand: it stays there until Elli is put back.
+    const failed = interact(level, taken.state, "pour", PORCH);
+    expect(failed.state.world.carrying).toBeNull();
+    expect(worldShown(taken.state.world, failed)).toBe(taken.state.world);
   });
 
   it("keeps solved work and carried things saved at a checkpoint through a failure", () => {
