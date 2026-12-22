@@ -89,4 +89,10 @@ describe("a watcher's eyes", () => {
     const safe = { ...yard, movers: [{ ...owl, catches: { ...owl.catches!, harmless: true } }] } as LevelModule;
     expect(caughtBy(safe, state, { location: "yard", x: 0, z: 3 }, "start", 4, true)).toEqual({ by: "owl", text: "seen", harmless: true });
   });
+
+  it("never let a harmless sighting hide a real catch in the same moment", () => {
+    const hound: MoverDef = { ...owl, id: "hound", name: "hound", eyes: undefined, catches: { reach: 5, fail: "caught" } };
+    const both = { ...yard, movers: [{ ...owl, catches: { ...owl.catches!, harmless: true } }, hound] } as LevelModule;
+    expect(caughtBy(both, state, { location: "yard", x: 0, z: 3 }, "start", 4, true)).toEqual({ by: "hound", text: "caught" });
+  });
 });

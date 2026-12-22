@@ -802,9 +802,6 @@ function checkDoors(module: LevelModule, add: (code: ProblemCode, path: string, 
   });
 }
 
-/** How far apart a guide's way is sampled for hazards, in metres. */
-const SAMPLE = 0.25;
-
 /**
  * Where each guide's way runs: never through a wall or another solid shape, at the height it runs
  * or flies at, and on the ground never over a hazard. Objects aren't checked here, since a door can
@@ -826,14 +823,8 @@ function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string,
         continue;
       }
       if (flies) continue;
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / SAMPLE));
-      for (let k = 0; k <= steps; k++) {
-        const p = { x: a.x + ((b.x - a.x) * k) / steps, z: a.z + ((b.z - a.z) * k) / steps };
-        const hazard = module.hazards?.find((h) => inArea(h.area, p));
-        if (!hazard) continue;
-        add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) over the hazard "${hazard.id}".`);
-        break;
-      }
+      const hazard = module.hazards?.find((h) => crossesArea(a, b, h.area));
+      if (hazard) add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) over the hazard "${hazard.id}".`);
     }
   });
 }
@@ -851,7 +842,12 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
   let runs: Record<string, string>[] = [{}];
   for (const v of module.variations ?? []) runs = runs.flatMap((r) => v.options.map((o) => (o === v.default ? r : { ...r, [v.id]: o })));
   // What starts differently with each choice: a variation that lists what it changes changes nothing else.
-  const defaults = startLevel(module);
+  const starts = new Map<string, ReturnType<typeof startLevel>>();
+  const startWith = (choices: Record<string, string>) => {
+    const key = JSON.stringify(Object.entries(choices).sort(([a], [b]) => (a < b ? -1 : 1)));
+    if (!starts.has(key)) starts.set(key, startLevel(module, choices));
+    return starts.get(key)!;
+  };
   const catchesAt = (s: Extract<ReturnType<typeof startLevel>, { ok: true }>["state"]) =>
     Object.fromEntries((module.movers ?? []).map((v) => {
       try {
@@ -862,7 +858,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     }));
   for (const choices of runs) {
     const label = Object.keys(choices).length ? ` with ${Object.entries(choices).map(([k, v]) => `${k} ${v}`).join(", ")}` : "";
-    const started = startLevel(module, choices);
+    const started = startWith(choices);
     if (!started.ok) {
       once("behaviour-error", "begin", started.message.replace(/\.$/, ""), label);
       continue;
@@ -904,16 +900,41 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       ask(x.when, `guidance.steps[${i}].when`);
       x.discoveries?.forEach((d, j) => ask(d.when, `guidance.steps[${i}].discoveries[${j}].when`));
     });
-    // Only what a variation chosen here permits may start differently from the defaults.
-    const varied = (module.variations ?? []).filter((v) => v.id in choices && v.changes !== undefined);
-    if (!defaults.ok || varied.length === 0 || Object.keys(choices).some((id) => !varied.some((v) => v.id === id))) continue;
-    const permitted = new Set(varied.flatMap((v) => v.changes ?? []));
-    for (const [id, o] of Object.entries(world.objects)) {
-      if (!permitted.has(id) && JSON.stringify(o) !== JSON.stringify(defaults.state.world.objects[id])) once("bad-variation", "variations", `"${id}" starts differently though no variation chosen lists it in its changes`, label);
-    }
-    const before = catchesAt(defaults.state);
-    for (const [id, c] of Object.entries(catchesAt(started.state))) {
-      if (!permitted.has(id) && c !== before[id]) once("bad-variation", "variations", `The mover "${id}" catches differently though no variation chosen lists it in its changes`, label);
+    // A variation that lists what it changes, chosen here, changes only that: against its default with
+    // every other choice held, no other object, mover's catch, fact or solved work starts differently.
+    for (const v of module.variations ?? []) {
+      if (v.changes === undefined || !(v.id in choices)) continue;
+      const { [v.id]: _, ...others } = choices;
+      const base = startWith(others);
+      if (!base.ok) continue;
+      const permitted = new Set(v.changes);
+      const was = base.state.world;
+      const by = `"${v.id}"`;
+      for (const id of new Set([...Object.keys(world.objects), ...Object.keys(was.objects)])) {
+        if (!permitted.has(id) && JSON.stringify(world.objects[id]) !== JSON.stringify(was.objects[id])) once("bad-variation", "variations", `"${id}" starts differently, though ${by} doesn't list it in its changes,`, label);
+      }
+      const before = catchesAt(base.state);
+      for (const [id, c] of Object.entries(catchesAt(started.state))) {
+        if (!permitted.has(id) && c !== before[id]) once("bad-variation", "variations", `The mover "${id}" catches differently, though ${by} doesn't list it in its changes,`, label);
+      }
+      if (JSON.stringify(world.facts) !== JSON.stringify(was.facts)) once("bad-variation", "variations", `The facts start differently, though ${by} may change only movers and objects,`, label);
+      if (JSON.stringify([...world.solved].sort()) !== JSON.stringify([...was.solved].sort())) once("bad-variation", "variations", `Solved work starts differently, though ${by} may change only movers and objects,`, label);
     }
   }
+}
+
+/** Whether the ground segment from `a` to `b` touches `area` anywhere along it. */
+function crossesArea(a: { x: number; z: number }, b: { x: number; z: number }, area: { x: readonly [number, number]; z: readonly [number, number] }): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, d: number, lo: number, hi: number) => {
+    if (d === 0) return p >= lo && p <= hi;
+    let u = (lo - p) / d;
+    let v = (hi - p) / d;
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u);
+    t1 = Math.min(t1, v);
+    return t0 <= t1;
+  };
+  return clip(a.x, b.x - a.x, area.x[0], area.x[1]) && clip(a.z, b.z - a.z, area.z[0], area.z[1]);
 }

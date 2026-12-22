@@ -95,12 +95,14 @@ export function moversAt(module: LevelModule, restart: Id, seconds: number): Rec
  * `restart`, or null: never in the reaction window, nor once the level has ended. Given a place, its
  * catch's `active` check reads it as `at`, so a level can let Elli hide. A mover with eyes catches
  * only while they are open, and one that catches only movement, only while she is `moving`. A
- * `harmless` catch says so: it only shows that it saw her.
+ * `harmless` catch says so: it only shows that it saw her, and only if no other mover catches her.
  */
 export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, restart: Id, seconds: number, moving = true): { by: Id; text: TextKey; harmless?: true } | null {
   if (seconds < REACTION_S || state.world.ending !== null || !module.movers?.length) return null;
   // The catch reads where Elli stands, so a level can let her hide.
   const ctx = contextOf(state, "location" in feet ? feet : null);
+  // A harmless sighting gives way to a real catch by another mover in the same moment.
+  let seen: { by: Id; text: TextKey; harmless: true } | null = null;
   for (const m of module.movers) {
     const c = m.catches;
     if (!c) continue;
@@ -114,7 +116,9 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
       }
       if (!on) continue;
     }
-    if (groundDistance(moverAt(m, restart, seconds, watcherOf(module, m)), feet) <= c.reach) return { by: m.id, text: c.fail, ...(c.harmless === true && { harmless: true as const }) };
+    if (groundDistance(moverAt(m, restart, seconds, watcherOf(module, m)), feet) > c.reach) continue;
+    if (c.harmless !== true) return { by: m.id, text: c.fail };
+    seen ??= { by: m.id, text: c.fail, harmless: true };
   }
-  return null;
+  return seen;
 }

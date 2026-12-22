@@ -1,7 +1,7 @@
 // A playthrough driven as the level runtime drives it, for tests of guidance: the lifecycle, the
 // state and guidance together, with Elli's feet put where a test says and the clock injected.
 import type { FailureKind, Id, LevelModule, LevelState, Place } from "./contract";
-import { createGuidance, type GuidanceEvent } from "./guidance";
+import { createGuidance, type GuidanceEvent, type Sees } from "./guidance";
 import { createLifecycle } from "./lifecycle";
 import { locationAt } from "./place";
 import { encounterAt, failAttempt, interact, objective, returnToCheckpoint, startLevel } from "./state";
@@ -13,6 +13,8 @@ export function playGuided(module: LevelModule, start: Place = { location: "mead
   let state = (startLevel(module) as { state: LevelState }).state;
   let elli: Place = start;
   let closed: ReadonlySet<Id> = new Set();
+  let sees: Sees | undefined;
+  let missing: ReadonlySet<Id> = new Set();
   life.subscribe((t, w) => guidance.transition(t, w, state));
   const emitStep = (events: { kind: string }[]) => {
     for (const e of events as never as { kind: string; id?: string; ending?: string }[]) {
@@ -39,11 +41,19 @@ export function playGuided(module: LevelModule, start: Place = { location: "mead
     close(rooms: Id[]) {
       closed = new Set(rooms);
     },
+    /** What the player sees, as the runtime's camera would say: by default what Elli could. */
+    see(what: Sees | undefined) {
+      sees = what;
+    },
+    /** Guides whose figures couldn't be drawn. */
+    miss(guides: Id[]) {
+      missing = new Set(guides);
+    },
     /** Lets `seconds` of play pass in quarter-second frames. */
     play(seconds: number, each?: (clock: number) => void) {
       for (let t = 0; t < seconds - 1e-9; t += 0.25) {
         life.tick(0.25);
-        guidance.frame(life.watch, state, elli, closed);
+        guidance.frame(life.watch, state, elli, closed, sees, missing);
         each?.(guidance.state.clock);
       }
     },

@@ -18,8 +18,9 @@ import { isCurrent, running, cueFor, type CueFor, type Transition, type Watch } 
 import { groundDistance, inArea } from "./place";
 import { inSight, ownerOf, worldTerrain } from "./reach";
 import { contextOf, objective, offers, targetPlace } from "./state";
+import { hiddenIn, shotAt } from "./turns";
 import type { Vec3 } from "../traversal/body";
-import { segmentBlocked } from "../traversal/terrain";
+import { inside, segmentBlocked } from "../traversal/terrain";
 
 /**
  * The initial trial, in seconds of active play since meaningful progress on the current step: the
@@ -86,9 +87,15 @@ export function discoveriesAt(step: GuidanceStepDef, state: LevelState, at: Plac
 }
 
 /** The guide of `step` for a cue: the first permitted, moved on by one for the repeat and by one for each failed try at its encounter. */
-export function guideFor(step: GuidanceStepDef, repeat: boolean, tries: number): Id {
+export function guideFor(step: GuidanceStepDef, repeat: boolean, tries: number, available: (guide: Id) => boolean = () => true): Id | null {
   const n = step.guides.length;
-  return step.guides[(((tries + (repeat ? 1 : 0)) % n) + n) % n]!;
+  const first = (((tries + (repeat ? 1 : 0)) % n) + n) % n;
+  // A guide that can't be drawn, as when its model didn't load, gives way to the next.
+  for (let k = 0; k < n; k++) {
+    const id = step.guides[(first + k) % n]!;
+    if (available(id)) return id;
+  }
+  return null;
 }
 
 /**
@@ -144,6 +151,22 @@ export function inFrame(camera: Camera, point: Vec3, margin: number = GUIDE.fram
   const across = (v.x * r.x + v.y * r.y + v.z * r.z) / depth;
   const up = (v.x * u.x + v.y * u.y + v.z * u.z) / depth;
   return Math.abs(across) <= tanV * camera.aspect * margin && Math.abs(up) <= tanV * margin;
+}
+
+/**
+ * What the player sees through `camera` with Elli's feet at `feet`, in `state` as play shows it: a
+ * point the camera frames (`inFrame`) with nothing shown in between. A roof or a wall faded out for
+ * the camera, as over a room Elli is in, still blocks her, but not the view.
+ */
+export function cameraSees(module: LevelModule, state: LevelState, feet: Place, camera: Camera): Sees {
+  const terrain = worldTerrain(module, state.world);
+  const shot = shotAt(module, feet.location, feet);
+  const faded = (module.shapes ?? []).filter((s) => hiddenIn(shot, s.hiddenFrom) >= 0.5).map((s) => s.id);
+  return (p) => {
+    if (!inFrame(camera, p)) return false;
+    const clear = new Set([...faded, ...terrain.solids.filter((x) => inside(x, p)).map((x) => x.id)]);
+    return !segmentBlocked(terrain, camera.position, p, clear);
+  };
 }
 
 const norm = (v: Vec3): Vec3 => {
@@ -333,6 +356,8 @@ export interface GuidanceState {
   notBefore: number;
   /** The discoveries made in this playthrough, on this page. Each counts once. */
   found: readonly Id[];
+  /** A guide a discovery revealed that hasn't run yet, as while its way is out of sight. */
+  reveal: Id | null;
   /** What each step had reached when play last left it. */
   reached: Readonly<Record<Id, Reached>>;
   cue: Cue | null;
@@ -341,17 +366,17 @@ export interface GuidanceState {
 }
 
 /** Guidance before any playthrough begins. */
-export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
+export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reveal: null, reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
 
 /** What guidance did, for the runtime to draw and checks to read. */
 export type GuidanceEvent =
   | { kind: "started"; cue: Cue }
-  /** A cue ended early: its step was solved or left, a failure or a return cut it, or the level ended. */
-  | { kind: "retired"; cue: Cue; why: "solved" | "progress" | "failed" | "returned" | "ended" | "begin" | "obsolete" }
+  /** A cue ended early: its step was solved or left, a failure or a return cut it, its target stopped offering anything, or the level ended. */
+  | { kind: "retired"; cue: Cue; why: "solved" | "progress" | "failed" | "returned" | "ended" | "begin" | "obsolete" | "target" }
   | { kind: "finished"; cue: Cue }
   | { kind: "found"; id: Id }
-  /** A cue that couldn't be seen before the next was due: it is passed over. The repeat never is. */
-  | { kind: "skipped"; stage: 1 | 2 }
+  /** A cue passed over: one that couldn't be seen before the next was due, which the repeat never is, or a guide with no permitted figure that can be drawn. */
+  | { kind: "skipped"; stage: 1 | 2 | 3 }
   | { kind: "postponed"; by: number }
   | { kind: "step"; step: Id | null; restored: boolean };
 
@@ -377,7 +402,7 @@ const reachedOf = (g: GuidanceState): Reached => ({ shown: g.shown, clock: g.clo
 /** A fresh start on `step`: no cue, nothing shown, the clock at 0. What is found and reached stays. */
 function fresh(g: GuidanceState, step: Id | null, life: number): GuidanceState {
   const reached = g.step === null ? g.reached : { ...g.reached, [g.step]: reachedOf(g) };
-  return { ...g, life, step, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, cue: null, reached };
+  return { ...g, life, step, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, cue: null, reveal: null, reached };
 }
 
 /**
@@ -411,11 +436,14 @@ export function follow(g: GuidanceState, t: Transition, after: Watch, step: Id |
     case "returned": {
       retire(t.kind);
       // A cue cut short before it could be seen doesn't count as shown.
-      const cut = g.cue && g.cue.stage > 0 && g.cue.ran < GUIDE.seen;
+      const short = g.cue !== null && g.cue.ran < GUIDE.seen;
+      const cut = short && g.cue!.stage > 0;
       const left: GuidanceState = cut ? { ...g, shown: (g.cue!.stage - 1) as Reached["shown"] } : g;
       const reached = left.step === null ? left.reached : { ...left.reached, [left.step]: reachedOf(left) };
       const kept = step === null ? undefined : reached[step];
-      const base = { ...left, life: after.step, step, reached, cue: null };
+      // A side path's guide cut short comes again, on the same step; one pending stays pending there.
+      const revealed = short && g.cue!.stage === 0 ? g.cue!.run!.guide : g.reveal;
+      const base = { ...left, life: after.step, step, reached, cue: null, reveal: step === g.step ? revealed : null };
       const state: GuidanceState = kept ? { ...base, ...kept, notBefore: kept.clock + timing.grace } : { ...base, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: timing.grace };
       events.push({ kind: "step", step, restored: kept !== undefined });
       return { state, events };
@@ -439,6 +467,10 @@ export interface GuidanceInput {
   stirReady: () => boolean;
   /** The route the guide can run now (`routeFor`, given `targetOpen`), or null while it can't. */
   route: (guide: Id) => { route: Route; speed: number } | null;
+  /** Whether the target still offers something (`targetOpen`): a running cue that leads to it ends once it doesn't. */
+  targetReady: () => boolean;
+  /** Whether a guide can be drawn, as one whose model loaded. */
+  available: (guide: Id) => boolean;
 }
 
 /**
@@ -468,6 +500,10 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
     if (!isCurrent(cue.made, w)) {
       events.push({ kind: "retired", cue, why: "obsolete" });
       s.cue = null;
+    } else if (!input.targetReady()) {
+      // Its target offers nothing now, as a door just opened: it leads nowhere.
+      events.push({ kind: "retired", cue, why: "target" });
+      s.cue = null;
     } else if (cue.kind === "stir") {
       const ran = cue.ran + move;
       if (ran >= GUIDE.stir) {
@@ -494,12 +530,15 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
       s.postponed = true;
       events.push({ kind: "postponed", by });
     }
-    if (d.reveals !== undefined && !s.cue) {
-      const ready = input.route(d.reveals);
-      if (ready) {
-        s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
-        events.push({ kind: "started", cue: s.cue });
-      }
+    if (d.reveals !== undefined && input.available(d.reveals)) s.reveal = d.reveals;
+  }
+  // A revealed guide runs as soon as nothing else does, any grace is over and its way can be seen.
+  if (s.reveal !== null && !s.cue && s.clock >= s.notBefore) {
+    const ready = input.route(s.reveal);
+    if (ready) {
+      s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
+      s.reveal = null;
+      events.push({ kind: "started", cue: s.cue });
     }
   }
   // The next cue, once it is due, nothing else runs, and it can start where she can see it.
@@ -510,13 +549,20 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
     if (stage === 1) {
       if (input.stirReady()) cue = { kind: "stir", stage, step: stepDef.id, made: cueFor(w), ran: 0 };
     } else {
-      const ready = input.route(guideFor(stepDef, stage === 3, input.tries));
+      const guide = guideFor(stepDef, stage === 3, input.tries, input.available);
+      const ready = guide === null ? null : input.route(guide);
       if (ready) cue = { kind: "guide", stage, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
+      else if (guide === null) {
+        // No permitted guide can be drawn: the clue and the stir remain.
+        s = { ...s, shown: stage, postponed: false };
+        events.push({ kind: "skipped", stage });
+      }
     }
     if (cue) {
-      s = { ...s, cue, shown: stage, postponed: false };
+      // A guide that leads now stands in for any revealed one still waiting.
+      s = { ...s, cue, shown: stage, postponed: false, reveal: cue.kind === "guide" ? null : s.reveal };
       events.push({ kind: "started", cue });
-    } else if (stage < 3 && s.clock >= passedAt(s, timing)) {
+    } else if (s.shown < stage && stage < 3 && s.clock >= passedAt(s, timing)) {
       // Not seen by the time the next is due: passed over, so it can't hold the next back.
       s = { ...s, shown: stage, postponed: false };
       events.push({ kind: "skipped", stage: stage as 1 | 2 });
@@ -530,7 +576,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
  * `elli` and the rooms in `closed` closed: the step, its discoveries holding now, the tries at its
  * encounter, and whether each cue can start, its target rechecked against the world as it stands.
  */
-export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set(), sees?: Sees): GuidanceInput {
+export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set(), sees?: Sees, missing: ReadonlySet<Id> = new Set()): GuidanceInput {
   const step = stepFor(module, state);
   const goal = objective(module, state);
   const open = () => step !== null && targetOpen(module, state, step, closed);
@@ -542,10 +588,12 @@ export function inputFor(module: LevelModule, state: LevelState, elli: Place, cl
     stirReady: () => open() && stirOpen(module, state, step!, elli, closed, sees),
     route: (id) => {
       const guide = module.guidance?.guides.find((x) => x.id === id);
-      if (!guide || !open()) return null;
+      if (!guide || missing.has(id) || !open()) return null;
       const route = routeFor(module, state, guide, elli, closed, sees);
       return route && { route, speed: guide.speed };
     },
+    targetReady: open,
+    available: (id) => !missing.has(id),
   };
 }
 
@@ -555,8 +603,8 @@ export interface Guidance {
   readonly log: readonly (GuidanceEvent & { clock: number; active: number })[];
   /** Follows a lifecycle transition, with `level` the playthrough as play shows it after it. */
   transition(t: Transition, after: Watch, level: LevelState): GuidanceEvent[];
-  /** One frame on, with what the player `sees`: by default what Elli could. */
-  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>, sees?: Sees): GuidanceEvent[];
+  /** One frame on, with what the player `sees`, by default what Elli could, and the guides whose figures are `missing`. */
+  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>, sees?: Sees, missing?: ReadonlySet<Id>): GuidanceEvent[];
 }
 
 /** Guidance for `module`, before any playthrough begins. */
@@ -576,6 +624,6 @@ export function createGuidance(module: LevelModule): Guidance {
     },
     log,
     transition: (t, after, level) => keep(follow(state, t, after, stepFor(module, level)?.id ?? null, timing)),
-    frame: (w, level, elli, closed = new Set(), sees) => keep(advance(state, w, inputFor(module, level, elli, closed, sees), module, timing)),
+    frame: (w, level, elli, closed = new Set(), sees, missing) => keep(advance(state, w, inputFor(module, level, elli, closed, sees, missing), module, timing)),
   };
 }

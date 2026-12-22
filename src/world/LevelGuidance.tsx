@@ -5,12 +5,11 @@ import { DoubleSide, LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAc
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
-import { GUIDE, inFrame, runAt, type Cue, type Guidance, type Sees } from "../lib/level/guidance";
-import { worldTerrain } from "../lib/level/reach";
-import { inside, segmentBlocked } from "../lib/traversal/terrain";
+import { cameraSees, GUIDE, runAt, type Cue, type Guidance } from "../lib/level/guidance";
 import type { Lifecycle } from "../lib/level/lifecycle";
 import { prepareModel } from "./libraryModel";
 import { feetPlace } from "./LevelWorld";
+import { ModelBoundary } from "./ModelBoundary";
 
 // What guidance shows: a stir of leaves near the relevant place and the guides that lead towards
 // the target. The rules are in ../lib/level/guidance.ts; this only steps them each frame, while the
@@ -74,6 +73,8 @@ interface GuidanceProps {
  */
 export function LevelGuidance({ module, guidance, life, state, location, closed }: GuidanceProps) {
   const figures = useRef(new Map<Id, Figure>());
+  // Guides whose models couldn't load: guidance passes them over, and the rest of the level plays on.
+  const missing = useRef(new Set<Id>());
   const fading = useRef(new Map<Id, Fading>());
   const leaves = useRef<Group>(null);
   const stirFade = useRef(0);
@@ -83,14 +84,12 @@ export function LevelGuidance({ module, guidance, life, state, location, closed 
   useFrame((three, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
     const elli = feetPlace(module, location.current);
-    // What the player sees: what the camera frames, clear of its edges, with nothing solid in between.
+    // What the player sees: what the camera frames, clear of its edges, with nothing shown in between.
     const level = state();
     const cam = three.camera as PerspectiveCamera;
     cam.getWorldDirection(look);
     const camera = { position: cam.position, target: { x: cam.position.x + look.x, y: cam.position.y + look.y, z: cam.position.z + look.z }, fov: cam.fov, aspect: cam.aspect };
-    const terrain = worldTerrain(module, level.world);
-    const sees: Sees = (p) => inFrame(camera, p) && !segmentBlocked(terrain, cam.position, p, new Set(terrain.solids.filter((x) => inside(x, p)).map((x) => x.id)));
-    const events = guidance.frame(life.watch, level, elli, closed.current, sees);
+    const events = guidance.frame(life.watch, level, elli, closed.current, cameraSees(module, level, elli, camera), missing.current);
     for (const e of events) {
       // A guide retired early fades where it stood.
       if (e.kind === "retired" && e.cue.run) fading.current.set(e.cue.run.guide, { at: runAt(e.cue.run, elli), left: GUIDE.fade });
@@ -144,7 +143,9 @@ export function LevelGuidance({ module, guidance, life, state, location, closed 
     <>
       {module.guidance.guides.map((def) =>
         def.asset ? (
-          <LibraryGuide key={def.id} def={def} into={figures} />
+          <ModelBoundary key={def.id} id={def.asset} fallback={null} onError={() => missing.current.add(def.id)}>
+            <LibraryGuide def={def} into={figures} />
+          </ModelBoundary>
         ) : (
           <BoxGuide key={def.id} def={def} into={figures} />
         ),

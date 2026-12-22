@@ -6,7 +6,7 @@
 // it can be seen, and a guide's way through doors and closed rooms. An invented meadow.
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelState, type Place } from "./index";
-import { discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, inFrame, routeFor, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, inFrame, routeFor, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
 
@@ -262,6 +262,74 @@ describe("discoveries", () => {
     const d = discoveriesAt(stepFor(meadow, h.state)!, h.state, { location: "meadow", x: -14, z: 14 });
     expect(d.map((x) => x.id)).toEqual(["burrow"]);
   });
+
+  it("keeps a revealed guide waiting until its way can be seen, and gives it again after a return cuts it short", () => {
+    const h = playGuided(meadow);
+    h.begin();
+    h.at(-14, 14);
+    h.see(() => false);
+    h.play(2);
+    // Found once, but not lost: it waits, even after she walks on.
+    expect(h.events("found").map((e) => e.id)).toEqual(["burrow"]);
+    expect(h.guidance.state).toMatchObject({ reveal: "hare-burrow", cue: null });
+    h.at(-10, 10);
+    h.see(undefined);
+    h.play(0.25);
+    expect(h.starts()).toEqual([{ kind: "guide", stage: 0, guide: "hare-burrow", clock: 2.25 }]);
+    expect(h.guidance.state.reveal).toBeNull();
+    // A return before it could be seen: it comes again once the grace is over.
+    h.play(1);
+    h.back();
+    expect(h.guidance.state).toMatchObject({ reveal: "hare-burrow", cue: null });
+    h.play(5.25);
+    expect(h.starts().map((x) => [x.guide, x.clock])).toEqual([
+      ["hare-burrow", 2.25],
+      ["hare-burrow", 8.25],
+    ]);
+  });
+});
+
+describe("guides that can't be drawn", () => {
+  it("give way to the next permitted guide, and with none left, the clue and the stir remain", () => {
+    const h = playGuided(meadow);
+    h.begin();
+    h.miss(["hare"]);
+    h.play(100);
+    expect(h.starts().map((x) => [x.stage, x.guide])).toEqual([
+      [1, null],
+      [2, "bird"],
+      [3, "bird"],
+    ]);
+    const none = playGuided(meadow);
+    none.begin();
+    none.miss(["hare", "bird"]);
+    none.play(100);
+    expect(none.starts().map((x) => x.stage)).toEqual([1]);
+    expect(none.events("skipped").map((e) => [e.stage, e.clock])).toEqual([
+      [2, 30],
+      [3, 60],
+    ]);
+    expect(guideFor(meadow.guidance!.steps[0]!, false, 0, (id) => id !== "hare")).toBe("bird");
+    expect(guideFor(meadow.guidance!.steps[0]!, false, 0, () => false)).toBeNull();
+  });
+});
+
+describe("a target that stops offering anything", () => {
+  it("retires a cue leading to it, a guide in mid-run included, and starts none while it offers nothing", () => {
+    const toShed = { ...meadow, guidance: { ...meadow.guidance!, steps: [{ ...meadow.guidance!.steps[0]!, target: { object: "shed-door" } }] } };
+    const h = playGuided(toShed);
+    h.begin();
+    h.at(4.2, 5);
+    h.play(31);
+    expect(h.guidance.state.cue).toMatchObject({ kind: "guide", stage: 2 });
+    // Opening the door spends its only offer, though the encounter isn't solved.
+    h.act("open-shed");
+    h.play(0.25);
+    expect(h.events("retired").map((e) => e.why)).toEqual(["target"]);
+    expect(h.guidance.state.cue).toBeNull();
+    h.play(100);
+    expect(h.starts().map((x) => x.stage)).toEqual([1, 2]);
+  });
 });
 
 describe("a returning player", () => {
@@ -341,6 +409,15 @@ describe("where a cue can start", () => {
     expect(route!.points[0]).toEqual({ x: 0, z: 0 });
     expect(route).toMatchObject({ stops: [1], end: 1, leaves: true });
     expect(routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), () => false)).toBeNull();
+  });
+
+  it("sees through a roof faded out over the room Elli is in, never through one that shows", () => {
+    const roofed = { ...meadow, shapes: [...meadow.shapes!, { id: "shed-roof", at: [7, 2.6, 5] as const, size: [4.4, 0.2, 4.4] as const, hiddenFrom: ["shed"] }] };
+    const s = (startLevel(roofed) as { state: LevelState }).state;
+    const camera = { position: { x: 7, y: 12, z: 14 }, target: { x: 7, y: 0, z: 5 }, fov: 40, aspect: 1.6 };
+    const spot = { x: 7.5, y: 0.4, z: 5 };
+    expect(cameraSees(roofed, s, { location: "shed", x: 6.5, z: 4.5 }, camera)(spot)).toBe(true);
+    expect(cameraSees(roofed, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
   });
 
   it("asks the camera what is in the frame, clear of its edges", () => {

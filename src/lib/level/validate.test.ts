@@ -815,6 +815,12 @@ describe("guidance, watchers and what a variation may change", () => {
     expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { flies: true, path: [{ x: 1, z: 2.5, y: 1.5 }, { x: 3.5, z: 3.5, y: 1.5 }], leave: [{ x: 0.5, z: 3.5, y: 1.5 }] }))).problems).toEqual([]);
     const outside = validateLevel(guided((m) => (guidance(m).guides[0]!.leave = [{ x: 9, z: 9 }])));
     expect(codes(outside)).toEqual(["bad-geometry"]);
+    // A hazard narrower than any sampling, across the way, is still found.
+    const crack = validateLevel(guided((m) => ((m.hazards as unknown[]).push({ id: "crack", area: { x: [0.69, 0.71], z: [0, 4] }, fail: "wet" }))));
+    expect(crack.problems.map((p) => [p.path, p.message])).toEqual([
+      ["guidance.guides[0].path[1]", '"wren" would run from (0.5, 0.5) to (1, 1.5) over the hazard "crack".'],
+      ["guidance.guides[0].leave[0]", '"wren" would run from (1, 1.5) to (0.5, 3.5) over the hazard "crack".'],
+    ]);
   });
 
   it("keeps the cues' timings in order", () => {
@@ -848,7 +854,7 @@ describe("guidance, watchers and what a variation may change", () => {
         m.begin = (ctx: { variation: Record<string, string> }) => (ctx.variation["pail-spot"] === "right" ? { objects: { pail: { place: { location: "shed", x: 2.5, z: 1 } } } } : {});
       });
     expect(validateLevel(moved(["pail"])).problems).toEqual([]);
-    expect(validateLevel(moved([])).problems.map((p) => [p.code, p.message])).toEqual([["bad-variation", '"pail" starts differently though no variation chosen lists it in its changes with pail-spot right.']]);
+    expect(validateLevel(moved([])).problems.map((p) => [p.code, p.message])).toEqual([["bad-variation", '"pail" starts differently, though "pail-spot" doesn\'t list it in its changes, with pail-spot right.']]);
     expect(validateLevel(moved(["pail", "keeper", "nothing"])).problems.map((p) => p.message)).toEqual([
       '"keeper" is an actor, an essential character, which no variation changes.',
       '"nothing" isn\'t a mover or an object, which a variation may change.',
@@ -861,6 +867,29 @@ describe("guidance, watchers and what a variation may change", () => {
       });
     expect(codes(validateLevel(enemy([])))).toEqual(["bad-variation"]);
     expect(validateLevel(enemy(["owl"])).problems).toEqual([]);
+  });
+
+  it("holds a listed variation to its changes in every combination, solved work and facts included", () => {
+    // Moving the pail may not also solve the step, or set a fact that changes the challenge.
+    const solving = level((m) => {
+      m.encounters = [{ id: "fill-it", area: { x: [0, 4], z: [0, 4] } }];
+      m.variations = [{ id: "pail-spot", scope: "playthrough", options: ["left", "right"], default: "left", changes: ["pail"] }];
+      m.begin = (ctx: { variation: Record<string, string> }) => (ctx.variation["pail-spot"] === "right" ? { objects: { pail: { place: { location: "shed", x: 2.5, z: 1 } } }, solve: "fill-it", facts: { easy: true } } : {});
+    });
+    expect(validateLevel(solving).problems.map((p) => p.message)).toEqual([
+      'The facts start differently, though "pail-spot" may change only movers and objects, with pail-spot right.',
+      'Solved work starts differently, though "pail-spot" may change only movers and objects, with pail-spot right.',
+    ]);
+    // A change only in combination with another variation's option, one that lists nothing, is caught too.
+    const mixed = level((m) => {
+      m.variations = [
+        { id: "time", scope: "playthrough", options: ["daytime", "evening"], default: "daytime" },
+        { id: "pail-spot", scope: "playthrough", options: ["left", "right"], default: "left", changes: [] },
+      ];
+      m.begin = (ctx: { variation: Record<string, string> }) =>
+        ctx.variation["pail-spot"] === "right" && ctx.variation.time === "evening" ? { objects: { pail: { place: { location: "shed", x: 2.5, z: 1 } } } } : {};
+    });
+    expect(validateLevel(mixed).problems.map((p) => p.message)).toEqual(['"pail" starts differently, though "pail-spot" doesn\'t list it in its changes, with time evening, pail-spot right.']);
   });
 
   it("refuses eyes without a rhythm, and a mover that waits for one without eyes", () => {
