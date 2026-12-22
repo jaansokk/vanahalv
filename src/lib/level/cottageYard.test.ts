@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
 import { HEIGHT, RADIUS } from "../traversal/body";
+import { play, seconds, simOn, stick } from "../traversal/testing";
 import { roomFor } from "../traversal/terrain";
 import type { LevelState, Place, Spot } from "./contract";
 import { closedOff, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState, standable } from "./doors";
@@ -117,6 +118,32 @@ describe("the cottage yard", () => {
     // The barred back door never opens, and the side door stands open from the start.
     expect(fits(s, { x: -8, z: -8 })).toBe(false);
     expect(fits(s, { x: -4, z: -5 })).toBe(true);
+  });
+
+  it("holds her at a shut door however she moves, and lets her through an open one walking or jumping", () => {
+    // Straight north in the iso view, through the front door's doorway at x = -8.
+    const north = (jump = false) => stick(0.633, 0.774, jump);
+    const hops = (i: number) => north(i % seconds(0.9) < 3);
+    const s = start();
+    const opened = open(s, "front-door", FRONT_OUTSIDE).state;
+    const from = { x: -8, y: 0, z: -0.9 };
+    for (const [intent, jumps] of [[north(), false], [hops, true]] as const) {
+      const w = simOn(worldTerrain(yard, s.world), from, "iso", NORTH);
+      const modes = new Set<string>();
+      for (let i = 0; i < seconds(2.5); i++) {
+        play(w, typeof intent === "function" ? intent(i) : intent, 1);
+        modes.add(w.s.mode.kind);
+      }
+      // Up against the leaf and its handle, in the doorway at z = -2, and no further.
+      expect(w.feet.z).toBeLessThan(-1.5);
+      expect(w.feet.z).toBeGreaterThan(-2 + 0.04 + RADIUS - 0.05);
+      expect(w.drives.some((d) => d.jumped)).toBe(jumps);
+      // Never catching the leaf's top or the lintel, so never climbing over.
+      expect(modes.has("hang") || modes.has("climb")).toBe(false);
+      const through = play(simOn(worldTerrain(yard, opened.world), from, "iso", NORTH), intent, seconds(2.5));
+      expect(through.feet.z).toBeLessThan(-3.5);
+      expect(Math.abs(through.feet.x + 8)).toBeLessThan(0.3);
+    }
   });
 
   it("over the sill, comes closer at the same angle and field of view as the roof fades, and the location changes once", () => {
