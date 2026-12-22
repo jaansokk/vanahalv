@@ -9,7 +9,7 @@ import type { Id, LevelContext, LevelModule, LevelState, LightDef, Place } from 
 import { inArea } from "./place";
 
 /** What a light's check reads: the world and Elli's feet. As state.ts gives behaviour, kept here so state.ts can use this file. */
-function contextAt(state: LevelState, at: Place | null): LevelContext {
+export function contextAt(state: LevelState, at: Place | null): LevelContext {
   const solved = new Set(state.world.solved);
   return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id) });
 }

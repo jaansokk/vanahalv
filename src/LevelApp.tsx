@@ -22,6 +22,7 @@ import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
+import { roomsOf, shiningAt } from "./lib/level/roomLight";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
@@ -58,7 +59,8 @@ import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
-import { elliTakes, playerState } from "./world/input";
+import { elliNow, elliTakes, playerState } from "./world/input";
+import { RoomLight } from "./world/RoomLight";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
@@ -739,6 +741,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get light() {
         return lightingRef.current;
       },
+      /** The light sources shining now, where Elli stands, with each one's room's index or -1 outside. */
+      get sources() {
+        const p = elliNow();
+        return shiningAt(module, shownNow(), lightingRef.current.time, { x: p.x, y: p.y - CENTER, z: p.z });
+      },
       get faded() {
         return fadedShapes();
       },
@@ -798,6 +805,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
           <Sky mode="scene" />
           <Lights />
+          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={shownNow} time={lighting.time} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />

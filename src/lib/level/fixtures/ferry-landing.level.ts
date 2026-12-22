@@ -196,13 +196,17 @@ export default defineLevel({
   variations: [{ id: "time", scope: "playthrough", options: ["sunset", "evening"], default: "sunset" }],
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-14, 2], z: [-8, 8] } },
-    { id: "boathouse", name: "boathouse", kind: "interior", view: "iso", distance: 0.85, area: { x: [-12, -6], z: [-7, -2.5] } },
+    { id: "boathouse", name: "boathouse", kind: "interior", view: "iso", distance: 0.85, area: { x: [-12, -6], z: [-7, -2.5] }, ceiling: 2.4 },
     { id: "landing", name: "landing", kind: "exterior", view: "side", lane: 0, area: { x: [2, 34], z: [-2, 2] } },
   ],
   turns: [{ id: "onto-the-landing", from: "yard", to: "landing", area: { x: [-2, 7], z: [-3, 3] }, begins: { x: -1, z: 0 }, settles: { x: 6, z: 0 } }],
-  lights: [
-    // The boathouse is dark, unless Elli carries the lamp: an ability she has only while she holds it.
-    { id: "boathouse-dark", area: { x: [-12, -6], z: [-7, -2.5] }, dim: 0.6, active: (ctx) => ctx.world.carrying !== "lamp" },
+  // The boathouse is a room, dark but for the light from its doorway and its shutter, once it is up,
+  // until Elli carries the lamp in. The lamp is lit once she takes it up, and burns on its post once
+  // it hangs there: its light, carried, lets her read the beam, an ability she has only while she holds it.
+  sources: [
+    { id: "lamp-light", object: "lamp", colour: "#ffc27a", strength: 4, reach: 5, active: (ctx) => ctx.world.carrying === "lamp" || ctx.solved("signal") },
+    { id: "boathouse-doorway", at: { x: -9, z: -3, y: 1.2 }, colour: "#d9dde6", strength: 2, reach: 3.5, window: true },
+    { id: "shutter-light", object: "shutter", at: { x: -9, z: -6.5, y: 1.5 }, colour: "#d9dde6", strength: 3, reach: 4, states: { shut: 0 }, window: true },
   ],
   shapes: [
     // The yard, fenced, open to the east where the funnel leads onto the landing.

@@ -12,6 +12,7 @@ import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { along } from "./movers";
+import { ROOM_LIGHT } from "./roomLight";
 import { inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
@@ -250,6 +251,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Locations, which everything else stands in.
   const locations = new Map<string, Record<string, unknown>>();
+  const rooms: { id: string; area: unknown }[] = [];
   list("locations", true).forEach((l, i) => {
     const path = `locations[${i}]`;
     if (!isRecord(l)) return add("malformed", path, "A location must be an object.");
@@ -267,6 +269,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       add("bad-geometry", `${path}.distance`, `The camera's distance is a share of its view's, from ${MIN_DISTANCE} to ${MAX_DISTANCE}.`);
     }
     strings(l.doors, `${path}.doors`);
+    if (l.ceiling !== undefined) {
+      if (l.kind !== "interior") add("bad-geometry", `${path}.ceiling`, "Only an interior has a ceiling, which makes it a room.");
+      else if (!(isNumber(l.ceiling) && l.ceiling >= MIN_CEILING && l.ceiling <= MAX_CEILING)) add("bad-geometry", `${path}.ceiling`, `A ceiling is from ${MIN_CEILING} to ${MAX_CEILING} m above the ground.`);
+      else rooms.push({ id: String(l.id), area: l.area });
+    }
     if (l.needs !== undefined && !Array.isArray(l.needs)) add("malformed", `${path}.needs`, "needs lists library models, each library:ID.");
     if ((l.doors !== undefined || l.needs !== undefined) && l.kind !== "interior") add("bad-door", path, "Only an interior has doors and models it needs.");
     if (Array.isArray(l.needs) && l.needs.length > 0 && !(Array.isArray(l.doors) && l.doors.length > 0)) {
@@ -528,6 +535,42 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (l.area !== undefined && area(l.area, `${path}.area`)) {
       const holds = [...locations.values()].some((x) => isRecord(x.area) && isPair(x.area.x) && isPair(x.area.z) && overlaps(l.area as never, x.area as never));
       if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never stands in it.");
+    }
+  });
+
+  // Rooms and what lights them: no more than a few rooms, each lit by no more sources than shine at once.
+  if (rooms.length > ROOM_LIGHT.rooms) add("bad-geometry", "locations", `A level has at most ${ROOM_LIGHT.rooms} rooms, interiors with a ceiling.`);
+  const lighting = new Map<string, number>();
+  list("sources", false).forEach((s, i) => {
+    const path = `sources[${i}]`;
+    if (!isRecord(s)) return add("malformed", path, "A light source must be an object.");
+    claim(s.id, `${path}.id`);
+    if (typeof s.colour !== "string" || !COLOUR.test(s.colour)) add("malformed", `${path}.colour`, "A source's colour is #rrggbb.");
+    if (!(isNumber(s.strength) && s.strength >= 0 && s.strength <= ROOM_LIGHT.strength)) add("malformed", `${path}.strength`, `A source's strength is from 0 to ${ROOM_LIGHT.strength}.`);
+    const [near, far] = ROOM_LIGHT.reach;
+    if (!(isNumber(s.reach) && s.reach >= near && s.reach <= far)) add("malformed", `${path}.reach`, `A source reaches from ${near} to ${far} m.`);
+    if (s.window !== undefined && typeof s.window !== "boolean") add("malformed", `${path}.window`, "window is true or false.");
+    fn(s.active, `${path}.active`, false);
+    if (s.object !== undefined && (typeof s.object !== "string" || !objects.has(s.object))) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(s.object)}.`);
+    if (s.states !== undefined) {
+      if (s.object === undefined) add("malformed", `${path}.states`, "Only a source with an object is dimmed by its states.");
+      if (!isRecord(s.states) || !Object.values(s.states).every((v) => isNumber(v) && v >= 0 && v <= 1)) add("malformed", `${path}.states`, "states gives a share of its strength, from 0 to 1, by the object's state.");
+    }
+    let from: { x: number; y: number; z: number } | null = null;
+    if (s.at !== undefined) {
+      if (!(isRecord(s.at) && isNumber(s.at.x) && isNumber(s.at.z) && (s.at.y === undefined || isNumber(s.at.y)))) add("bad-geometry", `${path}.at`, "at is a spot: x and z, and y if it isn't 1 m up.");
+      else from = { x: s.at.x, y: isNumber(s.at.y) ? s.at.y : ROOM_LIGHT.height, z: s.at.z };
+    } else if (s.object === undefined) add("bad-geometry", path, "A source shines from a spot, at, or from where its object is.");
+    else {
+      const o = (Array.isArray(m.objects) ? m.objects : []).find((x) => isRecord(x) && x.id === s.object);
+      if (isRecord(o) && isRecord(o.at) && isNumber(o.at.x) && isNumber(o.at.z)) from = { x: o.at.x, y: (isNumber(o.at.y) ? o.at.y : 0) + ROOM_LIGHT.resting, z: o.at.z };
+    }
+    // Where it starts: a room's sources all shine at once, so a room holds no more than shine.
+    const room = from && rooms.find((r) => isRecord(r.area) && isPair(r.area.x) && isPair(r.area.z) && from.x >= r.area.x[0] && from.x < r.area.x[1] && from.z >= r.area.z[0] && from.z < r.area.z[1]);
+    if (room) {
+      const n = (lighting.get(room.id) ?? 0) + 1;
+      lighting.set(room.id, n);
+      if (n === ROOM_LIGHT.most + 1) add("bad-geometry", path, `The room "${room.id}" has more than ${ROOM_LIGHT.most} sources, which is all that shine at once.`);
     }
   });
 
@@ -837,6 +880,11 @@ function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string,
 
 /** The longest a mover may wait for its way to clear before it turns back, in seconds, so it never holds Elli for long. */
 const MAX_PATIENCE = 10;
+/** The lowest and highest a room's ceiling may be, in metres. */
+const MIN_CEILING = 1;
+const MAX_CEILING = 12;
+/** A light source's colour. */
+const COLOUR = /^#[0-9a-f]{6}$/i;
 /** How far apart, in metres, a mover's way is sampled to check its body can walk it. */
 const MOVER_SAMPLE = 0.05;
 
@@ -934,6 +982,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
+    module.sources?.forEach((l, i) => ask(l.active, `sources[${i}].active`));
     module.guidance?.steps.forEach((x, i) => {
       ask(x.when, `guidance.steps[${i}].when`);
       x.discoveries?.forEach((d, j) => ask(d.when, `guidance.steps[${i}].discoveries[${j}].when`));

@@ -7,6 +7,7 @@ import ferry from "./fixtures/ferry-landing.level";
 import { lightAt } from "./light";
 import { groundDistance, nearestOffer } from "./place";
 import { preventsOf } from "./reach";
+import { roomAt, roomsOf, shiningAt } from "./roomLight";
 import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Offer } from "./state";
 
 const EAST: Flat = { x: 1, z: 0 };
@@ -64,13 +65,23 @@ function moored(): LevelState {
   return press(s, landing(17.3), WEST, "wind");
 }
 
+/** The light sources shining with Elli's feet at `at`, by id, and what each lights. */
+function shining(s: LevelState, at: Place) {
+  return shiningAt(ferry, s, lightAt(ferry, s, at).time, { x: at.x, y: at.y ?? 0, z: at.z });
+}
+
 describe("the lamp and the boathouse", () => {
   it("is picked up empty-handed, from in front of the bench, and lights the dark boathouse while carried", () => {
     const s = start();
-    expect(lightAt(ferry, s, BENCH).dim).toBeCloseTo(0.6);
+    // The boathouse is a room: dark but for its doorway, while the lamp waits unlit on its bench.
+    expect(roomAt(roomsOf(ferry), BENCH.x, 1, BENCH.z)).toBe(0);
+    expect(shining(s, BENCH).map((l) => l.id)).toEqual(["boathouse-doorway"]);
     const holding = press(s, BENCH, NORTH, "take:lamp");
     expect(lamps(holding).inHand).toBe(true);
-    expect(lightAt(ferry, holding, BENCH).dim).toBe(0);
+    // Carried, it shines from her hand, in the room she is in.
+    const lamp = shining(holding, BENCH).find((l) => l.id === "lamp-light");
+    expect(lamp?.at).toEqual([BENCH.x, 1, BENCH.z]);
+    expect(lamp?.room).toBe(0);
     // One thing at a time: with the lamp in hand, the bucket isn't offered, even right by it.
     expect(offers(ferry, holding).some((o) => o.id === "take:bucket")).toBe(false);
   });
@@ -82,7 +93,7 @@ describe("the lamp and the boathouse", () => {
     expect(means(holding, BEAM, NORTH)?.id).toBe("read-beam");
     // Put down out of reach of the beam, the light goes and the carving with it.
     const down = press(holding, house(-9.8, -5.0), { x: 0, z: 1 }, "put:lamp");
-    expect(lightAt(ferry, down, BEAM).dim).toBeCloseTo(0.6);
+    expect(shining(down, BEAM).some((l) => l.id === "lamp-light")).toBe(false);
     expect(means(down, BEAM, NORTH)).toBeNull();
     // Read once, the name is remembered apart from the lamp, with nothing to show for it in her hands.
     const read = press(holding, BEAM, NORTH, "read-beam");

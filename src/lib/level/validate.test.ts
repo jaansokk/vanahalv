@@ -518,6 +518,51 @@ describe("encounters, movers and kinds of failure", () => {
     expect(beside.problems).toEqual([]);
   });
 
+  it("refuses a ceiling outside a room's range or on an exterior, and light sources it can't draw", () => {
+    const room = (ceiling: unknown) => ({ id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] }, ceiling });
+    // Outside the room, so that no more of them are in it than shine at once.
+    const fire = (more: Record<string, unknown> = {}) => ({ id: "fire", at: { x: 6, z: 3 }, colour: "#ff9a4a", strength: 6, reach: 5, ...more });
+    expect(validateLevel(level((m) => ((m.locations = [room(2.4)]), (m.sources = [fire(), fire({ id: "pail-light", object: "pail", at: undefined, states: { full: 0.5 }, window: true })])))).problems).toEqual([]);
+    const ceilings = validateLevel(level((m) => (m.locations = [room(0.2), { id: "yard", name: "shed", kind: "exterior", view: "iso", area: { x: [4, 8], z: [0, 4] }, ceiling: 3 }])));
+    expect(ceilings.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-geometry locations[0].ceiling", "bad-geometry locations[1].ceiling"]);
+    const sources = validateLevel(
+      level((m) => {
+        m.locations = [room(2.4)];
+        m.sources = [
+          fire({ id: "a", colour: "orange" }),
+          fire({ id: "b", strength: 21 }),
+          fire({ id: "c", reach: 0.2 }),
+          fire({ id: "d", object: "kettle" }),
+          fire({ id: "e", states: { lit: 1 } }),
+          fire({ id: "f", at: undefined }),
+          fire({ id: "g", object: "pail", states: { full: 2 } }),
+        ];
+      }),
+    );
+    expect(sources.problems.map((p) => `${p.code} ${p.path}`)).toEqual([
+      "malformed sources[0].colour",
+      "malformed sources[1].strength",
+      "malformed sources[2].reach",
+      "unknown-reference sources[3].object",
+      "malformed sources[4].states",
+      "bad-geometry sources[5]",
+      "malformed sources[6].states",
+    ]);
+  });
+
+  it("refuses more light sources in a room than shine at once, and asks a source's check about the initial state", () => {
+    const fire = (id: string, x: number) => ({ id, at: { x, z: 2 }, colour: "#ff9a4a", strength: 4, reach: 3 });
+    const crowded = validateLevel(
+      level((m) => {
+        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] }, ceiling: 2.4 }];
+        m.sources = [fire("a", 0.5), fire("b", 1), fire("c", 1.5), fire("d", 2), fire("e", 2.5), fire("outside", 6)];
+      }),
+    );
+    expect(crowded.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-geometry sources[4]"]);
+    const asked = validateLevel(level((m) => (m.sources = [{ ...fire("a", 1), active: () => "yes" }])));
+    expect(asked.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["behaviour-error sources[0].active"]);
+  });
+
   it("asks a mover's catch about the initial state", () => {
     const v = validateLevel(level((m) => (m.movers = [goose({ catches: { reach: 0.5, fail: "wet", active: () => "yes" } })])));
     expect(problem(v, "behaviour-error")?.path).toBe("movers[0].catches.active");
