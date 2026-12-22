@@ -19,6 +19,7 @@ import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Spot, TextKey,
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, hesitate, reachFor } from "./lib/level/gesture";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
+import { eyesOpen, moversAt } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import type { LevelOptions } from "./lib/level/options";
@@ -705,7 +706,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         return timings.current;
       },
       get movers() {
-        return { restart: restartAt.current, seconds: moverClock.current };
+        const seconds = moverClock.current;
+        const spots = moversAt(module, restartAt.current, seconds);
+        const eyes = Object.fromEntries((module.movers ?? []).filter((m) => m.eyes).map((m) => [m.id, eyesOpen(m, seconds)]));
+        return { restart: restartAt.current, seconds, spots, eyes };
       },
       get shot() {
         const p = playerState.position;

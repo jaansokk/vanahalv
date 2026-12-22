@@ -15,7 +15,7 @@ import { startLevel } from "./state";
 import { terrainOf } from "../traversal/terrain";
 import { validateLevel } from "./validate";
 
-const START = { location: "clearing", x: -10, z: 2 };
+const START = { location: "clearing", x: -6, z: 1 };
 const movers = Object.fromEntries((wood.movers ?? []).map((m) => [m.id, m]));
 const shapes = Object.fromEntries((wood.shapes ?? []).map((s) => [s.id, s]));
 const gate = { x: 2, z: -5 };

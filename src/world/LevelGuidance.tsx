@@ -1,11 +1,13 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { DoubleSide, LoopRepeat, MeshStandardMaterial, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type Object3D } from "three";
+import { DoubleSide, LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
-import { GUIDE, runAt, type Cue, type Guidance } from "../lib/level/guidance";
+import { GUIDE, inFrame, runAt, type Cue, type Guidance, type Sees } from "../lib/level/guidance";
+import { worldTerrain } from "../lib/level/reach";
+import { inside, segmentBlocked } from "../lib/traversal/terrain";
 import type { Lifecycle } from "../lib/level/lifecycle";
 import { prepareModel } from "./libraryModel";
 import { feetPlace } from "./LevelWorld";
@@ -20,8 +22,9 @@ const DEG = Math.PI / 180;
 /** A guide's tone: lighter than the muted cast, so a small animal reads against the ground, with a faint warmth for dusk. *Claude's choice, to revisit.* */
 const GUIDE_COLOUR = "#b8a27e";
 const GUIDE_GLOW = "#3a2a14";
-/** How many leaves a stir twirls. */
+/** How many leaves a stir twirls, and their colour unless the level gives one. */
 const LEAVES = 6;
+const LEAF = "#d4a63a";
 
 /** A figure drawn for a guide: its group, the materials it fades, and how to show it moving or still. */
 interface Figure {
@@ -35,6 +38,8 @@ interface Fading {
   at: Spot & { y: number; yaw: number };
   left: number;
 }
+
+const look = new Vector3();
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
@@ -75,10 +80,17 @@ export function LevelGuidance({ module, guidance, life, state, location, closed 
   const reduced = useMemo(prefersReducedMotion, []);
   const steps = useMemo(() => new Map((module.guidance?.steps ?? []).map((s) => [s.id, s])), [module]);
 
-  useFrame((_, rawDt) => {
+  useFrame((three, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
     const elli = feetPlace(module, location.current);
-    const events = guidance.frame(life.watch, state(), elli, closed.current);
+    // What the player sees: what the camera frames, clear of its edges, with nothing solid in between.
+    const level = state();
+    const cam = three.camera as PerspectiveCamera;
+    cam.getWorldDirection(look);
+    const camera = { position: cam.position, target: { x: cam.position.x + look.x, y: cam.position.y + look.y, z: cam.position.z + look.z }, fov: cam.fov, aspect: cam.aspect };
+    const terrain = worldTerrain(module, level.world);
+    const sees: Sees = (p) => inFrame(camera, p) && !segmentBlocked(terrain, cam.position, p, new Set(terrain.solids.filter((x) => inside(x, p)).map((x) => x.id)));
+    const events = guidance.frame(life.watch, level, elli, closed.current, sees);
     for (const e of events) {
       // A guide retired early fades where it stood.
       if (e.kind === "retired" && e.cue.run) fading.current.set(e.cue.run.guide, { at: runAt(e.cue.run, elli), left: GUIDE.fade });
@@ -140,8 +152,8 @@ export function LevelGuidance({ module, guidance, life, state, location, closed 
       <group ref={leaves} visible={false}>
         {Array.from({ length: LEAVES }, (_, i) => (
           <mesh key={i}>
-            <planeGeometry args={[0.16, 0.1]} />
-            <meshStandardMaterial color="#c9a545" side={DoubleSide} roughness={0.9} transparent />
+            <planeGeometry args={[0.3, 0.19]} />
+            <meshStandardMaterial color={LEAF} emissive={LEAF} emissiveIntensity={0.35} side={DoubleSide} roughness={0.9} transparent />
           </mesh>
         ))}
       </group>
@@ -158,14 +170,17 @@ function showStir(g: Group, step: GuidanceStepDef, cue: Cue, reduced: boolean) {
   const meshes = g.children as Mesh[];
   meshes.forEach((m, i) => {
     const material = m.material as MeshStandardMaterial;
-    if (stir.colour) material.color.set(stir.colour);
+    if (stir.colour) {
+      material.color.set(stir.colour);
+      material.emissive.set(stir.colour);
+    }
     material.opacity = opacity;
     if (stir.drift) {
       m.visible = i === 0;
       if (i > 0) return;
-      const p = alongPoints(stir.drift, t);
+      const p = alongPoints([stir.at, ...stir.drift], t);
       m.position.set(p.x, (p.y ?? 0) + 0.5 + 0.12 * Math.sin(cue.ran * 4), p.z);
-      m.rotation.set(reduced ? 0.3 : cue.ran * 2, reduced ? 0 : cue.ran * 3, 0.4);
+      m.rotation.set(-0.9 + 0.3 * Math.sin(cue.ran * 2), reduced ? 0.5 : cue.ran * 2.5, 0.3 * Math.sin(cue.ran * 3));
       return;
     }
     m.visible = true;
@@ -173,7 +188,7 @@ function showStir(g: Group, step: GuidanceStepDef, cue: Cue, reduced: boolean) {
     const rise = Math.sin(Math.PI * t) * (reduced ? 0.6 : 1.1);
     const radius = 0.25 + 0.15 * Math.sin(t * Math.PI);
     m.position.set(stir.at.x + Math.cos(turn) * radius, (stir.at.y ?? 0) + 0.08 + rise * (0.7 + 0.3 * ((i * 37) % 10) / 10), stir.at.z + Math.sin(turn) * radius);
-    m.rotation.set(reduced ? 0.4 : cue.ran * (2 + i * 0.3), reduced ? turn : cue.ran * 4, 0.3);
+    m.rotation.set(-0.9 + 0.35 * Math.sin(cue.ran * (2 + i * 0.3)), reduced ? turn : cue.ran * 4 + i, 0.3 * Math.sin(cue.ran * 3 + i));
   });
 }
 

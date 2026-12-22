@@ -38,13 +38,12 @@ const RHYTHM = { open: 2, shut: 3 };
 
 /** A line of pale stones from the start to the gate: the persistent clue. */
 const STONES: [number, number][] = [
-  [-8.5, 1.4],
-  [-7, 0.4],
-  [-5.5, -0.6],
-  [-4, -1.6],
-  [-2.5, -2.6],
-  [-1, -3.6],
-  [0.6, -4.4],
+  [-4.8, 0.3],
+  [-3.7, -0.7],
+  [-2.6, -1.7],
+  [-1.5, -2.7],
+  [-0.4, -3.6],
+  [0.7, -4.4],
 ];
 
 export default defineLevel({
@@ -99,7 +98,7 @@ export default defineLevel({
     },
   },
   variations: [
-    { id: "time", scope: "playthrough", options: ["evening", "sunset"], default: "evening" },
+    { id: "time", scope: "playthrough", options: ["daytime", "evening"], default: "daytime" },
     // Where a cart stands in the clearing, out of the way: an obstacle the level permits to vary.
     { id: "cart", scope: "playthrough", options: ["by-well", "by-stump"], default: "by-well", changes: ["cart"] },
   ],
@@ -274,7 +273,7 @@ export default defineLevel({
     { id: "home", area: { x: [26.5, 29.4], z: [-3, 3] } },
   ],
   checkpoints: [
-    { id: "start", location: "clearing", at: { x: -10, z: 2 } },
+    { id: "start", location: "clearing", at: { x: -6, z: 1 } },
     { id: "by-gate", location: "meadow", at: { x: 3.6, z: -5 } },
     { id: "before-strip", location: "meadow", at: { x: 14, z: 0 }, reach: { x: [13, 15], z: [-2.4, 2.4] } },
     { id: "past-strip", location: "meadow", at: { x: 27.4, z: 0 } },
@@ -288,11 +287,11 @@ export default defineLevel({
       {
         id: "hare",
         asset: "library:animal_fox",
-        height: 0.45,
+        height: 0.55,
         path: [
-          { x: -8, z: -2 },
-          { x: -4.5, z: -3.2 },
-          { x: -1, z: -4.3 },
+          { x: -7.5, z: -3.4 },
+          { x: -4, z: -3.6 },
+          { x: -1, z: -4.4 },
           { x: 0.9, z: -5 },
         ],
         stops: [1],
@@ -305,11 +304,11 @@ export default defineLevel({
       {
         id: "bird",
         asset: "library:animal_bee",
-        height: 0.4,
+        height: 0.6,
         flies: true,
         path: [
-          { x: -9, z: 1, y: 2.5 },
-          { x: -3, z: -2, y: 2.8 },
+          { x: -8.5, z: 0.5, y: 2 },
+          { x: -3, z: -2, y: 2.2 },
           { x: 1.2, z: -5, y: 2.1 },
         ],
         leave: [{ x: -2, z: -11, y: 4.5 }],
@@ -319,7 +318,7 @@ export default defineLevel({
       {
         id: "hare-from-burrow",
         asset: "library:animal_fox",
-        height: 0.45,
+        height: 0.55,
         path: [
           { x: -12.4, z: 6.4 },
           { x: -10.3, z: 5 },
@@ -339,7 +338,7 @@ export default defineLevel({
       {
         id: "hare-meadow",
         asset: "library:animal_fox",
-        height: 0.45,
+        height: 0.55,
         path: [
           { x: 4, z: -3 },
           { x: 9, z: -1.5 },
@@ -352,7 +351,7 @@ export default defineLevel({
       {
         id: "bird-meadow",
         asset: "library:animal_bee",
-        height: 0.4,
+        height: 0.6,
         flies: true,
         path: [
           { x: 5, z: -2, y: 2.5 },
@@ -365,7 +364,7 @@ export default defineLevel({
       {
         id: "bird-home",
         asset: "library:animal_bee",
-        height: 0.4,
+        height: 0.6,
         flies: true,
         path: [
           { x: 27, z: 3, y: 2.4 },
@@ -381,7 +380,8 @@ export default defineLevel({
         objective: "hedge",
         target: { object: "hedge-gate" },
         clue: [...STONES.map((_, i) => `stone-${i + 1}`), "gate-lamp"],
-        stir: { location: "clearing", at: { x: 1.2, z: -5.6 }, colour: "#c9a545" },
+        // A single leaf, from beside the stones to the gate.
+        stir: { location: "clearing", at: { x: -2.2, z: -1.2 }, drift: [{ x: -0.6, z: -3 }, { x: 1.2, z: -5.2 }], colour: "#c9a545" },
         guides: ["hare", "bird"],
         discoveries: [
           { id: "burrow-path", area: { x: [-13.8, -11.5], z: [5.2, 7.8] }, reveals: "hare-from-burrow" },
@@ -406,7 +406,7 @@ export default defineLevel({
         objective: "home",
         target: { object: "home-door" },
         clue: ["hut-window"],
-        stir: { location: "meadow", at: { x: 28.6, z: 1.2 }, drift: [{ x: 27.2, z: 2.4 }, { x: 28.2, z: 1.6 }, { x: 29, z: 0.8 }], colour: "#c9a545" },
+        stir: { location: "meadow", at: { x: 28.6, z: 1.6 }, colour: "#c9a545" },
         guides: ["bird-home"],
       },
     ],
