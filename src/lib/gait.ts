@@ -1,13 +1,15 @@
-// A child's own way of standing and walking, as a trial of the character's design (./figure.ts).
+// A child's own way of standing and moving, as a trial of the character's design (./figure.ts).
 // The clips are a grown hero's: the idle stands with feet wide and one ahead, turned at the hips,
-// hunched, arms held out and fists clenched, and the walk lifts its knees high, on short steps, with
-// the arms held out from the body. On a child of six the first reads as a threat and the second as a march.
-// Here the idle and the walk are changed as data when a reshaped child's clips are prepared: each
-// is sampled on a spare copy of her body, posed again there, and written back as new tracks. The
-// run and the jumps stay the kit's, and so does every clip of the grown Elli. A child's own mesh
-// (./childMesh.ts) keeps the kit's clips too: it is loaded in another pose, which this would have to
-// measure from. `?gait=kit` plays the kit's clips on a reshaped child, to compare. Pure three.js,
-// so it can be tested without a renderer. The numbers are Claude's, for Jaan to judge.
+// hunched, arms held out and fists clenched, the walk lifts its knees high, on short steps, with
+// the arms held out from the body, the run is bent far forward behind clenched fists, on long
+// strides, and the jumps throw the arms straight out over a folded back. On a child of six the first
+// reads as a threat, the second as a march and the others as a grown athlete.
+// Here they are changed as data when a reshaped child's clips are prepared: each is sampled on a
+// spare copy of her body, posed again there, and written back as new tracks. Every clip of the
+// grown Elli stays the kit's. A child's own mesh (./childMesh.ts) keeps the kit's clips too: it is
+// loaded in another pose, which this would have to measure from. `?gait=kit` plays the kit's clips
+// on a reshaped child, to compare. Pure three.js, so it can be tested without a renderer. The
+// numbers are Claude's, for Jaan to judge.
 
 import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type KeyframeTrack, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -39,7 +41,11 @@ export const STANCE = {
   /** How much of the kit's rise and fall of her hips she keeps as she breathes: on nearly straight legs all of it would pump her knees. */
   breath: 0.4,
   /** How much of the kit's bend forward at her chest she is lifted out of: the kit hunches, chin down. */
-  upright: 0.6,
+  upright: 0.85,
+  /** How much of her neck's lean forward she is lifted out of, so her head stands over her shoulders. */
+  neck: 0.5,
+  /** How far down she looks, in radians: a little, as a child does who watches where she stands. */
+  chin: 3 * DEGREES,
   /** How far her upper arms hang out from straight down, in radians, and how much of the way there they come from the kit's pose. */
   armOut: 9 * DEGREES,
   arms: 0.75,
@@ -47,30 +53,91 @@ export const STANCE = {
   elbows: 0.6,
 };
 
-/** How a child walks, as trial values, each a share of the kit's walk. */
-export const WALK = {
-  /** Her step's length: longer, so that her pace needs fewer steps. And the share of what it gains that reaches ahead of her. */
-  step: 1.16,
-  ahead: 0.62,
+/** How a child walks or runs, each a share of the kit's own. */
+interface Going {
+  /** Her step's length, and the share of what it gains that reaches ahead of her. */
+  step: number;
+  ahead: number;
   /** How high her foot lifts in its swing, and with it how far her knee bends. */
-  lift: 0.35,
+  lift: number;
   /** How far a leg may reach, as a share of its length, as in the kit's walk: her hips come down to keep a longer step within it. */
-  reach: 0.996,
+  reach: number;
   /** How much of the kit's pointing of her toes a foot in the air gives up, towards square to her shin. */
-  ankle: 0.5,
+  ankle: number;
   /** How high the ball of a foot is, as a share of the foot's length, by the time the foot counts as in the air. */
-  aloft: 0.25,
-  /** How much of the kit's bend forward at her chest she is lifted out of. */
-  upright: 0.5,
+  aloft: number;
+  /** How much of the kit's bend forward at her chest, and then of her neck's, she is lifted out of. */
+  upright: number;
+  neck: number;
+  /** How far down she looks, in radians. */
+  chin: number;
+  /** How much of the lean from side to side is taken out of her chest, her neck and her head. */
+  level: number;
+  /** How much of her chest's turn from side to side with each step is taken out of it. */
+  twist: number;
   /** Her arms' swing at the shoulder, and how much of the kit's bend her elbows keep. */
+  swing: number;
+  elbows: number;
+  /** How far her upper arms hang out from straight down, in radians, and how much of the way there they come from the kit's pose. */
+  armOut: number;
+  arms: number;
+}
+
+/** How a child walks, as trial values: a longer step than the kit's, so that her pace needs fewer, and a lower one. */
+export const WALK: Going = {
+  step: 1.18,
+  ahead: 0.62,
+  lift: 0.35,
+  reach: 0.996,
+  ankle: 0.5,
+  aloft: 0.25,
+  upright: 0.5,
+  neck: 0.4,
+  chin: 3 * DEGREES,
+  level: 0,
+  twist: 0,
   swing: 0.6,
   elbows: 0.55,
-  /** How far her upper arms hang out from straight down, in radians, and how much of the way there they come from the kit's pose. */
   armOut: 8 * DEGREES,
   arms: 0.7,
 };
 
-/** How far her fingers open, from the kit's fist to the flat hand the body rests in: a hand at ease, in both clips. */
+/**
+ * How a child runs, as trial values: nearly upright, on shorter and quicker steps than the kit's
+ * long stride, her heels not kicked up behind her, her arms loose and her hands open.
+ */
+export const RUN: Going = {
+  step: 0.86,
+  ahead: 0.5,
+  lift: 0.62,
+  reach: 0.996,
+  ankle: 0.4,
+  aloft: 0.25,
+  upright: 0.66,
+  neck: 0.5,
+  chin: 4 * DEGREES,
+  level: 0.75,
+  twist: 0.4,
+  swing: 0.6,
+  elbows: 0.8,
+  armOut: 14 * DEGREES,
+  arms: 0.75,
+};
+
+/** How a child jumps and lands, as trial values: the kit's legs under a straighter back, her arms half way down from where it throws them. */
+export const JUMP = {
+  upright: 0.5,
+  neck: 0.5,
+  /** How far down she looks, in radians, and how much of the way there her head comes from the kit's. */
+  chin: 8 * DEGREES,
+  look: 0.75,
+  /** How far her upper arms stand out from straight down, in radians, and how much of the way there they come. */
+  armOut: 24 * DEGREES,
+  arms: 0.55,
+  elbows: 0.8,
+};
+
+/** How far her fingers open, from the kit's fist to the flat hand the body rests in: a hand at ease, in every clip. */
 export const FINGERS_OPEN = 0.6;
 
 /** How far behind her ankle her heel touches the ground, as a share of the length from her ankle to the ball of her foot. */
@@ -87,11 +154,14 @@ const FINGERS = SIDES.flatMap((side) => ["index", "middle", "pinky", "ring", "th
 const LEGS = SIDES.flatMap((side) => ["thigh", "calf", "foot", "ball"].map((bone) => `${bone}_${side}`));
 const ARMS = SIDES.flatMap((side) => ["upperarm", "lowerarm"].map((bone) => `${bone}_${side}`));
 
-/** The bone her chest follows, which her neck, her head and her arms hang from. */
+/** The bones her carriage is in: her chest, which her neck and her arms hang from, her neck, and her head. */
 const CHEST = "spine_03";
+const NECK = "neck_01";
+const HEAD = "Head";
 
 const UP = new Vector3(0, 1, 0);
 const AHEAD = new Vector3(0, 0, 1);
+const ACROSS = new Vector3(1, 0, 0);
 
 /** Whether the page's address asks for the kit's own clips on a child, `?gait=kit`, to compare her gait with. */
 export function kitGait(search: string): boolean {
@@ -102,7 +172,7 @@ const KIT = typeof window !== "undefined" && kitGait(window.location.search);
 
 /**
  * A figure's clips: the kit's with her hips at the height her legs reach from (./reshape.ts), and
- * for a reshaped child her own idle and walk. `body` is the grown body as it loaded, which a copy
+ * for a reshaped child her own of each. `body` is the grown body as it loaded, which a copy
  * is taken from and reshaped by `plan` to measure her on. The grown Elli's clips are the kit's,
  * untouched, and so are a child's with `kit`.
  */
@@ -110,7 +180,22 @@ export function gaitClips(clips: readonly AnimationClip[], plan: Reshape, body: 
   const fitted = reshapeClips(clips, plan.hips);
   if (kit || plan.bones.size === 0) return fitted;
   const rig = rigOf(body, plan);
-  return fitted.map((clip) => (clip.name === CLIPS.idle ? calmIdle(clip, rig) : clip.name === CLIPS.walk ? softWalk(clip, rig) : clip));
+  return fitted.map((clip) => {
+    switch (clip.name) {
+      case CLIPS.idle:
+        return calmIdle(clip, rig);
+      case CLIPS.walk:
+        return soften(clip, rig, WALK);
+      case CLIPS.run:
+        return soften(clip, rig, RUN);
+      case CLIPS.jumpStart:
+      case CLIPS.jumpLoop:
+      case CLIPS.jumpLand:
+        return easeJump(clip, rig);
+      default:
+        return clip;
+    }
+  });
 }
 
 /** A spare copy of her body to pose and measure, with what it rests as. The model stands at the world's origin, unscaled, so its own frame is the world's. */
@@ -250,9 +335,77 @@ function straighten(rig: Rig, name: string, ease: number): void {
   turnTo(bone, q.setFromAxisAngle(axis.crossVectors(to, UP).normalize(), down * ease).multiply(world));
 }
 
+/** Tips a bone to look `down` from the level, in radians, `ease` of the way, with its facing kept: her head, however her back is bent under it. */
+function gaze(rig: Rig, name: string, down: number, ease = 1): void {
+  const bone = rig.bones.get(name);
+  const rest = rig.world.get(name);
+  if (!bone || !rest) return;
+  const world = bone.getWorldQuaternion(new Quaternion());
+  to.copy(AHEAD).applyQuaternion(q.copy(world).multiply(parentQ.copy(rest).invert()));
+  const tipped = -Math.asin(Math.max(-1, Math.min(1, to.y)));
+  turnTo(bone, q.setFromAxisAngle(axis.crossVectors(to, UP).normalize(), (tipped - down) * ease).multiply(world));
+}
+
+/** Takes `ease` of a bone's lean to one side out of it, with where it faces kept. */
+function steady(rig: Rig, name: string, ease: number): void {
+  const bone = rig.bones.get(name);
+  const rest = rig.world.get(name);
+  if (!bone || !rest || ease === 0) return;
+  const world = bone.getWorldQuaternion(new Quaternion());
+  const turned = q.copy(world).multiply(parentQ.copy(rest).invert());
+  axis.copy(AHEAD).applyQuaternion(turned);
+  const lean = Math.asin(Math.max(-1, Math.min(1, to.copy(ACROSS).applyQuaternion(turned).y)));
+  turnTo(bone, q.setFromAxisAngle(axis, -lean * ease).multiply(world));
+}
+
+/** Turns a bone `ease` of the way from where it faces to straight ahead. */
+function untwist(rig: Rig, name: string, ease: number): void {
+  const bone = rig.bones.get(name);
+  const rest = rig.world.get(name);
+  if (!bone || !rest || ease === 0) return;
+  const world = bone.getWorldQuaternion(new Quaternion());
+  axis.copy(AHEAD).applyQuaternion(q.copy(world).multiply(parentQ.copy(rest).invert()));
+  turnTo(bone, q.setFromAxisAngle(UP, -Math.atan2(axis.x, axis.z) * ease).multiply(world));
+}
+
+/** What a carriage is made of, as shares and angles. */
+interface Carriage {
+  upright: number;
+  neck: number;
+  chin: number;
+  look?: number;
+  level?: number;
+  twist?: number;
+}
+
+/**
+ * How she carries herself: her chest lifted out of the kit's hunch, her neck brought back over it,
+ * and her head looking ahead. Taking the bend out of a twisted back leaves the twist as a lean to
+ * one side, so `level` of that comes out too, and `twist` of her chest's turn from side to side.
+ */
+function carry(rig: Rig, how: Carriage): void {
+  straighten(rig, CHEST, how.upright);
+  untwist(rig, CHEST, how.twist ?? 0);
+  steady(rig, CHEST, how.level ?? 0);
+  straighten(rig, NECK, how.neck);
+  steady(rig, NECK, how.level ?? 0);
+  gaze(rig, HEAD, how.chin, how.look);
+  steady(rig, HEAD, how.level ?? 0);
+}
+
 /** The direction from one joint to the next, in the model. */
 function along(a: Object3D, b: Object3D, out: Vector3): Vector3 {
   return out.copy(b.getWorldPosition(v)).sub(a.getWorldPosition(from)).normalize();
+}
+
+/** Brings an upper arm `amount` of the way to hanging `out` from straight down at her side. */
+function lowerArm(rig: Rig, side: string, out: number, amount: number): void {
+  const [upper, lower] = [rig.bones.get(`upperarm_${side}`), rig.bones.get(`lowerarm_${side}`)];
+  if (!upper || !lower) return;
+  const kit = along(upper, lower, new Vector3());
+  const hang = armDirection(0, out, side, new Vector3());
+  const angle = kit.angleTo(hang);
+  if (angle > 1e-4) aimLimb(upper, lower, kit.applyAxisAngle(axis.crossVectors(kit, hang).normalize(), angle * amount));
 }
 
 /** Opens her fingers part of the way from the pose they are in to the flat hand they rest as. */
@@ -324,7 +477,7 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
     turnTo(pelvis, turned.invert().multiply(q));
     if (level !== null) raise(pelvis, (level - pelvis.getWorldPosition(v).y) * (1 - STANCE.breath));
     turnTo(head, headWas);
-    straighten(rig, CHEST, STANCE.upright);
+    carry(rig, STANCE);
   };
 
   // First through the clip as she will stand: where her hips are on the whole.
@@ -350,7 +503,7 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
     for (const leg of legs) rise = Math.min(rise, -over(leg.thigh.getWorldPosition(hip), ankle(leg), length(leg) * STANCE.reach));
   }
 
-  return bake(clip, rig, ["pelvis", "Head", CHEST, ...LEGS, ...ARMS, ...FINGERS], () => {
+  return bake(clip, rig, ["pelvis", CHEST, NECK, HEAD, ...LEGS, ...ARMS, ...FINGERS], () => {
     stand();
     raise(pelvis, rise);
     for (const leg of legs) {
@@ -360,12 +513,7 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
       leg.ball.quaternion.copy(rig.local.get(`ball_${leg.side}`)!);
     }
     for (const side of SIDES) {
-      const [upper, lower] = [bone(`upperarm_${side}`), bone(`lowerarm_${side}`)];
-      if (!upper || !lower) continue;
-      const kit = along(upper, lower, new Vector3());
-      const hang = armDirection(0, STANCE.armOut, side, new Vector3());
-      const angle = kit.angleTo(hang);
-      if (angle > 1e-4) aimLimb(upper, lower, kit.applyAxisAngle(axis.crossVectors(kit, hang).normalize(), angle * STANCE.arms));
+      lowerArm(rig, side, STANCE.armOut, STANCE.arms);
       easeElbow(rig, side, STANCE.elbows);
     }
     openFingers(rig, FINGERS_OPEN);
@@ -373,15 +521,16 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
 }
 
 /**
- * A child's walk from the kit's. Each foot keeps its path under her hips but reaches further,
- * ahead of her most, so her step is longer and her pace needs fewer steps, and lifts less once it has left the ground,
- * so her knees bend less. While a foot is on the ground it keeps the turn the kit gives
- * it, flat or rolling onto its toes; in the air it hangs from her shin instead, its toes pointed
- * less than the kit points them, and no part of it goes lower than the kit puts it. Her hips come down by what keeps a longer step within her legs' reach. Her
- * chest comes up out of half the kit's hunch, her arms swing less, nearer her sides, with easier
+ * A child's walk or run from the kit's, by the shares in `how`. Each foot keeps its path under her
+ * hips but reaches further or less far, so her pace needs fewer steps or more, and lifts less once
+ * it has left the ground, so her knees bend less. While a foot is on the ground it keeps the turn
+ * the kit gives it, flat or rolling onto its toes; in the air it hangs from her shin instead, its
+ * toes pointed less than the kit points them, and no part of it goes lower than the kit puts it. Her
+ * hips come down by what keeps a longer step within her legs' reach. Her chest and her neck come up
+ * out of the kit's hunch, her head looks ahead, her arms swing less, nearer her sides, with easier
  * elbows, and her fists open.
  */
-export function softWalk(clip: AnimationClip, rig: Rig): AnimationClip {
+export function soften(clip: AnimationClip, rig: Rig, how: Going): AnimationClip {
   const bone = (name: string) => rig.bones.get(name);
   const legs = SIDES.flatMap((side) => {
     const [thigh, calf, foot, ball, toe] = ["thigh", "calf", "foot", "ball", "ball_leaf"].map((part) => bone(`${part}_${side}`));
@@ -402,14 +551,14 @@ export function softWalk(clip: AnimationClip, rig: Rig): AnimationClip {
   /** How high her heel is, as the foot is posed. */
   const heelHeight = (leg: (typeof legs)[number]) => leg.foot.getWorldPosition(at).y + v.copy(leg.heel).applyQuaternion(leg.foot.getWorldQuaternion(q)).y;
 
-  // First through the kit's walk: how low the heel, the ball and the toes of each foot go and how far each ankle, and where each arm hangs on the whole.
+  // First through the kit's clip: how low the heel, the ball and the toes of each foot go and how far each ankle, and where each arm hangs on the whole.
   const times = sampleTimes(clip);
   const asClip = poser(clip, rig);
   const at = new Vector3();
   const dir = new Vector3();
   for (const time of times.slice(1)) {
     asClip(time);
-    straighten(rig, CHEST, WALK.upright);
+    carry(rig, how);
     for (const leg of legs) {
       leg.low = Math.min(leg.low, leg.ball.getWorldPosition(at).y);
       leg.heelLow = Math.min(leg.heelLow, heelHeight(leg));
@@ -424,9 +573,9 @@ export function softWalk(clip: AnimationClip, rig: Rig): AnimationClip {
       arm.out += angles.out / (times.length - 1);
     }
   }
-  // A longer step reaches further ahead of her more than behind her: the kit's walk trails its
+  // A longer step reaches further ahead of her more than behind her: the kit trails its
   // legs, each foot landing nearly under her. Both feet step about the one place, so each steps as far.
-  const about = legs.reduce((sum, leg) => sum + leg.back + (leg.ahead - leg.back) * (1 - WALK.ahead), 0) / Math.max(1, legs.length);
+  const about = legs.reduce((sum, leg) => sum + leg.back + (leg.ahead - leg.back) * (1 - how.ahead), 0) / Math.max(1, legs.length);
 
   const pelvis = bone("pelvis");
   const footWas = new Quaternion();
@@ -442,39 +591,39 @@ export function softWalk(clip: AnimationClip, rig: Rig): AnimationClip {
     let down = 0;
     for (const leg of legs) {
       const lifted = Math.max(0, Math.min(leg.ball.getWorldPosition(at).y - leg.low, heelHeight(leg) - leg.heelLow));
-      leg.aloft = smooth(0, leg.sole * WALK.aloft, lifted);
+      leg.aloft = smooth(0, leg.sole * how.aloft, lifted);
       leg.foot.getWorldPosition(at);
       leg.was = at.y;
-      leg.to.set(at.x, at.y - lifted * (1 - WALK.lift), about + (at.z - about) * WALK.step);
+      leg.to.set(at.x, at.y - lifted * (1 - how.lift), about + (at.z - about) * how.step);
       // Only a foot on the ground asks her hips down: one in the air is drawn in to within reach instead.
-      down = Math.max(down, over(leg.thigh.getWorldPosition(hip), leg.to, leg.length * WALK.reach) * (1 - leg.aloft));
+      down = Math.max(down, over(leg.thigh.getWorldPosition(hip), leg.to, leg.length * how.reach) * (1 - leg.aloft));
     }
     return down;
   };
 
-  // Then through it as she will walk: how far her hips must come down at each moment. Each is
+  // Then through it as she will go: how far her hips must come down at each moment. Each is
   // spread over the moments around it, so her hips dip into a long step and out of it, not all at once.
   const needs = times.slice(1).map((time) => {
     asClip(time);
-    straighten(rig, CHEST, WALK.upright);
+    carry(rig, how);
     return aim();
   });
   const around = (values: readonly number[], i: number) => Array.from({ length: 2 * DIP + 1 }, (_, k) => values[(i + k - DIP + values.length * DIP) % values.length]!);
   const most = needs.map((_, i) => Math.max(...around(needs, i)));
   const dips = most.map((_, i) => around(most, i).reduce((sum, dip) => sum + dip, 0) / (2 * DIP + 1));
 
-  return bake(clip, rig, [CHEST, ...LEGS, ...ARMS, ...FINGERS], (_, sample) => {
-    straighten(rig, CHEST, WALK.upright);
+  return bake(clip, rig, [CHEST, NECK, HEAD, ...LEGS, ...ARMS, ...FINGERS], (_, sample) => {
+    carry(rig, how);
     aim();
     // The clip's first sample is its last: the loop meets itself there.
     if (pelvis) raise(pelvis, -dips[(sample + dips.length - 1) % dips.length]!);
     for (const leg of legs) {
       // Her foot's turn on the ground, the kit's, and in the air, where it hangs from her shin with its toes pointed less.
       leg.foot.getWorldQuaternion(footWas);
-      hung.copy(leg.foot.quaternion).slerp(rig.local.get(`foot_${leg.side}`)!, WALK.ankle);
+      hung.copy(leg.foot.quaternion).slerp(rig.local.get(`foot_${leg.side}`)!, how.ankle);
       // An ankle still out of reach, as a foot in the air can be, comes up towards where the kit has it, and then in.
-      leg.to.y = Math.max(leg.to.y, Math.min(leg.was, leg.to.y + over(leg.thigh.getWorldPosition(hip), leg.to, leg.length * WALK.reach)));
-      const far = leg.to.sub(hip).length() / (leg.length * WALK.reach);
+      leg.to.y = Math.max(leg.to.y, Math.min(leg.was, leg.to.y + over(leg.thigh.getWorldPosition(hip), leg.to, leg.length * how.reach)));
+      const far = leg.to.sub(hip).length() / (leg.length * how.reach);
       leg.to.divideScalar(Math.max(1, far)).add(hip);
       const place = () => {
         bendLeg(leg.thigh, leg.calf, leg.foot, leg.to, AHEAD);
@@ -490,10 +639,22 @@ export function softWalk(clip: AnimationClip, rig: Rig): AnimationClip {
     }
     for (const arm of arms) {
       const kit = armAngles(along(arm.upper, arm.lower, dir), arm.side);
-      const swing = arm.swing * (1 - WALK.arms) + (kit.swing - arm.swing) * WALK.swing;
-      const out = WALK.armOut + (kit.out - WALK.armOut) * (1 - WALK.arms);
+      const swing = arm.swing * (1 - how.arms) + (kit.swing - arm.swing) * how.swing;
+      const out = how.armOut + (kit.out - how.armOut) * (1 - how.arms);
       aimLimb(arm.upper, arm.lower, armDirection(swing, out, arm.side, to));
-      easeElbow(rig, arm.side, WALK.elbows);
+      easeElbow(rig, arm.side, how.elbows);
+    }
+    openFingers(rig, FINGERS_OPEN);
+  });
+}
+
+/** A child's jump from the kit's: its legs and its timing, under a straighter back, with her head up, her arms lower and her fists open. */
+export function easeJump(clip: AnimationClip, rig: Rig): AnimationClip {
+  return bake(clip, rig, [CHEST, NECK, HEAD, ...ARMS, ...FINGERS], () => {
+    carry(rig, JUMP);
+    for (const side of SIDES) {
+      lowerArm(rig, side, JUMP.armOut, JUMP.arms);
+      easeElbow(rig, side, JUMP.elbows);
     }
     openFingers(rig, FINGERS_OPEN);
   });
