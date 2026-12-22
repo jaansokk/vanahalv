@@ -1,14 +1,17 @@
 // A room's own light: which rooms a level has, what is in them, and which sources shine, where and how strongly.
 
 import { describe, expect, it } from "vitest";
-import type { LevelModule, LevelState, LightSourceDef, ObjectDef } from "./contract";
+import type { InteractionDef, LevelModule, LevelState, LightSourceDef, ObjectDef } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
-import { ROOM_LIGHT, WINDOW_LIGHT, roomAt, roomsOf, shiningAt } from "./roomLight";
-import { startLevel } from "./state";
+import ferry from "./fixtures/ferry-landing.level";
+import { ROOM_LIGHT, WINDOW_LIGHT, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
+import { interact, startLevel } from "./state";
+import { TIMES_OF_DAY } from "../timeOfDay";
 
 /** A small level: a room with a ceiling, an open shed without one, and the sources given. */
-function level(sources: LightSourceDef[], objects: ObjectDef[] = []): LevelModule {
+function level(sources: LightSourceDef[], objects: ObjectDef[] = [], more: Partial<LevelModule> = {}): LevelModule {
   return {
+    ...more,
     format: 1,
     id: "test-rooms",
     revision: 1,
@@ -112,5 +115,129 @@ describe("a room's own light", () => {
     expect(shiningAt(yard, s, "daytime", inside).find((l) => l.id === "hearth-fire")?.strength).toBe(8);
     const banked = { ...s, world: { ...s.world, objects: { ...s.world.objects, hearth: { ...s.world.objects.hearth!, state: "banked" } } } };
     expect(shiningAt(yard, banked, "sunset", inside).find((l) => l.id === "hearth-fire")?.strength).toBeCloseTo(1.6);
+  });
+});
+
+describe("a room the player has no way to light has existing light", () => {
+  const door: ObjectDef = { id: "door", name: "door", location: "room", at: { x: 2, z: 0, y: 0.7 }, state: "shut", solidIn: ["shut"], boxes: [{ at: [0, 0.35, 0], size: [1, 2, 0.08] }] };
+  const doorway: LightSourceDef = { id: "doorway", object: "door", at: { x: 2, z: 0.4, y: 1.2 }, colour: "#dfe6ee", strength: 6, reach: 4, states: { shut: 0 }, window: true };
+  const opens: InteractionDef = { id: "open-door", target: { object: "door" }, prompt: "t", offered: (ctx) => ctx.world.objects.door?.state === "shut", act: () => ({ objects: { door: { state: "open" } } }) };
+  // A lamp on a bench outside, lit once she takes it up.
+  const yardLamp: ObjectDef = { ...lamp, location: "out", at: { x: -4, z: 0, y: 0.5 }, state: "rest" };
+  const lampLight: LightSourceDef = { id: "lamp-light", object: "lamp", colour: "#ffc27a", strength: 4, reach: 5, active: (ctx) => ctx.world.carrying === "lamp" };
+  const hearth: ObjectDef = { id: "hearth", name: "hearth", location: "room", at: { x: 0.5, z: 3.5 }, state: "out", boxes: [{ at: [0, 0.4, 0], size: [0.8, 0.8, 0.8] }] };
+  const hearthFire: LightSourceDef = { ...fire, object: "hearth", states: { out: 0, banked: 0.1 } };
+  const flint: ObjectDef = { id: "flint", name: "flint", location: "out", at: { x: -6, z: 2 }, carry: true, boxes: [{ at: [0, 0.05, 0], size: [0.1, 0.1, 0.1] }] };
+  const kindle: InteractionDef = { id: "kindle", target: { object: "hearth" }, prompt: "t", offered: (ctx) => ctx.world.carrying === "flint" && ctx.world.objects.hearth?.state === "out", act: () => ({ objects: { hearth: { state: "lit" } } }) };
+  const room = (m: LevelModule, s: LevelState, time: (typeof TIMES_OF_DAY)[number]) => roomsLit(m, s, time).find((r) => r.room === "room")!;
+
+  it("gives it to a room with no source at all, at every time of day, and to none outside rooms", () => {
+    const m = level([]);
+    for (const time of TIMES_OF_DAY) expect(room(m, stateOf(m), time)).toMatchObject({ existing: true, best: null });
+    expect(roomsLit(m, stateOf(m), "night").map((r) => r.room)).toEqual(["room"]);
+    expect(room(m, stateOf(m), "night").why).toMatch(/no source shines in it/);
+  });
+
+  it("gives it to a room lit only by a window that gives too little, and adds the window's light to it", () => {
+    // A window of 3 never lights the floor round it as daylight does: the room always has existing light.
+    for (const time of TIMES_OF_DAY) expect(room(level([glass]), stateOf(level([glass])), time).existing).toBe(true);
+    expect(room(level([glass]), stateOf(level([glass])), "sunset")).toMatchObject({ best: { source: "glass", strength: 1.5 } });
+    // A large one does by day and at sunset, but not in the evening or at night, and nothing the player can do lets in more.
+    const large = level([{ ...glass, strength: 8 }]);
+    expect(room(large, stateOf(large), "daytime")).toMatchObject({ existing: false, best: { source: "glass", strength: 8, after: [] } });
+    expect(room(large, stateOf(large), "sunset")).toMatchObject({ existing: false, best: { source: "glass", strength: ROOM_LIGHT.enough } });
+    expect(room(large, stateOf(large), "evening")).toMatchObject({ existing: true, best: { source: "glass" } });
+    expect(room(large, stateOf(large), "evening").best!.strength).toBeCloseTo(8 * WINDOW_LIGHT.evening);
+    expect(room(large, stateOf(large), "night")).toMatchObject({ existing: true, best: null });
+    expect(room(large, stateOf(large), "evening").why).toMatch(/the most light the player could get in it is glass at 1.2, below 4/);
+  });
+
+  it("gives it to a room lit only by a doorway at night, whether its door is open or shut", () => {
+    const m = level([doorway], [door], { interactions: [opens] });
+    const shut = stateOf(m);
+    const open = interact(m, shut, "open-door", { location: "room", x: 2, z: 0.5 }).state;
+    expect(open.world.objects.door!.state).toBe("open");
+    for (const s of [shut, open]) expect(room(m, s, "night").existing).toBe(true);
+    // By day the door can be opened, so the room may stay dark until it is: that is the player's to do.
+    expect(room(m, shut, "daytime")).toMatchObject({ existing: false, best: { source: "doorway", strength: 6, after: ["open-door"] } });
+    expect(room(m, open, "daytime")).toMatchObject({ existing: false, best: { after: [] } });
+  });
+
+  it("judges by what the player can do, not by what could change: a door nobody can open lets nothing in", () => {
+    const m = level([doorway], [door]);
+    expect(room(m, stateOf(m), "daytime")).toMatchObject({ existing: true, best: null });
+    const never: InteractionDef = { ...opens, offered: () => false };
+    expect(room(level([doorway], [door], { interactions: [never] }), stateOf(level([doorway], [door])), "daytime").existing).toBe(true);
+  });
+
+  it("leaves a room dark while she can carry a light into it, and gives it existing light once she can't", () => {
+    const m = level([lampLight], [yardLamp]);
+    for (const time of TIMES_OF_DAY) expect(room(m, stateOf(m), time)).toMatchObject({ existing: false, best: { source: "lamp-light", strength: 4, after: ["take:lamp"] } });
+    // Carried anywhere, it counts in every room, since she can carry it in.
+    expect(room(m, stateOf(m, { lamp: { place: "carried", state: "rest", yaw: 0 } }, "lamp"), "night")).toMatchObject({ existing: false, best: { after: [] } });
+    // Gone, or hidden where she can't take it, it lights nothing.
+    expect(room(m, stateOf(m, { lamp: { place: "gone", state: "rest", yaw: 0 } }), "night").existing).toBe(true);
+    expect(room(m, stateOf(m, { lamp: { place: { location: "out", x: -4, z: 0 }, state: "hidden", yaw: 0 } }), "night").existing).toBe(true);
+  });
+
+  it("finds a fire the player can light, even in more than one step, and one that only fails or ends the level lights nothing", () => {
+    const m = level([hearthFire], [hearth, flint], { interactions: [kindle] });
+    expect(room(m, stateOf(m), "night")).toMatchObject({ existing: false, best: { source: "fire", strength: 6, after: ["take:flint", "kindle"] } });
+    const fails: InteractionDef = { ...kindle, act: () => ({ objects: { hearth: { state: "lit" } }, fail: "t" }) };
+    const ends: InteractionDef = { ...kindle, act: () => ({ objects: { hearth: { state: "lit" } }, end: "end" }) };
+    for (const k of [fails, ends]) {
+      const n = level([hearthFire], [hearth, flint], { interactions: [k] });
+      expect(room(n, stateOf(n), "night")).toMatchObject({ existing: true, best: null });
+    }
+    // Lit now, it lights the room as it is.
+    const lit = stateOf(m, { hearth: { place: { location: "room", x: 0.5, z: 3.5 }, state: "lit", yaw: 0 } });
+    expect(room(m, lit, "night")).toMatchObject({ existing: false, best: { source: "fire", after: [] } });
+  });
+
+  it("counts a fire dimmed too low to light the room, as it is, and a check the player can meet", () => {
+    const banked = stateOf(level([hearthFire], [hearth]), { hearth: { place: { location: "room", x: 0.5, z: 3.5 }, state: "banked", yaw: 0 } });
+    expect(room(level([hearthFire], [hearth]), banked, "daytime")).toMatchObject({ existing: true, best: { source: "fire" } });
+    const candle: LightSourceDef = { ...fire, id: "candle", active: (ctx) => ctx.solved("candle-lit") };
+    const light: InteractionDef = { id: "light-candle", target: { place: { location: "room", x: 1, z: 1 } }, prompt: "t", offered: (ctx) => !ctx.solved("candle-lit"), act: () => ({ solve: "candle-lit" }) };
+    const m = level([candle], [], { interactions: [light] });
+    expect(room(m, stateOf(m), "night")).toMatchObject({ existing: false, best: { source: "candle", after: ["light-candle"] } });
+    expect(room(level([candle]), stateOf(level([candle])), "night").existing).toBe(true);
+  });
+
+  it("stops looking after a while, as if nothing further lit it, and works each world out once", () => {
+    // Every press counts on, so there is no end of worlds, and the candle lights only after a thousand.
+    const count: InteractionDef = { id: "count", target: { place: { location: "out", x: 0, z: 0 } }, prompt: "t", act: (ctx) => ({ facts: { n: Number(ctx.world.facts.n ?? 0) + 1 } }) };
+    const candle: LightSourceDef = { ...fire, id: "candle", active: (ctx) => Number(ctx.world.facts.n ?? 0) >= 1000 };
+    const m = level([candle], [], { interactions: [count] });
+    const s = stateOf(m);
+    const first = roomsLit(m, s, "night");
+    expect(first[0]).toMatchObject({ existing: true, best: null });
+    expect(roomsLit(m, s, "night")).toBe(first);
+    expect(roomsLit(m, s, "daytime")).not.toBe(first);
+  });
+
+  it("leaves the invented fixtures' rooms to their own light, but for the cottage once its fire is banked", () => {
+    const y = (startLevel(yard) as { state: LevelState }).state;
+    for (const time of ["daytime", "sunset", "evening", "night"] as const) {
+      expect(roomsLit(yard, y, time).map((r) => [r.room, r.existing, r.best?.source, r.best?.after])).toEqual([
+        ["cottage", false, "hearth-fire", []],
+        ["bake-house", false, "oven-fire", []],
+        ["barn", false, "lantern-light", []],
+      ]);
+    }
+    // Banked, the hearth glows too low, and nothing lights it again: the cottage has existing light,
+    // whatever time banking it brings. It already has the four sources a room may have.
+    const banked = interact(yard, y, "bank-fire", { location: "cottage", x: -10.5, z: -3.5 }).state;
+    for (const time of ["sunset", "night"] as const) {
+      expect(roomsLit(yard, banked, time).find((r) => r.room === "cottage")).toMatchObject({ existing: true, best: { source: "hearth-fire" } });
+      expect(roomsLit(yard, banked, time).filter((r) => r.existing).map((r) => r.room)).toEqual(["cottage"]);
+    }
+    // The boathouse is dark until Elli takes up the lamp, at every time of day: it is the player's to light.
+    for (const start of ["sunset", "evening"] as const) {
+      const f = (startLevel(ferry, { time: start }) as { state: LevelState }).state;
+      for (const time of ["daytime", "sunset", "evening", "night"] as const) {
+        expect(roomsLit(ferry, f, time)).toEqual([expect.objectContaining({ room: "boathouse", existing: false, best: { source: "lamp-light", strength: 4, after: ["take:lamp"] } })]);
+      }
+    }
   });
 });

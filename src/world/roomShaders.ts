@@ -12,6 +12,8 @@ export const uniforms = {
   uRoomMax: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   uRoomCount: { value: 0 },
   uRoomFloor: { value: ROOM_LIGHT.floor },
+  /** Each room's existing light, as the sky's light is measured: none unless the player has no way to light it. */
+  uRoomExisting: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   uRoomSourceAt: { value: Array.from({ length: SOURCES }, () => new Vector4(0, 0, 0, -1)) },
   uRoomSourceColour: { value: Array.from({ length: SOURCES }, () => new Vector4()) },
 };
@@ -38,6 +40,7 @@ uniform vec3 uRoomMin[ ${ROOMS} ];
 uniform vec3 uRoomMax[ ${ROOMS} ];
 uniform int uRoomCount;
 uniform float uRoomFloor;
+uniform vec3 uRoomExisting[ ${ROOMS} ];
 uniform vec4 uRoomSourceAt[ ${SOURCES} ];
 uniform vec4 uRoomSourceColour[ ${SOURCES} ];
 // As roomAt in roomLight.ts.
@@ -50,7 +53,8 @@ float roomIndexAt( vec3 p ) {
 }`;
 
 // After lights_fragment_maps: the sun's and the sky's light are summed by then, and no other light
-// has been added in a level's scene.
+// has been added in a level's scene. A room's existing light joins the sky's, as light from no one
+// place, before three turns it into what is seen.
 const FRAGMENT_LIGHT = /* glsl */ `
 {
   float roomHere = roomIndexAt( vRoomWorld );
@@ -59,6 +63,7 @@ const FRAGMENT_LIGHT = /* glsl */ `
     reflectedLight.directSpecular *= uRoomFloor;
     #if defined( RE_IndirectDiffuse )
       irradiance *= uRoomFloor;
+      irradiance += uRoomExisting[ int( roomHere ) ];
     #endif
     #if defined( RE_IndirectSpecular )
       radiance *= uRoomFloor;

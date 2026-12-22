@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Color, type Material, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
 import type { LevelModule, LevelState } from "../lib/level/contract";
-import { roomsOf, shiningAt } from "../lib/level/roomLight";
+import { ROOM_LIGHT, roomsLit, roomsOf, shiningAt } from "../lib/level/roomLight";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { CENTER } from "../lib/traversal/body";
 import { elliNow } from "./input";
@@ -12,7 +12,8 @@ import { ROOMS, SOURCES, roomShaders, uniforms } from "./roomShaders";
 // drawn, to keep sun and sky out of the level's rooms, down to a low floor, and to add the light of
 // the few sources shining now, each only in its own room. There are no extra three.js lights: their
 // number would rebuild every program when it changed, and a point light's shadow costs six more
-// passes a frame. A source casts no shadow, and lights its room through any wall inside it.
+// passes a frame. A source casts no shadow, and lights its room through any wall inside it. A room
+// the player has no way to light gets its existing light, all through it.
 
 /** Teaches a lit material the rooms' light, keeping what it was already taught. */
 function teach(m: Material): void {
@@ -34,6 +35,8 @@ const lit = (m: Material): boolean =>
 
 const taught = new WeakSet<Material>();
 const colour = new Color();
+/** A room's existing light, as the sky's light is measured. */
+const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT.existing.level);
 
 /**
  * The level's rooms and the sources shining now, for every lit material in the scene. Only mounted
@@ -53,6 +56,7 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
       // Materials shared with other scenes then draw as if there were no rooms.
       uniforms.uRoomCount.value = 0;
       for (const c of uniforms.uRoomSourceColour.value) c.set(0, 0, 0, 0);
+      for (const c of uniforms.uRoomExisting.value) c.set(0, 0, 0);
     };
   }, [rooms]);
 
@@ -69,7 +73,13 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
       }
     });
     const p = elliNow();
-    const shining = shiningAt(module, state(), time, { x: p.x, y: p.y - CENTER, z: p.z });
+    const now = state();
+    // Worked out again only when the world or the time of day changes.
+    roomsLit(module, now, time).forEach((r, i) => {
+      const room = uniforms.uRoomExisting.value[i];
+      if (room) room.set(r.existing ? existing.r : 0, r.existing ? existing.g : 0, r.existing ? existing.b : 0);
+    });
+    const shining = shiningAt(module, now, time, { x: p.x, y: p.y - CENTER, z: p.z });
     shining.forEach((s, i) => {
       colour.set(s.colour).multiplyScalar(s.strength);
       uniforms.uRoomSourceAt.value[i]!.set(s.at[0], s.at[1], s.at[2], s.room);

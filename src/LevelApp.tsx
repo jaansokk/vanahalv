@@ -22,7 +22,7 @@ import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
-import { roomsOf, shiningAt } from "./lib/level/roomLight";
+import { roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
@@ -745,6 +745,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get sources() {
         const p = elliNow();
         return shiningAt(module, shownNow(), lightingRef.current.time, { x: p.x, y: p.y - CENTER, z: p.z });
+      },
+      /** Each room: whether it has existing light, the best light the player could get in it, and why. */
+      get rooms() {
+        return roomsLit(module, shownNow(), lightingRef.current.time);
       },
       get faded() {
         return fadedShapes();

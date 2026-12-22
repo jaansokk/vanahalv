@@ -21,5 +21,16 @@ describe("the rooms' light in three's shaders", () => {
     expect(ShaderChunk.lights_pars_begin).toContain("float getDistanceAttenuation(");
     expect(ShaderChunk.lights_fragment_begin).toContain("vec3 geometryNormal = normal;");
     expect(ShaderChunk.lights_fragment_begin).toContain("vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );");
+    // A room's existing light joins the sky's light after the maps, and three turns it into what is seen after that.
+    expect(ShaderChunk.lights_fragment_end).toContain("RE_IndirectDiffuse( irradiance,");
+  });
+
+  it("adds a room's existing light to the sky's, in that room only", () => {
+    const { vertexShader, fragmentShader } = ShaderLib.standard!;
+    const taught = roomShaders(vertexShader, fragmentShader).fragmentShader;
+    expect(taught).toContain("uniform vec3 uRoomExisting[ 8 ];");
+    const floor = taught.indexOf("irradiance *= uRoomFloor;");
+    expect(floor).toBeGreaterThan(taught.indexOf("if ( roomHere >= 0.0 )"));
+    expect(taught.indexOf("irradiance += uRoomExisting[ int( roomHere ) ];")).toBeGreaterThan(floor);
   });
 });

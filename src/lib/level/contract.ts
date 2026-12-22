@@ -93,9 +93,10 @@ export interface LocationDef {
   needs?: readonly AssetRef[];
   /**
    * An interior's ceiling, in metres above the ground. With one, the interior is a room: sun and sky
-   * don't light what is in its area below the ceiling, beyond a low floor of light, and only the
-   * level's light `sources` inside it do, so a room without one is dark. Without one, as an open
-   * shed, it takes the light outside. Optional.
+   * don't light what is in its area below the ceiling, beyond a low floor of light, and the level's
+   * light `sources` inside it do. A room the player has no way to light has existing light, a soft
+   * light all through it, so it is never left dark. Without a ceiling, as an open shed, an interior
+   * takes the light outside. Optional.
    */
   ceiling?: number;
 }
@@ -613,7 +614,7 @@ export interface LevelModule {
   turns?: readonly TurnDef[];
   /** Changes of light at story events and landmarks, over the playthrough's time and weather. */
   lights?: readonly LightDef[];
-  /** Hearths, windows, lamps and candles, which light a room, as only they do (see `LocationDef.ceiling`). */
+  /** Hearths, windows, lamps and candles, which light a room, as sun and sky don't (see `LocationDef.ceiling`). */
   sources?: readonly LightSourceDef[];
   shapes?: readonly ShapeDef[];
   actors?: readonly ActorDef[];
