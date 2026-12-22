@@ -256,12 +256,14 @@ function under<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): 
 /**
  * Whether each room has existing light, at the time of day it is now. A room has it when no light
  * the player could get from here reaches `ROOM_LIGHT.enough` in it: none shining now, and none after
- * anything the player can do, in any order, by the level's own rules: taking up what can be carried
- * and putting it down, and every interaction the level offers, as it is offered. A light Elli can
- * carry counts in every room, since she can carry it in. A failure or an ending leads nowhere. The
- * time of day is taken as it is now: a later one a story event may bring isn't counted. The look
- * stops after `ROOM_LIGHT.explore` states of the world, as if nothing further lit a room, or once
- * every room is found to be lit. Where Elli stands doesn't count. `state` is the playthrough as shown.
+ * anything the player can do, in any order, by the level's own rules: taking up what can be carried,
+ * putting it down where the level first set it, and every interaction the level offers, as it is
+ * offered. A light that shines while Elli carries it counts in every room, since she can carry it in.
+ * One that shines only at rest isn't tried in other rooms, so they have existing light even where she
+ * could light them by putting it down there. A failure or an ending leads nowhere. The time of day is
+ * taken as it is now: a later one a story event may bring isn't counted. The look stops after
+ * `ROOM_LIGHT.explore` states of the world, as if nothing further lit a room, or once every room is
+ * found to be lit. Where Elli stands doesn't count. `state` is the playthrough as shown.
  */
 export function roomsLit(module: LevelModule, state: LevelState, time: TimeOfDay): RoomLit[] {
   const rooms = roomsOf(module);
