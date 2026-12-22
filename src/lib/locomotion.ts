@@ -1,5 +1,7 @@
 // Which clip Elli plays: a small state machine over speed, ground contact and jumps.
 
+import { body, paced } from "./traversal/body";
+
 export const CLIPS = {
   idle: "Idle_Loop",
   walk: "Walk_Loop",
@@ -11,7 +13,10 @@ export const CLIPS = {
 
 export type ClipName = (typeof CLIPS)[keyof typeof CLIPS];
 
-/** Ground speeds in metres per second. Walking is the default. Shift runs at the look slice's speed. */
+/**
+ * The grown Elli's ground speeds in metres per second. Walking is the default. Shift runs at the look
+ * slice's speed. A smaller figure moves at these for her size, `paced(SPEED.walk)` (./traversal/body.ts).
+ */
 export const SPEED = { walk: 1.3, run: 3.4 };
 
 /** Below this speed Elli stands. Between walk and run, the nearer gait plays. */
@@ -46,8 +51,8 @@ export const ONE_SHOT = {
 const FALL_AFTER = 0.18;
 
 export function gaitClip(speed: number): ClipName {
-  if (speed < IDLE_BELOW) return CLIPS.idle;
-  return speed > (SPEED.walk + SPEED.run) / 2 ? CLIPS.run : CLIPS.walk;
+  if (speed < paced(IDLE_BELOW)) return CLIPS.idle;
+  return speed > paced((SPEED.walk + SPEED.run) / 2) ? CLIPS.run : CLIPS.walk;
 }
 
 export function stepMotion(s: MotionState, i: MotionInput, dt: number): MotionState {
@@ -76,7 +81,10 @@ export function stepMotion(s: MotionState, i: MotionInput, dt: number): MotionSt
 export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | undefined): number {
   if (clip !== CLIPS.walk && clip !== CLIPS.run) return 1;
   if (!clipSpeed || clipSpeed <= 0) return 1;
-  return Math.max(0.6, Math.min(1.6, speed / clipSpeed));
+  // A smaller figure steps faster at her own pace, as a child does beside an adult, so the limits
+  // move with her size: 0.6 to 1.6 for the grown Elli.
+  const quicker = 1 / Math.sqrt(body.scale);
+  return Math.max(0.6 * quicker, Math.min(1.6 * quicker, speed / clipSpeed));
 }
 
 /**

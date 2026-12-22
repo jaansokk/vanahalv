@@ -1,0 +1,131 @@
+// What Elli wears, as a trial of the character's design (./figure.ts): today's dark coat, trousers
+// and boots, or a nightgown and boots, for a child who walks through the tales she was read in her
+// sleep. Either is painted onto the bare body by where a point is in its rest pose, and the
+// nightgown adds a skirt of its own, built here, that hangs from her chest and follows her hips and
+// thighs. Placeholders, like the clothing before them: no garment is from a pack or a model, and
+// neither is Seto dress.
+
+import { BufferAttribute, BufferGeometry } from "three";
+import type { Outfit } from "./figure";
+
+/** A colour as the body's shader takes it: linear red, green and blue. */
+export type Rgb = readonly [number, number, number];
+
+/** How the body is painted, in the grown body's rest pose and its own units. */
+export interface Paint {
+  /** What covers her trunk and arms. */
+  top: Rgb;
+  /** What covers her legs, below `waist` and above her boots. */
+  legs: Rgb;
+  boots: Rgb;
+  skin: Rgb;
+  /** The height at which her top gives way to what covers her legs. */
+  waist: number;
+  /** How high her boots come. */
+  bootTop: number;
+  /** Bare above this height: her neck and head. */
+  neck: number;
+  /** Bare beyond this distance from her middle, along her arms: her hands. */
+  wrist: number;
+}
+
+const SKIN: Rgb = [0.56, 0.46, 0.39];
+
+export const PAINT: Readonly<Record<Outfit, Paint>> = Object.freeze({
+  dark: { top: [0.105, 0.078, 0.052], legs: [0.032, 0.031, 0.036], boots: [0.018, 0.014, 0.012], skin: SKIN, waist: 0.8, bootTop: 0.17, neck: 1.475, wrist: 0.645 },
+  // Bare legs under the skirt, and boots to the calf. The gown is a worn, unbleached white, paler
+  // and cooler than her skin so the two read apart.
+  nightgown: { top: [0.6, 0.585, 0.545], legs: SKIN, boots: [0.05, 0.034, 0.024], skin: SKIN, waist: 0.8, bootTop: 0.3, neck: 1.462, wrist: 0.625 },
+});
+
+/** The nightgown's cloth, and the darker inside of its skirt. */
+export const GOWN: Rgb = PAINT.nightgown.top;
+
+/**
+ * One hoop of the nightgown's skirt, in the grown body's rest pose: its height, how far it stands
+ * out to the side, in front and behind, and which bones it follows. `legs` is the share that follows
+ * her thighs, the left side her left and the right her right, so the skirt swings with her stride;
+ * the rest follows `bones`.
+ */
+interface Hoop {
+  y: number;
+  side: number;
+  front: number;
+  back: number;
+  bones: readonly (readonly [string, number])[];
+  legs: number;
+}
+
+/**
+ * The skirt, from under her arms to below her knees, as trial values. It hangs from her chest and
+ * widens evenly, as a child's nightgown does, so it shows neither a waist nor hips.
+ */
+const HOOPS: readonly Hoop[] = [
+  // The top hoop lies inside her chest, so the skirt comes out of the painted bodice without a rim.
+  { y: 1.37, side: 0.128, front: 0.07, back: 0.1, bones: [["spine_03", 0.8], ["spine_02", 0.2]], legs: 0 },
+  { y: 1.29, side: 0.156, front: 0.112, back: 0.124, bones: [["spine_03", 0.5], ["spine_02", 0.5]], legs: 0 },
+  { y: 1.18, side: 0.172, front: 0.124, back: 0.134, bones: [["spine_02", 0.6], ["spine_01", 0.4]], legs: 0 },
+  { y: 1.05, side: 0.196, front: 0.136, back: 0.156, bones: [["spine_01", 0.4], ["pelvis", 0.6]], legs: 0 },
+  { y: 0.9, side: 0.236, front: 0.152, back: 0.19, bones: [["pelvis", 1]], legs: 0.3 },
+  { y: 0.72, side: 0.262, front: 0.172, back: 0.206, bones: [["pelvis", 1]], legs: 0.6 },
+  { y: 0.56, side: 0.278, front: 0.19, back: 0.22, bones: [["pelvis", 1]], legs: 0.72 },
+  { y: 0.44, side: 0.288, front: 0.202, back: 0.23, bones: [["pelvis", 1]], legs: 0.75 },
+];
+
+/** How many points go round each hoop. */
+const AROUND = 32;
+/** How far either side of her middle the skirt goes from following one thigh to the other. */
+const BETWEEN = 0.07;
+
+/** The bones the skirt follows. Each must be in the skeleton it is bound to. */
+export const GOWN_BONES: readonly string[] = ["spine_03", "spine_02", "spine_01", "pelvis", "thigh_l", "thigh_r"];
+
+/** Where the skirt's hem hangs, in the grown body's rest pose. */
+export const HEM = HOOPS[HOOPS.length - 1]!.y;
+
+/**
+ * The nightgown's skirt as a skinned mesh's geometry, for a skeleton whose bones `indexOf` numbers by
+ * name. It is open at the top and at the hem, so it is drawn on both sides.
+ */
+export function gownGeometry(indexOf: (bone: string) => number): BufferGeometry {
+  const count = HOOPS.length * AROUND;
+  const position = new Float32Array(count * 3);
+  const skinIndex = new Uint16Array(count * 4);
+  const skinWeight = new Float32Array(count * 4);
+  HOOPS.forEach((hoop, h) => {
+    for (let a = 0; a < AROUND; a++) {
+      const angle = (a / AROUND) * Math.PI * 2;
+      const x = Math.sin(angle) * hoop.side;
+      const z = Math.cos(angle) * (Math.cos(angle) >= 0 ? hoop.front : hoop.back);
+      const v = h * AROUND + a;
+      position.set([x, hoop.y, z], v * 3);
+      const t = Math.min(1, Math.max(0, (x + BETWEEN) / (2 * BETWEEN)));
+      const left = t * t * (3 - 2 * t);
+      const weights: [string, number][] = hoop.bones.map(([bone, share]) => [bone, share * (1 - hoop.legs)]);
+      weights.push(["thigh_l", hoop.legs * left], ["thigh_r", hoop.legs * (1 - left)]);
+      const kept = weights.filter(([, w]) => w > 0).slice(0, 4);
+      const total = kept.reduce((sum, [, w]) => sum + w, 0);
+      kept.forEach(([bone, w], i) => {
+        skinIndex[v * 4 + i] = indexOf(bone);
+        skinWeight[v * 4 + i] = w / total;
+      });
+    }
+  });
+  const index: number[] = [];
+  for (let h = 0; h < HOOPS.length - 1; h++) {
+    for (let a = 0; a < AROUND; a++) {
+      const next = (a + 1) % AROUND;
+      const [p, q, r, s] = [h * AROUND + a, h * AROUND + next, (h + 1) * AROUND + a, (h + 1) * AROUND + next];
+      index.push(p, r, q, q, r, s);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(position, 3));
+  geometry.setAttribute("skinIndex", new BufferAttribute(skinIndex, 4));
+  geometry.setAttribute("skinWeight", new BufferAttribute(skinWeight, 4));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}

@@ -1977,3 +1977,38 @@ kbd {
     animation: none;
   }
 }
+
+/* The figures of the character trial, side by side (FiguresApp.tsx). */
+.figures {
+  position: fixed;
+  inset: 0;
+}
+.figures-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1rem;
+  font: 0.9rem/1.3 system-ui, sans-serif;
+  color: #f2efe8;
+  background: rgb(20 22 24 / 0.72);
+}
+.figures-bar button {
+  margin-right: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgb(242 239 232 / 0.4);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.figures-bar button[aria-pressed="true"] {
+  color: #17191b;
+  background: #f2efe8;
+}
