@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
 import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
+import { CENTER } from "../lib/traversal/body";
 
 /** Where the player is, written by the player controller and read by the camera rig each frame. */
 export const playerState: {
@@ -20,6 +21,17 @@ export const playerState: {
   /** In a level, where her hands hold what she carries, or null when they are empty. */
   held: null,
 };
+
+const putTo = new Vector3();
+
+/**
+ * Where Elli's middle is, or where she is being put: a restore or a closed room puts her somewhere
+ * for her next frame, and until it does, where she stood is no longer where she is.
+ */
+export function elliNow(): Vector3 {
+  const t = playerState.teleport;
+  return t ? putTo.set(t.x, (t.y ?? 0) + CENTER, t.z) : playerState.position;
+}
 
 // The element the keyboard put the focus on, as Tab does, or null when the focus came otherwise, as
 // with a click. The browser shows any focus as the keyboard's once a key is pressed, so it is read

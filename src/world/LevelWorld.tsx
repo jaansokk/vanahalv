@@ -17,7 +17,7 @@ import { isSolid, slopeRotation } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { CENTER } from "./ElliPlayer";
-import { playerState } from "./input";
+import { elliNow, playerState } from "./input";
 import { ModelBoundary } from "./ModelBoundary";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
@@ -144,6 +144,7 @@ export function hiddenShapes(): { full: number; part: number } {
 /** How far Elli moves in a frame before it counts as being put somewhere, as by a restore, in metres. */
 const PUT = 1.5;
 
+
 /**
  * Each frame, fades the level's boxes and models that stand between the camera and Elli, such as a
  * wall, a large figure or the side of a hiding place, and brings them back once they don't. Only
@@ -158,7 +159,7 @@ export function Occlusion({ module, location }: { module: LevelModule; location:
   useFrame((state, rawDt) => {
     const k = 1 - Math.exp(-Math.min(rawDt, 1 / 20) * 10);
     const eye = state.camera.position;
-    const to = playerState.position;
+    const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
     const shot = shotAt(module, location.current, { x: to.x, y: to.y - CENTER, z: to.z });
@@ -416,10 +417,10 @@ export function LevelActors({ module }: { module: LevelModule }) {
 /**
  * Where Elli's feet are, in the location that holds them, or `fallback` outside them all, the
  * ground's height left out on flat ground. On a sill this is where she stands, which the camera's
- * location follows only half a metre later.
+ * location follows only half a metre later. While she is being put somewhere, it is where she goes.
  */
 export function feetPlace(module: LevelModule, fallback: Id): Place {
-  const p = playerState.position;
+  const p = elliNow();
   const y = p.y - CENTER;
   const location = locationAt(module.locations, p) ?? fallback;
   return Math.abs(y) < 0.05 ? { location, x: p.x, z: p.z } : { location, x: p.x, z: p.z, y };
