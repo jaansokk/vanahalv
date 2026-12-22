@@ -47,7 +47,7 @@ export const CONCEALMENT: ConcealmentTrial = {
   fadeIn: 0.5,
   fadeOut: 0.3,
   colour: "#cfe6ff",
-  fill: 0.28,
+  fill: 0.22,
   rim: 0.8,
 };
 
