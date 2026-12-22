@@ -318,6 +318,9 @@ export default defineLevel({
       id: "bank-fire",
       target: { object: "hearth" },
       prompt: "bank-fire",
+      // The hearth is a metre wide and its middle half a metre in, so its reach is longer than a
+      // hand's: Elli banks it from up to 0.8 m before its face, as from the checkpoint.
+      reach: 1.5,
       offered: (ctx) => !ctx.solved("bank-fire"),
       act: () => ({ objects: { hearth: { state: "banked" } }, solve: "bank-fire", say: "fire-banked", checkpoint: "by-the-hearth" }),
     },

@@ -3,7 +3,7 @@
 // another character or a solid thing. Seen from above, each part of a body is a box turned about the
 // vertical or an upright post, between two heights. Pure, so it can be tested. See ./README.md, Movers.
 
-import { HEIGHT, RADIUS, type Vec3 } from "../traversal/body";
+import { body as inPlay, type Vec3 } from "../traversal/body";
 import { bounds, type Solid } from "../traversal/terrain";
 import type { Box, Id, LevelModule, WorldState } from "./contract";
 import { worldTerrain } from "./reach";
@@ -61,9 +61,12 @@ export function bodyOf(owner: Id, boxes: readonly Box[], spot: { x: number; y?: 
   return boxes.map((b, i) => placed(`${owner}#${i}`, spot, yaw, b));
 }
 
-/** Elli's body with her feet at `feet`, and what she carries where she holds it, if anything. */
+/**
+ * Elli's body with her feet at `feet`, and what she carries where she holds it, if anything. Her
+ * post is as wide and as tall as her body (../traversal/body.ts); what she carries is its own size.
+ */
 export function elliParts(feet: Vec3, held: Vec3 | null = null): Post[] {
-  const body: Post[] = [{ id: "@elli", x: feet.x, z: feet.z, r: RADIUS, y0: feet.y, y1: feet.y + HEIGHT }];
+  const body: Post[] = [{ id: "@elli", x: feet.x, z: feet.z, r: inPlay.radius, y0: feet.y, y1: feet.y + inPlay.height }];
   if (held) body.push({ id: "@held", x: held.x, z: held.z, r: BODY.held, y0: held.y - BODY.held, y1: held.y + BODY.held });
   return body;
 }

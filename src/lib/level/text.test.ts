@@ -65,10 +65,44 @@ describe("the controls' hints", () => {
     expect(controlHint("slide", false, "touch")).toBeNull();
     for (const pose of ["hang", "swim", "dive"])
       for (const input of ["keys", "touch"] as const)
-        for (const dive of [false, true]) {
-          const key = controlHint(pose, dive, input)!;
-          expect(INTERFACE.en.strings[key]).toBeTypeOf("string");
-          expect(INTERFACE.et.strings[key]).toBeTypeOf("string");
-        }
+        for (const dive of [false, true])
+          for (const climb of [false, true]) {
+            const key = controlHint(pose, dive, input, climb);
+            if (key === null) continue;
+            expect(INTERFACE.en.strings[key]).toBeTypeOf("string");
+            expect(INTERFACE.et.strings[key]).toBeTypeOf("string");
+          }
+  });
+
+  it("say how to climb out only by a bank she can climb out over", () => {
+    // In a pool with no edge to catch, nothing; where she can only dive, only that.
+    expect(controlHint("swim", false, "keys", false)).toBeNull();
+    expect(controlHint("swim", true, "keys", false)).toBe("@hint-plunge-keys");
+    expect(controlHint("swim", true, "touch", false)).toBe("@hint-plunge-touch");
+    expect(controlHint("swim", false, "keys", true)).toBe("@hint-swim-keys");
+    expect(controlHint("swim", true, "keys", true)).toBe("@hint-dive-keys");
+    expect(INTERFACE.en.strings["@hint-plunge-keys"]).not.toMatch(/climb/);
+    // Hanging and diving are as they were.
+    expect(controlHint("hang", false, "touch", false)).toBe("@hint-hang-touch");
+    expect(controlHint("dive", true, "keys", false)).toBe("@hint-under-keys");
+  });
+
+  it("say to put the thing down where the deep holds her back with her hands full, on the keys and by touch", () => {
+    for (const pose of ["wade", "stand"]) {
+      expect(controlHint(pose, false, "keys", false, true)).toBe("@hint-laden-keys");
+      expect(controlHint(pose, false, "touch", false, true)).toBe("@hint-laden-touch");
+      // Wading elsewhere, or with empty hands, nothing needs saying.
+      expect(controlHint(pose, false, "keys", false, false)).toBeNull();
+    }
+    for (const lang of ["en", "et"] as const) {
+      for (const input of ["keys", "touch"] as const) expect(INTERFACE[lang].strings[`@hint-laden-${input}`]).toBeTypeOf("string");
+      // Each names its own control, and says where: in the water she keeps what she carries.
+      expect(INTERFACE[lang].strings["@hint-laden-keys"]).toMatch(/\bE\b/);
+      expect(INTERFACE[lang].strings["@hint-laden-touch"]).toContain(INTERFACE[lang].strings["@interact"]);
+    }
+    expect(INTERFACE.en.strings["@hint-laden-keys"]).toMatch(/dry ground/);
+    // The line for a thing she let go of to swim names it, in each language.
+    expect(plain(textOf(yard, "en", "@slipped", "bell"))).toBe("Elli lets go of the bell to swim. It is back where she picked it up.");
+    expect(plain(textOf(yard, "et", "@slipped", "bell"))).toBe("Elli laseb lahti, et ujuda: kell on tagasi seal, kust ta selle võttis.");
   });
 });

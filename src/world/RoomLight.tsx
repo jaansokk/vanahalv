@@ -5,7 +5,7 @@ import type { LevelModule, LevelState } from "../lib/level/contract";
 import { heldAt } from "../lib/level/gesture";
 import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, type Feet } from "../lib/level/roomLight";
 import type { TimeOfDay } from "../lib/timeOfDay";
-import { CENTER } from "../lib/traversal/body";
+import { body } from "../lib/traversal/body";
 import { elliNow, playerState } from "./input";
 import { ROOMS, SOURCES, roomShaders, uniforms } from "./roomShaders";
 import { sourceShares } from "./sourceGlow";
@@ -46,7 +46,7 @@ const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT
  */
 export function feetNow(): Feet {
   const p = elliNow();
-  const feet = { x: p.x, y: p.y - CENTER, z: p.z };
+  const feet = { x: p.x, y: p.y - body.center, z: p.z };
   const held = playerState.held;
   return { ...feet, held: held ?? heldAt(feet, playerState.yaw, 0), heldYaw: held ? playerState.heldYaw : playerState.yaw };
 }

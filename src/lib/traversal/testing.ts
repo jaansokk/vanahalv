@@ -1,7 +1,7 @@
 // Small invented levels for the traversal tests, and a toy physics to drive the rules with.
 
 import { defineLevel, type LevelModule, type Restriction, type ShapeDef, type View } from "../level/contract";
-import { HEIGHT, RADIUS, type Flat, type Vec3 } from "./body";
+import { body, type Flat, type Vec3 } from "./body";
 import { NO_INTENT, combine, keysIntent, type Intent, type Pace } from "./intent";
 import { START, stepTraverse, type Drive, type Traverse } from "./step";
 import { groundBelow, roomFor, type Terrain } from "./terrain";
@@ -40,6 +40,8 @@ export interface Sim {
   drives: Drive[];
   /** What the thing she carries rules out. */
   prevents?: ReadonlySet<Restriction>;
+  /** Whether her hands are full: she wades but doesn't swim. */
+  laden?: boolean;
 }
 
 /** Elli standing at `feet` on `t`, in `view`. */
@@ -51,7 +53,7 @@ const groundAt = (w: Sim) => groundBelow(w.t, w.feet.x, w.feet.z, w.feet.y + 0.3
 
 /** Whether her body fits at `feet`, clear of every block but the slopes. */
 const fits = (w: Sim, feet: Vec3) =>
-  roomFor(w.t, { x: feet.x - RADIUS, y: feet.y + 0.05, z: feet.z - RADIUS }, { x: feet.x + RADIUS, y: feet.y + HEIGHT, z: feet.z + RADIUS }, new Set(w.t.slopes.map((s) => s.id)));
+  roomFor(w.t, { x: feet.x - body.radius, y: feet.y + 0.05, z: feet.z - body.radius }, { x: feet.x + body.radius, y: feet.y + body.height, z: feet.z + body.radius }, new Set(w.t.slopes.map((s) => s.id)));
 
 /**
  * Plays `frames` frames of `intent` with a toy stand-in for the physics: gravity, ground her feet
@@ -62,7 +64,7 @@ export function play(w: Sim, intent: Intent | ((i: number) => Intent), frames: n
     const g = groundAt(w);
     const grounded = w.feet.y - g <= 0.03 && w.v.y <= 0.5;
     const it = typeof intent === "function" ? intent(i) : intent;
-    const { state, drive } = stepTraverse(w.t, w.s, it, { feet: w.feet, velocity: w.v, grounded, view: w.view, pace: w.pace, facing: w.facing, prevents: w.prevents }, w.safe, DT);
+    const { state, drive } = stepTraverse(w.t, w.s, it, { feet: w.feet, velocity: w.v, grounded, view: w.view, pace: w.pace, facing: w.facing, prevents: w.prevents, laden: w.laden }, w.safe, DT);
     w.s = state;
     w.drives.push(drive);
     if (drive.place) {

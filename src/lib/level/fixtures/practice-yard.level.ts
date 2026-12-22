@@ -7,7 +7,7 @@
 // Ground: the yard is x -16 to 4 and z -9 to 11, the hut inside it x -12 to -6 and z -7 to -2, and
 // the lane x 4 to 24 along z = 0, with the ditch at x 10 to 11.
 
-import { defineLevel, type InteractionDef } from "@vanahalv/level";
+import { defineLevel, type InteractionDef, type Place } from "@vanahalv/level";
 
 /** A vane's facings in the order it turns, a quarter turn at a time, and each one's yaw. */
 const FACINGS = ["s", "e", "n", "w"] as const;
@@ -69,6 +69,9 @@ const SPECIMEN =
   "INVENTED PLACEHOLDER, no tale's text · õ ä ö ü š ž Õ Ä Ö Ü Š Ž · y q Y Q · ’ ' ´ ʼ · ĺ ń ŕ ś ź ć ǵ ḱ · t́ d́ ĺ ń · õ ä ü š (decomposed)  two spaces\nand a second line";
 const LONG =
   "INVENTED PLACEHOLDER, a long line to wrap: Ülipikksõnaüheegatühikutamismurdubikkagiõigessekohta and more words after it, so that the reading runs over several lines on a phone.";
+
+/** Where the bell hangs under the post's arm: 1 m up, within Elli's reach from the lane. */
+const BELL_HOOK: Place = { location: "lane", x: 21.5, z: -0.4, y: 1 };
 
 const GROUND = "#4f5140";
 const LANE = "#5e5643";
@@ -156,9 +159,9 @@ export default defineLevel({
     { id: "hut-lintel", at: [-9, 2.2, -2], size: [1.2, 0.4, 0.2], colour: WALL, hiddenFrom: ["hut"] },
     { id: "hut-roof", at: [-9, 2.5, -4.5], size: [6.8, 0.2, 5.8], colour: "#3f342b", hiddenFrom: ["hut"] },
     { id: "bench", at: [-11, 0.25, -6.3], size: [1.5, 0.5, 0.6], colour: "#5a4632" },
-    // The post the bell hangs on.
+    // The post the bell hangs on, its arm low enough for Elli to hang the bell under it.
     { id: "bell-post", at: [21.5, 1.1, -0.7], size: [0.15, 2.2, 0.15], colour: FENCE },
-    { id: "bell-arm", at: [21.5, 2.1, -0.45], size: [0.1, 0.1, 0.6], colour: FENCE, solid: false },
+    { id: "bell-arm", at: [21.5, 1.45, -0.5], size: [0.1, 0.1, 0.5], colour: FENCE, solid: false },
   ],
   actors: [{ id: "dog", name: "dog", asset: "library:animal_dog", location: "yard", at: { x: -1, z: 5 }, height: 0.7 }],
   objects: [
@@ -197,13 +200,14 @@ export default defineLevel({
     ...VANES.map(turnVane),
     {
       id: "hang-bell",
-      target: { place: { location: "lane", x: 21.5, z: 0 } },
+      // Where the bell hangs, so she reaches up to it.
+      target: { place: BELL_HOOK },
       prompt: "hang-bell",
       // It ends the level, so it is offered only while Elli faces the post.
       consequential: true,
       offered: (ctx) => ctx.world.carrying === "bell",
       act: () => ({
-        objects: { bell: { place: { location: "lane", x: 21.5, z: -0.4, y: 1.55 }, state: "hung" } },
+        objects: { bell: { place: BELL_HOOK, state: "hung" } },
         say: "bell-rings",
         end: "bell-hung",
       }),

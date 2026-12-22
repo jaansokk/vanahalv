@@ -2,7 +2,7 @@
 // her, beside her or one she stands in. When she counts as fully concealed, so that her glow fades
 // in, and that it never flickers at an edge. Nothing here fades anything.
 import { describe, expect, it } from "vitest";
-import { CENTER, type Vec3 } from "../traversal/body";
+import { ADULT, ELLI, type Vec3 } from "../traversal/body";
 import type { Solid } from "../traversal/terrain";
 import type { LevelState, Place } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
@@ -12,6 +12,9 @@ import { locationAt } from "./place";
 import { startLevel } from "./state";
 import { hiddenIn, shotAt, shotPose } from "./turns";
 
+// In the cottage yard these tests play Elli, whose middle stands this far above her feet.
+const CENTER = ELLI.center;
+
 const block = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, ry = 0, id = "block"): Solid => ({
   id,
   center: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2 },
@@ -20,14 +23,18 @@ const block = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: n
   rz: 0,
   ry,
 });
-const elli = { x: 0, y: 0.83, z: 0 };
+// The rule's own tests are over invented blocks, set against a body with the grown Elli's measures.
+const elli = { x: 0, y: ADULT.center, z: 0 };
 // The isometric camera, up and to the east and south of her.
 const iso = { x: 9.4, y: 11, z: 11.5 };
 // The side camera, a little above her and to the south.
 const side = { x: 0, y: 2.3, z: 11.5 };
 
-/** Points standing for Elli's body with her feet at `f`: the top of her head, her head, shoulders, hands, hips, knees and feet. */
-const standing = (f: Vec3): Vec3[] =>
+/**
+ * Points standing for a body with its feet at `f`: the top of the head, the head, shoulders, hands,
+ * hips, knees and feet. They are written as the grown Elli's, and `scale` sizes them, as to Elli.
+ */
+const standing = (f: Vec3, scale = ADULT.scale): Vec3[] =>
   [
     [0, 1.66, 0],
     [0, 1.48, 0],
@@ -41,7 +48,7 @@ const standing = (f: Vec3): Vec3[] =>
     [0.1, 0.48, 0.04],
     [-0.1, 0.08, 0],
     [0.1, 0.08, 0.08],
-  ].map(([x, y, z]) => ({ x: f.x + x!, y: f.y + y!, z: f.z + z! }));
+  ].map(([x, y, z]) => ({ x: f.x + x! * scale, y: f.y + y! * scale, z: f.z + z! * scale }));
 
 /** Steps concealment over `frames` of 1/60 s with the body each frame gives, returning each frame's. */
 function run(start: Concealment, frames: number, body: (i: number) => Body, sight: Sight): Concealment[] {
@@ -148,7 +155,7 @@ describe("in the cottage yard", () => {
     const shot = shotAt(yard, p.location, { x: p.x, y: CENTER, z: p.z });
     const eye = shotPose(shot, { x: p.x, y: CENTER, z: p.z }).position;
     const solids = occluders(yard, s.world, shot, movers);
-    return { body: { eye, points: standing({ x: p.x, y: 0, z: p.z }) }, solids, sight: hiddenBy(solids), shot };
+    return { body: { eye, points: standing({ x: p.x, y: 0, z: p.z }, ELLI.scale) }, solids, sight: hiddenBy(solids), shot };
   }
 
   it("hides her fully behind the bake-house, whose walls never fade", () => {

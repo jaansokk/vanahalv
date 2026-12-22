@@ -178,14 +178,14 @@ describe("a mover as a body on its rounds", () => {
   it("turns back the way it came if she stays in its way past its patience, and a level can choose a shorter one", () => {
     const yard = yardWith();
     const her = { x: 0, z: 0 };
-    // It meets her about 3.3 s after the reaction window, waits 2 s, then turns back.
-    let r = play(yard, restartRounds(yard, "start"), REACTION_S + 3.3 + MOVERS.patience + 0.3, her);
+    // It meets her about 3.4 s after the reaction window, waits 2 s, then turns back.
+    let r = play(yard, restartRounds(yard, "start"), REACTION_S + 3.4 + MOVERS.patience + 0.3, her);
     expect(at(yard, r).yaw).toBe(270);
     r = play(yard, r, 1, her);
     expect(at(yard, r).x).toBeLessThan(-1);
     // With no patience it turns back as soon as it is held up.
     const hasty = yardWith({}, [{ ...cart, patience: 0 }]);
-    r = play(hasty, restartRounds(hasty, "start"), REACTION_S + 3.4, her);
+    r = play(hasty, restartRounds(hasty, "start"), REACTION_S + 3.5, her);
     expect(at(hasty, r).yaw).toBe(270);
   });
 

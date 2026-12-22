@@ -24,7 +24,7 @@ describe("the guided wood", () => {
   it("validates, and only it of the fixtures has guidance", async () => {
     expect(validateLevel(wood, { file: "guided-wood" }).problems).toEqual([]);
     const others = levelSources().filter((s) => s.origin === "fixture" && s.id !== "guided-wood");
-    expect(others).toHaveLength(6);
+    expect(others).toHaveLength(7);
     for (const s of others) {
       const loaded = await loadLevel(s.id);
       expect(loaded.ok && (loaded.module as LevelModule).guidance).toBeUndefined();

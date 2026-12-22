@@ -4,9 +4,13 @@
 // view: she wades in, swims, dives under a wall, climbs out over the far bank, and races to a post
 // across a ditch. Each action comes first where a mistake costs nothing, and a sign explains it.
 //
-// Ground: the yard is x -20 to 0 and z -10 to 10, its loft x -18 to -12 and z -9 to -4, 2.6 m high.
+// Ground: the yard is x -20 to 0 and z -10 to 10, its loft x -18 to -12 and z -9 to -4, 2.4 m high.
 // The lane runs x 0 to 32 along z = 0: water from x 6 to 19, deep from x 9, with the wall at x 13,
-// the far bank at x 17 to 19, and the ditch at x 25 to 26.
+// the far bank at x 17 to 19, the ditch at x 25 to 26, and the finish post on the lane at x 30.4.
+//
+// It is fitted to Elli, a child of six (../README.md, Elli's measures): the loft's edge is
+// in her catch from the ground, the lane's signs stand within her reach of it, and the finish post
+// stands on the lane itself, where she runs up against it.
 
 import { defineLevel, type InteractionDef, type ObjectDef } from "@vanahalv/level";
 
@@ -100,9 +104,10 @@ export default defineLevel({
     { id: "low-block", at: [-14.5, 0.45, 6.5], size: [2, 0.9, 2], colour: STONE },
     // The loft: its edges can be caught. A slippery chute runs down from its east side, and a plain
     // slope leads back up to its south side.
-    { id: "loft", at: [-15, 1.3, -6.5], size: [6, 2.6, 5], colour: STONE, grip: "ledge" },
-    { id: "chute", at: [-9.2, 1.08, -6.5], size: [6.3, 0.4, 3], colour: "#7a6f5a", slope: { down: "+x", degrees: 25 }, slippery: true },
-    { id: "way-back", at: [-17.6, 1.09, -0.45], size: [2.4, 0.4, 7.7], colour: "#6a6450", slope: { down: "+z", degrees: 20 } },
+    // The loft is 2.4 m high: Elli catches an edge up to 2.56 m from the ground.
+    { id: "loft", at: [-15, 1.2, -6.5], size: [6, 2.4, 5], colour: STONE, grip: "ledge" },
+    { id: "chute", at: [-9.41, 0.98, -6.5], size: [5.83, 0.4, 3], colour: "#7a6f5a", slope: { down: "+x", degrees: 25 }, slippery: true },
+    { id: "way-back", at: [-17.6, 0.99, -0.725], size: [2.4, 0.4, 7.12], colour: "#6a6450", slope: { down: "+z", degrees: 20 } },
     // A bough to hang from.
     { id: "bough", at: [-9, 2.3, 5], size: [3.2, 0.2, 0.32], colour: WOOD, grip: "branch" },
     { id: "bough-post-west", at: [-10.75, 1.2, 5], size: [0.25, 2.4, 0.25], colour: WOOD },
@@ -127,8 +132,9 @@ export default defineLevel({
     sign("chute-sign", "yard", -5.4, -8.6),
     sign("bough-sign", "yard", -7, 6.6),
     sign("dog-sign", "yard", -6.6, -2),
-    sign("pond-sign", "lane", 4.6, -1.2),
-    sign("bank-sign", "lane", 20.6, -1.2),
+    // Beside the lane, near enough to read from it: 0.7 m, within Elli's 0.98 m.
+    sign("pond-sign", "lane", 4.6, -0.7),
+    sign("bank-sign", "lane", 20.6, -0.7),
     {
       id: "race-post",
       name: "sign",
@@ -136,11 +142,14 @@ export default defineLevel({
       at: { x: 21.4, z: -0.9 },
       boxes: [{ at: [0, 0.7, 0], size: [0.15, 1.4, 0.15], colour: "#9a5a3a" }],
     },
+    // The finish post stands on the lane and stops her, so she touches it facing it, as a
+    // consequential interaction asks, from wherever she runs up to it.
     {
       id: "finish-post",
       name: "sign",
       location: "lane",
-      at: { x: 30.4, z: -0.9 },
+      at: { x: 30.4, z: 0 },
+      solidIn: ["rest"],
       boxes: [{ at: [0, 0.8, 0], size: [0.15, 1.6, 0.15], colour: "#d3a868" }],
     },
   ],
@@ -175,7 +184,7 @@ export default defineLevel({
   ],
   checkpoints: [
     { id: "yard-start", location: "yard", at: { x: -17, z: 7 } },
-    { id: "on-the-loft", location: "yard", at: { x: -15, z: -6.5, y: 2.6 }, reach: { x: [-17.5, -12.5], z: [-8.5, -4.5] } },
+    { id: "on-the-loft", location: "yard", at: { x: -15, z: -6.5, y: 2.4 }, reach: { x: [-17.5, -12.5], z: [-8.5, -4.5] } },
     { id: "lane-start", location: "lane", at: { x: 3, z: 0 }, reach: { x: [1.5, 5], z: [-2.2, 2.2] } },
     { id: "past-the-pond", location: "lane", at: { x: 20, z: 0 }, reach: { x: [19.5, 21], z: [-2.2, 2.2] } },
   ],

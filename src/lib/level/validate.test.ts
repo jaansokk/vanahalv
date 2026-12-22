@@ -274,7 +274,8 @@ describe("traversal terrain and paces", () => {
   it("passes water, edges, branches, slopes and slides that the runtime can play", () => {
     const v = validateLevel(
       shapes(
-        { id: "pond", ...at, water: true },
+        // Aside from the checkpoint, which no level with a thing to carry has in water deep enough to swim in.
+        { id: "pond", at: [3, 1, 1], size: [1, 1, 1], water: true },
         { id: "rock", ...at, grip: "ledge" },
         { id: "bough", ...at, grip: "branch" },
         { id: "bank", ...at, slope: { down: "+x", degrees: 40 } },
@@ -764,7 +765,7 @@ describe("carrying and what it rules out", () => {
   it("accepts what a carried thing rules out, and a consequential interaction", () => {
     const v = validateLevel(
       level((m) => {
-        object(m).prevents = ["dive", "climb"];
+        object(m).prevents = ["climb"];
         (m.interactions as Record<string, unknown>[])[0]!.consequential = true;
       }),
     );
@@ -773,7 +774,9 @@ describe("carrying and what it rules out", () => {
 
   it("refuses an unknown restriction, one on a thing Elli can't carry, and a consequential that isn't true or false", () => {
     expect(problem(validateLevel(level((m) => (object(m).prevents = ["swim"]))), "malformed")?.path).toBe("objects[0].prevents");
-    const fixed = validateLevel(level((m) => Object.assign(object(m), { carry: false, prevents: ["dive"] })));
+    // A dive needs no ruling out, and can't be: she never swims with her hands full.
+    expect(problem(validateLevel(level((m) => (object(m).prevents = ["dive"]))), "malformed")).toMatchObject({ path: "objects[0].prevents", message: expect.stringContaining('only "climb" can be') });
+    const fixed = validateLevel(level((m) => Object.assign(object(m), { carry: false, prevents: ["climb"] })));
     expect(problem(fixed, "malformed")).toMatchObject({ path: "objects[0].prevents", message: expect.stringContaining("Only something Elli can carry") });
     expect(problem(validateLevel(level((m) => ((m.interactions as Record<string, unknown>[])[0]!.consequential = "yes"))), "malformed")?.path).toBe("interactions[0].consequential");
   });
@@ -787,6 +790,35 @@ describe("carrying and what it rules out", () => {
     expect(wet.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts in water, where it would be lost.' }]);
     const high = validateLevel(level((m) => (object(m).at = { x: 1, z: 1, y: 2.5 })));
     expect(high.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts out of reach of anything under it.' }]);
+    // Her reach is Elli's: on her toes she takes a thing up to 1.35 m above the ground she stands on, where a grown woman's 1.9 m would not do.
+    const at = (y: number) => validateLevel(level((m) => (object(m).at = { x: 1, z: 1, y }))).problems.map((p) => p.code);
+    expect([1.3, 1.34, 1.36, 1.8].map(at)).toEqual([[], [], ["bad-initial-state"], ["bad-initial-state"]]);
+  });
+
+  it("refuses a checkpoint in water deep enough to swim in, where a restore with something in her hands would have her let go of it", () => {
+    /** The test level with a pool `depth` metres deep sunk in its floor under the checkpoint, at (2, 2). */
+    const pooled = (depth: number, change: (m: Record<string, unknown>) => void = () => {}) =>
+      validateLevel(
+        level((m) => {
+          m.shapes = [
+            { id: "floor-west", at: [0.5, -1, 2], size: [1, 2, 4] },
+            { id: "floor-east", at: [3.5, -1, 2], size: [1, 2, 4] },
+            { id: "pool-bed", at: [2, -1 - depth / 2, 2], size: [2, 2 - depth, 4] },
+            { id: "pool", at: [2, -depth / 2, 2], size: [2, depth, 4], water: true },
+          ];
+          (m.objects as Record<string, unknown>[])[0]!.at = { x: 0.5, z: 1 };
+          m.hazards = [];
+          change(m);
+        }),
+      );
+    // She swims from 0.83 m: a checkpoint in water she wades is fine, and one in deeper water is not.
+    expect(pooled(0.5).problems).toEqual([]);
+    expect(pooled(0.8).problems).toEqual([]);
+    expect(pooled(0.9).problems).toEqual([{ code: "bad-checkpoint", path: "checkpoints[0].at", message: 'Restoring to "door" would put Elli in water deep enough to swim in, where she lets go of what she carries.' }]);
+    // A checkpoint on a jetty over the same water stands dry.
+    expect(pooled(1.5, (m) => (m.shapes as unknown[]).push({ id: "jetty", at: [2, -0.05, 2], size: [1, 0.1, 1] })).problems.map((p) => p.code)).toEqual([]);
+    // With nothing to carry in the level, a checkpoint afloat costs her nothing, and stays.
+    expect(pooled(1.5, (m) => ((m.objects as Record<string, unknown>[])[0]!.carry = false)).problems).toEqual([]);
   });
 });
 

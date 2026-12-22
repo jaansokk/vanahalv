@@ -3,6 +3,7 @@
 // where the checkpoint puts it and waits there through the reaction window, so a player put back
 // after a failure, a resume or a new start always has time to act. Pure, so it can be tested.
 
+import { ADULT, body } from "../traversal/body";
 import type { Id, LevelModule, LevelState, MoverDef, Place, Spot, TextKey, WorldState } from "./contract";
 import { bodyOf, heldUp, inTheWay, type Part } from "./bodies";
 import { groundDistance } from "./place";
@@ -214,6 +215,8 @@ function stepOnce(module: LevelModule, rounds: Rounds, dt: number, world: WorldS
  * it as `at`, so a level can let Elli hide. A mover with eyes catches only while they are open, and
  * one that catches only movement, only while she is `moving`. A `harmless` catch says so: it only
  * shows that it saw her, and only if no other mover catches her. Being in a mover's way is no catch.
+ * A mover's reach is its own and is written to the middle of a body as wide as the grown Elli's, so
+ * it reaches her body, not her middle: Elli's middle must come nearer by what her body is narrower.
  */
 export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true): { by: Id; text: TextKey; harmless?: true } | null {
   const seconds = rounds.seconds;
@@ -221,6 +224,7 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
   // The catch reads where Elli stands, so a level can let her hide.
   const ctx = contextOf(state, "location" in feet ? feet : null);
   const spots = roundsAt(module, rounds);
+  const narrower = ADULT.radius - body.radius;
   // A harmless sighting gives way to a real catch by another mover in the same moment.
   let seen: { by: Id; text: TextKey; harmless: true } | null = null;
   for (const m of module.movers) {
@@ -236,7 +240,7 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
       }
       if (!on) continue;
     }
-    if (groundDistance(spots[m.id]!, feet) > c.reach) continue;
+    if (groundDistance(spots[m.id]!, feet) > c.reach - narrower) continue;
     if (c.harmless !== true) return { by: m.id, text: c.fail };
     seen ??= { by: m.id, text: c.fail, harmless: true };
   }

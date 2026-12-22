@@ -2,9 +2,12 @@ import { useGLTF } from "@react-three/drei";
 import { createPortal, useThree } from "@react-three/fiber";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import {
+  type BufferGeometry,
   type Object3D,
   AnimationAction,
   AnimationMixer,
+  Color,
+  DoubleSide,
   LoopOnce,
   Mesh,
   MeshStandardMaterial,
@@ -12,20 +15,29 @@ import {
   SkeletonHelper,
   SkinnedMesh,
   Vector3,
+  Vector4,
   type AnimationClip,
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
-import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
+import { legsOf, skirt as hungSkirt } from "../lib/drape";
+import { figureOf, type FigureId, type Weight } from "../lib/figure";
+import { gaitClips } from "../lib/gait";
+import { cutGown, type Pattern } from "../lib/gown";
+import { restOf } from "../lib/limbs";
+import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, swimStretch, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
+import { GOWN, PAINT, booted, type Paint } from "../lib/outfit";
 import { aimLimb, bendLeg, leanBone } from "../lib/pose";
+import { GROWN_SCALE, applyReshape, reshape, shapeOf } from "../lib/reshape";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
+import { childBody } from "../lib/sculpt";
+import { sleeves } from "../lib/sleeves";
+import { ADULT, sized } from "../lib/traversal/body";
+import { WELLIES, bootTop, wellies } from "../lib/wellies";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
-
-/** The base body is 1.77 m tall. Elli stands about 1.66 m. */
-export const ELLI_SCALE = 0.94;
 
 /** What the player controller tells the figure each frame. */
 export interface ElliMotion {
@@ -47,12 +59,30 @@ export interface ElliMotion {
   heading?: number;
   /** In a level, where her hands hold what she carries, in world space, or null with empty hands. */
   hold?: Vec3 | null;
+  /** In a level, where each hand holds what she carries, on its sides, where that isn't her hold itself: for a body smaller than the grown Elli's, as hers is. */
+  grips?: { l: Vec3; r: Vec3 } | null;
+  /**
+   * In a level, while she hangs or pulls up: the point of the edge or the bough between her hands,
+   * whether her fingers go over it, as over a ledge's edge, and how firmly her hands are on it, from
+   * 1 down to 0 as she lets go of it to step in over the top.
+   */
+  grip?: { at: Vec3; over: boolean; weight: number } | null;
+  /** In a level, while she swims: how far the water ahead of her middle is clear of a bank or a wall, in metres. */
+  room?: number;
+  /** In a level, how far her heels are up as she stands on her toes, in metres. */
+  toes?: number;
   /** In a level, a point her right hand reaches towards as she acts on it, and how far, from 0 to 1. */
   reach?: { at: Vec3; weight: number } | null;
   /** In a level, a squat: how far her hips go down, in metres, with her feet kept where they stand, and how far she leans, in radians. */
   crouch?: { depth: number; lean: number } | null;
   /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
   look?: Vec3 | null;
+}
+
+/** One moment of one clip, to hold her at: `at` is how far through the clip, from 0 at its start to 1 at its end. */
+export interface Still {
+  clip: ClipName;
+  at: number;
 }
 
 export interface ElliHandle {
@@ -70,21 +100,55 @@ interface ElliProps {
    * where her body is each frame, for whether she is concealed. The regular game has neither.
    */
   glow?: boolean;
+  /** Who is drawn: Elli, the child, unless a scene or the line-up page asks for the grown Elli (../lib/figure.ts). The player is always the child. */
+  who?: FigureId;
+  /** The line-up page's only: the child at the slight build in place of hers, and with the kit's clips in place of her own. */
+  weight?: Weight;
+  kit?: boolean;
+  /**
+   * Holds her at one moment of a clip, for a still of her motion (../lib/strip.ts): each `update`
+   * sets that pose again and nothing plays. A line-up's only: the game never passes it.
+   */
+  still?: Still;
 }
 
 /** The joints whose places stand for her body, for whether she is concealed: head, arms, hips, knees and feet. */
 const BODY_JOINTS = ["Head", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"];
-/** How far the top of her head, with her hair, is above her head's joint, in metres, along her neck. */
+/** How far the top of the grown Elli's head, with her hair, is above her head's joint, in metres, along her neck. */
 const CROWN = 0.2;
+
+/** The child's hair's colour, which its own texture is darkened by: dark brown, near black in a dim scene. A trial value. */
+const HAIR = new Color().setRGB(0.2, 0.15, 0.115);
+
+/** A clothing material with the colours and lines it paints by, which `paint` changes in place. */
+interface Clothing {
+  material: MeshStandardMaterial;
+  paint(to: Paint): void;
+}
 
 /**
  * Placeholder clothing, painted onto the bare base body by height in its rest pose: boots,
- * trousers, a coat with sleeves to the wrist, and bare hands and head. The colours are dark,
- * so the figure reads as a silhouette, like the other faceless figures. It has no face.
+ * what covers her legs, a top with sleeves to the wrist, and bare hands and head (../lib/outfit.ts).
+ * The dark outfit reads as a silhouette, like the other faceless figures. It has no face. Her cuffs
+ * are painted by how far a point is from her middle, which is along her arm on a body modelled with
+ * its arms straight out.
  */
-function clothingMaterial(): MeshStandardMaterial {
+function clothingMaterial(): Clothing {
   const m = new MeshStandardMaterial({ roughness: 0.85 });
+  const uniforms = {
+    uTop: { value: new Color() },
+    uLegs: { value: new Color() },
+    uBoots: { value: new Color() },
+    uSkin: { value: new Color() },
+    /** The waist, the top of her boots, her neck and her wrists. */
+    uLines: { value: new Vector4() },
+    /** How far from her middle her neckline reaches. */
+    uNeck: { value: 1e3 },
+    /** Nothing of her is drawn below this height in her rest pose: her feet, inside real boots. */
+    uHidden: { value: -1e3 },
+  };
   m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
@@ -93,23 +157,105 @@ function clothingMaterial(): MeshStandardMaterial {
         "#include <common>",
         `#include <common>
 varying vec3 vRest;
-const vec3 COAT = vec3(0.105, 0.078, 0.052);
-const vec3 TROUSERS = vec3(0.032, 0.031, 0.036);
-const vec3 BOOTS = vec3(0.018, 0.014, 0.012);
-const vec3 SKIN = vec3(0.56, 0.46, 0.39);`,
+uniform vec3 uTop;
+uniform vec3 uLegs;
+uniform vec3 uBoots;
+uniform vec3 uSkin;
+uniform vec4 uLines;
+uniform float uNeck;
+uniform float uHidden;`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+if (vRest.y < uHidden) discard;
 float e = 0.012;
-vec3 cloth = mix(TROUSERS, COAT, smoothstep(0.80 - e, 0.80 + e, vRest.y));
-cloth = mix(BOOTS, cloth, smoothstep(0.17 - e, 0.17 + e, vRest.y));
-float skin = max(smoothstep(1.475 - e, 1.475 + e, vRest.y), smoothstep(0.645 - e, 0.645 + e, abs(vRest.x)));
-diffuseColor.rgb = mix(cloth, SKIN, skin);`,
+vec3 cloth = mix(uLegs, uTop, smoothstep(uLines.x - e, uLines.x + e, vRest.y));
+cloth = mix(uBoots, cloth, smoothstep(uLines.y - e, uLines.y + e, vRest.y));
+float reach = abs(vRest.x);
+float bare = smoothstep(uLines.z - e, uLines.z + e, vRest.y) * (1.0 - smoothstep(uNeck - e, uNeck + e, reach));
+float skin = max(bare, smoothstep(uLines.w - e, uLines.w + e, reach));
+diffuseColor.rgb = mix(cloth, uSkin, skin);`,
       );
   };
   m.customProgramCacheKey = () => "elli-clothing";
-  return m;
+  return {
+    material: m,
+    paint(to) {
+      uniforms.uTop.value.setRGB(...to.top);
+      uniforms.uLegs.value.setRGB(...to.legs);
+      uniforms.uBoots.value.setRGB(...to.boots);
+      uniforms.uSkin.value.setRGB(...to.skin);
+      uniforms.uLines.value.set(to.waist, to.bootTop, to.neck, to.wrist);
+      uniforms.uNeck.value = to.neckWide ?? 1e3;
+      uniforms.uHidden.value = to.hidden ?? -1e3;
+    },
+  };
+}
+
+/** The body's mesh with a child's lines (../lib/sculpt.ts), made once for each mesh and `shape`, the build, it is made from. `mesh` stands at rest, reshaped. */
+const CHILD_MESH = new WeakMap<BufferGeometry, Map<string, BufferGeometry>>();
+function childMesh(mesh: SkinnedMesh, shape: string): BufferGeometry {
+  const made = CHILD_MESH.get(mesh.geometry) ?? new Map<string, BufferGeometry>();
+  CHILD_MESH.set(mesh.geometry, made);
+  let child = made.get(shape);
+  if (!child) made.set(shape, (child = childBody(mesh)));
+  return child;
+}
+
+/** What she wears over her painted body: its meshes, hung beside her body's, and what places the cloth for a pose, where cloth is placed. */
+interface Worn {
+  meshes: Mesh[];
+  hang?: () => void;
+}
+
+/** The nightgown's cloth: seen from both sides, since a skirt and a sleeve are open at their ends. */
+function gownCloth(): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color().setRGB(...GOWN), roughness: 0.9, side: DoubleSide });
+}
+
+/** Makes a mesh one of her clothes: it is drawn and lit with her, and glows with her in a level. */
+function wear<T extends Mesh>(mesh: T, name: string): T {
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  // Like her body's, its bounds don't follow the pose.
+  mesh.frustumCulled = false;
+  mesh.userData.worn = true;
+  return mesh;
+}
+
+/** The body as it stands at rest: what holds a point there, by bone, and the nightgown cut to it (../lib/gown.ts). */
+interface AtRest {
+  rest: ReturnType<typeof restOf>;
+  pattern: Pattern | null;
+}
+
+/**
+ * The nightgown: cloth that hangs from her shoulders and is pushed out by her legs, placed afresh
+ * for each pose (../lib/drape.ts), loose sleeves to the `wrist` her painted ones end at
+ * (../lib/sleeves.ts), and wellington boots (../lib/wellies.ts).
+ */
+function nightgown(bodyMesh: SkinnedMesh, { rest, pattern }: AtRest, wrist: number): Worn | null {
+  const boots = wellies(bodyMesh);
+  const cloth = pattern && hungSkirt(bodyMesh, { pattern, rest, limbs: [...legsOf(bodyMesh, !boots), ...(boots?.limbs ?? [])] });
+  if (!cloth) return null;
+  // Its points are placed in the body mesh's own space, so it stands where that mesh does.
+  const skirt = wear(new Mesh(cloth.geometry, gownCloth()), "gown");
+  skirt.position.copy(bodyMesh.position);
+  skirt.quaternion.copy(bodyMesh.quaternion);
+  skirt.scale.copy(bodyMesh.scale);
+  const meshes: Mesh[] = [skirt];
+  const skinned = (geometry: BufferGeometry, material: MeshStandardMaterial, name: string) => {
+    const mesh = wear(new SkinnedMesh(geometry, material), name);
+    mesh.bind(bodyMesh.skeleton, bodyMesh.bindMatrix);
+    meshes.push(mesh);
+  };
+  const arms = sleeves(bodyMesh, wrist);
+  if (arms) skinned(arms.geometry, gownCloth(), "sleeves");
+  // Rubber, in the colours its points carry: the boot, its sole and its dark inside.
+  if (boots) skinned(boots.geometry, new MeshStandardMaterial({ vertexColors: true, roughness: WELLIES.roughness }), "wellies");
+  return { meshes, hang: cloth.hang };
 }
 
 const headPos = new Vector3();
@@ -117,8 +263,11 @@ const crown = new Vector3();
 const UP = new Vector3(0, 1, 0);
 const aim = new Vector3();
 const bodyQ = new Quaternion();
-/** Her hips' height above her feet, which a stand-in tips her about. */
+/** The grown Elli's hips' height above her feet, which a stand-in tips her about. */
 const HIPS = 0.9;
+/** How far below what she holds or reaches for her upper arm points, so her elbow bends: the grown Elli's, in metres. */
+const HOLD_DROP = 0.35;
+const REACH_DROP = 0.1;
 const parentQ = new Quaternion();
 const turn = new Quaternion();
 const share = new Quaternion();
@@ -129,6 +278,53 @@ const GESTURE_LOOK = "@gesture";
 const scaleNow = new Vector3();
 const ahead = new Vector3();
 const across = new Vector3();
+const elbow = new Vector3();
+const handSpot = new Vector3();
+const point = new Vector3();
+const DOWN = new Vector3(0, -1, 0);
+const before = [new Quaternion(), new Quaternion(), new Quaternion()];
+/** How far short of straight an arm stays as it reaches for a hold, so its elbow keeps a bend. */
+const ARM_STRAIGHT = 0.98;
+/** How fast she is drawn up to a hold as she catches it, and back down as she lets go, each second. A trial value. */
+const HOLD_EASE = 14;
+/** How far from a ledge's face her shoulders hang, the grown Elli's, `sized`: her chest against it. A trial value. */
+const HANG_NEAR = 0.2;
+/** How far her legs hang straight down from a ledge, of the way from the borrowed clip's bent knees. A trial value. */
+const HANG_LEGS = 0.85;
+
+/** Draws `model` `forward` metres along `ahead` and `up` metres higher than where it stands, in world space. */
+function drawnAt(model: Object3D, ahead: Vector3, forward: number, up: number): void {
+  if (!model.parent || (forward === 0 && up === 0)) return;
+  model.getWorldPosition(point).addScaledVector(ahead, forward);
+  point.y += up;
+  model.position.copy(model.parent.worldToLocal(point));
+  model.updateMatrixWorld(true);
+}
+
+/** An arm's three joints, or null where the rig lacks one. */
+function armOf(bones: Map<string, Object3D>, side: "l" | "r") {
+  const upper = bones.get(`upperarm_${side}`);
+  const lower = bones.get(`lowerarm_${side}`);
+  const hand = bones.get(`hand_${side}`);
+  return upper && lower && hand ? { upper, lower, hand } : null;
+}
+
+/**
+ * Puts a hand at the world point `to`, bending the elbow towards `bend`, `amount` of the way from
+ * the pose the arm has: a stand-in for holding something by its side, or an edge she hangs from.
+ * Where her arm doesn't reach, it points straight at it. With `along`, her hand then lies that way.
+ */
+function placeHand(bones: Map<string, Object3D>, side: "l" | "r", to: Vector3, bend: Vector3, amount: number, along: Vector3 | null = null) {
+  const arm = armOf(bones, side);
+  if (!arm || amount <= 0) return;
+  const parts = [arm.upper, arm.lower, arm.hand];
+  parts.forEach((b, i) => before[i]!.copy(b.quaternion));
+  bendLeg(arm.upper, arm.lower, arm.hand, to, bend);
+  const finger = along && bones.get(`middle_01_${side}`);
+  if (along && finger) aimLimb(arm.hand, finger, along);
+  if (amount < 1) parts.forEach((b, i) => b.quaternion.slerpQuaternions(before[i]!, b.quaternion.clone(), amount));
+  arm.upper.updateWorldMatrix(false, true);
+}
 
 /**
  * Aims an arm, upper then lower, towards the world point `at`, `amount` of the way: a stand-in pose
@@ -148,25 +344,43 @@ function aimArm(bones: Map<string, Object3D>, side: "l" | "r", at: Vec3, amount:
   aimLimb(lower, hand, toward, amount);
 }
 
-export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false }, ref) {
+export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false, who = "child", weight = "fuller", kit = false, still }, ref) {
   const body = useGLTF(bodyUrl);
   const hairGltf = useGLTF(hairUrl);
   const { animations } = useGLTF(clipsUrl);
+  // Who is drawn and what she wears: the child in her nightgown, or the grown Elli in her dark clothes.
+  const figure = figureOf(who);
+  const outfit = figure.outfit;
 
-  const model = useMemo(() => {
+  const clothing = useMemo(() => clothingMaterial(), []);
+
+  // The body: the grown one, reshaped into the child's with her own proportions (../lib/reshape.ts).
+  const { model, plan } = useMemo(() => {
+    const shape = shapeOf(figure.id, weight);
     const m = clone(body.scene);
+    const made = reshape(m, figure.height, shape);
     m.traverse((o) => {
       const mesh = o as SkinnedMesh;
       if (!mesh.isSkinnedMesh) return;
-      mesh.material = clothingMaterial();
+      if (shape) mesh.geometry = childMesh(mesh, weight);
+      mesh.material = clothing.material;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       // Skinned bounds don't follow the pose; the figure is always near the camera's target.
       mesh.frustumCulled = false;
     });
-    return m;
-  }, [body.scene]);
+    return { model: m, plan: made };
+  }, [body.scene, clothing, figure, weight]);
   const bones = useMemo(() => bonesByName(model), [model]);
+  // Her clothes' paint. With the nightgown she wears real boots, so none are painted and her feet
+  // inside them are not drawn.
+  useEffect(() => {
+    const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
+    const top = outfit === "nightgown" && bodyMesh ? bootTop(bodyMesh) : null;
+    clothing.paint(top === null ? PAINT[outfit] : booted(PAINT[outfit], top - WELLIES.hidden));
+  }, [clothing, model, outfit]);
+  // The clips, with her hips at the height her legs reach from, and the child's own idle, walk, run and jumps (../lib/gait.ts).
+  const clips = useMemo(() => gaitClips(animations as AnimationClip[], plan, body.scene, kit), [animations, body.scene, kit, plan]);
 
   // Hair is a separate skinned part, rebound to the body's bones as clothing would be.
   useEffect(() => {
@@ -180,23 +394,61 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
     const hairMesh: SkinnedMesh = mesh;
     const missing = bindToSkeleton(hairMesh, bones);
     if (missing.length) console.warn("Hair bones missing from the body:", missing);
-    const mat = hairMesh.material as MeshStandardMaterial;
+    // Its own material, so darkening it leaves the model it was loaded from as it was.
+    const mat = (hairMesh.material as MeshStandardMaterial).clone();
     mat.roughness = 0.75;
+    if (figure.age !== null) mat.color.copy(HAIR);
+    hairMesh.material = mat;
     hairMesh.castShadow = true;
     hairMesh.frustumCulled = false;
     bodyMesh.parent.add(hairMesh);
     return () => {
       hairMesh.removeFromParent();
+      mat.dispose();
     };
-  }, [hairGltf.scene, model, bones]);
+  }, [hairGltf.scene, model, bones, figure]);
+
+  // Her body at rest, which what she wears is cut to.
+  const atRest = useMemo(() => {
+    if (outfit !== "nightgown") return null;
+    const spare = clone(body.scene);
+    applyReshape(spare, plan);
+    const rest = restOf(spare);
+    const [mine, hers] = [spare, model].map((o) => o.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined);
+    if (mine && hers) mine.geometry = hers.geometry;
+    return { rest, pattern: cutGown(spare) };
+  }, [body.scene, model, outfit, plan]);
+
+  // What she wears with the nightgown, hung beside her body on its skeleton. Its cloth is placed
+  // again for each pose, at the end of `update`.
+  const hang = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (outfit !== "nightgown") return;
+    const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
+    const parent = bodyMesh?.parent;
+    if (!bodyMesh || !parent) return;
+    model.updateMatrixWorld(true);
+    const worn = atRest && nightgown(bodyMesh, atRest, PAINT.nightgown.wrist);
+    if (!worn) return;
+    for (const mesh of worn.meshes) parent.add(mesh);
+    hang.current = worn.hang ?? null;
+    return () => {
+      hang.current = null;
+      for (const mesh of worn.meshes) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+        (mesh.material as MeshStandardMaterial).dispose();
+      }
+    };
+  }, [model, outfit, atRest]);
 
   // In a level, a glow copy of her body and hair, drawn before them (./glow.ts). After the hair is
   // bound, so it has one too.
   useEffect(() => {
     if (!glow) return;
-    const meshes: SkinnedMesh[] = [];
+    const meshes: Mesh[] = [];
     model.traverse((o) => {
-      if ((o as SkinnedMesh).isSkinnedMesh && !o.userData.glow) meshes.push(o as SkinnedMesh);
+      if (((o as SkinnedMesh).isSkinnedMesh || o.userData.worn) && !o.userData.glow) meshes.push(o as Mesh);
     });
     const copies = meshes.map((mesh) => {
       mesh.renderOrder = ELLI_ORDER;
@@ -213,13 +465,13 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         elliBody.points = [];
       }
     };
-  }, [glow, hairGltf.scene, model, bones]);
+  }, [glow, hairGltf.scene, model, bones, figure, outfit]);
   const joints = useMemo(() => BODY_JOINTS.flatMap((name) => bones.get(name) ?? []), [bones]);
 
   const mixer = useMemo(() => new AnimationMixer(model), [model]);
   const actions = useMemo(() => {
     const map = new Map<ClipName, AnimationAction>();
-    for (const clip of animations as AnimationClip[]) {
+    for (const clip of clips) {
       const action = mixer.clipAction(clip);
       if (clip.name === CLIPS.jumpStart || clip.name === CLIPS.jumpLand) {
         action.setLoop(LoopOnce, 1);
@@ -228,21 +480,28 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       map.set(clip.name as ClipName, action);
     }
     return map;
-  }, [animations, mixer]);
+  }, [clips, mixer]);
 
   // Each gait's own ground speed, measured on a spare copy, so playback can match the movement.
   const clipSpeed = useMemo(() => {
     const probe = clone(body.scene);
+    applyReshape(probe, plan);
     const speeds = new Map<ClipName, number>();
     for (const name of [CLIPS.walk, CLIPS.run]) {
-      const clip = (animations as AnimationClip[]).find((c) => c.name === name);
-      if (clip) speeds.set(name, clipGroundSpeed(probe, clip) * ELLI_SCALE);
+      const clip = clips.find((c) => c.name === name);
+      if (clip) speeds.set(name, clipGroundSpeed(probe, clip) * plan.scale);
     }
     return speeds;
-  }, [animations, body.scene]);
+  }, [clips, body.scene, plan]);
+  // How far the top of her head is above its joint: her head's own size, on her body's.
+  const crownAbove = (CROWN * (plan.bones.get("Head")?.[1] ?? 1) * plan.scale) / GROWN_SCALE;
 
   const state = useRef<MotionState>({ clip: CLIPS.idle, time: 0 });
   const tip = useRef(0);
+  /** How far above where the rules have her she is drawn, for her hands to be on what she hangs from, in metres. */
+  const raised = useRef(0);
+  /** How far towards a ledge's face she is drawn from where the rules have her, for her arms to hang down to it, in metres. */
+  const nearer = useRef(0);
   // Where the model rests in its own frame, which a stand-in's tip adds to.
   const rest = useMemo(() => ({ x: model.position.x, y: model.position.y, z: model.position.z, rx: model.rotation.x }), [model]);
   const look = useRef({ id: null as string | null, yaw: 0, pitch: 0, weight: 0 });
@@ -265,46 +524,135 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         return look.current.weight > 0.05 ? look.current.id : null;
       },
       update(dt, m) {
-        // Choose the clip and crossfade to it.
-        const prev = state.current;
         const pose = m.pose ?? "stand";
         const standIn = pose === "stand" || pose === "wade" ? null : pose;
-        const next = standIn ? { clip: STAND_IN_CLIP[standIn], time: STAND_IN_CLIP[standIn] === prev.clip ? prev.time + dt : 0 } : stepMotion(prev, m, dt);
-        if (next.clip !== prev.clip) {
-          const from = actions.get(prev.clip);
-          const to = actions.get(next.clip);
-          if (to) {
-            const quick = next.clip === CLIPS.jumpStart || prev.clip === CLIPS.jumpLoop;
-            to.reset().setEffectiveWeight(1).play();
-            if (from) to.crossFadeFrom(from, quick ? 0.12 : 0.25, true);
+        if (still) {
+          // A still: that clip alone, at that moment of it, set again each frame. No time passes.
+          for (const [name, action] of actions) {
+            if (name !== still.clip) action.stop();
+            else {
+              action.play().setEffectiveWeight(1);
+              action.time = still.at * action.getClip().duration;
+            }
           }
+          state.current = { clip: still.clip, time: 0 };
+          mixer.update(0);
+        } else {
+          // Choose the clip and crossfade to it.
+          const prev = state.current;
+          const next = standIn ? { clip: STAND_IN_CLIP[standIn], time: STAND_IN_CLIP[standIn] === prev.clip ? prev.time + dt : 0 } : stepMotion(prev, m, dt);
+          if (next.clip !== prev.clip) {
+            const from = actions.get(prev.clip);
+            const to = actions.get(next.clip);
+            if (to) {
+              const quick = next.clip === CLIPS.jumpStart || prev.clip === CLIPS.jumpLoop;
+              to.reset().setEffectiveWeight(1).play();
+              if (from) to.crossFadeFrom(from, quick ? 0.12 : 0.25, true);
+            }
+          }
+          state.current = next;
+          const action = actions.get(next.clip);
+          if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip), figure.height / ADULT.height);
+          mixer.update(dt);
         }
-        state.current = next;
-        const action = actions.get(next.clip);
-        if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip));
-        mixer.update(dt);
 
         // A stand-in, in a level's traversal only: tip her about her hips, and raise her arms
         // overhead or out to the sides.
         if (m.pose !== undefined) {
-          tip.current = damp(tip.current, standInPitch(pose, m.heading), 8, dt);
+          tip.current = damp(tip.current, standInPitch(pose, m.heading, m.room), 8, dt);
           model.rotation.x = rest.rx + tip.current;
-          model.position.set(rest.x, rest.y + HIPS * (1 - Math.cos(tip.current)), rest.z - HIPS * Math.sin(tip.current));
+          const hips = sized(HIPS);
+          model.position.set(rest.x, rest.y + hips * (1 - Math.cos(tip.current)), rest.z - hips * Math.sin(tip.current));
           model.updateMatrixWorld(true);
         }
+        ahead.set(Math.sin(m.facingYaw), 0, Math.cos(m.facingYaw));
+        // Her left, as she faces.
+        across.crossVectors(UP, ahead);
+        let handsAgain: (() => void) | null = null;
         if (standIn) {
           model.getWorldQuaternion(bodyQ);
+          // Held on an edge, her hands are on it: her arms rise only as far as her hold on it is firm.
+          const firm = (standIn === "hang" || standIn === "climb") && m.grip ? m.grip.weight : 1;
+          // Swimming with a bank or a wall close ahead, her arms go out to her sides rather than into it.
+          const laid = standIn === "swim" ? swimStretch(m.room) : 1;
           for (const side of ["l", "r"] as const) {
-            const upper = bones.get(`upperarm_${side}`);
-            const lower = bones.get(`lowerarm_${side}`);
-            const hand = bones.get(`hand_${side}`);
-            if (!upper || !lower || !hand) continue;
-            if (standIn === "slide") aim.set(side === "l" ? 1 : -1, -0.35, 0.2).applyQuaternion(bodyQ);
-            else if (standIn === "swim" || standIn === "dive") aim.set(side === "l" ? 0.25 : -0.25, 1, 0.15).applyQuaternion(bodyQ);
-            else aim.set(side === "l" ? 0.12 : -0.12, 1, 0.15).applyQuaternion(bodyQ).lerp(UP, 0.5);
-            aimLimb(upper, lower, aim, 0.9);
-            aimLimb(lower, hand, aim, 0.9);
+            const arm = armOf(bones, side);
+            if (!arm) continue;
+            const out = side === "l" ? 1 : -1;
+            if (standIn === "slide") aim.set(out, -0.35, 0.2).applyQuaternion(bodyQ);
+            else if (standIn === "swim" || standIn === "dive") {
+              aim.set(out * 0.25, 1, 0.15).applyQuaternion(bodyQ);
+              if (laid < 1) aim.lerp(handSpot.copy(across).multiplyScalar(out).addScaledVector(UP, -0.25).normalize(), 1 - laid);
+            } else aim.set(out * 0.12, 1, 0.15).applyQuaternion(bodyQ).lerp(UP, 0.5);
+            aimLimb(arm.upper, arm.lower, aim, 0.9 * firm);
+            aimLimb(arm.lower, arm.hand, aim, 0.9 * firm);
           }
+          // Her hands on what she hangs from: on a ledge's edge with her fingers over it, or round a
+          // bough. Her body hangs as far below her hands as her arms are long, so where the rule has
+          // her feet lower than that, she is drawn that much higher. As she pulls up, her hands stay
+          // on the edge while her body rises past it, and let go as she steps in over the top.
+          const held = (standIn === "hang" || standIn === "climb") && m.grip && m.grip.weight > 0 ? m.grip : null;
+          const [left, right] = [armOf(bones, "l"), armOf(bones, "r")];
+          if (!held && (raised.current > 0 || nearer.current > 0)) {
+            // Let go: she comes back to where the rules have her, over a moment, not at once.
+            raised.current = damp(raised.current, 0, HOLD_EASE, dt);
+            nearer.current = damp(nearer.current, 0, HOLD_EASE, dt);
+            if (raised.current < 1e-3) raised.current = 0;
+            if (nearer.current < 1e-3) nearer.current = 0;
+            drawnAt(model, ahead, nearer.current, raised.current);
+          }
+          if (held && left && right) {
+            // Against a ledge's face she hangs close to it, her legs down, so that her arms hang
+            // down to the edge and not out to it: the rules keep her whole body's width clear of it.
+            let near = 0;
+            if (held.over) {
+              left.upper.getWorldPosition(shoulder).add(right.upper.getWorldPosition(toward)).multiplyScalar(0.5);
+              near = Math.max(0, (held.at.x - shoulder.x) * ahead.x + (held.at.z - shoulder.z) * ahead.z - sized(HANG_NEAR)) * held.weight;
+              for (const side of ["l", "r"] as const) {
+                const [thigh, calf, foot] = [bones.get(`thigh_${side}`), bones.get(`calf_${side}`), bones.get(`foot_${side}`)];
+                if (!thigh || !calf || !foot) continue;
+                aimLimb(thigh, calf, DOWN, HANG_LEGS * held.weight);
+                aimLimb(calf, foot, DOWN, HANG_LEGS * held.weight);
+              }
+            }
+            nearer.current = damp(nearer.current, near, HOLD_EASE, dt);
+            drawnAt(model, ahead, nearer.current, 0);
+            const half = left.upper.getWorldPosition(shoulder).distanceTo(right.upper.getWorldPosition(toward)) / 2;
+            const handAt = (side: "l" | "r") => handSpot.set(held.at.x, held.at.y, held.at.z).addScaledVector(across, side === "l" ? half : -half);
+            let lift = 0;
+            for (const side of ["l", "r"] as const) {
+              const arm = side === "l" ? left : right;
+              arm.upper.getWorldPosition(shoulder);
+              const length = (shoulder.distanceTo(arm.lower.getWorldPosition(toward)) + toward.distanceTo(arm.hand.getWorldPosition(point))) * ARM_STRAIGHT;
+              handAt(side);
+              const flat = Math.hypot(handSpot.x - shoulder.x, handSpot.z - shoulder.z);
+              if (flat < length) lift = Math.max(lift, handSpot.y - Math.sqrt(length * length - flat * flat) - shoulder.y);
+            }
+            // Drawn up to it over a moment as she catches it, so she doesn't jump there.
+            raised.current = damp(raised.current, Math.max(0, lift) * held.weight, HOLD_EASE, dt);
+            drawnAt(model, ahead, 0, raised.current);
+            const place = () => {
+              for (const side of ["l", "r"] as const) {
+                const out = side === "l" ? 1 : -1;
+                // Her elbows out to her sides and back, away from the face she hangs against.
+                elbow.copy(across).multiplyScalar(out).addScaledVector(ahead, -0.6);
+                handAt(side);
+                // Her hands flat on a ledge's top, her fingers over its edge; round a bough, up it.
+                const along = held.over ? point.copy(ahead).addScaledVector(UP, 0.15) : point.copy(UP);
+                placeHand(bones, side, handSpot, elbow, held.weight, along);
+              }
+            };
+            place();
+            // Her chest turns as she looks at something, after this: her hands are put back on it then.
+            handsAgain = place;
+          }
+        }
+        if (!standIn && (raised.current > 0 || nearer.current > 0)) {
+          raised.current = damp(raised.current, 0, HOLD_EASE, dt);
+          nearer.current = damp(nearer.current, 0, HOLD_EASE, dt);
+          if (raised.current < 1e-3) raised.current = 0;
+          if (nearer.current < 1e-3) nearer.current = 0;
+          drawnAt(model, ahead, nearer.current, raised.current);
         }
         // In a level: a squat for something low, her hips lowered with her feet kept where they stand
         // and her knees forward, and a lean. A stand-in pose, until clips replace it.
@@ -314,8 +662,6 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             const [thigh, calf, foot] = ["thigh", "calf", "foot"].map((b) => bones.get(`${b}_${side}`));
             return thigh && calf && foot ? [{ thigh, calf, foot, ankle: foot.getWorldPosition(new Vector3()) }] : [];
           });
-          ahead.set(Math.sin(m.facingYaw), 0, Math.cos(m.facingYaw));
-          across.crossVectors(UP, ahead);
           const pelvis = bones.get("pelvis");
           if (pelvis) leanBone(pelvis, across, m.crouch.lean * 0.4);
           model.parent?.getWorldScale(scaleNow);
@@ -326,13 +672,41 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           if (spine) leanBone(spine, across, m.crouch.lean * 0.6);
           model.updateMatrixWorld(true);
         }
-        // In a level: both hands hold what she carries where it is, and her right hand reaches
-        // towards what she acts on. Stand-in poses, until clips replace them.
-        if (m.hold && (!standIn || standIn === "swim")) {
-          aimArm(bones, "l", m.hold, 0.8, 0.35);
-          aimArm(bones, "r", m.hold, 0.8, 0.35);
+        // In a level: on her toes for something a little above her reach. Her heels come up and her
+        // body with them, her feet turned down about the balls of them, which stay on the ground. A
+        // stand-in pose, until a clip replaces it.
+        if (m.toes && m.toes > 0 && !standIn) {
+          model.parent?.getWorldScale(scaleNow);
+          model.position.y += m.toes / (scaleNow.y || 1);
+          model.updateMatrixWorld(true);
+          for (const side of ["l", "r"] as const) {
+            const foot = bones.get(`foot_${side}`);
+            const ball = bones.get(`ball_${side}`);
+            if (!foot || !ball) continue;
+            foot.getWorldPosition(shoulder);
+            ball.getWorldPosition(toward).sub(shoulder);
+            // How far ahead of her ankle the ball of her foot is, level: it comes down as much as her heel went up.
+            const reach = Math.hypot(toward.x, toward.z);
+            if (reach > 1e-4) leanBone(foot, across, Math.asin(Math.min(0.9, m.toes / reach)));
+          }
+          model.updateMatrixWorld(true);
         }
-        if (m.reach && m.reach.weight > 0) aimArm(bones, "r", m.reach.at, 0.9 * m.reach.weight, 0.1);
+        // In a level: both hands hold what she carries where it is, and her right hand reaches
+        // towards what she acts on. Stand-in poses, until clips replace them. Her hands
+        // hold its sides, her elbows out and back.
+        if (m.hold && !standIn) {
+          if (m.grips) {
+            for (const side of ["l", "r"] as const) {
+              const to = m.grips[side];
+              elbow.copy(across).multiplyScalar(side === "l" ? 1 : -1).addScaledVector(ahead, -0.8).addScaledVector(DOWN, 0.5);
+              placeHand(bones, side, handSpot.set(to.x, to.y, to.z), elbow, 1);
+            }
+          } else {
+            aimArm(bones, "l", m.hold, 0.8, sized(HOLD_DROP));
+            aimArm(bones, "r", m.hold, 0.8, sized(HOLD_DROP));
+          }
+        }
+        if (m.reach && m.reach.weight > 0) aimArm(bones, "r", m.reach.at, 0.9 * m.reach.weight, sized(REACH_DROP));
 
         // Look at the nearest target in range: a share of the turn for the chest, neck and head.
         model.updateMatrixWorld(true);
@@ -366,6 +740,9 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             bone.updateMatrixWorld(true);
           }
         }
+        handsAgain?.();
+        // Her pose is final: the cloth she wears is placed for it.
+        hang.current?.();
         // In a level, where her body is now, posed: her joints, and the top of her head along her neck.
         if (glow) {
           const points = elliBody.points;
@@ -374,7 +751,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           if (head && neck) {
             head.getWorldPosition(headPos);
             neck.getWorldPosition(crown);
-            crown.subVectors(headPos, crown).normalize().multiplyScalar(CROWN).add(headPos);
+            crown.subVectors(headPos, crown).normalize().multiplyScalar(crownAbove).add(headPos);
             (points[joints.length] ??= new Vector3()).copy(crown);
             points.length = joints.length + 1;
           } else points.length = joints.length;
@@ -385,7 +762,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
       },
     }),
-    [actions, bones, clipSpeed, glow, joints, mixer, model, rest, targets],
+    [actions, bones, clipSpeed, crownAbove, figure, glow, joints, mixer, model, rest, still, targets],
   );
 
   // The debug helpers live in world space, outside the moving player body.
@@ -394,7 +771,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
 
   return (
     <>
-      <primitive object={model} scale={ELLI_SCALE} />
+      <primitive object={model} scale={plan.scale} />
       {debug &&
         createPortal(
           <>

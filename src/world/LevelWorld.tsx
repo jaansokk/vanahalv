@@ -15,11 +15,10 @@ import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
 import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
-import type { Vec3 } from "../lib/traversal/body";
+import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
-import { CENTER } from "./ElliPlayer";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { ModelBoundary } from "./ModelBoundary";
@@ -238,7 +237,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
     const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
-    const shot = shotAt(module, location.current, { x: to.x, y: to.y - CENTER, z: to.z });
+    const shot = shotAt(module, location.current, { x: to.x, y: to.y - inPlay.center, z: to.z });
     for (const f of faders) {
       f.hidden = hiddenIn(shot, f.hiddenFrom);
       const goal = 1 - f.hidden;
@@ -367,7 +366,7 @@ function Carried({ children }: { children: ReactNode }) {
     // stays where her hand left it.
     if (!playerState.held && placed.current) return;
     const p = playerState.position;
-    const h = playerState.held ?? heldAt({ x: p.x, y: p.y - CENTER, z: p.z }, playerState.yaw, 0);
+    const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
     g.position.set(h.x, h.y, h.z);
     g.rotation.set(0, playerState.held ? playerState.heldYaw : playerState.yaw, 0);
     placed.current = true;
@@ -524,7 +523,7 @@ export function MoverClock({ module, rounds, running, world }: { module: LevelMo
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
     const p = elliNow();
-    rounds.current = stepRounds(module, rounds.current, dt, world(), elliParts({ x: p.x, y: p.y - CENTER, z: p.z }, playerState.held));
+    rounds.current = stepRounds(module, rounds.current, dt, world(), elliParts({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.held));
   });
   return null;
 }
@@ -589,7 +588,7 @@ export function LevelActors({ module }: { module: LevelModule }) {
  */
 export function feetPlace(module: LevelModule, fallback: Id): Place {
   const p = elliNow();
-  const y = p.y - CENTER;
+  const y = p.y - inPlay.center;
   const location = locationAt(module.locations, p) ?? fallback;
   return Math.abs(y) < 0.05 ? { location, x: p.x, z: p.z } : { location, x: p.x, z: p.z, y };
 }
@@ -629,6 +628,10 @@ interface WatcherProps {
   onLook: (target: LookTarget | null) => void;
   /** Whether her hands are free to act, as they aren't while she hangs or climbs. */
   hands: () => boolean;
+  /** Whether she stands on the ground, where she may rise on her toes for a target (../lib/level/state.ts `Stance`): taken as standing without it. */
+  standing?: () => boolean;
+  /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
+  swimming?: () => boolean;
   /** The light changed, at a story event or a landmark. */
   onLight: (light: Lighting) => void;
   /** The world on show while a failure is shown, until Elli is put back, when it isn't the playthrough's. */
@@ -644,7 +647,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -699,7 +702,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
     const shownAs = seen ? seen(state.current) : state.current;
-    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld }) : null;
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, swimming: swimming?.() ?? false }) : null;
     if ((offer?.id ?? null) !== offered.current) {
       offered.current = offer?.id ?? null;
       onOffer(offer);

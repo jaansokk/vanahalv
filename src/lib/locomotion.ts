@@ -1,5 +1,7 @@
 // Which clip Elli plays: a small state machine over speed, ground contact and jumps.
 
+import { body, paced } from "./traversal/body";
+
 export const CLIPS = {
   idle: "Idle_Loop",
   walk: "Walk_Loop",
@@ -11,7 +13,10 @@ export const CLIPS = {
 
 export type ClipName = (typeof CLIPS)[keyof typeof CLIPS];
 
-/** Ground speeds in metres per second. Walking is the default. Shift runs at the look slice's speed. */
+/**
+ * The grown Elli's ground speeds in metres per second. Walking is the default, and Shift runs. Elli
+ * moves at these for her size, `paced(SPEED.walk)` and `paced(SPEED.run)` (./traversal/body.ts).
+ */
 export const SPEED = { walk: 1.3, run: 3.4 };
 
 /** Below this speed Elli stands. Between walk and run, the nearer gait plays. */
@@ -46,8 +51,8 @@ export const ONE_SHOT = {
 const FALL_AFTER = 0.18;
 
 export function gaitClip(speed: number): ClipName {
-  if (speed < IDLE_BELOW) return CLIPS.idle;
-  return speed > (SPEED.walk + SPEED.run) / 2 ? CLIPS.run : CLIPS.walk;
+  if (speed < paced(IDLE_BELOW)) return CLIPS.idle;
+  return speed > paced((SPEED.walk + SPEED.run) / 2) ? CLIPS.run : CLIPS.walk;
 }
 
 export function stepMotion(s: MotionState, i: MotionInput, dt: number): MotionState {
@@ -72,11 +77,17 @@ export function stepMotion(s: MotionState, i: MotionInput, dt: number): MotionSt
   }
 }
 
-/** Playback rate that keeps the feet from sliding: the actual speed over the clip's own. */
-export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | undefined): number {
+/**
+ * Playback rate that keeps the feet from sliding: the actual speed over the clip's own. `scale` is
+ * the height of the figure drawn as a share of the grown Elli's: the body's in play unless given.
+ */
+export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | undefined, scale = body.scale): number {
   if (clip !== CLIPS.walk && clip !== CLIPS.run) return 1;
   if (!clipSpeed || clipSpeed <= 0) return 1;
-  return Math.max(0.6, Math.min(1.6, speed / clipSpeed));
+  // A child steps faster at her own pace than an adult beside her, so the limits move with her
+  // size: 0.6 to 1.6 for the grown Elli, 0.72 to 1.92 for Elli.
+  const quicker = 1 / Math.sqrt(scale);
+  return Math.max(0.6 * quicker, Math.min(1.6 * quicker, speed / clipSpeed));
 }
 
 /**
@@ -93,9 +104,30 @@ export const STAND_IN_CLIP: Record<StandIn, ClipName> = {
   slide: CLIPS.idle,
 };
 
-/** How far a stand-in tips Elli forward about her hips, in radians: `heading` is a dive's angle of travel above the level. */
-export function standInPitch(pose: StandIn | "stand" | "wade", heading = 0): number {
-  if (pose === "swim") return 1.25;
+/**
+ * How a swimmer keeps out of a bank or a wall ahead of her, as trial values: laid out, her head and
+ * arms reach `reach` ahead of her middle, the grown Elli's, `sized` for the body in play. With less
+ * clear water than that ahead she comes upright, to `tread` radians at `near`, as treading water, and
+ * her arms go out to her sides.
+ */
+export const SWIM = { pitch: 1.25, tread: 0.15, reach: 1.1, near: 0.38 } as const;
+
+/**
+ * How far a swimmer is laid out, from 0, upright against a bank, to 1, with `room` metres of clear
+ * water ahead of her middle: 1 where nothing says how much there is.
+ */
+export function swimStretch(room: number | undefined): number {
+  if (room === undefined) return 1;
+  const near = SWIM.near * body.scale;
+  return Math.max(0, Math.min(1, (room - near) / (SWIM.reach * body.scale - near)));
+}
+
+/**
+ * How far a stand-in tips Elli forward about her hips, in radians: `heading` is a dive's angle of
+ * travel above the level, and `room` how much clear water a swimmer has ahead of her (`swimStretch`).
+ */
+export function standInPitch(pose: StandIn | "stand" | "wade", heading = 0, room?: number): number {
+  if (pose === "swim") return SWIM.tread + (SWIM.pitch - SWIM.tread) * swimStretch(room);
   // Along the dive: level is face down, straight down is head first, and rising floats upright.
   if (pose === "dive") return Math.max(0.2, Math.min(Math.PI - 0.3, Math.PI / 2 - heading));
   if (pose === "slide") return -0.3;

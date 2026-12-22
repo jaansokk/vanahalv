@@ -4,6 +4,7 @@
 // it rather than put there. Pure, so it can be tested. See ./README.md.
 
 import { FOV, ISO_OFFSET, SIDE_OFFSET, type Vec3, type View } from "../controls";
+import { sized } from "../traversal/body";
 import type { Id, LevelModule, LocationDef, Spot, TurnDef } from "./contract";
 import { inArea, LOCATION_MARGIN } from "./place";
 
@@ -173,7 +174,9 @@ export interface Pose {
 /**
  * A lens's camera about the point it looks at, `lift` above Elli: its angles, its distance from
  * that point and its field of view. A closer lens comes nearer along the same sightline, so its
- * angle stays the view's.
+ * angle stays the view's. The angles and the distance are the view's, worked out for the grown Elli.
+ * Only the lift is `sized`, so the camera looks at the same part of Elli, from as far and at the
+ * same angle.
  */
 function orbit(lens: Lens) {
   const o = lens.view === "iso" ? ISO_OFFSET : SIDE_OFFSET;
@@ -183,7 +186,7 @@ function orbit(lens: Lens) {
     yaw: Math.atan2(o.x, o.z),
     pitch: Math.atan2(o.y - lift, flat),
     distance: Math.hypot(o.x, o.y - lift, o.z) * lens.distance,
-    lift,
+    lift: sized(lift),
     fov: FOV[lens.view],
   };
 }

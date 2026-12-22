@@ -6,7 +6,7 @@
 // restores and a resume on either side.
 import { describe, expect, it } from "vitest";
 import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
-import { HEIGHT, RADIUS } from "../traversal/body";
+import { ELLI } from "../traversal/body";
 import { play, seconds, simOn, stick } from "../traversal/testing";
 import { roomFor } from "../traversal/terrain";
 import type { LevelState, Place, Spot } from "./contract";
@@ -21,6 +21,9 @@ import { clearReach, reachPoint, stepToward, worldTerrain } from "./reach";
 import { failAttempt, interact, offerAt, offers, restoreSave, returnToCheckpoint, snapshot, startLevel, type Offer } from "./state";
 import { bandOf, hiddenIn, shotAt, shotPose } from "./turns";
 import { validateLevel } from "./validate";
+
+// These tests play Elli, whose body is the one in play.
+const { height: HEIGHT, radius: RADIUS } = ELLI;
 
 function start(choices: Record<string, string> = {}): LevelState {
   const started = startLevel(yard, choices);

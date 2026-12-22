@@ -2,6 +2,7 @@
 // rules over the course's own terrain with the toy physics of ../traversal/testing.ts, and its
 // paces, hazard and ending through the level's pure steps.
 import { describe, expect, it } from "vitest";
+import { sized } from "../traversal/body";
 import { CLIMB_TIME, DIVE_HOLD, FLOAT } from "../traversal/step";
 import { terrainOf, topAt } from "../traversal/terrain";
 import { NO_INTENT } from "../traversal/intent";
@@ -35,7 +36,8 @@ describe("the traversal course", () => {
   });
 
   it("hops onto the low block", () => {
-    const w = play(simOn(terrain, { x: -14.5, y: 0, z: 8.4 }, "iso"), STROLL, 5);
+    // From 0.6 m short of it: her jump lifts her feet 1.1 m, over its 0.9 m, and at a walk carries her 0.8 m.
+    const w = play(simOn(terrain, { x: -14.5, y: 0, z: 8.2 }, "iso"), STROLL, 5);
     play(w, { ...STROLL, jump: true }, 1);
     play(w, STROLL, seconds(1));
     expect(w.feet.y).toBeCloseTo(0.9, 1);
@@ -47,12 +49,31 @@ describe("the traversal course", () => {
     untilHang(w, NORTH);
     expect(w.s.mode.kind).toBe("hang");
     play(w, keys("KeyW"), seconds(CLIMB_TIME) + 5);
-    expect(w.feet.y).toBeCloseTo(2.6, 1);
+    expect(w.feet.y).toBeCloseTo(2.4, 1);
     expect(w.feet.z).toBeLessThan(-4);
     // A miss just lands her back in the yard.
     const miss = play(simOn(terrain, { x: -14, y: 0, z: -1.5 }, "iso"), keys("Space"), 1);
     play(miss, NO_INTENT, seconds(2));
     expect(miss.feet.y).toBeCloseTo(0);
+  });
+
+  it("is fitted to her: she catches the loft's edge from the ground, and climbs out at the far bank", () => {
+    // The loft's edge is 2.4 m up; her jump lifts her feet 1.1 m and she catches 1.46 m above them.
+    const w = play(simOn(terrain, { x: -14, y: 0, z: -3.3 }, "iso"), NORTH, 10);
+    play(w, { ...NORTH, jump: true }, 1);
+    untilHang(w, NORTH);
+    expect(w.s.mode.kind).toBe("hang");
+    play(w, keys("KeyW"), seconds(CLIMB_TIME) + 5);
+    expect(w.feet.y).toBeCloseTo(2.4, 1);
+    // Out of the pond at the far bank, level with the water, where the controls say she can.
+    const swimmer = play(simOn(terrain, { x: 16, y: -0.5, z: 0 }, "side"), keys("KeyD"), seconds(2));
+    expect(last(swimmer)).toMatchObject({ pose: "swim", canClimb: true });
+    play(swimmer, keys("KeyD", "Space"), 1);
+    untilHang(swimmer, keys("KeyD"));
+    expect(swimmer.s.mode.kind).toBe("hang");
+    play(swimmer, keys("KeyW"), seconds(CLIMB_TIME) + 5);
+    expect(swimmer.feet.y).toBeCloseTo(0, 1);
+    expect(swimmer.feet.x).toBeGreaterThan(17);
   });
 
   it("slides down the chute to a landing in the yard, and walks back up the plain slope", () => {
@@ -65,7 +86,7 @@ describe("the traversal course", () => {
     expect(w.feet.x).toBeLessThan(-1);
     // Up the way back, onto the loft.
     const up = play(simOn(terrain, { x: -17.6, y: 0, z: 3.6 }, "iso"), STROLL, seconds(9));
-    expect(up.feet.y).toBeCloseTo(2.6, 1);
+    expect(up.feet.y).toBeCloseTo(2.4, 1);
     expect(up.feet.z).toBeLessThan(-4);
   });
 
@@ -81,11 +102,13 @@ describe("the traversal course", () => {
   it("wades in, swims, dives under the wall, and climbs out over the far bank", () => {
     const w = play(simOn(terrain, { x: 7, y: -0.5, z: 0 }, "side"), keys("KeyD"), 10);
     expect(last(w).pose).toBe("wade");
-    play(w, keys("KeyD"), seconds(4));
+    play(w, keys("KeyD"), seconds(7));
     expect(w.s.mode.kind).toBe("swim");
-    // The wall stops her at the surface.
+    // The wall stops her at the surface, her feet 0.76 m under it. It has no edge to catch, so the controls say only how to dive.
+    expect(w.feet.x).toBeGreaterThan(12.6);
     expect(w.feet.x).toBeLessThan(12.9);
-    expect(w.feet.y).toBeCloseTo(-FLOAT, 1);
+    expect(w.feet.y).toBeCloseTo(-sized(FLOAT), 2);
+    expect(last(w)).toMatchObject({ canDive: true, canClimb: false });
     play(w, keys("KeyS"), seconds(DIVE_HOLD) + seconds(2.4));
     expect(w.s.mode.kind).toBe("dive");
     play(w, stick(1, -0.2), seconds(2));
@@ -93,6 +116,8 @@ describe("the traversal course", () => {
     play(w, NO_INTENT, seconds(6));
     expect(w.s.mode.kind).toBe("swim");
     play(w, keys("KeyD"), seconds(4));
+    // By the far bank, whose edge she can catch, they say how to climb out.
+    expect(last(w)).toMatchObject({ pose: "swim", canClimb: true });
     play(w, keys("KeyD", "Space"), 1);
     untilHang(w, keys("KeyD"));
     expect(w.s.mode.kind).toBe("hang");
@@ -119,7 +144,10 @@ describe("the traversal course", () => {
   it("fails an attempt in the ditch, and ends at the post", () => {
     const state = start();
     expect(footing(course, state, { location: "lane", x: 25.5, z: 0, y: -1.5 }, new Set())).toMatchObject({ kind: "fail", by: "ditch" });
-    const post = { location: "lane", x: 30.4, z: 0 };
+    // The post stands on the lane and stops her: run up against it, she is offered it, facing it.
+    const post = { location: "lane", x: 30, z: 0 };
+    expect(offerAt(course, state, post, { facing: { x: 1, z: 0 } })?.id).toBe("finish");
+    expect(offerAt(course, state, post, { facing: { x: -1, z: 0 } })).toBeNull();
     const end = interact(course, state, "finish", post);
     expect(end.events).toContainEqual({ kind: "ended", ending: "at-the-post" });
   });

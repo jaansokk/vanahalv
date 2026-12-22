@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import yard from "./fixtures/practice-yard.level";
 import { nearestOffer } from "./place";
-import { interact, offers, reach, restoreSave, snapshot, startLevel } from "./state";
+import { interact, letGo, offers, reach, restoreSave, snapshot, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
 const VALIDATION = {
@@ -41,15 +41,21 @@ const SAVE = {
   kept: { attempts: {}, restored: 0 },
 };
 
-/** The same save as this runtime makes it: its kept part also holds the encounter tries and the passages seen. */
-const SAVE_NOW = { ...SAVE, kept: { attempts: {}, restored: 0, tries: {}, passages: [] } };
+/** Where the bell rests as the level begins, on the bench in the hut. */
+const BENCH = { place: { location: "hut", x: -11, z: -6.3, y: 0.5 }, state: "rest", yaw: 0 };
+const KEPT_NOW = { attempts: {}, restored: 0, tries: {}, passages: [] };
+/**
+ * The same save as this runtime makes it: its kept part also holds the encounter tries and the
+ * passages seen, and its world where the bell in her hands was picked up from.
+ */
+const SAVE_NOW = { ...SAVE, world: { ...SAVE.world, pickedUp: BENCH }, kept: KEPT_NOW };
 
 describe("a format 1 level without traversal terrain", () => {
   it("validates exactly as before", () => {
     expect(JSON.parse(JSON.stringify(validateLevel(yard, { file: "practice-yard" })))).toEqual(VALIDATION);
   });
 
-  it("saves as before but for the kept part's two new lists, and restores a save made before them", () => {
+  it("saves as before but for the kept part's two new lists and where a carried thing came from, and restores a save made before them", () => {
     const started = startLevel(yard, { wind: "west", time: "evening" });
     if (!started.ok) throw new Error(started.message);
     const hut = { location: "hut", x: -11, z: -5.5 };
@@ -60,8 +66,12 @@ describe("a format 1 level without traversal terrain", () => {
     for (const old of [SAVE, SAVE_NOW]) {
       const restored = restoreSave(yard, old);
       if (!restored.ok) throw new Error(restored.reason);
-      expect(snapshot(restored.state)).toEqual(SAVE_NOW);
-      expect(restored.state.world).toEqual(state.saved);
+      // The world comes back as the save has it: an older one doesn't say where the bell came from.
+      expect(snapshot(restored.state)).toEqual({ ...old, kept: KEPT_NOW });
+      // Either way, a bell she has to let go of is back on the bench, where the level first had it.
+      expect(letGo(yard, restored.state).state.world.objects.bell).toEqual(BENCH);
     }
+    const now = restoreSave(yard, SAVE_NOW);
+    expect(now.ok && now.state.world).toEqual(state.saved);
   });
 });

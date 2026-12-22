@@ -6,14 +6,14 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
-import { HALF, RADIUS } from "../lib/traversal/body";
+import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
 import { traverseFrame, type TraversalSetup } from "./traverse";
 
+/** The grown Elli's take-off speed, `paced` for Elli's body. */
 const JUMP = 5.6;
-// The capsule matches Elli's height of about 1.66 m: see ../lib/traversal/body.ts.
-/** How far the capsule's centre, which `playerState.position` follows, stands above Elli's feet. */
-export const CENTER = HALF + RADIUS;
+// The capsule matches Elli's height of 1.15 m: see ../lib/traversal/body.ts. Its centre, which
+// `playerState.position` follows, stands `center` of that body above her feet.
 
 /** Read by the HUD's debug readout. */
 export const elliDebug = { clip: "", target: "", speed: 0 };
@@ -47,7 +47,7 @@ interface ElliPlayerProps {
   glow?: boolean;
 }
 
-/** How far sitting lowers her, in metres. */
+/** How far sitting lowers the grown Elli, in metres: `sized` for Elli's body. */
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
@@ -85,10 +85,12 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     // A hidden tab can hand over a long frame; don't let the animation leap.
     const dt = Math.min(rawDt, 1 / 20);
     const a = anim.current;
+    // How far her middle, which the physics moves, stands above her feet.
+    const center = inPlay.center;
     if (playerState.teleport) {
       const { x, z, y = 0 } = playerState.teleport;
       // A level puts her on the lane itself; the walk's side view keeps her at z = 0.
-      b.setTranslation({ x, y: y + CENTER + 0.1, z: view === "side" && !traversal ? SIDE_PLANE_Z : z }, true);
+      b.setTranslation({ x, y: y + center + 0.1, z: view === "side" && !traversal ? SIDE_PLANE_Z : z }, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       playerState.teleport = null;
       traversal?.reset();
@@ -98,7 +100,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
       traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, view, world, rapier, dt });
       if (seat && turn.current) {
         seated.current += ((seat.current.seat ?? 0) - seated.current) * (1 - Math.exp(-dt * 8));
-        turn.current.position.y = -CENTER - SEAT_DROP * seated.current;
+        turn.current.position.y = -center - sized(SEAT_DROP) * seated.current;
       }
       if (debug && elli.current) {
         elliDebug.clip = elli.current.clip;
@@ -111,17 +113,17 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     const input = readInput(pressed);
     const running = pressed.has("ShiftLeft") || pressed.has("ShiftRight");
     const dir = moveDirection(input, view);
-    const speed = running ? SPEED.run : SPEED.walk;
+    const speed = paced(running ? SPEED.run : SPEED.walk);
     const v = b.linvel();
     b.setLinvel({ x: dir.x * speed, y: v.y, z: view === "side" ? 0 : dir.z * speed }, true);
 
     const t = b.translation();
     const ray = new rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
-    const hit = world.castRay(ray, CENTER + 0.4, true, undefined, undefined, undefined, b);
+    const hit = world.castRay(ray, center + sized(0.4), true, undefined, undefined, undefined, b);
     const toi = hit ? ((hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi) : Infinity;
-    const grounded = toi < CENTER + 0.08;
+    const grounded = toi < center + sized(0.08);
     const jumped = input.jump && !a.jumpHeld && grounded;
-    if (jumped) b.setLinvel({ x: dir.x * speed, y: JUMP, z: view === "side" ? 0 : dir.z * speed }, true);
+    if (jumped) b.setLinvel({ x: dir.x * speed, y: paced(JUMP), z: view === "side" ? 0 : dir.z * speed }, true);
     a.jumpHeld = input.jump;
     a.airTime = grounded ? 0 : a.airTime + dt;
     playerState.position.set(t.x, t.y, t.z);
@@ -138,7 +140,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     const measured = Math.hypot(v.x, v.z);
     a.speed += (measured - a.speed) * (1 - Math.exp(-dt * 12));
     feet.current.x = t.x;
-    feet.current.y = t.y - CENTER;
+    feet.current.y = t.y - center;
     feet.current.z = t.z;
     elli.current?.update(dt, {
       speed: a.speed,
@@ -157,16 +159,16 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
 
   return (
     <>
-      <RigidBody ref={body} colliders={false} position={[startX, CENTER + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
-        <CapsuleCollider ref={capsule} args={[HALF, RADIUS]} friction={0} />
-        <group ref={turn} position={[0, -CENTER, 0]} visible={active && !hidden}>
+      <RigidBody ref={body} colliders={false} position={[startX, inPlay.center + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
+        <CapsuleCollider ref={capsule} args={[inPlay.half, inPlay.radius]} friction={0} />
+        <group ref={turn} position={[0, -inPlay.center, 0]} visible={active && !hidden}>
           <Elli ref={elli} targets={targets} debug={debug} glow={glow} />
         </group>
       </RigidBody>
       {traversal && (
         // A soft shadow on the ground straight under her while she is off it, to judge a jump by.
         <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={2}>
-          <circleGeometry args={[0.32, 24]} />
+          <circleGeometry args={[sized(0.32), 24]} />
           <meshBasicMaterial color="#000" transparent opacity={0.35} depthWrite={false} />
         </mesh>
       )}
