@@ -787,6 +787,9 @@ describe("carrying and what it rules out", () => {
     expect(wet.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts in water, where it would be lost.' }]);
     const high = validateLevel(level((m) => (object(m).at = { x: 1, z: 1, y: 2.5 })));
     expect(high.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts out of reach of anything under it.' }]);
+    // Her reach is Elli's: on her toes she takes a thing up to 1.35 m above the ground she stands on, where a grown woman's 1.9 m would not do.
+    const at = (y: number) => validateLevel(level((m) => (object(m).at = { x: 1, z: 1, y }))).problems.map((p) => p.code);
+    expect([1.3, 1.34, 1.36, 1.8].map(at)).toEqual([[], [], ["bad-initial-state"], ["bad-initial-state"]]);
   });
 });
 

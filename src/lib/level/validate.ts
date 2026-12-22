@@ -6,6 +6,7 @@
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
+import { sized } from "../traversal/body";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
@@ -14,7 +15,7 @@ import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { along } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { inArea, locationAt, LOCATION_MARGIN } from "./place";
-import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
+import { REACH_HIGH, REACH_LIFT, tiptoeGain, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
 export type ProblemCode =
@@ -959,13 +960,13 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
         once("bad-initial-state", "begin", `"${id}" starts outside "${l.id}"`, label);
         continue;
       }
-      // Something Elli can carry starts where she can pick it up: out of water, and within her reach
-      // of the ground or the surface under it.
+      // Something Elli can carry starts where she can pick it up: out of water, and within her reach,
+      // on her toes, of the ground or the surface under it.
       if (!module.objects?.find((x) => x.id === id)?.carry) continue;
       const terrain = worldTerrain(module, world);
       const y = place.y ?? 0;
       if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) once("bad-initial-state", "begin", `"${id}" can be carried but starts in water, where it would be lost`, label);
-      else if (!(y - groundBelow(terrain, place.x, place.z, y + 0.05) <= REACH_HIGH - REACH_LIFT)) once("bad-initial-state", "begin", `"${id}" can be carried but starts out of reach of anything under it`, label);
+      else if (!(y - groundBelow(terrain, place.x, place.z, y + 0.05) <= sized(REACH_HIGH) + tiptoeGain() - REACH_LIFT)) once("bad-initial-state", "begin", `"${id}" can be carried but starts out of reach of anything under it`, label);
     }
     // A room's sources all shine at once, so no more start in it than shine.
     const lighting = roomsOf(module).map(() => 0);

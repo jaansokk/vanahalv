@@ -70,7 +70,7 @@ const SPECIMEN =
 const LONG =
   "INVENTED PLACEHOLDER, a long line to wrap: Ülipikksõnaüheegatühikutamismurdubikkagiõigessekohta and more words after it, so that the reading runs over several lines on a phone.";
 
-/** Where the bell hangs under the post's arm: 1 m up, within a six-year-old's reach from the lane. */
+/** Where the bell hangs under the post's arm: 1 m up, within Elli's reach from the lane. */
 const BELL_HOOK: Place = { location: "lane", x: 21.5, z: -0.4, y: 1 };
 
 const GROUND = "#4f5140";
@@ -159,7 +159,7 @@ export default defineLevel({
     { id: "hut-lintel", at: [-9, 2.2, -2], size: [1.2, 0.4, 0.2], colour: WALL, hiddenFrom: ["hut"] },
     { id: "hut-roof", at: [-9, 2.5, -4.5], size: [6.8, 0.2, 5.8], colour: "#3f342b", hiddenFrom: ["hut"] },
     { id: "bench", at: [-11, 0.25, -6.3], size: [1.5, 0.5, 0.6], colour: "#5a4632" },
-    // The post the bell hangs on, its arm low enough for a six-year-old to hang the bell under it.
+    // The post the bell hangs on, its arm low enough for Elli to hang the bell under it.
     { id: "bell-post", at: [21.5, 1.1, -0.7], size: [0.15, 2.2, 0.15], colour: FENCE },
     { id: "bell-arm", at: [21.5, 1.45, -0.5], size: [0.1, 0.1, 0.5], colour: FENCE, solid: false },
   ],

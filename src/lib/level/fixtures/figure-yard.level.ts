@@ -1,21 +1,20 @@
-// An invented measuring yard for trying figures of different heights. Nothing here comes from a tale.
-// Each station shows where a body's limit lies, so the grown Elli and a child of 10, 8 or 6 can be
-// told apart by what each manages: a row of blocks to hop onto or catch, taller ledges that only a
-// longer reach catches, a hut with a door, a table, a bench and a shelf, a sack to carry, a grown
-// woman and a dog to stand beside, three rails to pass under, and a pool that deepens in steps.
-// A bell at the far end ends the level.
+// Elli's measuring yard, invented. Nothing here comes from a tale. Each station shows where her
+// body's limit lies, as a child of six, 1.15 m tall: a row of blocks to hop onto or catch, taller
+// ledges that go on past her reach, a hut with a door, a table, a bench and a shelf, a sack to carry,
+// a grown woman and a dog to stand beside, three rails to pass under, and a pool that deepens in
+// steps. A bell at the far end ends the level.
 //
 // Ground: the yard is x -12 to 12 and z -8 to 8, seen from above, and its stations read from the
 // left. The tall ledges stand along the west side, x -11.9 to -10.5, rising from z 0.5 north to
 // -7.9, and the blocks along the north side, z -7.9 to -6.5, rising from x 2.3 west to -8.9, so the
 // tallest of each stand furthest from the camera and from the hut's roof. A wall behind each row is
-// higher than anyone jumps from its top. The hut is x 4.2 to 8.6 and z -7.6 to -4, its door at x 6.4
+// higher than she jumps from its top. The hut is x 4.2 to 8.6 and z -7.6 to -4, its door at x 6.4
 // in the south wall. The rails cross a lane along x, at x -8, -6 and -4 between z 4.8 and 6.8. The
 // pool is x 3 to 8.6 and z 4.6 to 7.6, shallow at its west end. The way from the start, by the west
 // end, past the hut's door to the bell by the east fence is flat, open ground: every station stands
 // to one side of it.
 //
-// The measures are the stations' own and stay whatever figure plays. A block's or a ledge's id gives
+// The measures are the stations' own. A block's or a ledge's id gives
 // its top in centimetres, a rail's its underside, and a pool step's its depth.
 
 import { defineLevel, type Box, type InteractionDef, type ObjectChange, type ObjectDef, type Place, type ShapeDef } from "@vanahalv/level";
@@ -35,7 +34,7 @@ const BED = "#4b4a3a";
 /** How wide and deep each block and ledge is: room to stand on. */
 const BLOCK = 1.4;
 
-/** A block in the row along the north side, its top `top` metres up. Lower than anyone catches, it is hopped onto, and has no grip. */
+/** A block in the row along the north side, its top `top` metres up. Lower than she catches, it is hopped onto, and has no grip. */
 const block = (id: string, x: number, top: number): ShapeDef => ({ id, at: [x, top / 2, -7.2], size: [BLOCK, top, BLOCK], colour: STONE, ...(top >= 0.9 ? { grip: "ledge" as const } : {}) });
 
 /** A tall ledge in the row along the west side, caught from the ground east of it. */
@@ -109,7 +108,7 @@ export default defineLevel({
   languages: ["en", "et"],
   strings: {
     en: {
-      title: "Figure yard (invented)",
+      title: "Measuring yard (invented)",
       yard: "Yard",
       hut: "Hut",
       woman: "the grown woman",
@@ -123,18 +122,18 @@ export default defineLevel({
       sign: "the sign",
       read: "Read the sign",
       "sign-blocks": "Blocks, from the right: 0.3, 0.45, 0.6, 0.9, 1.2, 1.5, 1.8 and 2.1 m high. Hop onto a low one. Jump at a pale edge to catch it.",
-      "sign-ledges": "Ledges, from the near end: 2.4, 2.7, 3, 3.3, 3.6 and 3.9 m high. Jump at an edge to catch it.",
+      "sign-ledges": "Ledges, from the near end: 2.4, 2.7, 3, 3.3, 3.6 and 3.9 m high. Jump at the nearest to catch its edge. The others are too high to catch.",
       "sign-hut": "The doorway is 2.1 m high. Inside, the table is 0.75 m high, the bench 0.45 m and the shelf 1.4 m.",
-      "sign-rails": "Rails, from the left: 1.2, 1.45 and 1.75 m above the ground. Walk round one that is too low.",
+      "sign-rails": "Rails, from the left: 1.2, 1.45 and 1.75 m above the ground. Each is high enough to walk under.",
       "sign-pool": "The pool deepens in steps: 0.2, 0.5, 0.9 and 1.3 m. The shallow end is the way out.",
       "set-on-table": "Put the sack on the table",
       "shelve-jar": "Put the jar back on the shelf",
       "ring-bell": "Ring the bell",
-      "ending-bell": "The bell rings across the yard. The figure yard is done.",
+      "ending-bell": "The bell rings across the yard. The measuring yard is done.",
     },
     // Invented test strings, pending a language review.
     et: {
-      title: "Kujude õu (välja mõeldud)",
+      title: "Mõõduõu (välja mõeldud)",
       yard: "Õu",
       hut: "Onn",
       woman: "täiskasvanud naine",
@@ -148,20 +147,20 @@ export default defineLevel({
       sign: "silt",
       read: "Loe silti",
       "sign-blocks": "Pakud paremalt alates: 0,3; 0,45; 0,6; 0,9; 1,2; 1,5; 1,8 ja 2,1 m kõrged. Madalale pakule hüppa peale. Heleda serva poole hüpates saad sellest kinni haarata.",
-      "sign-ledges": "Astangud lähemast otsast alates: 2,4; 2,7; 3; 3,3; 3,6 ja 3,9 m kõrged. Hüppa serva poole, et sellest kinni haarata.",
+      "sign-ledges": "Astangud lähemast otsast alates: 2,4; 2,7; 3; 3,3; 3,6 ja 3,9 m kõrged. Hüppa lähima serva poole, et sellest kinni haarata. Teised on haaramiseks liiga kõrgel.",
       "sign-hut": "Ukseava on 2,1 m kõrge. Sees on laud 0,75 m, pink 0,45 m ja riiul 1,4 m kõrge.",
-      "sign-rails": "Latid vasakult alates: 1,2; 1,45 ja 1,75 m maast. Liiga madalast käi ringiga mööda.",
+      "sign-rails": "Latid vasakult alates: 1,2; 1,45 ja 1,75 m maast. Iga lati alt mahub läbi.",
       "sign-pool": "Bassein süveneb astmeliselt: 0,2; 0,5; 0,9 ja 1,3 m. Välja saab madalast otsast.",
       "set-on-table": "Pane kott lauale",
       "shelve-jar": "Pane purk riiulile tagasi",
       "ring-bell": "Löö kella",
-      "ending-bell": "Kell heliseb üle õue. Kujude õu on läbitud.",
+      "ending-bell": "Kell heliseb üle õue. Mõõduõu on läbitud.",
     },
   },
   variations: [{ id: "time", scope: "playthrough", options: ["daytime", "evening"], default: "daytime" }],
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-12, 12], z: [-8, 8] } },
-    // The hut keeps the yard's camera, so a figure reads at one size against everything in the level.
+    // The hut keeps the yard's camera, so she reads at one size against everything in the level.
     { id: "hut", name: "hut", kind: "interior", view: "iso", area: { x: [4.2, 8.6], z: [-7.6, -4] }, doors: ["hut-door"] },
   ],
   shapes: [
@@ -176,7 +175,7 @@ export default defineLevel({
     { id: "fence-south", at: [0, 0.5, 8], size: [24, 1, 0.15], colour: FENCE },
 
     // Steps and ledges. The blocks rise from the right: the low ones to hop onto, and from 0.9 m,
-    // where the smallest figure's catch begins, each with edges to catch.
+    // where her catch begins, each with edges to catch.
     block("block-30", 1.6, 0.3),
     block("block-45", 0.2, 0.45),
     block("block-60", -1.2, 0.6),
@@ -185,16 +184,16 @@ export default defineLevel({
     block("block-150", -5.4, 1.5),
     block("block-180", -6.8, 1.8),
     block("block-210", -8.2, 2.1),
-    // A jump lifts her feet before she catches, so every figure catches the highest block. These go
-    // on up, away from the camera, until each figure's reach gives out.
+    // A jump lifts her feet before she catches, so she catches the highest block. These go on up,
+    // away from the camera, past where her reach gives out: she catches the first, 2.4 m high.
     ledge("ledge-240", -0.2, 2.4),
     ledge("ledge-270", -1.6, 2.7),
     ledge("ledge-300", -3, 3),
     ledge("ledge-330", -4.4, 3.3),
     ledge("ledge-360", -5.8, 3.6),
     ledge("ledge-390", -7.2, 3.9),
-    // The walls behind them, each higher than a jump from its highest top, so that nobody walks or
-    // jumps off the back of a block and out of the yard.
+    // The walls behind them, each higher than a jump from its highest top, so that she can't walk or
+    // jump off the back of a block and out of the yard.
     { id: "block-wall", at: [-3.3, 1.9, -8], size: [11.2, 3.8, 0.2], colour: WALL },
     { id: "ledge-wall-north", at: [-10.5, 2.8, -8], size: [3.2, 5.6, 0.2], colour: WALL },
     { id: "ledge-wall-west", at: [-12, 2.8, -3.8], size: [0.2, 5.6, 8.6], colour: WALL },
@@ -207,7 +206,7 @@ export default defineLevel({
     ...wallWithDoor("hut-south", -4, 4.2, 8.6, 6.4, 2.4, { colour: WALL, hiddenFrom: ["hut"] }),
     { id: "hut-roof", at: [6.4, 2.5, -5.8], size: [5, 0.2, 4.2], colour: ROOF, hiddenFrom: ["hut"] },
     // A shelf on the north wall, its top 1.4 m up, and a bench 0.45 m high beside the reach to it:
-    // a figure too short to take the jar down from the floor takes it from the bench.
+    // too short to take the jar down from the floor, she takes it from the bench.
     { id: "shelf", at: [5.4, 1.37, -7.35], size: [1.4, 0.06, 0.3], colour: WOOD },
     { id: "bench", at: [4.85, 0.225, -6.9], size: [1, 0.45, 0.5], colour: WOOD },
 
@@ -218,7 +217,7 @@ export default defineLevel({
     ...rail("rail-175", -4, 1.75),
 
     // The pool: its floor steps down from the west, and the water's top is level with the yard.
-    // Nowhere is it 2 m deep, so nobody dives.
+    // Nowhere is it deep enough for her to dive, 1.39 m.
     poolStep("pool-step-20", 3, 0.2),
     poolStep("pool-step-50", 4.4, 0.5),
     poolStep("pool-step-90", 5.8, 0.9),
@@ -272,7 +271,7 @@ export default defineLevel({
         { at: [0, 0.2, 0], size: [0.1, 0.04, 0.1], colour: "#3b3026" },
       ],
     },
-    // The bell, low enough for the smallest figure's hand.
+    // The bell, low enough for her hand.
     {
       id: "bell",
       name: "bell",
@@ -292,8 +291,8 @@ export default defineLevel({
     read("pool-sign", "sign-pool"),
     // Opening the door with Interact: an ordinary interaction, offered while it is shut. It leaves Elli where she stands.
     { id: "open-hut-door", target: { object: "hut-door" }, prompt: "open-door", offered: (ctx) => ctx.world.objects["hut-door"]?.state === "shut", act: () => ({ objects: { "hut-door": OPEN } }) },
-    // The sack goes on the table and comes off it again, and the jar goes back on the shelf, so each
-    // figure can try the same reach.
+    // The sack goes on the table and comes off it again, and the jar goes back on the shelf, so she
+    // can try the same reach again.
     {
       id: "set-on-table",
       target: { place: ON_TABLE },

@@ -39,7 +39,7 @@ const ferryAt = (x: number): Record<string, ObjectChange> => ({
 /**
  * The landing post's hook, where the lamp is seen across the river, and the mooring post's, low by
  * the bank, where it isn't. Each is where the lamp hangs: she reaches `HOOK_ABOVE` higher to hang it,
- * which for the landing post has a six-year-old on her toes (../README.md, A figure of another size).
+ * which for the landing post has Elli on her toes (../README.md, Elli's measures).
  */
 const LANDING_HOOK: Place = { location: "landing", x: 19.3, z: -0.35, y: 0.85 };
 const MOORING_HOOK: Place = { location: "landing", x: 15.8, z: -0.4, y: 0.45 };
@@ -245,7 +245,7 @@ export default defineLevel({
     // The plank wall between the boathouse and its net store, open to the south.
     { id: "net-store-wall", at: [-7.6, 1.2, -5.8], size: [0.15, 2.4, 2.4], colour: PLANK },
     { id: "lamp-bench", at: [-11.2, 0.25, -6.4], size: [1.2, 0.5, 0.6], colour: "#5a4632" },
-    // The carved beam, on the wall at 1.55 m: a six-year-old reads it on her toes.
+    // The carved beam, on the wall at 1.55 m: Elli reads it on her toes.
     { id: "beam", at: [-9.8, 1.55, -6.85], size: [1.6, 0.18, 0.1], colour: "#7d6548" },
     // The landing: the bank, the jetty over the river, and the far side where the current runs.
     { id: "bank", at: [7.5, -1.75, 0], size: [11, 3.5, 4], colour: BANK },

@@ -292,7 +292,7 @@ export default defineLevel({
           { x: -7.5, z: -3.4 },
           { x: -4, z: -3.6 },
           { x: -1, z: -4.4 },
-          // Before the gate, within a six-year-old's reach of it.
+          // Before the gate, within Elli's reach of it.
           { x: 1.2, z: -5 },
         ],
         stops: [1],

@@ -8,7 +8,7 @@
 // The lane runs x 0 to 32 along z = 0: water from x 6 to 19, deep from x 9, with the wall at x 13,
 // the far bank at x 17 to 19, the ditch at x 25 to 26, and the finish post on the lane at x 30.4.
 //
-// It is fitted to the six-year-old Elli (../README.md, A figure of another size): the loft's edge is
+// It is fitted to Elli, a child of six (../README.md, Elli's measures): the loft's edge is
 // in her catch from the ground, the lane's signs stand within her reach of it, and the finish post
 // stands on the lane itself, where she runs up against it.
 
@@ -104,7 +104,7 @@ export default defineLevel({
     { id: "low-block", at: [-14.5, 0.45, 6.5], size: [2, 0.9, 2], colour: STONE },
     // The loft: its edges can be caught. A slippery chute runs down from its east side, and a plain
     // slope leads back up to its south side.
-    // The loft is 2.4 m high: a six-year-old catches an edge up to 2.55 m from the ground.
+    // The loft is 2.4 m high: Elli catches an edge up to 2.56 m from the ground.
     { id: "loft", at: [-15, 1.2, -6.5], size: [6, 2.4, 5], colour: STONE, grip: "ledge" },
     { id: "chute", at: [-9.41, 0.98, -6.5], size: [5.83, 0.4, 3], colour: "#7a6f5a", slope: { down: "+x", degrees: 25 }, slippery: true },
     { id: "way-back", at: [-17.6, 0.99, -0.725], size: [2.4, 0.4, 7.12], colour: "#6a6450", slope: { down: "+z", degrees: 20 } },
@@ -132,7 +132,7 @@ export default defineLevel({
     sign("chute-sign", "yard", -5.4, -8.6),
     sign("bough-sign", "yard", -7, 6.6),
     sign("dog-sign", "yard", -6.6, -2),
-    // Beside the lane, near enough to read from it: 0.7 m, within a six-year-old's 0.98 m.
+    // Beside the lane, near enough to read from it: 0.7 m, within Elli's 0.98 m.
     sign("pond-sign", "lane", 4.6, -0.7),
     sign("bank-sign", "lane", 20.6, -0.7),
     {
