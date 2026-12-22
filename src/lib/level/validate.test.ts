@@ -739,3 +739,175 @@ describe("doors and interiors", () => {
     expect(problem(v, "bad-checkpoint")?.message).toMatch(/partway through the turn/);
   });
 });
+
+describe("guidance, watchers and what a variation may change", () => {
+  const owl = { id: "owl", name: "shed", location: "shed", path: [{ x: 3, z: 1 }, { x: 3, z: 1 }], speed: 0.1, boxes: [{ at: [0, 0.2, 0], size: [0.3, 0.4, 0.3] }] };
+  /** The small level with a step to guide, a clue, a guide and a discovery. */
+  const guided = (change: (m: Record<string, unknown>) => void = () => {}) =>
+    level((m) => {
+      m.encounters = [{ id: "fill-it", area: { x: [0, 4], z: [0, 4] } }];
+      m.shapes = [...(m.shapes as unknown[]), { id: "mark", at: [1, 0.05, 2], size: [0.2, 0.1, 0.2], solid: false, glow: "#ffcc66" }, { id: "wall", at: [2, 0.5, 3], size: [0.2, 1, 0.4] }];
+      m.guidance = {
+        guides: [{ id: "wren", boxes: [{ at: [0, 0.1, 0], size: [0.1, 0.1, 0.2] }], path: [{ x: 0.5, z: 0.5 }, { x: 1, z: 1.5 }], leave: [{ x: 0.5, z: 3.5 }], speed: 2 }],
+        steps: [
+          {
+            id: "to-pail",
+            objective: "fill-it",
+            target: { object: "pail" },
+            clue: ["mark"],
+            stir: { location: "shed", at: { x: 1, z: 1.4 } },
+            guides: ["wren"],
+            discoveries: [{ id: "corner", area: { x: [0, 1], z: [3, 4] } }],
+          },
+        ],
+      };
+      change(m);
+    });
+  const guidance = (m: Record<string, unknown>) => m.guidance as { guides: Record<string, unknown>[]; steps: Record<string, unknown>[]; timing?: unknown };
+
+  it("passes a level's guidance, a glowing box, a watcher with eyes and a mover that waits for it", () => {
+    const v = validateLevel(
+      guided((m) => {
+        m.movers = [
+          { ...owl, eyes: { boxes: [{ at: [0, 0.3, 0.15], size: [0.05, 0.05, 0.02], glow: "#ffd25a" }], open: 2, shut: 3 }, catches: { reach: 2, fail: "wet", moving: true, harmless: true } },
+          { id: "mouse", name: "shed", location: "shed", path: [{ x: 0.5, z: 2 }, { x: 3.5, z: 2 }], speed: 1, waits: "owl", boxes: [{ at: [0, 0.05, 0], size: [0.1, 0.1, 0.2] }] },
+        ];
+      }),
+    );
+    expect(v.problems).toEqual([]);
+  });
+
+  it("refuses a cue for a step the level lacks, a guide or clue it doesn't have, and a target nothing ever offers", () => {
+    const v = validateLevel(
+      guided((m) => {
+        const g = guidance(m);
+        g.steps.push({ id: "elsewhere", objective: "no-such-step", target: { object: "pail" }, clue: ["nothing"], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: ["no-guide"] });
+        g.steps.push({ id: "to-mark", objective: "fill-it", target: { object: "lid" }, clue: [], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: [] });
+        m.objects = [...(m.objects as unknown[]), { id: "lid", name: "pail", location: "shed", at: { x: 2, z: 1 }, boxes: [{ at: [0, 0.05, 0], size: [0.3, 0.1, 0.3] }] }];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["unknown-reference", "guidance.steps[1].objective"],
+      ["unknown-reference", "guidance.steps[1].clue"],
+      ["unknown-reference", "guidance.steps[1].guides"],
+      ["bad-guidance", "guidance.steps[2].target"],
+      ["bad-guidance", "guidance.steps[2].clue"],
+      ["bad-guidance", "guidance.steps[2].guides"],
+    ]);
+  });
+
+  it("refuses a guide's way through a wall, over a hazard or outside every location, and a stop beyond its way", () => {
+    const v = validateLevel(
+      guided((m) => {
+        const wren = guidance(m).guides[0]!;
+        wren.path = [{ x: 0.5, z: 0.5 }, { x: 1, z: 2.5 }, { x: 3, z: 3.5 }, { x: 3.5, z: 3.2 }];
+        wren.stops = [7];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([["bad-guidance", "guidance.guides[0].stops"]]);
+    const walls = validateLevel(guided((m) => (guidance(m).guides[0]!.path = [{ x: 0.5, z: 0.5 }, { x: 1, z: 2.5 }, { x: 3, z: 3.5 }, { x: 3.5, z: 3.2 }])));
+    expect(walls.problems.map((p) => [p.code, p.path, p.message])).toEqual([
+      ["bad-guidance", "guidance.guides[0].path[2]", '"wren" would run from (1, 2.5) to (3, 3.5) through "wall".'],
+      ["bad-guidance", "guidance.guides[0].path[3]", '"wren" would run from (3, 3.5) to (3.5, 3.2) over the hazard "puddle".'],
+      ["bad-guidance", "guidance.guides[0].leave[0]", '"wren" would run from (3.5, 3.2) to (0.5, 3.5) over the hazard "puddle".'],
+    ]);
+    // A bird flies over both.
+    expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { flies: true, path: [{ x: 1, z: 2.5, y: 1.5 }, { x: 3.5, z: 3.5, y: 1.5 }], leave: [{ x: 0.5, z: 3.5, y: 1.5 }] }))).problems).toEqual([]);
+    const outside = validateLevel(guided((m) => (guidance(m).guides[0]!.leave = [{ x: 9, z: 9 }])));
+    expect(codes(outside)).toEqual(["bad-geometry"]);
+    // A hazard narrower than any sampling, across the way, is still found.
+    const crack = validateLevel(guided((m) => ((m.hazards as unknown[]).push({ id: "crack", area: { x: [0.69, 0.71], z: [0, 4] }, fail: "wet" }))));
+    expect(crack.problems.map((p) => [p.path, p.message])).toEqual([
+      ["guidance.guides[0].path[1]", '"wren" would run from (0.5, 0.5) to (1, 1.5) over the hazard "crack".'],
+      ["guidance.guides[0].leave[0]", '"wren" would run from (1, 1.5) to (0.5, 3.5) over the hazard "crack".'],
+    ]);
+  });
+
+  it("keeps the cues' timings in order", () => {
+    expect(validateLevel(guided((m) => (guidance(m).timing = { stir: 20, guide: 15 }))).problems.map((p) => p.code)).toEqual(["bad-guidance"]);
+    expect(codes(validateLevel(guided((m) => (guidance(m).timing = { grace: -1, wait: 3 }))))).toEqual(["bad-guidance", "malformed"]);
+    expect(validateLevel(guided((m) => (guidance(m).timing = { stir: 10, postpone: 0 }))).problems).toEqual([]);
+  });
+
+  it("asks a step's and a discovery's checks about the initial state", () => {
+    const v = validateLevel(
+      guided((m) => {
+        const step = guidance(m).steps[0]!;
+        step.when = () => {
+          throw new Error("no");
+        };
+        step.discoveries = [{ id: "corner", when: () => "yes" }];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["behaviour-error", "guidance.steps[0].when"],
+      ["behaviour-error", "guidance.steps[0].discoveries[0].when"],
+    ]);
+  });
+
+  it("refuses a variation that would change an essential character, or that changes what it doesn't list", () => {
+    const keeper = { id: "keeper", name: "shed", asset: "library:human_farmer", location: "shed", at: { x: 3, z: 1 } };
+    const moved = (changes: string[]) =>
+      level((m) => {
+        m.actors = [keeper];
+        m.variations = [{ id: "pail-spot", scope: "playthrough", options: ["left", "right"], default: "left", changes }];
+        m.begin = (ctx: { variation: Record<string, string> }) => (ctx.variation["pail-spot"] === "right" ? { objects: { pail: { place: { location: "shed", x: 2.5, z: 1 } } } } : {});
+      });
+    expect(validateLevel(moved(["pail"])).problems).toEqual([]);
+    expect(validateLevel(moved([])).problems.map((p) => [p.code, p.message])).toEqual([["bad-variation", '"pail" starts differently, though "pail-spot" doesn\'t list it in its changes, with pail-spot right.']]);
+    expect(validateLevel(moved(["pail", "keeper", "nothing"])).problems.map((p) => p.message)).toEqual([
+      '"keeper" is an actor, an essential character, which no variation changes.',
+      '"nothing" isn\'t a mover or an object, which a variation may change.',
+    ]);
+    // A mover's catch too: one that catches only in one option must be listed.
+    const enemy = (changes: string[]) =>
+      level((m) => {
+        m.variations = [{ id: "dog", scope: "playthrough", options: ["tied", "loose"], default: "tied", changes }];
+        m.movers = [{ ...owl, catches: { reach: 1, fail: "wet", active: (ctx: { variation: Record<string, string> }) => ctx.variation.dog === "loose" } }];
+      });
+    expect(codes(validateLevel(enemy([])))).toEqual(["bad-variation"]);
+    expect(validateLevel(enemy(["owl"])).problems).toEqual([]);
+  });
+
+  it("holds a listed variation to its changes in every combination, solved work and facts included", () => {
+    // Moving the pail may not also solve the step, or set a fact that changes the challenge.
+    const solving = level((m) => {
+      m.encounters = [{ id: "fill-it", area: { x: [0, 4], z: [0, 4] } }];
+      m.variations = [{ id: "pail-spot", scope: "playthrough", options: ["left", "right"], default: "left", changes: ["pail"] }];
+      m.begin = (ctx: { variation: Record<string, string> }) => (ctx.variation["pail-spot"] === "right" ? { objects: { pail: { place: { location: "shed", x: 2.5, z: 1 } } }, solve: "fill-it", facts: { easy: true } } : {});
+    });
+    expect(validateLevel(solving).problems.map((p) => p.message)).toEqual([
+      'The facts start differently, though "pail-spot" may change only movers and objects, with pail-spot right.',
+      'Solved work starts differently, though "pail-spot" may change only movers and objects, with pail-spot right.',
+    ]);
+    // A change only in combination with another variation's option, one that lists nothing, is caught too.
+    const mixed = level((m) => {
+      m.variations = [
+        { id: "time", scope: "playthrough", options: ["daytime", "evening"], default: "daytime" },
+        { id: "pail-spot", scope: "playthrough", options: ["left", "right"], default: "left", changes: [] },
+      ];
+      m.begin = (ctx: { variation: Record<string, string> }) =>
+        ctx.variation["pail-spot"] === "right" && ctx.variation.time === "evening" ? { objects: { pail: { place: { location: "shed", x: 2.5, z: 1 } } } } : {};
+    });
+    expect(validateLevel(mixed).problems.map((p) => p.message)).toEqual(['"pail" starts differently, though "pail-spot" doesn\'t list it in its changes, with time evening, pail-spot right.']);
+  });
+
+  it("refuses eyes without a rhythm, and a mover that waits for one without eyes", () => {
+    const v = validateLevel(
+      level((m) => {
+        m.movers = [
+          { ...owl, eyes: { boxes: [], open: 0, shut: 3 } },
+          { ...owl, id: "mouse", waits: "pail" },
+          { ...owl, id: "vole", waits: "vole", catches: { reach: 1, fail: "wet", moving: "yes" } },
+        ];
+      }),
+    );
+    expect(v.problems.map((p) => [p.code, p.path])).toEqual([
+      ["malformed", "movers[0].eyes"],
+      ["bad-geometry", "movers[0].eyes.boxes"],
+      ["malformed", "movers[2].catches.moving"],
+      ["unknown-reference", "movers[1].waits"],
+      ["unknown-reference", "movers[2].waits"],
+    ]);
+  });
+});

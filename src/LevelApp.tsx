@@ -18,6 +18,8 @@ import { plain } from "./lib/language/text";
 import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, hesitate, reachFor } from "./lib/level/gesture";
+import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
+import { eyesOpen, moversAt } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import type { LevelOptions } from "./lib/level/options";
@@ -58,6 +60,7 @@ import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, assetUrl, facingNow, fadedBoxes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -190,6 +193,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const unsavedRef = useRef(false);
   // What play is doing, for guidance and checks to follow.
   const life = useMemo(createLifecycle, []);
+  // Guidance follows it: the cues that lead towards the current step, which it schedules itself.
+  const guidance = useMemo(() => createGuidance(module), [module]);
   // Where movers restart and the seconds of play since, which only pass while play runs.
   const restartAt = useRef(start.checkpoint);
   const moverClock = useRef(0);
@@ -255,6 +260,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const failedModels = useRef(new Set<AssetRef>());
   const seen = useCallback((s: LevelState) => shownState(module, s, closedRef.current), [module]);
   const withheld = useCallback((o: Offer) => closedOff(module, o, closedRef.current), [module]);
+  const shownNow = useCallback(() => seen(stateRef.current), [seen]);
+  // Guidance hears every transition, from the first: a layout effect runs before play begins.
+  useLayoutEffect(() => life.subscribe((t, after) => guidance.transition(t, after, shownNow())), [life, guidance, shownNow]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
   // ledge is safe to pull up onto, all read from the playthrough as it is.
@@ -522,6 +530,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     [apply, module],
   );
   const onEnter = useCallback((encounter: Id) => life.emit({ kind: "entered", encounter }), [life]);
+  /** A watcher that only shows it saw Elli, somewhere safe to try a rule: its line, as a plain one. */
+  const onSeen = useCallback((_by: Id, text: TextKey) => say(text, false), [say]);
   /** Elli walked into another location, as through a doorway: half a metre past its edge, once. */
   const onWalked = useCallback(
     (id: Id) => {
@@ -696,7 +706,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         return timings.current;
       },
       get movers() {
-        return { restart: restartAt.current, seconds: moverClock.current };
+        const seconds = moverClock.current;
+        const spots = moversAt(module, restartAt.current, seconds);
+        const eyes = Object.fromEntries((module.movers ?? []).filter((m) => m.eyes).map((m) => [m.id, eyesOpen(m, seconds)]));
+        return { restart: restartAt.current, seconds, spots, eyes };
       },
       get shot() {
         const p = playerState.position;
@@ -719,13 +732,23 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get closed() {
         return [...closedRef.current];
       },
+      get guidance() {
+        const g = guidance.state;
+        const timing = timingOf(module);
+        return { ...g, due: g.step === null ? null : dueAt(g, timing), timing, log: guidance.log };
+      },
+      /** Moves the active clock on by `seconds`, as that much play would, for checks of guidance: only while play runs. */
+      advance(seconds: number) {
+        life.tick(seconds);
+        return life.watch.active;
+      },
       get render() {
         const gl = glRef.current;
         if (!gl) return null;
         return { geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, programs: gl.info.programs?.length ?? 0, calls: gl.info.render.calls, triangles: gl.info.render.triangles };
       },
     };
-  }, [validation, traversal, module, life, look]);
+  }, [validation, traversal, module, life, look, guidance]);
   // What the objects show: the playthrough's world, or a failure's for a moment, with closed rooms' doors held shut.
   const objectsWorld = heldShut(module, shown?.world ?? state.world, closed);
 
@@ -783,6 +806,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onLocation={onWalked}
             onReach={onReach}
             onFail={onFail}
+            onSeen={onSeen}
             onEnter={onEnter}
             onOffer={onOffer}
             onLook={setLook}
@@ -792,6 +816,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             seen={seen}
             withheld={withheld}
           />
+          <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} />
           <Occlusion module={module} location={locationRef} />
           <Mist />
           <Rain />

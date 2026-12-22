@@ -6,10 +6,11 @@
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
-import { groundBelow, waterAt } from "../traversal/terrain";
+import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { MAX_DIM } from "./light";
-import { inArea, LOCATION_MARGIN } from "./place";
+import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
+import { inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
@@ -38,7 +39,9 @@ export type ProblemCode =
   /** A passage whose permission and content disagree, or whose readings or review are malformed. */
   | "bad-passage"
   /** A room's door that isn't an object in its wall, written shut, or one that would end or spend something. */
-  | "bad-door";
+  | "bad-door"
+  /** Guidance that leads nowhere the level has, through a wall or a hazard, to a target never offered, or with its timings out of order. */
+  | "bad-guidance";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -179,8 +182,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     return false;
   };
   const box = (v: unknown, path: string) => {
-    if (isRecord(v) && isTriple(v.at) && isTriple(v.size) && v.size.every((s) => s > 0) && (v.colour === undefined || typeof v.colour === "string")) return;
-    add("bad-geometry", path, "A box needs at and size, each [x, y, z], with every size above 0.");
+    if (isRecord(v) && isTriple(v.at) && isTriple(v.size) && v.size.every((s) => s > 0) && (v.colour === undefined || typeof v.colour === "string") && (v.glow === undefined || typeof v.glow === "string")) return;
+    add("bad-geometry", path, "A box needs at and size, each [x, y, z], with every size above 0, and a colour and a glow only as CSS colours.");
   };
   const strings = (v: unknown, path: string) => {
     if (v !== undefined && !(Array.isArray(v) && v.every((s) => typeof s === "string"))) add("malformed", path, "It must be a list of strings, if given.");
@@ -216,8 +219,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   }
   text(m.title, "title");
 
-  // Variations.
+  // Variations, and what each may change.
   const variationIds = new Set<string>();
+  const changeLists: { ids: string[]; path: string }[] = [];
   list("variations", false).forEach((v, i) => {
     const path = `variations[${i}]`;
     if (!isRecord(v)) return add("malformed", path, "A variation must be an object.");
@@ -233,6 +237,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     for (const o of opts as string[]) if (known && !known.check(o)) add("bad-variation", `${path}.options`, `"${o}" isn't ${known.what} the runtime can show.`);
     if (v.localTime !== undefined && typeof v.localTime !== "boolean") add("bad-variation", `${path}.localTime`, "localTime is true or false.");
     if (v.localTime === true && v.id !== "time") add("bad-variation", `${path}.localTime`, "Only the time of day can follow the player's local time.");
+    if (v.changes !== undefined) {
+      if (!Array.isArray(v.changes) || !v.changes.every((c) => typeof c === "string")) add("bad-variation", `${path}.changes`, "changes lists the movers and objects the variation may change, by id.");
+      else changeLists.push({ ids: v.changes as string[], path: `${path}.changes` });
+    }
     result.variations[v.id] = opts as string[];
   });
 
@@ -521,6 +529,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Movers: a way of two or more points in their location, a speed, and rough boxes.
   const movers: { restart: unknown; path: string }[] = [];
+  const waits: { id: unknown; waits: unknown; path: string }[] = [];
   list("movers", false).forEach((v, i) => {
     const path = `movers[${i}]`;
     if (!isRecord(v)) return add("malformed", path, "A mover must be an object.");
@@ -535,13 +544,25 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!isRecord(v.restart) || !Object.values(v.restart).every((m) => isNumber(m) && m >= 0)) add("bad-geometry", `${path}.restart`, "restart gives metres along the way, 0 or more, by checkpoint.");
       else movers.push({ restart: v.restart, path: `${path}.restart` });
     }
+    if (v.eyes !== undefined) {
+      const e = v.eyes;
+      if (!isRecord(e) || !(isNumber(e.open) && e.open > 0) || !(isNumber(e.shut) && e.shut > 0)) add("malformed", `${path}.eyes`, "eyes are { boxes, open, shut }, open and shut in seconds above 0.");
+      if (!isRecord(e) || !Array.isArray(e.boxes) || e.boxes.length === 0) add("bad-geometry", `${path}.eyes.boxes`, "List at least one box for the eyes.");
+      else e.boxes.forEach((b, j) => box(b, `${path}.eyes.boxes[${j}]`));
+    }
+    if (v.waits !== undefined) waits.push({ id: v.id, waits: v.waits, path: `${path}.waits` });
     if (v.catches === undefined) return;
     const c = v.catches;
     if (!isRecord(c)) return add("malformed", `${path}.catches`, "catches is { reach, fail }.");
     if (!(isNumber(c.reach) && c.reach > 0)) add("bad-geometry", `${path}.catches.reach`, "A reach is above 0.");
     text(c.fail, `${path}.catches.fail`);
     fn(c.active, `${path}.catches.active`, false);
+    for (const key of ["moving", "harmless"]) if (c[key] !== undefined && typeof c[key] !== "boolean") add("malformed", `${path}.catches.${key}`, `${key} is true or false.`);
   });
+  const watchers = new Set((Array.isArray(m.movers) ? m.movers : []).flatMap((v) => (isRecord(v) && typeof v.id === "string" && v.eyes !== undefined ? [v.id] : [])));
+  for (const w of waits) {
+    if (w.waits === w.id || typeof w.waits !== "string" || !watchers.has(w.waits)) add("unknown-reference", w.path, `${JSON.stringify(w.waits)} isn't another mover with eyes, which a mover can wait for.`);
+  }
 
   // Checkpoints: where a restore puts Elli must be in its location and out of every hazard. In a
   // side view she is put on its lane, so the checkpoint must stand there.
@@ -636,6 +657,106 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   });
 
+  // Guidance: its timings in order, its guides' ways in the level, and each step's objective, target,
+  // clue, stir, permitted guides and discoveries. Where the ways run is checked once the data holds.
+  const guideIds = new Set<string>();
+  const inSome = (p: unknown, path: string) => {
+    if (!spot(p, path)) return;
+    if (!locationAt([...locations.values()].filter((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z)) as never, p)) add("bad-geometry", path, `(${p.x}, ${p.z}) is outside every location.`);
+  };
+  const g = m.guidance;
+  if (g !== undefined && !(isRecord(g) && Array.isArray(g.guides) && Array.isArray(g.steps))) add("malformed", "guidance", "guidance is { guides, steps }, and timing if the level tunes it.");
+  else if (g !== undefined) {
+    if (g.timing !== undefined) {
+      if (!isRecord(g.timing)) add("malformed", "guidance.timing", "timing tunes stir, guide, repeat, postpone or grace, in seconds.");
+      else {
+        for (const [k, v] of Object.entries(g.timing)) {
+          if (!(k in GUIDANCE_TRIAL)) add("malformed", `guidance.timing.${k}`, `There is no timing "${k}": tune stir, guide, repeat, postpone or grace.`);
+          else if (!(isNumber(v) && v >= 0)) add("bad-guidance", `guidance.timing.${k}`, "A timing is 0 or more seconds.");
+        }
+        const t = { ...GUIDANCE_TRIAL, ...g.timing } as Record<string, unknown>;
+        if (isNumber(t.stir) && isNumber(t.guide) && isNumber(t.repeat) && !(t.stir > 0 && t.stir < t.guide && t.guide < t.repeat)) {
+          add("bad-guidance", "guidance.timing", "The cues come in order, after the clue: the stir after more than 0 seconds, then the guide, then its repeat.");
+        }
+      }
+    }
+    (g.guides as unknown[]).forEach((x, i) => {
+      const path = `guidance.guides[${i}]`;
+      if (!isRecord(x)) return add("malformed", path, "A guide must be an object.");
+      if (claim(x.id, `${path}.id`)) guideIds.add(x.id);
+      if ((x.asset === undefined) === (x.boxes === undefined)) add("malformed", path, "A guide is a library figure (asset) or rough boxes, not both or neither.");
+      if (x.asset !== undefined) library(x.asset, `${path}.asset`, true);
+      if (x.boxes !== undefined) {
+        if (!Array.isArray(x.boxes) || x.boxes.length === 0) add("bad-geometry", `${path}.boxes`, "List at least one box.");
+        else x.boxes.forEach((b, j) => box(b, `${path}.boxes[${j}]`));
+      }
+      if (x.height !== undefined && !(isNumber(x.height) && x.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
+      if (x.flies !== undefined && typeof x.flies !== "boolean") add("malformed", `${path}.flies`, "flies is true or false.");
+      if (!(isNumber(x.speed) && x.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
+      if (!Array.isArray(x.path) || x.path.length < 2) add("bad-geometry", `${path}.path`, "A guide's way has at least two points.");
+      else x.path.forEach((p, j) => inSome(p, `${path}.path[${j}]`));
+      if (!Array.isArray(x.leave) || x.leave.length === 0) add("bad-geometry", `${path}.leave`, "A guide leaves by at least one point, out of sight.");
+      else x.leave.forEach((p, j) => inSome(p, `${path}.leave[${j}]`));
+      const last = Array.isArray(x.path) ? x.path.length - 1 : 0;
+      if (x.stops !== undefined && !(Array.isArray(x.stops) && x.stops.every((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= last))) {
+        add("bad-guidance", `${path}.stops`, `stops are indices of its way's points, from 0 to ${last}.`);
+      }
+    });
+    // What a target can be led to by: something Interact can offer for it.
+    const targeted = new Set((Array.isArray(m.interactions) ? m.interactions : []).flatMap((x) => (isRecord(x) && isRecord(x.target) ? [x.target.actor, x.target.object].filter((t) => typeof t === "string") : [])));
+    const carried = new Set((Array.isArray(m.objects) ? m.objects : []).flatMap((o) => (isRecord(o) && o.carry === true ? [o.id] : [])));
+    (g.steps as unknown[]).forEach((x, i) => {
+      const path = `guidance.steps[${i}]`;
+      if (!isRecord(x)) return add("malformed", path, "A guidance step must be an object.");
+      claim(x.id, `${path}.id`);
+      if (!owner(x.objective).startsWith("encounters[")) add("unknown-reference", `${path}.objective`, `There is no encounter ${JSON.stringify(x.objective)} for its cues to lead to.`);
+      fn(x.when, `${path}.when`, false);
+      const t = x.target;
+      const kinds = isRecord(t) ? ["actor", "object", "place"].filter((k) => k in t) : [];
+      if (!isRecord(t) || kinds.length !== 1) add("malformed", `${path}.target`, "A target is one of { actor }, { object } or { place }.");
+      else if ("place" in t) standsIn(isRecord(t.place) ? t.place.location : undefined, t.place, `${path}.target.place`);
+      else {
+        const id = (t.actor ?? t.object) as unknown;
+        const kind = "actor" in t ? "actor" : "object";
+        if (!owner(id).startsWith(`${kind}s[`)) add("unknown-reference", `${path}.target`, `There is no ${kind} ${JSON.stringify(id)}.`);
+        else if (!targeted.has(id as string) && !carried.has(id)) add("bad-guidance", `${path}.target`, `Nothing ever offers ${JSON.stringify(id)}, so a cue would lead to something that can't be used.`);
+      }
+      if (!Array.isArray(x.clue) || x.clue.length === 0) add("bad-guidance", `${path}.clue`, "A step names its persistent clue: one or more of the level's shapes and objects that mark the way.");
+      else for (const c of x.clue) if (!/^(shapes|objects)\[/.test(owner(c))) add("unknown-reference", `${path}.clue`, `There is no shape or object ${JSON.stringify(c)}.`);
+      const st = x.stir;
+      if (!isRecord(st)) add("malformed", `${path}.stir`, "A stir is { location, at }, with drift and colour if given.");
+      else {
+        standsIn(st.location, st.at, `${path}.stir`);
+        if (st.colour !== undefined && typeof st.colour !== "string") add("malformed", `${path}.stir.colour`, "A colour is a CSS colour.");
+        if (st.drift !== undefined) {
+          if (!Array.isArray(st.drift) || st.drift.length === 0) add("bad-geometry", `${path}.stir.drift`, "A drifting leaf floats from where the stir is along one or more points.");
+          else st.drift.forEach((p, j) => inSome(p, `${path}.stir.drift[${j}]`));
+        }
+      }
+      if (!Array.isArray(x.guides) || x.guides.length === 0) add("bad-guidance", `${path}.guides`, "A step permits one or more guides, in order.");
+      else for (const id of x.guides) if (typeof id !== "string" || !guideIds.has(id)) add("unknown-reference", `${path}.guides`, `There is no guide ${JSON.stringify(id)}.`);
+      if (x.discoveries === undefined) return;
+      if (!Array.isArray(x.discoveries)) return add("malformed", `${path}.discoveries`, "discoveries must be a list.");
+      x.discoveries.forEach((d, j) => {
+        const at = `${path}.discoveries[${j}]`;
+        if (!isRecord(d)) return add("malformed", at, "A discovery must be an object.");
+        claim(d.id, `${at}.id`);
+        if (d.area === undefined && d.when === undefined) add("malformed", at, "A discovery is an area Elli walks into, a when that holds, or both.");
+        if (d.area !== undefined) area(d.area, `${at}.area`);
+        fn(d.when, `${at}.when`, false);
+        if (d.reveals !== undefined && (typeof d.reveals !== "string" || !guideIds.has(d.reveals))) add("unknown-reference", `${at}.reveals`, `There is no guide ${JSON.stringify(d.reveals)}.`);
+      });
+    });
+  }
+  // What variations may change: movers and objects, never an actor, an essential character.
+  for (const c of changeLists) {
+    for (const id of c.ids) {
+      const where = owner(id);
+      if (where.startsWith("actors[")) add("bad-variation", c.path, `"${id}" is an actor, an essential character, which no variation changes.`);
+      else if (!/^(movers|objects)\[/.test(where)) add("bad-variation", c.path, `"${id}" isn't a mover or an object, which a variation may change.`);
+    }
+  }
+
   if (m.facts !== undefined && !(isRecord(m.facts) && isJson(m.facts))) add("bad-initial-state", "facts", "The facts must be plain JSON: no functions, undefined or non-finite numbers.");
   fn(m.begin, "begin", false);
 
@@ -654,6 +775,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // Behaviour, only once the data holds together: start a playthrough with each option of each
   // variation, and ask every check about it.
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
   return done();
 }
@@ -680,6 +802,33 @@ function checkDoors(module: LevelModule, add: (code: ProblemCode, path: string, 
   });
 }
 
+/**
+ * Where each guide's way runs: never through a wall or another solid shape, at the height it runs
+ * or flies at, and on the ground never over a hazard. Objects aren't checked here, since a door can
+ * be open by the time a guide runs: play checks those as it starts a guide (./guidance.ts `routeFor`).
+ */
+function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  const terrain = terrainOf(module);
+  const at = (p: Spot, flies: boolean) => ({ x: p.x, y: (p.y ?? 0) + (flies ? 0 : GUIDE.clearance), z: p.z });
+  module.guidance?.guides.forEach((guide, i) => {
+    const way = [...guide.path, ...guide.leave];
+    const flies = guide.flies === true;
+    for (let j = 0; j < way.length - 1; j++) {
+      const a = way[j]!;
+      const b = way[j + 1]!;
+      const path = j < guide.path.length - 1 ? `guidance.guides[${i}].path[${j + 1}]` : `guidance.guides[${i}].leave[${j + 1 - guide.path.length}]`;
+      const wall = terrain.solids.find((s) => segmentBlocked({ ...terrain, solids: [s] }, at(a, flies), at(b, flies)));
+      if (wall) {
+        add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) through "${wall.id}".`);
+        continue;
+      }
+      if (flies) continue;
+      const hazard = module.hazards?.find((h) => crossesArea(a, b, h.area));
+      if (hazard) add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) over the hazard "${hazard.id}".`);
+    }
+  });
+}
+
 function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
   // Each problem once, named with the first variation it shows in.
   const seen = new Set<string>();
@@ -692,9 +841,24 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
   // Every combination of options, since a playthrough can choose any: the defaults first.
   let runs: Record<string, string>[] = [{}];
   for (const v of module.variations ?? []) runs = runs.flatMap((r) => v.options.map((o) => (o === v.default ? r : { ...r, [v.id]: o })));
+  // What starts differently with each choice: a variation that lists what it changes changes nothing else.
+  const starts = new Map<string, ReturnType<typeof startLevel>>();
+  const startWith = (choices: Record<string, string>) => {
+    const key = JSON.stringify(Object.entries(choices).sort(([a], [b]) => (a < b ? -1 : 1)));
+    if (!starts.has(key)) starts.set(key, startLevel(module, choices));
+    return starts.get(key)!;
+  };
+  const catchesAt = (s: Extract<ReturnType<typeof startLevel>, { ok: true }>["state"]) =>
+    Object.fromEntries((module.movers ?? []).map((v) => {
+      try {
+        return [v.id, v.catches?.active ? v.catches.active(contextOf(s, null)) : true];
+      } catch {
+        return [v.id, null];
+      }
+    }));
   for (const choices of runs) {
     const label = Object.keys(choices).length ? ` with ${Object.entries(choices).map(([k, v]) => `${k} ${v}`).join(", ")}` : "";
-    const started = startLevel(module, choices);
+    const started = startWith(choices);
     if (!started.ok) {
       once("behaviour-error", "begin", started.message.replace(/\.$/, ""), label);
       continue;
@@ -732,5 +896,45 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
+    module.guidance?.steps.forEach((x, i) => {
+      ask(x.when, `guidance.steps[${i}].when`);
+      x.discoveries?.forEach((d, j) => ask(d.when, `guidance.steps[${i}].discoveries[${j}].when`));
+    });
+    // A variation that lists what it changes, chosen here, changes only that: against its default with
+    // every other choice held, no other object, mover's catch, fact or solved work starts differently.
+    for (const v of module.variations ?? []) {
+      if (v.changes === undefined || !(v.id in choices)) continue;
+      const { [v.id]: _, ...others } = choices;
+      const base = startWith(others);
+      if (!base.ok) continue;
+      const permitted = new Set(v.changes);
+      const was = base.state.world;
+      const by = `"${v.id}"`;
+      for (const id of new Set([...Object.keys(world.objects), ...Object.keys(was.objects)])) {
+        if (!permitted.has(id) && JSON.stringify(world.objects[id]) !== JSON.stringify(was.objects[id])) once("bad-variation", "variations", `"${id}" starts differently, though ${by} doesn't list it in its changes,`, label);
+      }
+      const before = catchesAt(base.state);
+      for (const [id, c] of Object.entries(catchesAt(started.state))) {
+        if (!permitted.has(id) && c !== before[id]) once("bad-variation", "variations", `The mover "${id}" catches differently, though ${by} doesn't list it in its changes,`, label);
+      }
+      if (JSON.stringify(world.facts) !== JSON.stringify(was.facts)) once("bad-variation", "variations", `The facts start differently, though ${by} may change only movers and objects,`, label);
+      if (JSON.stringify([...world.solved].sort()) !== JSON.stringify([...was.solved].sort())) once("bad-variation", "variations", `Solved work starts differently, though ${by} may change only movers and objects,`, label);
+    }
   }
+}
+
+/** Whether the ground segment from `a` to `b` touches `area` anywhere along it. */
+function crossesArea(a: { x: number; z: number }, b: { x: number; z: number }, area: { x: readonly [number, number]; z: readonly [number, number] }): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, d: number, lo: number, hi: number) => {
+    if (d === 0) return p >= lo && p <= hi;
+    let u = (lo - p) / d;
+    let v = (hi - p) / d;
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u);
+    t1 = Math.min(t1, v);
+    return t0 <= t1;
+  };
+  return clip(a.x, b.x - a.x, area.x[0], area.x[1]) && clip(a.z, b.z - a.z, area.z[0], area.z[1]);
 }

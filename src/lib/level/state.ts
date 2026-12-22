@@ -198,7 +198,7 @@ export function objective(module: LevelModule, state: LevelState): Id | null {
 }
 
 /** Where a target stands now, or null where it can't be reached, as an object carried or gone. */
-function targetPlace(module: LevelModule, world: WorldState, target: Target): Place | null {
+export function targetPlace(module: LevelModule, world: WorldState, target: Target): Place | null {
   if ("place" in target) return target.place;
   if ("actor" in target) {
     const a = module.actors?.find((x) => x.id === target.actor);

@@ -1,0 +1,289 @@
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { DoubleSide, LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type Object3D, type PerspectiveCamera } from "three";
+import { libraryUrl } from "../lib/assets";
+import { FIGURES } from "../lib/casting";
+import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
+import { cameraSees, GUIDE, runAt, type Cue, type Guidance } from "../lib/level/guidance";
+import type { Lifecycle } from "../lib/level/lifecycle";
+import { prepareModel } from "./libraryModel";
+import { feetPlace } from "./LevelWorld";
+import { ModelBoundary } from "./ModelBoundary";
+
+// What guidance shows: a stir of leaves near the relevant place and the guides that lead towards
+// the target. The rules are in ../lib/level/guidance.ts; this only steps them each frame, while the
+// frame loop runs, and draws what they decide. A guide is a library figure or rough boxes, moved by
+// code along its way. The leaves are rough stand-ins, and so are the library's animals, which stand
+// in for a hare or a bird. Nothing here makes a sound.
+
+const DEG = Math.PI / 180;
+/** A guide's tone: lighter than the muted cast, so a small animal reads against the ground, with a faint warmth for dusk. *Claude's choice, to revisit.* */
+const GUIDE_COLOUR = "#b8a27e";
+const GUIDE_GLOW = "#3a2a14";
+/** How many leaves a stir twirls, and their colour unless the level gives one. */
+const LEAVES = 6;
+const LEAF = "#d4a63a";
+
+/** A figure drawn for a guide: its group, the materials it fades, and how to show it moving or still. */
+interface Figure {
+  group: Group;
+  materials: MeshStandardMaterial[];
+  moving: (on: boolean) => void;
+}
+
+/** Where each guide's figure was when its cue retired, fading out where it stood. */
+interface Fading {
+  at: Spot & { y: number; yaw: number };
+  left: number;
+}
+
+const look = new Vector3();
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** Sets a figure's materials to `opacity`, transparent only while it is below 1. */
+function fade(materials: MeshStandardMaterial[], opacity: number) {
+  for (const m of materials) {
+    if (m.opacity === opacity) continue;
+    m.opacity = opacity;
+    const transparent = opacity < 1;
+    if (m.transparent !== transparent) {
+      m.transparent = transparent;
+      m.depthWrite = !transparent;
+      m.needsUpdate = true;
+    }
+  }
+}
+
+interface GuidanceProps {
+  module: LevelModule;
+  guidance: Guidance;
+  life: Lifecycle;
+  /** The playthrough as play shows it, with closed rooms' doors held shut. */
+  state: () => LevelState;
+  location: MutableRefObject<Id>;
+  closed: MutableRefObject<ReadonlySet<Id>>;
+}
+
+/**
+ * Each frame, steps guidance on by the seconds of active play since the last, and shows the cue it
+ * runs: the stir's leaves, or a guide where its run has taken it, fading in as it appears and out as
+ * it leaves. A cue retired early, by a solved step or a failure, fades where it stands and is gone.
+ */
+export function LevelGuidance({ module, guidance, life, state, location, closed }: GuidanceProps) {
+  const figures = useRef(new Map<Id, Figure>());
+  // Guides whose models couldn't load: guidance passes them over, and the rest of the level plays on.
+  const missing = useRef(new Set<Id>());
+  const fading = useRef(new Map<Id, Fading>());
+  const leaves = useRef<Group>(null);
+  const stirFade = useRef(0);
+  const reduced = useMemo(prefersReducedMotion, []);
+  const steps = useMemo(() => new Map((module.guidance?.steps ?? []).map((s) => [s.id, s])), [module]);
+
+  useFrame((three, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 20);
+    const elli = feetPlace(module, location.current);
+    // What the player sees: what the camera frames, clear of its edges, with nothing shown in between.
+    const level = state();
+    const cam = three.camera as PerspectiveCamera;
+    cam.getWorldDirection(look);
+    const camera = { position: cam.position, target: { x: cam.position.x + look.x, y: cam.position.y + look.y, z: cam.position.z + look.z }, fov: cam.fov, aspect: cam.aspect };
+    const events = guidance.frame(life.watch, level, elli, closed.current, cameraSees(module, level, elli, camera), missing.current);
+    for (const e of events) {
+      // A guide retired early fades where it stood.
+      if (e.kind === "retired" && e.cue.run) fading.current.set(e.cue.run.guide, { at: runAt(e.cue.run, elli), left: GUIDE.fade });
+      if (e.kind === "retired" && e.cue.kind === "stir") stirFade.current = 0.4;
+    }
+    const cue = guidance.state.cue;
+    // The guides: the one running, and any fading out.
+    for (const [id, figure] of figures.current) {
+      const run = cue?.run?.guide === id ? cue.run : null;
+      const going = fading.current.get(id);
+      if (run && cue) {
+        fading.current.delete(id);
+        const at = runAt(run, elli);
+        figure.group.visible = true;
+        figure.group.position.set(at.x, at.y, at.z);
+        figure.group.rotation.set(0, at.yaw * DEG, 0);
+        const appear = Math.min(1, cue.ran / GUIDE.fade);
+        const vanish = run.phase === "fade" ? 1 - run.waited / GUIDE.fade : 1;
+        fade(figure.materials, Math.max(0, Math.min(appear, vanish)));
+        figure.moving(run.phase === "run" || run.phase === "leave");
+      } else if (going) {
+        going.left -= dt;
+        if (going.left <= 0) {
+          fading.current.delete(id);
+          figure.group.visible = false;
+          continue;
+        }
+        figure.group.visible = true;
+        figure.group.position.set(going.at.x, going.at.y, going.at.z);
+        fade(figure.materials, going.left / GUIDE.fade);
+        figure.moving(false);
+      } else figure.group.visible = false;
+    }
+    // The stir: leaves twirling up near the relevant place, or one drifting along its way.
+    const g = leaves.current;
+    if (!g) return;
+    const step = cue?.kind === "stir" ? steps.get(cue.step) : undefined;
+    if (!step || !cue) {
+      if (stirFade.current > 0) {
+        stirFade.current -= dt;
+        for (const m of g.children as Mesh[]) fade([m.material as MeshStandardMaterial], Math.max(0, stirFade.current / 0.4));
+      } else g.visible = false;
+      return;
+    }
+    g.visible = true;
+    showStir(g, step, cue, reduced);
+  });
+
+  if (!module.guidance) return null;
+  return (
+    <>
+      {module.guidance.guides.map((def) =>
+        def.asset ? (
+          <ModelBoundary key={def.id} id={def.asset} fallback={null} onError={() => missing.current.add(def.id)}>
+            <LibraryGuide def={def} into={figures} />
+          </ModelBoundary>
+        ) : (
+          <BoxGuide key={def.id} def={def} into={figures} />
+        ),
+      )}
+      <group ref={leaves} visible={false}>
+        {Array.from({ length: LEAVES }, (_, i) => (
+          <mesh key={i}>
+            <planeGeometry args={[0.3, 0.19]} />
+            <meshStandardMaterial color={LEAF} emissive={LEAF} emissiveIntensity={0.35} side={DoubleSide} roughness={0.9} transparent />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
+}
+
+/** Places a stir's leaves for `cue`: twirling up and settling at its spot, or one leaf drifting along its way. Under reduced motion they rise and fall without spinning. */
+function showStir(g: Group, step: GuidanceStepDef, cue: Cue, reduced: boolean) {
+  const stir = step.stir;
+  const t = cue.ran / GUIDE.stir;
+  // In over a fifth of a second, out over the last fifth.
+  const opacity = Math.max(0, Math.min(1, cue.ran / 0.3, (1 - t) / 0.2));
+  const meshes = g.children as Mesh[];
+  meshes.forEach((m, i) => {
+    const material = m.material as MeshStandardMaterial;
+    if (stir.colour) {
+      material.color.set(stir.colour);
+      material.emissive.set(stir.colour);
+    }
+    material.opacity = opacity;
+    if (stir.drift) {
+      m.visible = i === 0;
+      if (i > 0) return;
+      const p = alongPoints([stir.at, ...stir.drift], t);
+      m.position.set(p.x, (p.y ?? 0) + 0.5 + 0.12 * Math.sin(cue.ran * 4), p.z);
+      m.rotation.set(-0.9 + 0.3 * Math.sin(cue.ran * 2), reduced ? 0.5 : cue.ran * 2.5, 0.3 * Math.sin(cue.ran * 3));
+      return;
+    }
+    m.visible = true;
+    const turn = (i / LEAVES) * Math.PI * 2 + (reduced ? 0 : cue.ran * 3.2);
+    const rise = Math.sin(Math.PI * t) * (reduced ? 0.6 : 1.1);
+    const radius = 0.25 + 0.15 * Math.sin(t * Math.PI);
+    m.position.set(stir.at.x + Math.cos(turn) * radius, (stir.at.y ?? 0) + 0.08 + rise * (0.7 + 0.3 * ((i * 37) % 10) / 10), stir.at.z + Math.sin(turn) * radius);
+    m.rotation.set(-0.9 + 0.35 * Math.sin(cue.ran * (2 + i * 0.3)), reduced ? turn : cue.ran * 4 + i, 0.3 * Math.sin(cue.ran * 3 + i));
+  });
+}
+
+/** The point a share `t` of the way along `points`. */
+function alongPoints(points: readonly Spot[], t: number): Spot {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.z - points[i]!.z));
+  let left = Math.max(0, Math.min(1, t)) * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    if (left <= lengths[i]! || i === lengths.length - 1) {
+      const k = lengths[i]! === 0 ? 0 : Math.min(1, left / lengths[i]!);
+      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k };
+    }
+    left -= lengths[i]!;
+  }
+  return points[0]!;
+}
+
+/** A guide drawn as a library figure, a stand-in for the animal it plays, running or flying while it moves and idling while it waits. */
+function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
+  const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
+  const gltf = useGLTF(libraryUrl(figure.path));
+  const group = useRef<Group>(null);
+  const { model, mixer, material, actions } = useMemo(() => {
+    const material = new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
+    const size = box.max.y - box.min.y || 1;
+    const scale = (def.height ?? 0.5) / size;
+    model.scale.setScalar(scale);
+    model.position.y = -box.min.y * scale;
+    return { model, mixer, material, actions: clipsFor(mixer, gltf.animations, model) };
+  }, [gltf, def.height]);
+  useEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    into.current.set(def.id, { group: g, materials: [material], moving: actions.moving });
+    return () => {
+      into.current.delete(def.id);
+      mixer.stopAllAction();
+      material.dispose();
+    };
+  }, [def.id, into, material, mixer, actions]);
+  useFrame((_, dt) => {
+    if (group.current?.visible) mixer.update(Math.min(dt, 1 / 20));
+  });
+  return (
+    <group ref={group} visible={false}>
+      <primitive object={model} />
+    </group>
+  );
+}
+
+/** The figure's moving clip, a gallop, run or flight, crossfaded with its idle. */
+function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D) {
+  const named = (re: RegExp) => clips.find((c) => re.test(c.name));
+  const move = named(/gallop$|\|run$|_run$|flying/i) ?? named(/walk/i);
+  const idle = named(/\|idle$|_idle$/i);
+  const moveAction: AnimationAction | null = move ? mixer.clipAction(move, model) : null;
+  const idleAction: AnimationAction | null = idle ? (mixer.existingAction(idle, model) ?? mixer.clipAction(idle, model)) : null;
+  moveAction?.setLoop(LoopRepeat, Infinity);
+  let now: boolean | null = null;
+  return {
+    moving(on: boolean) {
+      if (on === now) return;
+      now = on;
+      const [to, from] = on ? [moveAction, idleAction] : [idleAction, moveAction];
+      if (!to) return;
+      to.reset().play();
+      if (from) to.crossFadeFrom(from, 0.2, false);
+    },
+  };
+}
+
+/** A guide drawn as rough boxes, a stand-in. */
+function BoxGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
+  const group = useRef<Group>(null);
+  const materials = useMemo(() => def.boxes!.map((b) => new MeshStandardMaterial({ color: b.colour ?? GUIDE_COLOUR, roughness: 0.9 })), [def.boxes]);
+  useEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    into.current.set(def.id, { group: g, materials, moving: () => undefined });
+    return () => {
+      into.current.delete(def.id);
+      for (const m of materials) m.dispose();
+    };
+  }, [def.id, into, materials]);
+  return (
+    <group ref={group} visible={false}>
+      {def.boxes!.map((b, i) => (
+        <mesh key={i} position={[...b.at]} material={materials[i]} castShadow>
+          <boxGeometry args={[...b.size]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
