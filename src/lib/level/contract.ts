@@ -479,7 +479,8 @@ export interface GuideDef {
 
 /**
  * The small movement near a step's relevant place: a few leaves that twirl up at `at`, or with
- * `drift`, a single leaf that floats along those points.
+ * `drift`, a single leaf that floats from `at` along those points. It starts only where the player
+ * can see `at`.
  */
 export interface StirDef {
   location: Id;

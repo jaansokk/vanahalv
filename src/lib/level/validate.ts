@@ -729,7 +729,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         standsIn(st.location, st.at, `${path}.stir`);
         if (st.colour !== undefined && typeof st.colour !== "string") add("malformed", `${path}.stir.colour`, "A colour is a CSS colour.");
         if (st.drift !== undefined) {
-          if (!Array.isArray(st.drift) || st.drift.length < 2) add("bad-geometry", `${path}.stir.drift`, "A drifting leaf floats along two or more points.");
+          if (!Array.isArray(st.drift) || st.drift.length === 0) add("bad-geometry", `${path}.stir.drift`, "A drifting leaf floats from where the stir is along one or more points.");
           else st.drift.forEach((p, j) => inSome(p, `${path}.stir.drift[${j}]`));
         }
       }

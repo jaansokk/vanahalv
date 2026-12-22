@@ -6,7 +6,7 @@
 // it can be seen, and a guide's way through doors and closed rooms. An invented meadow.
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelState, type Place } from "./index";
-import { discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, routeFor, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
+import { discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, inFrame, routeFor, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
 
@@ -316,21 +316,41 @@ describe("a returning player", () => {
 });
 
 describe("where a cue can start", () => {
-  it("waits until Elli can see the guide's way, then starts from the first point she sees", () => {
+  it("waits until a cue can be seen, passes it over once the next is due, and never passes over the repeat", () => {
     const h = playGuided(meadow);
     h.begin();
     h.at(18, -18);
-    h.play(60);
-    // The stir and the guide wait out of sight; the clock goes on.
+    h.play(100);
+    // Out of sight: the stir and the guide are passed over in turn, and the repeat waits.
     expect(h.starts()).toEqual([]);
-    expect(h.guidance.state.clock).toBe(60);
+    expect(h.events("skipped").map((e) => [e.stage, e.clock])).toEqual([
+      [1, 30],
+      [2, 60],
+    ]);
+    expect(h.guidance.state).toMatchObject({ shown: 2, clock: 100 });
     h.at(3, -8);
     h.play(0.25);
-    expect(h.starts()).toEqual([{ kind: "stir", stage: 1, guide: null, clock: 60.25 }]);
-    h.play(4);
-    const guide = h.starts()[1]!;
-    expect(guide).toMatchObject({ kind: "guide", stage: 2 });
-    expect(h.guidance.state.cue!.run!.points[0]).toEqual({ x: -4, z: 0 });
+    expect(h.starts()).toEqual([{ kind: "guide", stage: 3, guide: "bird", clock: 100.25 }]);
+    expect(h.guidance.state.cue!.run!.points[0]).toEqual({ x: -4, z: -1, y: 2 });
+  });
+
+  it("starts a guide from the first point of its way the player sees", () => {
+    const s = (startLevel(meadow) as { state: LevelState }).state;
+    const hare = meadow.guidance!.guides[0]!;
+    const route = routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), (p) => p.x > -2);
+    expect(route!.points[0]).toEqual({ x: 0, z: 0 });
+    expect(route).toMatchObject({ stops: [1], end: 1, leaves: true });
+    expect(routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), () => false)).toBeNull();
+  });
+
+  it("asks the camera what is in the frame, clear of its edges", () => {
+    const camera = { position: { x: 0, y: 10, z: 10 }, target: { x: 0, y: 0, z: 0 }, fov: 40, aspect: 1.6 };
+    expect(inFrame(camera, { x: 0, y: 0, z: 0 })).toBe(true);
+    expect(inFrame(camera, { x: 4, y: 0, z: 0 })).toBe(true);
+    expect(inFrame(camera, { x: 9, y: 0, z: 0 })).toBe(false);
+    expect(inFrame(camera, { x: 0, y: 0, z: 30 })).toBe(false);
+    expect(inFrame(camera, { x: 0, y: 0, z: -6 })).toBe(true);
+    expect(inFrame(camera, { x: 0, y: 0, z: -12 })).toBe(false);
   });
 
   it("never leads to a target that offers nothing now", () => {

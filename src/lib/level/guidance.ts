@@ -18,6 +18,7 @@ import { isCurrent, running, cueFor, type CueFor, type Transition, type Watch } 
 import { groundDistance, inArea } from "./place";
 import { inSight, ownerOf, worldTerrain } from "./reach";
 import { contextOf, objective, offers, targetPlace } from "./state";
+import type { Vec3 } from "../traversal/body";
 import { segmentBlocked } from "../traversal/terrain";
 
 /**
@@ -33,8 +34,10 @@ export const GUIDE = Object.freeze({
   near: 3,
   /** How long a guide waits at a stop for her, in seconds of play, before it runs on anyway. */
   linger: 6,
-  /** How far away, in metres, a cue can start: where she can see it. */
+  /** How far away, in metres, Elli can see a cue start, where no camera says what the player sees. */
   sight: 14,
+  /** How much of the frame, from its middle to its edges, a cue starts in: clear of the edges, where the prompts are. */
+  frame: 0.8,
   /** How long a cue must have run, in seconds of play, to count as shown when a failure or a return cuts it short. */
   seen: 3,
   /** How long a stir lasts, in seconds of play. */
@@ -44,7 +47,7 @@ export const GUIDE = Object.freeze({
   /** How high above its way a guide on the ground is checked against walls, in metres. */
   clearance: 0.3,
   /** The most of a frame a cue moves by, in seconds, so a long frame never jumps it along. */
-  frame: 0.25,
+  step: 0.25,
 });
 
 /** A level's timings: the trial, with any it tunes. */
@@ -107,6 +110,47 @@ export function targetOpen(module: LevelModule, state: LevelState, step: Guidanc
 /** Where a point of a guide's way is, as a point in space a little above where its feet go. */
 const eyeOf = (p: Spot, lift: number) => ({ x: p.x, y: (p.y ?? 0) + lift, z: p.z });
 
+/** Whether the player can see a point now: the runtime asks its camera (`inFrame`). */
+export type Sees = (point: Vec3) => boolean;
+
+/** What Elli herself could see from `feet`, within `GUIDE.sight`: the stand-in where no camera is asked, as in tests. */
+export function seenByElli(module: LevelModule, state: LevelState, feet: Place): Sees {
+  const terrain = worldTerrain(module, state.world);
+  const eyes = { x: feet.x, y: feet.y ?? 0, z: feet.z };
+  return (p) => groundDistance(p, feet) <= GUIDE.sight && inSight(terrain, eyes, p);
+}
+
+/** A camera as the player sees through it: where it is, what it looks at, its vertical field of view in degrees and its width over its height. */
+export interface Camera {
+  position: Vec3;
+  target: Vec3;
+  fov: number;
+  aspect: number;
+}
+
+/**
+ * Whether `camera` frames `point` within `GUIDE.frame` of the way from the middle to each edge, so
+ * a cue starts where the player can see it, not at the edge of the screen.
+ */
+export function inFrame(camera: Camera, point: Vec3, margin: number = GUIDE.frame): boolean {
+  const { position: c, target: t } = camera;
+  const f = norm({ x: t.x - c.x, y: t.y - c.y, z: t.z - c.z });
+  const r = norm({ x: -f.z, y: 0, z: f.x });
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x };
+  const v = { x: point.x - c.x, y: point.y - c.y, z: point.z - c.z };
+  const depth = v.x * f.x + v.y * f.y + v.z * f.z;
+  if (depth <= 0) return false;
+  const tanV = Math.tan((camera.fov * Math.PI) / 360);
+  const across = (v.x * r.x + v.y * r.y + v.z * r.z) / depth;
+  const up = (v.x * u.x + v.y * u.y + v.z * u.z) / depth;
+  return Math.abs(across) <= tanV * camera.aspect * margin && Math.abs(up) <= tanV * margin;
+}
+
+const norm = (v: Vec3): Vec3 => {
+  const n = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / n, y: v.y / n, z: v.z / n };
+};
+
 /** A guide's route for one run: the points it goes through, where it stops, and whether it leaves by its own way. */
 export interface Route {
   guide: Id;
@@ -137,12 +181,12 @@ function passage(module: LevelModule, state: LevelState, a: Spot, b: Spot, flies
 
 /**
  * The route `guide` can run now with Elli's feet at `feet`, in `state` as play shows it with the rooms
- * in `closed` closed, or null while it can't. It starts at the first point of its way she can see,
- * within `GUIDE.sight`, so it never starts out of her sight: until one is in sight, it waits. Its way
- * must be clear in the world as it stands. A shut door that offers something ends it there, where it
- * waits and fades; anything else in the way, or a point in a closed room, holds it back.
+ * in `closed` closed, or null while it can't. It starts at the first point of its way the player
+ * `sees`, so it never starts out of sight: until one is seen, it waits. Its way must be clear in the
+ * world as it stands. A shut door that offers something ends it there, where it waits and fades;
+ * anything else in the way, or a point in a closed room, holds it back.
  */
-export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef, feet: Place, closed: ReadonlySet<Id> = new Set()): Route | null {
+export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef, feet: Place, closed: ReadonlySet<Id> = new Set(), sees: Sees = seenByElli(module, state, feet)): Route | null {
   const way = [...guide.path, ...guide.leave];
   if (way.some((p) => closedRoomAt(module, p, closed, 0) !== null)) return null;
   const last = guide.path.length - 1;
@@ -157,12 +201,9 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
     leaves = false;
     break;
   }
-  const terrain = worldTerrain(module, state.world);
-  const eyes = { x: feet.x, y: feet.y ?? 0, z: feet.z };
   let start = -1;
   for (let i = 0; i <= end; i++) {
-    const p = guide.path[i]!;
-    if (groundDistance(p, feet) <= GUIDE.sight && inSight(terrain, eyes, eyeOf(p, 0.4))) {
+    if (sees(eyeOf(guide.path[i]!, 0.4))) {
       start = i;
       break;
     }
@@ -173,11 +214,10 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
   return { guide: guide.id, points, stops, end: end - start, leaves };
 }
 
-/** Whether `step`'s stir can start with Elli's feet at `feet`: where she can see it, within `GUIDE.sight`, and not in a closed room. */
-export function stirOpen(module: LevelModule, state: LevelState, step: GuidanceStepDef, feet: Place, closed: ReadonlySet<Id> = new Set()): boolean {
+/** Whether `step`'s stir can start with Elli's feet at `feet`: where the player `sees` it, and not in a closed room. */
+export function stirOpen(module: LevelModule, state: LevelState, step: GuidanceStepDef, feet: Place, closed: ReadonlySet<Id> = new Set(), sees: Sees = seenByElli(module, state, feet)): boolean {
   const at = step.stir.at;
-  if (closedRoomAt(module, at, closed, 0) !== null || groundDistance(at, feet) > GUIDE.sight) return false;
-  return inSight(worldTerrain(module, state.world), { x: feet.x, y: feet.y ?? 0, z: feet.z }, eyeOf(at, 0.4));
+  return closedRoomAt(module, at, closed, 0) === null && sees(eyeOf(at, 0.4));
 }
 
 /** A guide on its route: the point it last reached, how far it is past it, and what it is doing. */
@@ -310,6 +350,8 @@ export type GuidanceEvent =
   | { kind: "retired"; cue: Cue; why: "solved" | "progress" | "failed" | "returned" | "ended" | "begin" | "obsolete" }
   | { kind: "finished"; cue: Cue }
   | { kind: "found"; id: Id }
+  /** A cue that couldn't be seen before the next was due: it is passed over. The repeat never is. */
+  | { kind: "skipped"; stage: 1 | 2 }
   | { kind: "postponed"; by: number }
   | { kind: "step"; step: Id | null; restored: boolean };
 
@@ -322,6 +364,12 @@ export interface GuidanceStep {
 export function dueAt(g: GuidanceState, timing: GuidanceTiming): number | null {
   const base = [timing.stir, timing.guide, timing.repeat][g.shown];
   return base === undefined ? null : Math.max(base + g.delay, g.notBefore);
+}
+
+/** When the cue after the next is due, by which the next is passed over if it couldn't be seen: never for the repeat. */
+function passedAt(g: GuidanceState, timing: GuidanceTiming): number {
+  const base = [timing.guide, timing.repeat][g.shown];
+  return base === undefined ? Infinity : base + g.delay;
 }
 
 const reachedOf = (g: GuidanceState): Reached => ({ shown: g.shown, clock: g.clock, delay: g.delay, postponed: g.postponed });
@@ -355,7 +403,8 @@ export function follow(g: GuidanceState, t: Transition, after: Watch, step: Id |
     case "ended": {
       retire(t.kind);
       const state = fresh(g, t.kind === "ended" ? null : step, after.step);
-      events.push({ kind: "step", step: state.step, restored: false });
+      // An ending after the last step was solved changes nothing more.
+      if (t.kind === "solved" || g.step !== null) events.push({ kind: "step", step: state.step, restored: false });
       return { state, events };
     }
     case "failed":
@@ -412,7 +461,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
   const stepDef = module.guidance?.steps.find((x) => x.id === s.step);
   if (!stepDef) return { state: s, events };
   s.clock += dt;
-  const move = Math.min(dt, GUIDE.frame);
+  const move = Math.min(dt, GUIDE.step);
   // The cue running: on, or done.
   if (s.cue) {
     const cue = s.cue;
@@ -467,6 +516,10 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
     if (cue) {
       s = { ...s, cue, shown: stage, postponed: false };
       events.push({ kind: "started", cue });
+    } else if (stage < 3 && s.clock >= passedAt(s, timing)) {
+      // Not seen by the time the next is due: passed over, so it can't hold the next back.
+      s = { ...s, shown: stage, postponed: false };
+      events.push({ kind: "skipped", stage: stage as 1 | 2 });
     }
   }
   return { state: s, events };
@@ -477,7 +530,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
  * `elli` and the rooms in `closed` closed: the step, its discoveries holding now, the tries at its
  * encounter, and whether each cue can start, its target rechecked against the world as it stands.
  */
-export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set()): GuidanceInput {
+export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set(), sees?: Sees): GuidanceInput {
   const step = stepFor(module, state);
   const goal = objective(module, state);
   const open = () => step !== null && targetOpen(module, state, step, closed);
@@ -486,11 +539,11 @@ export function inputFor(module: LevelModule, state: LevelState, elli: Place, cl
     found: step ? discoveriesAt(step, state, elli) : [],
     elli,
     tries: goal === null ? 0 : (state.kept.tries[goal] ?? 0),
-    stirReady: () => open() && stirOpen(module, state, step!, elli, closed),
+    stirReady: () => open() && stirOpen(module, state, step!, elli, closed, sees),
     route: (id) => {
       const guide = module.guidance?.guides.find((x) => x.id === id);
       if (!guide || !open()) return null;
-      const route = routeFor(module, state, guide, elli, closed);
+      const route = routeFor(module, state, guide, elli, closed, sees);
       return route && { route, speed: guide.speed };
     },
   };
@@ -502,8 +555,8 @@ export interface Guidance {
   readonly log: readonly (GuidanceEvent & { clock: number; active: number })[];
   /** Follows a lifecycle transition, with `level` the playthrough as play shows it after it. */
   transition(t: Transition, after: Watch, level: LevelState): GuidanceEvent[];
-  /** One frame on. */
-  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>): GuidanceEvent[];
+  /** One frame on, with what the player `sees`: by default what Elli could. */
+  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>, sees?: Sees): GuidanceEvent[];
 }
 
 /** Guidance for `module`, before any playthrough begins. */
@@ -523,6 +576,6 @@ export function createGuidance(module: LevelModule): Guidance {
     },
     log,
     transition: (t, after, level) => keep(follow(state, t, after, stepFor(module, level)?.id ?? null, timing)),
-    frame: (w, level, elli, closed = new Set()) => keep(advance(state, w, inputFor(module, level, elli, closed), module, timing)),
+    frame: (w, level, elli, closed = new Set(), sees) => keep(advance(state, w, inputFor(module, level, elli, closed, sees), module, timing)),
   };
 }

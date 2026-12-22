@@ -6,7 +6,7 @@ import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
-import { caughtBy, moverAt } from "../lib/level/movers";
+import { caughtBy, eyesOpen, moverAt, watcherOf } from "../lib/level/movers";
 import { FADED, blocksSight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
@@ -37,6 +37,7 @@ export function levelModelUrls(module: LevelModule): string[] {
     ...(module.actors ?? []).map((a) => a.asset),
     ...(module.objects ?? []).flatMap((o) => (o.asset ? [o.asset] : [])),
     ...module.locations.flatMap((l) => l.needs ?? []),
+    ...(module.guidance?.guides ?? []).flatMap((g) => (g.asset ? [g.asset] : [])),
   ];
   return [...new Set(refs.map(assetUrl))];
 }
@@ -93,6 +94,15 @@ function useFader(ref: RefObject<Object3D>, fades: boolean, hiddenFrom?: readonl
   }, [ref, fades, hiddenFrom, own]);
 }
 
+/** How brightly a box's `glow` shows: above 1, so the bloom picks it up, and untouched by tone mapping, so it reads by day and in the dark. */
+export const GLOW = 2.4;
+
+/** A box's material: its colour, or its glow, which isn't lit by anything and lights nothing. */
+export function BoxMaterial({ box }: { box: Box }) {
+  if (box.glow) return <meshStandardMaterial color={box.glow} emissive={box.glow} emissiveIntensity={GLOW} toneMapped={false} roughness={1} />;
+  return <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />;
+}
+
 /**
  * A rough box. It fades while it stands between the camera and Elli, enough to see her through it,
  * unless `fades` is false, and still blocks her and anyone's sight (see `Occlusion`).
@@ -101,9 +111,9 @@ function BoxMesh({ box, fades = true }: { box: Box; fades?: boolean }) {
   const ref = useRef<Mesh>(null);
   useFader(ref, fades);
   return (
-    <mesh ref={ref} position={[...box.at]} castShadow receiveShadow>
+    <mesh ref={ref} position={[...box.at]} castShadow={!box.glow} receiveShadow={!box.glow}>
       <boxGeometry args={[...box.size]} />
-      <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />
+      <BoxMaterial box={box} />
     </mesh>
   );
 }
@@ -143,6 +153,8 @@ export function hiddenShapes(): { full: number; part: number } {
 
 /** How far Elli moves in a frame before it counts as being put somewhere, as by a restore, in metres. */
 const PUT = 1.5;
+/** How fast her feet go, in metres a second, before she counts as moving rather than standing still. */
+const MOVING = 0.3;
 
 
 /**
@@ -221,9 +233,9 @@ function SolidShape({ shape }: { shape: ShapeDef }) {
   useFader(ref, shape.fades !== false, shape.hiddenFrom);
   return (
     <group ref={ref} rotation={tiltOf(shape)} position={[...shape.at]}>
-      <mesh castShadow receiveShadow>
+      <mesh castShadow={!shape.glow} receiveShadow={!shape.glow}>
         <boxGeometry args={[...shape.size]} />
-        <meshStandardMaterial color={shape.colour ?? "#6b6455"} roughness={0.95} />
+        <BoxMaterial box={shape} />
       </mesh>
       {shape.grip === "ledge" && <EdgeMarks shape={shape} />}
     </group>
@@ -344,18 +356,40 @@ export function LevelObjects({ module, world }: { module: LevelModule; world: Wo
   );
 }
 
-function LevelMover({ def, restart, seconds }: { def: MoverDef; restart: MutableRefObject<Id>; seconds: MutableRefObject<number> }) {
+/** When, by `performance.now()`, each mover last saw Elli without catching her, so its eyes flare. */
+const sawAt = new Map<Id, number>();
+/** How long a mover's eyes flare when it sees Elli, and how long before a harmless one says so again, in milliseconds. */
+const FLARE_MS = 700;
+const SEEN_AGAIN_MS = 2500;
+
+function LevelMover({ def, watcher, restart, seconds }: { def: MoverDef; watcher?: MoverDef; restart: MutableRefObject<Id>; seconds: MutableRefObject<number> }) {
   const ref = useRef<Group>(null);
+  const eyes = useRef<Group>(null);
   useFrame(() => {
-    const at = moverAt(def, restart.current, seconds.current);
+    const at = moverAt(def, restart.current, seconds.current, watcher);
     ref.current?.position.set(at.x, at.y ?? 0, at.z);
     ref.current?.rotation.set(0, at.yaw * DEG, 0);
+    if (!eyes.current) return;
+    // Its eyes show while they are open, and flare a moment when they see Elli.
+    eyes.current.visible = eyesOpen(def, seconds.current);
+    const since = performance.now() - (sawAt.get(def.id) ?? -Infinity);
+    eyes.current.scale.setScalar(since < FLARE_MS ? 1 + 0.6 * (1 - since / FLARE_MS) : 1);
   });
   return (
     <group ref={ref}>
       {def.boxes.map((b, i) => (
         <BoxMesh key={i} box={b} />
       ))}
+      {def.eyes && (
+        <group ref={eyes} visible={false}>
+          {def.eyes.boxes.map((b, i) => (
+            <mesh key={i} position={[...b.at]}>
+              <boxGeometry args={[...b.size]} />
+              <BoxMaterial box={b} />
+            </mesh>
+          ))}
+        </group>
+      )}
     </group>
   );
 }
@@ -365,7 +399,7 @@ export function LevelMovers({ module, restart, seconds }: { module: LevelModule;
   return (
     <>
       {(module.movers ?? []).map((def) => (
-        <LevelMover key={def.id} def={def} restart={restart} seconds={seconds} />
+        <LevelMover key={def.id} def={def} watcher={watcherOf(module, def)} restart={restart} seconds={seconds} />
       ))}
     </>
   );
@@ -453,6 +487,8 @@ interface WatcherProps {
   onReach: (checkpoint: Id) => void;
   /** A failed attempt, by a hazard, a fall out of the level or a mover's catch. */
   onFail: (by: string, text: TextKey, as: FailureKind) => void;
+  /** A mover whose catch is harmless saw Elli: its line, at most once in a while. */
+  onSeen?: (by: string, text: TextKey) => void;
   /** Elli walked into an encounter. */
   onEnter: (encounter: Id) => void;
   onOffer: (offer: Offer | null) => void;
@@ -475,8 +511,9 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLook, hands, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
+  const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
   const looked = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
@@ -489,6 +526,10 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       onTick(dt);
     }
     const at = feetPlace(module, location.current);
+    // Whether she moves, from how far her feet went this frame: a watcher that sees only movement reads it.
+    const went = last.current ? groundDistance(last.current, at) : 0;
+    last.current = at;
+    const moving = rawDt > 0 && went < PUT && went / rawDt > MOVING;
     const here = locate(module.locations, at, location.current);
     if (here !== location.current) onLocation(here);
     // The light the world on show and where she stands call for. While a failure is shown, that is
@@ -506,8 +547,15 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       onFail(f.by, f.text, f.as);
       return;
     }
-    const caught = caughtBy(module, state.current, at, restart.current, seconds.current);
-    if (caught) {
+    const caught = caughtBy(module, state.current, at, restart.current, seconds.current, moving);
+    if (caught?.harmless) {
+      // A watcher that only shows it saw her: its eyes flare and it says so, now and then.
+      const now = performance.now();
+      if (now - (sawAt.get(caught.by) ?? -Infinity) > SEEN_AGAIN_MS) {
+        sawAt.set(caught.by, now);
+        onSeen?.(caught.by, caught.text);
+      }
+    } else if (caught) {
       onFail(caught.by, caught.text, "capture");
       return;
     }
