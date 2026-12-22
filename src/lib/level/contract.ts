@@ -59,6 +59,14 @@ export interface Box {
    * watcher's eyes. It lights nothing around it. None by default.
    */
   glow?: string;
+  /**
+   * The light source, by id, whose light its `glow` shows, as a lamp's pane or a hearth's fire: it
+   * glows as strongly as that source shines now, by the source's own shares, dimly while it is
+   * dimmed, and not at all while it is out, when it shows its `colour`. A source that shines from
+   * its object shines from the middle of the object's boxes that glow with it. Only with a `glow`.
+   * Without one, a glow is always full.
+   */
+  glowsWith?: Id;
 }
 
 /**
@@ -91,6 +99,14 @@ export interface LocationDef {
    * written and offer nothing, and Elli is put outside its first door wherever she would be put inside.
    */
   needs?: readonly AssetRef[];
+  /**
+   * An interior's ceiling, in metres above the ground. With one, the interior is a room: sun and sky
+   * don't light what is in its area below the ceiling, beyond a low floor of light, and the level's
+   * light `sources` inside it do. A room the player has no way to light has existing light, a soft
+   * light all through it, so it is never left dark. Without a ceiling, as an open shed, an interior
+   * takes the light outside. Optional.
+   */
+  ceiling?: number;
 }
 
 /**
@@ -127,6 +143,35 @@ export interface LightDef {
   /** How much darker it is, from 0 to 0.8, as in shade: 0 by default. */
   dim?: number;
   area?: Area;
+  active?: (ctx: LevelContext) => boolean;
+}
+
+/**
+ * A light that shines in a room, or outside, such as a hearth, a window, a lamp or a candle: it
+ * lights what is near it, in the same room as it, or outside every room if it is outside, and no
+ * further than its `reach`. See ./README.md.
+ */
+export interface LightSourceDef {
+  id: Id;
+  /** Where it shines from, `y` above the ground 1 m by default. Or where its `object` is. */
+  at?: Spot;
+  /**
+   * The object whose light it is. Its states can dim it, and it is out while the object is hidden
+   * or gone. Without `at`, it shines from where the object is, carried in Elli's hands too: from
+   * the middle of the object's boxes that glow with it (`Box.glowsWith`), or a little above it.
+   */
+  object?: Id;
+  /** Its colour, as `#rrggbb`. */
+  colour: string;
+  /** How bright it is, from 0 to 20: about 4 lights the floor round it as daylight does. */
+  strength: number;
+  /** How far it reaches, in metres, from 0.5 to 12. */
+  reach: number;
+  /** A share of its strength in each of its object's states, from 0 to 1, as a banked fire's. Full in a state not named. */
+  states?: Readonly<Record<string, number>>;
+  /** A window or a doorway: its light follows the time of day, full by day and none at night. */
+  window?: boolean;
+  /** Whether it shines, as a lamp only once it is lit: always by default. Its context's `at` is null. */
   active?: (ctx: LevelContext) => boolean;
 }
 
@@ -311,7 +356,8 @@ export interface MoverDef {
   boxes: readonly Box[];
   /**
    * How long it waits, in seconds of play, while something is in its way, before it turns back the
-   * way it came: `MOVERS.patience`, 2, by default, and from 0, to turn back at once, to 10.
+   * way it came: `MOVERS.patience`, 2, by default, and from 0, to turn back at once, to 10. It turns
+   * only once there is room for its body turned about.
    */
   patience?: number;
   /** How far along its way, in metres from its first point, it stands as play restarts at each checkpoint: 0 by default. */
@@ -578,6 +624,8 @@ export interface LevelModule {
   turns?: readonly TurnDef[];
   /** Changes of light at story events and landmarks, over the playthrough's time and weather. */
   lights?: readonly LightDef[];
+  /** Hearths, windows, lamps and candles, which light a room, as sun and sky don't (see `LocationDef.ceiling`). */
+  sources?: readonly LightSourceDef[];
   shapes?: readonly ShapeDef[];
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];

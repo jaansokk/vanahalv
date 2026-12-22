@@ -2,10 +2,11 @@
 // a catch within reach; a watcher's eyes on their rhythm, a mover that waits while they are open,
 // a watcher that catches only movement, and one that only shows it saw her. A mover is a body: it
 // stops short of Elli, a wall, a shut gate, a thing put down, a figure and another mover, waits,
-// turns back if its way stays blocked, and never comes into any of them.
+// turns back if its way stays blocked and there is room to turn, and never comes into any of them.
 import { describe, expect, it } from "vitest";
 import { BODY, bodyOf, elliParts, nearest, type Part } from "./bodies";
 import type { LevelModule, LevelState, MoverDef, ObjectDef, Spot, WorldState } from "./contract";
+import trail from "./fixtures/encounter-trail.level";
 import { along, caughtBy, freeRounds, eyesOpen, moverAt, MOVERS, REACTION_S, restartRounds, roundsAt, shutFor, stepRounds, watcherOf, type Rounds } from "./movers";
 import { startLevel } from "./state";
 
@@ -186,6 +187,63 @@ describe("a mover as a body on its rounds", () => {
     const hasty = yardWith({}, [{ ...cart, patience: 0 }]);
     r = play(hasty, restartRounds(hasty, "start"), REACTION_S + 3.4, her);
     expect(at(hasty, r).yaw).toBe(270);
+  });
+
+  describe("turning back", () => {
+    // The trail's goose, whose beak reaches further ahead of its spot than its tail does behind.
+    const goose: MoverDef = { ...cart, id: "goose", boxes: trail.movers!.find((m) => m.id === "goose")!.boxes };
+    // A cart with a long tail: 0.3 m ahead of its spot and 0.9 m behind.
+    const wagon: MoverDef = { ...cart, id: "wagon", boxes: [{ at: [0, 0.5, -0.3], size: [0.6, 1, 1.2] }] };
+    const crate: ObjectDef = { id: "crate", name: "t", location: "yard", at: { x: 0, z: 8 }, carry: true, boxes: [{ at: [0, 0.5, 0], size: [0.4, 1, 0.4] }] };
+    const her = { x: 0, z: 0 };
+    const elli = elliParts({ ...her, y: 0 })[0]!;
+
+    it("waits on while what stands behind it leaves no room for its longer end, and turns as soon as there is", () => {
+      const yard = yardWith({ objects: [crate] }, [goose]);
+      const world = worldOf(yard);
+      // Held up by Elli, it has a crate put down 5 cm behind its tail.
+      let r = play(yard, restartRounds(yard, "start"), REACTION_S + 4, her, world);
+      const stood = at(yard, r, "goose");
+      expect(r.going.goose!.waited).toBeGreaterThan(0);
+      const tail = 0.325;
+      const place = { location: "yard", x: stood.x - tail - 0.05 - 0.2, z: 0 };
+      const blocked: WorldState = { ...world, objects: { ...world.objects, crate: { ...world.objects.crate!, place } } };
+      const behind = bodyOf("crate", crate.boxes!, place, 0)[0]!;
+      r = play(yard, r, 6, her, blocked, (r) => {
+        expect(at(yard, r, "goose")).toEqual(stood);
+        expect(nearest(body(yard, r, "goose"), behind)).toBeCloseTo(0.05);
+      });
+      expect(r.going.goose!.waited).toBeGreaterThan(MOVERS.patience);
+      // The crate taken away, it turns at once, its patience long spent, and walks off.
+      r = play(yard, r, 1 / 60, her, world);
+      expect(at(yard, r, "goose").yaw).toBe(270);
+      expect(at(yard, play(yard, r, 1, her, world), "goose").x).toBeLessThan(stood.x - 0.5);
+    });
+
+    it("never swings a longer tail into Elli in front of it: it waits on, and walks on once she steps aside", () => {
+      const yard = yardWith({}, [wagon]);
+      let r = play(yard, restartRounds(yard, "start"), REACTION_S + 12, her, undefined, (r) => {
+        expect(at(yard, r, "wagon").yaw).toBe(90);
+        expect(nearest(body(yard, r, "wagon"), elli)).toBeGreaterThan(BODY.gap - 0.01);
+      });
+      const stood = at(yard, r, "wagon").x;
+      expect(r.going.wagon!.waited).toBeGreaterThan(MOVERS.patience);
+      r = play(yard, r, 1, { x: 0, z: 2 });
+      expect(at(yard, r, "wagon").x).toBeGreaterThan(stood + 0.5);
+      expect(r.going.wagon!.waited).toBe(0);
+    });
+
+    it("lets the one behind go first where two are held up in a row, neither turning into the other", () => {
+      const follower: MoverDef = { ...cart, restart: { start: 0 } };
+      const yard = yardWith({}, [{ ...goose, restart: { start: 1.5 } }, follower]);
+      const turned: string[] = [];
+      play(yard, restartRounds(yard, "start"), REACTION_S + 12, her, undefined, (r) => {
+        for (const p of body(yard, r)) expect(nearest(body(yard, r, "goose"), p)).toBeGreaterThan(0);
+        expect(nearest(body(yard, r, "goose"), elli)).toBeGreaterThan(0);
+        for (const id of ["cart", "goose"]) if (at(yard, r, id).yaw === 270 && !turned.includes(id)) turned.push(id);
+      });
+      expect(turned).toEqual(["cart", "goose"]);
+    });
   });
 
   it("from behind or from the side, never comes into her: it only stops", () => {

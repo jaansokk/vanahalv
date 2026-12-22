@@ -7,7 +7,9 @@ import ferry from "./fixtures/ferry-landing.level";
 import { lightAt } from "./light";
 import { groundDistance, nearestOffer } from "./place";
 import { preventsOf } from "./reach";
-import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Offer } from "./state";
+import { handover, heldAt } from "./gesture";
+import { glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
+import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Offer } from "./state";
 
 const EAST: Flat = { x: 1, z: 0 };
 const WEST: Flat = { x: -1, z: 0 };
@@ -64,15 +66,49 @@ function moored(): LevelState {
   return press(s, landing(17.3), WEST, "wind");
 }
 
+/** The light sources shining with Elli's feet at `at`, by id, and what each lights. */
+function shining(s: LevelState, at: Place) {
+  return shiningAt(ferry, s, lightAt(ferry, s, at).time, { x: at.x, y: at.y ?? 0, z: at.z });
+}
+
 describe("the lamp and the boathouse", () => {
   it("is picked up empty-handed, from in front of the bench, and lights the dark boathouse while carried", () => {
     const s = start();
-    expect(lightAt(ferry, s, BENCH).dim).toBeCloseTo(0.6);
+    // The boathouse is a room: dark but for its doorway, while the lamp waits unlit on its bench.
+    expect(roomAt(roomsOf(ferry), BENCH.x, 1, BENCH.z)).toBe(0);
+    expect(shining(s, BENCH).map((l) => l.id)).toEqual(["boathouse-doorway"]);
     const holding = press(s, BENCH, NORTH, "take:lamp");
     expect(lamps(holding).inHand).toBe(true);
-    expect(lightAt(ferry, holding, BENCH).dim).toBe(0);
+    // Carried, it shines from her hand, in the room she is in.
+    const lamp = shining(holding, BENCH).find((l) => l.id === "lamp-light");
+    expect(lamp?.at).toEqual([BENCH.x, 1, BENCH.z]);
+    expect(lamp?.room).toBe(0);
     // One thing at a time: with the lamp in hand, the bucket isn't offered, even right by it.
     expect(offers(ferry, holding).some((o) => o.id === "take:bucket")).toBe(false);
+  });
+
+  it("glows on every side only while its light shines, which comes from its pane, in her hands and on the post", () => {
+    const s = start();
+    const pane = ferry.objects!.find((o) => o.id === "lamp")!.boxes!.find((b) => b.glowsWith === "lamp-light")!;
+    expect(pane.glow).toBeDefined();
+    // Unlit on its bench: a dull pane.
+    expect(glowShares(ferry, s, "sunset")["lamp-light"]).toBe(0);
+    const holding = press(s, BENCH, NORTH, "take:lamp");
+    expect(glowShares(ferry, holding, "evening")["lamp-light"]).toBe(1);
+    // In her hands, from the pane's middle, turned with her: facing the camera and facing away.
+    for (const yaw of [Math.PI / 4, Math.PI + Math.PI / 4]) {
+      const held = heldAt({ x: BENCH.x, y: 0, z: BENCH.z }, yaw, 0);
+      const lamp = shiningAt(ferry, holding, "evening", { x: BENCH.x, y: 0, z: BENCH.z, held, heldYaw: yaw }).find((l) => l.id === "lamp-light")!;
+      expect(lamp.at[0]).toBeCloseTo(held.x + pane.at[0]);
+      expect(lamp.at[1]).toBeCloseTo(held.y + pane.at[1]);
+      expect(lamp.at[2]).toBeCloseTo(held.z + pane.at[2]);
+      expect(lamp.room).toBe(0);
+    }
+    // Hung on the landing post, from the pane on its hook, outside every room.
+    const hung = lit();
+    const hook = hung.world.objects.lamp!.place as Place;
+    expect(glowShares(ferry, hung, "evening")["lamp-light"]).toBe(1);
+    expect(shining(hung, landing(17.4)).find((l) => l.id === "lamp-light")).toMatchObject({ at: [hook.x, hook.y! + pane.at[1], hook.z], room: -1 });
   });
 
   it("lets Elli read the beam only by the lamp's light, an ability she loses when she puts it down", () => {
@@ -82,7 +118,8 @@ describe("the lamp and the boathouse", () => {
     expect(means(holding, BEAM, NORTH)?.id).toBe("read-beam");
     // Put down out of reach of the beam, the light goes and the carving with it.
     const down = press(holding, house(-9.8, -5.0), { x: 0, z: 1 }, "put:lamp");
-    expect(lightAt(ferry, down, BEAM).dim).toBeCloseTo(0.6);
+    expect(shining(down, BEAM).some((l) => l.id === "lamp-light")).toBe(false);
+    expect(glowShares(ferry, down, "evening")["lamp-light"]).toBe(0);
     expect(means(down, BEAM, NORTH)).toBeNull();
     // Read once, the name is remembered apart from the lamp, with nothing to show for it in her hands.
     const read = press(holding, BEAM, NORTH, "read-beam");
@@ -284,6 +321,24 @@ describe("ownership through restores and a resume", () => {
     expect(failed?.kind === "failed" && failed.shown?.objects.lamp!.place).toBe("gone");
     expect(lamps(step.state)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 1.2 } });
     expect(step.state.world.objects.ferry!.place).toMatchObject({ x: 22.4 });
+  });
+
+  it("holds a gift out to the ferryman, and lets the lamp's light go with it while the failure shows, though the checkpoint has the lamp on its post", () => {
+    let s = moored();
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    s = press(s, landing(18.9), EAST, "take:lamp");
+    const at = landing(20.8);
+    const step = interact(ferry, s, "give-lamp", at);
+    const shown = worldShown(s.world, step);
+    // Out towards him, not back to the hook, where the checkpoint's world, already restored, has it.
+    const him = { x: 22.6, y: 0.5, z: 0 };
+    expect(step.state.world.objects.lamp!.place).toMatchObject({ x: 19.3, z: -0.35 });
+    expect(handover(s.world, shown, him, { ...at, y: 0 })).toMatchObject({ way: "give", thing: { x: him.x, z: him.z } });
+    // Shown, the lamp is gone, and its light and its pane's glow with it, until the restore.
+    const failing = { ...step.state, world: shown };
+    expect(shining(failing, at).map((l) => l.id)).not.toContain("lamp-light");
+    expect(glowShares(ferry, failing, "evening")["lamp-light"]).toBe(0);
+    expect(shining(step.state, landing(17.6)).find((l) => l.id === "lamp-light")?.at[0]).toBe(19.3);
   });
 
   it("resumes with the lamp where the save left it, in hand or on its post, and nothing doubled", () => {

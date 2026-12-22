@@ -22,6 +22,7 @@ import { CastProp } from "./CastProp";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { ModelBoundary } from "./ModelBoundary";
+import { glowFor } from "./sourceGlow";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -123,8 +124,21 @@ export const GLOW = 2.4;
 
 /** A box's material: its colour, or its glow, which isn't lit by anything and lights nothing. */
 export function BoxMaterial({ box }: { box: Box }) {
+  if (box.glow && box.glowsWith !== undefined) return <SourceGlow box={box} />;
   if (box.glow) return <meshStandardMaterial color={box.glow} emissive={box.glow} emissiveIntensity={GLOW} toneMapped={false} roughness={1} />;
   return <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />;
+}
+
+/**
+ * The glow of a box that glows with a light source, as a lamp's pane: as bright as its source
+ * shines now, on every face, and while the source is out, its plain colour (./sourceGlow.ts).
+ */
+function SourceGlow({ box }: { box: Box }) {
+  const ref = useRef<MeshStandardMaterial>(null);
+  useFrame(() => {
+    if (ref.current) ref.current.emissiveIntensity = glowFor(box, GLOW);
+  });
+  return <meshStandardMaterial ref={ref} color={box.colour ?? "#6b6455"} emissive={box.glow} emissiveIntensity={glowFor(box, GLOW)} toneMapped={false} roughness={1} />;
 }
 
 /** A rough box. It never fades, and what it hides of Elli shows as her glow (see `Occlusion`). */

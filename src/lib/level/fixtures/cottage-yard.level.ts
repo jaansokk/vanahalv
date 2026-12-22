@@ -158,11 +158,11 @@ export default defineLevel({
   variations: [{ id: "time", scope: "playthrough", options: ["daytime", "evening"], default: "daytime" }],
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-16, 8], z: [-11, 9] } },
-    { id: "cottage", name: "cottage", kind: "interior", view: "iso", distance: 0.75, area: { x: [-12, -4], z: [-8, -2] }, doors: ["front-door", "side-door", "back-door"] },
+    { id: "cottage", name: "cottage", kind: "interior", view: "iso", distance: 0.75, area: { x: [-12, -4], z: [-8, -2] }, doors: ["front-door", "side-door", "back-door"], ceiling: 2.4 },
     // The bake-house can't be entered without its oven's model: if that can't be loaded, its door stays shut.
-    { id: "bake-house", name: "bake-house", kind: "interior", view: "iso", distance: 0.8, area: { x: [0, 4], z: [-9, -5.5] }, doors: ["bake-house-door"], needs: ["library:house_oven_stove"] },
+    { id: "bake-house", name: "bake-house", kind: "interior", view: "iso", distance: 0.8, area: { x: [0, 4], z: [-9, -5.5] }, doors: ["bake-house-door"], needs: ["library:house_oven_stove"], ceiling: 2.4 },
     { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [8, 36], z: [-3, 4.5] } },
-    { id: "barn", name: "barn", kind: "interior", view: "side", distance: 0.8, area: { x: [16, 26], z: [-2.5, 3.5] }, doors: ["barn-door", "barn-back-door"] },
+    { id: "barn", name: "barn", kind: "interior", view: "side", distance: 0.8, area: { x: [16, 26], z: [-2.5, 3.5] }, doors: ["barn-door", "barn-back-door"], ceiling: 3 },
   ],
   // Over each sill that Elli walks through, the camera comes a little closer as she goes in, from
   // the door's line to a metre inside, and goes back as she comes out. A shut door holds her before
@@ -177,10 +177,20 @@ export default defineLevel({
   lights: [
     // A story event: banking the fire moves the day on, inside and out.
     { id: "fire-banked", later: 1, active: (ctx) => ctx.solved("bank-fire") },
-    // Landmarks: the rooms are dimmer than the yard.
-    { id: "cottage-shade", dim: 0.3, area: { x: [-12, -4], z: [-8, -2] } },
-    { id: "bake-house-shade", dim: 0.4, area: { x: [0, 4], z: [-9, -5.5] } },
-    { id: "barn-shade", dim: 0.3, area: { x: [16, 26], z: [-2.5, 3.5] } },
+  ],
+  // Each room is lit only by what shines in it: the cottage by its hearth, which glows low once
+  // banked, its window and its doors while they stand open; the bake-house by its oven and door;
+  // the barn by its lantern and doors. A window or a doorway lets in the time of day's light.
+  sources: [
+    { id: "hearth-fire", object: "hearth", at: { x: -11.2, z: -3.1, y: 1.1 }, colour: "#ff9a4a", strength: 8, reach: 7, states: { banked: 0.2 } },
+    { id: "window-light", at: { x: -10, z: -2.7, y: 1.4 }, colour: "#dfe6ee", strength: 3, reach: 5, window: true },
+    { id: "front-doorway", object: "front-door", at: { x: -8, z: -3, y: 1.2 }, colour: "#dfe6ee", strength: 2, reach: 4.5, states: { shut: 0 }, window: true },
+    { id: "side-doorway", object: "side-door", at: { x: -5, z: -5, y: 1.2 }, colour: "#dfe6ee", strength: 2, reach: 4.5, states: { shut: 0 }, window: true },
+    { id: "oven-fire", at: { x: 2.9, z: -7.6, y: 0.6 }, colour: "#ff8a3d", strength: 4, reach: 4.5 },
+    { id: "bake-house-doorway", object: "bake-house-door", at: { x: 2.4, z: -6.5, y: 1.2 }, colour: "#dfe6ee", strength: 2, reach: 4, states: { shut: 0 }, window: true },
+    { id: "lantern-light", at: { x: 21, z: 0.5, y: 2.3 }, colour: "#ffb766", strength: 4, reach: 7 },
+    { id: "barn-doorway", object: "barn-door", at: { x: 17, z: 0, y: 1.2 }, colour: "#dfe6ee", strength: 2, reach: 4.5, states: { shut: 0 }, window: true },
+    { id: "barn-back-doorway", object: "barn-back-door", at: { x: 25, z: 0, y: 1.2 }, colour: "#dfe6ee", strength: 2, reach: 4.5, states: { shut: 0 }, window: true },
   ],
   shapes: [
     { id: "yard-ground", at: [-4, -0.25, -1], size: [24, 0.5, 20], colour: GROUND },
@@ -203,6 +213,9 @@ export default defineLevel({
     ...wallWithDoor("cottage-south", "x", -2, -12, -4, -8, 2.4, { colour: WALL, hiddenFrom: ["cottage"] }),
     ...wallWithDoor("cottage-east", "z", -4, -8, -2, -5, 2.4, { colour: WALL, hiddenFrom: ["cottage"] }),
     { id: "cottage-roof", at: [-8, 2.5, -5], size: [8.6, 0.2, 6.6], colour: ROOF, hiddenFrom: ["cottage"] },
+    // The cottage's window, by the hearth, which glows in the yard with the fire's light inside: low
+    // once it is banked.
+    { id: "cottage-window", at: [-10, 1.4, -2], size: [0.9, 0.7, 0.26], colour: "#2f2a24", glow: "#f0d6a0", glowsWith: "hearth-fire", solid: false, hiddenFrom: ["cottage"] },
 
     // The bake-house. Its walls and roof stay whole while Elli walks behind it, as everything does,
     // so the owl inside stays unseen until she goes in. Behind it she is hidden too, and her glow
@@ -213,8 +226,9 @@ export default defineLevel({
     { id: "bake-house-east", at: [4, 1.2, -7.25], size: [0.2, 2.4, 3.7], colour: BAKE, hiddenFrom: ["bake-house"] },
     ...wallWithDoor("bake-house-south", "x", -5.5, 0, 4, 2, 2.4, { colour: BAKE, hiddenFrom: ["bake-house"] }),
     { id: "bake-house-roof", at: [2, 2.5, -7.25], size: [4.6, 0.2, 4.1], colour: ROOF, hiddenFrom: ["bake-house"] },
-    // The oven's body, inside its model, so Elli can't walk into it.
+    // The oven's body, inside its model, so Elli can't walk into it, and its mouth, which glows with its fire.
     { id: "oven-body", at: [2.9, 0.5, -8.25], size: [1.1, 1, 0.9], colour: "#4a4038" },
+    { id: "oven-mouth", at: [2.9, 0.55, -7.785], size: [0.5, 0.3, 0.04], colour: "#2a201a", glow: "#ff8a3d", glowsWith: "oven-fire", solid: false },
 
     // The barn on the lane. Its roof and front wall hide while Elli is inside.
     { id: "barn-floor", at: [21, 0.01, 0.5], size: [9.8, 0.02, 5.8], colour: "#6b5a47", solid: false },
@@ -223,6 +237,7 @@ export default defineLevel({
     { id: "barn-back", at: [21, 1.5, -2.5], size: [10.2, 3, 0.2], colour: WALL },
     { id: "barn-front", at: [21, 1.5, 3.5], size: [10.2, 3, 0.2], colour: WALL, hiddenFrom: ["barn"] },
     { id: "barn-roof", at: [21, 3.1, 0.5], size: [10.6, 0.2, 6.6], colour: ROOF, hiddenFrom: ["barn"] },
+    { id: "barn-lantern", at: [21, 2.3, 0.5], size: [0.18, 0.26, 0.18], colour: "#3b3026", glow: "#ffcf86", glowsWith: "lantern-light", solid: false },
     // The peg the sack hangs on.
     { id: "peg", at: [25.5, 1.4, -0.5], size: [0.5, 0.06, 0.06], colour: FENCE },
   ],
@@ -249,7 +264,8 @@ export default defineLevel({
       solidIn: ["lit", "banked"],
       boxes: [
         { at: [0, 0.4, 0], size: [1, 0.8, 0.9], colour: "#7d7468" },
-        { at: [0.05, 0.85, 0], size: [0.6, 0.1, 0.5], colour: "#c4632d" },
+        // Its fire glows as the hearth's light shines: low once it is banked.
+        { at: [0.05, 0.85, 0], size: [0.6, 0.1, 0.5], colour: "#5a2a18", glow: "#ff8a3a", glowsWith: "hearth-fire" },
       ],
     },
     {
