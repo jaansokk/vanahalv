@@ -8,7 +8,7 @@ import { ADULT, setBody } from "./traversal/body";
 export type FigureId = "adult" | "child-10" | "child-8" | "child-6";
 /** What she wears: today's dark coat, trousers and boots, or a nightgown and boots. */
 export type Outfit = "dark" | "nightgown";
-/** How a child's body is made: the grown body reshaped on the rig, or a child's own mesh. */
+/** How a child's body is made: the grown body reshaped on the rig, or a child's own mesh. The grown Elli has one body, whichever is chosen. */
 export type Build = "reshaped" | "mesh";
 
 export interface Figure {
@@ -109,8 +109,8 @@ export function switchShown(search: string, level: string | null): boolean {
   return level === FIGURE_LEVEL || ["elli", "outfit", "body", "figures"].some((key) => params.has(key));
 }
 
-/** How the body can be made today: a child's own mesh is not built yet, so only the reshaped one. */
-export const BUILDS_READY: readonly Build[] = Object.freeze(["reshaped"]);
+/** How the body can be made today: both ways. A child's own mesh is in ./childMesh.ts. */
+export const BUILDS_READY: readonly Build[] = Object.freeze(["reshaped", "mesh"]);
 
 let choice: Choice = { ...DEFAULT_CHOICE };
 const listeners = new Set<() => void>();

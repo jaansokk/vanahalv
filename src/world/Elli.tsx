@@ -1,8 +1,9 @@
 import { useGLTF } from "@react-three/drei";
 import { createPortal, useThree } from "@react-three/fiber";
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useReducer, useRef } from "react";
 import {
   type BufferGeometry,
+  type Group,
   type Object3D,
   AnimationAction,
   AnimationMixer,
@@ -20,8 +21,12 @@ import {
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import bodyUrl from "../../assets/elli/elli-body.glb?url";
+import child10Url from "../../assets/elli/elli-child-10.glb?url";
+import child6Url from "../../assets/elli/elli-child-6.glb?url";
+import child8Url from "../../assets/elli/elli-child-8.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
+import { hairBone, measuresOf, ownHoops, ownPaint, ownPlan, type ChildId, type Measures } from "../lib/childMesh";
 import { figureOf, type Choice, type Outfit } from "../lib/figure";
 import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
@@ -31,6 +36,7 @@ import { GROWN_SCALE, SHAPES, applyReshape, childGeometry, reshape, reshapeClips
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
 import { sized } from "../lib/traversal/body";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
+import { ModelBoundary } from "./ModelBoundary";
 import { useFigure } from "./useFigure";
 
 /** The base body is 1.77 m tall. The grown Elli stands about 1.66 m. */
@@ -91,16 +97,51 @@ const CROWN = 0.2;
 /** Her hair's colour, which its own texture is darkened by: dark brown, near black in a dim scene. A trial value. */
 const HAIR = new Color().setRGB(0.2, 0.15, 0.115);
 
+/** A child's own body for each age (../lib/childMesh.ts). Each is only an address until she is chosen: none loads before. */
+const OWN_BODY: Readonly<Record<ChildId, string>> = { "child-10": child10Url, "child-8": child8Url, "child-6": child6Url };
+
+/** A child's own body as it loaded, with what the game measures from her. */
+interface Own {
+  scene: Group;
+  measures: Measures;
+}
+/** The children's own bodies that have loaded, by address. */
+const OWN_LOADED = new Map<string, Own>();
+
+/**
+ * Loads a child's own body and says once it is here. It draws nothing, and waits in a Suspense of
+ * its own: she stands in the reshaped body meanwhile, and the level around her stays as it is.
+ */
+function OwnBody({ url, onLoaded }: { url: string; onLoaded: () => void }) {
+  const { scene } = useGLTF(url);
+  useEffect(() => {
+    if (OWN_LOADED.has(url)) return;
+    const measures = measuresOf(scene);
+    if (!measures) {
+      console.warn("Vanahalv: a child's body came without its measures, so she stays reshaped:", url);
+      return;
+    }
+    OWN_LOADED.set(url, { scene, measures });
+    onLoaded();
+  }, [onLoaded, scene, url]);
+  return null;
+}
+
 /** A clothing material with the colours and lines it paints by, which `paint` changes in place. */
 interface Clothing {
   material: MeshStandardMaterial;
-  paint(to: Paint): void;
+  /** `ownReach` says the body brings its own measure along her arms, for her cuffs, as a child's own body does. */
+  paint(to: Paint, ownReach?: boolean): void;
 }
 
 /**
  * Placeholder clothing, painted onto the bare base body by height in its rest pose: boots,
  * what covers her legs, a top with sleeves to the wrist, and bare hands and head (../lib/outfit.ts).
  * The dark outfit reads as a silhouette, like the other faceless figures. It has no face.
+ *
+ * Her cuffs are painted by how far a point is from her middle, which is along her arm only on a
+ * body modelled with its arms straight out. A child's own body is modelled with hers lowered, so it
+ * brings that distance for each point as it would be with her arms out (`_reach`).
  */
 function clothingMaterial(): Clothing {
   const m = new MeshStandardMaterial({ roughness: 0.85 });
@@ -115,13 +156,16 @@ function clothingMaterial(): Clothing {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;\n#ifdef OWN_REACH\nattribute float _reach;\nvarying float vReach;\n#endif")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;\n#ifdef OWN_REACH\nvReach = _reach;\n#endif");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
 varying vec3 vRest;
+#ifdef OWN_REACH
+varying float vReach;
+#endif
 uniform vec3 uTop;
 uniform vec3 uLegs;
 uniform vec3 uBoots;
@@ -134,14 +178,26 @@ uniform vec4 uLines;`,
 float e = 0.012;
 vec3 cloth = mix(uLegs, uTop, smoothstep(uLines.x - e, uLines.x + e, vRest.y));
 cloth = mix(uBoots, cloth, smoothstep(uLines.y - e, uLines.y + e, vRest.y));
-float skin = max(smoothstep(uLines.z - e, uLines.z + e, vRest.y), smoothstep(uLines.w - e, uLines.w + e, abs(vRest.x)));
+#ifdef OWN_REACH
+float reach = vReach;
+#else
+float reach = abs(vRest.x);
+#endif
+float skin = max(smoothstep(uLines.z - e, uLines.z + e, vRest.y), smoothstep(uLines.w - e, uLines.w + e, reach));
 diffuseColor.rgb = mix(cloth, uSkin, skin);`,
       );
   };
   m.customProgramCacheKey = () => "elli-clothing";
   return {
     material: m,
-    paint(to) {
+    paint(to, ownReach = false) {
+      // A body that measures her arms itself is drawn by another program of the same material.
+      if (ownReach !== (m.defines?.OWN_REACH !== undefined)) {
+        m.defines = { ...m.defines };
+        if (ownReach) m.defines.OWN_REACH = "";
+        else delete m.defines.OWN_REACH;
+        m.needsUpdate = true;
+      }
       uniforms.uTop.value.setRGB(...to.top);
       uniforms.uLegs.value.setRGB(...to.legs);
       uniforms.uBoots.value.setRGB(...to.boots);
@@ -162,12 +218,13 @@ function childMesh(mesh: SkinnedMesh): BufferGeometry {
   return child;
 }
 
-/** The nightgown's skirt, hung on the body's skeleton (../lib/outfit.ts). */
-function gownSkirt(bodyMesh: SkinnedMesh): SkinnedMesh | null {
+/** The nightgown's skirt, hung on the body's skeleton (../lib/outfit.ts): cut to the grown body, or to a child's own by her `measures`. */
+function gownSkirt(bodyMesh: SkinnedMesh, measures?: Measures): SkinnedMesh | null {
   const names = bodyMesh.skeleton.bones.map((b) => b.name);
   if (GOWN_BONES.some((bone) => !names.includes(bone))) return null;
   const material = new MeshStandardMaterial({ color: new Color().setRGB(...GOWN), roughness: 0.9, side: DoubleSide });
-  const skirt = new SkinnedMesh(gownGeometry((bone) => names.indexOf(bone)), material);
+  const geometry = gownGeometry((bone) => names.indexOf(bone), measures && ownHoops(measures), measures?.between);
+  const skirt = new SkinnedMesh(geometry, material);
   skirt.name = "gown";
   skirt.bind(bodyMesh.skeleton, bodyMesh.bindMatrix);
   skirt.castShadow = true;
@@ -223,14 +280,20 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   const inPlay = useFigure();
   const figure = figureOf(shown?.figure ?? inPlay.figure);
   const outfit: Outfit = shown?.outfit ?? inPlay.outfit;
+  // A child's own body, where that is how she is made and once it has loaded (../lib/childMesh.ts).
+  // The grown Elli has only the one body.
+  const ownUrl = (shown?.build ?? inPlay.build) === "mesh" && figure.id !== "adult" ? OWN_BODY[figure.id] : null;
+  const [, ownLoaded] = useReducer((n: number) => n + 1, 0);
+  const own = ownUrl ? (OWN_LOADED.get(ownUrl) ?? null) : null;
 
   const clothing = useMemo(() => clothingMaterial(), []);
-  useEffect(() => clothing.paint(PAINT[outfit]), [clothing, outfit]);
+  useEffect(() => clothing.paint(own ? ownPaint(own.measures, outfit) : PAINT[outfit], own !== null), [clothing, outfit, own]);
 
-  // The body, reshaped into the figure: a child's is the grown one with her own proportions (../lib/reshape.ts).
+  // The body: a child's own, as it is, or the grown one reshaped into the figure, a child's with her
+  // own proportions (../lib/reshape.ts).
   const { model, plan } = useMemo(() => {
-    const shape = figure.id === "adult" ? null : SHAPES[figure.id];
-    const m = clone(body.scene);
+    const shape = own || figure.id === "adult" ? null : SHAPES[figure.id];
+    const m = clone(own ? own.scene : body.scene);
     m.traverse((o) => {
       const mesh = o as SkinnedMesh;
       if (!mesh.isSkinnedMesh) return;
@@ -241,8 +304,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       // Skinned bounds don't follow the pose; the figure is always near the camera's target.
       mesh.frustumCulled = false;
     });
-    return { model: m, plan: reshape(m, figure.height, shape) };
-  }, [body.scene, clothing, figure]);
+    return { model: m, plan: own ? ownPlan(own.measures) : reshape(m, figure.height, shape) };
+  }, [body.scene, clothing, figure, own]);
   const bones = useMemo(() => bonesByName(model), [model]);
   // The clips, with her hips at the height her legs reach from.
   const clips = useMemo(() => reshapeClips(animations as AnimationClip[], plan.hips), [animations, plan.hips]);
@@ -257,7 +320,10 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
     const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true);
     if (!mesh || !bodyMesh?.parent) return;
     const hairMesh: SkinnedMesh = mesh;
-    const missing = bindToSkeleton(hairMesh, bones);
+    // On a child's own head the hair follows a bone of its own under her head's, which fits it to her.
+    const head = bones.get("Head");
+    const fitted = own && head ? hairBone(head, own.measures.hair) : null;
+    const missing = bindToSkeleton(hairMesh, fitted ? new Map(bones).set("Head", fitted) : bones);
     if (missing.length) console.warn("Hair bones missing from the body:", missing);
     // Its own material, so darkening it leaves the model it was loaded from as it was.
     const mat = (hairMesh.material as MeshStandardMaterial).clone();
@@ -269,15 +335,16 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
     bodyMesh.parent.add(hairMesh);
     return () => {
       hairMesh.removeFromParent();
+      fitted?.removeFromParent();
       mat.dispose();
     };
-  }, [hairGltf.scene, model, bones, figure]);
+  }, [hairGltf.scene, model, bones, figure, own]);
 
   // The nightgown's skirt, hung on her skeleton with her body.
   useEffect(() => {
     if (outfit !== "nightgown") return;
     const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
-    const skirt = bodyMesh?.parent ? gownSkirt(bodyMesh) : null;
+    const skirt = bodyMesh?.parent ? gownSkirt(bodyMesh, own?.measures) : null;
     if (!bodyMesh?.parent || !skirt) return;
     bodyMesh.parent.add(skirt);
     return () => {
@@ -285,7 +352,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       skirt.geometry.dispose();
       (skirt.material as MeshStandardMaterial).dispose();
     };
-  }, [model, outfit]);
+  }, [model, outfit, own]);
 
   // In a level, a glow copy of her body and hair, drawn before them (./glow.ts). After the hair is
   // bound, so it has one too.
@@ -329,7 +396,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
 
   // Each gait's own ground speed, measured on a spare copy, so playback can match the movement.
   const clipSpeed = useMemo(() => {
-    const probe = clone(body.scene);
+    const probe = clone(own ? own.scene : body.scene);
     applyReshape(probe, plan);
     const speeds = new Map<ClipName, number>();
     for (const name of [CLIPS.walk, CLIPS.run]) {
@@ -337,9 +404,11 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       if (clip) speeds.set(name, clipGroundSpeed(probe, clip) * plan.scale);
     }
     return speeds;
-  }, [clips, body.scene, plan]);
-  // How far the top of her head is above its joint: her head's own size, on her body's.
-  const crownAbove = (CROWN * (plan.bones.get("Head")?.[0] ?? 1) * plan.scale) / GROWN_SCALE;
+  }, [clips, body.scene, own, plan]);
+  // How far the top of her head is above its joint: her head's own size, on her body's, or as her own body has it.
+  const crownAbove = own ? own.measures.crown - own.measures.head : (CROWN * (plan.bones.get("Head")?.[0] ?? 1) * plan.scale) / GROWN_SCALE;
+  // How high her hips are above her feet, where her own body says: the grown Elli's for her size otherwise.
+  const hipsAbove = own ? own.measures.hipHeight : null;
 
   const state = useRef<MotionState>({ clip: CLIPS.idle, time: 0 });
   const tip = useRef(0);
@@ -389,7 +458,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         if (m.pose !== undefined) {
           tip.current = damp(tip.current, standInPitch(pose, m.heading), 8, dt);
           model.rotation.x = rest.rx + tip.current;
-          const hips = sized(HIPS);
+          const hips = hipsAbove ?? sized(HIPS);
           model.position.set(rest.x, rest.y + hips * (1 - Math.cos(tip.current)), rest.z - hips * Math.sin(tip.current));
           model.updateMatrixWorld(true);
         }
@@ -486,7 +555,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
       },
     }),
-    [actions, bones, clipSpeed, crownAbove, glow, joints, mixer, model, rest, targets],
+    [actions, bones, clipSpeed, crownAbove, glow, hipsAbove, joints, mixer, model, rest, targets],
   );
 
   // The debug helpers live in world space, outside the moving player body.
@@ -496,6 +565,13 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   return (
     <>
       <primitive object={model} scale={plan.scale} />
+      {ownUrl && !own && (
+        <ModelBoundary key={ownUrl} id={ownUrl} fallback={null}>
+          <Suspense fallback={null}>
+            <OwnBody url={ownUrl} onLoaded={ownLoaded} />
+          </Suspense>
+        </ModelBoundary>
+      )}
       {debug &&
         createPortal(
           <>

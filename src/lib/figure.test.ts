@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_CHOICE, FIGURES, FIGURE_LEVEL, figureStore, nextFigure, readChoice, statureOf, switchShown, writeChoice } from "./figure";
+import { BUILDS, BUILDS_READY, DEFAULT_CHOICE, FIGURES, FIGURE_LEVEL, figureStore, nextBuild, nextFigure, readChoice, statureOf, switchShown, writeChoice } from "./figure";
 import { ADULT, asAdult, body, bodyOf, paced, setBody, sized } from "./traversal/body";
 
 afterEach(() => {
@@ -24,6 +24,12 @@ describe("the figures", () => {
   it("go round from the last to the first", () => {
     expect(nextFigure("adult")).toBe("child-10");
     expect(nextFigure("child-6")).toBe("adult");
+  });
+
+  it("can be made both ways, and a key goes from one to the other and back", () => {
+    expect([...BUILDS_READY].sort()).toEqual([...BUILDS].sort());
+    expect(nextBuild("reshaped")).toBe("mesh");
+    expect(nextBuild("mesh")).toBe("reshaped");
   });
 });
 
