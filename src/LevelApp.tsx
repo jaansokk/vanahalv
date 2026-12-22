@@ -27,7 +27,7 @@ import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight"
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
-import { PUT_AHEAD, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
+import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
@@ -221,7 +221,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const ended = state.world.ending !== null;
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
-  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false });
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
   const glRef = useRef<WebGLRenderer | null>(null);
@@ -294,7 +294,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           return { view: movementView(shot), band: bandOf(shot) };
         },
         // What she carries, and what it rules out.
-        { prevents: () => preventsOf(module, stateRef.current.world), carrying: () => stateRef.current.world.carrying !== null },
+        {
+          prevents: () => preventsOf(module, stateRef.current.world),
+          carrying: () => stateRef.current.world.carrying !== null,
+          thing: () => {
+            const carried = module.objects?.find((o) => o.id === stateRef.current.world.carrying);
+            return carried ? carriedOf(carried) : null;
+          },
+        },
       ),
     [module, seen],
   );
@@ -496,7 +503,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const at = feetPlace(module, locationRef.current);
     const feet = { x: at.x, y: at.y ?? 0, z: at.z };
     const facing = facingNow(module, locationRef.current, at);
-    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld });
+    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground" });
     if (!o?.place) {
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
@@ -864,6 +871,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onOffer={onOffer}
             onLook={setLook}
             hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
+            standing={() => traversal.state.mode.kind === "ground"}
             onLight={onLight}
             shown={shown?.world ?? null}
             seen={seen}
@@ -904,7 +912,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           prompt={offer && !shown ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
-            const key = controlHint(pose.pose, pose.canDive, input);
+            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb);
             return key && !ended ? t(key) : null;
           })()}
           line={line && { words: t(line.text), failed: line.failed, key: line.key }}

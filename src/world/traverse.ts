@@ -6,21 +6,24 @@ import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/ra
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { HOLD, MOVE, gesturePose, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
+import { HOLD, MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { TIPTOE } from "../lib/level/reach";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Vec3 } from "../lib/traversal/body";
-import type { SafeSpot } from "../lib/traversal/catch";
+import { handsOn, type SafeSpot } from "../lib/traversal/catch";
 import { NO_INTENT, carryHeld, combine, keysIntent, type Held, type Pace } from "../lib/traversal/intent";
-import { START, restart, stepTraverse, type Pose, type Traverse } from "../lib/traversal/step";
-import { groundBelow, waterAt, type Terrain } from "../lib/traversal/terrain";
+import { SWIM } from "../lib/locomotion";
+import { CLIMB_TIME, START, restart, stepTraverse, type Pose, type Traverse } from "../lib/traversal/step";
+import { clearAhead, groundBelow, waterAt, type Terrain } from "../lib/traversal/terrain";
 import type { ElliHandle } from "./Elli";
 import { playerState } from "./input";
 import { presses, touchState } from "./touch";
 
-/** What the movement shows the player: what Elli is doing, and whether a dive is possible. */
+/** What the movement shows the player: what Elli is doing, whether a dive is possible, and whether she is by a bank she can climb out over. */
 export interface PoseNote {
   pose: Pose;
   canDive: boolean;
+  canClimb: boolean;
 }
 
 /** What Elli's hands hold, for a level's traversal: what it rules out, and whether there is anything. */
@@ -28,6 +31,8 @@ export interface Hands {
   /** What the thing she carries rules out, as a dive for a lamp. */
   prevents: () => ReadonlySet<Restriction>;
   carrying: () => boolean;
+  /** How big the thing she carries is, for where she holds it (../lib/level/gesture.ts `holdOf`), or null with empty hands. */
+  thing?: () => CarriedThing | null;
 }
 
 /** A level's traversal: its terrain and rules, and where Elli's movement stands. */
@@ -165,6 +170,27 @@ const FOOTPRINT = [
 /** How high the grown Elli's head is above her feet, for whether it is under water: `sized` for the figure in play. */
 const HEAD = 1.55;
 
+/** How high above a swimmer's feet the water ahead of her is looked along for a bank or a wall: by her hips and by her shoulders, the grown Elli's, `sized`. */
+const SWIM_LINES = [0.95, 1.25] as const;
+/** The share of a pull-up through which her hands stay on the edge, and by which they have let go of it. */
+const CLIMB_HANDS = [0.5, 0.8] as const;
+
+/** How much clear water a swimmer has ahead of her middle, the way she faces, up to as far as she reaches laid out. */
+function swimRoom(terrain: Terrain, feet: Vec3, yaw: number): number {
+  const dir = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
+  return Math.min(...SWIM_LINES.map((h) => clearAhead(terrain, { x: feet.x, y: feet.y + sized(h), z: feet.z }, dir, sized(SWIM.reach))));
+}
+
+/** Where her hands are on what she hangs from or pulls up over, and how firmly: they let go as she steps in over the top. */
+function gripOf(state: Traverse): { at: Vec3; over: boolean; weight: number } | null {
+  const mode = state.mode;
+  if (mode.kind !== "hang" && mode.kind !== "climb") return null;
+  const hands = handsOn(mode.hold);
+  const u = mode.kind === "climb" ? mode.time / CLIMB_TIME : 0;
+  const weight = Math.max(0, Math.min(1, (CLIMB_HANDS[1] - u) / (CLIMB_HANDS[1] - CLIMB_HANDS[0])));
+  return { at: hands.at, over: hands.over !== null, weight };
+}
+
 /** One frame of a level's traversal: the rules stepped, the body driven, the figure and cues updated. */
 export function traverseFrame(f: Frame): void {
   const { traversal: tr, body: b, dt } = f;
@@ -273,7 +299,8 @@ export function traverseFrame(f: Frame): void {
   const swimming = drive.pose === "swim";
   const lift = Math.max(-0.5, Math.min(1, gesture.lift + (carrying && swimming ? HOLD.swim : 0)));
   tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt * 10));
-  const base = heldAt(at, a.yaw, tr.lift);
+  const thing = carrying ? (tr.hands?.thing?.() ?? null) : null;
+  const base = heldAt(at, a.yaw, tr.lift, thing);
   const hold = carrying ? (handedAt(tr.gesture, base) ?? base) : null;
   playerState.held = hold;
   const handed = handedWeight(tr.gesture);
@@ -292,6 +319,10 @@ export function traverseFrame(f: Frame): void {
     pose: drive.pose,
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold,
+    grips: hold ? gripsAt(hold, at, a.yaw, thing) : null,
+    grip: gripOf(state),
+    room: swimming ? swimRoom(tr.terrain, at, a.yaw) : undefined,
+    toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
     look,
@@ -314,8 +345,8 @@ export function traverseFrame(f: Frame): void {
 
   // What the page shows: the controls' hint, and the tint under water.
   const depth = water ? Math.max(0, water.surface - (at.y + sized(HEAD))) : 0;
-  const note = `${drive.pose}:${drive.canDive}`;
-  if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive });
+  const note = `${drive.pose}:${drive.canDive}:${drive.canClimb}`;
+  if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive, canClimb: drive.canClimb });
   const deeper = Math.abs(depth - was.depth) > 0.02 || (depth === 0) !== (was.depth === 0);
   if (deeper) tr.onSubmerged(depth);
   last.set(tr, { solid: drive.solid, note, depth: deeper ? depth : was.depth, lane: held });
