@@ -11,7 +11,7 @@ import { playerState } from "./input";
 const DREAM_TARGET = new Vector3(-0.6, 5.3, -6);
 const DREAM_FOV = 44;
 
-/** How high the grown Elli's eyes are above her body's centre, standing and seated, for the close view: `sized` for the figure in play. */
+/** How high the grown Elli's eyes are above her body's centre, standing and seated, for the close view: `sized` for Elli. */
 const EYES = 0.67;
 const EYES_SEATED = 0.3;
 const CLOSE_FOV = 55;

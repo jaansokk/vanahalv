@@ -1,24 +1,24 @@
-// The figures of the character trial, side by side: the grown Elli and the child she dreams herself
-// as, at 10, 8 and 6, in a plain light, against marks at their heights and a doorway of the
-// invented cottage's size. `?figures` opens it. `&weight=slight` starts the children at the slight
-// build. `&near=6`, `8`, `10` or
-// `grown` starts the view close to that figure, and `&from=side` or `back` beside or behind her.
-// Drag to turn the view, scroll to come closer. `&strip=walk` shows a film strip instead: one figure
-// as a row of copies, each held at an evenly spaced moment of a clip (./lib/strip.ts). A developer's
-// page, not part of the game, so its few words are not in the interface's languages.
+// Elli beside the grown Elli she is dreamt by, in a plain light, against marks at their heights and
+// a doorway of the invented cottage's size, to judge her against a known measure. `?figures` opens
+// it. `&weight=slight` shows the child at the slight build in place of hers, and `&gait=kit` with
+// the kit's clips in place of her own, to compare what was chosen with what it was chosen over.
+// `&near=child` or `grown` starts the view close to that figure, and `&from=side` or `back` beside
+// or behind her. Drag to turn the view, scroll to come closer. `&strip=walk` shows a film strip
+// instead: Elli as a row of copies, each held at an evenly spaced moment of a clip
+// (./lib/strip.ts). A developer's page, not part of the game, so its few words are not in the
+// interface's languages.
 
 import { Html, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { PerspectiveCamera, Vector3 } from "three";
-import { DEFAULT_CHOICE, FIGURES, OUTFITS, WEIGHTS, figureOf, type Choice, type Figure, type Outfit, type Weight } from "./lib/figure";
-import { kitGait } from "./lib/gait";
+import { CHILD, FIGURES, readKit, readWeight, type Figure, type Weight } from "./lib/figure";
 import { SPEED, type ClipName } from "./lib/locomotion";
 import { LENS, STRIP_CLIPS, longLens, moments, readStrip, rowsOf, standBack, stripFrame, stripView, type Strip } from "./lib/strip";
 import { ADULT } from "./lib/traversal/body";
 import { Elli, type ElliHandle } from "./world/Elli";
 
-/** How far apart the figures stand, in metres. */
+/** How far apart the two stand, in metres. */
 const APART = 1.1;
 type Gait = "stand" | "walk" | "run";
 const GAITS: readonly Gait[] = ["stand", "walk", "run"];
@@ -30,9 +30,9 @@ const FROMS: readonly From[] = ["front", "side", "back"];
 const CLOSE = 2.6;
 
 /**
- * Puts the view where a line-up starts: `far` metres back, looking at a point `aim` metres to the
- * right of its middle. With `near`, a figure `height`
- * tall standing at `x`, it starts close to her instead, from `from`.
+ * Puts the view where the line-up starts: `far` metres back, looking at a point `aim` metres to the
+ * right of its middle, where the doorway and the furniture stand. With `near`, a figure `height` tall
+ * standing at `x`, it starts close to her instead, from `from`.
  */
 function Framing({ far, aim, near, from }: { far: number; aim: number; near: { x: number; height: number } | null; from: From }) {
   const camera = useThree((s) => s.camera);
@@ -52,17 +52,17 @@ function Framing({ far, aim, near, from }: { far: number; aim: number; near: { x
   return null;
 }
 
-function Standing({ figure, outfit, weight, gait, x }: { figure: Figure; outfit: Outfit; weight: Weight; gait: Gait; x: number }) {
+function Standing({ figure, weight, kit, gait, x }: { figure: Figure; weight: Weight; kit: boolean; gait: Gait; x: number }) {
   const elli = useRef<ElliHandle>(null);
   useFrame((_, dt) => {
-    // Her own pace for her size, as in play, so her stride is the one she would have there.
+    // Each at her own pace for her size, as the child has in play, so her stride is the one she has there.
     const pace = Math.sqrt(figure.height / ADULT.height);
     const speed = gait === "stand" ? 0 : (gait === "walk" ? SPEED.walk : SPEED.run) * pace;
     elli.current?.update(Math.min(dt, 1 / 20), { speed, grounded: true, jumped: false, airTime: 0, facingYaw: 0, position: { x, y: 0, z: 0 } });
   });
   return (
     <group position={[x, 0, 0]}>
-      <Elli ref={elli} targets={[]} choice={{ figure: figure.id, outfit, weight }} />
+      <Elli ref={elli} targets={[]} who={figure.id} weight={weight} kit={kit} />
       {/* A mark at her height, behind her. */}
       <mesh position={[0, figure.height, -0.6]}>
         <boxGeometry args={[0.7, 0.01, 0.01]} />
@@ -84,7 +84,7 @@ function PlainLight({ reach = 4, below = 1 }: { reach?: number; below?: number }
 }
 
 /** One copy of her in a strip, held at a moment of a clip and turned to the view, with the moment written under her feet. */
-function Held({ choice, clip, at, label, x, turn, below }: { choice: Choice; clip: ClipName; at: number; label: string; x: number; turn: number; below: number }) {
+function Held({ weight, kit, clip, at, label, x, turn, below }: { weight: Weight; kit: boolean; clip: ClipName; at: number; label: string; x: number; turn: number; below: number }) {
   const elli = useRef<ElliHandle>(null);
   const still = useMemo(() => ({ clip, at }), [clip, at]);
   // No time passes for her: each frame sets the same pose again, and her cloth is placed for it.
@@ -92,7 +92,7 @@ function Held({ choice, clip, at, label, x, turn, below }: { choice: Choice; cli
   return (
     <group position={[x, 0, 0]}>
       <group rotation={[0, turn, 0]}>
-        <Elli ref={elli} targets={[]} choice={choice} still={still} />
+        <Elli ref={elli} targets={[]} weight={weight} kit={kit} still={still} />
       </group>
       {/* Under her feet, and nearer the camera than they are, so it is under them from above too. */}
       <Html center position={[0, -below, below * 5]} className="figures-label">
@@ -129,12 +129,12 @@ function Level({ y, wide, thick, color }: { y: number; wide: number; thick: numb
 }
 
 /**
- * A film strip: one figure as a row of copies, each held at an evenly spaced moment of a clip, from
+ * A film strip: Elli as a row of copies, each held at an evenly spaced moment of a clip, from
  * one fixed side, with a line at the ground and one at her standing height to judge her bounce by.
  * Where the address asks for more rows than one, each row is a picture of its own, one under the other.
  */
 function StripPage({ strip }: { strip: Strip }) {
-  const figure = figureOf(strip.choice.figure);
+  const figure = CHILD;
   const { clip, loops } = STRIP_CLIPS[strip.show];
   const held = moments(strip.frames, loops, strip.at);
   const frame = stripFrame(strip, Math.ceil(strip.frames / strip.rows), figure.height);
@@ -142,9 +142,6 @@ function StripPage({ strip }: { strip: Strip }) {
   const reach = frame.wide / 2 + 2;
   // The lines are as fine in a close view as in a view of all of her.
   const thick = frame.tall * 0.004;
-  const who = figure.age === null ? "grown" : `${figure.age}, ${strip.choice.weight}`;
-  // Only a child has a gait of her own, and the address can ask for the kit's in its place (./lib/gait.ts).
-  const ownGait = figure.age !== null && !kitGait(window.location.search);
   return (
     <div className="figures figures-strip">
       {rowsOf(held, strip.rows).map((row, r) => (
@@ -153,7 +150,7 @@ function StripPage({ strip }: { strip: Strip }) {
             <PlainLight reach={reach} below={reach} />
             <Suspense fallback={null}>
               {row.map((moment, k) => (
-                <Held key={k} choice={strip.choice} clip={clip} at={moment.at} label={moment.label} x={(k - (row.length - 1) / 2) * frame.apart} turn={view.turn} below={figure.height * 0.06} />
+                <Held key={k} weight={strip.weight} kit={strip.kit} clip={clip} at={moment.at} label={moment.label} x={(k - (row.length - 1) / 2) * frame.apart} turn={view.turn} below={figure.height * 0.06} />
               ))}
             </Suspense>
             <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow renderOrder={-2}>
@@ -169,7 +166,7 @@ function StripPage({ strip }: { strip: Strip }) {
       ))}
       <div className="figures-bar">
         <span>
-          {[`${who}, ${figure.height.toFixed(2)} m`, strip.choice.outfit, ownGait ? "her own gait" : "the kit's clips", `${strip.show} (${clip})`, `from ${strip.from}`, strip.zoom ? `close on her ${strip.zoom}` : null]
+          {[`Elli, ${figure.height.toFixed(2)} m`, `${strip.weight} build`, strip.kit ? "the kit's clips" : "her own gait", `${strip.show} (${clip})`, `from ${strip.from}`, strip.zoom ? `close on her ${strip.zoom}` : null]
             .filter((part) => part !== null)
             .join(" · ")}
         </span>
@@ -178,18 +175,16 @@ function StripPage({ strip }: { strip: Strip }) {
   );
 }
 
-/** The figures side by side, with what they wear, how full the children are and how they move on buttons. */
+/** Elli beside the grown Elli, standing, walking or running on buttons. */
 function LineUp() {
-  const [outfit, setOutfit] = useState<Outfit>(() => OUTFITS.find((o) => o === new URLSearchParams(window.location.search).get("outfit")) ?? "dark");
   const [gait, setGait] = useState<Gait>("stand");
-  const [weight, setWeight] = useState<Weight>(() => WEIGHTS.find((w) => w === new URLSearchParams(window.location.search).get("weight")) ?? DEFAULT_CHOICE.weight);
-  const width = (FIGURES.length - 1) * APART;
-  // A close view of one figure, where the address asks for it.
-  const [near, from] = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    const age = params.get("near");
-    return [FIGURES.find((f) => (f.age === null ? age === "grown" : age === String(f.age))) ?? null, FROMS.find((f) => f === params.get("from")) ?? "front"] as const;
+  const { weight, kit, near, from } = useMemo(() => {
+    const search = window.location.search;
+    const params = new URLSearchParams(search);
+    // A close view of one figure, where the address asks for it.
+    return { weight: readWeight(search), kit: readKit(search), near: FIGURES.find((f) => f.id === params.get("near")) ?? null, from: FROMS.find((f) => f === params.get("from")) ?? "front" };
   }, []);
+  const width = (FIGURES.length - 1) * APART;
   const nearAt = near ? FIGURES.indexOf(near) : -1;
   return (
     <div className="figures">
@@ -197,15 +192,15 @@ function LineUp() {
         <PlainLight />
         <Suspense fallback={null}>
           {FIGURES.map((figure, i) => (
-            <Standing key={figure.id} figure={figure} outfit={outfit} weight={weight} gait={gait} x={i * APART - width / 2} />
+            <Standing key={figure.id} figure={figure} weight={weight} kit={kit} gait={gait} x={i * APART - width / 2} />
           ))}
         </Suspense>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <planeGeometry args={[18, 14]} />
           <meshStandardMaterial color="#8b8a84" roughness={1} />
         </mesh>
-        {/* A doorway as the invented cottage's: a leaf 1 m wide under a lintel at 2.1 m. */}
-        <group position={[width / 2 + 1.5, 0, -0.6]}>
+        {/* A doorway as the invented cottage's, to the right of them: a leaf 1 m wide under a lintel at 2.1 m. */}
+        <group position={[width / 2 + 2.6, 0, -0.6]}>
           {[-0.55, 0.55].map((x) => (
             <mesh key={x} position={[x, 1.05, 0]}>
               <boxGeometry args={[0.1, 2.1, 0.1]} />
@@ -226,26 +221,12 @@ function LineUp() {
             <meshStandardMaterial color="#4a443c" />
           </mesh>
         </group>
-        <OrbitControls makeDefault target={[0.4, 0.8, 0]} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.4} maxDistance={14} />
-        <Framing far={7.2} aim={0.4} near={near && nearAt >= 0 ? { x: nearAt * APART - width / 2, height: near.height } : null} from={from} />
+        <OrbitControls makeDefault target={[1.2, 0.8, 0]} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.4} maxDistance={14} />
+        <Framing far={7.2} aim={1.2} near={near && nearAt >= 0 ? { x: nearAt * APART - width / 2, height: near.height } : null} from={from} />
       </Canvas>
       <div className="figures-bar">
         <span>
-          {FIGURES.map((f) => (f.age === null ? `grown, ${f.height.toFixed(2)} m` : `${f.age}, ${f.height.toFixed(2)} m`)).join(" · ")}
-        </span>
-        <span>
-          {OUTFITS.map((o) => (
-            <button key={o} type="button" aria-pressed={o === outfit} onClick={() => setOutfit(o)}>
-              {o}
-            </button>
-          ))}
-        </span>
-        <span>
-          {WEIGHTS.map((w) => (
-            <button key={w} type="button" aria-pressed={w === weight} onClick={() => setWeight(w)}>
-              {w}
-            </button>
-          ))}
+          {[...FIGURES.map((f) => (f.age === null ? `the grown Elli, ${f.height.toFixed(2)} m` : `Elli, ${f.height.toFixed(2)} m`)), `${weight} build`, kit ? "the kit's clips" : "her own gait"].join(" · ")}
         </span>
         <span>
           {GAITS.map((g) => (

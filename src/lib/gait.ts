@@ -1,12 +1,13 @@
-// A child's own way of standing and moving, as a trial of the character's design (./figure.ts).
+// Elli's own way of standing and moving, as a child of six (./figure.ts).
 // The clips are a grown hero's: the idle stands with feet wide and one ahead, turned at the hips,
 // hunched, arms held out and fists clenched, the walk lifts its knees high, on short steps, with
 // the arms held out from the body, the run is bent far forward behind clenched fists, on long
 // strides, and the jumps throw the arms straight out over a folded back. On a child of six the first
 // reads as a threat, the second as a march and the others as a grown athlete.
-// Here they are changed as data when a child's clips are prepared: each is sampled on a
+// Here they are changed as data when her clips are prepared: each is sampled on a
 // spare copy of her body, posed again there, and written back as new tracks. Every clip of the
-// grown Elli stays the kit's. `?gait=kit` plays the kit's clips on a child, to compare. Pure three.js, so it can be tested without a renderer. The
+// grown Elli stays the kit's. The line-up page can play the kit's clips on the child, to compare
+// (`?figures&gait=kit`, ./figure.ts `readKit`); the game never does. Pure three.js, so it can be tested without a renderer. The
 // numbers are Claude's, for Jaan to judge.
 
 import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type KeyframeTrack, type Object3D } from "three";
@@ -161,20 +162,13 @@ const UP = new Vector3(0, 1, 0);
 const AHEAD = new Vector3(0, 0, 1);
 const ACROSS = new Vector3(1, 0, 0);
 
-/** Whether the page's address asks for the kit's own clips on a child, `?gait=kit`, to compare her gait with. */
-export function kitGait(search: string): boolean {
-  return new URLSearchParams(search).get("gait") === "kit";
-}
-
-const KIT = typeof window !== "undefined" && kitGait(window.location.search);
-
 /**
  * A figure's clips: the kit's with her hips at the height her legs reach from (./reshape.ts), and
- * for a child her own of each. `body` is the grown body as it loaded, which a copy
+ * for the child her own of each. `body` is the grown body as it loaded, which a copy
  * is taken from and reshaped by `plan` to measure her on. The grown Elli's clips are the kit's,
- * untouched, and so are a child's with `kit`.
+ * untouched, and so are the child's with `kit`.
  */
-export function gaitClips(clips: readonly AnimationClip[], plan: Reshape, body: Object3D, kit = KIT): AnimationClip[] {
+export function gaitClips(clips: readonly AnimationClip[], plan: Reshape, body: Object3D, kit = false): AnimationClip[] {
   const fitted = reshapeClips(clips, plan.hips);
   if (kit || plan.bones.size === 0) return fitted;
   const rig = rigOf(body, plan);

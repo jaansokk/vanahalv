@@ -1,10 +1,10 @@
-// What Elli wears, as a trial of the character's design (./figure.ts): today's dark coat, trousers
-// and boots, or a nightgown and boots, for a child who walks through the tales she was read in her
-// sleep. Either is painted onto the bare body by where a point is in its rest pose. On the grown
-// body and a reshaped one the nightgown is a garment over that paint: cut to the body from her neck
-// to below her knees (./gown.ts), hung so that her legs push it out (./drape.ts), with loose sleeves
-// (./sleeves.ts) and wellington boots (./wellies.ts) in place of painted ones. Placeholders, like the
-// clothing before them: no garment is from a pack or a model, and neither is Seto dress.
+// What Elli wears: a nightgown and wellington boots, as a child who walks through the tales she was
+// read in her sleep. And what the grown Elli wears where she is drawn: a dark coat, trousers and
+// boots. Either is painted onto the bare body by where a point is in its rest pose. The nightgown is
+// a garment over that paint: cut to her body from her neck to below her knees (./gown.ts), hung so
+// that her legs push it out (./drape.ts), with loose sleeves (./sleeves.ts) and wellington boots
+// (./wellies.ts) in place of painted ones. Placeholders, like the clothing before them: no garment
+// is from a pack or a model, and neither is Seto dress.
 
 import type { Outfit } from "./figure";
 

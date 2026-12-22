@@ -1,4 +1,4 @@
-// Checks a reshaped child's own mesh against the built body in assets/elli/, standing at rest: her
+// Checks the reshaped child's mesh against the built body in assets/elli/, standing at rest: her
 // neck and her fingers are a child's for her size, her tummy is rounded and lies low without standing
 // out from her chest, her back is one long curve, and the grown body is left as it was.
 import { readFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import { BufferAttribute, Group, SkinnedMesh, Vector3, type BufferGeometry } fro
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { FIGURES, figureOf, type FigureId, type Weight } from "./figure";
+import { CHILD, type Weight } from "./figure";
 import { childGeometry, reshape, shapeOf } from "./reshape";
 import { bonesByName } from "./rig";
 import { childBody, sculpt } from "./sculpt";
@@ -19,8 +19,6 @@ beforeAll(async () => {
   body = await new Promise((resolve, reject) => new GLTFLoader().parse(buffer, "", (gltf) => resolve(gltf.scene), reject));
 });
 
-const CHILDREN = FIGURES.filter((f) => f.age !== null).map((f) => f.id) as Exclude<FigureId, "adult">[];
-
 function meshOf(model: Group): SkinnedMesh {
   let mesh: SkinnedMesh | null = null;
   model.traverse((o) => {
@@ -29,10 +27,10 @@ function meshOf(model: Group): SkinnedMesh {
   return mesh!;
 }
 
-/** A child as she stands at rest, measured in centimetres on her. `made` is what her mesh is made by. */
-function measured(id: Exclude<FigureId, "adult">, weight: Weight, made: (mesh: SkinnedMesh) => SkinnedMesh["geometry"] = childBody) {
+/** The child as she stands at rest, measured in centimetres on her. `made` is what her mesh is made by. */
+function measured(weight: Weight, made: (mesh: SkinnedMesh) => SkinnedMesh["geometry"] = childBody) {
   const model = clone(body) as Group;
-  const plan = reshape(model, figureOf(id).height, shapeOf(id, weight));
+  const plan = reshape(model, CHILD.height, shapeOf("child", weight));
   model.updateMatrixWorld(true);
   const mesh = meshOf(model);
   mesh.geometry = made(mesh);
@@ -87,9 +85,9 @@ function measured(id: Exclude<FigureId, "adult">, weight: Weight, made: (mesh: S
   };
 }
 
-describe("the child of six in her own mesh", () => {
+describe("the child of six's mesh", () => {
   it("has a neck about half as far round as her head, where the grown body's scaled down is thin", () => {
-    const { neck, head, neckLong } = measured("child-6", "fuller");
+    const { neck, head, neckLong } = measured("fuller");
     expect(neck / head).toBeGreaterThan(0.49);
     expect(neck / head).toBeLessThan(0.57);
     // In centimetres: a child of six has a neck of about 26 cm.
@@ -100,7 +98,7 @@ describe("the child of six in her own mesh", () => {
 
   it("has short fingers: her middle one no longer than her palm, where the grown body's is longer", () => {
     for (const weight of ["slight", "fuller"] as const) {
-      const { joint } = measured("child-6", weight);
+      const { joint } = measured(weight);
       const finger = joint("middle_01_l").distanceTo(joint("middle_04_leaf_l"));
       const palm = joint("hand_l").distanceTo(joint("middle_01_l"));
       const grown = (() => {
@@ -114,7 +112,7 @@ describe("the child of six in her own mesh", () => {
   });
 
   it("has a tummy that is rounded and low, and stands no more than a little ahead of her chest", () => {
-    const { joint, depths, heights } = measured("child-6", "fuller");
+    const { joint, depths, heights } = measured("fuller");
     const [hip, neck] = [joint("thigh_l").y, joint("neck_01").y];
     const front = heights(hip, hip + 0.8 * (neck - hip)).map((y) => ({ up: (y - hip) / (neck - hip), z: depths(y).front }));
     const chest = Math.max(...front.filter((p) => p.up > 0.55).map((p) => p.z));
@@ -127,7 +125,7 @@ describe("the child of six in her own mesh", () => {
 
   it("has a back that is one long shallow curve, where scaling alone leaves it drawn in over a shelf", () => {
     const hollow = (made?: (mesh: SkinnedMesh) => SkinnedMesh["geometry"]) => {
-      const { joint, depths, heights } = measured("child-6", "fuller", made);
+      const { joint, depths, heights } = measured("fuller", made);
       const [hip, neck] = [joint("thigh_l").y, joint("neck_01").y];
       const back = (from: number, to: number) => heights(hip + from * (neck - hip), hip + to * (neck - hip)).map((y) => depths(y).back);
       // How far the small of her back is ahead of her seat.
@@ -147,10 +145,10 @@ const valuesOf = (geometry: BufferGeometry, name: string) => {
 /** Whether two lists hold the same numbers: said plainly, since they are too long to print. */
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((value, i) => value === b[i]);
 
-describe.each(CHILDREN)("%s in her own mesh", (id) => {
+describe("her mesh at either build", () => {
   it("only has her points moved: each keeps its bones and its faces, with a unit normal", () => {
     for (const weight of ["slight", "fuller"] as const) {
-      const { mesh } = measured(id, weight);
+      const { mesh } = measured(weight);
       const grown = meshOf(body).geometry;
       const position = mesh.geometry.getAttribute("position") as BufferAttribute;
       expect(position.count).toBe(grown.getAttribute("position").count);
@@ -165,7 +163,7 @@ describe.each(CHILDREN)("%s in her own mesh", (id) => {
 
   it("stands as tall as before, on the same soles", () => {
     const tall = (made: (mesh: SkinnedMesh) => SkinnedMesh["geometry"]) => {
-      const { mesh } = measured(id, "fuller", made);
+      const { mesh } = measured("fuller", made);
       const ys = Array.from({ length: mesh.geometry.getAttribute("position").count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).y);
       return [Math.min(...ys), Math.max(...ys)] as const;
     };
@@ -178,7 +176,7 @@ describe.each(CHILDREN)("%s in her own mesh", (id) => {
 describe("making a child's mesh", () => {
   it("leaves the mesh it is made from as it was, and gives none where the skeleton has no neck to measure from", () => {
     const model = clone(body) as Group;
-    reshape(model, figureOf("child-6").height, shapeOf("child-6", "fuller"));
+    reshape(model, CHILD.height, shapeOf("child"));
     model.updateMatrixWorld(true);
     const mesh = meshOf(model);
     const grown = mesh.geometry;

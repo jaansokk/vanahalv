@@ -5,8 +5,8 @@
 // The physics keeps her out of solid geometry. See ../level/README.md.
 //
 // The lengths and speeds here are the grown Elli's. Where a rule runs, a length of her body is
-// `sized` and a speed of hers `paced` for the figure in play (./body.ts): a child wades, swims and
-// dives in shallower water, and jumps as high for her height. Times, angles and shares stay, and so
+// `sized` and a speed of hers `paced` for Elli (./body.ts): a child, she wades, swims and dives in
+// shallower water, and jumps as high for her height. Times, angles and shares stay, and so
 // does the speed of a slide, which the slope gives her and not her legs.
 
 import type { View } from "../controls";

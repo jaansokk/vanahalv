@@ -121,8 +121,8 @@ export function moveDirection(input: Input, view: View): { x: number; z: number 
 
 /**
  * Where the camera wants to be for a player whose middle is at `p`. The rig eases towards it. It
- * looks `lift` above her middle, which is the grown Elli's and `sized` for the figure in play, so it
- * looks at the same part of a figure of another size. It comes down with its aim by what the lift is
+ * looks `lift` above her middle, which is the grown Elli's and `sized` for Elli, so it
+ * looks at the same part of her. It comes down with its aim by what the lift is
  * shorter, so its angle and its distance, which are the world's, stay.
  */
 export function cameraPose(view: View, p: Vec3): { position: Vec3; target: Vec3; fov: number } {

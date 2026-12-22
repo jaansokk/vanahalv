@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ADULT, ELLI, body, sized } from "./traversal/body";
 import { CLIPS, ONE_SHOT, SPEED, STAND_IN_CLIP, SWIM, gaitClip, playbackRate, standInPitch, stepMotion, swimStretch, type MotionInput, type MotionState } from "./locomotion";
 
 const input = (over: Partial<MotionInput> = {}): MotionInput => ({
@@ -66,9 +67,19 @@ describe("stepMotion", () => {
 describe("playbackRate", () => {
   it("matches the clip to the ground speed, within limits", () => {
     expect(playbackRate(CLIPS.walk, 1.5, 1.2)).toBeCloseTo(1.25);
-    expect(playbackRate(CLIPS.run, 10, 3)).toBe(1.6);
     expect(playbackRate(CLIPS.idle, 0, 1)).toBe(1);
     expect(playbackRate(CLIPS.walk, 1.5, undefined)).toBe(1);
+  });
+
+  it("lets a smaller figure step faster: the limits are the grown Elli's 0.6 to 1.6, and Elli's 0.72 to 1.92", () => {
+    expect(playbackRate(CLIPS.run, 10, 3, ADULT.scale)).toBe(1.6);
+    expect(playbackRate(CLIPS.run, 0.1, 3, ADULT.scale)).toBe(0.6);
+    // Elli's are the body's in play, unless the figure drawn is said.
+    expect(body).toEqual(ELLI);
+    expect(playbackRate(CLIPS.run, 10, 3)).toBeCloseTo(1.6 / Math.sqrt(ELLI.scale));
+    expect(playbackRate(CLIPS.run, 10, 3)).toBeCloseTo(1.922, 3);
+    expect(playbackRate(CLIPS.run, 0.1, 3)).toBeCloseTo(0.721, 3);
+    expect(playbackRate(CLIPS.run, 10, 3, ELLI.scale)).toBe(playbackRate(CLIPS.run, 10, 3));
   });
 });
 
@@ -91,18 +102,18 @@ describe("stand-in poses", () => {
   it("brings a swimmer upright as a bank comes close ahead, so she doesn't lie into it", () => {
     // With open water ahead, or nothing said of it, she is laid out as she always was.
     expect(standInPitch("swim")).toBeCloseTo(SWIM.pitch);
-    expect(standInPitch("swim", 0, SWIM.reach)).toBeCloseTo(SWIM.pitch);
+    expect(standInPitch("swim", 0, sized(SWIM.reach))).toBeCloseTo(SWIM.pitch);
     expect(standInPitch("swim", 0, 5)).toBeCloseTo(SWIM.pitch);
     expect(swimStretch(undefined)).toBe(1);
     // Up against it, her middle her own radius from it, she treads water, nearly upright.
-    expect(swimStretch(0.28)).toBe(0);
-    expect(standInPitch("swim", 0, 0.28)).toBeCloseTo(SWIM.tread);
-    // In between, by how much room there is.
-    const pitches = [0.4, 0.6, 0.8, 1].map((room) => standInPitch("swim", 0, room));
+    expect(swimStretch(body.radius)).toBe(0);
+    expect(standInPitch("swim", 0, body.radius)).toBeCloseTo(SWIM.tread);
+    // In between, by how much room there is: the lengths are the grown Elli's, for her size.
+    const pitches = [0.4, 0.6, 0.8, 1].map((room) => standInPitch("swim", 0, sized(room)));
     expect(pitches).toEqual([...pitches].sort((a, b) => a - b));
     expect(pitches[0]).toBeGreaterThan(SWIM.tread);
     expect(pitches[3]).toBeLessThan(SWIM.pitch);
-    // Upright against a bank, her head, 0.76 m above her hips and 0.1 m deep to her face, stays within her body's own radius.
-    expect(0.76 * Math.sin(SWIM.tread) + 0.1).toBeLessThan(0.28);
+    // Upright against a bank, her head, the grown Elli's 0.76 m above her hips and 0.1 m deep to her face for her size, stays within her body's own radius.
+    expect(sized(0.76) * Math.sin(SWIM.tread) + sized(0.1)).toBeLessThan(body.radius);
   });
 });

@@ -150,7 +150,7 @@ export const STILL: Gait = { sustained: 0, stickRun: false, last: null };
 
 /**
  * Elli's speed on the ground for `intent` and the level's `pace`, and the gait to remember. Her walk,
- * her run and her stealth are the grown Elli's, paced for the figure in play (./body.ts).
+ * her run and her stealth are the grown Elli's, paced for her (./body.ts).
  */
 export function stepGait(g: Gait, intent: Intent, ground: { dir: Flat; push: number }, pace: Pace | null, dt: number): { gait: Gait; speed: number } {
   if (ground.push === 0) return { gait: STILL, speed: 0 };

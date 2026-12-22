@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { ISO_OFFSET } from "./controls";
-import { CHOSEN } from "./figure";
 import { CLIPS } from "./locomotion";
 import { LENS, MOST_FRAMES, MOST_ROWS, STRIP_CLIPS, longLens, moments, readStrip, rowsOf, standBack, stripApart, stripFrame, stripView } from "./strip";
 
@@ -9,13 +8,17 @@ describe("a strip's address", () => {
     for (const search of ["", "?figures", "?figures&strip", "?figures&strip=dance"]) expect(readStrip(search)).toBeNull();
   });
 
-  it("shows the figure the trial settled on, eight times from the front, unless it says otherwise", () => {
-    expect(readStrip("?figures&strip=walk")).toEqual({ show: "walk", frames: 8, at: 0, rows: 1, from: "front", zoom: null, choice: CHOSEN });
+  it("shows Elli as she plays, eight times from the front, unless it says otherwise", () => {
+    expect(readStrip("?figures&strip=walk")).toEqual({ show: "walk", frames: 8, at: 0, rows: 1, from: "front", zoom: null, weight: "fuller", kit: false });
   });
 
-  it("reads the clip, the copies, the view and who she is", () => {
-    const strip = readStrip("?figures&strip=run&frames=4&at=0.25&rows=2&from=side&zoom=feet&elli=adult&outfit=dark&weight=slight");
-    expect(strip).toEqual({ show: "run", frames: 4, at: 0.25, rows: 2, from: "side", zoom: "feet", choice: { figure: "adult", outfit: "dark", weight: "slight" } });
+  it("reads the clip, the copies, the view, and the build and the clips to compare hers with", () => {
+    const strip = readStrip("?figures&strip=run&frames=4&at=0.25&rows=2&from=side&zoom=feet&weight=slight&gait=kit");
+    expect(strip).toEqual({ show: "run", frames: 4, at: 0.25, rows: 2, from: "side", zoom: "feet", weight: "slight", kit: true });
+  });
+
+  it("shows no one but her: nothing in the address chooses another figure or outfit", () => {
+    expect(readStrip("?figures&strip=walk&elli=adult&outfit=dark&body=mesh&weight=heavy")).toMatchObject({ weight: "fuller", kit: false });
   });
 
   it("keeps the copies and the moment within bounds", () => {

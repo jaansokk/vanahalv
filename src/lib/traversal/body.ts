@@ -1,7 +1,9 @@
 // Elli's body as the physics sees it: a capsule about as tall as she is. Shared by the player
-// controller and the traversal rules, which measure reach and room from it. The body is the grown
-// Elli's unless a figure of another size is in play (../figure.ts): then it is that figure's, and
-// every rule that measures from her body measures from it.
+// controller and the traversal rules, which measure reach and room from it. Elli is a child of six,
+// and hers is the body in play, in the game and in every level, from the first frame. The rules'
+// own lengths and speeds are written as the grown Elli's, the sleeper who dreams herself a child,
+// and brought to the body in play where a rule runs (`sized`, `paced`). So each rule holds at both
+// sizes, and a test can state it at either.
 
 /** A body the rules measure from: a capsule, standing on its lower cap. */
 export interface Body {
@@ -24,16 +26,29 @@ export function bodyOf(scale: number): Body {
   return { scale, radius, half, center: half + radius, height: 2 * (half + radius) };
 }
 
-/** The grown Elli's body: a capsule 1.66 m tall and 0.28 m in radius. Levels are written for it. */
+/** The grown Elli's body: a capsule 1.66 m tall and 0.28 m in radius. The rules' lengths and speeds are written as hers. */
 export const ADULT: Readonly<Body> = Object.freeze(bodyOf(1));
 
 /**
- * The body in play. Read it where a rule runs, never into a constant, so that a rule follows the
- * figure when it changes: `setBody` changes this one object in place.
+ * Elli's height, in metres: the median for girls of six in the World Health Organization's 2007
+ * growth reference, 115.1 cm. A trial value.
  */
-export const body: Body = { ...ADULT };
+export const HEIGHT = 1.15;
 
-/** Puts a body `scale` times the grown Elli's height in play. */
+/** Elli's body: the grown Elli's capsule in proportion, 1.15 m tall and 0.19 m in radius. Levels are designed and validated for it. */
+export const ELLI: Readonly<Body> = Object.freeze(bodyOf(HEIGHT / ADULT.height));
+
+/**
+ * The body in play: Elli's. Read it where a rule runs, never into a constant: `setBody` changes this
+ * one object in place.
+ */
+export const body: Body = { ...ELLI };
+
+/**
+ * Puts a body `scale` times the grown Elli's height in play. The game never calls it: the tests of
+ * a rule do, to state the rule in the grown Elli's numbers (`setBody(ADULT.scale)`) as well as in
+ * Elli's.
+ */
 export function setBody(scale: number): void {
   Object.assign(body, bodyOf(scale));
 }
@@ -50,20 +65,6 @@ export function sized(metres: number): number {
  */
 export function paced(speed: number): number {
   return speed * Math.sqrt(body.scale);
-}
-
-/**
- * Runs `rule` with the grown Elli's body, whatever is in play, and puts the body back. A level is
- * written and validated for the grown Elli, so what is valid never depends on the figure chosen.
- */
-export function asAdult<T>(rule: () => T): T {
-  const was = { ...body };
-  Object.assign(body, ADULT);
-  try {
-    return rule();
-  } finally {
-    Object.assign(body, was);
-  }
 }
 
 /** A point or a vector in metres: x to the east, y up, z towards the isometric camera. */

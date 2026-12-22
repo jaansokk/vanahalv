@@ -63,7 +63,7 @@ export function bodyOf(owner: Id, boxes: readonly Box[], spot: { x: number; y?: 
 
 /**
  * Elli's body with her feet at `feet`, and what she carries where she holds it, if anything. Her
- * post is as wide and as tall as the figure in play; what she carries is its own size.
+ * post is as wide and as tall as her body (../traversal/body.ts); what she carries is its own size.
  */
 export function elliParts(feet: Vec3, held: Vec3 | null = null): Post[] {
   const body: Post[] = [{ id: "@elli", x: feet.x, z: feet.z, r: inPlay.radius, y0: feet.y, y1: feet.y + inPlay.height }];

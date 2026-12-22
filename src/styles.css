@@ -1978,7 +1978,7 @@ kbd {
   }
 }
 
-/* The figures of the character trial, side by side (FiguresApp.tsx). */
+/* Elli beside the grown Elli (FiguresApp.tsx). */
 .figures {
   position: fixed;
   inset: 0;
@@ -2012,7 +2012,7 @@ kbd {
   color: #17191b;
   background: #f2efe8;
 }
-/* A label at a figure's feet, where one child stands twice. */
+/* What is written under a copy of her in a film strip. */
 .figures-label {
   padding: 0.1rem 0.4rem;
   font: 0.75rem/1.2 system-ui, sans-serif;
@@ -2035,42 +2035,4 @@ kbd {
 }
 .figures-strip .figures-bar {
   position: static;
-}
-
-/* The switch between the figures of the character trial (ui/FigureSwitch.tsx), under the menu button. */
-.figure-switch {
-  position: fixed;
-  top: 4rem;
-  right: 1rem;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.4rem;
-  pointer-events: none;
-}
-.figure-switch > div {
-  display: flex;
-  gap: 0.25rem;
-  pointer-events: auto;
-}
-.figure-switch button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0 0.7rem;
-  font: 0.85rem/1 system-ui, sans-serif;
-  color: #f2efe8;
-  background: rgb(20 22 24 / 0.55);
-  border: 1px solid rgb(242 239 232 / 0.35);
-  border-radius: 999px;
-  cursor: pointer;
-}
-.figure-switch button[aria-pressed="true"] {
-  color: #17191b;
-  background: #f2efe8;
-  border-color: #f2efe8;
-}
-.figure-switch button:focus-visible {
-  outline: 2px solid #f2efe8;
-  outline-offset: 2px;
 }

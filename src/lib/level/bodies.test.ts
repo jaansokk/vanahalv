@@ -2,14 +2,14 @@
 // are, heights that don't meet, a step held up only when it comes nearer, and what stands in a
 // character's way in a world: figures, what can be carried where it rests, and solids but the ground.
 import { describe, expect, it } from "vitest";
-import { ADULT } from "../traversal/body";
+import { ELLI } from "../traversal/body";
 import type { Solid } from "../traversal/terrain";
 import { BODY, bodyOf, elliParts, figureParts, heldUp, inTheWay, placed, restingParts, separation, type Post } from "./bodies";
 import type { LevelModule, LevelState } from "./contract";
 import { startLevel } from "./state";
 
-// These tests play the grown Elli.
-const { height: HEIGHT, radius: RADIUS } = ADULT;
+// These tests play Elli, whose body is the one in play: a post 0.19 m in radius and 1.15 m tall.
+const { height: HEIGHT, radius: RADIUS } = ELLI;
 
 const post = (x: number, z: number, r = 0.3, y0 = 0, y1 = 1.7): Post => ({ id: `post@${x},${z}`, x, z, r, y0, y1 });
 const box = (x: number, z: number, w: number, d: number, yaw = 0, y = 0.5, h = 1): Solid => placed(`box@${x},${z}`, { x, z }, yaw, { at: [0, y, 0], size: [w, h, d] });
@@ -41,9 +41,9 @@ describe("how far apart two bodies are", () => {
   });
 
   it("makes Elli a post of her radius and height, with what she carries a small one where she holds it", () => {
-    const [her, held] = elliParts({ x: 1, y: 0, z: 2 }, { x: 1, y: 0.93, z: 2.3 });
+    const [her, held] = elliParts({ x: 1, y: 0, z: 2 }, { x: 1, y: 0.64, z: 2.2 });
     expect(her).toMatchObject({ x: 1, z: 2, r: RADIUS, y0: 0, y1: HEIGHT });
-    expect(held).toMatchObject({ x: 1, z: 2.3, r: BODY.held });
+    expect(held).toMatchObject({ x: 1, z: 2.2, r: BODY.held });
     expect(elliParts({ x: 0, y: 0, z: 0 })).toHaveLength(1);
   });
 });
@@ -54,11 +54,12 @@ describe("a step held up", () => {
 
   it("only when it comes within the gap of something, nearer than it was", () => {
     expect(heldUp(body(1), body(1.05), her)).toBeNull();
-    // Her side is at 1.72. At 1.35 its front is 0.07 from her, already within the gap: nearer is held up.
-    expect(heldUp(body(1.35), body(1.4), her)?.id).toBe("@elli");
+    // Her side is at 1.81. At 1.45 its front is 0.06 from her, already within the gap: nearer is held up.
+    expect(2 - RADIUS).toBeCloseTo(1.806, 3);
+    expect(heldUp(body(1.45), body(1.5), her)?.id).toBe("@elli");
     // Moving away from her, or along her, is never held up, even touching.
-    expect(heldUp(body(1.4), body(1.35), her)).toBeNull();
-    expect(heldUp(bodyOf("cart", [{ at: [0, 0.5, 0], size: [0.6, 1, 0.6] }], { x: 1.45, z: 0 }, 0), bodyOf("cart", [{ at: [0, 0.5, 0], size: [0.6, 1, 0.6] }], { x: 1.45, z: 0.05 }, 0), her)).toBeNull();
+    expect(heldUp(body(1.5), body(1.45), her)).toBeNull();
+    expect(heldUp(bodyOf("cart", [{ at: [0, 0.5, 0], size: [0.6, 1, 0.6] }], { x: 1.5, z: 0 }, 0), bodyOf("cart", [{ at: [0, 0.5, 0], size: [0.6, 1, 0.6] }], { x: 1.5, z: 0.05 }, 0), her)).toBeNull();
   });
 });
 

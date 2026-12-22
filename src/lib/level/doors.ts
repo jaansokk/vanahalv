@@ -14,8 +14,8 @@ const DEG = Math.PI / 180;
 
 /**
  * How far outside a door's wall Elli is put when its room is closed, in metres: past the sill's
- * margin with room for her body. A place in the level, checked as it loads for the grown Elli, so it
- * is hers whatever figure is in play: where she can stand, a slighter figure can.
+ * margin with room for a body. A place in the level, so it keeps one measure: room for a body as
+ * wide as the grown Elli's, which is more than Elli's own needs.
  */
 export const OUTSIDE = LOCATION_MARGIN + ADULT.radius + 0.25;
 

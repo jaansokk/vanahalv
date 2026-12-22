@@ -14,8 +14,8 @@ export const CLIPS = {
 export type ClipName = (typeof CLIPS)[keyof typeof CLIPS];
 
 /**
- * The grown Elli's ground speeds in metres per second. Walking is the default. Shift runs at the look
- * slice's speed. A smaller figure moves at these for her size, `paced(SPEED.walk)` (./traversal/body.ts).
+ * The grown Elli's ground speeds in metres per second. Walking is the default, and Shift runs. Elli
+ * moves at these for her size, `paced(SPEED.walk)` and `paced(SPEED.run)` (./traversal/body.ts).
  */
 export const SPEED = { walk: 1.3, run: 3.4 };
 
@@ -77,13 +77,16 @@ export function stepMotion(s: MotionState, i: MotionInput, dt: number): MotionSt
   }
 }
 
-/** Playback rate that keeps the feet from sliding: the actual speed over the clip's own. */
-export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | undefined): number {
+/**
+ * Playback rate that keeps the feet from sliding: the actual speed over the clip's own. `scale` is
+ * the height of the figure drawn as a share of the grown Elli's: the body's in play unless given.
+ */
+export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | undefined, scale = body.scale): number {
   if (clip !== CLIPS.walk && clip !== CLIPS.run) return 1;
   if (!clipSpeed || clipSpeed <= 0) return 1;
-  // A smaller figure steps faster at her own pace, as a child does beside an adult, so the limits
-  // move with her size: 0.6 to 1.6 for the grown Elli.
-  const quicker = 1 / Math.sqrt(body.scale);
+  // A child steps faster at her own pace than an adult beside her, so the limits move with her
+  // size: 0.6 to 1.6 for the grown Elli, 0.72 to 1.92 for Elli.
+  const quicker = 1 / Math.sqrt(scale);
   return Math.max(0.6 * quicker, Math.min(1.6 * quicker, speed / clipSpeed));
 }
 
@@ -103,7 +106,7 @@ export const STAND_IN_CLIP: Record<StandIn, ClipName> = {
 
 /**
  * How a swimmer keeps out of a bank or a wall ahead of her, as trial values: laid out, her head and
- * arms reach `reach` ahead of her middle, the grown Elli's, `sized` for the figure in play. With less
+ * arms reach `reach` ahead of her middle, the grown Elli's, `sized` for the body in play. With less
  * clear water than that ahead she comes upright, to `tread` radians at `near`, as treading water, and
  * her arms go out to her sides.
  */

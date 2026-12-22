@@ -23,7 +23,7 @@ import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import { legsOf, skirt as hungSkirt } from "../lib/drape";
-import { figureOf, type Choice, type Outfit } from "../lib/figure";
+import { figureOf, type FigureId, type Weight } from "../lib/figure";
 import { gaitClips } from "../lib/gait";
 import { cutGown, type Pattern } from "../lib/gown";
 import { restOf } from "../lib/limbs";
@@ -35,13 +35,9 @@ import { GROWN_SCALE, applyReshape, reshape, shapeOf } from "../lib/reshape";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
 import { childBody } from "../lib/sculpt";
 import { sleeves } from "../lib/sleeves";
-import { sized } from "../lib/traversal/body";
+import { ADULT, sized } from "../lib/traversal/body";
 import { WELLIES, bootTop, wellies } from "../lib/wellies";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
-import { useFigure } from "./useFigure";
-
-/** The base body is 1.77 m tall. The grown Elli stands about 1.66 m. */
-export const ELLI_SCALE = GROWN_SCALE;
 
 /** What the player controller tells the figure each frame. */
 export interface ElliMotion {
@@ -63,7 +59,7 @@ export interface ElliMotion {
   heading?: number;
   /** In a level, where her hands hold what she carries, in world space, or null with empty hands. */
   hold?: Vec3 | null;
-  /** In a level, where each hand holds what she carries, on its sides, where that isn't her hold itself: a figure smaller than the grown Elli's. */
+  /** In a level, where each hand holds what she carries, on its sides, where that isn't her hold itself: for a body smaller than the grown Elli's, as hers is. */
   grips?: { l: Vec3; r: Vec3 } | null;
   /**
    * In a level, while she hangs or pulls up: the point of the edge or the bough between her hands,
@@ -104,8 +100,11 @@ interface ElliProps {
    * where her body is each frame, for whether she is concealed. The regular game has neither.
    */
   glow?: boolean;
-  /** Who she is and what she wears, where it is not the choice in play: for a line-up of the figures side by side. */
-  choice?: Partial<Choice>;
+  /** Who is drawn: Elli, the child, unless a scene or the line-up page asks for the grown Elli (../lib/figure.ts). The player is always the child. */
+  who?: FigureId;
+  /** The line-up page's only: the child at the slight build in place of hers, and with the kit's clips in place of her own. */
+  weight?: Weight;
+  kit?: boolean;
   /**
    * Holds her at one moment of a clip, for a still of her motion (../lib/strip.ts): each `update`
    * sets that pose again and nothing plays. A line-up's only: the game never passes it.
@@ -118,7 +117,7 @@ const BODY_JOINTS = ["Head", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm
 /** How far the top of the grown Elli's head, with her hair, is above her head's joint, in metres, along her neck. */
 const CROWN = 0.2;
 
-/** Her hair's colour, which its own texture is darkened by: dark brown, near black in a dim scene. A trial value. */
+/** The child's hair's colour, which its own texture is darkened by: dark brown, near black in a dim scene. A trial value. */
 const HAIR = new Color().setRGB(0.2, 0.15, 0.115);
 
 /** A clothing material with the colours and lines it paints by, which `paint` changes in place. */
@@ -194,7 +193,7 @@ diffuseColor.rgb = mix(cloth, uSkin, skin);`,
   };
 }
 
-/** The body's mesh with a child's lines (../lib/sculpt.ts), made once for each mesh and `shape` it is made from. `mesh` stands at rest, reshaped. */
+/** The body's mesh with a child's lines (../lib/sculpt.ts), made once for each mesh and `shape`, the build, it is made from. `mesh` stands at rest, reshaped. */
 const CHILD_MESH = new WeakMap<BufferGeometry, Map<string, BufferGeometry>>();
 function childMesh(mesh: SkinnedMesh, shape: string): BufferGeometry {
   const made = CHILD_MESH.get(mesh.geometry) ?? new Map<string, BufferGeometry>();
@@ -233,9 +232,9 @@ interface AtRest {
 }
 
 /**
- * The nightgown: cloth that hangs from her shoulders and is
- * pushed out by her legs, placed afresh for each pose (../lib/drape.ts), loose sleeves to the
- * `wrist` her painted ones end at (../lib/sleeves.ts), and wellington boots (../lib/wellies.ts).
+ * The nightgown: cloth that hangs from her shoulders and is pushed out by her legs, placed afresh
+ * for each pose (../lib/drape.ts), loose sleeves to the `wrist` her painted ones end at
+ * (../lib/sleeves.ts), and wellington boots (../lib/wellies.ts).
  */
 function nightgown(bodyMesh: SkinnedMesh, { rest, pattern }: AtRest, wrist: number): Worn | null {
   const boots = wellies(bodyMesh);
@@ -345,27 +344,25 @@ function aimArm(bones: Map<string, Object3D>, side: "l" | "r", at: Vec3, amount:
   aimLimb(lower, hand, toward, amount);
 }
 
-export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false, choice: shown, still }, ref) {
+export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false, who = "child", weight = "fuller", kit = false, still }, ref) {
   const body = useGLTF(bodyUrl);
   const hairGltf = useGLTF(hairUrl);
   const { animations } = useGLTF(clipsUrl);
-  // Who she is and what she wears, as a trial of her design: the grown Elli by default (../lib/figure.ts).
-  const inPlay = useFigure();
-  const figure = figureOf(shown?.figure ?? inPlay.figure);
-  const outfit: Outfit = shown?.outfit ?? inPlay.outfit;
+  // Who is drawn and what she wears: the child in her nightgown, or the grown Elli in her dark clothes.
+  const figure = figureOf(who);
+  const outfit = figure.outfit;
 
   const clothing = useMemo(() => clothingMaterial(), []);
 
-  // The body: the grown one reshaped into the figure, a child's with her own proportions
-  // (../lib/reshape.ts).
+  // The body: the grown one, reshaped into the child's with her own proportions (../lib/reshape.ts).
   const { model, plan } = useMemo(() => {
-    const shape = shapeOf(figure.id, shown?.weight ?? inPlay.weight);
+    const shape = shapeOf(figure.id, weight);
     const m = clone(body.scene);
     const made = reshape(m, figure.height, shape);
     m.traverse((o) => {
       const mesh = o as SkinnedMesh;
       if (!mesh.isSkinnedMesh) return;
-      if (shape) mesh.geometry = childMesh(mesh, `${figure.id} ${shown?.weight ?? inPlay.weight}`);
+      if (shape) mesh.geometry = childMesh(mesh, weight);
       mesh.material = clothing.material;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -373,7 +370,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       mesh.frustumCulled = false;
     });
     return { model: m, plan: made };
-  }, [body.scene, clothing, figure, shown?.weight, inPlay.weight]);
+  }, [body.scene, clothing, figure, weight]);
   const bones = useMemo(() => bonesByName(model), [model]);
   // Her clothes' paint. With the nightgown she wears real boots, so none are painted and her feet
   // inside them are not drawn.
@@ -382,8 +379,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
     const top = outfit === "nightgown" && bodyMesh ? bootTop(bodyMesh) : null;
     clothing.paint(top === null ? PAINT[outfit] : booted(PAINT[outfit], top - WELLIES.hidden));
   }, [clothing, model, outfit]);
-  // The clips, with her hips at the height her legs reach from, and a reshaped child's own idle, walk, run and jumps (../lib/gait.ts).
-  const clips = useMemo(() => gaitClips(animations as AnimationClip[], plan, body.scene), [animations, body.scene, plan]);
+  // The clips, with her hips at the height her legs reach from, and the child's own idle, walk, run and jumps (../lib/gait.ts).
+  const clips = useMemo(() => gaitClips(animations as AnimationClip[], plan, body.scene, kit), [animations, body.scene, kit, plan]);
 
   // Hair is a separate skinned part, rebound to the body's bones as clothing would be.
   useEffect(() => {
@@ -555,7 +552,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           }
           state.current = next;
           const action = actions.get(next.clip);
-          if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip));
+          if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip), figure.height / ADULT.height);
           mixer.update(dt);
         }
 
@@ -695,8 +692,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           model.updateMatrixWorld(true);
         }
         // In a level: both hands hold what she carries where it is, and her right hand reaches
-        // towards what she acts on. Stand-in poses, until clips replace them. A smaller figure's
-        // hands hold its sides, her elbows out and back.
+        // towards what she acts on. Stand-in poses, until clips replace them. Her hands
+        // hold its sides, her elbows out and back.
         if (m.hold && (!standIn || standIn === "swim")) {
           if (m.grips) {
             for (const side of ["l", "r"] as const) {
@@ -765,7 +762,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
       },
     }),
-    [actions, bones, clipSpeed, crownAbove, glow, joints, mixer, model, rest, still, targets],
+    [actions, bones, clipSpeed, crownAbove, figure, glow, joints, mixer, model, rest, still, targets],
   );
 
   // The debug helpers live in world space, outside the moving player body.

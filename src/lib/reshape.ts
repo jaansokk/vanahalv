@@ -1,5 +1,5 @@
-// How the grown body becomes a child's on the shared rig, as a trial of the character's design
-// (./figure.ts). The grown body is about 7.6 heads tall, with long legs, wide hips, a narrow waist
+// How the grown body becomes Elli's, a child of six's, on the shared rig (./figure.ts). The grown
+// body is about 7.6 heads tall, with long legs, wide hips, a narrow waist
 // and a bust, so a smaller copy of it is a small woman, not a child. A child keeps a head near the
 // grown size on a much smaller body, with shorter legs for her height, narrow hips, no waist, a flat
 // chest and thin limbs. Each bone is given its own scale, along it and across it, which shapes the
@@ -48,14 +48,11 @@ export interface Shape {
   foot: number;
 }
 
-export const SHAPES: Readonly<Record<Exclude<FigureId, "adult">, Shape>> = Object.freeze({
-  "child-10": { heads: 6.7, legs: 0.52, hips: 0.78, seat: 0.84, waist: 1.06, belly: 1.03, ribs: 0.94, shoulders: 0.9, neck: 0.82, neckLength: 0.92, face: 1, arm: 0.76, armLength: 0.99, hand: 0.94, finger: 0.92, fingerThick: 1.05, thigh: 0.78, calf: 0.82, foot: 0.97 },
-  "child-8": { heads: 6.3, legs: 0.505, hips: 0.76, seat: 0.83, waist: 1.08, belly: 1.06, ribs: 0.93, shoulders: 0.88, neck: 0.8, neckLength: 0.88, face: 1, arm: 0.74, armLength: 0.97, hand: 0.93, finger: 0.86, fingerThick: 1.1, thigh: 0.76, calf: 0.8, foot: 0.96 },
-  "child-6": { heads: 5.9, legs: 0.49, hips: 0.75, seat: 0.82, waist: 1.1, belly: 1.09, ribs: 0.92, shoulders: 0.86, neck: 0.78, neckLength: 0.7, face: 1, arm: 0.72, armLength: 0.96, hand: 0.92, finger: 0.8, fingerThick: 1.18, thigh: 0.74, calf: 0.78, foot: 0.95 },
-});
+/** A child of six's shape at a slight build, which Elli's fuller one is made from (`FULLER`) and the line-up page can show instead. */
+export const SLIGHT: Readonly<Shape> = Object.freeze({ heads: 5.9, legs: 0.49, hips: 0.75, seat: 0.82, waist: 1.1, belly: 1.09, ribs: 0.92, shoulders: 0.86, neck: 0.78, neckLength: 0.7, face: 1, arm: 0.72, armLength: 0.96, hand: 0.92, finger: 0.8, fingerThick: 1.18, thigh: 0.74, calf: 0.78, foot: 0.95 });
 
 /**
- * The body-mass index a fuller child is tuned towards, in kg/m²: the median for girls of six in the
+ * The body-mass index Elli's build is tuned towards, in kg/m²: the median for girls of six in the
  * WHO 2007 growth reference, 15.3, whose weight is 20.2 kg at 1.15 m. The body's weight is its
  * mesh's volume at about a child's density, `DENSITY` kilograms a litre.
  */
@@ -63,8 +60,8 @@ export const MEDIAN_INDEX = 15.3;
 export const DENSITY = 1.04;
 
 /**
- * What a fuller build is, as trial values: each width of the slight shape times its number here,
- * and the rest of the shape as it is. The slight six-year-old's mesh weighs about 15 kg, an index
+ * What Elli's fuller build is, as trial values: each width of the slight shape times its number
+ * here, and the rest of the shape as it is. The slight six-year-old's mesh weighs about 15 kg, an index
  * of 11.7, far under the median. A child of six carries more as a round tummy, soft upper arms and
  * thighs and a rounder face, not as a grown woman's waist and hips, so her belly and her limbs gain
  * more than her hips, and her lengths nothing: her height and her joints' heights stay. Her neck
@@ -92,10 +89,10 @@ export function fuller(shape: Shape): Shape {
   return to;
 }
 
-/** A figure's shape at a weight, or null for the grown Elli, who is the body as it is whatever the weight. */
-export function shapeOf(id: FigureId, weight: Weight): Shape | null {
-  if (id === "adult") return null;
-  return weight === "fuller" ? fuller(SHAPES[id]) : SHAPES[id];
+/** A figure's shape: the child's at a weight, the fuller one being hers, or null for the grown Elli, who is the body as it is. */
+export function shapeOf(id: FigureId, weight: Weight = "fuller"): Shape | null {
+  if (id === "grown") return null;
+  return weight === "fuller" ? fuller(SLIGHT) : SLIGHT;
 }
 
 /** The grown body is 1.77 m tall, and the grown Elli about 1.66 m: this much of it. */

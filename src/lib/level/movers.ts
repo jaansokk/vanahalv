@@ -215,8 +215,8 @@ function stepOnce(module: LevelModule, rounds: Rounds, dt: number, world: WorldS
  * it as `at`, so a level can let Elli hide. A mover with eyes catches only while they are open, and
  * one that catches only movement, only while she is `moving`. A `harmless` catch says so: it only
  * shows that it saw her, and only if no other mover catches her. Being in a mover's way is no catch.
- * A mover's reach is its own and is written to the grown Elli's middle, so it reaches her body, not
- * her middle: a slighter figure's middle must come nearer by what her body is narrower.
+ * A mover's reach is its own and is written to the middle of a body as wide as the grown Elli's, so
+ * it reaches her body, not her middle: Elli's middle must come nearer by what her body is narrower.
  */
 export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true): { by: Id; text: TextKey; harmless?: true } | null {
   const seconds = rounds.seconds;

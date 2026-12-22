@@ -1,12 +1,13 @@
 // The invented ferry landing played through: picking up, using and putting down one thing at a time,
-// with what Interact means chosen from where Elli stands and the way she faces.
+// with what Interact means chosen from where Elli stands and the way she faces. She is played at her
+// own size: where she stands is within her reach, 0.98 m along the ground to most things.
 import { describe, expect, it } from "vitest";
-import type { Flat } from "../traversal/body";
+import { ADULT, ELLI, body, setBody, sized, type Flat } from "../traversal/body";
 import type { LevelState, Place } from "./contract";
 import ferry from "./fixtures/ferry-landing.level";
 import { lightAt } from "./light";
 import { groundDistance, nearestOffer } from "./place";
-import { preventsOf } from "./reach";
+import { PUT_AHEAD, preventsOf, reachOf } from "./reach";
 import { handover, heldAt } from "./gesture";
 import { glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
 import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Offer } from "./state";
@@ -147,9 +148,12 @@ describe("carrying, putting down and loss", () => {
   it("puts the lamp down a little ahead on the ground, and picks it up again there", () => {
     const s = onTheBank();
     const o = means(s, landing(10), EAST)!;
-    expect(o).toMatchObject({ id: "put:lamp", kind: "put", place: { location: "landing", x: 10.6, z: 0 } });
+    // As far ahead as her arms set a thing down: 0.42 m.
+    const ahead = { location: "landing", x: 10 + sized(PUT_AHEAD), z: 0 };
+    expect(ahead.x).toBeCloseTo(10.416, 3);
+    expect(o).toMatchObject({ id: "put:lamp", kind: "put", place: ahead });
     const down = press(s, landing(10), EAST, "put:lamp");
-    expect(lamps(down)).toEqual({ inHand: false, place: { location: "landing", x: 10.6, z: 0 } });
+    expect(lamps(down)).toEqual({ inHand: false, place: ahead });
     expect(means(down, landing(10.2), EAST)?.id).toBe("take:lamp");
     expect(lamps(press(down, landing(10.2), EAST, "take:lamp")).inHand).toBe(true);
   });
@@ -178,14 +182,35 @@ describe("carrying, putting down and loss", () => {
     expect(lamps(s).place).toEqual({ location: "landing", x: 19.3, z: -0.35, y: 0.85 });
   });
 
-  it("can't reach the landing post through the shut wicket, and can as soon as it opens", () => {
+  it("can't get to the landing post past the shut wicket, and hangs the lamp there once it opens", () => {
     const s = onTheBank();
-    const at = landing(18.2);
     const hook = offers(ferry, s).find((o) => o.id === "hang-landing")!;
-    expect(groundDistance(hook.place!, at)).toBeLessThanOrEqual(hook.reach);
-    expect(means(s, at, EAST)?.id).toBe("open-wicket");
-    const open = press(s, at, EAST, "open-wicket");
-    expect(means(open, at, EAST)?.id).toBe("hang-landing");
+    // Up against the shut wicket, whose near side is at x 18.56, the hook is a centimetre beyond her reach.
+    const against = landing(18.56 - body.radius);
+    expect(reachOf(hook.reach)).toBeCloseTo(0.985, 3);
+    expect(groundDistance(hook.place!, against)).toBeGreaterThan(reachOf(hook.reach));
+    expect(groundDistance(hook.place!, against) - reachOf(hook.reach)).toBeLessThan(0.02);
+    expect(means(s, against, EAST)?.id).toBe("open-wicket");
+    // Opened, she walks through, and the hook is hers from the wicket on.
+    const open = press(s, landing(18.2), EAST, "open-wicket");
+    expect(means(open, landing(18.2), EAST)?.id).toBe("ring");
+    for (const x of [18.4, 18.9, 20.1]) expect(means(open, landing(x), EAST)?.id).toBe("hang-landing");
+  });
+
+  it("doesn't let a longer arm reach the landing post through the shut wicket", () => {
+    // A body the grown Elli's size has the hook within its reach from in front of the wicket, which is in the way.
+    setBody(ADULT.scale);
+    try {
+      const s = onTheBank();
+      const at = landing(18.2);
+      const hook = offers(ferry, s).find((o) => o.id === "hang-landing")!;
+      expect(groundDistance(hook.place!, at)).toBeLessThanOrEqual(hook.reach);
+      expect(means(s, at, EAST)?.id).toBe("open-wicket");
+      const open = interact(ferry, s, "open-wicket", at).state;
+      expect(means(open, at, EAST)?.id).toBe("hang-landing");
+    } finally {
+      setBody(ELLI.scale);
+    }
   });
 
   it("names what each carried thing rules out", () => {
@@ -215,9 +240,11 @@ describe("competing targets", () => {
     let s = moored();
     s = press(s, landing(18.2), EAST, "open-wicket");
     s = press(s, landing(18.9), EAST, "take:lamp");
-    // Within reach of both the post and the ferryman: the post, whichever way she faces.
-    expect(means(s, landing(20.3), EAST)?.id).toBe("hang-landing");
-    expect(means(s, landing(20.3), WEST)?.id).toBe("hang-landing");
+    // Within reach of the post: the post, whichever way she faces.
+    expect(means(s, landing(20.1), EAST)?.id).toBe("hang-landing");
+    expect(means(s, landing(20.1), WEST)?.id).toBe("hang-landing");
+    // Between the post and the ferryman, beyond her reach to either, she would only put the lamp down.
+    expect(means(s, landing(20.3), EAST)?.id).toBe("put:lamp");
     // At the jetty's end, the gift only while she faces him; turned away, she would put the lamp down.
     expect(means(s, landing(20.8), EAST)?.id).toBe("give-lamp");
     expect(means(s, landing(20.8), WEST)?.id).toBe("put:lamp");
@@ -226,12 +253,13 @@ describe("competing targets", () => {
   it("never leaves by surprise: stepping aboard is offered only while Elli faces the ferry", () => {
     let s = moored();
     s = press(s, landing(18.2), EAST, "open-wicket");
-    expect(means(s, landing(20.0), EAST)?.id).toBe("board");
-    expect(means(s, landing(20.0), WEST)?.id).toBe("take:lamp");
+    // Within reach of the ferry and of the lamp on its post: whichever she faces.
+    expect(means(s, landing(20.2), EAST)?.id).toBe("board");
+    expect(means(s, landing(20.2), WEST)?.id).toBe("take:lamp");
     // With the lamp in hand, the ferry doesn't take her: she leaves it burning on the post.
-    const holding = press(s, landing(20.0), WEST, "take:lamp");
+    const holding = press(s, landing(20.2), WEST, "take:lamp");
     expect(offers(ferry, holding).some((o) => o.id === "board")).toBe(false);
-    const end = press(s, landing(20.0), EAST, "board");
+    const end = press(s, landing(20.2), EAST, "board");
     expect(end.world.ending).toBe("aboard");
   });
 });
@@ -287,7 +315,7 @@ describe("a mechanism spent, and a remembered gift", () => {
     const s = moored();
     expect(s.world.objects.wicket!.state).toBe("shut");
     expect(means(s, landing(18.2), EAST)?.id).toBe("open-wicket");
-    expect(means(press(s, landing(18.2), EAST, "open-wicket"), landing(18.2), EAST)?.id).toBe("take:lamp");
+    expect(means(press(s, landing(18.2), EAST, "open-wicket"), landing(18.9), EAST)?.id).toBe("take:lamp");
   });
 });
 

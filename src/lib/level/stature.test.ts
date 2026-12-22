@@ -1,10 +1,12 @@
-// The level's rules with a smaller figure in play: a six-year-old's body, 1.15 m tall. What she
-// reaches, sees, steps to, holds and fits under is her own; what a level is, what makes it valid and
-// what a save holds stay the grown Elli's; and the grown Elli's numbers come back exactly when she
-// does. On a small invented yard, and on the invented fixtures where a whole level is asked.
-import { afterEach, describe, expect, it } from "vitest";
+// The level's rules at both sizes: Elli's body, a six-year-old's, 1.15 m tall, which is the body in
+// play, and the grown Elli's, whose numbers the rules are written in. What she reaches, sees, steps
+// to, holds and fits under is her own, and so is what makes a level valid; a level's own places and
+// a save hold nothing of her size; and the grown Elli's numbers hold exactly at her size. Each test
+// starts from the grown Elli's body and puts Elli's in play where it says. On a small invented
+// yard, and on the invented fixtures where a whole level is asked.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cameraPose, ISO_OFFSET, SIDE_OFFSET } from "../controls";
-import { ADULT, body, setBody, type Vec3 } from "../traversal/body";
+import { ADULT, ELLI, body, setBody, type Vec3 } from "../traversal/body";
 import { elliParts } from "./bodies";
 import type { LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, WorldState } from "./contract";
 import { OUTSIDE, outsideOf, standable } from "./doors";
@@ -19,10 +21,11 @@ import { initialWorld, offerAt, reach, startLevel } from "./state";
 import { shotAt, shotPose } from "./turns";
 import { validateLevel } from "./validate";
 
-/** A six-year-old's height as a share of the grown Elli's 1.66 m. */
-const SIX = 1.15 / 1.66;
+/** Elli's height, a six-year-old's, as a share of the grown Elli's 1.66 m. */
+const SIX = ELLI.scale;
 
-afterEach(() => setBody(1));
+beforeEach(() => setBody(ADULT.scale));
+afterEach(() => setBody(SIX));
 
 const lamp: ObjectDef = { id: "lamp", name: "t", location: "yard", at: { x: -8, z: -8 }, carry: true, boxes: [{ at: [0, 0.15, 0], size: [0.2, 0.3, 0.2] }] };
 
@@ -58,7 +61,7 @@ const feet = (x: number, z: number, y = 0): Vec3 => ({ x, y, z });
 const started = (module: LevelModule) => (startLevel(module) as { state: LevelState }).state;
 const safe = () => true;
 
-describe("how near a smaller figure stands", () => {
+describe("how near Elli stands", () => {
   it("is nearer by what her arm is shorter, and no more", () => {
     setBody(SIX);
     // Of the default 1.2 m, 0.7 m is her arm: a six-year-old's is 0.49 m.
@@ -84,14 +87,14 @@ describe("how near a smaller figure stands", () => {
     expect(by(5, -3.85)).toBe("hail");
   });
 
-  it("is the grown Elli's reach again, exactly, once she is back", () => {
+  it("is the grown Elli's reach, exactly, at her size", () => {
     setBody(SIX);
-    setBody(1);
+    setBody(ADULT.scale);
     for (const r of [0.5, ARM, DEFAULT_REACH, 2.4]) expect(reachOf(r)).toBe(r);
   });
 });
 
-describe("what a smaller figure reaches and sees", () => {
+describe("what Elli reaches and sees", () => {
   const level = yard();
   const t = worldTerrain(level, initialWorld(level));
 
@@ -157,7 +160,7 @@ describe("what a smaller figure reaches and sees", () => {
   });
 });
 
-describe("a smaller figure's step after a press", () => {
+describe("Elli's step after a press", () => {
   const level = yard();
   const t = worldTerrain(level, initialWorld(level));
   const go = (x: number, z: number, to: { x: number; z: number }) => stepToward(level, t, feet(x, z), to, safe);
@@ -189,7 +192,7 @@ describe("a smaller figure's step after a press", () => {
   });
 });
 
-describe("where a smaller figure holds and sets down what she carries", () => {
+describe("where Elli holds and sets down what she carries", () => {
   const level = yard();
   const world = initialWorld(level);
   const put = (x: number, z: number, facing: { x: number; z: number }) => spotFor(level, world, feet(x, z), facing, lamp, safe);
@@ -254,17 +257,17 @@ describe("where a smaller figure holds and sets down what she carries", () => {
     // Over the edge of the pit, 0.3 m down: further than she bends, so at her feet.
     expect(down(-0.2, 0, { x: 1, z: 0 })).toEqual({ location: "yard", x: -0.2, z: 0 });
     // The grown Elli sets it on neither: 0.75 m is above the 0.35 m she lifts it.
-    setBody(1);
+    setBody(ADULT.scale);
     expect(down(-3.2, 3, { x: -1, z: 0 })).toEqual({ location: "yard", x: -3.2, z: 3 });
   });
 });
 
-describe("a smaller figure's body among others", () => {
+describe("Elli's body among others", () => {
   it("stands as a post as wide and as tall as she is", () => {
     setBody(SIX);
     expect(elliParts(feet(1, 2, 0.5))).toEqual([{ id: "@elli", x: 1, z: 2, r: body.radius, y0: 0.5, y1: 0.5 + body.height }]);
     expect(elliParts(feet(0, 0))[0]!.y1).toBeCloseTo(1.15);
-    setBody(1);
+    setBody(ADULT.scale);
     expect(elliParts(feet(0, 0))[0]).toMatchObject({ r: ADULT.radius, y1: ADULT.height });
   });
 
@@ -288,7 +291,7 @@ describe("a smaller figure's body among others", () => {
   });
 });
 
-describe("the camera on a smaller figure", () => {
+describe("the camera on Elli", () => {
   it("looks at the same part of her, from as far and at the same angle", () => {
     for (const view of ["iso", "side"] as const) {
       const grown = cameraPose(view, { x: 1, y: ADULT.center, z: 0 });
@@ -303,7 +306,7 @@ describe("the camera on a smaller figure", () => {
         expect(child.position[k] - child.target[k]).toBeCloseTo(o[k] - (k === "y" ? (view === "iso" ? 0.6 : 1.2) : 0));
       }
       expect(child.fov).toBe(grown.fov);
-      setBody(1);
+      setBody(ADULT.scale);
       expect(cameraPose(view, { x: 1, y: ADULT.center, z: 0 })).toEqual(grown);
     }
   });
@@ -323,33 +326,34 @@ describe("the camera on a smaller figure", () => {
   });
 });
 
-describe("what stays the grown Elli's", () => {
-  it("is where she stands outside a door, which a level is checked for", () => {
+describe("what makes a level valid", () => {
+  it("is measured with Elli's body: where she fits is valid, though the grown Elli's body would not fit", () => {
+    // A thick bough 1.55 m over the spot outside the bake-house's door, where she is put if the room
+    // is closed: Elli fits under it, and a body the grown Elli's size doesn't.
+    const out = outsideOf(cottageYard, "bake-house")!;
+    const low = { ...cottageYard, shapes: [...cottageYard.shapes!, { id: "bough", at: [out.x, 2.3, out.z], size: [1, 1.5, 1] }] } as LevelModule;
+    expect(validateLevel(low).problems.map((p) => p.code)).toContain("bad-door");
+    setBody(SIX);
+    expect(standable(low, out)).toBe(true);
+    expect(validateLevel(low).ok).toBe(true);
+    expect(validateLevel(cottageYard).ok).toBe(true);
+    // A bough 1 m over it is under her own height, and refused for her too.
+    const lower = { ...cottageYard, shapes: [...cottageYard.shapes!, { id: "bough", at: [out.x, 1.75, out.z], size: [1, 1.5, 1] }] } as LevelModule;
+    expect(standable(lower, out)).toBe(false);
+    expect(validateLevel(lower).problems.map((p) => p.code)).toContain("bad-door");
+  });
+});
+
+describe("what holds nothing of her size", () => {
+  it("is where she is put outside a door: a place in the level, with room for a body up to the grown Elli's", () => {
     setBody(SIX);
     expect(OUTSIDE).toBe(LOCATION_MARGIN + ADULT.radius + 0.25);
     const child = outsideOf(cottageYard, "bake-house");
-    setBody(1);
+    setBody(ADULT.scale);
     expect(outsideOf(cottageYard, "bake-house")).toEqual(child);
   });
 
-  it("is what makes a level valid: the same answer whatever figure is in play", () => {
-    const grown = validateLevel(cottageYard);
-    expect(grown.ok).toBe(true);
-    // A thick bough 1.55 m over the spot outside the bake-house's door, where she is put if the room
-    // is closed: a six-year-old fits under it, the grown Elli doesn't.
-    const out = outsideOf(cottageYard, "bake-house")!;
-    const low = { ...cottageYard, shapes: [...cottageYard.shapes!, { id: "bough", at: [out.x, 2.3, out.z], size: [1, 1.5, 1] }] } as LevelModule;
-    const bad = validateLevel(low);
-    expect(bad.problems.map((p) => p.code)).toContain("bad-door");
-    setBody(SIX);
-    expect(standable(low, out)).toBe(true);
-    expect(validateLevel(cottageYard)).toEqual(grown);
-    expect(validateLevel(low)).toEqual(bad);
-    // The check leaves the figure in play as it was.
-    expect(body.height).toBeCloseTo(1.15);
-  });
-
-  it("is a save, which holds no figure: begun as one, it resumes as another", () => {
+  it("is a save: one made at either size is the same record, and resumes at the other", () => {
     class Store implements SaveStore {
       data = new Map<string, string>();
       getItem(key: string) {
@@ -379,8 +383,8 @@ describe("what stays the grown Elli's", () => {
     expect([...childStore.data]).toEqual([...grownStore.data]);
     expect(JSON.stringify([...childStore.data])).not.toMatch(/figure|stature|scale|child|adult/i);
     expect(child).toEqual(grown);
-    // Saved by a six-year-old, resumed by the grown Elli, and the other way round.
-    setBody(1);
+    // Saved with her body in play and resumed with the grown Elli's, and the other way round.
+    setBody(ADULT.scale);
     expect(open(childStore)).toMatchObject({ how: "resumed", state: grown });
     setBody(SIX);
     expect(open(grownStore)).toMatchObject({ how: "resumed", state: grown });

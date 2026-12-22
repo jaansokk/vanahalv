@@ -11,7 +11,6 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { WebGLRenderer } from "three";
 import { live, presetFor, stepLive } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
-import { switchShown } from "./lib/figure";
 import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
@@ -53,7 +52,6 @@ import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { body as inPlay, sized } from "./lib/traversal/body";
 import { wantsTouch } from "./lib/touch";
-import { FigureSwitch } from "./ui/FigureSwitch";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
@@ -903,8 +901,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onUse={() => setInput("touch")}
           />
         )}
-        {/* The character trial's switch between the figures, where the level or the address asks for it. */}
-        {switchShown(window.location.search, module.id) && !ended && <FigureSwitch />}
         <LevelHud
           language={language}
           title={t(module.title)}

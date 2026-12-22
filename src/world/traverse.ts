@@ -146,19 +146,7 @@ function turnToward(from: number, to: number, w: number): number {
 
 const last = new WeakMap<TraversalSetup, { solid: boolean; note: string; depth: number; lane: number | null }>();
 
-/**
- * Her body was built anew, as for a figure of another size. What the frame last told the old one is
- * forgotten, so the new one is told it all again: its friction, whether it collides and the lane it is
- * held to. A ledge or a branch she held was caught by the reach she had, so she lets go of it, and
- * catches it again if it is in the reach she has now.
- */
-export function rebuilt(tr: TraversalSetup): void {
-  last.delete(tr);
-  const mode = tr.state.mode.kind;
-  if (mode === "hang" || mode === "climb") tr.state = { ...tr.state, mode: { kind: "air" } };
-}
-
-/** Where under her the ground is looked for: her middle and the rim of the grown Elli's feet, `sized` for the figure in play. */
+/** Where under her the ground is looked for: her middle and the rim of the grown Elli's feet, `sized` for the body in play. */
 const FOOTPRINT = [
   [0, 0],
   [0.2, 0],
@@ -167,7 +155,7 @@ const FOOTPRINT = [
   [0, -0.2],
 ] as const;
 
-/** How high the grown Elli's head is above her feet, for whether it is under water: `sized` for the figure in play. */
+/** How high the grown Elli's head is above her feet, for whether it is under water: `sized` for the body in play. */
 const HEAD = 1.55;
 
 /** How high above a swimmer's feet the water ahead of her is looked along for a bank or a wall: by her hips and by her shoulders, the grown Elli's, `sized`. */

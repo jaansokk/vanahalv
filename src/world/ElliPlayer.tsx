@@ -2,20 +2,18 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
 import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
-import { rebuilt, traverseFrame, type TraversalSetup } from "./traverse";
-import { useFigure } from "./useFigure";
+import { traverseFrame, type TraversalSetup } from "./traverse";
 
-/** The grown Elli's take-off speed, `paced` for the figure in play. */
+/** The grown Elli's take-off speed, `paced` for Elli's body. */
 const JUMP = 5.6;
-// The capsule matches the height of the figure in play, 1.66 m for the grown Elli: see
-// ../lib/traversal/body.ts. Its centre, which `playerState.position` follows, stands `center` of
-// that body above her feet.
+// The capsule matches Elli's height of 1.15 m: see ../lib/traversal/body.ts. Its centre, which
+// `playerState.position` follows, stands `center` of that body above her feet.
 
 /** Read by the HUD's debug readout. */
 export const elliDebug = { clip: "", target: "", speed: 0 };
@@ -49,7 +47,7 @@ interface ElliPlayerProps {
   glow?: boolean;
 }
 
-/** How far sitting lowers the grown Elli, in metres: `sized` for the figure in play. */
+/** How far sitting lowers the grown Elli, in metres: `sized` for Elli's body. */
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
@@ -65,24 +63,6 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
   const anim = useRef({ yaw: START_YAW, jumpHeld: false, airTime: 0, speed: 0 });
   const feet = useRef({ x: 0, y: 0, z: 0 });
   const seated = useRef(0);
-  // The figure in play. Her capsule is the size of her body, so for a figure of another size her body
-  // is built anew (it is keyed by the figure), where she stood: on the same feet, facing the same way.
-  // What she wears and how she is made change nothing here.
-  const { figure } = useFigure();
-  /** The size her body was last built for, and whether a frame has yet said where her feet are. */
-  const built = useRef({ scale: inPlay.scale, stood: false });
-  const spot = useMemo<[number, number, number]>(
-    () => (built.current.stood ? [feet.current.x, feet.current.y + inPlay.center, feet.current.z] : [startX, inPlay.center + 0.1, startZ]),
-    // Once for each figure: where her feet were as the figure changed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [figure],
-  );
-  useEffect(() => {
-    if (built.current.scale === inPlay.scale) return;
-    built.current.scale = inPlay.scale;
-    if (turn.current) turn.current.rotation.y = anim.current.yaw;
-    if (traversal) rebuilt(traversal);
-  }, [figure, traversal]);
 
   useEffect(() => {
     const b = body.current;
@@ -95,18 +75,13 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     } else {
       b.setEnabledTranslations(true, true, true, true);
     }
-    // A body built anew for another figure is held to the lane again.
-  }, [view, traversal, figure]);
+  }, [view, traversal]);
 
   useFrame((_, rawDt) => {
     const b = body.current;
     // A frame in which no time passes, as the paused world's redraw, changes nothing: stepping her
     // with no keys there would drop a run she has gathered or a dive she is holding for.
     if (!b || rawDt === 0) return;
-    // Between a change of figure and her body being built anew for it, the rules would measure from a
-    // body the physics doesn't have yet: nothing moves until it does.
-    if (built.current.scale !== inPlay.scale) return;
-    built.current.stood = true;
     // A hidden tab can hand over a long frame; don't let the animation leap.
     const dt = Math.min(rawDt, 1 / 20);
     const a = anim.current;
@@ -184,7 +159,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
 
   return (
     <>
-      <RigidBody key={figure} ref={body} colliders={false} position={spot} enabledRotations={[false, false, false]} canSleep={false}>
+      <RigidBody ref={body} colliders={false} position={[startX, inPlay.center + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
         <CapsuleCollider ref={capsule} args={[inPlay.half, inPlay.radius]} friction={0} />
         <group ref={turn} position={[0, -inPlay.center, 0]} visible={active && !hidden}>
           <Elli ref={elli} targets={targets} debug={debug} glow={glow} />

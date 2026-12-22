@@ -68,7 +68,7 @@ export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: 
  * Each movement takes `s` seconds, during which further presses wait, and her hand arrives `contact`
  * seconds in, when the thing changes hands and the interaction takes effect. A full squat lowers her
  * hips `depth` metres and leans her `lean` radians: stand-ins, posed by code, until clips replace them.
- * The heights and the depth are the grown Elli's, `sized` where they are used for the figure in play
+ * The heights and the depth are the grown Elli's, `sized` where they are used for Elli
  * (../traversal/body.ts); the times and the lean are anyone's.
  */
 export const MOVE = {
@@ -144,7 +144,7 @@ export function handedWeight(g: Gesture | null): number | null {
 /**
  * Where the thing that changes hands is drawn (`handedWeight`), with her hold at `hold` (`heldAt`):
  * on the straight way between where it rests and her hold. Where it rests higher than she holds it,
- * as on a table above a child's hold, it is lifted beside her first and then goes across, and comes
+ * as on a table above her hold, it is lifted beside her first and then goes across, and comes
  * off across before it comes down, so it goes over the edge of what it rests on and not through it.
  */
 export function handedAt(g: Gesture | null, hold: Vec3): Vec3 | null {
@@ -244,8 +244,8 @@ export function gesturePose(g: Gesture | null): GesturePose {
 /**
  * Where her hands hold what she carries: `height` above her feet and `out` ahead of her, the way she
  * faces, and `lift` higher at a lift of 1. While she swims she holds it `swim` up, out of the water.
- * The three lengths are the grown Elli's, `sized` for the figure in play (`heldAt`); `swim` is a
- * share of the lift.
+ * The three lengths are the grown Elli's, `sized` for Elli (`heldAt`); `swim` is a share of the
+ * lift.
  */
 export const HOLD = { height: 0.93, out: 0.3, lift: 0.75, swim: 0.8 } as const;
 
@@ -257,22 +257,22 @@ export interface CarriedThing {
 }
 
 /**
- * How a figure smaller than the grown Elli carries, as trial values: the grown Elli's own lengths,
- * `sized` for the figure in play. The things she carries keep their size while she is smaller, so at
- * the grown Elli's hold a basket would cover a child's face. So the top of what she carries comes no
+ * How Elli, smaller than the grown Elli, carries, as trial values: the grown Elli's own lengths,
+ * `sized` for her. The things she carries keep their size while she is smaller, so at the grown
+ * Elli's hold a basket would cover her face. So the top of what she carries comes no
  * higher than her `collar`, a tall thing lower, in front of her tummy or her thighs, its base never
  * below `low`, above her knees. Its near side stays `clear` of her middle, ahead of her tummy and of
  * her thighs as she walks, with its middle no further ahead than `far`. Her hands hold its sides, no
  * further apart than `wide`, towards its near side, as low on it as her arms reach: `arm` long, from
- * shoulders `shoulder.height` up and `shoulder.half` to each side. At six: collar 0.89 m, low 0.43 m,
+ * shoulders `shoulder.height` up and `shoulder.half` to each side. For her: collar 0.89 m, low 0.43 m,
  * clear 0.11 m, far 0.31 m, an arm of 0.33 m from shoulders 0.87 m up.
  */
 export const CARRY = { collar: 1.28, low: 0.62, clear: 0.16, far: 0.45, wide: 0.33, arm: 0.47, shoulder: { height: 1.26, half: 0.145 } } as const;
 
 /**
- * How high above her feet the figure in play holds the base of `thing`, and how far ahead of her its
- * middle. The grown Elli holds everything where she always has (`HOLD`), and so does anyone with
- * nothing said of what she carries. A smaller figure carries lower what would hide her face (`CARRY`).
+ * How high above her feet she holds the base of `thing`, and how far ahead of her its middle. A body
+ * the grown Elli's size holds everything at `HOLD`, and so does anyone with nothing said of what
+ * she carries. Elli, smaller, carries lower what would hide her face (`CARRY`).
  */
 export function holdOf(thing: CarriedThing | null = null): { height: number; out: number } {
   const waist = sized(HOLD.height);
@@ -327,7 +327,7 @@ export interface Approach {
   left: number;
 }
 
-/** How long an approach may last, and how fast its step goes, in metres a second: the grown Elli's, `paced` for the figure in play. */
+/** How long an approach may last, and how fast its step goes, in metres a second: the grown Elli's, `paced` for Elli. */
 export const APPROACH_S = 0.5;
 export const STEP_SPEED = 1.4;
 

@@ -628,7 +628,7 @@ interface WatcherProps {
   onLook: (target: LookTarget | null) => void;
   /** Whether her hands are free to act, as they aren't while she hangs or climbs. */
   hands: () => boolean;
-  /** Whether she stands on the ground, where a smaller figure may rise on her toes for a target (../lib/level/state.ts `Stance`): taken as standing without it. */
+  /** Whether she stands on the ground, where she may rise on her toes for a target (../lib/level/state.ts `Stance`): taken as standing without it. */
   standing?: () => boolean;
   /** The light changed, at a story event or a landmark. */
   onLight: (light: Lighting) => void;

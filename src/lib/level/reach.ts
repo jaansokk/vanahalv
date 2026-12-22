@@ -74,7 +74,7 @@ export function worldTerrain(module: LevelModule, world: WorldState): Terrain {
 }
 
 // Her shoulders, her arm and how high and low she reaches are the grown Elli's here, `sized` where a
-// rule runs for the figure in play (../traversal/body.ts). A target's own measures stay.
+// rule runs for Elli (../traversal/body.ts). A target's own measures stay.
 
 /** How high above her feet her reach starts: her shoulders. */
 export const SHOULDERS = 1.3;
@@ -87,18 +87,18 @@ export const REACH_LOW = -1.0;
 export const ARM = 0.7;
 
 /**
- * How a figure smaller than the grown Elli makes an effort for what is a little above her reach: she
- * rises on her toes and stretches. Trial values, the grown Elli's lengths, `sized` for the figure in
- * play: `heels` is how far her heels, and so her body, rise, and `stretch` what a full stretch of her
- * shoulder and side adds. At six that is 0.07 m and 0.05 m, 0.12 m in all: a foot 0.18 m long lifts
+ * How Elli, smaller than the grown Elli, makes an effort for what is a little above her reach: she
+ * rises on her toes and stretches. Trial values, the grown Elli's lengths, `sized` for her: `heels`
+ * is how far her heels, and so her body, rise, and `stretch` what a full stretch of her shoulder
+ * and side adds. For her that is 0.07 m and 0.05 m, 0.12 m in all: a foot 0.18 m long lifts
  * her ankle about 0.07 m on the ball of it, and her shoulder gives the rest. So she reaches 1.65 m
  * above her feet on her toes, for 1.52 m flat-footed. `least` is the least share of the way up she
- * is drawn once she needs her toes at all, so that it shows; her reach doesn't follow it. The grown
- * Elli's reach is as it was: levels are fitted to the child's (./README.md).
+ * is drawn once she needs her toes at all, so that it shows; her reach doesn't follow it. A body the
+ * grown Elli's size gets nothing from its toes: levels are fitted to Elli's reach (./README.md).
  */
 export const TIPTOE = { heels: 0.1, stretch: 0.075, least: 0.6 } as const;
 
-/** How much higher the figure in play reaches on her toes than flat-footed: nothing for the grown Elli. */
+/** How much higher she reaches on her toes than flat-footed: nothing for a body the grown Elli's size. */
 export function tiptoeGain(): number {
   return body.scale < 1 ? sized(TIPTOE.heels + TIPTOE.stretch) : 0;
 }
@@ -109,10 +109,10 @@ export function reachPoint(place: Spot): Vec3 {
 }
 
 /**
- * How far from a target the figure in play may stand for an interaction whose `reach` is written for
- * the grown Elli, as every level's is. Her arm's part of it, `ARM` at most, is hers and goes with her
+ * How far from a target she may stand for an interaction whose `reach` is written for the grown
+ * Elli, as every level's is. Her arm's part of it, `ARM` at most, is hers and goes with her
  * size. What lies beyond her arm is the target's own, as the water between a jetty and a ferryman,
- * and stays. So a child stands nearer by what her arm is shorter, and no more.
+ * and stays. So Elli stands nearer by what her arm is shorter, and no more.
  */
 export function reachOf(reach: number): number {
   const arm = Math.min(reach, ARM);
@@ -201,14 +201,13 @@ const PUT_SPARE = 0.01;
 /** How far above or below her feet the ground may be where she sets a thing down: `sized`, as she bends and reaches. */
 export const PUT_STEP = 0.35;
 /**
- * How high above her feet a figure smaller than the grown Elli sets a thing down, lifting it there:
- * up to her chest, the grown Elli's 1.15 m, `sized`, so 0.8 m at six. A trial value. The grown Elli's
- * own limit is still `PUT_STEP`, as her levels and their tests were written for: whether hers rises
- * to her chest too is not decided.
+ * How high above her feet Elli, smaller than the grown Elli, sets a thing down, lifting it there: up
+ * to her chest, the grown Elli's 1.15 m, `sized`, so 0.8 m for her. A trial value. A body the grown
+ * Elli's size is still held to `PUT_STEP`, as the rules' tests in her numbers were written for.
  */
 export const PUT_CHEST = 1.15;
 
-/** The highest above her feet the figure in play sets a thing down. */
+/** The highest above her feet she sets a thing down. */
 export function putHigh(): number {
   return body.scale < 1 ? sized(PUT_CHEST) : sized(PUT_STEP);
 }
@@ -239,16 +238,16 @@ function solidAs(object: ObjectDef, state: string | undefined): boolean {
   return state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
 }
 
-/** How far from her middle a solid `object`'s middle must be for it to clear the body of the figure in play. */
+/** How far from her middle a solid `object`'s middle must be for it to clear her body. */
 function clearanceOf(object: ObjectDef): number {
   return footprint(object).radius + body.radius + PUT_CLEAR;
 }
 
 /**
- * Whether the figure in play can pick `object` up as it is in `state`: whatever she could put down
+ * Whether she can pick `object` up as it is in `state`: whatever she could put down
  * again and take from there. A thing that is solid goes down clear of her body, however far ahead
  * that is, so one so wide that its middle would then lie beyond her reach is not hers to take. For
- * the grown Elli that is a thing reaching 0.85 m from its middle, and at six 0.72 m.
+ * Elli that is a thing reaching 0.72 m from its middle, and for a body the grown Elli's size 0.85 m.
  */
 export function liftable(object: ObjectDef, state: string | undefined): boolean {
   return !solidAs(object, state) || clearanceOf(object) + PUT_SPARE <= reachOf(DEFAULT_REACH);

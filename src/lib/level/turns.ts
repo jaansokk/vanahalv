@@ -174,9 +174,9 @@ export interface Pose {
 /**
  * A lens's camera about the point it looks at, `lift` above Elli: its angles, its distance from
  * that point and its field of view. A closer lens comes nearer along the same sightline, so its
- * angle stays the view's. The angles and the distance are the view's, worked out for the grown Elli,
- * whatever figure is in play. Only the lift is `sized`, so the camera looks at the same part of a
- * figure of another size, from as far and at the same angle.
+ * angle stays the view's. The angles and the distance are the view's, worked out for the grown Elli.
+ * Only the lift is `sized`, so the camera looks at the same part of Elli, from as far and at the
+ * same angle.
  */
 function orbit(lens: Lens) {
   const o = lens.view === "iso" ? ISO_OFFSET : SIDE_OFFSET;

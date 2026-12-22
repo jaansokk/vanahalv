@@ -1,12 +1,12 @@
-// Checks the reshaped figures against the built body in assets/elli/: each child stands at her
-// height on the ground, with the head and legs her shape asks for, and the clips still fit her.
+// Checks the reshaped child against the built body in assets/elli/: she stands at her height on
+// the ground, with the head and legs her shape asks for, and the clips still fit her.
 import { readFileSync } from "node:fs";
 import { AnimationClip, Bone, BufferAttribute, Group, Matrix4, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { FIGURES, figureOf, type FigureId } from "./figure";
-import { DENSITY, FULLER, GROWN_SCALE, MEDIAN_INDEX, SHAPES, applyReshape, childGeometry, fuller, reshape, reshapeClips, scaleBones, shapeOf, type Reshape, type Shape } from "./reshape";
+import { CHILD } from "./figure";
+import { DENSITY, FULLER, GROWN_SCALE, MEDIAN_INDEX, SLIGHT, applyReshape, childGeometry, fuller, reshape, reshapeClips, scaleBones, shapeOf, type Reshape, type Shape } from "./reshape";
 import { bonesByName, clipGroundSpeed } from "./rig";
 import { CLIPS } from "./locomotion";
 import { childBody } from "./sculpt";
@@ -26,8 +26,6 @@ beforeAll(async () => {
   body = (await load("elli-body.glb")).scene;
   clips = (await load("elli-clips.glb")).animations;
 });
-
-const CHILDREN = FIGURES.filter((f) => f.age !== null).map((f) => f.id) as Exclude<FigureId, "adult">[];
 
 function meshOf(model: Group): SkinnedMesh {
   let mesh: SkinnedMesh | null = null;
@@ -52,9 +50,10 @@ function standing(model: Group): { low: number; high: number } {
   return { low, high };
 }
 
-function reshaped(id: Exclude<FigureId, "adult">): { model: Group; plan: Reshape } {
+/** The child as the game builds her: the body reshaped to her height and her shape. */
+function reshaped(): { model: Group; plan: Reshape } {
   const model = clone(body) as Group;
-  return { model, plan: reshape(model, figureOf(id).height, SHAPES[id]) };
+  return { model, plan: reshape(model, CHILD.height, shapeOf("child")) };
 }
 
 describe("the grown Elli", () => {
@@ -69,31 +68,31 @@ describe("the grown Elli", () => {
   });
 });
 
-describe.each(CHILDREN)("%s", (id) => {
+describe("the child", () => {
   it("stands at her height, with her soles on the ground", () => {
-    const { model, plan } = reshaped(id);
+    const { model, plan } = reshaped();
     const { low, high } = standing(model);
-    expect((high - low) * plan.scale).toBeCloseTo(figureOf(id).height, 1);
-    expect(Math.abs((high - low) * plan.scale - figureOf(id).height)).toBeLessThan(0.02);
+    expect((high - low) * plan.scale).toBeCloseTo(CHILD.height, 1);
+    expect(Math.abs((high - low) * plan.scale - CHILD.height)).toBeLessThan(0.02);
     expect(Math.abs(low * plan.scale)).toBeLessThan(0.015);
   });
 
   it("has the head and the legs her shape asks for", () => {
-    const { model, plan } = reshaped(id);
+    const { model, plan } = reshaped();
     const bones = bonesByName(model);
     const { low, high } = standing(model);
     const height = (high - low) * plan.scale;
     const at = new Vector3();
     const headJoint = model.worldToLocal(bones.get("Head")!.getWorldPosition(at)).y;
     const head = (high - headJoint) * 1.07 * plan.scale;
-    expect(height / head).toBeCloseTo(SHAPES[id].heads, 0);
-    expect(Math.abs(height / head - SHAPES[id].heads)).toBeLessThan(0.15);
+    expect(height / head).toBeCloseTo(SLIGHT.heads, 0);
+    expect(Math.abs(height / head - SLIGHT.heads)).toBeLessThan(0.15);
     const hip = model.worldToLocal(bones.get("thigh_l")!.getWorldPosition(at)).y - low;
-    expect(Math.abs((hip * plan.scale) / height - SHAPES[id].legs)).toBeLessThan(0.01);
+    expect(Math.abs((hip * plan.scale) / height - SLIGHT.legs)).toBeLessThan(0.01);
   });
 
   it("has a head nearer the grown size than her body is", () => {
-    const { plan } = reshaped(id);
+    const { plan } = reshaped();
     const head = plan.bones.get("Head")![0] * plan.scale;
     expect(head).toBeGreaterThan(plan.scale);
     expect(head).toBeLessThan(GROWN_SCALE);
@@ -102,7 +101,7 @@ describe.each(CHILDREN)("%s", (id) => {
   });
 
   it("keeps her feet on the ground through the walk and the run", () => {
-    const { model, plan } = reshaped(id);
+    const { model, plan } = reshaped();
     const fitted = reshapeClips(clips, plan.hips);
     for (const name of [CLIPS.idle, CLIPS.walk, CLIPS.run]) {
       const clip = fitted.find((c) => c.name === name)!;
@@ -126,7 +125,7 @@ describe.each(CHILDREN)("%s", (id) => {
   it("walks and runs slower than the grown Elli, on shorter legs", () => {
     const grown = clone(body) as Group;
     const child = clone(body) as Group;
-    const plan = reshape(clone(body) as Group, figureOf(id).height, SHAPES[id]);
+    const plan = reshape(clone(body) as Group, CHILD.height, shapeOf("child"));
     applyReshape(child, plan);
     const fitted = reshapeClips(clips, plan.hips);
     for (const name of [CLIPS.walk, CLIPS.run]) {
@@ -171,8 +170,6 @@ function weighed(height: number, shape: Shape | null): { height: number; kilogra
 }
 
 describe("a fuller build", () => {
-  const SIX = "child-6";
-
   it("is weighed on a mesh that is closed: every edge is shared by two faces, so its volume means something", () => {
     const mesh = meshOf(body);
     const place = places(mesh);
@@ -195,8 +192,8 @@ describe("a fuller build", () => {
   });
 
   it("brings the child of six from far under the median for her age to within half a point of it", () => {
-    const slight = weighed(figureOf(SIX).height, shapeOf(SIX, "slight"));
-    const full = weighed(figureOf(SIX).height, shapeOf(SIX, "fuller"));
+    const slight = weighed(CHILD.height, shapeOf("child", "slight"));
+    const full = weighed(CHILD.height, shapeOf("child", "fuller"));
     expect(slight.index).toBeLessThan(12);
     expect(slight.kilograms).toBeLessThan(16);
     expect(full.index).toBeGreaterThan(slight.index);
@@ -206,22 +203,20 @@ describe("a fuller build", () => {
   });
 
   it("leaves her height, her soles and the heights of her joints where they were", () => {
-    for (const id of CHILDREN) {
-      const slight = weighed(figureOf(id).height, shapeOf(id, "slight"));
-      const full = weighed(figureOf(id).height, shapeOf(id, "fuller"));
-      expect(full.height).toBeCloseTo(slight.height, 3);
-      expect(Math.abs(full.height - figureOf(id).height)).toBeLessThan(0.02);
-      expect(Math.abs(standing(full.model).low * full.plan.scale)).toBeLessThan(0.015);
-      // Her bones lean a little, so a wider one shifts the next by a hair: her joints stay to within 3 mm.
-      expect(full.plan.scale).toBeCloseTo(slight.plan.scale, 2);
-      expect(full.plan.hips).toBeCloseTo(slight.plan.hips, 2);
-      const at = new Vector3();
-      for (const joint of ["pelvis", "thigh_l", "calf_l", "foot_l", "spine_03", "neck_01", "Head", "upperarm_l"]) {
-        const heights = [slight, full].map((built) => built.model.worldToLocal(bonesByName(built.model).get(joint)!.getWorldPosition(at)).y * built.plan.scale);
-        expect(Math.abs(heights[1]! - heights[0]!)).toBeLessThan(0.003);
-      }
-      expect(full.index).toBeGreaterThan(slight.index + 2);
+    const slight = weighed(CHILD.height, shapeOf("child", "slight"));
+    const full = weighed(CHILD.height, shapeOf("child", "fuller"));
+    expect(full.height).toBeCloseTo(slight.height, 3);
+    expect(Math.abs(full.height - CHILD.height)).toBeLessThan(0.02);
+    expect(Math.abs(standing(full.model).low * full.plan.scale)).toBeLessThan(0.015);
+    // Her bones lean a little, so a wider one shifts the next by a hair: her joints stay to within 3 mm.
+    expect(full.plan.scale).toBeCloseTo(slight.plan.scale, 2);
+    expect(full.plan.hips).toBeCloseTo(slight.plan.hips, 2);
+    const at = new Vector3();
+    for (const joint of ["pelvis", "thigh_l", "calf_l", "foot_l", "spine_03", "neck_01", "Head", "upperarm_l"]) {
+      const heights = [slight, full].map((built) => built.model.worldToLocal(bonesByName(built.model).get(joint)!.getWorldPosition(at)).y * built.plan.scale);
+      expect(Math.abs(heights[1]! - heights[0]!)).toBeLessThan(0.003);
     }
+    expect(full.index).toBeGreaterThan(slight.index + 2);
   });
 
   it("widens her and lengthens nothing, more at her belly and her arms than at her hips", () => {
@@ -229,35 +224,24 @@ describe("a fuller build", () => {
     for (const more of Object.values(FULLER)) expect(more).toBeGreaterThan(1);
     expect(FULLER.belly!).toBeGreaterThan(FULLER.waist!);
     expect(FULLER.hips!).toBeLessThan(FULLER.waist!);
-    const shape = fuller(SHAPES[SIX]);
-    expect(shape.belly).toBeCloseTo(SHAPES[SIX].belly * FULLER.belly!);
-    expect(shape.heads).toBe(SHAPES[SIX].heads);
-    expect(SHAPES[SIX].face).toBe(1);
+    const shape = fuller(SLIGHT);
+    expect(shape.belly).toBeCloseTo(SLIGHT.belly * FULLER.belly!);
+    expect(shape.heads).toBe(SLIGHT.heads);
+    expect(SLIGHT.face).toBe(1);
   });
 
-  it("is a child's alone: the grown Elli has no shape at either weight, and the slight child has today's", () => {
-    expect(shapeOf("adult", "fuller")).toBeNull();
-    expect(shapeOf("adult", "slight")).toBeNull();
-    for (const id of CHILDREN) expect(shapeOf(id, "slight")).toBe(SHAPES[id]);
+  it("is the child's, and hers unless the slight one is asked for: the grown Elli has no shape at either weight", () => {
+    expect(shapeOf("grown", "fuller")).toBeNull();
+    expect(shapeOf("grown", "slight")).toBeNull();
+    expect(shapeOf("child", "slight")).toBe(SLIGHT);
+    expect(shapeOf("child")).toEqual(fuller(SLIGHT));
   });
 
   it("gives her a rounder face on a head of the same height", () => {
-    const head = (weight: "slight" | "fuller") => weighed(figureOf(SIX).height, shapeOf(SIX, weight)).plan.bones.get("Head")!;
+    const head = (weight: "slight" | "fuller") => weighed(CHILD.height, shapeOf("child", weight)).plan.bones.get("Head")!;
     expect(head("fuller")[1]).toBeCloseTo(head("slight")[1], 2);
     expect(head("fuller")[0] / head("fuller")[1]).toBeCloseTo(FULLER.face!, 6);
     expect(head("slight")[0]).toBe(head("slight")[1]);
-  });
-});
-
-describe("the figures together", () => {
-  it("grow taller, longer in the leg and smaller in the head for their height with age", () => {
-    const plans = CHILDREN.map((id) => reshaped(id).plan);
-    const scales = plans.map((p) => p.scale);
-    expect(scales).toEqual([...scales].sort((a, b) => b - a));
-    const heads = plans.map((p) => p.bones.get("Head")![0]);
-    expect(heads).toEqual([...heads].sort((a, b) => a - b));
-    const legs = plans.map((p) => p.bones.get("thigh_l")![1]);
-    expect(legs).toEqual([...legs].sort((a, b) => b - a));
   });
 });
 

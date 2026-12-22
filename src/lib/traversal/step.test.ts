@@ -1,7 +1,9 @@
 // The traversal rules driven frame by frame over invented terrain, with the toy physics of
-// ./testing.ts.
+// ./testing.ts. The expectations are stated in the grown Elli's numbers, which the rules are written
+// in, so every test here runs with her body in play. ./stature.test.ts states the same rules at
+// Elli's size, and the fixtures' tests play her.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { View } from "../controls";
 import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
@@ -10,7 +12,10 @@ import { NO_INTENT, combine, type Intent } from "./intent";
 import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, type Drive } from "./step";
 import { clearAhead, terrainOf, topAt } from "./terrain";
 import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
-import { ADULT, type Flat, type Vec3 } from "./body";
+import { ADULT, ELLI, setBody, type Flat, type Vec3 } from "./body";
+
+beforeEach(() => setBody(ADULT.scale));
+afterEach(() => setBody(ELLI.scale));
 
 function sim(shapes: ShapeDef[], feet: Vec3, view: View = "iso", facing: Flat = { x: 1, z: 0 }): Sim {
   return simOn(terrainOf(levelWith(shapes, view)), feet, view, facing);

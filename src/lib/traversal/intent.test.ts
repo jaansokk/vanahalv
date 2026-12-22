@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+// Her pace and what the keys and the stick ask for. The speeds are stated in the grown Elli's
+// numbers, which the rules are written in, so every test here runs with her body in play.
+// ./stature.test.ts states her pace at Elli's size.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { moveDirection, readInput } from "../controls";
 import { SPEED } from "../locomotion";
+import { ADULT, ELLI, setBody } from "./body";
 import {
   NO_INTENT,
   STEALTH_SPEED,
@@ -22,6 +26,9 @@ import {
 import { divePush } from "./step";
 
 const DT = 1 / 60;
+
+beforeEach(() => setBody(ADULT.scale));
+afterEach(() => setBody(ELLI.scale));
 
 /** The speeds of `frames` frames of `intent`, starting still. */
 function speeds(intent: Intent | ((i: number) => Intent), frames: number, view: "iso" | "side" = "iso", pace: Pace | null = null): number[] {

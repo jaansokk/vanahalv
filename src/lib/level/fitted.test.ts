@@ -1,11 +1,10 @@
-// The invented fixtures fitted to the six-year-old Elli: every interaction and every thing to pick
-// up, in every fixture, is offered to her, and still to the grown Elli, from ground she can stand
-// on, swim over or dive through, with room to spare. It runs the reach rules Interact runs
+// The invented fixtures fitted to Elli, a child of six: every interaction and every thing to pick
+// up, in every fixture, is offered to her from ground she can stand on, swim over or dive through,
+// with room to spare. It runs the reach rules Interact runs
 // (./state.ts `offerAt`) over each target from every spot around it. It does not walk the level, so
 // whether she gets to those spots is each fixture's own test, and play's.
 import { afterEach, describe, expect, it } from "vitest";
-import { FIGURES, statureOf, type FigureId } from "../figure";
-import { body, setBody, sized, type Vec3 } from "../traversal/body";
+import { ADULT, ELLI, body, paced, setBody, sized, type Vec3 } from "../traversal/body";
 import { CATCH_HIGH } from "../traversal/catch";
 import { DIVE_FROM, FLOAT, JUMP, SWIM_FROM } from "../traversal/step";
 import { roomFor, topAt, waterAt, type Terrain } from "../traversal/terrain";
@@ -22,7 +21,7 @@ import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
 import { FACE_CONE, REACH_HIGH, REACH_LIFT, clearReach, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { hazardAt, interact, startLevel, targetPlace } from "./state";
 
-afterEach(() => setBody(1));
+afterEach(() => setBody(ELLI.scale));
 
 /**
  * The room to spare a target must be offered with. Along a side lane, where she only walks one
@@ -70,7 +69,7 @@ function targetsOf(module: LevelModule, state: LevelState): Target[] {
   return list;
 }
 
-/** Where the figure in play can have her feet at `x`, `z`: standing on each top with room for her, or afloat, or under water where she can dive. */
+/** Where she can have her feet at `x`, `z`: standing on each top with room for her, or afloat, or under water where she can dive. */
 function footings(module: LevelModule, state: LevelState, terrain: Terrain, x: number, z: number, side: boolean): { feet: Vec3; standing: boolean }[] {
   const r = body.radius * 0.95;
   const slopes = new Set(terrain.slopes.map((s) => s.id));
@@ -92,7 +91,7 @@ function footings(module: LevelModule, state: LevelState, terrain: Terrain, x: n
   return list;
 }
 
-/** Whether `target` is in the reach of the figure in play from `feet`, with `MARGIN.height` to spare, facing it where it asks to be faced. */
+/** Whether `target` is in her reach from `feet`, with `MARGIN.height` to spare, facing it where it asks to be faced. */
 function reaches(terrain: Terrain, target: Target, feet: Vec3, standing: boolean, side: boolean): boolean {
   const d = groundDistance(target.place, feet);
   if (d > reachOf(target.reach)) return false;
@@ -104,7 +103,7 @@ function reaches(terrain: Terrain, target: Target, feet: Vec3, standing: boolean
   return clearReach(terrain, feet, point, new Set(target.own ? [target.own] : []), standing);
 }
 
-/** The ground `target` is offered from, to the figure in play: the longest stretch of a lane, in metres, and the area elsewhere, in square metres. */
+/** The ground `target` is offered to her from: the longest stretch of a lane, in metres, and the area elsewhere, in square metres. */
 function offeredFrom(module: LevelModule, state: LevelState, target: Target): { lane: number; area: number } {
   const terrain = worldTerrain(module, state.world);
   const reach = reachOf(target.reach);
@@ -145,9 +144,12 @@ function prepared(f: (typeof FIXTURES)[number]): LevelState {
 
 type Fixture = (typeof FIXTURES)[number];
 
-/** The targets of `fixtures` that aren't offered to the figure `id` with room to spare, as `level target`. */
-function unfitted(id: FigureId, fixtures: readonly Fixture[] = FIXTURES): string[] {
-  setBody(statureOf(id));
+/**
+ * The targets of `fixtures` that aren't offered to her with room to spare, as `level target`. `scale`
+ * puts a body of another size in play for the check, as the grown Elli's, to tell what the check tells.
+ */
+function unfitted(fixtures: readonly Fixture[] = FIXTURES, scale = ELLI.scale): string[] {
+  setBody(scale);
   const short: string[] = [];
   for (const f of fixtures) {
     const state = prepared(f);
@@ -156,39 +158,35 @@ function unfitted(id: FigureId, fixtures: readonly Fixture[] = FIXTURES): string
       if (from.lane < MARGIN.lane && from.area < MARGIN.area) short.push(`${f.module.id} ${target.id}`);
     }
   }
-  setBody(1);
+  setBody(ELLI.scale);
   return short;
 }
 
-describe("the fixtures, fitted to the six-year-old", () => {
+describe("the fixtures, fitted to Elli", () => {
   it("covers all eight invented fixtures", () => {
     expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "practice-yard", "sluice-crossing", "traversal-course"]);
   });
 
   it("offers her every interaction and every thing to pick up, with room to spare", () => {
-    expect(unfitted("child-6")).toEqual([]);
-  });
-
-  it("still offers the grown Elli every one of them, and the children between", () => {
-    for (const figure of FIGURES) if (figure.id !== "child-6") expect(unfitted(figure.id)).toEqual([]);
+    expect(body).toEqual(ELLI);
+    expect(unfitted()).toEqual([]);
   });
 
   it("tells a level written for the grown Elli's reach from one fitted to hers", () => {
     // The traversal course as it was: its signs 1.2 m and its finish post 0.9 m off the lane.
     const off = (id: string, z: number) => (o: NonNullable<LevelModule["objects"]>[number]) => (o.id === id ? { ...o, at: { ...o.at, z }, solidIn: undefined } : o);
     const course: LevelModule = { ...traversalCourse, objects: traversalCourse.objects!.map(off("pond-sign", -1.2)).map(off("bank-sign", -1.2)).map(off("finish-post", -0.9)) };
-    expect(unfitted("child-6", [{ module: course }])).toEqual(["traversal-course read-pond-sign", "traversal-course read-bank-sign", "traversal-course finish"]);
-    // The grown Elli was offered each of them from one spot only.
-    expect(unfitted("adult", [{ module: course }])).toEqual(["traversal-course read-pond-sign", "traversal-course read-bank-sign", "traversal-course finish"]);
-    // The ferry landing with its hook where it was, 1.6 m up: beyond her toes, within the grown Elli's reach.
+    expect(unfitted([{ module: course }])).toEqual(["traversal-course read-pond-sign", "traversal-course read-bank-sign", "traversal-course finish"]);
+    // A body the grown Elli's size was offered each of them from one spot only.
+    expect(unfitted([{ module: course }], ADULT.scale)).toEqual(["traversal-course read-pond-sign", "traversal-course read-bank-sign", "traversal-course finish"]);
+    // The ferry landing with its hook where it was, 1.6 m up: beyond her toes, within the reach of a body the grown Elli's size.
     const high = (i: NonNullable<LevelModule["interactions"]>[number]) => (i.id === "hang-landing" && "place" in i.target ? { ...i, target: { place: { ...i.target.place, y: 1.6 } } } : i);
     const landing: Fixture = { ...FIXTURES.find((f) => f.module === ferryLanding)!, module: { ...ferryLanding, interactions: ferryLanding.interactions!.map(high) } };
-    expect(unfitted("child-6", [landing])).toEqual(["ferry-landing hang-landing"]);
-    expect(unfitted("adult", [landing])).toEqual([]);
+    expect(unfitted([landing])).toEqual(["ferry-landing hang-landing"]);
+    expect(unfitted([landing], ADULT.scale)).toEqual([]);
   });
 
   it("has her on her toes for the ferry landing's hook and its carved beam, which she can't reach flat-footed", () => {
-    setBody(statureOf("child-6"));
     const state = prepared(FIXTURES.find((f) => f.module === ferryLanding)!);
     const terrain = worldTerrain(ferryLanding, state.world);
     const target = (id: string) => targetsOf(ferryLanding, state).find((t) => t.id === id)!;
@@ -203,13 +201,11 @@ describe("the fixtures, fitted to the six-year-old", () => {
       expect(clearReach(terrain, feet, point, new Set(), false)).toBe(false);
       expect(clearReach(terrain, feet, point, new Set(), true)).toBe(true);
     }
-    // The grown Elli reaches both from the ground without them, as she did when they were higher.
-    setBody(1);
+    // Both are well under the grown Elli's flat-footed reach, 2.2 m, as they were when they were higher.
     for (const id of ["hang-landing", "read-beam"]) expect(reachPoint(target(id).place).y).toBeLessThan(REACH_HIGH);
   });
 
   it("hangs the practice yard's bell and the cottage's sack within her flat-footed reach", () => {
-    setBody(statureOf("child-6"));
     for (const [module, id] of [[practiceYard, "hang-bell"], [cottageYard, "hang-sack"]] as const) {
       const place = targetPlace(module, prepared({ module }).world, module.interactions!.find((i) => i.id === id)!.target)!;
       expect((place.y ?? 0) + REACH_LIFT).toBeLessThanOrEqual(sized(REACH_HIGH));
@@ -220,16 +216,13 @@ describe("the fixtures, fitted to the six-year-old", () => {
     const loft = traversalCourse.shapes!.find((s) => s.id === "loft")!;
     const edge = loft.at[1] + loft.size[1] / 2;
     expect(edge).toBe(2.4);
-    for (const figure of FIGURES) {
-      setBody(statureOf(figure.id));
-      // How high her feet rise in a jump, and the highest edge above them she catches.
-      const leap = (JUMP * Math.sqrt(body.scale)) ** 2 / (2 * 9.81);
-      expect(edge).toBeLessThanOrEqual(leap + sized(CATCH_HIGH) - 0.1);
-    }
+    // How high her feet rise in a jump, 1.11 m, and the highest edge above them she catches, 1.45 m.
+    const leap = paced(JUMP) ** 2 / (2 * 9.81);
+    expect(leap + sized(CATCH_HIGH)).toBeCloseTo(2.562, 3);
+    expect(edge).toBeLessThanOrEqual(leap + sized(CATCH_HIGH) - 0.1);
   });
 
   it("stands the traversal course's finish post on the lane, where she runs up against it facing it", () => {
-    setBody(statureOf("child-6"));
     const state = prepared({ module: traversalCourse });
     const post = traversalCourse.objects!.find((o) => o.id === "finish-post")!;
     expect(post.at.z).toBe(0);

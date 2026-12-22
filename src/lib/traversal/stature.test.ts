@@ -1,23 +1,25 @@
-// The traversal rules with a smaller figure in play: a six-year-old's body, 1.15 m tall. Every
-// length the rules measure from her body follows her size and every speed of hers its square root,
-// and the grown Elli's come back exactly when she does. On invented terrain, with the toy physics of
-// ./testing.ts.
+// The traversal rules at both sizes: Elli's body, a six-year-old's, 1.15 m tall, which is the body
+// in play, and the grown Elli's, whose numbers the rules are written in. Every length the rules
+// measure from her body follows her size and every speed of hers its square root, and the grown
+// Elli's numbers hold exactly at her size. Each test starts from the grown Elli's body and puts
+// Elli's in play where it says. On invented terrain, with the toy physics of ./testing.ts.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { View } from "../controls";
 import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
-import { ADULT, asAdult, body, paced, setBody, sized, type Vec3 } from "./body";
+import { ADULT, ELLI, body, paced, setBody, sized, type Vec3 } from "./body";
 import { CATCH_HIGH, CATCH_LOW, HANDS, findCatch, type Reacher } from "./catch";
 import { NO_INTENT, STEALTH_SPEED, STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
 import { CLIMB_TIME, DIVE_FROM, DIVE_HOLD, FLOAT, JUMP, SWIM_FROM, SWIM_SPEED, WADE_FROM, WADE_JUMP, WADE_SHARE } from "./step";
 import { terrainOf } from "./terrain";
 import { DT, keys, last, levelWith, play, seconds, simOn, untilHang, type Sim } from "./testing";
 
-/** A six-year-old's height as a share of the grown Elli's 1.66 m. */
-const SIX = 1.15 / 1.66;
+/** Elli's height, a six-year-old's, as a share of the grown Elli's 1.66 m. */
+const SIX = ELLI.scale;
 
-afterEach(() => setBody(1));
+beforeEach(() => setBody(ADULT.scale));
+afterEach(() => setBody(SIX));
 
 function sim(shapes: ShapeDef[], feet: Vec3, view: View = "iso"): Sim {
   return simOn(terrainOf(levelWith(shapes, view)), feet, view);
@@ -25,7 +27,7 @@ function sim(shapes: ShapeDef[], feet: Vec3, view: View = "iso"): Sim {
 
 const FLOOR: ShapeDef = { id: "floor", at: [0, -0.5, 0], size: [40, 1, 40] };
 
-describe("a smaller figure's body", () => {
+describe("Elli's body", () => {
   it("is the grown Elli's capsule in proportion", () => {
     setBody(SIX);
     expect(body.height).toBeCloseTo(1.15);
@@ -37,29 +39,16 @@ describe("a smaller figure's body", () => {
     expect(paced(2)).toBeCloseTo(2 * Math.sqrt(SIX));
   });
 
-  it("gives way to the grown Elli's, exactly, when she is back in play", () => {
+  it("is the grown Elli's, exactly, when a test sets it to hers", () => {
     setBody(SIX);
-    setBody(1);
+    setBody(ADULT.scale);
     expect(body).toEqual(ADULT);
     expect(sized(1.3)).toBe(1.3);
     expect(paced(JUMP)).toBe(JUMP);
   });
-
-  it("stands aside while a rule is read for the grown Elli, and comes back", () => {
-    setBody(SIX);
-    expect(asAdult(() => [body.height, sized(1), paced(1)])).toEqual([ADULT.height, 1, 1]);
-    expect(body.height).toBeCloseTo(1.15);
-    // Also when the rule throws.
-    expect(() =>
-      asAdult(() => {
-        throw new Error("no");
-      }),
-    ).toThrow("no");
-    expect(body.height).toBeCloseTo(1.15);
-  });
 });
 
-describe("a smaller figure's pace", () => {
+describe("Elli's pace", () => {
   /** The speed she settles at under `intent`. */
   function speed(intent: Intent, pace: Pace | null = null): number {
     let g: Gait = STILL;
@@ -82,16 +71,16 @@ describe("a smaller figure's pace", () => {
     expect(speed(keys("KeyD", "ShiftLeft"))).toBeCloseTo(2.83, 2);
   });
 
-  it("is the grown Elli's again, exactly, once she is back", () => {
+  it("is the grown Elli's, exactly, at her size", () => {
     setBody(SIX);
-    setBody(1);
+    setBody(ADULT.scale);
     expect(speed(keys("KeyD"))).toBe(SPEED.walk);
     expect(speed(keys("KeyD", "ShiftLeft"))).toBe(SPEED.run);
     expect(speed(keys("KeyD", "ShiftLeft"), "stealth")).toBe(STEALTH_SPEED);
   });
 });
 
-describe("a smaller figure's jump", () => {
+describe("Elli's jump", () => {
   /** How high a jump on the spot takes her feet, and how far a running jump carries her. */
   function jump(): { speed: number; high: number; far: number } {
     const up = play(sim([FLOOR], { x: 0, y: 0, z: 0 }), keys("Space"), 1);
@@ -118,16 +107,16 @@ describe("a smaller figure's jump", () => {
     expect(grown.high).toBeGreaterThan(1.5);
   });
 
-  it("is the grown Elli's again, exactly, once she is back", () => {
+  it("is the grown Elli's, exactly, at her size", () => {
     const grown = jump();
     setBody(SIX);
-    setBody(1);
+    setBody(ADULT.scale);
     expect(jump()).toEqual(grown);
     expect(grown.speed).toBe(JUMP);
   });
 });
 
-describe("a smaller figure in water", () => {
+describe("Elli in water", () => {
   /** Level water `depth` deep over a flat bed, its surface at 0. */
   const water = (depth: number): ShapeDef[] => [
     { id: "bed", at: [0, -depth - 0.5, 0], size: [40, 1, 40] },
@@ -180,7 +169,7 @@ describe("a smaller figure in water", () => {
   });
 });
 
-describe("a smaller figure at a ledge", () => {
+describe("Elli at a ledge", () => {
   // A block with its face at x = 2, and ground in front.
   const wall = (top: number): ShapeDef => ({ id: "block", at: [3, top / 2, 0], size: [2, top, 4], grip: "ledge" });
   /** The catch of the 2.6 m block with her feet `below` its edge, just short of its face, near the top of a jump. */
@@ -233,10 +222,10 @@ describe("a smaller figure at a ledge", () => {
     expect(w.feet.x).toBeGreaterThan(2);
   });
 
-  it("catches as the grown Elli does, exactly, once she is back", () => {
+  it("catches as the grown Elli does, exactly, at her size", () => {
     const grown = reach(2);
     setBody(SIX);
-    setBody(1);
+    setBody(ADULT.scale);
     expect(reach(2)).toEqual(grown);
     expect(grown!.hang.y).toBeCloseTo(2.6 - HANDS);
   });

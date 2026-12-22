@@ -1,11 +1,11 @@
-// A film strip of a clip, for judging a figure's body and motion: one figure as several copies in a
+// A film strip of a clip, for judging Elli's body and motion: her as several copies in a
 // row, each held at an evenly spaced moment of the clip, seen from one fixed side. An ordinary
 // picture of a playing clip catches one moment, whichever it happens to be. The line-up page draws
 // the strip (../FiguresApp.tsx), and the page's address asks for it:
 // `?figures&strip=walk&frames=8&from=side`. Pure, so it can be tested.
 
 import { cameraPose } from "./controls";
-import { CHOSEN, FIGURES, OUTFITS, WEIGHTS, type Choice } from "./figure";
+import { readKit, readWeight, type Weight } from "./figure";
 import { CLIPS, type ClipName } from "./locomotion";
 
 /** What a strip can show, each one clip: the three parts of a jump are its start, its fall and its landing. */
@@ -43,15 +43,18 @@ export interface Strip {
   from: StripFrom;
   /** The part of her the view is close on, or null for all of her. */
   zoom: Zoom | null;
-  choice: Choice;
+  /** Her build: hers, the fuller one, or the slight one to compare. */
+  weight: Weight;
+  /** Whether she plays the kit's clips in place of her own, to compare. */
+  kit: boolean;
 }
 
 /**
  * Reads a strip from the page's query string, or null where it asks for none: `strip=idle`, `walk`,
  * `run`, `jump`, `fall` or `land`, `frames=8` for how many copies, `at=0.25` for how far through the
  * clip the first is, `rows=2` to lay them in two rows, `from=front`, `side`, `back` or `above`, and
- * `zoom=head`, `hands`, `body` or `feet`. She is the figure the trial settled on unless `elli`,
- * `outfit` and `weight` say otherwise, as they do in play (./figure.ts).
+ * `zoom=head`, `hands`, `body` or `feet`. She is Elli as she plays, unless `weight=slight` shows her
+ * at the slight build or `gait=kit` with the kit's clips, to compare (./figure.ts).
  */
 export function readStrip(search: string): Strip | null {
   const params = new URLSearchParams(search);
@@ -60,7 +63,6 @@ export function readStrip(search: string): Strip | null {
   const count = Number(params.get("frames") ?? 8);
   const at = Number(params.get("at") ?? 0);
   const rows = Number(params.get("rows") ?? 1);
-  const age = params.get("elli");
   const frames = Number.isFinite(count) ? Math.max(1, Math.min(MOST_FRAMES, Math.round(count))) : 8;
   return {
     show: show as StripClip,
@@ -69,11 +71,8 @@ export function readStrip(search: string): Strip | null {
     at: Number.isFinite(at) ? Math.max(0, Math.min(1, at)) : 0,
     from: FROMS.find((f) => f === params.get("from")) ?? "front",
     zoom: (Object.keys(ZOOMS) as Zoom[]).find((z) => z === params.get("zoom")) ?? null,
-    choice: {
-      figure: FIGURES.find((f) => (f.age === null ? age === "adult" : age === String(f.age)))?.id ?? CHOSEN.figure,
-      outfit: OUTFITS.find((o) => o === params.get("outfit")) ?? CHOSEN.outfit,
-      weight: WEIGHTS.find((w) => w === params.get("weight")) ?? CHOSEN.weight,
-    },
+    weight: readWeight(search),
+    kit: readKit(search),
   };
 }
 

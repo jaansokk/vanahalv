@@ -14,7 +14,7 @@ function start(choices: Record<string, string> = {}): LevelState {
   if (!started.ok) throw new Error(started.message);
   return started.state;
 }
-const SLUICE: Place = { location: "yard", x: -6, z: -5.6 };
+const SLUICE: Place = { location: "yard", x: -6, z: -5.8 };
 const BASKET: Place = { location: "yard", x: -9, z: 3.2 };
 const LANE: Place = { location: "lane", x: 11, z: 0 };
 const IN_THE_RACE = { location: "lane", x: 16, y: -2.4, z: 0 };

@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
 import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
-import { figureStore } from "../lib/figure";
 import { body } from "../lib/traversal/body";
 
 /**
  * Where the player is, written by the player controller and read by the camera rig each frame:
- * `position` is her middle, `body.center` above her feet for the figure in play.
+ * `position` is her middle, `body.center` above her feet.
  */
 export const playerState: {
   position: Vector3;
@@ -28,15 +27,6 @@ export const playerState: {
   /** In a level, the turn of what she carries: hers, or on its way from or to the turn it rests at. */
   heldYaw: Math.PI / 2,
 };
-
-// A figure of another size stands on the same feet. Her middle moves with her size at once, as the
-// figure changes and before her body is built anew (./ElliPlayer.tsx), so nothing ever reads where
-// her middle was against a body she no longer has.
-let center = body.center;
-figureStore.subscribe(() => {
-  playerState.position.y += body.center - center;
-  center = body.center;
-});
 
 const putTo = new Vector3();
 

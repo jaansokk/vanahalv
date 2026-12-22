@@ -1,18 +1,18 @@
-// Checks a child's own clips against the built body and clips in assets/elli/: the child of six,
-// fuller, stands with her feet under her hips, flat on the ground and facing ahead, walks at a
+// Checks Elli's own clips against the built body and clips in assets/elli/: the child of six
+// stands with her feet under her hips, flat on the ground and facing ahead, walks at a
 // child's cadence on a longer, lower step, runs nearly upright on short quick ones, and jumps with
 // her head up and her arms down, with the grown Elli's clips left as they are.
 import { readFileSync } from "node:fs";
 import { AnimationClip, Group, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { FIGURES, figureOf, statureOf, type FigureId } from "./figure";
-import { CHILD_CADENCE, CHILD_STEP, RUN, STANCE, STEPS_IN_LOOP, WALK, gaitClips, kitGait, poser, rigOf, type Rig } from "./gait";
+import { beforeAll, describe, expect, it } from "vitest";
+import { CHILD, GROWN, type Weight } from "./figure";
+import { CHILD_CADENCE, CHILD_STEP, RUN, STANCE, STEPS_IN_LOOP, WALK, gaitClips, poser, rigOf, type Rig } from "./gait";
 import { CLIPS, SPEED, playbackRate } from "./locomotion";
 import { applyReshape, reshape, reshapeClips, shapeOf, type Reshape } from "./reshape";
 import { clipGroundSpeed } from "./rig";
-import { paced, setBody } from "./traversal/body";
+import { paced } from "./traversal/body";
 
 const asset = (name: string) => new URL(`../../assets/elli/${name}`, import.meta.url);
 
@@ -33,14 +33,11 @@ beforeAll(async () => {
   loaded = clips.map((clip) => clip.tracks.map((track) => Array.from(track.values)));
 });
 
-afterEach(() => setBody(1));
-
-const SIX = "child-6";
 const DEGREES = 180 / Math.PI;
 
-/** A figure's plan and a spare body of hers to pose, with the kit's clips fitted to her and her own. */
-function figure(id: FigureId, weight: "slight" | "fuller" = "fuller"): { plan: Reshape; rig: Rig; kit: AnimationClip[]; own: AnimationClip[] } {
-  const plan = reshape(clone(body) as Group, figureOf(id).height, shapeOf(id, weight));
+/** The child's plan and a spare body of hers to pose, with the kit's clips fitted to her and her own. */
+function figure(weight: Weight = "fuller"): { plan: Reshape; rig: Rig; kit: AnimationClip[]; own: AnimationClip[] } {
+  const plan = reshape(clone(body) as Group, CHILD.height, shapeOf("child", weight));
   return { plan, rig: rigOf(body, plan), kit: gaitClips(clips, plan, body, true), own: gaitClips(clips, plan, body, false) };
 }
 
@@ -117,23 +114,21 @@ function arm(pose: Pose, side: string): { swing: number; out: number; elbow: num
   };
 }
 
-/** How a walk or a run plays at her own pace for it: the speed the clip covers ground at on her, its steps a minute, her step, and how much of her speed the clip keeps up with. */
-function going(id: FigureId, plan: Reshape, clip: AnimationClip): { ground: number; cadence: number; step: number; keeps: number } {
+/** How a walk or a run plays at her own pace for it, as in play: the speed the clip covers ground at on her, its steps a minute, her step, and how much of her speed the clip keeps up with. */
+function going(plan: Reshape, clip: AnimationClip): { ground: number; cadence: number; step: number; keeps: number } {
   const probe = clone(body) as Group;
   applyReshape(probe, plan);
   const ground = clipGroundSpeed(probe, clip) * plan.scale;
-  setBody(statureOf(id));
   const gait = clip.name === CLIPS.run ? CLIPS.run : CLIPS.walk;
   const speed = paced(gait === CLIPS.run ? SPEED.run : SPEED.walk);
   const rate = playbackRate(gait, speed, ground);
   const cadence = (STEPS_IN_LOOP / clip.duration) * rate * 60;
-  setBody(1);
   return { ground, cadence, step: speed / (cadence / 60), keeps: (rate * ground) / speed };
 }
 
 describe("the child of six standing", () => {
   it("has her feet under her hips, side by side, where the kit sets them wide with one ahead", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const feet = (clip: AnimationClip) =>
       through(rig, plan, clip, (pose) => ({
         apart: pose.at("foot_l").x - pose.at("foot_r").x,
@@ -153,7 +148,7 @@ describe("the child of six standing", () => {
   });
 
   it("has her soles flat and her toes a little out", () => {
-    const { plan, rig, own } = figure(SIX);
+    const { plan, rig, own } = figure();
     for (const stood of through(rig, plan, named(own, CLIPS.idle), (pose) => ({ tips: SIDES.map((side) => pose.tip(`foot_${side}`)), out: [pose.yaw("foot_l"), -pose.yaw("foot_r")] }))) {
       for (const tip of stood.tips) expect(Math.abs(tip)).toBeLessThan(3);
       for (const out of stood.out) {
@@ -164,7 +159,7 @@ describe("the child of six standing", () => {
   });
 
   it("stands on the ground through the whole idle, where the kit sinks her toes", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const lows = through(rig, plan, named(own, CLIPS.idle), (pose) => pose.low());
     expect(Math.abs(least(lows))).toBeLessThan(0.01);
     expect(Math.abs(most(lows))).toBeLessThan(0.01);
@@ -172,7 +167,7 @@ describe("the child of six standing", () => {
   });
 
   it("has knees a little bent, no nearer than her hips, and never bent backwards", () => {
-    const { plan, rig, own } = figure(SIX);
+    const { plan, rig, own } = figure();
     for (const stood of through(rig, plan, named(own, CLIPS.idle), (pose) => ({ knees: SIDES.map((side) => knee(pose, side)), apart: pose.at("calf_l").x - pose.at("calf_r").x, hips: pose.at("thigh_l").x - pose.at("thigh_r").x }))) {
       expect(stood.apart).toBeGreaterThanOrEqual(stood.hips);
       for (const k of stood.knees) {
@@ -185,7 +180,7 @@ describe("the child of six standing", () => {
   });
 
   it("faces the way she stands, upright, with her head level, where the kit turns her hips and hunches", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const stance = (clip: AnimationClip) => through(rig, plan, clip, (pose) => ({ hips: pose.yaw("pelvis"), head: pose.yaw("Head"), chest: pose.tip("spine_03"), chin: pose.tip("Head") }), 12);
     for (const stood of stance(named(kit, CLIPS.idle))) {
       expect(Math.abs(stood.hips)).toBeGreaterThan(10);
@@ -201,7 +196,7 @@ describe("the child of six standing", () => {
   });
 
   it("has her arms nearer her sides, clear of her hips, and her hands open", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const arms = (clip: AnimationClip) =>
       through(
         rig,
@@ -230,7 +225,7 @@ describe("the child of six standing", () => {
   });
 
   it("meets itself where the loop comes round", () => {
-    const { own } = figure(SIX);
+    const { own } = figure();
     for (const name of [CLIPS.idle, CLIPS.walk, CLIPS.run]) {
       for (const track of named(own, name).tracks) {
         const size = track.getValueSize();
@@ -247,29 +242,29 @@ describe("the child of six standing", () => {
 
 describe("the child of six walking", () => {
   it("steps at a child's cadence on a longer step, where the kit's walk needs more steps", () => {
-    const { plan, kit, own } = figure(SIX);
-    const was = going(SIX, plan, named(kit, CLIPS.walk));
-    const now = going(SIX, plan, named(own, CLIPS.walk));
+    const { plan, kit, own } = figure();
+    const was = going(plan, named(kit, CLIPS.walk));
+    const now = going(plan, named(own, CLIPS.walk));
     expect(was.cadence).toBeGreaterThan(155);
     expect(now.cadence).toBeGreaterThanOrEqual(CHILD_CADENCE[0]);
     expect(now.cadence).toBeLessThanOrEqual(CHILD_CADENCE[1]);
-    const height = figureOf(SIX).height;
+    const height = CHILD.height;
     expect(was.step / height).toBeLessThan(0.36);
     expect(now.step / height).toBeGreaterThanOrEqual(CHILD_STEP[0]);
     expect(now.step / height).toBeLessThanOrEqual(CHILD_STEP[1]);
   });
 
   it("covers ground faster in the clip by about her longer step, as the playback's probe measures it", () => {
-    const { plan, kit, own } = figure(SIX);
-    const was = going(SIX, plan, named(kit, CLIPS.walk)).ground;
-    const now = going(SIX, plan, named(own, CLIPS.walk)).ground;
+    const { plan, kit, own } = figure();
+    const was = going(plan, named(kit, CLIPS.walk)).ground;
+    const now = going(plan, named(own, CLIPS.walk)).ground;
     expect(was).toBeGreaterThan(0.55);
     expect(now / was).toBeGreaterThan(1.08);
     expect(now / was).toBeLessThanOrEqual(WALK.step + 0.01);
   });
 
   it("swings her arms less, nearer her sides, with elbows a little bent and her hands open", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const arms = (clip: AnimationClip) => through(rig, plan, clip, (pose) => ({ arm: arm(pose, "l"), fist: pose.bent("index_01_r") }));
     const swing = (clip: AnimationClip) => most(arms(clip).map((a) => a.arm.swing)) - least(arms(clip).map((a) => a.arm.swing));
     expect(swing(named(kit, CLIPS.walk))).toBeGreaterThan(30);
@@ -285,7 +280,7 @@ describe("the child of six walking", () => {
   });
 
   it("lifts her knees less, and never bends one backwards", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const knees = (clip: AnimationClip) => through(rig, plan, clip, (pose) => SIDES.map((side) => ({ ...knee(pose, side), ankle: pose.at(`foot_${side}`).y }))).flat();
     const was = knees(named(kit, CLIPS.walk));
     const now = knees(named(own, CLIPS.walk));
@@ -302,7 +297,7 @@ describe("the child of six walking", () => {
   });
 
   it("puts no foot further below the ground than the kit's walk does", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const was = least(through(rig, plan, named(kit, CLIPS.walk), (pose) => pose.low()));
     const now = least(through(rig, plan, named(own, CLIPS.walk), (pose) => pose.low()));
     expect(was).toBeLessThan(-0.02);
@@ -311,7 +306,7 @@ describe("the child of six walking", () => {
   });
 
   it("dips her hips into her longer step, smoothly and by under 5 cm in all", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const hips = (clip: AnimationClip) => through(rig, plan, clip, (pose) => pose.at("pelvis").y);
     const now = hips(named(own, CLIPS.walk));
     expect(most(now) - least(now)).toBeLessThan(0.05);
@@ -321,7 +316,7 @@ describe("the child of six walking", () => {
   });
 
   it("walks more upright than the kit, looking ahead", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const chest = (clip: AnimationClip) => through(rig, plan, clip, (pose) => pose.tip("spine_03"), 12);
     expect(least(chest(named(kit, CLIPS.walk)))).toBeGreaterThan(24);
     expect(most(chest(named(own, CLIPS.walk)))).toBeLessThan(17);
@@ -330,9 +325,9 @@ describe("the child of six walking", () => {
 
 describe("the child of six running", () => {
   it("takes shorter and quicker steps than the kit's run, and her feet do not slide", () => {
-    const { plan, kit, own } = figure(SIX);
-    const was = going(SIX, plan, named(kit, CLIPS.run));
-    const now = going(SIX, plan, named(own, CLIPS.run));
+    const { plan, kit, own } = figure();
+    const was = going(plan, named(kit, CLIPS.run));
+    const now = going(plan, named(own, CLIPS.run));
     expect(was.cadence).toBeLessThan(205);
     expect(now.cadence).toBeGreaterThan(215);
     expect(now.cadence).toBeLessThan(245);
@@ -342,7 +337,7 @@ describe("the child of six running", () => {
   });
 
   it("runs nearly upright with her head level and looking ahead, where the kit is bent far forward", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const carriage = (clip: AnimationClip) => through(rig, plan, clip, (pose) => ({ chest: pose.tip("spine_03"), chin: pose.tip("Head"), turn: Math.abs(pose.yaw("spine_03")), lean: Math.max(Math.abs(pose.lean("spine_03")), Math.abs(pose.lean("Head"))), head: Math.abs(pose.yaw("Head")) }));
     const [was, now] = [carriage(named(kit, CLIPS.run)), carriage(named(own, CLIPS.run))];
     expect(least(was.map((c) => c.chest))).toBeGreaterThan(40);
@@ -359,7 +354,7 @@ describe("the child of six running", () => {
   });
 
   it("swings her arms less, with open hands, and kicks her heels up less behind her", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const moves = (clip: AnimationClip) => through(rig, plan, clip, (pose) => ({ arm: arm(pose, "l"), fist: pose.bent("index_01_r"), knee: knee(pose, "l") }));
     const [was, now] = [moves(named(kit, CLIPS.run)), moves(named(own, CLIPS.run))];
     const swing = (all: typeof now) => most(all.map((m) => m.arm.swing)) - least(all.map((m) => m.arm.swing));
@@ -377,7 +372,7 @@ describe("the child of six running", () => {
   });
 
   it("puts no foot further below the ground than the kit's run does", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const [was, now] = [kit, own].map((set) => least(through(rig, plan, named(set, CLIPS.run), (pose) => pose.low()))) as [number, number];
     expect(now).toBeGreaterThan(was - 0.003);
   });
@@ -385,7 +380,7 @@ describe("the child of six running", () => {
 
 describe("the child of six jumping", () => {
   it("keeps her head up, her back straighter and her arms lower than the kit's, on the kit's legs", () => {
-    const { plan, rig, kit, own } = figure(SIX);
+    const { plan, rig, kit, own } = figure();
     const jump = (clip: AnimationClip) => through(rig, plan, clip, (pose) => ({ chest: pose.tip("spine_03"), chin: pose.tip("Head"), out: arm(pose, "l").out, foot: pose.at("foot_l") }), 16);
     for (const name of [CLIPS.jumpStart, CLIPS.jumpLoop, CLIPS.jumpLand]) {
       const [was, now] = [jump(named(kit, name)), jump(named(own, name))];
@@ -400,18 +395,17 @@ describe("the child of six jumping", () => {
 
 describe("the clips a figure plays", () => {
   it("are the kit's own for the grown Elli, value for value, and nothing here changes the kit's", () => {
-    const grown = reshape(clone(body) as Group, figureOf("adult").height, null);
+    const grown = reshape(clone(body) as Group, GROWN.height, shapeOf("grown"));
     const played = gaitClips(clips, grown, body, false);
     played.forEach((clip, i) => expect(clip).toBe(clips[i]));
-    for (const child of FIGURES.filter((f) => f.age !== null)) figure(child.id);
+    figure();
     expect(clips.map((clip) => clip.tracks.map((track) => Array.from(track.values)))).toEqual(loaded);
   });
 
-  it("are the kit's for a child too with ?gait=kit, and her own without it", () => {
-    expect(kitGait("?level=figure-yard&gait=kit")).toBe(true);
-    expect(kitGait("?level=figure-yard")).toBe(false);
-    expect(kitGait("?gait=child")).toBe(false);
-    const { plan, kit, own } = figure(SIX);
+  it("are the kit's for the child too where they are asked for, as the line-up page can, and her own otherwise", () => {
+    const { plan, kit, own } = figure();
+    // Unasked, they are her own: the game never asks.
+    expect(gaitClips(clips, plan, body).map((clip) => Array.from(clip.tracks[0]!.values))).toEqual(own.map((clip) => Array.from(clip.tracks[0]!.values)));
     const fitted = reshapeClips(clips, plan.hips);
     const values = (clip: AnimationClip) => clip.tracks.map((track) => [track.name, Array.from(track.values)]);
     for (const clip of fitted) {
@@ -422,7 +416,7 @@ describe("the clips a figure plays", () => {
   });
 
   it("keep every track of the kit's, by name, with nothing that is not a number", () => {
-    const { own } = figure(SIX);
+    const { own } = figure();
     for (const name of Object.values(CLIPS)) {
       const clip = named(own, name);
       expect(clip.tracks.map((track) => track.name).sort()).toEqual(named(clips, name).tracks.map((track) => track.name).sort());
@@ -431,18 +425,12 @@ describe("the clips a figure plays", () => {
     }
   });
 
-  it("stand and walk the children of eight and ten and the slight six on the ground too", () => {
-    for (const [id, weight] of [
-      ["child-8", "fuller"],
-      ["child-10", "fuller"],
-      [SIX, "slight"],
-    ] as const) {
-      const { plan, rig, own } = figure(id, weight);
-      expect(Math.abs(least(through(rig, plan, named(own, CLIPS.idle), (pose) => pose.low(), 6)))).toBeLessThan(0.01);
-      expect(Math.abs(least(through(rig, plan, named(own, CLIPS.walk), (pose) => pose.low(), 20)))).toBeLessThan(0.05);
-      const ground = going(id, plan, named(own, CLIPS.walk)).ground;
-      expect(ground).toBeGreaterThan(0.6);
-      expect(ground).toBeLessThan(1);
-    }
+  it("stand and walk her at the slight build on the ground too", () => {
+    const { plan, rig, own } = figure("slight");
+    expect(Math.abs(least(through(rig, plan, named(own, CLIPS.idle), (pose) => pose.low(), 6)))).toBeLessThan(0.01);
+    expect(Math.abs(least(through(rig, plan, named(own, CLIPS.walk), (pose) => pose.low(), 20)))).toBeLessThan(0.05);
+    const ground = going(plan, named(own, CLIPS.walk)).ground;
+    expect(ground).toBeGreaterThan(0.6);
+    expect(ground).toBeLessThan(1);
   });
 });

@@ -1,7 +1,9 @@
 // How Elli answers Interact with her body: one action a press, a reach, a hesitation, a short step, and where she holds what she carries.
-import { afterEach, describe, expect, it } from "vitest";
-import { FIGURES, statureOf } from "../figure";
-import { setBody } from "../traversal/body";
+// The expectations of the rules' arithmetic are stated in the grown Elli's numbers, which the rules
+// are written in: each test starts from her body, and puts Elli's in play where it says, as for all
+// that the fixtures let her carry.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ADULT, ELLI, setBody } from "../traversal/body";
 import type { LevelModule, ObjectDef, ObjectState, WorldState } from "./contract";
 import cottageYard from "./fixtures/cottage-yard.level";
 import encounterTrail from "./fixtures/encounter-trail.level";
@@ -14,7 +16,8 @@ import traversalCourse from "./fixtures/traversal-course.level";
 import { APPROACH_S, CARRY, HESITATE_S, HOLD, MOVE, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, gripsAt, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, holdOf, reachFor, squatFor, stepApproach, stepGesture, toesFor, type Gesture } from "./gesture";
 import { REACH_HIGH, TIPTOE, carriedOf, tiptoeGain } from "./reach";
 
-afterEach(() => setBody(1));
+beforeEach(() => setBody(ADULT.scale));
+afterEach(() => setBody(ELLI.scale));
 
 const DT = 1 / 60;
 const run = (g: Gesture | null, seconds: number) => {
@@ -220,17 +223,17 @@ describe("a short approach", () => {
   });
 });
 
-/** A six-year-old's height as a share of the grown Elli's. */
-const SIX = statureOf("child-6");
+/** Elli's height, a six-year-old's, as a share of the grown Elli's. */
+const SIX = ELLI.scale;
 const FIXTURES: readonly LevelModule[] = [cottageYard, encounterTrail, ferryLanding, figureYard, guidedWood, practiceYard, sluiceCrossing, traversalCourse];
 /** Everything a fixture lets her carry, as `level thing`. */
 const CARRIED: readonly (readonly [string, ObjectDef])[] = FIXTURES.flatMap((m) => (m.objects ?? []).filter((o) => o.carry).map((o) => [`${m.id} ${o.id}`, o] as const));
 const thing = (name: string) => carriedOf(CARRIED.find(([n]) => n === name)![1]);
 
-describe("how low a smaller figure carries", () => {
+describe("how low Elli carries", () => {
   const feet = { x: 2, y: 0.5, z: -1 };
 
-  it("leaves the grown Elli's hold exactly as it was, for everything the fixtures let her carry", () => {
+  it("leaves the hold of a body the grown Elli's size exactly as the rule writes it, for everything the fixtures have to carry", () => {
     expect(CARRIED.map(([name]) => name)).toEqual(["cottage-yard sack", "ferry-landing lamp", "ferry-landing bucket", "figure-yard sack", "figure-yard jar", "practice-yard bell", "sluice-crossing basket"]);
     for (const [, object] of CARRIED) {
       const carried = carriedOf(object);
@@ -247,7 +250,7 @@ describe("how low a smaller figure carries", () => {
     }
   });
 
-  it("has a six-year-old carry each thing with its top no higher than her collar, and its base above her knees", () => {
+  it("has her carry each thing with its top no higher than her collar, and its base above her knees", () => {
     setBody(SIX);
     const collar = CARRY.collar * SIX;
     expect(collar).toBeCloseTo(0.887, 3);
@@ -283,7 +286,7 @@ describe("how low a smaller figure carries", () => {
 
   it("carries the more lowly the smaller she is, and nothing lower than her knees", () => {
     const basket = thing("sluice-crossing basket");
-    const tops = [...FIGURES].sort((a, b) => b.height - a.height).map((f) => (setBody(statureOf(f.id)), holdOf(basket).height + basket.height));
+    const tops = [ADULT.scale, 0.85, SIX].map((scale) => (setBody(scale), holdOf(basket).height + basket.height));
     expect(tops).toEqual([...tops].sort((a, b) => b - a));
     setBody(SIX);
     expect(holdOf({ height: 2, depth: 0.1, width: 0.1 }).height).toBeCloseTo(CARRY.low * SIX);
@@ -330,13 +333,13 @@ describe("on her toes", () => {
   const feet = { x: 0, y: 0.2, z: 0 };
   const at = (above: number) => ({ x: 0.4, y: feet.y + above, z: 0 });
 
-  it("never has the grown Elli on hers", () => {
+  it("never has a body the grown Elli's size on its toes", () => {
     expect(tiptoeGain()).toBe(0);
     for (const above of [1, REACH_HIGH, REACH_HIGH + 0.1, 3]) expect(toesFor(feet, at(above))).toBe(0);
     expect(reachFor(at(REACH_HIGH + 0.1), feet)).toEqual({ kind: "reach", at: at(REACH_HIGH + 0.1), t: 0, low: 0, hands: null });
   });
 
-  it("has a six-year-old rise for what is above her flat-footed reach, as far as it is above it", () => {
+  it("has her rise for what is above her flat-footed reach, as far as it is above it", () => {
     setBody(SIX);
     const flat = REACH_HIGH * SIX;
     expect(tiptoeGain()).toBeCloseTo((TIPTOE.heels + TIPTOE.stretch) * SIX);

@@ -2,8 +2,8 @@
 // hangs, and where a pull-up leaves her. A catch needs a clear reach, room to hang and climb, and a
 // safe place on top, so nothing is caught through a wall, into a ceiling or onto a hazard. Pure.
 //
-// The reaches here are the grown Elli's, `sized` where a rule runs for the figure in play
-// (./body.ts): a child catches lower edges, and nearer ones.
+// The reaches here are the grown Elli's, `sized` where a rule runs for Elli (./body.ts): a child,
+// she catches lower edges, and nearer ones.
 
 import type { View } from "../controls";
 import { body, paced, sized, type Flat, type Vec3 } from "./body";

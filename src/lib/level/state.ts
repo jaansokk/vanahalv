@@ -280,8 +280,8 @@ export interface Stance {
  * reach on the ground, with nothing solid between her shoulders and the target, and not too high or
  * low, the nearest, a target she faces counting nearer (./reach.ts `choose`). With none and something
  * in her hands, putting it down, at the spot it would go, or nothing where it can't be put down safely.
- * An offer's reach is the grown Elli's, as written: the figure in play stands as near as her own arm
- * asks (./reach.ts `reachOf`), and a smaller one, standing, may rise on her toes for it (`TIPTOE`).
+ * An offer's reach is the grown Elli's, as written: Elli stands as near as her own arm asks
+ * (./reach.ts `reachOf`), and, standing, may rise on her toes for it (`TIPTOE`).
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offers(module, state);
@@ -289,7 +289,7 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
   const withheld = stance.withheld;
-  // A solid thing too wide for the figure in play to put down and take again isn't hers to pick up.
+  // A solid thing too wide for her to put down and take again isn't hers to pick up.
   const tooWide = (o: Offer) => {
     const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
     return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);

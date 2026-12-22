@@ -8,7 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DRAPE, legsOf, skirt } from "./drape";
-import { figureOf, type FigureId, type Weight } from "./figure";
+import { CHILD, type Weight } from "./figure";
 import { gaitClips } from "./gait";
 import { AROUND, CUT, cutGown, type Pattern } from "./gown";
 import { bindPlace, boneIndex, pointsOn, restOf } from "./limbs";
@@ -49,11 +49,11 @@ function meshOf(model: Group): SkinnedMesh {
 /** Whose clips she plays: the game's own for her, or the kit's as they came, with only her hips' height fitted. */
 type Gait = "hers" | "kit";
 
-/** A figure as the game builds her: the body reshaped, a child's in her own mesh, her clips, where her bones hold the body at rest, and the nightgown cut to her. */
-function stand(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): { model: Group; mesh: SkinnedMesh; plan: Reshape; fitted: AnimationClip[]; rest: (bone: string) => Matrix4 | undefined; pattern: Pattern } {
+/** The child as the game builds her: the body reshaped, with her lines, her clips, where her bones hold the body at rest, and the nightgown cut to her. */
+function stand(weight: Weight = "fuller", gait: Gait = "hers"): { model: Group; mesh: SkinnedMesh; plan: Reshape; fitted: AnimationClip[]; rest: (bone: string) => Matrix4 | undefined; pattern: Pattern } {
   const model = clone(body) as Group;
-  const shape = shapeOf(id, weight);
-  const plan = reshape(model, figureOf(id).height, shape);
+  const shape = shapeOf("child", weight);
+  const plan = reshape(model, CHILD.height, shape);
   model.updateMatrixWorld(true);
   const mesh = meshOf(model);
   if (shape) mesh.geometry = childBody(mesh);
@@ -255,8 +255,8 @@ interface Dressed {
 }
 
 /** A figure in the nightgown, as the game dresses the grown body and a reshaped one. */
-function dress(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): Dressed {
-  const { model, mesh, plan, fitted, rest, pattern } = stand(id, weight, gait);
+function dress(weight: Weight = "fuller", gait: Gait = "hers"): Dressed {
+  const { model, mesh, plan, fitted, rest, pattern } = stand(weight, gait);
   const made = wellies(mesh)!;
   const boots = posed(mesh, made.geometry);
   const cloth = skirt(mesh, { pattern, rest, limbs: [...legsOf(mesh, false), ...made.limbs] })!;
@@ -331,7 +331,7 @@ const SIX: readonly [Weight, Gait][] = [
 
 describe("the nightgown's skirt on the six-year-old", () => {
   it.each(SIX)("lets no leg or boot through, in any clip: %s build, %s clips", (weight, gait) => {
-    const she = dress("child-6", weight, gait);
+    const she = dress(weight, gait);
     const worst = worstOf(she.model, she.fitted, 24, she.pose, legsThroughSkirt(she));
     expect(worst.size).toBe(clips.length);
     for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
@@ -339,7 +339,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
 
   it("is one garment from the foot of her neck to below her knees, and never comes back in under her tummy or her seat", () => {
     for (const weight of ["slight", "fuller"] as const) {
-      const { mesh, pattern, rest, plan } = stand("child-6", weight);
+      const { mesh, pattern, rest, plan } = stand(weight);
       const joint = (bone: string) => bindPlace(mesh, boneIndex(mesh, bone)).applyMatrix4(rest(bone)!);
       const [neck, hip, knee, ankle] = ["neck_01", "thigh_l", "calf_l", "foot_l"].map(joint) as [Vector3, Vector3, Vector3, Vector3];
       const trunk = neck.y - hip.y;
@@ -371,7 +371,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 
   it("covers her trunk as she stands, and hangs straight down in front of it", () => {
-    const she = dress("child-6");
+    const she = dress();
     const { mesh, plan } = she;
     const trunk = pointsOf(mesh, ["pelvis", "spine_01", "spine_02"], 2);
     const position = she.skirt.getAttribute("position") as BufferAttribute;
@@ -389,7 +389,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 
   it("comes round over her chest gently, with no edge there, and falls straight from it when she leans forward", () => {
-    const she = dress("child-6");
+    const she = dress();
     const { pattern, plan } = she;
     const cm = plan.scale * 100;
     // The line down the middle of its front, in centimetres on her: how steeply it slopes from one ring to the next, in degrees from straight down.
@@ -417,7 +417,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 
   it("is laid as cloth that does not stretch, so no pose can throw it wide, and hangs still while she stands", () => {
-    const she = dress("child-6");
+    const she = dress();
     const position = she.skirt.getAttribute("position") as BufferAttribute;
     const a = new Vector3();
     const b = new Vector3();
@@ -445,7 +445,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 
   it("is placed in a fraction of a frame", () => {
-    const she = dress("child-6");
+    const she = dress();
     const cloth = skirt(she.mesh, { pattern: she.pattern, limbs: [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs] })!;
     let spent = 0;
     let poses = 0;
@@ -461,7 +461,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 
   it("hangs the same for the same pose, whatever pose came before", () => {
-    const she = dress("child-6");
+    const she = dress();
     const mixer = new AnimationMixer(she.model);
     const at = (clip: string, time: number) => {
       mixer.stopAllAction();
@@ -477,7 +477,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 
   it("faces outwards, with a normal at every point", () => {
-    const she = dress("child-6");
+    const she = dress();
     she.pose();
     const position = she.skirt.getAttribute("position") as BufferAttribute;
     const normal = she.skirt.getAttribute("normal") as BufferAttribute;
@@ -490,17 +490,9 @@ describe("the nightgown's skirt on the six-year-old", () => {
   });
 });
 
-describe.each(["adult", "child-10", "child-8"] as const)("the nightgown's skirt on %s", (id) => {
-  it("lets no leg or boot through, in any clip", () => {
-    const she = dress(id);
-    const worst = worstOf(she.model, she.fitted, 12, she.pose, legsThroughSkirt(she));
-    for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
-  });
-});
-
 describe("her wellington boots", () => {
   it("come to the height they are cut to, not too high, and hide her leg only inside them", () => {
-    const { mesh } = stand("child-6");
+    const { mesh } = stand();
     const made = wellies(mesh)!;
     const [knee, ankle] = [bindPlace(mesh, boneIndex(mesh, "calf_l")), bindPlace(mesh, boneIndex(mesh, "foot_l"))];
     expect(made.top).toBeCloseTo(ankle.y + WELLIES.height * (knee.y - ankle.y), 6);
@@ -514,7 +506,7 @@ describe("her wellington boots", () => {
   });
 
   it("are skinned to her calves, feet and toes, each point's shares adding up to 1", () => {
-    const { mesh } = stand("child-6");
+    const { mesh } = stand();
     const made = wellies(mesh)!;
     const skinIndex = made.geometry.getAttribute("skinIndex") as BufferAttribute;
     const skinWeight = made.geometry.getAttribute("skinWeight") as BufferAttribute;
@@ -560,7 +552,7 @@ describe("her wellington boots", () => {
   };
 
   it.each(SIX)("keep what is drawn of her leg inside them, in every clip: %s build, %s clips", (weight, gait) => {
-    const she = dress("child-6", weight, gait);
+    const she = dress(weight, gait);
     const made = wellies(she.mesh)!;
     // From where her leg stops being drawn up to the boot's top, but for the last of it under the rim.
     const worst = worstOf(she.model, she.fitted, 16, she.pose, outOfBoots(she, made.hidden - 0.005, made.top - 0.01));
@@ -569,7 +561,7 @@ describe("her wellington boots", () => {
   });
 
   it.each(SIX)("fit the feet they hide, through the idle, the walk and the run: %s build, %s clips", (weight, gait) => {
-    const she = dress("child-6", weight, gait);
+    const she = dress(weight, gait);
     const made = wellies(she.mesh)!;
     const gaits = she.fitted.filter((clip) => ([CLIPS.idle, CLIPS.walk, CLIPS.run] as string[]).includes(clip.name));
     const worst = worstOf(she.model, gaits, 16, she.pose, outOfBoots(she, -Infinity, made.hidden));
@@ -580,7 +572,7 @@ describe("her wellington boots", () => {
 
   it("stand on the ground where her bare feet did, through the idle, the walk and the run", () => {
     for (const weight of ["fuller", "slight"] as const) {
-      const she = dress("child-6", weight);
+      const she = dress(weight);
       const feet = pointsOf(she.mesh, ["foot_l", "ball_l", "ball_leaf_l", "foot_r", "ball_r", "ball_leaf_r"]);
       const placed = she.boots.geometry.getAttribute("position") as BufferAttribute;
       const gaits = she.fitted.filter((clip) => ([CLIPS.idle, CLIPS.walk, CLIPS.run] as string[]).includes(clip.name));
@@ -607,7 +599,7 @@ describe("her wellington boots", () => {
 
 describe("the nightgown's sleeves", () => {
   it("start inside her shoulder, end at her wrist where the painted sleeve did, and do not follow her hand", () => {
-    const { mesh } = stand("child-6");
+    const { mesh } = stand();
     const cut = sleeves(mesh, PAINT.nightgown.wrist)!;
     const box = cut.geometry.boundingBox!;
     expect(box.max.x).toBeCloseTo(PAINT.nightgown.wrist, 2);
@@ -630,7 +622,7 @@ describe("the nightgown's sleeves", () => {
   });
 
   it("are loose: half as wide again as her upper arm, and wider at the cuff", () => {
-    const { mesh } = stand("child-6");
+    const { mesh } = stand();
     const cut = sleeves(mesh, PAINT.nightgown.wrist)!;
     const position = cut.geometry.getAttribute("position") as BufferAttribute;
     const body = mesh.geometry.getAttribute("position") as BufferAttribute;
@@ -651,7 +643,7 @@ describe("the nightgown's sleeves", () => {
   });
 
   it.each(SIX)("keep her arms inside them through every clip: %s build, %s clips", (weight, gait) => {
-    const she = dress("child-6", weight, gait);
+    const she = dress(weight, gait);
     const position = she.mesh.geometry.getAttribute("position") as BufferAttribute;
     const v = new Vector3();
     const arms = she.sleeves.map(({ side, lies, from, axis, cuff }) => ({
