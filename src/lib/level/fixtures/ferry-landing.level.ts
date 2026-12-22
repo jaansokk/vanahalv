@@ -3,12 +3,14 @@
 // carved in a beam, carries it through a turn of the camera onto a landing seen from the side, opens
 // a wicket and hangs the lamp on the landing post, where the ferryman across the river sees it.
 // Called by name, he sends the rope ferry, which Elli winds over; its rope snags below, and she dives
-// to free it, which she can't do with the lamp in hand. The winch's crank is spent once the ferry
-// docks; its bell still rings. She boards, leaving the lamp burning.
+// to free it, with empty hands: the lamp hangs on its post by then. She never swims with her hands
+// full, so if she jumps into the river with the lamp, or with the bucket, she lets go and it is back
+// where she picked it up. The winch's crank is spent once the ferry docks; its bell still rings. She
+// boards, leaving the lamp burning.
 //
 // It covers: a carried thing through a view change; the wrong post, a bad placement to take back
 // from; the nearer of two cords behind a plank wall beside one in reach; the lamp's light, a
-// temporary ability; a lamp that rules out diving and a bucket that rules out climbing; a wicket
+// temporary ability; a river she can't take the lamp into, and a bucket that rules out climbing; a wicket
 // that blocks the post for a while; competing targets, a gift and a departure among them; two
 // remembered gifts, the ferryman's name and the mender's call, each surfacing where it matters; and
 // a mechanism that is spent and changes, keeping its other use.
@@ -262,15 +264,14 @@ export default defineLevel({
   ],
   actors: [{ id: "mender", name: "mender", asset: "library:human_woman_medieval", location: "yard", at: { x: -6.5, z: -1.2 } }],
   objects: [
-    // The ferry lamp: carried, it lights the boathouse and lets Elli read the beam; she won't dive with
-    // it. Its pane glows all round while its light is lit, and its light comes from the pane.
+    // The ferry lamp: carried, it lights the boathouse and lets Elli read the beam. Its pane glows all
+    // round while its light is lit, and its light comes from the pane.
     {
       id: "lamp",
       name: "lamp",
       location: "boathouse",
       at: { x: -11.2, z: -6.4, y: 0.5 },
       carry: true,
-      prevents: ["dive"],
       boxes: [
         { at: [0, 0.02, 0], size: [0.22, 0.04, 0.22], colour: "#3b3026" },
         { at: [0, 0.16, 0], size: [0.17, 0.24, 0.17], colour: "#7a6e57", glow: "#ffd38a", glowsWith: "lamp-light" },

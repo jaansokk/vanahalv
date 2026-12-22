@@ -7,6 +7,7 @@ import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
 import { sized } from "../traversal/body";
+import { swimsAt } from "../traversal/step";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
@@ -399,7 +400,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (o.state !== undefined && typeof o.state !== "string") add("malformed", `${path}.state`, "A state is a string.");
     if (o.carry !== undefined && typeof o.carry !== "boolean") add("malformed", `${path}.carry`, "carry is true or false.");
     if (o.prevents !== undefined) {
-      if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb" || r === "dive")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out: "climb", "dive" or both.');
+      if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out, and only "climb" can be: she never swims or dives with her hands full, so nothing needs to rule those out.');
       else if (o.carry !== true) add("malformed", `${path}.prevents`, "Only something Elli can carry rules a movement out: give it carry: true, or leave prevents out.");
     }
     strings(o.solidIn, `${path}.solidIn`);
@@ -967,6 +968,21 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       const y = place.y ?? 0;
       if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) once("bad-initial-state", "begin", `"${id}" can be carried but starts in water, where it would be lost`, label);
       else if (!(y - groundBelow(terrain, place.x, place.z, y + 0.05) <= sized(REACH_HIGH) + tiptoeGain() - REACH_LIFT)) once("bad-initial-state", "begin", `"${id}" can be carried but starts out of reach of anything under it`, label);
+    }
+    // She doesn't swim with her hands full, and a checkpoint saved while she carries something
+    // restores it to her hands. So where a level has anything to carry, no checkpoint puts her where
+    // she comes to rest in water deep enough to swim in, and would let go of it at once.
+    if (module.objects?.some((o) => o.carry)) {
+      const terrain = worldTerrain(module, world);
+      module.checkpoints.forEach((c, i) => {
+        const ground = groundBelow(terrain, c.at.x, c.at.z, (c.at.y ?? 0) + 0.05);
+        const swims = terrain.water.some((w) => {
+          const bed = Math.max(ground, w.min.y);
+          const over = c.at.x >= w.min.x && c.at.x <= w.max.x && c.at.z >= w.min.z && c.at.z <= w.max.z;
+          return over && w.max.y > bed && swimsAt(terrain, { x: c.at.x, y: bed, z: c.at.z });
+        });
+        if (swims) once("bad-checkpoint", `checkpoints[${i}].at`, `Restoring to "${c.id}" would put Elli in water deep enough to swim in, where she lets go of what she carries`, label);
+      });
     }
     // A room's sources all shine at once, so no more start in it than shine.
     const lighting = roomsOf(module).map(() => 0);

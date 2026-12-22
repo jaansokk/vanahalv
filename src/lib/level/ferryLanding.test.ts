@@ -3,14 +3,16 @@
 // own size: where she stands is within her reach, 0.98 m along the ground to most things.
 import { describe, expect, it } from "vitest";
 import { ADULT, ELLI, body, setBody, sized, type Flat } from "../traversal/body";
+import { FLOAT } from "../traversal/step";
+import { keys, last, play, seconds, simOn, type Sim } from "../traversal/testing";
 import type { LevelState, Place } from "./contract";
 import ferry from "./fixtures/ferry-landing.level";
 import { lightAt } from "./light";
 import { groundDistance, nearestOffer } from "./place";
-import { PUT_AHEAD, preventsOf, reachOf } from "./reach";
+import { PUT_AHEAD, preventsOf, reachOf, worldTerrain } from "./reach";
 import { handover, heldAt } from "./gesture";
 import { glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
-import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Offer } from "./state";
+import { failAttempt, interact, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Offer } from "./state";
 
 const EAST: Flat = { x: 1, z: 0 };
 const WEST: Flat = { x: -1, z: 0 };
@@ -158,10 +160,8 @@ describe("carrying, putting down and loss", () => {
     expect(lamps(press(down, landing(10.2), EAST, "take:lamp")).inHand).toBe(true);
   });
 
-  it("keeps the lamp in hand where it would be lost: never in the river, and only where the ground is level", () => {
+  it("keeps the lamp in hand where it would be lost: never over the river, and only where the ground is level", () => {
     const s = onTheBank();
-    // Swimming: nothing is offered, so a press keeps it, and the runtime shows why.
-    expect(means(s, landing(24, -1.4), EAST)).toBeNull();
     // At the jetty's end, facing the water: not ahead, over the river, but where she stands.
     expect(means(s, landing(20.9), EAST)?.place).toEqual(landing(20.9));
     // Facing the woodpile: not up on top of it, but at her feet.
@@ -213,12 +213,142 @@ describe("carrying, putting down and loss", () => {
     }
   });
 
-  it("names what each carried thing rules out", () => {
+  it("names what each carried thing rules out: a climb for the bucket, and nothing for the lamp, which the river takes care of", () => {
     const s = onTheBank();
-    expect([...preventsOf(ferry, s.world)]).toEqual(["dive"]);
+    expect(preventsOf(ferry, s.world).size).toBe(0);
+    expect(ferry.objects!.flatMap((o) => o.prevents ?? [])).toEqual(["climb"]);
     const bucket = press(start(), yard(-2, 3.6), { x: 0, z: 1 }, "take:bucket");
     expect([...preventsOf(ferry, bucket.world)]).toEqual(["climb"]);
     expect(preventsOf(ferry, start().world).size).toBe(0);
+  });
+});
+
+describe("the river, which she doesn't swim with her hands full", () => {
+  /** Her on the jetty past the open wicket, with whatever `s` has in her hands, as the toy physics moves her. */
+  const onTheJetty = (s: LevelState): Sim => Object.assign(simOn(worldTerrain(ferry, s.world), { x: 20, y: 0, z: 0 }, "side"), { laden: s.world.carrying !== null });
+  /** Walks her east off the jetty's end and into the river, letting go as the runtime does when the rules say so. */
+  function intoTheRiver(s: LevelState): { w: Sim; state: LevelState; slipped: number } {
+    const w = onTheJetty(s);
+    let state = s;
+    let slipped = 0;
+    for (let i = 0; i < seconds(6); i++) {
+      play(w, keys("KeyD"), 1);
+      if (!last(w).letsGo || state.world.carrying === null) continue;
+      const step = letGo(ferry, state);
+      expect(step.events).toEqual([{ kind: "slipped", object: state.world.carrying }]);
+      state = step.state;
+      w.laden = false;
+      slipped++;
+    }
+    return { w, state, slipped };
+  }
+  /** The wicket open and the lamp still in her hands, the signal not yet given. */
+  const pastTheWicket = () => press(onTheBank(), landing(18.2), EAST, "open-wicket");
+  const ON_THE_BENCH: Place = { location: "boathouse", x: -11.2, z: -6.4, y: 0.5 };
+  const ON_THE_HOOK: Place = { location: "landing", x: 19.3, z: -0.35, y: 0.85 };
+
+  it("has her let go of the lamp when she walks off the jetty with it: it is back on its bench, and she swims with empty hands", () => {
+    const before = pastTheWicket();
+    expect(before.world.pickedUp).toEqual({ place: ON_THE_BENCH, state: "rest", yaw: 0 });
+    const { w, state, slipped } = intoTheRiver(before);
+    // Nothing held her on the jetty, and she let go once, on the first frame she swam.
+    expect(w.drives.some((d) => d.refused !== null || d.tooDeep)).toBe(false);
+    expect(slipped).toBe(1);
+    expect(w.drives.findIndex((d) => d.letsGo)).toBe(w.drives.findIndex((d) => d.pose === "swim"));
+    expect(w.s.mode.kind).toBe("swim");
+    expect(w.feet.y).toBeCloseTo(-0.3 - sized(FLOAT), 1);
+    expect(w.feet.x).toBeGreaterThan(22);
+    expect(lamps(state)).toEqual({ inHand: false, place: ON_THE_BENCH });
+    expect(state.world.objects.lamp).toEqual(start().world.objects.lamp);
+    expect("pickedUp" in state.world).toBe(false);
+    // Its light goes with it: unlit on its bench again, as it was before she took it up.
+    expect(shining(before, landing(20)).map((l) => l.id)).toContain("lamp-light");
+    expect(shining(state, landing(22, -1)).map((l) => l.id)).not.toContain("lamp-light");
+    expect(glowShares(ferry, state, "evening")["lamp-light"]).toBe(0);
+    // What she learnt by its light stays, and what needs the lamp is no longer offered.
+    expect(state.world.facts.name).toBe(true);
+    expect(offers(ferry, state).map((o) => o.id).filter((id) => /lamp|landing|mooring|beam/.test(id))).toEqual(["take:lamp"]);
+    // Nothing is lost for good: she fetches it from the bench, and hangs it as before.
+    let s = press(state, BENCH, NORTH, "take:lamp");
+    s = press(s, landing(18.9), EAST, "hang-landing");
+    expect(s.world.solved).toContain("signal");
+  });
+
+  it("puts the lamp back on the post she took it from, still burning there, so the ferry can still be boarded", () => {
+    let s = press(lit(), landing(18.9), EAST, "take:lamp");
+    expect(s.world.pickedUp?.place).toEqual(ON_THE_HOOK);
+    const { state, slipped } = intoTheRiver(s);
+    expect(slipped).toBe(1);
+    expect(lamps(state)).toEqual({ inHand: false, place: ON_THE_HOOK });
+    const pane = ferry.objects!.find((o) => o.id === "lamp")!.boxes!.find((b) => b.glowsWith === "lamp-light")!;
+    expect(shining(state, landing(22, -1)).find((l) => l.id === "lamp-light")).toMatchObject({ at: [ON_THE_HOOK.x, ON_THE_HOOK.y! + pane.at[1], ON_THE_HOOK.z] });
+    expect(glowShares(ferry, state, "evening")["lamp-light"]).toBe(1);
+    // The level goes on as if she had hung it back herself: called, wound, freed, docked, aboard.
+    s = press(state, landing(20.3), EAST, "call-name");
+    s = press(s, landing(17.3), WEST, "wind");
+    s = press(s, landing(25, -3.4), EAST, "free-rope");
+    s = press(s, landing(17.3), WEST, "wind");
+    s = press(s, landing(18.2), EAST, "open-wicket");
+    expect(interact(ferry, s, "board", landing(20.6)).state.world.ending).toBe("aboard");
+  });
+
+  it("puts it back where she last picked it up, not where she first found it, and a bucket the same", () => {
+    // Put down on the jetty and taken again: that is where it goes back to.
+    const down = press(pastTheWicket(), landing(20.5), WEST, "put:lamp");
+    const spot = down.world.objects.lamp!.place as Place;
+    expect(spot).toMatchObject({ location: "landing", z: 0 });
+    expect(spot.x).toBeCloseTo(20.5 - sized(PUT_AHEAD));
+    const again = press(down, landing(20.5), WEST, "take:lamp");
+    expect(lamps(intoTheRiver(again).state)).toEqual({ inHand: false, place: spot });
+    const bucket = press(start(), yard(-2, 3.6), { x: 0, z: 1 }, "take:bucket");
+    expect(letGo(ferry, bucket).state.world.objects.bucket).toEqual(start().world.objects.bucket);
+  });
+
+  it("goes back to the bench when the place it came from is under the wicket, since shut", () => {
+    // The rope freed, she takes the lamp from its hook, and has it from the open gateway: set there by
+    // the level's steps themselves, since beside the bell and the hook a press means one of those.
+    let s = press(lit(), landing(20.3), EAST, "call-name");
+    s = press(s, landing(17.3), WEST, "wind");
+    s = press(s, landing(25, -3.4), EAST, "free-rope");
+    s = press(s, landing(18.9), EAST, "take:lamp");
+    const gateway: Place = { location: "landing", x: 18.6, z: 0 };
+    s = interact(ferry, s, "put:lamp", landing(18.3), gateway).state;
+    s = interact(ferry, s, "take:lamp", landing(18.3)).state;
+    expect(s.world.pickedUp?.place).toEqual(gateway);
+    expect(letGo(ferry, s).state.world.objects.lamp!.place).toEqual(gateway);
+    // The ferry docks and the wicket swings shut over that spot: the lamp would stand inside it.
+    const docked = interact(ferry, s, "wind", landing(17.3)).state;
+    expect(docked.world.objects.wicket!.state).toBe("shut");
+    expect(docked.world.pickedUp?.place).toEqual(gateway);
+    expect(lamps(letGo(ferry, docked).state)).toEqual({ inHand: false, place: ON_THE_BENCH });
+    // Open again, the gateway is a place like any other.
+    const open = press(docked, landing(18.2), EAST, "open-wicket");
+    expect(letGo(ferry, open).state.world.objects.lamp!.place).toEqual(gateway);
+  });
+
+  it("holds through a checkpoint and a resume: saved in her hands it comes back to them, and let go it stays where it went", () => {
+    // The bank's checkpoint was saved with the lamp in her hands: a failure after she lets go gives it back to them.
+    const wet = intoTheRiver(pastTheWicket()).state;
+    const failed = failAttempt(wet, "current", "current-fail", { module: ferry }).state;
+    expect(lamps(failed)).toEqual({ inHand: true, place: "carried" });
+    expect(lamps(letGo(ferry, failed).state)).toEqual({ inHand: false, place: ON_THE_BENCH });
+    // A checkpoint reached after she let go saves the lamp on its bench, and a resume finds it there.
+    const saved = reach(ferry, reach(ferry, wet, "start").state, "on-the-bank").state;
+    expect(saved.saved).toBe(wet.world);
+    const resumed = restoreSave(ferry, JSON.parse(JSON.stringify(snapshot(saved))));
+    expect(resumed.ok && lamps(resumed.state)).toEqual({ inHand: false, place: ON_THE_BENCH });
+    expect(resumed.ok && failAttempt(resumed.state, "current", "current-fail", { module: ferry }).state.world.carrying).toBeNull();
+  });
+
+  it("offers her nothing to pick up from the water, and still the rope to free under it", () => {
+    // The lamp set down at the jetty's end, within her reach from the river beside it.
+    const s = press(pastTheWicket(), landing(20.9), EAST, "put:lamp");
+    const afloat = landing(21.3, -0.3 - sized(FLOAT));
+    expect(offerAt(ferry, s, afloat, { facing: WEST, standing: false })?.id).toBe("take:lamp");
+    expect(offerAt(ferry, s, afloat, { facing: WEST, standing: false, swimming: true })).toBeNull();
+    let dived = press(lit(), landing(20.3), EAST, "call-name");
+    dived = press(dived, landing(17.3), WEST, "wind");
+    expect(offerAt(ferry, dived, landing(25, -3.4), { facing: EAST, standing: false, swimming: true })?.id).toBe("free-rope");
   });
 });
 

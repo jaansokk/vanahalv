@@ -15,7 +15,7 @@ import { doorStates } from "./doors";
 import yard from "./fixtures/figure-yard.level";
 import { locationAt } from "./place";
 import { worldTerrain } from "./reach";
-import { interact, offerAt, startLevel } from "./state";
+import { interact, letGo, offerAt, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
 /** What the stations claim, in metres: the blocks' and the ledges' tops, the rails' undersides and the pool's depths. */
@@ -48,6 +48,7 @@ const LEAP = paced(JUMP) ** 2 / (2 * 9.81);
 
 // In the isometric view, the stick's directions for due north (-z), east and west on the ground, at a walk.
 const NORTH = stick(0.633 * 0.6, 0.774 * 0.6);
+const SOUTH = stick(-0.633 * 0.6, -0.774 * 0.6);
 const EAST = stick(0.774 * 0.6, -0.633 * 0.6);
 const WEST = stick(-0.774 * 0.6, 0.633 * 0.6);
 /** The ways she faces. */
@@ -342,6 +343,64 @@ describe("Elli in the figure yard", () => {
     expect(w.s.mode.kind).toBe("ground");
     expect(w.feet.y).toBeCloseTo(0, 5);
     expect(w.feet.x).toBeLessThan(3);
+  });
+
+  it("has her wade the two shallow steps with the sack and stops her at the third, which she swims with empty hands", () => {
+    const s = start();
+    const withSack = interact(yard, s, "take:sack", { location: "yard", x: 8, z: -2 }).state;
+    // Her hands full, she wades to the edge of the 0.5 m step and the deep holds her there, whole on the step.
+    const w = Object.assign(simOn(worldTerrain(yard, withSack.world), { x: 2.6, y: 0, z: 6.1 }, "iso"), { laden: true });
+    play(w, EAST, seconds(12));
+    const edge = ends(shape("pool-step-90"), 0)[0];
+    expect(edge).toBe(5.8);
+    expect(w.s.mode.kind).toBe("ground");
+    expect(last(w)).toMatchObject({ pose: "wade", tooDeep: true });
+    expect(w.feet.y).toBeCloseTo(-0.5);
+    expect(w.feet.x).toBeLessThanOrEqual(edge - body.radius);
+    expect(w.feet.x).toBeGreaterThan(edge - body.radius - 0.02);
+    // It is refused once, and she stands still for as long as the stick is held.
+    const at = { ...w.feet };
+    play(w, EAST, 300);
+    expect(w.feet.x).toBe(at.x);
+    expect(w.drives.filter((d) => d.refused === "swim")).toHaveLength(1);
+    expect(w.drives.some((d) => d.pose === "swim" || d.letsGo)).toBe(false);
+    // In the water she keeps the sack: it goes down only on dry ground, so she turns back with it.
+    expect(offerAt(yard, withSack, { location: "yard", x: w.feet.x, z: w.feet.z, y: w.feet.y }, { facing: EASTWARD })).toBeNull();
+    climbOut(w);
+    expect(w.feet.x).toBeLessThan(3);
+    expect(w.feet.y).toBeCloseTo(0, 5);
+    // A few steps on from the pool's sign, which a press beside it would read.
+    const dry: Place = { location: "yard", x: 1, z: 6.1 };
+    const down = offerAt(yard, withSack, dry, { facing: { x: -1, z: 0 } });
+    expect(down?.kind).toBe("put");
+    // Her hands empty, the same way in swims.
+    const put = interact(yard, withSack, down!.id, dry, down!.place!).state;
+    expect(put.world.carrying).toBeNull();
+    w.laden = false;
+    play(w, EAST, seconds(12));
+    expect(w.s.mode.kind).toBe("swim");
+    expect(w.feet.x).toBeGreaterThan(edge);
+  });
+
+  it("has her let go of the sack when she walks off the bank into the deep end, and puts it back where she took it", () => {
+    const s = start();
+    const first = s.world.objects.sack!;
+    const tabled = interact(yard, interact(yard, s, "take:sack", { location: "yard", x: 8, z: -2 }).state, "set-on-table", { location: "hut", x: 7.5, z: -5.9 }).state;
+    // Taken from the ground by the hut, and taken again from the table: each time it goes back to the last.
+    for (const [carrying, back] of [
+      [interact(yard, s, "take:sack", { location: "yard", x: 8, z: -2 }).state, first.place],
+      [interact(yard, tabled, "take:sack", { location: "hut", x: 7.5, z: -5.9 }).state, { location: "hut", x: 7.5, z: -6.6, y: 0.75 }],
+    ] as const) {
+      // From the bank north of the 1.3 m step, straight in: the bank is level with the water, so nothing holds her.
+      const w = Object.assign(simOn(worldTerrain(yard, carrying.world), { x: 7.9, y: 0, z: 4.2 }, "iso"), { laden: true });
+      for (let i = 0; i < seconds(4) && !w.drives.at(-1)?.letsGo; i++) play(w, SOUTH, 1);
+      expect(last(w)).toMatchObject({ pose: "swim", letsGo: true });
+      expect(w.drives.some((d) => d.refused !== null)).toBe(false);
+      const step = letGo(yard, carrying);
+      expect(step.events).toEqual([{ kind: "slipped", object: "sack" }]);
+      expect(step.state.world.carrying).toBeNull();
+      expect(step.state.world.objects.sack).toEqual({ ...first, place: back });
+    }
   });
 
   it("has her take the jar from the bench, not from the floor, and put it back", () => {

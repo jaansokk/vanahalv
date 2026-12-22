@@ -125,7 +125,7 @@ export default defineLevel({
       "sign-ledges": "Ledges, from the near end: 2.4, 2.7, 3, 3.3, 3.6 and 3.9 m high. Jump at the nearest to catch its edge. The others are too high to catch.",
       "sign-hut": "The doorway is 2.1 m high. Inside, the table is 0.75 m high, the bench 0.45 m and the shelf 1.4 m.",
       "sign-rails": "Rails, from the left: 1.2, 1.45 and 1.75 m above the ground. Each is high enough to walk under.",
-      "sign-pool": "The pool deepens in steps: 0.2, 0.5, 0.9 and 1.3 m. The shallow end is the way out.",
+      "sign-pool": "The pool deepens in steps: 0.2, 0.5, 0.9 and 1.3 m. The shallow end is the way out. Carrying something, she wades the first two and stops at the third: she swims with empty hands.",
       "set-on-table": "Put the sack on the table",
       "shelve-jar": "Put the jar back on the shelf",
       "ring-bell": "Ring the bell",
@@ -150,7 +150,7 @@ export default defineLevel({
       "sign-ledges": "Astangud lähemast otsast alates: 2,4; 2,7; 3; 3,3; 3,6 ja 3,9 m kõrged. Hüppa lähima serva poole, et sellest kinni haarata. Teised on haaramiseks liiga kõrgel.",
       "sign-hut": "Ukseava on 2,1 m kõrge. Sees on laud 0,75 m, pink 0,45 m ja riiul 1,4 m kõrge.",
       "sign-rails": "Latid vasakult alates: 1,2; 1,45 ja 1,75 m maast. Iga lati alt mahub läbi.",
-      "sign-pool": "Bassein süveneb astmeliselt: 0,2; 0,5; 0,9 ja 1,3 m. Välja saab madalast otsast.",
+      "sign-pool": "Bassein süveneb astmeliselt: 0,2; 0,5; 0,9 ja 1,3 m. Välja saab madalast otsast. Kui tal on midagi käes, kahlab ta kaks esimest astet ja peatub kolmanda ees: ujub ta tühjade kätega.",
       "set-on-table": "Pane kott lauale",
       "shelve-jar": "Pane purk riiulile tagasi",
       "ring-bell": "Löö kella",
@@ -217,7 +217,9 @@ export default defineLevel({
     ...rail("rail-175", -4, 1.75),
 
     // The pool: its floor steps down from the west, and the water's top is level with the yard.
-    // Nowhere is it deep enough for her to dive, 1.39 m.
+    // Nowhere is it deep enough for her to dive, 1.39 m. With the sack or the jar in her hands she
+    // wades the two shallow steps and the third holds her back: she swims with empty hands, and one
+    // she walks off the bank with goes back where she took it from.
     poolStep("pool-step-20", 3, 0.2),
     poolStep("pool-step-50", 4.4, 0.5),
     poolStep("pool-step-90", 5.8, 0.9),
