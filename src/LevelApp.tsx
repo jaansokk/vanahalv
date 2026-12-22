@@ -470,8 +470,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // step is safe, and reaches, squatting for what is low. What she does takes effect as her hand
   // arrives, asked again of the world as it is then: until then nothing has changed hands, so the
   // prompt, what is drawn and what is kept agree, and a failure or a restore before then drops it.
-  // What fails, or does nothing, says so at once, without a reach. With nothing to act on and
-  // something in her hands, as in water or at an edge, she keeps it and shows why.
+  // An action that fails fails as her hand arrives, as giving the lamp away does; one that does
+  // nothing says so at once, without a reach. With nothing to act on and something in her hands, as
+  // in water or at an edge, she keeps it and shows why.
   const gate = useMemo(createPressGate, []);
   const act = useCallback(() => {
     if (pausedRef.current || showingRef.current || performance.now() < holdUntil.current) return;
@@ -490,7 +491,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const before = worldTerrain(module, seen(stateRef.current).world);
     const put = o.kind === "put" ? o.place : undefined;
     const step = interact(module, stateRef.current, o.id, at, put);
-    if (step.events.some((e) => e.kind === "failed" || e.kind === "ignored" || e.kind === "error")) {
+    if (step.events.some((e) => e.kind === "ignored" || e.kind === "error")) {
       apply(step);
       return;
     }
