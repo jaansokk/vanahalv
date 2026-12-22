@@ -64,7 +64,7 @@ export interface TraversalSetup {
 }
 
 export function createTraversal(
-  terrain: Terrain,
+  terrain: Terrain | (() => Terrain),
   pace: TraversalSetup["pace"],
   safe: SafeSpot,
   onPose: TraversalSetup["onPose"],
@@ -72,8 +72,12 @@ export function createTraversal(
   steer?: TraversalSetup["steer"],
   hands?: Hands,
 ): TraversalSetup {
+  const terrainNow = typeof terrain === "function" ? terrain : () => terrain;
   const setup: TraversalSetup = {
-    terrain,
+    // A level's terrain as its world stands now, with its solid objects, such as a shut door.
+    get terrain() {
+      return terrainNow();
+    },
     pace,
     safe,
     onPose,

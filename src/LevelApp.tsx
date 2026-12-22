@@ -15,7 +15,8 @@ import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
-import type { FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
+import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
+import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, hesitate, reachFor } from "./lib/level/gesture";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -46,7 +47,6 @@ import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/le
 import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { wantsTouch } from "./lib/touch";
-import { terrainOf } from "./lib/traversal/terrain";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
@@ -57,7 +57,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, facingNow, fadedBoxes, feetPlace, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, assetUrl, facingNow, fadedBoxes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -92,6 +92,8 @@ const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
 const RESTORE_HOLD_MS = 600;
+/** No room closed. */
+const NONE: ReadonlySet<Id> = new Set();
 
 /** The event a level's ending dispatches on `window`, for whatever launched it. */
 export const LEVEL_END_EVENT = "vanahalv:level-end";
@@ -246,13 +248,22 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
   const cameraAt = useCallback((p: Vec3) => shotPose(shotAt(module, locationRef.current, p), p), [module]);
   const urls = useMemo(() => levelModelUrls(module), [module]);
+  // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
+  // then: their doors held shut, whatever the save says. The save itself is unchanged.
+  const [closed, setClosed] = useState<ReadonlySet<Id>>(NONE);
+  const closedRef = useRef<ReadonlySet<Id>>(NONE);
+  const failedModels = useRef(new Set<AssetRef>());
+  const seen = useCallback((s: LevelState) => shownState(module, s, closedRef.current), [module]);
+  const withheld = useCallback((o: Offer) => closedOff(module, o, closedRef.current), [module]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
   // ledge is safe to pull up onto, all read from the playthrough as it is.
   const traversal = useMemo(
     () =>
       createTraversal(
-        terrainOf(module),
+        // The level's shapes with its solid objects as they stand now, such as a shut door, so a catch
+        // or a climb can't pass through one.
+        () => worldTerrain(module, seen(stateRef.current).world),
         (feet) => paceAt(module, stateRef.current, feet),
         (feet) => hazardAt(module, stateRef.current, feet) === null,
         setPose,
@@ -267,7 +278,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         // What she carries, and what it rules out.
         { prevents: () => preventsOf(module, stateRef.current.world), carrying: () => stateRef.current.world.carrying !== null },
       ),
-    [module],
+    [module, seen],
   );
 
   const toLocation = useCallback((id: Id) => {
@@ -275,10 +286,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     setLocation(id);
   }, []);
 
-  /** Puts Elli on checkpoint `id`, in its location. */
+  /** Puts Elli on checkpoint `id`, in its location, or outside the door of a closed room it lies in. */
   const putAt = useCallback(
     (id: Id) => {
-      const place = checkpointPlace(module, id);
+      const place = restartPlace(module, id, closedRef.current);
       // In a side view, on its lane.
       const l = module.locations.find((x) => x.id === place.location)!;
       playerState.teleport = { x: place.x, z: l.view === "side" ? (l.lane ?? 0) : place.z, y: place.y };
@@ -456,11 +467,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const at = feetPlace(module, locationRef.current);
     const feet = { x: at.x, y: at.y ?? 0, z: at.z };
     const facing = facingNow(module, locationRef.current, at);
-    const o = offerAt(module, stateRef.current, at, { facing, current: offerRef.current?.id ?? null });
+    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld });
     if (!o?.place) {
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * PUT_AHEAD, y: feet.y, z: feet.z + facing.z * PUT_AHEAD });
       return;
     }
+    // The step towards it crosses the world as it stood when she reached, so opening a door never
+    // walks her through it: she crosses a sill only by moving.
+    const before = worldTerrain(module, seen(stateRef.current).world);
     const step = interact(module, stateRef.current, o.id, at, o.kind === "put" ? o.place : undefined);
     apply(step);
     if (step.events.some((e) => e.kind === "failed" || e.kind === "ignored" || e.kind === "error")) return;
@@ -468,9 +482,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     if (mode !== "ground") return;
     const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null;
     const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
-    const to = o.kind === "put" ? null : stepToward(module, worldTerrain(module, stateRef.current.world), feet, o.place, safe, alongX);
+    const to = o.kind === "put" ? null : stepToward(module, before, feet, o.place, safe, alongX);
     traversal.approach = approach(feet, o.place, to);
-  }, [apply, module, traversal]);
+  }, [apply, module, traversal, seen, withheld]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || pausedRef.current) return;
@@ -508,6 +522,39 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     [apply, module],
   );
   const onEnter = useCallback((encounter: Id) => life.emit({ kind: "entered", encounter }), [life]);
+  /** Elli walked into another location, as through a doorway: half a metre past its edge, once. */
+  const onWalked = useCallback(
+    (id: Id) => {
+      const from = locationRef.current;
+      toLocation(id);
+      life.emit({ kind: "moved", from, to: id });
+    },
+    [life, toLocation],
+  );
+
+  /**
+   * A model the level loads couldn't be. A room that needs it closes: its doors are held shut and
+   * offer nothing, and if Elli is in it or about to be put there, as on a resume inside, she is put
+   * outside its first door instead, before the first frame shows her. The save is untouched.
+   */
+  const onModelFailed = useCallback(
+    (url: string) => {
+      for (const ref of module.locations.flatMap((l) => l.needs ?? [])) if (assetUrl(ref) === url) failedModels.current.add(ref);
+      const next = closedRooms(module, failedModels.current);
+      if (next.size === closedRef.current.size) return;
+      closedRef.current = next;
+      setClosed(next);
+      const p = playerState.teleport ?? playerState.position;
+      const room = closedRoomAt(module, { x: p.x, z: p.z }, next);
+      const out = room && outsideOf(module, room.id);
+      if (!out) return;
+      console.warn(`The room ${room.id} can't be entered, as a model it needs couldn't be loaded: Elli is put outside its door.`);
+      playerState.teleport = { x: out.x, z: out.z, y: out.y };
+      holdUntil.current = performance.now() + RESTORE_HOLD_MS;
+      toLocation(out.location);
+    },
+    [module, toLocation],
+  );
 
   /** An explicit new playthrough, from the ending's Play again or the menu: saved at once, and begun afresh. */
   const again = () => {
@@ -663,6 +710,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get faded() {
         return fadedBoxes();
       },
+      get hidden() {
+        return hiddenShapes();
+      },
+      get doors() {
+        return doorStates(module, stateRef.current, closedRef.current);
+      },
+      get closed() {
+        return [...closedRef.current];
+      },
       get render() {
         const gl = glRef.current;
         if (!gl) return null;
@@ -670,6 +726,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       },
     };
   }, [validation, traversal, module, life, look]);
+  // What the objects show: the playthrough's world, or a failure's for a moment, with closed rooms' doors held shut.
+  const objectsWorld = heldShut(module, shown?.world ?? state.world, closed);
 
   useEffect(() => {
     document.title = `${plain(t(module.title))} · Vanahalv`;
@@ -690,14 +748,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     <>
       <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
-          <LoadModels urls={urls} />
+          <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
           <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
           <Sky mode="scene" />
           <Lights />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
-            <LevelObjects module={module} world={shown?.world ?? state.world} />
+            <LevelObjects module={module} world={objectsWorld} />
             <LevelActors module={module} />
             <ElliPlayer
               view={view}
@@ -722,7 +780,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             restart={restartAt}
             seconds={moverClock}
             onTick={(dt) => life.tick(dt)}
-            onLocation={toLocation}
+            onLocation={onWalked}
             onReach={onReach}
             onFail={onFail}
             onEnter={onEnter}
@@ -731,8 +789,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
             onLight={onLight}
             shown={shown?.world ?? null}
+            seen={seen}
+            withheld={withheld}
           />
-          <Occlusion />
+          <Occlusion module={module} location={locationRef} />
           <Mist />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />

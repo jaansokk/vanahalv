@@ -265,6 +265,8 @@ export interface Stance {
   current?: string | null;
   /** Whether a spot is safe to set a thing on: out of every active hazard, by default. */
   safe?: Safe;
+  /** Offers play holds back, as those that lead into a room that can't be entered (./doors.ts `closedOff`). */
+  withheld?: (offer: Offer) => boolean;
 }
 
 /**
@@ -278,9 +280,13 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
+  const withheld = stance.withheld;
   const inReach = list.filter(
     (o): o is Offer & { place: Place } =>
-      o.place !== null && groundDistance(o.place, at) <= o.reach && clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
+      o.place !== null &&
+      groundDistance(o.place, at) <= o.reach &&
+      !withheld?.(o) &&
+      clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
   );
   const chosen = choose(inReach, at, facing, stance.current ?? null);
   if (chosen) return chosen;
@@ -348,7 +354,8 @@ const ignored = (state: LevelState, reason: "not-offered" | "ended"): Step => ({
 /**
  * Interact with the offer `id`, Elli standing at `at`. Putting down sets the object at `put`, the
  * spot `offerAt` found, or else where she stands. An offer that isn't open now, as a spent mechanism
- * or a second press, changes nothing.
+ * or a second press, changes nothing. An interaction with a door changes only doors, facts, solved
+ * work and what is said: an ending, a save, a failure or a change to anything else is refused.
  */
 export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
@@ -368,7 +375,27 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
   } catch (e) {
     return { state, events: [{ kind: "error", message: `${def.id} failed: ${String(e)}` }] };
   }
-  return applyOutcome(module, state, outcome, at, def.id);
+  const door = "object" in def.target && isDoor(module, def.target.object);
+  const refused = door ? doorRefuses(module, outcome) : [];
+  if (refused.length === 0) return applyOutcome(module, state, outcome, at, def.id);
+  // A doorway ends, saves, fails and spends nothing: those parts change nothing, and the rest applies.
+  const objects = outcome.objects && Object.fromEntries(Object.entries(outcome.objects).filter(([o]) => isDoor(module, o)));
+  const step = applyOutcome(module, state, { ...outcome, objects, end: undefined, checkpoint: undefined, fail: undefined, as: undefined }, at, def.id);
+  step.events.push({ kind: "error", message: `${def.id} is a door's, which can't ${refused.join(", ")}: that part changes nothing.` });
+  return step;
+}
+
+/** Whether `object` is a door, listed in a room's `doors`. */
+const isDoor = (module: LevelModule, object: Id) => module.locations.some((l) => l.doors?.includes(object) === true);
+
+/** What a door's interaction mustn't do that `outcome` does: end the level, save, fail, or change anything but doors. */
+function doorRefuses(module: LevelModule, outcome: Outcome): string[] {
+  const refused: string[] = [];
+  if (outcome.end !== undefined) refused.push("end the level");
+  if (outcome.checkpoint !== undefined) refused.push("save");
+  if (outcome.fail !== undefined) refused.push("fail");
+  if (Object.keys(outcome.objects ?? {}).some((o) => !isDoor(module, o))) refused.push("change anything but doors");
+  return refused;
 }
 
 /** Applies what an interaction did. `by` names it, for a failed attempt. */

@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useEffect, useRef, type MutableRefObject, type ReactNode } from "react";
-import { Box3, type Group, type Mesh, type MeshStandardMaterial } from "three";
+import { useEffect, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { Box3, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
@@ -11,13 +11,14 @@ import { FADED, blocksSight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
-import { movementView, shotAt } from "../lib/level/turns";
+import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { isSolid, slopeRotation } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { CENTER } from "./ElliPlayer";
-import { playerState } from "./input";
+import { elliNow, playerState } from "./input";
+import { ModelBoundary } from "./ModelBoundary";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -25,75 +26,166 @@ import { playerState } from "./input";
 const DEG = Math.PI / 180;
 const libraryId = (ref: string) => ref.replace(/^library:/, "");
 
-/** The URL of every library model a level names, to load them all before play starts (./LoadModels.tsx). */
-export function levelModelUrls(module: LevelModule): string[] {
-  const refs = [...(module.actors ?? []).map((a) => a.asset), ...(module.objects ?? []).flatMap((o) => (o.asset ? [o.asset] : []))];
-  const paths = new Set(refs.map((r) => ASSETS.find((a) => a.id === libraryId(r))!.path));
-  return [...paths].map(libraryUrl);
+/** The URL a library model, `library:ID`, loads from. */
+export function assetUrl(ref: string): string {
+  return libraryUrl(ASSETS.find((a) => a.id === libraryId(ref))!.path);
 }
 
-/** The level's boxes that fade while they stand between the camera and Elli. */
-const fading = new Set<Mesh>();
+/** The URL of every library model a level names, rooms' needs included, to load them all before play starts (./LoadModels.tsx). */
+export function levelModelUrls(module: LevelModule): string[] {
+  const refs = [
+    ...(module.actors ?? []).map((a) => a.asset),
+    ...(module.objects ?? []).flatMap((o) => (o.asset ? [o.asset] : [])),
+    ...module.locations.flatMap((l) => l.needs ?? []),
+  ];
+  return [...new Set(refs.map(assetUrl))];
+}
+
+/**
+ * Something of the level's that fades: a box, a shape with its ledge marks, or a library model. It
+ * fades while it stands between the camera and Elli, unless it `fades` not, and hides as much as the
+ * camera's shot is one of the locations in `hiddenFrom`, as a room's roof (../lib/level/turns.ts
+ * `hiddenIn`). Faded or hidden, it is still drawn into the shadows and still blocks, so a hidden roof
+ * keeps shading the room under it.
+ */
+interface Fader {
+  object: Object3D;
+  materials: MeshStandardMaterial[];
+  fades: boolean;
+  hiddenFrom: readonly Id[] | undefined;
+  /** Whether it is faded now because it stands in the way, and how hidden it is. */
+  inTheWay: boolean;
+  hidden: number;
+}
+
+const faders = new Set<Fader>();
+
+/**
+ * Makes the meshes under `ref` fade together. With `own`, as for a library model whose material its
+ * other copies share, each mesh gets a copy of its material to fade, put back when it goes.
+ */
+function useFader(ref: RefObject<Object3D>, fades: boolean, hiddenFrom?: readonly Id[], own = false) {
+  useEffect(() => {
+    const object = ref.current;
+    if (!object) return;
+    const materials: MeshStandardMaterial[] = [];
+    const swapped: [Mesh, Material][] = [];
+    object.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      let material = mesh.material as MeshStandardMaterial;
+      if (own) {
+        swapped.push([mesh, material]);
+        material = material.clone();
+        mesh.material = material;
+      }
+      materials.push(material);
+    });
+    const fader: Fader = { object, materials, fades, hiddenFrom, inTheWay: false, hidden: 0 };
+    faders.add(fader);
+    return () => {
+      faders.delete(fader);
+      for (const [mesh, material] of swapped) {
+        (mesh.material as Material).dispose();
+        mesh.material = material;
+      }
+    };
+  }, [ref, fades, hiddenFrom, own]);
+}
 
 /**
  * A rough box. It fades while it stands between the camera and Elli, enough to see her through it,
- * and still blocks her and anyone's sight (see `Occlusion`).
+ * unless `fades` is false, and still blocks her and anyone's sight (see `Occlusion`).
  */
-function BoxMesh({ box, visible = true }: { box: Box; visible?: boolean }) {
+function BoxMesh({ box, fades = true }: { box: Box; fades?: boolean }) {
   const ref = useRef<Mesh>(null);
-  useEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    fading.add(mesh);
-    return () => {
-      fading.delete(mesh);
-    };
-  }, []);
+  useFader(ref, fades);
   return (
-    <mesh ref={ref} position={[...box.at]} castShadow receiveShadow visible={visible}>
+    <mesh ref={ref} position={[...box.at]} castShadow receiveShadow>
       <boxGeometry args={[...box.size]} />
       <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />
     </mesh>
   );
 }
 
+/** A library model of the level's, which fades as a box does. It shows nothing if it can't be loaded. */
+function FadingModel({ id, fades, children }: { id: string; fades: boolean; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useFader(ref, fades, undefined, true);
+  return (
+    <group ref={ref}>
+      <ModelBoundary key={id} id={id} fallback={null}>
+        {children}
+      </ModelBoundary>
+    </group>
+  );
+}
+
 const bounds = new Box3();
 
-/** How many of the level's boxes are faded now, for checks. */
+/** How many of the level's boxes and models are faded now because they stand in the way, for checks. */
 export function fadedBoxes(): number {
   let n = 0;
-  for (const mesh of fading) if ((mesh.material as MeshStandardMaterial).opacity < 0.99) n += 1;
+  for (const f of faders) if (f.inTheWay) n += 1;
   return n;
 }
 
+/** How many are hidden from where Elli is, as a room's roof and walls, for checks: fully, and partly. */
+export function hiddenShapes(): { full: number; part: number } {
+  let full = 0;
+  let part = 0;
+  for (const f of faders) {
+    if (f.hidden >= 0.999) full += 1;
+    else if (f.hidden > 0.001) part += 1;
+  }
+  return { full, part };
+}
+
+/** How far Elli moves in a frame before it counts as being put somewhere, as by a restore, in metres. */
+const PUT = 1.5;
+
+
 /**
- * Each frame, fades the level's boxes that stand between the camera and Elli, such as a wall, a
- * large figure or the side of a hiding place, and brings them back once they don't. Only the boxes
- * in the way fade, to `FADED`, so their shape still reads. Nothing about play changes.
+ * Each frame, fades the level's boxes and models that stand between the camera and Elli, such as a
+ * wall, a large figure or the side of a hiding place, and brings them back once they don't. Only
+ * those in the way fade, to `FADED`, so their shape still reads, and none that the level keeps from
+ * fading. It also hides the shapes hidden from where Elli is, as a room's roof and the walls that
+ * face the camera, as far as the camera's shot is that room's: gradually through a turn over the
+ * sill, at once without one. Nothing about play changes. After Elli is put somewhere, as at a
+ * restore, what is hidden from there is hidden at once.
  */
-export function Occlusion() {
+export function Occlusion({ module, location }: { module: LevelModule; location: MutableRefObject<Id> }) {
+  const last = useRef<Vector3 | null>(null);
   useFrame((state, rawDt) => {
     const k = 1 - Math.exp(-Math.min(rawDt, 1 / 20) * 10);
     const eye = state.camera.position;
-    const to = playerState.position;
-    for (const mesh of fading) {
-      const material = mesh.material as MeshStandardMaterial;
-      let goal = 1;
-      if (mesh.visible) {
-        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-        bounds.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
-        if (blocksSight(eye, to, bounds)) goal = FADED;
+    const to = elliNow();
+    const put = last.current === null || last.current.distanceTo(to) > PUT;
+    (last.current ??= new Vector3()).copy(to);
+    const shot = shotAt(module, location.current, { x: to.x, y: to.y - CENTER, z: to.z });
+    for (const f of faders) {
+      f.hidden = hiddenIn(shot, f.hiddenFrom);
+      let goal = 1 - f.hidden;
+      f.inTheWay = false;
+      if (f.fades && goal > FADED && f.object.visible) {
+        bounds.setFromObject(f.object);
+        if (!bounds.isEmpty() && blocksSight(eye, to, bounds)) {
+          goal = FADED;
+          f.inTheWay = true;
+        }
       }
-      const opacity = Math.abs(goal - material.opacity) < 0.01 ? goal : material.opacity + (goal - material.opacity) * k;
-      if (opacity === material.opacity) continue;
-      material.opacity = opacity;
-      // Transparent only while it fades, so the boxes otherwise draw as they always have. Changing
-      // it needs the material's program changed too.
-      const transparent = opacity < 1;
-      if (material.transparent !== transparent) {
-        material.transparent = transparent;
-        material.depthWrite = !transparent;
-        material.needsUpdate = true;
+      for (const material of f.materials) {
+        const opacity = put || Math.abs(goal - material.opacity) < 0.01 ? goal : material.opacity + (goal - material.opacity) * k;
+        if (opacity === material.opacity) continue;
+        material.opacity = opacity;
+        // Transparent only while it fades, so the boxes otherwise draw as they always have. Changing
+        // it needs the material's program changed too.
+        const transparent = opacity < 1;
+        if (material.transparent !== transparent) {
+          material.transparent = transparent;
+          material.depthWrite = !transparent;
+          material.needsUpdate = true;
+        }
       }
     }
   });
@@ -117,16 +209,29 @@ function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
       </mesh>
     );
   }
+  return <SolidShape shape={shape} />;
+}
+
+/**
+ * A block or a slope, with a ledge's marks. Hidden from where Elli is, it fades out rather than
+ * vanishing, so it still shades what is under it, as a roof does a room.
+ */
+function SolidShape({ shape }: { shape: ShapeDef }) {
+  const ref = useRef<Group>(null);
+  useFader(ref, shape.fades !== false, shape.hiddenFrom);
   return (
-    <group rotation={tiltOf(shape)} position={[...shape.at]}>
-      <BoxMesh box={{ ...shape, at: [0, 0, 0] }} visible={visible} />
-      {shape.grip === "ledge" && <EdgeMarks shape={shape} visible={visible} />}
+    <group ref={ref} rotation={tiltOf(shape)} position={[...shape.at]}>
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[...shape.size]} />
+        <meshStandardMaterial color={shape.colour ?? "#6b6455"} roughness={0.95} />
+      </mesh>
+      {shape.grip === "ledge" && <EdgeMarks shape={shape} />}
     </group>
   );
 }
 
 /** Pale strips along a ledge's top edges, which show that they can be caught. */
-function EdgeMarks({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
+function EdgeMarks({ shape }: { shape: ShapeDef }) {
   const [w, h, d] = shape.size;
   const t = 0.05;
   const strips: [number, number, number, number, number][] = [
@@ -138,7 +243,7 @@ function EdgeMarks({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
   return (
     <>
       {strips.map(([x, y, z, sx, sz], i) => (
-        <mesh key={i} position={[x, y + 0.005, z]} visible={visible}>
+        <mesh key={i} position={[x, y + 0.005, z]}>
           <boxGeometry args={[sx + t, 0.03, sz + t]} />
           <meshStandardMaterial color="#d8cba4" roughness={0.8} />
         </mesh>
@@ -148,8 +253,9 @@ function EdgeMarks({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
 }
 
 /**
- * The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her.
- * Water never does: the traversal (./traverse.ts) has her wade and swim in it.
+ * The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her and
+ * casts its shadow: `Occlusion` hides it. Water never blocks: the traversal (./traverse.ts) has her
+ * wade and swim in it.
  */
 export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
   const shapes = module.shapes ?? [];
@@ -179,12 +285,20 @@ function Carried({ children }: { children: ReactNode }) {
   return <group ref={ref}>{children}</group>;
 }
 
-function ObjectBody({ def }: { def: ObjectDef }) {
-  if (def.asset) return <CastProp id={libraryId(def.asset)} size={def.size ?? 0.4} tone="item" />;
+/** An object's model or boxes. What Elli carries never fades. */
+function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolean }) {
+  const fades = !carried && def.fades !== false;
+  if (def.asset) {
+    return (
+      <FadingModel id={def.asset} fades={fades}>
+        <CastProp id={libraryId(def.asset)} size={def.size ?? 0.4} tone="item" />
+      </FadingModel>
+    );
+  }
   return (
     <>
       {def.boxes!.map((b, i) => (
-        <BoxMesh key={i} box={b} />
+        <BoxMesh key={i} box={b} fades={fades} />
       ))}
     </>
   );
@@ -195,7 +309,7 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
   if (state.place === "carried") {
     return (
       <Carried>
-        <ObjectBody def={def} />
+        <ObjectBody def={def} carried />
       </Carried>
     );
   }
@@ -273,6 +387,20 @@ export function DeadEndStone({ at }: { at: Spot }) {
   );
 }
 
+/** A figure where it stands, turning to face Elli, which fades as a box does and shows nothing if it can't be loaded. */
+function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
+  // The figure turns about the group that places it, so that group is the one that fades.
+  const ref = useRef<Group>(null);
+  useFader(ref, true, undefined, true);
+  return (
+    <group ref={ref} position={at}>
+      <ModelBoundary key={asset} id={asset} fallback={null}>
+        <CastFigure id={id} kind={kind} height={height} />
+      </ModelBoundary>
+    </group>
+  );
+}
+
 /** The level's figures, each turning to face Elli. */
 export function LevelActors({ module }: { module: LevelModule }) {
   return (
@@ -280,11 +408,7 @@ export function LevelActors({ module }: { module: LevelModule }) {
       {(module.actors ?? []).map((a) => {
         const id = libraryId(a.asset);
         const kind = FIGURES.find((f) => f.id === id)!.character_kinds[0] ?? "human";
-        return (
-          <group key={a.id} position={[a.at.x, a.at.y ?? 0, a.at.z]}>
-            <CastFigure id={id} kind={kind} height={a.height ?? 1.6} />
-          </group>
-        );
+        return <LevelActor key={a.id} at={[a.at.x, a.at.y ?? 0, a.at.z]} asset={a.asset} id={id} kind={kind} height={a.height ?? 1.6} />;
       })}
     </>
   );
@@ -293,10 +417,10 @@ export function LevelActors({ module }: { module: LevelModule }) {
 /**
  * Where Elli's feet are, in the location that holds them, or `fallback` outside them all, the
  * ground's height left out on flat ground. On a sill this is where she stands, which the camera's
- * location follows only half a metre later.
+ * location follows only half a metre later. While she is being put somewhere, it is where she goes.
  */
 export function feetPlace(module: LevelModule, fallback: Id): Place {
-  const p = playerState.position;
+  const p = elliNow();
   const y = p.y - CENTER;
   const location = locationAt(module.locations, p) ?? fallback;
   return Math.abs(y) < 0.05 ? { location, x: p.x, z: p.z } : { location, x: p.x, z: p.z, y };
@@ -340,6 +464,10 @@ interface WatcherProps {
   onLight: (light: Lighting) => void;
   /** The world on show while a failure is shown, until Elli is put back, when it isn't the playthrough's. */
   shown?: WorldState | null;
+  /** The playthrough as play shows it, as with a closed room's doors held shut: what Interact and a glance read. */
+  seen?: (s: LevelState) => LevelState;
+  /** Offers play holds back, as those into a closed room. */
+  withheld?: (offer: Offer) => boolean;
 }
 
 /**
@@ -347,7 +475,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLook, hands, onLight, shown = null }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onEnter, onOffer, onLook, hands, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const offered = useRef<string | null>(null);
   const looked = useRef<string | null>(null);
@@ -392,14 +520,15 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
-    const offer = hands() ? offerAt(module, state.current, at, { facing: facingNow(module, here, at), current: offered.current }) : null;
+    const shownAs = seen ? seen(state.current) : state.current;
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld }) : null;
     if ((offer?.id ?? null) !== offered.current) {
       offered.current = offer?.id ?? null;
       onOffer(offer);
     }
     // She looks at what Interact would act on. Putting down needs no look. With nothing to act on, she
     // may glance at the nearest thing on offer that she sees, which commits nothing.
-    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place } : offer ? null : glanceAt(module, state.current, at);
+    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place } : offer ? null : glanceAt(module, shownAs, at, withheld);
     // Keyed by where it is too, so her eyes follow a target that is moved.
     const lookKey = look ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : null;
     if (lookKey !== looked.current) {
@@ -410,14 +539,14 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
   return null;
 }
 
-/** The nearest target on offer within a glance of Elli at `at`, that she sees, or null. */
-function glanceAt(module: LevelModule, state: LevelState, at: Place): { id: string; place: Place } | null {
+/** The nearest target on offer within a glance of Elli at `at`, that she sees and play doesn't hold back, or null. */
+function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean): { id: string; place: Place } | null {
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   let best: { id: string; place: Place } | null = null;
   let bestDistance = Infinity;
   for (const o of offersOf(module, state)) {
-    if (!o.place) continue;
+    if (!o.place || withheld?.(o)) continue;
     const d = groundDistance(o.place, at);
     if (d > LOOK.range || d >= bestDistance || !inSight(terrain, feet, reachPoint(o.place), new Set(o.object ? [o.object] : []))) continue;
     best = { id: o.id, place: o.place };

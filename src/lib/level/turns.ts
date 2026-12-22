@@ -31,6 +31,8 @@ export interface Shot {
   progress: number;
   /** The turn's ground across a side lane: how far from the lane its far edge lies, for the band. */
   span: number;
+  /** The locations whose lenses it blends, `from`'s and `to`'s: outside a turn, one location twice. */
+  places: { from: Id; to: Id };
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
@@ -76,15 +78,30 @@ export function shotAt(module: LevelModule, location: Id, p: Spot): Shot {
   const turn = turnAt(module, p);
   const find = (id: Id) => module.locations.find((l) => l.id === id)!;
   if (!turn) {
-    const lens = lensOf(find(handedTo(module, location, p)));
-    return { from: lens, to: lens, blend: 0, turn: null, progress: 0, span: 0 };
+    const id = handedTo(module, location, p);
+    const lens = lensOf(find(id));
+    return { from: lens, to: lens, blend: 0, turn: null, progress: 0, span: 0, places: { from: id, to: id } };
   }
   const from = lensOf(find(turn.from));
   const to = lensOf(find(turn.to));
   const progress = turnProgress(turn, p);
   const lane = to.view === "side" ? to.lane : from.lane;
   const span = Math.max(Math.abs(turn.area.z[0] - lane), Math.abs(turn.area.z[1] - lane));
-  return { from, to, blend: smooth(progress), turn: turn.id, progress, span };
+  return { from, to, blend: smooth(progress), turn: turn.id, progress, span, places: { from: turn.from, to: turn.to } };
+}
+
+/**
+ * How hidden a shape hidden from the locations `hiddenFrom` is in `shot`, from 0, shown, to 1: as
+ * much as the shot is one of those locations'. Outside a turn that is all or nothing, with the
+ * camera's location. Through a turn over a sill, a roof hidden from the room fades out as the camera
+ * comes in, holds where Elli stops and comes back as she walks out, so the roof, the walls and the
+ * camera follow one measure of how far in she is and never disagree.
+ */
+export function hiddenIn(shot: Shot, hiddenFrom: readonly Id[] | undefined): number {
+  if (!hiddenFrom || hiddenFrom.length === 0) return 0;
+  const from = hiddenFrom.includes(shot.places.from) ? 1 - shot.blend : 0;
+  const to = hiddenFrom.includes(shot.places.to) ? shot.blend : 0;
+  return Math.min(1, from + to);
 }
 
 /**

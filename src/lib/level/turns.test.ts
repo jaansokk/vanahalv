@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { cameraPose, type Vec3 } from "../controls";
 import type { LevelModule, LocationDef } from "./contract";
 import crossing from "./fixtures/sluice-crossing.level";
-import { BAND_MAX, bandOf, bandVelocity, lensOf, movementView, onLane, shotAt, shotPose, turnAt, turnProgress, type Pose } from "./turns";
+import { BAND_MAX, bandOf, bandVelocity, hiddenIn, lensOf, movementView, onLane, shotAt, shotPose, turnAt, turnProgress, type Pose } from "./turns";
 
 const turn = (id: string) => crossing.turns!.find((t) => t.id === id)!;
 const at = (x: number, z: number, y = 0.83): Vec3 => ({ x, y, z });
@@ -148,5 +148,35 @@ describe("the band across a lane", () => {
     expect(bandVelocity(band, 1.5, 1.3, 1 / 60)).toBeLessThan(0);
     expect(bandVelocity(null, 4, 1.3, 1 / 60)).toBe(1.3);
     expect(onLane({ center: 0, half: 0.2 }, 0)).toBe(false);
+  });
+});
+
+describe("what hides from where Elli is", () => {
+  const roof = ["shed"];
+  it("is all or nothing outside a turn, with the camera's location", () => {
+    expect(hiddenIn(shotAt(crossing, "meadow", at(40, 0)), roof)).toBe(0);
+    expect(hiddenIn(shotAt(crossing, "shed", at(39.5, -5)), roof)).toBe(1);
+    expect(hiddenIn(shotAt(crossing, "shed", at(39.5, -5)), undefined)).toBe(0);
+  });
+
+  it("follows the camera through a turn over a sill, holding where Elli stops and coming back as she leaves", () => {
+    const sill = turn("into-the-shed");
+    let last = -1;
+    for (let z = sill.begins.z; z >= sill.settles.z; z -= 0.1) {
+      const shot = shotAt(crossing, "meadow", at(39.5, z));
+      const h = hiddenIn(shot, roof);
+      expect(h).toBeCloseTo(shot.blend, 12);
+      expect(h).toBeGreaterThanOrEqual(last);
+      last = h;
+    }
+    // Halfway, from either side: the same.
+    expect(hiddenIn(shotAt(crossing, "meadow", at(39.5, -3.1)), roof)).toBe(hiddenIn(shotAt(crossing, "shed", at(39.5, -3.1)), roof));
+    // Hidden from both ends, it stays hidden all the way.
+    expect(hiddenIn(shotAt(crossing, "meadow", at(39.5, -3.1)), ["meadow", "shed"])).toBe(1);
+  });
+
+  it("names the locations a shot blends", () => {
+    expect(shotAt(crossing, "meadow", at(39.5, -3.1)).places).toEqual({ from: "meadow", to: "shed" });
+    expect(shotAt(crossing, "yard", at(-10, 0)).places).toEqual({ from: "yard", to: "yard" });
   });
 });

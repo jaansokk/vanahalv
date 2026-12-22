@@ -74,6 +74,18 @@ export interface LocationDef {
    * and field of view: 1 by default, from 0.5 to 1.25. An interior can bring it a little closer.
    */
   distance?: number;
+  /**
+   * An interior's doors: objects in its walls, each written shut, that the level's interactions
+   * open. Elli crosses the sill by walking; opening a door leaves her on her side, and no door ever
+   * ends, saves or spends anything by itself. Optional: an open doorway needs no door.
+   */
+  doors?: readonly Id[];
+  /**
+   * The library models an interior can't be entered without, as `library:ID`. They load with the
+   * level's. If one can't be loaded, the room stays closed for the page: its doors are held shut as
+   * written and offer nothing, and Elli is put outside its first door wherever she would be put inside.
+   */
+  needs?: readonly AssetRef[];
 }
 
 /**
@@ -143,6 +155,11 @@ export interface ShapeDef extends Box {
   slope?: Slope;
   /** Standing on it starts a slide downhill. Only with a slope. */
   slippery?: boolean;
+  /**
+   * Whether it fades while it stands between the camera and Elli: true by default. False keeps it
+   * whole, as a wall that must not show a surprise behind it, though it then hides her too.
+   */
+  fades?: boolean;
 }
 
 /**
@@ -194,6 +211,11 @@ export interface ObjectDef {
   solidIn?: readonly string[];
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
+  /**
+   * Whether it fades while it stands between the camera and Elli, its boxes or its model: true by
+   * default. False keeps it whole, as a door whose parts must stay readable. What she carries never fades.
+   */
+  fades?: boolean;
 }
 
 /** What an interaction is with: an actor, an object, or a place. */
