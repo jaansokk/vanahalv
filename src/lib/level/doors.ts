@@ -58,11 +58,17 @@ export function nearestEdge(area: Area, p: Spot): { distance: number; out: { x: 
 
 /**
  * Where Elli stands outside `door` of `room`: `OUTSIDE` beyond its wall, opposite its middle, on the
- * ground there, in the location that holds that spot. Null if no location does.
+ * ground there, in the location that holds that spot, and on its lane if that is seen from the side,
+ * where a restore puts her. Null if no location holds it.
  */
 export function outsideDoor(module: LevelModule, room: LocationDef, door: ObjectDef): Place | null {
   const edge = nearestEdge(room.area, doorMiddle(door));
   const p = { x: edge.line.x + edge.out.x * OUTSIDE, z: edge.line.z + edge.out.z * OUTSIDE };
+  const around = locationAt(module.locations, p);
+  if (around === null) return null;
+  // Seen from the side, Elli stands on the lane, as a restore puts her: there, or nowhere.
+  const l = module.locations.find((x) => x.id === around)!;
+  if (l.view === "side") p.z = l.lane ?? 0;
   const location = locationAt(module.locations, p);
   if (location === null) return null;
   const ground = groundBelow(terrainOf(module), p.x, p.z, (door.at.y ?? 0) + 1.5);
@@ -99,10 +105,13 @@ export function closedRooms(module: LevelModule, failed: ReadonlySet<AssetRef>):
   return closed;
 }
 
-/** The closed room whose ground, with the sill's margin, holds `p`, or null. */
-export function closedRoomAt(module: LevelModule, p: Spot, closed: ReadonlySet<Id>): LocationDef | null {
+/**
+ * The closed room whose ground holds `p`, or null: with the sill's margin by default, as for where
+ * Elli stands, whose location changes only half a metre past an edge; with `margin` 0, its own ground.
+ */
+export function closedRoomAt(module: LevelModule, p: Spot, closed: ReadonlySet<Id>, margin = LOCATION_MARGIN): LocationDef | null {
   if (closed.size === 0) return null;
-  return module.locations.find((l) => closed.has(l.id) && inArea(l.area, p, LOCATION_MARGIN)) ?? null;
+  return module.locations.find((l) => closed.has(l.id) && inArea(l.area, p, margin)) ?? null;
 }
 
 const held = new WeakMap<WorldState, { closed: ReadonlySet<Id>; world: WorldState }>();
@@ -157,7 +166,9 @@ export function closedOff(module: LevelModule, offer: Offer, closed: ReadonlySet
     const room = roomOfDoor(module, offer.object);
     if (room && closed.has(room.id)) return true;
   }
-  return offer.place !== null && offer.kind !== "put" && closedRoomAt(module, offer.place, closed) !== null;
+  // Inside the room itself: its walls already keep her hand out, and something on the ground just
+  // outside, as what she put down by its door, stays hers to pick up.
+  return offer.place !== null && offer.kind !== "put" && closedRoomAt(module, offer.place, closed, 0) !== null;
 }
 
 /**

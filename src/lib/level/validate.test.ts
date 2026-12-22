@@ -718,6 +718,17 @@ describe("doors and interiors", () => {
     expect(problem(validateLevel(withRoom((m) => (m.hazards = [{ id: "puddle", area: { x: [1, 3], z: [4.6, 6] }, fail: "wet" }]))), "bad-door")?.message).toMatch(/can't stand/);
   });
 
+  it("puts the spot outside a side view's door on its lane, and refuses a door that leads nowhere from it", () => {
+    const side = (lane: number) => (m: Record<string, unknown>) => {
+      for (const l of m.locations as Record<string, unknown>[]) Object.assign(l, { view: "side", lane });
+      m.checkpoints = [{ id: "door", location: "shed", at: { x: 2, z: lane } }];
+    };
+    // The lane runs through the room, and the door is in a wall along it: outside it, Elli would be back inside.
+    const v = validateLevel(withRoom(side(2)));
+    expect(codes(v)).toEqual(["bad-door"]);
+    expect(problem(v, "bad-door")?.message).toMatch(/no other location/);
+  });
+
   it("checks fades, and refuses a checkpoint partway through a turn, as on a sill", () => {
     expect(codes(validateLevel(withRoom((m) => (hatch(m).fades = "no"))))).toEqual(["malformed"]);
     expect(codes(validateLevel(withRoom((m) => ((m.shapes as Record<string, unknown>[])[0]!.fades = 0))))).toEqual(["malformed"]);
