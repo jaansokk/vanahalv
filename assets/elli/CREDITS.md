@@ -23,6 +23,8 @@ The models of Elli, the player. The code that loads and animates them is ours, u
 
 No model generated any asset here. Claude wrote the code, the build script and the tests, chose the packs and clips with Jaan, and took the screenshots. Jaan chose the walk and the hair.
 
+The files here are also what the child Elli of the character trial is drawn from, unchanged. Code that Claude wrote reshapes the body as it loads, by scaling its bones and rounding its chest, darkens the hair, and builds the nightgown's skirt ([reshape.ts](../../src/lib/reshape.ts), [outfit.ts](../../src/lib/outfit.ts)). The shape numbers are Claude's trial values.
+
 ## Rebuilding the models
 
 Download and unzip both Standard packs, then run:
