@@ -1,8 +1,11 @@
 // What Elli wears, as a trial of the character's design (./figure.ts): today's dark coat, trousers
 // and boots, or a nightgown and boots, for a child who walks through the tales she was read in her
-// sleep. Either is painted onto the bare body by where a point is in its rest pose, and the
-// nightgown adds a skirt of its own, built here, that hangs from her chest and follows her hips and
-// thighs. Placeholders, like the clothing before them: no garment is from a pack or a model, and
+// sleep. Either is painted onto the bare body by where a point is in its rest pose. The nightgown
+// adds a skirt, cut here as hoops from her chest to below her knees, and on the grown body and a
+// reshaped one it is cloth her legs push out (./drape.ts), with loose sleeves (./sleeves.ts) and
+// wellington boots (./wellies.ts) in place of painted ones. On a child's own body (./childMesh.ts)
+// the skirt is skinned to her trunk and thighs, as built here, and her boots and sleeves are
+// painted. Placeholders, like the clothing before them: no garment is from a pack or a model, and
 // neither is Seto dress.
 
 import { BufferAttribute, BufferGeometry } from "three";
@@ -27,6 +30,8 @@ export interface Paint {
   neck: number;
   /** Bare beyond this distance from her middle, along her arms: her hands. */
   wrist: number;
+  /** Nothing of her is drawn below this height, where real boots hold her feet (./wellies.ts). Left out, all of her is drawn. */
+  hidden?: number;
 }
 
 const SKIN: Rgb = [0.56, 0.46, 0.39];
@@ -38,7 +43,15 @@ export const PAINT: Readonly<Record<Outfit, Paint>> = Object.freeze({
   nightgown: { top: [0.6, 0.585, 0.545], legs: SKIN, boots: [0.05, 0.034, 0.024], skin: SKIN, waist: 0.8, bootTop: 0.3, neck: 1.462, wrist: 0.625 },
 });
 
-/** The nightgown's cloth, and the darker inside of its skirt. */
+/**
+ * An outfit as it is painted under real boots, whose inside begins at `hidden`: no boots are
+ * painted, so her leg is bare where it goes into a boot, and nothing of her is drawn below `hidden`.
+ */
+export function booted(paint: Paint, hidden: number): Paint {
+  return { ...paint, bootTop: -1, hidden };
+}
+
+/** The nightgown's cloth. */
 export const GOWN: Rgb = PAINT.nightgown.top;
 
 /** The lines a body is painted by, which are its own: a body that is not the grown one brings its own. */

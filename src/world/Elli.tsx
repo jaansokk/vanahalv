@@ -27,14 +27,19 @@ import child8Url from "../../assets/elli/elli-child-8.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import { hairBone, measuresOf, ownHoops, ownPaint, ownPlan, type ChildId, type Measures } from "../lib/childMesh";
+import { legsOf, skirt as hungSkirt } from "../lib/drape";
 import { figureOf, type Choice, type Outfit } from "../lib/figure";
+import { gaitClips } from "../lib/gait";
+import { restOf } from "../lib/limbs";
 import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
-import { GOWN, GOWN_BONES, PAINT, gownGeometry, type Paint } from "../lib/outfit";
+import { GOWN, GOWN_BONES, PAINT, booted, gownGeometry, type Paint } from "../lib/outfit";
 import { aimLimb, bendLeg, leanBone } from "../lib/pose";
-import { GROWN_SCALE, SHAPES, applyReshape, childGeometry, reshape, reshapeClips } from "../lib/reshape";
+import { GROWN_SCALE, applyReshape, childGeometry, reshape, shapeOf } from "../lib/reshape";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
+import { sleeves } from "../lib/sleeves";
 import { sized } from "../lib/traversal/body";
+import { WELLIES, bootTop, wellies } from "../lib/wellies";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
 import { ModelBoundary } from "./ModelBoundary";
 import { useFigure } from "./useFigure";
@@ -152,6 +157,8 @@ function clothingMaterial(): Clothing {
     uSkin: { value: new Color() },
     /** The waist, the top of her boots, her neck and her wrists. */
     uLines: { value: new Vector4() },
+    /** Nothing of her is drawn below this height in her rest pose: her feet, inside real boots. */
+    uHidden: { value: -1e3 },
   };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -170,11 +177,13 @@ uniform vec3 uTop;
 uniform vec3 uLegs;
 uniform vec3 uBoots;
 uniform vec3 uSkin;
-uniform vec4 uLines;`,
+uniform vec4 uLines;
+uniform float uHidden;`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+if (vRest.y < uHidden) discard;
 float e = 0.012;
 vec3 cloth = mix(uLegs, uTop, smoothstep(uLines.x - e, uLines.x + e, vRest.y));
 cloth = mix(uBoots, cloth, smoothstep(uLines.y - e, uLines.y + e, vRest.y));
@@ -203,6 +212,7 @@ diffuseColor.rgb = mix(cloth, uSkin, skin);`,
       uniforms.uBoots.value.setRGB(...to.boots);
       uniforms.uSkin.value.setRGB(...to.skin);
       uniforms.uLines.value.set(to.waist, to.bootTop, to.neck, to.wrist);
+      uniforms.uHidden.value = to.hidden ?? -1e3;
     },
   };
 }
@@ -218,19 +228,67 @@ function childMesh(mesh: SkinnedMesh): BufferGeometry {
   return child;
 }
 
-/** The nightgown's skirt, hung on the body's skeleton (../lib/outfit.ts): cut to the grown body, or to a child's own by her `measures`. */
-function gownSkirt(bodyMesh: SkinnedMesh, measures?: Measures): SkinnedMesh | null {
+/** What she wears over her painted body: its meshes, hung beside her body's, and what places the cloth for a pose, where cloth is placed. */
+interface Worn {
+  meshes: Mesh[];
+  hang?: () => void;
+}
+
+/** The nightgown's cloth: seen from both sides, since a skirt and a sleeve are open at their ends. */
+function gownCloth(): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color: new Color().setRGB(...GOWN), roughness: 0.9, side: DoubleSide });
+}
+
+/** Makes a mesh one of her clothes: it is drawn and lit with her, and glows with her in a level. */
+function wear<T extends Mesh>(mesh: T, name: string): T {
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  // Like her body's, its bounds don't follow the pose.
+  mesh.frustumCulled = false;
+  mesh.userData.worn = true;
+  return mesh;
+}
+
+/**
+ * The nightgown's skirt on a child's own body, cut to her `measures`: skinned to her skeleton
+ * (../lib/outfit.ts), following her trunk and a share of each thigh, as it was first made.
+ */
+function skinnedSkirt(bodyMesh: SkinnedMesh, measures: Measures): Worn | null {
   const names = bodyMesh.skeleton.bones.map((b) => b.name);
   if (GOWN_BONES.some((bone) => !names.includes(bone))) return null;
-  const material = new MeshStandardMaterial({ color: new Color().setRGB(...GOWN), roughness: 0.9, side: DoubleSide });
-  const geometry = gownGeometry((bone) => names.indexOf(bone), measures && ownHoops(measures), measures?.between);
-  const skirt = new SkinnedMesh(geometry, material);
-  skirt.name = "gown";
+  const geometry = gownGeometry((bone) => names.indexOf(bone), ownHoops(measures), measures.between);
+  const skirt = wear(new SkinnedMesh(geometry, gownCloth()), "gown");
   skirt.bind(bodyMesh.skeleton, bodyMesh.bindMatrix);
-  skirt.castShadow = true;
-  skirt.receiveShadow = true;
-  skirt.frustumCulled = false;
-  return skirt;
+  return { meshes: [skirt] };
+}
+
+/**
+ * The nightgown on the grown body or a reshaped one: a skirt that hangs from her trunk and is
+ * pushed out by her legs, placed afresh for each pose (../lib/drape.ts), loose sleeves to the
+ * `wrist` her painted ones end at (../lib/sleeves.ts), and wellington boots (../lib/wellies.ts).
+ * `rest` is where a reshaped body's bones hold it at rest.
+ */
+function nightgown(bodyMesh: SkinnedMesh, rest: ReturnType<typeof restOf> | undefined, wrist: number): Worn | null {
+  const boots = wellies(bodyMesh);
+  const cloth = hungSkirt(bodyMesh, { rest, limbs: [...legsOf(bodyMesh, !boots), ...(boots?.limbs ?? [])] });
+  if (!cloth) return null;
+  // Its points are placed in the body mesh's own space, so it stands where that mesh does.
+  const skirt = wear(new Mesh(cloth.geometry, gownCloth()), "gown");
+  skirt.position.copy(bodyMesh.position);
+  skirt.quaternion.copy(bodyMesh.quaternion);
+  skirt.scale.copy(bodyMesh.scale);
+  const meshes: Mesh[] = [skirt];
+  const skinned = (geometry: BufferGeometry, material: MeshStandardMaterial, name: string) => {
+    const mesh = wear(new SkinnedMesh(geometry, material), name);
+    mesh.bind(bodyMesh.skeleton, bodyMesh.bindMatrix);
+    meshes.push(mesh);
+  };
+  const arms = sleeves(bodyMesh, wrist);
+  if (arms) skinned(arms.geometry, gownCloth(), "sleeves");
+  // Rubber, in the colours its points carry: the boot, its sole and its dark inside.
+  if (boots) skinned(boots.geometry, new MeshStandardMaterial({ vertexColors: true, roughness: WELLIES.roughness }), "wellies");
+  return { meshes, hang: cloth.hang };
 }
 
 const headPos = new Vector3();
@@ -287,12 +345,11 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   const own = ownUrl ? (OWN_LOADED.get(ownUrl) ?? null) : null;
 
   const clothing = useMemo(() => clothingMaterial(), []);
-  useEffect(() => clothing.paint(own ? ownPaint(own.measures, outfit) : PAINT[outfit], own !== null), [clothing, outfit, own]);
 
   // The body: a child's own, as it is, or the grown one reshaped into the figure, a child's with her
   // own proportions (../lib/reshape.ts).
   const { model, plan } = useMemo(() => {
-    const shape = own || figure.id === "adult" ? null : SHAPES[figure.id];
+    const shape = own ? null : shapeOf(figure.id, shown?.weight ?? inPlay.weight);
     const m = clone(own ? own.scene : body.scene);
     m.traverse((o) => {
       const mesh = o as SkinnedMesh;
@@ -305,10 +362,18 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       mesh.frustumCulled = false;
     });
     return { model: m, plan: own ? ownPlan(own.measures) : reshape(m, figure.height, shape) };
-  }, [body.scene, clothing, figure, own]);
+  }, [body.scene, clothing, figure, own, shown?.weight, inPlay.weight]);
   const bones = useMemo(() => bonesByName(model), [model]);
-  // The clips, with her hips at the height her legs reach from.
-  const clips = useMemo(() => reshapeClips(animations as AnimationClip[], plan.hips), [animations, plan.hips]);
+  // Her clothes' paint. With the nightgown, the grown body and a reshaped one wear real boots, so
+  // none are painted and her feet inside them are not drawn.
+  useEffect(() => {
+    if (own) return clothing.paint(ownPaint(own.measures, outfit), true);
+    const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
+    const top = outfit === "nightgown" && bodyMesh ? bootTop(bodyMesh) : null;
+    clothing.paint(top === null ? PAINT[outfit] : booted(PAINT[outfit], top - WELLIES.hidden));
+  }, [clothing, model, outfit, own]);
+  // The clips, with her hips at the height her legs reach from, and a reshaped child's own idle and walk (../lib/gait.ts).
+  const clips = useMemo(() => gaitClips(animations as AnimationClip[], plan, body.scene), [animations, body.scene, plan]);
 
   // Hair is a separate skinned part, rebound to the body's bones as clothing would be.
   useEffect(() => {
@@ -340,27 +405,44 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
     };
   }, [hairGltf.scene, model, bones, figure, own]);
 
-  // The nightgown's skirt, hung on her skeleton with her body.
+  // Where her bones hold a reshaped body at rest, which what she wears is cut to.
+  const atRest = useMemo(() => {
+    if (own || plan.bones.size === 0) return undefined;
+    const spare = clone(body.scene);
+    applyReshape(spare, plan);
+    return restOf(spare);
+  }, [body.scene, own, plan]);
+
+  // What she wears with the nightgown, hung beside her body on its skeleton. Its cloth is placed
+  // again for each pose, at the end of `update`.
+  const hang = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (outfit !== "nightgown") return;
     const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
-    const skirt = bodyMesh?.parent ? gownSkirt(bodyMesh, own?.measures) : null;
-    if (!bodyMesh?.parent || !skirt) return;
-    bodyMesh.parent.add(skirt);
+    const parent = bodyMesh?.parent;
+    if (!bodyMesh || !parent) return;
+    model.updateMatrixWorld(true);
+    const worn = own ? skinnedSkirt(bodyMesh, own.measures) : nightgown(bodyMesh, atRest, PAINT.nightgown.wrist);
+    if (!worn) return;
+    for (const mesh of worn.meshes) parent.add(mesh);
+    hang.current = worn.hang ?? null;
     return () => {
-      skirt.removeFromParent();
-      skirt.geometry.dispose();
-      (skirt.material as MeshStandardMaterial).dispose();
+      hang.current = null;
+      for (const mesh of worn.meshes) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+        (mesh.material as MeshStandardMaterial).dispose();
+      }
     };
-  }, [model, outfit, own]);
+  }, [model, outfit, own, atRest]);
 
   // In a level, a glow copy of her body and hair, drawn before them (./glow.ts). After the hair is
   // bound, so it has one too.
   useEffect(() => {
     if (!glow) return;
-    const meshes: SkinnedMesh[] = [];
+    const meshes: Mesh[] = [];
     model.traverse((o) => {
-      if ((o as SkinnedMesh).isSkinnedMesh && !o.userData.glow) meshes.push(o as SkinnedMesh);
+      if (((o as SkinnedMesh).isSkinnedMesh || o.userData.worn) && !o.userData.glow) meshes.push(o as Mesh);
     });
     const copies = meshes.map((mesh) => {
       mesh.renderOrder = ELLI_ORDER;
@@ -406,7 +488,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
     return speeds;
   }, [clips, body.scene, own, plan]);
   // How far the top of her head is above its joint: her head's own size, on her body's, or as her own body has it.
-  const crownAbove = own ? own.measures.crown - own.measures.head : (CROWN * (plan.bones.get("Head")?.[0] ?? 1) * plan.scale) / GROWN_SCALE;
+  const crownAbove = own ? own.measures.crown - own.measures.head : (CROWN * (plan.bones.get("Head")?.[1] ?? 1) * plan.scale) / GROWN_SCALE;
   // How high her hips are above her feet, where her own body says: the grown Elli's for her size otherwise.
   const hipsAbove = own ? own.measures.hipHeight : null;
 
@@ -536,6 +618,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             bone.updateMatrixWorld(true);
           }
         }
+        // Her pose is final: the cloth she wears is placed for it.
+        hang.current?.();
         // In a level, where her body is now, posed: her joints, and the top of her head along her neck.
         if (glow) {
           const points = elliBody.points;

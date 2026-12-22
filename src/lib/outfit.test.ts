@@ -1,7 +1,7 @@
 import { BufferAttribute, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { OUTFITS } from "./figure";
-import { BETWEEN, GOWN_BONES, HEM, HOOPS, PAINT, gownGeometry, hoopsAt } from "./outfit";
+import { BETWEEN, GOWN_BONES, HEM, HOOPS, PAINT, booted, gownGeometry, hoopsAt } from "./outfit";
 
 const indexOf = (bone: string) => GOWN_BONES.indexOf(bone) + 10;
 
@@ -25,6 +25,17 @@ describe("what she wears", () => {
     expect(PAINT.nightgown.legs).toEqual(PAINT.nightgown.skin);
     expect(PAINT.nightgown.bootTop).toBeGreaterThan(PAINT.dark.bootTop);
     expect(PAINT.nightgown.bootTop).toBeLessThan(HEM);
+  });
+
+  it("paints no boots under real ones, and draws nothing of her below a height inside them", () => {
+    const paint = booted(PAINT.nightgown, 0.21);
+    expect(paint.hidden).toBe(0.21);
+    // No height of her body is under the line her boots would be painted to.
+    expect(paint.bootTop).toBeLessThan(-0.5);
+    expect(paint).toMatchObject({ top: PAINT.nightgown.top, legs: PAINT.nightgown.legs, waist: PAINT.nightgown.waist, neck: PAINT.nightgown.neck, wrist: PAINT.nightgown.wrist });
+    // The outfits as they are painted without real boots hide nothing.
+    for (const outfit of OUTFITS) expect(PAINT[outfit].hidden).toBeUndefined();
+    expect(PAINT.nightgown.bootTop).toBe(0.3);
   });
 });
 

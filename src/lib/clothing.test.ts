@@ -1,0 +1,632 @@
+// Checks what the child Elli wears against the built body and clips in assets/elli/, posed and
+// skinned here as the renderer would: no leg comes through the nightgown's skirt, her feet and
+// calves stay inside her boots, and her arms inside her sleeves.
+import { readFileSync } from "node:fs";
+import { AnimationClip, AnimationMixer, BufferAttribute, BufferGeometry, Group, Matrix4, SkinnedMesh, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { AROUND, DRAPE, legsOf, skirt } from "./drape";
+import { figureOf, type FigureId, type Weight } from "./figure";
+import { gaitClips } from "./gait";
+import { bindPlace, boneIndex, pointsOn, restOf } from "./limbs";
+import { CLIPS } from "./locomotion";
+import { PAINT, gownGeometry } from "./outfit";
+import { applyReshape, reshape, reshapeClips, shapeOf, type Reshape } from "./reshape";
+import { SLEEVES, sleeves } from "./sleeves";
+import { WELLIES, bootTop, wellies } from "./wellies";
+
+// Each test poses her through whole clips and checks every point of her against a garment, which takes seconds.
+vi.setConfig({ testTimeout: 120_000 });
+
+const asset = (name: string) => new URL(`../../assets/elli/${name}`, import.meta.url);
+
+function load(name: string): Promise<{ scene: Group; animations: AnimationClip[] }> {
+  const data = readFileSync(asset(name));
+  const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+  return new Promise((resolve, reject) => new GLTFLoader().parse(buffer, "", resolve, reject));
+}
+
+let body: Group;
+let clips: AnimationClip[];
+
+beforeAll(async () => {
+  body = (await load("elli-body.glb")).scene;
+  clips = (await load("elli-clips.glb")).animations;
+});
+
+function meshOf(model: Group): SkinnedMesh {
+  let mesh: SkinnedMesh | null = null;
+  model.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
+  });
+  return mesh!;
+}
+
+/** Whose clips she plays: the game's own for her, or the kit's as they came, with only her hips' height fitted. */
+type Gait = "hers" | "kit";
+
+/** A figure as the game builds her: the body reshaped, her clips, and where her bones hold the body at rest. */
+function stand(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): { model: Group; mesh: SkinnedMesh; plan: Reshape; fitted: AnimationClip[]; rest?: (bone: string) => Matrix4 | undefined } {
+  const model = clone(body) as Group;
+  const plan = reshape(model, figureOf(id).height, shapeOf(id, weight));
+  model.updateMatrixWorld(true);
+  const spare = clone(body) as Group;
+  applyReshape(spare, plan);
+  const fitted = gait === "hers" ? gaitClips(clips, plan, body, false) : reshapeClips(clips, plan.hips);
+  return { model, mesh: meshOf(model), plan, fitted, rest: plan.bones.size ? restOf(spare) : undefined };
+}
+
+/** The points of the body that mainly follow any of `bones`: one in every `every`. */
+function pointsOf(mesh: SkinnedMesh, bones: readonly string[], every = 1): number[] {
+  return pointsOn(
+    mesh.geometry,
+    bones.map((bone) => boneIndex(mesh, bone)),
+  ).filter((_, n) => n % every === 0);
+}
+
+/** Calls `at` with the model posed at `samples` times through each clip. */
+function through(model: Group, fitted: readonly AnimationClip[], samples: number, at: (clip: string, time: number) => void): void {
+  const mixer = new AnimationMixer(model);
+  for (const clip of fitted) {
+    const action = mixer.clipAction(clip);
+    action.play();
+    for (let k = 0; k < samples; k++) {
+      mixer.setTime((clip.duration * k) / samples);
+      model.updateMatrixWorld(true);
+      at(clip.name, (clip.duration * k) / samples);
+    }
+    action.stop();
+    mixer.uncacheClip(clip);
+  }
+}
+
+const a = new Vector3();
+const b = new Vector3();
+const c = new Vector3();
+const ab = new Vector3();
+const ac = new Vector3();
+const ap = new Vector3();
+const near = new Vector3();
+const normal = new Vector3();
+
+/** The point of the triangle `a`, `b`, `c` nearest `p`, into `near`, and which of its corners that point lies clear of: a corner left out means the point is on the edge opposite it. */
+function nearestOnTriangle(p: Vector3): [boolean, boolean, boolean] {
+  ab.subVectors(b, a);
+  ac.subVectors(c, a);
+  ap.subVectors(p, a);
+  const d1 = ab.dot(ap);
+  const d2 = ac.dot(ap);
+  if (d1 <= 0 && d2 <= 0) return [near.copy(a), true, false, false].slice(1) as [boolean, boolean, boolean];
+  ap.subVectors(p, b);
+  const d3 = ab.dot(ap);
+  const d4 = ac.dot(ap);
+  if (d3 >= 0 && d4 <= d3) return [near.copy(b), false, true, false].slice(1) as [boolean, boolean, boolean];
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return [near.copy(a).addScaledVector(ab, d1 / (d1 - d3)), true, true, false].slice(1) as [boolean, boolean, boolean];
+  ap.subVectors(p, c);
+  const d5 = ab.dot(ap);
+  const d6 = ac.dot(ap);
+  if (d6 >= 0 && d5 <= d6) return [near.copy(c), false, false, true].slice(1) as [boolean, boolean, boolean];
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return [near.copy(a).addScaledVector(ac, d2 / (d2 - d6)), true, false, true].slice(1) as [boolean, boolean, boolean];
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return [near.copy(b).addScaledVector(normal.subVectors(c, b), (d4 - d3) / (d4 - d3 + (d5 - d6))), false, true, true].slice(1) as [boolean, boolean, boolean];
+  const denom = 1 / (va + vb + vc);
+  near.copy(a).addScaledVector(ab, vb * denom).addScaledVector(ac, vc * denom);
+  return [true, true, true];
+}
+
+/**
+ * A garment as it lies in a pose, to ask where points are against it: a tube of cloth drawn facing
+ * outwards, with the points for which `open` holds round its open ends. `refresh` reads its points
+ * again after the pose changes.
+ */
+interface Gauge {
+  refresh(): void;
+  /**
+   * How far `p` is outside the cloth: more than 0 where cloth lies between it and what the cloth is
+   * wrapped round, and 0 where it is inside, or past an open end of the tube, where a limb rightly
+   * shows. It asks which side of the nearest cloth the point is on, so the cloth must not cross itself.
+   */
+  outside(p: Vector3): number;
+  /**
+   * How many times the cloth is wrapped round `p`: about 1 inside a tube, 0 outside it, and between
+   * the two near an open end. It holds where a tube crosses itself, as a sleeve does inside a bent elbow.
+   */
+  wound(p: Vector3): number;
+}
+
+function gauge(garment: BufferGeometry, open: (point: number) => boolean): Gauge {
+  const position = garment.getAttribute("position") as BufferAttribute;
+  const index = garment.getIndex()!;
+  const faces = index.count / 3;
+  // For each face, a ball that holds it: its middle and its radius.
+  const ball = new Float32Array(faces * 4);
+  /** How far the point asked about is from each face's ball. */
+  const away = new Float32Array(faces);
+  const refresh = () => {
+    for (let f = 0; f < faces; f++) {
+      a.fromBufferAttribute(position, index.getX(f * 3));
+      b.fromBufferAttribute(position, index.getX(f * 3 + 1));
+      c.fromBufferAttribute(position, index.getX(f * 3 + 2));
+      near.copy(a).add(b).add(c).divideScalar(3);
+      ball[f * 4] = near.x;
+      ball[f * 4 + 1] = near.y;
+      ball[f * 4 + 2] = near.z;
+      ball[f * 4 + 3] = Math.max(near.distanceTo(a), near.distanceTo(b), near.distanceTo(c));
+    }
+  };
+  refresh();
+  return {
+    refresh,
+    outside(p) {
+      // No face's nearest point is further than the far side of the nearest ball.
+      let within = Infinity;
+      for (let f = 0; f < faces; f++) {
+        const [dx, dy, dz] = [ball[f * 4]! - p.x, ball[f * 4 + 1]! - p.y, ball[f * 4 + 2]! - p.z];
+        away[f] = Math.sqrt(dx * dx + dy * dy + dz * dz) - ball[f * 4 + 3]!;
+        within = Math.min(within, away[f]! + 2 * ball[f * 4 + 3]!);
+      }
+      let far = 0;
+      let found = Infinity;
+      for (let f = 0; f < faces; f++) {
+        if (away[f]! > Math.min(within, found)) continue;
+        const corners = [index.getX(f * 3), index.getX(f * 3 + 1), index.getX(f * 3 + 2)] as const;
+        a.fromBufferAttribute(position, corners[0]);
+        b.fromBufferAttribute(position, corners[1]);
+        c.fromBufferAttribute(position, corners[2]);
+        const on = nearestOnTriangle(p);
+        const d = near.distanceTo(p);
+        if (d >= found) continue;
+        found = d;
+        // On an open end where the nearest point is on an edge or a corner, and every corner it lies on is one of the end's points.
+        const end = corners.every((corner, k) => !on[k] || open(corner)) && on.filter(Boolean).length < 3;
+        normal.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).normalize();
+        far = end ? 0 : Math.max(0, normal.dot(ap.subVectors(p, near)));
+      }
+      return far;
+    },
+    wound(p) {
+      // The solid angle each face fills as seen from the point, added up, as a share of the whole sphere.
+      let total = 0;
+      for (let f = 0; f < faces; f++) {
+        a.fromBufferAttribute(position, index.getX(f * 3)).sub(p);
+        b.fromBufferAttribute(position, index.getX(f * 3 + 1)).sub(p);
+        c.fromBufferAttribute(position, index.getX(f * 3 + 2)).sub(p);
+        const [la, lb, lc] = [a.length(), b.length(), c.length()];
+        total += 2 * Math.atan2(a.dot(ab.crossVectors(b, c)), la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb);
+      }
+      return Math.abs(total) / (4 * Math.PI);
+    },
+  };
+}
+
+/** A skinned garment with its points placed for the pose by `pose`, as the renderer would skin them. */
+function posed(mesh: SkinnedMesh, cut: BufferGeometry): { worn: SkinnedMesh; geometry: BufferGeometry; pose(): void } {
+  const worn = new SkinnedMesh(cut);
+  worn.bind(mesh.skeleton, mesh.bindMatrix);
+  const geometry = cut.clone();
+  const position = geometry.getAttribute("position") as BufferAttribute;
+  const v = new Vector3();
+  return {
+    worn,
+    geometry,
+    pose() {
+      for (let i = 0; i < position.count; i++) position.setXYZ(i, ...worn.getVertexPosition(i, v).toArray());
+    },
+  };
+}
+
+/** Some of a garment's faces as a geometry of their own, on the garment's points. */
+function shellOf(garment: BufferGeometry, faces: number[]): BufferGeometry {
+  const shell = new BufferGeometry();
+  shell.setAttribute("position", garment.getAttribute("position"));
+  shell.setIndex(faces);
+  return shell;
+}
+
+interface Dressed {
+  model: Group;
+  mesh: SkinnedMesh;
+  plan: Reshape;
+  fitted: AnimationClip[];
+  /** Places all she wears for the pose her bones are in. */
+  pose(): void;
+  skirt: BufferGeometry;
+  /** The skirt as it lies, open at its hem and at its top. */
+  cloth: Gauge;
+  moved: Float32Array;
+  length: Float32Array;
+  /** Her boots, and each boot's shaft and foot as it lies: the shaft open at its top. */
+  boots: { geometry: BufferGeometry; shells: { side: string; lies: Gauge }[] };
+  /** Each sleeve as it lies, and where it runs along her arm in the pose the body is bound in. */
+  sleeves: { lies: Gauge; from: Vector3; axis: Vector3; cuff: number; side: string }[];
+}
+
+/** A figure in the nightgown, as the game dresses the grown body and a reshaped one. */
+function dress(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): Dressed {
+  const { model, mesh, plan, fitted, rest } = stand(id, weight, gait);
+  const made = wellies(mesh)!;
+  const boots = posed(mesh, made.geometry);
+  const cloth = skirt(mesh, { rest, limbs: [...legsOf(mesh, false), ...made.limbs] })!;
+  const cut = sleeves(mesh, PAINT.nightgown.wrist)!;
+  const arms = posed(mesh, cut.geometry);
+  const lies = gauge(cloth.geometry, (point) => point >= (cloth.rings - 1) * AROUND || point < AROUND);
+  const shells = made.shells.map(({ side, faces, open }) => ({ side, lies: gauge(shellOf(boots.geometry, faces), (point) => open.has(point)) }));
+  const tubes = cut.shells.map(({ faces, open, ...where }) => ({ ...where, lies: gauge(shellOf(arms.geometry, faces), (point) => open.has(point)) }));
+  return {
+    model,
+    mesh,
+    plan,
+    fitted,
+    pose() {
+      cloth.hang();
+      boots.pose();
+      arms.pose();
+      for (const worn of [lies, ...shells.map((shell) => shell.lies), ...tubes.map((tube) => tube.lies)]) worn.refresh();
+    },
+    skirt: cloth.geometry,
+    cloth: lies,
+    moved: cloth.moved,
+    length: cloth.length,
+    boots: { geometry: boots.geometry, shells },
+    sleeves: tubes,
+  };
+}
+
+/** The worst of a clip: how many points were through the cloth at once, how far the furthest was, and when. */
+interface Worst {
+  points: number;
+  far: number;
+  time: number;
+}
+
+/** For each clip, the worst moment of `far`, which gives how far each of the points it looks at is outside what covers it, for the pose. */
+function worstOf(model: Group, fitted: readonly AnimationClip[], samples: number, pose: () => void, far: () => number[]): Map<string, Worst> {
+  const worst = new Map<string, Worst>();
+  through(model, fitted, samples, (clip, time) => {
+    pose();
+    const out = far();
+    const most = Math.max(0, ...out);
+    const was = worst.get(clip);
+    if (!was || most > was.far) worst.set(clip, { points: out.filter((d) => d > THROUGH).length, far: most, time });
+  });
+  return worst;
+}
+
+/** A point this far outside cloth is through it: a millimetre, in the body's units. */
+const THROUGH = 0.001;
+/** How far out from her shoulder's joint her armpit reaches, in the pose the body is bound in. */
+const ARMPIT = 0.055;
+/** How near her boots the part of her feet they hide must stay, in metres on her. */
+const HIDDEN_FIT = 0.03;
+const told = (worst: Map<string, Worst>) => [...worst].map(([clip, w]) => `${clip}: ${w.points} points, ${(w.far * 100).toFixed(1)} cm at ${w.time.toFixed(2)} s`).join("; ");
+
+/** How far each of her leg's points, and each of her boots', is outside the skirt. Past its hem they rightly show, and count as 0. */
+function legsThroughSkirt(she: Dressed): () => number[] {
+  const legs = pointsOf(she.mesh, ["thigh_l", "thigh_r", "calf_l", "calf_r"], 2);
+  const boots = Array.from({ length: she.boots.geometry.getAttribute("position").count }, (_, i) => i).filter((i) => i % 3 === 0);
+  const placed = she.boots.geometry.getAttribute("position") as BufferAttribute;
+  const v = new Vector3();
+  return () => [...legs.map((point) => she.cloth.outside(she.mesh.getVertexPosition(point, v))), ...boots.map((point) => she.cloth.outside(v.fromBufferAttribute(placed, point)))];
+}
+
+const SIX: readonly [Weight, Gait][] = [
+  ["fuller", "hers"],
+  ["slight", "hers"],
+  ["fuller", "kit"],
+];
+
+describe("the nightgown's skirt on the six-year-old", () => {
+  it.each(SIX)("lets no leg or boot through, in any clip: %s build, %s clips", (weight, gait) => {
+    const she = dress("child-6", weight, gait);
+    const worst = worstOf(she.model, she.fitted, 24, she.pose, legsThroughSkirt(she));
+    expect(worst.size).toBe(clips.length);
+    for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
+  });
+
+  it("is a test the skirt she wore before fails: her legs came through that in the walk, the run and the jumps", () => {
+    const { model, mesh, fitted } = stand("child-6", "slight", "kit");
+    const names = mesh.skeleton.bones.map((bone) => bone.name);
+    const worn = posed(mesh, gownGeometry((bone) => names.indexOf(bone)));
+    const count = worn.geometry.getAttribute("position").count;
+    const legs = pointsOf(mesh, ["thigh_l", "thigh_r", "calf_l", "calf_r"], 2);
+    const v = new Vector3();
+    const lies = gauge(worn.geometry, (p) => p >= count - 32 || p < 32);
+    const pose = () => {
+      worn.pose();
+      lies.refresh();
+    };
+    const worst = worstOf(model, fitted, 24, pose, () => legs.map((point) => lies.outside(mesh.getVertexPosition(point, v))));
+    for (const clip of [CLIPS.walk, CLIPS.run, CLIPS.jumpStart, CLIPS.jumpLoop, CLIPS.jumpLand]) expect(worst.get(clip)!.far, clip).toBeGreaterThan(0.05);
+  });
+
+  it("hangs at rest as the skirt she wore before did: its hem as high, and each hoop as wide", () => {
+    for (const weight of ["slight", "fuller"] as const) {
+      const she = dress("child-6", weight);
+      const names = she.mesh.skeleton.bones.map((bone) => bone.name);
+      const before = posed(she.mesh, gownGeometry((bone) => names.indexOf(bone)));
+      before.pose();
+      she.pose();
+      const span = (geometry: BufferGeometry, from: number, count: number) => {
+        const position = geometry.getAttribute("position") as BufferAttribute;
+        const points = Array.from({ length: count }, (_, k) => from + k);
+        const of = (get: (i: number) => number) => points.map(get);
+        return { y: of((i) => position.getY(i)).reduce((sum, y) => sum + y, 0) / count, side: Math.max(...of((i) => position.getX(i))), front: Math.max(...of((i) => position.getZ(i))), back: Math.min(...of((i) => position.getZ(i))) };
+      };
+      const hoops = before.geometry.getAttribute("position").count / 32;
+      const rings = she.skirt.getAttribute("position").count / AROUND;
+      const now = Array.from({ length: rings }, (_, r) => span(she.skirt, r * AROUND, AROUND));
+      for (let h = 0; h < hoops; h++) {
+        const was = span(before.geometry, h * 32, 32);
+        // The ring of the new skirt that hangs at this hoop's height.
+        const ring = now.reduce((best, r) => (Math.abs(r.y - was.y) < Math.abs(best.y - was.y) ? r : best));
+        // In metres, on her: the slight build as it was to a centimetre, and the fuller within two, where her fuller thighs fill the skirt out.
+        const close = (weight === "slight" ? 0.012 : 0.02) / she.plan.scale;
+        expect(Math.abs(ring.y - was.y)).toBeLessThan(0.002);
+        for (const part of ["side", "front", "back"] as const) expect(Math.abs(ring[part] - was[part]), `${weight} hoop ${h} ${part}`).toBeLessThan(close);
+      }
+    }
+  });
+
+  it("is laid as cloth that does not stretch, so no pose can throw it wide, and hangs still while she stands", () => {
+    const she = dress("child-6");
+    const position = she.skirt.getAttribute("position") as BufferAttribute;
+    const a = new Vector3();
+    const b = new Vector3();
+    const most = new Map<string, number>();
+    const hem = new Map<string, number>();
+    through(she.model, she.fitted, 24, (clip) => {
+      she.pose();
+      for (let p = AROUND; p < position.count; p++) {
+        const long = a.fromBufferAttribute(position, p).distanceTo(b.fromBufferAttribute(position, p - AROUND));
+        // A point lies no further from the one above it than the cloth between them reaches, but for the little it is moved to clear a leg.
+        expect(long).toBeLessThan(she.length[p]! * (1 + DRAPE.give) + 2 * DRAPE.margin);
+        expect(Number.isFinite(long)).toBe(true);
+      }
+      most.set(clip, Math.max(most.get(clip) ?? 0, ...she.moved));
+      hem.set(clip, Math.max(hem.get(clip) ?? 0, ...she.moved.subarray(she.moved.length - AROUND)));
+    });
+    // The top ring never moves, and no point is ever further from where it hangs than the skirt is long.
+    expect(Math.max(...she.moved.subarray(0, AROUND))).toBe(0);
+    const long = she.length.reduce((sum, l) => sum + l, 0) / AROUND;
+    for (const [clip, far] of most) expect(far, clip).toBeLessThan(long);
+    // Standing, her legs are inside it, and its hem is within 2 cm of where it hangs, in metres on her.
+    expect(hem.get(CLIPS.idle)! * she.plan.scale).toBeLessThan(0.02);
+    const cm = (far: number) => `${(far * she.plan.scale * 100).toFixed(0)} cm`;
+    console.log("skirt, on her: the furthest a point is from where it hangs:", [...most].map(([clip, far]) => `${clip} ${cm(far)}`).join(", "), "; and its hem:", [...hem].map(([clip, far]) => `${clip} ${cm(far)}`).join(", "));
+  });
+
+  it("is placed in a fraction of a frame", () => {
+    const she = dress("child-6");
+    const cloth = skirt(she.mesh, { limbs: [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs] })!;
+    let spent = 0;
+    let poses = 0;
+    through(she.model, she.fitted, 20, () => {
+      const from = performance.now();
+      cloth.hang();
+      spent += performance.now() - from;
+      poses++;
+    });
+    console.log(`skirt: ${(spent / poses).toFixed(2)} ms a pose, here`);
+    // A frame is 16 ms. Generous, since a busy machine runs tests slowly.
+    expect(spent / poses).toBeLessThan(8);
+  });
+
+  it("hangs the same for the same pose, whatever pose came before", () => {
+    const she = dress("child-6");
+    const mixer = new AnimationMixer(she.model);
+    const at = (clip: string, time: number) => {
+      mixer.stopAllAction();
+      mixer.clipAction(she.fitted.find((c) => c.name === clip)!).play();
+      mixer.setTime(time);
+      she.model.updateMatrixWorld(true);
+      she.pose();
+      return Array.from(she.skirt.getAttribute("position").array);
+    };
+    const first = at(CLIPS.run, 0.3);
+    at(CLIPS.jumpLand, 0.1);
+    expect(at(CLIPS.run, 0.3)).toEqual(first);
+  });
+
+  it("faces outwards, with a normal at every point", () => {
+    const she = dress("child-6");
+    she.pose();
+    const position = she.skirt.getAttribute("position") as BufferAttribute;
+    const normal = she.skirt.getAttribute("normal") as BufferAttribute;
+    const n = new Vector3();
+    for (let i = 0; i < position.count; i += 7) {
+      n.fromBufferAttribute(normal, i);
+      expect(n.length()).toBeCloseTo(1, 3);
+      expect(n.x * position.getX(i) + n.z * (position.getZ(i) + 0.03)).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe.each(["adult", "child-10", "child-8"] as const)("the nightgown's skirt on %s", (id) => {
+  it("lets no leg or boot through, in any clip", () => {
+    const she = dress(id);
+    const worst = worstOf(she.model, she.fitted, 12, she.pose, legsThroughSkirt(she));
+    for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
+  });
+});
+
+describe("her wellington boots", () => {
+  it("come to the height they are cut to, not too high, and hide her leg only inside them", () => {
+    const { mesh } = stand("child-6");
+    const made = wellies(mesh)!;
+    const [knee, ankle] = [bindPlace(mesh, boneIndex(mesh, "calf_l")), bindPlace(mesh, boneIndex(mesh, "foot_l"))];
+    expect(made.top).toBeCloseTo(ankle.y + WELLIES.height * (knee.y - ankle.y), 6);
+    expect(bootTop(mesh)).toBe(made.top);
+    expect(WELLIES.height).toBeGreaterThanOrEqual(0.4);
+    expect(WELLIES.height).toBeLessThanOrEqual(0.45);
+    expect(made.geometry.boundingBox!.max.y).toBeCloseTo(made.top, 6);
+    // Her leg is drawn down to a little inside the boot, and that is still above her ankle, where the boot bends.
+    expect(made.hidden).toBeLessThan(made.top - 0.03);
+    expect(made.hidden).toBeGreaterThan(ankle.y + 0.05);
+  });
+
+  it("are skinned to her calves, feet and toes, each point's shares adding up to 1", () => {
+    const { mesh } = stand("child-6");
+    const made = wellies(mesh)!;
+    const skinIndex = made.geometry.getAttribute("skinIndex") as BufferAttribute;
+    const skinWeight = made.geometry.getAttribute("skinWeight") as BufferAttribute;
+    const allowed = ["calf_l", "foot_l", "ball_l", "calf_r", "foot_r", "ball_r"].map((bone) => boneIndex(mesh, bone));
+    for (let i = 0; i < skinIndex.count; i++) {
+      let total = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = skinWeight.getComponent(i, k);
+        total += w;
+        if (w > 0) expect(allowed).toContain(skinIndex.getComponent(i, k));
+      }
+      expect(total).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("are one muted colour, neither red, white nor black, with a darker sole and a dark inside", () => {
+    const [r, g, b] = WELLIES.colour;
+    const [bright, dull] = [Math.max(r, g, b), Math.min(r, g, b)];
+    expect(bright).toBeLessThan(0.6);
+    expect(bright).toBeGreaterThan(0.15);
+    // Not red: its green is well up with its red. Not white or grey: it has a colour.
+    expect(g).toBeGreaterThan(r * 0.5);
+    expect(dull).toBeLessThan(bright * 0.5);
+    for (const dark of [WELLIES.soleColour, WELLIES.inside]) expect(Math.max(...dark)).toBeLessThan(bright * 0.5);
+  });
+
+  /** How far each point of her foot and calf that lies between two heights, in the pose the body is bound in, is outside her boot on that side. */
+  const outOfBoots = (she: Dressed, from: number, to: number) => {
+    const position = she.mesh.geometry.getAttribute("position") as BufferAttribute;
+    const v = new Vector3();
+    const sides = (["l", "r"] as const).map((side) => ({
+      points: pointsOf(she.mesh, [`calf_${side}`, `foot_${side}`, `ball_${side}`, `ball_leaf_${side}`]).filter((i) => position.getY(i) >= from && position.getY(i) < to),
+      shells: she.boots.shells.filter((shell) => shell.side === side),
+    }));
+    return () =>
+      sides.flatMap(({ points, shells }) =>
+        points.map((point) => {
+          she.mesh.getVertexPosition(point, v);
+          // Inside the shaft or inside the foot is inside the boot.
+          return Math.min(...shells.map((shell) => shell.lies.outside(v)));
+        }),
+      );
+  };
+
+  it.each(SIX)("keep what is drawn of her leg inside them, in every clip: %s build, %s clips", (weight, gait) => {
+    const she = dress("child-6", weight, gait);
+    const made = wellies(she.mesh)!;
+    // From where her leg stops being drawn up to the boot's top, but for the last of it under the rim.
+    const worst = worstOf(she.model, she.fitted, 16, she.pose, outOfBoots(she, made.hidden - 0.005, made.top - 0.01));
+    expect(worst.size).toBe(clips.length);
+    for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
+  });
+
+  it.each(SIX)("fit the feet they hide, through the idle, the walk and the run: %s build, %s clips", (weight, gait) => {
+    const she = dress("child-6", weight, gait);
+    const made = wellies(she.mesh)!;
+    const gaits = she.fitted.filter((clip) => ([CLIPS.idle, CLIPS.walk, CLIPS.run] as string[]).includes(clip.name));
+    const worst = worstOf(she.model, gaits, 16, she.pose, outOfBoots(she, -Infinity, made.hidden));
+    // None of this is drawn, so nothing of it can show. That it stays in the boot, or within this of it, in metres on her, says the boot is where her foot is.
+    for (const [clip, w] of worst) expect(w.far * she.plan.scale, `${clip}: ${told(worst)}`).toBeLessThan(HIDDEN_FIT);
+    console.log(`boots, ${weight} build, ${gait} clips, the hidden foot:`, told(worst));
+  });
+
+  it("stand on the ground where her bare feet did, through the idle, the walk and the run", () => {
+    for (const weight of ["fuller", "slight"] as const) {
+      const she = dress("child-6", weight);
+      const feet = pointsOf(she.mesh, ["foot_l", "ball_l", "ball_leaf_l", "foot_r", "ball_r", "ball_leaf_r"]);
+      const placed = she.boots.geometry.getAttribute("position") as BufferAttribute;
+      const gaits = she.fitted.filter((clip) => ([CLIPS.idle, CLIPS.walk, CLIPS.run] as string[]).includes(clip.name));
+      const v = new Vector3();
+      let apart = 0;
+      let stood = 0;
+      through(she.model, gaits, 24, () => {
+        she.pose();
+        const bare = Math.min(...feet.map((point) => she.mesh.getVertexPosition(point, v).y)) * she.plan.scale;
+        // Only while a foot is on the ground: in the air between the strides of the run, the longer boot hangs lower and nothing is there to meet.
+        if (bare > 0.015) return;
+        let boot = Infinity;
+        for (let i = 0; i < placed.count; i++) boot = Math.min(boot, placed.getY(i));
+        apart = Math.max(apart, Math.abs(boot * she.plan.scale - bare));
+        stood++;
+      });
+      expect(stood).toBeGreaterThan(40);
+      // In metres, on her: within a centimetre or so.
+      expect(apart, weight).toBeLessThan(0.015);
+      console.log(`boots, ${weight} build: the sole is within ${(apart * 1000).toFixed(0)} mm of her bare sole's height while she stands on it`);
+    }
+  });
+});
+
+describe("the nightgown's sleeves", () => {
+  it("start inside her shoulder, end at her wrist where the painted sleeve did, and do not follow her hand", () => {
+    const { mesh } = stand("child-6");
+    const cut = sleeves(mesh, PAINT.nightgown.wrist)!;
+    const box = cut.geometry.boundingBox!;
+    expect(box.max.x).toBeCloseTo(PAINT.nightgown.wrist, 2);
+    expect(box.min.x).toBeCloseTo(-PAINT.nightgown.wrist, 2);
+    const shoulder = bindPlace(mesh, boneIndex(mesh, "upperarm_l"));
+    const position = cut.geometry.getAttribute("position") as BufferAttribute;
+    const nearest = Math.min(...Array.from({ length: position.count }, (_, i) => Math.abs(position.getX(i))));
+    expect(nearest).toBeLessThan(shoulder.x - 0.02);
+    const skinIndex = cut.geometry.getAttribute("skinIndex") as BufferAttribute;
+    const skinWeight = cut.geometry.getAttribute("skinWeight") as BufferAttribute;
+    for (let i = 0; i < skinIndex.count; i++) {
+      let total = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = skinWeight.getComponent(i, k);
+        total += w;
+        if (w > 0) expect(mesh.skeleton.bones[skinIndex.getComponent(i, k)]!.name).not.toMatch(/^(hand|index|middle|pinky|ring|thumb)_/);
+      }
+      expect(total).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("are loose: half as wide again as her upper arm, and wider at the cuff", () => {
+    const { mesh } = stand("child-6");
+    const cut = sleeves(mesh, PAINT.nightgown.wrist)!;
+    const position = cut.geometry.getAttribute("position") as BufferAttribute;
+    const body = mesh.geometry.getAttribute("position") as BufferAttribute;
+    const [shoulder, elbow] = [bindPlace(mesh, boneIndex(mesh, "upperarm_l")), bindPlace(mesh, boneIndex(mesh, "lowerarm_l"))];
+    // How far points stand from the line of her arm, about a place along it: the mean, for the body and for the sleeve.
+    const round = (points: BufferAttribute, of: number[] | null, x: number) => {
+      const far: number[] = [];
+      for (const i of of ?? Array.from({ length: points.count }, (_, k) => k)) if (Math.abs(points.getX(i) - x) < 0.016) far.push(Math.hypot(points.getY(i) - shoulder.y, points.getZ(i) - shoulder.z));
+      return far.reduce((sum, d) => sum + d, 0) / far.length;
+    };
+    const half = (shoulder.x + elbow.x) / 2;
+    const arm = round(body, pointsOf(mesh, ["upperarm_l"]), half);
+    const sleeve = round(position, null, half);
+    expect(sleeve / arm).toBeGreaterThan(1.35);
+    expect(sleeve / arm).toBeLessThan(1.75);
+    expect(round(position, null, PAINT.nightgown.wrist - 0.01)).toBeGreaterThan(sleeve * 1.05);
+    expect(SLEEVES.cuff).toBeGreaterThan(SLEEVES.loose);
+  });
+
+  it.each(SIX)("keep her arms inside them through every clip: %s build, %s clips", (weight, gait) => {
+    const she = dress("child-6", weight, gait);
+    const position = she.mesh.geometry.getAttribute("position") as BufferAttribute;
+    const v = new Vector3();
+    const arms = she.sleeves.map(({ side, lies, from, axis, cuff }) => ({
+      lies,
+      // Her arm from outside her armpit to a little short of the cuff. In her armpit the sleeve is
+      // pressed into her side, where her body is painted as the gown, so there is nothing to show.
+      points: pointsOf(she.mesh, [`upperarm_${side}`, `lowerarm_${side}`]).filter((i) => {
+        const along = v.fromBufferAttribute(position, i).sub(from).dot(axis);
+        return along > ARMPIT && along < cuff - 0.025;
+      }),
+    }));
+    expect(arms[0]!.points.length).toBeGreaterThan(130);
+    const worst = worstOf(she.model, she.fitted, 16, she.pose, () =>
+      arms.flatMap(({ lies, points }) =>
+        points.map((point) => {
+          she.mesh.getVertexPosition(point, v);
+          // Inside where the sleeve is wrapped round the point, which holds inside a bent elbow, where the tube crosses itself.
+          return lies.wound(v) > 0.5 ? 0 : Math.max(lies.outside(v), 2 * THROUGH);
+        }),
+      ),
+    );
+    for (const [clip, w] of worst) expect(w.far, `${clip}: ${told(worst)}`).toBeLessThan(THROUGH);
+  });
+});
