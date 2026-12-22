@@ -186,7 +186,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     add("bad-geometry", path, "A spot needs numbers x and z, and y if given.");
     return false;
   };
+  /** The boxes that glow with a light source, checked against the sources once they are all known. */
+  const glowing: { id: unknown; path: string }[] = [];
   const box = (v: unknown, path: string) => {
+    if (isRecord(v) && v.glowsWith !== undefined) {
+      if (typeof v.glow !== "string") add("malformed", `${path}.glowsWith`, "Only a box with a glow glows with a light source.");
+      else glowing.push({ id: v.glowsWith, path: `${path}.glowsWith` });
+    }
     if (isRecord(v) && isTriple(v.at) && isTriple(v.size) && v.size.every((s) => s > 0) && (v.colour === undefined || typeof v.colour === "string") && (v.glow === undefined || typeof v.glow === "string")) return;
     add("bad-geometry", path, "A box needs at and size, each [x, y, z], with every size above 0, and a colour and a glow only as CSS colours.");
   };
@@ -804,6 +810,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else if (!/^(movers|objects)\[/.test(where)) add("bad-variation", c.path, `"${id}" isn't a mover or an object, which a variation may change.`);
     }
   }
+
+  // What glows with a light source names one.
+  for (const g of glowing) if (!owner(g.id).startsWith("sources[")) add("unknown-reference", g.path, `There is no light source ${JSON.stringify(g.id)} to glow with.`);
 
   if (m.facts !== undefined && !(isRecord(m.facts) && isJson(m.facts))) add("bad-initial-state", "facts", "The facts must be plain JSON: no functions, undefined or non-finite numbers.");
   fn(m.begin, "begin", false);

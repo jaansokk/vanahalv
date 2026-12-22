@@ -256,7 +256,8 @@ export default defineLevel({
   ],
   actors: [{ id: "mender", name: "mender", asset: "library:human_woman_medieval", location: "yard", at: { x: -6.5, z: -1.2 } }],
   objects: [
-    // The ferry lamp: carried, it lights the boathouse and lets Elli read the beam; she won't dive with it.
+    // The ferry lamp: carried, it lights the boathouse and lets Elli read the beam; she won't dive with
+    // it. Its pane glows all round while its light is lit, and its light comes from the pane.
     {
       id: "lamp",
       name: "lamp",
@@ -266,7 +267,7 @@ export default defineLevel({
       prevents: ["dive"],
       boxes: [
         { at: [0, 0.02, 0], size: [0.22, 0.04, 0.22], colour: "#3b3026" },
-        { at: [0, 0.16, 0], size: [0.17, 0.24, 0.17], colour: "#f0cf7a" },
+        { at: [0, 0.16, 0], size: [0.17, 0.24, 0.17], colour: "#7a6e57", glow: "#ffd38a", glowsWith: "lamp-light" },
         { at: [0, 0.3, 0], size: [0.22, 0.04, 0.22], colour: "#3b3026" },
         { at: [0, 0.37, 0], size: [0.04, 0.1, 0.12], colour: "#3b3026" },
       ],

@@ -16,7 +16,7 @@ import { lightAt } from "./light";
 import { BODY, bodyOf, elliParts, nearest } from "./bodies";
 import { caughtBy, freeRounds, moverAt, MOVERS, REACTION_S, restartRounds, roundsAt, stepRounds } from "./movers";
 import { locate, locationAt } from "./place";
-import { ROOM_LIGHT, roomAt, roomsOf, shiningAt } from "./roomLight";
+import { ROOM_LIGHT, glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
 import { clearReach, reachPoint, stepToward, worldTerrain } from "./reach";
 import { failAttempt, interact, offerAt, offers, restoreSave, returnToCheckpoint, snapshot, startLevel, type Offer } from "./state";
 import { bandOf, hiddenIn, shotAt, shotPose } from "./turns";
@@ -238,6 +238,10 @@ describe("the cottage yard", () => {
     expect([inside.dim, outside.dim]).toEqual([0, 0]);
     const lit = shiningAt(yard, s, inside.time, { x: -8, y: 0, z: -3.5 });
     expect(lit.find((l) => l.id === "hearth-fire")?.strength).toBeCloseTo(8 * 0.2);
+    // Its fire, and the window that shows it in the yard, glow low with it, not out.
+    expect(glowShares(yard, s, inside.time)["hearth-fire"]).toBeCloseTo(0.2);
+    const glowing = (id: string) => [...(yard.shapes ?? []), ...(yard.objects ?? []).flatMap((o) => o.boxes ?? [])].filter((b) => b.glowsWith === id).length;
+    expect([glowing("hearth-fire"), glowing("oven-fire"), glowing("lantern-light")]).toEqual([2, 1, 1]);
     expect(lit.length).toBeLessThanOrEqual(ROOM_LIGHT.most);
     // The room's own, all four of them: the hearth, the window, the doorway she came in by and the side door, which stands open.
     const cottage = roomAt(roomsOf(yard), -8, 1, -3.5);

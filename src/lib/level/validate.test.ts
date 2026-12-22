@@ -550,6 +550,30 @@ describe("encounters, movers and kinds of failure", () => {
     ]);
   });
 
+  it("lets a box glow with a light source, and refuses one that names no source or has no glow", () => {
+    const fire = { id: "fire", at: { x: 6, z: 3 }, colour: "#ff9a4a", strength: 6, reach: 5 };
+    const pane = (more: Record<string, unknown>) => ({ at: [0, 0.2, 0], size: [0.2, 0.2, 0.2], glow: "#ffd38a", ...more });
+    const lit = validateLevel(
+      level((m) => {
+        m.sources = [fire];
+        m.shapes = [{ id: "floor", at: [2, -0.1, 2], size: [4, 0.2, 4] }, { id: "grate", ...pane({ glowsWith: "fire" }), solid: false }];
+        m.objects = [{ id: "pail", name: "pail", carry: true, location: "shed", at: { x: 1, z: 1 }, boxes: [pane({ glowsWith: "fire" })] }];
+      }),
+    );
+    expect(lit.problems).toEqual([]);
+    const wrong = validateLevel(
+      level((m) => {
+        m.sources = [fire];
+        m.objects = [{ id: "pail", name: "pail", carry: true, location: "shed", at: { x: 1, z: 1 }, boxes: [pane({ glowsWith: "candle" }), pane({ glowsWith: "pail" }), pane({ glowsWith: "fire", glow: undefined })] }];
+      }),
+    );
+    expect(wrong.problems.map((p) => `${p.code} ${p.path}`)).toEqual([
+      "malformed objects[0].boxes[2].glowsWith",
+      "unknown-reference objects[0].boxes[0].glowsWith",
+      "unknown-reference objects[0].boxes[1].glowsWith",
+    ]);
+  });
+
   it("refuses more light sources in a room than shine at once, and asks a source's check about the initial state", () => {
     const fire = (id: string, x: number) => ({ id, at: { x, z: 2 }, colour: "#ff9a4a", strength: 4, reach: 3 });
     const crowded = validateLevel(

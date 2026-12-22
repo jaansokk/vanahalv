@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { InteractionDef, LevelModule, LevelState, LightSourceDef, ObjectDef } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
-import { ROOM_LIGHT, WINDOW_LIGHT, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
+import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
 import { interact, startLevel } from "./state";
 import { TIMES_OF_DAY } from "../timeOfDay";
 
@@ -88,6 +88,40 @@ describe("a room's own light", () => {
     expect(shiningAt(m, carried, "evening", { x: 3, y: 0, z: 3 })[0]).toMatchObject({ at: [3, ROOM_LIGHT.carried, 3], room: 0 });
     // Outside, it lights the yard round her, and nothing in the room.
     expect(shiningAt(m, carried, "evening", { x: 6, y: 0, z: 2 })[0]).toMatchObject({ at: [6, ROOM_LIGHT.carried, 2], room: -1 });
+  });
+
+  it("shines a lamp's light from the middle of its boxes that glow with it, turned with it, where it rests and in Elli's hands", () => {
+    const light: LightSourceDef = { id: "lamp-light", object: "lamp", colour: "#ffc27a", strength: 4, reach: 5 };
+    const glassy: ObjectDef = {
+      ...lamp,
+      boxes: [
+        { at: [0, 0.02, 0], size: [0.2, 0.04, 0.2] },
+        { at: [0.1, 0.2, 0], size: [0.1, 0.2, 0.1], glow: "#ffd38a", glowsWith: "lamp-light" },
+        { at: [0.1, 0.4, 0], size: [0.1, 0.2, 0.1], glow: "#ffd38a", glowsWith: "lamp-light" },
+        { at: [0, 0.6, 0], size: [0.1, 0.1, 0.1], glow: "#ffd38a", glowsWith: "another" },
+      ],
+    };
+    const m = level([light], [glassy]);
+    // Resting, turned a quarter, from the two panes' middle: [0.1, 0.3, 0] turned to [0, 0.3, -0.1].
+    const turnedLamp = stateOf(m, { lamp: { place: { location: "room", x: 1, z: 1, y: 0.5 }, state: "lit", yaw: 90 } });
+    const resting = shiningAt(m, turnedLamp, "evening", { x: 3, y: 0, z: 3 })[0]!;
+    [1, 0.8, 0.9].forEach((v, i) => expect(resting.at[i]).toBeCloseTo(v));
+    // In her hands, from where she holds it, turned as she holds it.
+    const carried = stateOf(m, { lamp: { place: "carried", state: "lit", yaw: 0 } }, "lamp");
+    const inHand = shiningAt(m, carried, "evening", { x: 3, y: 0, z: 3, held: { x: 3, y: 0.93, z: 3.3 }, heldYaw: Math.PI })[0]!;
+    [2.9, 1.23, 3.3].forEach((v, i) => expect(inHand.at[i]).toBeCloseTo(v));
+    expect(inHand.room).toBe(0);
+  });
+
+  it("gives each source's share of its strength now, for what glows with it, every source and not only those that shine", () => {
+    const banked: LightSourceDef = { ...fire, id: "hearth", object: "lamp", states: { banked: 0.2 } };
+    const lit: LightSourceDef = { id: "lamp-light", object: "lamp", colour: "#ffc27a", strength: 4, reach: 5, active: (ctx) => ctx.world.carrying === "lamp" };
+    const far = (id: string, x: number): LightSourceDef => ({ ...fire, id, at: { x, z: 2 } });
+    const m = level([glass, banked, lit, far("a", 1), far("b", 2), far("c", 3)], [lamp]);
+    const s = stateOf(m, { lamp: { place: { location: "room", ...lamp.at }, state: "banked", yaw: 0 } });
+    expect(glowShares(m, s, "sunset")).toEqual({ glass: 0.5, hearth: 0.2, "lamp-light": 0, a: 1, b: 1, c: 1 });
+    expect(glowShares(m, s, "night").glass).toBe(0);
+    expect(glowShares(m, stateOf(m, { lamp: { place: "gone", state: "banked", yaw: 0 } }), "daytime").hearth).toBe(0);
   });
 
   it("shines only while its check holds", () => {

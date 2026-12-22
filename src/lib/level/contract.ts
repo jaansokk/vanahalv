@@ -59,6 +59,14 @@ export interface Box {
    * watcher's eyes. It lights nothing around it. None by default.
    */
   glow?: string;
+  /**
+   * The light source, by id, whose light its `glow` shows, as a lamp's pane or a hearth's fire: it
+   * glows as strongly as that source shines now, by the source's own shares, dimly while it is
+   * dimmed, and not at all while it is out, when it shows its `colour`. A source that shines from
+   * its object shines from the middle of the object's boxes that glow with it. Only with a `glow`.
+   * Without one, a glow is always full.
+   */
+  glowsWith?: Id;
 }
 
 /**
@@ -149,7 +157,8 @@ export interface LightSourceDef {
   at?: Spot;
   /**
    * The object whose light it is. Its states can dim it, and it is out while the object is hidden
-   * or gone. Without `at`, it shines from where the object is, carried in Elli's hand too.
+   * or gone. Without `at`, it shines from where the object is, carried in Elli's hands too: from
+   * the middle of the object's boxes that glow with it (`Box.glowsWith`), or a little above it.
    */
   object?: Id;
   /** Its colour, as `#rrggbb`. */

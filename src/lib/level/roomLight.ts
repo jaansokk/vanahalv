@@ -5,7 +5,8 @@
 // saved. Pure, so it can be tested. See ./README.md.
 
 import type { TimeOfDay } from "../timeOfDay";
-import type { Id, LevelModule, LevelState, LightSourceDef, Place, WorldState } from "./contract";
+import type { Vec3 } from "../traversal/body";
+import type { Id, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
 import { contextAt } from "./light";
 import { interact, offers } from "./state";
 
@@ -19,9 +20,9 @@ export const ROOM_LIGHT = {
   rooms: 8,
   /** How high a source shines from without a `y`. */
   height: 1,
-  /** How high above Elli's feet a source she carries shines from, as from her hand. */
+  /** How high above Elli's feet a source she carries shines from, when where her hands hold it isn't known. */
   carried: 1,
-  /** How high above where an object rests its light shines from. */
+  /** How high above where an object rests, or where her hands hold it, its light shines from, when none of its boxes glows with it. */
   resting: 0.3,
   /** The brightest a source may be, and how far one may reach, in metres. */
   strength: 20,
@@ -94,11 +95,39 @@ export interface Shining {
   room: number;
 }
 
-/** Elli's feet, for a source she carries and for which sources are nearest. */
+/**
+ * Elli's feet, for a source she carries and for which sources are nearest, and where her hands hold
+ * what she carries, `held`, turned `heldYaw` radians, as it is drawn there (./gesture.ts `heldAt`).
+ */
 export interface Feet {
   x: number;
   y: number;
   z: number;
+  held?: Vec3 | null;
+  heldYaw?: number;
+}
+
+const DEG = Math.PI / 180;
+
+/** `p` turned about the vertical by `yaw` radians, as a turned group turns what is in it. */
+const turned = (p: readonly [number, number, number], yaw: number): [number, number, number] => [
+  p[0] * Math.cos(yaw) + p[2] * Math.sin(yaw),
+  p[1],
+  -p[0] * Math.sin(yaw) + p[2] * Math.cos(yaw),
+];
+
+const middles = new WeakMap<ObjectDef, Map<Id, readonly [number, number, number] | null>>();
+
+/** The middle of an object's boxes that glow with source `id`, in the object's own frame, or null if none does. */
+function glowMiddle(def: ObjectDef, id: Id): readonly [number, number, number] | null {
+  let byId = middles.get(def);
+  if (!byId) middles.set(def, (byId = new Map()));
+  if (byId.has(id)) return byId.get(id)!;
+  const boxes = def.boxes?.filter((b) => b.glowsWith === id) ?? [];
+  const n = boxes.length;
+  const middle = n === 0 ? null : ([0, 1, 2].map((k) => boxes.reduce((sum, b) => sum + b.at[k]!, 0) / n) as [number, number, number]);
+  byId.set(id, middle);
+  return middle;
 }
 
 /**
@@ -124,17 +153,30 @@ export function shareOf(s: LightSourceDef, module: LevelModule, state: LevelStat
 }
 
 /**
- * Where a source shines from in `world`: its `at`, or a little above where its object rests, or 1 m
- * above Elli's feet while she carries it, or `"carried"` then when where she is isn't known, or null
- * when it is nowhere.
+ * Where a source shines from in `world`: its `at`; or where its object is, from the middle of the
+ * object's boxes that glow with it, or else a little above it, turned with it, where it rests or in
+ * Elli's hands; or 1 m above her feet while she carries it and where her hands are isn't known; or
+ * `"carried"` while she carries it and where she is isn't known; or null when it is nowhere.
  */
-function whereFrom(s: LightSourceDef, world: WorldState, feet: Feet | null): [number, number, number] | "carried" | null {
+function whereFrom(s: LightSourceDef, module: LevelModule, world: WorldState, feet: Feet | null): [number, number, number] | "carried" | null {
   if (s.at) return [s.at.x, s.at.y ?? ROOM_LIGHT.height, s.at.z];
   if (s.object === undefined) return null;
+  const def = module.objects?.find((o) => o.id === s.object);
   const o = world.objects[s.object];
-  if (!o || o.place === "gone") return null;
-  if (o.place === "carried") return feet ? [feet.x, feet.y + ROOM_LIGHT.carried, feet.z] : "carried";
-  return [o.place.x, (o.place.y ?? 0) + ROOM_LIGHT.resting, o.place.z];
+  if (!def || !o || o.place === "gone") return null;
+  let origin: readonly [number, number, number];
+  let yaw: number;
+  if (o.place === "carried") {
+    if (!feet) return "carried";
+    if (!feet.held) return [feet.x, feet.y + ROOM_LIGHT.carried, feet.z];
+    origin = [feet.held.x, feet.held.y, feet.held.z];
+    yaw = feet.heldYaw ?? 0;
+  } else {
+    origin = [o.place.x, o.place.y ?? 0, o.place.z];
+    yaw = o.yaw * DEG;
+  }
+  const d = turned(glowMiddle(def, s.id) ?? [0, ROOM_LIGHT.resting, 0], yaw);
+  return [origin[0] + d[0], origin[1] + d[1], origin[2] + d[2]];
 }
 
 /** The strength a source gives now, its shares and its limit applied. */
@@ -152,7 +194,7 @@ export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDa
   for (const s of module.sources ?? []) {
     const strength = strengthOf(s, shareOf(s, module, state, time));
     if (strength <= 0) continue;
-    const at = whereFrom(s, state.world, feet);
+    const at = whereFrom(s, module, state.world, feet);
     if (!at || at === "carried") continue;
     const [x, y, z] = at;
     const room = roomAt(rooms, x, y, z);
@@ -163,6 +205,16 @@ export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDa
     .sort((a, b) => a.far - b.far)
     .slice(0, ROOM_LIGHT.most)
     .map((s) => ({ id: s.id, at: s.at, colour: s.colour, strength: s.strength, reach: s.reach, room: s.room }));
+}
+
+/**
+ * Each source's share of its strength now, by id, from 0 to 1, for what glows with it (`Box.glowsWith`):
+ * every source, whether or not it is among the few that shine.
+ */
+export function glowShares(module: LevelModule, state: LevelState, time: TimeOfDay): Record<Id, number> {
+  const shares: Record<Id, number> = {};
+  for (const s of module.sources ?? []) shares[s.id] = shareOf(s, module, state, time);
+  return shares;
 }
 
 /** The strongest light the player could get in a room: which source, how strong, and what the player does first, by offer. */
@@ -225,7 +277,7 @@ export function roomsLit(module: LevelModule, state: LevelState, time: TimeOfDay
     for (const s of module.sources ?? []) {
       const strength = strengthOf(s, shareOf(s, module, now.state, time));
       if (strength <= 0) continue;
-      const at = whereFrom(s, now.state.world, null);
+      const at = whereFrom(s, module, now.state.world, null);
       if (at === "carried") rooms.forEach((_, i) => note(i, s.id, strength, now.after));
       else if (at) {
         const i = roomAt(rooms, at[0], at[1], at[2]);

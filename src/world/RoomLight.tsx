@@ -2,11 +2,13 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Color, type Material, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
 import type { LevelModule, LevelState } from "../lib/level/contract";
-import { ROOM_LIGHT, roomsLit, roomsOf, shiningAt } from "../lib/level/roomLight";
+import { heldAt } from "../lib/level/gesture";
+import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, type Feet } from "../lib/level/roomLight";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { CENTER } from "../lib/traversal/body";
-import { elliNow } from "./input";
+import { elliNow, playerState } from "./input";
 import { ROOMS, SOURCES, roomShaders, uniforms } from "./roomShaders";
+import { sourceShares } from "./sourceGlow";
 
 // A room's own light, drawn: every lit material in the level's scene is taught, as it is first
 // drawn, to keep sun and sky out of the level's rooms, down to a low floor, and to add the light of
@@ -39,6 +41,17 @@ const colour = new Color();
 const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT.existing.level);
 
 /**
+ * Elli's feet now, and where her hands hold what she carries, as it is drawn there: a carried
+ * lamp's light comes from its pane in her hands.
+ */
+export function feetNow(): Feet {
+  const p = elliNow();
+  const feet = { x: p.x, y: p.y - CENTER, z: p.z };
+  const held = playerState.held;
+  return { ...feet, held: held ?? heldAt(feet, playerState.yaw, 0), heldYaw: held ? playerState.heldYaw : playerState.yaw };
+}
+
+/**
  * The level's rooms and the sources shining now, for every lit material in the scene. Only mounted
  * for a level with rooms or sources. `state` is the playthrough as shown, and `time` the time of day lit.
  */
@@ -57,6 +70,7 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
       uniforms.uRoomCount.value = 0;
       for (const c of uniforms.uRoomSourceColour.value) c.set(0, 0, 0, 0);
       for (const c of uniforms.uRoomExisting.value) c.set(0, 0, 0);
+      sourceShares.clear();
     };
   }, [rooms]);
 
@@ -72,14 +86,15 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
         if (lit(m)) teach(m);
       }
     });
-    const p = elliNow();
     const now = state();
     // Worked out again only when the world or the time of day changes.
     roomsLit(module, now, time).forEach((r, i) => {
       const room = uniforms.uRoomExisting.value[i];
       if (room) room.set(r.existing ? existing.r : 0, r.existing ? existing.g : 0, r.existing ? existing.b : 0);
     });
-    const shining = shiningAt(module, now, time, { x: p.x, y: p.y - CENTER, z: p.z });
+    // What glows with a source, as a lamp's pane, glows as it shines: every source, not only the few shining here.
+    for (const [id, share] of Object.entries(glowShares(module, now, time))) sourceShares.set(id, share);
+    const shining = shiningAt(module, now, time, feetNow());
     shining.forEach((s, i) => {
       colour.set(s.colour).multiplyScalar(s.strength);
       uniforms.uRoomSourceAt.value[i]!.set(s.at[0], s.at[1], s.at[2], s.room);

@@ -7,7 +7,8 @@ import ferry from "./fixtures/ferry-landing.level";
 import { lightAt } from "./light";
 import { groundDistance, nearestOffer } from "./place";
 import { preventsOf } from "./reach";
-import { roomAt, roomsOf, shiningAt } from "./roomLight";
+import { heldAt } from "./gesture";
+import { glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
 import { failAttempt, interact, offerAt, offers, reach, restoreSave, snapshot, startLevel, type Offer } from "./state";
 
 const EAST: Flat = { x: 1, z: 0 };
@@ -86,6 +87,30 @@ describe("the lamp and the boathouse", () => {
     expect(offers(ferry, holding).some((o) => o.id === "take:bucket")).toBe(false);
   });
 
+  it("glows on every side only while its light shines, which comes from its pane, in her hands and on the post", () => {
+    const s = start();
+    const pane = ferry.objects!.find((o) => o.id === "lamp")!.boxes!.find((b) => b.glowsWith === "lamp-light")!;
+    expect(pane.glow).toBeDefined();
+    // Unlit on its bench: a dull pane.
+    expect(glowShares(ferry, s, "sunset")["lamp-light"]).toBe(0);
+    const holding = press(s, BENCH, NORTH, "take:lamp");
+    expect(glowShares(ferry, holding, "evening")["lamp-light"]).toBe(1);
+    // In her hands, from the pane's middle, turned with her: facing the camera and facing away.
+    for (const yaw of [Math.PI / 4, Math.PI + Math.PI / 4]) {
+      const held = heldAt({ x: BENCH.x, y: 0, z: BENCH.z }, yaw, 0);
+      const lamp = shiningAt(ferry, holding, "evening", { x: BENCH.x, y: 0, z: BENCH.z, held, heldYaw: yaw }).find((l) => l.id === "lamp-light")!;
+      expect(lamp.at[0]).toBeCloseTo(held.x + pane.at[0]);
+      expect(lamp.at[1]).toBeCloseTo(held.y + pane.at[1]);
+      expect(lamp.at[2]).toBeCloseTo(held.z + pane.at[2]);
+      expect(lamp.room).toBe(0);
+    }
+    // Hung on the landing post, from the pane on its hook, outside every room.
+    const hung = lit();
+    const hook = hung.world.objects.lamp!.place as Place;
+    expect(glowShares(ferry, hung, "evening")["lamp-light"]).toBe(1);
+    expect(shining(hung, landing(17.4)).find((l) => l.id === "lamp-light")).toMatchObject({ at: [hook.x, hook.y! + pane.at[1], hook.z], room: -1 });
+  });
+
   it("lets Elli read the beam only by the lamp's light, an ability she loses when she puts it down", () => {
     const s = start();
     expect(means(s, BEAM, NORTH)).toBeNull();
@@ -94,6 +119,7 @@ describe("the lamp and the boathouse", () => {
     // Put down out of reach of the beam, the light goes and the carving with it.
     const down = press(holding, house(-9.8, -5.0), { x: 0, z: 1 }, "put:lamp");
     expect(shining(down, BEAM).some((l) => l.id === "lamp-light")).toBe(false);
+    expect(glowShares(ferry, down, "evening")["lamp-light"]).toBe(0);
     expect(means(down, BEAM, NORTH)).toBeNull();
     // Read once, the name is remembered apart from the lamp, with nothing to show for it in her hands.
     const read = press(holding, BEAM, NORTH, "read-beam");

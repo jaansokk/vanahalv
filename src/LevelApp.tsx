@@ -22,7 +22,7 @@ import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
-import { roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
+import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
@@ -59,8 +59,8 @@ import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
-import { elliNow, elliTakes, playerState } from "./world/input";
-import { RoomLight } from "./world/RoomLight";
+import { elliTakes, playerState } from "./world/input";
+import { RoomLight, feetNow } from "./world/RoomLight";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
@@ -743,8 +743,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       },
       /** The light sources shining now, where Elli stands, with each one's room's index or -1 outside. */
       get sources() {
-        const p = elliNow();
-        return shiningAt(module, shownNow(), lightingRef.current.time, { x: p.x, y: p.y - CENTER, z: p.z });
+        return shiningAt(module, shownNow(), lightingRef.current.time, feetNow());
+      },
+      /** Each light source's share of its strength now, by id, as what glows with it shows it. */
+      get glows() {
+        return glowShares(module, shownNow(), lightingRef.current.time);
       },
       /** Each room: whether it has existing light, the best light the player could get in it, and why. */
       get rooms() {
