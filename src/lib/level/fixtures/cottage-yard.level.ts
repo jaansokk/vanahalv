@@ -165,13 +165,14 @@ export default defineLevel({
     { id: "barn", name: "barn", kind: "interior", view: "side", distance: 0.8, area: { x: [16, 26], z: [-2.5, 3.5] }, doors: ["barn-door", "barn-back-door"] },
   ],
   // Over each sill that Elli walks through, the camera comes a little closer as she goes in, from
-  // the door's line, and goes back as she comes out. A shut door holds her before the line, so the
-  // camera and the roof stay as they are until it is open.
+  // the door's line to a metre inside, and goes back as she comes out. A shut door holds her before
+  // the line, so the camera and the roof stay as they are until it is open. Each is as wide as its
+  // doorway and no deeper than it needs, since walking along the wall inside past the doorway crosses it.
   turns: [
-    { id: "front-sill", from: "yard", to: "cottage", area: { x: [-8.6, -7.4], z: [-3.4, -1.9] }, begins: { x: -8, z: -1.9 }, settles: { x: -8, z: -3.4 } },
-    { id: "side-sill", from: "yard", to: "cottage", area: { x: [-5.5, -3.9], z: [-5.6, -4.4] }, begins: { x: -3.9, z: -5 }, settles: { x: -5.5, z: -5 } },
-    { id: "bake-house-sill", from: "yard", to: "bake-house", area: { x: [1.4, 2.6], z: [-6.8, -5.4] }, begins: { x: 2, z: -5.4 }, settles: { x: 2, z: -6.8 } },
-    { id: "barn-sill", from: "lane", to: "barn", area: { x: [15.9, 17.5], z: [-0.8, 0.8] }, begins: { x: 15.9, z: 0 }, settles: { x: 17.5, z: 0 } },
+    { id: "front-sill", from: "yard", to: "cottage", area: { x: [-8.6, -7.4], z: [-2.95, -1.9] }, begins: { x: -8, z: -1.9 }, settles: { x: -8, z: -2.9 } },
+    { id: "side-sill", from: "yard", to: "cottage", area: { x: [-4.95, -3.9], z: [-5.6, -4.4] }, begins: { x: -3.9, z: -5 }, settles: { x: -4.9, z: -5 } },
+    { id: "bake-house-sill", from: "yard", to: "bake-house", area: { x: [1.4, 2.6], z: [-6.45, -5.4] }, begins: { x: 2, z: -5.4 }, settles: { x: 2, z: -6.4 } },
+    { id: "barn-sill", from: "lane", to: "barn", area: { x: [15.9, 16.95], z: [-0.8, 0.8] }, begins: { x: 15.9, z: 0 }, settles: { x: 16.9, z: 0 } },
   ],
   lights: [
     // A story event: banking the fire moves the day on, inside and out.
