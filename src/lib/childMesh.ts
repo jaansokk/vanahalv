@@ -66,9 +66,10 @@ export function ownPlan(measures: Measures): Reshape {
   return { scale: 1, bones: new Map(), hips: measures.hips };
 }
 
-/** An outfit as it is painted on her: its colours, by her own lines. */
+/** An outfit as it is painted on her: its colours, by her own lines. How wide her neckline is, is a line of the grown body's, so she is without it. */
 export function ownPaint(measures: Measures, outfit: Outfit): Paint {
-  return { ...PAINT[outfit], ...measures.paint[outfit] };
+  const { neckWide: _, ...paint } = PAINT[outfit];
+  return { ...paint, ...measures.paint[outfit] };
 }
 
 /** The nightgown's hoops on her: the grown body's bones and shares, at her own sizes. */

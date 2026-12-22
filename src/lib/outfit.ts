@@ -1,12 +1,12 @@
 // What Elli wears, as a trial of the character's design (./figure.ts): today's dark coat, trousers
 // and boots, or a nightgown and boots, for a child who walks through the tales she was read in her
-// sleep. Either is painted onto the bare body by where a point is in its rest pose. The nightgown
-// adds a skirt, cut here as hoops from her chest to below her knees, and on the grown body and a
-// reshaped one it is cloth her legs push out (./drape.ts), with loose sleeves (./sleeves.ts) and
-// wellington boots (./wellies.ts) in place of painted ones. On a child's own body (./childMesh.ts)
-// the skirt is skinned to her trunk and thighs, as built here, and her boots and sleeves are
-// painted. Placeholders, like the clothing before them: no garment is from a pack or a model, and
-// neither is Seto dress.
+// sleep. Either is painted onto the bare body by where a point is in its rest pose. On the grown
+// body and a reshaped one the nightgown is a garment over that paint: cut to the body from her neck
+// to below her knees (./gown.ts), hung so that her legs push it out (./drape.ts), with loose sleeves
+// (./sleeves.ts) and wellington boots (./wellies.ts) in place of painted ones. On a child's own body
+// (./childMesh.ts) it is a skirt from her chest down, cut here as hoops and skinned to her trunk and
+// thighs, and her sleeves and her boots are painted. Placeholders, like the clothing before them: no
+// garment is from a pack or a model, and neither is Seto dress.
 
 import { BufferAttribute, BufferGeometry } from "three";
 import type { Outfit } from "./figure";
@@ -28,6 +28,8 @@ export interface Paint {
   bootTop: number;
   /** Bare above this height: her neck and head. */
   neck: number;
+  /** How far from her middle her neckline reaches, where her shoulders beyond it are covered however high they are. Left out, all of her above `neck` is bare. */
+  neckWide?: number;
   /** Bare beyond this distance from her middle, along her arms: her hands. */
   wrist: number;
   /** Nothing of her is drawn below this height, where real boots hold her feet (./wellies.ts). Left out, all of her is drawn. */
@@ -40,7 +42,7 @@ export const PAINT: Readonly<Record<Outfit, Paint>> = Object.freeze({
   dark: { top: [0.105, 0.078, 0.052], legs: [0.032, 0.031, 0.036], boots: [0.018, 0.014, 0.012], skin: SKIN, waist: 0.8, bootTop: 0.17, neck: 1.475, wrist: 0.645 },
   // Bare legs under the skirt, and boots to the calf. The gown is a worn, unbleached white, paler
   // and cooler than her skin so the two read apart.
-  nightgown: { top: [0.6, 0.585, 0.545], legs: SKIN, boots: [0.05, 0.034, 0.024], skin: SKIN, waist: 0.8, bootTop: 0.3, neck: 1.462, wrist: 0.625 },
+  nightgown: { top: [0.6, 0.585, 0.545], legs: SKIN, boots: [0.05, 0.034, 0.024], skin: SKIN, waist: 0.8, bootTop: 0.3, neck: 1.435, neckWide: 0.085, wrist: 0.625 },
 });
 
 /**
@@ -80,8 +82,9 @@ export interface Hoop extends HoopSize {
 }
 
 /**
- * The skirt on the grown body, from under her arms to below her knees, as trial values. It hangs
- * from her chest and widens evenly, as a child's nightgown does, so it shows neither a waist nor hips.
+ * The skinned skirt at the grown body's sizes, from under her arms to below her knees, as trial
+ * values: it hangs from her chest and widens evenly. A child's own mesh brings her own sizes to it
+ * (`hoopsAt`), and is all that wears it.
  */
 export const HOOPS: readonly Hoop[] = [
   // The top hoop lies inside her chest, so the skirt comes out of the painted bodice without a rim.

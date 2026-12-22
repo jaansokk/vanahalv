@@ -9,6 +9,7 @@ import { FIGURES, figureOf, type FigureId } from "./figure";
 import { DENSITY, FULLER, GROWN_SCALE, MEDIAN_INDEX, SHAPES, applyReshape, childGeometry, fuller, reshape, reshapeClips, scaleBones, shapeOf, type Reshape, type Shape } from "./reshape";
 import { bonesByName, clipGroundSpeed } from "./rig";
 import { CLIPS } from "./locomotion";
+import { childBody } from "./sculpt";
 
 const asset = (name: string) => new URL(`../../assets/elli/${name}`, import.meta.url);
 
@@ -149,16 +150,16 @@ function places(mesh: SkinnedMesh): number[] {
 }
 
 /**
- * A body as it stands at rest with a shape, in a child's own mesh: its height, and its weight from
+ * A body as it stands at rest with a shape, in a child's own mesh (./sculpt.ts): its height, and its weight from
  * the volume its skin encloses, as the sum of the signed tetrahedra its faces make with the origin,
  * at a child's density. And its body-mass index, weight over height squared.
  */
 function weighed(height: number, shape: Shape | null): { height: number; kilograms: number; index: number; plan: Reshape; model: Group } {
   const model = clone(body) as Group;
   const mesh = meshOf(model);
-  if (shape) mesh.geometry = childGeometry(mesh.geometry, mesh.skeleton.bones.flatMap((b, i) => (b.name.startsWith("upperarm") ? [i] : [])));
   const plan = reshape(model, height, shape);
   model.updateMatrixWorld(true);
+  if (shape) mesh.geometry = childBody(mesh);
   const at = Array.from({ length: mesh.geometry.getAttribute("position").count }, (_, i) => mesh.getVertexPosition(i, new Vector3()));
   const index = mesh.geometry.getIndex()!;
   let volume = 0;
@@ -223,8 +224,8 @@ describe("a fuller build", () => {
     }
   });
 
-  it("widens her and lengthens nothing, most at her belly and her arms and least at her hips", () => {
-    for (const part of ["heads", "legs", "neckLength", "armLength", "hand", "foot"] as const) expect(FULLER[part]).toBeUndefined();
+  it("widens her and lengthens nothing, more at her belly and her arms than at her hips", () => {
+    for (const part of ["heads", "legs", "neckLength", "armLength", "hand", "finger", "fingerThick", "foot"] as const) expect(FULLER[part]).toBeUndefined();
     for (const more of Object.values(FULLER)) expect(more).toBeGreaterThan(1);
     expect(FULLER.belly!).toBeGreaterThan(FULLER.waist!);
     expect(FULLER.hips!).toBeLessThan(FULLER.waist!);

@@ -258,7 +258,8 @@ describe.each(CHILDREN)("%s, her own body", (id) => {
       expect(lines.neck).toBeLessThan(measures.head);
     }
     expect(ownPlan(measures)).toEqual({ scale: 1, bones: new Map(), hips: measures.hips });
-    expect(ownPaint(measures, "nightgown")).toEqual({ ...PAINT.nightgown, ...measures.paint.nightgown });
+    expect(ownPaint(measures, "nightgown")).toEqual({ ...PAINT.nightgown, neckWide: undefined, ...measures.paint.nightgown });
+    expect(ownPaint(measures, "nightgown").neckWide).toBeUndefined();
     expect(ownPaint(measures, "dark").top).toEqual(PAINT.dark.top);
   });
 

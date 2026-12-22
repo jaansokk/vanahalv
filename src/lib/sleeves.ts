@@ -16,16 +16,23 @@ export const SLEEVES = {
   loose: 1.5,
   /** How wide it is at the cuff, as a multiple of the same: a little wider. */
   cuff: 1.75,
-  /** How far inside her shoulder a sleeve starts, so it comes out of the painted bodice without a rim, in the grown body's units. */
-  inside: 0.04,
-  /** How narrow it is where it starts, as a share of its width on her upper arm. */
-  start: 0.6,
+  /** How far inside her shoulder a sleeve starts, so it comes out from under the gown's shoulder without a rim, in the grown body's units. */
+  inside: 0.07,
+  /** How narrow it is where it starts, as a share of its width on her upper arm, and how far down her upper arm it is by the time it has all its width. */
+  start: 0.8,
+  full: 0.55,
+  /** How much of its looseness hangs under her arm at her shoulder, where the sleeve lies on the top of it: 1 is all of it. */
+  under: 0.85,
+  /** How near her shoulder it comes, as a multiple of the shoulder's own thickness. */
+  clear: 1.06,
+  /** How narrow its hidden start is, inside the gown's shoulder, as a share of what it would be. */
+  tuck: 0.74,
   /** How far apart its rings are along her arm. */
   spacing: 0.03,
 };
 
 /** How many points go round a sleeve. */
-const ROUND = 14;
+const ROUND = 20;
 /** How many of the body's points a sleeve's point takes its bones from: the nearest. */
 const NEAREST = 3;
 
@@ -108,7 +115,15 @@ export function sleeves(mesh: SkinnedMesh, wrist: number): Sleeves | null {
       const d = mix(-SLEEVES.inside, cuff, n / count);
       // The middle of her arm here: her upper arm's, then her forearm's, eased from one to the other at her elbow.
       const centre = limbAt(arm, d).centre.lerp(limbAt(forearm, d - bend).centre, smooth(bend - 0.04, bend + 0.04, d));
-      const radius = thick * mix(SLEEVES.loose, SLEEVES.cuff, smooth(bend * 0.5, cuff, d)) * mix(SLEEVES.start, 1, smooth(-SLEEVES.inside, 0.035, d));
+      // It is never closer to her than `clear`, round the thickest of her shoulder.
+      const own = limbAt(arm, Math.max(0.01, d));
+      const skin = Math.max(own.across, own.along) * (1 - smooth(bend * 0.5, bend, d));
+      const loose = thick * mix(SLEEVES.loose, SLEEVES.cuff, smooth(bend * 0.5, cuff, d)) * mix(SLEEVES.start, 1, smooth(-SLEEVES.inside, bend * SLEEVES.full, d));
+      const tucked = mix(SLEEVES.tuck, 1, smooth(-SLEEVES.inside, bend * 0.12, d));
+      const radius = Math.max(loose, skin * SLEEVES.clear) * tucked;
+      // On her shoulder and her upper arm the sleeve lies on the top of her arm, and what is loose hangs under it.
+      const lies = Math.max(0, radius - Math.max(thick * 1.12, skin * SLEEVES.clear) * tucked) * SLEEVES.under * (1 - smooth(bend * 0.4, bend * 1.1, d));
+      centre.addScaledVector(up, -lies);
       const places: Place[] = Array.from({ length: ROUND }, (_, k) => {
         const angle = (k * Math.PI * 2) / ROUND;
         v.copy(centre).addScaledVector(up, Math.cos(angle) * radius).addScaledVector(ahead, Math.sin(angle) * radius);

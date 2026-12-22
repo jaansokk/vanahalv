@@ -3,26 +3,29 @@
 // thigh that swings forward comes through. So this skirt is placed here, point by point, for each
 // pose, in three steps.
 //
-// A point hangs from her trunk alone. Where a leg is in its way, the place it makes for is straight
-// out from her middle, level, just beyond the leg; the cloth under such a point makes for nearly as
-// far out, and the cloth beside and above it part of the way, so a knee makes a tent and not a spike.
+// A point hangs from her trunk alone, below her hips straight down from them, however they are
+// tipped, and never further in than the cloth above it: where she leans forward the cloth falls
+// straight from the furthest part of her chest, and does not follow her in under it. Where a leg is
+// in its way, the place it makes for is straight out from her middle, level, just beyond the leg; the
+// cloth under such a point makes for nearly as far out, and the cloth beside and above it part of the
+// way, so a knee makes a tent and not a spike.
 // Then each line of points down the skirt is laid from the top as a cord that does not stretch: a
 // point goes towards the place it makes for, but no further from the point above it than the cloth
 // between them is long. So the cloth over a raised knee rides up a little, as cloth does, and over a
 // calf lifted behind her it lies on the calf with the rest of the calf showing under the hem, instead
 // of the skirt being thrown out to the heel. A point that would end inside a leg is moved out of it.
 //
+// What it hangs as with no leg in its way is ./gown.ts's cut of it.
+//
 // Nothing is remembered from one pose to the next: the same pose gives the same skirt. Pure
 // three.js, so it can be tested without a renderer.
 
-import { BufferAttribute, BufferGeometry, Matrix4, type SkinnedMesh } from "three";
+import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3, type SkinnedMesh } from "three";
 import { bodyLimb, boneIndex, insideLimb, outOfLimb, skinMatrix, type Limb } from "./limbs";
-import { BETWEEN, GOWN_BONES, HOOPS, type Hoop } from "./outfit";
+import { AROUND, TRUNK, type Pattern } from "./gown";
 
 /** How the cloth behaves, as trial values, in the body's own units. */
 export const DRAPE = {
-  /** The most a ring of the skirt is below the one above it: the hoops are filled in to this. */
-  spacing: 0.045,
   /** How far the cloth stays off a leg. */
   margin: 0.022,
   /** The furthest out a point ever makes for. */
@@ -34,52 +37,19 @@ export const DRAPE = {
   /** How fast the cloth above a pushed point comes back in, for each unit above it. */
   lift: 2,
   /** How fast the cloth beside a pushed point comes back in, for each unit round the hoop. */
-  round: 0.75,
+  round: 0.6,
+  /**
+   * How much of her hips' tilt the skirt is hung out of: cloth hangs straight down from her hips
+   * whichever way they are tipped. 1 is all of it. And how many rings below her hips it takes to be so.
+   */
+  plumb: 0.85,
+  plumbOver: 3,
   /** How much longer than at rest the cloth between two points may be drawn: its give. */
   give: 0.06,
 };
 
 /** The furthest the cloth is swung from hanging straight down to lie on a leg: nearly straight up. */
 const SWING = Math.PI * 0.95;
-
-/** How many points go round each ring. */
-export const AROUND = 48;
-
-const TRUNK = GOWN_BONES.filter((bone) => !bone.startsWith("thigh"));
-
-/** One ring of the skirt: a hoop, or a place between two, with the share of each trunk bone it hangs from, in `TRUNK`'s order. */
-interface Ring extends Omit<Hoop, "bones"> {
-  middle: number;
-  trunk: number[];
-}
-
-/** The hoops with rings filled in between them, no further apart than `spacing`. */
-export function ringsOf(hoops: readonly Hoop[], spacing = DRAPE.spacing): Ring[] {
-  const ring = (hoop: Hoop): Ring => ({ ...hoop, middle: hoop.middle ?? 0, trunk: TRUNK.map((bone) => hoop.bones.find(([name]) => name === bone)?.[1] ?? 0) });
-  const rings: Ring[] = [];
-  hoops.forEach((hoop, i) => {
-    const from = ring(hoop);
-    rings.push(from);
-    const next = hoops[i + 1];
-    if (!next) return;
-    const to = ring(next);
-    const parts = Math.max(1, Math.ceil((hoop.y - next.y) / spacing - 1e-9));
-    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-    for (let part = 1; part < parts; part++) {
-      const t = part / parts;
-      rings.push({
-        y: mix(from.y, to.y, t),
-        side: mix(from.side, to.side, t),
-        front: mix(from.front, to.front, t),
-        back: mix(from.back, to.back, t),
-        middle: mix(from.middle, to.middle, t),
-        legs: mix(from.legs, to.legs, t),
-        trunk: from.trunk.map((share, k) => mix(share, to.trunk[k]!, t)),
-      });
-    }
-  });
-  return rings;
-}
 
 /** A skirt that is hung afresh for each pose. */
 export interface Skirt {
@@ -96,9 +66,8 @@ export interface Skirt {
 }
 
 export interface SkirtCut {
-  /** The hoops it is cut to: the grown body's unless the body brings its own. */
-  hoops?: readonly Hoop[];
-  between?: number;
+  /** Its rings of points where they are with the body at rest. */
+  pattern: Pattern;
   /**
    * What takes a point from the pose the body is bound in to its place at rest, for each bone by
    * name, where that is not the same place: a reshaped body's bones each have a scale of their own.
@@ -109,7 +78,10 @@ export interface SkirtCut {
 }
 
 const IDENTITY = new Matrix4();
-const smooth = (t: number) => t * t * (3 - 2 * t);
+const UP = new Vector3(0, 1, 0);
+const v = new Vector3();
+const upright = new Matrix4();
+const NO_TURN = new Quaternion();
 
 /** `to` = the sum of `shares` of `matrices`. */
 function blend(matrices: readonly Matrix4[], shares: ArrayLike<number>, to: Matrix4): Matrix4 {
@@ -132,48 +104,28 @@ function place(matrix: Matrix4, from: ArrayLike<number>, to: Float32Array, i: nu
 }
 
 /**
- * The nightgown's skirt for the body `mesh`, or null where its skeleton lacks a bone the skirt hangs
- * from. At rest it is the shape the hoops give it on that body, each point following its trunk bones
- * and, by the hoop's share, the thigh on its side; posed, it hangs from the trunk bones alone and her
- * legs push it out.
+ * The nightgown's cloth for the body `mesh`, or null where its skeleton lacks a bone it hangs from.
+ * At rest it is as it is cut; posed, it hangs from her trunk's bones alone and her legs push it out.
  */
 export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   const trunk = TRUNK.map((bone) => boneIndex(mesh, bone));
-  const thighs = [boneIndex(mesh, "thigh_l"), boneIndex(mesh, "thigh_r")];
-  if ([...trunk, ...thighs].some((bone) => bone < 0)) return null;
-  const rings = ringsOf(cut.hoops ?? HOOPS);
-  const between = cut.between ?? BETWEEN;
-  const count = rings.length * AROUND;
-  const restOf = (bone: number) => cut.rest?.(mesh.skeleton.bones[bone]!.name) ?? IDENTITY;
-  const trunkRest = trunk.map(restOf);
-  const thighRest = thighs.map(restOf);
+  if (trunk.some((bone) => bone < 0)) return null;
+  const { rings, places: atRest, trunk: hangsFrom } = cut.pattern;
+  const count = rings * AROUND;
+  const trunkRest = trunk.map((bone) => cut.rest?.(mesh.skeleton.bones[bone]!.name) ?? IDENTITY);
 
-  // Each point where the hoops put it, where that is at rest on this body, and that place taken back
-  // through its trunk bones to the pose they are bound in: what it hangs from them by.
-  const cutTo = new Float32Array(count * 3);
-  const atRest = new Float32Array(count * 3);
+  // Each point where it is at rest, taken back through its trunk bones to the pose they are bound
+  // in: what it hangs from them by.
   const rest = new Float32Array(count * 3);
   const out = new Float32Array(count * 3);
-  const shares = new Float32Array(rings.length * trunk.length);
-  const hung = new Matrix4();
+  const shares = new Float32Array(rings * trunk.length);
   const back = new Matrix4();
-  const swung = new Matrix4();
-  rings.forEach((ring, r) => {
-    shares.set(ring.trunk, r * trunk.length);
-    blend(trunkRest, ring.trunk, hung);
-    back.copy(hung).invert();
+  hangsFrom.forEach((share, r) => {
+    shares.set(share, r * trunk.length);
+    blend(trunkRest, share, back).invert();
     let [cx, cz] = [0, 0];
     for (let a = 0; a < AROUND; a++) {
-      const angle = (a / AROUND) * Math.PI * 2;
       const i = (r * AROUND + a) * 3;
-      cutTo[i] = Math.sin(angle) * ring.side;
-      cutTo[i + 1] = ring.y;
-      cutTo[i + 2] = ring.middle + Math.cos(angle) * (Math.cos(angle) >= 0 ? ring.front : ring.back);
-      const left = smooth(Math.min(1, Math.max(0, (cutTo[i]! + between) / (2 * between))));
-      // swung = (1 - legs) · trunk + legs · her thigh on this side.
-      const e = swung.copy(hung).elements;
-      for (let n = 0; n < 16; n++) e[n] = e[n]! * (1 - ring.legs) + (thighRest[0]!.elements[n]! * left + thighRest[1]!.elements[n]! * (1 - left)) * ring.legs;
-      place(swung, cutTo, atRest, i);
       place(back, atRest, rest, i);
       cx += rest[i]! / AROUND;
       cz += rest[i + 2]! / AROUND;
@@ -190,10 +142,10 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   // At rest: how long the cloth is from each point to the one above it, how far each ring is below
   // the one above, and how far apart a ring's points are round it.
   const length = new Float32Array(count);
-  const drop = new Float32Array(rings.length);
-  const apart = new Float32Array(rings.length);
+  const drop = new Float32Array(rings);
+  const apart = new Float32Array(rings);
   const between3 = (p: number, q: number) => Math.hypot(atRest[q * 3]! - atRest[p * 3]!, atRest[q * 3 + 1]! - atRest[p * 3 + 1]!, atRest[q * 3 + 2]! - atRest[p * 3 + 2]!);
-  for (let r = 0; r < rings.length; r++) {
+  for (let r = 0; r < rings; r++) {
     for (let a = 0; a < AROUND; a++) {
       const p = r * AROUND + a;
       if (r > 0) length[p] = between3(p, p - AROUND);
@@ -203,7 +155,7 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   }
 
   const index: number[] = [];
-  for (let r = 0; r < rings.length - 1; r++) {
+  for (let r = 0; r < rings - 1; r++) {
     for (let a = 0; a < AROUND; a++) {
       const next = (a + 1) % AROUND;
       const [p, q, s, t] = [r * AROUND + a, r * AROUND + next, (r + 1) * AROUND + a, (r + 1) * AROUND + next];
@@ -228,9 +180,17 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   const under = limbs.map(() => new Matrix4());
   const over = limbs.map(() => new Matrix4());
   const ring = new Matrix4();
+  // The skirt's first ring that hangs from her hips alone, and the middle it is hung straight about.
+  const hips = trunk.length - 1;
+  const first = hangsFrom.findIndex((share) => share[hips]! > 0.999);
+  const middle = new Vector3();
+  if (first >= 0) for (let a = 0; a < AROUND; a++) middle.add(v.fromArray(rest, (first * AROUND + a) * 3));
+  middle.divideScalar(AROUND);
+  const pivot = new Vector3();
+  const tip = new Quaternion();
   const point = new Float32Array(3);
   /** Which way is up for each ring, as her trunk holds it. */
-  const rise = new Float32Array(rings.length * 3);
+  const rise = new Float32Array(rings * 3);
 
   /** How far along its way out the point at `i` must go to be beyond every limb: 0 where none is in its way. */
   function beyond(i: number): number {
@@ -277,7 +237,7 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
 
   /** Draws the cloth round each pushed point after it: under it nearly all the way, beside and above it part of the way. */
   function soften(): void {
-    const total = rings.length;
+    const total = rings;
     for (let pass = 0; pass < 2; pass++) {
       for (let r = 1; r < total; r++) {
         const less = DRAPE.hang * drop[r]!;
@@ -378,12 +338,36 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
     }
   }
 
+  /** Turns a ring below her hips, about the middle of them, out of their tilt: `share` of what `DRAPE.plumb` asks. */
+  function plumb(ring: Matrix4, share: number): void {
+    const e = ring.elements;
+    tip.setFromUnitVectors(v.set(e[4]!, e[5]!, e[6]!).normalize(), UP);
+    tip.slerp(NO_TURN, 1 - DRAPE.plumb * share);
+    upright.makeRotationFromQuaternion(tip);
+    upright.setPosition(v.copy(pivot).applyQuaternion(tip).negate().add(pivot));
+    ring.premultiply(upright);
+  }
+
+  /** Moves the place where the point at `i` hangs out, level, until it is no further in than where the point above it hangs. */
+  function fall(i: number): void {
+    const above = i - AROUND * 3;
+    const level = Math.hypot(way[i]!, way[i + 2]!) || 1;
+    const [dx, dz] = [way[i]! / level, way[i + 2]! / level];
+    const short = (base[above]! - base[i]!) * dx + (base[above + 2]! - base[i + 2]!) * dz;
+    if (short <= 0) return;
+    base[i] = base[i]! + dx * short;
+    base[i + 2] = base[i + 2]! + dz * short;
+  }
+
   function hang(): void {
     meshInverse.copy(mesh.matrixWorld).invert();
     trunk.forEach((bone, k) => skinMatrix(mesh, bone, meshInverse, held[k]!));
     limbs.forEach((limb, l) => under[l]!.copy(skinMatrix(mesh, limb.bone, meshInverse, over[l]!)).invert());
-    for (let r = 0; r < rings.length; r++) {
-      const e = blend(held, shares.subarray(r * trunk.length, (r + 1) * trunk.length), ring).elements;
+    if (first >= 0) pivot.copy(middle).applyMatrix4(held[hips]!);
+    for (let r = 0; r < rings; r++) {
+      blend(held, shares.subarray(r * trunk.length, (r + 1) * trunk.length), ring);
+      if (first >= 0 && r > first) plumb(ring, Math.min(1, (r - first) / DRAPE.plumbOver));
+      const e = ring.elements;
       for (let a = 0; a < AROUND; a++) {
         const i = (r * AROUND + a) * 3;
         place(ring, rest, base, i);
@@ -399,6 +383,7 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
         way[i] = wx / long;
         way[i + 1] = wy / long;
         way[i + 2] = wz / long;
+        if (r > 0) fall(i);
         push[r * AROUND + a] = beyond(i);
       }
     }
@@ -411,7 +396,7 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   }
 
   hang();
-  return { geometry, rings: rings.length, hang, moved, length };
+  return { geometry, rings, hang, moved, length };
 }
 
 /**

@@ -1,18 +1,21 @@
 // Checks what the child Elli wears against the built body and clips in assets/elli/, posed and
-// skinned here as the renderer would: no leg comes through the nightgown's skirt, her feet and
-// calves stay inside her boots, and her arms inside her sleeves.
+// skinned here as the renderer would: the nightgown hangs from her shoulders and shows no tummy, no
+// leg comes through its skirt, her feet and calves stay inside her boots, and her arms inside her
+// sleeves.
 import { readFileSync } from "node:fs";
 import { AnimationClip, AnimationMixer, BufferAttribute, BufferGeometry, Group, Matrix4, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { AROUND, DRAPE, legsOf, skirt } from "./drape";
+import { DRAPE, legsOf, skirt } from "./drape";
 import { figureOf, type FigureId, type Weight } from "./figure";
 import { gaitClips } from "./gait";
+import { AROUND, CUT, cutGown, type Pattern } from "./gown";
 import { bindPlace, boneIndex, pointsOn, restOf } from "./limbs";
 import { CLIPS } from "./locomotion";
 import { PAINT, gownGeometry } from "./outfit";
 import { applyReshape, reshape, reshapeClips, shapeOf, type Reshape } from "./reshape";
+import { childBody } from "./sculpt";
 import { SLEEVES, sleeves } from "./sleeves";
 import { WELLIES, bootTop, wellies } from "./wellies";
 
@@ -46,15 +49,20 @@ function meshOf(model: Group): SkinnedMesh {
 /** Whose clips she plays: the game's own for her, or the kit's as they came, with only her hips' height fitted. */
 type Gait = "hers" | "kit";
 
-/** A figure as the game builds her: the body reshaped, her clips, and where her bones hold the body at rest. */
-function stand(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): { model: Group; mesh: SkinnedMesh; plan: Reshape; fitted: AnimationClip[]; rest?: (bone: string) => Matrix4 | undefined } {
+/** A figure as the game builds her: the body reshaped, a child's in her own mesh, her clips, where her bones hold the body at rest, and the nightgown cut to her. */
+function stand(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): { model: Group; mesh: SkinnedMesh; plan: Reshape; fitted: AnimationClip[]; rest: (bone: string) => Matrix4 | undefined; pattern: Pattern } {
   const model = clone(body) as Group;
-  const plan = reshape(model, figureOf(id).height, shapeOf(id, weight));
+  const shape = shapeOf(id, weight);
+  const plan = reshape(model, figureOf(id).height, shape);
   model.updateMatrixWorld(true);
+  const mesh = meshOf(model);
+  if (shape) mesh.geometry = childBody(mesh);
   const spare = clone(body) as Group;
   applyReshape(spare, plan);
+  meshOf(spare).geometry = mesh.geometry;
   const fitted = gait === "hers" ? gaitClips(clips, plan, body, false) : reshapeClips(clips, plan.hips);
-  return { model, mesh: meshOf(model), plan, fitted, rest: plan.bones.size ? restOf(spare) : undefined };
+  const rest = restOf(spare);
+  return { model, mesh, plan, fitted, rest, pattern: cutGown(spare)! };
 }
 
 /** The points of the body that mainly follow any of `bones`: one in every `every`. */
@@ -231,6 +239,8 @@ interface Dressed {
   mesh: SkinnedMesh;
   plan: Reshape;
   fitted: AnimationClip[];
+  /** The nightgown as it is cut for her. */
+  pattern: Pattern;
   /** Places all she wears for the pose her bones are in. */
   pose(): void;
   skirt: BufferGeometry;
@@ -246,10 +256,10 @@ interface Dressed {
 
 /** A figure in the nightgown, as the game dresses the grown body and a reshaped one. */
 function dress(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): Dressed {
-  const { model, mesh, plan, fitted, rest } = stand(id, weight, gait);
+  const { model, mesh, plan, fitted, rest, pattern } = stand(id, weight, gait);
   const made = wellies(mesh)!;
   const boots = posed(mesh, made.geometry);
-  const cloth = skirt(mesh, { rest, limbs: [...legsOf(mesh, false), ...made.limbs] })!;
+  const cloth = skirt(mesh, { pattern, rest, limbs: [...legsOf(mesh, false), ...made.limbs] })!;
   const cut = sleeves(mesh, PAINT.nightgown.wrist)!;
   const arms = posed(mesh, cut.geometry);
   const lies = gauge(cloth.geometry, (point) => point >= (cloth.rings - 1) * AROUND || point < AROUND);
@@ -260,6 +270,7 @@ function dress(id: FigureId, weight: Weight = "fuller", gait: Gait = "hers"): Dr
     mesh,
     plan,
     fitted,
+    pattern,
     pose() {
       cloth.hang();
       boots.pose();
@@ -342,32 +353,83 @@ describe("the nightgown's skirt on the six-year-old", () => {
     for (const clip of [CLIPS.walk, CLIPS.run, CLIPS.jumpStart, CLIPS.jumpLoop, CLIPS.jumpLand]) expect(worst.get(clip)!.far, clip).toBeGreaterThan(0.05);
   });
 
-  it("hangs at rest as the skirt she wore before did: its hem as high, and each hoop as wide", () => {
+  it("is one garment from the foot of her neck to below her knees, and never comes back in under her tummy or her seat", () => {
     for (const weight of ["slight", "fuller"] as const) {
-      const she = dress("child-6", weight);
-      const names = she.mesh.skeleton.bones.map((bone) => bone.name);
-      const before = posed(she.mesh, gownGeometry((bone) => names.indexOf(bone)));
-      before.pose();
-      she.pose();
-      const span = (geometry: BufferGeometry, from: number, count: number) => {
-        const position = geometry.getAttribute("position") as BufferAttribute;
-        const points = Array.from({ length: count }, (_, k) => from + k);
-        const of = (get: (i: number) => number) => points.map(get);
-        return { y: of((i) => position.getY(i)).reduce((sum, y) => sum + y, 0) / count, side: Math.max(...of((i) => position.getX(i))), front: Math.max(...of((i) => position.getZ(i))), back: Math.min(...of((i) => position.getZ(i))) };
-      };
-      const hoops = before.geometry.getAttribute("position").count / 32;
-      const rings = she.skirt.getAttribute("position").count / AROUND;
-      const now = Array.from({ length: rings }, (_, r) => span(she.skirt, r * AROUND, AROUND));
-      for (let h = 0; h < hoops; h++) {
-        const was = span(before.geometry, h * 32, 32);
-        // The ring of the new skirt that hangs at this hoop's height.
-        const ring = now.reduce((best, r) => (Math.abs(r.y - was.y) < Math.abs(best.y - was.y) ? r : best));
-        // In metres, on her: the slight build as it was to a centimetre, and the fuller within two, where her fuller thighs fill the skirt out.
-        const close = (weight === "slight" ? 0.012 : 0.02) / she.plan.scale;
-        expect(Math.abs(ring.y - was.y)).toBeLessThan(0.002);
-        for (const part of ["side", "front", "back"] as const) expect(Math.abs(ring[part] - was[part]), `${weight} hoop ${h} ${part}`).toBeLessThan(close);
-      }
+      const { mesh, pattern, rest, plan } = stand("child-6", weight);
+      const joint = (bone: string) => bindPlace(mesh, boneIndex(mesh, bone)).applyMatrix4(rest(bone)!);
+      const [neck, hip, knee, ankle] = ["neck_01", "thigh_l", "calf_l", "foot_l"].map(joint) as [Vector3, Vector3, Vector3, Vector3];
+      const trunk = neck.y - hip.y;
+      const rings = Array.from({ length: pattern.rings }, (_, r) => {
+        const points = Array.from({ length: AROUND }, (_, k) => new Vector3().fromArray(pattern.places, (r * AROUND + k) * 3));
+        const of = (get: (p: Vector3) => number) => points.map(get);
+        return { y: of((p) => p.y).reduce((sum, y) => sum + y, 0) / AROUND, side: Math.max(...of((p) => p.x)), front: Math.max(...of((p) => p.z)), back: Math.min(...of((p) => p.z)) };
+      });
+      const [collar, hem] = [rings[0]!, rings[rings.length - 1]!];
+      // Its collar is round her neck and no wider than her shoulders, and its hem hangs between her knee and halfway down her shin.
+      expect(Math.abs(collar.y - neck.y)).toBeLessThan(0.1 * trunk);
+      expect(collar.side).toBeLessThan(Math.abs(joint("upperarm_l").x));
+      expect(hem.y).toBeLessThan(knee.y);
+      expect(hem.y).toBeGreaterThan((knee.y + ankle.y) / 2);
+      // Under her arms it widens all the way: each ring reaches as far each way as the one above, to half a centimetre on her, since its folds are not all alike.
+      const fall = rings.filter((ring) => ring.y < hip.y + (CUT.armpit - 0.05) * trunk);
+      expect(fall.length).toBeGreaterThan(8);
+      fall.slice(1).forEach((ring, k) => {
+        const above = fall[k]!;
+        const little = 0.005 / plan.scale;
+        expect(ring.side).toBeGreaterThan(above.side - little);
+        expect(ring.front).toBeGreaterThan(above.front - little);
+        expect(ring.back).toBeLessThan(above.back + little);
+      });
+      // And only a little: a nightgown, not a bell.
+      expect(hem.side / fall[0]!.side).toBeGreaterThan(1.2);
+      expect(hem.side / fall[0]!.side).toBeLessThan(2);
     }
+  });
+
+  it("covers her trunk as she stands, and hangs straight down in front of it", () => {
+    const she = dress("child-6");
+    const { mesh, plan } = she;
+    const trunk = pointsOf(mesh, ["pelvis", "spine_01", "spine_02"], 2);
+    const position = she.skirt.getAttribute("position") as BufferAttribute;
+    const rings = position.count / AROUND;
+    const v = new Vector3();
+    const idle = she.fitted.filter((clip) => clip.name === CLIPS.idle);
+    through(she.model, idle, 6, () => {
+      she.pose();
+      for (const point of trunk) expect(she.cloth.outside(mesh.getVertexPosition(point, v))).toBeLessThan(THROUGH);
+      // Its front, from her chest to its hem: the hem stands no more than 6 cm ahead of the cloth on her chest.
+      const front = (r: number) => Math.max(...Array.from({ length: AROUND }, (_, k) => position.getZ(r * AROUND + k)));
+      const chest = Math.max(...Array.from({ length: Math.floor(rings / 2) }, (_, r) => front(r)));
+      expect((front(rings - 1) - chest) * plan.scale).toBeLessThan(0.06);
+    });
+  });
+
+  it("comes round over her chest gently, with no edge there, and falls straight from it when she leans forward", () => {
+    const she = dress("child-6");
+    const { pattern, plan } = she;
+    const cm = plan.scale * 100;
+    // The line down the middle of its front, in centimetres on her: how steeply it slopes from one ring to the next, in degrees from straight down.
+    const line = Array.from({ length: pattern.rings }, (_, r) => [pattern.places[r * AROUND * 3 + 1]! * cm, pattern.places[r * AROUND * 3 + 2]! * cm] as const);
+    const slopes = line.slice(1).map(([y, z], k) => ({ y: (y + line[k]![0]) / 2, lean: Math.atan2(z - line[k]![1], line[k]![0] - y) * (180 / Math.PI) }));
+    expect(slopes[0]!.lean).toBeGreaterThan(35);
+    expect(slopes.find(({ y }) => y < slopes[0]!.y - 12)!.lean).toBeLessThan(10);
+    // No two places within 2 cm of each other turn from one another by more than this: an edge would turn the whole way.
+    for (const one of slopes) for (const other of slopes) if (Math.abs(one.y - other.y) < 2) expect(Math.abs(one.lean - other.lean)).toBeLessThan(25);
+
+    const position = she.skirt.getAttribute("position") as BufferAttribute;
+    const leaning = she.fitted.filter((clip) => clip.name !== CLIPS.idle);
+    through(she.model, leaning, 12, (clip) => {
+      she.pose();
+      const z = (r: number) => position.getZ(r * AROUND) * plan.scale;
+      const lean = (r: number) => Math.atan2(z(r) - z(r - 1), (position.getY((r - 1) * AROUND) - position.getY(r * AROUND)) * plan.scale) * (180 / Math.PI);
+      for (let r = 1; r < pattern.rings; r++) {
+        // To 2 mm, and only where no leg has moved the cloth.
+        if (she.moved[r * AROUND]! > 0 || she.moved[(r - 1) * AROUND]! > 0) continue;
+        expect(z(r - 1) - z(r), clip).toBeLessThan(0.002);
+        // Nor is it creased in under her chest: down to 15 cm below its collar it never turns sharply outwards again.
+        if (r > 1 && line[r]![0] > line[0]![0] - 15) expect(lean(r) - lean(r - 1), clip).toBeLessThan(10);
+      }
+    });
   });
 
   it("is laid as cloth that does not stretch, so no pose can throw it wide, and hangs still while she stands", () => {
@@ -400,7 +462,7 @@ describe("the nightgown's skirt on the six-year-old", () => {
 
   it("is placed in a fraction of a frame", () => {
     const she = dress("child-6");
-    const cloth = skirt(she.mesh, { limbs: [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs] })!;
+    const cloth = skirt(she.mesh, { pattern: she.pattern, limbs: [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs] })!;
     let spent = 0;
     let poses = 0;
     through(she.model, she.fitted, 20, () => {

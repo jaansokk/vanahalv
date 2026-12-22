@@ -39,6 +39,9 @@ export interface Shape {
   arm: number;
   armLength: number;
   hand: number;
+  /** Her fingers' length and their thickness, each as a share of what her hand's size gives them. */
+  finger: number;
+  fingerThick: number;
   /** Her thighs' and calves' thickness, and her feet. */
   thigh: number;
   calf: number;
@@ -46,9 +49,9 @@ export interface Shape {
 }
 
 export const SHAPES: Readonly<Record<Exclude<FigureId, "adult">, Shape>> = Object.freeze({
-  "child-10": { heads: 6.7, legs: 0.52, hips: 0.78, seat: 0.84, waist: 1.06, belly: 1.03, ribs: 0.94, shoulders: 0.9, neck: 0.82, neckLength: 0.92, face: 1, arm: 0.76, armLength: 0.99, hand: 0.94, thigh: 0.78, calf: 0.82, foot: 0.97 },
-  "child-8": { heads: 6.3, legs: 0.505, hips: 0.76, seat: 0.83, waist: 1.08, belly: 1.06, ribs: 0.93, shoulders: 0.88, neck: 0.8, neckLength: 0.88, face: 1, arm: 0.74, armLength: 0.97, hand: 0.93, thigh: 0.76, calf: 0.8, foot: 0.96 },
-  "child-6": { heads: 5.9, legs: 0.49, hips: 0.75, seat: 0.82, waist: 1.1, belly: 1.09, ribs: 0.92, shoulders: 0.86, neck: 0.78, neckLength: 0.85, face: 1, arm: 0.72, armLength: 0.96, hand: 0.92, thigh: 0.74, calf: 0.78, foot: 0.95 },
+  "child-10": { heads: 6.7, legs: 0.52, hips: 0.78, seat: 0.84, waist: 1.06, belly: 1.03, ribs: 0.94, shoulders: 0.9, neck: 0.82, neckLength: 0.92, face: 1, arm: 0.76, armLength: 0.99, hand: 0.94, finger: 0.92, fingerThick: 1.05, thigh: 0.78, calf: 0.82, foot: 0.97 },
+  "child-8": { heads: 6.3, legs: 0.505, hips: 0.76, seat: 0.83, waist: 1.08, belly: 1.06, ribs: 0.93, shoulders: 0.88, neck: 0.8, neckLength: 0.88, face: 1, arm: 0.74, armLength: 0.97, hand: 0.93, finger: 0.86, fingerThick: 1.1, thigh: 0.76, calf: 0.8, foot: 0.96 },
+  "child-6": { heads: 5.9, legs: 0.49, hips: 0.75, seat: 0.82, waist: 1.1, belly: 1.09, ribs: 0.92, shoulders: 0.86, neck: 0.78, neckLength: 0.7, face: 1, arm: 0.72, armLength: 0.96, hand: 0.92, finger: 0.8, fingerThick: 1.18, thigh: 0.74, calf: 0.78, foot: 0.95 },
 });
 
 /**
@@ -62,9 +65,11 @@ export const DENSITY = 1.04;
 /**
  * What a fuller build is, as trial values: each width of the slight shape times its number here,
  * and the rest of the shape as it is. The slight six-year-old's mesh weighs about 15 kg, an index
- * of 11.5, far under the median. A child of six carries more as a round tummy, soft upper arms and
+ * of 11.7, far under the median. A child of six carries more as a round tummy, soft upper arms and
  * thighs and a rounder face, not as a grown woman's waist and hips, so her belly and her limbs gain
- * most, her hips least, and her lengths nothing: her height and her joints' heights stay.
+ * more than her hips, and her lengths nothing: her height and her joints' heights stay. Her neck
+ * gains most of all, not for weight: a child's is about half as far round as her head, and the grown
+ * body's scaled to her size is a stalk under it. Where her tummy lies, front to back, is ./sculpt.ts's.
  */
 export const FULLER: Readonly<Partial<Record<keyof Shape, number>>> = Object.freeze({
   belly: 1.3,
@@ -73,7 +78,7 @@ export const FULLER: Readonly<Partial<Record<keyof Shape, number>>> = Object.fre
   hips: 1.06,
   ribs: 1.13,
   shoulders: 1.04,
-  neck: 1.28,
+  neck: 1.58,
   face: 1.04,
   arm: 1.32,
   thigh: 1.2,
@@ -132,7 +137,8 @@ function boneScales(shape: Shape, leg: number, head: number): Map<string, BoneSc
     bones.set(`upperarm_${side}`, [shape.arm, shape.armLength, shape.arm]);
     bones.set(`lowerarm_${side}`, [shape.arm, shape.armLength, shape.arm]);
     bones.set(`hand_${side}`, [shape.hand, shape.hand, shape.hand]);
-    for (const finger of FINGERS) bones.set(`${finger}_${side}`, [shape.hand, shape.hand, shape.hand]);
+    const thick = shape.hand * shape.fingerThick;
+    for (const finger of FINGERS) bones.set(`${finger}_${side}`, [thick, shape.hand * shape.finger, thick]);
     bones.set(`thigh_${side}`, [shape.thigh, leg, shape.thigh]);
     bones.set(`calf_${side}`, [shape.calf, leg, shape.calf]);
     for (const bone of ["foot", "ball", "ball_leaf"]) bones.set(`${bone}_${side}`, [shape.foot, shape.foot, shape.foot]);

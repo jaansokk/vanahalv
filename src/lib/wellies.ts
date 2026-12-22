@@ -31,8 +31,8 @@ export const WELLIES = {
   toeHeight: 0.078,
   instep: 0.125,
   /** The sole: how thick, how far it stands out from the boot, and how high the arch is cut in front of the heel. */
-  sole: 0.016,
-  welt: 0.004,
+  sole: 0.026,
+  welt: 0.006,
   arch: 0.009,
   /** How far below her bare sole the boot's sole comes. */
   under: 0.003,
