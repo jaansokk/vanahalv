@@ -19,7 +19,7 @@ import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Spot, TextKey,
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor } from "./lib/level/gesture";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
-import { eyesOpen, moversAt } from "./lib/level/movers";
+import { eyesOpen, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import type { LevelOptions } from "./lib/level/options";
@@ -59,7 +59,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { CENTER, ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
@@ -195,9 +195,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const life = useMemo(createLifecycle, []);
   // Guidance follows it: the cues that lead towards the current step, which it schedules itself.
   const guidance = useMemo(() => createGuidance(module), [module]);
-  // Where movers restart and the seconds of play since, which only pass while play runs.
-  const restartAt = useRef(start.checkpoint);
-  const moverClock = useRef(0);
+  // The movers' rounds since they last restarted, which go on only while play runs.
+  const rounds = useRef<Rounds>(restartRounds(module, start.checkpoint));
   // A failure being shown, the close view and Elli's seat it moves, and the timings measured.
   const [shown, setShown] = useState<Showing | null>(null);
   const showingRef = useRef(false);
@@ -315,10 +314,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   }, []);
 
   /** Movers start their rounds again from where checkpoint `id` puts them, and wait through the reaction window. */
-  const restartMovers = useCallback((id: Id) => {
-    restartAt.current = id;
-    moverClock.current = 0;
-  }, []);
+  const restartMovers = useCallback(
+    (id: Id) => {
+      rounds.current = restartRounds(module, id);
+    },
+    [module],
+  );
 
   /**
    * Whether the last write was kept, for the note that progress isn't being kept: it shows when
@@ -722,10 +723,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         return timings.current;
       },
       get movers() {
-        const seconds = moverClock.current;
-        const spots = moversAt(module, restartAt.current, seconds);
-        const eyes = Object.fromEntries((module.movers ?? []).filter((m) => m.eyes).map((m) => [m.id, eyesOpen(m, seconds)]));
-        return { restart: restartAt.current, seconds, spots, eyes };
+        const r = rounds.current;
+        const spots = roundsAt(module, r);
+        const eyes = Object.fromEntries((module.movers ?? []).filter((m) => m.eyes).map((m) => [m.id, eyesOpen(m, r.seconds)]));
+        // How long each has stood waiting for its way to clear, in seconds.
+        const waiting = Object.fromEntries(Object.entries(r.going).map(([id, g]) => [id, g.waited]));
+        return { restart: r.restart, seconds: r.seconds, spots, eyes, waiting };
       },
       get shot() {
         const p = playerState.position;
@@ -795,10 +798,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
           <Sky mode="scene" />
           <Lights />
+          <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
             <LevelObjects module={module} world={objectsWorld} />
             <LevelActors module={module} />
+            <LevelMovers module={module} rounds={rounds} />
             <ElliPlayer
               view={view}
               active
@@ -811,7 +816,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
               glow
             />
           </Physics>
-          <LevelMovers module={module} restart={restartAt} seconds={moverClock} />
           {shown?.timeline.kind === "dead-end" && !shown.timeline.repeat && shown.world !== null && <DeadEndStone at={shown.at} />}
           <LevelWatcher
             module={module}
@@ -820,8 +824,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             holdUntil={holdUntil}
             active={!ended && !paused && shown === null}
             running={() => running(life.watch)}
-            restart={restartAt}
-            seconds={moverClock}
+            rounds={rounds}
             onTick={(dt) => life.tick(dt)}
             onLocation={onWalked}
             onReach={onReach}
@@ -836,8 +839,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             seen={seen}
             withheld={withheld}
           />
-          <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} />
-          <Occlusion module={module} location={locationRef} world={objectsWorld} restart={restartAt} seconds={moverClock} />
+          <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} />
+          <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} />
           <Mist />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />

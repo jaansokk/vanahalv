@@ -8,7 +8,7 @@ import type { LevelModule, LevelState } from "./contract";
 import wood from "./fixtures/guided-wood.level";
 import { guideFor, stepFor } from "./guidance";
 import { playGuided } from "./guidanceTesting";
-import { caughtBy, eyesOpen, moverAt, watcherOf } from "./movers";
+import { caughtBy, freeRounds, eyesOpen, moverAt, watcherOf } from "./movers";
 import { groundDistance } from "./place";
 import { levelSources, loadLevel } from "./registry";
 import { startLevel } from "./state";
@@ -89,17 +89,17 @@ describe("the guided wood", () => {
     }
     const s = (startLevel(wood) as { state: LevelState }).state;
     const practice = { location: "meadow", x: 8.5, z: 6.5 };
-    expect(caughtBy(wood, s, practice, "by-gate", 3.5, true)).toEqual({ by: "owl", text: "owl-saw", harmless: true });
-    expect(caughtBy(wood, s, practice, "by-gate", 3.5, false)).toBeNull();
+    expect(caughtBy(wood, s, practice, freeRounds(wood, "by-gate", 3.5), true)).toEqual({ by: "owl", text: "owl-saw", harmless: true });
+    expect(caughtBy(wood, s, practice, freeRounds(wood, "by-gate", 3.5), false)).toBeNull();
     // No hazard and no harmful catch on the practice ground.
     expect(wood.hazards ?? []).toEqual([]);
     // The watcher keeps the owl's rhythm, and catches movement on the strip while its eyes are open.
     const watcher = movers.watcher!;
     expect(watcher.eyes).toMatchObject({ open: owl.eyes!.open, shut: owl.eyes!.shut });
     const strip = { location: "meadow", x: 20, z: 0 };
-    expect(caughtBy(wood, s, strip, "before-strip", 3.5, true)).toEqual({ by: "watcher", text: "watcher-caught" });
-    expect(caughtBy(wood, s, strip, "before-strip", 3.5, false)).toBeNull();
-    expect(caughtBy(wood, s, strip, "before-strip", 2, true)).toBeNull();
+    expect(caughtBy(wood, s, strip, freeRounds(wood, "before-strip", 3.5), true)).toEqual({ by: "watcher", text: "watcher-caught" });
+    expect(caughtBy(wood, s, strip, freeRounds(wood, "before-strip", 3.5), false)).toBeNull();
+    expect(caughtBy(wood, s, strip, freeRounds(wood, "before-strip", 2), true)).toBeNull();
   });
 
   it("keeps the difficulty through a retry at the strip, swapping only to a permitted guide", () => {
@@ -129,7 +129,7 @@ describe("the guided wood", () => {
     for (let t = 0; t < 10; t += 0.25) {
       for (const x of [16.5, 20, 25.5]) {
         const at = { location: "meadow", x, z: 0 };
-        expect(caughtBy(wood, h.state, at, "before-strip", t, true)).toEqual(caughtBy(wood, before, at, "before-strip", t, true));
+        expect(caughtBy(wood, h.state, at, freeRounds(wood, "before-strip", t), true)).toEqual(caughtBy(wood, before, at, freeRounds(wood, "before-strip", t), true));
       }
     }
   });

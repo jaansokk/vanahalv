@@ -5,9 +5,12 @@ import { DoubleSide, LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAc
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
-import { cameraSees, GUIDE, runAt, type Cue, type Guidance } from "../lib/level/guidance";
+import { elliParts } from "../lib/level/bodies";
+import { cameraSees, GUIDE, guideWay, runAt, type Cue, type Guidance } from "../lib/level/guidance";
+import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
 import { prepareModel } from "./libraryModel";
+import { playerState } from "./input";
 import { feetPlace } from "./LevelWorld";
 import { ModelBoundary } from "./ModelBoundary";
 
@@ -64,6 +67,8 @@ interface GuidanceProps {
   state: () => LevelState;
   location: MutableRefObject<Id>;
   closed: MutableRefObject<ReadonlySet<Id>>;
+  /** The movers' rounds: a guide keeps clear of the movers where they stand, as of Elli. */
+  rounds: MutableRefObject<Rounds>;
 }
 
 /**
@@ -71,7 +76,7 @@ interface GuidanceProps {
  * runs: the stir's leaves, or a guide where its run has taken it, fading in as it appears and out as
  * it leaves. A cue retired early, by a solved step or a failure, fades where it stands and is gone.
  */
-export function LevelGuidance({ module, guidance, life, state, location, closed }: GuidanceProps) {
+export function LevelGuidance({ module, guidance, life, state, location, closed, rounds }: GuidanceProps) {
   const figures = useRef(new Map<Id, Figure>());
   // Guides whose models couldn't load: guidance passes them over, and the rest of the level plays on.
   const missing = useRef(new Set<Id>());
@@ -89,7 +94,9 @@ export function LevelGuidance({ module, guidance, life, state, location, closed 
     const cam = three.camera as PerspectiveCamera;
     cam.getWorldDirection(look);
     const camera = { position: cam.position, target: { x: cam.position.x + look.x, y: cam.position.y + look.y, z: cam.position.z + look.z }, fov: cam.fov, aspect: cam.aspect };
-    const events = guidance.frame(life.watch, level, elli, closed.current, cameraSees(module, level, elli, camera), missing.current);
+    // A guide keeps clear of Elli, what she carries, the movers and the rest of what is in its way.
+    const way = guideWay(module, level.world, [...elliParts({ x: elli.x, y: elli.y ?? 0, z: elli.z }, playerState.held), ...moverParts(module, roundsAt(module, rounds.current))]);
+    const events = guidance.frame(life.watch, level, elli, closed.current, cameraSees(module, level, elli, camera), missing.current, way);
     for (const e of events) {
       // A guide retired early fades where it stood.
       if (e.kind === "retired" && e.cue.run) fading.current.set(e.cue.run.guide, { at: runAt(e.cue.run, elli), left: GUIDE.fade });

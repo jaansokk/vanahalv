@@ -495,6 +495,29 @@ describe("encounters, movers and kinds of failure", () => {
     );
   });
 
+  it("refuses a mover's way its body can't walk, through a wall or a figure, and a patience out of range", () => {
+    const wall = { id: "wall", at: [2, 1, 1], size: [0.2, 2, 1] };
+    const v = validateLevel(
+      level((m) => {
+        m.shapes = [...(m.shapes as unknown[]), wall];
+        m.actors = [{ id: "keeper", name: "pail", asset: "library:human_woman_medieval", location: "shed", at: { x: 2, z: 3 } }];
+        m.movers = [goose(), goose({ id: "gander", path: [{ x: 1, z: 3 }, { x: 3, z: 3 }] })];
+      }),
+    );
+    expect(v.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-mover movers[0].path", "bad-mover movers[1].path"]);
+    expect(v.problems.map((p) => p.message)).toEqual([expect.stringContaining('"wall"'), expect.stringContaining('"keeper"')]);
+    const impatient = validateLevel(level((m) => (m.movers = [goose({ patience: 11 }), goose({ id: "gander", patience: -1 })])));
+    expect(impatient.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-mover movers[0].patience", "bad-mover movers[1].patience"]);
+    // Beside the wall, clear of its body, the way is fine, and so is a patience of 0.
+    const beside = validateLevel(
+      level((m) => {
+        m.shapes = [...(m.shapes as unknown[]), wall];
+        m.movers = [goose({ path: [{ x: 1, z: 2 }, { x: 3, z: 2 }], patience: 0 })];
+      }),
+    );
+    expect(beside.problems).toEqual([]);
+  });
+
   it("asks a mover's catch about the initial state", () => {
     const v = validateLevel(level((m) => (m.movers = [goose({ catches: { reach: 0.5, fail: "wet", active: () => "yes" } })])));
     expect(problem(v, "behaviour-error")?.path).toBe("movers[0].catches.active");

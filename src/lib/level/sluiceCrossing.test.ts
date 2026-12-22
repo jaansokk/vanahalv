@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "./contract";
 import crossing from "./fixtures/sluice-crossing.level";
-import { caughtBy, REACTION_S } from "./movers";
+import { caughtBy, freeRounds, REACTION_S } from "./movers";
 import { encounterAt, failAttempt, footing, interact, objective, offerAt, reach, restartPoint, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
@@ -74,11 +74,11 @@ describe("the sluice crossing", () => {
     const s = reach(crossing, start(), "by-the-meadow").state;
     // At the west end of its round the elk stands by the shed's door some 4 s after the restart.
     const when = REACTION_S + (39.5 - 35.5) / 1.2;
-    expect(caughtBy(crossing, s, { ...PATH, x: 39.5 }, "by-the-meadow", when)).toEqual({ by: "elk", text: "elk-caught" });
-    expect(caughtBy(crossing, s, SHED, "by-the-meadow", when)).toBeNull();
+    expect(caughtBy(crossing, s, { ...PATH, x: 39.5 }, freeRounds(crossing, "by-the-meadow", when))).toEqual({ by: "elk", text: "elk-caught" });
+    expect(caughtBy(crossing, s, SHED, freeRounds(crossing, "by-the-meadow", when))).toBeNull();
     // Waiting in the reaction window, or at the meadow's edge out of its reach, she isn't caught.
-    expect(caughtBy(crossing, s, { ...PATH, x: 39.5 }, "by-the-meadow", 1)).toBeNull();
-    expect(caughtBy(crossing, s, { location: "meadow", x: 33, z: 0 }, "by-the-meadow", REACTION_S)).toBeNull();
+    expect(caughtBy(crossing, s, { ...PATH, x: 39.5 }, freeRounds(crossing, "by-the-meadow", 1))).toBeNull();
+    expect(caughtBy(crossing, s, { location: "meadow", x: 33, z: 0 }, freeRounds(crossing, "by-the-meadow", REACTION_S))).toBeNull();
     const caught = failAttempt(s, "elk", "elk-caught", { as: "capture", encounter: "past-the-elk", module: crossing }).state;
     expect(restartPoint(crossing, caught)).toMatchObject({ location: "lane", view: "side", place: { x: 26 } });
   });

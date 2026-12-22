@@ -318,13 +318,14 @@ export default defineLevel({
   movers: [
     {
       // The housekeeper walks between the hearth and the dresser. Once the fire is banked she sees
-      // Elli anywhere in the cottage within reach, but not in the nook behind the dresser.
+      // Elli anywhere in the cottage within reach, but not in the nook behind the dresser. She turns
+      // short of the side door's open leaf, and stops short of Elli in her way.
       id: "housekeeper",
       name: "housekeeper",
       location: "cottage",
       path: [
         { x: -10.4, z: -5.4 },
-        { x: -5, z: -5.4 },
+        { x: -5.35, z: -5.4 },
       ],
       speed: 0.9,
       boxes: [

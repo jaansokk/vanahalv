@@ -7,9 +7,11 @@ import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
+import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
+import { along } from "./movers";
 import { inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
@@ -41,7 +43,9 @@ export type ProblemCode =
   /** A room's door that isn't an object in its wall, written shut, or one that would end or spend something. */
   | "bad-door"
   /** Guidance that leads nowhere the level has, through a wall or a hazard, to a target never offered, or with its timings out of order. */
-  | "bad-guidance";
+  | "bad-guidance"
+  /** A mover whose way runs through something always there, a solid shape or a figure, so its body could never walk it. */
+  | "bad-mover";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -551,6 +555,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else e.boxes.forEach((b, j) => box(b, `${path}.eyes.boxes[${j}]`));
     }
     if (v.waits !== undefined) waits.push({ id: v.id, waits: v.waits, path: `${path}.waits` });
+    if (v.patience !== undefined && !(isNumber(v.patience) && v.patience >= 0 && v.patience <= MAX_PATIENCE)) add("bad-mover", `${path}.patience`, `patience is how long it waits for its way to clear before it turns back, from 0 to ${MAX_PATIENCE} seconds.`);
     if (v.catches === undefined) return;
     const c = v.catches;
     if (!isRecord(c)) return add("malformed", `${path}.catches`, "catches is { reach, fail }.");
@@ -776,6 +781,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // variation, and ask every check about it.
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkMoverWays(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
   return done();
 }
@@ -825,6 +831,38 @@ function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string,
       if (flies) continue;
       const hazard = module.hazards?.find((h) => crossesArea(a, b, h.area));
       if (hazard) add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) over the hazard "${hazard.id}".`);
+    }
+  });
+}
+
+/** The longest a mover may wait for its way to clear before it turns back, in seconds, so it never holds Elli for long. */
+const MAX_PATIENCE = 10;
+/** How far apart, in metres, a mover's way is sampled to check its body can walk it. */
+const MOVER_SAMPLE = 0.05;
+
+/**
+ * Where each mover's way runs: its body, turned along its way, in each direction, never into a solid
+ * shape or a figure, which are always there, so that it could never walk it. The ground under its
+ * feet doesn't count. Objects aren't checked here, since a door shut now may stand open later: a mover
+ * stops at one in play and turns back.
+ */
+function checkMoverWays(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  const shapes = terrainOf(module).solids;
+  module.movers?.forEach((m, i) => {
+    const total = m.path.slice(1).reduce((sum, p, j) => sum + Math.hypot(p.x - m.path[j]!.x, p.z - m.path[j]!.z), 0);
+    const samples = Math.max(1, Math.ceil(total / MOVER_SAMPLE));
+    const found = new Set<string>();
+    // Out and back, so a body that isn't the same front and back is checked both ways.
+    for (let k = 0; k <= 2 * samples; k++) {
+      const at = along(m.path, (k * total) / samples);
+      const feet = at.y ?? 0;
+      const body = bodyOf(m.id, m.boxes, at, at.yaw);
+      const way = [...shapes.filter((s) => heights(s)[1] > feet + BODY.ground), ...figureParts(module)];
+      for (const o of way) {
+        if (found.has(o.id) || nearest(body, o) >= 0) continue;
+        found.add(o.id);
+        add("bad-mover", `movers[${i}].path`, `"${m.id}" would walk through "${o.id}" at (${at.x.toFixed(2)}, ${at.z.toFixed(2)}): its way must be clear for its body, both ways.`);
+      }
     }
   });
 }

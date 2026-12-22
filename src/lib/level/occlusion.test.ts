@@ -6,6 +6,7 @@ import { CENTER, type Vec3 } from "../traversal/body";
 import type { Solid } from "../traversal/terrain";
 import type { LevelState, Place } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
+import { moversAt, type MoverSpot } from "./movers";
 import { CONCEALMENT, SEEN, bodyHidden, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "./occlusion";
 import { locationAt } from "./place";
 import { startLevel } from "./state";
@@ -143,7 +144,7 @@ describe("in the cottage yard", () => {
   const start = () => (startLevel(yard) as { state: LevelState }).state;
   const place = (x: number, z: number): Place => ({ location: locationAt(yard.locations, { x, z }) ?? "yard", x, z });
   /** Elli standing at `p`, as the play camera sees her there, and what can hide her. */
-  function seen(s: LevelState, p: Place, movers?: { restart: string; seconds: number }) {
+  function seen(s: LevelState, p: Place, movers?: Record<string, MoverSpot>) {
     const shot = shotAt(yard, p.location, { x: p.x, y: CENTER, z: p.z });
     const eye = shotPose(shot, { x: p.x, y: CENTER, z: p.z }).position;
     const solids = occluders(yard, s.world, shot, movers);
@@ -175,7 +176,7 @@ describe("in the cottage yard", () => {
 
   it("counts the dresser and the housekeeper where she walks, never what Elli carries", () => {
     let s = start();
-    const nook = seen(s, place(-6.1, -7.4), { restart: "yard-start", seconds: 3 });
+    const nook = seen(s, place(-6.1, -7.4), moversAt(yard, "yard-start", 3));
     const ids = nook.solids.map((x) => x.id);
     expect(ids).toEqual(expect.arrayContaining(["dresser#0", "dresser#1", "housekeeper#0"]));
     // Were she to carry the owl's boxes, they would be hers, and hide nothing.

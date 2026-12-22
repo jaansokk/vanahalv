@@ -175,7 +175,7 @@ export interface ShapeDef extends Box {
  */
 export type AssetRef = string;
 
-/** A figure that stands in the level. */
+/** A figure that stands in the level. It is a body: Elli and characters can't pass through it. */
 export interface ActorDef {
   id: Id;
   name: TextKey;
@@ -292,21 +292,28 @@ export interface EncounterDef {
 
 /**
  * Something that moves by itself, as a figure on its rounds: rough boxes that walk `path` from its
- * first point to its last and back, at `speed` metres a second, facing the way they go. It isn't
- * solid. It moves only while play runs. When play restarts at a checkpoint, by a failure, a resume
- * or a new playthrough, it stands where `restart` puts it for that checkpoint and waits there
- * through the reaction window, so a restored player always has time to act. Where it is between
- * checkpoints is never saved.
+ * first point to its last and back, at `speed` metres a second, facing the way they go. It is a
+ * body: Elli can't walk through it, and it stops short of Elli, another character, anything solid
+ * and a thing put down in its way, waits, and turns back if its way stays blocked (`patience`). It
+ * moves only while play runs. When play restarts at a checkpoint, by a failure, a resume or a new
+ * playthrough, it stands where `restart` puts it for that checkpoint and waits there through the
+ * reaction window, so a restored player always has time to act. Where it is between checkpoints is
+ * never saved.
  */
 export interface MoverDef {
   id: Id;
   name: TextKey;
   location: Id;
-  /** At least two points, in its location. */
+  /** At least two points, in its location. Its body must be able to walk all of it: no wall, solid shape or figure stands on it. */
   path: readonly Spot[];
   speed: number;
   /** Its rough boxes, relative to its spot, turned to face along its way. */
   boxes: readonly Box[];
+  /**
+   * How long it waits, in seconds of play, while something is in its way, before it turns back the
+   * way it came: `MOVERS.patience`, 2, by default, and from 0, to turn back at once, to 10.
+   */
+  patience?: number;
   /** How far along its way, in metres from its first point, it stands as play restarts at each checkpoint: 0 by default. */
   restart?: Readonly<Record<Id, number>>;
   /**

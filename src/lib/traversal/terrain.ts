@@ -269,7 +269,7 @@ export function crosses(s: Solid, a: Vec3, b: Vec3): boolean {
 }
 
 /** A solid's extent on the world's axes: its own for a block, and around its tilt for a slope. */
-function bounds(s: Solid): { min: Vec3; max: Vec3 } {
+export function bounds(s: Solid): { min: Vec3; max: Vec3 } {
   const { x: hx, y: hy, z: hz } = s.half;
   let ex = hx;
   let ey = hy;

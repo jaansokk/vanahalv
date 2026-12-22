@@ -7,7 +7,7 @@
 import type { Vec3 } from "../traversal/body";
 import { crosses, inside, slopeRotation, type Solid } from "../traversal/terrain";
 import type { Box, Id, LevelModule, WorldState } from "./contract";
-import { moverAt, watcherOf } from "./movers";
+import type { MoverSpot } from "./movers";
 import { objectSolids } from "./reach";
 import { hiddenIn, type Shot } from "./turns";
 
@@ -105,18 +105,18 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
 /**
  * What can hide Elli from the camera in `world`, the world on show, with the camera's shot `shot`:
  * every shape but water, unless it is fading out over the room she is in, even a little; every box
- * of an object on show, solid or not, but none of what she carries; and each mover's boxes where its
- * rounds have taken it, `seconds` after play restarted at `restart`. The library models and figures
- * on show are the runtime's to add, by the boxes around their parts.
+ * of an object on show, solid or not, but none of what she carries; and each mover's boxes where it
+ * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The library models and figures on show are
+ * the runtime's to add, by the boxes around their parts.
  */
-export function occluders(module: LevelModule, world: WorldState, shot: Shot, movers?: { restart: Id; seconds: number }): Solid[] {
+export function occluders(module: LevelModule, world: WorldState, shot: Shot, movers?: Readonly<Record<Id, MoverSpot>>): Solid[] {
   const shapes = shapesOf(module)
     .filter((s) => hiddenIn(shot, s.hiddenFrom) === 0)
     .map((s) => s.solid);
   const moving = movers
     ? (module.movers ?? []).flatMap((m) => {
-        const at = moverAt(m, movers.restart, movers.seconds, watcherOf(module, m));
-        return m.boxes.map((b, i) => boxAt(`${m.id}#${i}`, at, at.yaw, b));
+        const at = movers[m.id];
+        return at ? m.boxes.map((b, i) => boxAt(`${m.id}#${i}`, at, at.yaw, b)) : [];
       })
     : [];
   return [...shapes, ...objectSolids(module, world, true), ...moving];
