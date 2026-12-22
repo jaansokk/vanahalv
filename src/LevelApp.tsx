@@ -17,7 +17,7 @@ import { keepLanguage, localStore, startLanguage } from "./lib/language/preferen
 import { plain } from "./lib/language/text";
 import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
-import { approach, busy, createPressGate, hesitate, reachFor } from "./lib/level/gesture";
+import { approach, busy, createPressGate, handover, hesitate, reachFor } from "./lib/level/gesture";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moversAt } from "./lib/level/movers";
 import { createLifecycle, running } from "./lib/level/lifecycle";
@@ -65,7 +65,7 @@ import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
 import { presses } from "./world/touch";
-import { createTraversal, type PoseNote } from "./world/traverse";
+import { createTraversal, dropReach, type PoseNote } from "./world/traverse";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -396,6 +396,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       stateRef.current = step.state;
       setState(step.state);
       const failure = step.events.some((e) => e.kind === "failed");
+      // A failure, a restore or an ending drops what her hand was on its way to do, and what changes hands.
+      if (step.events.some((e) => e.kind === "failed" || e.kind === "restored" || e.kind === "ended")) dropReach(traversal);
       const goal = objective(module, step.state);
       for (const e of step.events) {
         if (e.kind === "said") say(e.text, false);
@@ -417,7 +419,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       setFresh((shown) => showing(module, shown, step.state, enacted));
       persist(step.state);
     },
-    [life, module, persist, present, putAt, restartMovers, say],
+    [life, module, persist, present, putAt, restartMovers, say, traversal],
   );
 
   /** Begins play: Elli on the checkpoint, unless ?start has placed her for a check, and the objective told before any second counts. */
@@ -465,8 +467,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // the prompt shows, asked again as the key or the touch button goes down from where Elli stands and
   // the way she faces, and on nothing while she is being put back, hangs or climbs, or still reaches
   // for what she last acted on. Then she turns to it, steps closer if it is beyond her hands and the
-  // step is safe, and reaches. With nothing to act on and something in her hands, as in water or at
-  // an edge, she keeps it and shows why.
+  // step is safe, and reaches, squatting for what is low. What she does takes effect as her hand
+  // arrives, asked again of the world as it is then: until then nothing has changed hands, so the
+  // prompt, what is drawn and what is kept agree, and a failure or a restore before then drops it.
+  // What fails, or does nothing, says so at once, without a reach. With nothing to act on and
+  // something in her hands, as in water or at an edge, she keeps it and shows why.
   const gate = useMemo(createPressGate, []);
   const act = useCallback(() => {
     if (pausedRef.current || showingRef.current || performance.now() < holdUntil.current) return;
@@ -483,10 +488,20 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     // The step towards it crosses the world as it stood when she reached, so opening a door never
     // walks her through it: she crosses a sill only by moving.
     const before = worldTerrain(module, seen(stateRef.current).world);
-    const step = interact(module, stateRef.current, o.id, at, o.kind === "put" ? o.place : undefined);
-    apply(step);
-    if (step.events.some((e) => e.kind === "failed" || e.kind === "ignored" || e.kind === "error")) return;
-    traversal.gesture = reachFor(reachPoint(o.place));
+    const put = o.kind === "put" ? o.place : undefined;
+    const step = interact(module, stateRef.current, o.id, at, put);
+    if (step.events.some((e) => e.kind === "failed" || e.kind === "ignored" || e.kind === "error")) {
+      apply(step);
+      return;
+    }
+    const hands = handover(stateRef.current.world, step.state.world, reachPoint(o.place), feet);
+    const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
+    traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
+    traversal.pending = () => {
+      const now = interact(module, stateRef.current, o.id, at, put);
+      if (now.events.some((e) => e.kind === "ignored" || e.kind === "error")) dropReach(traversal);
+      apply(now);
+    };
     if (mode !== "ground") return;
     const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null;
     const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
@@ -679,7 +694,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         return offerRef.current;
       },
       get hands() {
-        return { held: playerState.held, yaw: playerState.yaw, gesture: traversal.gesture, approach: traversal.approach, look };
+        return { held: playerState.held, yaw: playerState.yaw, gesture: traversal.gesture, pending: traversal.pending !== null, approach: traversal.approach, look };
       },
       get traversal() {
         return traversal.state;

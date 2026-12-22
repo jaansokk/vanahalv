@@ -6,7 +6,7 @@ import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/ra
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { HOLD, gesturePose, heldAt, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
+import { HOLD, MOVE, gesturePose, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { CENTER, type Vec3 } from "../lib/traversal/body";
 import type { SafeSpot } from "../lib/traversal/catch";
@@ -57,6 +57,8 @@ export interface TraversalSetup {
   approach: Approach | null;
   /** Her body's answer to Interact: a reach, or a hesitation over what she carries. */
   gesture: Gesture | null;
+  /** What a reach does once her hand arrives (../lib/level/gesture.ts `handsMeet`), until then or until she is put back. */
+  pending: (() => void) | null;
   /** How high she holds what she carries, eased: see ../lib/level/gesture.ts `gesturePose`. */
   lift: number;
   /** Puts her back on her feet, as a restore does. */
@@ -88,12 +90,14 @@ export function createTraversal(
     held: null,
     approach: null,
     gesture: null,
+    pending: null,
     lift: 0,
     reset() {
       setup.state = restart(setup.state);
       setup.held = null;
       setup.approach = null;
       setup.gesture = null;
+      setup.pending = null;
     },
   };
   return setup;
@@ -120,6 +124,21 @@ interface Frame {
 
 // What the frame last told the body and the page, so it changes them only when they change, and
 // the lane her body is held to, if any.
+/**
+ * Drops what a reach was on its way to do, and what was changing hands with it, as a failure or a
+ * restore does: the movement plays on with empty hands.
+ */
+export function dropReach(tr: TraversalSetup): void {
+  tr.pending = null;
+  if (tr.gesture?.kind === "reach" && tr.gesture.hands) tr.gesture = { ...tr.gesture, hands: null };
+}
+
+/** The turn `w` of the way from `from` to `to`, the short way round, in radians. */
+function turnToward(from: number, to: number, w: number): number {
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + d * w;
+}
+
 const last = new WeakMap<TraversalSetup, { solid: boolean; note: string; depth: number; lane: number | null }>();
 
 /** Where under her the ground is looked for: her middle and the rim of her feet. */
@@ -181,7 +200,14 @@ export function traverseFrame(f: Frame): void {
   }
   // Something she carries ruled a move out: she hesitates over it, which shows why.
   if (drive.refused) tr.gesture = hesitate(tr.gesture, drive.refused);
+  // As her hand arrives, the thing changes hands and what she does takes effect, once.
+  const meets = handsMeet(tr.gesture, dt);
   tr.gesture = stepGesture(tr.gesture, dt);
+  if (meets) {
+    const pending = tr.pending;
+    tr.pending = null;
+    pending?.();
+  }
   const gesture = gesturePose(tr.gesture);
 
   // The body: collisions off while she is held in place, gravity as the rules say, and a place or a velocity.
@@ -227,13 +253,18 @@ export function traverseFrame(f: Frame): void {
   f.feet.z = at.z;
   playerState.yaw = a.yaw;
   // What she carries, in her hands in front of her, turned with her: raised as she hesitates over it
-  // or swims, lowered as she keeps it.
+  // or swims, lowered as she keeps it, and on its way from where it rested, or to where it will rest,
+  // while it changes hands.
   const carrying = tr.hands?.carrying() === true;
   const swimming = drive.pose === "swim";
   const lift = Math.max(-0.5, Math.min(1, gesture.lift + (carrying && swimming ? HOLD.swim : 0)));
   tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt * 10));
-  const hold = carrying ? heldAt(at, a.yaw, tr.lift) : null;
+  const base = heldAt(at, a.yaw, tr.lift);
+  const hold = carrying ? (handedAt(tr.gesture, base) ?? base) : null;
   playerState.held = hold;
+  const handed = handedWeight(tr.gesture);
+  const restYaw = tr.gesture?.kind === "reach" ? tr.gesture.hands?.yaw : undefined;
+  playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
   const look = gesture.look === "held" ? hold : gesture.look === "point" && g ? g.at : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
@@ -248,6 +279,7 @@ export function traverseFrame(f: Frame): void {
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
+    crouch: gesture.crouch > 0 ? { depth: MOVE.squat.depth * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
     look,
   });
 

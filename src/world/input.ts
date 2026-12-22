@@ -9,6 +9,7 @@ export const playerState: {
   teleport: { x: number; z: number; y?: number } | null;
   yaw: number;
   held: { x: number; y: number; z: number } | null;
+  heldYaw: number;
 } = {
   position: new Vector3(0, 0.8, 0),
   /**
@@ -20,6 +21,8 @@ export const playerState: {
   yaw: Math.PI / 2,
   /** In a level, where her hands hold what she carries, or null when they are empty. */
   held: null,
+  /** In a level, the turn of what she carries: hers, or on its way from or to the turn it rests at. */
+  heldYaw: Math.PI / 2,
 };
 
 const putTo = new Vector3();

@@ -4,7 +4,7 @@
 // ./README.md.
 
 import type { Flat, Vec3 } from "../traversal/body";
-import type { Restriction } from "./contract";
+import type { ObjectState, Restriction, WorldState } from "./contract";
 
 /**
  * Presses that act once each, however long they are held: a key or a touch acts as it goes down,
@@ -43,18 +43,111 @@ export function createPressGate(): PressGate {
 export type Refusal = Restriction | "keep";
 
 /**
- * What her body is doing for Interact: reaching for what she acts on, at `at`, or hesitating over
- * what she carries, `t` seconds in.
+ * What changes hands as she reaches: a thing she takes, which rests at `thing` until her hand gets
+ * there, one she puts down or places, which goes from her hands to rest at `thing`, or one she gives
+ * or spends, which goes from her hands towards `thing` and is gone.
  */
-export type Gesture = { kind: "reach"; at: Vec3; t: number } | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+export interface Handover {
+  way: "take" | "put" | "give";
+  thing: Vec3;
+  /** Its turn where it rests, in radians. */
+  yaw: number;
+}
+
+/**
+ * What her body is doing for Interact: reaching for what she acts on, at `at`, squatting `low` of the
+ * way for it, with what changes hands, or hesitating over what she carries, `t` seconds in.
+ */
+export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; hands: Handover | null } | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+
+/**
+ * The movements of Interact, as trial values. Where her hand goes to lies below `hip` above her feet,
+ * she squats as far as it is low, fully at `ground`, and leans; at `hip` or above she only reaches.
+ * Each movement takes `s` seconds, during which further presses wait, and her hand arrives `contact`
+ * seconds in, when the thing changes hands and the interaction takes effect. A full squat lowers her
+ * hips `depth` metres and leans her `lean` radians: stand-ins, posed by code, until clips replace them.
+ */
+export const MOVE = {
+  hip: 0.9,
+  ground: 0.3,
+  reach: { s: 0.45, contact: 0.15 },
+  squat: { s: 0.8, contact: 0.35, depth: 0.38, lean: 0.95 },
+} as const;
 
 /** How long a reach takes, during which further presses wait, and how long a hesitation shows, in seconds. */
-export const REACH_S = 0.45;
+export const REACH_S = MOVE.reach.s;
 export const HESITATE_S = 1.2;
 
-/** A reach for `at`, as a press acts. */
-export function reachFor(at: Vec3): Gesture {
-  return { kind: "reach", at, t: 0 };
+/** How far she squats for her hand to go to `at` with her feet at `feet`: 0 at her hips or above, 1 at the ground. */
+export function squatFor(feet: Vec3, at: Vec3): number {
+  const h = at.y - feet.y;
+  if (h >= MOVE.hip - 1e-9) return 0;
+  return Math.min(1, (MOVE.hip - h) / (MOVE.hip - MOVE.ground));
+}
+
+/**
+ * A reach for `at`, as a press acts, with what changes hands. Standing, with her feet at `feet`, she
+ * squats to take a thing from, or put it down at, a place below her hips. Using something, or giving
+ * a thing away, is a reach.
+ */
+export function reachFor(at: Vec3, feet: Vec3 | null = null, hands: Handover | null = null): Gesture {
+  const low = feet && (hands?.way === "take" || hands?.way === "put") ? squatFor(feet, at) : 0;
+  return { kind: "reach", at, t: 0, low, hands };
+}
+
+/** The movement a reach makes: a squat for something low, else a reach. */
+const movementOf = (g: { low: number }) => (g.low > 0 ? MOVE.squat : MOVE.reach);
+
+/** Whether her hand arrives, so the thing changes hands, within the next `dt` seconds of `g`. */
+export function handsMeet(g: Gesture | null, dt: number): boolean {
+  if (g?.kind !== "reach") return false;
+  const { contact } = movementOf(g);
+  return g.t < contact && g.t + dt >= contact;
+}
+
+const ease = (u: number) => {
+  const v = Math.min(1, Math.max(0, u));
+  return v * v * (3 - 2 * v);
+};
+const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u });
+
+/**
+ * How far the thing that changes hands is in her hold as she reaches, from 0, where it rests, to 1:
+ * one she takes rests where it is until her hand arrives, then comes up with her hand into her hold;
+ * one she puts down goes with her hand from her hold to where it comes to rest, and stays there. Null
+ * outside such a movement.
+ */
+export function handedWeight(g: Gesture | null): number | null {
+  if (g?.kind !== "reach" || !g.hands) return null;
+  const { s, contact } = movementOf(g);
+  if (g.hands.way === "take") return g.t < contact ? 0 : ease((g.t - contact) / (s - contact));
+  return g.t < contact ? 1 - ease(g.t / contact) : 0;
+}
+
+/** Where the thing that changes hands is drawn (`handedWeight`), with her hold at `hold` (`heldAt`). */
+export function handedAt(g: Gesture | null, hold: Vec3): Vec3 | null {
+  const w = handedWeight(g);
+  return w === null || g?.kind !== "reach" || !g.hands ? null : lerp(g.hands.thing, hold, w);
+}
+
+/**
+ * What changes hands between `before` and `after`, the world before and after an interaction whose
+ * hand goes to `at`, her feet at `feet`: a thing taken from where it rests, or one put down where it
+ * comes to rest, or, given or spent, held out towards `at`, no lower than her hold. Nothing when what
+ * she carries stays the same.
+ */
+export function handover(before: WorldState, after: WorldState, at: Vec3, feet: Vec3): Handover | null {
+  if (before.carrying === after.carrying) return null;
+  const spot = (o: ObjectState | undefined) => (o && typeof o.place === "object" ? { x: o.place.x, y: o.place.y ?? 0, z: o.place.z } : null);
+  const yaw = (o: ObjectState | undefined) => ((o?.yaw ?? 0) * Math.PI) / 180;
+  if (after.carrying !== null) {
+    const from = before.objects[after.carrying];
+    const thing = spot(from);
+    return thing && { way: "take", thing, yaw: yaw(from) };
+  }
+  const to = after.objects[before.carrying!];
+  const thing = spot(to);
+  return thing ? { way: "put", thing, yaw: yaw(to) } : { way: "give", thing: { ...at, y: Math.max(at.y, feet.y + HOLD.height) }, yaw: NaN };
 }
 
 /**
@@ -70,7 +163,7 @@ export function hesitate(g: Gesture | null, why: Refusal, at: Vec3 | null = null
 export function stepGesture(g: Gesture | null, dt: number): Gesture | null {
   if (!g) return null;
   const t = g.t + dt;
-  return t >= (g.kind === "reach" ? REACH_S : HESITATE_S) ? null : { ...g, t };
+  return t >= (g.kind === "reach" ? movementOf(g).s : HESITATE_S) ? null : { ...g, t };
 }
 
 /** Whether presses wait: while she reaches, one press is one action. */
@@ -88,25 +181,31 @@ function envelope(t: number, rise: number, end: number): number {
 }
 
 /**
- * The pose a gesture asks for: how far her arm reaches towards its point, from 0 to 1, how high she
- * lifts what she carries, from -1 (lowered, as if to put it down) to 1 (raised above her shoulders,
- * out of reach of the water), and where she looks: at the point she reaches for, at what she carries,
- * or at the spot she won't put it on.
+ * The pose a gesture asks for: how far her arm reaches towards its point, from 0 to 1, how far she
+ * squats, from 0 to 1 (`MOVE.squat`), how high she lifts what she carries, from -1 (lowered, as if to
+ * put it down) to 1 (raised above her shoulders, out of reach of the water), and where she looks: at
+ * the point she reaches for, at what she carries, or at the spot she won't put it on. A reach and a
+ * squat go down by the time her hand arrives, hold a moment and come back up.
  */
 export interface GesturePose {
   reach: number;
+  crouch: number;
   lift: number;
   look: "point" | "held" | null;
 }
 
 export function gesturePose(g: Gesture | null): GesturePose {
-  if (!g) return { reach: 0, lift: 0, look: null };
-  if (g.kind === "reach") return { reach: envelope(g.t, 0.15, REACH_S), lift: 0, look: "point" };
+  if (!g) return { reach: 0, crouch: 0, lift: 0, look: null };
+  if (g.kind === "reach") {
+    const { s, contact } = movementOf(g);
+    const k = envelope(g.t, contact, s);
+    return { reach: k, crouch: k * g.low, lift: 0, look: "point" };
+  }
   const k = envelope(g.t, 0.2, HESITATE_S);
   // Keeping it: she lowers it a little towards the ground, looks there, and draws it back. A climb or
   // a dive: she lifts it and looks at it.
-  if (g.why === "keep") return { reach: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, look: g.at ? "point" : "held" };
-  return { reach: 0, lift: k, look: "held" };
+  if (g.why === "keep") return { reach: 0, crouch: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, look: g.at ? "point" : "held" };
+  return { reach: 0, crouch: 0, lift: k, look: "held" };
 }
 
 /**

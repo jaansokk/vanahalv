@@ -20,7 +20,7 @@ import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
-import { aimLimb } from "../lib/pose";
+import { aimLimb, bendLeg, leanBone } from "../lib/pose";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
 
@@ -49,6 +49,8 @@ export interface ElliMotion {
   hold?: Vec3 | null;
   /** In a level, a point her right hand reaches towards as she acts on it, and how far, from 0 to 1. */
   reach?: { at: Vec3; weight: number } | null;
+  /** In a level, a squat: how far her hips go down, in metres, with her feet kept where they stand, and how far she leans, in radians. */
+  crouch?: { depth: number; lean: number } | null;
   /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
   look?: Vec3 | null;
 }
@@ -124,6 +126,9 @@ const IDENTITY = new Quaternion();
 const shoulder = new Vector3();
 const toward = new Vector3();
 const GESTURE_LOOK = "@gesture";
+const scaleNow = new Vector3();
+const ahead = new Vector3();
+const across = new Vector3();
 
 /**
  * Aims an arm, upper then lower, towards the world point `at`, `amount` of the way: a stand-in pose
@@ -300,6 +305,26 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             aimLimb(upper, lower, aim, 0.9);
             aimLimb(lower, hand, aim, 0.9);
           }
+        }
+        // In a level: a squat for something low, her hips lowered with her feet kept where they stand
+        // and her knees forward, and a lean. A stand-in pose, until clips replace it.
+        if (m.crouch && m.crouch.depth > 0 && !standIn) {
+          // Where her feet stand, kept. Her hips tip forward a little, and her back the rest of the way.
+          const sides = (["l", "r"] as const).flatMap((side) => {
+            const [thigh, calf, foot] = ["thigh", "calf", "foot"].map((b) => bones.get(`${b}_${side}`));
+            return thigh && calf && foot ? [{ thigh, calf, foot, ankle: foot.getWorldPosition(new Vector3()) }] : [];
+          });
+          ahead.set(Math.sin(m.facingYaw), 0, Math.cos(m.facingYaw));
+          across.crossVectors(UP, ahead);
+          const pelvis = bones.get("pelvis");
+          if (pelvis) leanBone(pelvis, across, m.crouch.lean * 0.4);
+          model.parent?.getWorldScale(scaleNow);
+          model.position.y -= m.crouch.depth / (scaleNow.y || 1);
+          model.updateMatrixWorld(true);
+          for (const leg of sides) bendLeg(leg.thigh, leg.calf, leg.foot, leg.ankle, ahead);
+          const spine = bones.get("spine_01");
+          if (spine) leanBone(spine, across, m.crouch.lean * 0.6);
+          model.updateMatrixWorld(true);
         }
         // In a level: both hands hold what she carries where it is, and her right hand reaches
         // towards what she acts on. Stand-in poses, until clips replace them.

@@ -344,14 +344,19 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
  */
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
+  const placed = useRef(false);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
+    glowWith(g);
+    // Put down, her hands are empty a frame or two before the world draws it where it rests: it
+    // stays where her hand left it.
+    if (!playerState.held && placed.current) return;
     const p = playerState.position;
     const h = playerState.held ?? heldAt({ x: p.x, y: p.y - CENTER, z: p.z }, playerState.yaw, 0);
     g.position.set(h.x, h.y, h.z);
-    g.rotation.set(0, playerState.yaw, 0);
-    glowWith(g);
+    g.rotation.set(0, playerState.held ? playerState.heldYaw : playerState.yaw, 0);
+    placed.current = true;
   });
   return <group ref={ref}>{children}</group>;
 }
