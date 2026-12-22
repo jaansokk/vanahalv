@@ -13,8 +13,10 @@ import type { LevelState, Place, Spot } from "./contract";
 import { closedOff, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState, standable } from "./doors";
 import yard from "./fixtures/cottage-yard.level";
 import { lightAt } from "./light";
-import { caughtBy, moverAt, REACTION_S } from "./movers";
+import { BODY, bodyOf, elliParts, nearest } from "./bodies";
+import { caughtBy, freeRounds, moverAt, MOVERS, REACTION_S, restartRounds, roundsAt, stepRounds } from "./movers";
 import { locate, locationAt } from "./place";
+import { ROOM_LIGHT, glowShares, roomAt, roomsOf, shiningAt } from "./roomLight";
 import { clearReach, reachPoint, stepToward, worldTerrain } from "./reach";
 import { failAttempt, interact, offerAt, offers, restoreSave, returnToCheckpoint, snapshot, startLevel, type Offer } from "./state";
 import { bandOf, hiddenIn, shotAt, shotPose } from "./turns";
@@ -232,7 +234,18 @@ describe("the cottage yard", () => {
     const outside = lightAt(yard, s, at(-8, -1));
     expect(inside.time).toBe(outside.time);
     expect(inside.time).not.toBe("daytime");
-    expect([inside.dim, outside.dim]).toEqual([0.3, 0]);
+    // No shade over the room: what is in it is lit by what shines in it, the banked hearth glowing low.
+    expect([inside.dim, outside.dim]).toEqual([0, 0]);
+    const lit = shiningAt(yard, s, inside.time, { x: -8, y: 0, z: -3.5 });
+    expect(lit.find((l) => l.id === "hearth-fire")?.strength).toBeCloseTo(8 * 0.2);
+    // Its fire, and the window that shows it in the yard, glow low with it, not out.
+    expect(glowShares(yard, s, inside.time)["hearth-fire"]).toBeCloseTo(0.2);
+    const glowing = (id: string) => [...(yard.shapes ?? []), ...(yard.objects ?? []).flatMap((o) => o.boxes ?? [])].filter((b) => b.glowsWith === id).length;
+    expect([glowing("hearth-fire"), glowing("oven-fire"), glowing("lantern-light")]).toEqual([2, 1, 1]);
+    expect(lit.length).toBeLessThanOrEqual(ROOM_LIGHT.most);
+    // The room's own, all four of them: the hearth, the window, the doorway she came in by and the side door, which stands open.
+    const cottage = roomAt(roomsOf(yard), -8, 1, -3.5);
+    expect(lit.map((l) => [l.id, l.room])).toEqual([["front-doorway", cottage], ["window-light", cottage], ["hearth-fire", cottage], ["side-doorway", cottage]]);
     // Walking leaves the playthrough as it was: what she carries, the door and the story stay.
     const before = JSON.stringify(s);
     walk([{ x: -8, z: -3.5 }, { x: -8, z: -1 }, { x: -8, z: -3.5 }], "cottage");
@@ -245,18 +258,40 @@ describe("the cottage yard", () => {
     const t = REACTION_S + 3;
     const she = moverAt(yard.movers![0]!, "yard-start", t);
     const housekeeperAt = { location: "cottage", x: she.x, z: she.z + 1 };
-    expect(caughtBy(yard, s, housekeeperAt, "yard-start", t)).toBeNull();
+    expect(caughtBy(yard, s, housekeeperAt, freeRounds(yard, "yard-start", t))).toBeNull();
     s = interact(yard, s, "bank-fire", at(-10.4, -3.1)).state;
-    expect(caughtBy(yard, s, housekeeperAt, "yard-start", t)?.by).toBe("housekeeper");
+    expect(caughtBy(yard, s, housekeeperAt, freeRounds(yard, "yard-start", t))?.by).toBe("housekeeper");
     // In the nook she is out of sight, within the housekeeper's reach as she passes the dresser.
-    for (let sec = REACTION_S; sec < REACTION_S + 14; sec += 0.25) expect(caughtBy(yard, s, at(-6.1, -7.4), "by-the-hearth", sec)).toBeNull();
+    for (let sec = REACTION_S; sec < REACTION_S + 14; sec += 0.25) expect(caughtBy(yard, s, at(-6.1, -7.4), freeRounds(yard, "by-the-hearth", sec))).toBeNull();
     // The farmhand minds Elli only while she carries the sack, and not behind the bale.
     s = interact(yard, s, "take:sack", at(-6, -7.4)).state;
     const farmhandStart = { location: "barn", x: 24.4, z: 0 };
-    expect(caughtBy(yard, s, farmhandStart, "in-the-barn", REACTION_S)?.by).toBe("farmhand");
-    expect(caughtBy(yard, s, at(21.3, 0), "in-the-barn", REACTION_S + 3)).toBeNull();
+    expect(caughtBy(yard, s, farmhandStart, freeRounds(yard, "in-the-barn", REACTION_S))?.by).toBe("farmhand");
+    expect(caughtBy(yard, s, at(21.3, 0), freeRounds(yard, "in-the-barn", REACTION_S + 3))).toBeNull();
     const dropped = { ...s, world: { ...s.world, carrying: null } };
-    expect(caughtBy(yard, dropped, farmhandStart, "in-the-barn", REACTION_S)).toBeNull();
+    expect(caughtBy(yard, dropped, farmhandStart, freeRounds(yard, "in-the-barn", REACTION_S))).toBeNull();
+  });
+
+  it("has the housekeeper stop short of Elli in her way, in the room and just inside the side door, and turn back rather than hold her there", () => {
+    const s = open(start(), "front-door", FRONT_OUTSIDE).state;
+    const housekeeper = yard.movers!.find((m) => m.id === "housekeeper")!;
+    for (const her of [at(-8, -5.4), at(-5.2, -5.25)]) {
+      const body = elliParts({ x: her.x, y: 0, z: her.z });
+      let r = restartRounds(yard, "by-the-hearth");
+      let least = Infinity;
+      let waited = 0;
+      for (let i = 0; i < 60 * 20; i++) {
+        r = stepRounds(yard, r, 1 / 60, s.world, body);
+        const spot = roundsAt(yard, r).housekeeper!;
+        least = Math.min(least, nearest(bodyOf("housekeeper", housekeeper.boxes, spot, spot.yaw), body[0]!));
+        waited = Math.max(waited, r.going.housekeeper!.waited);
+      }
+      // Never into her, and held up by her at least once, never for longer than her patience.
+      expect(least).toBeGreaterThan(0);
+      expect(least).toBeLessThan(BODY.gap + 0.05);
+      expect(waited).toBeGreaterThan(0.5);
+      expect(waited).toBeLessThanOrEqual(MOVERS.patience);
+    }
   });
 
   it("stops Elli at the barn's blocked back doorway without moving her out", () => {

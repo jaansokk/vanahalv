@@ -7,9 +7,12 @@ import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
+import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
+import { along } from "./movers";
+import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
@@ -41,7 +44,9 @@ export type ProblemCode =
   /** A room's door that isn't an object in its wall, written shut, or one that would end or spend something. */
   | "bad-door"
   /** Guidance that leads nowhere the level has, through a wall or a hazard, to a target never offered, or with its timings out of order. */
-  | "bad-guidance";
+  | "bad-guidance"
+  /** A mover whose way runs through something always there, a solid shape or a figure, so its body could never walk it. */
+  | "bad-mover";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -181,7 +186,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     add("bad-geometry", path, "A spot needs numbers x and z, and y if given.");
     return false;
   };
+  /** The boxes that glow with a light source, checked against the sources once they are all known. */
+  const glowing: { id: unknown; path: string }[] = [];
   const box = (v: unknown, path: string) => {
+    if (isRecord(v) && v.glowsWith !== undefined) {
+      if (typeof v.glow !== "string") add("malformed", `${path}.glowsWith`, "Only a box with a glow glows with a light source.");
+      else glowing.push({ id: v.glowsWith, path: `${path}.glowsWith` });
+    }
     if (isRecord(v) && isTriple(v.at) && isTriple(v.size) && v.size.every((s) => s > 0) && (v.colour === undefined || typeof v.colour === "string") && (v.glow === undefined || typeof v.glow === "string")) return;
     add("bad-geometry", path, "A box needs at and size, each [x, y, z], with every size above 0, and a colour and a glow only as CSS colours.");
   };
@@ -246,6 +257,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Locations, which everything else stands in.
   const locations = new Map<string, Record<string, unknown>>();
+  let rooms = 0;
   list("locations", true).forEach((l, i) => {
     const path = `locations[${i}]`;
     if (!isRecord(l)) return add("malformed", path, "A location must be an object.");
@@ -263,6 +275,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       add("bad-geometry", `${path}.distance`, `The camera's distance is a share of its view's, from ${MIN_DISTANCE} to ${MAX_DISTANCE}.`);
     }
     strings(l.doors, `${path}.doors`);
+    if (l.ceiling !== undefined) {
+      if (l.kind !== "interior") add("bad-geometry", `${path}.ceiling`, "Only an interior has a ceiling, which makes it a room.");
+      else if (!(isNumber(l.ceiling) && l.ceiling >= MIN_CEILING && l.ceiling <= MAX_CEILING)) add("bad-geometry", `${path}.ceiling`, `A ceiling is from ${MIN_CEILING} to ${MAX_CEILING} m above the ground.`);
+      else rooms++;
+    }
     if (l.needs !== undefined && !Array.isArray(l.needs)) add("malformed", `${path}.needs`, "needs lists library models, each library:ID.");
     if ((l.doors !== undefined || l.needs !== undefined) && l.kind !== "interior") add("bad-door", path, "Only an interior has doors and models it needs.");
     if (Array.isArray(l.needs) && l.needs.length > 0 && !(Array.isArray(l.doors) && l.doors.length > 0)) {
@@ -527,6 +544,29 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   });
 
+  // Rooms and what lights them: no more than a few rooms. How many sources start in each is checked
+  // once the data holds, where they shine from as play has it.
+  if (rooms > ROOM_LIGHT.rooms) add("bad-geometry", "locations", `A level has at most ${ROOM_LIGHT.rooms} rooms, interiors with a ceiling.`);
+  list("sources", false).forEach((s, i) => {
+    const path = `sources[${i}]`;
+    if (!isRecord(s)) return add("malformed", path, "A light source must be an object.");
+    claim(s.id, `${path}.id`);
+    if (typeof s.colour !== "string" || !COLOUR.test(s.colour)) add("malformed", `${path}.colour`, "A source's colour is #rrggbb.");
+    if (!(isNumber(s.strength) && s.strength >= 0 && s.strength <= ROOM_LIGHT.strength)) add("malformed", `${path}.strength`, `A source's strength is from 0 to ${ROOM_LIGHT.strength}.`);
+    const [near, far] = ROOM_LIGHT.reach;
+    if (!(isNumber(s.reach) && s.reach >= near && s.reach <= far)) add("malformed", `${path}.reach`, `A source reaches from ${near} to ${far} m.`);
+    if (s.window !== undefined && typeof s.window !== "boolean") add("malformed", `${path}.window`, "window is true or false.");
+    fn(s.active, `${path}.active`, false);
+    if (s.object !== undefined && (typeof s.object !== "string" || !objects.has(s.object))) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(s.object)}.`);
+    if (s.states !== undefined) {
+      if (s.object === undefined) add("malformed", `${path}.states`, "Only a source with an object is dimmed by its states.");
+      if (!isRecord(s.states) || !Object.values(s.states).every((v) => isNumber(v) && v >= 0 && v <= 1)) add("malformed", `${path}.states`, "states gives a share of its strength, from 0 to 1, by the object's state.");
+    }
+    if (s.at !== undefined) {
+      if (!(isRecord(s.at) && isNumber(s.at.x) && isNumber(s.at.z) && (s.at.y === undefined || isNumber(s.at.y)))) add("bad-geometry", `${path}.at`, "at is a spot: x and z, and y if it isn't 1 m up.");
+    } else if (s.object === undefined) add("bad-geometry", path, "A source shines from a spot, at, or from where its object is.");
+  });
+
   // Movers: a way of two or more points in their location, a speed, and rough boxes.
   const movers: { restart: unknown; path: string }[] = [];
   const waits: { id: unknown; waits: unknown; path: string }[] = [];
@@ -551,6 +591,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else e.boxes.forEach((b, j) => box(b, `${path}.eyes.boxes[${j}]`));
     }
     if (v.waits !== undefined) waits.push({ id: v.id, waits: v.waits, path: `${path}.waits` });
+    if (v.patience !== undefined && !(isNumber(v.patience) && v.patience >= 0 && v.patience <= MAX_PATIENCE)) add("bad-mover", `${path}.patience`, `patience is how long it waits for its way to clear before it turns back, from 0 to ${MAX_PATIENCE} seconds.`);
     if (v.catches === undefined) return;
     const c = v.catches;
     if (!isRecord(c)) return add("malformed", `${path}.catches`, "catches is { reach, fail }.");
@@ -757,6 +798,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   }
 
+  // What glows with a light source names one.
+  for (const g of glowing) if (!owner(g.id).startsWith("sources[")) add("unknown-reference", g.path, `There is no light source ${JSON.stringify(g.id)} to glow with.`);
+
   if (m.facts !== undefined && !(isRecord(m.facts) && isJson(m.facts))) add("bad-initial-state", "facts", "The facts must be plain JSON: no functions, undefined or non-finite numbers.");
   fn(m.begin, "begin", false);
 
@@ -776,6 +820,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // variation, and ask every check about it.
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkMoverWays(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
   return done();
 }
@@ -825,6 +870,43 @@ function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string,
       if (flies) continue;
       const hazard = module.hazards?.find((h) => crossesArea(a, b, h.area));
       if (hazard) add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) over the hazard "${hazard.id}".`);
+    }
+  });
+}
+
+/** The longest a mover may wait for its way to clear before it turns back, in seconds, so it never holds Elli for long. */
+const MAX_PATIENCE = 10;
+/** The lowest and highest a room's ceiling may be, in metres. */
+const MIN_CEILING = 1;
+const MAX_CEILING = 12;
+/** A light source's colour. */
+const COLOUR = /^#[0-9a-f]{6}$/i;
+/** How far apart, in metres, a mover's way is sampled to check its body can walk it. */
+const MOVER_SAMPLE = 0.05;
+
+/**
+ * Where each mover's way runs: its body, turned along its way, in each direction, never into a solid
+ * shape or a figure, which are always there, so that it could never walk it. The ground under its
+ * feet doesn't count. Objects aren't checked here, since a door shut now may stand open later: a mover
+ * stops at one in play and turns back.
+ */
+function checkMoverWays(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  const shapes = terrainOf(module).solids;
+  module.movers?.forEach((m, i) => {
+    const total = m.path.slice(1).reduce((sum, p, j) => sum + Math.hypot(p.x - m.path[j]!.x, p.z - m.path[j]!.z), 0);
+    const samples = Math.max(1, Math.ceil(total / MOVER_SAMPLE));
+    const found = new Set<string>();
+    // Out and back, so a body that isn't the same front and back is checked both ways.
+    for (let k = 0; k <= 2 * samples; k++) {
+      const at = along(m.path, (k * total) / samples);
+      const feet = at.y ?? 0;
+      const body = bodyOf(m.id, m.boxes, at, at.yaw);
+      const way = [...shapes.filter((s) => heights(s)[1] > feet + BODY.ground), ...figureParts(module)];
+      for (const o of way) {
+        if (found.has(o.id) || nearest(body, o) >= 0) continue;
+        found.add(o.id);
+        add("bad-mover", `movers[${i}].path`, `"${m.id}" would walk through "${o.id}" at (${at.x.toFixed(2)}, ${at.z.toFixed(2)}): its way must be clear for its body, both ways.`);
+      }
     }
   });
 }
@@ -881,6 +963,14 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) once("bad-initial-state", "begin", `"${id}" can be carried but starts in water, where it would be lost`, label);
       else if (!(y - groundBelow(terrain, place.x, place.z, y + 0.05) <= REACH_HIGH - REACH_LIFT)) once("bad-initial-state", "begin", `"${id}" can be carried but starts out of reach of anything under it`, label);
     }
+    // A room's sources all shine at once, so no more start in it than shine.
+    const lighting = roomsOf(module).map(() => 0);
+    module.sources?.forEach((s, i) => {
+      const room = sourceRoom(s, module, world);
+      if (room < 0) return;
+      const n = (lighting[room] = lighting[room]! + 1);
+      if (n === ROOM_LIGHT.most + 1) once("bad-geometry", `sources[${i}]`, `The room "${roomsOf(module)[room]!.id}" has more than ${ROOM_LIGHT.most} sources, which is all that shine at once`, label);
+    });
     if (world.carrying !== null || world.ending !== null) once("bad-initial-state", "begin", "A playthrough starts empty-handed and unfinished", label);
     const ctx = contextOf(started.state, null);
     const ask = (check: ((c: typeof ctx) => boolean) | undefined, path: string) => {
@@ -896,6 +986,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
+    module.sources?.forEach((l, i) => ask(l.active, `sources[${i}].active`));
     module.guidance?.steps.forEach((x, i) => {
       ask(x.when, `guidance.steps[${i}].when`);
       x.discoveries?.forEach((d, j) => ask(d.when, `guidance.steps[${i}].discoveries[${j}].when`));

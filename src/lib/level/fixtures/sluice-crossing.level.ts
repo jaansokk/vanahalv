@@ -109,7 +109,7 @@ export default defineLevel({
     { id: "funnel-south-3", at: [5.75, 0.2, 1.1], size: [2.5, 0.4, 0.12], colour: FENCE },
     // Landmarks of the first turn: the great alder where it begins, and the milestone where it settles.
     // The alder stands on the turn's far side, so from the yard it never stands between the camera
-    // and the way on; its crown fades when Elli walks under it.
+    // and the way on. Its crown can hide Elli as she walks under it, and then her glow shows her.
     { id: "alder-trunk", at: [0.8, 1.4, -3.9], size: [0.6, 2.8, 0.6], colour: "#5a4634" },
     { id: "alder-crown", at: [0.8, 3.3, -3.6], size: [2.8, 1, 3], colour: "#3c4d2c" },
     { id: "milestone", at: [6, 0.6, -1.5], size: [0.4, 1.2, 0.3], colour: STONE },

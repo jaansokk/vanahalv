@@ -165,7 +165,8 @@ export default defineLevel({
         { at: [0, 0.86, 0.36], size: [0.08, 0.06, 0.16], colour: "#d08a2c" },
       ],
       restart: { "before-goose": 0 },
-      catches: { reach: 0.8, fail: "goose-caught", active: (ctx) => !ctx.solved("goose-crossing") },
+      // It stops short of Elli in its way, its beak 0.82 m from her middle, so it reaches a little further.
+      catches: { reach: 1, fail: "goose-caught", active: (ctx) => !ctx.solved("goose-crossing") },
     },
   ],
   interactions: [

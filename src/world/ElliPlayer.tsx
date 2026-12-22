@@ -43,13 +43,15 @@ interface ElliPlayerProps {
   seat?: MutableRefObject<{ seat: number }>;
   /** Hides her while the view is as through her eyes. */
   hidden?: boolean;
+  /** In a level: a glow of her that shows through what fully hides her (./glow.ts). */
+  glow?: boolean;
 }
 
 /** How far sitting lowers her, in metres. */
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug, traversal, seat, hidden = false }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal, seat, hidden = false, glow = false }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const shadow = useRef<Mesh>(null);
@@ -158,7 +160,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
       <RigidBody ref={body} colliders={false} position={[startX, CENTER + 0.1, startZ]} enabledRotations={[false, false, false]} canSleep={false}>
         <CapsuleCollider ref={capsule} args={[HALF, RADIUS]} friction={0} />
         <group ref={turn} position={[0, -CENTER, 0]} visible={active && !hidden}>
-          <Elli ref={elli} targets={targets} debug={debug} />
+          <Elli ref={elli} targets={targets} debug={debug} glow={glow} />
         </group>
       </RigidBody>
       {traversal && (

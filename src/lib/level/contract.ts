@@ -59,6 +59,14 @@ export interface Box {
    * watcher's eyes. It lights nothing around it. None by default.
    */
   glow?: string;
+  /**
+   * The light source, by id, whose light its `glow` shows, as a lamp's pane or a hearth's fire: it
+   * glows as strongly as that source shines now, by the source's own shares, dimly while it is
+   * dimmed, and not at all while it is out, when it shows its `colour`. A source that shines from
+   * its object shines from the middle of the object's boxes that glow with it. Only with a `glow`.
+   * Without one, a glow is always full.
+   */
+  glowsWith?: Id;
 }
 
 /**
@@ -91,6 +99,14 @@ export interface LocationDef {
    * written and offer nothing, and Elli is put outside its first door wherever she would be put inside.
    */
   needs?: readonly AssetRef[];
+  /**
+   * An interior's ceiling, in metres above the ground. With one, the interior is a room: sun and sky
+   * don't light what is in its area below the ceiling, beyond a low floor of light, and the level's
+   * light `sources` inside it do. A room the player has no way to light has existing light, a soft
+   * light all through it, so it is never left dark. Without a ceiling, as an open shed, an interior
+   * takes the light outside. Optional.
+   */
+  ceiling?: number;
 }
 
 /**
@@ -130,6 +146,35 @@ export interface LightDef {
   active?: (ctx: LevelContext) => boolean;
 }
 
+/**
+ * A light that shines in a room, or outside, such as a hearth, a window, a lamp or a candle: it
+ * lights what is near it, in the same room as it, or outside every room if it is outside, and no
+ * further than its `reach`. See ./README.md.
+ */
+export interface LightSourceDef {
+  id: Id;
+  /** Where it shines from, `y` above the ground 1 m by default. Or where its `object` is. */
+  at?: Spot;
+  /**
+   * The object whose light it is. Its states can dim it, and it is out while the object is hidden
+   * or gone. Without `at`, it shines from where the object is, carried in Elli's hands too: from
+   * the middle of the object's boxes that glow with it (`Box.glowsWith`), or a little above it.
+   */
+  object?: Id;
+  /** Its colour, as `#rrggbb`. */
+  colour: string;
+  /** How bright it is, from 0 to 20: about 4 lights the floor round it as daylight does. */
+  strength: number;
+  /** How far it reaches, in metres, from 0.5 to 12. */
+  reach: number;
+  /** A share of its strength in each of its object's states, from 0 to 1, as a banked fire's. Full in a state not named. */
+  states?: Readonly<Record<string, number>>;
+  /** A window or a doorway: its light follows the time of day, full by day and none at night. */
+  window?: boolean;
+  /** Whether it shines, as a lamp only once it is lit: always by default. Its context's `at` is null. */
+  active?: (ctx: LevelContext) => boolean;
+}
+
 /** A horizontal direction along an axis, as the way a slope falls. */
 export type Downhill = "+x" | "-x" | "+z" | "-z";
 
@@ -161,8 +206,10 @@ export interface ShapeDef extends Box {
   /** Standing on it starts a slide downhill. Only with a slope. */
   slippery?: boolean;
   /**
-   * Whether it fades while it stands between the camera and Elli: true by default. False keeps it
-   * whole, as a wall that must not show a surprise behind it, though it then hides her too.
+   * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
+   * shape stays whole, and a glow of her shows through what fully hides her. A room's roof and walls
+   * fade over its sill by `hiddenFrom` alone. Kept so that a level that sets it still loads.
+   * @deprecated Leave it out.
    */
   fades?: boolean;
 }
@@ -173,7 +220,7 @@ export interface ShapeDef extends Box {
  */
 export type AssetRef = string;
 
-/** A figure that stands in the level. */
+/** A figure that stands in the level. It is a body: Elli and characters can't pass through it. */
 export interface ActorDef {
   id: Id;
   name: TextKey;
@@ -217,8 +264,9 @@ export interface ObjectDef {
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
   /**
-   * Whether it fades while it stands between the camera and Elli, its boxes or its model: true by
-   * default. False keeps it whole, as a door whose parts must stay readable. What she carries never fades.
+   * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
+   * object stays whole, its boxes and its model. Kept so that a level that sets it still loads.
+   * @deprecated Leave it out.
    */
   fades?: boolean;
 }
@@ -289,21 +337,29 @@ export interface EncounterDef {
 
 /**
  * Something that moves by itself, as a figure on its rounds: rough boxes that walk `path` from its
- * first point to its last and back, at `speed` metres a second, facing the way they go. It isn't
- * solid. It moves only while play runs. When play restarts at a checkpoint, by a failure, a resume
- * or a new playthrough, it stands where `restart` puts it for that checkpoint and waits there
- * through the reaction window, so a restored player always has time to act. Where it is between
- * checkpoints is never saved.
+ * first point to its last and back, at `speed` metres a second, facing the way they go. It is a
+ * body: Elli can't walk through it, and it stops short of Elli, another character, anything solid
+ * and a thing put down in its way, waits, and turns back if its way stays blocked (`patience`). It
+ * moves only while play runs. When play restarts at a checkpoint, by a failure, a resume or a new
+ * playthrough, it stands where `restart` puts it for that checkpoint and waits there through the
+ * reaction window, so a restored player always has time to act. Where it is between checkpoints is
+ * never saved.
  */
 export interface MoverDef {
   id: Id;
   name: TextKey;
   location: Id;
-  /** At least two points, in its location. */
+  /** At least two points, in its location. Its body must be able to walk all of it: no wall, solid shape or figure stands on it. */
   path: readonly Spot[];
   speed: number;
   /** Its rough boxes, relative to its spot, turned to face along its way. */
   boxes: readonly Box[];
+  /**
+   * How long it waits, in seconds of play, while something is in its way, before it turns back the
+   * way it came: `MOVERS.patience`, 2, by default, and from 0, to turn back at once, to 10. It turns
+   * only once there is room for its body turned about.
+   */
+  patience?: number;
   /** How far along its way, in metres from its first point, it stands as play restarts at each checkpoint: 0 by default. */
   restart?: Readonly<Record<Id, number>>;
   /**
@@ -568,6 +624,8 @@ export interface LevelModule {
   turns?: readonly TurnDef[];
   /** Changes of light at story events and landmarks, over the playthrough's time and weather. */
   lights?: readonly LightDef[];
+  /** Hearths, windows, lamps and candles, which light a room, as sun and sky don't (see `LocationDef.ceiling`). */
+  sources?: readonly LightSourceDef[];
   shapes?: readonly ShapeDef[];
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];

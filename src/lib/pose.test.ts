@@ -1,6 +1,6 @@
 import { Bone, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { aimLimb, relaxArms } from "./pose";
+import { aimLimb, bendLeg, leanBone, relaxArms } from "./pose";
 
 /** A root with a shoulder, and an upper and lower arm pointing straight out sideways. */
 function tPose(side: "L" | "R", out: number) {
@@ -65,5 +65,47 @@ describe("aimLimb", () => {
     aimLimb(upper, lower, new Vector3(1, 0, 0), 0.5);
     const half = lower.getWorldPosition(new Vector3()).sub(upper.getWorldPosition(new Vector3())).normalize();
     expect(half.angleTo(new Vector3(0, 1, 0))).toBeCloseTo(Math.PI / 4, 3);
+  });
+});
+
+describe("bendLeg and leanBone", () => {
+  /** A hip 0.9 m up with a straight leg, thigh and calf 0.45 m each, down to a foot. */
+  function leg() {
+    const root = new Bone();
+    const thigh = new Bone();
+    thigh.position.set(0.1, 0.9, 0);
+    const calf = new Bone();
+    calf.position.set(0, -0.45, 0);
+    const foot = new Bone();
+    foot.position.set(0, -0.45, 0);
+    root.add(thigh);
+    thigh.add(calf);
+    calf.add(foot);
+    root.updateMatrixWorld(true);
+    return { root, thigh, calf, foot };
+  }
+
+  it("keeps the foot where it was as the hips go down, the knee bending forward", () => {
+    const { root, thigh, calf, foot } = leg();
+    const ankle = foot.getWorldPosition(new Vector3());
+    root.position.y = -0.3;
+    root.rotation.y = 0.7;
+    root.updateMatrixWorld(true);
+    const forward = new Vector3(0, 0, 1);
+    bendLeg(thigh, calf, foot, ankle, forward);
+    expect(foot.getWorldPosition(new Vector3()).distanceTo(ankle)).toBeLessThan(1e-6);
+    const k = calf.getWorldPosition(new Vector3());
+    const h = thigh.getWorldPosition(new Vector3());
+    expect(k.z - h.z).toBeGreaterThan(0.2);
+    expect(h.distanceTo(k)).toBeCloseTo(0.45, 6);
+  });
+
+  it("leans a bone about a world axis, moving what it carries forward", () => {
+    const { thigh, calf } = leg();
+    const before = calf.getWorldPosition(new Vector3());
+    // Turning the hip about the x axis swings the knee, below it, back: -z.
+    leanBone(thigh, new Vector3(1, 0, 0), 0.5);
+    const after = calf.getWorldPosition(new Vector3());
+    expect(after.z - before.z).toBeCloseTo(-0.45 * Math.sin(0.5), 6);
   });
 });

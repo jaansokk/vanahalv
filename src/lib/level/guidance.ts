@@ -12,7 +12,8 @@
 // page and a failure being shown freeze it all. A failure or a return keeps the stage the restored
 // step had reached, with a short grace. See ./README.md, Guidance.
 
-import type { DiscoveryDef, GuidanceStepDef, GuidanceTiming, GuideDef, Id, LevelModule, LevelState, Place, Spot } from "./contract";
+import { guidePart, heldUp, inTheWay, nearest, type Part } from "./bodies";
+import type { DiscoveryDef, GuidanceStepDef, GuidanceTiming, GuideDef, Id, LevelModule, LevelState, Place, Spot, WorldState } from "./contract";
 import { closedOff, closedRoomAt, roomOfDoor } from "./doors";
 import { isCurrent, running, cueFor, type CueFor, type Transition, type Watch } from "./lifecycle";
 import { groundDistance, inArea } from "./place";
@@ -49,6 +50,11 @@ export const GUIDE = Object.freeze({
   clearance: 0.3,
   /** The most of a frame a cue moves by, in seconds, so a long frame never jumps it along. */
   step: 0.25,
+  /**
+   * How long a guide stands, in seconds of play, while Elli, a character or something solid is in its
+   * way, before it gives way and fades where it stands: it never pushes through, nor stays as an obstacle.
+   */
+  giveWay: 1,
 });
 
 /** A level's timings: the trial, with any it tunes. */
@@ -254,6 +260,37 @@ export interface GuideRun extends Route {
   phase: "run" | "wait" | "leave" | "fade";
   /** Seconds it has waited at this stop, or faded. */
   waited: number;
+  /** Seconds it has stood while something was in its way. */
+  held?: number;
+}
+
+/**
+ * What stands in a guide's way as it runs, which the runtime knows: whether a step from `from` to
+ * `to` would bring its body nearer than `BODY.gap` to Elli, a character or anything solid, nearer
+ * than it is, and whether one of those that move, Elli, what she carries or a mover, has come into it
+ * where it is, from any side. Nothing ever acts on a guide: it only keeps clear.
+ */
+export interface GuideWay {
+  blocked(from: Vec3, to: Vec3): boolean;
+  touched(at: Vec3): boolean;
+}
+
+/** A guide's way kept clear of Elli's body, the characters' and what else is in the way: `bodies` with the world's (./bodies.ts `inTheWay`). */
+export function guideWay(module: LevelModule, world: WorldState, bodies: readonly Part[]): GuideWay {
+  const ways = new Map<number, Part[]>();
+  const wayAt = (feet: number) => {
+    const key = Math.round(feet * 20);
+    let way = ways.get(key);
+    if (!way) ways.set(key, (way = inTheWay(module, world, feet, bodies)));
+    return way;
+  };
+  return {
+    blocked: (from, to) => heldUp([guidePart("@guide", from)], [guidePart("@guide", to)], wayAt(from.y)) !== null,
+    touched: (at) => {
+      const body = [guidePart("@guide", at)];
+      return bodies.some((o) => nearest(body, o) < 0);
+    },
+  };
 }
 
 /** A guide setting out on `route` at `speed`. On a route of one point it waits there at once. */
@@ -265,9 +302,11 @@ export function startRun(route: Route, speed: number): GuideRun {
  * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to
  * each stop and waits there, looking back, until she comes within `GUIDE.near` or `GUIDE.linger`
  * passes. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
- * stays where it could be taken for a target.
+ * stays where it could be taken for a target. Given its `way`, it never runs into Elli, a character
+ * or anything solid: it stands while one is in its way, and gives way and fades if one stays there
+ * `GUIDE.giveWay`, or as soon as Elli or a mover comes into it, from behind or at a stop too.
  */
-export function stepRun(run: GuideRun, dt: number, elli: Spot): GuideRun | null {
+export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun | null {
   let r = { ...run };
   let left = dt;
   while (left > 0) {
@@ -275,6 +314,8 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot): GuideRun | null 
       r.waited += left;
       return r.waited >= GUIDE.fade ? null : r;
     }
+    // Walked into, whichever way it goes next: it gives way. Elli near a stop is no more than near.
+    if (way?.touched(runAt(r, elli))) return { ...r, phase: "fade", waited: 0, held: 0 };
     if (r.phase === "wait") {
       r.waited += left;
       left = 0;
@@ -290,6 +331,17 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot): GuideRun | null 
     if (!b) return { ...r, phase: "fade", waited: 0 };
     const length = Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
     const go = left * r.speed;
+    if (way) {
+      // Never into Elli, a character or anything solid: it stands, and gives way if it must.
+      const k = length === 0 ? 1 : Math.min(1, (r.along + go) / length);
+      const here = runAt(r, elli);
+      const ahead = { x: a.x + (b.x - a.x) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k, z: a.z + (b.z - a.z) * k };
+      if (way.blocked(here, ahead)) {
+        const held = (r.held ?? 0) + left;
+        return held >= GUIDE.giveWay ? { ...r, phase: "fade", waited: 0, held: 0 } : { ...r, held };
+      }
+      if (r.held) r = { ...r, held: 0 };
+    }
     if (r.along + go < length) return { ...r, along: r.along + go };
     left -= (length - r.along) / r.speed;
     r = { ...r, at: r.at + 1, along: 0 };
@@ -299,7 +351,7 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot): GuideRun | null 
   return r;
 }
 
-/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, towards Elli while it waits. */
+/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, or fades between two points, and towards Elli while it waits. */
 export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: number } {
   const a = run.points[run.at]!;
   const b = run.points[Math.min(run.at + 1, run.points.length - 1)]!;
@@ -308,7 +360,7 @@ export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: numbe
   const x = a.x + (b.x - a.x) * k;
   const z = a.z + (b.z - a.z) * k;
   const y = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k;
-  const moving = run.phase === "run" || run.phase === "leave";
+  const moving = run.phase === "run" || run.phase === "leave" || (run.phase === "fade" && run.along > 0);
   const prev = run.points[Math.max(0, run.at - 1)]!;
   const [dx, dz] = moving && length > 0 ? [b.x - a.x, b.z - a.z] : run.phase === "wait" ? [elli.x - x, elli.z - z] : [a.x - prev.x, a.z - prev.z];
   const yaw = dx === 0 && dz === 0 ? 0 : (((Math.atan2(dx, dz) * 180) / Math.PI) + 360) % 360;
@@ -471,6 +523,8 @@ export interface GuidanceInput {
   targetReady: () => boolean;
   /** Whether a guide can be drawn, as one whose model loaded. */
   available: (guide: Id) => boolean;
+  /** What stands in a running guide's way, which it keeps clear of (`guideWay`). Nothing, where it isn't given. */
+  way?: GuideWay;
 }
 
 /**
@@ -511,7 +565,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
         s.cue = null;
       } else s.cue = { ...cue, ran };
     } else {
-      const run = stepRun(cue.run!, move, input.elli);
+      const run = stepRun(cue.run!, move, input.elli, input.way);
       if (!run) {
         events.push({ kind: "finished", cue });
         s.cue = null;
@@ -576,7 +630,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
  * `elli` and the rooms in `closed` closed: the step, its discoveries holding now, the tries at its
  * encounter, and whether each cue can start, its target rechecked against the world as it stands.
  */
-export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set(), sees?: Sees, missing: ReadonlySet<Id> = new Set()): GuidanceInput {
+export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set(), sees?: Sees, missing: ReadonlySet<Id> = new Set(), way?: GuideWay): GuidanceInput {
   const step = stepFor(module, state);
   const goal = objective(module, state);
   const open = () => step !== null && targetOpen(module, state, step, closed);
@@ -594,6 +648,7 @@ export function inputFor(module: LevelModule, state: LevelState, elli: Place, cl
     },
     targetReady: open,
     available: (id) => !missing.has(id),
+    ...(way && { way }),
   };
 }
 
@@ -603,8 +658,8 @@ export interface Guidance {
   readonly log: readonly (GuidanceEvent & { clock: number; active: number })[];
   /** Follows a lifecycle transition, with `level` the playthrough as play shows it after it. */
   transition(t: Transition, after: Watch, level: LevelState): GuidanceEvent[];
-  /** One frame on, with what the player `sees`, by default what Elli could, and the guides whose figures are `missing`. */
-  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>, sees?: Sees, missing?: ReadonlySet<Id>): GuidanceEvent[];
+  /** One frame on, with what the player `sees`, by default what Elli could, the guides whose figures are `missing`, and what stands in a guide's `way`. */
+  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>, sees?: Sees, missing?: ReadonlySet<Id>, way?: GuideWay): GuidanceEvent[];
 }
 
 /** Guidance for `module`, before any playthrough begins. */
@@ -624,6 +679,6 @@ export function createGuidance(module: LevelModule): Guidance {
     },
     log,
     transition: (t, after, level) => keep(follow(state, t, after, stepFor(module, level)?.id ?? null, timing)),
-    frame: (w, level, elli, closed = new Set(), sees, missing) => keep(advance(state, w, inputFor(module, level, elli, closed, sees, missing), module, timing)),
+    frame: (w, level, elli, closed = new Set(), sees, missing, way) => keep(advance(state, w, inputFor(module, level, elli, closed, sees, missing, way), module, timing)),
   };
 }

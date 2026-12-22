@@ -5,8 +5,9 @@
 // a permitted guide, a resume starting afresh, a side path revealing a guide, a cue that waits until
 // it can be seen, and a guide's way through doors and closed rooms. An invented meadow.
 import { describe, expect, it } from "vitest";
-import { defineLevel, type GuideDef, type LevelState, type Place } from "./index";
-import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, inFrame, routeFor, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
+import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place } from "./index";
+import { BODY, elliParts } from "./bodies";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
 
@@ -490,5 +491,92 @@ describe("a guide's run", () => {
     let r: ReturnType<typeof stepRun> = startRun({ ...route, points: route.points.slice(0, 2), stops: [1], end: 1, leaves: false }, 3);
     for (let i = 0; i < 200 && r; i++) r = stepRun(r, 0.1, { x: -10, z: 0 });
     expect(r).toBeNull();
+  });
+
+  describe("keeping clear", () => {
+    const yard = {
+      format: 1,
+      id: "test-yard",
+      revision: 1,
+      title: "t",
+      languages: ["en"],
+      strings: { en: { t: "Yard" } },
+      locations: [{ id: "yard", name: "t", kind: "exterior", view: "iso", area: { x: [-10, 10], z: [-10, 10] } }],
+      shapes: [{ id: "ground", at: [0, -0.25, 0], size: [20, 0.5, 20] }],
+      checkpoints: [{ id: "start", location: "yard", at: { x: 0, z: 6 } }],
+      start: "start",
+      endings: [{ id: "end", text: "t" }],
+    } as LevelModule;
+    const world = (startLevel(yard) as { state: LevelState }).state.world;
+    const run = (elli: { x: number; z: number }, frames: number) => {
+      const way = guideWay(yard, world, elliParts({ x: elli.x, y: 0, z: elli.z }));
+      let r: ReturnType<typeof stepRun> = startRun(route, 3);
+      const seen: NonNullable<ReturnType<typeof stepRun>>[] = [];
+      for (let i = 0; i < frames && r; i++) {
+        r = stepRun(r, 1 / 30, elli, way);
+        if (r) seen.push(r);
+      }
+      return seen;
+    };
+
+    it("never runs into Elli standing in its way: it stands short of her, then gives way and fades", () => {
+      const seen = run({ x: 2, z: 0 }, 120);
+      const stood = seen.filter((r) => r.phase === "run" && (r.held ?? 0) > 0);
+      expect(stood.length).toBeGreaterThan(0);
+      // Never past her side, less its own body and the gap.
+      for (const r of seen) expect(runAt(r, { x: 2, z: 0 }).x).toBeLessThan(2 - 0.28 - BODY.guide);
+      const faded = seen.findIndex((r) => r.phase === "fade");
+      expect(faded).toBeGreaterThan(0);
+      expect(seen.slice(faded).every((r) => r.phase === "fade")).toBe(true);
+      expect(seen.at(-1)!.at).toBe(0);
+    });
+
+    it("gives way at once where she walks into it", () => {
+      const way = guideWay(yard, world, elliParts({ x: 0.3, y: 0, z: 0 }));
+      expect(stepRun(startRun(route, 3), 1 / 30, { x: 0.3, z: 0 }, way)).toMatchObject({ phase: "fade" });
+    });
+
+    const elliAt = (x: number, z = 0) => ({ spot: { x, z }, way: guideWay(yard, world, elliParts({ x, y: 0, z })) });
+
+    it("gives way where she catches it from behind, as it runs or leaves, rather than letting her run through it", () => {
+      // She runs a little faster than it does, from a metre behind, straight along its way.
+      let r: ReturnType<typeof stepRun> = { ...startRun({ ...route, points: [{ x: 0, z: 0 }, { x: 9, z: 0 }], stops: [1], end: 1 }, 3), along: 1 };
+      let x = 0;
+      while (r && r.phase === "run") {
+        x += 3.4 / 30;
+        const { spot, way } = elliAt(x);
+        r = stepRun(r, 1 / 30, spot, way);
+        expect(x).toBeLessThan(5);
+        if (r?.phase === "run") expect(runAt(r, spot).x - x).toBeGreaterThan(0.28 + BODY.guide - 0.1);
+      }
+      expect(r).toMatchObject({ phase: "fade", at: 0 });
+      // It fades where it was, still facing the way it ran.
+      expect(runAt(r!, { x, z: 0 })).toMatchObject({ yaw: 90 });
+      // Leaving, too.
+      const leaving = { ...startRun(route, 3), at: 2, along: 1, phase: "leave" as const };
+      const { x: lx, z: lz } = runAt(leaving, { x: 0, z: 0 });
+      const behind = elliAt(lx - 0.1, lz - 0.3);
+      expect(stepRun(leaving, 1 / 30, behind.spot, behind.way)).toMatchObject({ phase: "fade" });
+    });
+
+    it("runs on from a stop once she comes near, and gives way there only where she walks into it", () => {
+      const waiting = { ...startRun(route, 3), at: 1, phase: "wait" as const };
+      for (const x of [3 - GUIDE.near + 0.1, 2, 3 - 0.28 - BODY.guide - 0.01]) {
+        const { spot, way } = elliAt(x);
+        expect(stepRun(waiting, 1 / 30, spot, way)).toMatchObject({ phase: "run", at: 1 });
+      }
+      const { spot, way } = elliAt(2.7);
+      expect(stepRun(waiting, 1 / 30, spot, way)).toMatchObject({ phase: "fade", at: 1 });
+    });
+
+    it("runs off something solid it stands against: only one that walks into it makes it give way", () => {
+      const post = { ...yard, shapes: [...yard.shapes!, { id: "post", at: [-0.2, 0.5, 0], size: [0.2, 1, 0.2] }] } as LevelModule;
+      const way = guideWay(post, world, elliParts({ x: -5, y: 0, z: 0 }));
+      expect(stepRun(startRun(route, 3), 1 / 30, { x: -5, z: 0 }, way)).toMatchObject({ phase: "run", along: expect.closeTo(0.1) });
+    });
+
+    it("runs on as before where nothing is in its way, she standing aside", () => {
+      expect(run({ x: 1, z: 4 }, 40).at(-1)).toMatchObject({ at: 1, phase: "wait" });
+    });
   });
 });

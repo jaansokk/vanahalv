@@ -1,24 +1,29 @@
 import { useFrame } from "@react-three/fiber";
-import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
-import { Box3, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import { heldAt } from "../lib/level/gesture";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
-import { caughtBy, eyesOpen, moverAt, watcherOf } from "../lib/level/movers";
-import { FADED, blocksSight } from "../lib/level/occlusion";
+import { BODY, elliParts } from "../lib/level/bodies";
+import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
+import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
 import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
-import { isSolid, slopeRotation } from "../lib/traversal/terrain";
+import type { Vec3 } from "../lib/traversal/body";
+import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { CENTER } from "./ElliPlayer";
+import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { ModelBoundary } from "./ModelBoundary";
+import { glowFor } from "./sourceGlow";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -43,55 +48,76 @@ export function levelModelUrls(module: LevelModule): string[] {
 }
 
 /**
- * Something of the level's that fades: a box, a shape with its ledge marks, or a library model. It
- * fades while it stands between the camera and Elli, unless it `fades` not, and hides as much as the
- * camera's shot is one of the locations in `hiddenFrom`, as a room's roof (../lib/level/turns.ts
- * `hiddenIn`). Faded or hidden, it is still drawn into the shadows and still blocks, so a hidden roof
- * keeps shading the room under it.
+ * A shape hidden from some locations, as a room's roof and the walls that face the camera: it hides
+ * as much as the camera's shot is one of the locations in `hiddenFrom` (../lib/level/turns.ts
+ * `hiddenIn`), fading out over a sill. Hidden, it is still drawn into the shadows and still blocks,
+ * so a hidden roof keeps shading the room under it. Nothing else fades: not for standing between the
+ * camera and Elli, which a glow of her answers instead (./glow.ts).
  */
 interface Fader {
   object: Object3D;
   materials: MeshStandardMaterial[];
-  fades: boolean;
-  hiddenFrom: readonly Id[] | undefined;
-  /** Whether it is faded now because it stands in the way, and how hidden it is. */
-  inTheWay: boolean;
+  hiddenFrom: readonly Id[];
+  /** How hidden it is now, from 0 to 1. */
   hidden: number;
 }
 
 const faders = new Set<Fader>();
 
-/**
- * Makes the meshes under `ref` fade together. With `own`, as for a library model whose material its
- * other copies share, each mesh gets a copy of its material to fade, put back when it goes.
- */
-function useFader(ref: RefObject<Object3D>, fades: boolean, hiddenFrom?: readonly Id[], own = false) {
+/** Makes the meshes under `ref` fade together as far as they are hidden from where Elli is. Nothing without `hiddenFrom`. */
+function useFader(ref: RefObject<Object3D>, hiddenFrom?: readonly Id[]) {
   useEffect(() => {
     const object = ref.current;
-    if (!object) return;
+    if (!object || !hiddenFrom?.length) return;
     const materials: MeshStandardMaterial[] = [];
-    const swapped: [Mesh, Material][] = [];
     object.traverse((o) => {
       const mesh = o as Mesh;
-      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-      let material = mesh.material as MeshStandardMaterial;
-      if (own) {
-        swapped.push([mesh, material]);
-        material = material.clone();
-        mesh.material = material;
-      }
-      materials.push(material);
+      if (mesh.isMesh && !Array.isArray(mesh.material)) materials.push(mesh.material as MeshStandardMaterial);
     });
-    const fader: Fader = { object, materials, fades, hiddenFrom, inTheWay: false, hidden: 0 };
+    const fader: Fader = { object, materials, hiddenFrom, hidden: 0 };
     faders.add(fader);
     return () => {
       faders.delete(fader);
-      for (const [mesh, material] of swapped) {
-        (mesh.material as Material).dispose();
-        mesh.material = material;
-      }
     };
-  }, [ref, fades, hiddenFrom, own]);
+  }, [ref, hiddenFrom]);
+}
+
+/** The library models and figures on show that can hide Elli. Each counts by the boxes around its parts. */
+const hiders = new Set<Object3D>();
+
+function useHider(ref: RefObject<Object3D>, hides: boolean) {
+  useEffect(() => {
+    const object = ref.current;
+    if (!object || !hides) return;
+    hiders.add(object);
+    return () => {
+      hiders.delete(object);
+    };
+  }, [ref, hides]);
+}
+
+const part = new Box3();
+
+/** The boxes around the parts of the library models and figures on show, in the world, as they stand now. */
+function hiderSolids(): Solid[] {
+  const solids: Solid[] = [];
+  for (const object of hiders) {
+    if (!shown(object)) continue;
+    object.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh || mesh.userData.glow || !mesh.visible) return;
+      part.setFromObject(mesh);
+      if (part.isEmpty()) return;
+      solids.push({
+        id: `${object.id}:${mesh.id}`,
+        center: { x: (part.min.x + part.max.x) / 2, y: (part.min.y + part.max.y) / 2, z: (part.min.z + part.max.z) / 2 },
+        half: { x: (part.max.x - part.min.x) / 2, y: (part.max.y - part.min.y) / 2, z: (part.max.z - part.min.z) / 2 },
+        rx: 0,
+        rz: 0,
+      });
+    });
+  }
+  return solids;
 }
 
 /** How brightly a box's `glow` shows: above 1, so the bloom picks it up, and untouched by tone mapping, so it reads by day and in the dark. */
@@ -99,29 +125,37 @@ export const GLOW = 2.4;
 
 /** A box's material: its colour, or its glow, which isn't lit by anything and lights nothing. */
 export function BoxMaterial({ box }: { box: Box }) {
+  if (box.glow && box.glowsWith !== undefined) return <SourceGlow box={box} />;
   if (box.glow) return <meshStandardMaterial color={box.glow} emissive={box.glow} emissiveIntensity={GLOW} toneMapped={false} roughness={1} />;
   return <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />;
 }
 
 /**
- * A rough box. It fades while it stands between the camera and Elli, enough to see her through it,
- * unless `fades` is false, and still blocks her and anyone's sight (see `Occlusion`).
+ * The glow of a box that glows with a light source, as a lamp's pane: as bright as its source
+ * shines now, on every face, and while the source is out, its plain colour (./sourceGlow.ts).
  */
-function BoxMesh({ box, fades = true }: { box: Box; fades?: boolean }) {
-  const ref = useRef<Mesh>(null);
-  useFader(ref, fades);
+function SourceGlow({ box }: { box: Box }) {
+  const ref = useRef<MeshStandardMaterial>(null);
+  useFrame(() => {
+    if (ref.current) ref.current.emissiveIntensity = glowFor(box, GLOW);
+  });
+  return <meshStandardMaterial ref={ref} color={box.colour ?? "#6b6455"} emissive={box.glow} emissiveIntensity={glowFor(box, GLOW)} toneMapped={false} roughness={1} />;
+}
+
+/** A rough box. It never fades, and what it hides of Elli shows as her glow (see `Occlusion`). */
+function BoxMesh({ box }: { box: Box }) {
   return (
-    <mesh ref={ref} position={[...box.at]} castShadow={!box.glow} receiveShadow={!box.glow}>
+    <mesh position={[...box.at]} castShadow={!box.glow} receiveShadow={!box.glow}>
       <boxGeometry args={[...box.size]} />
       <BoxMaterial box={box} />
     </mesh>
   );
 }
 
-/** A library model of the level's, which fades as a box does. It shows nothing if it can't be loaded. */
-function FadingModel({ id, fades, children }: { id: string; fades: boolean; children: ReactNode }) {
+/** A library model of the level's, which can hide Elli unless she carries it. It shows nothing if it can't be loaded. */
+function LevelModel({ id, hides, children }: { id: string; hides: boolean; children: ReactNode }) {
   const ref = useRef<Group>(null);
-  useFader(ref, fades, undefined, true);
+  useHider(ref, hides);
   return (
     <group ref={ref}>
       <ModelBoundary key={id} id={id} fallback={null}>
@@ -131,12 +165,10 @@ function FadingModel({ id, fades, children }: { id: string; fades: boolean; chil
   );
 }
 
-const bounds = new Box3();
-
-/** How many of the level's boxes and models are faded now because they stand in the way, for checks. */
-export function fadedBoxes(): number {
+/** How many of the level's shapes are faded now, fully or partly, as a room's roof and walls over Elli, for checks. */
+export function fadedShapes(): number {
   let n = 0;
-  for (const f of faders) if (f.inTheWay) n += 1;
+  for (const f of faders) if (f.hidden > 0.001) n += 1;
   return n;
 }
 
@@ -157,35 +189,59 @@ const PUT = 1.5;
 const MOVING = 0.3;
 
 
+/** Whether Elli counts as concealed now, and the body and sight it was judged by, for checks. */
+let concealment: { now: Concealment; body: Body | null; sight: Sight | null } = { now: SEEN, body: null, sight: null };
+
 /**
- * Each frame, fades the level's boxes and models that stand between the camera and Elli, such as a
- * wall, a large figure or the side of a hiding place, and brings them back once they don't. Only
- * those in the way fade, to `FADED`, so their shape still reads, and none that the level keeps from
- * fading. It also hides the shapes hidden from where Elli is, as a room's roof and the walls that
- * face the camera, as far as the camera's shot is that room's: gradually through a turn over the
- * sill, at once without one. Nothing about play changes. After Elli is put somewhere, as at a
- * restore, what is hidden from there is hidden at once.
+ * Whether Elli is fully concealed now, how strongly her glow shows, from 0 to 1, and how many of the
+ * points that stand for her body are hidden, for checks.
  */
-export function Occlusion({ module, location }: { module: LevelModule; location: MutableRefObject<Id> }) {
+export function concealedNow(): { concealed: boolean; glow: number; points: { hidden: number; of: number } } {
+  const { now, body, sight } = concealment;
+  const points = body?.points ?? [];
+  const hidden = sight && body ? points.filter((p) => sight(body.eye, p)).length : 0;
+  return { concealed: now.concealed, glow: glowNow(), points: { hidden, of: points.length } };
+}
+
+interface OcclusionProps {
+  module: LevelModule;
+  location: MutableRefObject<Id>;
+  /** The world on show, whose objects can hide Elli. */
+  world: WorldState;
+  /** The movers' rounds, for where they stand. */
+  rounds: MutableRefObject<Rounds>;
+}
+
+/**
+ * Each frame, hides the shapes hidden from where Elli is, as a room's roof and the walls that face
+ * the camera, as far as the camera's shot is that room's: gradually through a turn over the sill, at
+ * once without one. Nothing else fades. Then it judges whether Elli is fully concealed from the
+ * camera, by what is opaque now (../lib/level/occlusion.ts), and fades her glow in or out. Nothing
+ * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
+ * hidden at once, and her glow starts afresh.
+ */
+export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
+  const shownWorld = useRef(world);
+  shownWorld.current = world;
+  const now = useRef<Concealment>(SEEN);
+  useEffect(() => {
+    tuneGlow(CONCEALMENT);
+    return () => {
+      setGlow(0);
+      concealment = { now: SEEN, body: null, sight: null };
+    };
+  }, []);
   useFrame((state, rawDt) => {
-    const k = 1 - Math.exp(-Math.min(rawDt, 1 / 20) * 10);
-    const eye = state.camera.position;
+    const dt = Math.min(rawDt, 1 / 20);
+    const k = 1 - Math.exp(-dt * 10);
     const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
     const shot = shotAt(module, location.current, { x: to.x, y: to.y - CENTER, z: to.z });
     for (const f of faders) {
       f.hidden = hiddenIn(shot, f.hiddenFrom);
-      let goal = 1 - f.hidden;
-      f.inTheWay = false;
-      if (f.fades && goal > FADED && f.object.visible) {
-        bounds.setFromObject(f.object);
-        if (!bounds.isEmpty() && blocksSight(eye, to, bounds)) {
-          goal = FADED;
-          f.inTheWay = true;
-        }
-      }
+      const goal = 1 - f.hidden;
       for (const material of f.materials) {
         const opacity = put || Math.abs(goal - material.opacity) < 0.01 ? goal : material.opacity + (goal - material.opacity) * k;
         if (opacity === material.opacity) continue;
@@ -200,6 +256,16 @@ export function Occlusion({ module, location }: { module: LevelModule; location:
         }
       }
     }
+    // Whether she is fully concealed: her body, and what she carries, against what is opaque now.
+    const figure = elliBody.figure;
+    const points: Vec3[] = figure && shown(figure) ? [...elliBody.points] : [];
+    if (points.length > 0 && playerState.held) points.push(playerState.held);
+    const body: Body = { eye: state.camera.position, points };
+    const solids = [...occluders(module, shownWorld.current, shot, roundsAt(module, rounds.current)), ...hiderSolids()];
+    const sight = hiddenBy(solids);
+    now.current = put || points.length === 0 ? SEEN : stepConcealment(now.current, body, sight, dt);
+    concealment = { now: now.current, body, sight };
+    setGlow(glowStrength(now.current));
   });
   return null;
 }
@@ -230,7 +296,7 @@ function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
  */
 function SolidShape({ shape }: { shape: ShapeDef }) {
   const ref = useRef<Group>(null);
-  useFader(ref, shape.fades !== false, shape.hiddenFrom);
+  useFader(ref, shape.hiddenFrom);
   return (
     <group ref={ref} rotation={tiltOf(shape)} position={[...shape.at]}>
       <mesh castShadow={!shape.glow} receiveShadow={!shape.glow}>
@@ -285,32 +351,43 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
   );
 }
 
-/** What Elli carries, in her hands in front of her chest, towards both cameras, raised or lowered as she holds it. */
+/**
+ * What Elli carries, in her hands in front of her, turned with her so its front stays in front of
+ * her, and raised or lowered as she holds it (../lib/level/gesture.ts `heldAt`). It glows with her
+ * while she is concealed, and is drawn after her glow, as she is (./glow.ts).
+ */
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
+  const placed = useRef(false);
   useFrame(() => {
-    const h = playerState.held;
+    const g = ref.current;
+    if (!g) return;
+    glowWith(g);
+    // Put down, her hands are empty a frame or two before the world draws it where it rests: it
+    // stays where her hand left it.
+    if (!playerState.held && placed.current) return;
     const p = playerState.position;
-    if (h) ref.current?.position.set(h.x, h.y, h.z);
-    else ref.current?.position.set(p.x, p.y + 0.1, p.z + 0.3);
+    const h = playerState.held ?? heldAt({ x: p.x, y: p.y - CENTER, z: p.z }, playerState.yaw, 0);
+    g.position.set(h.x, h.y, h.z);
+    g.rotation.set(0, playerState.held ? playerState.heldYaw : playerState.yaw, 0);
+    placed.current = true;
   });
   return <group ref={ref}>{children}</group>;
 }
 
-/** An object's model or boxes. What Elli carries never fades. */
+/** An object's model or boxes. Nothing of it fades. What Elli carries doesn't hide her: it is hers. */
 function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolean }) {
-  const fades = !carried && def.fades !== false;
   if (def.asset) {
     return (
-      <FadingModel id={def.asset} fades={fades}>
+      <LevelModel id={def.asset} hides={!carried}>
         <CastProp id={libraryId(def.asset)} size={def.size ?? 0.4} tone="item" />
-      </FadingModel>
+      </LevelModel>
     );
   }
   return (
     <>
       {def.boxes!.map((b, i) => (
-        <BoxMesh key={i} box={b} fades={fades} />
+        <BoxMesh key={i} box={b} />
       ))}
     </>
   );
@@ -362,47 +439,94 @@ const sawAt = new Map<Id, number>();
 const FLARE_MS = 700;
 const SEEN_AGAIN_MS = 2500;
 
-function LevelMover({ def, watcher, restart, seconds }: { def: MoverDef; watcher?: MoverDef; restart: MutableRefObject<Id>; seconds: MutableRefObject<number> }) {
+const UP = new Vector3(0, 1, 0);
+const turned = new Quaternion();
+
+/**
+ * A mover where its rounds have taken it, a body Elli can't walk through: its boxes, and the same
+ * boxes as a body that moves with it. A restart puts it where it starts at once.
+ */
+function LevelMover({ module, def, rounds }: { module: LevelModule; def: MoverDef; rounds: MutableRefObject<Rounds> }) {
   const ref = useRef<Group>(null);
   const eyes = useRef<Group>(null);
+  const body = useRef<RapierRigidBody>(null);
+  const first = roundsAt(module, rounds.current)[def.id]!;
   useFrame(() => {
-    const at = moverAt(def, restart.current, seconds.current, watcher);
+    const at = roundsAt(module, rounds.current)[def.id]!;
     ref.current?.position.set(at.x, at.y ?? 0, at.z);
     ref.current?.rotation.set(0, at.yaw * DEG, 0);
+    const b = body.current;
+    if (b) {
+      const was = b.translation();
+      const to = { x: at.x, y: at.y ?? 0, z: at.z };
+      turned.setFromAxisAngle(UP, at.yaw * DEG);
+      // Put back at a restart rather than swept there, so it never sweeps through anything on its way.
+      if (Math.hypot(to.x - was.x, to.z - was.z) > PUT) {
+        b.setTranslation(to, true);
+        b.setRotation(turned, true);
+      } else {
+        b.setNextKinematicTranslation(to);
+        b.setNextKinematicRotation(turned);
+      }
+    }
     if (!eyes.current) return;
     // Its eyes show while they are open, and flare a moment when they see Elli.
-    eyes.current.visible = eyesOpen(def, seconds.current);
+    eyes.current.visible = eyesOpen(def, rounds.current.seconds);
     const since = performance.now() - (sawAt.get(def.id) ?? -Infinity);
     eyes.current.scale.setScalar(since < FLARE_MS ? 1 + 0.6 * (1 - since / FLARE_MS) : 1);
   });
   return (
-    <group ref={ref}>
-      {def.boxes.map((b, i) => (
-        <BoxMesh key={i} box={b} />
-      ))}
-      {def.eyes && (
-        <group ref={eyes} visible={false}>
-          {def.eyes.boxes.map((b, i) => (
-            <mesh key={i} position={[...b.at]}>
-              <boxGeometry args={[...b.size]} />
-              <BoxMaterial box={b} />
-            </mesh>
-          ))}
-        </group>
-      )}
-    </group>
+    <>
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[first.x, first.y ?? 0, first.z]} rotation={[0, first.yaw * DEG, 0]}>
+        {def.boxes.map((b, i) => (
+          <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
+        ))}
+      </RigidBody>
+      <group ref={ref}>
+        {def.boxes.map((b, i) => (
+          <BoxMesh key={i} box={b} />
+        ))}
+        {def.eyes && (
+          <group ref={eyes} visible={false}>
+            {def.eyes.boxes.map((b, i) => (
+              <mesh key={i} position={[...b.at]}>
+                <boxGeometry args={[...b.size]} />
+                <BoxMaterial box={b} />
+              </mesh>
+            ))}
+          </group>
+        )}
+      </group>
+    </>
   );
 }
 
-/** The level's movers, each where its rounds have taken it since play last restarted. */
-export function LevelMovers({ module, restart, seconds }: { module: LevelModule; restart: MutableRefObject<Id>; seconds: MutableRefObject<number> }) {
+/** The level's movers, each where its rounds have taken it since play last restarted. Inside the physics, as bodies. */
+export function LevelMovers({ module, rounds }: { module: LevelModule; rounds: MutableRefObject<Rounds> }) {
   return (
     <>
       {(module.movers ?? []).map((def) => (
-        <LevelMover key={def.id} def={def} watcher={watcherOf(module, def)} restart={restart} seconds={seconds} />
+        <LevelMover key={def.id} module={module} def={def} rounds={rounds} />
       ))}
     </>
   );
+}
+
+/**
+ * Each frame that play runs, takes the movers on round their ways (../lib/level/movers.ts
+ * `stepRounds`), each stopping short of Elli, another character, anything solid in the world on show
+ * and a thing put down. Placed before everything that reads where they stand, so all of it reads the
+ * same frame's rounds.
+ */
+export function MoverClock({ module, rounds, running, world }: { module: LevelModule; rounds: MutableRefObject<Rounds>; running: () => boolean; world: () => WorldState }) {
+  useFrame((_, rawDt) => {
+    if (!running()) return;
+    // A hidden tab can hand over a long frame: count no more than a short one.
+    const dt = Math.min(rawDt, 1 / 20);
+    const p = elliNow();
+    rounds.current = stepRounds(module, rounds.current, dt, world(), elliParts({ x: p.x, y: p.y - CENTER, z: p.z }, playerState.held));
+  });
+  return null;
 }
 
 /** The view close to Elli's eyes, from 0 (the play camera) to 1, and how far she has sat down, from 0 to 1. */
@@ -421,17 +545,27 @@ export function DeadEndStone({ at }: { at: Spot }) {
   );
 }
 
-/** A figure where it stands, turning to face Elli, which fades as a box does and shows nothing if it can't be loaded. */
+/**
+ * A figure where it stands, turning to face Elli, which can hide her and shows nothing if it can't be
+ * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `BODY.figure`), so
+ * Elli can't walk through it, model or not.
+ */
 function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
-  // The figure turns about the group that places it, so that group is the one that fades.
   const ref = useRef<Group>(null);
-  useFader(ref, true, undefined, true);
+  useHider(ref, true);
+  const r = BODY.figure;
+  const half = Math.max(0.01, height / 2 - r);
   return (
-    <group ref={ref} position={at}>
-      <ModelBoundary key={asset} id={asset} fallback={null}>
-        <CastFigure id={id} kind={kind} height={height} />
-      </ModelBoundary>
-    </group>
+    <>
+      <RigidBody type="fixed" colliders={false} position={at}>
+        <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
+      </RigidBody>
+      <group ref={ref} position={at}>
+        <ModelBoundary key={asset} id={asset} fallback={null}>
+          <CastFigure id={id} kind={kind} height={height} />
+        </ModelBoundary>
+      </group>
+    </>
   );
 }
 
@@ -478,9 +612,8 @@ interface WatcherProps {
   active: boolean;
   /** Whether play runs, so that seconds of play pass. */
   running: () => boolean;
-  /** Where movers restarted, and the seconds of play since, which the watcher counts. */
-  restart: MutableRefObject<Id>;
-  seconds: MutableRefObject<number>;
+  /** The movers' rounds, which `MoverClock` steps, for whether one catches her. */
+  rounds: MutableRefObject<Rounds>;
   /** Each frame's seconds, while play runs. */
   onTick: (seconds: number) => void;
   onLocation: (id: Id) => void;
@@ -511,7 +644,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, restart, seconds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -521,10 +654,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
-    if (running()) {
-      seconds.current += dt;
-      onTick(dt);
-    }
+    if (running()) onTick(dt);
     const at = feetPlace(module, location.current);
     // Whether she moves, from how far her feet went this frame: a watcher that sees only movement reads it.
     const went = last.current ? groundDistance(last.current, at) : 0;
@@ -547,7 +677,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       onFail(f.by, f.text, f.as);
       return;
     }
-    const caught = caughtBy(module, state.current, at, restart.current, seconds.current, moving);
+    const caught = caughtBy(module, state.current, at, rounds.current, moving);
     if (caught?.harmless) {
       // A watcher that only shows it saw her: its eyes flare and it says so, now and then.
       const now = performance.now();

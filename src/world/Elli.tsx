@@ -20,8 +20,9 @@ import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
-import { aimLimb } from "../lib/pose";
+import { aimLimb, bendLeg, leanBone } from "../lib/pose";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
+import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
 
 /** The base body is 1.77 m tall. Elli stands about 1.66 m. */
 export const ELLI_SCALE = 0.94;
@@ -48,6 +49,8 @@ export interface ElliMotion {
   hold?: Vec3 | null;
   /** In a level, a point her right hand reaches towards as she acts on it, and how far, from 0 to 1. */
   reach?: { at: Vec3; weight: number } | null;
+  /** In a level, a squat: how far her hips go down, in metres, with her feet kept where they stand, and how far she leans, in radians. */
+  crouch?: { depth: number; lean: number } | null;
   /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
   look?: Vec3 | null;
 }
@@ -62,7 +65,17 @@ export interface ElliHandle {
 interface ElliProps {
   targets: readonly LookTarget[];
   debug?: boolean;
+  /**
+   * In a level: she gets a glow of herself that shows through what hides her (./glow.ts), and writes
+   * where her body is each frame, for whether she is concealed. The regular game has neither.
+   */
+  glow?: boolean;
 }
+
+/** The joints whose places stand for her body, for whether she is concealed: head, arms, hips, knees and feet. */
+const BODY_JOINTS = ["Head", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"];
+/** How far the top of her head, with her hair, is above her head's joint, in metres, along her neck. */
+const CROWN = 0.2;
 
 /**
  * Placeholder clothing, painted onto the bare base body by height in its rest pose: boots,
@@ -100,6 +113,7 @@ diffuseColor.rgb = mix(cloth, SKIN, skin);`,
 }
 
 const headPos = new Vector3();
+const crown = new Vector3();
 const UP = new Vector3(0, 1, 0);
 const aim = new Vector3();
 const bodyQ = new Quaternion();
@@ -112,6 +126,9 @@ const IDENTITY = new Quaternion();
 const shoulder = new Vector3();
 const toward = new Vector3();
 const GESTURE_LOOK = "@gesture";
+const scaleNow = new Vector3();
+const ahead = new Vector3();
+const across = new Vector3();
 
 /**
  * Aims an arm, upper then lower, towards the world point `at`, `amount` of the way: a stand-in pose
@@ -131,7 +148,7 @@ function aimArm(bones: Map<string, Object3D>, side: "l" | "r", at: Vec3, amount:
   aimLimb(lower, hand, toward, amount);
 }
 
-export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug }, ref) {
+export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, debug, glow = false }, ref) {
   const body = useGLTF(bodyUrl);
   const hairGltf = useGLTF(hairUrl);
   const { animations } = useGLTF(clipsUrl);
@@ -172,6 +189,32 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       hairMesh.removeFromParent();
     };
   }, [hairGltf.scene, model, bones]);
+
+  // In a level, a glow copy of her body and hair, drawn before them (./glow.ts). After the hair is
+  // bound, so it has one too.
+  useEffect(() => {
+    if (!glow) return;
+    const meshes: SkinnedMesh[] = [];
+    model.traverse((o) => {
+      if ((o as SkinnedMesh).isSkinnedMesh && !o.userData.glow) meshes.push(o as SkinnedMesh);
+    });
+    const copies = meshes.map((mesh) => {
+      mesh.renderOrder = ELLI_ORDER;
+      const copy = glowCopy(mesh);
+      mesh.parent?.add(copy);
+      return copy;
+    });
+    elliBody.figure = model;
+    return () => {
+      for (const copy of copies) copy.removeFromParent();
+      for (const mesh of meshes) mesh.renderOrder = 0;
+      if (elliBody.figure === model) {
+        elliBody.figure = null;
+        elliBody.points = [];
+      }
+    };
+  }, [glow, hairGltf.scene, model, bones]);
+  const joints = useMemo(() => BODY_JOINTS.flatMap((name) => bones.get(name) ?? []), [bones]);
 
   const mixer = useMemo(() => new AnimationMixer(model), [model]);
   const actions = useMemo(() => {
@@ -263,6 +306,26 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             aimLimb(lower, hand, aim, 0.9);
           }
         }
+        // In a level: a squat for something low, her hips lowered with her feet kept where they stand
+        // and her knees forward, and a lean. A stand-in pose, until clips replace it.
+        if (m.crouch && m.crouch.depth > 0 && !standIn) {
+          // Where her feet stand, kept. Her hips tip forward a little, and her back the rest of the way.
+          const sides = (["l", "r"] as const).flatMap((side) => {
+            const [thigh, calf, foot] = ["thigh", "calf", "foot"].map((b) => bones.get(`${b}_${side}`));
+            return thigh && calf && foot ? [{ thigh, calf, foot, ankle: foot.getWorldPosition(new Vector3()) }] : [];
+          });
+          ahead.set(Math.sin(m.facingYaw), 0, Math.cos(m.facingYaw));
+          across.crossVectors(UP, ahead);
+          const pelvis = bones.get("pelvis");
+          if (pelvis) leanBone(pelvis, across, m.crouch.lean * 0.4);
+          model.parent?.getWorldScale(scaleNow);
+          model.position.y -= m.crouch.depth / (scaleNow.y || 1);
+          model.updateMatrixWorld(true);
+          for (const leg of sides) bendLeg(leg.thigh, leg.calf, leg.foot, leg.ankle, ahead);
+          const spine = bones.get("spine_01");
+          if (spine) leanBone(spine, across, m.crouch.lean * 0.6);
+          model.updateMatrixWorld(true);
+        }
         // In a level: both hands hold what she carries where it is, and her right hand reaches
         // towards what she acts on. Stand-in poses, until clips replace them.
         if (m.hold && (!standIn || standIn === "swim")) {
@@ -303,13 +366,26 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             bone.updateMatrixWorld(true);
           }
         }
+        // In a level, where her body is now, posed: her joints, and the top of her head along her neck.
+        if (glow) {
+          const points = elliBody.points;
+          joints.forEach((bone, i) => bone.getWorldPosition((points[i] ??= new Vector3())));
+          const neck = bones.get("neck_01");
+          if (head && neck) {
+            head.getWorldPosition(headPos);
+            neck.getWorldPosition(crown);
+            crown.subVectors(headPos, crown).normalize().multiplyScalar(CROWN).add(headPos);
+            (points[joints.length] ??= new Vector3()).copy(crown);
+            points.length = joints.length + 1;
+          } else points.length = joints.length;
+        }
         if (marker.current) {
           marker.current.visible = !!target && l.weight > 0.05;
           if (target) marker.current.position.set(target.position.x, target.position.y, target.position.z);
         }
       },
     }),
-    [actions, bones, clipSpeed, mixer, model, rest, targets],
+    [actions, bones, clipSpeed, glow, joints, mixer, model, rest, targets],
   );
 
   // The debug helpers live in world space, outside the moving player body.

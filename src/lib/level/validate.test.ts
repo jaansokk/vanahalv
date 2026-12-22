@@ -495,6 +495,132 @@ describe("encounters, movers and kinds of failure", () => {
     );
   });
 
+  it("refuses a mover's way its body can't walk, through a wall or a figure, and a patience out of range", () => {
+    const wall = { id: "wall", at: [2, 1, 1], size: [0.2, 2, 1] };
+    const v = validateLevel(
+      level((m) => {
+        m.shapes = [...(m.shapes as unknown[]), wall];
+        m.actors = [{ id: "keeper", name: "pail", asset: "library:human_woman_medieval", location: "shed", at: { x: 2, z: 3 } }];
+        m.movers = [goose(), goose({ id: "gander", path: [{ x: 1, z: 3 }, { x: 3, z: 3 }] })];
+      }),
+    );
+    expect(v.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-mover movers[0].path", "bad-mover movers[1].path"]);
+    expect(v.problems.map((p) => p.message)).toEqual([expect.stringContaining('"wall"'), expect.stringContaining('"keeper"')]);
+    const impatient = validateLevel(level((m) => (m.movers = [goose({ patience: 11 }), goose({ id: "gander", patience: -1 })])));
+    expect(impatient.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-mover movers[0].patience", "bad-mover movers[1].patience"]);
+    // Beside the wall, clear of its body, the way is fine, and so is a patience of 0.
+    const beside = validateLevel(
+      level((m) => {
+        m.shapes = [...(m.shapes as unknown[]), wall];
+        m.movers = [goose({ path: [{ x: 1, z: 2 }, { x: 3, z: 2 }], patience: 0 })];
+      }),
+    );
+    expect(beside.problems).toEqual([]);
+  });
+
+  it("refuses a ceiling outside a room's range or on an exterior, and light sources it can't draw", () => {
+    const room = (ceiling: unknown) => ({ id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] }, ceiling });
+    // Outside the room, so that no more of them are in it than shine at once.
+    const fire = (more: Record<string, unknown> = {}) => ({ id: "fire", at: { x: 6, z: 3 }, colour: "#ff9a4a", strength: 6, reach: 5, ...more });
+    expect(validateLevel(level((m) => ((m.locations = [room(2.4)]), (m.sources = [fire(), fire({ id: "pail-light", object: "pail", at: undefined, states: { full: 0.5 }, window: true })])))).problems).toEqual([]);
+    const ceilings = validateLevel(level((m) => (m.locations = [room(0.2), { id: "yard", name: "shed", kind: "exterior", view: "iso", area: { x: [4, 8], z: [0, 4] }, ceiling: 3 }])));
+    expect(ceilings.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-geometry locations[0].ceiling", "bad-geometry locations[1].ceiling"]);
+    const sources = validateLevel(
+      level((m) => {
+        m.locations = [room(2.4)];
+        m.sources = [
+          fire({ id: "a", colour: "orange" }),
+          fire({ id: "b", strength: 21 }),
+          fire({ id: "c", reach: 0.2 }),
+          fire({ id: "d", object: "kettle" }),
+          fire({ id: "e", states: { lit: 1 } }),
+          fire({ id: "f", at: undefined }),
+          fire({ id: "g", object: "pail", states: { full: 2 } }),
+        ];
+      }),
+    );
+    expect(sources.problems.map((p) => `${p.code} ${p.path}`)).toEqual([
+      "malformed sources[0].colour",
+      "malformed sources[1].strength",
+      "malformed sources[2].reach",
+      "unknown-reference sources[3].object",
+      "malformed sources[4].states",
+      "bad-geometry sources[5]",
+      "malformed sources[6].states",
+    ]);
+  });
+
+  it("lets a box glow with a light source, and refuses one that names no source or has no glow", () => {
+    const fire = { id: "fire", at: { x: 6, z: 3 }, colour: "#ff9a4a", strength: 6, reach: 5 };
+    const pane = (more: Record<string, unknown>) => ({ at: [0, 0.2, 0], size: [0.2, 0.2, 0.2], glow: "#ffd38a", ...more });
+    const lit = validateLevel(
+      level((m) => {
+        m.sources = [fire];
+        m.shapes = [{ id: "floor", at: [2, -0.1, 2], size: [4, 0.2, 4] }, { id: "grate", ...pane({ glowsWith: "fire" }), solid: false }];
+        m.objects = [{ id: "pail", name: "pail", carry: true, location: "shed", at: { x: 1, z: 1 }, boxes: [pane({ glowsWith: "fire" })] }];
+      }),
+    );
+    expect(lit.problems).toEqual([]);
+    const wrong = validateLevel(
+      level((m) => {
+        m.sources = [fire];
+        m.objects = [{ id: "pail", name: "pail", carry: true, location: "shed", at: { x: 1, z: 1 }, boxes: [pane({ glowsWith: "candle" }), pane({ glowsWith: "pail" }), pane({ glowsWith: "fire", glow: undefined })] }];
+      }),
+    );
+    expect(wrong.problems.map((p) => `${p.code} ${p.path}`)).toEqual([
+      "malformed objects[0].boxes[2].glowsWith",
+      "unknown-reference objects[0].boxes[0].glowsWith",
+      "unknown-reference objects[0].boxes[1].glowsWith",
+    ]);
+  });
+
+  it("refuses more light sources in a room than shine at once, and asks a source's check about the initial state", () => {
+    const fire = (id: string, x: number) => ({ id, at: { x, z: 2 }, colour: "#ff9a4a", strength: 4, reach: 3 });
+    const crowded = validateLevel(
+      level((m) => {
+        m.locations = [{ id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] }, ceiling: 2.4 }];
+        m.sources = [fire("a", 0.5), fire("b", 1), fire("c", 1.5), fire("d", 2), fire("e", 2.5), fire("outside", 6)];
+      }),
+    );
+    expect(crowded.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["bad-geometry sources[4]"]);
+    const asked = validateLevel(level((m) => (m.sources = [{ ...fire("a", 1), active: () => "yes" }])));
+    expect(asked.problems.map((p) => `${p.code} ${p.path}`)).toEqual(["behaviour-error sources[0].active"]);
+  });
+
+  it("counts a light source in the room it shines in as play does: below its ceiling, and from an object's glowing boxes where it starts", () => {
+    const fire = (id: string, x: number, more: Record<string, unknown> = {}) => ({ id, at: { x, z: 2 }, colour: "#ff9a4a", strength: 4, reach: 3, ...more });
+    const four = [fire("a", 0.5), fire("b", 1), fire("c", 1.5), fire("d", 2)];
+    // A room 2.4 m high with four sources, and `fifth`, with the lamp it may shine from.
+    const shed = (fifth: Record<string, unknown>, lamp: Record<string, unknown> = {}, more: Record<string, unknown> = {}) =>
+      validateLevel(
+        level((m) => {
+          m.locations = [
+            { id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] }, ceiling: 2.4 },
+            { id: "yard", name: "shed", kind: "exterior", view: "iso", area: { x: [4, 8], z: [0, 4] } },
+          ];
+          (m.objects as unknown[]).push({ id: "lamp", name: "pail", location: "shed", at: { x: 3, z: 1 }, boxes: [{ at: [0, 0.6, 0], size: [0.2, 0.2, 0.2], glow: "#ffd38a", glowsWith: "e" }], ...lamp });
+          m.sources = [...four, fire("e", 2.5, fifth)];
+          Object.assign(m, more);
+        }),
+      ).problems.map((p) => `${p.code} ${p.path}`);
+    const crowded = ["bad-geometry sources[4]"];
+    // Under the ceiling it is the room's, and on the roof above it, outside.
+    expect(shed({ at: { x: 2.5, z: 2, y: 2.3 } })).toEqual(crowded);
+    expect(shed({ at: { x: 2.5, z: 2, y: 2.9 } })).toEqual([]);
+    // An object's light shines from its pane, 0.6 m up: a lamp on the rafters lights the roof.
+    const lit = { at: undefined, object: "lamp" };
+    expect(shed(lit)).toEqual(crowded);
+    expect(shed(lit, { at: { x: 3, z: 1, y: 2 } })).toEqual([]);
+    // Turned, its pane can stand past the wall.
+    const pane = { at: { x: 3.9, z: 1 }, boxes: [{ at: [0, 0.6, 0.3], size: [0.2, 0.2, 0.2], glow: "#ffd38a", glowsWith: "e" }] };
+    expect(shed(lit, pane)).toEqual(crowded);
+    expect(shed(lit, { ...pane, yaw: 90 })).toEqual([]);
+    // Where it starts is where the playthrough's variations put it.
+    const begin = (ctx: { variation: Record<string, string> }) => ({ objects: { lamp: { place: ctx.variation.time === "night" ? { location: "shed", x: 3, z: 1 } : { location: "yard", x: 6, z: 1 } } } });
+    expect(shed(lit, {}, { begin })).toEqual(crowded);
+    expect(shed(lit, {}, { begin: () => begin({ variation: {} }) })).toEqual([]);
+  });
+
   it("asks a mover's catch about the initial state", () => {
     const v = validateLevel(level((m) => (m.movers = [goose({ catches: { reach: 0.5, fail: "wet", active: () => "yes" } })])));
     expect(problem(v, "behaviour-error")?.path).toBe("movers[0].catches.active");
@@ -729,7 +855,8 @@ describe("doors and interiors", () => {
     expect(problem(v, "bad-door")?.message).toMatch(/no other location/);
   });
 
-  it("checks fades, and refuses a checkpoint partway through a turn, as on a sill", () => {
+  it("still accepts fades, which no longer does anything, checks it, and refuses a checkpoint partway through a turn, as on a sill", () => {
+    expect(validateLevel(withRoom((m) => ((hatch(m).fades = false), ((m.shapes as Record<string, unknown>[])[0]!.fades = true)))).problems).toEqual([]);
     expect(codes(validateLevel(withRoom((m) => (hatch(m).fades = "no"))))).toEqual(["malformed"]);
     expect(codes(validateLevel(withRoom((m) => ((m.shapes as Record<string, unknown>[])[0]!.fades = 0))))).toEqual(["malformed"]);
     const sill = { id: "sill", from: "yard", to: "shed", area: { x: [1.4, 2.6], z: [2.6, 4.2] }, begins: { x: 2, z: 4.1 }, settles: { x: 2, z: 2.7 } };

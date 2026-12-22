@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LevelState, Place } from "./contract";
 import trail from "./fixtures/encounter-trail.level";
-import { caughtBy, moverAt, REACTION_S } from "./movers";
+import { elliParts } from "./bodies";
+import { caughtBy, freeRounds, moverAt, REACTION_S, restartRounds, roundsAt, stepRounds } from "./movers";
 import { experienced } from "./passages";
 import { encounterAt, failAttempt, footing, interact, objective, offerAt, offers, reach, restartPoint, restoreSave, returnToCheckpoint, snapshot, startLevel, type LevelEvent, type Step } from "./state";
 import { validateLevel } from "./validate";
@@ -112,8 +113,8 @@ describe("the encounter trail", () => {
     expect(moverAt(goose, "before-goose", 0)).toMatchObject({ x: 28, z: -5.2 });
     expect(moverAt(goose, "before-goose", REACTION_S)).toMatchObject({ x: 28, z: -5.2 });
     const near = { x: 28, z: -4.8 };
-    expect(caughtBy(trail, s, near, "before-goose", 0.5)).toBeNull();
-    expect(caughtBy(trail, s, near, "before-goose", REACTION_S + 0.1)).toEqual({ by: "goose", text: "goose-caught" });
+    expect(caughtBy(trail, s, near, freeRounds(trail, "before-goose", 0.5))).toBeNull();
+    expect(caughtBy(trail, s, near, freeRounds(trail, "before-goose", REACTION_S + 0.1))).toEqual({ by: "goose", text: "goose-caught" });
     // A capture fails the attempt like any other, and counts as a try at the crossing.
     const caught = failAttempt(s, "goose", "goose-caught", { as: "capture", encounter: "goose-crossing" });
     expect(failed(caught.events)).toMatchObject({ as: "capture", encounter: "goose-crossing" });
@@ -121,7 +122,29 @@ describe("the encounter trail", () => {
     expect(restartPoint(trail, caught.state)).toMatchObject({ location: "green", view: "iso" });
     // Past the gate, the goose walks on and catches no one.
     const through = press(caught.state, GATE, "open-gate").state;
-    expect(caughtBy(trail, through, near, "before-goose", REACTION_S + 0.1)).toBeNull();
+    expect(caughtBy(trail, through, near, freeRounds(trail, "before-goose", REACTION_S + 0.1))).toBeNull();
+  });
+
+  it("has the goose stop short of Elli standing in its way, and still catch her there, as designed", () => {
+    let s = reach(trail, atTheBridge(), "before-bridge").state;
+    s = press(s, WINCH, "wind-winch").state;
+    s = reach(trail, s, "before-goose").state;
+    const her = { location: "green", x: 28, z: 1 };
+    let r = restartRounds(trail, "before-goose");
+    let first: ReturnType<typeof caughtBy> = null;
+    for (let i = 0; i < 60 * 8 && !first; i++) {
+      r = stepRounds(trail, r, 1 / 60, s.world, elliParts({ x: her.x, y: 0, z: her.z }));
+      first = caughtBy(trail, s, her, r);
+    }
+    expect(first).toEqual({ by: "goose", text: "goose-caught" });
+    // Once the crossing is solved it stands in front of her instead, and catches no one.
+    const solved = { ...s, world: { ...s.world, solved: [...s.world.solved, "goose-crossing"] } };
+    r = restartRounds(trail, "before-goose");
+    for (let i = 0; i < 60 * 8; i++) {
+      r = stepRounds(trail, r, 1 / 60, solved.world, elliParts({ x: her.x, y: 0, z: her.z }));
+      expect(caughtBy(trail, solved, her, r)).toBeNull();
+    }
+    expect(roundsAt(trail, r).goose!.z).toBeLessThan(1 - 0.28);
   });
 
   it("brings back each object's identity, place and owner, the camera's zone, the light and the objective through a failure, a save and a resume", () => {

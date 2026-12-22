@@ -78,3 +78,45 @@ export function aimLimb(upper: Object3D, child: Object3D, target: Vector3, amoun
   upper.quaternion.copy(parentQ.multiply(turnQ.multiply(worldQ)));
   upper.updateWorldMatrix(false, true);
 }
+
+const hip = new Vector3();
+const knee = new Vector3();
+const along = new Vector3();
+const side = new Vector3();
+const leanQ = new Quaternion();
+
+/**
+ * Bends a leg, thigh then calf, so its foot stays at `ankle`, a point in world space, with the knee
+ * towards `forward`: a stand-in pose for a squat, laid over a clip once the hips are lowered. Bone
+ * lengths are measured from the pose as it is. If the foot can't reach, the leg points straight at it.
+ */
+export function bendLeg(thigh: Object3D, calf: Object3D, foot: Object3D, ankle: Vector3, forward: Vector3): void {
+  thigh.updateWorldMatrix(true, true);
+  thigh.getWorldPosition(hip);
+  calf.getWorldPosition(knee);
+  foot.getWorldPosition(there);
+  const upper = hip.distanceTo(knee);
+  const lower = knee.distanceTo(there);
+  along.copy(ankle).sub(hip);
+  const reach = Math.min(along.length(), upper + lower - 1e-4);
+  along.normalize();
+  // Where the knee goes: along the line to the ankle, and out from it towards `forward`.
+  const a = (upper * upper - lower * lower + reach * reach) / (2 * reach);
+  const h = Math.sqrt(Math.max(0, upper * upper - a * a));
+  side.copy(forward).addScaledVector(along, -forward.dot(along)).normalize();
+  knee.copy(hip).addScaledVector(along, a).addScaledVector(side, h);
+  aimLimb(thigh, calf, toward.copy(knee).sub(hip));
+  calf.getWorldPosition(knee);
+  aimLimb(calf, foot, toward.copy(ankle).sub(knee));
+}
+
+/** Turns `bone` by `angle` radians about `axis`, a direction in world space, as a lean. */
+export function leanBone(bone: Object3D, axis: Vector3, angle: number): void {
+  if (!bone.parent || angle === 0) return;
+  bone.updateWorldMatrix(true, false);
+  leanQ.setFromAxisAngle(toward.copy(axis).normalize(), angle);
+  bone.getWorldQuaternion(worldQ);
+  bone.parent.getWorldQuaternion(parentQ).invert();
+  bone.quaternion.copy(parentQ.multiply(leanQ.multiply(worldQ)));
+  bone.updateWorldMatrix(false, true);
+}
