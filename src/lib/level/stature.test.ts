@@ -13,7 +13,7 @@ import trail from "./fixtures/encounter-trail.level";
 import { HOLD, MOVE, STEP_SPEED, approach, handover, heldAt, squatFor, stepApproach } from "./gesture";
 import { caughtBy, freeRounds } from "./movers";
 import { DEFAULT_REACH, LOCATION_MARGIN } from "./place";
-import { ARM, EYES, PUT_AHEAD, PUT_STEP, REACH_HIGH, SHOULDERS, STEP_MAX, clearReach, inSight, reachOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
+import { ARM, EYES, PUT_AHEAD, PUT_CHEST, PUT_STEP, REACH_HIGH, SHOULDERS, STEP_MAX, TIPTOE, clearReach, inSight, putHigh, reachOf, reachPoint, spotFor, stepToward, tiptoeGain, worldTerrain } from "./reach";
 import { openPlaythrough, recordOf, writeSave, type SaveStore } from "./saves";
 import { initialWorld, offerAt, reach, startLevel } from "./state";
 import { shotAt, shotPose } from "./turns";
@@ -109,6 +109,34 @@ describe("what a smaller figure reaches and sees", () => {
     expect(clearReach(t, feet(0, 0, 1.05), reachPoint({ x: 0.3, z: 0 }))).toBe(false);
   });
 
+  it("reaches a little higher on her toes, where she stands on the ground, and the grown Elli no higher", () => {
+    const up = (y: number, toes: boolean) => clearReach(t, feet(0, 0), reachPoint({ x: 0.3, z: 0, y }), new Set(), toes);
+    // The grown Elli's reach is 2.2 m, on her toes or not.
+    expect(tiptoeGain()).toBe(0);
+    expect([1.9, 1.95].map((y) => up(y, true))).toEqual([true, false]);
+    setBody(SIX);
+    // A six-year-old's heels come up 0.07 m and her stretch adds 0.05 m: 1.65 m for her 1.52 m.
+    expect(TIPTOE.heels * SIX).toBeCloseTo(0.069, 3);
+    expect(tiptoeGain()).toBeCloseTo(0.121, 3);
+    expect(REACH_HIGH * SIX + tiptoeGain()).toBeCloseTo(1.645, 3);
+    expect([1.2, 1.3, 1.34, 1.36].map((y) => up(y, true))).toEqual([true, true, true, false]);
+    expect([1.2, 1.3].map((y) => up(y, false))).toEqual([true, false]);
+    // Not to a hook at a grown height, 1.6 m up, which a level lowers for her instead.
+    expect(up(1.6, true)).toBe(false);
+  });
+
+  it("is offered what is above her flat-footed reach only while she stands", () => {
+    const level = yard({ interactions: [{ id: "hook", target: { place: { location: "yard", x: 5, z: 0, y: 1.3 } }, prompt: "t", act: () => ({}) }] });
+    const s = started(level);
+    const by = (standing?: boolean) => offerAt(level, s, { location: "yard", x: 4.4, z: 0 }, { standing })?.id ?? null;
+    setBody(SIX);
+    expect(by()).toBe("hook");
+    expect(by(true)).toBe("hook");
+    expect(by(false)).toBeNull();
+    // In mid-jump her feet are higher, and she reaches it without her toes.
+    expect(offerAt(level, s, { location: "yard", x: 4.4, z: 0, y: 0.3 }, { standing: false })?.id).toBe("hook");
+  });
+
   it("reaches from her own shoulders, so not over what the grown Elli reaches over", () => {
     // Over the fence, 1.1 m tall, to a thing 0.9 m up beyond it.
     const beyond = reachPoint({ x: 1.8, z: 5, y: 0.9 });
@@ -194,15 +222,40 @@ describe("where a smaller figure holds and sets down what she carries", () => {
     expect(squat(MOVE.ground * SIX)).toBeCloseTo(1);
   });
 
-  it("sets it down as far ahead as her own arms reach, and only as much higher or lower", () => {
+  it("sets it down as far ahead as her own arms reach, and lifts it onto what is no higher than her chest", () => {
     expect(put(0, 0, { x: 1, z: 0 })).toEqual({ location: "yard", x: PUT_AHEAD, z: 0 });
-    // Onto the ledge, 0.3 m up from x -5 to -3: within the grown Elli's 0.35 m.
+    // Onto the ledge, 0.3 m up from x -5 to -3: within the grown Elli's 0.35 m, which is hers still.
+    expect(putHigh()).toBe(PUT_STEP);
     expect(put(-2.6, -5, { x: -1, z: 0 })).toEqual({ location: "yard", x: -2.6 - PUT_AHEAD, z: -5, y: 0.3 });
     setBody(SIX);
     expect(put(0, 0, { x: 1, z: 0 })!.x).toBeCloseTo(PUT_AHEAD * SIX);
-    // Beyond a six-year-old's 0.24 m: it goes at her feet.
+    // A six-year-old lifts it up to her chest, 0.8 m: onto the ledge, which the 0.24 m she bends by wouldn't reach.
     expect(PUT_STEP * SIX).toBeLessThan(0.3);
-    expect(put(-2.6, -5, { x: -1, z: 0 })).toEqual({ location: "yard", x: -2.6, z: -5 });
+    expect(putHigh()).toBeCloseTo(PUT_CHEST * SIX);
+    expect(putHigh()).toBeCloseTo(0.797, 3);
+    expect(put(-2.6, -5, { x: -1, z: 0 })).toEqual({ location: "yard", x: -2.6 - PUT_AHEAD * SIX, z: -5, y: 0.3 });
+  });
+
+  it("puts it on a table at her chest and not on a shelf above it, and no lower than she bends", () => {
+    // A table 0.75 m high, a shelf 0.9 m high, and a pit 0.3 m deep, each ahead of her.
+    const level = yard({
+      shapes: [
+        { id: "ground", at: [-5, -0.5, 0], size: [10, 1, 20] },
+        { id: "low", at: [5, -0.8, 0], size: [10, 1, 20] },
+        { id: "table", at: [-4, 0.375, 3], size: [1, 0.75, 1] },
+        { id: "shelf", at: [-4, 0.45, 7], size: [1, 0.9, 1] },
+      ],
+    });
+    const w = initialWorld(level);
+    const down = (x: number, z: number, facing: { x: number; z: number }) => spotFor(level, w, feet(x, z), facing, lamp, safe);
+    setBody(SIX);
+    expect(down(-3.2, 3, { x: -1, z: 0 })).toMatchObject({ y: 0.75 });
+    expect(down(-3.2, 7, { x: -1, z: 0 })).toEqual({ location: "yard", x: -3.2, z: 7 });
+    // Over the edge of the pit, 0.3 m down: further than she bends, so at her feet.
+    expect(down(-0.2, 0, { x: 1, z: 0 })).toEqual({ location: "yard", x: -0.2, z: 0 });
+    // The grown Elli sets it on neither: 0.75 m is above the 0.35 m she lifts it.
+    setBody(1);
+    expect(down(-3.2, 3, { x: -1, z: 0 })).toEqual({ location: "yard", x: -3.2, z: 3 });
   });
 });
 

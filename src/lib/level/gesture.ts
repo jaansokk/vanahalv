@@ -3,8 +3,9 @@
 // she carries. Pure, so it can be tested; the figure and the controller read it each frame. See
 // ./README.md.
 
-import { paced, sized, type Flat, type Vec3 } from "../traversal/body";
+import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
 import type { ObjectState, Restriction, WorldState } from "./contract";
+import { REACH_HIGH, TIPTOE, tiptoeGain } from "./reach";
 
 /**
  * Presses that act once each, however long they are held: a key or a touch acts as it goes down,
@@ -56,9 +57,10 @@ export interface Handover {
 
 /**
  * What her body is doing for Interact: reaching for what she acts on, at `at`, squatting `low` of the
- * way for it, with what changes hands, or hesitating over what she carries, `t` seconds in.
+ * way for it, or risen `toes` of the way onto her toes for it, with what changes hands, or hesitating
+ * over what she carries, `t` seconds in.
  */
-export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; hands: Handover | null } | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
 
 /**
  * The movements of Interact, as trial values. Where her hand goes to lies below `hip` above her feet,
@@ -89,13 +91,25 @@ export function squatFor(feet: Vec3, at: Vec3): number {
 }
 
 /**
+ * How far onto her toes she rises for her hand to go to `at` with her feet at `feet`: 0 within her
+ * flat-footed reach, 1 at the top of what her toes add, and in between for what lies between, though
+ * never by less than `TIPTOE.least`, so that it shows.
+ */
+export function toesFor(feet: Vec3, at: Vec3): number {
+  const gain = tiptoeGain();
+  const over = at.y - feet.y - sized(REACH_HIGH);
+  return gain > 0 && over > 1e-9 ? Math.min(1, Math.max(TIPTOE.least, over / gain)) : 0;
+}
+
+/**
  * A reach for `at`, as a press acts, with what changes hands. Standing, with her feet at `feet`, she
- * squats to take a thing from, or put it down at, a place below her hips. Using something, or giving
- * a thing away, is a reach.
+ * squats to take a thing from, or put it down at, a place below her hips, and rises on her toes for
+ * anything above her flat-footed reach. Using something, or giving a thing away, is a reach.
  */
 export function reachFor(at: Vec3, feet: Vec3 | null = null, hands: Handover | null = null): Gesture {
   const low = feet && (hands?.way === "take" || hands?.way === "put") ? squatFor(feet, at) : 0;
-  return { kind: "reach", at, t: 0, low, hands };
+  const toes = feet ? toesFor(feet, at) : 0;
+  return toes > 0 ? { kind: "reach", at, t: 0, low, toes, hands } : { kind: "reach", at, t: 0, low, hands };
 }
 
 /** The movement a reach makes: a squat for something low, else a reach. */
@@ -127,11 +141,25 @@ export function handedWeight(g: Gesture | null): number | null {
   return g.t < contact ? 1 - ease(g.t / contact) : 0;
 }
 
-/** Where the thing that changes hands is drawn (`handedWeight`), with her hold at `hold` (`heldAt`). */
+/**
+ * Where the thing that changes hands is drawn (`handedWeight`), with her hold at `hold` (`heldAt`):
+ * on the straight way between where it rests and her hold. Where it rests higher than she holds it,
+ * as on a table above a child's hold, it is lifted beside her first and then goes across, and comes
+ * off across before it comes down, so it goes over the edge of what it rests on and not through it.
+ */
 export function handedAt(g: Gesture | null, hold: Vec3): Vec3 | null {
   const w = handedWeight(g);
-  return w === null || g?.kind !== "reach" || !g.hands ? null : lerp(g.hands.thing, hold, w);
+  if (w === null || g?.kind !== "reach" || !g.hands) return null;
+  const rest = g.hands.thing;
+  if (g.hands.way === "give" || rest.y <= hold.y) return lerp(rest, hold, w);
+  // From its rest, 0, to her hold, 1: across over the first part of the way, down over the last.
+  const across = Math.min(1, w / LIFT_FIRST);
+  const down = Math.max(0, (w - (1 - LIFT_FIRST)) / LIFT_FIRST);
+  return { x: rest.x + (hold.x - rest.x) * across, y: rest.y + (hold.y - rest.y) * down, z: rest.z + (hold.z - rest.z) * across };
 }
+
+/** The share of a thing's way between a higher rest and her hold that it takes to go across, and to go up or down: they overlap in the middle. */
+const LIFT_FIRST = 0.7;
 
 /**
  * What changes hands between `before` and `after`, the world before and after an interaction whose
@@ -193,22 +221,24 @@ function envelope(t: number, rise: number, end: number): number {
 export interface GesturePose {
   reach: number;
   crouch: number;
+  /** How far she is on her toes, from 0 to 1 (./reach.ts `TIPTOE`): up by the time her hand arrives, and down again with it. */
+  toes: number;
   lift: number;
   look: "point" | "held" | null;
 }
 
 export function gesturePose(g: Gesture | null): GesturePose {
-  if (!g) return { reach: 0, crouch: 0, lift: 0, look: null };
+  if (!g) return { reach: 0, crouch: 0, toes: 0, lift: 0, look: null };
   if (g.kind === "reach") {
     const { s, contact } = movementOf(g);
     const k = envelope(g.t, contact, s);
-    return { reach: k, crouch: k * g.low, lift: 0, look: "point" };
+    return { reach: k, crouch: k * g.low, toes: k * (g.toes ?? 0), lift: 0, look: "point" };
   }
   const k = envelope(g.t, 0.2, HESITATE_S);
   // Keeping it: she lowers it a little towards the ground, looks there, and draws it back. A climb or
   // a dive: she lifts it and looks at it.
-  if (g.why === "keep") return { reach: 0, crouch: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, look: g.at ? "point" : "held" };
-  return { reach: 0, crouch: 0, lift: k, look: "held" };
+  if (g.why === "keep") return { reach: 0, crouch: 0, toes: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, look: g.at ? "point" : "held" };
+  return { reach: 0, crouch: 0, toes: 0, lift: k, look: "held" };
 }
 
 /**
@@ -219,15 +249,72 @@ export function gesturePose(g: Gesture | null): GesturePose {
  */
 export const HOLD = { height: 0.93, out: 0.3, lift: 0.75, swim: 0.8 } as const;
 
+/** What she carries, as her hold reads it: how tall it is, and how far it reaches from its middle ahead of her and to each side, in metres. */
+export interface CarriedThing {
+  height: number;
+  depth: number;
+  width: number;
+}
+
+/**
+ * How a figure smaller than the grown Elli carries, as trial values: the grown Elli's own lengths,
+ * `sized` for the figure in play. The things she carries keep their size while she is smaller, so at
+ * the grown Elli's hold a basket would cover a child's face. So the top of what she carries comes no
+ * higher than her `collar`, a tall thing lower, in front of her tummy or her thighs, its base never
+ * below `low`, above her knees. Its near side stays `clear` of her middle, ahead of her tummy and of
+ * her thighs as she walks, with its middle no further ahead than `far`. Her hands hold its sides, no
+ * further apart than `wide`, towards its near side, as low on it as her arms reach: `arm` long, from
+ * shoulders `shoulder.height` up and `shoulder.half` to each side. At six: collar 0.89 m, low 0.43 m,
+ * clear 0.11 m, far 0.31 m, an arm of 0.33 m from shoulders 0.87 m up.
+ */
+export const CARRY = { collar: 1.28, low: 0.62, clear: 0.16, far: 0.45, wide: 0.33, arm: 0.47, shoulder: { height: 1.26, half: 0.145 } } as const;
+
+/**
+ * How high above her feet the figure in play holds the base of `thing`, and how far ahead of her its
+ * middle. The grown Elli holds everything where she always has (`HOLD`), and so does anyone with
+ * nothing said of what she carries. A smaller figure carries lower what would hide her face (`CARRY`).
+ */
+export function holdOf(thing: CarriedThing | null = null): { height: number; out: number } {
+  const waist = sized(HOLD.height);
+  const out = sized(HOLD.out);
+  if (!thing || body.scale >= 1) return { height: waist, out };
+  return {
+    height: Math.max(sized(CARRY.low), Math.min(waist, sized(CARRY.collar) - thing.height)),
+    out: Math.min(sized(CARRY.far), Math.max(out, sized(CARRY.clear) + thing.depth)),
+  };
+}
+
 /**
  * Where her hands hold what she carries, with her feet at `feet`, facing `yaw` (0 faces +z, a
  * quarter turn +x) and lifted `lift`, from -0.5, lowered, to 1, raised: in front of her, turned with
- * her, so it is never behind her back. Only where it is drawn and where her arms and eyes go: what
- * she reaches and where she puts it down are her body's.
+ * her, so it is never behind her back. It is the place of the thing's base (`holdOf`). Raised, it goes
+ * as high as the grown Elli's hold would for her size, however low she carries it. Only where it is
+ * drawn and where her arms and eyes go: what she reaches and where she puts it down are her body's.
  */
-export function heldAt(feet: Vec3, yaw: number, lift: number): Vec3 {
-  const out = sized(HOLD.out);
-  return { x: feet.x + Math.sin(yaw) * out, y: feet.y + sized(HOLD.height) + sized(HOLD.lift) * lift, z: feet.z + Math.cos(yaw) * out };
+export function heldAt(feet: Vec3, yaw: number, lift: number, thing: CarriedThing | null = null): Vec3 {
+  const hold = holdOf(thing);
+  const rise = lift > 0 ? sized(HOLD.lift) + (sized(HOLD.height) - hold.height) : sized(HOLD.lift);
+  return { x: feet.x + Math.sin(yaw) * hold.out, y: feet.y + hold.height + rise * lift, z: feet.z + Math.cos(yaw) * hold.out };
+}
+
+/**
+ * Where each hand holds `thing`, its base at `hold` and she facing `yaw`: on its two sides, towards
+ * its near side, as low on it as her arms reach from her shoulders, `feet` being where she stands
+ * (`CARRY`). Null for the grown Elli, whose hands go to her hold as they always have.
+ */
+export function gripsAt(hold: Vec3, feet: Vec3, yaw: number, thing: CarriedThing | null): { l: Vec3; r: Vec3 } | null {
+  if (!thing || body.scale >= 1) return null;
+  const side = Math.min(thing.width, sized(CARRY.wide));
+  // How far ahead of her the grips are, and how far below her shoulders her arms then reach.
+  const out = Math.hypot(hold.x - feet.x, hold.z - feet.z);
+  const ahead = Math.max(0, out - thing.depth * 0.6);
+  const reach = sized(CARRY.arm) * 0.97;
+  const drop = Math.sqrt(Math.max(0, reach * reach - (side - sized(CARRY.shoulder.half)) ** 2 - ahead ** 2));
+  const y = Math.min(hold.y + thing.height, Math.max(hold.y + sized(0.03), feet.y + sized(CARRY.shoulder.height) - drop));
+  const middle = { x: hold.x - Math.sin(yaw) * (out - ahead), z: hold.z - Math.cos(yaw) * (out - ahead) };
+  // Her left is +x when she faces +z.
+  const across = { x: Math.cos(yaw) * side, z: -Math.sin(yaw) * side };
+  return { l: { x: middle.x + across.x, y, z: middle.z + across.z }, r: { x: middle.x - across.x, y, z: middle.z - across.z } };
 }
 
 /**

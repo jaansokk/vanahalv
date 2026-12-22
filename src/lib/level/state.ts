@@ -267,6 +267,12 @@ export interface Stance {
   safe?: Safe;
   /** Offers play holds back, as those that lead into a room that can't be entered (./doors.ts `closedOff`). */
   withheld?: (offer: Offer) => boolean;
+  /**
+   * Whether she stands on the ground, where a figure smaller than the grown Elli may rise on her toes
+   * for a target a little above her reach (./reach.ts `TIPTOE`): true unless play says she is in the
+   * air or in water.
+   */
+  standing?: boolean;
 }
 
 /**
@@ -275,7 +281,7 @@ export interface Stance {
  * low, the nearest, a target she faces counting nearer (./reach.ts `choose`). With none and something
  * in her hands, putting it down, at the spot it would go, or nothing where it can't be put down safely.
  * An offer's reach is the grown Elli's, as written: the figure in play stands as near as her own arm
- * asks (./reach.ts `reachOf`).
+ * asks (./reach.ts `reachOf`), and a smaller one, standing, may rise on her toes for it (`TIPTOE`).
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offers(module, state);
@@ -288,7 +294,7 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
       o.place !== null &&
       groundDistance(o.place, at) <= reachOf(o.reach) &&
       !withheld?.(o) &&
-      clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
+      clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : []), stance.standing ?? true),
   );
   const chosen = choose(inReach, at, facing, stance.current ?? null);
   if (chosen) return chosen;

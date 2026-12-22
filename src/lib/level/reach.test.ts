@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { roomFor, segmentBlocked } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, WorldState } from "./contract";
-import { ARM, FACE_CONE, PUT_AHEAD, choose, clearReach, objectSolids, ownerOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
+import { ARM, FACE_CONE, PUT_AHEAD, carriedOf, choose, clearReach, objectSolids, ownerOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
 import { initialWorld, offers, startLevel } from "./state";
 
 const crate = (over: Partial<ObjectDef> = {}): ObjectDef => ({
@@ -193,6 +193,12 @@ describe("where a carried thing goes down", () => {
     // Facing a wall, or with no way to face, there is nowhere but where she stands: she keeps it.
     expect(down(3.6, -1.3, { x: 1, z: 0 })).toBeNull();
     expect(down(0, 0, null)).toBeNull();
+  });
+
+  it("reads how tall, deep and wide a carried thing is from its boxes, or a model's from its size", () => {
+    expect(carriedOf(lamp)).toEqual({ height: 0.3, depth: 0.1, width: 0.1 });
+    expect(carriedOf({ ...lamp, boxes: [{ at: [0, 0.18, 0], size: [0.45, 0.36, 0.35] }, { at: [0.1, 0.4, -0.05], size: [0.1, 0.1, 0.1] }] })).toEqual({ height: 0.45, depth: 0.175, width: 0.225 });
+    expect(carriedOf({ ...lamp, boxes: undefined, asset: "library:item_cloth_sack", size: 0.55 })).toEqual({ height: 0.55, depth: 0.275, width: 0.275 });
   });
 });
 

@@ -86,6 +86,23 @@ export const REACH_LOW = -1.0;
 /** How far from her a target can be, on the ground, for her hands to reach it without a step. */
 export const ARM = 0.7;
 
+/**
+ * How a figure smaller than the grown Elli makes an effort for what is a little above her reach: she
+ * rises on her toes and stretches. Trial values, the grown Elli's lengths, `sized` for the figure in
+ * play: `heels` is how far her heels, and so her body, rise, and `stretch` what a full stretch of her
+ * shoulder and side adds. At six that is 0.07 m and 0.05 m, 0.12 m in all: a foot 0.18 m long lifts
+ * her ankle about 0.07 m on the ball of it, and her shoulder gives the rest. So she reaches 1.65 m
+ * above her feet on her toes, for 1.52 m flat-footed. `least` is the least share of the way up she
+ * is drawn once she needs her toes at all, so that it shows; her reach doesn't follow it. The grown
+ * Elli's reach is as it was: levels are fitted to the child's (./README.md).
+ */
+export const TIPTOE = { heels: 0.1, stretch: 0.075, least: 0.6 } as const;
+
+/** How much higher the figure in play reaches on her toes than flat-footed: nothing for the grown Elli. */
+export function tiptoeGain(): number {
+  return body.scale < 1 ? sized(TIPTOE.heels + TIPTOE.stretch) : 0;
+}
+
 /** The point she reaches for at `place`. */
 export function reachPoint(place: Spot): Vec3 {
   return { x: place.x, y: (place.y ?? 0) + REACH_LIFT, z: place.z };
@@ -106,12 +123,17 @@ export function reachOf(reach: number): number {
  * Whether Elli, her feet at `feet`, can reach `point`: it is within her reach above and below, and
  * nothing solid stands between her shoulders and it. The solids of the shapes and objects named in
  * `except`, as the target's own boxes, and any one box the point lies in, as the post a hook is on,
- * don't count. Another box of the same object still does.
+ * don't count. Another box of the same object still does. With `toes`, as while she stands on the
+ * ground, she may rise on her toes for it (`TIPTOE`), and her shoulders rise with her heels.
  */
-export function clearReach(terrain: Terrain, feet: Vec3, point: Vec3, except: ReadonlySet<string> = new Set()): boolean {
+export function clearReach(terrain: Terrain, feet: Vec3, point: Vec3, except: ReadonlySet<string> = new Set(), toes = false): boolean {
   const rise = point.y - feet.y;
-  if (rise > sized(REACH_HIGH) || rise < sized(REACH_LOW)) return false;
-  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + sized(SHOULDERS), z: feet.z }, point, passable(terrain, point, except));
+  const flat = sized(REACH_HIGH);
+  const gain = toes ? tiptoeGain() : 0;
+  if (rise > flat + gain || rise < sized(REACH_LOW)) return false;
+  // On her toes only for what is above her flat-footed reach.
+  const lifted = rise > flat ? Math.min(sized(TIPTOE.heels), rise - flat) : 0;
+  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + sized(SHOULDERS) + lifted, z: feet.z }, point, passable(terrain, point, except));
 }
 
 /**
@@ -174,6 +196,39 @@ export const PUT_AHEAD = 0.6;
 export const PUT_APART = 0.5;
 /** How far above or below her feet the ground may be where she sets a thing down: `sized`, as she bends and reaches. */
 export const PUT_STEP = 0.35;
+/**
+ * How high above her feet a figure smaller than the grown Elli sets a thing down, lifting it there:
+ * up to her chest, the grown Elli's 1.15 m, `sized`, so 0.8 m at six. A trial value. The grown Elli's
+ * own limit is still `PUT_STEP`, as her levels and their tests were written for: whether hers rises
+ * to her chest too is not decided.
+ */
+export const PUT_CHEST = 1.15;
+
+/** The highest above her feet the figure in play sets a thing down. */
+export function putHigh(): number {
+  return body.scale < 1 ? sized(PUT_CHEST) : sized(PUT_STEP);
+}
+
+/**
+ * What her hold reads of an object she carries (./gesture.ts `holdOf`): how tall it is, and how far
+ * it reaches ahead of its middle and to each side. A model is taken as its `size` every way, which is
+ * its largest.
+ */
+export function carriedOf(o: ObjectDef): { height: number; depth: number; width: number } {
+  if (!o.boxes) {
+    const size = o.size ?? 0.4;
+    return { height: size, depth: size / 2, width: size / 2 };
+  }
+  let height = 0;
+  let depth = 0;
+  let width = 0;
+  for (const b of o.boxes) {
+    height = Math.max(height, b.at[1] + b.size[1] / 2);
+    depth = Math.max(depth, Math.abs(b.at[2]) + b.size[2] / 2);
+    width = Math.max(width, Math.abs(b.at[0]) + b.size[0] / 2);
+  }
+  return { height, depth, width };
+}
 
 /** How far an object reaches from its spot on the ground, and how tall it is. */
 export function footprint(o: ObjectDef): { radius: number; height: number } {
@@ -196,10 +251,10 @@ export type Safe = (feet: Vec3) => boolean;
 /**
  * Where Elli, her feet at `feet`, would set `object` down: a little ahead of her if she faces a way
  * and there is room, or else where she stands. Never in water, on a hazard, over an edge or onto a
- * step, inside something solid, outside every location, out of her reach, or on top of another
- * carryable thing, so whatever she puts down she can pick up again. A thing that is solid as it is
- * goes only where it clears her body. Null where there is no such spot, as while she swims: she keeps
- * it in hand.
+ * step higher than she lifts it (`putHigh`), inside something solid, outside every location, out of
+ * her reach, or on top of another carryable thing, so whatever she puts down she can pick up again.
+ * A thing that is solid as it is goes only where it clears her body. Null where there is no such
+ * spot, as while she swims: she keeps it in hand.
  */
 export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, facing: Flat | null, object: ObjectDef, safe: Safe): Place | null {
   const terrain = worldTerrain(module, world);
@@ -212,8 +267,9 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
     const location = locationAt(module.locations, p);
     if (location === null) continue;
     if (solid && Math.hypot(p.x - feet.x, p.z - feet.z) < radius + body.radius + 0.05) continue;
-    const ground = groundBelow(terrain, p.x, p.z, feet.y + 0.5);
-    if (!Number.isFinite(ground) || Math.abs(ground - feet.y) > sized(PUT_STEP)) continue;
+    const high = putHigh();
+    const ground = groundBelow(terrain, p.x, p.z, feet.y + Math.max(0.5, high + 0.05));
+    if (!Number.isFinite(ground) || ground - feet.y > high || feet.y - ground > sized(PUT_STEP)) continue;
     const base = { x: p.x, y: ground, z: p.z };
     if (waterAt(terrain, { ...base, y: ground + 0.02 }) || !safe(base)) continue;
     if (!roomFor(terrain, { x: p.x - radius, y: ground + 0.02, z: p.z - radius }, { x: p.x + radius, y: ground + Math.max(height, 0.1), z: p.z + radius })) continue;

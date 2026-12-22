@@ -1,7 +1,20 @@
 // How Elli answers Interact with her body: one action a press, a reach, a hesitation, a short step, and where she holds what she carries.
-import { describe, expect, it } from "vitest";
-import type { ObjectState, WorldState } from "./contract";
-import { APPROACH_S, HESITATE_S, HOLD, MOVE, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, reachFor, squatFor, stepApproach, stepGesture, type Gesture } from "./gesture";
+import { afterEach, describe, expect, it } from "vitest";
+import { FIGURES, statureOf } from "../figure";
+import { setBody } from "../traversal/body";
+import type { LevelModule, ObjectDef, ObjectState, WorldState } from "./contract";
+import cottageYard from "./fixtures/cottage-yard.level";
+import encounterTrail from "./fixtures/encounter-trail.level";
+import ferryLanding from "./fixtures/ferry-landing.level";
+import figureYard from "./fixtures/figure-yard.level";
+import guidedWood from "./fixtures/guided-wood.level";
+import practiceYard from "./fixtures/practice-yard.level";
+import sluiceCrossing from "./fixtures/sluice-crossing.level";
+import traversalCourse from "./fixtures/traversal-course.level";
+import { APPROACH_S, CARRY, HESITATE_S, HOLD, MOVE, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, gripsAt, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, holdOf, reachFor, squatFor, stepApproach, stepGesture, toesFor, type Gesture } from "./gesture";
+import { REACH_HIGH, TIPTOE, carriedOf, tiptoeGain } from "./reach";
+
+afterEach(() => setBody(1));
 
 const DT = 1 / 60;
 const run = (g: Gesture | null, seconds: number) => {
@@ -48,7 +61,7 @@ describe("a reach and a hesitation", () => {
     let g: Gesture | null = hesitate(null, "dive");
     expect(busy(g)).toBe(false);
     g = run(g, 0.5);
-    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, lift: 1, look: "held" });
+    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, look: "held" });
     for (let i = 0; i < 120; i++) g = stepGesture(hesitate(g, "dive"), DT);
     expect(gesturePose(g).lift).toBe(1);
     expect(run(g, HESITATE_S)).toBeNull();
@@ -204,5 +217,184 @@ describe("a short approach", () => {
       frames += 1;
     }
     expect(frames).toBeLessThanOrEqual(Math.ceil(APPROACH_S / DT) + 1);
+  });
+});
+
+/** A six-year-old's height as a share of the grown Elli's. */
+const SIX = statureOf("child-6");
+const FIXTURES: readonly LevelModule[] = [cottageYard, encounterTrail, ferryLanding, figureYard, guidedWood, practiceYard, sluiceCrossing, traversalCourse];
+/** Everything a fixture lets her carry, as `level thing`. */
+const CARRIED: readonly (readonly [string, ObjectDef])[] = FIXTURES.flatMap((m) => (m.objects ?? []).filter((o) => o.carry).map((o) => [`${m.id} ${o.id}`, o] as const));
+const thing = (name: string) => carriedOf(CARRIED.find(([n]) => n === name)![1]);
+
+describe("how low a smaller figure carries", () => {
+  const feet = { x: 2, y: 0.5, z: -1 };
+
+  it("leaves the grown Elli's hold exactly as it was, for everything the fixtures let her carry", () => {
+    expect(CARRIED.map(([name]) => name)).toEqual(["cottage-yard sack", "ferry-landing lamp", "ferry-landing bucket", "figure-yard sack", "figure-yard jar", "practice-yard bell", "sluice-crossing basket"]);
+    for (const [, object] of CARRIED) {
+      const carried = carriedOf(object);
+      expect(holdOf(carried)).toEqual({ height: HOLD.height, out: HOLD.out });
+      for (const yaw of [0, 1, Math.PI / 2, -2.5])
+        for (const lift of [-0.5, 0, 0.3, HOLD.swim, 1]) {
+          // The hold as it was before a thing's size was asked: 0.93 m up, 0.3 m ahead, lifted by 0.75 m.
+          const was = { x: feet.x + Math.sin(yaw) * HOLD.out, y: feet.y + HOLD.height + HOLD.lift * lift, z: feet.z + Math.cos(yaw) * HOLD.out };
+          expect(heldAt(feet, yaw, lift, carried)).toEqual(was);
+          expect(heldAt(feet, yaw, lift)).toEqual(was);
+        }
+      // And her hands go to her hold, as they did.
+      expect(gripsAt(heldAt(feet, 1, 0, carried), feet, 1, carried)).toBeNull();
+    }
+  });
+
+  it("has a six-year-old carry each thing with its top no higher than her collar, and its base above her knees", () => {
+    setBody(SIX);
+    const collar = CARRY.collar * SIX;
+    expect(collar).toBeCloseTo(0.887, 3);
+    const heights = Object.fromEntries(CARRIED.map(([name, object]) => [name, +holdOf(carriedOf(object)).height.toFixed(3)]));
+    // The grown Elli's hold for her size would be 0.644 m for each.
+    expect(heights).toEqual({
+      "cottage-yard sack": 0.43,
+      "ferry-landing lamp": 0.467,
+      "ferry-landing bucket": 0.492,
+      "figure-yard sack": 0.43,
+      "figure-yard jar": 0.644,
+      "practice-yard bell": 0.537,
+      "sluice-crossing basket": 0.527,
+    });
+    for (const [name, object] of CARRIED) {
+      const carried = carriedOf(object);
+      const hold = holdOf(carried);
+      expect(hold.height).toBeGreaterThanOrEqual(CARRY.low * SIX - 1e-9);
+      expect(hold.height).toBeLessThanOrEqual(HOLD.height * SIX + 1e-9);
+      // A model is taken as tall as its largest size, so a sack's top is a bound, and the lowest hold decides.
+      if (object.boxes) expect(hold.height + carried.height, name).toBeLessThanOrEqual(collar + 1e-9);
+      // Its near side clear of her middle, and its middle no further ahead than her arms hold it.
+      expect(hold.out).toBeGreaterThanOrEqual(HOLD.out * SIX - 1e-9);
+      expect(hold.out).toBeLessThanOrEqual(CARRY.far * SIX + 1e-9);
+      if (CARRY.clear * SIX + carried.depth <= CARRY.far * SIX) expect(hold.out - carried.depth, name).toBeGreaterThanOrEqual(CARRY.clear * SIX - 1e-9);
+    }
+    // The basket that hid her face: 0.36 m tall, its top was 1 m up, at her eyes, and is now at her collar.
+    expect(HOLD.height * SIX + thing("sluice-crossing basket").height).toBeCloseTo(1.004, 3);
+    expect(holdOf(thing("sluice-crossing basket")).height + 0.36).toBeCloseTo(collar, 9);
+    // The lamp's pane, 0.04 to 0.28 m up it, sits by her tummy, below her collar.
+    expect(holdOf(thing("ferry-landing lamp")).height + 0.28).toBeLessThan(0.76);
+  });
+
+  it("carries the more lowly the smaller she is, and nothing lower than her knees", () => {
+    const basket = thing("sluice-crossing basket");
+    const tops = [...FIGURES].sort((a, b) => b.height - a.height).map((f) => (setBody(statureOf(f.id)), holdOf(basket).height + basket.height));
+    expect(tops).toEqual([...tops].sort((a, b) => b - a));
+    setBody(SIX);
+    expect(holdOf({ height: 2, depth: 0.1, width: 0.1 }).height).toBeCloseTo(CARRY.low * SIX);
+    // With nothing said of what she carries, her hold is the grown Elli's for her size.
+    expect(holdOf()).toEqual({ height: HOLD.height * SIX, out: HOLD.out * SIX });
+  });
+
+  it("raises it as high as the grown Elli's hold would go for her size, however low she carries it, and keeps a lamp out of the water", () => {
+    setBody(SIX);
+    const lamp = thing("ferry-landing lamp");
+    expect(heldAt(feet, 0, 1, lamp).y - feet.y).toBeCloseTo((HOLD.height + HOLD.lift) * SIX);
+    // Swimming, her feet float 0.76 m under the surface: the lamp's base stays above it.
+    expect(heldAt(feet, 0, HOLD.swim, lamp).y - feet.y).toBeGreaterThan(1.1 * SIX + 0.2);
+    expect(heldAt(feet, 0, -0.5, lamp).y).toBeLessThan(heldAt(feet, 0, 0, lamp).y);
+    expect(heldAt(feet, 0, -0.5, lamp).y).toBeGreaterThan(feet.y);
+  });
+
+  it("puts her hands on its two sides, level with each other, towards its near side and within her arms", () => {
+    setBody(SIX);
+    for (const [name, object] of CARRIED) {
+      const carried = carriedOf(object);
+      for (const yaw of [0, Math.PI / 2, 2]) {
+        const hold = heldAt(feet, yaw, 0, carried);
+        const grips = gripsAt(hold, feet, yaw, carried)!;
+        // Either side of its middle line, as far apart as it is wide, or as her arms spread.
+        const across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+        const side = (p: { x: number; z: number }) => (p.x - hold.x) * across.x + (p.z - hold.z) * across.z;
+        expect(side(grips.l), name).toBeCloseTo(Math.min(carried.width, CARRY.wide * SIX));
+        expect(side(grips.r), name).toBeCloseTo(-Math.min(carried.width, CARRY.wide * SIX));
+        // On it: between its base and its top.
+        expect(grips.l.y).toBe(grips.r.y);
+        expect(grips.l.y, name).toBeGreaterThan(hold.y);
+        expect(grips.l.y, name).toBeLessThanOrEqual(hold.y + carried.height + 1e-9);
+        // No further from her shoulder than her arm is long.
+        const shoulder = { x: feet.x + across.x * CARRY.shoulder.half * SIX, y: feet.y + CARRY.shoulder.height * SIX, z: feet.z + across.z * CARRY.shoulder.half * SIX };
+        const far = Math.hypot(grips.l.x - shoulder.x, grips.l.y - shoulder.y, grips.l.z - shoulder.z);
+        if (grips.l.y < hold.y + carried.height - 1e-6) expect(far, name).toBeLessThanOrEqual(CARRY.arm * SIX + 1e-9);
+      }
+    }
+  });
+});
+
+describe("on her toes", () => {
+  const feet = { x: 0, y: 0.2, z: 0 };
+  const at = (above: number) => ({ x: 0.4, y: feet.y + above, z: 0 });
+
+  it("never has the grown Elli on hers", () => {
+    expect(tiptoeGain()).toBe(0);
+    for (const above of [1, REACH_HIGH, REACH_HIGH + 0.1, 3]) expect(toesFor(feet, at(above))).toBe(0);
+    expect(reachFor(at(REACH_HIGH + 0.1), feet)).toEqual({ kind: "reach", at: at(REACH_HIGH + 0.1), t: 0, low: 0, hands: null });
+  });
+
+  it("has a six-year-old rise for what is above her flat-footed reach, as far as it is above it", () => {
+    setBody(SIX);
+    const flat = REACH_HIGH * SIX;
+    expect(tiptoeGain()).toBeCloseTo((TIPTOE.heels + TIPTOE.stretch) * SIX);
+    expect(tiptoeGain()).toBeCloseTo(0.121, 3);
+    expect(toesFor(feet, at(1))).toBe(0);
+    expect(toesFor(feet, at(flat))).toBe(0);
+    // A hair above it she is already well up on them, so that it shows.
+    expect(toesFor(feet, at(flat + 0.005))).toBe(TIPTOE.least);
+    expect(toesFor(feet, at(flat + tiptoeGain() * 0.8))).toBeCloseTo(0.8);
+    expect(toesFor(feet, at(flat + tiptoeGain()))).toBeCloseTo(1);
+    expect(toesFor(feet, at(flat + 1))).toBe(1);
+  });
+
+  it("goes up as her hand arrives and comes down with it, and not at all off the ground", () => {
+    setBody(SIX);
+    const high = at(REACH_HIGH * SIX + 0.1);
+    let g: Gesture | null = reachFor(high, feet);
+    expect(g).toMatchObject({ kind: "reach", low: 0 });
+    expect((g as { toes?: number }).toes).toBeCloseTo(0.1 / tiptoeGain());
+    expect(gesturePose(g).toes).toBe(0);
+    g = run(g, MOVE.reach.contact);
+    expect(gesturePose(g).toes).toBeCloseTo(0.1 / tiptoeGain(), 1);
+    expect(gesturePose(g).crouch).toBe(0);
+    expect(gesturePose(run(g, REACH_S)).toes).toBe(0);
+    // In the air or in water there is no ground to rise from: her feet aren't given.
+    expect(gesturePose(run(reachFor(high), MOVE.reach.contact)).toes).toBe(0);
+  });
+});
+
+describe("a thing that rests higher than she holds it", () => {
+  const hold = { x: 0, y: 0.5, z: 0.3 };
+  const table = { x: 0, y: 0.75, z: 0.8 };
+  const at = (g: Gesture, t: number) => handedAt({ ...g, t } as Gesture, hold)!;
+
+  it("is lifted beside her before it goes across, so it comes over the edge of what it rests on", () => {
+    const put = reachFor({ ...table, y: 1.05 }, { x: 0, y: 0, z: 0 }, { way: "put", thing: table, yaw: 0 });
+    const way = [0.02, 0.05, 0.08, 0.11, 0.14].map((t) => at(put, t));
+    // It never comes down on the way, and is as high as the table before it is over it.
+    for (let i = 1; i < way.length; i++) expect(way[i]!.y).toBeGreaterThanOrEqual(way[i - 1]!.y - 1e-9);
+    for (const p of way) if (p.z > 0.7) expect(p.y).toBeCloseTo(table.y, 9);
+    for (const k of ["x", "y", "z"] as const) expect(at(put, 0)[k]).toBeCloseTo(hold[k], 9);
+    expect(at(put, MOVE.reach.contact)).toEqual(table);
+    expect(at(put, 0.3)).toEqual(table);
+  });
+
+  it("comes off across before it comes down, as it is taken", () => {
+    const take = reachFor({ ...table, y: 1.05 }, { x: 0, y: 0, z: 0 }, { way: "take", thing: table, yaw: 0 });
+    expect(at(take, 0.1)).toEqual(table);
+    const way = [0.2, 0.25, 0.3, 0.35, 0.4].map((t) => at(take, t));
+    for (let i = 1; i < way.length; i++) expect(way[i]!.y).toBeLessThanOrEqual(way[i - 1]!.y + 1e-9);
+    for (const p of way) if (p.z > 0.7) expect(p.y).toBeCloseTo(table.y, 9);
+  });
+
+  it("goes straight where it rests no higher than her hold, as it always has", () => {
+    const low = { x: 0, y: 0, z: 0.8 };
+    const put = reachFor({ ...low, y: 0.3 }, { x: 0, y: 0, z: 0 }, { way: "put", thing: low, yaw: 0 });
+    const p = at(put, 0.2);
+    // On the line between them.
+    expect((p.y - low.y) / (hold.y - low.y)).toBeCloseTo((p.z - low.z) / (hold.z - low.z), 9);
   });
 });
