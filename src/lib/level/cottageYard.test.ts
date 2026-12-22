@@ -15,8 +15,8 @@ import yard from "./fixtures/cottage-yard.level";
 import { lightAt } from "./light";
 import { caughtBy, moverAt, REACTION_S } from "./movers";
 import { locate, locationAt } from "./place";
-import { clearReach, reachPoint, worldTerrain } from "./reach";
-import { failAttempt, interact, offerAt, offers, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
+import { clearReach, reachPoint, stepToward, worldTerrain } from "./reach";
+import { failAttempt, interact, offerAt, offers, restoreSave, returnToCheckpoint, snapshot, startLevel, type Offer } from "./state";
 import { bandOf, hiddenIn, shotAt, shotPose } from "./turns";
 import { validateLevel } from "./validate";
 
@@ -295,6 +295,55 @@ describe("the cottage yard", () => {
     expect(restartPlace(yard, "by-the-hearth", closed)).toEqual({ location: "cottage", x: -10.2, z: -3 });
     // The other rooms play on.
     expect(doorStates(yard, s, closed).filter((d) => d.closed).map((d) => d.id)).toEqual(["bake-house-door"]);
+  });
+
+  it("lets Elli pick up again what she put down by a closed room's door", () => {
+    const closed = closedRooms(yard, OVEN);
+    const withheld = (o: Offer) => closedOff(yard, o, closed);
+    let s = start();
+    s = interact(yard, s, "take:sack", at(-5.6, -7.1)).state;
+    const by = at(2, -5.1);
+    const down = offerAt(yard, shownState(yard, s, closed), by, { facing: SOUTH, withheld });
+    expect(down?.kind).toBe("put");
+    s = interact(yard, s, down!.id, by, down!.place!).state;
+    const place = s.world.objects.sack!.place as Place;
+    expect(place.location).toBe("yard");
+    // Within the room's margin, half a metre outside its wall.
+    expect(place.z).toBeLessThan(-5);
+    expect(offerAt(yard, shownState(yard, s, closed), by, { facing: SOUTH, withheld })?.id).toBe("take:sack");
+  });
+
+  it("never steps Elli through a door she opens, even to a handle set inside it", () => {
+    // The step towards what she reaches for crosses the world as it stood: the shut door stops it.
+    const feet = { x: -8, y: 0, z: -1.6 };
+    const inside = { x: -8, z: -2.75 };
+    const s = start();
+    const opened = open(s, "front-door", FRONT_OUTSIDE).state;
+    expect(stepToward(yard, worldTerrain(yard, s.world), feet, inside, () => true)).toBeNull();
+    // Read after opening, the same step would have taken her onto the sill.
+    expect(stepToward(yard, worldTerrain(yard, opened.world), feet, inside, () => true)!.z).toBeLessThan(-1.9);
+    // From further off, the step towards the door's own handle still brings her to it, in the yard.
+    const to = stepToward(yard, worldTerrain(yard, s.world), { x: -8, y: 0, z: -0.9 }, { x: -8, z: -2 }, () => true)!;
+    expect(to.z).toBeGreaterThan(-1.9);
+    expect(locationAt(yard.locations, to)).toBe("yard");
+  });
+
+  it("refuses a door's outcome that would end, save, fail or spend, and applies the rest", () => {
+    const greedy = {
+      ...yard,
+      interactions: yard.interactions!.map((i) =>
+        i.id === "open-front-door" ? { ...i, act: () => ({ say: "open-door", objects: { "front-door": { state: "open" }, sack: { place: { location: "yard", x: 0, z: 0 } } }, checkpoint: "on-the-lane", end: "sack-hung" }) } : i,
+      ),
+    } as typeof yard;
+    const started = startLevel(greedy);
+    if (!started.ok) throw new Error(started.message);
+    const step = interact(greedy, started.state, "open-front-door", FRONT_OUTSIDE);
+    expect(step.state.world.objects["front-door"]?.state).toBe("open");
+    expect(step.state.world.objects.sack).toEqual(started.state.world.objects.sack);
+    expect(step.state.world.ending).toBeNull();
+    expect(step.state.checkpoint).toBe(started.state.checkpoint);
+    expect(step.events.map((e) => e.kind)).toEqual(["said", "error"]);
+    expect(step.events.at(-1)).toMatchObject({ message: expect.stringMatching(/can't end the level, save, change anything but doors/) });
   });
 
   it("restores and resumes on a settled side, with the doors as saved", () => {

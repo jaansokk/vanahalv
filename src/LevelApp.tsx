@@ -472,6 +472,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * PUT_AHEAD, y: feet.y, z: feet.z + facing.z * PUT_AHEAD });
       return;
     }
+    // The step towards it crosses the world as it stood when she reached, so opening a door never
+    // walks her through it: she crosses a sill only by moving.
+    const before = worldTerrain(module, seen(stateRef.current).world);
     const step = interact(module, stateRef.current, o.id, at, o.kind === "put" ? o.place : undefined);
     apply(step);
     if (step.events.some((e) => e.kind === "failed" || e.kind === "ignored" || e.kind === "error")) return;
@@ -479,7 +482,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     if (mode !== "ground") return;
     const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null;
     const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
-    const to = o.kind === "put" ? null : stepToward(module, worldTerrain(module, seen(stateRef.current).world), feet, o.place, safe, alongX);
+    const to = o.kind === "put" ? null : stepToward(module, before, feet, o.place, safe, alongX);
     traversal.approach = approach(feet, o.place, to);
   }, [apply, module, traversal, seen, withheld]);
   useEffect(() => {
