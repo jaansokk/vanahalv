@@ -7,7 +7,7 @@
 import { body, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type Solid, type Terrain } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
-import { groundDistance, locationAt } from "./place";
+import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
 
 const DEG = Math.PI / 180;
 
@@ -194,6 +194,10 @@ export function choose<T extends Candidate>(candidates: readonly T[], at: Spot, 
  */
 export const PUT_AHEAD = 0.6;
 export const PUT_APART = 0.5;
+/** How far from her body a thing that is solid as it is must come to rest, beyond her own radius and its reach. */
+export const PUT_CLEAR = 0.05;
+/** How much further than that she sets it, so that it is clear by more than a rounding. */
+const PUT_SPARE = 0.01;
 /** How far above or below her feet the ground may be where she sets a thing down: `sized`, as she bends and reaches. */
 export const PUT_STEP = 0.35;
 /**
@@ -230,6 +234,26 @@ export function carriedOf(o: ObjectDef): { height: number; depth: number; width:
   return { height, depth, width };
 }
 
+/** Whether `object` is solid, and seen, in `state`: a thing she can't stand in. */
+function solidAs(object: ObjectDef, state: string | undefined): boolean {
+  return state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
+}
+
+/** How far from her middle a solid `object`'s middle must be for it to clear the body of the figure in play. */
+function clearanceOf(object: ObjectDef): number {
+  return footprint(object).radius + body.radius + PUT_CLEAR;
+}
+
+/**
+ * Whether the figure in play can pick `object` up as it is in `state`: whatever she could put down
+ * again and take from there. A thing that is solid goes down clear of her body, however far ahead
+ * that is, so one so wide that its middle would then lie beyond her reach is not hers to take. For
+ * the grown Elli that is a thing reaching 0.85 m from its middle, and at six 0.72 m.
+ */
+export function liftable(object: ObjectDef, state: string | undefined): boolean {
+  return !solidAs(object, state) || clearanceOf(object) + PUT_SPARE <= reachOf(DEFAULT_REACH);
+}
+
 /** How far an object reaches from its spot on the ground, and how tall it is. */
 export function footprint(o: ObjectDef): { radius: number; height: number } {
   if (!o.boxes) {
@@ -253,20 +277,24 @@ export type Safe = (feet: Vec3) => boolean;
  * and there is room, or else where she stands. Never in water, on a hazard, over an edge or onto a
  * step higher than she lifts it (`putHigh`), inside something solid, outside every location, out of
  * her reach, or on top of another carryable thing, so whatever she puts down she can pick up again.
- * A thing that is solid as it is goes only where it clears her body. Null where there is no such
- * spot, as while she swims: she keeps it in hand.
+ * A thing that is solid as it is goes only where it clears her body, as far ahead as that takes,
+ * whatever her size, so she can put down any solid thing she can pick up. Null where there is no
+ * such spot, as while she swims: she keeps it in hand.
  */
 export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, facing: Flat | null, object: ObjectDef, safe: Safe): Place | null {
   const terrain = worldTerrain(module, world);
   const { radius, height } = footprint(object);
-  const state = world.objects[object.id]?.state;
-  const solid = state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
-  const ahead = sized(PUT_AHEAD);
+  const solid = solidAs(object, world.objects[object.id]?.state);
+  // A solid thing goes down where it clears her body. Its size is its own while her arms are hers, so
+  // for a small figure that is further ahead than she sets other things: as far as it needs, her
+  // hands on its near side, which is then a hand's breadth from her and always within her arm.
+  const clearance = clearanceOf(object);
+  const ahead = solid ? Math.max(sized(PUT_AHEAD), clearance + PUT_SPARE) : sized(PUT_AHEAD);
   const spots = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
   for (const p of spots) {
     const location = locationAt(module.locations, p);
     if (location === null) continue;
-    if (solid && Math.hypot(p.x - feet.x, p.z - feet.z) < radius + body.radius + 0.05) continue;
+    if (solid && Math.hypot(p.x - feet.x, p.z - feet.z) < clearance) continue;
     const high = putHigh();
     const ground = groundBelow(terrain, p.x, p.z, feet.y + Math.max(0.5, high + 0.05));
     if (!Number.isFinite(ground) || ground - feet.y > high || feet.y - ground > sized(PUT_STEP)) continue;

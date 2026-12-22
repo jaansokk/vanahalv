@@ -32,7 +32,7 @@ import type { Moment } from "../timeOfDay";
 import type { Flat } from "../traversal/body";
 import { lightAt } from "./light";
 import { DEFAULT_REACH, checkpointsAt, groundDistance, inArea, type Placed } from "./place";
-import { choose, clearReach, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
+import { choose, clearReach, liftable, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
@@ -289,11 +289,17 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
   const withheld = stance.withheld;
+  // A solid thing too wide for the figure in play to put down and take again isn't hers to pick up.
+  const tooWide = (o: Offer) => {
+    const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
+    return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);
+  };
   const inReach = list.filter(
     (o): o is Offer & { place: Place } =>
       o.place !== null &&
       groundDistance(o.place, at) <= reachOf(o.reach) &&
       !withheld?.(o) &&
+      !tooWide(o) &&
       clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : []), stance.standing ?? true),
   );
   const chosen = choose(inReach, at, facing, stance.current ?? null);

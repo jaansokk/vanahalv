@@ -1,10 +1,14 @@
 // What Elli can reach, which target Interact means, where she sets a thing down and where a short
 // step may take her, on a small invented yard.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { FIGURES, statureOf } from "../figure";
+import { body, setBody, sized } from "../traversal/body";
 import { roomFor, segmentBlocked } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, WorldState } from "./contract";
-import { ARM, FACE_CONE, PUT_AHEAD, carriedOf, choose, clearReach, objectSolids, ownerOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
-import { initialWorld, offers, startLevel } from "./state";
+import { ARM, FACE_CONE, PUT_AHEAD, PUT_CLEAR, carriedOf, choose, clearReach, footprint, liftable, objectSolids, ownerOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
+
+afterEach(() => setBody(1));
+import { initialWorld, offerAt, offers, startLevel } from "./state";
 
 const crate = (over: Partial<ObjectDef> = {}): ObjectDef => ({
   id: "crate",
@@ -193,6 +197,62 @@ describe("where a carried thing goes down", () => {
     // Facing a wall, or with no way to face, there is nowhere but where she stands: she keeps it.
     expect(down(3.6, -1.3, { x: 1, z: 0 })).toBeNull();
     expect(down(0, 0, null)).toBeNull();
+  });
+
+  it("lets every figure put down a solid thing she can pick up, as far ahead as clears her body", () => {
+    const box: ObjectDef = { ...lamp, id: "box", state: "closed", solidIn: ["closed"], boxes: [{ at: [0, 0.2, 0], size: [0.3, 0.4, 0.3] }] };
+    const solid = yard([box]);
+    const w = initialWorld(solid);
+    const reaches = footprint(box).radius;
+    for (const figure of FIGURES) {
+      setBody(statureOf(figure.id));
+      const spot = spotFor(solid, w, feet(0, 0), { x: 1, z: 0 }, box, safe(solid));
+      // Ahead of her, clear of her body: as far as her arms set anything down, or as far as its clearance needs.
+      const clearance = reaches + body.radius + PUT_CLEAR;
+      expect(spot, figure.id).not.toBeNull();
+      expect(spot!.x, figure.id).toBeGreaterThanOrEqual(clearance);
+      expect(spot!.x, figure.id).toBeCloseTo(Math.max(sized(PUT_AHEAD), clearance + 0.01), 9);
+      // Her hands on its near side, a hand's breadth from her body: well within her arm.
+      expect(spot!.x - reaches - body.radius).toBeLessThan(sized(ARM));
+      // And she picks it up again from where she stands: it is within the reach she steps and stretches to.
+      expect(spot!.x).toBeLessThan(1.2 - (ARM - sized(ARM)));
+      // With no way to face there is still nowhere but where she stands.
+      expect(spotFor(solid, w, feet(0, 0), null, box, safe(solid))).toBeNull();
+    }
+    // The grown Elli sets it down where she sets anything, 0.6 m ahead. The children's arms set things
+    // down nearer, 0.5 m at ten, 0.46 m at eight and 0.42 m at six, which this box doesn't clear, or
+    // barely: it goes as far ahead as it needs.
+    const ahead = (id: (typeof FIGURES)[number]["id"]) => (setBody(statureOf(id)), spotFor(solid, w, feet(0, 0), { x: 1, z: 0 }, box, safe(solid))!.x);
+    expect(ahead("adult")).toBe(PUT_AHEAD);
+    expect([ahead("child-10"), ahead("child-8"), ahead("child-6")].map((x) => +x.toFixed(3))).toEqual([0.507, 0.486, 0.466]);
+    for (const id of ["child-10", "child-8", "child-6"] as const) expect(ahead(id)).toBeGreaterThan(PUT_AHEAD * statureOf(id));
+    // A thing that isn't solid goes down where it always did, whatever her size.
+    expect(spotFor(level, world, feet(0, 0), { x: 1, z: 0 }, lamp, safe(level))!.x).toBeCloseTo(PUT_AHEAD * statureOf("child-6"), 9);
+  });
+
+  it("doesn't offer a figure a solid thing too wide for her to put down and take again", () => {
+    // A solid plank 1.5 m long: its middle, set down clear of her, is 1.1 m from the grown Elli, within her 1.2 m, and 1.02 m from a six-year-old, beyond her 0.98 m.
+    const plank: ObjectDef = { ...lamp, id: "plank", at: { x: 0.9, z: 0 }, state: "whole", solidIn: ["whole"], boxes: [{ at: [0, 0.1, 0], size: [1.5, 0.2, 0.3] }] };
+    const loose: ObjectDef = { ...plank, id: "loose", at: { x: -0.9, z: 0 }, solidIn: [] };
+    const planks = yard([plank, loose]);
+    const state = (() => {
+      const started = startLevel(planks);
+      if (!started.ok) throw new Error(started.message);
+      return started.state;
+    })();
+    // What Interact offers her standing between the two, facing each in turn.
+    const taken = () => [1, -1].map((x) => offerAt(planks, state, { location: "yard", x: 0, z: 0.3 }, { facing: { x, z: -0.3 } })?.id ?? null);
+    expect(liftable(plank, "whole")).toBe(true);
+    expect(taken()).toEqual(["take:plank", "take:loose"]);
+    // And the grown Elli does put it down, further ahead than she sets other things, and within her reach.
+    const down = spotFor(planks, state.world, feet(-4, 4), { x: 1, z: 0 }, plank, safe(planks))!;
+    expect(down.x + 4).toBeCloseTo(footprint(plank).radius + 0.28 + PUT_CLEAR + 0.01, 9);
+    expect(down.x + 4).toBeLessThan(1.2);
+    setBody(statureOf("child-6"));
+    expect(liftable(plank, "whole")).toBe(false);
+    // The same plank where it isn't solid is hers: it goes down where she stands or ahead, like anything else.
+    expect(liftable(loose, "whole")).toBe(true);
+    expect(taken()).toEqual(["take:loose", "take:loose"]);
   });
 
   it("reads how tall, deep and wide a carried thing is from its boxes, or a model's from its size", () => {
