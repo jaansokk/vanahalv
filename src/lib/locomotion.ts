@@ -101,9 +101,30 @@ export const STAND_IN_CLIP: Record<StandIn, ClipName> = {
   slide: CLIPS.idle,
 };
 
-/** How far a stand-in tips Elli forward about her hips, in radians: `heading` is a dive's angle of travel above the level. */
-export function standInPitch(pose: StandIn | "stand" | "wade", heading = 0): number {
-  if (pose === "swim") return 1.25;
+/**
+ * How a swimmer keeps out of a bank or a wall ahead of her, as trial values: laid out, her head and
+ * arms reach `reach` ahead of her middle, the grown Elli's, `sized` for the figure in play. With less
+ * clear water than that ahead she comes upright, to `tread` radians at `near`, as treading water, and
+ * her arms go out to her sides.
+ */
+export const SWIM = { pitch: 1.25, tread: 0.15, reach: 1.1, near: 0.38 } as const;
+
+/**
+ * How far a swimmer is laid out, from 0, upright against a bank, to 1, with `room` metres of clear
+ * water ahead of her middle: 1 where nothing says how much there is.
+ */
+export function swimStretch(room: number | undefined): number {
+  if (room === undefined) return 1;
+  const near = SWIM.near * body.scale;
+  return Math.max(0, Math.min(1, (room - near) / (SWIM.reach * body.scale - near)));
+}
+
+/**
+ * How far a stand-in tips Elli forward about her hips, in radians: `heading` is a dive's angle of
+ * travel above the level, and `room` how much clear water a swimmer has ahead of her (`swimStretch`).
+ */
+export function standInPitch(pose: StandIn | "stand" | "wade", heading = 0, room?: number): number {
+  if (pose === "swim") return SWIM.tread + (SWIM.pitch - SWIM.tread) * swimStretch(room);
   // Along the dive: level is face down, straight down is head first, and rising floats upright.
   if (pose === "dive") return Math.max(0.2, Math.min(Math.PI - 0.3, Math.PI / 2 - heading));
   if (pose === "slide") return -0.3;

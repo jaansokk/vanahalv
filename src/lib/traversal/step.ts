@@ -12,7 +12,7 @@
 import type { View } from "../controls";
 import type { Restriction } from "../level/contract";
 import { body, paced, sized, type Flat, type Vec3 } from "./body";
-import { findCatch, type Catch, type SafeSpot } from "./catch";
+import { climbsOut, findCatch, type Catch, type SafeSpot } from "./catch";
 import { STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
 import { slopeAt, topAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
 
@@ -135,6 +135,11 @@ export interface Drive {
   /** Whether holding down would dive here: swimming in deep water in the side view, with nothing in hand that rules it out. */
   canDive: boolean;
   /**
+   * Whether a hop would catch a bank's edge here, or a stroke nearer it, with nothing in hand that
+   * rules a climb out: swimming by an edge she can climb out over (./catch.ts `climbsOut`).
+   */
+  canClimb: boolean;
+  /**
    * A movement asked for that what she carries rules out, this frame: a catch she would have made,
    * or a dive held for long enough. She doesn't make it, and her posture shows why.
    */
@@ -190,7 +195,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const held = { jump: intent.jump, up: intent.y > 0.5, down: intent.y < -0.5 };
   const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
   const base = { ...s, held };
-  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, refused: null, ...d });
+  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, refused: null, ...d });
   const { feet, view } = sense;
 
   // Held: hanging, then a pull-up or a drop.
@@ -267,9 +272,11 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     // Towards where she floats, no faster than she bobs.
     const bob = paced(1.5);
     const vy = Math.max(-bob, Math.min(bob, (water.surface - sized(FLOAT) - feet.y) * 3));
+    // Whether a hop here would catch an edge to climb out by, as high as a hop lifts her.
+    const canClimb = sense.prevents?.has("climb") !== true && climbsOut(t, feet, paced(SWIM_HOP) ** 2 / (2 * 9.81), view, safe);
     return {
       state: { ...common, mode: { kind: "swim" }, diving },
-      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive, refused }),
+      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive, canClimb, refused }),
     };
   }
 

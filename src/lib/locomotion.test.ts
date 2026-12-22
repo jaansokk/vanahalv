@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLIPS, ONE_SHOT, SPEED, STAND_IN_CLIP, gaitClip, playbackRate, standInPitch, stepMotion, type MotionInput, type MotionState } from "./locomotion";
+import { CLIPS, ONE_SHOT, SPEED, STAND_IN_CLIP, SWIM, gaitClip, playbackRate, standInPitch, stepMotion, swimStretch, type MotionInput, type MotionState } from "./locomotion";
 
 const input = (over: Partial<MotionInput> = {}): MotionInput => ({
   speed: 0,
@@ -86,5 +86,23 @@ describe("stand-in poses", () => {
     expect(standInPitch("dive", -Math.PI / 2)).toBeGreaterThan(Math.PI / 2);
     expect(standInPitch("dive", Math.PI / 2)).toBeLessThan(0.5);
     expect(standInPitch("slide")).toBeLessThan(0);
+  });
+
+  it("brings a swimmer upright as a bank comes close ahead, so she doesn't lie into it", () => {
+    // With open water ahead, or nothing said of it, she is laid out as she always was.
+    expect(standInPitch("swim")).toBeCloseTo(SWIM.pitch);
+    expect(standInPitch("swim", 0, SWIM.reach)).toBeCloseTo(SWIM.pitch);
+    expect(standInPitch("swim", 0, 5)).toBeCloseTo(SWIM.pitch);
+    expect(swimStretch(undefined)).toBe(1);
+    // Up against it, her middle her own radius from it, she treads water, nearly upright.
+    expect(swimStretch(0.28)).toBe(0);
+    expect(standInPitch("swim", 0, 0.28)).toBeCloseTo(SWIM.tread);
+    // In between, by how much room there is.
+    const pitches = [0.4, 0.6, 0.8, 1].map((room) => standInPitch("swim", 0, room));
+    expect(pitches).toEqual([...pitches].sort((a, b) => a - b));
+    expect(pitches[0]).toBeGreaterThan(SWIM.tread);
+    expect(pitches[3]).toBeLessThan(SWIM.pitch);
+    // Upright against a bank, her head, 0.76 m above her hips and 0.1 m deep to her face, stays within her body's own radius.
+    expect(0.76 * Math.sin(SWIM.tread) + 0.1).toBeLessThan(0.28);
   });
 });

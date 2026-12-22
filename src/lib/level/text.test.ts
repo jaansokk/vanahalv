@@ -65,10 +65,25 @@ describe("the controls' hints", () => {
     expect(controlHint("slide", false, "touch")).toBeNull();
     for (const pose of ["hang", "swim", "dive"])
       for (const input of ["keys", "touch"] as const)
-        for (const dive of [false, true]) {
-          const key = controlHint(pose, dive, input)!;
-          expect(INTERFACE.en.strings[key]).toBeTypeOf("string");
-          expect(INTERFACE.et.strings[key]).toBeTypeOf("string");
-        }
+        for (const dive of [false, true])
+          for (const climb of [false, true]) {
+            const key = controlHint(pose, dive, input, climb);
+            if (key === null) continue;
+            expect(INTERFACE.en.strings[key]).toBeTypeOf("string");
+            expect(INTERFACE.et.strings[key]).toBeTypeOf("string");
+          }
+  });
+
+  it("say how to climb out only by a bank she can climb out over", () => {
+    // In a pool with no edge to catch, nothing; where she can only dive, only that.
+    expect(controlHint("swim", false, "keys", false)).toBeNull();
+    expect(controlHint("swim", true, "keys", false)).toBe("@hint-plunge-keys");
+    expect(controlHint("swim", true, "touch", false)).toBe("@hint-plunge-touch");
+    expect(controlHint("swim", false, "keys", true)).toBe("@hint-swim-keys");
+    expect(controlHint("swim", true, "keys", true)).toBe("@hint-dive-keys");
+    expect(INTERFACE.en.strings["@hint-plunge-keys"]).not.toMatch(/climb/);
+    // Hanging and diving are as they were.
+    expect(controlHint("hang", false, "touch", false)).toBe("@hint-hang-touch");
+    expect(controlHint("dive", true, "keys", false)).toBe("@hint-under-keys");
   });
 });

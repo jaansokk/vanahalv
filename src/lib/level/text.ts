@@ -9,11 +9,16 @@ import type { LevelModule, TextKey } from "./contract";
 
 /**
  * The runtime's hint for the controls while Elli does something that needs them explained: hanging,
- * swimming and diving. Nothing for walking, running, jumping or sliding.
+ * swimming and diving. Nothing for walking, running, jumping or sliding. A swimmer is told how to
+ * dive only where she can, and how to climb out only by a bank she can climb out over: in water with
+ * neither, nothing.
  */
-export function controlHint(pose: string, canDive: boolean, input: "keys" | "touch"): TextKey | null {
+export function controlHint(pose: string, canDive: boolean, input: "keys" | "touch", canClimb = true): TextKey | null {
   if (pose === "hang") return `@hint-hang-${input}`;
-  if (pose === "swim") return canDive ? `@hint-dive-${input}` : `@hint-swim-${input}`;
+  if (pose === "swim") {
+    if (canDive) return canClimb ? `@hint-dive-${input}` : `@hint-plunge-${input}`;
+    return canClimb ? `@hint-swim-${input}` : null;
+  }
   if (pose === "dive") return `@hint-under-${input}`;
   return null;
 }

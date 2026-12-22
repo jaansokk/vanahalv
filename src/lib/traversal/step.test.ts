@@ -5,12 +5,12 @@ import { describe, expect, it } from "vitest";
 import type { View } from "../controls";
 import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
-import { HANDS } from "./catch";
+import { BANK_NEAR, CATCH_REACH, HANDS, climbsOut, handsOn, type Catch } from "./catch";
 import { NO_INTENT, combine, type Intent } from "./intent";
 import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, type Drive } from "./step";
-import { terrainOf, topAt } from "./terrain";
+import { clearAhead, terrainOf, topAt } from "./terrain";
 import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
-import type { Flat, Vec3 } from "./body";
+import { ADULT, type Flat, type Vec3 } from "./body";
 
 function sim(shapes: ShapeDef[], feet: Vec3, view: View = "iso", facing: Flat = { x: 1, z: 0 }): Sim {
   return simOn(terrainOf(levelWith(shapes, view)), feet, view, facing);
@@ -390,5 +390,80 @@ describe("what she carries", () => {
     const free = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
     play(free, keys("KeyD", "Space"), 1);
     expect(untilHang(free, keys("KeyD")).s.mode.kind).toBe("hang");
+  });
+});
+
+describe("a way out of the water", () => {
+  // A pond 3 m deep from x 0 to 10 with its surface at 0: a bank with an edge to catch at its east
+  // end, level with the water, and a plain bank at its west end.
+  const POND: ShapeDef[] = [
+    { id: "bed", at: [5, -3.5, 0], size: [10, 1, 4] },
+    { id: "water", at: [5, -1.5, 0], size: [10, 3, 4], water: true },
+    { id: "west", at: [-2, -1.5, 0], size: [4, 3, 4] },
+    { id: "east", at: [12, -1.5, 0], size: [4, 3, 4], grip: "ledge" },
+  ];
+  const t = terrainOf(levelWith(POND, "side"));
+  const afloat = (x: number): Vec3 => ({ x, y: -FLOAT, z: 0 });
+  const hop = 3.6 ** 2 / (2 * 9.81);
+  const out = (x: number, safe = () => true) => climbsOut(t, afloat(x), hop, "side", safe);
+
+  it("is by a bank whose edge a hop would catch, and up to a stroke from it", () => {
+    // Against the east bank, and within a metre of where her hands reach its edge.
+    const reach = ADULT.radius + CATCH_REACH;
+    expect(out(10 - ADULT.radius)).toBe(true);
+    expect(out(10 - reach - BANK_NEAR + 0.05)).toBe(true);
+    expect(out(10 - reach - BANK_NEAR - 0.05)).toBe(false);
+    expect(out(5)).toBe(false);
+  });
+
+  it("is not by a bank with no edge to catch, nor by one whose top isn't safe", () => {
+    expect(out(ADULT.radius)).toBe(false);
+    expect(out(10 - ADULT.radius, () => false)).toBe(false);
+  });
+
+  it("is not by an edge too high above the water for a hop to bring into her hands", () => {
+    const high = terrainOf(levelWith([...POND.slice(0, 3), { id: "east", at: [12, 0.5, 0], size: [4, 7, 4], grip: "ledge" }], "side"));
+    expect(climbsOut(high, afloat(10 - ADULT.radius), hop, "side", () => true)).toBe(false);
+  });
+
+  it("is told to the controls while she swims, and never with something in hand that rules a climb out", () => {
+    const by = play(sim(POND, afloat(9.5), "side"), NO_INTENT, 5);
+    expect(last(by)).toMatchObject({ pose: "swim", canClimb: true });
+    expect(last(play(sim(POND, afloat(5), "side"), NO_INTENT, 5))).toMatchObject({ pose: "swim", canClimb: false });
+    const laden = sim(POND, afloat(9.5), "side");
+    laden.prevents = new Set(["climb"]);
+    expect(last(play(laden, NO_INTENT, 5))).toMatchObject({ pose: "swim", canClimb: false });
+    // And the hop does catch it there: the hint is true.
+    play(by, keys("KeyD", "Space"), 1);
+    untilHang(by, keys("KeyD"));
+    expect(by.s.mode.kind).toBe("hang");
+    // On land nothing is said of it.
+    expect(last(play(sim([FLOOR], { x: 0, y: 0, z: 0 }), NO_INTENT, 2)).canClimb).toBe(false);
+  });
+});
+
+describe("where her hands and arms go", () => {
+  it("puts her hands on a ledge's edge, at its top, and round a bough from underneath", () => {
+    const ledge: Catch = { shape: "block", kind: "ledge", hang: { x: 1.68, y: 0.6, z: 0 }, grip: 2.6, top: { x: 2.5, y: 2.6, z: 0 }, facing: { x: 1, z: 0 } };
+    const on = handsOn(ledge);
+    // On the face she hangs against, 0.04 m beyond her body, at the height of the edge.
+    expect(on.at.x).toBeCloseTo(1.68 + ADULT.radius + 0.04);
+    expect(on.at).toMatchObject({ y: 2.6, z: 0 });
+    expect(on.over).toEqual({ x: 1, z: 0 });
+    // A bough 0.2 m thick, its top 2.4 m up: her hands at its underside, her fingers round it.
+    const bough: Catch = { shape: "bough", kind: "branch", hang: { x: 0, y: 0.3, z: 5 }, grip: 2.3, top: { x: 0, y: 2.4, z: 5 }, facing: { x: 0, z: 1 } };
+    expect(handsOn(bough).at.y).toBeCloseTo(2.2);
+    expect(handsOn(bough)).toMatchObject({ at: { x: 0, z: 5 }, over: null });
+  });
+
+  it("measures the clear way ahead of a swimmer, up to as far as she reaches", () => {
+    const t = terrainOf(levelWith([FLOOR, { id: "bank", at: [3, 0.5, 0], size: [2, 3, 4] }]));
+    const ahead = (x: number, y: number) => clearAhead(t, { x, y, z: 0 }, { x: 1, y: 0, z: 0 }, 1.1);
+    expect(ahead(0, 1)).toBe(1.1);
+    expect(ahead(1.5, 1)).toBeCloseTo(0.5, 2);
+    expect(ahead(1.72, 1)).toBeCloseTo(0.28, 2);
+    // Over its top, and away from it, nothing is in the way.
+    expect(ahead(1.5, 2.2)).toBe(1.1);
+    expect(clearAhead(t, { x: 1.5, y: 1, z: 0 }, { x: -1, y: 0, z: 0 }, 1.1)).toBe(1.1);
   });
 });

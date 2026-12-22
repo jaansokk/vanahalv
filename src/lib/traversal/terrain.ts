@@ -245,6 +245,24 @@ export function segmentBlocked(t: Terrain, a: Vec3, b: Vec3, except: ReadonlySet
 }
 
 /** Whether the segment from `a` to `b` passes through the solid `s`, touching it included. */
+/**
+ * How far from `from` the way along `dir`, a unit direction, is clear of everything solid, up to
+ * `max` metres: for a pose that would otherwise reach into a wall, as a swimmer's arms into a bank.
+ */
+export function clearAhead(t: Terrain, from: Vec3, dir: Vec3, max: number, except: ReadonlySet<string> = new Set()): number {
+  const at = (d: number) => ({ x: from.x + dir.x * d, y: from.y + dir.y * d, z: from.z + dir.z * d });
+  if (!segmentBlocked(t, from, at(max), except)) return max;
+  let clear = 0;
+  let blocked = max;
+  // Halved ten times: to within a thousandth of the way.
+  for (let i = 0; i < 10; i++) {
+    const mid = (clear + blocked) / 2;
+    if (segmentBlocked(t, from, at(mid), except)) blocked = mid;
+    else clear = mid;
+  }
+  return clear;
+}
+
 export function crosses(s: Solid, a: Vec3, b: Vec3): boolean {
   const p = toLocal(s, a);
   const q = toLocal(s, b);

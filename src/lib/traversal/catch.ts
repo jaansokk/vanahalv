@@ -167,3 +167,55 @@ function clear(t: Terrain, c: Catch, feet: Vec3, safe: SafeSpot): boolean {
   );
   return column && standing && over && safe(c.top);
 }
+
+/**
+ * Where her hands hold a catch: on a ledge's edge, at its top, where her fingers go `over` it the way
+ * she faces, or round a bough from underneath, where `over` is null. The figure's arms go there
+ * (../../world/Elli.tsx), so her hands sit on what she hangs from and not under it.
+ */
+export function handsOn(c: Catch): { at: Vec3; over: Flat | null } {
+  if (c.kind === "branch") return { at: { x: c.hang.x, y: 2 * c.grip - c.top.y, z: c.hang.z }, over: null };
+  const out = body.radius + HANG_GAP;
+  return { at: { x: c.hang.x + c.facing.x * out, y: c.grip, z: c.hang.z + c.facing.z * out }, over: c.facing };
+}
+
+/** How near a bank she swims, beyond where a hop catches its edge, for it to count as a way out: about a stroke. `sized`. */
+export const BANK_NEAR = 1;
+
+/**
+ * Whether a hop from where she swims, her feet at `feet`, would bring an edge or a bough into her
+ * hands, here or a stroke nearer it: the same catch a jump makes (`findCatch`), asked at the grip,
+ * from where she floats up to `rise` metres higher, as a hop lifts her. For the controls' hint, which
+ * says how to climb out only where she can.
+ */
+export function climbsOut(t: Terrain, feet: Vec3, rise: number, view: View, safe: SafeSpot): boolean {
+  const r = body.radius;
+  const near = sized(BANK_NEAR);
+  for (const g of t.grips) {
+    let at: Flat;
+    let toward: Flat;
+    if (g.kind === "ledge") {
+      const out = dot({ x: feet.x - g.a.x, z: feet.z - g.a.z }, g.normal);
+      const reach = r + sized(CATCH_REACH);
+      if (out < 0 || out > reach + near) continue;
+      // Up against it, if she isn't yet: the stroke that brings her there.
+      const back = Math.max(0, out - (reach - 0.01));
+      at = { x: feet.x - g.normal.x * back, z: feet.z - g.normal.z * back };
+      toward = { x: -g.normal.x, z: -g.normal.z };
+    } else {
+      const len = Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z);
+      const u = { x: (g.b.x - g.a.x) / len, z: (g.b.z - g.a.z) / len };
+      const along = Math.min(len, Math.max(0, dot({ x: feet.x - g.a.x, z: feet.z - g.a.z }, u)));
+      const on = { x: g.a.x + u.x * along, z: g.a.z + u.z * along };
+      if (Math.hypot(feet.x - on.x, feet.z - on.z) > sized(BRANCH_REACH) + near) continue;
+      at = view === "side" ? { x: on.x, z: feet.z } : on;
+      toward = { x: 1, z: 0 };
+    }
+    for (const lift of [0, rise / 2, rise]) {
+      const who: Reacher = { feet: { x: at.x, y: feet.y + lift, z: at.z }, toward, rising: 0, wet: true };
+      const found = g.kind === "ledge" ? ledge(t, g, who, view) : branch(t, g, who, view);
+      if (found && clear(t, found.c, who.feet, safe)) return true;
+    }
+  }
+  return false;
+}
