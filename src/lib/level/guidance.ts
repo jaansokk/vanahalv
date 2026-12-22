@@ -1,0 +1,528 @@
+// Guidance: cues in the world that lead the player towards the current step without solving it. A
+// step starts with its persistent clue in the scenery. After 15 seconds of active play without
+// progress a small movement stirs near the relevant place, after 30 a guide leads towards the
+// target, and at 60 it repeats once, perhaps with another permitted guide. Then nothing more
+// escalates, and the clue stays. These are trial values, in `GUIDANCE_TRIAL`, which a level can tune.
+//
+// The rules here are pure: the state is plain data, the clock is the lifecycle's active seconds, and
+// the runtime only draws what they decide (../../world/LevelGuidance.tsx). Solving a step, or moving
+// to another of the level's guidance steps, is progress: it cancels any cue, even a guide in
+// motion, and the next step starts afresh. A relevant first discovery postpones the pending cue at
+// most once per stage, so exploring can never hold the last cue back for good. Pausing, hiding the
+// page and a failure being shown freeze it all. A failure or a return keeps the stage the restored
+// step had reached, with a short grace. See ./README.md, Guidance.
+
+import type { DiscoveryDef, GuidanceStepDef, GuidanceTiming, GuideDef, Id, LevelModule, LevelState, Place, Spot } from "./contract";
+import { closedOff, closedRoomAt, roomOfDoor } from "./doors";
+import { isCurrent, running, cueFor, type CueFor, type Transition, type Watch } from "./lifecycle";
+import { groundDistance, inArea } from "./place";
+import { inSight, ownerOf, worldTerrain } from "./reach";
+import { contextOf, objective, offers, targetPlace } from "./state";
+import { segmentBlocked } from "../traversal/terrain";
+
+/**
+ * The initial trial, in seconds of active play since meaningful progress on the current step: the
+ * stir, the guide and its one repeat; how long after a relevant first discovery the pending cue
+ * waits, once per stage; and the grace after a failure or a return before any cue starts.
+ */
+export const GUIDANCE_TRIAL: Readonly<GuidanceTiming> = Object.freeze({ stir: 15, guide: 30, repeat: 60, postpone: 10, grace: 5 });
+
+/** How a guide and a stir behave: trial values, like the timings. */
+export const GUIDE = Object.freeze({
+  /** How near Elli comes, in metres, before a guide waiting at a stop runs on. */
+  near: 3,
+  /** How long a guide waits at a stop for her, in seconds of play, before it runs on anyway. */
+  linger: 6,
+  /** How far away, in metres, a cue can start: where she can see it. */
+  sight: 14,
+  /** How long a cue must have run, in seconds of play, to count as shown when a failure or a return cuts it short. */
+  seen: 3,
+  /** How long a stir lasts, in seconds of play. */
+  stir: 3.5,
+  /** How long a guide takes to fade in or out, in seconds. */
+  fade: 0.5,
+  /** How high above its way a guide on the ground is checked against walls, in metres. */
+  clearance: 0.3,
+  /** The most of a frame a cue moves by, in seconds, so a long frame never jumps it along. */
+  frame: 0.25,
+});
+
+/** A level's timings: the trial, with any it tunes. */
+export function timingOf(module: LevelModule): GuidanceTiming {
+  return { ...GUIDANCE_TRIAL, ...module.guidance?.timing };
+}
+
+/** Whether a module's check holds, a check that throws holding as false. */
+function holds(check: () => boolean): boolean {
+  try {
+    return check() === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The guidance step for the world in `state`: the first of the level's steps whose objective is the
+ * current one and whose `when` holds, or null when there is none, as once the level is solved.
+ */
+export function stepFor(module: LevelModule, state: LevelState): GuidanceStepDef | null {
+  const steps = module.guidance?.steps;
+  if (!steps?.length) return null;
+  const goal = objective(module, state);
+  if (goal === null) return null;
+  const ctx = contextOf(state, null);
+  return steps.find((s) => s.objective === goal && (!s.when || holds(() => s.when!(ctx)))) ?? null;
+}
+
+/** The discoveries of `step` that hold with Elli at `at` in `state`. */
+export function discoveriesAt(step: GuidanceStepDef, state: LevelState, at: Place): DiscoveryDef[] {
+  const found = step.discoveries ?? [];
+  if (found.length === 0) return [];
+  const ctx = contextOf(state, at);
+  return found.filter((d) => (d.area === undefined || inArea(d.area, at)) && (d.when === undefined || holds(() => d.when!(ctx))));
+}
+
+/** The guide of `step` for a cue: the first permitted, moved on by one for the repeat and by one for each failed try at its encounter. */
+export function guideFor(step: GuidanceStepDef, repeat: boolean, tries: number): Id {
+  const n = step.guides.length;
+  return step.guides[(((tries + (repeat ? 1 : 0)) % n) + n) % n]!;
+}
+
+/**
+ * Whether `step`'s target can be led to in `state` as play shows it: it stands somewhere, outside
+ * any room that is closed, and an actor or object offers something now. A cue never leads to a
+ * spent mechanism, a door that offers nothing or into a closed room.
+ */
+export function targetOpen(module: LevelModule, state: LevelState, step: GuidanceStepDef, closed: ReadonlySet<Id> = new Set()): boolean {
+  const place = targetPlace(module, state.world, step.target);
+  if (!place || closedRoomAt(module, place, closed, 0) !== null) return false;
+  const t = step.target;
+  if ("place" in t) return true;
+  const open = offers(module, state).filter((o) => !closedOff(module, o, closed));
+  if ("object" in t) return open.some((o) => o.object === t.object && o.kind !== "put");
+  const theirs = new Set((module.interactions ?? []).filter((i) => "actor" in i.target && i.target.actor === t.actor).map((i) => i.id));
+  return open.some((o) => theirs.has(o.id));
+}
+
+/** Where a point of a guide's way is, as a point in space a little above where its feet go. */
+const eyeOf = (p: Spot, lift: number) => ({ x: p.x, y: (p.y ?? 0) + lift, z: p.z });
+
+/** A guide's route for one run: the points it goes through, where it stops, and whether it leaves by its own way. */
+export interface Route {
+  guide: Id;
+  points: Spot[];
+  /** Indices into `points` where it stops and looks back. The last of its way always is one. */
+  stops: number[];
+  /** The index of the last point of its way, after which it leaves. */
+  end: number;
+  /** Whether it leaves by its `leave` points, or fades where it last stopped, as before a door. */
+  leaves: boolean;
+}
+
+/**
+ * Whether the segment from `a` to `b` is clear for a guide in `state` as play shows it: "clear",
+ * "door" when only a shut door that offers something now stands in it, or "blocked".
+ */
+function passage(module: LevelModule, state: LevelState, a: Spot, b: Spot, flies: boolean): "clear" | "door" | "blocked" {
+  const lift = flies ? 0 : GUIDE.clearance;
+  const terrain = worldTerrain(module, state.world);
+  const from = eyeOf(a, lift);
+  const to = eyeOf(b, lift);
+  if (!segmentBlocked(terrain, from, to)) return "clear";
+  // Which doors offer something now: only those a guide may wait at.
+  const usable = new Set(offers(module, state).flatMap((o) => (o.kind === "level" && o.object !== undefined && roomOfDoor(module, o.object) ? [o.object] : [])));
+  const doors = new Set(terrain.solids.filter((s) => usable.has(ownerOf(s.id))).map((s) => s.id));
+  return doors.size > 0 && !segmentBlocked(terrain, from, to, doors) ? "door" : "blocked";
+}
+
+/**
+ * The route `guide` can run now with Elli's feet at `feet`, in `state` as play shows it with the rooms
+ * in `closed` closed, or null while it can't. It starts at the first point of its way she can see,
+ * within `GUIDE.sight`, so it never starts out of her sight: until one is in sight, it waits. Its way
+ * must be clear in the world as it stands. A shut door that offers something ends it there, where it
+ * waits and fades; anything else in the way, or a point in a closed room, holds it back.
+ */
+export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef, feet: Place, closed: ReadonlySet<Id> = new Set()): Route | null {
+  const way = [...guide.path, ...guide.leave];
+  if (way.some((p) => closedRoomAt(module, p, closed, 0) !== null)) return null;
+  const last = guide.path.length - 1;
+  // Where its way is cut: at a usable door, it ends before it. Its leaving is checked too.
+  let end = last;
+  let leaves = true;
+  for (let i = 0; i < way.length - 1; i++) {
+    const pass = passage(module, state, way[i]!, way[i + 1]!, guide.flies === true);
+    if (pass === "clear") continue;
+    if (pass === "blocked" && i < last) return null;
+    if (i < last) end = i;
+    leaves = false;
+    break;
+  }
+  const terrain = worldTerrain(module, state.world);
+  const eyes = { x: feet.x, y: feet.y ?? 0, z: feet.z };
+  let start = -1;
+  for (let i = 0; i <= end; i++) {
+    const p = guide.path[i]!;
+    if (groundDistance(p, feet) <= GUIDE.sight && inSight(terrain, eyes, eyeOf(p, 0.4))) {
+      start = i;
+      break;
+    }
+  }
+  if (start < 0) return null;
+  const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
+  const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
+  return { guide: guide.id, points, stops, end: end - start, leaves };
+}
+
+/** Whether `step`'s stir can start with Elli's feet at `feet`: where she can see it, within `GUIDE.sight`, and not in a closed room. */
+export function stirOpen(module: LevelModule, state: LevelState, step: GuidanceStepDef, feet: Place, closed: ReadonlySet<Id> = new Set()): boolean {
+  const at = step.stir.at;
+  if (closedRoomAt(module, at, closed, 0) !== null || groundDistance(at, feet) > GUIDE.sight) return false;
+  return inSight(worldTerrain(module, state.world), { x: feet.x, y: feet.y ?? 0, z: feet.z }, eyeOf(at, 0.4));
+}
+
+/** A guide on its route: the point it last reached, how far it is past it, and what it is doing. */
+export interface GuideRun extends Route {
+  speed: number;
+  /** The index of the point it last reached. */
+  at: number;
+  /** Metres past it, towards the next. */
+  along: number;
+  /** Running its way, waiting at a stop, leaving, or fading where it stands. */
+  phase: "run" | "wait" | "leave" | "fade";
+  /** Seconds it has waited at this stop, or faded. */
+  waited: number;
+}
+
+/** A guide setting out on `route` at `speed`. On a route of one point it waits there at once. */
+export function startRun(route: Route, speed: number): GuideRun {
+  return { ...route, speed, at: 0, along: 0, phase: route.end === 0 ? "wait" : "run", waited: 0 };
+}
+
+/**
+ * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to
+ * each stop and waits there, looking back, until she comes within `GUIDE.near` or `GUIDE.linger`
+ * passes. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
+ * stays where it could be taken for a target.
+ */
+export function stepRun(run: GuideRun, dt: number, elli: Spot): GuideRun | null {
+  let r = { ...run };
+  let left = dt;
+  while (left > 0) {
+    if (r.phase === "fade") {
+      r.waited += left;
+      return r.waited >= GUIDE.fade ? null : r;
+    }
+    if (r.phase === "wait") {
+      r.waited += left;
+      left = 0;
+      const met = groundDistance(elli, r.points[r.at]!) <= GUIDE.near;
+      if (!met && r.waited < GUIDE.linger) return r;
+      if (r.at < r.end) r = { ...r, phase: "run", waited: 0 };
+      else r = { ...r, phase: r.leaves && r.end < r.points.length - 1 ? "leave" : "fade", waited: 0 };
+      return r;
+    }
+    // Running or leaving: along the segment from the point it last reached.
+    const a = r.points[r.at]!;
+    const b = r.points[r.at + 1];
+    if (!b) return { ...r, phase: "fade", waited: 0 };
+    const length = Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
+    const go = left * r.speed;
+    if (r.along + go < length) return { ...r, along: r.along + go };
+    left -= (length - r.along) / r.speed;
+    r = { ...r, at: r.at + 1, along: 0 };
+    if (r.phase === "run" && r.stops.includes(r.at)) r = { ...r, phase: "wait", waited: 0 };
+    else if (r.phase === "leave" && r.at === r.points.length - 1) r = { ...r, phase: "fade", waited: 0 };
+  }
+  return r;
+}
+
+/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, towards Elli while it waits. */
+export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: number } {
+  const a = run.points[run.at]!;
+  const b = run.points[Math.min(run.at + 1, run.points.length - 1)]!;
+  const length = Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
+  const k = length === 0 ? 0 : Math.min(1, run.along / length);
+  const x = a.x + (b.x - a.x) * k;
+  const z = a.z + (b.z - a.z) * k;
+  const y = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k;
+  const moving = run.phase === "run" || run.phase === "leave";
+  const prev = run.points[Math.max(0, run.at - 1)]!;
+  const [dx, dz] = moving && length > 0 ? [b.x - a.x, b.z - a.z] : run.phase === "wait" ? [elli.x - x, elli.z - z] : [a.x - prev.x, a.z - prev.z];
+  const yaw = dx === 0 && dz === 0 ? 0 : (((Math.atan2(dx, dz) * 180) / Math.PI) + 360) % 360;
+  return { x, y, z, yaw };
+}
+
+/** A cue running now: the stir, a guide, its repeat, or a guide a discovery revealed. */
+export interface Cue {
+  kind: "stir" | "guide";
+  /** 1 for the stir, 2 for the guide, 3 for its repeat, 0 for a guide a discovery revealed. */
+  stage: 0 | 1 | 2 | 3;
+  /** The guidance step it was made for. */
+  step: Id;
+  /** The objective and lifecycle step it was made for: it may show only while they are current. */
+  made: CueFor;
+  /** Seconds of play it has run. */
+  ran: number;
+  /** A guide's run. */
+  run?: GuideRun;
+}
+
+/** What a guidance step had reached, which a failure or a return restores. */
+export interface Reached {
+  shown: 0 | 1 | 2 | 3;
+  clock: number;
+  delay: number;
+  postponed: boolean;
+}
+
+/** Where guidance stands: the step it follows, its clock and stage, and what it has found. */
+export interface GuidanceState {
+  /** The lifecycle step it follows. */
+  life: number;
+  /** The current guidance step, or null. */
+  step: Id | null;
+  /** Seconds of active play since meaningful progress on this step. */
+  clock: number;
+  /** The cues started so far in this step: 0 none, 1 the stir, 2 the guide, 3 its repeat. */
+  shown: 0 | 1 | 2 | 3;
+  /** Seconds of postponement so far, which put every later cue back. */
+  delay: number;
+  /** Whether this stage's one postponement is spent. A stage is the wait for the next cue. */
+  postponed: boolean;
+  /** The clock before which no cue starts: a grace after a failure or a return. */
+  notBefore: number;
+  /** The discoveries made in this playthrough, on this page. Each counts once. */
+  found: readonly Id[];
+  /** What each step had reached when play last left it. */
+  reached: Readonly<Record<Id, Reached>>;
+  cue: Cue | null;
+  /** The lifecycle's active seconds when it last looked. */
+  active: number;
+}
+
+/** Guidance before any playthrough begins. */
+export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
+
+/** What guidance did, for the runtime to draw and checks to read. */
+export type GuidanceEvent =
+  | { kind: "started"; cue: Cue }
+  /** A cue ended early: its step was solved or left, a failure or a return cut it, or the level ended. */
+  | { kind: "retired"; cue: Cue; why: "solved" | "progress" | "failed" | "returned" | "ended" | "begin" | "obsolete" }
+  | { kind: "finished"; cue: Cue }
+  | { kind: "found"; id: Id }
+  | { kind: "postponed"; by: number }
+  | { kind: "step"; step: Id | null; restored: boolean };
+
+export interface GuidanceStep {
+  state: GuidanceState;
+  events: GuidanceEvent[];
+}
+
+/** When the next cue is due on the step's clock, or null once the repeat has started: nothing more escalates. */
+export function dueAt(g: GuidanceState, timing: GuidanceTiming): number | null {
+  const base = [timing.stir, timing.guide, timing.repeat][g.shown];
+  return base === undefined ? null : Math.max(base + g.delay, g.notBefore);
+}
+
+const reachedOf = (g: GuidanceState): Reached => ({ shown: g.shown, clock: g.clock, delay: g.delay, postponed: g.postponed });
+
+/** A fresh start on `step`: no cue, nothing shown, the clock at 0. What is found and reached stays. */
+function fresh(g: GuidanceState, step: Id | null, life: number): GuidanceState {
+  const reached = g.step === null ? g.reached : { ...g.reached, [g.step]: reachedOf(g) };
+  return { ...g, life, step, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, cue: null, reached };
+}
+
+/**
+ * Guidance after transition `t`, with `after` where play stands after it and `step` the guidance step
+ * for the world now. A playthrough begun or resumed starts afresh, since the stage isn't saved. A
+ * solved step cancels any cue and starts the next afresh. A failure or a return cuts any cue and
+ * restores the stage the restored step had reached, with a grace; a cue cut before `GUIDE.seen`
+ * seconds doesn't count as shown. Pauses and hidden pages change nothing here: play simply stops.
+ */
+export function follow(g: GuidanceState, t: Transition, after: Watch, step: Id | null, timing: GuidanceTiming): GuidanceStep {
+  const events: GuidanceEvent[] = [];
+  const retire = (why: Extract<GuidanceEvent, { kind: "retired" }>["why"]) => {
+    if (g.cue) events.push({ kind: "retired", cue: g.cue, why });
+  };
+  switch (t.kind) {
+    case "begin": {
+      retire("begin");
+      const state = { ...QUIET, life: after.step, step, active: after.active };
+      events.push({ kind: "step", step, restored: false });
+      return { state, events };
+    }
+    case "solved":
+    case "ended": {
+      retire(t.kind);
+      const state = fresh(g, t.kind === "ended" ? null : step, after.step);
+      events.push({ kind: "step", step: state.step, restored: false });
+      return { state, events };
+    }
+    case "failed":
+    case "returned": {
+      retire(t.kind);
+      // A cue cut short before it could be seen doesn't count as shown.
+      const cut = g.cue && g.cue.stage > 0 && g.cue.ran < GUIDE.seen;
+      const left: GuidanceState = cut ? { ...g, shown: (g.cue!.stage - 1) as Reached["shown"] } : g;
+      const reached = left.step === null ? left.reached : { ...left.reached, [left.step]: reachedOf(left) };
+      const kept = step === null ? undefined : reached[step];
+      const base = { ...left, life: after.step, step, reached, cue: null };
+      const state: GuidanceState = kept ? { ...base, ...kept, notBefore: kept.clock + timing.grace } : { ...base, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: timing.grace };
+      events.push({ kind: "step", step, restored: kept !== undefined });
+      return { state, events };
+    }
+    default:
+      return { state: g, events };
+  }
+}
+
+/** What the runtime tells guidance each frame. */
+export interface GuidanceInput {
+  /** The guidance step for the world now (`stepFor`). */
+  step: Id | null;
+  /** The current step's discoveries that hold now (`discoveriesAt`). */
+  found: readonly DiscoveryDef[];
+  /** Where Elli's feet are. */
+  elli: Spot;
+  /** Failed tries at the current objective's encounter, which move the guide on. */
+  tries: number;
+  /** Whether the stir can start now (`stirOpen` and `targetOpen`). */
+  stirReady: () => boolean;
+  /** The route the guide can run now (`routeFor`, given `targetOpen`), or null while it can't. */
+  route: (guide: Id) => { route: Route; speed: number } | null;
+}
+
+/**
+ * Guidance one frame on, with play standing at `w`. Only active seconds count, so while play is held
+ * nothing moves. A change of guidance step is progress. Each new discovery counts once; the first in
+ * a stage that would otherwise let the pending cue come within `postpone` seconds holds it until then.
+ * One cue runs at a time. The repeat is the last: after it nothing more is due.
+ */
+export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module: LevelModule, timing: GuidanceTiming): GuidanceStep {
+  const events: GuidanceEvent[] = [];
+  const dt = Math.max(0, w.active - g.active);
+  let s: GuidanceState = { ...g, active: w.active };
+  if (!running(w)) return { state: s, events };
+  // A transition missed, or the step changed by what the level knows: progress either way.
+  if (w.step !== s.life || input.step !== s.step) {
+    if (s.cue) events.push({ kind: "retired", cue: s.cue, why: w.step !== s.life ? "obsolete" : "progress" });
+    s = fresh(s, input.step, w.step);
+    events.push({ kind: "step", step: s.step, restored: false });
+  }
+  const stepDef = module.guidance?.steps.find((x) => x.id === s.step);
+  if (!stepDef) return { state: s, events };
+  s.clock += dt;
+  const move = Math.min(dt, GUIDE.frame);
+  // The cue running: on, or done.
+  if (s.cue) {
+    const cue = s.cue;
+    if (!isCurrent(cue.made, w)) {
+      events.push({ kind: "retired", cue, why: "obsolete" });
+      s.cue = null;
+    } else if (cue.kind === "stir") {
+      const ran = cue.ran + move;
+      if (ran >= GUIDE.stir) {
+        events.push({ kind: "finished", cue });
+        s.cue = null;
+      } else s.cue = { ...cue, ran };
+    } else {
+      const run = stepRun(cue.run!, move, input.elli);
+      if (!run) {
+        events.push({ kind: "finished", cue });
+        s.cue = null;
+      } else s.cue = { ...cue, ran: cue.ran + move, run };
+    }
+  }
+  // Discoveries: each once, and the first in a stage that brings the pending cue near postpones it.
+  for (const d of input.found) {
+    if (s.found.includes(d.id)) continue;
+    s.found = [...s.found, d.id];
+    events.push({ kind: "found", id: d.id });
+    const due = dueAt(s, timing);
+    if (!s.postponed && due !== null && s.clock + timing.postpone > due) {
+      const by = s.clock + timing.postpone - due;
+      s.delay += by;
+      s.postponed = true;
+      events.push({ kind: "postponed", by });
+    }
+    if (d.reveals !== undefined && !s.cue) {
+      const ready = input.route(d.reveals);
+      if (ready) {
+        s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
+        events.push({ kind: "started", cue: s.cue });
+      }
+    }
+  }
+  // The next cue, once it is due, nothing else runs, and it can start where she can see it.
+  const due = dueAt(s, timing);
+  if (!s.cue && due !== null && s.clock >= due) {
+    const stage = (s.shown + 1) as 1 | 2 | 3;
+    let cue: Cue | null = null;
+    if (stage === 1) {
+      if (input.stirReady()) cue = { kind: "stir", stage, step: stepDef.id, made: cueFor(w), ran: 0 };
+    } else {
+      const ready = input.route(guideFor(stepDef, stage === 3, input.tries));
+      if (ready) cue = { kind: "guide", stage, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
+    }
+    if (cue) {
+      s = { ...s, cue, shown: stage, postponed: false };
+      events.push({ kind: "started", cue });
+    }
+  }
+  return { state: s, events };
+}
+
+/**
+ * What guidance reads each frame from the playthrough `state` as play shows it, with Elli's feet at
+ * `elli` and the rooms in `closed` closed: the step, its discoveries holding now, the tries at its
+ * encounter, and whether each cue can start, its target rechecked against the world as it stands.
+ */
+export function inputFor(module: LevelModule, state: LevelState, elli: Place, closed: ReadonlySet<Id> = new Set()): GuidanceInput {
+  const step = stepFor(module, state);
+  const goal = objective(module, state);
+  const open = () => step !== null && targetOpen(module, state, step, closed);
+  return {
+    step: step?.id ?? null,
+    found: step ? discoveriesAt(step, state, elli) : [],
+    elli,
+    tries: goal === null ? 0 : (state.kept.tries[goal] ?? 0),
+    stirReady: () => open() && stirOpen(module, state, step!, elli, closed),
+    route: (id) => {
+      const guide = module.guidance?.guides.find((x) => x.id === id);
+      if (!guide || !open()) return null;
+      const route = routeFor(module, state, guide, elli, closed);
+      return route && { route, speed: guide.speed };
+    },
+  };
+}
+
+/** One page's guidance for a level: its state, and a log of what it did with the clock it did it at, for checks. */
+export interface Guidance {
+  readonly state: GuidanceState;
+  readonly log: readonly (GuidanceEvent & { clock: number; active: number })[];
+  /** Follows a lifecycle transition, with `level` the playthrough as play shows it after it. */
+  transition(t: Transition, after: Watch, level: LevelState): GuidanceEvent[];
+  /** One frame on. */
+  frame(w: Watch, level: LevelState, elli: Place, closed?: ReadonlySet<Id>): GuidanceEvent[];
+}
+
+/** Guidance for `module`, before any playthrough begins. */
+export function createGuidance(module: LevelModule): Guidance {
+  const timing = timingOf(module);
+  let state = QUIET;
+  const log: (GuidanceEvent & { clock: number; active: number })[] = [];
+  const keep = (step: GuidanceStep) => {
+    state = step.state;
+    for (const e of step.events) log.push({ ...e, clock: state.clock, active: state.active });
+    if (log.length > 400) log.splice(0, log.length - 400);
+    return step.events;
+  };
+  return {
+    get state() {
+      return state;
+    },
+    log,
+    transition: (t, after, level) => keep(follow(state, t, after, stepFor(module, level)?.id ?? null, timing)),
+    frame: (w, level, elli, closed = new Set()) => keep(advance(state, w, inputFor(module, level, elli, closed), module, timing)),
+  };
+}

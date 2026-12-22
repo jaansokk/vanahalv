@@ -49,31 +49,62 @@ export function along(path: readonly Spot[], metres: number): MoverSpot {
 }
 
 /**
- * Where `mover` stands `seconds` of play after play restarted at checkpoint `restart`: where the
- * checkpoint puts it, through the reaction window, and moving on along its way after it.
+ * Whether `mover`'s eyes are open `seconds` of play after play restarted: they start shut, then
+ * open and close on their rhythm. A mover without eyes has none to open.
  */
-export function moverAt(mover: MoverDef, restart: Id, seconds: number): MoverSpot {
+export function eyesOpen(mover: MoverDef, seconds: number): boolean {
+  const e = mover.eyes;
+  if (!e) return false;
+  const round = e.open + e.shut;
+  const t = ((seconds % round) + round) % round;
+  return t >= e.shut;
+}
+
+/** How many of the first `seconds` of play since a restart `mover`'s eyes were shut: all of them for a mover without eyes. */
+export function shutFor(mover: MoverDef, seconds: number): number {
+  const s = Math.max(0, seconds);
+  const e = mover.eyes;
+  if (!e) return s;
+  const round = e.open + e.shut;
+  return Math.floor(s / round) * e.shut + Math.min(s % round, e.shut);
+}
+
+/** The mover `mover` waits for, whose eyes it stops for, or undefined. */
+export function watcherOf(module: LevelModule, mover: MoverDef): MoverDef | undefined {
+  return mover.waits === undefined ? undefined : module.movers?.find((m) => m.id === mover.waits);
+}
+
+/**
+ * Where `mover` stands `seconds` of play after play restarted at checkpoint `restart`: where the
+ * checkpoint puts it, through the reaction window, and moving on along its way after it. One that
+ * waits for a `watcher` moves only while the watcher's eyes are shut.
+ */
+export function moverAt(mover: MoverDef, restart: Id, seconds: number, watcher?: MoverDef): MoverSpot {
   const from = mover.restart?.[restart] ?? 0;
-  return along(mover.path, from + mover.speed * Math.max(0, seconds - REACTION_S));
+  const moving = watcher ? shutFor(watcher, seconds) - shutFor(watcher, Math.min(seconds, REACTION_S)) : Math.max(0, seconds - REACTION_S);
+  return along(mover.path, from + mover.speed * moving);
 }
 
 /** Where every mover of `module` stands, by id. */
 export function moversAt(module: LevelModule, restart: Id, seconds: number): Record<Id, MoverSpot> {
-  return Object.fromEntries((module.movers ?? []).map((m) => [m.id, moverAt(m, restart, seconds)]));
+  return Object.fromEntries((module.movers ?? []).map((m) => [m.id, moverAt(m, restart, seconds, watcherOf(module, m))]));
 }
 
 /**
  * The mover that catches Elli with her feet at `feet`, `seconds` of play after play restarted at
  * `restart`, or null: never in the reaction window, nor once the level has ended. Given a place, its
- * catch's `active` check reads it as `at`, so a level can let Elli hide.
+ * catch's `active` check reads it as `at`, so a level can let Elli hide. A mover with eyes catches
+ * only while they are open, and one that catches only movement, only while she is `moving`. A
+ * `harmless` catch says so: it only shows that it saw her.
  */
-export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, restart: Id, seconds: number): { by: Id; text: TextKey } | null {
+export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, restart: Id, seconds: number, moving = true): { by: Id; text: TextKey; harmless?: true } | null {
   if (seconds < REACTION_S || state.world.ending !== null || !module.movers?.length) return null;
   // The catch reads where Elli stands, so a level can let her hide.
   const ctx = contextOf(state, "location" in feet ? feet : null);
   for (const m of module.movers) {
     const c = m.catches;
     if (!c) continue;
+    if ((m.eyes && !eyesOpen(m, seconds)) || (c.moving === true && !moving)) continue;
     if (c.active) {
       let on = false;
       try {
@@ -83,7 +114,7 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
       }
       if (!on) continue;
     }
-    if (groundDistance(moverAt(m, restart, seconds), feet) <= c.reach) return { by: m.id, text: c.fail };
+    if (groundDistance(moverAt(m, restart, seconds, watcherOf(module, m)), feet) <= c.reach) return { by: m.id, text: c.fail, ...(c.harmless === true && { harmless: true as const }) };
   }
   return null;
 }

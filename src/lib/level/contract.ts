@@ -54,6 +54,11 @@ export interface Box {
   size: readonly [number, number, number];
   /** A CSS colour. */
   colour?: string;
+  /**
+   * A CSS colour it glows with, seen in the dark and in daylight alike, as a lit window or a
+   * watcher's eyes. It lights nothing around it. None by default.
+   */
+  glow?: string;
 }
 
 /**
@@ -301,12 +306,35 @@ export interface MoverDef {
   boxes: readonly Box[];
   /** How far along its way, in metres from its first point, it stands as play restarts at each checkpoint: 0 by default. */
   restart?: Readonly<Record<Id, number>>;
+  /**
+   * Eyes that open and close on a steady rhythm of play seconds, as a watcher's: glowing boxes,
+   * relative to its spot like its own, shown only while open. They start closed for `shut` seconds
+   * each time play restarts, then stay open for `open`, and so on, so a retry meets the same rhythm.
+   * A mover with eyes catches only while they are open.
+   */
+  eyes?: {
+    boxes: readonly Box[];
+    open: number;
+    shut: number;
+  };
+  /**
+   * Another mover with eyes, which this one stops for: it walks its way only while that one's eyes
+   * are shut, as a small animal that freezes while a watcher looks. A safe demonstration of the rule.
+   */
+  waits?: Id;
   /** It catches Elli within `reach` metres on the ground: a capture, which fails the attempt. */
   catches?: {
     reach: number;
     fail: TextKey;
     /** Whether it catches now. Always, by default. */
     active?: (ctx: LevelContext) => boolean;
+    /** Whether it catches her only while she moves, so she can stand still in its sight. */
+    moving?: boolean;
+    /**
+     * Whether, instead of failing the attempt, it only shows that it saw her: its line, and its eyes
+     * flaring. Somewhere safe to try a rule before the danger that uses it.
+     */
+    harmless?: boolean;
   };
 }
 
@@ -402,6 +430,107 @@ export interface VariationDef {
    * clock, when it is one of the options, and at the default otherwise. A resume keeps its own.
    */
   localTime?: boolean;
+  /**
+   * What the level permits this variation to change: guides, movers (enemies) and objects
+   * (obstacles), by id. Nothing else may differ between its options, and an actor, an essential
+   * character, never does. The runtime's own `time` and `weather` change only the light.
+   */
+  changes?: readonly Id[];
+}
+
+/**
+ * The trial timings of guidance, in seconds of active play since meaningful progress on the current
+ * step: the small movement (`stir`), the guide (`guide`) and its one repeat (`repeat`). A relevant
+ * first discovery holds the pending cue until `postpone` seconds after it, once per stage. After a
+ * failure or a return, no cue starts within `grace` seconds of play going on. See ./guidance.ts.
+ */
+export interface GuidanceTiming {
+  stir: number;
+  guide: number;
+  repeat: number;
+  postpone: number;
+  grace: number;
+}
+
+/**
+ * Something that leads Elli towards a step's target, as a hare that runs ahead, stops and looks back,
+ * or a bird that flies to the next opening. It never acts on anything, and nothing can act on it. It
+ * runs its way, waits at its stops until Elli comes near or a while passes, then leaves by its
+ * `leave` points, out of sight, and is gone.
+ */
+export interface GuideDef {
+  id: Id;
+  /** A figure of the asset library, `library:ID`, or rough boxes: one or the other. */
+  asset?: AssetRef;
+  /** A library figure's height in metres: 0.5 by default. */
+  height?: number;
+  boxes?: readonly Box[];
+  /** Whether it flies, at the heights its points give, rather than running on the ground. */
+  flies?: boolean;
+  /** Its way, from where it appears to where it waits nearest the target: two or more points, each in a location. */
+  path: readonly Spot[];
+  /** Where on its way it stops and looks back, by the points' indices. It always stops at its last. */
+  stops?: readonly number[];
+  /** Where it goes after its last stop, out of sight: one or more points, each in a location. */
+  leave: readonly Spot[];
+  /** In metres a second. */
+  speed: number;
+}
+
+/**
+ * The small movement near a step's relevant place: a few leaves that twirl up at `at`, or with
+ * `drift`, a single leaf that floats along those points.
+ */
+export interface StirDef {
+  location: Id;
+  at: Spot;
+  drift?: readonly Spot[];
+  /** The leaves' CSS colour. */
+  colour?: string;
+}
+
+/**
+ * A relevant first discovery or first visit, which the level designer chooses: Elli's feet in
+ * `area`, or `when` holding on the world and where she stands, or both. Each counts once in a
+ * playthrough. It can postpone the pending cue, once per stage, and can reveal a guide at once, as
+ * on a side path, before any timed cue.
+ */
+export interface DiscoveryDef {
+  id: Id;
+  area?: Area;
+  when?: (ctx: LevelContext) => boolean;
+  /** A guide that runs at once when it is made. */
+  reveals?: Id;
+}
+
+/**
+ * Guidance for one step: while its objective is the current one and `when` holds, it is the step
+ * the player is working on. Its target is where the cues lead, its clue marks the way from the
+ * start, its stir draws attention after a while, and its guides lead there after longer. The first
+ * step in the level's order that holds is the current one, so a level splits an encounter into steps
+ * by what is solved or known. Moving from one step to another is progress, as solving work is.
+ */
+export interface GuidanceStepDef {
+  id: Id;
+  /** The encounter it guides towards. */
+  objective: Id;
+  /** Whether it is the step for the world now, as before or after part of the encounter: always, by default. */
+  when?: (ctx: LevelContext) => boolean;
+  /** Where the cues lead. An actor or an object is a target while something it offers is offered. */
+  target: Target;
+  /** The persistent clue: shapes and objects of the level that mark the way, there from the start. */
+  clue: readonly Id[];
+  stir: StirDef;
+  /** The guides permitted for it, in order: the first leads, the next repeats it, and a retry moves one on. */
+  guides: readonly Id[];
+  discoveries?: readonly DiscoveryDef[];
+}
+
+/** A level's guidance: its guides, its steps, and any timings it tunes. See ./README.md, Guidance. */
+export interface GuidanceDef {
+  timing?: Partial<GuidanceTiming>;
+  guides: readonly GuideDef[];
+  steps: readonly GuidanceStepDef[];
 }
 
 /** An earlier revision whose saves this revision still restores, with an optional upgrade. */
@@ -449,6 +578,8 @@ export interface LevelModule {
   encounters?: readonly EncounterDef[];
   /** Things that move by themselves, and may catch Elli. */
   movers?: readonly MoverDef[];
+  /** Cues that lead the player towards the current step without solving it. None by default. */
+  guidance?: GuidanceDef;
   checkpoints: readonly CheckpointDef[];
   /** The checkpoint a playthrough starts at. */
   start: Id;
