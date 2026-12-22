@@ -6,6 +6,8 @@ interface ModelBoundaryProps {
   /** What shows in the model's place when it can't be loaded, such as its label alone. */
   fallback: ReactNode;
   children: ReactNode;
+  /** Told once the model has failed, as a level is, to close a room that needs it. */
+  onError?: () => void;
 }
 
 /**
@@ -21,6 +23,7 @@ export class ModelBoundary extends Component<ModelBoundaryProps, { failed: boole
 
   componentDidCatch(error: unknown) {
     console.error(`Vanahalv: the model ${this.props.id} could not be loaded.`, error);
+    this.props.onError?.();
   }
 
   render() {

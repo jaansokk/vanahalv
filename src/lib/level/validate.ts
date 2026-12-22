@@ -7,8 +7,9 @@ import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
 import { groundBelow, waterAt } from "../traversal/terrain";
+import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { MAX_DIM } from "./light";
-import { inArea } from "./place";
+import { inArea, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, worldTerrain } from "./reach";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
@@ -35,7 +36,9 @@ export type ProblemCode =
   /** A behaviour function threw, or returned something other than it should, on the initial state. */
   | "behaviour-error"
   /** A passage whose permission and content disagree, or whose readings or review are malformed. */
-  | "bad-passage";
+  | "bad-passage"
+  /** A room's door that isn't an object in its wall, written shut, or one that would end or spend something. */
+  | "bad-door";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -251,6 +254,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (l.distance !== undefined && !(isNumber(l.distance) && l.distance >= MIN_DISTANCE && l.distance <= MAX_DISTANCE)) {
       add("bad-geometry", `${path}.distance`, `The camera's distance is a share of its view's, from ${MIN_DISTANCE} to ${MAX_DISTANCE}.`);
     }
+    strings(l.doors, `${path}.doors`);
+    if (l.needs !== undefined && !Array.isArray(l.needs)) add("malformed", `${path}.needs`, "needs lists library models, each library:ID.");
+    if ((l.doors !== undefined || l.needs !== undefined) && l.kind !== "interior") add("bad-door", path, "Only an interior has doors and models it needs.");
+    if (Array.isArray(l.needs) && l.needs.length > 0 && !(Array.isArray(l.doors) && l.doors.length > 0)) {
+      add("bad-door", `${path}.needs`, "A room that needs models has a door, which stays shut if they can't be loaded.");
+    }
   });
   if (locations.size === 0 && problems.every((p) => p.path !== "locations")) add("malformed", "locations", "A level needs at least one location.");
   const standsIn = (location: unknown, at: unknown, path: string) => {
@@ -311,6 +320,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     box(s, path);
     if (s.solid !== undefined && typeof s.solid !== "boolean") add("malformed", `${path}.solid`, "solid is true or false.");
     strings(s.hiddenFrom, `${path}.hiddenFrom`);
+    if (s.fades !== undefined && typeof s.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
     for (const l of Array.isArray(s.hiddenFrom) ? s.hiddenFrom : []) {
       if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
     }
@@ -364,6 +374,36 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
+    if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
+  });
+
+  // Doors: objects in a room's wall, written shut, each in one room. A doorway never ends, gives or
+  // spends anything, so no interaction with a door is consequential.
+  const doorOf = new Map<string, string>();
+  [...locations.values()].forEach((l) => {
+    const i = (m.locations as unknown[]).indexOf(l);
+    const path = `locations[${i}]`;
+    if (Array.isArray(l.needs)) l.needs.forEach((a, j) => library(a, `${path}.needs[${j}]`, false));
+    if (!Array.isArray(l.doors)) return;
+    l.doors.forEach((id, j) => {
+      const at = `${path}.doors[${j}]`;
+      if (typeof id !== "string") return;
+      const o = (Array.isArray(m.objects) ? (m.objects as unknown[]) : []).find((x) => isRecord(x) && x.id === id);
+      if (!isRecord(o)) return add("unknown-reference", at, `There is no object ${JSON.stringify(id)}.`);
+      if (doorOf.has(id)) return add("bad-door", at, `"${id}" is already a door of "${doorOf.get(id)!}".`);
+      doorOf.set(id, String(l.id));
+      if (o.boxes === undefined) add("bad-door", at, `"${id}" is a library model: a door is rough boxes, solid while it is shut.`);
+      if (o.carry === true) add("bad-door", at, `"${id}" can be carried, so it can't be a door.`);
+      const state = typeof o.state === "string" ? o.state : "rest";
+      if (!Array.isArray(o.solidIn) || !o.solidIn.includes(state) || (Array.isArray(o.hiddenIn) && o.hiddenIn.includes(state))) {
+        add("bad-door", at, `"${id}" is written shut, in a state it is solid in and shown, as a room that can't be entered holds it. Open it in begin if the level starts with it open.`);
+      }
+    });
+  });
+  (Array.isArray(m.interactions) ? (m.interactions as unknown[]) : []).forEach((x, i) => {
+    if (isRecord(x) && isRecord(x.target) && typeof x.target.object === "string" && doorOf.has(x.target.object) && x.consequential === true) {
+      add("bad-door", `interactions[${i}].consequential`, "A doorway never gives, spends or leaves anything, so an interaction with a door isn't consequential.");
+    }
   });
 
   list("interactions", false).forEach((x, i) => {
@@ -423,6 +463,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Turns of the camera between two locations, over clear ground.
   const turnAreas: { area: unknown; path: string }[] = [];
+  const turnLines: { area: { x: readonly [number, number]; z: readonly [number, number] }; begins: Spot; settles: Spot; path: string }[] = [];
   list("turns", false).forEach((t, i) => {
     const path = `turns[${i}]`;
     if (!isRecord(t)) return add("malformed", path, "A turn must be an object.");
@@ -456,6 +497,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
     for (const o of turnAreas) if (overlaps(t.area as never, o.area as never)) add("bad-geometry", `${path}.area`, `It overlaps the turn at ${o.path}.`);
     turnAreas.push({ area: t.area, path });
+    if (isRecord(t.begins) && isNumber(t.begins.x) && isNumber(t.begins.z) && isRecord(t.settles) && isNumber(t.settles.x) && isNumber(t.settles.z)) {
+      turnLines.push({ area: t.area as never, begins: t.begins as unknown as Spot, settles: t.settles as unknown as Spot, path });
+    }
   });
 
   // Changes of light at story events and landmarks.
@@ -518,6 +562,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (inArea(h.area as never, at) && (below === undefined || (at.y ?? 0) < below)) {
         add("bad-checkpoint", `${path}.at`, `Restoring to "${String(c.id)}" would put Elli in the hazard at ${h.path}.`);
       }
+    }
+    // A restore or a resume lands on a settled side, never partway through a turn, as on a sill.
+    for (const t of turnLines) {
+      const dx = t.settles.x - t.begins.x;
+      const dz = t.settles.z - t.begins.z;
+      const u = ((at.x - t.begins.x) * dx + (at.z - t.begins.z) * dz) / (dx * dx + dz * dz || 1);
+      if (inArea(t.area, at) && u > 0 && u < 1) add("bad-checkpoint", `${path}.at`, `Restoring to "${String(c.id)}" would leave the camera partway through the turn at ${t.path}: put it where the turn begins or settles, or beyond.`);
     }
   });
   if (checkpoints.size === 0 && problems.every((p) => p.path !== "checkpoints")) add("bad-checkpoint", "checkpoints", "A level needs at least one checkpoint to start at.");
@@ -602,8 +653,31 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Behaviour, only once the data holds together: start a playthrough with each option of each
   // variation, and ask every check about it.
+  if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
   return done();
+}
+
+/** How far a door's middle may lie from its room's edge: within the wall. */
+const IN_WALL = 0.3;
+
+/**
+ * Each door stands in its room's wall. Outside the first door of a room that needs models, Elli can
+ * stand: she is put there if the room can't be entered.
+ */
+function checkDoors(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  module.locations.forEach((l, i) => {
+    l.doors?.forEach((id, j) => {
+      const path = `locations[${i}].doors[${j}]`;
+      const door = module.objects!.find((o) => o.id === id)!;
+      const edge = nearestEdge(l.area, doorMiddle(door));
+      if (edge.distance > IN_WALL) return add("bad-door", path, `"${id}" isn't in a wall of "${l.id}": its middle is ${edge.distance.toFixed(2)} m from the nearest edge.`);
+      if (j > 0 || !l.needs?.length) return;
+      const outside = outsideDoor(module, l, door);
+      if (!outside || outside.location === l.id || inArea(l.area, outside, LOCATION_MARGIN)) return add("bad-door", path, `Outside "${id}" there is no other location for Elli to stand in, should "${l.id}" be closed.`);
+      if (!standable(module, outside)) add("bad-door", path, `Outside "${id}", at (${outside.x.toFixed(2)}, ${outside.z.toFixed(2)}), Elli can't stand, should "${l.id}" be closed: give her level, dry, safe ground with room.`);
+    });
+  });
 }
 
 function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {

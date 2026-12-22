@@ -169,3 +169,17 @@ describe("a hint made for a step", () => {
     expect(isCurrent(old, second.watch)).toBe(false);
   });
 });
+
+describe("walking between locations", () => {
+  it("is told as moved, and changes no step, objective or cue", () => {
+    const life = createLifecycle();
+    life.emit({ kind: "begin", how: "new", checkpoint: "start", objective: "gate", ending: null });
+    const cue = cueFor(life.watch);
+    life.emit({ kind: "moved", from: "yard", to: "cottage" });
+    life.emit({ kind: "moved", from: "cottage", to: "yard" });
+    expect(life.log.map((t) => t.kind)).toEqual(["begin", "moved", "moved"]);
+    expect(life.watch).toMatchObject({ step: 1, objective: "gate" });
+    expect(isCurrent(cue, life.watch)).toBe(true);
+    expect(follow(IDLE, { kind: "moved", from: "a", to: "b" })).toBe(IDLE);
+  });
+});

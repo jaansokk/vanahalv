@@ -663,3 +663,68 @@ describe("carrying and what it rules out", () => {
     expect(high.problems).toEqual([{ code: "bad-initial-state", path: "begin", message: '"pail" can be carried but starts out of reach of anything under it.' }]);
   });
 });
+
+/** A small valid level with a yard, a room in it and a door in the room's south wall, with `change` applied. */
+function withRoom(change: (m: Record<string, unknown>) => void = () => {}): Record<string, unknown> {
+  return level((m) => {
+    m.locations = [
+      { id: "yard", name: "shed", kind: "exterior", view: "iso", area: { x: [-6, 10], z: [-6, 10] } },
+      { id: "shed", name: "shed", kind: "interior", view: "iso", distance: 0.8, area: { x: [0, 4], z: [0, 4] }, doors: ["hatch"], needs: ["library:house_oven_stove"] },
+    ];
+    m.shapes = [{ id: "ground", at: [2, -0.1, 2], size: [16, 0.2, 16] }];
+    m.objects = [
+      { id: "pail", name: "pail", asset: "library:item_wooden_barrel", carry: true, location: "shed", at: { x: 1, z: 1 } },
+      { id: "hatch", name: "pail", location: "shed", at: { x: 2, z: 4, y: 0.7 }, state: "shut", solidIn: ["shut"], boxes: [{ at: [0, 0.35, 0], size: [1, 2, 0.08] }] },
+    ];
+    m.interactions = [
+      { id: "fill", target: { object: "pail" }, prompt: "fill", act: () => ({ say: "full", end: "filled" }) },
+      { id: "open-hatch", target: { object: "hatch" }, prompt: "fill", act: () => ({ objects: { hatch: { state: "open" } } }) },
+    ];
+    m.hazards = [];
+    change(m);
+  });
+}
+const room = (m: Record<string, unknown>) => (m.locations as Record<string, unknown>[])[1]!;
+const hatch = (m: Record<string, unknown>) => (m.objects as Record<string, unknown>[])[1]!;
+
+describe("doors and interiors", () => {
+  it("passes a room with a door in its wall and a model it needs", () => {
+    expect(validateLevel(withRoom()).problems).toEqual([]);
+  });
+
+  it("gives doors and needs to interiors only, and needs a door to a room that needs models", () => {
+    expect(codes(validateLevel(withRoom((m) => ((m.locations as Record<string, unknown>[])[0]!.doors = ["hatch"]))))).toContain("bad-door");
+    expect(codes(validateLevel(withRoom((m) => delete room(m).doors)))).toEqual(["bad-door"]);
+    expect(codes(validateLevel(withRoom((m) => (room(m).needs = ["library:no_such_model"]))))).toEqual(["missing-asset"]);
+    expect(codes(validateLevel(withRoom((m) => (room(m).doors = ["nothing"]))))).toEqual(["unknown-reference"]);
+  });
+
+  it("needs a door written shut, of boxes, that can't be carried and belongs to one room", () => {
+    expect(problem(validateLevel(withRoom((m) => (hatch(m).state = "open"))), "bad-door")?.message).toMatch(/written shut/);
+    expect(codes(validateLevel(withRoom((m) => (hatch(m).carry = true))))).toEqual(["bad-door"]);
+    expect(codes(validateLevel(withRoom((m) => (hatch(m).solidIn = undefined))))).toEqual(["bad-door"]);
+    const twice = validateLevel(
+      withRoom((m) => {
+        (m.locations as Record<string, unknown>[]).push({ id: "loft", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [4, 6] }, doors: ["hatch"] });
+      }),
+    );
+    expect(problem(twice, "bad-door")?.message).toMatch(/already a door/);
+  });
+
+  it("refuses a door that gives, spends or leaves, a door outside the room's wall, and nowhere to stand outside it", () => {
+    expect(codes(validateLevel(withRoom((m) => ((m.interactions as Record<string, unknown>[])[1]!.consequential = true))))).toEqual(["bad-door"]);
+    expect(problem(validateLevel(withRoom((m) => (hatch(m).at = { x: 2, z: 2, y: 0.7 }))), "bad-door")?.message).toMatch(/isn't in a wall/);
+    // Outside the door, a hazard where Elli would be put.
+    expect(problem(validateLevel(withRoom((m) => (m.hazards = [{ id: "puddle", area: { x: [1, 3], z: [4.6, 6] }, fail: "wet" }]))), "bad-door")?.message).toMatch(/can't stand/);
+  });
+
+  it("checks fades, and refuses a checkpoint partway through a turn, as on a sill", () => {
+    expect(codes(validateLevel(withRoom((m) => (hatch(m).fades = "no"))))).toEqual(["malformed"]);
+    expect(codes(validateLevel(withRoom((m) => ((m.shapes as Record<string, unknown>[])[0]!.fades = 0))))).toEqual(["malformed"]);
+    const sill = { id: "sill", from: "yard", to: "shed", area: { x: [1.4, 2.6], z: [2.6, 4.2] }, begins: { x: 2, z: 4.1 }, settles: { x: 2, z: 2.7 } };
+    expect(validateLevel(withRoom((m) => (m.turns = [sill]))).problems).toEqual([]);
+    const v = validateLevel(withRoom((m) => ((m.turns = [sill]), (m.checkpoints = [{ id: "door", location: "shed", at: { x: 2, z: 3.4 } }]))));
+    expect(codes(v)).toEqual(["bad-checkpoint"]);
+    expect(problem(v, "bad-checkpoint")?.message).toMatch(/partway through the turn/);
+  });
+});

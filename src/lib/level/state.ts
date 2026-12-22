@@ -265,6 +265,8 @@ export interface Stance {
   current?: string | null;
   /** Whether a spot is safe to set a thing on: out of every active hazard, by default. */
   safe?: Safe;
+  /** Offers play holds back, as those that lead into a room that can't be entered (./doors.ts `closedOff`). */
+  withheld?: (offer: Offer) => boolean;
 }
 
 /**
@@ -278,9 +280,13 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
+  const withheld = stance.withheld;
   const inReach = list.filter(
     (o): o is Offer & { place: Place } =>
-      o.place !== null && groundDistance(o.place, at) <= o.reach && clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
+      o.place !== null &&
+      groundDistance(o.place, at) <= o.reach &&
+      !withheld?.(o) &&
+      clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
   );
   const chosen = choose(inReach, at, facing, stance.current ?? null);
   if (chosen) return chosen;

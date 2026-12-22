@@ -27,6 +27,12 @@ export type Transition =
   | { kind: "checkpoint"; checkpoint: Id; objective: Id | null }
   /** Elli walked into an encounter. */
   | { kind: "entered"; encounter: Id }
+  /**
+   * Elli walked from one location into another, as over a sill into a room: once she is half a metre
+   * past its edge, so pausing or turning back on the sill moves her once or not at all. Walking ends,
+   * selects and saves nothing, so a cue stays current.
+   */
+  | { kind: "moved"; from: Id; to: Id }
   /** Work was solved, and the objective is now the next unsolved step, or null. */
   | { kind: "solved"; id: Id; objective: Id | null }
   /** An attempt failed and the checkpoint's world came back, with the objective it has. */
@@ -72,6 +78,7 @@ export function follow(w: Watch, t: Transition): Watch {
     case "checkpoint":
       return { ...w, objective: t.objective };
     case "entered":
+    case "moved":
       return w;
     case "solved":
     case "failed":
