@@ -31,8 +31,8 @@ A trial of the character's design: a child's body of her own at 10, 8 and 6, as 
   - `3dobjs/base.obj`, the base mesh. Its header: released as CC0 in September 2020; Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
   - `rigs/default.mhskel`, the default skeleton. Its header: licence CC0; (c) 2020 Data Collection AB, Joel Palmius, Jonas Hauquier.
   - `rigs/default_weights.mhw`, that skeleton's skin weights. Its header: licence CC0; (c) 2021 Data Collection AB, Joel Palmius, Jonas Hauquier.
-  - `targets/macros/caucasian-female-child.target` and `targets/macros/caucasian-female-baby.target`, a girl of 10 and a girl of 1.
-  - `targets/macros/universal-female-child-averagemuscle-averageweight.target` and `targets/macros/universal-female-baby-averagemuscle-averageweight.target`, which move no point.
+  - `targets/macrodetails/caucasian-female-child.target` and `targets/macrodetails/caucasian-female-baby.target`, a girl of 10 and a girl of 1.
+  - `targets/macrodetails/universal-female-child-averagemuscle-averageweight.target` and `targets/macrodetails/universal-female-baby-averagemuscle-averageweight.target`, which move no point.
   - Each target's header: released as CC0 in September 2020; original copyright (C) 2014 Manuel Bastioni, transferred to other team members in 2016; Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
 - Changes, all made by [build-child-models.mjs](../../scripts/build-child-models.mjs):
   - The age targets are applied to the base mesh as MakeHuman blends them by age: the child target in full at 10, the child at 0.778 with the baby at 0.222 at 8, and the child at 0.556 with the baby at 0.444 at 6.
