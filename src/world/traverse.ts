@@ -6,7 +6,7 @@ import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/ra
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { HOLD, MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Vec3 } from "../lib/traversal/body";
@@ -19,18 +19,27 @@ import type { ElliHandle } from "./Elli";
 import { playerState } from "./input";
 import { presses, touchState } from "./touch";
 
-/** What the movement shows the player: what Elli is doing, whether a dive is possible, and whether she is by a bank she can climb out over. */
+/**
+ * What the movement shows the player: what Elli is doing, whether a dive is possible, whether she is
+ * by a bank she can climb out over, and whether the deep holds her back with her hands full.
+ */
 export interface PoseNote {
   pose: Pose;
   canDive: boolean;
   canClimb: boolean;
+  tooDeep: boolean;
 }
 
 /** What Elli's hands hold, for a level's traversal: what it rules out, and whether there is anything. */
 export interface Hands {
-  /** What the thing she carries rules out, as a dive for a lamp. */
+  /** What the thing she carries rules out, as a climb for a full bucket. */
   prevents: () => ReadonlySet<Restriction>;
   carrying: () => boolean;
+  /**
+   * Told that she has come into water too deep to stand in with her hands full, and lets go: the
+   * level takes the thing from her and puts it back (../lib/level/state.ts `letGo`).
+   */
+  letGo?: () => void;
   /** How big the thing she carries is, for where she holds it (../lib/level/gesture.ts `holdOf`), or null with empty hands. */
   thing?: () => CarriedThing | null;
 }
@@ -213,6 +222,7 @@ export function traverseFrame(f: Frame): void {
     pace: tr.pace(feet),
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
     prevents: tr.hands?.prevents(),
+    laden: tr.hands?.carrying() === true,
   };
   const stepped = stepTraverse(tr.terrain, tr.state, intent, sense, tr.safe, dt);
   const state = stepped.state;
@@ -228,6 +238,13 @@ export function traverseFrame(f: Frame): void {
   }
   // Something she carries ruled a move out: she hesitates over it, which shows why.
   if (drive.refused) tr.gesture = hesitate(tr.gesture, drive.refused);
+  // In water too deep to stand in with her hands full, she lets go of what she carries at once, and
+  // of whatever she was doing with it.
+  if (drive.letsGo && tr.hands?.carrying()) {
+    dropReach(tr);
+    if (tr.gesture?.kind === "hesitate") tr.gesture = null;
+    tr.hands.letGo?.();
+  }
   // As her hand arrives, the thing changes hands and what she does takes effect, once.
   const meets = handsMeet(tr.gesture, dt);
   tr.gesture = stepGesture(tr.gesture, dt);
@@ -280,12 +297,12 @@ export function traverseFrame(f: Frame): void {
   f.feet.y = at.y;
   f.feet.z = at.z;
   playerState.yaw = a.yaw;
-  // What she carries, in her hands in front of her, turned with her: raised as she hesitates over it
-  // or swims, lowered as she keeps it, and on its way from where it rested, or to where it will rest,
-  // while it changes hands.
+  // What she carries, in her hands in front of her, turned with her: raised as she hesitates over
+  // it, lowered as she keeps it, and on its way from where it rested, or to where it will rest, while
+  // it changes hands.
   const carrying = tr.hands?.carrying() === true;
   const swimming = drive.pose === "swim";
-  const lift = Math.max(-0.5, Math.min(1, gesture.lift + (carrying && swimming ? HOLD.swim : 0)));
+  const lift = Math.max(-0.5, Math.min(1, gesture.lift));
   tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt * 10));
   const thing = carrying ? (tr.hands?.thing?.() ?? null) : null;
   const base = heldAt(at, a.yaw, tr.lift, thing);
@@ -333,8 +350,8 @@ export function traverseFrame(f: Frame): void {
 
   // What the page shows: the controls' hint, and the tint under water.
   const depth = water ? Math.max(0, water.surface - (at.y + sized(HEAD))) : 0;
-  const note = `${drive.pose}:${drive.canDive}:${drive.canClimb}`;
-  if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive, canClimb: drive.canClimb });
+  const note = `${drive.pose}:${drive.canDive}:${drive.canClimb}:${drive.tooDeep}`;
+  if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive, canClimb: drive.canClimb, tooDeep: drive.tooDeep });
   const deeper = Math.abs(depth - was.depth) > 0.02 || (depth === 0) !== (was.depth === 0);
   if (deeper) tr.onSubmerged(depth);
   last.set(tr, { solid: drive.solid, note, depth: deeper ? depth : was.depth, lane: held });

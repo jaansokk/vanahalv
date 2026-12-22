@@ -1,6 +1,7 @@
-// The invented fixtures fitted to Elli, a child of six: every interaction and every thing to pick
-// up, in every fixture, is offered to her from ground she can stand on, swim over or dive through,
-// with room to spare. It runs the reach rules Interact runs
+// The invented fixtures fitted to Elli, a child of six: every interaction, in every fixture, is
+// offered to her from ground she can stand on, swim over or dive through, and every thing to pick
+// up from where she stands, since she picks nothing up while she swims, with room to spare. It runs
+// the reach rules Interact runs
 // (./state.ts `offerAt`) over each target from every spot around it. It does not walk the level, so
 // whether she gets to those spots is each fixture's own test, and play's.
 import { afterEach, describe, expect, it } from "vitest";
@@ -54,17 +55,19 @@ interface Target {
   reach: number;
   consequential: boolean;
   own: Id | null;
+  /** Whether it is a thing to pick up, which she does only on her feet. */
+  take: boolean;
 }
 
 function targetsOf(module: LevelModule, state: LevelState): Target[] {
   const list: Target[] = [];
   for (const i of module.interactions ?? []) {
     const place = targetPlace(module, state.world, i.target);
-    if (place) list.push({ id: i.id, place, reach: i.reach ?? DEFAULT_REACH, consequential: i.consequential === true, own: "object" in i.target ? i.target.object : null });
+    if (place) list.push({ id: i.id, place, reach: i.reach ?? DEFAULT_REACH, consequential: i.consequential === true, own: "object" in i.target ? i.target.object : null, take: false });
   }
   for (const o of module.objects ?? []) {
     const place = state.world.objects[o.id]?.place;
-    if (o.carry && place && typeof place === "object") list.push({ id: `take:${o.id}`, place, reach: DEFAULT_REACH, consequential: false, own: o.id });
+    if (o.carry && place && typeof place === "object") list.push({ id: `take:${o.id}`, place, reach: DEFAULT_REACH, consequential: false, own: o.id, take: true });
   }
   return list;
 }
@@ -91,8 +94,12 @@ function footings(module: LevelModule, state: LevelState, terrain: Terrain, x: n
   return list;
 }
 
-/** Whether `target` is in her reach from `feet`, with `MARGIN.height` to spare, facing it where it asks to be faced. */
+/**
+ * Whether `target` is in her reach from `feet`, with `MARGIN.height` to spare, facing it where it asks
+ * to be faced. Afloat or under water, nothing is hers to pick up.
+ */
 function reaches(terrain: Terrain, target: Target, feet: Vec3, standing: boolean, side: boolean): boolean {
+  if (target.take && !standing) return false;
   const d = groundDistance(target.place, feet);
   if (d > reachOf(target.reach)) return false;
   // On a lane she faces along it, and a consequential target must lie within the cone of the way she faces.

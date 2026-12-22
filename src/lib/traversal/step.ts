@@ -1,8 +1,9 @@
 // How Elli moves through a level's terrain, one frame at a time: walking and running, jumping with a
 // little forgiveness either side of the ground, wading into swimming, diving in the side view,
 // catching a ledge or a branch, hanging, pulling up, dropping, and sliding down a slippery slope.
-// Pure: it reads what the physics senses and the player asks, and returns how to drive the body.
-// The physics keeps her out of solid geometry. See ../level/README.md.
+// With her hands full she wades but doesn't swim. Pure: it reads what the physics senses and the
+// player asks, and returns how to drive the body. The physics keeps her out of solid geometry. See
+// ../level/README.md.
 //
 // The lengths and speeds here are the grown Elli's. Where a rule runs, a length of her body is
 // `sized` and a speed of hers `paced` for Elli (./body.ts): a child, she wades, swims and dives in
@@ -43,6 +44,11 @@ export const BUOYANCY = 0.6;
 export const DIVE_CONE = 30;
 export const DIVE_HOLD = 0.3;
 const DIVE_PUSH = 0.6;
+/**
+ * How near the deep, beyond where it holds her back with her hands full, the controls say why
+ * (`Drive.tooDeep`): a trial value, the grown Elli's, `sized` for Elli.
+ */
+export const DEEP_NEAR = 0.3;
 
 /** Seconds a catch settles before a pull-up or a drop, and a pull-up takes. */
 export const HANG_SETTLE = 0.2;
@@ -87,6 +93,8 @@ export interface Traverse {
   diving: number;
   /** The shape she let go of, not caught again until she lands or swims. */
   dropped: string | null;
+  /** Whether the deep held her back last frame, her hands full, so pressing on into it is refused once and not every frame. */
+  balked: boolean;
   /** Speed carried from a slide, fading on level ground. */
   carry: Flat;
 }
@@ -100,6 +108,7 @@ export const START: Traverse = {
   held: { jump: false, up: false, down: false },
   diving: 0,
   dropped: null,
+  balked: false,
   carry: { x: 0, z: 0 },
 };
 
@@ -113,9 +122,21 @@ export interface Sense {
   pace: Pace | null;
   /** The way she faces, a unit direction on the ground. */
   facing: Flat;
-  /** What the thing she carries rules out, if anything: a catch and climb, or a dive. */
+  /** What the thing she carries rules out, if anything: a catch and climb. */
   prevents?: ReadonlySet<Restriction>;
+  /**
+   * Whether her hands are full. Carrying, she wades but doesn't swim: the deep holds her back from
+   * the shallows, and if she comes into it another way, as by a jump from a jetty, she lets go
+   * (`Drive.letsGo`).
+   */
+  laden?: boolean;
 }
+
+/**
+ * A movement asked for that she doesn't make because of what she carries: a catch and climb that the
+ * thing rules out, or `swim`, wading on into water too deep to stand in with her hands full.
+ */
+export type Refused = Restriction | "swim";
 
 /** How to drive the body this frame. */
 export interface Drive {
@@ -132,18 +153,29 @@ export interface Drive {
   /** The way to face, or null to turn towards her movement. */
   face: Flat | null;
   pose: Pose;
-  /** Whether holding down would dive here: swimming in deep water in the side view, with nothing in hand that rules it out. */
+  /** Whether holding down would dive here: swimming in deep water in the side view. */
   canDive: boolean;
   /**
-   * Whether a hop would catch a bank's edge here, or a stroke nearer it, with nothing in hand that
-   * rules a climb out: swimming by an edge she can climb out over (./catch.ts `climbsOut`).
+   * Whether a hop would catch a bank's edge here, or a stroke nearer it: swimming, which she does
+   * with empty hands, by an edge she can climb out over (./catch.ts `climbsOut`).
    */
   canClimb: boolean;
   /**
-   * A movement asked for that what she carries rules out, this frame: a catch she would have made,
-   * or a dive held for long enough. She doesn't make it, and her posture shows why.
+   * A movement asked for that she doesn't make because of what she carries, this frame: a catch she
+   * would have made, each frame of it, or a step on into the deep, once for as long as she presses
+   * on. Her posture shows why.
    */
-  refused: Restriction | null;
+  refused: Refused | null;
+  /**
+   * Whether the deep holds her back, or lies just ahead the way she pushes or faces, while she wades
+   * with her hands full: for the controls' hint, which says to put the thing down.
+   */
+  tooDeep: boolean;
+  /**
+   * True while she swims with her hands full, as after a jump or a fall into deep water: she lets go
+   * of what she carries at once. The level takes it from her and puts it back (../level/state.ts `letGo`).
+   */
+  letsGo: boolean;
 }
 
 const ZERO: Flat = { x: 0, z: 0 };
@@ -176,6 +208,34 @@ export function divePush(intent: Intent): boolean {
   return intent.y <= -DIVE_PUSH && Math.abs(intent.x) <= Math.tan((DIVE_CONE * Math.PI) / 180) * -intent.y;
 }
 
+/** Whether she would swim at `at`, coming to it on her feet: water there over her feet, deep enough to swim in. */
+export function swimsAt(t: Terrain, at: Vec3): boolean {
+  const water = waterAt(t, at);
+  return water !== null && water.depth >= sized(SWIM_FROM);
+}
+
+/**
+ * Her movement `v` over the ground with her hands full, wading with her feet at `feet`: the same,
+ * or what is left of it where it would take her on to water deep enough to swim in. The deep holds
+ * her back like a wall her own radius short of it, so she stands whole in the shallows, and she
+ * slides along it by whichever part of her movement stays there: each way along the ground is asked
+ * for itself, and then the two together, as past a corner of the deep. Any way that doesn't lead
+ * into the deep is free, so she can always turn back. Returns `v` itself where nothing holds her.
+ */
+export function heldToShallows(t: Terrain, feet: Vec3, v: Flat, dt: number): Flat {
+  const open = (x: number, z: number) => {
+    const speed = Math.hypot(x, z);
+    if (speed === 0) return true;
+    const ahead = body.radius + speed * dt;
+    return !swimsAt(t, { x: feet.x + (x / speed) * ahead, y: feet.y, z: feet.z + (z / speed) * ahead });
+  };
+  const x = open(v.x, 0) ? v.x : 0;
+  const z = open(0, v.z) ? v.z : 0;
+  if (x !== v.x || z !== v.z) return x === 0 && z === 0 ? ZERO : { x, z };
+  if (open(v.x, v.z)) return v;
+  return Math.abs(v.x) >= Math.abs(v.z) ? { x: v.x, z: 0 } : { x: 0, z: v.z };
+}
+
 /** Where a pull-up has her feet, `u` of the way through: up past the grip, then in onto the top. */
 export function climbPath(hold: Catch, u: number): Vec3 {
   const lift = hold.top.y + 0.05;
@@ -194,8 +254,8 @@ export function climbPath(hold: Catch, u: number): Vec3 {
 export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sense, safe: SafeSpot, dt: number): { state: Traverse; drive: Drive } {
   const held = { jump: intent.jump, up: intent.y > 0.5, down: intent.y < -0.5 };
   const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
-  const base = { ...s, held };
-  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, refused: null, ...d });
+  const base = { ...s, held, balked: false };
+  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, refused: null, tooDeep: false, letsGo: false, ...d });
   const { feet, view } = sense;
 
   // Held: hanging, then a pull-up or a drop.
@@ -245,38 +305,36 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const pace = sense.pace === "pursuit" ? 1.3 : sense.pace === "stealth" ? 0.6 : 1;
     const speed = ground.push === 0 ? 0 : paced(SWIM_SPEED) * scale * pace;
     const common = { ...base, gait: STILL, airTime: 0, jumped: false, jumpWait: Infinity, dropped: null, carry: ZERO };
-    // What she carries may rule a dive out: held for as long as a dive takes, it is refused instead,
-    // and she comes up if she was already under.
-    const noDive = sense.prevents?.has("dive") === true;
-    const deepEnough = view === "side" && water.depth >= sized(DIVE_FROM);
-    const canDive = deepEnough && !noDive;
-    const diving = deepEnough && divePush(intent) ? s.diving + dt : 0;
-    const refused = noDive && diving >= DIVE_HOLD ? "dive" : null;
-    const under = s.mode.kind === "dive" && view === "side" && !noDive;
+    // She never swims with her hands full: come into the deep with something in them, as by a jump
+    // from a jetty, she lets go of it at once and swims free.
+    const letsGo = sense.laden === true;
+    const canDive = view === "side" && water.depth >= sized(DIVE_FROM);
+    const diving = canDive && divePush(intent) ? s.diving + dt : 0;
+    const under = s.mode.kind === "dive" && view === "side";
     if (under || (canDive && diving >= DIVE_HOLD)) {
       const surfaced = feet.y >= water.surface - sized(FLOAT) - 0.05 && intent.y > -0.2;
       if (!(under && surfaced)) {
         const vy = Math.abs(intent.y) >= 0.2 ? intent.y * paced(DIVE_SPEED) : paced(BUOYANCY);
         return {
           state: { ...common, mode: { kind: "dive" }, diving: 0 },
-          drive: drive({ velocity: { x: intent.x * paced(DIVE_SPEED), y: vy, z: 0 }, gravity: 0, pose: "dive", canDive: true }),
+          drive: drive({ velocity: { x: intent.x * paced(DIVE_SPEED), y: vy, z: 0 }, gravity: 0, pose: "dive", canDive: true, letsGo }),
         };
       }
     }
     if (pressed.jump) {
       return {
         state: { ...common, mode: { kind: "air" }, jumped: true, diving: 0 },
-        drive: drive({ velocity: { x: ground.dir.x * speed, y: paced(SWIM_HOP), z: ground.dir.z * speed }, jumped: true }),
+        drive: drive({ velocity: { x: ground.dir.x * speed, y: paced(SWIM_HOP), z: ground.dir.z * speed }, jumped: true, letsGo }),
       };
     }
     // Towards where she floats, no faster than she bobs.
     const bob = paced(1.5);
     const vy = Math.max(-bob, Math.min(bob, (water.surface - sized(FLOAT) - feet.y) * 3));
     // Whether a hop here would catch an edge to climb out by, as high as a hop lifts her.
-    const canClimb = sense.prevents?.has("climb") !== true && climbsOut(t, feet, paced(SWIM_HOP) ** 2 / (2 * 9.81), view, safe);
+    const canClimb = climbsOut(t, feet, paced(SWIM_HOP) ** 2 / (2 * 9.81), view, safe);
     return {
       state: { ...common, mode: { kind: "swim" }, diving },
-      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive, canClimb, refused }),
+      drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive, canClimb, letsGo }),
     };
   }
 
@@ -297,11 +355,24 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const wading = water !== null && feet.y < water.surface - sized(WADE_FROM);
   const g = stepGait(s.gait, intent, ground, sense.pace, dt);
   const speed = g.speed * (wading ? WADE_SHARE : 1);
-  const vx = ground.dir.x * speed + carry.x;
-  const vz = view === "side" ? 0 : ground.dir.z * speed + carry.z;
+  const wish = { x: ground.dir.x * speed + carry.x, z: view === "side" ? 0 : ground.dir.z * speed + carry.z };
+  // Her hands full, she wades but doesn't swim: in the shallows the deep holds her back like a wall,
+  // and she turns to it as she presses on. Pressing on is refused once, not every frame she holds
+  // the direction, and the controls are told for as long as the deep is just ahead of her.
+  const shallows = sense.laden === true && water !== null && !swimsAt(t, feet);
+  const kept = shallows ? heldToShallows(t, feet, wish, dt) : wish;
+  const balked = kept !== wish;
+  const vx = kept.x;
+  const vz = kept.z;
+  const stopped = balked && vx === 0 && vz === 0;
+  const toward = ground.push > 0 ? ground.dir : sense.facing;
+  const near = body.radius + sized(DEEP_NEAR);
+  const tooDeep = shallows && (balked || swimsAt(t, { x: feet.x + toward.x * near, y: feet.y, z: feet.z + toward.z * near }));
+  const refused: Refused | null = balked && !s.balked && ground.push > 0 ? "swim" : null;
+  const face = stopped && ground.push > 0 ? ground.dir : null;
   const landed = grounded && sense.velocity.y <= 0.5;
   const jumped = landed ? false : s.jumped;
-  const common = { ...base, gait: g.gait, airTime, carry, diving: 0, dropped: landed ? null : s.dropped };
+  const common = { ...base, gait: g.gait, airTime, carry, diving: 0, dropped: landed ? null : s.dropped, balked };
 
   // A jump: from the ground, a moment after leaving it, or pressed a moment before landing.
   if (jumpWait <= JUMP_WAIT && !jumped && (grounded || airTime <= COYOTE)) {
@@ -324,7 +395,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
         drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang" }),
       };
     }
-    return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz } }) };
+    return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, face, refused, tooDeep }) };
   }
 
   // On a walkable slope she keeps to its surface, and stands still on it when she stops. Come down
@@ -332,13 +403,13 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   // seam onto a block.
   if (slope) {
     const follow = surfaceRise(slope, { x: vx, z: vz });
-    const still = speed === 0 && Math.hypot(carry.x, carry.z) < 0.05;
+    const still = (speed === 0 || stopped) && Math.hypot(carry.x, carry.z) < 0.05;
     const above = aboveSlope(slope, feet);
     const vy = still ? (above > 0 ? -above / SLOPE_SETTLE : 0) : follow - 0.1 - Math.max(0, above - SLOPE_RIDE) / SLOPE_SETTLE;
     return {
       state: { ...common, mode: { kind: "ground" }, jumped, jumpWait },
-      drive: drive({ velocity: { x: vx, y: vy, z: vz }, gravity: 0, pose: wading ? "wade" : "stand" }),
+      drive: drive({ velocity: { x: vx, y: vy, z: vz }, gravity: 0, face, pose: wading ? "wade" : "stand", refused, tooDeep }),
     };
   }
-  return { state: { ...common, mode: { kind: "ground" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, pose: wading ? "wade" : "stand" }) };
+  return { state: { ...common, mode: { kind: "ground" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, face, pose: wading ? "wade" : "stand", refused, tooDeep }) };
 }

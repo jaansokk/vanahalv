@@ -2,7 +2,7 @@
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
 import type { LevelModule, LevelState, Place } from "./contract";
-import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Step } from "./state";
+import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Step } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
 const PORCH: Place = { location: "porch", x: 8, z: 0 };
@@ -338,6 +338,162 @@ describe("behaviour that goes wrong", () => {
     const { state } = interact(module, holding, "pull", ROOM);
     expect(state.world.carrying).toBe("lever");
     expect(state.world.objects.cup!.place).toEqual(ROOM);
+    // The place kept is the lever's, the thing now in her hands.
+    expect(state.world.pickedUp).toEqual({ place: { location: "room", x: 3, z: 3 }, state: "up", yaw: 0 });
+  });
+});
+
+describe("letting go of what she carries", () => {
+  const CUP = { location: "room", x: 1, z: 1 };
+  const SHELF: Place = { location: "room", x: 3.2, z: 1, y: 0.6 };
+  /** Takes the cup from where the level has it, standing by it. */
+  const holding = (module: LevelModule = level) => interact(module, start(module), "take:cup", { location: "room", x: 1.2, z: 1.4 }).state;
+
+  it("keeps where she picked the thing up, with its state and its turn there, for as long as she carries it", () => {
+    expect("pickedUp" in start().world).toBe(false);
+    const held = holding();
+    expect(held.world.pickedUp).toEqual({ place: CUP, state: "rest", yaw: 0 });
+    // Put down, nothing is kept: the world is as one that never held it.
+    const down = interact(level, held, "put:cup", ROOM, SHELF).state;
+    expect("pickedUp" in down.world).toBe(false);
+    // Taken again elsewhere, it is the place of the last pick-up.
+    const again = interact(level, down, "take:cup", ROOM).state;
+    expect(again.world.pickedUp).toEqual({ place: SHELF, state: "rest", yaw: 0 });
+    // Given away or spent, nothing is kept either.
+    const pulled = play(held, ["pull", ROOM], ["pull", ROOM], ["pull", ROOM]).state;
+    expect(pulled.world.pickedUp).toEqual({ place: CUP, state: "rest", yaw: 0 });
+    expect("pickedUp" in interact(level, pulled, "pour", PORCH).state.world).toBe(false);
+  });
+
+  it("puts it back where she last picked it up, as it was there, and leaves her hands empty", () => {
+    const down = interact(level, holding(), "put:cup", ROOM, SHELF).state;
+    const again = interact(level, down, "take:cup", ROOM).state;
+    const step = letGo(level, again);
+    expect(step.events).toEqual([{ kind: "slipped", object: "cup" }]);
+    expect(step.state.world).toEqual(down.world);
+    expect(Object.isFrozen(step.state.world.objects.cup)).toBe(true);
+    // She can fetch it again from there.
+    expect(offerAt(level, step.state, { location: "room", x: 2.6, z: 1.4 })?.id).toBe("take:cup");
+    // Nothing is counted against her, and the checkpoint's world is untouched.
+    expect(step.state.kept).toBe(again.kept);
+    expect(step.state.saved).toBe(again.saved);
+  });
+
+  it("brings back the state and the turn it had where it rested, whatever became of it in her hands", () => {
+    const module = testRoom({
+      interactions: [{ id: "pull", target: { object: "lever" }, prompt: "pull", act: () => ({ objects: { cup: { state: "full", yaw: 90 } } }) }],
+    });
+    const filled = interact(module, holding(module), "pull", ROOM).state;
+    expect(filled.world.objects.cup).toEqual({ place: "carried", state: "full", yaw: 90 });
+    // A change to the thing in her hands doesn't move the place it came from.
+    expect(filled.world.pickedUp).toEqual({ place: CUP, state: "rest", yaw: 0 });
+    expect(letGo(module, filled).state.world.objects.cup).toEqual({ place: CUP, state: "rest", yaw: 0 });
+  });
+
+  it("changes nothing with empty hands, or once the level has ended", () => {
+    const s = start();
+    expect(letGo(level, s)).toEqual({ state: s, events: [] });
+    const ended = { ...holding(), world: { ...holding().world, ending: "poured" } };
+    expect(letGo(level, ended)).toEqual({ state: ended, events: [] });
+  });
+
+  it("is held by a checkpoint taken afterwards, and by one taken while she carried it", () => {
+    const down = interact(level, holding(), "put:cup", ROOM, SHELF).state;
+    const carrying = reach(level, interact(level, down, "take:cup", ROOM).state, "porch-step").state;
+    // Saved in her hands, with where it came from: a save and a failure bring both back.
+    const resumed = restoreSave(level, JSON.parse(JSON.stringify(snapshot(carrying))));
+    if (!resumed.ok) throw new Error(resumed.message);
+    expect(resumed.state.world).toEqual(carrying.world);
+    expect(letGo(level, resumed.state).state.world.objects.cup!.place).toEqual(SHELF);
+    expect(letGo(level, failAttempt(carrying, "puddle", "splash").state).state.world.objects.cup!.place).toEqual(SHELF);
+    // Let go, then a checkpoint: the save has the cup on the shelf and her hands empty.
+    const after = reach(level, letGo(level, reach(level, carrying, "door").state).state, "porch-step").state;
+    const save = JSON.parse(JSON.stringify(snapshot(after)));
+    expect(save.world).toMatchObject({ carrying: null, objects: { cup: { place: SHELF, state: "rest", yaw: 0 } } });
+    expect("pickedUp" in save.world).toBe(false);
+    const back = restoreSave(level, save);
+    expect(back.ok && back.state.world.objects.cup!.place).toEqual(SHELF);
+    expect(back.ok && failAttempt(back.state, "puddle", "splash").state.world.carrying).toBeNull();
+  });
+
+  it("goes where the playthrough first had it when the world doesn't say where it came from", () => {
+    // A save made before the place was kept: the cup in her hands, and nothing more.
+    const old = JSON.parse(JSON.stringify(snapshot(reach(level, holding(), "porch-step").state)));
+    delete old.world.pickedUp;
+    const restored = restoreSave(level, old);
+    if (!restored.ok) throw new Error(restored.message);
+    expect(restored.state.world.carrying).toBe("cup");
+    expect(letGo(level, restored.state).state.world.objects.cup).toEqual({ place: CUP, state: "rest", yaw: 0 });
+    // Where the playthrough first had it follows its variations, as `begin` set them up.
+    const seasonal = testRoom({ begin: (ctx) => (ctx.variation.season === "winter" ? { objects: { cup: { place: { location: "room", x: 2.5, z: 3 }, state: "iced" } } } : {}) });
+    const winter = startLevel(seasonal, { season: "winter" });
+    if (!winter.ok) throw new Error(winter.message);
+    const handed = { ...winter.state, world: { ...winter.state.world, carrying: "cup", objects: { ...winter.state.world.objects, cup: { place: "carried" as const, state: "iced", yaw: 0 } } } };
+    expect(letGo(seasonal, handed).state.world.objects.cup).toEqual({ place: { location: "room", x: 2.5, z: 3 }, state: "iced", yaw: 0 });
+    // And so does a thing an interaction handed her from nowhere.
+    const given = testRoom({
+      begin: () => ({ objects: { cup: { place: "gone" } } }),
+      interactions: [{ id: "pull", target: { object: "lever" }, prompt: "pull", act: () => ({ objects: { cup: { place: "carried" } } }) }],
+    });
+    const got = interact(given, start(given), "pull", ROOM).state;
+    expect(got.world.carrying).toBe("cup");
+    expect("pickedUp" in got.world).toBe(false);
+    // Gone as the playthrough began, it has no first place either: it lies on the last checkpoint, as she carried it.
+    expect(letGo(given, got).state.world.objects.cup).toEqual({ place: { location: "room", x: 2, z: 2 }, state: "rest", yaw: 0 });
+  });
+
+  it("doesn't put it back where it could no longer be fetched: under a hatch since shut, on a hazard that now holds, or unseen", () => {
+    // A hatch that shuts over the shelf, a puddle that spreads once the lever is down, and a cup that hides when it is spent.
+    const module = testRoom({
+      objects: [
+        { id: "cup", name: "cup", asset: "library:item_iron_pot", carry: true, location: "room", at: { x: 1, z: 1 }, hiddenIn: ["spent"] },
+        { id: "lever", name: "lever", boxes: [{ at: [0, 0.5, 0], size: [0.1, 1, 0.1] }], location: "room", at: { x: 3, z: 3 }, state: "up" },
+        { id: "hatch", name: "lever", boxes: [{ at: [0, 0.4, 0], size: [0.8, 0.8, 0.8] }], location: "room", at: { x: 3.2, z: 1, y: 0.4 }, state: "open", solidIn: ["shut"] },
+      ],
+      interactions: [{ id: "pull", target: { object: "lever" }, prompt: "pull", act: () => ({ objects: { hatch: { state: "shut" } }, solve: "lever" }) }],
+      hazards: [{ id: "puddle", area: { x: [2.2, 2.8], z: [0.5, 1.5] }, fail: "splash", active: (ctx) => ctx.solved("lever") }],
+    });
+    const from = (place: Place) => interact(module, interact(module, holding(module), "put:cup", ROOM, place).state, "take:cup", ROOM).state;
+    const wet: Place = { location: "room", x: 2.5, z: 1 };
+    // While the hatch is open and the floor dry, each is a place like any other.
+    expect(letGo(module, from(SHELF)).state.world.objects.cup!.place).toEqual(SHELF);
+    expect(letGo(module, from(wet)).state.world.objects.cup!.place).toEqual(wet);
+    // The lever pulled with the cup in hand: neither place holds it now, so it goes where the level first had it.
+    for (const place of [SHELF, wet]) {
+      const pulled = interact(module, from(place), "pull", ROOM).state;
+      expect(pulled.world.pickedUp?.place).toEqual(place);
+      expect(letGo(module, pulled).state.world.objects.cup).toEqual({ place: CUP, state: "rest", yaw: 0 });
+    }
+    // A state it isn't seen in is no state to put it back in.
+    const taken = from(SHELF);
+    const unseen = { ...taken, world: { ...taken.world, pickedUp: { ...taken.world.pickedUp!, state: "spent" } } };
+    expect(letGo(module, unseen).state.world.objects.cup).toEqual({ place: CUP, state: "rest", yaw: 0 });
+    // The level's own shapes don't move: a thing taken from a hook set into a post goes back onto it.
+    const post = testRoom({ shapes: [{ id: "post", at: [3.2, 0.5, 1], size: [0.4, 1, 0.4] }] });
+    const hooked = interact(post, interact(post, holding(post), "put:cup", ROOM, SHELF).state, "take:cup", ROOM).state;
+    expect(letGo(post, hooked).state.world.objects.cup!.place).toEqual(SHELF);
+  });
+
+  it("offers her nothing to pick up while she swims, since she would let go of it at once", () => {
+    const s = start();
+    const by = { location: "room", x: 1.2, z: 1.4 };
+    expect(offerAt(level, s, by)?.id).toBe("take:cup");
+    expect(offerAt(level, s, by, { swimming: true })).toBeNull();
+    // What the level offers there is still hers, as the rope she frees under water at the ferry landing.
+    expect(offerAt(level, s, { location: "room", x: 2.6, z: 2.6 }, { swimming: true })?.id).toBe("pull");
+  });
+
+  it("refuses a save whose place of the last pick-up isn't one, or stands with empty hands", () => {
+    const save = () => JSON.parse(JSON.stringify(snapshot(reach(level, holding(), "porch-step").state)));
+    const broken = save();
+    broken.world.pickedUp = { place: "carried", state: "rest", yaw: 0 };
+    expect(restoreSave(level, broken)).toMatchObject({ ok: false, reason: "malformed" });
+    const elsewhere = save();
+    elsewhere.world.pickedUp.place.location = "cellar";
+    expect(restoreSave(level, elsewhere)).toMatchObject({ ok: false, reason: "unknown-reference" });
+    const empty = save();
+    Object.assign(empty.world, { carrying: null, objects: { ...empty.world.objects, cup: { place: { location: "room", x: 1, z: 1 }, state: "rest", yaw: 0 } } });
+    expect(restoreSave(level, empty)).toMatchObject({ ok: false, reason: "unknown-reference" });
   });
 });
 

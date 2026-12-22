@@ -278,7 +278,7 @@ export type Safe = (feet: Vec3) => boolean;
  * her reach, or on top of another carryable thing, so whatever she puts down she can pick up again.
  * A thing that is solid as it is goes only where it clears her body, as far ahead as that takes,
  * whatever her size, so she can put down any solid thing she can pick up. Null where there is no
- * such spot, as while she swims: she keeps it in hand.
+ * such spot, as while she wades: she keeps it in hand.
  */
 export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, facing: Flat | null, object: ObjectDef, safe: Safe): Place | null {
   const terrain = worldTerrain(module, world);
@@ -368,7 +368,7 @@ export function inSight(terrain: Terrain, feet: Vec3, point: Vec3, except: Reado
 const NOTHING: ReadonlySet<Restriction> = new Set();
 const ruledOut = new WeakMap<WorldState, ReadonlySet<Restriction>>();
 
-/** What the object Elli carries in `world` rules out, such as a dive for a lamp: nothing with empty hands. */
+/** What the object Elli carries in `world` rules out, such as a climb for a full bucket: nothing with empty hands. */
 export function preventsOf(module: LevelModule, world: WorldState): ReadonlySet<Restriction> {
   if (world.carrying === null) return NOTHING;
   let set = ruledOut.get(world);

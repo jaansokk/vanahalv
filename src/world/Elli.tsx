@@ -694,7 +694,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         // In a level: both hands hold what she carries where it is, and her right hand reaches
         // towards what she acts on. Stand-in poses, until clips replace them. Her hands
         // hold its sides, her elbows out and back.
-        if (m.hold && (!standIn || standIn === "swim")) {
+        if (m.hold && !standIn) {
           if (m.grips) {
             for (const side of ["l", "r"] as const) {
               const to = m.grips[side];

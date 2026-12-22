@@ -630,6 +630,8 @@ interface WatcherProps {
   hands: () => boolean;
   /** Whether she stands on the ground, where she may rise on her toes for a target (../lib/level/state.ts `Stance`): taken as standing without it. */
   standing?: () => boolean;
+  /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
+  swimming?: () => boolean;
   /** The light changed, at a story event or a landmark. */
   onLight: (light: Lighting) => void;
   /** The world on show while a failure is shown, until Elli is put back, when it isn't the playthrough's. */
@@ -645,7 +647,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
  * encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -700,7 +702,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
     const shownAs = seen ? seen(state.current) : state.current;
-    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true }) : null;
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, swimming: swimming?.() ?? false }) : null;
     if ((offer?.id ?? null) !== offered.current) {
       offered.current = offer?.id ?? null;
       onOffer(offer);

@@ -234,10 +234,11 @@ export interface ActorDef {
 
 /**
  * A movement that carrying an object rules out: catching a ledge or a branch and climbing (`climb`),
- * as with a full bucket, or diving (`dive`), as with a lamp. Elli shows why with her posture when
- * she is asked for it, and she can always put the object down first and come back for it.
+ * as with a full bucket. Elli shows why with her posture when she is asked for it, and she can
+ * always put the object down first and come back for it. Swimming and diving need no ruling out:
+ * she does neither with her hands full, whatever she carries (./README.md, Carrying).
  */
-export type Restriction = "climb" | "dive";
+export type Restriction = "climb";
 
 /** A thing in the level: a model of the asset library or rough boxes, one or the other. */
 export interface ObjectDef {
@@ -257,7 +258,7 @@ export interface ObjectDef {
   state?: string;
   /** Whether Elli can pick it up and carry it. She carries one thing at a time. */
   carry?: boolean;
-  /** What carrying it rules out, such as `["dive"]` for a lamp. Nothing by default. */
+  /** What carrying it rules out, such as `["climb"]` for a full bucket. Nothing by default. */
   prevents?: readonly Restriction[];
   /** The states in which it blocks movement, for boxes. */
   solidIn?: readonly string[];
@@ -659,10 +660,26 @@ export interface ObjectState {
   yaw: number;
 }
 
+/**
+ * Where the thing Elli carries rested when she last picked it up, with the state and the turn it had
+ * there: where it goes back to if she has to let go of it, as in water too deep to stand in.
+ */
+export interface Rest {
+  place: Place;
+  state: string;
+  yaw: number;
+}
+
 /** The world: what a checkpoint restores. */
 export interface WorldState {
   /** The object Elli carries, or null. */
   carrying: Id | null;
+  /**
+   * Where what she carries was last picked up from: the place of the last pick-up, so a thing put
+   * down and taken again elsewhere goes back there. Left out with empty hands, for a thing handed to
+   * her from nowhere, and in a save made before it was kept.
+   */
+  pickedUp?: Rest;
   objects: Record<Id, ObjectState>;
   /** The work solved, by id, in the order it was solved. */
   solved: Id[];

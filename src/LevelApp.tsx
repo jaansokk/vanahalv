@@ -30,11 +30,13 @@ import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain 
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
+  SLIPPED,
   checkpointPlace,
   encounterAt,
   failAttempt,
   hazardAt,
   interact,
+  letGo,
   objective,
   offerAt,
   paceAt,
@@ -219,7 +221,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const ended = state.world.ending !== null;
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
-  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false });
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
   const glRef = useRef<WebGLRenderer | null>(null);
@@ -272,6 +274,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // Guidance hears every transition, from the first: a layout effect runs before play begins.
   useLayoutEffect(() => life.subscribe((t, after) => guidance.transition(t, after, shownNow())), [life, guidance, shownNow]);
 
+  // What happens when she comes into water too deep to stand in with her hands full: set once the
+  // playthrough's steps can be applied, below.
+  const letGoNow = useRef<() => void>(() => {});
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
   // ledge is safe to pull up onto, all read from the playthrough as it is.
   const traversal = useMemo(
@@ -295,6 +300,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         {
           prevents: () => preventsOf(module, stateRef.current.world),
           carrying: () => stateRef.current.world.carrying !== null,
+          letGo: () => letGoNow.current(),
           thing: () => {
             const carried = module.objects?.find((o) => o.id === stateRef.current.world.carrying);
             return carried ? carriedOf(carried) : null;
@@ -322,10 +328,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     [module, toLocation],
   );
 
-  const say = useCallback((text: TextKey, failed: boolean) => {
+  const say = useCallback((text: TextKey, failed: boolean, name: TextKey | null = null) => {
     lineKey.current += 1;
     const key = lineKey.current;
-    setLine({ text, failed, key });
+    setLine({ text, name, failed, key });
     window.setTimeout(() => setLine((l) => (l?.key === key ? null : l)), failed ? FAIL_MS : LINE_MS);
   }, []);
 
@@ -421,6 +427,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       const goal = objective(module, step.state);
       for (const e of step.events) {
         if (e.kind === "said") say(e.text, false);
+        // She let go of what she carried to swim: the line says so, and where it is.
+        else if (e.kind === "slipped") say(SLIPPED, false, module.objects?.find((o) => o.id === e.object)?.name ?? e.object);
         else if (e.kind === "failed") {
           say(e.text, true);
           present(e, worldShown(before.world, step), step.state);
@@ -441,6 +449,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     },
     [life, module, persist, present, putAt, restartMovers, say, traversal],
   );
+
+  // In water too deep to stand in with her hands full, she lets go: the thing goes back to where she
+  // picked it up, and she swims with empty hands. Not while a failure shows or she is being put back.
+  useLayoutEffect(() => {
+    letGoNow.current = () => {
+      if (showingRef.current || performance.now() < holdUntil.current) return;
+      apply(letGo(module, stateRef.current));
+    };
+  }, [apply, module]);
 
   /** Begins play: Elli on the checkpoint, unless ?start has placed her for a check, and the objective told before any second counts. */
   const begin = useCallback(
@@ -501,7 +518,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const at = feetPlace(module, locationRef.current);
     const feet = { x: at.x, y: at.y ?? 0, z: at.z };
     const facing = facingNow(module, locationRef.current, at);
-    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground" });
+    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", swimming: mode === "swim" || mode === "dive" });
     if (!o?.place) {
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
@@ -870,6 +887,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onLook={setLook}
             hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
             standing={() => traversal.state.mode.kind === "ground"}
+            swimming={() => traversal.state.mode.kind === "swim" || traversal.state.mode.kind === "dive"}
             onLight={onLight}
             shown={shown?.world ?? null}
             seen={seen}
@@ -908,10 +926,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           prompt={offer && !shown ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
-            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb);
+            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep);
             return key && !ended ? t(key) : null;
           })()}
-          line={line && { words: t(line.text), failed: line.failed, key: line.key }}
+          line={line && { words: t(line.text, line.name ?? null), failed: line.failed, key: line.key }}
           note={unsaved ? t("@save-failed") : null}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
           passage={freshPassage ? passageView(freshPassage, language) : null}

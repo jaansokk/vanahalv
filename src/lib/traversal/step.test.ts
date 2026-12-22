@@ -4,13 +4,13 @@
 // Elli's size, and the fixtures' tests play her.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { View } from "../controls";
+import { ISO_OFFSET, type View } from "../controls";
 import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
 import { BANK_NEAR, CATCH_REACH, HANDS, climbsOut, handsOn, type Catch } from "./catch";
 import { NO_INTENT, combine, type Intent } from "./intent";
-import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, type Drive } from "./step";
-import { clearAhead, terrainOf, topAt } from "./terrain";
+import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_FROM, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, type Drive } from "./step";
+import { clearAhead, terrainOf, topAt, waterAt } from "./terrain";
 import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
 import { ADULT, ELLI, setBody, type Flat, type Vec3 } from "./body";
 
@@ -350,36 +350,133 @@ describe("slopes", () => {
 });
 
 describe("what she carries", () => {
+  // A bank, a shelf half a metre under the surface from x 0 to 2, then water 3 m deep to x 10: wide
+  // enough across to walk along the shelf in the isometric view.
   const POND: ShapeDef[] = [
-    { id: "bed", at: [5, -3.5, 0], size: [10, 1, 4] },
-    { id: "pond", at: [5, -1.5, 0], size: [10, 3, 4], water: true },
+    { id: "bank", at: [-4, -0.5, 0], size: [8, 1, 40] },
+    { id: "shelf", at: [1, -1, 0], size: [2, 1, 40] },
+    { id: "bed", at: [5, -3.5, 0], size: [10, 1, 40] },
+    { id: "pond", at: [5, -1.5, 0], size: [10, 3, 40], water: true },
   ];
   const WALL: ShapeDef = { id: "block", at: [3, 1.3, 0], size: [2, 2.6, 4], grip: "ledge" };
-  const lamp = new Set(["dive"] as const);
   const bucket = new Set(["climb"] as const);
+  /** Her on the shelf with her hands full, or empty. */
+  const onShelf = (view: View, laden = true): Sim => Object.assign(sim(POND, { x: 0.6, y: -0.5, z: 0 }, view), { laden });
+  // In the isometric view, the stick's directions for due east and due west on the ground, pushed all the way.
+  const away = Math.hypot(ISO_OFFSET.x, ISO_OFFSET.z);
+  const EAST = stick(ISO_OFFSET.z / away, -ISO_OFFSET.x / away);
+  const WEST = stick(-ISO_OFFSET.z / away, ISO_OFFSET.x / away);
+  /** The shelf's edge, less her radius: as far as her middle goes with her hands full. */
+  const HELD_AT = 2 - ADULT.radius;
 
-  it("swims with a lamp but won't dive with it: held down, the dive is refused each frame, and the hint offers none", () => {
-    const w = play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, "side"), NO_INTENT, 10);
-    w.prevents = lamp;
-    play(w, NO_INTENT, 1);
-    expect(last(w)).toMatchObject({ pose: "swim", canDive: false, refused: null });
-    play(w, keys("KeyS"), seconds(DIVE_HOLD) - 2);
-    expect(last(w).refused).toBeNull();
-    play(w, keys("KeyS"), seconds(1));
-    expect(w.s.mode.kind).toBe("swim");
-    expect(last(w)).toMatchObject({ pose: "swim", canDive: false, refused: "dive" });
-    expect(w.feet.y).toBeCloseTo(-FLOAT, 1);
-    // Empty-handed again, the same push dives.
-    w.prevents = undefined;
-    expect(play(w, keys("KeyS"), seconds(DIVE_HOLD) + 2).s.mode.kind).toBe("dive");
+  it("wades with her hands full but doesn't swim: the deep holds her at the shelf's edge, in both views", () => {
+    for (const [view, east] of [["side", keys("KeyD")], ["iso", EAST]] as const) {
+      const w = play(onShelf(view), east, seconds(6));
+      // Her whole body stands on the shelf, in water she wades, her middle her own radius from the deep.
+      expect(w.s.mode.kind).toBe("ground");
+      expect(last(w)).toMatchObject({ pose: "wade", tooDeep: true, letsGo: false });
+      expect(w.feet.y).toBeCloseTo(-0.5);
+      expect(w.feet.x).toBeLessThanOrEqual(HELD_AT);
+      // Within a step of it: a run in the shallows covers 0.034 m a frame.
+      expect(w.feet.x).toBeGreaterThan(HELD_AT - 0.035);
+      expect(w.drives.some((d) => d.pose === "swim" || d.letsGo)).toBe(false);
+      // She has turned to the deep she presses on into.
+      expect(w.facing.x).toBeCloseTo(1);
+      // With empty hands the same press swims.
+      const free = play(onShelf(view, false), east, seconds(6));
+      expect(free.s.mode.kind).toBe("swim");
+      expect(free.feet.x).toBeGreaterThan(3);
+    }
   });
 
-  it("comes up from a dive if she holds something that rules diving out", () => {
-    const w = play(sim(POND, { x: 5, y: -FLOAT, z: 0 }, "side"), keys("KeyS"), seconds(DIVE_HOLD) + 30);
-    expect(w.s.mode.kind).toBe("dive");
-    w.prevents = lamp;
-    play(w, keys("KeyS"), seconds(4));
-    expect(w.s.mode.kind).toBe("swim");
+  it("stands still at the boundary for as long as the direction is held, and never starts to swim", () => {
+    for (const [view, east] of [["side", keys("KeyD")], ["iso", EAST]] as const) {
+      const w = play(onShelf(view), east, seconds(6));
+      const at = { ...w.feet };
+      for (let i = 0; i < 400; i++) {
+        play(w, east, 1);
+        expect(w.feet).toEqual(at);
+        expect(last(w)).toMatchObject({ pose: "wade", velocity: { x: 0, z: 0 } });
+      }
+    }
+    // The same on a bed that slopes into the deep, where the depth she would swim at comes gradually.
+    const slope: ShapeDef[] = [
+      { id: "bank", at: [-4, -0.5, 0], size: [8, 1, 40] },
+      { id: "ramp", at: [5, -2.2, 0], size: [10.4, 1, 40], slope: { down: "+x", degrees: 15 } },
+      { id: "lake", at: [6, -1.75, 0], size: [12, 3.5, 40], water: true },
+    ];
+    const laden = Object.assign(sim(slope, { x: 0.5, y: -0.4, z: 0 }, "side"), { laden: true });
+    play(laden, keys("KeyD"), seconds(8));
+    const xs: number[] = [];
+    for (let i = 0; i < 400; i++) xs.push(play(laden, keys("KeyD"), 1).feet.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(0);
+    expect(laden.drives.some((d) => d.pose === "swim" || d.letsGo)).toBe(false);
+    // She stands where the water a radius ahead of her is as deep as she swims in, and no deeper herself.
+    expect(waterAt(laden.t, laden.feet)!.depth).toBeLessThan(SWIM_FROM);
+    expect(waterAt(laden.t, { ...laden.feet, x: laden.feet.x + ADULT.radius + 0.03 })!.depth).toBeGreaterThanOrEqual(SWIM_FROM);
+    // Empty-handed she walks on down it and swims.
+    const free = play(sim(slope, { x: 0.5, y: -0.4, z: 0 }, "side"), keys("KeyD"), seconds(8));
+    expect(free.s.mode.kind).toBe("swim");
+  });
+
+  it("can always turn back from the deep, and walks along it as along a wall", () => {
+    const side = play(onShelf("side"), keys("KeyD"), seconds(6));
+    play(side, keys("KeyA"), seconds(1));
+    expect(side.feet.x).toBeLessThan(HELD_AT - 0.5);
+    expect(last(side).tooDeep).toBe(false);
+    const iso = play(onShelf("iso"), EAST, seconds(6));
+    play(iso, WEST, seconds(1));
+    expect(iso.feet.x).toBeLessThan(HELD_AT - 0.5);
+    // Pushed at the deep at a slant, she slides along it and comes no nearer.
+    const along = play(onShelf("iso"), keys("KeyD"), seconds(6));
+    expect(along.s.mode.kind).toBe("ground");
+    expect(along.feet.x).toBeLessThanOrEqual(HELD_AT);
+    expect(Math.abs(along.feet.z)).toBeGreaterThan(1);
+    expect(along.drives.some((d) => d.pose === "swim" || d.letsGo)).toBe(false);
+  });
+
+  it("refuses the deep once for each time she presses on into it, not every frame the direction is held", () => {
+    const w = play(onShelf("side"), keys("KeyD"), seconds(6));
+    const refusals = () => w.drives.filter((d) => d.refused === "swim").length;
+    expect(refusals()).toBe(1);
+    play(w, keys("KeyD"), seconds(5));
+    expect(refusals()).toBe(1);
+    // Let go, the deep still ahead of her: the controls go on saying why, and nothing is refused.
+    play(w, NO_INTENT, seconds(1));
+    expect(last(w)).toMatchObject({ tooDeep: true, refused: null });
+    // Pressed again, it is refused again, once.
+    play(w, keys("KeyD"), seconds(1));
+    expect(refusals()).toBe(2);
+    // Away from the deep, or with empty hands, nothing is refused and nothing said.
+    const dry = play(Object.assign(sim([FLOOR], { x: 0, y: 0, z: 0 }, "side"), { laden: true }), keys("KeyD"), seconds(2));
+    expect(dry.drives.some((d) => d.refused !== null || d.tooDeep)).toBe(false);
+    const free = play(onShelf("side", false), keys("KeyD"), seconds(6));
+    expect(free.drives.some((d) => d.refused !== null || d.tooDeep)).toBe(false);
+  });
+
+  it("lets go when she comes into the deep another way: off a bank, or by a jump from the shallows", () => {
+    // Off a jetty over the deep, walking.
+    const jetty: ShapeDef[] = [...POND, { id: "jetty", at: [3, 0.25, 0], size: [2, 0.1, 2] }];
+    const off = Object.assign(sim(jetty, { x: 2.5, y: 0.3, z: 0 }, "side"), { laden: true });
+    play(off, keys("KeyD"), seconds(3));
+    expect(off.s.mode.kind).toBe("swim");
+    // Nothing held her on the jetty, over the water: the deep holds back only a wader.
+    expect(off.drives.some((d) => d.refused !== null || d.tooDeep)).toBe(false);
+    const first = off.drives.findIndex((d) => d.pose === "swim");
+    // From the first frame she swims, and for as long as her hands are still full.
+    expect(off.drives.slice(0, first).some((d) => d.letsGo)).toBe(false);
+    expect(off.drives.slice(first).every((d) => d.letsGo)).toBe(true);
+    // The level takes the thing from her: with empty hands she swims on as ever, and can dive.
+    off.laden = false;
+    play(off, keys("KeyD"), seconds(1));
+    expect(last(off)).toMatchObject({ pose: "swim", letsGo: false, canDive: true });
+    expect(play(off, keys("KeyS"), seconds(DIVE_HOLD) + 2).s.mode.kind).toBe("dive");
+    // A jump from the shelf clears what holds a wader back: she comes down in the deep, and lets go.
+    const jump = play(onShelf("side"), keys("KeyD"), seconds(6));
+    play(jump, keys("KeyD", "Space"), 1);
+    play(jump, keys("KeyD"), seconds(2));
+    expect(jump.s.mode.kind).toBe("swim");
+    expect(last(jump).letsGo).toBe(true);
   });
 
   it("won't catch a ledge with a bucket in hand: she falls back as from a miss, and the refusal shows", () => {
@@ -431,13 +528,10 @@ describe("a way out of the water", () => {
     expect(climbsOut(high, afloat(10 - ADULT.radius), hop, "side", () => true)).toBe(false);
   });
 
-  it("is told to the controls while she swims, and never with something in hand that rules a climb out", () => {
+  it("is told to the controls while she swims", () => {
     const by = play(sim(POND, afloat(9.5), "side"), NO_INTENT, 5);
     expect(last(by)).toMatchObject({ pose: "swim", canClimb: true });
     expect(last(play(sim(POND, afloat(5), "side"), NO_INTENT, 5))).toMatchObject({ pose: "swim", canClimb: false });
-    const laden = sim(POND, afloat(9.5), "side");
-    laden.prevents = new Set(["climb"]);
-    expect(last(play(laden, NO_INTENT, 5))).toMatchObject({ pose: "swim", canClimb: false });
     // And the hop does catch it there: the hint is true.
     play(by, keys("KeyD", "Space"), 1);
     untilHang(by, keys("KeyD"));

@@ -4,7 +4,8 @@
 // ./README.md.
 
 import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
-import type { ObjectState, Restriction, WorldState } from "./contract";
+import type { Refused } from "../traversal/step";
+import type { ObjectState, WorldState } from "./contract";
 import { REACH_HIGH, TIPTOE, tiptoeGain } from "./reach";
 
 /**
@@ -38,10 +39,11 @@ export function createPressGate(): PressGate {
 }
 
 /**
- * Why Elli hesitates: carrying something that rules out a climb or a dive, or `keep`, refusing to put
- * it down where it would be lost, as in water or over an edge.
+ * Why Elli hesitates: carrying something that rules out a climb, pressing on into water too deep to
+ * wade with her hands full (`swim`), or `keep`, refusing to put what she carries down where it would
+ * be lost, as in water or over an edge.
  */
-export type Refusal = Restriction | "keep";
+export type Refusal = Refused | "keep";
 
 /**
  * What changes hands as she reaches: a thing she takes, which rests at `thing` until her hand gets
@@ -183,7 +185,7 @@ export function handover(before: WorldState, after: WorldState, at: Vec3, feet: 
 
 /**
  * A hesitation over what she carries. Asked again for the same reason while it shows, as each frame
- * a dive is held for, it holds its pose rather than starting over.
+ * of a jump at an edge she can't catch with it, it holds its pose rather than starting over.
  */
 export function hesitate(g: Gesture | null, why: Refusal, at: Vec3 | null = null): Gesture {
   if (g?.kind === "hesitate" && g.why === why) return { ...g, t: Math.min(g.t, 0.3) };
@@ -214,7 +216,7 @@ function envelope(t: number, rise: number, end: number): number {
 /**
  * The pose a gesture asks for: how far her arm reaches towards its point, from 0 to 1, how far she
  * squats, from 0 to 1 (`MOVE.squat`), how high she lifts what she carries, from -1 (lowered, as if to
- * put it down) to 1 (raised above her shoulders, out of reach of the water), and where she looks: at
+ * put it down) to 1 (raised above her shoulders), and where she looks: at
  * the point she reaches for, at what she carries, or at the spot she won't put it on. A reach and a
  * squat go down by the time her hand arrives, hold a moment and come back up.
  */
@@ -235,19 +237,18 @@ export function gesturePose(g: Gesture | null): GesturePose {
     return { reach: k, crouch: k * g.low, toes: k * (g.toes ?? 0), lift: 0, look: "point" };
   }
   const k = envelope(g.t, 0.2, HESITATE_S);
-  // Keeping it: she lowers it a little towards the ground, looks there, and draws it back. A climb or
-  // a dive: she lifts it and looks at it.
+  // Keeping it: she lowers it a little towards the ground, looks there, and draws it back. A climb,
+  // or the deep she can't swim with it: she lifts it and looks at it.
   if (g.why === "keep") return { reach: 0, crouch: 0, toes: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, look: g.at ? "point" : "held" };
   return { reach: 0, crouch: 0, toes: 0, lift: k, look: "held" };
 }
 
 /**
  * Where her hands hold what she carries: `height` above her feet and `out` ahead of her, the way she
- * faces, and `lift` higher at a lift of 1. While she swims she holds it `swim` up, out of the water.
- * The three lengths are the grown Elli's, `sized` for Elli (`heldAt`); `swim` is a share of the
- * lift.
+ * faces, and `lift` higher at a lift of 1. The three lengths are the grown Elli's, `sized` for Elli
+ * (`heldAt`). She never swims with it, so there is no hold for the water.
  */
-export const HOLD = { height: 0.93, out: 0.3, lift: 0.75, swim: 0.8 } as const;
+export const HOLD = { height: 0.93, out: 0.3, lift: 0.75 } as const;
 
 /** What she carries, as her hold reads it: how tall it is, and how far it reaches from its middle ahead of her and to each side, in metres. */
 export interface CarriedThing {

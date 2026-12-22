@@ -61,12 +61,22 @@ describe("a reach and a hesitation", () => {
   });
 
   it("lifts what she carries and looks at it when a carried thing rules a move out, and holds the pose while it is asked again", () => {
-    let g: Gesture | null = hesitate(null, "dive");
+    let g: Gesture | null = hesitate(null, "climb");
     expect(busy(g)).toBe(false);
     g = run(g, 0.5);
     expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, look: "held" });
-    for (let i = 0; i < 120; i++) g = stepGesture(hesitate(g, "dive"), DT);
+    for (let i = 0; i < 120; i++) g = stepGesture(hesitate(g, "climb"), DT);
     expect(gesturePose(g).lift).toBe(1);
+    expect(run(g, HESITATE_S)).toBeNull();
+  });
+
+  it("lifts it and looks at it once when she presses on into water too deep to wade with it, and is done", () => {
+    // The rules refuse the deep once for a press (../traversal/step.ts), so the movement plays through
+    // while the direction is still held: up, a look, and down again.
+    let g: Gesture | null = hesitate(null, "swim");
+    expect(busy(g)).toBe(false);
+    g = run(g, 0.5);
+    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, look: "held" });
     expect(run(g, HESITATE_S)).toBeNull();
   });
 
@@ -184,9 +194,10 @@ describe("what she carries", () => {
     for (let yaw = -Math.PI; yaw <= Math.PI; yaw += 0.3) expect(Math.hypot(ahead(yaw).x, ahead(yaw).z)).toBeCloseTo(HOLD.out, 10);
   });
 
-  it("rises as she lifts it, as when a move is ruled out or she swims, and sinks as she keeps it", () => {
+  it("rises as she lifts it, as when a move is ruled out, and sinks as she keeps it", () => {
     expect(heldAt(feet, 1, 1).y - heldAt(feet, 1, 0).y).toBeCloseTo(HOLD.lift, 10);
-    expect(heldAt(feet, 1, HOLD.swim).y).toBeGreaterThan(feet.y + 1.5);
+    // She never swims with it, so there is no hold for the water.
+    expect(Object.keys(HOLD)).toEqual(["height", "out", "lift"]);
     expect(heldAt(feet, 1, -0.5).y).toBeLessThan(heldAt(feet, 1, 0).y);
     expect(heldAt(feet, 1, 1).x).toBeCloseTo(heldAt(feet, 1, 0).x, 10);
   });
@@ -239,7 +250,7 @@ describe("how low Elli carries", () => {
       const carried = carriedOf(object);
       expect(holdOf(carried)).toEqual({ height: HOLD.height, out: HOLD.out });
       for (const yaw of [0, 1, Math.PI / 2, -2.5])
-        for (const lift of [-0.5, 0, 0.3, HOLD.swim, 1]) {
+        for (const lift of [-0.5, 0, 0.3, 0.8, 1]) {
           // The hold as it was before a thing's size was asked: 0.93 m up, 0.3 m ahead, lifted by 0.75 m.
           const was = { x: feet.x + Math.sin(yaw) * HOLD.out, y: feet.y + HOLD.height + HOLD.lift * lift, z: feet.z + Math.cos(yaw) * HOLD.out };
           expect(heldAt(feet, yaw, lift, carried)).toEqual(was);
@@ -294,12 +305,10 @@ describe("how low Elli carries", () => {
     expect(holdOf()).toEqual({ height: HOLD.height * SIX, out: HOLD.out * SIX });
   });
 
-  it("raises it as high as the grown Elli's hold would go for her size, however low she carries it, and keeps a lamp out of the water", () => {
+  it("raises it as high as the grown Elli's hold would go for her size, however low she carries it", () => {
     setBody(SIX);
     const lamp = thing("ferry-landing lamp");
     expect(heldAt(feet, 0, 1, lamp).y - feet.y).toBeCloseTo((HOLD.height + HOLD.lift) * SIX);
-    // Swimming, her feet float 0.76 m under the surface: the lamp's base stays above it.
-    expect(heldAt(feet, 0, HOLD.swim, lamp).y - feet.y).toBeGreaterThan(1.1 * SIX + 0.2);
     expect(heldAt(feet, 0, -0.5, lamp).y).toBeLessThan(heldAt(feet, 0, 0, lamp).y);
     expect(heldAt(feet, 0, -0.5, lamp).y).toBeGreaterThan(feet.y);
   });

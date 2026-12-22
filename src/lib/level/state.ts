@@ -20,6 +20,7 @@ import {
   type HazardDef,
   type PaceDef,
   type Place,
+  type Rest,
   type ShapeDef,
   type Spot,
   type Enactment,
@@ -30,15 +31,18 @@ import {
 } from "./contract";
 import type { Moment } from "../timeOfDay";
 import type { Flat } from "../traversal/body";
+import { inside, waterAt } from "../traversal/terrain";
 import { lightAt } from "./light";
 import { DEFAULT_REACH, checkpointsAt, groundDistance, inArea, type Placed } from "./place";
-import { choose, clearReach, liftable, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
+import { choose, clearReach, liftable, objectSolids, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
   | { kind: "said"; text: TextKey }
   | { kind: "took"; object: Id }
   | { kind: "put"; object: Id }
+  /** She let go of what she carried, as in water too deep to stand in, and it is back where it rests (`letGo`). */
+  | { kind: "slipped"; object: Id }
   | { kind: "solved"; id: Id }
   | { kind: "saved"; checkpoint: Id }
   /**
@@ -60,6 +64,8 @@ export interface Step {
 /** The runtime's own prompts, which a module's strings don't hold: picking up and putting down. */
 export const TAKE: TextKey = "@take";
 export const PUT: TextKey = "@put";
+/** The runtime's line for a thing she let go of to swim, which names it. */
+export const SLIPPED: TextKey = "@slipped";
 
 /** Something Interact can do now. */
 export interface Offer extends Placed {
@@ -273,6 +279,11 @@ export interface Stance {
    * air or in water.
    */
   standing?: boolean;
+  /**
+   * Whether she swims or dives. She swims with empty hands and keeps them so: nothing is offered to
+   * pick up, since she would have to let go of it at once.
+   */
+  swimming?: boolean;
 }
 
 /**
@@ -281,7 +292,8 @@ export interface Stance {
  * low, the nearest, a target she faces counting nearer (./reach.ts `choose`). With none and something
  * in her hands, putting it down, at the spot it would go, or nothing where it can't be put down safely.
  * An offer's reach is the grown Elli's, as written: Elli stands as near as her own arm asks
- * (./reach.ts `reachOf`), and, standing, may rise on her toes for it (`TIPTOE`).
+ * (./reach.ts `reachOf`), and, standing, may rise on her toes for it (`TIPTOE`). Swimming, she is
+ * offered nothing to pick up.
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offers(module, state);
@@ -299,6 +311,7 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
       o.place !== null &&
       groundDistance(o.place, at) <= reachOf(o.reach) &&
       !withheld?.(o) &&
+      !(stance.swimming === true && o.kind === "take") &&
       !tooWide(o) &&
       clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : []), stance.standing ?? true),
   );
@@ -312,10 +325,15 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   return spot ? { ...put, place: spot } : null;
 }
 
-/** Applies `changes` to `world`, noting in `events` what it couldn't. Elli carries one object at a time. */
+/**
+ * Applies `changes` to `world`, noting in `events` what it couldn't. Elli carries one object at a
+ * time, and the world keeps where she picked it up from (`WorldState.pickedUp`) for as long as she
+ * carries it.
+ */
 function changeObjects(module: LevelModule, world: WorldState, changes: Readonly<Record<Id, ObjectChange>>, at: Place | null, events: LevelEvent[]): WorldState {
   const objects = { ...world.objects };
   let carrying = world.carrying;
+  let pickedUp = world.pickedUp;
   const known = (p: ObjectChange["place"]) => p === undefined || typeof p === "string" || module.locations.some((l) => l.id === p.location);
   // What a save can hold, so a playthrough never keeps a change it couldn't restore.
   const sound = (c: ObjectChange) =>
@@ -344,10 +362,15 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
       objects[carrying] = { ...objects[carrying]!, place: at };
     }
     objects[id] = { place: c.place ?? was.place, state: c.state ?? was.state, yaw: c.yaw ?? was.yaw };
-    if (c.place === "carried") carrying = id;
-    else if (c.place !== undefined && carrying === id) carrying = null;
+    if (c.place === "carried") {
+      // Taken from where it rested, as it was there. One already in her hands keeps the place it came from.
+      if (typeof was.place === "object") pickedUp = { place: was.place, state: was.state, yaw: was.yaw };
+      else if (carrying !== id) pickedUp = undefined;
+      carrying = id;
+    } else if (c.place !== undefined && carrying === id) carrying = null;
   }
-  return { ...world, objects, carrying };
+  const { pickedUp: _, ...rest } = world;
+  return carrying !== null && pickedUp ? { ...rest, objects, carrying, pickedUp } : { ...rest, objects, carrying };
 }
 
 /** Applies an outcome's facts, objects and solved work. */
@@ -446,6 +469,49 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
     }
   }
   return { state: freeze(remember(module, next)), events };
+}
+
+/**
+ * Whether `object` can rest at `rest` in the world as it is now, and be picked up again there: in a
+ * location the level has, in a state it is seen in, out of water and of every hazard that holds now,
+ * and not inside a solid object, as a gate that has since swung shut over the spot. The level's
+ * shapes don't move, so one the spot lies in was there when she took the thing, as the post a hook
+ * is set into.
+ */
+function restsAt(module: LevelModule, state: LevelState, object: Id, rest: Rest): boolean {
+  if (!module.locations.some((l) => l.id === rest.place.location)) return false;
+  if (module.objects?.find((o) => o.id === object)?.hiddenIn?.includes(rest.state)) return false;
+  const base = { x: rest.place.x, y: rest.place.y ?? 0, z: rest.place.z };
+  if (waterAt(worldTerrain(module, state.world), { ...base, y: base.y + 0.02 }) !== null || hazardAt(module, state, base) !== null) return false;
+  // A little above where its base rests, so the top it stands on doesn't count as holding it in.
+  const within = { ...base, y: base.y + REST_CLEAR };
+  return !objectSolids(module, state.world).some((s) => inside(s, within));
+}
+
+/** How far above a thing's base it is asked whether something solid has closed over where it rests. */
+const REST_CLEAR = 0.05;
+
+/**
+ * Elli lets go of what she carries, as when she comes into water too deep to stand in with her hands
+ * full: she swims with empty hands, and nothing is lost. The thing goes back to the place she last
+ * picked it up from, in the state and the turn it had there (`WorldState.pickedUp`), so she can
+ * fetch it again. Where that place no longer holds it (`restsAt`), or the world doesn't say where it
+ * came from, as in a save made before it was kept, it goes where the playthrough first had it; and
+ * failing that too, onto the last checkpoint, where she can always return, as she carried it.
+ * Nothing changes with empty hands or once the level has ended.
+ */
+export function letGo(module: LevelModule, state: LevelState): Step {
+  const object = state.world.carrying;
+  if (object === null || state.world.ending !== null) return { state, events: [] };
+  const held = state.world.objects[object]!;
+  // The thing itself is in her hands, so the world it must rest in is the one without it.
+  const first = startLevel(module, state.variation);
+  const begun = first.ok ? first.state.world.objects[object] : undefined;
+  const rests: (Rest | undefined)[] = [state.world.pickedUp, begun && typeof begun.place === "object" ? { place: begun.place, state: begun.state, yaw: begun.yaw } : undefined];
+  const rest = rests.find((r): r is Rest => r !== undefined && restsAt(module, state, object, r)) ?? { place: checkpointPlace(module, state.checkpoint), state: held.state, yaw: held.yaw };
+  const { pickedUp: _, ...world } = state.world;
+  const next: WorldState = { ...world, carrying: null, objects: { ...world.objects, [object]: { place: rest.place, state: rest.state, yaw: rest.yaw } } };
+  return { state: freeze({ ...state, world: next }), events: [{ kind: "slipped", object }] };
 }
 
 const FAILURES: readonly FailureKind[] = ["slip", "capture", "consequence", "dead-end"];
@@ -611,6 +677,7 @@ const isPlace = (v: unknown): v is Place =>
 function isWorld(v: unknown): v is WorldState {
   if (!isRecord(v) || !isRecord(v.objects) || !isRecord(v.facts) || !isJson(v.facts)) return false;
   if (!(v.carrying === null || typeof v.carrying === "string") || !(v.ending === null || typeof v.ending === "string")) return false;
+  if (v.pickedUp !== undefined && !(isRecord(v.pickedUp) && isPlace(v.pickedUp.place) && typeof v.pickedUp.state === "string" && Number.isFinite(v.pickedUp.yaw))) return false;
   if (!Array.isArray(v.solved) || !v.solved.every((s) => typeof s === "string")) return false;
   return Object.values(v.objects).every(
     (o) => isRecord(o) && (o.place === "carried" || o.place === "gone" || isPlace(o.place)) && typeof o.state === "string" && Number.isFinite(o.yaw),
@@ -641,6 +708,8 @@ function unknownIn(module: LevelModule, world: WorldState): string | null {
   for (const id of ids) if (!(id in world.objects)) return `no state for the object "${id}"`;
   const locations = new Set(module.locations.map((l) => l.id));
   for (const [id, o] of Object.entries(world.objects)) if (typeof o.place === "object" && !locations.has(o.place.location)) return `the location "${o.place.location}" of "${id}"`;
+  if (world.pickedUp && !locations.has(world.pickedUp.place.location)) return `the location "${world.pickedUp.place.location}" something was picked up in`;
+  if (world.pickedUp && world.carrying === null) return "a place something was picked up from, with empty hands";
   if (world.carrying !== null && world.objects[world.carrying]?.place !== "carried") return `"${world.carrying}" carried but not in hand`;
   for (const [id, o] of Object.entries(world.objects)) if (o.place === "carried" && world.carrying !== id) return `"${id}" in hand but not carried`;
   if (world.ending !== null && !module.endings.some((e) => e.id === world.ending)) return `the ending "${world.ending}"`;

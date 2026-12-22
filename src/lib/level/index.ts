@@ -25,6 +25,7 @@ export {
   footing,
   hazardAt,
   interact,
+  letGo,
   offerAt,
   offers,
   paceAt,

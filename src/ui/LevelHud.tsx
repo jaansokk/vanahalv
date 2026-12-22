@@ -15,6 +15,8 @@ import { Ui, Words } from "./Words";
 /** A line the level says, or why an attempt failed, by its text's key, so it follows a change of language. */
 export interface LevelLine {
   text: string;
+  /** The key of what the line names, as the thing she let go of, or null. */
+  name?: string | null;
   failed: boolean;
   /** Tells one line from the next with the same text. */
   key: number;
