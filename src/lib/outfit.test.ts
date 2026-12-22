@@ -1,7 +1,7 @@
 import { BufferAttribute, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { OUTFITS } from "./figure";
-import { GOWN_BONES, HEM, PAINT, gownGeometry } from "./outfit";
+import { BETWEEN, GOWN_BONES, HEM, HOOPS, PAINT, gownGeometry, hoopsAt } from "./outfit";
 
 const indexOf = (bone: string) => GOWN_BONES.indexOf(bone) + 10;
 
@@ -86,6 +86,49 @@ describe("the nightgown's skirt", () => {
     for (let i = 0; i < position.count; i += 5) {
       n.fromBufferAttribute(normal, i);
       expect(n.x * position.getX(i) + n.z * position.getZ(i)).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the skirt on a body of its own", () => {
+  // A smaller body, whose chest is behind the line of her feet.
+  const sizes = HOOPS.map((hoop, i) => ({ y: hoop.y * 0.8, side: hoop.side * 0.7, front: hoop.front * 0.7, back: hoop.back * 0.7, middle: -0.04 + i * 0.002 }));
+  const hoops = hoopsAt(sizes);
+
+  it("takes the body's sizes and keeps the bones and shares it follows", () => {
+    expect(hoops).toHaveLength(HOOPS.length);
+    hoops.forEach((hoop, i) => {
+      expect(hoop).toMatchObject(sizes[i]!);
+      expect(hoop.bones).toEqual(HOOPS[i]!.bones);
+      expect(hoop.legs).toBe(HOOPS[i]!.legs);
+    });
+    // A body that brings fewer sizes keeps the grown body's for the rest.
+    expect(hoopsAt(sizes.slice(0, 2))[2]).toEqual(HOOPS[2]);
+  });
+
+  it("is drawn round each hoop's own middle, and is the grown body's when none is given", () => {
+    const own = gownGeometry(indexOf, hoops, 0.05);
+    const box = own.boundingBox!;
+    expect(box.max.y).toBeCloseTo(sizes[0]!.y);
+    expect(box.min.y).toBeCloseTo(sizes[sizes.length - 1]!.y);
+    const position = own.getAttribute("position") as BufferAttribute;
+    const top = Array.from({ length: position.count }, (_, i) => i).filter((i) => Math.abs(position.getY(i) - sizes[0]!.y) < 1e-6);
+    const z = top.map((i) => position.getZ(i));
+    expect((Math.max(...z) + Math.min(...z)) / 2).toBeCloseTo((sizes[0]!.front - sizes[0]!.back) / 2 - 0.04, 5);
+    const grown = gownGeometry(indexOf).getAttribute("position") as BufferAttribute;
+    expect(Array.from(gownGeometry(indexOf, HOOPS, BETWEEN).getAttribute("position").array)).toEqual(Array.from(grown.array));
+  });
+
+  it("splits between her thighs nearer her middle on a narrower body", () => {
+    const own = gownGeometry(indexOf, hoops, 0.03);
+    const position = own.getAttribute("position") as BufferAttribute;
+    const skinIndex = own.getAttribute("skinIndex") as BufferAttribute;
+    const skinWeight = own.getAttribute("skinWeight") as BufferAttribute;
+    const hem = sizes[sizes.length - 1]!.y;
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - hem) > 1e-6 || position.getX(i) < 0.03) continue;
+      // Past the split, the hem follows the left thigh only, of the two.
+      for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === indexOf("thigh_r")) expect(skinWeight.getComponent(i, k)).toBe(0);
     }
   });
 });

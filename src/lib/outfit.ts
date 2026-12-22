@@ -41,26 +41,36 @@ export const PAINT: Readonly<Record<Outfit, Paint>> = Object.freeze({
 /** The nightgown's cloth, and the darker inside of its skirt. */
 export const GOWN: Rgb = PAINT.nightgown.top;
 
+/** The lines a body is painted by, which are its own: a body that is not the grown one brings its own. */
+export type PaintLines = Pick<Paint, "waist" | "bootTop" | "neck" | "wrist">;
+
 /**
- * One hoop of the nightgown's skirt, in the grown body's rest pose: its height, how far it stands
- * out to the side, in front and behind, and which bones it follows. `legs` is the share that follows
- * her thighs, the left side her left and the right her right, so the skirt swings with her stride;
- * the rest follows `bones`.
+ * One hoop's size: its height, and how far it stands out to the side, in front and behind, from its
+ * middle. `middle` is where that lies front to back: over her feet unless a body says otherwise.
  */
-interface Hoop {
+export interface HoopSize {
   y: number;
   side: number;
   front: number;
   back: number;
+  middle?: number;
+}
+
+/**
+ * One hoop of the nightgown's skirt, in the rest pose of the body it hangs on: its size, and which
+ * bones it follows. `legs` is the share that follows her thighs, the left side her left and the right
+ * her right, so the skirt swings with her stride; the rest follows `bones`.
+ */
+export interface Hoop extends HoopSize {
   bones: readonly (readonly [string, number])[];
   legs: number;
 }
 
 /**
- * The skirt, from under her arms to below her knees, as trial values. It hangs from her chest and
- * widens evenly, as a child's nightgown does, so it shows neither a waist nor hips.
+ * The skirt on the grown body, from under her arms to below her knees, as trial values. It hangs
+ * from her chest and widens evenly, as a child's nightgown does, so it shows neither a waist nor hips.
  */
-const HOOPS: readonly Hoop[] = [
+export const HOOPS: readonly Hoop[] = [
   // The top hoop lies inside her chest, so the skirt comes out of the painted bodice without a rim.
   { y: 1.37, side: 0.128, front: 0.07, back: 0.1, bones: [["spine_03", 0.8], ["spine_02", 0.2]], legs: 0 },
   { y: 1.29, side: 0.156, front: 0.112, back: 0.124, bones: [["spine_03", 0.5], ["spine_02", 0.5]], legs: 0 },
@@ -74,8 +84,8 @@ const HOOPS: readonly Hoop[] = [
 
 /** How many points go round each hoop. */
 const AROUND = 32;
-/** How far either side of her middle the skirt goes from following one thigh to the other. */
-const BETWEEN = 0.07;
+/** How far either side of the grown body's middle the skirt goes from following one thigh to the other. */
+export const BETWEEN = 0.07;
 
 /** The bones the skirt follows. Each must be in the skeleton it is bound to. */
 export const GOWN_BONES: readonly string[] = ["spine_03", "spine_02", "spine_01", "pelvis", "thigh_l", "thigh_r"];
@@ -84,22 +94,31 @@ export const GOWN_BONES: readonly string[] = ["spine_03", "spine_02", "spine_01"
 export const HEM = HOOPS[HOOPS.length - 1]!.y;
 
 /**
- * The nightgown's skirt as a skinned mesh's geometry, for a skeleton whose bones `indexOf` numbers by
- * name. It is open at the top and at the hem, so it is drawn on both sides.
+ * The grown body's hoops at another body's sizes, one for one: the same bones and the same shares,
+ * so the skirt hangs and swings the same way on a body with its own measures.
  */
-export function gownGeometry(indexOf: (bone: string) => number): BufferGeometry {
-  const count = HOOPS.length * AROUND;
+export function hoopsAt(sizes: readonly HoopSize[]): Hoop[] {
+  return HOOPS.map((hoop, i) => ({ ...hoop, ...(sizes[i] ?? {}) }));
+}
+
+/**
+ * The nightgown's skirt as a skinned mesh's geometry, for a skeleton whose bones `indexOf` numbers by
+ * name. It is open at the top and at the hem, so it is drawn on both sides. `hoops` and `between`
+ * are the grown body's unless the body it hangs on brings its own.
+ */
+export function gownGeometry(indexOf: (bone: string) => number, hoops: readonly Hoop[] = HOOPS, between = BETWEEN): BufferGeometry {
+  const count = hoops.length * AROUND;
   const position = new Float32Array(count * 3);
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
-  HOOPS.forEach((hoop, h) => {
+  hoops.forEach((hoop, h) => {
     for (let a = 0; a < AROUND; a++) {
       const angle = (a / AROUND) * Math.PI * 2;
       const x = Math.sin(angle) * hoop.side;
-      const z = Math.cos(angle) * (Math.cos(angle) >= 0 ? hoop.front : hoop.back);
+      const z = (hoop.middle ?? 0) + Math.cos(angle) * (Math.cos(angle) >= 0 ? hoop.front : hoop.back);
       const v = h * AROUND + a;
       position.set([x, hoop.y, z], v * 3);
-      const t = Math.min(1, Math.max(0, (x + BETWEEN) / (2 * BETWEEN)));
+      const t = Math.min(1, Math.max(0, (x + between) / (2 * between)));
       const left = t * t * (3 - 2 * t);
       const weights: [string, number][] = hoop.bones.map(([bone, share]) => [bone, share * (1 - hoop.legs)]);
       weights.push(["thigh_l", hoop.legs * left], ["thigh_r", hoop.legs * (1 - left)]);
@@ -112,7 +131,7 @@ export function gownGeometry(indexOf: (bone: string) => number): BufferGeometry 
     }
   });
   const index: number[] = [];
-  for (let h = 0; h < HOOPS.length - 1; h++) {
+  for (let h = 0; h < hoops.length - 1; h++) {
     for (let a = 0; a < AROUND; a++) {
       const next = (a + 1) % AROUND;
       const [p, q, r, s] = [h * AROUND + a, h * AROUND + next, (h + 1) * AROUND + a, (h + 1) * AROUND + next];
