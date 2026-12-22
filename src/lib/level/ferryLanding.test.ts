@@ -167,7 +167,7 @@ describe("carrying, putting down and loss", () => {
 
   it("is placed badly on the mooring post, taken back from it, and then used on the landing post", () => {
     let s = press(onTheBank(), landing(15.9), EAST, "hang-mooring");
-    expect(lamps(s).place).toEqual({ location: "landing", x: 15.8, z: -0.4, y: 0.7 });
+    expect(lamps(s).place).toEqual({ location: "landing", x: 15.8, z: -0.4, y: 0.45 });
     expect(s.world.solved).not.toContain("signal");
     s = press(s, landing(15.9), EAST, "take:lamp");
     expect(lamps(s).inHand).toBe(true);
@@ -175,7 +175,7 @@ describe("carrying, putting down and loss", () => {
     s = press(s, landing(18.9), EAST, "hang-landing");
     expect(s.world.solved).toContain("signal");
     expect(s.checkpoint).toBe("lamp-lit");
-    expect(lamps(s).place).toEqual({ location: "landing", x: 19.3, z: -0.35, y: 1.2 });
+    expect(lamps(s).place).toEqual({ location: "landing", x: 19.3, z: -0.35, y: 0.85 });
   });
 
   it("can't reach the landing post through the shut wicket, and can as soon as it opens", () => {
@@ -302,11 +302,11 @@ describe("ownership through restores and a resume", () => {
 
   it("restores the lamp to the post after use, wherever she had taken it since", () => {
     let s = lit();
-    expect(s.saved.objects.lamp!.place).toMatchObject({ x: 19.3, y: 1.2 });
+    expect(s.saved.objects.lamp!.place).toMatchObject({ x: 19.3, y: 0.85 });
     s = press(s, landing(18.9), EAST, "take:lamp");
     s = press(s, landing(12), WEST, "put:lamp");
     const failed = failAttempt(s, "current", "current-fail", { module: ferry }).state;
-    expect(lamps(failed)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 1.2 } });
+    expect(lamps(failed)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 0.85 } });
     expect(failed.world.solved).toContain("signal");
     expect(failed.world.facts.name).toBe(true);
   });
@@ -319,7 +319,7 @@ describe("ownership through restores and a resume", () => {
     const failed = step.events.find((e) => e.kind === "failed");
     expect(failed).toMatchObject({ as: "consequence", by: "give-lamp" });
     expect(failed?.kind === "failed" && failed.shown?.objects.lamp!.place).toBe("gone");
-    expect(lamps(step.state)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 1.2 } });
+    expect(lamps(step.state)).toEqual({ inHand: false, place: { location: "landing", x: 19.3, z: -0.35, y: 0.85 } });
     expect(step.state.world.objects.ferry!.place).toMatchObject({ x: 22.4 });
   });
 

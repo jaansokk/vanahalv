@@ -369,6 +369,8 @@ describe("the figures in the figure yard", () => {
         const { poses, w } = wadeIn();
         expect(poses.at(-1)).toBe("swim");
         expect(last(w).canDive).toBe(false);
+        // No bank of the pool has an edge to catch, so nothing says to climb out by one.
+        expect(w.drives.some((d) => d.canClimb)).toBe(false);
         climbOut(w);
         expect(w.s.mode.kind).toBe("ground");
         expect(w.feet.y).toBeCloseTo(0, 5);
@@ -395,6 +397,35 @@ describe("the figures in the figure yard", () => {
         expect(interact(yard, held, "shelve-jar", bench).state.world.objects.jar).toEqual(s.world.objects.jar);
       });
     }
+  });
+
+  it("has the six-year-old lift the sack and the jar onto the blocks up to her chest, and the grown Elli only onto the lowest", () => {
+    const s = start();
+    const withSack = interact(yard, s, "take:sack", { location: "yard", x: 8, z: -2 }).state;
+    const withJar = interact(yard, s, "take:jar", { location: "hut", x: 5.1, z: -6.9, y: 0.45 }).state;
+    /** The blocks she sets what she carries on, standing before each and facing it. */
+    const onto = (carrying: LevelState) =>
+      BLOCKS.filter((h) => {
+        const block = shape(`block-${cm(h)}`);
+        const down = offerAt(yard, carrying, { location: "yard", x: block.at[0], z: ends(block, 2)[1] + 0.4 }, { facing: NORTHWARD });
+        expect(down?.kind).toBe("put");
+        // On its top, or else at her feet.
+        expect([h, 0]).toContain(+(down!.place!.y ?? 0).toFixed(10));
+        return down!.place!.y !== undefined;
+      });
+    // The grown Elli lifts a thing 0.35 m, as she always has; the six-year-old to her chest, 0.8 m.
+    for (const carrying of [withSack, withJar]) {
+      expect(playing("adult", () => onto(carrying))).toEqual([0.3]);
+      expect(playing("child-6", () => onto(carrying))).toEqual([0.3, 0.45, 0.6]);
+    }
+    // And she takes it back from where she put it.
+    playing("child-6", () => {
+      const block = shape("block-60");
+      const by: Place = { location: "yard", x: block.at[0], z: ends(block, 2)[1] + 0.4 };
+      const down = offerAt(yard, withJar, by, { facing: NORTHWARD })!;
+      const put = interact(yard, withJar, down.id, by, down.place!).state;
+      expect(offerAt(yard, put, by, { facing: NORTHWARD })?.id).toBe("take:jar");
+    });
   });
 
   it("has the door's handle, the table's top and the bell in every figure's reach from the ground", () => {

@@ -98,7 +98,7 @@ describe("the practice yard", () => {
     expect(offerAt(yard, s, byPost, { facing: { x: 1, z: 0 } })?.id).toBe("hang-bell");
     s = note(press(s, POST, "hang-bell"));
     expect(s.world.ending).toBe("bell-hung");
-    expect(s.world.objects.bell).toEqual({ place: { location: "lane", x: 21.5, z: -0.4, y: 1.55 }, state: "hung", yaw: 0 });
+    expect(s.world.objects.bell).toEqual({ place: { location: "lane", x: 21.5, z: -0.4, y: 1 }, state: "hung", yaw: 0 });
     expect(said).toContainEqual({ kind: "ended", ending: "bell-hung" });
 
     // Every line the walk said has text in every language.

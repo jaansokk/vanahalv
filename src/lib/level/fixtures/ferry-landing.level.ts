@@ -36,9 +36,14 @@ const ferryAt = (x: number): Record<string, ObjectChange> => ({
   ferryman: { place: { location: "landing", x: x + 0.2, z: 0, y: -0.1 } },
 });
 
-/** The landing post's hook, where the lamp is seen across the river, and the mooring post's, low by the bank, where it isn't. */
-const LANDING_HOOK: Place = { location: "landing", x: 19.3, z: -0.35, y: 1.2 };
-const MOORING_HOOK: Place = { location: "landing", x: 15.8, z: -0.4, y: 0.7 };
+/**
+ * The landing post's hook, where the lamp is seen across the river, and the mooring post's, low by
+ * the bank, where it isn't. Each is where the lamp hangs: she reaches `HOOK_ABOVE` higher to hang it,
+ * which for the landing post has a six-year-old on her toes (../README.md, A figure of another size).
+ */
+const LANDING_HOOK: Place = { location: "landing", x: 19.3, z: -0.35, y: 0.85 };
+const MOORING_HOOK: Place = { location: "landing", x: 15.8, z: -0.4, y: 0.45 };
+const HOOK_ABOVE = 0.4;
 const at = (p: Place, x: number, z: number) => typeof p === "object" && p.location === "landing" && p.x === x && p.z === z;
 
 /** A cord on the boathouse's plank wall, pulled for a line. */
@@ -240,7 +245,8 @@ export default defineLevel({
     // The plank wall between the boathouse and its net store, open to the south.
     { id: "net-store-wall", at: [-7.6, 1.2, -5.8], size: [0.15, 2.4, 2.4], colour: PLANK },
     { id: "lamp-bench", at: [-11.2, 0.25, -6.4], size: [1.2, 0.5, 0.6], colour: "#5a4632" },
-    { id: "beam", at: [-9.8, 1.9, -6.85], size: [1.6, 0.18, 0.1], colour: "#7d6548" },
+    // The carved beam, on the wall at 1.55 m: a six-year-old reads it on her toes.
+    { id: "beam", at: [-9.8, 1.55, -6.85], size: [1.6, 0.18, 0.1], colour: "#7d6548" },
     // The landing: the bank, the jetty over the river, and the far side where the current runs.
     { id: "bank", at: [7.5, -1.75, 0], size: [11, 3.5, 4], colour: BANK },
     { id: "bank-edge", at: [14, -1.75, 0], size: [2, 3.5, 4], colour: BANK, grip: "ledge" },
@@ -315,7 +321,7 @@ export default defineLevel({
     // The lamp's light is a temporary ability: the carving can be read only while she holds it.
     {
       id: "read-beam",
-      target: { place: { location: "boathouse", x: -9.8, z: -6.7, y: 1.6 } },
+      target: { place: { location: "boathouse", x: -9.8, z: -6.7, y: 1.25 } },
       prompt: "read-beam",
       offered: (ctx) => ctx.world.carrying === "lamp" && ctx.world.facts.name !== true,
       act: () => ({ facts: { name: true }, say: "beam-name" }),
@@ -331,14 +337,14 @@ export default defineLevel({
     // Two posts to hang the lamp on: the mooring post's hook is the wrong place, and the lamp can be taken back from it.
     {
       id: "hang-mooring",
-      target: { place: { location: "landing", x: 15.8, z: -0.4, y: 1.1 } },
+      target: { place: { ...MOORING_HOOK, y: MOORING_HOOK.y! + HOOK_ABOVE } },
       prompt: "hang-mooring",
       offered: (ctx) => ctx.world.carrying === "lamp",
       act: () => ({ objects: { lamp: { place: MOORING_HOOK } }, say: "lamp-low" }),
     },
     {
       id: "hang-landing",
-      target: { place: { location: "landing", x: 19.3, z: -0.35, y: 1.6 } },
+      target: { place: { ...LANDING_HOOK, y: LANDING_HOOK.y! + HOOK_ABOVE } },
       prompt: "hang-landing",
       offered: (ctx) => ctx.world.carrying === "lamp",
       act: (ctx) => (ctx.solved("signal") ? { objects: { lamp: { place: LANDING_HOOK } } } : { objects: { lamp: { place: LANDING_HOOK } }, solve: "signal", say: "lamp-answered", checkpoint: "lamp-lit" }),
