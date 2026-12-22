@@ -267,8 +267,8 @@ export interface GuideRun extends Route {
 /**
  * What stands in a guide's way as it runs, which the runtime knows: whether a step from `from` to
  * `to` would bring its body nearer than `BODY.gap` to Elli, a character or anything solid, nearer
- * than it is, and whether anything touches it where it stands. Nothing ever acts on a guide: it only
- * keeps clear.
+ * than it is, and whether one of those that move, Elli, what she carries or a mover, has come into it
+ * where it is, from any side. Nothing ever acts on a guide: it only keeps clear.
  */
 export interface GuideWay {
   blocked(from: Vec3, to: Vec3): boolean;
@@ -288,7 +288,7 @@ export function guideWay(module: LevelModule, world: WorldState, bodies: readonl
     blocked: (from, to) => heldUp([guidePart("@guide", from)], [guidePart("@guide", to)], wayAt(from.y)) !== null,
     touched: (at) => {
       const body = [guidePart("@guide", at)];
-      return wayAt(at.y).some((o) => nearest(body, o) < 0);
+      return bodies.some((o) => nearest(body, o) < 0);
     },
   };
 }
@@ -304,7 +304,7 @@ export function startRun(route: Route, speed: number): GuideRun {
  * passes. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
  * stays where it could be taken for a target. Given its `way`, it never runs into Elli, a character
  * or anything solid: it stands while one is in its way, and gives way and fades if one stays there
- * `GUIDE.giveWay` or touches it.
+ * `GUIDE.giveWay`, or as soon as Elli or a mover comes into it, from behind or at a stop too.
  */
 export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun | null {
   let r = { ...run };
@@ -314,6 +314,8 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
       r.waited += left;
       return r.waited >= GUIDE.fade ? null : r;
     }
+    // Walked into, whichever way it goes next: it gives way. Elli near a stop is no more than near.
+    if (way?.touched(runAt(r, elli))) return { ...r, phase: "fade", waited: 0, held: 0 };
     if (r.phase === "wait") {
       r.waited += left;
       left = 0;
@@ -336,7 +338,7 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
       const ahead = { x: a.x + (b.x - a.x) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k, z: a.z + (b.z - a.z) * k };
       if (way.blocked(here, ahead)) {
         const held = (r.held ?? 0) + left;
-        return held >= GUIDE.giveWay || way.touched(here) ? { ...r, phase: "fade", waited: 0, held: 0 } : { ...r, held };
+        return held >= GUIDE.giveWay ? { ...r, phase: "fade", waited: 0, held: 0 } : { ...r, held };
       }
       if (r.held) r = { ...r, held: 0 };
     }
@@ -349,7 +351,7 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
   return r;
 }
 
-/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, towards Elli while it waits. */
+/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, or fades between two points, and towards Elli while it waits. */
 export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: number } {
   const a = run.points[run.at]!;
   const b = run.points[Math.min(run.at + 1, run.points.length - 1)]!;
@@ -358,7 +360,7 @@ export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: numbe
   const x = a.x + (b.x - a.x) * k;
   const z = a.z + (b.z - a.z) * k;
   const y = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k;
-  const moving = run.phase === "run" || run.phase === "leave";
+  const moving = run.phase === "run" || run.phase === "leave" || (run.phase === "fade" && run.along > 0);
   const prev = run.points[Math.max(0, run.at - 1)]!;
   const [dx, dz] = moving && length > 0 ? [b.x - a.x, b.z - a.z] : run.phase === "wait" ? [elli.x - x, elli.z - z] : [a.x - prev.x, a.z - prev.z];
   const yaw = dx === 0 && dz === 0 ? 0 : (((Math.atan2(dx, dz) * 180) / Math.PI) + 360) % 360;
