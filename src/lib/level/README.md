@@ -2,7 +2,7 @@
 
 A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, keeps its playthrough on the device, and signals when it ends. The regular game is unchanged by it.
 
-- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light, `?level=ferry-landing` the invented landing where Elli picks up, uses and puts down one thing at a time, `?level=cottage-yard` the invented yard of doors and rooms in both views, and `?level=guided-wood` the invented wood of environmental guidance, a rule taught where it is safe, and a watcher seen before it is met. `?level` alone lists the levels.
+- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light, `?level=ferry-landing` the invented landing where Elli picks up, uses and puts down one thing at a time, `?level=cottage-yard` the invented yard of doors and rooms in both views, `?level=guided-wood` the invented wood of environmental guidance, a rule taught where it is safe, and a watcher seen before it is met, and `?level=figure-yard` the invented measuring yard where a figure of any height finds what she can hop onto, catch, reach, pass under and wade. `?level` alone lists the levels.
 - A level resumes the playthrough kept on the device. `?fresh` starts a new one instead, and drops itself from the address so a reload resumes. See [The playthrough](#the-playthrough).
 - `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
 - Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, back to the last safe place, the language, fullscreen where the browser offers it, and Start the level again, which asks first. Hiding the page, as a phone does when it switches app, opens it too.
@@ -310,6 +310,16 @@ Give each action a first use where a mistake costs nothing, and say what it does
 
 The constants are in [intent.ts](../traversal/intent.ts), [step.ts](../traversal/step.ts) and [catch.ts](../traversal/catch.ts). Elli has walk, run and jump clips only. The other actions are stand-in poses laid over a borrowed clip ([Elli.tsx](../../world/Elli.tsx)). Clips for hanging, climbing, swimming, diving and sliding would replace them.
 
+### A figure of another size
+
+Every measure in this document is the grown Elli's, 1.66 m tall, and every level is written and validated for her. A trial of the character's design lets a smaller figure play ([figure.ts](../figure.ts)). Each rule then measures from her body ([body.ts](../traversal/body.ts)), as trial values:
+
+- A length that belongs to her body goes with her height: her capsule, how high and low she reaches and catches, her arm, her shoulders and her eyes, where she holds what she carries, and the depths at which she wades, swims and dives.
+- A speed of hers goes with the square root of her height: walking, running, creeping, swimming and leaving the ground. So a jump rises and carries in proportion to her.
+- The world keeps its measures: a level's shapes, a mover's body and its reach, the speed of a slide, and every time and angle. A mover's reach is written to the grown Elli's middle, so a slighter figure's middle comes nearer by what her body is narrower.
+- An interaction's `reach` shortens only by what her arm is shorter, and her arm is at most 0.7 m of it ([reach.ts](reach.ts) `reachOf`). What lies beyond her arm is the target's own, as the water between a jetty and a ferryman, and stays.
+- Validation measures with the grown Elli whatever figure is in play, and a save holds nothing of the figure: a playthrough begun as one resumes as another.
+
 ## Validation
 
 `validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, doors and the models a room needs, traversal terrain and paces, encounters, movers, their ways, restarts, patience and eyes, kinds of failure, facts, checkpoints (one to start at, none inside a hazard), endings, variations and what they may change, guidance, and every string in every listed language. Once the data holds together, it starts a playthrough with every combination of the variations' options and asks every check about the initial state.
@@ -366,6 +376,8 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [occlusion.test.ts](occlusion.test.ts) | What hides a point of Elli from the camera, in both views, and what doesn't; when she counts as fully concealed, with no flicker at an edge or past a post, and never when partly hidden; a room shape faded over her doesn't hide her |
 | [compat.test.ts](compat.test.ts) | A level without traversal terrain validates as before, saves as before but for the kept part's two new lists, and restores a save made before them |
 | [../traversal/](../traversal/step.test.ts) | The traversal rules frame by frame with a toy physics: pace on keys and stick, forgiving jumps, water and dives, catches and misses, hanging, climbing, dropping, slopes and slides, and the terrain's geometry; a direction held across a change of view |
+| [figureYard.test.ts](figureYard.test.ts) | The figure yard: its blocks, ledges, rails, pool steps, doorway, table and shelf are the sizes they say; what each figure manages at each, well inside her limits; and a flat, dry way from the start past the hut to the bell for all four. |
+| [stature.test.ts](stature.test.ts), [../traversal/stature.test.ts](../traversal/stature.test.ts) | A six-year-old's body in play: her capsule, pace and jump, the depths she wades, swims and dives at, the edges she catches, what she reaches, sees, steps to, holds and fits under, the camera on her, and what stays the grown Elli's: a level's validity and a save. The grown Elli's numbers come back exactly |
 | [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations, strings, lanes, turns, lights, doors, guidance, watchers, a mover's way through a wall or a figure and its patience, and what a variation may change |
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
 | [registry.test.ts](registry.test.ts) | Finding and loading levels, and validating every one |

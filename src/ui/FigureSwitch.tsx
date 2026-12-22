@@ -29,7 +29,7 @@ export function FigureSwitch() {
     <div className="figure-switch" role="group" aria-label="Figure">
       <div role="group" aria-label="Age (C)">
         {FIGURES.map((f) => (
-          <button key={f.id} type="button" aria-pressed={f.id === choice.figure} title={`${f.height.toFixed(2)} m`} onClick={() => choose({ figure: f.id })}>
+          <button key={f.id} type="button" aria-pressed={f.id === choice.figure} aria-label={`${f.age === null ? "Grown" : `Age ${f.age}`}, ${f.height.toFixed(2)} m`} onClick={() => choose({ figure: f.id })}>
             {f.age === null ? "Grown" : f.age}
           </button>
         ))}
