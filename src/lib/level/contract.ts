@@ -356,7 +356,8 @@ export interface MoverDef {
   boxes: readonly Box[];
   /**
    * How long it waits, in seconds of play, while something is in its way, before it turns back the
-   * way it came: `MOVERS.patience`, 2, by default, and from 0, to turn back at once, to 10.
+   * way it came: `MOVERS.patience`, 2, by default, and from 0, to turn back at once, to 10. It turns
+   * only once there is room for its body turned about.
    */
   patience?: number;
   /** How far along its way, in metres from its first point, it stands as play restarts at each checkpoint: 0 by default. */

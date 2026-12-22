@@ -160,8 +160,9 @@ export function moverParts(module: LevelModule, spots: Readonly<Record<Id, Mover
  * The rounds `dt` seconds of play on, in `world` as play shows it, with Elli's body `elli`. Each
  * mover walks on unless that would bring it within `BODY.gap` of Elli, another character, anything
  * solid or a thing put down, nearer than it is; then it stands and waits. If its way is still
- * blocked after its `patience`, it turns back along its way. Movers step in the level's order, each
- * seeing those before it where they have just gone. A watcher's eyes keep to the clock.
+ * blocked after its `patience`, it turns back along its way, unless its body turned about would come
+ * as near something: then it waits on, and turns as soon as it can. Movers step in the level's
+ * order, each seeing those before it where they have just gone. A watcher's eyes keep to the clock.
  */
 export function stepRounds(module: LevelModule, rounds: Rounds, dt: number, world: WorldState, elli: readonly Part[]): Rounds {
   let r = rounds;
@@ -188,15 +189,21 @@ function stepOnce(module: LevelModule, rounds: Rounds, dt: number, world: WorldS
     const lap = (g.lap + go) % (2 * total);
     const there = along(m.path, lap);
     const way = inTheWay(module, world, here.y ?? 0, [...elli, ...moverParts(module, spots, m.id)]);
-    if (!heldUp(bodyOf(m.id, m.boxes, here, here.yaw), bodyOf(m.id, m.boxes, there, there.yaw), way)) {
+    const clear = (to: MoverSpot) => !heldUp(bodyOf(m.id, m.boxes, here, here.yaw), bodyOf(m.id, m.boxes, to, to.yaw), way);
+    if (clear(there)) {
       going[m.id] = { lap, waited: 0 };
       spots[m.id] = there;
       continue;
     }
     const waited = g.waited + dt;
-    // Waited long enough: it turns back the way it came, from where it stands.
-    if (waited >= (m.patience ?? MOVERS.patience)) going[m.id] = { lap: (2 * total - g.lap) % (2 * total), waited: 0 };
-    else going[m.id] = { lap: g.lap, waited };
+    // Waited long enough: it turns back the way it came, from where it stands, once there is room for
+    // its body turned about. Until then it waits on, so its longer end never swings into anything.
+    const back = (2 * total - g.lap) % (2 * total);
+    const about = along(m.path, back);
+    if (waited >= (m.patience ?? MOVERS.patience) && clear(about)) {
+      going[m.id] = { lap: back, waited: 0 };
+      spots[m.id] = about;
+    } else going[m.id] = { lap: g.lap, waited };
   }
   return { restart: rounds.restart, seconds: to, going };
 }
