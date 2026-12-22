@@ -3,7 +3,7 @@
 // she carries. Pure, so it can be tested; the figure and the controller read it each frame. See
 // ./README.md.
 
-import type { Flat, Vec3 } from "../traversal/body";
+import { paced, sized, type Flat, type Vec3 } from "../traversal/body";
 import type { ObjectState, Restriction, WorldState } from "./contract";
 
 /**
@@ -66,6 +66,8 @@ export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; hands: 
  * Each movement takes `s` seconds, during which further presses wait, and her hand arrives `contact`
  * seconds in, when the thing changes hands and the interaction takes effect. A full squat lowers her
  * hips `depth` metres and leans her `lean` radians: stand-ins, posed by code, until clips replace them.
+ * The heights and the depth are the grown Elli's, `sized` where they are used for the figure in play
+ * (../traversal/body.ts); the times and the lean are anyone's.
  */
 export const MOVE = {
   hip: 0.9,
@@ -81,8 +83,9 @@ export const HESITATE_S = 1.2;
 /** How far she squats for her hand to go to `at` with her feet at `feet`: 0 at her hips or above, 1 at the ground. */
 export function squatFor(feet: Vec3, at: Vec3): number {
   const h = at.y - feet.y;
-  if (h >= MOVE.hip - 1e-9) return 0;
-  return Math.min(1, (MOVE.hip - h) / (MOVE.hip - MOVE.ground));
+  const hip = sized(MOVE.hip);
+  if (h >= hip - 1e-9) return 0;
+  return Math.min(1, (hip - h) / (hip - sized(MOVE.ground)));
 }
 
 /**
@@ -147,7 +150,7 @@ export function handover(before: WorldState, after: WorldState, at: Vec3, feet: 
   }
   const to = after.objects[before.carrying!];
   const thing = spot(to);
-  return thing ? { way: "put", thing, yaw: yaw(to) } : { way: "give", thing: { ...at, y: Math.max(at.y, feet.y + HOLD.height) }, yaw: NaN };
+  return thing ? { way: "put", thing, yaw: yaw(to) } : { way: "give", thing: { ...at, y: Math.max(at.y, feet.y + sized(HOLD.height)) }, yaw: NaN };
 }
 
 /**
@@ -211,6 +214,8 @@ export function gesturePose(g: Gesture | null): GesturePose {
 /**
  * Where her hands hold what she carries: `height` above her feet and `out` ahead of her, the way she
  * faces, and `lift` higher at a lift of 1. While she swims she holds it `swim` up, out of the water.
+ * The three lengths are the grown Elli's, `sized` for the figure in play (`heldAt`); `swim` is a
+ * share of the lift.
  */
 export const HOLD = { height: 0.93, out: 0.3, lift: 0.75, swim: 0.8 } as const;
 
@@ -221,7 +226,8 @@ export const HOLD = { height: 0.93, out: 0.3, lift: 0.75, swim: 0.8 } as const;
  * she reaches and where she puts it down are her body's.
  */
 export function heldAt(feet: Vec3, yaw: number, lift: number): Vec3 {
-  return { x: feet.x + Math.sin(yaw) * HOLD.out, y: feet.y + HOLD.height + HOLD.lift * lift, z: feet.z + Math.cos(yaw) * HOLD.out };
+  const out = sized(HOLD.out);
+  return { x: feet.x + Math.sin(yaw) * out, y: feet.y + sized(HOLD.height) + sized(HOLD.lift) * lift, z: feet.z + Math.cos(yaw) * out };
 }
 
 /**
@@ -234,7 +240,7 @@ export interface Approach {
   left: number;
 }
 
-/** How long an approach may last, and how fast its step goes, in metres a second. */
+/** How long an approach may last, and how fast its step goes, in metres a second: the grown Elli's, `paced` for the figure in play. */
 export const APPROACH_S = 0.5;
 export const STEP_SPEED = 1.4;
 
@@ -261,7 +267,7 @@ export function stepApproach(a: Approach, feet: Flat, dt: number): { velocity: F
     const d = Math.hypot(dx, dz);
     if (d < 0.03) to = null;
     else {
-      const speed = Math.min(STEP_SPEED, d / Math.max(dt, 1e-3));
+      const speed = Math.min(paced(STEP_SPEED), d / Math.max(dt, 1e-3));
       velocity = { x: (dx / d) * speed, z: (dz / d) * speed };
     }
   }

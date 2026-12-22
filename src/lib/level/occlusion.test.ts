@@ -2,7 +2,7 @@
 // her, beside her or one she stands in. When she counts as fully concealed, so that her glow fades
 // in, and that it never flickers at an edge. Nothing here fades anything.
 import { describe, expect, it } from "vitest";
-import { CENTER, type Vec3 } from "../traversal/body";
+import { ADULT, type Vec3 } from "../traversal/body";
 import type { Solid } from "../traversal/terrain";
 import type { LevelState, Place } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
@@ -11,6 +11,9 @@ import { CONCEALMENT, SEEN, bodyHidden, glowStrength, hiddenBy, occluders, stepC
 import { locationAt } from "./place";
 import { startLevel } from "./state";
 import { hiddenIn, shotAt, shotPose } from "./turns";
+
+// These tests play the grown Elli, whose middle stands this far above her feet.
+const CENTER = ADULT.center;
 
 const block = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, ry = 0, id = "block"): Solid => ({
   id,

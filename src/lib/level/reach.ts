@@ -4,7 +4,7 @@
 // shape leaves it solid, and its objects' boxes in their current state, place and turn. Pure, so it
 // can be tested. See ./README.md.
 
-import { HEIGHT, RADIUS, type Flat, type Vec3 } from "../traversal/body";
+import { body, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type Solid, type Terrain } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
 import { groundDistance, locationAt } from "./place";
@@ -73,9 +73,12 @@ export function worldTerrain(module: LevelModule, world: WorldState): Terrain {
   return t;
 }
 
+// Her shoulders, her arm and how high and low she reaches are the grown Elli's here, `sized` where a
+// rule runs for the figure in play (../traversal/body.ts). A target's own measures stay.
+
 /** How high above her feet her reach starts: her shoulders. */
 export const SHOULDERS = 1.3;
-/** How far above a target's spot she reaches for it. */
+/** How far above a target's spot she reaches for it: the target's own, whoever reaches. */
 export const REACH_LIFT = 0.3;
 /** The highest and the lowest she reaches, above and below her feet. */
 export const REACH_HIGH = 2.2;
@@ -89,6 +92,17 @@ export function reachPoint(place: Spot): Vec3 {
 }
 
 /**
+ * How far from a target the figure in play may stand for an interaction whose `reach` is written for
+ * the grown Elli, as every level's is. Her arm's part of it, `ARM` at most, is hers and goes with her
+ * size. What lies beyond her arm is the target's own, as the water between a jetty and a ferryman,
+ * and stays. So a child stands nearer by what her arm is shorter, and no more.
+ */
+export function reachOf(reach: number): number {
+  const arm = Math.min(reach, ARM);
+  return reach - (arm - sized(arm));
+}
+
+/**
  * Whether Elli, her feet at `feet`, can reach `point`: it is within her reach above and below, and
  * nothing solid stands between her shoulders and it. The solids of the shapes and objects named in
  * `except`, as the target's own boxes, and any one box the point lies in, as the post a hook is on,
@@ -96,8 +110,8 @@ export function reachPoint(place: Spot): Vec3 {
  */
 export function clearReach(terrain: Terrain, feet: Vec3, point: Vec3, except: ReadonlySet<string> = new Set()): boolean {
   const rise = point.y - feet.y;
-  if (rise > REACH_HIGH || rise < REACH_LOW) return false;
-  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + SHOULDERS, z: feet.z }, point, passable(terrain, point, except));
+  if (rise > sized(REACH_HIGH) || rise < sized(REACH_LOW)) return false;
+  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + sized(SHOULDERS), z: feet.z }, point, passable(terrain, point, except));
 }
 
 /**
@@ -152,10 +166,13 @@ export function choose<T extends Candidate>(candidates: readonly T[], at: Spot, 
   return kept && score(kept) <= bestScore + KEEP_MARGIN ? kept : best;
 }
 
-/** How far ahead of her feet Elli sets a thing down, and how far apart from another she sets it. */
+/**
+ * How far ahead of her feet Elli sets a thing down, which is her arms' and `sized`, and how far apart
+ * from another she sets it, which is the things' own and stays.
+ */
 export const PUT_AHEAD = 0.6;
 export const PUT_APART = 0.5;
-/** How far above or below her feet the ground may be where she sets a thing down. */
+/** How far above or below her feet the ground may be where she sets a thing down: `sized`, as she bends and reaches. */
 export const PUT_STEP = 0.35;
 
 /** How far an object reaches from its spot on the ground, and how tall it is. */
@@ -189,13 +206,14 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
   const { radius, height } = footprint(object);
   const state = world.objects[object.id]?.state;
   const solid = state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
-  const spots = facing ? [{ x: feet.x + facing.x * PUT_AHEAD, z: feet.z + facing.z * PUT_AHEAD }, feet] : [feet];
+  const ahead = sized(PUT_AHEAD);
+  const spots = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
   for (const p of spots) {
     const location = locationAt(module.locations, p);
     if (location === null) continue;
-    if (solid && Math.hypot(p.x - feet.x, p.z - feet.z) < radius + RADIUS + 0.05) continue;
+    if (solid && Math.hypot(p.x - feet.x, p.z - feet.z) < radius + body.radius + 0.05) continue;
     const ground = groundBelow(terrain, p.x, p.z, feet.y + 0.5);
-    if (!Number.isFinite(ground) || Math.abs(ground - feet.y) > PUT_STEP) continue;
+    if (!Number.isFinite(ground) || Math.abs(ground - feet.y) > sized(PUT_STEP)) continue;
     const base = { x: p.x, y: ground, z: p.z };
     if (waterAt(terrain, { ...base, y: ground + 0.02 }) || !safe(base)) continue;
     if (!roomFor(terrain, { x: p.x - radius, y: ground + 0.02, z: p.z - radius }, { x: p.x + radius, y: ground + Math.max(height, 0.1), z: p.z + radius })) continue;
@@ -210,9 +228,12 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
   return null;
 }
 
-/** The longest step Elli takes towards a target after a press. */
+/**
+ * The longest step Elli takes towards a target after a press. It covers what a reach leaves beyond
+ * her arm, which is the target's and not hers (`reachOf`), so it stays whatever her size.
+ */
 export const STEP_MAX = 0.6;
-/** How far above or below her feet the ground along a step may be. */
+/** How far above or below her feet the ground along a step may be: `sized`, as her stride is. */
 const STEP_RISE = 0.2;
 /** How finely a step is checked along its way. */
 const STEP_SAMPLE = 0.02;
@@ -227,26 +248,29 @@ export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, ta
   const dx = target.x - feet.x;
   const dz = alongX ? 0 : target.z - feet.z;
   const d = Math.hypot(dx, dz);
-  if (d <= ARM) return null;
-  const travel = Math.min(STEP_MAX, d - ARM + 0.05);
+  const arm = sized(ARM);
+  if (d <= arm) return null;
+  const travel = Math.min(STEP_MAX, d - arm + 0.05);
   const dir = { x: dx / d, z: dz / d };
   const wet = waterAt(terrain, feet) !== null;
+  const rise = sized(STEP_RISE);
+  const r = body.radius;
   // Every 2 cm of the way, and where it ends, as her feet will pass each.
   const samples = Math.ceil(travel / STEP_SAMPLE);
   for (let i = 1; i <= samples; i++) {
     const k = (travel * i) / samples;
     const p = { x: feet.x + dir.x * k, z: feet.z + dir.z * k };
     if (locationAt(module.locations, p) === null) return null;
-    const ground = groundBelow(terrain, p.x, p.z, feet.y + STEP_RISE);
-    if (!Number.isFinite(ground) || Math.abs(ground - feet.y) > STEP_RISE) return null;
+    const ground = groundBelow(terrain, p.x, p.z, feet.y + rise);
+    if (!Number.isFinite(ground) || Math.abs(ground - feet.y) > rise) return null;
     const base = { x: p.x, y: ground, z: p.z };
     if ((!wet && waterAt(terrain, { ...base, y: ground + 0.02 })) || !safe(base)) return null;
-    if (!roomFor(terrain, { x: p.x - RADIUS, y: ground + 0.05, z: p.z - RADIUS }, { x: p.x + RADIUS, y: ground + HEIGHT, z: p.z + RADIUS })) return null;
+    if (!roomFor(terrain, { x: p.x - r, y: ground + 0.05, z: p.z - r }, { x: p.x + r, y: ground + body.height, z: p.z + r })) return null;
   }
   return { x: feet.x + dir.x * travel, z: feet.z + dir.z * travel };
 }
 
-/** How high above her feet she looks from. */
+/** How high above her feet she looks from: the grown Elli's eyes, `sized` where she looks. */
 export const EYES = 1.55;
 
 /**
@@ -255,7 +279,7 @@ export const EYES = 1.55;
  * she can see.
  */
 export function inSight(terrain: Terrain, feet: Vec3, point: Vec3, except: ReadonlySet<string> = new Set()): boolean {
-  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + EYES, z: feet.z }, point, passable(terrain, point, except));
+  return !segmentBlocked(terrain, { x: feet.x, y: feet.y + sized(EYES), z: feet.z }, point, passable(terrain, point, except));
 }
 
 const NOTHING: ReadonlySet<Restriction> = new Set();

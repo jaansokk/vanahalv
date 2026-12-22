@@ -32,7 +32,7 @@ import type { Moment } from "../timeOfDay";
 import type { Flat } from "../traversal/body";
 import { lightAt } from "./light";
 import { DEFAULT_REACH, checkpointsAt, groundDistance, inArea, type Placed } from "./place";
-import { choose, clearReach, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
+import { choose, clearReach, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
@@ -274,6 +274,8 @@ export interface Stance {
  * reach on the ground, with nothing solid between her shoulders and the target, and not too high or
  * low, the nearest, a target she faces counting nearer (./reach.ts `choose`). With none and something
  * in her hands, putting it down, at the spot it would go, or nothing where it can't be put down safely.
+ * An offer's reach is the grown Elli's, as written: the figure in play stands as near as her own arm
+ * asks (./reach.ts `reachOf`).
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offers(module, state);
@@ -284,7 +286,7 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const inReach = list.filter(
     (o): o is Offer & { place: Place } =>
       o.place !== null &&
-      groundDistance(o.place, at) <= o.reach &&
+      groundDistance(o.place, at) <= reachOf(o.reach) &&
       !withheld?.(o) &&
       clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : [])),
   );

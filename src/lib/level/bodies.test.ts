@@ -2,11 +2,14 @@
 // are, heights that don't meet, a step held up only when it comes nearer, and what stands in a
 // character's way in a world: figures, what can be carried where it rests, and solids but the ground.
 import { describe, expect, it } from "vitest";
-import { HEIGHT, RADIUS } from "../traversal/body";
+import { ADULT } from "../traversal/body";
 import type { Solid } from "../traversal/terrain";
 import { BODY, bodyOf, elliParts, figureParts, heldUp, inTheWay, placed, restingParts, separation, type Post } from "./bodies";
 import type { LevelModule, LevelState } from "./contract";
 import { startLevel } from "./state";
+
+// These tests play the grown Elli.
+const { height: HEIGHT, radius: RADIUS } = ADULT;
 
 const post = (x: number, z: number, r = 0.3, y0 = 0, y1 = 1.7): Post => ({ id: `post@${x},${z}`, x, z, r, y0, y1 });
 const box = (x: number, z: number, w: number, d: number, yaw = 0, y = 0.5, h = 1): Solid => placed(`box@${x},${z}`, { x, z }, yaw, { at: [0, y, 0], size: [w, h, d] });

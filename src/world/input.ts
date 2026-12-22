@@ -1,9 +1,13 @@
 import { useEffect, useRef } from "react";
 import { Vector3 } from "three";
 import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
-import { CENTER } from "../lib/traversal/body";
+import { figureStore } from "../lib/figure";
+import { body } from "../lib/traversal/body";
 
-/** Where the player is, written by the player controller and read by the camera rig each frame. */
+/**
+ * Where the player is, written by the player controller and read by the camera rig each frame:
+ * `position` is her middle, `body.center` above her feet for the figure in play.
+ */
 export const playerState: {
   position: Vector3;
   teleport: { x: number; z: number; y?: number } | null;
@@ -25,6 +29,15 @@ export const playerState: {
   heldYaw: Math.PI / 2,
 };
 
+// A figure of another size stands on the same feet. Her middle moves with her size at once, as the
+// figure changes and before her body is built anew (./ElliPlayer.tsx), so nothing ever reads where
+// her middle was against a body she no longer has.
+let center = body.center;
+figureStore.subscribe(() => {
+  playerState.position.y += body.center - center;
+  center = body.center;
+});
+
 const putTo = new Vector3();
 
 /**
@@ -33,7 +46,7 @@ const putTo = new Vector3();
  */
 export function elliNow(): Vector3 {
   const t = playerState.teleport;
-  return t ? putTo.set(t.x, (t.y ?? 0) + CENTER, t.z) : playerState.position;
+  return t ? putTo.set(t.x, (t.y ?? 0) + body.center, t.z) : playerState.position;
 }
 
 // The element the keyboard put the focus on, as Tab does, or null when the focus came otherwise, as

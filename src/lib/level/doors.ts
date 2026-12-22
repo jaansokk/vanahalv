@@ -3,7 +3,7 @@
 // sill by walking, in the same space as the yard around it, so nothing here moves her through a
 // door. Pure, so it can be tested. See ./README.md, Doors and interiors.
 
-import { HEIGHT, RADIUS } from "../traversal/body";
+import { ADULT, body } from "../traversal/body";
 import { groundBelow, roomFor, terrainOf, waterAt } from "../traversal/terrain";
 import type { Area, AssetRef, Id, LevelModule, LevelState, LocationDef, ObjectDef, Place, Spot, WorldState } from "./contract";
 import { inArea, LOCATION_MARGIN, locationAt } from "./place";
@@ -12,8 +12,12 @@ import { initialWorld, offers, type Offer } from "./state";
 
 const DEG = Math.PI / 180;
 
-/** How far outside a door's wall Elli is put when its room is closed, in metres: past the sill's margin with room for her body. */
-export const OUTSIDE = LOCATION_MARGIN + RADIUS + 0.25;
+/**
+ * How far outside a door's wall Elli is put when its room is closed, in metres: past the sill's
+ * margin with room for her body. A place in the level, checked as it loads for the grown Elli, so it
+ * is hers whatever figure is in play: where she can stand, a slighter figure can.
+ */
+export const OUTSIDE = LOCATION_MARGIN + ADULT.radius + 0.25;
 
 /** The interior whose door `object` is, or null. */
 export function roomOfDoor(module: LevelModule, object: Id): LocationDef | null {
@@ -95,7 +99,8 @@ export function standable(module: LevelModule, p: Spot): boolean {
   const feet = { x: p.x, y: ground, z: p.z };
   if (waterAt(terrain, { ...feet, y: ground + 0.02 })) return false;
   if ((module.hazards ?? []).some((h) => inArea(h.area, p) && (h.below === undefined || ground < h.below))) return false;
-  return roomFor(terrain, { x: p.x - RADIUS, y: ground + 0.05, z: p.z - RADIUS }, { x: p.x + RADIUS, y: ground + HEIGHT, z: p.z + RADIUS });
+  const r = body.radius;
+  return roomFor(terrain, { x: p.x - r, y: ground + 0.05, z: p.z - r }, { x: p.x + r, y: ground + body.height, z: p.z + r });
 }
 
 /** The rooms closed for the page because a model they need, `library:ID`, couldn't be loaded. */

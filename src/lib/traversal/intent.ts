@@ -4,7 +4,7 @@
 
 import { ISO_OFFSET, type View } from "../controls";
 import { SPEED } from "../locomotion";
-import type { Flat } from "./body";
+import { paced, type Flat } from "./body";
 
 /** The player's input: a direction on screen, x to the right and y up, and the buttons held. */
 export interface Intent {
@@ -148,20 +148,25 @@ export interface Gait {
 
 export const STILL: Gait = { sustained: 0, stickRun: false, last: null };
 
-/** Elli's speed on the ground for `intent` and the level's `pace`, and the gait to remember. */
+/**
+ * Elli's speed on the ground for `intent` and the level's `pace`, and the gait to remember. Her walk,
+ * her run and her stealth are the grown Elli's, paced for the figure in play (./body.ts).
+ */
 export function stepGait(g: Gait, intent: Intent, ground: { dir: Flat; push: number }, pace: Pace | null, dt: number): { gait: Gait; speed: number } {
   if (ground.push === 0) return { gait: STILL, speed: 0 };
   const turned = g.last !== null && g.last.x * ground.dir.x + g.last.z * ground.dir.z < 0;
   const sustained = intent.source === "keys" && !turned ? g.sustained + dt : intent.source === "keys" ? dt : 0;
   const stickRun = intent.source === "stick" && (g.stickRun ? ground.push >= STICK_WALK : ground.push >= STICK_RUN);
+  const walk = paced(SPEED.walk);
+  const run = paced(SPEED.run);
   let speed: number;
-  if (intent.run || stickRun) speed = SPEED.run;
-  else if (intent.source === "stick") speed = SPEED.walk * Math.max(STICK_CREEP, Math.min(1, ground.push / STICK_WALK));
+  if (intent.run || stickRun) speed = run;
+  else if (intent.source === "stick") speed = walk * Math.max(STICK_CREEP, Math.min(1, ground.push / STICK_WALK));
   else {
     const gathered = Math.max(0, (sustained - SUSTAIN_AFTER) / SUSTAIN_RAMP);
-    speed = gathered >= 1 ? SPEED.run : SPEED.walk + (SPEED.run - SPEED.walk) * gathered;
+    speed = gathered >= 1 ? run : walk + (run - walk) * gathered;
   }
-  if (pace === "pursuit") speed = SPEED.run;
-  else if (pace === "stealth") speed = Math.min(speed, STEALTH_SPEED);
+  if (pace === "pursuit") speed = run;
+  else if (pace === "stealth") speed = Math.min(speed, paced(STEALTH_SPEED));
   return { gait: { sustained, stickRun, last: ground.dir }, speed };
 }

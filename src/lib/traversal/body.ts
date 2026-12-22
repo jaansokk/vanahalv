@@ -66,15 +66,6 @@ export function asAdult<T>(rule: () => T): T {
   }
 }
 
-/** @deprecated The grown Elli's radius. Read `body.radius`. */
-export const RADIUS = ADULT.radius;
-/** @deprecated The grown Elli's. Read `body.half`. */
-export const HALF = ADULT.half;
-/** @deprecated The grown Elli's. Read `body.center`. */
-export const CENTER = ADULT.center;
-/** @deprecated The grown Elli's height. Read `body.height`. */
-export const HEIGHT = ADULT.height;
-
 /** A point or a vector in metres: x to the east, y up, z towards the isometric camera. */
 export interface Vec3 {
   x: number;

@@ -4,13 +4,14 @@ import { PerspectiveCamera, Vector3 } from "three";
 import type { MutableRefObject } from "react";
 import { cameraPose, type Mode, type Vec3, type View } from "../lib/controls";
 import { easeStep } from "../lib/move";
+import { sized } from "../lib/traversal/body";
 import { playerState } from "./input";
 
 // The dream looks past the tent and fire, tilted up, so the sky and moon fill the frame.
 const DREAM_TARGET = new Vector3(-0.6, 5.3, -6);
 const DREAM_FOV = 44;
 
-/** How high Elli's eyes are above her body's centre, standing and seated, for the close view. */
+/** How high the grown Elli's eyes are above her body's centre, standing and seated, for the close view: `sized` for the figure in play. */
 const EYES = 0.67;
 const EYES_SEATED = 0.3;
 const CLOSE_FOV = 55;
@@ -57,7 +58,7 @@ export function CameraRig({
       if (w > 0) {
         // Her eyes, looking level the way the play camera faces.
         const e = playerState.position;
-        const eyes = eye.current.set(e.x, e.y + EYES_SEATED + (EYES - EYES_SEATED) * (1 - close!.current.seat), e.z);
+        const eyes = eye.current.set(e.x, e.y + sized(EYES_SEATED) + sized(EYES - EYES_SEATED) * (1 - close!.current.seat), e.z);
         ahead.current.set(p.target.x - p.position.x, 0, p.target.z - p.position.z).normalize().multiplyScalar(4).add(eyes);
         ahead.current.y = eyes.y - 0.3;
         pos.current.lerp(eyes, w);

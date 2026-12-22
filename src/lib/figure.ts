@@ -96,6 +96,22 @@ export function nextBuild(build: Build): Build {
   return after(BUILDS, build);
 }
 
+/** The level made for trying the figures in, where the switch always shows. */
+export const FIGURE_LEVEL = "figure-yard";
+
+/**
+ * Whether the switch between the figures shows over a level: in the level made for trying them, and
+ * anywhere the page's address already names a figure, an outfit or a body, or asks for it with
+ * `?figures`. A player who was given none of these never sees it.
+ */
+export function switchShown(search: string, level: string | null): boolean {
+  const params = new URLSearchParams(search);
+  return level === FIGURE_LEVEL || ["elli", "outfit", "body", "figures"].some((key) => params.has(key));
+}
+
+/** How the body can be made today: a child's own mesh is not built yet, so only the reshaped one. */
+export const BUILDS_READY: readonly Build[] = Object.freeze(["reshaped"]);
+
 let choice: Choice = { ...DEFAULT_CHOICE };
 const listeners = new Set<() => void>();
 

@@ -3,10 +3,15 @@
 // catching a ledge or a branch, hanging, pulling up, dropping, and sliding down a slippery slope.
 // Pure: it reads what the physics senses and the player asks, and returns how to drive the body.
 // The physics keeps her out of solid geometry. See ../level/README.md.
+//
+// The lengths and speeds here are the grown Elli's. Where a rule runs, a length of her body is
+// `sized` and a speed of hers `paced` for the figure in play (./body.ts): a child wades, swims and
+// dives in shallower water, and jumps as high for her height. Times, angles and shares stay, and so
+// does the speed of a slide, which the slope gives her and not her legs.
 
 import type { View } from "../controls";
 import type { Restriction } from "../level/contract";
-import { RADIUS, type Flat, type Vec3 } from "./body";
+import { body, paced, sized, type Flat, type Vec3 } from "./body";
 import { findCatch, type Catch, type SafeSpot } from "./catch";
 import { STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
 import { slopeAt, topAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
@@ -158,7 +163,7 @@ export function restart(s: Traverse): Traverse {
  */
 function aboveSlope(slope: SlopeFace, feet: Vec3): number {
   const surface = topAt(slope.solid, feet.x, feet.z) ?? feet.y;
-  return feet.y - surface - RADIUS * (1 / Math.cos(slope.angle) - 1);
+  return feet.y - surface - body.radius * (1 / Math.cos(slope.angle) - 1);
 }
 
 /** Whether `intent` asks to dive: held down, within `DIVE_CONE` of straight down. */
@@ -222,7 +227,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const grounded = sense.grounded || slope !== null;
   const water = waterAt(t, feet);
   const wasSwimming = s.mode.kind === "swim" || s.mode.kind === "dive";
-  const deep = water !== null && water.depth >= (wasSwimming ? SWIM_UNTIL : SWIM_FROM) && feet.y < water.surface - 0.6;
+  const deep = water !== null && water.depth >= sized(wasSwimming ? SWIM_UNTIL : SWIM_FROM) && feet.y < water.surface - sized(0.6);
   // Coming down into deep water, or already in it, she swims. Rising out of it, as after a hop, she doesn't.
   const swimming = deep && (wasSwimming || sense.velocity.y <= 0);
   const jumpWait = pressed.jump ? 0 : s.jumpWait + dt;
@@ -233,33 +238,35 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   if (swimming && water) {
     const scale = intent.source === "keys" ? 1 : Math.min(1, ground.push / 0.7);
     const pace = sense.pace === "pursuit" ? 1.3 : sense.pace === "stealth" ? 0.6 : 1;
-    const speed = ground.push === 0 ? 0 : SWIM_SPEED * scale * pace;
+    const speed = ground.push === 0 ? 0 : paced(SWIM_SPEED) * scale * pace;
     const common = { ...base, gait: STILL, airTime: 0, jumped: false, jumpWait: Infinity, dropped: null, carry: ZERO };
     // What she carries may rule a dive out: held for as long as a dive takes, it is refused instead,
     // and she comes up if she was already under.
     const noDive = sense.prevents?.has("dive") === true;
-    const deepEnough = view === "side" && water.depth >= DIVE_FROM;
+    const deepEnough = view === "side" && water.depth >= sized(DIVE_FROM);
     const canDive = deepEnough && !noDive;
     const diving = deepEnough && divePush(intent) ? s.diving + dt : 0;
     const refused = noDive && diving >= DIVE_HOLD ? "dive" : null;
     const under = s.mode.kind === "dive" && view === "side" && !noDive;
     if (under || (canDive && diving >= DIVE_HOLD)) {
-      const surfaced = feet.y >= water.surface - FLOAT - 0.05 && intent.y > -0.2;
+      const surfaced = feet.y >= water.surface - sized(FLOAT) - 0.05 && intent.y > -0.2;
       if (!(under && surfaced)) {
-        const vy = Math.abs(intent.y) >= 0.2 ? intent.y * DIVE_SPEED : BUOYANCY;
+        const vy = Math.abs(intent.y) >= 0.2 ? intent.y * paced(DIVE_SPEED) : paced(BUOYANCY);
         return {
           state: { ...common, mode: { kind: "dive" }, diving: 0 },
-          drive: drive({ velocity: { x: intent.x * DIVE_SPEED, y: vy, z: 0 }, gravity: 0, pose: "dive", canDive: true }),
+          drive: drive({ velocity: { x: intent.x * paced(DIVE_SPEED), y: vy, z: 0 }, gravity: 0, pose: "dive", canDive: true }),
         };
       }
     }
     if (pressed.jump) {
       return {
         state: { ...common, mode: { kind: "air" }, jumped: true, diving: 0 },
-        drive: drive({ velocity: { x: ground.dir.x * speed, y: SWIM_HOP, z: ground.dir.z * speed }, jumped: true }),
+        drive: drive({ velocity: { x: ground.dir.x * speed, y: paced(SWIM_HOP), z: ground.dir.z * speed }, jumped: true }),
       };
     }
-    const vy = Math.max(-1.5, Math.min(1.5, (water.surface - FLOAT - feet.y) * 3));
+    // Towards where she floats, no faster than she bobs.
+    const bob = paced(1.5);
+    const vy = Math.max(-bob, Math.min(bob, (water.surface - sized(FLOAT) - feet.y) * 3));
     return {
       state: { ...common, mode: { kind: "swim" }, diving },
       drive: drive({ velocity: { x: ground.dir.x * speed, y: vy, z: ground.dir.z * speed }, gravity: 0, pose: "swim", canDive, refused }),
@@ -271,7 +278,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const along = s.mode.kind === "slide" ? s.mode.speed : Math.max(SLIDE_START, (sense.velocity.x * slope.down.x + sense.velocity.z * slope.down.z) / Math.cos(slope.angle));
     const speed = Math.min(SLIDE_MAX, along + 9.81 * Math.sin(slope.angle) * 0.6 * dt);
     const across = { x: -slope.down.z, z: slope.down.x };
-    const steer = view === "side" ? 0 : (ground.dir.x * across.x + ground.dir.z * across.z) * ground.push * SLIDE_STEER;
+    const steer = view === "side" ? 0 : (ground.dir.x * across.x + ground.dir.z * across.z) * ground.push * paced(SLIDE_STEER);
     const h = speed * Math.cos(slope.angle);
     const v = { x: slope.down.x * h + across.x * steer, z: slope.down.z * h + across.z * steer };
     return {
@@ -280,7 +287,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     };
   }
 
-  const wading = water !== null && feet.y < water.surface - WADE_FROM;
+  const wading = water !== null && feet.y < water.surface - sized(WADE_FROM);
   const g = stepGait(s.gait, intent, ground, sense.pace, dt);
   const speed = g.speed * (wading ? WADE_SHARE : 1);
   const vx = ground.dir.x * speed + carry.x;
@@ -293,7 +300,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   if (jumpWait <= JUMP_WAIT && !jumped && (grounded || airTime <= COYOTE)) {
     return {
       state: { ...common, mode: { kind: "air" }, jumped: true, jumpWait: Infinity },
-      drive: drive({ velocity: { x: vx, y: wading ? WADE_JUMP : JUMP, z: vz }, jumped: true, pose: wading ? "wade" : "stand" }),
+      drive: drive({ velocity: { x: vx, y: paced(wading ? WADE_JUMP : JUMP), z: vz }, jumped: true, pose: wading ? "wade" : "stand" }),
     };
   }
 

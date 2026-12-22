@@ -8,7 +8,7 @@ import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
 import { HOLD, MOVE, gesturePose, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type Gesture } from "../lib/level/gesture";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
-import { CENTER, type Vec3 } from "../lib/traversal/body";
+import { body as inPlay, sized, type Vec3 } from "../lib/traversal/body";
 import type { SafeSpot } from "../lib/traversal/catch";
 import { NO_INTENT, carryHeld, combine, keysIntent, type Held, type Pace } from "../lib/traversal/intent";
 import { START, restart, stepTraverse, type Pose, type Traverse } from "../lib/traversal/step";
@@ -141,7 +141,19 @@ function turnToward(from: number, to: number, w: number): number {
 
 const last = new WeakMap<TraversalSetup, { solid: boolean; note: string; depth: number; lane: number | null }>();
 
-/** Where under her the ground is looked for: her middle and the rim of her feet. */
+/**
+ * Her body was built anew, as for a figure of another size. What the frame last told the old one is
+ * forgotten, so the new one is told it all again: its friction, whether it collides and the lane it is
+ * held to. A ledge or a branch she held was caught by the reach she had, so she lets go of it, and
+ * catches it again if it is in the reach she has now.
+ */
+export function rebuilt(tr: TraversalSetup): void {
+  last.delete(tr);
+  const mode = tr.state.mode.kind;
+  if (mode === "hang" || mode === "climb") tr.state = { ...tr.state, mode: { kind: "air" } };
+}
+
+/** Where under her the ground is looked for: her middle and the rim of the grown Elli's feet, `sized` for the figure in play. */
 const FOOTPRINT = [
   [0, 0],
   [0.2, 0],
@@ -150,14 +162,16 @@ const FOOTPRINT = [
   [0, -0.2],
 ] as const;
 
-/** How high her head is above her feet, for whether it is under water. */
+/** How high the grown Elli's head is above her feet, for whether it is under water: `sized` for the figure in play. */
 const HEAD = 1.55;
 
 /** One frame of a level's traversal: the rules stepped, the body driven, the figure and cues updated. */
 export function traverseFrame(f: Frame): void {
   const { traversal: tr, body: b, dt } = f;
   const t = b.translation();
-  const steered = tr.steer?.({ x: t.x, y: t.y - CENTER, z: t.z });
+  // How far her middle, which the physics moves, stands above her feet, which the rules read.
+  const center = inPlay.center;
+  const steered = tr.steer?.({ x: t.x, y: t.y - center, z: t.z });
   const view = steered?.view ?? f.view;
   // Without a level's own lanes, a side view holds her to the lane at z = 0, as it always has.
   const band: Band | null = steered ? steered.band : view === "side" ? { center: SIDE_PLANE_Z, half: 0 } : null;
@@ -166,11 +180,11 @@ export function traverseFrame(f: Frame): void {
   const ray = new f.rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
   let toi = Infinity;
   for (const [dx, dz] of FOOTPRINT) {
-    ray.origin = { x: t.x + dx, y: t.y, z: t.z + dz };
-    const hit = f.world.castRay(ray, CENTER + 0.4, true, undefined, undefined, undefined, b);
+    ray.origin = { x: t.x + sized(dx), y: t.y, z: t.z + sized(dz) };
+    const hit = f.world.castRay(ray, center + sized(0.4), true, undefined, undefined, undefined, b);
     if (hit) toi = Math.min(toi, (hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi);
   }
-  const feet = { x: t.x, y: t.y - CENTER, z: t.z };
+  const feet = { x: t.x, y: t.y - center, z: t.z };
   const asked = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
   presses.jump = false;
   // A direction held as the view changes carries on the way it was taking her.
@@ -180,7 +194,7 @@ export function traverseFrame(f: Frame): void {
   const sense = {
     feet,
     velocity: { x: v.x, y: v.y, z: v.z },
-    grounded: toi < CENTER + 0.12,
+    grounded: toi < center + sized(0.12),
     view,
     pace: tr.pace(feet),
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
@@ -227,13 +241,13 @@ export function traverseFrame(f: Frame): void {
   let at = feet;
   if (drive.place) {
     at = { ...drive.place, z: z(drive.place.z) };
-    b.setTranslation({ x: at.x, y: at.y + CENTER, z: at.z }, true);
+    b.setTranslation({ x: at.x, y: at.y + center, z: at.z }, true);
     b.setLinvel({ x: drive.velocity.x, y: drive.velocity.y ?? 0, z: held !== null ? 0 : drive.velocity.z }, true);
   } else {
     const vz = held !== null ? 0 : bandVelocity(band, t.z, drive.velocity.z, dt);
     b.setLinvel({ x: drive.velocity.x, y: drive.velocity.y ?? v.y, z: vz }, true);
   }
-  playerState.position.set(at.x, at.y + CENTER, at.z);
+  playerState.position.set(at.x, at.y + center, at.z);
 
   // Turn: to what she holds or slides down, else towards where she goes.
   const a = f.anim;
@@ -279,7 +293,7 @@ export function traverseFrame(f: Frame): void {
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
-    crouch: gesture.crouch > 0 ? { depth: MOVE.squat.depth * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
+    crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
     look,
   });
 
@@ -299,7 +313,7 @@ export function traverseFrame(f: Frame): void {
   }
 
   // What the page shows: the controls' hint, and the tint under water.
-  const depth = water ? Math.max(0, water.surface - (at.y + HEAD)) : 0;
+  const depth = water ? Math.max(0, water.surface - (at.y + sized(HEAD))) : 0;
   const note = `${drive.pose}:${drive.canDive}`;
   if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive });
   const deeper = Math.abs(depth - was.depth) > 0.02 || (depth === 0) !== (was.depth === 0);

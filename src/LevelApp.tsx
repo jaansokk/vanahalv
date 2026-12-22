@@ -11,6 +11,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { WebGLRenderer } from "three";
 import { live, presetFor, stepLive } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
+import { switchShown } from "./lib/figure";
 import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
@@ -48,7 +49,9 @@ import { bandOf, movementView, shotAt, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
+import { body as inPlay, sized } from "./lib/traversal/body";
 import { wantsTouch } from "./lib/touch";
+import { FigureSwitch } from "./ui/FigureSwitch";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
@@ -57,7 +60,7 @@ import { Words } from "./ui/Words";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
-import { CENTER, ElliPlayer } from "./world/ElliPlayer";
+import { ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { LevelGuidance } from "./world/LevelGuidance";
@@ -363,7 +366,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       showingRef.current = true;
       life.emit({ kind: "hold", why: "presentation" });
       life.emit({ kind: "failed", by: e.by, as: e.as, repeat: e.repeat, encounter: e.encounter, checkpoint: after.checkpoint, objective: objective(module, after) });
-      setShown({ timeline, phase: timeline.phases[0]!.phase, world: e.shown ?? before, at: { x: p.x, y: p.y - CENTER, z: p.z } });
+      setShown({ timeline, phase: timeline.phases[0]!.phase, world: e.shown ?? before, at: { x: p.x, y: p.y - inPlay.center, z: p.z } });
       const later = (ms: number, then: () => void) => timers.current.push(window.setTimeout(then, ms));
       let at = 0;
       for (const { phase, ms } of timeline.phases) {
@@ -484,7 +487,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const facing = facingNow(module, locationRef.current, at);
     const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld });
     if (!o?.place) {
-      if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * PUT_AHEAD, y: feet.y, z: feet.z + facing.z * PUT_AHEAD });
+      if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
     }
     // The step towards it crosses the world as it stood when she reached, so opening a door never
@@ -732,7 +735,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       },
       get shot() {
         const p = playerState.position;
-        const feet = { x: p.x, y: p.y - CENTER, z: p.z };
+        const feet = { x: p.x, y: p.y - inPlay.center, z: p.z };
         const shot = shotAt(module, locationRef.current, feet);
         return { ...shot, movement: movementView(shot), band: bandOf(shot), held: traversal.held, camera: shotPose(shot, p) };
       },
@@ -865,6 +868,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onUse={() => setInput("touch")}
           />
         )}
+        {/* The character trial's switch between the figures, where the level or the address asks for it. */}
+        {switchShown(window.location.search, module.id) && !ended && <FigureSwitch />}
         <LevelHud
           language={language}
           title={t(module.title)}

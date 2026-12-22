@@ -1,5 +1,7 @@
 // Pure input and camera maths, kept apart from React so it can be tested.
 
+import { sized } from "./traversal/body";
+
 export type View = "iso" | "side";
 export type Mode = "scene" | "dream";
 
@@ -117,15 +119,21 @@ export function moveDirection(input: Input, view: View): { x: number; z: number 
   return { x: x / n, z: z / n };
 }
 
-/** Where the camera wants to be for a player at `p`. The rig eases towards it. */
+/**
+ * Where the camera wants to be for a player whose middle is at `p`. The rig eases towards it. It
+ * looks `lift` above her middle, which is the grown Elli's and `sized` for the figure in play, so it
+ * looks at the same part of a figure of another size. It comes down with its aim by what the lift is
+ * shorter, so its angle and its distance, which are the world's, stay.
+ */
 export function cameraPose(view: View, p: Vec3): { position: Vec3; target: Vec3; fov: number } {
   const o = view === "iso" ? ISO_OFFSET : SIDE_OFFSET;
-  const lift = view === "iso" ? 0.6 : 1.2;
+  const grown = view === "iso" ? 0.6 : 1.2;
+  const lift = sized(grown);
   // Follow jumps only partly, so the frame stays calm.
   const y = p.y * 0.4;
   const z = view === "side" ? SIDE_PLANE_Z : p.z;
   return {
-    position: { x: p.x + o.x, y: y + o.y, z: z + o.z },
+    position: { x: p.x + o.x, y: y + o.y - (grown - lift), z: z + o.z },
     target: { x: p.x, y: y + lift, z },
     fov: FOV[view],
   };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_CHOICE, FIGURES, figureStore, nextFigure, readChoice, statureOf, writeChoice } from "./figure";
+import { DEFAULT_CHOICE, FIGURES, FIGURE_LEVEL, figureStore, nextFigure, readChoice, statureOf, switchShown, writeChoice } from "./figure";
 import { ADULT, asAdult, body, bodyOf, paced, setBody, sized } from "./traversal/body";
 
 afterEach(() => {
@@ -50,6 +50,21 @@ describe("the page's address", () => {
       const choice = { figure: figure.id, outfit: "nightgown", build: "mesh" } as const;
       expect(readChoice(writeChoice("?level=x", choice))).toEqual(choice);
     }
+  });
+});
+
+describe("the switch between the figures", () => {
+  it("shows in the level made for trying them, and where the address names a figure", () => {
+    expect(switchShown("?level=figure-yard", FIGURE_LEVEL)).toBe(true);
+    expect(switchShown("?level=practice-yard&elli=8", "practice-yard")).toBe(true);
+    expect(switchShown("?level=practice-yard&outfit=nightgown", "practice-yard")).toBe(true);
+    expect(switchShown("?level=practice-yard&figures", "practice-yard")).toBe(true);
+  });
+
+  it("never shows to a player who was given none of these", () => {
+    expect(switchShown("?level=practice-yard", "practice-yard")).toBe(false);
+    expect(switchShown("", null)).toBe(false);
+    expect(switchShown("?level=practice-yard&lang=et&debug", "practice-yard")).toBe(false);
   });
 });
 

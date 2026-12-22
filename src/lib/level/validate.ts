@@ -6,6 +6,7 @@
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
+import { asAdult } from "../traversal/body";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
@@ -108,8 +109,16 @@ const isNumber = (v: unknown): v is number => typeof v === "number" && Number.is
 const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNumber) && (v[0] as number) < (v[1] as number);
 const isTriple = (v: unknown): v is [number, number, number] => Array.isArray(v) && v.length === 3 && v.every(isNumber);
 
-/** Checks `candidate`, a module's default export, without trusting its types. */
+/**
+ * Checks `candidate`, a module's default export, without trusting its types. A level is written for
+ * the grown Elli, so it is checked against her body whatever figure is in play (../traversal/body.ts
+ * `asAdult`): what is valid never depends on who plays it.
+ */
 export function validateLevel(candidate: unknown, options: ValidateOptions = {}): LevelValidation {
+  return asAdult(() => check(candidate, options));
+}
+
+function check(candidate: unknown, options: ValidateOptions): LevelValidation {
   const catalog = options.catalog ?? LIBRARY_CATALOG;
   const problems: LevelProblem[] = [];
   const add = (code: ProblemCode, path: string, message: string) => problems.push({ code, path, message });
