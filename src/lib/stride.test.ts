@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { strideAt, strideOf } from "./stride";
+import { between, LEAP, strideAt, strideOf } from "./stride";
 
 describe("the stride of a figure without clips", () => {
   it("leaves a figure that stands as it is", () => {
@@ -13,6 +13,15 @@ describe("the stride of a figure without clips", () => {
     expect(right.thigh).toBeCloseTo(-left.thigh);
     expect(left.arm).toBeLessThan(0);
     expect(right.arm).toBeGreaterThan(0);
+  });
+
+  it("goes from a stride into a leap and back by degrees", () => {
+    const run = strideAt(0.4, 2.8, 1.6);
+    expect(between(run, LEAP, 0)).toEqual(run);
+    expect(between(run, LEAP, 1).left.thigh).toBeCloseTo(LEAP.left.thigh);
+    expect(between(run, LEAP, 0.5).right.arm).toBeCloseTo((run.right.arm + LEAP.right.arm) / 2);
+    // In the air the feet needn't reach the ground.
+    expect(LEAP.drop).toBe(0);
   });
 
   it("bends the knee of the leg that comes forward, and lengthens as it goes faster", () => {

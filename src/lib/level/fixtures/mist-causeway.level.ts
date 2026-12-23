@@ -208,6 +208,8 @@ export default defineLevel({
         say: "flag-lowered",
         objects: { marker: { state: "lowered" }, flag: { place: { location: "causeway", x: 11.68, z: 0.75, y: 0.35 } } },
         companions: each(PICKERS, { doing: "following" as const }),
+        // Saved as the raising is, or a missed jump would put the flag up again.
+        checkpoint: "by-the-marker",
       }),
     },
     {
@@ -245,9 +247,11 @@ export default defineLevel({
     {
       id: "into-the-mist",
       beats: [
-        // They run up to the edge, those there already standing.
-        { seconds: 1.8, run: true, walk: { fern: { x: 15, z: -0.75 }, reed: { x: 14.2, z: -0.75 }, sedge: { x: 13.4, z: -0.75 }, moss: { x: 12.6, z: -0.75 }, heath: { x: 11.8, z: -0.75 } } },
-        { seconds: 1.1, say: "they-follow", leap: { fern: { x: 2.1, z: 0 }, reed: { x: 2.4, z: 0 }, sedge: { x: 2.7, z: 0 }, moss: { x: 3, z: 0 }, heath: { x: 3.4, z: 0 } }, vanish: [...PICKERS] },
+        // They run up to the edge in two rows, so they pass one another whatever order they come in, and
+        // near enough to it that all of them leap into the mist. One leap's length for all, or those
+        // behind would run into those before them in the air.
+        { seconds: 1.5, run: true, walk: { fern: { x: 15.15, z: -0.75 }, reed: { x: 14.75, z: -1.5 }, sedge: { x: 14.35, z: -0.75 }, moss: { x: 13.95, z: -1.5 }, heath: { x: 13.55, z: -0.75 } } },
+        { seconds: 1.1, say: "they-follow", leap: { fern: { x: 2.6, z: 0, height: 0.7 }, reed: { x: 2.6, z: 0, height: 0.55 }, sedge: { x: 2.6, z: 0, height: 0.6 }, moss: { x: 2.6, z: 0, height: 0.75 }, heath: { x: 2.6, z: 0, height: 0.5 } }, vanish: [...PICKERS] },
         { seconds: 0.8 },
       ],
     },

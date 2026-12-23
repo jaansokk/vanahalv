@@ -791,9 +791,11 @@ class Stepping {
   perform(w: Walker, dt: number): void {
     if (w.leap) {
       const l = w.leap;
+      const was = l.at / l.seconds;
       l.at = Math.min(l.seconds, l.at + dt);
       const u = l.at / l.seconds;
-      const next = { id: w.id, x: l.from.x + l.by.x * u, y: w.y, z: l.from.z + l.by.z * u };
+      // On from where it is, so one that something held up in the air never makes up for it in a hop.
+      const next = { id: w.id, x: w.x + l.by.x * (u - was), y: w.y, z: w.z + l.by.z * (u - was) };
       const top = l.from.y + 4 * (l.by.height ?? 0.6) * u * (1 - u);
       const under = this.ground.foot(next.x, next.z, Math.max(l.from.y, w.y));
       next.y = Math.max(top, under ?? -Infinity);

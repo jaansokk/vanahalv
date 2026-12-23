@@ -11,7 +11,7 @@ import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contrac
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import { SPEED } from "../lib/locomotion";
 import { leanBone } from "../lib/pose";
-import { strideAt, strideOf } from "../lib/stride";
+import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay, paced } from "../lib/traversal/body";
 import { elliNow, playerState } from "./input";
 import { cameraNow, fade } from "./LevelGuidance";
@@ -65,12 +65,13 @@ export function CompanyClock({ module, company, rounds, state, running, staging,
   return null;
 }
 
-/** What a companion's figure shows now: how much of it, how fast it goes and how far it went in the last frame. */
+/** What a companion's figure shows now: how much of it, how fast it goes, how far it went in the last frame, and how far it is into a leap's pose, from 0 to 1. */
 interface Gait {
   on: boolean;
   shown: number;
   speed: number;
   went: number;
+  leaps: number;
 }
 
 /**
@@ -82,7 +83,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0 });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0 });
   useHider(group, true);
   const height = heightIn(module, def.id);
   const half = Math.max(0.01, height / 2 - BODY.figure);
@@ -113,6 +114,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       l.shown = w.shown;
       l.went = put ? 0 : went;
       l.speed = put ? 0 : l.speed + (went / dt - l.speed) * (1 - Math.exp(-dt * 12));
+      l.leaps += ((w.leap ? 1 : 0) - l.leaps) * (1 - Math.exp(-dt * 12));
       // Up and down a step it eases, as its body doesn't.
       const y = put || w.leap ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
       g.position.set(w.x, y, w.z);
@@ -201,7 +203,7 @@ function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model:
   const natural = { idle: 0, walk: 0.8 * height, run: 2.2 * height };
   const middle = paced((SPEED.walk + SPEED.run) / 2);
   let now: keyof typeof actions = "idle";
-  return ({ speed }) => {
+  return ({ speed, leaps }) => {
     const next = speed < 0.15 ? "idle" : speed > middle ? "run" : "walk";
     const to = actions[next];
     if (next !== now && to) {
@@ -212,7 +214,7 @@ function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model:
       }
       now = next;
     }
-    if (next !== "idle" && to) to.setEffectiveTimeScale(Math.min(2.5, Math.max(0.5, speed / natural[next])));
+    if (next !== "idle" && to) to.setEffectiveTimeScale(leaps > 0.5 ? 0.15 : Math.min(2.5, Math.max(0.5, speed / natural[next])));
   };
 }
 
@@ -224,9 +226,9 @@ function limbsOf(model: Object3D, foot: number, height: number): Moves {
   const bones = (["L", "R"] as const).map((side) => names.map((n) => model.getObjectByName(`${n}${side}`) ?? model.getObjectByName(`${n}.${side}`)));
   const stands = bones.map((of) => of.map((b) => b?.quaternion.clone() ?? new Quaternion()));
   let phase = 0;
-  return ({ speed, went }) => {
+  return ({ speed, went, leaps }) => {
     phase = (phase + (went / strideOf(speed, height)) * 2 * Math.PI) % (2 * Math.PI);
-    const pose = strideAt(phase, speed, height);
+    const pose = between(strideAt(phase, speed, height), LEAP, leaps);
     right.set(1, 0, 0).transformDirection(model.matrixWorld);
     [pose.left, pose.right].forEach((limbs, i) => {
       // Turned about its right, what hangs down goes back, so forward is the other way.

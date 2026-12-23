@@ -4,7 +4,7 @@
 // at the bell two come back, and then three. Every restore brings back exactly those present.
 import { describe, expect, it } from "vitest";
 import { gather, join, standsOf, stepCompany } from "./companions";
-import { actOut, goTo, outing, RUN, stand, type Outing } from "./companionsTesting";
+import { actOut, frame, goTo, outing, RUN, stand, type Outing } from "./companionsTesting";
 import type { Id, LevelState, Place } from "./contract";
 import causeway from "./fixtures/mist-causeway.level";
 import { arrivalAt, arrive, commitStaged, failAttempt, interact, objective, offerAt, restoreSave, returnToCheckpoint, snapshot, startLevel, type Step } from "./state";
@@ -94,7 +94,7 @@ describe("the mist causeway", () => {
       expect(present(step.state)).toEqual(PICKERS);
       expect(restored(step.state)).toEqual(PICKERS);
       const acted = actOut(causeway, o.state, o.company, "into-the-mist", LANDING);
-      expect(acted.seconds).toBeCloseTo(3.7, 1);
+      expect(acted.seconds).toBeCloseTo(3.4, 1);
       expect(acted.company.walkers).toEqual([]);
       const after = commitStaged(causeway, step.state, stagedIn(step)).state;
       expect(after.checkpoint).toBe("far-bank");
@@ -103,6 +103,37 @@ describe("the mist causeway", () => {
       expect(restored(after)).toEqual([]);
       expect(arrivalAt(causeway, after, LANDING, true)).toBeNull();
     }
+  });
+
+  it("has all five leap into the mist without a stop in the air, whatever order they come in", () => {
+    const orders = new Set<string>();
+    for (const [flag, way] of [
+      [false, [[-1, 0], [12.5, 0]]],
+      [true, [[-1, 0], [11.3, 0]]],
+      // Back and forth where the yard narrows, so they come onto the causeway in another order.
+      [false, [[-1, 0], [3, 1.2], [1, -1.5], [3.5, -1], [-0.5, 1.5], [5.5, 0], [2, 0], [6.8, 0], [1, 1.2], [9.6, 0], [6, 0], [12.5, 0]]],
+    ] as [boolean, [number, number][]][]) {
+      const o = outing(causeway);
+      for (const [x, z] of way) expect(goTo(o, { x, z: o.feet.x > 7 && x > 5 ? 0 : z }, RUN(), 1), `to ${x}, ${z}`).toBeLessThan(0.2);
+      if (flag) act(o, "raise-flag", MARKER);
+      goTo(o, { x: 15.2, z: 0 }, RUN());
+      // Over the gap, while those who follow run on to its edge.
+      for (let i = 0; i < 2.8 / (RUN() / 60); i++) frame(o, RUN(), 0, false);
+      expect(o.feet.x).toBeGreaterThan(17.6);
+      orders.add([...o.company.walkers].sort((a, b) => b.x - a.x).map((w) => w.id).join(" "));
+      let was = new Map<Id, number>();
+      let least = Infinity;
+      let most = 0;
+      actOut(causeway, o.state, o.company, "into-the-mist", LANDING, 1 / 60, (c, st) => {
+        if (st.beat === 1) for (const w of c.walkers) if (was.has(w.id) && st.at > 1 / 60) (least = Math.min(least, w.x - was.get(w.id)!)), (most = Math.max(most, w.x - was.get(w.id)!));
+        was = new Map(c.walkers.map((w) => [w.id, w.x]));
+        // The middle of the leap, whole still: all over the gap, or nearly.
+        if (st.beat === 1 && Math.abs(st.at - 0.55) < 1 / 120 && !flag) for (const w of c.walkers) expect(w.x, w.id).toBeGreaterThan(14.3);
+      });
+      expect(least).toBeCloseTo(2.6 / 1.1 / 60, 3);
+      expect(most).toBeCloseTo(2.6 / 1.1 / 60, 3);
+    }
+    expect(orders.size).toBeGreaterThan(1);
   });
 
   it("brings back two at the bell and then three, saves each, and ends with everyone", () => {

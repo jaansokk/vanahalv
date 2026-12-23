@@ -4,10 +4,10 @@
 // as long as its beats, whatever its walks do, and its companions act without passing through Elli,
 // one another or anything solid.
 import { describe, expect, it } from "vitest";
-import { companyParts, gather, join, stepCompany } from "./companions";
+import { companyParts, gather, join, stepCompany, type Walker } from "./companions";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
-import type { ArrivalDef, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
+import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
 import { lengthOf } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
@@ -190,6 +190,21 @@ describe("a staged moment", () => {
     const next = stepCompany(m, join(company, after.events), 1 / 60, { state: after.state, elli: { feet: { x: 22.5, y: 0, z: 0 }, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => false });
     expect(next.walkers).toEqual([]);
     expect(next.coming).toEqual([]);
+  });
+
+  it("never has one that another holds up in the air make up for it in a hop", () => {
+    // The one behind leaps further, and comes up against the one before it.
+    const crash: MomentDef = { id: "crash", beats: [{ seconds: 1, leap: { ash: { x: 0.2, z: 0 }, birch: { x: 3, z: 0 } } }, { seconds: 0.5 }] };
+    const level = walkLevel({ moments: [crash] });
+    const s = applyOutcome(level, started(level), { companions: { cedar: { doing: "away" }, dogwood: { doing: "away" }, elm: { doing: "away" }, ash: { doing: "waiting", place: { location: "lane", x: 17, z: -0.75 } }, birch: { doing: "waiting", place: { location: "lane", x: 16.2, z: -0.75 } } } }, null, "word").state;
+    let was = new Map<Id, Walker>();
+    let furthest = 0;
+    const { company } = actOut(level, s, gather(level, s, on(18), "on-lane"), "crash", on(20), 1 / 60, (c) => {
+      for (const w of c.walkers) if (was.has(w.id)) furthest = Math.max(furthest, Math.abs(w.x - was.get(w.id)!.x));
+      was = new Map(c.walkers.map((w) => [w.id, w]));
+    });
+    expect(furthest).toBeLessThan(3 / 60 + 1e-6);
+    for (const w of company.walkers) expect(w.y).toBeCloseTo(0);
   });
 
   it("brings companions in, walks them round Elli to their places, and leaves them there when they are told to wait", () => {
