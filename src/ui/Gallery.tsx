@@ -20,6 +20,7 @@ import {
   sceneSizes,
   sizeLabel,
   type Collection,
+  type Credit,
   type GalleryEntry,
   type GalleryFilter,
   type Vec3,
@@ -149,6 +150,21 @@ function ModelView({ entry, clip, onFramed }: { entry: GalleryEntry; clip: strin
   );
 }
 
+function Source({ of: { title, creator, url } }: { of: Credit }) {
+  return (
+    <>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer">
+          {title}
+        </a>
+      ) : (
+        title
+      )}
+      {creator && <>, by {creator}</>}
+    </>
+  );
+}
+
 function Info({ entry, framed, clip, onClip }: { entry: GalleryEntry; framed: Framed | null; clip: string | null; onClip: (clip: string | null) => void }) {
   const stands = framed?.id === entry.id ? framed : null;
   return (
@@ -190,19 +206,23 @@ function Info({ entry, framed, clip, onClip }: { entry: GalleryEntry; framed: Fr
       </p>
       {entry.sources.map((s) => (
         <p key={s.title}>
-          Source:{" "}
-          {s.url ? (
-            <a href={s.url} target="_blank" rel="noreferrer">
-              {s.title}
-            </a>
-          ) : (
-            s.title
-          )}
-          {s.creator && <>, by {s.creator}</>}
+          Source: <Source of={s} />
         </p>
       ))}
       {entry.sources.length === 0 && <p>Source: still to be confirmed</p>}
       {entry.changes && <p>{entry.changes}</p>}
+      {entry.follows.length > 0 && (
+        <details key={entry.id}>
+          <summary>Photos and videos it follows: {entry.follows.length}</summary>
+          <ul>
+            {entry.follows.map((s) => (
+              <li key={s.url}>
+                <Source of={s} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {entry.status && <p className="gallery-status">{entry.status}</p>}
     </section>
   );

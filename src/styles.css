@@ -1236,9 +1236,21 @@ kbd {
   color: var(--ink-dim);
 }
 
-.gallery-info p {
+.gallery-info p,
+.gallery-info details {
   margin: 2px 0;
   color: var(--ink-dim);
+}
+
+.gallery-info summary {
+  cursor: pointer;
+}
+
+.gallery-info details ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  max-height: 30vh;
+  overflow-y: auto;
 }
 
 .gallery-info a {
