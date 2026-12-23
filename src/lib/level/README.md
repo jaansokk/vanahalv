@@ -2,7 +2,7 @@
 
 A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, keeps its playthrough on the device, and signals when it ends. The regular game is unchanged by it.
 
-- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light, `?level=ferry-landing` the invented landing where Elli picks up, uses and puts down one thing at a time, `?level=cottage-yard` the invented yard of doors and rooms in both views, `?level=guided-wood` the invented wood of environmental guidance, a rule taught where it is safe, and a watcher seen before it is met, `?level=figure-yard` the invented measuring yard where Elli finds what she can hop onto, catch, reach, pass under and wade, and `?level=mist-causeway` the invented causeway where five figures follow her, wait, are lost in the mist and come back. `?level` alone lists the levels.
+- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light, `?level=ferry-landing` the invented landing where Elli picks up, uses and puts down one thing at a time, `?level=cottage-yard` the invented yard of doors and rooms in both views, `?level=guided-wood` the invented wood of environmental guidance, a rule taught where it is safe, and a watcher seen before it is met, `?level=figure-yard` the invented measuring yard where Elli finds what she can hop onto, catch, reach, pass under and wade, and `?level=mist-causeway` the invented causeway where five figures follow her, wait, are lost in the mist and come back. `?level=borrowed-house` plays the invented yard that tries the proposal of [buildings in levels](#buildings-in-levels). `?level` alone lists the levels.
 - A level resumes the playthrough kept on the device. `?fresh` starts a new one instead, and drops itself from the address so a reload resumes. See [The playthrough](#the-playthrough).
 - `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
 - Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, back to the last safe place, the language, fullscreen where the browser offers it, and Start the level again, which asks first. Hiding the page, as a phone does when it switches app, opens it too.
@@ -351,6 +351,83 @@ Existing light is a soft, warm light all through the room, from no one place, `R
 
 **Limits.** At most `ROOM_LIGHT.most`, four, sources shine at once: those in the room Elli is in first, then the nearest to her. The validator refuses more than four sources starting in one room, and more than eight rooms. It finds a source's room as play does (`sourceRoom`), from where it shines as a playthrough starts, so one above a room's ceiling is outside it. Sources aren't three.js lights: every lit material in the level's scene is taught the rooms' light as it is first drawn ([RoomLight.tsx](../../world/RoomLight.tsx)), with one set of uniforms they share. The number of programs doesn't change, and no source adds a shadow pass, as each point light's shadow would with six. In the cottage yard, in headless Chrome on a production build, the yard and each room kept 88 to 90 geometries, 22 textures and 14 to 16 programs, as before, frames held 16.7 ms on average and 16.8 ms at the 95th percentile, the main thread's work stayed within 1.6 to 3.5 ms a frame, as before, and the heap was unchanged. Which sources shine, and how strongly, is worked out each frame from the world, the time of day and where Elli stands, never saved, so a restore and a resume show the light designed for them. A source changes at once, as a door opens.
 
+## Buildings in levels
+
+**A proposal, awaiting the project owner's decision. Build nothing that depends on it yet.** It is tried in [the borrowed house](proposals/borrowed-house.level.ts), `?level=borrowed-house`, and marked PROPOSAL in the [contract](contract.ts).
+
+The catalogue of buildings is an offer. A level may use one as it is, change it, build its own from rough boxes, or propose one that isn't built yet because it fits the setting or the story better. All four are as good as each other to the runtime and the validator. The heritage buildings are pending an expert's review and are never for villains.
+
+### For a level's designer
+
+**Put one down.** `placeBuilding` writes a building out as the level's own data. Spread its lists into the level's:
+
+```ts
+const farmhouse = placeBuilding("heritage_farmhouse", {
+  id: "farmhouse",
+  at: { x: -4, z: -5 },          // where its middle stands
+  yaw: 0,                        // its entrance faces +z; 90 faces +x, 180 and 270 the others
+  outside: "yard",               // the location its outer doorways open onto
+  rooms: { room: { id: "farmhouse-room", name: "farmhouse", view: "iso" } },
+  doors: { entrance: { id: "farmhouse-door", name: "farmhouse-door" } },
+});
+// buildings: [...farmhouse.buildings], and the same for locations, turns, sources, shapes and objects
+```
+
+You get a location for each room you name, a camera turn over each doorway's sill, the light of its windows and doorways, its walls and furniture as shapes, each already hidden from the rooms it would hide, and a door, written shut, for each doorway you name in `doors`. Write the interaction that opens a door yourself, with `farmhouse.opened["farmhouse-door"]` as what it changes. Leave `rooms` out for a building nobody enters. In a side view, stand the building so that its doorways are on the lane.
+
+**Change it.** What you get is plain data, and yours from then on:
+
+- Leave a part out with `without(farmhouse.shapes, "parapet")`. It is then neither solid nor drawn.
+- Swap a part by leaving it out and adding shapes of your own, with `of: { building: "farmhouse" }` so the validator knows they belong to the building. The borrowed house swaps a back wall for one with a doorway.
+- Add furniture as any shape or object. `inBuilding(farmhouse.buildings[0]!, [x, y, z])` gives a place in the building's own frame as one in the level's.
+- Change a room's location, a turn or a light as you would your own: map over the list, or write another.
+
+A changed doorway needs its own turn, and its own entry in the building's `doorways` if the validator is to check it.
+
+**Hold a place for one that isn't built.** Write rough boxes, locations and turns as levels always have, and one entry that says what you want and why:
+
+```ts
+buildings: [{ id: "net-shed", proposed: "A net shed on posts, open to the water: it fits a fishing yard better than a barn.", at: { x: 6.25, z: -7.25 }, area: { x: [4.5, 8], z: [-8.5, -6] } }]
+```
+
+Validation lists it under `temporary`. That is a note and never a problem, so the level plays. Rough boxes with no entry in `buildings` stay fully supported too, and nothing is said of them.
+
+### For a building's author
+
+Give one file in [../walkIn/](../walkIn/) with one `WalkIn`, and add it to `WALK_INS` in [../walkIn/index.ts](../walkIn/index.ts). The type, with a comment on every field, is in [../walkIn/building.ts](../walkIn/building.ts). The building's outside stays in [../buildings.ts](../buildings.ts), and the file takes its walls, roof and boards from there, so nothing is written twice.
+
+| Field | What to give | Needed |
+| --- | --- | --- |
+| `id`, `front`, `log`, `roof` | As in the building's own description | Yes, `roof` if it has one |
+| `parts` | The building cut into named parts. Give the roof and each outer wall one of its own, since each is hidden as a whole. Cut the rest as it comes | Yes |
+| `rooms` | Each room's ground, floor and ceiling. Any number | Only to be entered |
+| `doorways` | Each doorway's opening, in any wall, the room it leads into, and the room or the outside it leads from. A `porch` where covered ground lies before it | Only to be entered |
+| `lights` | Windows, open doorways and hearths | May be empty |
+
+A part is made of `pieces` in the words of the building's description, or of anything else its own `draw` returns, or both. Its solid boxes are worked out from its pieces, with a gap at each doorway. Give `boxes` where that is wrong: a `ramp` over a step, or the sides and vault of an oven Elli walks into. A part with only a `draw` blocks nothing until it has `boxes`. Mark a stand-in with `temporary`, and every level that uses it says so. There are no shared windows, doors, ovens or roof coverings: each building has its own.
+
+Elli walks up a sill of 0.15 m or less and a slope of up to 40°. Anything higher on the way in needs a `ramp`, which can lie unseen over drawn steps.
+
+[The farmhouse](../walkIn/farmhouse.ts) is the example. Its inside is a temporary stand-in, a floor, a partition and a bench, and not a design for the room.
+
+### What validation says
+
+- `missing-asset`: the catalogue has no such building.
+- `bad-building`: two buildings stand on the same ground, a solid shape stands across a building's wall, or Elli can't walk through a doorway, with what is in her way and where. A fence may end at a wall, and furniture may stand inside.
+- `unknown-reference`: a shape's `of` names a building or a part that isn't there.
+- `temporary`, apart from the problems: places held, and stand-in parts in use.
+
+### Why it is written out, and what was turned down
+
+The alternative was to keep a building as a thing of its own in the level, which the runtime would read or expand as the level loads. A level would be shorter, and a later fix to a building's rules would reach it in the same way. But collisions, reach, sight, fading, the camera, light and validation would each have to learn of buildings, or work on a copy the designer never sees. Each change a designer wants would also need a word in the contract, as leave out, swap or add, and a change nobody had thought of would have none. Written out, a building is shapes, locations and turns, which every system already reads and a designer can already change. The runtime's one addition is to draw a part in place of its box.
+
+### Limits
+
+- A building turns by quarters only, since shapes and locations lie along the axes.
+- A level can use only one of two rooms that lie one over the other. Locations are told apart by the ground they cover, so using both needs a height on a location, which would change the runtime for every level. It is not part of this trial.
+- A roof made of `pieces` is not solid, though it counts as hiding Elli.
+- The validator checks a doorway for 0.6 m on either side, not the whole way to it, and takes doors as open.
+
 ## Text and languages
 
 A level's words come from four places, kept apart:
@@ -444,7 +521,7 @@ The fixtures are fitted to her numbers: the traversal course's loft is 2.4 m hig
 
 ## Validation
 
-`validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, the light source each glowing box glows with, doors and the models a room needs, traversal terrain and paces, encounters, movers, their ways, restarts, patience and eyes, companions, arrivals and moments, rooms' ceilings and light sources, kinds of failure, facts, checkpoints (one to start at, none inside a hazard), endings, variations and what they may change, guidance, and every string in every listed language. Once the data holds together, it starts a playthrough with every combination of the variations' options and asks every check about the initial state.
+`validateLevel(module, { file })` checks a module without trusting its types: its format, revision and restores, every id and reference, its assets against the library's manifest, geometry, the light source each glowing box glows with, doors and the models a room needs, traversal terrain and paces, encounters, movers, their ways, restarts, patience and eyes, companions, arrivals and moments, rooms' ceilings and light sources, kinds of failure, facts, checkpoints (one to start at, none inside a hazard), endings, variations and what they may change, guidance, every string in every listed language, and, as a proposal, [buildings](#what-validation-says). Once the data holds together, it starts a playthrough with every combination of the variations' options and asks every check about the initial state.
 
 The result, `LevelValidation`, is plain data for one level revision: `ok`, each problem with its code, path and message, and the languages, variations and endings the level supports. The runtime refuses a level with problems and lists them. An eligibility check can combine the result with availability and permissions. It refuses, as `bad-companion`, a companion with no room beside Elli at any checkpoint, for all of them at once, and one that waits where it can't stand or on her lane, and as `bad-moment` a moment without beats, with a beat that isn't more than 0 s long, longer than 20 s in all, or with someone coming in or walking to where they can't stand, or two coming in on one spot at once. It asks what each interaction and each arrival would do as the playthrough starts, with Elli there, and refuses one that names a moment, companion, object, location, checkpoint or ending the level lacks. It can't see what one would do later. Validation doesn't play the level. Whether each ending can be reached and each failure recovered from is checked in play.
 
@@ -485,7 +562,7 @@ To typecheck them where they live, give that folder a `tsconfig.json` that maps 
 
 ## Fixtures and tests
 
-Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its test validates it. Keep fixtures invented, with nothing from the tale corpus. A level made from a telling [goes elsewhere](#levels-made-from-tellings).
+Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its test validates it. Keep fixtures invented, with nothing from the tale corpus. An invented level that tries a proposal not yet agreed goes in `proposals/`, which the registry reads too. A level made from a telling [goes elsewhere](#levels-made-from-tellings).
 
 | Test | Covers |
 | --- | --- |
@@ -523,6 +600,8 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
 | [text.test.ts](text.test.ts) | A level's strings in each language, the marked fallback, the runtime's prompts, the controls' hints, the deep's among them, the line for a thing she let go of, and the page's options |
 | [passages.test.tsx](passages.test.tsx) | Passages experienced and kept through a restore and a save, gone with a new playthrough, the ones on screen after each step, what each shows in each mode with who made the reading and its review, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |
+| [borrowedHouse.test.ts](borrowedHouse.test.ts) | The proposal of buildings in levels, played: into the farmhouse and out, and along the lane through the changed one, without a jump; the shut door; walls and furniture; what fades and what stays; the rooms' light by day, evening and night; what is temporary; a save inside |
+| [building.test.ts](building.test.ts), [heritageParts.test.ts](../../world/heritageParts.test.ts) | A building written out, turned each way, with gaps at its doorways and each part hidden from the right rooms; an invented one with several rooms, a loft, an oven to walk into and a drawing of its own; what the validator says of buildings; and the farmhouse in parts drawing what the whole one does |
 | [bundle.test.ts](bundle.test.ts) | A production build carries no private level's text, and does carry the fixtures' placeholders |
 | [../language/language.test.ts](../language/language.test.ts) | The modes, the interface copy in every language and its review status, the fallback, and the kept preference |
 
