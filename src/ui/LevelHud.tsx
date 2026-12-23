@@ -45,9 +45,11 @@ interface LevelHudProps {
   onClosePassage: () => void;
   onAgain: () => void;
   onMenu: () => void;
+  /** A test level's fog switch, or null in a level without one. */
+  fog?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
@@ -64,6 +66,12 @@ export function LevelHud({ language, title, place, prompt, input, hint, line, en
           </div>
         </div>
         <div className="toggles">
+          {/* For whoever checks a building, so in English only, like the list of levels. */}
+          {fog && (
+            <button type="button" className="fog-switch" role="switch" lang="en" aria-checked={fog.on} onClick={() => fog.onChange(!fog.on)}>
+              Fog {fog.on ? "on" : "off"}
+            </button>
+          )}
           <MenuButton onMenu={onMenu} language={language} />
         </div>
       </div>

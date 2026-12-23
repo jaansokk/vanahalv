@@ -384,6 +384,14 @@ export function presetFor(moment: Moment, stage: Adjustment | null = null): Pres
 }
 
 /**
+ * A preset with its fog, mist and haze taken away, to see clearly what stands in it. Only for the
+ * fog switch of the invented test levels with buildings: no scene and no other level is shown so.
+ */
+export function withoutFog(p: Preset): Preset {
+  return { ...p, fogDensity: 0, mistOpacity: 0, backdropHaze: 0 };
+}
+
+/**
  * Whether a preset would show a clear sky: too little fog, neither moving mist nor rain, or a sky
  * overhead that is neither dark nor greyed. No scene's preset may.
  */
