@@ -1138,6 +1138,32 @@ describe("companions, arrivals and staged moments", () => {
     }
   });
 
+  it("refuses an interaction, and a companion's place or doorway, that names what the level lacks", () => {
+    const missing = (change: (m: Loose) => void) => validateLevel(joined(change)).problems.map((p) => [p.code, p.path, p.message]);
+    const nowhere = { location: "attic", x: 1, z: 1 };
+    for (const companions of [{ ash: { doing: "waiting", place: nowhere } }, { ash: { doing: "following", from: nowhere } }]) {
+      expect(missing((m) => (at(m, "arrivals").act = () => ({ companions })))).toEqual([["unknown-reference", "arrivals[0].act", expect.stringMatching(/location "attic"/)]]);
+    }
+    const does = (outcome: Loose) => missing((m) => (m.interactions = [{ id: "whistle", target: { place: { location: "shed", x: 1, z: 1 } }, prompt: "shed", act: () => outcome }]));
+    expect(does({ stage: "they-leap" })).toEqual([]);
+    expect(does({ stage: "no-moment" })).toEqual([["unknown-reference", "interactions[0].act", expect.stringMatching(/moment "no-moment"/)]]);
+    expect(does({ companions: { oak: { doing: "away" } } })).toEqual([["unknown-reference", "interactions[0].act", expect.stringMatching(/companion "oak"/)]]);
+    expect(does({ companions: { ash: { doing: "waiting", place: nowhere } } })).toEqual([["unknown-reference", "interactions[0].act", expect.stringMatching(/location "attic"/)]]);
+  });
+
+  it("asks an arrival's rules with Elli in its area, as play does", () => {
+    expect(found((m) => (at(m, "arrivals").active = (ctx: { at: { x: number } | null }) => ctx.at!.x > 13))).toEqual([]);
+    const seen: unknown[] = [];
+    found((m) => (at(m, "arrivals").act = (ctx: { at: unknown }) => (seen.push(ctx.at), {})));
+    expect(seen[0]).toEqual({ location: "lane", x: 15, z: 2 });
+  });
+
+  it("refuses two that come in on the same spot at once", () => {
+    const enter = (birch: Loose) => found((m) => (beat(m).enter = { ash: { x: 10, z: 0.8 }, birch }));
+    expect(enter({ x: 10.2, z: 0.8 })).toEqual([["bad-moment", "moments[0].beats[0].enter.birch"]]);
+    expect(enter({ x: 11, z: 0.8 })).toEqual([]);
+  });
+
   it("refuses a moment that can't finish, or holds Elli longer than any may", () => {
     expect(found((m) => (at(m, "moments").beats = []))).toEqual([["bad-moment", "moments[0].beats"]]);
     for (const seconds of [0, -1, Infinity, NaN, undefined, "2"]) expect(found((m) => (beat(m).seconds = seconds))).toEqual([["bad-moment", "moments[0].beats[0].seconds"]]);

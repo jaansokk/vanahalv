@@ -217,6 +217,10 @@ describe("a room the player has no way to light has existing light", () => {
   it("finds a fire the player can light, even in more than one step, and one that only fails or ends the level lights nothing", () => {
     const m = level([hearthFire], [hearth, flint], { interactions: [kindle] });
     expect(room(m, stateOf(m), "night")).toMatchObject({ existing: false, best: { source: "fire", strength: 6, after: ["take:flint", "kindle"] } });
+    // A moment before it takes effect makes no difference.
+    const staged: InteractionDef = { ...kindle, act: () => ({ objects: { hearth: { state: "lit" } }, stage: "sparks" }) };
+    const slow = level([hearthFire], [hearth, flint], { interactions: [staged], moments: [{ id: "sparks", beats: [{ seconds: 1 }] }] });
+    expect(room(slow, stateOf(slow), "night")).toEqual(room(m, stateOf(m), "night"));
     const fails: InteractionDef = { ...kindle, act: () => ({ objects: { hearth: { state: "lit" } }, fail: "t" }) };
     const ends: InteractionDef = { ...kindle, act: () => ({ objects: { hearth: { state: "lit" } }, end: "end" }) };
     for (const k of [fails, ends]) {

@@ -8,7 +8,7 @@ import type { TimeOfDay } from "../timeOfDay";
 import type { Vec3 } from "../traversal/body";
 import type { Id, KeptState, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
 import { contextAt } from "./light";
-import { interact, offers } from "./state";
+import { commitStaged, interact, offers } from "./state";
 
 /** Trial values for a room's light, kept together. */
 export const ROOM_LIGHT = {
@@ -303,7 +303,10 @@ export function roomsLit(module: LevelModule, state: LevelState, time: TimeOfDay
     for (const offer of offers(module, now.state)) {
       const at = offer.place ?? putBack(module, offer.object);
       if (!at) continue;
-      const step = interact(module, now.state, offer.id, at);
+      const tried = interact(module, now.state, offer.id, at);
+      // A staged moment only comes before what the interaction does.
+      const staged = tried.events.find((e) => e.kind === "staged");
+      const step = staged ? commitStaged(module, now.state, staged.staged) : tried;
       if (step.events.some((e) => e.kind === "failed" || e.kind === "ended" || e.kind === "ignored")) continue;
       const key = JSON.stringify(step.state.world);
       if (seen.has(key)) continue;

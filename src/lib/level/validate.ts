@@ -5,7 +5,7 @@
 
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
-import { LEVEL_FORMAT, type Id, type LevelModule, type LevelState, type Spot } from "./contract";
+import { LEVEL_FORMAT, type Area, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
@@ -1020,13 +1020,29 @@ function checkCompanions(module: LevelModule, state: LevelState, add: (code: Pro
   }
   module.moments?.forEach((x, i) =>
     x.beats.forEach((b, j) => {
-      for (const [id, p] of Object.entries(b.enter ?? {})) stands("bad-moment", p, `moments[${i}].beats[${j}].enter.${id}`, `"${id}" comes in`);
+      const entrants = Object.entries(b.enter ?? {});
+      entrants.forEach(([id, p], k) => {
+        stands("bad-moment", p, `moments[${i}].beats[${j}].enter.${id}`, `"${id}" comes in`);
+        const near = entrants.slice(0, k).find(([, q]) => Math.hypot(p.x - q.x, p.z - q.z) < 2 * BODY.figure + BODY.gap);
+        if (near) add("bad-moment", `moments[${i}].beats[${j}].enter.${id}`, `"${id}" comes in where "${near[0]}" does, at once: give them ${2 * BODY.figure + BODY.gap} m between them, or a beat each`);
+      });
       for (const [id, p] of Object.entries(b.walk ?? {})) stands("bad-moment", p, `moments[${i}].beats[${j}].walk.${id}`, `"${id}" walks to a stand`);
     }),
   );
 }
 
-/** What an arrival's outcome names that the level doesn't have, as far as the initial state shows. */
+/** A place in `area` that Elli can come to: the middle of what the first location to share any of it does. */
+function placeIn(module: LevelModule, area: Area): Place {
+  const middle = ([a0, a1]: readonly [number, number], [b0, b1]: readonly [number, number]) => [Math.max(a0, b0), Math.min(a1, b1)] as const;
+  for (const l of module.locations) {
+    const x = middle(area.x, l.area.x);
+    const z = middle(area.z, l.area.z);
+    if (x[0] <= x[1] && z[0] <= z[1]) return { location: l.id, x: (x[0] + x[1]) / 2, z: (z[0] + z[1]) / 2 };
+  }
+  return { location: module.locations[0]!.id, x: (area.x[0] + area.x[1]) / 2, z: (area.z[0] + area.z[1]) / 2 };
+}
+
+/** What an interaction's or an arrival's outcome names that the level doesn't have. */
 function unknownInOutcome(module: LevelModule, outcome: unknown): string | null {
   if (!isRecord(outcome)) return null;
   if (outcome.stage !== undefined && !module.moments?.some((x) => x.id === outcome.stage)) return `the moment ${JSON.stringify(outcome.stage)}`;
@@ -1034,6 +1050,9 @@ function unknownInOutcome(module: LevelModule, outcome: unknown): string | null 
   if (outcome.end !== undefined && !module.endings.some((x) => x.id === outcome.end)) return `the ending ${JSON.stringify(outcome.end)}`;
   for (const id of isRecord(outcome.companions) ? Object.keys(outcome.companions) : []) if (!module.companions?.some((c) => c.id === id)) return `the companion "${id}"`;
   for (const id of isRecord(outcome.objects) ? Object.keys(outcome.objects) : []) if (!module.objects?.some((o) => o.id === id)) return `the object "${id}"`;
+  for (const change of [outcome.companions, outcome.objects].flatMap((c) => (isRecord(c) ? Object.values(c) : []))) {
+    for (const p of isRecord(change) ? [change.place, change.from] : []) if (isRecord(p) && !module.locations.some((l) => l.id === p.location)) return `the location ${JSON.stringify(p.location)}`;
+  }
   return null;
 }
 
@@ -1114,29 +1133,39 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     });
     if (world.carrying !== null || world.ending !== null) once("bad-initial-state", "begin", "A playthrough starts empty-handed and unfinished", label);
     const ctx = contextOf(started.state, null);
-    const ask = (check: ((c: typeof ctx) => boolean) | undefined, path: string) => {
+    const ask = (check: ((c: typeof ctx) => boolean) | undefined, path: string, given = ctx) => {
       if (!check) return;
       try {
-        if (typeof check(ctx) !== "boolean") once("behaviour-error", path, "It must return true or false", label);
+        if (typeof check(given) !== "boolean") once("behaviour-error", path, "It must return true or false", label);
       } catch (e) {
         once("behaviour-error", path, `It threw on the initial state: ${String(e)}`, label);
       }
     };
-    module.interactions?.forEach((x, i) => ask(x.offered, `interactions[${i}].offered`));
-    module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
-    module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
-    module.arrivals?.forEach((a, i) => {
-      ask(a.active, `arrivals[${i}].active`);
-      // What it would do as the level starts, if it does anything then: one that waits for a later
-      // world may throw on this one, which play never asks of it.
+    // What an outcome would do as the level starts, if it does anything then: one that waits for a
+    // later world may throw on this one, which play never asks of it.
+    const does = (act: (c: typeof ctx) => unknown, path: string, at: Place) => {
       let outcome: unknown;
       try {
-        outcome = a.act({ ...ctx, at: { location: module.locations[0]!.id, x: (a.area.x[0] + a.area.x[1]) / 2, z: (a.area.z[0] + a.area.z[1]) / 2 } });
+        outcome = act({ ...ctx, at });
       } catch {
         return;
       }
       const missing = unknownInOutcome(module, outcome);
-      if (missing) once("unknown-reference", `arrivals[${i}].act`, `The level doesn't have ${missing}`, label);
+      if (missing) once("unknown-reference", path, `The level doesn't have ${missing}`, label);
+    };
+    module.interactions?.forEach((x, i) => {
+      ask(x.offered, `interactions[${i}].offered`);
+      const first = module.checkpoints.find((c) => c.id === module.start) ?? module.checkpoints[0]!;
+      const at = "place" in x.target ? x.target.place : "object" in x.target ? world.objects[x.target.object]?.place : undefined;
+      does(x.act, `interactions[${i}].act`, typeof at === "object" ? at : { location: first.location, ...first.at });
+    });
+    module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
+    module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
+    module.arrivals?.forEach((a, i) => {
+      // As play asks it, with Elli there.
+      const at = placeIn(module, a.area);
+      ask(a.active, `arrivals[${i}].active`, { ...ctx, at });
+      does(a.act, `arrivals[${i}].act`, at);
     });
     checkCompanions(module, started.state, (code, path, message) => once(code, path, message, label));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
