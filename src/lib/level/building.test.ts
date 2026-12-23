@@ -118,6 +118,16 @@ describe("a placed building", () => {
     expect(hidesFrom([{ at: [4, 1, 2], size: [0.2, 2, 4] }], room, "side")).toBe(false);
   });
 
+  it("clears a nearer room's furniture from the side, where the camera is low, but not its sill", () => {
+    const room = { area: { x: [0, 4], z: [0, 4] } as const, floor: 0.4 };
+    const table = [{ at: [2, 0.8, 6], size: [1, 0.8, 1] }] as const;
+    const sill = [{ at: [2, 0.35, 4.1], size: [4, 0.7, 0.2] }] as const;
+    expect([hidesFrom(table, room, "side"), hidesFrom(table, room, "iso")]).toEqual([true, false]);
+    expect(hidesFrom(sill, room, "side")).toBe(false);
+    // What stands in her own room, or behind it, stays.
+    for (const z of [2, -2]) expect(hidesFrom([{ at: [2, 0.8, z], size: [1, 0.8, 1] }], room, "side"), `${z}`).toBe(false);
+  });
+
   it("stands on raised ground whole", () => {
     const placed = placeBuilding("heritage_farmhouse", use({ at: { x: 0, z: 0, y: 1 } }));
     const flat = placeBuilding("heritage_farmhouse", use());

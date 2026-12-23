@@ -358,6 +358,49 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch. The rest suits 1900 and 1875 too.
 
+### Older smoke sauna entered from its long side
+
+`sauna_long_side`. The Piilingi smoke sauna in Obinitsa, Setomaa, as photographed and measured for a book of 2012. The book calls it old and gives no year. Its stove follows a sauna stove of boulders drawn at Piirikivi farm in Lädina, Setomaa, in 1924, and its heap of stones one photographed in Serga, Setomaa, in 1952. Its tubs and trough follow a Seto drawing of 1903. Roofs that suit it: plank, thatch, the first by default.
+
+**Shape references**
+
+- [The Piilingi sauna from outside, Mi uma savvusann, PDF p. 43](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=43). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the long front with rough boards to the left, then thirteen logs, the window low in them and the black band over it; the long roof, its pitch and how far it stands out at the ends; the walls set on stones; poles leaning on the logs; and the text: the front room of boards has no ceiling, the steam room's ceiling is of thinner logs, and the inner door is old.
+- [The Piilingi sauna's corner, inside, plan and measures, Mi uma savvusann, PDF p. 44](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=44). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the plan of both rooms, with the doors, stove, hearth stone, ceiling beam, benches, platform and window; the height of the room and platform and the stove's proportions; the thick hewn logs with long, uneven, cracked ends; the platform of wide planks on splayed posts, the plank bench before it, the bench under the window and the board floor; and upright boards in the far gable and on the front room's back.
+- [Sauna stove, ERM EJ 14:14, Piirikivi farm, Lädina, Setomaa](https://www.muis.ee/museaalview/624934). Richard Indreko, 1924, Estonian National Museum. CC BY-NC 4.0. Taken from it: the low rounded box with a wide low mouth in its front, and the heap of stones on it.
+- [Section of a sauna, ERM EJ 14:16, Piirikivi farm, Lädina, Setomaa](https://www.muis.ee/museaalview/624936). Richard Indreko, 1924, Estonian National Museum. CC BY-NC 4.0. Taken from it: pairs of rafters that run on past the walls to the eaves, with ties near the ridge.
+- [Sauna stove and window, ERM Fk 1214:186, Serga, Setomaa](https://www.muis.ee/museaalview/712664). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: the high heap with one great stone at its front, the long flat stone over the stove's front, stones pale below and black above, and walls that are black above and paler near the floor.
+- [Plan of a sauna with a key, ERM EJ 50:10, Setomaa](https://www.muis.ee/museaalview/606780). Viktor Reier, 1903, Estonian National Museum. CC BY-NC 4.0. Taken from it: the trough on four legs, the dipper, the low tub with two ears, and the pole over the front room's back.
+- [Sauna stove with its tub, ERM EJ 50:15, Setomaa](https://www.muis.ee/museaalview/607345). Viktor Reier, 1903, Estonian National Museum. CC BY-NC 4.0. Taken from it: the tall tub beside the stove, wider at its foot, on short legs, with a plug near the bottom.
+
+**Changed**
+
+- The steam room is 3.2 by 3.45 m inside, not about 2.7 by 2.9 m, so that Elli can walk between the stove, the benches and the platform.
+- The front room is 2.25 m long, not 1.7 m, so that both doors can swing into it.
+- The front door opens inward. In the plan it opens outward.
+- The inner doorway is 1.5 m high, not 1.35 m, and stands nearer the middle of its wall, clear of the entrance.
+- The logs are 0.25 m thick, to keep their weight in the larger building.
+- The stove is 1.22 by 0.98 by 0.72 m, not 1.05 by 0.9 by 0.7 m, and is of boulders. The one in the photo is of squared blocks.
+- A wooden tub stands where the plan has a metal tank with a pipe through the stove.
+- The eaves reach 0.9 m past the long walls, further than in the photos, to shade the front room.
+- The window is 0.54 m high. In the photos it looks somewhat taller.
+- The window's sash is lifted out, as was done to let the smoke go. In the photos it is in place.
+- The roof is of long boards or thatch. The real one has short boards in lapped rows.
+
+**Copied from other buildings here**
+
+- Tubs, dipper, lantern, whisks, towel, the small stones of the heap and the way soot is laid are drawn as in the sauna entered through its gable.
+
+**Guessed**
+
+- How thick the logs really are, and the window's exact size: neither is given.
+- The stove's back and sides, and how its boulders are laid.
+- The front room's end wall, its frame, posts and rails.
+- The earth on the ceiling.
+- The front door's boards, and the flat stone before it.
+- The firewood, the lantern, the bucket and the towel in the front room.
+
+**Not for a level set around 1900 or 1875:** The storm lantern and iron hoops are too new for a level set around 1900 or 1875: use a splint for light and wooden hoops then. A front room of sawn boards is also late: older saunas had one log room or a half-open shelter of poles before it. The log room, the stove of boulders and the platform suit all three times.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

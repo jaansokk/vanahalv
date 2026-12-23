@@ -91,8 +91,8 @@ const boxIn = (f: Frame, b: PartBox): Pick<ShapeDef, "at" | "size" | "slope"> =>
 
 /** How far a part's edge may lie inside a room's and still count as its wall, in metres. */
 const WALL = 0.3;
-/** What rises less than this above a room's floor never hides Elli's room, so it stays, as a parapet. */
-const LOW = 1;
+/** What rises less than this above a room's floor doesn't hide Elli's room, so it stays: seen from above a parapet, and from the side, where the camera is low, only a sill. */
+const LOW: Record<View, number> = { iso: 1, side: 0.4 };
 /** What hangs wholly higher than this above a room's floor is over her head, as a roof or a loft's floor. */
 const OVERHEAD = 1.5;
 
@@ -107,7 +107,7 @@ export function hidesFrom(boxes: readonly Pick<Box, "at" | "size">[], room: { ar
   if (boxes.length === 0) return false;
   const min = (k: 0 | 1 | 2) => Math.min(...boxes.map((b) => b.at[k] - b.size[k] / 2));
   const max = (k: 0 | 1 | 2) => Math.max(...boxes.map((b) => b.at[k] + b.size[k] / 2));
-  if (max(1) < room.floor + LOW) return false;
+  if (max(1) < room.floor + LOW[view]) return false;
   const { x, z } = room.area;
   if (min(1) >= room.floor + OVERHEAD && min(0) < x[1] && max(0) > x[0] && min(2) < z[1] && max(2) > z[0]) return true;
   // The camera stands towards +z in both views, and towards +x too seen from above (../controls.ts).
