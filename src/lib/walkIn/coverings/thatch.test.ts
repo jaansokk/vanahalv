@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { roofHeightAt, type Roof } from "../../buildings";
 import type { Drawing, SlopeFace } from "./index";
-import { thatch } from "./thatch";
+import { coursesOf, thatch } from "./thatch";
 
 const roof = (gablet: number, more: Partial<Roof> = {}): Roof => ({ cx: 1, cz: -2, length: 12, depth: 8, eave: 2.5, ridge: 6.3, gablet, thatch: 0.25, ...more });
 const points = (list: Drawing[], ...surfaces: string[]) =>
@@ -21,19 +21,45 @@ describe("thatch", () => {
     const straw = points(drawn, "thatch", "thatchEnd");
     expect(straw.flat().every(Number.isFinite)).toBe(true);
     // Its hang and its thickness go past the roof's outline, and no more.
+    // Kept as extremes, since there are many points.
+    let [past, under] = [-Infinity, -Infinity];
     for (const [x, y, z] of straw) {
-      expect(Math.abs(x - r.cx)).toBeLessThan(r.length / 2 + 0.45);
-      expect(Math.abs(z - r.cz)).toBeLessThan(r.depth / 2 + 0.45);
+      past = Math.max(past, Math.abs(x - r.cx) - r.length / 2, Math.abs(z - r.cz) - r.depth / 2);
       // The end's straw stops at a gablet's foot, where the roof's height jumps, so take the lower side of it.
       const out = x + Math.sign(x - r.cx) * 0.05;
       const [here, beside] = [roofHeightAt(r, x, z), roofHeightAt(r, out, z)];
-      if (here !== null && beside !== null) expect(y).toBeGreaterThan(Math.min(here, beside) - 0.12);
+      if (here !== null && beside !== null) under = Math.max(under, Math.min(here, beside) - y);
     }
+    expect(past).toBeLessThan(0.45);
+    expect(under).toBeLessThan(0.12);
     // It reaches every eave.
     for (const s of [1, -1]) expect(Math.max(...straw.map((p) => s * (p[2] - r.cz)))).toBeGreaterThan(r.depth / 2);
     for (const s of [1, -1]) expect(Math.max(...straw.map((p) => s * (p[0] - r.cx)))).toBeGreaterThan(r.length / 2);
     expect(drawn.some((d) => d.surface === "turf")).toBe(true);
     expect(triangles(drawn)).toBeLessThan(16_000);
+  });
+
+  it("ends at the verge above a gablet's foot, with nothing across the notch beside it", () => {
+    const r = roof(0.3);
+    const run = (r.depth / 2) * 0.7;
+    const verge = r.length / 2 - run + 0.15;
+    // Clear of the end's own straw, which stands as thick as this over the gablet's foot.
+    const over = r.eave + ((r.ridge - r.eave) / (r.depth / 2)) * run + 0.5;
+    const p = points(thatch.roof(r), "thatch");
+    let past = -Infinity;
+    for (let i = 0; i < p.length; i += 3)
+      for (const [a, b] of [[p[i]!, p[i + 1]!], [p[i + 1]!, p[i + 2]!], [p[i + 2]!, p[i]!]] as const)
+        for (let t = 0; t < 1; t += 0.05) if (a[1] + (b[1] - a[1]) * t > over) past = Math.max(past, Math.abs(a[0] + (b[0] - a[0]) * t - r.cx) - verge);
+    expect(past).toBeGreaterThan(-0.3);
+    expect(past).toBeLessThan(0);
+  });
+
+  it("steps seven to nine times up a farm building's slope, at uneven distances", () => {
+    const feet = coursesOf(6.1);
+    expect(feet.length - 1).toBeGreaterThanOrEqual(7);
+    expect(feet.length - 1).toBeLessThanOrEqual(9);
+    const apart = feet.slice(1).map((s, i) => s - feet[i]!);
+    expect(Math.max(...apart) / Math.min(...apart)).toBeGreaterThan(1.25);
   });
 
   it("has only two faces and no end grain under full gables", () => {
@@ -52,7 +78,8 @@ describe("thatch", () => {
     const [a, , , d] = face;
     for (const [x, y, z] of straw) {
       const [run, along] = surface === "thatch" ? [d[2] - a[2], z - a[2]] : [d[0] - a[0], x - a[0]];
-      expect(y).toBeGreaterThan(a[1] + ((d[1] - a[1]) * along) / run - 0.12);
+      // Past its eaves loose straw hangs lower.
+      if (along / run > 0) expect(y).toBeGreaterThan(a[1] + ((d[1] - a[1]) * along) / run - 0.12);
     }
   });
 });

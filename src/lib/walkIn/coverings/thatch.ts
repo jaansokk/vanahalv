@@ -1,6 +1,7 @@
-// Thatch of rye straw, for any roof and any slope: laid in courses that lap like steps, combed down
-// the slope, cut straight at the eaves and hanging a little past them, rounded at its hips and
-// verges, with turf laid along a plain ridge and the poles that carry it seen from below.
+// Thatch of rye straw, for any roof and any slope: one thick coat combed down the slope, with a few
+// soft steps where its courses lap, which waver and fade out, loose straw over it all and hanging
+// shaggy from the eaves, rounded at its hips and verges, with turf laid along a plain ridge and the
+// poles that carry it seen from below.
 //
 // It follows Hugo Kajara's 1960 section of a granary's thatch from Truba in Setomaa, a smoke cottage
 // in Setomaa photographed by Viktor Reier, the eaves of a house in Serga by Uudu Rips, 1952, and
@@ -15,17 +16,20 @@ import type { SurfaceName } from "../surfaces";
 import type { CoveringMaker, Drawing, SlopeFace } from "./index";
 
 /** How far apart the courses lie up the slope, about, and the straw's columns across it, in metres. */
-const COURSE = 0.44;
-const COLUMN = 0.21;
-/** How much a course stands up over the next one's foot. */
-const STEP = 0.06;
+const COURSE = 0.74;
+const COLUMN = 0.36;
+/** How much a course may stand up over the next one's foot. */
+const STEP = 0.11;
+/** How many locks of loose straw lie on a square metre, and hang from a metre of the eaves. */
+const LOCKS = 15;
+const FRINGE = 58;
 /** How far the straw hangs past the roof's edge at the eaves and at a verge. */
 const HANG = 0.1;
 const VERGE = 0.09;
 /** How its lowest edge is cut: square to the slope at 0, upright at 1. */
 const CUT = 0.6;
 /** The least it is thick at its edges, as laid. */
-const LEAST = 0.2;
+const LEAST = 0.27;
 /** How far from a hip its rounding begins. */
 const ROUND = 0.45;
 /** The poles under it: their radius, and how far apart they lie. */
@@ -67,7 +71,7 @@ function patches(x: number, y: number, seed: number): number {
   return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b;
 }
 
-const MOSS = new Color("#aab98a");
+const MOSS = new Color("#b3b598");
 const PALE = new Color("#ffeccb");
 
 /** A point of the straw: where it is, its colour, and which way it looks where that is bent round a hip. */
@@ -80,17 +84,18 @@ interface Straws {
 /** Triangles with a colour at each corner. Its normals are smoothed over each strip on its own. */
 class Straw {
   readonly parts: BufferGeometry[] = [];
-  /** Rows of points, each as long as the next, joined into a strip that faces `out`. */
-  strip(rows: readonly (readonly Straws[])[], out: Vector3): void {
+  private readonly pos: number[] = [];
+  private readonly nor: number[] = [];
+  private readonly col: number[] = [];
+  /** Rows of points, each as long as the next, joined into a strip that faces `out`. `soft` turns it towards `out`, so its steps cast no hard line. */
+  strip(rows: readonly (readonly Straws[])[], out: Vector3, soft = 0): void {
     const wide = rows[0]!.length;
-    const pos: number[] = [];
-    const col: number[] = [];
-    for (const row of rows) for (const { p, c } of row) (pos.push(p.x, p.y, p.z), col.push(c.r, c.g, c.b));
+    const all = rows.flat();
     const index: number[] = [];
     for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i + 1 < wide; i++) index.push(r * wide + i, r * wide + i + 1, (r + 1) * wide + i + 1, r * wide + i, (r + 1) * wide + i + 1, (r + 1) * wide + i);
     const g = new BufferGeometry();
-    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new Float32BufferAttribute(col, 3));
+    g.setAttribute("position", new Float32BufferAttribute(all.flatMap(({ p }) => [p.x, p.y, p.z]), 3));
+    g.setAttribute("color", new Float32BufferAttribute(all.flatMap(({ c }) => [c.r, c.g, c.b]), 3));
     g.setIndex(index);
     g.computeVertexNormals();
     // Wound the other way where that is what faces out.
@@ -102,9 +107,44 @@ class Straw {
       g.computeVertexNormals();
     }
     const m = g.getAttribute("normal");
-    rows.flat().forEach(({ bent }, i) => bent && m.setXYZ(i, bent.x, bent.y, bent.z));
+    all.forEach(({ bent }, i) => {
+      const q = bent ?? new Vector3(m.getX(i), m.getY(i), m.getZ(i)).addScaledVector(out, soft).normalize();
+      m.setXYZ(i, q.x, q.y, q.z);
+    });
     this.parts.push(g);
   }
+  /** One lock of straw: a long thin triangle from `a`, `wide` across, to its tip `b`. */
+  lock(a: Vector3, b: Vector3, across: Vector3, wide: number, looks: Vector3, c: Color): void {
+    for (const p of [a.clone().addScaledVector(across, -wide / 2), b, a.clone().addScaledVector(across, wide / 2)]) (this.pos.push(p.x, p.y, p.z), this.nor.push(looks.x, looks.y, looks.z), this.col.push(c.r, c.g, c.b));
+  }
+  /** All of it, the locks in one. */
+  all(): BufferGeometry[] {
+    if (!this.pos.length) return this.parts;
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("color", new Float32BufferAttribute(this.col, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(this.nor, 3));
+    return [...this.parts, g];
+  }
+}
+
+/** Where each course's foot lies up a slope `high` long, at uneven distances, and where the next would. The same on every face, so that they meet at a hip. */
+export function coursesOf(high: number): number[] {
+  const feet = [-HANG];
+  for (;;) {
+    const next = feet[feet.length - 1]! + COURSE * (0.76 + 0.48 * hash3(feet.length, 2, 9));
+    feet.push(next);
+    if (next > high - 0.35) return feet;
+  }
+}
+
+/** One line of points across the straw: `s` up the slope, how much of its course's step it stands up, how much it wavers with the course's foot, and how light it is. */
+interface Line {
+  course: number;
+  s: number;
+  lift: number;
+  waver: number;
+  light: number;
 }
 
 /** One face's straw, from its underside out, and the poles under it. */
@@ -127,108 +167,157 @@ function thatched(f: Face): Drawing[] {
     const next = f.along.clone().multiplyScalar(left ? -rise : rise).add(new Vector3(0, Math.sqrt(1 - rise * rise), 0));
     return f.out.clone().addScaledVector(next, 1 - d / ROUND).normalize();
   };
+  /** Its colour: soft and slow across the roof, so no edge shows, with moss in wide patches, more by the ridge and the eaves. */
   const colour = (u: number, s: number, by: number): Color => {
-    const c = new Color().setRGB(by, by, by);
-    c.multiplyScalar(0.8 + 0.34 * patches(u * 1.6, s * 0.45, seed) + 0.2 * (hash3(u, s, seed) - 0.5));
-    c.lerp(c.clone().multiply(PALE), 0.7 * patches(u * 0.45, s * 0.35, seed + 5));
-    const moss = Math.max(0, patches(u * 0.55, s * 0.8, seed + 9) - 0.6) * 2.2;
-    return c.lerp(c.clone().multiply(MOSS), Math.min(0.6, moss));
+    const c = new Color().setScalar(by * (0.88 + 0.2 * patches(u * 0.9, s * 0.4, seed)));
+    c.lerp(c.clone().multiply(PALE), 0.7 * patches(u * 0.4, s * 0.35, seed + 5));
+    const end = Math.abs((2 * s) / f.high - 1) ** 2;
+    const moss = smooth(Math.min(1, Math.max(0, (patches(u * 0.26, s * 0.4, seed + 9) + 0.22 * end - 0.56) * 3)));
+    return c.lerp(c.clone().multiply(MOSS), 0.75 * moss);
   };
 
-  const courses = Math.max(1, Math.round((f.high + HANG) / COURSE));
-  const each = (f.high + HANG) / courses;
+  const feet = coursesOf(f.high);
+  const courses = feet.length - 1;
+  /** How high a course's step stands at a place along it: here thick, there gone. By a side it is the same on both faces. */
+  const step = (k: number, u: number, free: number) => STEP * ((1 - free) * 0.45 + free * Math.min(1, Math.max(0, 2.4 * patches(u * 0.6, k * 2.7, seed + 3) - 0.6)));
+  const waver = (k: number, u: number, free: number) => free * (0.24 * (patches(u * 0.5, k * 3.3, seed + 7) - 0.5) + 0.09 * (patches(u * 2.1, k * 1.9, seed + 8) - 0.5));
+  /** How thick the straw is under its steps: a soft swell. */
+  const swell = (u: number, s: number, free: number) => free * 0.05 * (patches(u * 0.6, s * 0.6, seed + 4) - 0.5);
+
+  const lines: Line[] = [];
   for (let k = 0; k < courses; k++) {
-    const foot = -HANG + k * each;
-    const last = k === courses - 1;
-    const h0 = T + (k === 0 ? 0 : STEP * 0.35);
-    // The last course runs on to where the other face's meets it.
-    const h1 = last ? T * 0.98 : T - STEP * 0.6;
-    // Every other runs on under the next one's foot, further than that foot ever waves.
-    const head = last ? f.high + h1 * f.meets : foot + each + 0.12;
-    const sidesAt = f.sides(Math.max(0, foot + each * 0.5));
-    const edges = (s: number, h: number): [number, number] => [f.left(s) - past(sidesAt[0], h), f.right(s) + past(sidesAt[1], h)];
-    const wide = Math.max(0, f.right(foot) - f.left(foot));
-    const n = Math.max(2, Math.round(wide / COLUMN));
-    // Narrower columns at each side, for the rounding.
-    const shares = Array.from({ length: n + 1 }, (_, i) => i / n);
-    if (wide > 1.2) shares.splice(1, 0, 0.35 / n), shares.splice(-1, 0, 1 - 0.35 / n);
-    const rowOf = (s: number, h: number, wave: number, by: number) => {
-      const row: Straws[] = [];
-      // The straw's height at each side is the same on both faces of a hip, so that they meet.
-      const [l, r] = [h - round(0, sidesAt[0]), h - round(0, sidesAt[1])];
-      let [a] = edges(s, l);
-      let [, b] = edges(s, r);
-      // Above where two hips meet it has run out: a point halfway.
-      if (b < a) a = b = (a + b) / 2;
-      const span = b - a;
-      for (const [i, share] of shares.entries()) {
-        const u = a + span * share;
-        const d = Math.max(0, Math.min(u - a, b - u));
-        const free = Math.min(1, d / 0.3);
-        const side = u - a < b - u ? sidesAt[0] : sidesAt[1];
-        const j = hash3(i * 1.7, k * 3.1, seed);
-        const soft = patches(u * 1.4, k * 2.3, seed + 3) - 0.5;
-        const p = at(u, s + free * wave * ((j - 0.5) * 0.07 + soft * 0.13), h - round(d, side) + free * ((j - 0.5) * 0.02 + soft * 0.03));
-        const looks = side === "hip" ? bent(d, u - a < b - u) : undefined;
-        row.push({ p, c: colour(u, s, by), ...(looks ? { bent: looks } : {}) });
-      }
-      return row;
-    };
-    // The lowest is cut across, between square to the slope and upright.
-    const edge = rowOf(k === 0 ? foot + CUT * T * f.meetsWall : foot, h0, k === 0 ? 0.35 : 1, 0.98);
-    straw.strip([edge, rowOf(head, h1, 0, 0.8)], f.out);
-    // The course's foot: the cut ends of its straw. The lowest goes down to the underside.
-    const under = k === 0 ? rowOf(foot, 0, 0.1, 0.75) : rowOf(foot + 0.02, h0 - STEP * 1.4, 1, 0.55);
-    if (k === 0) for (const [i, q] of under.entries()) q.p.copy(at(edges(foot, 0)[0] + (edges(foot, 0)[1] - edges(foot, 0)[0]) * shares[i]!, foot + 0.02 * (hash3(i, 5, seed) - 0.5), 0));
-    // Straw ends take the light as the straw above them does, so the steps stay soft.
-    const looks = f.out.clone().addScaledVector(f.up, -0.7).normalize();
-    const cut = (row: Straws[], by: number) => row.map(({ p, c }): Straws => ({ p, c: c.clone().multiplyScalar(by), ...(k === 0 ? {} : { bent: looks }) }));
-    straw.strip([cut(under, 1), cut(edge, k === 0 ? 0.9 : 0.7)], f.up.clone().negate());
-    // Loose ends of straw over it.
-    const tips = Math.round(wide / (k === 0 ? 0.045 : 0.13));
-    const pos: number[] = [];
-    const col: number[] = [];
-    for (let i = 0; i < tips; i++) {
-      const x = hash3(i, k, seed + 1);
-      const u = f.left(foot) + 0.05 + (wide - 0.1) * ((i + x) / tips);
-      const long = 0.03 + 0.07 * hash3(k, i, seed + 2) ** 2;
-      const h = k === 0 ? T * 0.6 * hash3(i, 3, seed) ** 2 : h0 - 0.01;
-      const s = foot + (k === 0 ? CUT * h * f.meetsWall : 0);
-      const c = colour(u, foot, 0.62 + 0.4 * x);
-      // At the eaves they hang, and further up they lie on the course below.
-      const tip = k === 0 ? at(u + 0.02 * (x - 0.5), s - 0.01, h).add(new Vector3(0, -long, 0)) : at(u + 0.03 * (x - 0.5), foot - long * 1.1, h0 - STEP * 0.8);
-      for (const p of [at(u - 0.012, s + 0.02, h), tip, at(u + 0.012, s + 0.02, h)]) (pos.push(p.x, p.y, p.z), col.push(c.r, c.g, c.b));
-    }
-    if (pos.length) {
-      const g = new BufferGeometry();
-      g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-      g.setAttribute("color", new Float32BufferAttribute(col, 3));
-      g.setAttribute("normal", new Float32BufferAttribute(Array.from({ length: pos.length / 3 }, () => [f.out.x, f.out.y, f.out.z]).flat(), 3));
-      straw.parts.push(g);
-    }
-    // Its side at a verge, down to the underside.
-    for (const [i, side] of sidesAt.entries()) {
-      if (side !== "verge") continue;
-      const u = (s: number) => (i === 0 ? f.left(s) - VERGE : f.right(s) + VERGE);
-      const top = h0 - round(0, side);
-      const c = (s: number, h: number, by: number) => ({ p: at(u(s), s, h), c: colour(s, h, by) });
-      const end = last ? f.high + (h1 - round(0, side)) * f.meets : foot + each;
-      straw.strip([[c(foot, 0, 0.5), c(last ? f.high : end, 0, 0.5)], [c(foot + (k === 0 ? CUT * top * f.meetsWall : 0), top, 0.8), c(end, h1 - round(0, side), 0.8)]], f.along.clone().multiplyScalar(i === 0 ? -1 : 1));
+    const [foot, long] = [feet[k]!, feet[k + 1]! - feet[k]!];
+    // A step swells up in a hand's breadth, with no edge to throw a hard line, and its back falls away to the next one's foot.
+    if (k > 0) lines.push({ course: k, s: foot - 0.06, lift: 0, waver: 1, light: 0.9 }, { course: k, s: foot + 0.03, lift: 0.7, waver: 1, light: 0.98 });
+    lines.push({ course: k, s: foot + (k === 0 ? 0 : 0.14), lift: 1, waver: k === 0 ? 0.3 : 1, light: 1.03 }, { course: k, s: foot + long * 0.55, lift: 0.5, waver: 0.5, light: 1 });
+  }
+  const kept = lines.filter((l) => l.s < f.high - 0.12);
+  kept.push({ course: courses - 1, s: f.high, lift: 0.1, waver: 0, light: 0.95 });
+  // Where a hip gives way to a gablet's verge, a line for each.
+  const bend = bendOf(f);
+  const turn = bend === null ? -1 : kept.findIndex((l) => l.s >= bend);
+  if (bend !== null && turn > 0) {
+    // Partway between its neighbours in all else, so that it leaves no crease across the slope.
+    const [p, q] = [kept[turn - 1]!, kept[turn]!];
+    const t = (bend - p.s) / Math.max(1e-6, q.s - p.s);
+    const mix = (x: number, y: number) => x + (y - x) * t;
+    const line: Line = { course: t < 0.5 ? p.course : q.course, s: bend, lift: mix(p.lift, q.lift), waver: mix(p.waver, q.waver), light: mix(p.light, q.light) };
+    kept.splice(turn, 0, line, line);
+  }
+  const after = (i: number) => turn > 0 && i > turn;
+  const sidesOf = (i: number) => (turn > 0 ? (after(i) ? f.sides(f.high) : f.sides(0)) : f.sides(f.high / 2));
+
+  const wide = Math.max(0.1, f.right(-HANG) - f.left(-HANG));
+  const n = Math.max(2, Math.round((wide - 0.9) / COLUMN));
+  const rows = kept.map((l, i) => {
+    const [left, right] = sidesOf(i);
+    const s0 = bend !== null && turn > 0 ? (after(i) ? Math.max(l.s, bend) : Math.min(l.s, bend)) : l.s;
+    const top = i === kept.length - 1;
+    const edge = T * (top ? 0.98 : 1) + step(l.course, 0, 0) * l.lift;
+    const [hl, hr] = [edge - round(0, left), edge - round(0, right)];
+    let a = f.left(s0) - past(left, hl);
+    let b = f.right(s0) + past(right, hr);
+    // Above where two hips meet it has run out: a point halfway.
+    if (b < a) a = b = (a + b) / 2;
+    // Closer columns by each side, for the rounding.
+    const share = Math.min(1, (b - a) / 1.2);
+    const us = [0, 0.08, 0.22, 0.45].map((d) => a + d * share);
+    const [u0, u1] = [us[3]!, b - 0.45 * share];
+    for (let j = 1; j < n; j++) us.push(u0 + ((u1 - u0) * j) / n);
+    us.push(...[0.45, 0.22, 0.08, 0].map((d) => b - d * share));
+    return us.map((u): Straws => {
+      const d = Math.max(0, Math.min(u - a, b - u));
+      const side = u - a < b - u ? left : right;
+      const free = Math.min(1, d / 0.6);
+      const h = T * (top ? 0.98 : 1) + step(l.course, u, free) * l.lift + (top ? 0 : swell(u, s0, free)) - round(d, side);
+      // The lowest is cut across, between square to the slope and upright, and the top meets the other face's.
+      const s = s0 + waver(l.course, u, free) * l.waver + (i === 0 ? CUT * h * f.meetsWall : 0) + (top ? h * f.meets : 0);
+      // The two lines at a gablet's foot look the same way, so that no crease shows between them.
+      const looks = (side === "hip" ? bent(d, u - a < b - u) : undefined) ?? (turn > 0 && (i === turn || i === turn + 1) ? f.out : undefined);
+      return { p: at(u, s, h), c: colour(u, s0, l.light), ...(looks ? { bent: looks } : {}) };
+    });
+  });
+  straw.strip(rows, f.out, 0.75);
+
+  // The eaves' cut edge, down to the underside.
+  const [eaveL, eaveR] = [f.left(-HANG) - past(f.sides(0)[0], 0), f.right(-HANG) + past(f.sides(0)[1], 0)];
+  const first = rows[0]!;
+  const cutLooks = f.out.clone().addScaledVector(f.up, -1.1).normalize();
+  // It turns over softly into the slope.
+  const brow = f.out.clone().addScaledVector(f.up, -0.45).normalize();
+  const under = first.map(({ p, c }): Straws => {
+    const u = Math.min(eaveR, Math.max(eaveL, p.clone().sub(f.origin).dot(f.along)));
+    return { p: at(u, -HANG, 0), c: c.clone().multiplyScalar(0.66), bent: cutLooks };
+  });
+  // Its two ends stand over the underside's own.
+  under[0]!.p = at(eaveL, -HANG, 0);
+  under[under.length - 1]!.p = at(eaveR, -HANG, 0);
+  straw.strip([under, first.map(({ p, c }) => ({ p, c, bent: brow }))], f.up.clone().negate());
+
+  // Loose straw hanging from the eaves, in locks one over another, longer here and there.
+  const down = new Vector3(0, -1, 0);
+  const hanging = Math.round(wide * FRINGE);
+  for (let i = 0; i < hanging; i++) {
+    const r = (k: number) => hash3(i + 0.5, k + 0.3, seed + 21);
+    const u = f.left(-HANG) + wide * ((i + r(1)) / hanging);
+    const h = T * (0.02 + 0.94 * r(2));
+    const s = -HANG + CUT * h * f.meetsWall + 0.01;
+    const long = (0.13 + 0.22 * r(3)) * (0.55 + 0.95 * patches(u * 1.6, 3, seed + 22));
+    const way = f.up.clone().multiplyScalar(-0.75 - 0.5 * r(4)).add(down.clone().multiplyScalar(0.75)).addScaledVector(f.along, 0.5 * (r(5) - 0.5)).normalize();
+    const from = at(u, s, h);
+    straw.lock(from, from.clone().addScaledVector(way, long), f.along, 0.025 + 0.035 * r(6), cutLooks, colour(u, 0, 0.62 + 0.62 * r(7)));
+  }
+  // And lying down the whole slope, some over the lip of a step.
+  let area = 0;
+  for (let k = 0; k < courses; k++) {
+    const [foot, next] = [feet[k]!, Math.min(f.high, feet[k + 1]!)];
+    const middle = (foot + next) / 2;
+    const [a, b] = [f.left(middle) + 0.12, f.right(middle) - 0.12];
+    if (b - a < 0.3) continue;
+    const count = Math.round((b - a) * (next - foot) * LOCKS);
+    area += count;
+    for (let i = 0; i < count; i++) {
+      const r = (j: number) => hash3(i + 0.5 + area, j + 0.3, seed + 31);
+      const u = a + (b - a) * ((i + r(1)) / count);
+      const free = Math.min(1, (Math.min(u - f.left(middle), f.right(middle) - u) + 0.1) / 0.6);
+      const side = u - f.left(middle) < f.right(middle) - u ? f.sides(middle)[0] : f.sides(middle)[1];
+      const shape = (s: number) => {
+        const t = Math.min(1, Math.max(0, (s - foot - 0.07) / (next - foot)));
+        const d = Math.min(u - f.left(s), f.right(s) - u);
+        return T + step(k, u, free) * (1 - 0.9 * t) + swell(u, s, free) - round(Math.max(0, d), side) + 0.014;
+      };
+      const over = r(2) < 0.6;
+      const long = 0.24 + 0.34 * r(3);
+      const lip = foot + waver(k, u, free);
+      const tip = over ? lip - 0.02 - 0.1 * r(4) : lip + 0.06 + (next - foot - 0.1) * r(4);
+      const head = Math.min(f.high - 0.05, tip + long);
+      if (head - tip < 0.12 || (k === 0 && over)) continue;
+      const drift = 0.12 * (r(5) - 0.5);
+      const low = over ? shape(lip + 0.07) - 0.3 * step(k, u, free) : shape(tip) + 0.012;
+      straw.lock(at(u, head, shape(head) - 0.018), at(u + drift, tip, low), f.along, 0.02 + 0.035 * r(6), f.out, colour(u, tip, 0.76 + 0.5 * r(7)));
     }
   }
 
+  // Its sides at a verge, down to the underside.
+  for (const i of [0, 1] as const) {
+    const edge = rows.map((row, k) => ({ q: row[i === 0 ? 0 : row.length - 1]!, k })).filter(({ k }) => sidesOf(k)[i] === "verge");
+    if (edge.length < 2) continue;
+    const foot = edge.map(({ q, k }): Straws => {
+      const s = Math.min(f.high, k === 0 ? -HANG : q.p.clone().sub(f.origin).dot(f.up));
+      return { p: at(i === 0 ? f.left(s) - VERGE : f.right(s) + VERGE, s, 0), c: q.c.clone().multiplyScalar(0.6) };
+    });
+    const looks = f.along.clone().multiplyScalar(i === 0 ? -1 : 1);
+    straw.strip([foot, edge.map(({ q }) => ({ p: q.p, c: q.c.clone().multiplyScalar(0.85) }))], looks);
+  }
+
   // Its underside, dark with smoke and age, and the poles it is tied to.
-  const [e0, e1] = f.sides(0);
-  const [t0, t1] = f.sides(f.high);
   const low = -HANG;
-  const corners = [at(f.left(low) - past(e0, 0), low, 0), at(f.right(low) + past(e1, 0), low, 0)];
-  const poly: Vector3[] = [...corners];
-  // Where the sides bend, as where a hip gives way to a gablet's verge.
-  const bend = bendOf(f);
-  if (bend !== null) poly.push(at(f.right(bend) + past(t1, 0), bend, 0));
-  poly.push(at(f.right(f.high) + past(t1, 0), f.high, 0), at(f.left(f.high) - past(t0, 0), f.high, 0));
-  if (bend !== null) poly.push(at(f.left(bend) - past(t0, 0), bend, 0));
-  const below = tint(polygons([dedupe(poly).map((p): Point => [p.x, p.y, p.z])]), 0.62);
+  /** The underside between two heights, with its sides as they are there. */
+  const between = (s0: number, s1: number, [l, r]: readonly [Side, Side]): Point[] =>
+    dedupe([at(f.left(s0) - past(l, 0), s0, 0), at(f.right(s0) + past(r, 0), s0, 0), at(f.right(s1) + past(r, 0), s1, 0), at(f.left(s1) - past(l, 0), s1, 0)]).map((p): Point => [p.x, p.y, p.z]);
+  // In two where a hip gives way to a gablet's verge: the outline bends inwards there.
+  const flats = bend === null ? [between(low, f.high, f.sides(f.high / 2))] : [between(low, bend, f.sides(0)), between(bend, f.high, f.sides(f.high))];
+  const below = tint(polygons(flats), 0.62);
   flipped(below, f.out);
   const poles: BufferGeometry[] = [];
   const count = Math.max(2, Math.round((f.high - 0.1) / POLES));
@@ -243,7 +332,7 @@ function thatched(f: Face): Drawing[] {
   }
   const long: SurfaceName = Math.abs(f.along.x) > Math.abs(f.along.z) ? "logsX" : "logsZ";
   return [
-    { surface: f.surface, geometry: merged([...straw.parts, below]) },
+    { surface: f.surface, geometry: merged([...straw.all(), below]) },
     { surface: long, geometry: merged(poles) },
   ];
 }

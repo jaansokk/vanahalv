@@ -10,7 +10,7 @@ const points = (g: { getAttribute(name: string): { count: number; getX(i: number
 };
 
 describe("a wall of stones", () => {
-  it.each([OUTSIDE, INSIDE])("covers most of its face, inside its edges and clear of its opening", (lay) => {
+  it.each([OUTSIDE, INSIDE])("fits its stones with a tenth to a fifth left for joints, inside its edges and clear of its opening", (lay) => {
     const free = offOpening(door);
     const g = stones(flat, { from: 0, to: 5, bottom: 0, high: 3 }, lay, 7, free);
     const all = points(g);
@@ -28,8 +28,11 @@ describe("a wall of stones", () => {
       const [a, b, c] = [all[i]!, all[i + 1]!, all[i + 2]!];
       area += ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
     }
-    expect(area).toBeGreaterThan(0.45 * (15 - 3.6));
-    expect(area).toBeLessThan(15);
+    // The bricks round the opening take some of the wall too.
+    let open = 0;
+    for (let u = 0.025; u < 5; u += 0.05) for (let y = 0.025; y < 3; y += 0.05) if (free(u, y)) open += 0.0025;
+    expect(area / open).toBeGreaterThan(0.78);
+    expect(area / open).toBeLessThan(0.92);
   });
 
   it("is the same every time", () => {

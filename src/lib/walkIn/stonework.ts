@@ -1,6 +1,6 @@
-// Walls of fieldstone set in lime mortar: a mortar wall with openings through it, and real stones
-// laid over its faces, each its own shape, with chips in the gaps between the large ones, larger
-// blocks at the corners and brick round the openings. Pure, so a wall can be tested and its
+// Walls of split fieldstone set in lime mortar: a mortar wall with openings through it, and real
+// stones fitted over its faces, flat and many-sided, large ones with chips wedged between them,
+// larger blocks at the corners and brick round the openings. Pure, so a wall can be tested and its
 // triangles counted. First made for the fieldstone shed, after the Setu farm's cattle shed.
 
 import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute } from "three";
@@ -83,49 +83,87 @@ export function mortarWall(at: WallFrame, from: number, to: number, bottom: numb
   return polygons(quads);
 }
 
-/** The colours of the stones, after the Setu farm's walls: greys, blue-greys, browns and a dull rust. They tint a pale surface. */
-const STONES = ["#b0ada6", "#c0bbb1", "#9f9f9c", "#aca097", "#bba99c", "#9d958d", "#a6a7a5", "#93908c", "#c4b6a8", "#b39f95", "#cdc8bd", "#9c968e"].map((c) => new Color(c));
+/** The colours of the stones, after the Setu farm's walls: greys, brown-greys and a few pinkish. They tint a pale surface. */
+const STONES = ["#b2b0aa", "#c0bcb3", "#a2a29f", "#aca59b", "#b5aca0", "#a09a91", "#a8a9a7", "#96938e", "#c2b6ab", "#a79c90", "#cbc7bd", "#9d978e", "#b9a59b"].map((c) => new Color(c));
 
-/** How closely a face is laid. `sides` are how many corners a large stone, a middling one and a chip have. */
+/** How a face is laid. */
 export interface Laying {
-  /** The radii of its large stones, in metres. */
+  /** The radii of its large stones, in metres: a stone runs to about twice its radius, and fills what room its neighbours leave. */
   large: readonly [number, number];
-  /** How many of each to try for in a square metre. */
+  /** How many large stones, middling ones and chips to try for in a square metre. Too few leave wider cells, never holes. */
   tries: readonly [large: number, middling: number, chips: number];
-  sides: readonly [number, number, number];
-  /** How far the large stones stand out of the mortar. */
+  /** How far the large stones stand out of the mortar, about. */
   out: number;
-  /** How square its stones are where they meet: low for rounded ones with more mortar between, high for close-set ones. */
-  square: number;
-  /** A ring of its own round each large stone's flat face, which rounds its edge. */
-  rounded?: boolean;
+  /** A flat face with a bevelled edge for its larger stones. Without it each is a low cushion, for half the triangles. */
+  bevel?: boolean;
 }
 
-/** The outside of a wall that is seen near. */
-export const OUTSIDE: Laying = { large: [0.18, 0.34], tries: [110, 40, 60], sides: [11, 7, 5], out: 0.055, square: 14, rounded: true };
-/** The inside: smaller stones and more mortar, with fewer corners. */
-export const INSIDE: Laying = { large: [0.1, 0.21], tries: [150, 30, 0], sides: [7, 5, 4], out: 0.035, square: 7 };
+/** The outside of a wall that is seen near: split fieldstones up to 0.7 m across, with chips wedged between them. */
+export const OUTSIDE: Laying = { large: [0.17, 0.36], tries: [70, 40, 70], out: 0.042, bevel: true };
+/** The inside: smaller stones, flatter and cheaper. */
+export const INSIDE: Laying = { large: [0.13, 0.27], tries: [70, 36, 30], out: 0.022 };
 
+/** The radii of middling stones and of chips. */
+const MIDDLING = [0.08, 0.15] as const;
+const CHIPS = [0.035, 0.07] as const;
+/** How near two stones may lie, as a share of their radii together: the nearer, the straighter the edge between them. */
+const CLOSE = 0.76;
+/** Half the joint beside a large stone, a middling one and a chip, at its narrowest. It is up to half as wide again. */
+const JOINT = [0.01, 0.008, 0.005] as const;
+
+type Flat = readonly [number, number];
 interface Laid {
   u: number;
   y: number;
   r: number;
   kind: 0 | 1 | 2;
-  /** How much wider than high. */
-  wide: number;
+}
+
+/** What is left of a convex outline on the near side of a line: where `n` from `c` is at most `d`. */
+function clipped(outline: Flat[], c: Laid, n: Flat, d: number): Flat[] {
+  const far = (p: Flat) => (p[0] - c.u) * n[0] + (p[1] - c.y) * n[1] - d;
+  const out: Flat[] = [];
+  outline.forEach((p, i) => {
+    const q = outline[(i + 1) % outline.length]!;
+    const [a, b] = [far(p), far(q)];
+    if (a <= 0) out.push(p);
+    if (a < 0 !== b < 0 && a !== b) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);
+  });
+  return out;
+}
+
+const apart = (a: Flat, b: Flat) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** An outline with its corners cut off, the sharper the more, and those too close together made one. */
+function worn(outline: Flat[], share: number, least: number): Flat[] {
+  const list = outline.filter((p, i) => apart(p, outline[(i + 1) % outline.length]!) > least);
+  if (share <= 0 || list.length < 3) return list;
+  return list.flatMap((p, i) => {
+    const [a, b] = [list[(i + list.length - 1) % list.length]!, list[(i + 1) % list.length]!];
+    const [la, lb] = [apart(p, a), apart(p, b)];
+    const cos = ((a[0] - p[0]) * (b[0] - p[0]) + (a[1] - p[1]) * (b[1] - p[1])) / (la * lb);
+    // Blunt already.
+    if (cos < -0.72) return [p];
+    const cut = Math.min(la, lb) * share * (1 + 0.5 * cos);
+    return [
+      [p[0] + ((a[0] - p[0]) * cut) / la, p[1] + ((a[1] - p[1]) * cut) / la],
+      [p[0] + ((b[0] - p[0]) * cut) / lb, p[1] + ((b[1] - p[1]) * cut) / lb],
+    ] as Flat[];
+  });
 }
 
 /**
- * The stones over a wall's face, from `from` to `to` and `bottom` to `high`, half set into its
- * mortar. Large ones are laid first where there is room, then smaller ones and chips between them,
- * and each grows until it nears the next. `free` says where a stone may lie, away from openings.
+ * The stones over a wall's face, from `from` to `to` and `bottom` to `high`, set into its mortar.
+ * Large ones are placed first, then middling ones and chips where there is room, and the whole face
+ * is shared out between them: each takes the cell nearest to it, weighed by its size, less a narrow
+ * joint. So the stones fit each other whatever their sizes. `free` says where a stone may lie, away
+ * from openings of any shape, and a stone there is cut to it.
  */
 export function stones(at: WallFrame, area: { from: number; to: number; bottom: number; high: number }, lay: Laying, seed: number, free: (u: number, y: number) => boolean = () => true): BufferGeometry {
   const random = mulberry32(seed);
   const { from, to, bottom, high } = area;
-  const inside = (u: number, y: number) => u >= from + 0.01 && u <= to - 0.01 && y >= bottom && y <= high - 0.01 && free(u, y);
   const list: Laid[] = [];
-  const cell = 0.6;
+  const cell = 0.75;
   const grid = new Map<string, Laid[]>();
   const near = (u: number, y: number): Laid[] => {
     const [i, j] = [Math.floor(u / cell), Math.floor(y / cell)];
@@ -134,19 +172,55 @@ export function stones(at: WallFrame, area: { from: number; to: number; bottom: 
     return out;
   };
   const size = (to - from) * (high - bottom);
-  const kinds = [lay.large, [0.075, 0.13], [0.032, 0.06]] as const;
-  kinds.forEach(([small, big], k) => {
+  [lay.large, MIDDLING, CHIPS].forEach(([small, big], k) => {
     for (let n = Math.round(size * lay.tries[k as 0 | 1 | 2]); n > 0; n--) {
-      // Large ones thin out as room does, so the first tries are the largest.
-      const r = big - (big - small) * random();
-      const s: Laid = { u: from + (to - from) * random(), y: bottom + (high - bottom) * random(), r, kind: k as 0 | 1 | 2, wide: 0.9 + 0.45 * random() };
-      if (!inside(s.u, s.y) || !inside(s.u - r * 0.7, s.y) || !inside(s.u + r * 0.7, s.y) || !inside(s.u, s.y + r * 0.6) || !inside(s.u, Math.max(bottom, s.y - r * 0.5))) continue;
-      if (near(s.u, s.y).some((o) => Math.hypot((o.u - s.u) / 1.08, o.y - s.y) < (o.r + r) * (k === 0 ? 0.8 : 0.9))) continue;
+      const s: Laid = { u: from + (to - from) * random(), y: bottom + (high - bottom) * random(), r: small + (big - small) * random(), kind: k as 0 | 1 | 2 };
+      if (!free(s.u, s.y)) continue;
+      if (near(s.u, s.y).some((o) => Math.hypot(o.u - s.u, o.y - s.y) < Math.max((o.r + s.r) * CLOSE, o.r + s.r * 0.5, s.r + o.r * 0.5))) continue;
       list.push(s);
       const key = `${Math.floor(s.u / cell)},${Math.floor(s.y / cell)}`;
       grid.set(key, [...(grid.get(key) ?? []), s]);
     }
   });
+
+  /** A stone's outline: its cell, less its joint, with its corners worn and cut to what is free. */
+  const outlineOf = (s: Laid): Flat[] => {
+    const joint = JOINT[s.kind] * (1 + 0.5 * hash3(s.u, s.y, 11));
+    const reach = s.r * 1.7 + 0.04;
+    const [u0, u1] = [Math.max(from + 0.004, s.u - reach), Math.min(to - 0.004, s.u + reach)];
+    const [y0, y1] = [Math.max(bottom, s.y - reach), Math.min(high - 0.004, s.y + reach)];
+    let outline: Flat[] = [[u0, y0], [u1, y0], [u1, y1], [u0, y1]];
+    for (const o of near(s.u, s.y)) {
+      if (o === s) continue;
+      const [du, dy] = [o.u - s.u, o.y - s.y];
+      const d = Math.hypot(du, dy);
+      outline = clipped(outline, s, [du / d, dy / d], (d * d + s.r * s.r - o.r * o.r) / (2 * d) - joint);
+      if (outline.length < 3) return [];
+    }
+    outline = worn(outline, s.kind === 0 ? 0.17 : s.kind === 1 ? 0.13 : 0, s.kind === 2 ? 0.022 : 0.03);
+    const blocked = outline.some((p, i) => {
+      const q = outline[(i + 1) % outline.length]!;
+      return [0, 0.25, 0.5, 0.75].some((t) => !free(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+    });
+    if (!blocked) return outline;
+    // Cut to the opening: as far each way as its outline goes and is free.
+    const n = s.kind === 2 ? 6 : 12;
+    const cut = Array.from({ length: n }, (_, i): Flat => {
+      const a = ((i + 0.5) / n) * 2 * Math.PI;
+      const [cu, cy] = [Math.cos(a), Math.sin(a)];
+      let r = Infinity;
+      outline.forEach((p, k) => {
+        const q = outline[(k + 1) % outline.length]!;
+        const [nu, ny] = [q[1] - p[1], p[0] - q[0]];
+        const along = cu * nu + cy * ny;
+        if (along > 1e-9) r = Math.min(r, ((p[0] - s.u) * nu + (p[1] - s.y) * ny) / along);
+      });
+      let ok = 0;
+      while (ok + 0.01 < r && free(s.u + cu * (ok + 0.01), s.y + cy * (ok + 0.01))) ok += 0.01;
+      return [s.u + cu * Math.max(0, ok - 0.004), s.y + cy * Math.max(0, ok - 0.004)];
+    });
+    return worn(cut, 0, 0.012);
+  };
 
   const pos: number[] = [];
   const nor: number[] = [];
@@ -156,50 +230,50 @@ export function stones(at: WallFrame, area: { from: number; to: number; bottom: 
   const [eu, ey, ew] = [axis(at(1, 0, 0)), axis(at(0, 1, 0)), axis(at(0, 0, 1))];
   const hand = eu[0] * (ey[1] * ew[2] - ey[2] * ew[1]) - eu[1] * (ey[0] * ew[2] - ey[2] * ew[0]) + eu[2] * (ey[0] * ew[1] - ey[1] * ew[0]) > 0;
   for (const s of list) {
-    const sides = lay.sides[s.kind];
-    const joint = s.kind === 0 ? 0.013 : 0.008;
-    const round = near(s.u, s.y).filter((x) => x !== s);
-    // The planes halfway to each neighbour, weighed by their sizes.
-    const planes = round.map((x) => {
-      const [du, dy] = [x.u - s.u, x.y - s.y];
-      const d = Math.hypot(du, dy);
-      return { u: du / d, y: dy / d, d: Math.max(0.012, (d * d + s.r * s.r - x.r * x.r) / (2 * d) - joint) };
-    });
-    const turn = hash3(s.u, s.y, 1) * Math.PI;
-    const ring = Array.from({ length: sides }, (_, i) => {
-      const a = turn + ((i + 0.35 * (hash3(s.u, s.y, i + 2) - 0.5)) / sides) * 2 * Math.PI;
-      const [cu, cy] = [Math.cos(a), Math.sin(a)];
-      // As far as its own size lets it, its neighbours, and what is kept free, with its corners rounded off.
-      const own = s.r * (s.kind === 0 ? 1.1 + 0.046 * lay.square : 1.45) * (0.93 + 0.14 * hash3(s.u, i, s.y));
-      let sum = (Math.hypot(cu / s.wide, cy * s.wide ** 0.5) / own) ** lay.square;
-      for (const p of planes) sum += (Math.max(0, cu * p.u + cy * p.y) / p.d) ** lay.square;
-      let r = sum ** (-1 / lay.square);
-      while (r > 0.02 && !inside(s.u + cu * (r + 0.008), s.y + cy * (r + 0.008))) r -= 0.012;
-      return [cu * r, cy * r] as const;
-    });
-    const stand = s.kind === 0 ? lay.out * (0.7 + 0.6 * hash3(s.y, s.u, 4)) : lay.out * (s.kind === 1 ? 0.75 : 0.45);
-    const tone = STONES[Math.floor(hash3(s.u, s.y, 6) * STONES.length)]!;
-    const by = 0.85 + 0.35 * hash3(s.u, s.y, 7);
-    // Its face leans a little, as split and field-worn stones do.
-    const [lu, ly] = [(hash3(s.u, 1, s.y) - 0.5) * 0.16, (hash3(s.u, 2, s.y) - 0.5) * 0.16];
-    const levels = s.kind === 0 && lay.rounded ? ([[1, -0.012, 0.2], [0.94, 0.7, 0.62], [0.78, 1, 0.95]] as const) : ([[1, -0.012, 0.3], [0.84, 0.92, 0.85]] as const);
-    const vertex = (q: readonly [number, number], share: number, up: number, facing: number) => {
-      const [u, y] = [q[0] * share, q[1] * share];
-      const p = at(s.u + u, s.y + y, up <= 0 ? up : stand * up + u * lu + y * ly);
-      const flat = Math.hypot(q[0], q[1]) || 1;
-      const across = Math.sqrt(1 - facing * facing);
-      const n = [0, 1, 2].map((k) => (eu[k]! * q[0] * across) / flat + (ey[k]! * q[1] * across) / flat + ew[k]! * facing);
-      return { p, n, c: up <= 0 ? by * 0.62 : by };
+    const outline = outlineOf(s);
+    if (outline.length < 3) continue;
+    const n = outline.length;
+    const c: Flat = [outline.reduce((t, p) => t + p[0], 0) / n, outline.reduce((t, p) => t + p[1], 0) / n];
+    const across = Math.max(...outline.map((p) => apart(p, c)));
+    if (across < 0.018) continue;
+    const r = (k: number) => hash3(s.u, s.y, k);
+    const stand = lay.out * (s.kind === 0 ? 0.7 + 0.6 * r(4) : s.kind === 1 ? 0.5 + 0.6 * r(4) : 0.3 + 0.35 * r(4));
+    const tone = STONES[Math.floor(r(6) * STONES.length)]!;
+    const by = (s.kind === 2 ? 0.74 : 0.84) + 0.34 * r(7);
+    // Its face leans a little, never into the mortar.
+    const most = (stand * 0.55) / across;
+    const [lu, ly] = [(2 * r(8) - 1) * most * 0.7, (2 * r(9) - 1) * most * 0.7];
+    const face = Math.hypot(lu, ly, 1);
+    type V = { p: Point; n: readonly number[]; c: number };
+    /** A point `share` of the way out to a corner, `up` out of the mortar, looking `facing` outwards and else to its side. */
+    const vertex = (q: Flat, share: number, up: number, facing: number, light: number): V => {
+      const [u, y] = [(q[0] - c[0]) * share, (q[1] - c[1]) * share];
+      const flat = apart(q, c) || 1;
+      const side = Math.sqrt(1 - facing * facing);
+      const [a, b] = [((q[0] - c[0]) * side) / flat - (lu * facing) / face, ((q[1] - c[1]) * side) / flat - (ly * facing) / face];
+      return { p: at(c[0] + u, c[1] + y, up <= 0 ? up : up + u * lu + y * ly), n: [0, 1, 2].map((k) => eu[k]! * a + ey[k]! * b + (ew[k]! * facing) / face), c: by * light };
     };
-    type V = ReturnType<typeof vertex>;
-    const tri = (a: V, b: V, c: V) => {
-      for (const x of hand ? [a, b, c] : [a, c, b]) (pos.push(...x.p), nor.push(...x.n), col.push(tone.r * x.c, tone.g * x.c, tone.b * x.c));
+    const tri = (...t: [V, V, V]) => {
+      for (const x of hand ? t : [t[0], t[2], t[1]]) (pos.push(...x.p), nor.push(...x.n), col.push(tone.r * x.c, tone.g * x.c, tone.b * x.c));
     };
-    const rows = levels.map(([share, up, facing]) => ring.map((q) => vertex(q, share, up, facing)));
-    for (let l = 0; l + 1 < rows.length; l++) for (let i = 0; i < sides; i++) (tri(rows[l]![i]!, rows[l]![(i + 1) % sides]!, rows[l + 1]![(i + 1) % sides]!), tri(rows[l]![i]!, rows[l + 1]![(i + 1) % sides]!, rows[l + 1]![i]!));
-    // Its face, fanned from one corner.
-    const top = rows[rows.length - 1]!;
-    for (let i = 1; i + 1 < sides; i++) tri(top[0]!, top[i]!, top[i + 1]!);
+    if (lay.bevel && s.kind < 2) {
+      // A bevel of much the same width all round, whatever the stone's size, and its flat face.
+      const wide = 0.016 + 0.014 * r(10);
+      const share = (q: Flat) => Math.max(0.6, 1 - wide / apart(q, c));
+      const foot = outline.map((q) => vertex(q, 1, -0.008, 0.45, 0.7));
+      const lip = outline.map((q) => vertex(q, share(q), stand, 0.8, 0.95));
+      const top = outline.map((q) => vertex(q, share(q), stand, 0.985, 1));
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        tri(foot[i]!, foot[j]!, lip[j]!);
+        tri(foot[i]!, lip[j]!, lip[i]!);
+        if (i > 0 && j > 0) tri(top[0]!, top[i]!, top[j]!);
+      }
+    } else {
+      const foot = outline.map((q) => vertex(q, 1, -0.004, 0.86, 0.84));
+      const top = vertex(c, 0, stand, 1, 1.04);
+      for (let i = 0; i < n; i++) tri(foot[i]!, foot[(i + 1) % n]!, top);
+    }
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
@@ -254,8 +328,9 @@ function brick(at: WallFrame, section: readonly [number, number][], w0: number, 
     return n[0]! * (a[0] - c[0]!) + n[1]! * (a[1] - c[1]!) + n[2]! * (a[2] - c[2]!) >= 0 ? q : [...q].reverse();
   };
   const g = polygons([facing(front), ...[0, 1, 2, 3].map((i) => facing([front[i]!, front[(i + 1) % 4]!, back[(i + 1) % 4]!, back[i]!]))]);
-  const by = 0.72 + 0.5 * hash3(seed, 1, 2);
-  const red = 0.94 + 0.1 * hash3(seed, 4, 2);
+  // Some paler with lime, some burnt dark and brown.
+  const by = 0.66 + 0.56 * hash3(seed, 1, 2);
+  const red = 0.86 + 0.18 * hash3(seed, 4, 2);
   g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: g.getAttribute("position").count }, () => [by * red, by, by]).flat(), 3));
   return g;
 }
@@ -271,9 +346,14 @@ export interface BrickOpening {
   slim?: boolean;
 }
 
-/** How wide the bricks beside an opening are in a row, and how deep the ring over it. */
-const besides = (o: BrickOpening, row: number) => (o.slim ? BRICK.wide : BRICK.long + (Math.floor(Math.max(0, row) / 2) % 2 === 0 ? 0 : BRICK.wide));
-const ring = (o: BrickOpening) => (o.slim ? BRICK.wide : BRICK.long);
+/**
+ * How wide the bricks beside an opening are in a row: by turns a brick's length and half of it, four
+ * rows of each, which tooths them into the stones as on the shed's yard door in 1979.
+ */
+const TOOTH = 4;
+const besides = (o: BrickOpening, row: number) => (o.slim || Math.floor(Math.max(0, row) / TOOTH) % 2 === 1 ? BRICK.wide : BRICK.long);
+/** How deep the ring over it is: bricks on end, half a brick deep. */
+const RING = BRICK.wide;
 
 /**
  * Brick round an opening from `from` to `to`: its two sides, toothed into the stones, and an arch of
@@ -305,7 +385,7 @@ export function brickSurround(at: WallFrame, o: BrickOpening & { deep: number; p
     const a = (k: number) => -sweep + (2 * sweep * k) / count;
     const [a0, a1] = [a(i + 0.06), a(i + 0.94)];
     const p = (angle: number, d: number): [number, number] => [mid + Math.sin(angle) * d, crown - r + Math.cos(angle) * d];
-    out.push(brick(at, [p(a0, r), p(a1, r), p(a1, r + ring(o)), p(a0, r + ring(o))], -deep, proud + 0.008 * hash3(i, 7, seed), seed + 100 + i * 1.7));
+    out.push(brick(at, [p(a0, r), p(a1, r), p(a1, r + RING), p(a0, r + RING)], -deep, proud + 0.008 * hash3(i, 7, seed), seed + 100 + i * 1.7));
   }
   if (o.sill) {
     const n = Math.max(2, Math.round((to - from + 0.2) / (BRICK.wide + 0.01)));
@@ -324,10 +404,11 @@ export function offOpening(o: BrickOpening): (u: number, y: number) => boolean {
   const mid = (o.from + o.to) / 2;
   const up = Math.max(0.001, o.crown - o.foot);
   const r = (half * half + up * up) / (2 * up);
-  const outer = r + ring(o) + 0.012;
+  const outer = r + RING + 0.012;
+  const rise = (o.foot - o.bottom) / Math.max(1, Math.round((o.foot - o.bottom) / BRICK.rise));
   return (u, y) => {
-    if (y < o.bottom - BRICK.rise - 0.01 || Math.abs(u - mid) > half + BRICK.long + BRICK.wide + 0.012) return true;
-    const row = Math.floor((y - o.bottom) / BRICK.rise);
+    if (y < o.bottom - BRICK.rise - 0.01 || Math.abs(u - mid) > half + BRICK.long + 0.012) return true;
+    const row = Math.floor((y - o.bottom) / rise);
     const side = half + besides(o, row) + 0.012;
     if (y <= o.foot) return Math.abs(u - mid) > side;
     if (Math.abs(u - mid) < half && y < over(u)) return false;

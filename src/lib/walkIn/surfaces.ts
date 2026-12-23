@@ -15,7 +15,8 @@ export type SurfaceSpec =
 // Weathered grey logs, the grain running along each log, with patches of lichen.
 const logs = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#7f7564", "#564e42", "#8c8f78"], scale: 4.5, stretch, bump: 0.008, accent: 0.14, accentScale: 1.4, detail: 0.8 });
 
-const straw = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#968c76", "#6b6252", "#70745a"], scale: 26, stretch, bump: 0.02, accent: 0.12, accentScale: 0.35, detail: 1, roughness: [0.88, 1], twoSided: true });
+// Straw combed down a slope. Coarse enough to show its strands over a whole roof: finer grain fades out where it is seen from further off.
+const straw = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#948c7a", "#766d5e", "#727460"], scale: 14, stretch, bump: 0.02, accent: 0.06, accentScale: 0.35, detail: 1, roughness: [0.88, 1], twoSided: true });
 
 export const SURFACES = {
   /** Weathered logs that lie along x. */
@@ -42,8 +43,8 @@ export const SURFACES = {
   granite: { kind: "surface", colors: ["#c9c5bd", "#a29e97", "#dcd8ce"], scale: 34, bump: 0.005, accent: 0.22, accentScale: 5, detail: 1, roughness: [0.8, 1] },
   /** Lime mortar between stones, cream and grey, after the same walls. */
   mortar: { kind: "surface", colors: ["#a09784", "#857c6b", "#b0a794"], scale: 14, bump: 0.006, accent: 0.2, accentScale: 2.5, detail: 1, roughness: [0.9, 1], twoSided: true },
-  /** Hand-made red brick, tinted brick by brick: the drawing of the Setu farm's street front names it red. */
-  brick: { kind: "surface", colors: ["#a5796a", "#895f51", "#b48e80"], scale: 18, bump: 0.004, accent: 0.2, accentScale: 6, detail: 0.9, roughness: [0.85, 1] },
+  /** Hand-made brick, a dull weathered brown-red, tinted brick by brick. */
+  brick: { kind: "surface", colors: ["#8b7265", "#6f5a50", "#a08c7f"], scale: 18, bump: 0.004, accent: 0.2, accentScale: 6, detail: 0.9, roughness: [0.85, 1] },
   /** Stamped earth, brown and grey. */
   earth: { kind: "surface", colors: ["#7d6f5a", "#665946", "#94866c"], scale: 5, bump: 0.012, accent: 0.25, accentScale: 0.9, detail: 1, roughness: [0.92, 1], twoSided: true },
   /** This year's straw and hay, yellow and grey-green by their tint. */

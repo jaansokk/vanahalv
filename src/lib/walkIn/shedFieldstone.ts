@@ -80,8 +80,8 @@ function corners(way: 1 | -1): BufferGeometry[] {
 }
 const blockAt = (y: number) => CORNERS.find((c) => y < c.y1) ?? CORNERS[CORNERS.length - 1]!;
 
-/** The far long wall is seen less, and its stones have fewer corners. */
-const FAR: Laying = { ...OUTSIDE, tries: [70, 40, 30], sides: [9, 6, 4] };
+/** The far long wall is seen less, and has fewer chips. */
+const FAR: Laying = { ...OUTSIDE, tries: [60, 34, 24] };
 
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const surfaceOf = (a: Vector3, b: Vector3): Drawing["surface"] => {
