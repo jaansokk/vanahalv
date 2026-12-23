@@ -62,16 +62,21 @@ function mentions(text: string, tag: string): boolean {
   return g.length > 0 && ` ${t} `.includes(` ${g} `);
 }
 
+/** Tags that say only what sort of creature it is. */
+const GENERAL = new Set(["animal", "animals", "beast", "beasts", "bird", "birds"]);
+
 /**
  * How well a figure's tags name the character. The type is the casting noun, so it counts most,
- * and a longer tag ("old man") beats a shorter one ("man").
+ * and a longer tag ("old man") beats a shorter one ("man"). A general one ("animal") gives way to a
+ * gloss that says which ("the bear's two cubs").
  */
 function nameScore(figure: Figure, member: CastMember): number {
   let best = 0;
   for (const tag of figure.tags) {
     const length = words(tag).length;
-    if (mentions(member.type_en, tag)) best = Math.max(best, 10 + length);
-    else if (mentions(member.gloss_en, tag)) best = Math.max(best, 5 + length);
+    const [byType, byGloss] = GENERAL.has(tag) ? [2, 1] : [10, 5];
+    if (mentions(member.type_en, tag)) best = Math.max(best, byType + length);
+    else if (mentions(member.gloss_en, tag)) best = Math.max(best, byGloss + length);
   }
   return best;
 }
@@ -103,14 +108,17 @@ const HEIGHTS: Record<string, number> = {
   human_knight: 1.9,
   animal_horse: 1.7,
   animal_horse_white: 1.7,
-  animal_cow: 1.4,
+  animal_cow: 1.23,
   animal_bull: 1.5,
   animal_deer: 1.4,
+  animal_bear: 1.26,
   animal_wolf: 1,
   animal_dog: 0.7,
   animal_fox: 0.55,
   animal_hare: 0.62,
   animal_owl: 0.45,
+  // A raven at its own size. A level that has it carry someone gives a height of 2 m.
+  animal_raven: 0.5,
   animal_rat: 0.35,
   animal_frog: 0.35,
   animal_snake: 0.35,

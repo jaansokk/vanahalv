@@ -11,7 +11,7 @@ const HERE = fileURLToPath(new URL("./", import.meta.url));
 const TOOLS = ["build", "check", "sheet"];
 const NAMES = readdirSync(HERE).filter((f) => /^[a-z_]+\.mjs$/.test(f)).map((f) => f.replace(/\.mjs$/, "")).filter((n) => !TOOLS.includes(n));
 /** What a clip played once starts and ends in: the first moment of each of these, so the game can play them end to end. */
-const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"] };
+const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"] };
 /** Clips that go round and round. The others are played once. */
 const LOOPS = /^(Idle|Walk|Run|Gallop|Flying|Swim|Crawl|Eat|Eating|Sleep)/;
 

@@ -95,6 +95,8 @@ function stand(cell: Cell): { group: Group; box: Box3 } {
     action.clampWhenFinished = true;
     action.play();
     if (cell.view !== "iso" && cell.view !== "side-game") shows = sweep(model, mixer, clip, `${cell.model} ${cell.clip}`);
+    // Swept to its end, the clip has stopped there.
+    action.paused = false;
     mixer.setTime(clip.duration * (cell.at ?? 0));
     if (cell.speed) model.position.z += cell.speed * clip.duration * (cell.at ?? 0);
   }

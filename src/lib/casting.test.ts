@@ -32,7 +32,12 @@ describe("castFigure", () => {
   });
 
   it("falls back to the gloss when the type names nothing", () => {
-    expect(castFigure(member("animal", "the bear's two cubs", "animal"))).toBe("animal_wolf");
+    expect(castFigure(member("animal", "the bear's two cubs", "animal"))).toBe("animal_bear");
+  });
+
+  it("lets a gloss say which animal or bird a general type means", () => {
+    expect(castFigure(member("bird", "a black raven", "animal"))).toBe("animal_raven");
+    expect(castFigure(member("animal", "a wild animal", "animal"))).toBe("animal_wolf");
   });
 
   it("prefers a longer tag", () => {
@@ -134,7 +139,7 @@ describe("castItem", () => {
   });
 
   it("keeps a participle that qualifies an animal with the animal", () => {
-    expect(castItem(item("the circling hawk", "tool")).id).toBe("animal_bee");
+    expect(castItem(item("the circling hawk", "tool")).id).toBe("animal_raven");
     expect(castItem(item("the king's flying horse", "gift")).id).toBe("animal_horse");
     expect(castItem(item("a white-maned foal", "gift")).id).toBe("animal_horse");
     expect(castItem(item("the wolves' severed tails", "token")).figure).toBeNull();
@@ -231,7 +236,7 @@ describe("modelFor", () => {
   it("stands a cast member as its figure, an item as its model, and an animal item as a figure", () => {
     expect(modelFor({ member: { type_en: "fox", gloss_en: "fox", kind: "animal", role: "helper" } })).toEqual({ as: "figure", id: "animal_fox", kind: "animal", height: 0.55 });
     expect(modelFor({ item: item("a copper kettle", "container") })).toEqual({ as: "prop", id: "item_iron_pot", size: itemSize("item_iron_pot") });
-    expect(modelFor({ item: item("a white goat", "gift") })).toEqual({ as: "figure", id: "animal_cow", kind: "animal", height: 1.4 });
+    expect(modelFor({ item: item("a white goat", "gift") })).toEqual({ as: "figure", id: "animal_cow", kind: "animal", height: 1.23 });
     expect(modelFor({})).toBeNull();
   });
 });

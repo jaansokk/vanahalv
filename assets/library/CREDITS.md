@@ -135,13 +135,28 @@ assets/library/models/characters/animal_fox.glb · CC0 1.0 (https://creativecomm
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
 - Changes: Used as published (renamed to snake_case).
 
-### Farm cow
+### Estonian native cow
 
 assets/library/models/characters/animal_cow.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
 - Ultimate Animated Animal Pack (Cow.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
+- Reference: Maakari (herd, with one from the side), Estonian Native Cattle society (EK Selts), 2025. maakari.ee.
+- [Source](https://www.maakari.ee/maakari/) · No licence stated (https://www.maakari.ee/maakari/).
+- Additional credit or notice: The proportions from the side, how the head is carried, and the colour.
+- Reference: Maakari (four from the front), Estonian Native Cattle society (EK Selts), 2024. maakari.ee.
+- [Source](https://www.maakari.ee/maakari/) · No licence stated (https://www.maakari.ee/maakari/).
+- Additional credit or notice: The front view: narrow shoulders, wide belly, ears straight out, the tuft, the darker face and the pale muzzle.
+- Reference: Maakarja ajalugu (old photo from the side), Estonian Native Cattle society (EK Selts), undated. maakari.ee.
+- [Source](https://www.maakari.ee/maakari/maakarja-ajalugu/) · No licence stated (https://www.maakari.ee/maakari/maakarja-ajalugu/).
+- Additional credit or notice: The length of the body, the rump and the thin neck; from the page's text, the height and the depth of the chest.
+- Reference: Maatõugu (küütselg) lehm Muhus, Unknown, about 1930–1940. Saaremaa Museum, SM F 3995:45 F, MuIS.
+- [Source](https://www.muis.ee/museaalview/330968) · Public domain (https://www.muis.ee/museaalview/330968).
+- Additional credit or notice: The proportions from the side: belly, legs, hip bones, small udder and tail.
+- Reference: Lehmad, Loomade Nimel, 2015. YouTube.
+- [Source](https://www.youtube.com/watch?v=Pvy7vKaHGQE) · No licence stated (https://www.youtube.com/watch?v=Pvy7vKaHGQE).
+- Additional credit or notice: The grazing pose at 0:52-0:57, from modern dairy cows: one front foot ahead, the face upright, the muzzle ahead of the feet. Not their shape.
+- Changes: Quaternius's cow reshaped into an Estonian native cow: longer and leaner, with a flat narrow back, thinner legs, a long narrow head, no horns, a small udder and new colours. Idle, Eating and Walk are new. Guessed: the steps of the walk and everything in Idle, for which no clip was found, and the widths seen from above.
 
 ### Horned bull
 
@@ -257,6 +272,73 @@ assets/library/models/characters/animal_owl.glb · Apache License 2.0 (https://w
 - [Source](https://commons.wikimedia.org/wiki/File:Eagle_owl_landing_on_a_falconry_glove.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0).
 - Additional credit or notice: The landing and the wings folding, 0:05-0:08: an eagle owl's, quickened for this owl.
 - Changes: A long-eared owl made whole in code, with its skeleton and four clips; its head and tufts are larger than life and its tail is shorter. The back and the take-off are guessed, and the wingbeat and the landing come from a barn owl and an eagle owl.
+
+### Brown bear
+
+assets/library/models/characters/animal_bear.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Brown bear, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/bear.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Grizzlybärin Jane (Tierpark Bischofswerda).webm, Fiver, der Hellseher, 2023. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Grizzlyb%C3%A4rin_Jane_(Tierpark_Bischofswerda).webm) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The proportions from the side, measured at 0:07, and the walk at 0:04-0:07: the low head and the working hump.
+- Reference: Bear walking at Kaliningrad Zoo.webm, Alexander Grebenkov, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bear_walking_at_Kaliningrad_Zoo.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The walk at 0:11-0:14: the order and the timing of the feet and the length of the step. The dark legs and the lighter head.
+- Reference: 2024-06-01 LJUBLJANA ZOO LJUBLJANA - Ursus arctos.webm, NaIzletuSi ™, 2024. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2024-06-01_LJUBLJANA_ZOO_LJUBLJANA_-_Ursus_arctos.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The breadth of the body from behind and how close together the feet tread, at 0:20-0:25.
+- Reference: Ursus arctos arctos, observation 165762369, tomas_kay, 2023. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/165762369) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Additional credit or notice: The head from the front: its breadth against the body, the ears set wide, the eyes and the muzzle.
+- Reference: Ursus arctos arctos, observation 70345400, Livio Rey, 2018. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/70345400) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+- Additional credit or notice: The head: broad cheeks and brow, a deep, blunt muzzle.
+- Reference: Ursus arctos - Norway.jpg, Taral Jansen/Soldatnytt, 2010. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ursus_arctos_-_Norway.jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: The upright stance from the front: the height, the short hind legs, the belly and the claws.
+- Reference: Eurasian brown bear (Ursus arctos arctos) standing on rear legs, Skansen, Stockholm, Sweden julesvernex2.jpg, Jules Verne Times Two, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear_(Ursus_arctos_arctos)_standing_on_rear_legs,_Skansen,_Stockholm,_Sweden_julesvernex2.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The upright stance: how the weight sits on the hind feet and the lean of the back.
+- Reference: Brown bear (Ursus arctos arctos) argument.ogv, Malene Thyssen, 2007. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Brown_bear_(Ursus_arctos_arctos)_argument.ogv) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The threat at 0:01-0:04: the head held forward over raised shoulders with the jaws open.
+- Reference: Braunbaer anholter schweiz.JPG, jpr65, 2007. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Braunbaer_anholter_schweiz.JPG) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The sleeping pose: the low mound, the chin on a front paw and the legs folded in.
+- Changes: The bear was made whole in code: its shape, its skeleton and its five clips. Legs, claws and ears are larger than life. Guessed: how it starts up from sleep and how it strikes, which no reference shows on dry land, its sleeping pose from the far side, and the speed of the walk.
+
+### Raven
+
+assets/library/models/characters/animal_raven.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Raven, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/raven.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Cuervo grande (Corvus corax), Parque nacional y reserva Denali, Alaska, Estados Unidos, 2017-08-29, DD 114, Diego Delso, 2017. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Cuervo_grande_(Corvus_corax),_Parque_nacional_y_reserva_Denali,_Alaska,_Estados_Unidos,_2017-08-29,_DD_114.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The proportions, the slant of the body, the long closed wings along the tail, and the legs, from the side.
+- Reference: Common Raven (Corvus corax), observation 281751545, Hanna U., 2025. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/281751545) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Additional credit or notice: The stance on the ground, the shaggy throat and the open beak, from the side.
+- Reference: Raven portrait (89387), Rhododendrites, 2026. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Raven_portrait_(89387).jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The head: the deep curved beak with bristles over its first half, the flat forehead, the strong neck and the pointed throat feathers.
+- Reference: Common Raven on Seedskadee National Wildlife Refuge (16741673188), USFWS Mountain-Prairie, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(16741673188).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(16741673188).jpg).
+- Additional credit or notice: The spread wings with their separate fingers, the wedge-shaped tail and the tucked feet, from below.
+- Reference: Common Raven on Seedskadee National Wildlife Refuge (22351448823), USFWS Mountain-Prairie, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(22351448823).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(22351448823).jpg).
+- Additional credit or notice: The raised wing, its fingers and the spread tail.
+- Reference: Common Raven on Seedskadee NWR (22850605113), USFWS Mountain-Prairie, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_NWR_(22850605113).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_NWR_(22850605113).jpg).
+- Additional credit or notice: The level body, neck and head in flight, from the side.
+- Reference: Raaf in de sneeuw-4961948, Marc Plomp, 2010. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Raaf_in_de_sneeuw-4961948.webm) · CC BY-SA 3.0 nl (https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en).
+- Additional credit or notice: The head turning in quick jerks with still moments between, 0:03-0:23.
+- Reference: 2022-09-12 LJUBLJANA Karlovško predmestje Corvus corax UJEDA, NaIzletuSi ™, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2022-09-12_LJUBLJANA_Karlov%C5%A1ko_predmestje_Corvus_corax_UJEDA.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0).
+- Additional credit or notice: The glides between wingbeats, with the wings a little raised and the tail spread, 0:06-0:35 and 1:00-1:03.
+- Changes: A raven made whole in code and enlarged to carry a man, with its skeleton and three clips; its beak, throat feathers and legs are a little larger than life. The slow wingbeat of so big a bird, its shuffle and throat movements, and the look back with an open beak are guessed.
 
 ### Timbered village cottage
 
