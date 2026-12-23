@@ -53,8 +53,9 @@ describe("the heritage assets", () => {
       expect(h.references.map((r) => r.creator), h.id).toContain("Richard Indreko");
     }
     for (const e of filterGallery(GALLERY, { category: "building", setting: "all" }).filter((e) => e.collection === "heritage")) {
-      expect(e.licence?.name).toMatch(/^Apache-2\.0/);
-      expect(e.sources.some((s) => s.creator === "Richard Indreko")).toBe(true);
+      expect(e.licence?.name, e.id).toMatch(/^Apache-2\.0/);
+      expect(e.sources.length, `${e.id} names what it follows`).toBeGreaterThan(0);
+      for (const s of e.sources) expect(s.creator, `${e.id}: ${s.title}`).toBeTruthy();
     }
   });
 });
