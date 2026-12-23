@@ -216,6 +216,47 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. Nothing else in it is newer than 1900 as far as the sources say, but its two-storey granary may be too grand for 1875.
 
+### Smoke sauna entered through its gable
+
+`sauna_gable`. The Truia smoke sauna in Küllätüvä village, Setomaa, built in 1932, as photographed and measured for a book of 2012. What its pages don't show follows a Seto sauna drawn in 1903 and one photographed in Serga, Setomaa, in 1952. Roofs that suit it: plank, thatch, the first by default.
+
+**Shape references**
+
+- [The Truia sauna from outside, Mi uma savvusann, PDF p. 39](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=39). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the boarded gable with its open doorway to the right, the boards that run round the corner to the log body, the steep roof with short eaves, how high the ridge is over the walls, and the text: the front room has no door, and clothes and whisks hang on poles.
+- [The Truia sauna's inner door, stove, measures and plan, Mi uma savvusann, PDF p. 40](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=40). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the plan of both rooms, with the stove, floor boards, platform, step, window, poles and corners; the measures of the stove and platform; thin logs; the low door of boards with two battens and soot over it; the brick stove full of stones with a pot in it; the front room without a ceiling; the ceiling of thin poles and its smoke hatch.
+- [Platform, step and whisks inside a smoke sauna, Mi uma savvusann, PDF p. 51](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=51). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the pale worn edges of the platform against black walls, and dried whisks lying on it.
+- [Stove and benches inside a smoke sauna, Mi uma savvusann, PDF p. 52](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=52). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the size, shape and colours of the stones, brick blackened over the mouth, and boards on the floor.
+- [Inside a smoke sauna by lantern light, Mi uma savvusann, PDF p. 29](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=29). Peeter Laurits, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: a storm lantern on the platform as the only light at night.
+- [Sauna stove with its tub, ERM EJ 50:15, Setomaa](https://www.muis.ee/museaalview/607345). Viktor Reier, 1903, Estonian National Museum. CC BY-NC 4.0. Taken from it: the arched brick mouth in the stove's short end, and the tub on legs, wider at its foot.
+- [Plan of a sauna with a key, ERM EJ 50:10, Setomaa](https://www.muis.ee/museaalview/606780). Viktor Reier, 1903, Estonian National Museum. CC BY-NC 4.0. Taken from it: the tub beside the stove, the bench under the window, the pole over the front room's bench, the dipper and the basin with two ears.
+- [Sauna stove and window, ERM Fk 1214:186, Serga, Setomaa](https://www.muis.ee/museaalview/712664). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: the high heap of stones, the window as one small bright opening, and walls that are black above and paler near the floor.
+- [Inside the Rusi farm's sauna, ERM EJ 188:129, Karula parish](https://www.muis.ee/museaalview/657815). Maie Vill, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: how posts and cross poles carry the platform and its step.
+
+**Changed**
+
+- The steam room is 3.5 by 3.5 m inside, not 2.88 by 3.04 m, so that Elli can walk between the stove, the bench and the platform.
+- The front room is 2.2 m deep, not 1.6 m, so that the door can swing into it.
+- The ceiling is 2.1 m over the floor, not 1.8 m, so that Elli can stand on the platform. The walls and the roof are higher in proportion.
+- The inner doorway is 1.5 m high, not 1.33 m, and 0.9 m wide, not about 0.8 m.
+- The roof is of long boards or thatch. The real one has short boards in lapped rows.
+- The step before the platform is 0.31 m deep, not about 0.19 m, so that Elli can stand on it.
+- The pot is of black iron. The one in the photo is a newer one of light metal.
+
+**Copied from other buildings here**
+
+- The bricks round the stove's mouth are laid as those round the fieldstone animal shed's openings.
+
+**Guessed**
+
+- The back gable, of boards over the log wall, and the side away from the window: no photo shows them.
+- The window's height over the ground, its frame and its single bar.
+- Where the smoke hatch is in the ceiling, and the earth on the ceiling.
+- The stove's mouth, which no photo of this sauna shows. The plan has a hearth at that end.
+- The posts, rails and rafters of the front room.
+- The pegs, the towels, the firewood, the lantern on the front room's bench and the flat stone at the entrance.
+
+**Not for a level set around 1900 or 1875:** The sauna is from 1932, so it is too new for a level set around 1900 or 1875. A boarded front room, a stove of factory brick, sawn boards all over and a storm lantern would also be wrong then: an older sauna has one log room or an open shelter before it, a stove of fieldstones and a splint for light.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

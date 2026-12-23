@@ -5,9 +5,10 @@ import type { WalkIn } from "./building";
 import { farmhouse } from "./farmhouse";
 import { granaryRow } from "./granaryRow";
 import { houseTwoRooms } from "./houseTwoRooms";
+import { saunaGable } from "./saunaGable";
 import { shedFieldstone } from "./shedFieldstone";
 
-export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow];
+export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow, saunaGable];
 
 export * from "./building";
 export * from "./coverings";
