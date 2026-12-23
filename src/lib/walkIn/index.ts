@@ -7,8 +7,17 @@ import { granaryRow } from "./granaryRow";
 import { houseTwoRooms } from "./houseTwoRooms";
 import { saunaGable } from "./saunaGable";
 import { shedFieldstone } from "./shedFieldstone";
+import { smithyLog } from "./smithyLog";
 
-export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow, saunaGable];
+// One a line, so that two buildings added at once don't meet.
+export const WALK_INS: readonly WalkIn[] = [
+  farmhouse,
+  houseTwoRooms,
+  shedFieldstone,
+  granaryRow,
+  saunaGable,
+  smithyLog,
+];
 
 export * from "./building";
 export * from "./coverings";

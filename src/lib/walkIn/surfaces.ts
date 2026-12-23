@@ -92,6 +92,8 @@ export const SURFACES = {
   freshStraw: { kind: "surface", colors: ["#c4bb9f", "#a1987e", "#d6cfb7"], scale: 24, bump: 0.02, accent: 0.2, accentScale: 3, detail: 1, roughness: [0.9, 1], twoSided: true },
   /** The glass of a lit lantern. */
   lantern: { kind: "plain", colour: "#ffb765", roughness: 0.4, glow: 1.6 },
+  /** Old oiled leather, brown, as on a smith's bellows. No source gives the colour. */
+  leather: { kind: "surface", colors: ["#7d5c43", "#614632", "#93704f"], scale: 26, bump: 0.003, accent: 0.12, accentScale: 5, detail: 0.7, roughness: [0.6, 0.85], twoSided: true },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceName = keyof typeof SURFACES;

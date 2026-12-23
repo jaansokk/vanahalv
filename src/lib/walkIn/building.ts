@@ -149,7 +149,7 @@ export interface WalkIn {
    * building without them keeps the heritage buildings' own thatch.
    */
   coverings?: readonly [Covering, ...Covering[]];
-  /** The rotation about y that turns its entrance to face +z, in quarter turns, as in ../buildings.ts. */
+  /** The rotation about y that turns its entrance to face +z, in radians, as in ../buildings.ts. */
   front: number;
   log: LogStyle;
   /** Its roof, which log gables are cut to. A part draws it. */
