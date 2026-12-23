@@ -116,7 +116,8 @@ export default defineLevel({
     { id: "funnel-south-1", at: [1.5, 0.5, 3], size: [3, 1, 0.12], colour: FENCE },
     { id: "funnel-north-2", at: [5, 0.5, -1.95], size: [4, 1, 0.12], colour: FENCE },
     { id: "funnel-south-2", at: [5, 0.2, 1.9], size: [4, 0.4, 0.12], colour: FENCE },
-    { id: "hut", at: [-9.5, 1.2, -4.8], size: [3, 2.4, 2.6], colour: "#6d5f4c" },
+    // Far enough off the fence that she and one of them pass each other behind it.
+    { id: "hut", at: [-8.9, 1.2, -4.2], size: [3, 2.4, 2.6], colour: "#6d5f4c" },
     { id: "milestone", at: [6, 0.6, -1.75], size: [0.4, 1.2, 0.25], colour: STONE },
     // The causeway, with the gap across it and mist in it.
     { id: "causeway-west", at: [9.8, -1.25, 0], size: [11.6, 2.5, 4], colour: LANE },

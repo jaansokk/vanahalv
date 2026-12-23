@@ -23,6 +23,8 @@ export const WALKS = Object.freeze({
   sole: 0.2,
   /** How far from Elli's lane it walks in a side view. */
   lane: 0.75,
+  /** How near walls and other things that stand still it comes: half the gap it keeps from other bodies, so it finds and walks a passage as wide as itself and a hand's breadth. */
+  wall: 0.05,
   /** The steps of the grid a way round something is looked for on, and the most of them looked at. */
   grid: 0.3,
   most: 2600,
@@ -105,8 +107,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
       y = foot(x, z, from);
       if (y !== null) {
         const post = [figurePost("@", { x, y, z }, height)];
-        // Half the gap a character keeps as it walks, so a doorway a metre wide is found on the grid.
-        if (way(y).some((o) => nearest(post, o) < BODY.gap / 2)) y = null;
+        if (way(y).some((o) => nearest(post, o) < WALKS.wall)) y = null;
       }
       // Kept for the spots about, not for everywhere they ever walked.
       if (rooms.size > 20_000) rooms.clear();

@@ -6,14 +6,14 @@ import { SPEED } from "../locomotion";
 import { paced, type Vec3 } from "../traversal/body";
 import { groundBelow } from "../traversal/terrain";
 import { elliParts, heights, nearest, type Part } from "./bodies";
-import { companyParts, figureInFrame, gather, heightIn, stepCompany, type Company, type Walker } from "./companions";
+import { companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
 import { defineLevel, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
 import { play, settle, stage, type Staging } from "./moments";
 import { locationAt } from "./place";
 import { worldTerrain } from "./reach";
 import { startLevel } from "./state";
-import { shotAt, shotPose } from "./turns";
+import { bandOf, bandVelocity, shotAt, shotPose } from "./turns";
 
 export const WALK = () => paced(SPEED.walk);
 export const RUN = () => paced(SPEED.run);
@@ -148,6 +148,51 @@ export function goTo(o: Outing, to: Spot, speed: number, more = 0.6): number {
   const frames = Math.ceil((d() / speed + more) / DT);
   for (let i = 0; i < frames && d() > speed * DT; i++) frame(o, ((to.x - o.feet.x) / d()) * speed, ((to.z - o.feet.z) / d()) * speed);
   return d();
+}
+
+/** Elli's frame as play leads her: along her lane in a side view, and never off the ground. */
+function led(o: Outing, vx: number, vz: number): void {
+  const location = locationAt(o.module.locations, o.feet) ?? o.module.locations[0]!.id;
+  const band = bandOf(shotAt(o.module, location, o.feet));
+  const z = bandVelocity(band, o.feet.z, band && band.half === 0 ? 0 : vz, DT);
+  const terrain = worldTerrain(o.module, o.state.world);
+  const over = (x: number, at: number) => groundBelow(terrain, x, at, o.feet.y + 0.3) > -0.3;
+  frame(o, over(o.feet.x + vx * DT * 4, o.feet.z) ? vx : 0, over(o.feet.x, o.feet.z + z * DT * 4) ? z : 0);
+}
+
+/**
+ * Has Elli walk and run to `legs` places in turn, drawn from `seed` within `x` and `z`, straight at
+ * each whatever stands between, and now and then stop. The longest a companion held her where she
+ * would have gone on without them, in seconds.
+ */
+export function wander(o: Outing, seed: number, legs: number, x: readonly [number, number], z: readonly [number, number]): number {
+  let n = seed;
+  const draw = () => (n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 5; i++) draw();
+  let held = 0;
+  let longest = 0;
+  for (let leg = 0; leg < legs; leg++) {
+    const to = { x: x[0] + draw() * (x[1] - x[0]), z: z[0] + draw() * (z[1] - z[0]) };
+    const speed = draw() < 0.6 ? RUN() : WALK();
+    for (let i = 0; i < 8 / DT; i++) {
+      const d = Math.hypot(to.x - o.feet.x, to.z - o.feet.z);
+      if (d < 0.15) break;
+      const vx = ((to.x - o.feet.x) / d) * speed;
+      const vz = ((to.z - o.feet.z) / d) * speed;
+      const was = o.feet;
+      const alone: Outing = { ...o, company: NO_COMPANY, wrong: [], watch: undefined };
+      led(o, vx, vz);
+      let still = Math.hypot(o.feet.x - was.x, o.feet.z - was.z) < 0.2 * speed * DT;
+      if (still) {
+        led(alone, vx, vz);
+        still = Math.hypot(alone.feet.x - was.x, alone.feet.z - was.z) > 0.3 * speed * DT;
+      }
+      held = still ? held + DT : 0;
+      longest = Math.max(longest, held);
+    }
+    if (draw() < 0.3) stand(o, 1);
+  }
+  return longest;
 }
 
 /** Has Elli stand for `seconds`. */

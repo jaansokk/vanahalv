@@ -8,8 +8,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setBody, ELLI, ADULT } from "../traversal/body";
 import { elliParts, nearest } from "./bodies";
 import { COMPANIONS, companyParts, gather, join, standsOf } from "./companions";
-import { cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, type Outing } from "./companionsTesting";
+import { cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, wander, type Outing } from "./companionsTesting";
 import type { Id, Outcome, ShapeDef, Spot } from "./contract";
+import causeway from "./fixtures/mist-causeway.level";
 import { laneRoom, WALKS } from "./ground";
 import { figureInFrame } from "./companions";
 import { applyOutcome, reach, restoreSave, returnToCheckpoint, snapshot } from "./state";
@@ -155,6 +156,55 @@ describe("keeping out of Elli's way", () => {
     expect(o.company.walkers.filter((w) => w.x < -1)).toHaveLength(5);
     expect(goTo(o, { x: 4, z: 0 }, RUN(), 1)).toBeLessThan(0.1);
     expect(o.wrong).toEqual([]);
+  });
+
+  it("steps aside as she slides along a wall she pushes at, though it stands behind the way she pushes", () => {
+    const o = outing(walkLevel({ shapes: [block("wall", [0, 0.3], [-8, 8])] }));
+    o.feet = { x: -0.27, y: 0, z: 4 };
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: -0.67, z: 2.5 } }, ...Object.fromEntries(["birch", "cedar", "dogwood", "elm"].map((id) => [id, { doing: "away" }])) } });
+    stand(o, 6);
+    // Mostly into the wall and a little along it, past the one that waits by it.
+    for (let i = 0; i < 4 / DT; i++) frame(o, 0.92 * RUN(), -0.39 * RUN());
+    expect(o.feet.z).toBeLessThan(0);
+    expect(o.wrong).toEqual([]);
+  });
+
+  // Seeds of a longer walk that found her held against the yard's fence and the hut, and others.
+  for (const [seed, at, x, z] of [
+    [1010, "start", [-13, 14], [-6, 6]],
+    [1046, "start", [-13, 14], [-6, 6]],
+    [2058, "start", [-13, 14], [-6, 6]],
+    [3, "by-the-bell", [30, 47], [-6, 6]],
+    [2, "on-the-causeway", [-6, 15], [0, 0]],
+  ] as const) {
+    it(`never holds her for long, nor passes through anyone, wherever she walks and runs from ${at} (${seed})`, { timeout: 20_000 }, () => {
+      const o = outing(causeway, at);
+      expect(wander(o, seed, 10, x, z)).toBeLessThan(0.3);
+      expect(o.wrong).toEqual([]);
+    });
+  }
+
+  it("makes way through a passage hardly wider than itself, round its corner, however often she turns back", { timeout: 20_000 }, () => {
+    // Behind and beside a hut, 0.83 m and 0.93 m wide.
+    const level = walkLevel({ shapes: [block("fence-north", [-12.1, 0], [-7.1, -6.925]), block("fence-west", [-12.1, -11.925], [-7, 7]), block("hut", [-11, -8], [-6.1, -3.5])] });
+    const round: [number, number][] = [[-7, -6.7], [-8.5, -6.7], [-10, -6.7], [-11.4, -6.6], [-11.45, -5], [-11.45, -3], [-9.5, -2.8], [-7, -3], [-7, -5]];
+    let n = 77;
+    const draw = () => (n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    for (let run = 0; run < 5; run++) {
+      const o = outing(level);
+      goTo(o, { x: -7, z: -3 }, RUN());
+      goTo(o, { x: -7, z: -6.7 }, RUN());
+      let at = 0;
+      let way = 1;
+      for (let leg = 0; leg < 20; leg++) {
+        if (draw() < 0.4) way = -way;
+        at = (at + way + round.length) % round.length;
+        const [x, z] = round[at]!;
+        if (draw() < 0.2) stand(o, 2 * draw());
+        expect(goTo(o, { x, z }, draw() < 0.6 ? RUN() : WALK(), 1.5), `run ${run}, leg ${leg}, to ${x}, ${z}`).toBeLessThan(0.1);
+      }
+      expect(o.wrong).toEqual([]);
+    }
   });
 
   it("steps back to where it was told to wait once she has gone by", () => {
