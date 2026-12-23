@@ -3,6 +3,7 @@
 
 import type { WalkIn } from "./building";
 import { farmhouse } from "./farmhouse";
+import { granaryLoft } from "./granaryLoft";
 import { granaryRow } from "./granaryRow";
 import { houseOneRoom } from "./houseOneRoom";
 import { hayShed } from "./hayShed";
@@ -23,6 +24,7 @@ export const WALK_INS: readonly WalkIn[] = [
   houseOneRoom,
   saunaLongSide,
   hayShed,
+  granaryLoft,
 ];
 
 export * from "./building";
