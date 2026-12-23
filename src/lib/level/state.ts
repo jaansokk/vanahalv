@@ -5,6 +5,9 @@
 
 import {
   LEVEL_FORMAT,
+  type ArrivalDef,
+  type CompanionChange,
+  type CompanionState,
   type FailureKind,
   type Facts,
   type Id,
@@ -52,6 +55,11 @@ export type LevelEvent =
   | { kind: "failed"; by: Id; text: TextKey; as: FailureKind; repeat: boolean; encounter: Id | null; shown?: WorldState }
   | { kind: "restored"; checkpoint: Id }
   | { kind: "ended"; ending: Id }
+  /** A companion came back, at `from` if the level says where, or left. */
+  | { kind: "joined"; companion: Id; from?: Place }
+  | { kind: "left"; companion: Id }
+  /** A moment to stage first. Nothing has changed: `commitStaged` applies the rest as it ends. */
+  | { kind: "staged"; staged: Staged }
   | { kind: "ignored"; reason: "not-offered" | "ended" }
   /** A module's behaviour threw or named something the level doesn't have. Nothing changed for it. */
   | { kind: "error"; message: string };
@@ -60,6 +68,19 @@ export interface Step {
   state: LevelState;
   events: LevelEvent[];
 }
+
+/** An outcome held back while its moment is staged: what takes effect as the moment ends, and what caused it. */
+export interface Staged {
+  moment: Id;
+  by: Id;
+  at: Place | null;
+  outcome: Omit<Outcome, "stage">;
+  /** The arrival it came of, which counts as happened only once the outcome applies. */
+  arrival?: Id;
+}
+
+/** Where each companion in the level stands now, which only play knows: where one told to wait waits. */
+export type Stands = Readonly<Record<Id, Place>>;
 
 /** The runtime's own prompts, which a module's strings don't hold: picking up and putting down. */
 export const TAKE: TextKey = "@take";
@@ -123,7 +144,13 @@ export function initialWorld(module: LevelModule): WorldState {
     if (o.at.y !== undefined) place.y = o.at.y;
     objects[o.id] = { place, state: o.state ?? "rest", yaw: o.yaw ?? 0 };
   }
-  return { carrying: null, objects, solved: [], facts: structuredClone(module.facts ?? {}), ending: null };
+  const world: WorldState = { carrying: null, objects, solved: [], facts: structuredClone(module.facts ?? {}), ending: null };
+  if (module.companions?.length) {
+    world.companions = Object.fromEntries(
+      module.companions.map((c): [Id, CompanionState] => [c.id, c.starts === "waiting" && c.waits ? { doing: "waiting", place: { ...c.waits } } : { doing: c.starts ?? "following" }]),
+    );
+  }
+  return world;
 }
 
 export type Chosen = { ok: true; variation: Record<Id, string> } | { ok: false; message: string };
@@ -168,7 +195,7 @@ export function startLevel(module: LevelModule, choices: Readonly<Record<string,
       return { ok: false, message: `${module.id} couldn't set up the playthrough: ${String(e)}` };
     }
     const events: LevelEvent[] = [];
-    world = change(module, world, { facts: outcome.facts, objects: outcome.objects, solve: outcome.solve }, null, events);
+    world = change(module, world, { facts: outcome.facts, objects: outcome.objects, companions: outcome.companions, solve: outcome.solve }, null, events);
     const error = events.find((e) => e.kind === "error");
     if (error) return { ok: false, message: `${module.id} couldn't set up the playthrough: ${error.message}` };
   }
@@ -373,12 +400,41 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
   return carrying !== null && pickedUp ? { ...rest, objects, carrying, pickedUp } : { ...rest, objects, carrying };
 }
 
-/** Applies an outcome's facts, objects and solved work. */
-function change(module: LevelModule, world: WorldState, outcome: Pick<Outcome, "facts" | "objects" | "solve">, at: Place | null, events: LevelEvent[]): WorldState {
+const DOINGS = ["following", "waiting", "away"];
+
+/**
+ * Applies `changes` to what companions do, noting in `events` who came back, who left and what it
+ * couldn't. One told to wait waits at the place given, or where `stands` says it is.
+ */
+function changeCompanions(module: LevelModule, world: WorldState, changes: Readonly<Record<Id, CompanionChange>>, stands: Stands | undefined, events: LevelEvent[]): WorldState {
+  const companions = { ...world.companions };
+  const sound = (p: Place | undefined) => p === undefined || (isPlace(p) && module.locations.some((l) => l.id === p.location));
+  for (const [id, c] of Object.entries(changes)) {
+    const was = companions[id];
+    if (!was) {
+      events.push({ kind: "error", message: `There is no companion "${id}".` });
+      continue;
+    }
+    if (!DOINGS.includes(c.doing) || !sound(c.place) || !sound(c.from)) {
+      events.push({ kind: "error", message: `"${id}" can't be told ${JSON.stringify(c)}: a companion is "following", "waiting" or "away", at places the level has.` });
+      continue;
+    }
+    // One that already waits stays at its place, unless it is given another.
+    const place = c.doing !== "waiting" ? undefined : (c.place ?? (was.doing === "waiting" ? was.place : undefined) ?? (was.doing === "away" ? c.from : stands?.[id]));
+    companions[id] = place ? { doing: c.doing, place: { ...place } } : { doing: c.doing };
+    if (was.doing === "away" && c.doing !== "away") events.push(c.from ? { kind: "joined", companion: id, from: { ...c.from } } : { kind: "joined", companion: id });
+    else if (was.doing !== "away" && c.doing === "away") events.push({ kind: "left", companion: id });
+  }
+  return { ...world, companions };
+}
+
+/** Applies an outcome's facts, objects, companions and solved work. */
+function change(module: LevelModule, world: WorldState, outcome: Pick<Outcome, "facts" | "objects" | "companions" | "solve">, at: Place | null, events: LevelEvent[], stands?: Stands): WorldState {
   let next = world;
   if (outcome.facts && !isJson(outcome.facts)) events.push({ kind: "error", message: "The facts must be plain JSON, which a save can hold." });
   else if (outcome.facts) next = { ...next, facts: { ...next.facts, ...outcome.facts } as Facts };
   if (outcome.objects) next = changeObjects(module, next, outcome.objects, at, events);
+  if (outcome.companions) next = changeCompanions(module, next, outcome.companions, stands, events);
   if (outcome.solve !== undefined && !next.solved.includes(outcome.solve)) {
     next = { ...next, solved: [...next.solved, outcome.solve] };
     events.push({ kind: "solved", id: outcome.solve });
@@ -392,9 +448,10 @@ const ignored = (state: LevelState, reason: "not-offered" | "ended"): Step => ({
  * Interact with the offer `id`, Elli standing at `at`. Putting down sets the object at `put`, the
  * spot `offerAt` found, or else where she stands. An offer that isn't open now, as a spent mechanism
  * or a second press, changes nothing. An interaction with a door changes only doors, facts, solved
- * work and what is said: an ending, a save, a failure or a change to anything else is refused.
+ * work and what is said: an ending, a save, a failure, a staged moment or a change to anything else is
+ * refused. `stands` says where the companions are, for one told to wait there.
  */
-export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place): Step {
+export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place, stands?: Stands): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
   const offer = offers(module, state).find((o) => o.id === id);
   if (!offer) return ignored(state, "not-offered");
@@ -414,10 +471,10 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
   }
   const door = "object" in def.target && isDoor(module, def.target.object);
   const refused = door ? doorRefuses(module, outcome) : [];
-  if (refused.length === 0) return applyOutcome(module, state, outcome, at, def.id);
+  if (refused.length === 0) return applyOutcome(module, state, outcome, at, def.id, stands);
   // A doorway ends, saves, fails and spends nothing: those parts change nothing, and the rest applies.
   const objects = outcome.objects && Object.fromEntries(Object.entries(outcome.objects).filter(([o]) => isDoor(module, o)));
-  const step = applyOutcome(module, state, { ...outcome, objects, end: undefined, checkpoint: undefined, fail: undefined, as: undefined }, at, def.id);
+  const step = applyOutcome(module, state, { ...outcome, objects, companions: undefined, stage: undefined, end: undefined, checkpoint: undefined, fail: undefined, as: undefined }, at, def.id);
   step.events.push({ kind: "error", message: `${def.id} is a door's, which can't ${refused.join(", ")}: that part changes nothing.` });
   return step;
 }
@@ -425,29 +482,41 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
 /** Whether `object` is a door, listed in a room's `doors`. */
 const isDoor = (module: LevelModule, object: Id) => module.locations.some((l) => l.doors?.includes(object) === true);
 
-/** What a door's interaction mustn't do that `outcome` does: end the level, save, fail, or change anything but doors. */
+/** What a door's interaction mustn't do that `outcome` does: end the level, save, fail, stage a moment, or change anything but doors. */
 function doorRefuses(module: LevelModule, outcome: Outcome): string[] {
   const refused: string[] = [];
   if (outcome.end !== undefined) refused.push("end the level");
   if (outcome.checkpoint !== undefined) refused.push("save");
   if (outcome.fail !== undefined) refused.push("fail");
-  if (Object.keys(outcome.objects ?? {}).some((o) => !isDoor(module, o))) refused.push("change anything but doors");
+  if (outcome.stage !== undefined) refused.push("stage a moment");
+  if (Object.keys(outcome.objects ?? {}).some((o) => !isDoor(module, o)) || Object.keys(outcome.companions ?? {}).length > 0) refused.push("change anything but doors");
   return refused;
 }
 
-/** Applies what an interaction did. `by` names it, for a failed attempt. */
-export function applyOutcome(module: LevelModule, state: LevelState, outcome: Outcome, at: Place | null, by: Id): Step {
+/**
+ * Applies what an interaction or an arrival did. `by` names it, for a failed attempt. An outcome
+ * that stages a moment changes nothing yet: its `staged` event carries it, for `commitStaged`.
+ */
+export function applyOutcome(module: LevelModule, state: LevelState, outcome: Outcome, at: Place | null, by: Id, stands?: Stands): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
+  if (outcome.stage !== undefined) {
+    const { stage, ...rest } = outcome;
+    if (module.moments?.some((m) => m.id === stage)) return { state, events: [{ kind: "staged", staged: { moment: stage, by, at, outcome: rest } }] };
+    // Nothing to stage, so what it does happens at once.
+    const step = applyOutcome(module, state, rest, at, by, stands);
+    step.events.push({ kind: "error", message: `There is no moment "${stage}".` });
+    return step;
+  }
   if (outcome.fail !== undefined) {
     const as = isFailureKind(outcome.as) ? outcome.as : "slip";
     // A consequence shows what the decision did before the restore, and nothing of it is kept.
-    const shown = as === "consequence" ? change(module, state.world, outcome, at, []) : undefined;
+    const shown = as === "consequence" ? change(module, state.world, outcome, at, [], stands) : undefined;
     const step = failAttempt(state, by, outcome.fail, { as, encounter: at ? encounterAt(module, at) : null, shown, module });
     if (outcome.as !== undefined && !isFailureKind(outcome.as)) step.events.push({ kind: "error", message: `${by} failed as ${JSON.stringify(outcome.as)}, which isn't a kind of failure: it shows as a slip.` });
     return step;
   }
   const events: LevelEvent[] = [];
-  let world = change(module, state.world, outcome, at, events);
+  let world = change(module, state.world, outcome, at, events, stands);
   if (outcome.say !== undefined) events.push({ kind: "said", text: outcome.say });
   let next: LevelState = { ...state, world };
   if (outcome.end !== undefined) {
@@ -469,6 +538,43 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
     }
   }
   return { state: freeze(remember(module, next)), events };
+}
+
+/** The state once the arrival `id` has happened. */
+const withArrival = (state: LevelState, id: Id): LevelState => ({ ...state, world: { ...state.world, arrived: [...(state.world.arrived ?? []), id] } });
+
+/** The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on the ground, or null. */
+export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean): ArrivalDef | null {
+  if (state.world.ending !== null || !module.arrivals?.length) return null;
+  const ctx = contextOf(state, at);
+  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && (!a.active || holds(() => a.active!(ctx)));
+  return module.arrivals.find(happens) ?? null;
+}
+
+/**
+ * The arrival `id` happens, Elli's feet at `at`: its outcome applies and the world records it, so it
+ * never happens again in this world. A restore from before it brings back the world without it. One
+ * that failed the attempt can happen again, since the checkpoint's world is from before it.
+ */
+export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place, stands?: Stands): Step {
+  if (state.world.ending !== null) return ignored(state, "ended");
+  const def = module.arrivals?.find((a) => a.id === id);
+  if (!def || state.world.arrived?.includes(id)) return { state, events: [] };
+  let outcome: Outcome;
+  try {
+    outcome = def.act(contextOf(state, at));
+  } catch (e) {
+    // It counts as happened, or it would throw again at every frame she stands there.
+    return { state: freeze(withArrival(state, id)), events: [{ kind: "error", message: `${id} failed: ${String(e)}` }] };
+  }
+  const step = applyOutcome(module, withArrival(state, id), outcome, at, id, stands);
+  const staged = step.events.find((e) => e.kind === "staged");
+  return staged ? { state, events: [{ kind: "staged", staged: { ...staged.staged, arrival: id } }] } : step;
+}
+
+/** What a staged moment's outcome does as the moment ends, all of it at once. */
+export function commitStaged(module: LevelModule, state: LevelState, staged: Staged, stands?: Stands): Step {
+  return applyOutcome(module, staged.arrival === undefined ? state : withArrival(state, staged.arrival), staged.outcome, staged.at, staged.by, stands);
 }
 
 /**
@@ -541,7 +647,7 @@ export interface FailureHow {
 }
 
 /**
- * A failed attempt, by the hazard, interaction or mover `by`: the last checkpoint's world comes back
+ * A failed attempt, by the hazard, interaction, arrival or mover `by`: the last checkpoint's world comes back
  * at once, and the attempt is kept, by what failed it and by the encounter Elli was in. Whether it
  * is a repeat, the same failure met before, says how a dead end shows.
  */
@@ -617,12 +723,23 @@ export function footing(module: LevelModule, state: LevelState, feet: Place, ins
   return { kind: "safe", entered: [...here].filter((id) => !inside.has(id)), inside: here };
 }
 
+const live = new WeakMap<LevelState, HazardDef[]>();
+
+/** The hazards that can fail an attempt in `state`: all but those whose `active` check doesn't hold now. Read once per state. */
+export function hazardsNow(module: LevelModule, state: LevelState): HazardDef[] {
+  let list = live.get(state);
+  if (!list) {
+    const ctx = contextOf(state, null);
+    list = (module.hazards ?? []).filter((h) => !h.active || holds(() => h.active!(ctx)));
+    live.set(state, list);
+  }
+  return list;
+}
+
 /** The hazard that catches Elli's feet at `feet` now, or null. */
 export function hazardAt(module: LevelModule, state: LevelState, feet: Required<Pick<Place, "x" | "y" | "z">>): HazardDef | null {
   if (state.world.ending !== null) return null;
-  const ctx = contextOf(state, null);
-  const catches = (h: HazardDef) => inArea(h.area, feet) && (h.below === undefined || feet.y < h.below) && (!h.active || holds(() => h.active!(ctx)));
-  return module.hazards?.find(catches) ?? null;
+  return hazardsNow(module, state).find((h) => inArea(h.area, feet) && (h.below === undefined || feet.y < h.below)) ?? null;
 }
 
 /** The pace set for Elli with her feet at `feet` now, the first that holds, or null. */
@@ -679,6 +796,8 @@ function isWorld(v: unknown): v is WorldState {
   if (!(v.carrying === null || typeof v.carrying === "string") || !(v.ending === null || typeof v.ending === "string")) return false;
   if (v.pickedUp !== undefined && !(isRecord(v.pickedUp) && isPlace(v.pickedUp.place) && typeof v.pickedUp.state === "string" && Number.isFinite(v.pickedUp.yaw))) return false;
   if (!Array.isArray(v.solved) || !v.solved.every((s) => typeof s === "string")) return false;
+  if (v.arrived !== undefined && !(Array.isArray(v.arrived) && v.arrived.every((s) => typeof s === "string"))) return false;
+  if (v.companions !== undefined && !(isRecord(v.companions) && Object.values(v.companions).every((c) => isRecord(c) && DOINGS.includes(c.doing as string) && (c.place === undefined || isPlace(c.place))))) return false;
   return Object.values(v.objects).every(
     (o) => isRecord(o) && (o.place === "carried" || o.place === "gone" || isPlace(o.place)) && typeof o.state === "string" && Number.isFinite(o.yaw),
   );
@@ -708,6 +827,10 @@ function unknownIn(module: LevelModule, world: WorldState): string | null {
   for (const id of ids) if (!(id in world.objects)) return `no state for the object "${id}"`;
   const locations = new Set(module.locations.map((l) => l.id));
   for (const [id, o] of Object.entries(world.objects)) if (typeof o.place === "object" && !locations.has(o.place.location)) return `the location "${o.place.location}" of "${id}"`;
+  const companions = new Set((module.companions ?? []).map((c) => c.id));
+  for (const id of Object.keys(world.companions ?? {})) if (!companions.has(id)) return `the companion "${id}"`;
+  for (const id of companions) if (!world.companions || !(id in world.companions)) return `no state for the companion "${id}"`;
+  for (const [id, c] of Object.entries(world.companions ?? {})) if (c.place && !locations.has(c.place.location)) return `the location "${c.place.location}" of "${id}"`;
   if (world.pickedUp && !locations.has(world.pickedUp.place.location)) return `the location "${world.pickedUp.place.location}" something was picked up in`;
   if (world.pickedUp && world.carrying === null) return "a place something was picked up from, with empty hands";
   if (world.carrying !== null && world.objects[world.carrying]?.place !== "carried") return `"${world.carrying}" carried but not in hand`;

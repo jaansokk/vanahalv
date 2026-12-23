@@ -7,6 +7,8 @@ export { enacted, experienced, newlyExperienced, passageView, showing, type Pass
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export { MOVERS, REACTION_S, caughtBy, eyesOpen, freeRounds, moverAt, moversAt, restartRounds, roundsAt, stepRounds, type MoverSpot, type Rounds } from "./movers";
 export { BODY } from "./bodies";
+export { COMPANIONS, companyParts, figureInFrame, gather, join, standsOf, stepCompany, type Around, type Company, type Walker } from "./companions";
+export { MOMENTS, lengthOf, play, settle, stage, type Played, type Staging } from "./moments";
 export { GUIDANCE_TRIAL, stepFor, timingOf } from "./guidance";
 export { MAX_DIM, laterTime, lightAt, type Lighting } from "./light";
 export { bandOf, hiddenIn, lensOf, movementView, shotAt, shotPose, turnAt, turnProgress, type Band, type Lens, type Pose, type Shot } from "./turns";
@@ -14,7 +16,10 @@ export { OUTSIDE, closedOff, closedRooms, doorStates, heldShut, outsideOf, resta
 export { cueFor, isCurrent, running, type CueFor, type HoldReason, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 export {
   FELL,
+  arrivalAt,
+  arrive,
   checkpointPlace,
+  commitStaged,
   encounterAt,
   objective,
   restartPoint,
@@ -37,7 +42,9 @@ export {
   type LevelEvent,
   type Offer,
   type Restored,
+  type Staged,
   type Stance,
+  type Stands,
   type Step,
 } from "./state";
 export { clearReach, objectSolids, preventsOf, spotFor, stepToward, worldTerrain } from "./reach";

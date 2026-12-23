@@ -1,6 +1,6 @@
 // What a playthrough is doing, as transitions that anything following play can subscribe to, such
 // as guidance: when play begins or resumes, and with what objective; when it is held by the menu, a
-// hidden page or a failure being shown, and released again; when it saves, solves a step, fails,
+// hidden page, a failure being shown or a staged moment, and released again; when it saves, solves a step, fails,
 // goes back to a checkpoint or ends. It also counts the seconds of active play. It schedules nothing
 // itself. See ./README.md, The playthrough.
 //
@@ -10,8 +10,8 @@
 
 import type { FailureKind, Id } from "./contract";
 
-/** Why play is held: the menu is open, the page is hidden, or a failure is being shown. */
-export type HoldReason = "menu" | "hidden" | "presentation";
+/** Why play is held: the menu is open, the page is hidden, a failure is being shown, or a moment is staged. */
+export type HoldReason = "menu" | "hidden" | "presentation" | "moment";
 
 export type Transition =
   /**
@@ -19,7 +19,7 @@ export type Transition =
    * A completed playthrough resumes with its ending, and play doesn't run.
    */
   | { kind: "begin"; how: "new" | "resumed"; checkpoint: Id; objective: Id | null; ending: Id | null }
-  /** Play stops for a reason: the menu (a pause), a hidden page (the background) or a failure being shown. */
+  /** Play stops for a reason: the menu (a pause), a hidden page (the background), a failure being shown or a staged moment. */
   | { kind: "hold"; why: HoldReason }
   /** That reason is gone. Play runs again once no reason is left. */
   | { kind: "release"; why: HoldReason }
@@ -65,12 +65,15 @@ export const IDLE: Watch = Object.freeze({ begun: false, ended: false, objective
 /** Whether play runs: begun, not ended, and held by nothing. Only then can a cue show. */
 export const running = (w: Watch): boolean => w.begun && !w.ended && w.held.length === 0;
 
+/** Whether a staged moment plays: it alone holds play, so the menu and a hidden page freeze it. */
+export const staging = (w: Watch): boolean => w.begun && !w.ended && w.held.length === 1 && w.held[0] === "moment";
+
 /** Where play stands after `t`. */
 export function follow(w: Watch, t: Transition): Watch {
   switch (t.kind) {
     case "begin":
       // A new start or a resume clears everything but what still holds play, as a hidden page.
-      return { ...w, begun: true, ended: t.ending !== null, objective: t.ending === null ? t.objective : null, step: w.step + 1, active: 0, held: w.held.filter((h) => h !== "presentation") };
+      return { ...w, begun: true, ended: t.ending !== null, objective: t.ending === null ? t.objective : null, step: w.step + 1, active: 0, held: w.held.filter((h) => h !== "presentation" && h !== "moment") };
     case "hold":
       return w.held.includes(t.why) ? w : { ...w, held: [...w.held, t.why] };
     case "release":

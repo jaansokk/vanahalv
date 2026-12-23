@@ -1,0 +1,250 @@
+// Where a character that walks by itself can stand and walk, as a companion does: on ground it can
+// step onto, dry, out of every hazard, clear of everything that stands still, and in a side view off
+// Elli's lane. Also ways round what is in between, found on a grid of small steps. Pure, so it can be
+// tested. See ./README.md, Companions.
+
+import { body, type Vec3 } from "../traversal/body";
+import { groundBelow, slopeAt, waterAt, type Terrain } from "../traversal/terrain";
+import { BODY, figureParts, heights, nearest, restingParts, type Part, type Post } from "./bodies";
+import type { Id, LevelModule, LevelState, Spot } from "./contract";
+import { groundDistance, inArea, locationAt } from "./place";
+import { worldTerrain } from "./reach";
+import { hazardsNow } from "./state";
+import { bandOf, shotAt } from "./turns";
+
+/** How a companion walks over the ground, as trial values in metres. */
+export const WALKS = Object.freeze({
+  /** The highest step it takes up, and the deepest down. */
+  rise: 0.3,
+  drop: 0.4,
+  /** The deepest water it wades in. */
+  wade: 0.25,
+  /** How far from its middle there must be ground under it, so it never stands half over an edge. */
+  sole: 0.2,
+  /** How far from Elli's lane it walks in a side view. */
+  lane: 0.75,
+  /** The steps of the grid a way round something is looked for on, and the most of them looked at. */
+  grid: 0.3,
+  most: 2600,
+});
+
+/** How near Elli's lane a companion's middle may come in a side view, and still leave her room to pass. */
+export const laneRoom = (): number => body.radius + BODY.figure + BODY.gap;
+
+/** A companion's body with its feet at `at`: a post as a figure's, `height` tall. */
+export function figurePost(id: Id, at: Vec3, height: number): Post {
+  return { id, x: at.x, z: at.z, r: BODY.figure, y0: at.y, y1: at.y + height };
+}
+
+/** The z of Elli's lane where `p` is, and how far to its sides she may stand, or null where she goes freely. */
+export function laneAt(module: LevelModule, p: Spot, current: Id): { center: number; half: number } | null {
+  return bandOf(shotAt(module, locationAt(module.locations, p) ?? current, p));
+}
+
+/** Whether a companion standing at `p` would be on Elli's lane, or too near it for her to pass. */
+export function onHerLane(module: LevelModule, p: Spot, current: Id): boolean {
+  const lane = laneAt(module, p, current);
+  return lane !== null && lane.half < laneRoom() && Math.abs(p.z - lane.center) < laneRoom() - 1e-6;
+}
+
+/** The ground of a level in one state of its playthrough, for a body `height` tall. */
+export interface Ground {
+  terrain: Terrain;
+  /** The height of the ground a companion can step onto at (x, z) from ground at height `from`, or null where it can't stand. */
+  foot(x: number, z: number, from: number): number | null;
+  /** What stands still and is in the way of feet at height `feet`: solids, fixed figures and things put down. */
+  way(feet: number): readonly Part[];
+  /** The ground at (x, z) where a companion fits, clear of what stands still, or null. */
+  room(x: number, z: number, from: number): number | null;
+}
+
+const grounds = new WeakMap<LevelState, Map<number, Ground>>();
+
+/** The ground in `state`, as play shows it, for companions up to `height` tall. Worked out once per state. */
+export function groundOf(module: LevelModule, state: LevelState, height: number): Ground {
+  let byHeight = grounds.get(state);
+  if (!byHeight) grounds.set(state, (byHeight = new Map()));
+  const known = byHeight.get(height);
+  if (known) return known;
+  const terrain = worldTerrain(module, state.world);
+  const hazards = hazardsNow(module, state);
+  const still = [...figureParts(module), ...restingParts(module, state.world), ...terrain.solids];
+  const ways = new Map<number, Part[]>();
+  const rooms = new Map<string, number | null>();
+
+  const foot = (x: number, z: number, from: number): number | null => {
+    const y = groundBelow(terrain, x, z, from + WALKS.rise);
+    if (from - y > WALKS.drop) return null;
+    for (const [dx, dz] of [
+      [WALKS.sole, 0],
+      [-WALKS.sole, 0],
+      [0, WALKS.sole],
+      [0, -WALKS.sole],
+    ] as const) {
+      if (y - groundBelow(terrain, x + dx, z + dz, y + WALKS.rise) > WALKS.drop) return null;
+    }
+    const water = waterAt(terrain, { x, y: y + 0.02, z });
+    if (water && water.depth > WALKS.wade) return null;
+    if (terrain.slopes.length > 0 && slopeAt(terrain, { x, y, z })?.slippery) return null;
+    if (hazards.some((h) => (h.below === undefined || y < h.below) && inArea(h.area, { x, z }, WALKS.sole))) return null;
+    return y;
+  };
+  const way = (feet: number): readonly Part[] => {
+    // To the nearest 5 cm, so a slope doesn't list its solids anew at every step.
+    const key = Math.round(feet * 20) / 20;
+    let parts = ways.get(key);
+    // What it can step onto is ground, not in its way.
+    if (!parts) ways.set(key, (parts = still.filter((s) => heights(s)[1] > key + WALKS.rise + BODY.ground)));
+    return parts;
+  };
+  const room = (x: number, z: number, from: number): number | null => {
+    const key = `${x.toFixed(2)},${z.toFixed(2)},${from.toFixed(1)}`;
+    let y = rooms.get(key);
+    if (y === undefined) {
+      y = foot(x, z, from);
+      if (y !== null) {
+        const post = [figurePost("@", { x, y, z }, height)];
+        // Half the gap a character keeps as it walks, so a doorway a metre wide is found on the grid.
+        if (way(y).some((o) => nearest(post, o) < BODY.gap / 2)) y = null;
+      }
+      // Kept for the spots about, not for everywhere they ever walked.
+      if (rooms.size > 20_000) rooms.clear();
+      rooms.set(key, y);
+    }
+    return y;
+  };
+  const ground = { terrain, foot, way, room };
+  byHeight.set(height, ground);
+  return ground;
+}
+
+const EIGHT = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+] as const;
+
+/** A spot on the grid, with the ground's height there and how far it is on foot. */
+export interface Reached extends Vec3 {
+  far: number;
+}
+
+const snap = (v: number) => Math.round(v / WALKS.grid) * WALKS.grid;
+const keyOf = (x: number, z: number) => `${Math.round(x / WALKS.grid)},${Math.round(z / WALKS.grid)}`;
+
+/**
+ * The spots a companion could walk to from `from`, nearest first on foot, as far as `within` metres
+ * from it, until `enough` says so. Elli's lane may be crossed, so the caller asks of each whether it
+ * is on it. `from` itself need not have room, as where Elli stands.
+ */
+export function* spotsAround(ground: Ground, from: Vec3, within: number): Generator<Reached> {
+  const start: Reached = { x: snap(from.x), y: from.y, z: snap(from.z), far: 0 };
+  const seen = new Set([keyOf(start.x, start.z)]);
+  // Breadth first over eight neighbours: near enough to nearest first.
+  let ring: Reached[] = [start];
+  let looked = 0;
+  while (ring.length > 0) {
+    const next: Reached[] = [];
+    for (const at of ring) {
+      for (const [dx, dz] of EIGHT) {
+        const x = at.x + dx * WALKS.grid;
+        const z = at.z + dz * WALKS.grid;
+        const key = keyOf(x, z);
+        if (seen.has(key)) continue;
+        if (groundDistance(from, { x, z }) > within) continue;
+        // Where she stands may be nearer something than a companion fits, so its first steps off it are given.
+        const y = ground.room(x, z, at.y) ?? (at.far < 2 * WALKS.grid ? ground.foot(x, z, at.y) : null);
+        if (y === null) continue;
+        seen.add(key);
+        if (++looked > 2 * WALKS.most) return;
+        const spot = { x, y, z, far: at.far + Math.hypot(dx, dz) * WALKS.grid };
+        next.push(spot);
+        if (ground.room(x, z, at.y) !== null) yield spot;
+      }
+    }
+    ring = next;
+  }
+}
+
+/** Whether a companion can walk straight from `a` to `b`, `passable` saying where else it may not go. */
+function straight(ground: Ground, a: Vec3, b: Spot, passable: (p: Vec3) => boolean): boolean {
+  const d = groundDistance(a, b);
+  const n = Math.ceil(d / 0.15);
+  let y = a.y;
+  for (let i = 1; i <= n; i++) {
+    const x = a.x + ((b.x - a.x) * i) / n;
+    const z = a.z + ((b.z - a.z) * i) / n;
+    const at = ground.room(x, z, y);
+    if (at === null || !passable({ x, y: at, z })) return false;
+    y = at;
+  }
+  return true;
+}
+
+/**
+ * A way on foot from `from` to within `near` metres of `to`, round everything that stands still and
+ * where `passable` allows, as the corners to walk through, or null where there is none near enough
+ * to find.
+ */
+export function wayRound(ground: Ground, from: Vec3, to: Spot, passable: (p: Vec3) => boolean, near = 0.35): Vec3[] | null {
+  interface Node extends Vec3 {
+    far: number;
+    sum: number;
+    by: Node | null;
+  }
+  const guess = (p: Spot) => groundDistance(p, to);
+  const start: Node = { x: snap(from.x), y: from.y, z: snap(from.z), far: 0, sum: guess(from), by: null };
+  const best = new Map([[keyOf(start.x, start.z), 0]]);
+  const open: Node[] = [start];
+  let looked = 0;
+  while (open.length > 0 && looked++ < WALKS.most) {
+    let least = 0;
+    for (let i = 1; i < open.length; i++) if (open[i]!.sum < open[least]!.sum) least = i;
+    const at = open[least]!;
+    open[least] = open[open.length - 1]!;
+    open.pop();
+    if (at.far > (best.get(keyOf(at.x, at.z)) ?? Infinity)) continue;
+    if (guess(at) <= near) {
+      const points: Vec3[] = [];
+      for (let n: Node | null = at; n?.by; n = n.by) points.unshift({ x: n.x, y: n.y, z: n.z });
+      return corners(ground, from, points, passable);
+    }
+    for (const [dx, dz] of EIGHT) {
+      const x = at.x + dx * WALKS.grid;
+      const z = at.z + dz * WALKS.grid;
+      // A body already against something may walk off it.
+      const y = ground.room(x, z, at.y) ?? (at.by === null ? ground.foot(x, z, at.y) : null);
+      if (y === null || !passable({ x, y, z })) continue;
+      const far = at.far + Math.hypot(dx, dz) * WALKS.grid;
+      const key = keyOf(x, z);
+      if (far >= (best.get(key) ?? Infinity) - 1e-9) continue;
+      best.set(key, far);
+      open.push({ x, y, z, far, sum: far + guess({ x, z }), by: at });
+    }
+  }
+  return null;
+}
+
+/** `points` without those a companion can walk straight past. */
+function corners(ground: Ground, from: Vec3, points: readonly Vec3[], passable: (p: Vec3) => boolean): Vec3[] {
+  const kept: Vec3[] = [];
+  let at: Vec3 = from;
+  let i = 0;
+  while (i < points.length) {
+    let to = i;
+    for (let j = points.length - 1; j > i; j--) {
+      if (!straight(ground, at, points[j]!, passable)) continue;
+      to = j;
+      break;
+    }
+    at = points[to]!;
+    kept.push(at);
+    i = to + 1;
+  }
+  return kept;
+}

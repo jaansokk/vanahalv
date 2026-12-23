@@ -5,15 +5,18 @@
 
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
-import { LEVEL_FORMAT, type Id, type LevelModule, type Spot } from "./contract";
+import { LEVEL_FORMAT, type Id, type LevelModule, type LevelState, type Spot } from "./contract";
 import { sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
+import { companyGround, placesBeside } from "./companions";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
+import { onHerLane } from "./ground";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
-import { along } from "./movers";
+import { MOMENTS } from "./moments";
+import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { REACH_HIGH, REACH_LIFT, tiptoeGain, worldTerrain } from "./reach";
@@ -48,7 +51,11 @@ export type ProblemCode =
   /** Guidance that leads nowhere the level has, through a wall or a hazard, to a target never offered, or with its timings out of order. */
   | "bad-guidance"
   /** A mover whose way runs through something always there, a solid shape or a figure, so its body could never walk it. */
-  | "bad-mover";
+  | "bad-mover"
+  /** A companion that couldn't stand where it waits or by a checkpoint, or that starts as nothing the runtime knows. */
+  | "bad-companion"
+  /** A moment that couldn't finish, holds Elli too long, or has companions stand or walk where they can't. */
+  | "bad-moment";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -480,6 +487,73 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never stands in it.");
   });
 
+  // Companions: library figures that go with Elli. Where they stand is checked once the data holds.
+  const companions = new Set<string>();
+  list("companions", false).forEach((c, i) => {
+    const path = `companions[${i}]`;
+    if (!isRecord(c)) return add("malformed", path, "A companion must be an object.");
+    if (claim(c.id, `${path}.id`)) companions.add(c.id);
+    text(c.name, `${path}.name`);
+    library(c.asset, `${path}.asset`, true);
+    if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
+    if (c.starts !== undefined && c.starts !== "following" && c.starts !== "waiting" && c.starts !== "away") add("bad-companion", `${path}.starts`, 'A companion starts "following", "waiting" or "away".');
+    if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
+    if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
+    else if (c.starts === "waiting") add("bad-companion", `${path}.waits`, "A companion that starts waiting needs a place to wait at.");
+  });
+
+  // Arrivals: what happens once as Elli reaches an area.
+  list("arrivals", false).forEach((a, i) => {
+    const path = `arrivals[${i}]`;
+    if (!isRecord(a)) return add("malformed", path, "An arrival must be an object.");
+    claim(a.id, `${path}.id`);
+    if (a.landed !== undefined && typeof a.landed !== "boolean") add("malformed", `${path}.landed`, "landed is true or false.");
+    fn(a.active, `${path}.active`, false);
+    fn(a.act, `${path}.act`, true);
+    if (!area(a.area, `${path}.area`)) return;
+    const holds = [...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && overlaps(a.area as never, l.area as never));
+    if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never arrives in it.");
+  });
+
+  // Staged moments: beats that each last a while, and all together not too long, for companions the level has.
+  list("moments", false).forEach((x, i) => {
+    const path = `moments[${i}]`;
+    if (!isRecord(x)) return add("malformed", path, "A moment must be an object.");
+    claim(x.id, `${path}.id`);
+    if (!Array.isArray(x.beats) || x.beats.length === 0) return add("bad-moment", `${path}.beats`, "A moment has at least one beat, or it could never finish.");
+    let sum = 0;
+    x.beats.forEach((b: unknown, j) => {
+      const at = `${path}.beats[${j}]`;
+      if (!isRecord(b)) return add("malformed", at, "A beat must be an object.");
+      if (!(isNumber(b.seconds) && b.seconds > 0)) add("bad-moment", `${at}.seconds`, "A beat lasts a number of seconds, more than 0, or the moment could never finish.");
+      else sum += b.seconds;
+      if (b.say !== undefined) text(b.say, `${at}.say`);
+      if (b.run !== undefined && typeof b.run !== "boolean") add("malformed", `${at}.run`, "run is true or false.");
+      const named = (id: unknown, where: string) => {
+        if (typeof id !== "string" || !companions.has(id)) add("unknown-reference", where, `There is no companion ${JSON.stringify(id)}.`);
+      };
+      for (const key of ["enter", "walk", "face", "leap"]) {
+        const v = b[key];
+        if (v === undefined) continue;
+        if (!isRecord(v)) {
+          add("malformed", `${at}.${key}`, `${key} maps companions to ${key === "leap" ? "leaps" : "spots"}.`);
+          continue;
+        }
+        for (const [id, to] of Object.entries(v)) {
+          named(id, `${at}.${key}.${id}`);
+          if (key !== "leap") spot(to, `${at}.${key}.${id}`);
+          else if (!isRecord(to) || !isNumber(to.x) || !isNumber(to.z) || (to.height !== undefined && !(isNumber(to.height) && to.height > 0))) add("bad-geometry", `${at}.leap.${id}`, "A leap is how far it goes along x and z, and how high, above 0, if given.");
+        }
+      }
+      if (isRecord(b.walk) && isRecord(b.leap)) for (const id of Object.keys(b.leap)) if (id in b.walk) add("bad-moment", `${at}.leap.${id}`, `"${id}" can't walk and leap in one beat.`);
+      if (b.vanish !== undefined) {
+        if (!Array.isArray(b.vanish)) add("malformed", `${at}.vanish`, "vanish lists companions.");
+        else b.vanish.forEach((id, k) => named(id, `${at}.vanish[${k}]`));
+      }
+    });
+    if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
+  });
+
   // Encounters, the steps to solve, in order.
   list("encounters", false).forEach((e, i) => {
     const path = `encounters[${i}]`;
@@ -677,7 +751,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!isRecord(a) || kinds.length !== 1) add("malformed", `${path}.after`, "after is one of { solved }, { ending } or { failed }.");
     else if ("solved" in a && !(typeof a.solved === "string" && ID_PATTERN.test(a.solved))) add("bad-id", `${path}.after.solved`, "Work solved is named by an id.");
     else if ("ending" in a && !owner(a.ending).startsWith("endings[")) add("unknown-reference", `${path}.after.ending`, `There is no ending ${JSON.stringify(a.ending)}.`);
-    else if ("failed" in a && !/^(hazards|interactions|movers)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard, interaction or mover ${JSON.stringify(a.failed)}.`);
+    else if ("failed" in a && !/^(hazards|interactions|arrivals|movers)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard, interaction, arrival or mover ${JSON.stringify(a.failed)}.`);
     if (typeof p.ref !== "string" || p.ref === "") add("bad-passage", `${path}.ref`, "A passage names its source's reference.");
     if (typeof p.credit !== "string" || p.credit === "") add("bad-passage", `${path}.credit`, "A passage names who to credit.");
     if (p.lang !== undefined && (typeof p.lang !== "string" || p.lang === "")) add("bad-passage", `${path}.lang`, "lang is a language tag, if given.");
@@ -917,6 +991,52 @@ function checkMoverWays(module: LevelModule, add: (code: ProblemCode, path: stri
   });
 }
 
+/**
+ * Whether the level's companions have room, in a playthrough as it starts: all of them beside Elli at
+ * every checkpoint, since a restore stands whoever is present there, and each where it is told to
+ * wait or walk. In a side view, where they stand is off Elli's lane.
+ */
+function checkCompanions(module: LevelModule, state: LevelState, add: (code: ProblemCode, path: string, message: string) => void) {
+  if (!module.companions?.length) return;
+  const ids = module.companions.map((c) => c.id);
+  module.checkpoints.forEach((c, i) => {
+    const at = { location: c.location, ...c.at };
+    const movers = moverParts(module, roundsAt(module, restartRounds(module, c.id)));
+    const placed = placesBeside(module, state, at, c.id, ids, movers);
+    const out = ids.filter((id) => !placed.has(id));
+    if (out.length > 0) add("bad-companion", `checkpoints[${i}].at`, `Restoring to "${c.id}" would leave no room beside Elli for ${out.map((id) => `"${id}"`).join(", ")}: give the companions level, dry, safe ground${module.locations.find((l) => l.id === c.location)?.view === "side" ? " off her lane" : ""}`);
+  });
+  const ground = companyGround(module, state);
+  const stands = (code: ProblemCode, p: Spot, path: string, what: string) => {
+    const home = locationAt(module.locations, p);
+    if (home === null) add("bad-geometry", path, `(${p.x}, ${p.z}) is outside every location`);
+    else if (ground.room(p.x, p.z, p.y ?? 0) === null) add(code, path, `${what} at (${p.x}, ${p.z}), where there is no level, dry, safe ground with room for a companion`);
+    else if (onHerLane(module, p, home)) add(code, path, `${what} at (${p.x}, ${p.z}), on Elli's lane, where it would block her`);
+  };
+  for (const [id, c] of Object.entries(state.world.companions ?? {})) {
+    if (c.doing !== "waiting" || !c.place) continue;
+    const i = module.companions.findIndex((x) => x.id === id);
+    stands("bad-companion", c.place, module.companions[i]!.waits ? `companions[${i}].waits` : "begin", `"${id}" waits`);
+  }
+  module.moments?.forEach((x, i) =>
+    x.beats.forEach((b, j) => {
+      for (const [id, p] of Object.entries(b.enter ?? {})) stands("bad-moment", p, `moments[${i}].beats[${j}].enter.${id}`, `"${id}" comes in`);
+      for (const [id, p] of Object.entries(b.walk ?? {})) stands("bad-moment", p, `moments[${i}].beats[${j}].walk.${id}`, `"${id}" walks to a stand`);
+    }),
+  );
+}
+
+/** What an arrival's outcome names that the level doesn't have, as far as the initial state shows. */
+function unknownInOutcome(module: LevelModule, outcome: unknown): string | null {
+  if (!isRecord(outcome)) return null;
+  if (outcome.stage !== undefined && !module.moments?.some((x) => x.id === outcome.stage)) return `the moment ${JSON.stringify(outcome.stage)}`;
+  if (outcome.checkpoint !== undefined && !module.checkpoints.some((x) => x.id === outcome.checkpoint)) return `the checkpoint ${JSON.stringify(outcome.checkpoint)}`;
+  if (outcome.end !== undefined && !module.endings.some((x) => x.id === outcome.end)) return `the ending ${JSON.stringify(outcome.end)}`;
+  for (const id of isRecord(outcome.companions) ? Object.keys(outcome.companions) : []) if (!module.companions?.some((c) => c.id === id)) return `the companion "${id}"`;
+  for (const id of isRecord(outcome.objects) ? Object.keys(outcome.objects) : []) if (!module.objects?.some((o) => o.id === id)) return `the object "${id}"`;
+  return null;
+}
+
 function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
   // Each problem once, named with the first variation it shows in.
   const seen = new Set<string>();
@@ -1005,6 +1125,20 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     module.interactions?.forEach((x, i) => ask(x.offered, `interactions[${i}].offered`));
     module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
+    module.arrivals?.forEach((a, i) => {
+      ask(a.active, `arrivals[${i}].active`);
+      // What it would do as the level starts, if it does anything then: one that waits for a later
+      // world may throw on this one, which play never asks of it.
+      let outcome: unknown;
+      try {
+        outcome = a.act({ ...ctx, at: { location: module.locations[0]!.id, x: (a.area.x[0] + a.area.x[1]) / 2, z: (a.area.z[0] + a.area.z[1]) / 2 } });
+      } catch {
+        return;
+      }
+      const missing = unknownInOutcome(module, outcome);
+      if (missing) once("unknown-reference", `arrivals[${i}].act`, `The level doesn't have ${missing}`, label);
+    });
+    checkCompanions(module, started.state, (code, path, message) => once(code, path, message, label));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
     module.sources?.forEach((l, i) => ask(l.active, `sources[${i}].active`));
@@ -1030,6 +1164,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
         if (!permitted.has(id) && c !== before[id]) once("bad-variation", "variations", `The mover "${id}" catches differently, though ${by} doesn't list it in its changes,`, label);
       }
       if (JSON.stringify(world.facts) !== JSON.stringify(was.facts)) once("bad-variation", "variations", `The facts start differently, though ${by} may change only movers and objects,`, label);
+      if (JSON.stringify(world.companions) !== JSON.stringify(was.companions)) once("bad-variation", "variations", `The companions start differently, though ${by} may change only movers and objects,`, label);
       if (JSON.stringify([...world.solved].sort()) !== JSON.stringify([...was.solved].sort())) once("bad-variation", "variations", `Solved work starts differently, though ${by} may change only movers and objects,`, label);
     }
   }
