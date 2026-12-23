@@ -194,7 +194,7 @@ function ring(c: Point, r: number, thick: number, segments = 18, flat = 1): Buff
 }
 
 /** A wooden hay rake: its head at `head`, its shaft down to `foot`. Its teeth point to +z. */
-function rake(head: Vector3, foot: Vector3): List {
+export function rake(head: Vector3, foot: Vector3): List {
   const list: List = [["dryWood", pole(foot, head, 0.021, 1.15, 7, 0.9)]];
   const up = head.clone().sub(foot).normalize();
   const across = new Vector3().crossVectors(up, at(0, 0, 1)).normalize();
@@ -208,7 +208,7 @@ function rake(head: Vector3, foot: Vector3): List {
 }
 
 /** A wooden fork grown of one branch, its three prongs at `tip`. */
-function fork(foot: Vector3, tip: Vector3, wide: number, bow: Vector3): List {
+export function fork(foot: Vector3, tip: Vector3, wide: number, bow: Vector3): List {
   const neck = foot.clone().lerp(tip, 0.72);
   const across = new Vector3().crossVectors(tip.clone().sub(foot).normalize(), bow).normalize();
   const list: List = [["dryWood", pole(foot, neck, 0.023, 1.05, 7, 1)]];
@@ -220,7 +220,7 @@ function fork(foot: Vector3, tip: Vector3, wide: number, bow: Vector3): List {
 }
 
 /** A scythe hung on a peg, its blade along the wall. */
-function scythe(x: number, y: number, z: number): List {
+export function scythe(x: number, y: number, z: number): List {
   const heel = at(x, y, z);
   const list: List = [["dryWood", pole(at(x + 0.16, y - 1.42, z), heel, 0.021, 1.1, 7, 1)], ["dryWood", tint(rod(at(x + 0.075, y - 0.66, z), at(x + 0.075, y - 0.66, z + 0.13), 0.013, 6), 1.1)], ["dryWood", tint(rod(at(x - 0.03, y - 0.07, z - 0.12), at(x - 0.03, y - 0.05, z + 0.05), 0.012, 5), 0.8)]];
   const n = 8;
