@@ -23,7 +23,10 @@ export type Look = "own" | "game";
 /** What a pane reports once its model stands: its bounds, and the clips it carries. */
 export interface Framed {
   id: string;
+  /** What the camera takes in. */
   box: Box3;
+  /** The asset as it stands, whose size is its own. */
+  rest: Box3;
   clips: string[];
 }
 
@@ -122,6 +125,14 @@ function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "r
     [gltf, look, entry],
   );
   const box = useStanding(group, [model]);
+  // What flies on the spot has no idle, and is framed where it flies as well as where it stands.
+  const framed = useMemo(() => {
+    const idling = idleClip(gltf.animations);
+    if (!box || !group.current || !idling || !/flying$/i.test(idling.name)) return box;
+    mixer.update(0);
+    group.current.updateMatrixWorld(true);
+    return new Box3().setFromObject(group.current, true).union(box);
+  }, [box, gltf, mixer]);
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
   useEffect(() => {
     const chosen = gltf.animations.find((a) => a.name === clip);
@@ -135,15 +146,15 @@ function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "r
     };
   }, [clip, gltf, mixer]);
   useEffect(() => {
-    if (box) onFramed?.({ id: entry.id, box, clips: gltf.animations.map((a) => a.name) });
-  }, [box, entry.id, gltf, onFramed]);
+    if (box && framed) onFramed?.({ id: entry.id, box: framed, rest: box, clips: gltf.animations.map((a) => a.name) });
+  }, [box, framed, entry.id, gltf, onFramed]);
   useFrame((_, dt) => mixer.update(Math.min(dt, 1 / 20)));
   return (
     <>
       <group ref={group}>
         <primitive object={model} />
       </group>
-      {box && <Ground box={box} look={look} />}
+      {framed && <Ground box={framed} look={look} />}
     </>
   );
 }
@@ -176,7 +187,7 @@ function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErr
   }, [entry, look]);
   const box = useStanding(group, [entry.id]);
   useEffect(() => {
-    if (box) onFramed?.({ id: entry.id, box, clips: [] });
+    if (box) onFramed?.({ id: entry.id, box, rest: box, clips: [] });
   }, [box, entry.id, onFramed]);
   return (
     <>

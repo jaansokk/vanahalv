@@ -175,7 +175,7 @@ function Info({ entry, framed, clip, onClip }: { entry: GalleryEntry; framed: Fr
       <p>
         {CATEGORY_LABELS[entry.category]} · {entry.settings.length ? entry.settings.join(", ") : "no setting"}
         {entry.kinds.length > 0 && <> · {entry.kinds.join(", ")}</>}
-        {entry.collection !== "backdrops" && <> · {stands ? sizeLabel(stands.box.min, stands.box.max) : "loading…"}</>}
+        {entry.collection !== "backdrops" && <> · {stands ? sizeLabel(stands.rest.min, stands.rest.max) : "loading…"}</>}
       </p>
       {sceneSizes(entry).map((line) => (
         <p key={line}>{line}</p>
