@@ -11,7 +11,9 @@ const HERE = fileURLToPath(new URL("./", import.meta.url));
 const TOOLS = ["build", "check", "sheet"];
 const NAMES = readdirSync(HERE).filter((f) => /^[a-z_]+\.mjs$/.test(f)).map((f) => f.replace(/\.mjs$/, "")).filter((n) => !TOOLS.includes(n));
 /** What a clip played once starts and ends in: the first moment of each of these, so the game can play them end to end. */
-const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"] };
+const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"], LowerBack: ["Swim", "Swim"] };
+/** How far under the ground a clip may go, in heights: 0.02, but what lies down presses in, and what floats sinks. */
+const UNDER = { Sleep: 0.035, StartUp: 0.035, LowerBack: 0.065 };
 /** Clips that go round and round. The others are played once. */
 const LOOPS = /^(Idle|Walk|Run|Gallop|Flying|Swim|Crawl|Eat|Eating|Sleep)/;
 
@@ -53,7 +55,7 @@ describe.each(NAMES)("%s", (name) => {
     for (const clip of Object.keys(gaits)) expect(names).toContain(clip);
     measured.forEach((m, i) => {
       const clip = names[i];
-      expect(m.low, `${clip} goes under the ground`).toBeGreaterThan(/^(Sleep|StartUp)$/.test(clip) ? -0.035 : -0.02);
+      expect(m.low, `${clip} goes under the ground`).toBeGreaterThan(-(UNDER[clip] ?? 0.02));
       if (LOOPS.test(clip)) expect(m.seam, `${clip} loops`).toBeLessThan(0.02);
       if (/^(Walk|Run|Gallop)$/.test(clip)) {
         expect(m.slide, `${clip} slides`).toBeLessThan(0.05);

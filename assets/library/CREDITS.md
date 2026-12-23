@@ -442,6 +442,26 @@ assets/library/models/characters/animal_ox_horned.glb · CC0 1.0 (https://creati
 - Additional credit or notice: The breed's colour, made a shade darker.
 - Changes: Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has new horns and the breed's old white-backed pattern. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle.
 
+### Mallard
+
+assets/library/models/characters/animal_duck.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Mallard, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/duck.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: 20130602 Anas platyrhynchos male 7466, Jakub Hałun, 2013. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:20130602_Anas_platyrhynchos_male_7466.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The drake's colours and markings, how deep it floats, the shape of the head and bill, and the closed wing over the flank, from the side.
+- Reference: 20230415 mallard canoe meadows PD19765, Paul Danese, 2023. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:20230415_mallard_canoe_meadows_PD19765.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The proportions of the floating body, the S of the neck, the line of the back and the tipped tail, measured from the side.
+- Reference: Anas December 2014-2, Alvesgaspar, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Anas_December_2014-2.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The blue wing patch with its white edges, and where the legs stand on the body.
+- Reference: 2022-05-02 RIBNIKI V DOLINI DRAGE ANSERIFORMES Anas platyrhynchos MLAKARICA 2, NaIzletuSi ™, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2022-05-02_RIBNIKI_V_DOLINI_DRAGE_ANSERIFORMES_Anas_platyrhynchos_MLAKARICA_2.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: How level and steady the drake swims, at 0:04-0:06 and 0:16-0:18, and how its patch and white tail edges show from the side.
+- Changes: A mallard drake made whole in code, afloat, with its skeleton and two clips; its bill, tail and curled tail feathers are a little larger than life. The paddling feet under water, and the way it sinks, flattens its back and looks round to let children climb on, are guessed.
+
 ### Timbered village cottage
 
 assets/library/models/settings/house/cottage_1.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)

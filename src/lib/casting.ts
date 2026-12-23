@@ -120,6 +120,8 @@ const HEIGHTS: Record<string, number> = {
   animal_fox: 0.55,
   animal_hare: 0.62,
   animal_owl: 0.45,
+  // Afloat, from its feet to the top of its head. The water comes a quarter of the way up.
+  animal_duck: 0.45,
   // A raven at its own size. A level that has it carry someone gives a height of 2 m.
   animal_raven: 0.5,
   // Two to three times life size, or it would be a few pixels.

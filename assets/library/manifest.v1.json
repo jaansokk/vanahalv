@@ -1766,15 +1766,6 @@
         "wasp",
         "ant",
         "ants",
-        "rooster",
-        "cock",
-        "hen",
-        "chicken",
-        "duck",
-        "goose",
-        "geese",
-        "swan",
-        "swans",
         "fly",
         "gnat",
         "mosquito"
@@ -2973,6 +2964,134 @@
         }
       ],
       "changes": "Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has new horns and the breed's old white-backed pattern. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle."
+    },
+    {
+      "id": "animal_duck",
+      "name": "Mallard",
+      "path": "models/characters/animal_duck.glb",
+      "category": "character",
+      "tags": [
+        "duck",
+        "ducks",
+        "goose",
+        "geese",
+        "swan",
+        "swans",
+        "hen",
+        "chicken",
+        "rooster",
+        "cock"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Swim": 1.33
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Mallard, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/duck.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/duck.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: 20130602 Anas platyrhynchos male 7466",
+          "creator": "Jakub Hałun",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:20130602_Anas_platyrhynchos_male_7466.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/e8/20130602_Anas_platyrhynchos_male_7466.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The drake's colours and markings, how deep it floats, the shape of the head and bill, and the closed wing over the flank, from the side."
+        },
+        {
+          "title": "Reference: 20230415 mallard canoe meadows PD19765",
+          "creator": "Paul Danese",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:20230415_mallard_canoe_meadows_PD19765.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/20230415_mallard_canoe_meadows_PD19765.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The proportions of the floating body, the S of the neck, the line of the back and the tipped tail, measured from the side."
+        },
+        {
+          "title": "Reference: Anas December 2014-2",
+          "creator": "Alvesgaspar",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Anas_December_2014-2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Anas_December_2014-2.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The blue wing patch with its white edges, and where the legs stand on the body."
+        },
+        {
+          "title": "Reference: 2022-05-02 RIBNIKI V DOLINI DRAGE ANSERIFORMES Anas platyrhynchos MLAKARICA 2",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-05-02_RIBNIKI_V_DOLINI_DRAGE_ANSERIFORMES_Anas_platyrhynchos_MLAKARICA_2.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/2022-05-02_RIBNIKI_V_DOLINI_DRAGE_ANSERIFORMES_Anas_platyrhynchos_MLAKARICA_2.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "How level and steady the drake swims, at 0:04-0:06 and 0:16-0:18, and how its patch and white tail edges show from the side."
+        }
+      ],
+      "changes": "A mallard drake made whole in code, afloat, with its skeleton and two clips; its bill, tail and curled tail feathers are a little larger than life. The paddling feet under water, and the way it sinks, flattens its back and looks round to let children climb on, are guessed."
     },
     {
       "id": "house_cottage_1",
