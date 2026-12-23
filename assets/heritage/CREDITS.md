@@ -59,10 +59,10 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Shape references**
 
-- [Setu farm, measured drawing of the street front, Estonian Open Air Museum](https://evm.ee/ekspositsioon/louna-eesti/setu-talu). Maker not stated on the page. Licence: none stated. Taken from it: the width of the gable, the heights of the wall, the windows and the ridge, the pitch of the roof, and where the chimneys stand.
+- [Setu farm, measured drawing of the street front, Estonian Open Air Museum](https://evm.ee/ekspositsioon/louna-eesti/setu-talu). Maker not stated on the page. Licence: none stated. Taken from it: the gable to the street: its width, its two windows with their heights and spacing, the hatch under the ridge, and the pitch of the roof. Also the heights of the wall and the ridge, and where the chimneys stand.
 - [Vanatalo house, porch and front wall, 1979, EVM N 264:24, Estonian Open Air Museum](https://www.muis.ee/museaalview/2919167). Vahur Lindunen. Licence: none stated. Taken from it: the porch on fieldstones with its parapet of upright boards and its own small gabled roof, the windows of three small panes over three tall ones, and the round logs.
 - [Vanatalo farm, cattle yard, 1979, EVM N 264:18, Estonian Open Air Museum](https://www.muis.ee/museaalview/2918968). Vahur Lindunen. Licence: none stated. Taken from it: the long crossed log ends at the corners, by turns from the one wall and the other.
-- [Vanatalo house, gable and eaves, 1979, EVM N 263:62, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917796). Leon-Hannes Paiken. Licence: none stated. Taken from it: how far the roof runs out over the gable, on bare round laths, and the hatch in the gable.
+- [Vanatalo house, gable and eaves, 1979, EVM N 263:62, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917796). Leon-Hannes Paiken. Licence: none stated. Taken from it: how far the roof runs out over the gable, on bare round laths, and its bare edge.
 - [Vanatalo house, verge and eaves from below, 1979, EVM N 263:63, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917802). Leon-Hannes Paiken. Licence: none stated. Taken from it: for the shingle roof: laths and the undersides of the shingles seen from below, and the thin board along the verge.
 - [Setu farm (Estonian Open Air Museum) 05, photograph, 2023](https://commons.wikimedia.org/wiki/File:Setu_farm_(Estonian_Open_Air_Museum).05.jpg). Nenea hartia. CC BY-SA 4.0. Taken from it: the outline of the whole house, the low stone base, the colours of logs and shingles, and the whitewashed chimneys.
 - [Plan of a house with two heated rooms, 1903, ERM EJ 50:2, Estonian National Museum](https://www.muis.ee/museaalview/606189). Viktor Reier. CC BY-NC 4.0. Taken from it: the whole plan: the entrance room with a door at the front and one at the back, the stepped porch, and in each room the oven, the stove, the warm bench, the benches, the table, the icon corner and the windows. Also the chest, the shelves and the stair to the loft in the entrance room, and the beds, the cupboard and the loom of the second room.
@@ -83,6 +83,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 **Changed**
 
 - The outside and the plan come from two houses, since no plan of the Lõkova house was found.
+- The gable of the first heated room follows the measured drawing of the Lõkova house, with two windows. The other gable follows the plan of 1903, with one.
 - The side door of the Lõkova house, with its small lean-to roof, is left out, since the plan of 1903 has none.
 - The porch is 2.6 m wide, about 0.6 m wider than on the plan and 0.4 m deeper, so that a child can turn in it.
 - The inner doorways are 0.95 m wide, about 0.25 m wider than on the plan, and 1.75 m high.
@@ -99,11 +100,12 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 - The back of the house: its door is on the plan, but how it looks, and its two wooden steps, are not recorded.
 - The height of the ceiling, 2.45 m.
 - That daylight comes down through the loft's hatch into the entrance room, which has no window on the plan.
+- The oil lamps on the tables: a plain kind of their time, not taken from a picture.
 - The lantern, the coat, the stacked wood and the water tubs in the entrance room.
 - The oven's depth inside, and the shape of its flue.
 - The colours of the bowls, the blankets and the curtain.
 
-**Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch or plank. The iron-topped stove beside the oven and the chimneys may be too new for 1875.
+**Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch or plank. The iron-topped stove beside the oven, the chimneys and the oil lamps may be too new for 1875.
 
 <!-- /walk-in buildings -->
 

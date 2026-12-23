@@ -12,7 +12,7 @@
 import { CircleGeometry, ExtrudeGeometry, IcosahedronGeometry, LatheGeometry, OctahedronGeometry, Path, Shape, Vector2, Vector3, type BufferGeometry } from "three";
 import { courseHeight, roofHeightAt, roofOver, wallTop, type Axis, type LogStyle, type Panel, type Point, type Wall } from "../buildings";
 import { hash3 } from "../random";
-import { ramp, type BuildingPart, type PartBox, type WalkIn } from "./building";
+import { ramp, roofBoxes, type BuildingPart, type PartBox, type WalkIn } from "./building";
 import { COVERINGS, type Drawing } from "./coverings";
 import { block, box, merged, polygons, rod, tint, varied } from "./shapes";
 import type { SurfaceName } from "./surfaces";
@@ -159,6 +159,8 @@ interface Window {
   at: number;
   facing: 1 | -1;
   mid: number;
+  /** How many panes it has side by side. */
+  panes: number;
 }
 
 interface HouseWall {
@@ -167,8 +169,8 @@ interface HouseWall {
   windows: Window[];
 }
 
-function houseWall(axis: Axis, at: number, from: number, to: number, ends: [boolean, boolean], doors: Doorway[] = [], middles: number[] = []): HouseWall {
-  const windows = middles.map((mid): Window => ({ axis, at, facing: at > 0 ? 1 : -1, mid }));
+function houseWall(axis: Axis, at: number, from: number, to: number, ends: [boolean, boolean], doors: Doorway[] = [], middles: number[] = [], panes = 3): HouseWall {
+  const windows = middles.map((mid): Window => ({ axis, at, facing: at > 0 ? 1 : -1, mid, panes }));
   return {
     wall: {
       axis,
@@ -196,7 +198,8 @@ const WALLS = {
   backWest: houseWall("x", -SIDE, -END, -MID, [true, false]),
   backHall: houseWall("x", -SIDE, -MID, MID, [false, false], [BACK]),
   backEast: houseWall("x", -SIDE, MID, END, [false, true]),
-  west: houseWall("z", -END, -SIDE, SIDE, [true, true], [], [0.9]),
+  // The gable to the street, with its two windows as measured, each with one upright bar.
+  west: houseWall("z", -END, -SIDE, SIDE, [true, true], [], [-1.36, 1.36], 2),
   east: houseWall("z", END, -SIDE, SIDE, [true, true], [], [0.9]),
   innerWest: houseWall("z", -MID, -SIDE, SIDE, [true, true], [INTO_WEST]),
   innerEast: houseWall("z", MID, -SIDE, SIDE, [true, true], [INTO_EAST]),
@@ -221,14 +224,14 @@ function windowFrame(w: Window): BufferGeometry[] {
   }
   list.push(part([a - 0.12, b + 0.12], [bottom - 0.08, bottom + 0.005], [0, R + 0.075]), part([a - 0.1, b + 0.1], [bottom - 0.05, bottom + 0.008], [0, -R - 0.09]));
   list.push(part([a, a + lining], [bottom, top], [-R, R]), part([b - lining, b], [bottom, top], [-R, R]), part([a, b], [top - lining, top], [-R + 0.005, R - 0.005]), part([a, b], [bottom, bottom + lining], [-R + 0.005, R - 0.005]));
-  // The sash: three small panes over three tall ones, as in 1979.
+  // The sash: small panes over tall ones, three and three as in 1979, or two and two.
   const sash: [number, number] = [0.045, 0.085];
   const cross = top - 0.37 * (top - bottom);
   const [ia, ib] = [a + lining, b - lining];
   list.push(part([ia, ib], [cross - 0.03, cross + 0.03], sash));
   for (const [x0, x1] of [[ia, ia + 0.04], [ib - 0.04, ib]] as const) list.push(part([x0, x1], [bottom + lining, top - lining], [0.05, 0.08]));
   for (const [y0, y1] of [[bottom + lining, bottom + lining + 0.045], [top - lining - 0.045, top - lining]] as const) list.push(part([ia, ib], [y0, y1], [0.052, 0.078]));
-  for (const k of [1, 2]) list.push(part([ia + ((ib - ia) * k) / 3 - 0.012, ia + ((ib - ia) * k) / 3 + 0.012], [bottom + lining, top - lining], [0.055, 0.075]));
+  for (let k = 1; k < w.panes; k++) list.push(part([ia + ((ib - ia) * k) / w.panes - 0.012, ia + ((ib - ia) * k) / w.panes + 0.012], [bottom + lining, top - lining], [0.055, 0.075]));
   return list;
 }
 
@@ -277,9 +280,15 @@ function wallBoxes({ wall, doors }: HouseWall): PartBox[] {
   return list;
 }
 
-/** A wall as a part, with its doors' and windows' frames, the ends of its logs and whatever hangs on it. */
-function wallPart(name: string, w: HouseWall, hung: List = []): BuildingPart {
-  const list: List = [...hung];
+/** One wall or a row of them as a part, with its doors' and windows' frames, the ends of its logs and whatever hangs on it. */
+function wallPart(name: string, walls: readonly HouseWall[], hung: List = []): BuildingPart {
+  const list: List = [...walls.flatMap(onWall), ...hung];
+  return { name, pieces: { walls: walls.map((w) => w.wall) }, draw: () => drawings(list), boxes: walls.flatMap(wallBoxes) };
+}
+
+/** What is fixed to a wall: the beam under it, its frames, and the ends of its logs. */
+function onWall(w: HouseWall): List {
+  const list: List = [];
   if (w.wall.axis === "x") {
     // A hewn beam under the long wall, which starts half a course up: it fills the gap over the stones.
     list.push(["logsX", bar([w.wall.from, BASE - 0.02, w.wall.at - 0.12], [w.wall.to, BASE + 0.14, w.wall.at + 0.12], 0.85)]);
@@ -288,7 +297,7 @@ function wallPart(name: string, w: HouseWall, hung: List = []): BuildingPart {
   for (const d of w.doors) list.push(...doorFrame(d).map((g): List[number] => (w.wall.axis === "x" ? ["boards", g] : ["wood", g])));
   for (const x of w.windows) list.push(...windowFrame(x).map((g): List[number] => ["painted", tintBy(g, "#e6e2d6")]));
   list.push(...logEnds(w).map((g): List[number] => ["boards", g]));
-  return { name, pieces: { walls: [w.wall] }, draw: () => drawings(list), boxes: wallBoxes(w) };
+  return list;
 }
 
 /** Lays a colour over a geometry's own tint. */
@@ -299,44 +308,50 @@ function tintBy(g: BufferGeometry, colour: string): BufferGeometry {
   return g;
 }
 
+/** How far what closes the loft reaches up between the laths, so that no light comes in over it. */
+const INTO = 0.045;
+
+/** The hatch to the loft high in a gable, close under the ridge as measured. */
+const HATCH = { half: 0.23, bottom: ROOF.ridge - 0.95, top: ROOF.ridge - 0.41 } as const;
+
 /** A gable of logs over an end wall, with a panel behind it that closes it up to the roof. */
-function gablePart(name: string, at: number): BuildingPart {
+function gable(at: number): { wall: Wall; list: List; boxes: PartBox[] } {
   const out = Math.sign(at);
-  const end = WALLS.west.wall;
-  const foot = wallTop(end, LOG);
+  const foot = wallTop(WALLS.west.wall, LOG);
+  const { half, bottom, top } = HATCH;
   // Its logs go on where the wall's stop.
-  const wall: Wall = { axis: "z", at, from: -SIDE, to: SIDE, base: BASE + COURSES * LOG.rise, courses: 0, offset: 0, ends: [false, false], gable: true, openings: [{ from: -0.24, to: 0.24, bottom: 4.5, top: 4.95 }] };
+  const wall: Wall = { axis: "z", at, from: -SIDE, to: SIDE, base: BASE + COURSES * LOG.rise, courses: 0, offset: 0, ends: [false, false], gable: true, openings: [{ from: -half, to: half, bottom, top }] };
   const under = (y: number) => (ROOF.depth / 2) * (1 - (y - ROOF.eave) / (ROOF.ridge - ROOF.eave));
   const y0 = foot - 0.12;
   const wide = Math.min(under(y0), SIDE + R);
   const knee = roofHeightAt(ROOF, 0, wide)!;
-  const face = (x: number): Point[] => [[x, y0, -wide], [x, knee, -wide], [x, ROOF.ridge, 0], [x, knee, wide], [x, y0, wide]];
+  const face = (x: number): Point[] => [[x, y0, -wide], [x, knee + INTO, -wide], [x, ROOF.ridge + INTO, 0], [x, knee + INTO, wide], [x, y0, wide]];
   const panel = [face(at + out * 0.05), face(at - out * 0.05).reverse()].map((f) => (out > 0 ? f : [...f].reverse()));
+  const board = (from: number, to: number, y: [number, number], across: [number, number], tone: number): List[number] => ["boards", bar([at + out * across[0], y[0], from], [at + out * across[1], y[1], to], tone)];
+  const third = (2 * half) / 3;
   return {
-    name,
-    pieces: { walls: [wall] },
-    draw: () =>
-      drawings([
-        ["boards", tint(polygons(panel), 0.7)],
-        // The hatch to the loft, shut with boards.
-        ...[-0.16, 0, 0.16].map((z): List[number] => ["boards", bar([at + out * 0.06, 4.47, z - 0.077], [at + out * 0.12, 4.98, z + 0.077], 0.9)]),
-        ["boards", bar([at + out * 0.1, 4.4, -0.32], [at + out * 0.17, 4.48, 0.32], 1.1)],
-        ["boards", bar([at + out * 0.1, 4.97, -0.32], [at + out * 0.17, 5.05, 0.32], 1.1)],
-        ...[-0.28, 0.28].map((z): List[number] => ["boards", bar([at + out * 0.1, 4.48, z - 0.04], [at + out * 0.165, 4.97, z + 0.04], 1.1)]),
-      ]),
+    wall,
+    list: [
+      ["boards", tint(polygons(panel), 0.7)],
+      // Shut with three boards, darker than their frame.
+      ...[0, 1, 2].map((i) => board(-half + i * third + 0.004, -half + (i + 1) * third - 0.004, [bottom, top], [0.06, 0.12], 0.6)),
+      board(-half - 0.05, half + 0.05, [bottom - 0.07, bottom], [0.1, 0.17], 1.1),
+      board(-half - 0.03, half + 0.03, [top, top + 0.05], [0.1, 0.17], 1.1),
+      board(-half - 0.045, -half, [bottom, top], [0.1, 0.165], 1.1),
+      board(half, half + 0.045, [bottom, top], [0.1, 0.165], 1.1),
+    ],
     boxes: [0, 1, 2].map((i) => {
       const [low, high] = [foot + ((ROOF.ridge - foot) * i) / 3, foot + ((ROOF.ridge - foot) * (i + 1)) / 3];
-      const half = Math.min(SIDE, under((low + high) / 2));
-      return solidBox([at - R, low, -half], [at + R, high, half]);
+      const deep = Math.min(SIDE, under((low + high) / 2));
+      return solidBox([at - R, low, -deep], [at + R, high, deep]);
     }),
-    hiddenFrom: ["west", "hall", "east"],
   };
 }
 
 // Floors and ceilings.
 
 /** A floor of wide boards along x, each of two lengths, over a dark ground that shows in the joints. */
-function floorPart(name: string, x0: number, x1: number): BuildingPart {
+function floorBoards(x0: number, x1: number): List {
   const [a, b] = [x0 + 0.1, x1 - 0.1];
   const [z0, z1] = [-SIDE + 0.08, SIDE - 0.08];
   const count = Math.round((z1 - z0) / 0.25);
@@ -349,12 +364,12 @@ function floorPart(name: string, x0: number, x1: number): BuildingPart {
     for (const [from, to] of [[a, joint - 0.003], [joint + 0.003, b]] as const) list.push(["planksX", bar([from, FLOOR - 0.035, z + 0.004], [to, FLOOR - 0.005 * hash3(i, from, 4), end - 0.004], 1.02, 0.16)]);
     z = end;
   }
-  return { name, draw: () => drawings(list), boxes: [solidBox([x0, 0, -SIDE], [x1, FLOOR, SIDE])], hiddenFrom: [] };
+  return list;
 }
 
 /** A ceiling of boards along z, on thick beams along x, with a hatch where there is one. */
 function ceilingPart(name: string, x0: number, x1: number, beams: readonly number[], hatch?: { x: [number, number]; z: [number, number] }): BuildingPart {
-  const list: List = beams.map((z) => ["wood", bar([x0, CEILING - 0.21, z - 0.11], [x1, CEILING, z + 0.11], 0.72)]);
+  const list: List = beams.map((z) => ["planksZ", bar([x0, CEILING - 0.21, z - 0.11], [x1, CEILING, z + 0.11], 0.62)]);
   const [z0, z1] = [-SIDE + 0.03, SIDE - 0.03];
   const count = Math.round((x1 - x0) / 0.22);
   const each = (x1 - x0) / count;
@@ -509,7 +524,7 @@ function ovenPart(name: string, side: 1 | -1): BuildingPart {
 // Furniture.
 
 const LINEN = "#cfc8b6";
-const WOOL = "#6d6457";
+const WOOL = "#8f8473";
 const CLAY = ["#8a5a3c", "#6e4a34", "#a0764f", "#5d5a48", "#b8a88a"] as const;
 
 /** A bench with a thick seat on splayed legs. */
@@ -607,8 +622,8 @@ const holyCorner: List = (() => {
   icon(list, wall + 0.03, 1, y, z - 0.24, 0.32, 0.42);
   icon(list, wall + 0.03, 1, y, z - 0.56, 0.21, 0.27);
   // A plain cloth over them, hanging down the wall. Its other end hangs on the front wall.
-  list.push(["painted", cloth([wall + 0.06, y + 0.74, z - 0.98], [wall + 0.06, y + 0.7, z - 0.72], y - 0.42, 2, 0.022, LINEN)]);
-  list.push(["painted", cloth([wall + 0.06, y + 0.74, z - 0.98], [wall + 0.4, y + 0.74, z - 0.03], y + 0.5, 5, 0.025, LINEN)]);
+  list.push(["painted", cloth([wall + 0.06, y + 0.74, z - 0.93], [wall + 0.06, y + 0.7, z - 0.7], y - 0.42, 2, 0.022, LINEN)]);
+  list.push(["painted", cloth([wall + 0.06, y + 0.74, z - 0.93], [wall + 0.4, y + 0.74, z - 0.03], y + 0.5, 5, 0.025, LINEN)]);
   return list;
 })();
 
@@ -650,20 +665,33 @@ const backHallHung: List = (() => {
   list.push(["wood", tint(rod(new Vector3(x, y + 0.33, wall - 0.03), new Vector3(x, y + 0.35, z + 0.03), 0.014, 6), 0.9)]);
   for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) list.push(["iron", bar([x + dx * 0.07 - 0.007, y - 0.1, z + dz * 0.07 - 0.007], [x + dx * 0.07 + 0.007, y + 0.14, z + dz * 0.07 + 0.007])]);
   list.push(["iron", bar([x - 0.085, y - 0.12, z - 0.085], [x + 0.085, y - 0.1, z + 0.085])], ["iron", rod(new Vector3(x, y + 0.14, z), new Vector3(x, y + 0.24, z), 0.12, 4, 0.03)], ["iron", rod(new Vector3(x, y + 0.23, z), new Vector3(x, y + 0.36, z), 0.008, 5)]);
-  list.push(["painted", tint(rod(new Vector3(x, y - 0.1, z), new Vector3(x, y - 0.02, z), 0.02, 8), "#d8cfb4")], ["embers", tint(rod(new Vector3(x, y - 0.02, z), new Vector3(x, y + 0.06, z), 0.017, 6, 0.002), "#ffd9a0")]);
+  list.push(["painted", tint(rod(new Vector3(x, y - 0.1, z), new Vector3(x, y - 0.02, z), 0.02, 8), "#d8cfb4")], ["flame", rod(new Vector3(x, y - 0.02, z), new Vector3(x, y + 0.06, z), 0.017, 6, 0.002)]);
   return list;
 })();
 
 // Loose things, room by room.
 
+/** An oil lamp on a foot: a tin bowl for the oil, a burner, and a glass that glows with its flame. */
+function lamp(list: List, [x, y, z]: Point) {
+  const at = (h: number) => new Vector3(x, y + h, z);
+  list.push(["iron", turned([[0.085, 0], [0.085, 0.012], [0.03, 0.035], [0.022, 0.09], [0.07, 0.115], [0.082, 0.15], [0.065, 0.185], [0.03, 0.2], [0.036, 0.225], [0, 0.225]], [x, y, z], 1.9, 12)]);
+  list.push(["flame", turned([[0.026, 0.225], [0.044, 0.265], [0.04, 0.3], [0.023, 0.35], [0.021, 0.44], [0, 0.44]], [x, y, z], 1, 10)]);
+  list.push(["iron", tint(rod(at(0.198), at(0.206), 0.05, 10), 1.5)]);
+}
+
+/** Where the lamps stand on the tables, along x and z. */
+const WEST_LAMP = [-7.3, 2.1] as const;
+const EAST_LAMP = [6.15, 2.06] as const;
+
 const westTable: List = (() => {
   const list: List = [];
   table(list, [-8.12, -6.5], [1.5, 2.3]);
   bench(list, [-8.36, FLOOR, 2.44], [-5.3, FLOOR, 2.84]);
-  bench(list, [-8.76, FLOOR, -0.5], [-8.38, FLOOR, 2.84]);
+  bench(list, [-8.76, FLOOR, -0.45], [-8.38, FLOOR, 2.84]);
   bench(list, [-7.95, FLOOR, 1.02], [-6.65, FLOOR, 1.3], 0.45);
   const top = FLOOR + 0.76;
-  list.push(["painted", bowl([-7.35, top, 1.85], 0.16, CLAY[2])], ["painted", jug([-7.75, top, 2.08], 0.24, CLAY[0])], ["painted", bowl([-6.92, top, 2.05], 0.1, CLAY[4])]);
+  list.push(["painted", bowl([-7.45, top, 1.74], 0.16, CLAY[2])], ["painted", jug([-7.75, top, 2.08], 0.24, CLAY[0])], ["painted", bowl([-6.92, top, 2.05], 0.1, CLAY[4])]);
+  lamp(list, [WEST_LAMP[0], top, WEST_LAMP[1]]);
   // A round loaf.
   list.push(["painted", tint(new IcosahedronGeometry(1, 2).scale(0.15, 0.07, 0.15).translate(-6.98, top + 0.045, 1.72), "#7a4f2e")]);
   return list;
@@ -673,7 +701,7 @@ const westBed: List = (() => {
   const list: List = [];
   bed(list, [-8.72, -6.86], [-2.82, -1.9], -1, WOOL);
   // The pole of the bed corner's curtain, and the curtain drawn back to the wall.
-  const [y, z] = [FLOOR + 1.86, -0.92];
+  const [y, z] = [FLOOR + 1.86, -0.68];
   list.push(["wood", tint(rod(new Vector3(-END + 0.05, y, z), new Vector3(-(MID + R + OVEN.far) + 0.02, y, z), 0.022, 7), 0.9)]);
   list.push(["painted", cloth([-8.7, y - 0.02, z], [-8.02, y - 0.02, z], FLOOR + 0.06, 7, 0.055, "#c9c0ab")]);
   return list;
@@ -699,7 +727,8 @@ const eastTable: List = (() => {
   table(list, [5.5, 6.95], [1.62, 2.3]);
   bench(list, [4.5, FLOOR, 2.44], [8.74, FLOOR, 2.84]);
   bench(list, [5.55, FLOOR, 1.12], [6.9, FLOOR, 1.4], 0.45);
-  list.push(["painted", bowl([6.25, FLOOR + 0.76, 1.95], 0.15, CLAY[1])]);
+  list.push(["painted", bowl([6.55, FLOOR + 0.76, 1.88], 0.15, CLAY[1])]);
+  lamp(list, [EAST_LAMP[0], FLOOR + 0.76, EAST_LAMP[1]]);
   // The cupboard by the door, plain boards from the floor to over a grown person's head.
   const [x0, x1, z0, z1] = [MID + R + 0.02, MID + R + 0.44, 1.75, 2.7];
   list.push(["wood", bar([x0, FLOOR - 0.004, z0], [x1, FLOOR + 1.74, z1], 0.74)], ["wood", bar([x0, FLOOR + 1.74, z0 - 0.03], [x1 + 0.03, FLOOR + 1.78, z1 + 0.03], 1)]);
@@ -710,7 +739,7 @@ const eastTable: List = (() => {
 
 const eastBed: List = (() => {
   const list: List = [];
-  bed(list, [6.9, 8.72], [-2.82, -1.92], 1, "#857b69");
+  bed(list, [6.9, 8.72], [-2.82, -1.92], 1, "#a69b86");
   return list;
 })();
 
@@ -859,11 +888,23 @@ const porchFrame: List = (() => {
 const backSteps: List = (() => {
   const list: List = [];
   for (const [y, z] of [[0.32, -SIDE - 0.36], [0.16, -SIDE - 0.72]] as const) {
-    list.push(["boardsX", bar([-0.72, y - 0.06, z - 0.17], [0.72, y, z + 0.17], 1.1)]);
-    for (const x of [-0.55, 0.55]) list.push(["boardsX", bar([x - 0.06, 0, z - 0.13], [x + 0.06, y - 0.06, z + 0.13], 0.8)]);
+    list.push(["planksX", bar([-0.72, y - 0.06, z - 0.17], [0.72, y, z + 0.17], 0.72)]);
+    for (const x of [-0.55, 0.55]) list.push(["planksX", bar([x - 0.06, 0, z - 0.13], [x + 0.06, y - 0.06, z + 0.13], 0.5)]);
   }
   return list;
 })();
+
+const GABLES = [gable(-END), gable(END)];
+
+/** The plate on each long wall, hewn to the roof's slope, that closes the gap between the top log and the roof. */
+const plates: List = [-1, 1].map((s) => {
+  const [low, near, far] = [wallTop(WALLS.backHall.wall, LOG) - 0.1, SIDE - 0.09, SIDE + 0.09];
+  const at = (z: number) => roofHeightAt(ROOF, 0, z)! + INTO;
+  const face = (x: number): Point[] => [[x, low, s * near], [x, low, s * far], [x, at(far), s * far], [x, at(near), s * near]];
+  const [a, b] = [face(-END), face(END)];
+  const faces = [[...a].reverse(), b, ...a.map((p, i): Point[] => [p, a[(i + 1) % 4]!, b[(i + 1) % 4]!, b[i]!])];
+  return ["logsX", tint(polygons(s > 0 ? faces.map((f) => [...f].reverse()) : faces), 0.85)];
+});
 
 /** Both chimneys, over the ovens: whitewashed brick, with a wider band under the top. */
 const chimneys: List = (() => {
@@ -876,7 +917,7 @@ const chimneys: List = (() => {
     at(foot, 6.78, 0.26, 0.86);
     at(6.52, 6.6, 0.3, 0.9);
     at(6.78, 6.9, 0.32, 0.88);
-    list.push(["soot", bar([x - 0.16, 6.9, z - 0.16], [x + 0.16, 6.905, z + 0.16])]);
+    list.push(["whitewash", bar([x - 0.16, 6.9, z - 0.16], [x + 0.16, 6.905, z + 0.16], 0.08)]);
     // A collar of lime where it comes out of the roof.
     at(roofHeightAt(ROOF, x, z)! + 0.02, roofHeightAt(ROOF, x, z)! + 0.16, 0.31, 0.8);
   }
@@ -884,6 +925,7 @@ const chimneys: List = (() => {
 })();
 
 const ALL = ["west", "hall", "east"] as const;
+const lampBox = ([x, z]: readonly [number, number]): PartBox => solidBox([x - 0.08, FLOOR + 0.76, z - 0.08], [x + 0.08, FLOOR + 1.2, z + 0.08]);
 const furniture = (name: string, list: List, boxes: PartBox[]): BuildingPart => ({ name, draw: () => drawings(list), boxes });
 
 export const houseTwoRooms: WalkIn = {
@@ -894,10 +936,10 @@ export const houseTwoRooms: WalkIn = {
       "A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903.",
     settings: ["village", "field"],
     references: [
-      { title: "Setu farm, measured drawing of the street front, Estonian Open Air Museum", creator: "Maker not stated on the page", url: "https://evm.ee/ekspositsioon/louna-eesti/setu-talu", licence: "Licence: none stated", took: "the width of the gable, the heights of the wall, the windows and the ridge, the pitch of the roof, and where the chimneys stand." },
+      { title: "Setu farm, measured drawing of the street front, Estonian Open Air Museum", creator: "Maker not stated on the page", url: "https://evm.ee/ekspositsioon/louna-eesti/setu-talu", licence: "Licence: none stated", took: "the gable to the street: its width, its two windows with their heights and spacing, the hatch under the ridge, and the pitch of the roof. Also the heights of the wall and the ridge, and where the chimneys stand." },
       { title: "Vanatalo house, porch and front wall, 1979, EVM N 264:24, Estonian Open Air Museum", creator: "Vahur Lindunen", url: "https://www.muis.ee/museaalview/2919167", licence: "Licence: none stated", took: "the porch on fieldstones with its parapet of upright boards and its own small gabled roof, the windows of three small panes over three tall ones, and the round logs." },
       { title: "Vanatalo farm, cattle yard, 1979, EVM N 264:18, Estonian Open Air Museum", creator: "Vahur Lindunen", url: "https://www.muis.ee/museaalview/2918968", licence: "Licence: none stated", took: "the long crossed log ends at the corners, by turns from the one wall and the other." },
-      { title: "Vanatalo house, gable and eaves, 1979, EVM N 263:62, Estonian Open Air Museum", creator: "Leon-Hannes Paiken", url: "https://www.muis.ee/museaalview/2917796", licence: "Licence: none stated", took: "how far the roof runs out over the gable, on bare round laths, and the hatch in the gable." },
+      { title: "Vanatalo house, gable and eaves, 1979, EVM N 263:62, Estonian Open Air Museum", creator: "Leon-Hannes Paiken", url: "https://www.muis.ee/museaalview/2917796", licence: "Licence: none stated", took: "how far the roof runs out over the gable, on bare round laths, and its bare edge." },
       { title: "Vanatalo house, verge and eaves from below, 1979, EVM N 263:63, Estonian Open Air Museum", creator: "Leon-Hannes Paiken", url: "https://www.muis.ee/museaalview/2917802", licence: "Licence: none stated", took: "for the shingle roof: laths and the undersides of the shingles seen from below, and the thin board along the verge." },
       { title: "Setu farm (Estonian Open Air Museum) 05, photograph, 2023", creator: "Nenea hartia", url: "https://commons.wikimedia.org/wiki/File:Setu_farm_(Estonian_Open_Air_Museum).05.jpg", licence: "CC BY-SA 4.0", took: "the outline of the whole house, the low stone base, the colours of logs and shingles, and the whitewashed chimneys." },
       { title: "Plan of a house with two heated rooms, 1903, ERM EJ 50:2, Estonian National Museum", creator: "Viktor Reier", url: "https://www.muis.ee/museaalview/606189", licence: "CC BY-NC 4.0", took: "the whole plan: the entrance room with a door at the front and one at the back, the stepped porch, and in each room the oven, the stove, the warm bench, the benches, the table, the icon corner and the windows. Also the chest, the shelves and the stair to the loft in the entrance room, and the beds, the cupboard and the loom of the second room." },
@@ -917,6 +959,7 @@ export const houseTwoRooms: WalkIn = {
     ],
     changed: [
       "The outside and the plan come from two houses, since no plan of the Lõkova house was found.",
+      "The gable of the first heated room follows the measured drawing of the Lõkova house, with two windows. The other gable follows the plan of 1903, with one.",
       "The side door of the Lõkova house, with its small lean-to roof, is left out, since the plan of 1903 has none.",
       "The porch is 2.6 m wide, about 0.6 m wider than on the plan and 0.4 m deeper, so that a child can turn in it.",
       "The inner doorways are 0.95 m wide, about 0.25 m wider than on the plan, and 1.75 m high.",
@@ -932,22 +975,31 @@ export const houseTwoRooms: WalkIn = {
       "The back of the house: its door is on the plan, but how it looks, and its two wooden steps, are not recorded.",
       "The height of the ceiling, 2.45 m.",
       "That daylight comes down through the loft's hatch into the entrance room, which has no window on the plan.",
+      "The oil lamps on the tables: a plain kind of their time, not taken from a picture.",
       "The lantern, the coat, the stacked wood and the water tubs in the entrance room.",
       "The oven's depth inside, and the shape of its flue.",
       "The colours of the bowls, the blankets and the curtain.",
     ],
-    tooNew: "The shingle roof, which spread in Setomaa only after 1900: take thatch or plank. The iron-topped stove beside the oven and the chimneys may be too new for 1875.",
+    tooNew: "The shingle roof, which spread in Setomaa only after 1900: take thatch or plank. The iron-topped stove beside the oven, the chimneys and the oil lamps may be too new for 1875.",
   },
   coverings: ["shingle", "thatch", "plank"],
   front: 0,
   log: LOG,
   roof: ROOF,
   parts: [
-    { name: "base", draw: () => drawings(base), boxes: [solidBox([-END - 0.15, 0, -SIDE - 0.15], [END + 0.15, BASE, SIDE + 0.15])], hiddenFrom: [] },
-    floorPart("floor-west", -END, -MID),
-    floorPart("floor-hall", -MID, MID),
-    floorPart("floor-east", MID, END),
-    { name: "porch-base", draw: () => drawings(porchBase), boxes: [solidBox([-PORCH.half, 0, SIDE], [PORCH.half, FLOOR, PORCH.front]), ramp("z", [-0.75, 0.75], { at: PORCH.front + 0.86, y: 0 }, { at: PORCH.front - 0.03, y: FLOOR })], hiddenFrom: [] },
+    {
+      // All that lies underfoot, which never hides.
+      name: "base",
+      draw: () => drawings([...base, ...floorBoards(-END, -MID), ...floorBoards(-MID, MID), ...floorBoards(MID, END), ...porchBase, ...backSteps]),
+      boxes: [
+        solidBox([-END - 0.15, 0, -SIDE - 0.15], [END + 0.15, BASE, SIDE + 0.15]),
+        solidBox([-END, 0, -SIDE], [END, FLOOR, SIDE]),
+        solidBox([-PORCH.half, 0, SIDE], [PORCH.half, FLOOR, PORCH.front]),
+        ramp("z", [-0.75, 0.75], { at: PORCH.front + 0.86, y: 0 }, { at: PORCH.front - 0.03, y: FLOOR }),
+        ramp("z", [-0.72, 0.72], { at: -SIDE - 1.05, y: 0 }, { at: -SIDE - 0.1, y: FLOOR }),
+      ],
+      hiddenFrom: [],
+    },
     {
       name: "porch-rail",
       draw: () => drawings(porchRail),
@@ -972,46 +1024,46 @@ export const houseTwoRooms: WalkIn = {
       ],
       hiddenFrom: ALL,
     },
-    { name: "back-steps", draw: () => drawings(backSteps), boxes: [ramp("z", [-0.72, 0.72], { at: -SIDE - 1.05, y: 0 }, { at: -SIDE - 0.1, y: FLOOR })], hiddenFrom: [] },
-    wallPart("wall-front-west", WALLS.frontWest, clothInFront),
-    wallPart("wall-front-hall", WALLS.frontHall),
-    wallPart("wall-front-east", WALLS.frontEast),
-    wallPart("wall-back-west", WALLS.backWest),
-    wallPart("wall-back-hall", WALLS.backHall, backHallHung),
-    wallPart("wall-back-east", WALLS.backEast),
-    wallPart("wall-west", WALLS.west, holyCorner),
-    wallPart("wall-east", WALLS.east, eastHung),
-    wallPart("wall-inner-west", WALLS.innerWest, innerWestHung),
-    wallPart("wall-inner-east", WALLS.innerEast, innerEastHung),
-    gablePart("gable-west", -END),
-    gablePart("gable-east", END),
+    // The camera always stands on this side, so the whole front hides from every room.
+    wallPart("wall-front", [WALLS.frontWest, WALLS.frontHall, WALLS.frontEast], clothInFront),
+    wallPart("wall-back-west", [WALLS.backWest]),
+    wallPart("wall-back-hall", [WALLS.backHall], backHallHung),
+    wallPart("wall-back-east", [WALLS.backEast]),
+    wallPart("wall-west", [WALLS.west], holyCorner),
+    wallPart("wall-east", [WALLS.east], eastHung),
+    wallPart("wall-inner-west", [WALLS.innerWest], innerWestHung),
+    wallPart("wall-inner-east", [WALLS.innerEast], innerEastHung),
     ceilingPart("ceiling-west", -END, -MID, [-0.3, 1.5]),
     ceilingPart("ceiling-hall", -MID, MID, [0.6], { x: [1.92, 2.75], z: [-2.8, -1.55] }),
     ceilingPart("ceiling-east", MID, END, [-0.3, 1.5]),
-    { name: "roof", pieces: { roof: ROOF }, hiddenFrom: ALL },
     {
-      name: "chimneys",
-      draw: () => drawings(chimneys),
-      boxes: [-1, 1].map((s) => solidBox([s * 4.12, 5, -1.58], [s * 4.72, 6.9, -0.98])),
+      // The roof with the gables and the chimneys: all that is over the ceilings hides together.
+      name: "roof",
+      pieces: { roof: ROOF, walls: GABLES.map((g) => g.wall) },
+      draw: () => drawings([...GABLES.flatMap((g) => g.list), ...plates, ...chimneys]),
+      boxes: [...roofBoxes(ROOF), ...GABLES.flatMap((g) => g.boxes), ...[-1, 1].map((s) => solidBox([s * 4.12, 5, -1.58], [s * 4.72, 6.9, -0.98]))],
+      solid: false,
       hiddenFrom: ALL,
     },
     ovenPart("oven-west", -1),
     ovenPart("oven-east", 1),
-    furniture("table-west", westTable, [
+    furniture("things-west", [...westTable, ...westBed, ...dishCorner], [
+      lampBox(WEST_LAMP),
       solidBox([-8.12, FLOOR, 1.5], [-6.5, FLOOR + 0.76, 2.3]),
       solidBox([-8.76, FLOOR, 2.44], [-5.3, FLOOR + 0.46, 2.86]),
-      solidBox([-8.76, FLOOR, -0.5], [-8.38, FLOOR + 0.46, 2.44]),
+      solidBox([-8.76, FLOOR, -0.45], [-8.38, FLOOR + 0.46, 2.44]),
       solidBox([-7.95, FLOOR, 1.02], [-6.65, FLOOR + 0.45, 1.3]),
+      solidBox([-8.76, FLOOR, -2.86], [-6.8, FLOOR + 0.58, -1.86]), solidBox([-8.76, FLOOR, -0.74], [-8.02, FLOOR + 1.86, -0.62]),
+      solidBox([-5, FLOOR, 2.42], [-3.88, FLOOR + 0.74, 2.86]), solidBox([-3.65, FLOOR, 2.27], [-3.04, FLOOR + 0.72, 2.86]), solidBox([-3.6, FLOOR, 1.7], [-3.04, FLOOR + 0.36, 2.14]),
     ]),
-    furniture("bed-west", westBed, [solidBox([-8.76, FLOOR, -2.86], [-6.8, FLOOR + 0.58, -1.86]), solidBox([-8.76, FLOOR, -0.98], [-8.02, FLOOR + 1.86, -0.86])]),
-    furniture("dishes-west", dishCorner, [solidBox([-5, FLOOR, 2.42], [-3.88, FLOOR + 0.74, 2.86]), solidBox([-3.65, FLOOR, 2.27], [-3.04, FLOOR + 0.72, 2.86]), solidBox([-3.6, FLOOR, 1.7], [-3.04, FLOOR + 0.36, 2.14])]),
-    furniture("table-east", eastTable, [
+    furniture("things-east", [...eastTable, ...eastBed], [
+      lampBox(EAST_LAMP),
       solidBox([5.5, FLOOR, 1.62], [6.95, FLOOR + 0.76, 2.3]),
       solidBox([4.5, FLOOR, 2.44], [8.76, FLOOR + 0.46, 2.86]),
       solidBox([5.55, FLOOR, 1.12], [6.9, FLOOR + 0.45, 1.4]),
       solidBox([MID + R, FLOOR, 1.72], [MID + R + 0.46, FLOOR + 1.78, 2.73]),
+      solidBox([6.84, FLOOR, -2.86], [8.76, FLOOR + 0.58, -1.88]),
     ]),
-    furniture("bed-east", eastBed, [solidBox([6.84, FLOOR, -2.86], [8.76, FLOOR + 0.58, -1.88])]),
     furniture("loom", loom, [solidBox([7.5, FLOOR, -0.64], [8.62, FLOOR + 1.44, 0.44]), solidBox([7.14, FLOOR, -0.5], [7.5, FLOOR + 0.5, 0.3])]),
     furniture("hall-things", hallThings, [solidBox([-2.76, FLOOR, -2.86], [-1.27, FLOOR + 0.59, -2.14]), solidBox([-2.76, FLOOR, -1.62], [-2.26, FLOOR + 0.52, -0.3]), solidBox([2.08, FLOOR, 2.14], [2.76, FLOOR + 0.62, 2.86]), solidBox([1.66, FLOOR, 2.4], [2.08, FLOOR + 0.3, 2.86])]),
     furniture("stair", stairs, [
@@ -1032,14 +1084,14 @@ export const houseTwoRooms: WalkIn = {
     { name: "east-door", panel: panelOf(INTO_EAST), into: "east", from: "hall", door: { colour: "#8a7354", board: 0.24 } },
   ],
   lights: [
-    { name: "window-west", room: "west", at: [-8.2, 1.95, 0.9], colour: "#dfe6ee", strength: 4.5, reach: 6, window: true },
-    { name: "window-front-west", room: "west", at: [-6.9, 2, 2.2], colour: "#dfe6ee", strength: 4.5, reach: 6, window: true },
-    { name: "window-door-west", room: "west", at: [-4.4, 2, 2.2], colour: "#dfe6ee", strength: 5, reach: 6, window: true },
-    { name: "oven-west", room: "west", at: [-(MID + R + MOUTH.mid), FLOOR + 0.95, 0.05], colour: "#ff9a52", strength: 4.2, reach: 6 },
-    { name: "window-east", room: "east", at: [8.2, 1.95, 0.9], colour: "#dfe6ee", strength: 4.5, reach: 6, window: true },
-    { name: "window-front-east", room: "east", at: [6.9, 2, 2.2], colour: "#dfe6ee", strength: 4.5, reach: 6, window: true },
-    { name: "window-door-east", room: "east", at: [4.4, 2, 2.2], colour: "#dfe6ee", strength: 5, reach: 6, window: true },
-    { name: "oven-east", room: "east", at: [MID + R + MOUTH.mid, FLOOR + 0.95, 0.05], colour: "#ff9a52", strength: 4.2, reach: 6 },
+    { name: "window-gable-west", room: "west", at: [-7.9, 1.95, 0], colour: "#dfe6ee", strength: 6, reach: 7, window: true },
+    { name: "window-front-west", room: "west", at: [-5.7, 2, 2], colour: "#dfe6ee", strength: 6.5, reach: 7, window: true },
+    { name: "oven-west", room: "west", at: [-(MID + R + MOUTH.mid), FLOOR + 1.25, 0.15], colour: "#ff9a52", strength: 9, reach: 11 },
+    { name: "lamp-west", room: "west", at: [WEST_LAMP[0], FLOOR + 2, WEST_LAMP[1] - 0.5], colour: "#ffc07a", strength: 8, reach: 11 },
+    { name: "window-gable-east", room: "east", at: [7.9, 1.95, 0.9], colour: "#dfe6ee", strength: 5.5, reach: 7, window: true },
+    { name: "window-front-east", room: "east", at: [5.7, 2, 2], colour: "#dfe6ee", strength: 6.5, reach: 7, window: true },
+    { name: "oven-east", room: "east", at: [MID + R + MOUTH.mid, FLOOR + 1.25, 0.15], colour: "#ff9a52", strength: 9, reach: 11 },
+    { name: "lamp-east", room: "east", at: [EAST_LAMP[0], FLOOR + 2, EAST_LAMP[1] - 0.5], colour: "#ffc07a", strength: 8, reach: 11 },
     { name: "front-door", room: "hall", at: [0, 1.9, 2.1], colour: "#dfe6ee", strength: 5.5, reach: 7, window: true, doorway: "entrance" },
     { name: "back-door", room: "hall", at: [0, 1.9, -2.1], colour: "#dfe6ee", strength: 5, reach: 6, window: true, doorway: "back" },
     { name: "loft-hatch", room: "hall", at: [1.7, CEILING - 0.15, -0.9], colour: "#d5dade", strength: 5, reach: 7, window: true },

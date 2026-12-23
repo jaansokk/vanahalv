@@ -53,6 +53,8 @@ export const SURFACES = {
   soot: { kind: "plain", colour: "#1b1714", roughness: 1 },
   /** Embers in an oven. */
   embers: { kind: "plain", colour: "#f0581c", roughness: 1, glow: 1.1 },
+  /** The flame of a lamp or a candle, and the glass round it. */
+  flame: { kind: "plain", colour: "#ffc873", roughness: 1, glow: 1.2 },
   /** Black iron: a stove's plate, an oven's door, hooks and hoops. */
   iron: { kind: "plain", colour: "#47433e", roughness: 0.6, metalness: 0.15 },
   /** One plain colour, white until it is tinted: painted window frames, glazed bowls, linen and wool. */
