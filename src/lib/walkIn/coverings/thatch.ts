@@ -292,6 +292,8 @@ function thatched(f: Face): Drawing[] {
       const tip = over ? lip - 0.02 - 0.1 * r(4) : lip + 0.06 + (next - foot - 0.1) * r(4);
       const head = Math.min(f.high - 0.05, tip + long);
       if (head - tip < 0.12 || (k === 0 && over)) continue;
+      // By a hip its upper end would hang in the air past the next face.
+      if (u < f.left(head) || u > f.right(head)) continue;
       const drift = 0.12 * (r(5) - 0.5);
       const low = over ? shape(lip + 0.07) - 0.3 * step(k, u, free) : shape(tip) + 0.012;
       straw.lock(at(u, head, shape(head) - 0.018), at(u + drift, tip, low), f.along, 0.02 + 0.035 * r(6), f.out, colour(u, tip, 0.76 + 0.5 * r(7)));
@@ -451,6 +453,8 @@ export const thatch: CoveringMaker = {
     const thick = Math.max(LEAST, r.thatch);
     const pitch = rise / halfD;
     const faces: Face[] = [];
+    /** Whether the end that way is a gable though the other is a hip. */
+    const gabled = (way: number) => r.gabled === way;
     for (const way of [1, -1]) {
       // Its hips run in as far as they rise. A gablet stops them, and from there on its side is a verge.
       const inset = (s: number) => (share > 0 ? Math.min(s * cos, hipRun) : s * cos);
@@ -460,15 +464,15 @@ export const thatch: CoveringMaker = {
         up: new Vector3(0, sin, -way * cos),
         out: new Vector3(0, cos, way * sin),
         high: long,
-        left: (s) => -halfL + inset(s),
-        right: (s) => halfL - inset(s),
-        sides: (s) => (share > 0 && s * cos >= hipRun - 1e-6 ? ["verge", "verge"] : ["hip", "hip"]),
+        left: (s) => -halfL + (gabled(-way) ? 0 : inset(s)),
+        right: (s) => halfL - (gabled(way) ? 0 : inset(s)),
+        sides: (s) => (share > 0 && s * cos >= hipRun - 1e-6 ? ["verge", "verge"] : [gabled(-way) ? "verge" : "hip", gabled(way) ? "verge" : "hip"]),
         meets: pitch,
         meetsWall: pitch,
         surface: "thatch",
         thick,
       });
-      if (share >= 1) continue;
+      if (share >= 1 || gabled(way)) continue;
       faces.push({
         origin: new Vector3(r.cx + way * halfL, r.eave, r.cz),
         along: new Vector3(0, 0, -way),
@@ -484,10 +488,10 @@ export const thatch: CoveringMaker = {
         thick,
       });
     }
-    const g = halfL - hipRun + (share > 0 ? VERGE : 0);
+    const g = (way: number) => (gabled(way) ? halfL + VERGE : halfL - hipRun + (share > 0 ? VERGE : 0));
     // Where the two faces' straw meets, over the ridge.
     const lift = thick * 0.98 * (cos + sin * pitch);
-    return [...faces.flatMap(thatched), ...ridge(new Vector3(r.cx - g, r.ridge, r.cz), new Vector3(r.cx + g, r.ridge, r.cz), pitch, lift)];
+    return [...faces.flatMap(thatched), ...ridge(new Vector3(r.cx - g(-1), r.ridge, r.cz), new Vector3(r.cx + g(1), r.ridge, r.cz), pitch, lift)];
   },
   slope: (face: SlopeFace) => {
     const [a, b, c, d] = face.map(v) as [Vector3, Vector3, Vector3, Vector3];

@@ -4,10 +4,11 @@
 import type { WalkIn } from "./building";
 import { farmhouse } from "./farmhouse";
 import { granaryRow } from "./granaryRow";
+import { houseOneRoom } from "./houseOneRoom";
 import { houseTwoRooms } from "./houseTwoRooms";
 import { shedFieldstone } from "./shedFieldstone";
 
-export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow];
+export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow, houseOneRoom];
 
 export * from "./building";
 export * from "./coverings";
