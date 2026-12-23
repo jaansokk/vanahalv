@@ -92,15 +92,20 @@ const recipes = {
   skin: cloth(["#a58a76", "#957a67", "#b19682"], { bump: 0, detail: 0.2, accent: 0 }),
   hairBrown: { colors: ["#4a3e34", "#332a23", "#5f5144"], scale: 30, stretch: [1, 0.15, 1], bump: 0.003, detail: 1, roughness: [0.75, 0.95] },
   beard: { colors: ["#8f8b82", "#6d6a62", "#aaa69b"], scale: 30, stretch: [1, 0.15, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
+  /** An old person's hair and beard, nearly white. */
+  hairWhite: { colors: ["#b9b2a2", "#978f7f", "#cdc7b8"], scale: 30, stretch: [1, 0.15, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
 
   // Food.
   breadCrust: { colors: ["#6d4426", "#472a17", "#a97e4d"], scale: 12, bump: 0.006, accent: 0.2, accentScale: 5, detail: 0.8, roughness: [0.7, 0.95] },
   breadCrumb: { colors: ["#a07f57", "#7f6040", "#b79a72"], scale: 34, bump: 0.005, detail: 1, roughness: [0.95, 1] },
-  /** A white loaf's crust, golden, and its crumb: the house of bread. */
-  whiteCrust: { colors: ["#c48c49", "#9a6430", "#e0b777"], scale: 6, bump: 0.008, accent: 0.25, accentScale: 1.6, detail: 0.7, roughness: [0.6, 0.9] },
-  /** The same crust under flour, which lies on it in patches. */
-  whiteCrustFloured: { colors: ["#c48c49", "#9a6430", "#e3d3b4"], scale: 6, bump: 0.008, accent: 0.5, accentScale: 1.6, detail: 0.9, roughness: [0.75, 1] },
-  whiteCrumb: { colors: ["#e6d8bb", "#cdb992", "#f0e6cf"], scale: 18, bump: 0.012, accent: 0.1, accentScale: 5, detail: 1, roughness: [0.95, 1] },
+  /** A white loaf's crust, golden: the house of bread. */
+  whiteCrust: { colors: ["#cc9250", "#b5793d", "#d8ab70"], scale: 5, bump: 0.008, accent: 0.3, accentScale: 17, detail: 0.7, roughness: [0.62, 0.9] },
+  /** The same crust under flour, a little and a lot: one pattern of specks, which spreads. */
+  whiteCrustDusted: { colors: ["#cc9250", "#b5793d", "#d3a469"], scale: 5, bump: 0.006, accent: 0.42, accentScale: 17, detail: 0.7, roughness: [0.7, 0.95] },
+  whiteCrustFloured: { colors: ["#cc9250", "#b5793d", "#dcb985"], scale: 5, bump: 0.006, accent: 0.55, accentScale: 17, detail: 0.7, roughness: [0.8, 1] },
+  /** Its crumb, with small holes all through it, which its bump below 0 sinks, and the same where it is walled in and the light on it is warmer. */
+  whiteCrumb: { colors: ["#f8e8c2", "#f1ddb0", "#e8d0a1"], scale: 7, bump: -0.007, accent: 0.42, accentScale: 34, detail: 0.35, roughness: [0.95, 1] },
+  whiteCrumbWarm: { colors: ["#fae2b0", "#f3d59c", "#e9c78f"], scale: 7, bump: -0.007, accent: 0.42, accentScale: 34, detail: 0.35, roughness: [0.95, 1] },
   /** A rye loaf's crust, dusted with flour. Where none lies the loaf itself darkens it. */
   breadFloured: { colors: ["#87745f", "#6b543e", "#ada08d"], scale: 26, bump: 0.003, accent: 0.24, accentScale: 13, detail: 1, roughness: [0.85, 1] },
   porridge: { colors: ["#b8a377", "#98845b", "#cbb88f"], scale: 24, bump: 0.004, roughness: [0.6, 0.9] },

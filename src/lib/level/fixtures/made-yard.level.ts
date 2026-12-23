@@ -6,7 +6,8 @@
 // Ground: first a yard seen from above, x -26 to 0 and z -10 to 10. Tools lie along its north side,
 // the furniture and the fires stand in the middle, and the people keep to the south. Its gate in the
 // east leads onto a lane seen from the side, along x at z 0: over the bridge, over the folded forest,
-// past the pond and under the trees, to the bell that ends the level.
+// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 24, where
+// the large places stand. The bell at its far end ends the level.
 
 import { defineLevel, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef } from "@vanahalv/level";
 
@@ -70,6 +71,11 @@ const LANE_THINGS: readonly Row[] = [
   ["snowy-birch", "the snowy birch", "lumine kask", 123, -4],
 ];
 
+/** Whole places, on a green seen from above behind the lane. */
+const GREEN_THINGS: readonly Row[] = [
+  ["bread-house", "the house of white bread", "saiamaja", 140, -8, 0, { reach: 5 }],
+];
+
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
 const PEOPLE: readonly Person[] = [
@@ -85,13 +91,14 @@ const PEOPLE: readonly Person[] = [
 const placed = [
   ...YARD.map((r) => ({ row: r, location: "yard" })),
   ...LANE_THINGS.map((r) => ({ row: r, location: "lane" })),
+  ...GREEN_THINGS.map((r) => ({ row: r, location: "green" })),
 ].map(({ row: [id, , , x, z, yaw = 0, more = {}], location }) => placeMade(id, { id, name: id, location, at: { x, z, ...(more.y ? { y: more.y } : {}) }, yaw, ...(more.state ? { state: more.state } : {}) }));
 
 const BELL: ObjectDef = {
   id: "bell",
   name: "bell",
-  location: "lane",
-  at: { x: 127, z: -0.3, y: 0.8 },
+  location: "green",
+  at: { x: 226, z: 0, y: 0.8 },
   boxes: [
     { at: [0, 0.1, 0], size: [0.16, 0.2, 0.16], colour: "#b08d4a" },
     { at: [0, 0.28, 0], size: [0.02, 0.16, 0.02], colour: "#3b3026" },
@@ -100,25 +107,28 @@ const BELL: ObjectDef = {
 
 /**
  * For each thing with several states, an interaction that goes on to the next. What she can carry is
- * picked up instead. One that stands back from the lane is changed from the lane beside it.
+ * picked up instead. One that stands back from the lane is changed from the lane beside it, and a
+ * place on the green from the ground before it, as far off as its row says.
  */
 function goesOn({ id, location, at, carry, solidIn: states = [], state }: ObjectDef): InteractionDef[] {
   if (carry || states.length < 2) return [];
   const next = (now: string | undefined) => states[(states.indexOf(now ?? state ?? "") + 1) % states.length]!;
+  const front = location === "green" ? (rowOf(id)?.[6]?.reach ?? 4) : null;
   const back = location === "lane" && Math.abs(at.z) > 2;
   return [
     {
       id: `change-${id}`,
-      target: back ? { place: { location, x: at.x, z: -0.5, y: 0.8 } } : { object: id },
+      target: front !== null ? { place: { location, x: at.x, z: at.z + front, y: 0.8 } } : back ? { place: { location, x: at.x, z: -0.5, y: 0.8 } } : { object: id },
       prompt: "change",
-      reach: rowOf(id)?.[6]?.reach ?? 1.8,
+      reach: front !== null ? 1.8 : (rowOf(id)?.[6]?.reach ?? 1.8),
       act: (ctx) => ({ objects: { [id]: { state: next(ctx.world.objects[id]?.state) } } }),
     },
   ];
 }
 
-const rowOf = (id: string) => [...YARD, ...LANE_THINGS].find((r) => r[0] === id);
-const named = (which: 1 | 2) => Object.fromEntries([...YARD, ...LANE_THINGS, ...PEOPLE].map((r) => [r[0], r[which]]));
+const ROWS = [...YARD, ...LANE_THINGS, ...GREEN_THINGS];
+const rowOf = (id: string) => ROWS.find((r) => r[0] === id);
+const named = (which: 1 | 2) => Object.fromEntries([...ROWS, ...PEOPLE].map((r) => [r[0], r[which]]));
 const fence = (id: string, x: [number, number], z: [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0] || 0.15, 1, z[1] - z[0] || 0.15], colour: FENCE });
 const ground = (id: string, x: [number, number], z: [number, number], colour: string): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, -1, (z[0] + z[1]) / 2], size: [x[1] - x[0], 2, z[1] - z[0]], colour });
 
@@ -133,6 +143,7 @@ export default defineLevel({
       title: "Yard of things built in code (invented)",
       yard: "Yard",
       lane: "Lane",
+      green: "Green",
       change: "Change it",
       bell: "the bell",
       "ring-bell": "Ring the bell",
@@ -144,6 +155,7 @@ export default defineLevel({
       title: "Koodist ehitatud asjade õu (välja mõeldud)",
       yard: "Õu",
       lane: "Rada",
+      green: "Aas",
       change: "Muuda",
       bell: "kell",
       "ring-bell": "Löö kella",
@@ -155,6 +167,7 @@ export default defineLevel({
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-26, 0], z: [-10, 10] } },
     { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [0, 128], z: [-10, 6] } },
+    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 24] } },
   ],
   sources: [
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
@@ -174,9 +187,14 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    fence("lane-end", [128, 128], [-3, 3]),
-    { id: "bell-post", at: [127.4, 0.65, -0.3], size: [0.12, 1.3, 0.12], colour: FENCE },
-    { id: "bell-arm", at: [127.2, 1.2, -0.3], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
+    ground("green-ground", [128, 228], [-24, 24], GROUND),
+    fence("green-west-north", [128, 128], [-24, -2.2]),
+    fence("green-west-south", [128, 128], [2.2, 24]),
+    fence("green-north", [128, 228], [-24, -24]),
+    fence("green-south", [128, 228], [24, 24]),
+    fence("green-east", [228, 228], [-24, 24]),
+    { id: "bell-post", at: [226.4, 0.65, 0], size: [0.12, 1.3, 0.12], colour: FENCE },
+    { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),
   ],
   actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id), location: "yard", at: { x, z }, ...(does ? { does } : {}), ...(yaw === undefined ? {} : { yaw }) })),
@@ -191,6 +209,7 @@ export default defineLevel({
     { id: "lane-start", location: "lane", at: { x: 3, z: 0 }, reach: { x: [2, 5], z: [-2, 2] } },
     { id: "by-the-forest", location: "lane", at: { x: 23, z: 0 }, reach: { x: [22, 24.5], z: [-2, 2] } },
     { id: "by-the-pond", location: "lane", at: { x: 42, z: 0 }, reach: { x: [41, 44], z: [-2, 2] } },
+    { id: "green-start", location: "green", at: { x: 131, z: 0 }, reach: { x: [130, 133], z: [-2, 2] } },
   ],
   start: "yard-start",
   endings: [{ id: "bell-rung", text: "ending-bell" }],
