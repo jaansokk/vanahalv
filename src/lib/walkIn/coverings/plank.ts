@@ -123,8 +123,8 @@ function plankOn(f: Slope, s: readonly [number, number], foot: readonly [number,
 interface Edges {
   /** The boards' feet reach past the lower edge, as at an eave. */
   eave: boolean;
-  /** The sides stand out, as over a gable. */
-  verge: boolean;
+  /** Which sides stand out, as over a gable: by its left, seen from outside with its eave below, and its right. */
+  verge: readonly [boolean, boolean];
   /** How far the upper and the lower layer run past the top edge. */
   past: (k: number) => number;
 }
@@ -136,7 +136,7 @@ function covered(face: readonly Point[], edges: Edges): { boards: BufferGeometry
   const chance = (i: number, k: number) => hash3(i * 1.37 + seed.x, k * 3.1 + seed.y, seed.z + f.out.z * 5 + f.out.x * 9);
   const ss = f.points.map((p) => p[0]);
   const ts = f.points.map((p) => p[1]);
-  const out = edges.verge ? PLANK.verge : 0;
+  const [outL, outR] = [edges.verge[0] ? PLANK.verge : 0, edges.verge[1] ? PLANK.verge : 0];
   const [s0, s1] = [Math.min(...ss), Math.max(...ss)];
   const [t0, t1] = [Math.min(...ts), Math.max(...ts)];
   const boards: BufferGeometry[] = [];
@@ -161,23 +161,23 @@ function covered(face: readonly Point[], edges: Edges): { boards: BufferGeometry
 
   // The lower layer from side to side, then a board of the upper one over each gap and at each side.
   const joints: number[] = [];
-  let s = s0 - out;
-  for (let i = 0; s < s1 + out - 0.03; i++) {
+  let s = s0 - outL;
+  for (let i = 0; s < s1 + outR - 0.03; i++) {
     let end = s + mix(PLANK.wide, chance(i, 11));
-    if (s1 + out - end < 0.1) end = s1 + out;
+    if (s1 + outR - end < 0.1) end = s1 + outR;
     lay(s + 0.004, end, LOWER, i, false);
     const next = end + mix(PLANK.gap, chance(i, 12));
     joints.push((end + next) / 2);
     s = next;
   }
-  const middles = [s0 - out + 0.08, ...joints.slice(0, -1), s1 + out - 0.08];
-  let covers = s0 - out - 0.03;
+  const middles = [s0 - outL + 0.08, ...joints.slice(0, -1), s1 + outR - 0.08];
+  let covers = s0 - outL - 0.03;
   middles.forEach((m, i) => {
     const half = mix(PLANK.wide, chance(i, 13)) / 2;
     const next = middles[i + 1];
     // Never over its neighbours: they lie side by side with a gap.
     const from = Math.max(covers, m - half);
-    const to = i === middles.length - 1 ? s1 + out + 0.03 : Math.min(m + half, next === undefined ? Infinity : (m + next) / 2);
+    const to = i === middles.length - 1 ? s1 + outR + 0.03 : Math.min(m + half, next === undefined ? Infinity : (m + next) / 2);
     if (to - from > 0.04) lay(from, to, UPPER, i, true);
     covers = to + mix(PLANK.gap, chance(i, 14)) * 0.6;
   });
@@ -188,7 +188,7 @@ function covered(face: readonly Point[], edges: Edges): { boards: BufferGeometry
     const t = t0 + 0.07 + ((t1 - t0 - 0.16) * i) / count + (i > 0 && i < count ? (chance(i, 21) - 0.5) * 0.06 : 0);
     const span = spanAt(f.points, 1, t);
     if (!span || span[1] - span[0] < 0.1) continue;
-    const ends = [span[0] - out * (0.2 + chance(i, 22)), span[1] + out * (0.2 + chance(i, 23))] as const;
+    const ends = [span[0] - outL * (0.2 + chance(i, 22)), span[1] + outR * (0.2 + chance(i, 23))] as const;
     poles.push(tint(rod(f.at(ends[0], t, r), f.at(ends[1], t, r), r, 6, r * 0.96), 0.62 + 0.25 * chance(i, 24)));
   }
   return { boards, poles, surface: Math.abs(f.out.x) > Math.abs(f.out.z) ? "roofBoardsX" : "roofBoardsZ" };
@@ -268,12 +268,12 @@ export const plank: CoveringMaker = {
       const atRidge = long && Math.max(...ys) > roof.ridge - 1e-6;
       return covered(face, {
         eave: Math.min(...ys) < roof.eave + 1e-6,
-        verge: atRidge && roof.gablet >= 1,
+        verge: [-1, 1].map((side) => atRidge && (roof.gablet >= 1 || roof.gabled === side * Math.sign(n.z))) as [boolean, boolean],
         past: (k) => (!atRidge ? 0 : n.z > 0 ? mix(PLANK.past, k) : under - 0.01 * k),
       });
     });
     // A board along the edge of a small gable in a hip, lying on the long side.
-    const over = (roof.gablet < 1 ? shape.verges : []).flatMap(([a, b]) => {
+    const over = (roof.gablet < 1 && !roof.gabled ? shape.verges : []).flatMap(([a, b]) => {
       const [from, to] = [v(a), v(b)];
       if (from.distanceTo(to) < 0.05) return [];
       const n = slopes.map((f) => slopeOf(f).out).find((o) => Math.abs(o.z) > Math.abs(o.x) && o.z * (from.z - roof.cz) > 0)!;
@@ -283,5 +283,5 @@ export const plank: CoveringMaker = {
     const hips = shape.hips.flatMap((h) => alongHip(h, slopes.map((f) => slopeOf(f).out)));
     return [...drawn(faces, over), ...(hips.length ? [{ surface: "dryWood" as const, geometry: merged(hips) }] : [])];
   },
-  slope: (face) => drawn([covered(face, { eave: true, verge: true, past: () => 0 })]),
+  slope: (face) => drawn([covered(face, { eave: true, verge: [true, true], past: () => 0 })]),
 };

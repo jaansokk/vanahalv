@@ -301,6 +301,63 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** The iron lid on the chimney and the lantern with a glass suit 1900 and later. The window of six panes, the straight hard-burnt bricks of the hood and chimney, and shingles suit neither 1875 nor most farms of 1900. For those years take plank. Leather bellows, forge, anvil and log walls suit all of them.
 
+### House with one heated room
+
+`house_one_room`. The house of the Taarka Kivisaare farm in Vilo village in Setomaa, drawn by Richard Indreko and photographed by Ilmari Manninen in 1924. Its plan, its section, its oven, its outside and its rooms all come from that one house. When it was built is not recorded. It is a smoke cottage: its oven has no chimney. Roofs that suit it: thatch, shingle, plank, the first by default.
+
+**Shape references**
+
+- [Taarka Kivisaare farm, plan and section, drawing, 1924, ERM EJ 14:46, Estonian National Museum](https://www.muis.ee/museaalview/629864). Richard Indreko. CC BY-NC 4.0. Taken from it: the size of the house, 10 m by 5.2 m between the middles of its walls, and both rooms; every door, window, bench, the table, the bed place, the pit's hatch and the oven where they lie; the height of the walls, the floor, the ceiling and the ridge; the ceiling of round poles; the low bank round the walls; the upright posts at the cold room's long walls
+- [Taarka Kivisaare farm, the oven with its corner post, drawing, 1924, ERM EJ 14:45, Estonian National Museum](https://www.muis.ee/museaalview/629863). Richard Indreko. CC BY-NC 4.0. Taken from it: the clay hood over the open hearth, the oven's mouth at its back, the kettle on a chain and the pot, the hollow under it with a toothed edge, the post on its boulder, and the beams overhead
+- [Taarka Kivisaare farm, the oven from the front and in section, drawing, 1924, ERM EJ 14:44, Estonian National Museum](https://www.muis.ee/museaalview/629862). Richard Indreko. CC BY-NC 4.0. Taken from it: the measures of the oven, its niches, its warm bench and its post
+- [Smoke cottage from outside, Vilo, Taarka Kivisaare, photograph, 1924, ERM Fk 444:1, Estonian National Museum](https://www.muis.ee/museaalview/653178). Ilmari Manninen. CC BY 4.0. Taken from it: the outside: the gable of round logs up to the ridge, with its one window, the pole ends close together under the roof's edge, the old thatch, and the far end where the roof comes down
+- [Smoke cottage, outer corner, Vilo, photograph, 1924, ERM Fk 444:2, Estonian National Museum](https://www.muis.ee/museaalview/653179). Ilmari Manninen. CC BY 4.0. Taken from it: the long crossed log ends
+- [Smoke cottage inside, the dish corner, Vilo, Taarka Kivisaare, photograph, 1924, ERM Fk 444:3, Estonian National Museum](https://www.muis.ee/museaalview/653180). Ilmari Manninen. CC BY 4.0. Taken from it: the shelf with its wide front boards, the bowls, the splint basket, the two barrels, the pail on its side, the pails on the bench and the trough
+- [Smoke cottage inside, the oven's side and the bunk, Vilo, Taarka Kivisaare, photograph, 1924, ERM Fk 444:4, Estonian National Museum](https://www.muis.ee/museaalview/653181). Ilmari Manninen. CC BY 4.0. Taken from it: the bed place of split logs, the sacks and the basket on it, the warm bench with its dark hatch and the wide floorboards
+- [Outer corner of the cottage's oven, Vilo, photograph, 1924, ERM Fk 444:5, Estonian National Museum](https://www.muis.ee/museaalview/653182). Ilmari Manninen. CC BY 4.0. Taken from it: the post with its towel, and the clay, worn pale in patches
+- [The oven is being heated, Vilo, photograph, 1924, ERM Fk 444:6, Estonian National Museum](https://www.muis.ee/museaalview/653183). Ilmari Manninen. CC BY 4.0. Taken from it: the kettle over the hearth, the oven forks beside the door, and the door of wide boards
+- [Oven mouth and ash pit, Vilo, photograph, 1924, ERM Fk 444:7, Estonian National Museum](https://www.muis.ee/museaalview/653184). Ilmari Manninen. CC BY 4.0. Taken from it: the hearth before the oven's mouth
+- [Corner of the entrance room with chests, Vilo, photograph, 1924, ERM Fk 444:8, Estonian National Museum](https://www.muis.ee/museaalview/653185). Ilmari Manninen. CC BY 4.0. Taken from it: the cold room: the chest with a lid like a roof, the flat chest, the ladder, the whisks hung along the wall, the coat, and thinner logs in the back wall than in the inner one
+- [Window from inside, Vilo, photograph, 1924, ERM Fk 444:9, Estonian National Museum](https://www.muis.ee/museaalview/653186). Ilmari Manninen. CC BY 4.0. Taken from it: the front window's plain board frame. The custom it shows is left out
+- [Seto room in the museum, 1932, ERM Pk 1:1/307, Estonian National Museum](https://www.muis.ee/museaalview/2160755). Eduard Selleke. Public domain. Taken from it: the cradle, a trough of boards on four ropes from a springy pole, the spinning wheel, and firewood kept under the hearth
+- [A bare Seto room, 1953, ERM Fk 1194:150, Estonian National Museum](https://www.muis.ee/museaalview/717477). Uudu Rips. CC BY 4.0. Taken from it: the plain table
+- [Smoke cottage, Setomaa, ERM Fk 669:3, Estonian National Museum](https://www.muis.ee/museaalview/675284). Viktor Reier. CC BY 4.0. Taken from it: a hipped end of a thatched roof on a house of the same kind, and the cold room's plain wall of thinner logs beside an upright post
+- [Door, Helbi, drawing, ERM EJ 14:66, Estonian National Museum](https://www.muis.ee/museaalview/622208). Richard Indreko. CC BY-NC 4.0. Taken from it: a door of wide boards on two battens
+- [Setomaa architecture, booklet, pages 24 to 31](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf). Ahto Raudoja, Seto Institute, 2014. Licence: none stated. Taken from it: how such houses are made: the entrance room joined to the heated one by a post, mostly with no ceiling; what each corner of the room is for; the hatch to the cellar in the floor
+
+**Changed**
+
+- The heated room's floor lies 0.5 m above the ground, 0.08 m lower than on the section.
+- The inner doorway has a threshold level with the floor. In the house it is about 0.3 m high. The doorway is 0.92 m wide and 1.7 m high.
+- A flat stone before the front door and a wooden step before the inner one are added, so that no step is higher than 0.15 m.
+- The table stands about 0.15 m nearer to the front wall than on the plan, so that there is 0.9 m between it and the open door.
+- The window in the gable is about 0.86 m high, and the frames of the small windows are fitted to where the logs lie.
+- The windows have no glass, so that daylight shows in them by day and none at night.
+- The curled top of the board beside the oven is plainly rounded, and the lines on the chests and the pattern on the towel are left out.
+- The smoke itself is not shown, only what it has blackened.
+- The corner post stands 0.05 to 0.1 m further from the oven than measured, so that it can be seen on its own.
+- The icons are dark panels with a pale halo and no face.
+
+**Copied from other buildings here**
+
+- How the icons are hinted at, and how the tubs, the hung cloth and the fieldstones are drawn, as in the house with two heated rooms.
+
+**Guessed**
+
+- The far end of the roof as a full hip: the photograph shows only that the ridge comes down there.
+- The back of the house and the cold room's end wall, which no picture shows. The plan has no opening there but a slit over the bed.
+- The front doorway's height, 1.88 m, and its two leaves. On the plan it is 1.5 m wide.
+- The cold room's floor of stamped earth, 0.28 m above the ground.
+- How deep the hearth is under its hood, 0.5 m.
+- The small thing on the plan between the table and the bench is read as a stand for a burning splint.
+- The cradle's place, and its pole over the beam.
+- The holy corner's shelf and cloth. The plan shows only the empty corner.
+- The spinning wheel, the tubs, the sack, the firewood and the lantern in the cold room.
+- That a little daylight comes in under the cold room's eaves, since it has no window.
+- The colours of the clay, the wood, the bowls and the bedding: every picture is black and white.
+
+**Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch. The rest suits 1900 and 1875 too.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

@@ -180,9 +180,14 @@ export function roofBoxes(r: Roof): PartBox[] {
     const y = r.eave + (i + 0.5) * rise;
     // How far in from each eave the underside comes down to that height.
     const across = r.depth / 2 - ((i + 0.5) / LAYERS) * (r.depth / 2);
-    let along = r.length / 2;
-    while (along > 0.05 && (roofHeightAt(r, r.cx + along, r.cz) ?? 0) < y) along -= 0.05;
-    return { at: [r.cx, y, r.cz], size: [2 * along, rise, 2 * across] };
+    // The same along it, at each end, which need not be alike.
+    const reach = (way: 1 | -1) => {
+      let along = r.length / 2;
+      while (along > 0.05 && (roofHeightAt(r, r.cx + way * along, r.cz) ?? 0) < y) along -= 0.05;
+      return along;
+    };
+    const [low, high] = [reach(-1), reach(1)];
+    return { at: [r.cx + (high - low) / 2, y, r.cz], size: [low + high, rise, 2 * across] };
   });
 }
 

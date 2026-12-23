@@ -54,6 +54,15 @@ describe("thatch", () => {
     expect(past).toBeLessThan(0);
   });
 
+  it("stands past a gable at one end up to its ridge, and runs in over the hip at the other", () => {
+    const r = roof(0, { gabled: -1 });
+    const p = points(thatch.roof(r), "thatch");
+    const high = p.filter(([, y]) => y > r.ridge - 0.3).map(([x]) => x - r.cx);
+    expect(Math.min(...high)).toBeLessThan(-r.length / 2);
+    expect(Math.max(...high)).toBeLessThan(r.length / 2 - r.depth / 2 + 1);
+    expect(points(thatch.roof(r), "thatchEnd").every(([x]) => x > r.cx)).toBe(true);
+  });
+
   it("steps seven to nine times up a farm building's slope, at uneven distances", () => {
     const feet = coursesOf(6.1);
     expect(feet.length - 1).toBeGreaterThanOrEqual(7);
