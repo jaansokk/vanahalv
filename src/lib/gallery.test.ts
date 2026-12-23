@@ -10,8 +10,9 @@ import { TIMES_OF_DAY } from "./timeOfDay";
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
 
 describe("the gallery", () => {
-  it("shows every model of the library's manifest, all 114, in its order", () => {
-    expect(manifest.assets).toHaveLength(114);
+  // Counted from the manifest, so a new model needs no change here.
+  it("shows every model of the library's manifest, in its order", () => {
+    expect(manifest.assets.length).toBeGreaterThan(0);
     expect(of("library").map((e) => e.id)).toEqual(manifest.assets.map((a) => a.id));
   });
 
@@ -74,7 +75,8 @@ describe("filterGallery", () => {
   });
 
   it("filters by category", () => {
-    expect(filterGallery(GALLERY, { category: "character", setting: "all" })).toHaveLength(20);
+    const characters = [...manifest.assets, ...HERITAGE].filter((a) => a.category === "character").map((a) => a.id);
+    expect(filterGallery(GALLERY, { category: "character", setting: "all" }).map((e) => e.id).sort()).toEqual(characters.sort());
     expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength(PLATES.length * (1 + TIMES_OF_DAY.length) + 1);
     for (const c of CATEGORIES) expect(filterGallery(GALLERY, { category: c, setting: "all" }).length).toBeGreaterThan(0);
   });
