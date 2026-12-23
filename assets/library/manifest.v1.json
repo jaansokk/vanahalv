@@ -933,14 +933,12 @@
     },
     {
       "id": "animal_wolf",
-      "name": "Forest wolf",
+      "name": "Grey wolf",
       "path": "models/characters/animal_wolf.glb",
       "category": "character",
       "tags": [
         "wolf",
         "wolves",
-        "bear",
-        "bears",
         "lion",
         "lions",
         "beast",
@@ -994,6 +992,10 @@
         "side"
       ],
       "stand_in": true,
+      "gaits": {
+        "Walk": 1.01,
+        "Gallop": 4.4
+      },
       "licence": {
         "name": "CC0 1.0",
         "spdx": "CC0-1.0",
@@ -1010,9 +1012,108 @@
           "rights_statement": "CC0 1.0 Universal",
           "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
           "notice": null
+        },
+        {
+          "title": "Reference: A lone wolf with ravens and crows in 4K HDR. 05 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._05_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/28/A_lone_wolf_with_ravens_and_crows_in_4K_HDR._05_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The proportions from the side: neck and ruff, depth of chest, length of body, hanging tail."
+        },
+        {
+          "title": "Reference: A lone wolf with ravens and crows in 4K HDR. 12 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._12_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/A_lone_wolf_with_ravens_and_crows_in_4K_HDR._12_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The narrow chest and close front legs."
+        },
+        {
+          "title": "Reference: A lone wolf with ravens and crows in 4K HDR. 02 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._02_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/A_lone_wolf_with_ravens_and_crows_in_4K_HDR._02_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The posture of the walk: head low, back almost level, tail hanging."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 04 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop stretched out."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 05 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop a moment later."
+        },
+        {
+          "title": "Reference: Wolf in ZOO Kosice, Slovakia (31942834998)",
+          "creator": "Govisity / Tip na Trip / kosice.guide from Košice, Slovakia",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Wolf_in_ZOO_Kosice,_Slovakia_(31942834998).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Wolf_in_ZOO_Kosice%2C_Slovakia_%2831942834998%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The colours of the coat."
+        },
+        {
+          "title": "Reference: 2018-06-05-loup",
+          "creator": "User:Peupleloup",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2018-06-05-loup.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/2018-06-05-loup.webm",
+          "rights_statement": "FAL-1.3",
+          "rights_url": "http://artlibre.org/licence/lal/en",
+          "notice": "The steps of the walk at 0:03-0:05."
+        },
+        {
+          "title": "Reference: Mountain Moment- Sleepy Fox",
+          "creator": "Mount Rainier National Park",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Sleepy_Fox.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Mountain_Moment-_Sleepy_Fox.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The curled pose of the sleep, from a fox, at 0:07-0:14 and 0:28-0:35."
+        },
+        {
+          "title": "Reference: A Chance to Relax",
+          "creator": "Peter Trimming",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_Chance_to_Relax.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/A_Chance_to_Relax.webm",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The order in which a fox gets up, at 0:52-0:58, made quicker for the start-up."
         }
       ],
-      "changes": "Used as published (renamed to snake_case)."
+      "changes": "Quaternius's wolf reshaped: a raised neck with a ruff, a deeper and narrower chest, a longer trunk, larger feet, a hanging tail and new colours; Idle and Eating adapted, Walk and Gallop remade, Sleep and StartUp added. Guessed: the gallop between the two photographed moments, its speed, the breathing, and the sleep and start-up, which follow foxes because no wolf doing either was found."
     },
     {
       "id": "animal_fox",
@@ -1023,9 +1124,6 @@
         "fox",
         "cat",
         "cats",
-        "hare",
-        "hares",
-        "rabbit",
         "squirrel"
       ],
       "affordances": [
@@ -1643,6 +1741,344 @@
         }
       ],
       "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_hare",
+      "name": "Brown hare",
+      "path": "models/characters/animal_hare.glb",
+      "category": "character",
+      "tags": [
+        "hare",
+        "hares",
+        "rabbit",
+        "rabbits"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Run": 6.45
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Brown hare, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/hare.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/hare.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Feldhase (Spiekeroog).jpg",
+          "creator": "Stephan Sprinz",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Feldhase_(Spiekeroog).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Feldhase_%28Spiekeroog%29.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The proportions, the markings and the stretched pose of the run."
+        },
+        {
+          "title": "Reference: Feldhase auf Spiekeroog.jpg",
+          "creator": "Stephan Sprinz",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Feldhase_auf_Spiekeroog.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Feldhase_auf_Spiekeroog.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The gathered pose of the run and the rump higher than the shoulders."
+        },
+        {
+          "title": "Reference: Lepus timidus, observation 311335054",
+          "creator": "Aurelie Laurent",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/311335054",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/561945735/medium.jpg",
+          "rights_statement": "CC BY-NC-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+          "notice": "Measurements of the standing body: the height of the back, the depth of the chest and how the hind foot stands."
+        },
+        {
+          "title": "Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC.webm",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The run at 0:46-0:50: the order and the timing of the feet and the bend of the back."
+        },
+        {
+          "title": "Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC 2.webm",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC_2.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1c/2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC_2.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "Eating: the crouch with the head down at 0:26-0:30."
+        },
+        {
+          "title": "Reference: 2022.06.19 Hare Lepus European in Tsna Minsk Belarus.webm",
+          "creator": "Rabbi Mendl",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022.06.19_Hare_Lepus_European_in_Tsna_Minsk_Belarus.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/2022.06.19_Hare_Lepus_European_in_Tsna_Minsk_Belarus.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "Sleeping: the ears laid along the back at 0:02-0:18, on a body laid lower."
+        }
+      ],
+      "changes": "The hare was made whole in code: its shape, its skeleton and its five clips. Legs, ears and eyes are thicker or larger than life. Guessed: the sleeping pose, lowered from a resting hare, the look back, which no reference shows, and the length of the bound."
+    },
+    {
+      "id": "animal_owl",
+      "name": "Long-eared owl",
+      "path": "models/characters/animal_owl.glb",
+      "category": "character",
+      "tags": [
+        "owl",
+        "owls"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Long-eared owl, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/owl.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/owl.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Ушастая сова",
+          "creator": "Максат79",
+          "date": "2026",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:%D0%A3%D1%88%D0%B0%D1%81%D1%82%D0%B0%D1%8F_%D1%81%D0%BE%D0%B2%D0%B0.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/%D0%A3%D1%88%D0%B0%D1%81%D1%82%D0%B0%D1%8F_%D1%81%D0%BE%D0%B2%D0%B0.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The body narrowing to the tail, the round face and the tufts, from the front."
+        },
+        {
+          "title": "Reference: Asio Otus",
+          "creator": "Goéry Valance",
+          "date": "2020",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Asio_Otus.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Asio_Otus.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The proportions from feet to tufts, the slim stance and the feathered feet, from the front."
+        },
+        {
+          "title": "Reference: Asio otus Downsview Park Toronto2",
+          "creator": "Mykola Swarnyk",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Asio_otus_Downsview_Park_Toronto2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Asio_otus_Downsview_Park_Toronto2.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The lean of the body and the long folded wing beside the tail, from the side."
+        },
+        {
+          "title": "Reference: Búho chico (Asio otus), Arcos de la Frontera, Cádiz, España, 2015-12-08, DD 05",
+          "creator": "Diego Delso",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%BAho_chico_(Asio_otus),_Arcos_de_la_Frontera,_C%C3%A1diz,_Espa%C3%B1a,_2015-12-08,_DD_05.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/06/B%C3%BAho_chico_%28Asio_otus%29%2C_Arcos_de_la_Frontera%2C_C%C3%A1diz%2C_Espa%C3%B1a%2C_2015-12-08%2C_DD_05.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The face: orange eyes, the pale V between them, the dark-edged disc and the tufts."
+        },
+        {
+          "title": "Reference: 'Archimedes' (5611060194)",
+          "creator": "Peter Trimming from Croydon, England",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:%27Archimedes%27_(5611060194).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/55/%27Archimedes%27_%285611060194%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The pose before landing: body upright, wings back, feet ahead, tail spread; the dark patch under the wrist."
+        },
+        {
+          "title": "Reference: Perfect Landing (5788024162)",
+          "creator": "Peter Trimming from Croydon, England",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Perfect_Landing_(5788024162).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Perfect_Landing_%285788024162%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The touchdown with the wings still open."
+        },
+        {
+          "title": "Reference: This Wide (5822511042)",
+          "creator": "Peter Trimming from Croydon, England",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:This_Wide_(5822511042).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/This_Wide_%285822511042%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The spread wing: its span and breadth against the head, its rounded tip and scalloped trailing edge."
+        },
+        {
+          "title": "Reference: Kõrvukräts",
+          "creator": "AndresTamm",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:K%C3%B5rvukr%C3%A4ts.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/73/K%C3%B5rvukr%C3%A4ts.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The flight from the front with the wings down: a blunt head, no neck, no tufts showing."
+        },
+        {
+          "title": "Reference: Wilde Waldohreule im Baum",
+          "creator": "ThomasLendt",
+          "date": "2020",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Wilde_Waldohreule_im_Baum.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/75/Wilde_Waldohreule_im_Baum.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The head turning far to each side with pauses, 0:00-0:18."
+        },
+        {
+          "title": "Reference: Zittende en vliegende kerkuil overdag-4961692",
+          "creator": "Marc Plomp",
+          "date": "2008",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Zittende_en_vliegende_kerkuil_overdag-4961692.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/94/Zittende_en_vliegende_kerkuil_overdag-4961692.webm",
+          "rights_statement": "CC BY-SA 3.0 nl",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en",
+          "notice": "The wingbeat, 6:02-6:04 and 7:24-7:26: a barn owl's, slowed for this owl."
+        },
+        {
+          "title": "Reference: Eagle owl landing on a falconry glove",
+          "creator": "Conor",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eagle_owl_landing_on_a_falconry_glove.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/30/Eagle_owl_landing_on_a_falconry_glove.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0",
+          "notice": "The landing and the wings folding, 0:05-0:08: an eagle owl's, quickened for this owl."
+        }
+      ],
+      "changes": "A long-eared owl made whole in code, with its skeleton and four clips; its head and tufts are larger than life and its tail is shorter. The back and the take-off are guessed, and the wingbeat and the landing come from a barn owl and an eagle owl."
     },
     {
       "id": "house_cottage_1",

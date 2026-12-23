@@ -9,7 +9,7 @@ node scripts/animals/check.mjs hare                            # size, clips, an
 node scripts/animals/sheet.mjs hare --out hare.png             # its shape from every side, drawn by Chrome
 node scripts/animals/sheet.mjs hare --clip Run --out run.png   # a clip's moments
 node scripts/animals/sheet.mjs hare --game --out game.png      # as the game shows it, in both views
-npx vitest run scripts/animals                                  # the kit's own tests
+npx vitest run scripts/animals                                  # the kit's tests, and what every animal promises the game
 ```
 
 ## What the game needs of an animal
@@ -25,7 +25,9 @@ npx vitest run scripts/animals                                  # the kit's own 
 - [shape.mjs](kit/shape.mjs): `body` blends balls and limbs into one skin, meshes, thins and mirrors it, and ties it to the bones it was drawn on. `tube` makes beaks, horns and birds' legs, `leaf` feathers, ears and fins, `bead` eyes.
 - [rig.mjs](kit/rig.mjs): skeletons, poses in degrees about the animal's own axes, and `plant`, which bends a leg so its foot stands where it is told.
 - [motion.mjs](kit/motion.mjs): `gait` works out where each foot is from the speed, `keyed` runs values through keys, and `clip` samples a movement.
-- [glb.mjs](kit/glb.mjs): writes the file, and opens a pack's animal as its maker published it, from this repository's history, to reshape, recolour or give clips.
+- [glb.mjs](kit/glb.mjs): writes the file, and opens a pack's animal as its maker published it, from this repository's history.
+- [pack.mjs](kit/pack.mjs): reshapes such an animal: moves its points and joints, and colours its planes anew. [canine.mjs](kit/canine.mjs) has what the wolf and the fox share.
+- [wing.mjs](kit/wing.mjs): a bird's wings and tail, which fold and spread.
 - [measure.mjs](kit/measure.mjs): what the checks measure.
 
 Reference photos and video frames never go in the repository. Each reference an animal follows is credited in the manifest.

@@ -1,7 +1,8 @@
 # 3D asset library credits
 
 Generated from [`manifest.v1.json`](manifest.v1.json) by `node assets/library/scripts/check_and_credits.mjs --write`.
-Every redistributed model in `models/` carries a CC0 1.0 public-domain dedication from its creator; upstream pack provenance and file changes are recorded below.
+Each model in `models/` keeps the licence given with it. Most came from open packs whose creators dedicated them to the public domain, CC0 1.0, and those changed here stay CC0. The animals built in code for Vanahalv are under the Apache License 2.0, as the code is.
+A source whose title starts with "Reference:" is a photo or a video that a model follows, for its shape or its movement. None of it is copied into the model or this repository.
 
 ### Peasant man figure
 
@@ -91,13 +92,40 @@ assets/library/models/characters/animal_dog.glb · CC0 1.0 (https://creativecomm
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
 - Changes: Used as published (renamed to snake_case).
 
-### Forest wolf
+### Grey wolf
 
 assets/library/models/characters/animal_wolf.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
 - Ultimate Animated Animal Pack (Wolf.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
+- Reference: A lone wolf with ravens and crows in 4K HDR. 05 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._05_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The proportions from the side: neck and ruff, depth of chest, length of body, hanging tail.
+- Reference: A lone wolf with ravens and crows in 4K HDR. 12 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._12_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The narrow chest and close front legs.
+- Reference: A lone wolf with ravens and crows in 4K HDR. 02 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._02_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The posture of the walk: head low, back almost level, tail hanging.
+- Reference: Bear and Wolf meet at the swamp 4K HDR 04 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The gallop stretched out.
+- Reference: Bear and Wolf meet at the swamp 4K HDR 05 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The gallop a moment later.
+- Reference: Wolf in ZOO Kosice, Slovakia (31942834998), Govisity / Tip na Trip / kosice.guide from Košice, Slovakia, 2018. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Wolf_in_ZOO_Kosice,_Slovakia_(31942834998).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: The colours of the coat.
+- Reference: 2018-06-05-loup, User:Peupleloup, 2018. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2018-06-05-loup.webm) · FAL-1.3 (http://artlibre.org/licence/lal/en).
+- Additional credit or notice: The steps of the walk at 0:03-0:05.
+- Reference: Mountain Moment- Sleepy Fox, Mount Rainier National Park, 2013. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Sleepy_Fox.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The curled pose of the sleep, from a fox, at 0:07-0:14 and 0:28-0:35.
+- Reference: A Chance to Relax, Peter Trimming, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:A_Chance_to_Relax.webm) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: The order in which a fox gets up, at 0:52-0:58, made quicker for the start-up.
+- Changes: Quaternius's wolf reshaped: a raised neck with a ruff, a deeper and narrower chest, a longer trunk, larger feet, a hanging tail and new colours; Idle and Eating adapted, Walk and Gallop remade, Sleep and StartUp added. Guessed: the gallop between the two photographed moments, its speed, the breathing, and the sleep and start-up, which follow foxes because no wolf doing either was found.
 
 ### Red fox
 
@@ -162,6 +190,73 @@ assets/library/models/characters/animal_bee.glb · CC0 1.0 (https://creativecomm
 - Platformer Game Kit (Bee.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimateplatformer.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
 - Changes: Used as published (renamed to snake_case).
+
+### Brown hare
+
+assets/library/models/characters/animal_hare.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Brown hare, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/hare.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Feldhase (Spiekeroog).jpg, Stephan Sprinz, 2023. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Feldhase_(Spiekeroog).jpg) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Additional credit or notice: The proportions, the markings and the stretched pose of the run.
+- Reference: Feldhase auf Spiekeroog.jpg, Stephan Sprinz, 2023. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Feldhase_auf_Spiekeroog.jpg) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Additional credit or notice: The gathered pose of the run and the rump higher than the shoulders.
+- Reference: Lepus timidus, observation 311335054, Aurelie Laurent, 2025. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/311335054) · CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- Additional credit or notice: Measurements of the standing body: the height of the back, the depth of the chest and how the hind foot stands.
+- Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC.webm, NaIzletuSi ™, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The run at 0:46-0:50: the order and the timing of the feet and the bend of the back.
+- Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC 2.webm, NaIzletuSi ™, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC_2.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: Eating: the crouch with the head down at 0:26-0:30.
+- Reference: 2022.06.19 Hare Lepus European in Tsna Minsk Belarus.webm, Rabbi Mendl, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2022.06.19_Hare_Lepus_European_in_Tsna_Minsk_Belarus.webm) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: Sleeping: the ears laid along the back at 0:02-0:18, on a body laid lower.
+- Changes: The hare was made whole in code: its shape, its skeleton and its five clips. Legs, ears and eyes are thicker or larger than life. Guessed: the sleeping pose, lowered from a resting hare, the look back, which no reference shows, and the length of the bound.
+
+### Long-eared owl
+
+assets/library/models/characters/animal_owl.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Long-eared owl, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/owl.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Ушастая сова, Максат79, 2026. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:%D0%A3%D1%88%D0%B0%D1%81%D1%82%D0%B0%D1%8F_%D1%81%D0%BE%D0%B2%D0%B0.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The body narrowing to the tail, the round face and the tufts, from the front.
+- Reference: Asio Otus, Goéry Valance, 2020. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Asio_Otus.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The proportions from feet to tufts, the slim stance and the feathered feet, from the front.
+- Reference: Asio otus Downsview Park Toronto2, Mykola Swarnyk, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Asio_otus_Downsview_Park_Toronto2.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The lean of the body and the long folded wing beside the tail, from the side.
+- Reference: Búho chico (Asio otus), Arcos de la Frontera, Cádiz, España, 2015-12-08, DD 05, Diego Delso, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:B%C3%BAho_chico_(Asio_otus),_Arcos_de_la_Frontera,_C%C3%A1diz,_Espa%C3%B1a,_2015-12-08,_DD_05.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The face: orange eyes, the pale V between them, the dark-edged disc and the tufts.
+- Reference: 'Archimedes' (5611060194), Peter Trimming from Croydon, England, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:%27Archimedes%27_(5611060194).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0).
+- Additional credit or notice: The pose before landing: body upright, wings back, feet ahead, tail spread; the dark patch under the wrist.
+- Reference: Perfect Landing (5788024162), Peter Trimming from Croydon, England, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Perfect_Landing_(5788024162).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0).
+- Additional credit or notice: The touchdown with the wings still open.
+- Reference: This Wide (5822511042), Peter Trimming from Croydon, England, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:This_Wide_(5822511042).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0).
+- Additional credit or notice: The spread wing: its span and breadth against the head, its rounded tip and scalloped trailing edge.
+- Reference: Kõrvukräts, AndresTamm, 2013. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:K%C3%B5rvukr%C3%A4ts.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The flight from the front with the wings down: a blunt head, no neck, no tufts showing.
+- Reference: Wilde Waldohreule im Baum, ThomasLendt, 2020. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Wilde_Waldohreule_im_Baum.webm) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The head turning far to each side with pauses, 0:00-0:18.
+- Reference: Zittende en vliegende kerkuil overdag-4961692, Marc Plomp, 2008. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Zittende_en_vliegende_kerkuil_overdag-4961692.webm) · CC BY-SA 3.0 nl (https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en).
+- Additional credit or notice: The wingbeat, 6:02-6:04 and 7:24-7:26: a barn owl's, slowed for this owl.
+- Reference: Eagle owl landing on a falconry glove, Conor, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Eagle_owl_landing_on_a_falconry_glove.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0).
+- Additional credit or notice: The landing and the wings folding, 0:05-0:08: an eagle owl's, quickened for this owl.
+- Changes: A long-eared owl made whole in code, with its skeleton and four clips; its head and tufts are larger than life and its tail is shorter. The back and the take-off are guessed, and the wingbeat and the landing come from a barn owl and an eagle owl.
 
 ### Timbered village cottage
 
