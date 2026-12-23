@@ -70,7 +70,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
   const hazards = hazardsNow(module, state);
   const still = [...figureParts(module), ...restingParts(module, state.world), ...terrain.solids];
   const ways = new Map<number, Part[]>();
-  const rooms = new Map<string, number | null>();
+  const rooms = new Map<number, number | null>();
 
   const foot = (x: number, z: number, from: number): number | null => {
     const y = groundBelow(terrain, x, z, from + WALKS.rise);
@@ -98,7 +98,8 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     return parts;
   };
   const room = (x: number, z: number, from: number): number | null => {
-    const key = `${x.toFixed(2)},${z.toFixed(2)},${from.toFixed(1)}`;
+    // To the centimetre along the ground and the decimetre up, as one number: this is asked thousands of times in a search.
+    const key = ((Math.round(x * 100) + 0x20000) * 0x40000 + Math.round(z * 100) + 0x20000) * 0x400 + Math.round(from * 10) + 0x200;
     let y = rooms.get(key);
     if (y === undefined) {
       y = foot(x, z, from);
@@ -135,7 +136,7 @@ export interface Reached extends Vec3 {
 }
 
 const snap = (v: number) => Math.round(v / WALKS.grid) * WALKS.grid;
-const keyOf = (x: number, z: number) => `${Math.round(x / WALKS.grid)},${Math.round(z / WALKS.grid)}`;
+const keyOf = (x: number, z: number) => (Math.round(x / WALKS.grid) + 0x8000) * 0x10000 + Math.round(z / WALKS.grid) + 0x8000;
 
 /**
  * The spots a companion could walk to from `from`, nearest first on foot, as far as `within` metres
@@ -203,11 +204,7 @@ export function wayRound(ground: Ground, from: Vec3, to: Spot, passable: (p: Vec
   const open: Node[] = [start];
   let looked = 0;
   while (open.length > 0 && looked++ < WALKS.most) {
-    let least = 0;
-    for (let i = 1; i < open.length; i++) if (open[i]!.sum < open[least]!.sum) least = i;
-    const at = open[least]!;
-    open[least] = open[open.length - 1]!;
-    open.pop();
+    const at = takeLeast(open);
     if (at.far > (best.get(keyOf(at.x, at.z)) ?? Infinity)) continue;
     if (guess(at) <= near) {
       const points: Vec3[] = [];
@@ -217,17 +214,47 @@ export function wayRound(ground: Ground, from: Vec3, to: Spot, passable: (p: Vec
     for (const [dx, dz] of EIGHT) {
       const x = at.x + dx * WALKS.grid;
       const z = at.z + dz * WALKS.grid;
+      const far = at.far + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * WALKS.grid;
+      const key = keyOf(x, z);
+      if (far >= (best.get(key) ?? Infinity) - 1e-9) continue;
       // A body already against something may walk off it.
       const y = ground.room(x, z, at.y) ?? (at.by === null ? ground.foot(x, z, at.y) : null);
       if (y === null || !passable({ x, y, z })) continue;
-      const far = at.far + Math.hypot(dx, dz) * WALKS.grid;
-      const key = keyOf(x, z);
-      if (far >= (best.get(key) ?? Infinity) - 1e-9) continue;
       best.set(key, far);
-      open.push({ x, y, z, far, sum: far + guess({ x, z }), by: at });
+      put(open, { x, y, z, far, sum: far + guess({ x, z }), by: at });
     }
   }
   return null;
+}
+
+/** Adds `item` to `heap`, whose first is always the one with the least `sum`. */
+function put<T extends { sum: number }>(heap: T[], item: T): void {
+  let i = heap.push(item) - 1;
+  while (i > 0) {
+    const over = (i - 1) >> 1;
+    if (heap[over]!.sum <= item.sum) break;
+    heap[i] = heap[over]!;
+    i = over;
+  }
+  heap[i] = item;
+}
+
+/** Takes the one with the least `sum` out of `heap`, which holds at least one. */
+function takeLeast<T extends { sum: number }>(heap: T[]): T {
+  const least = heap[0]!;
+  const last = heap.pop()!;
+  if (heap.length === 0) return least;
+  let i = 0;
+  for (;;) {
+    let under = 2 * i + 1;
+    if (under >= heap.length) break;
+    if (under + 1 < heap.length && heap[under + 1]!.sum < heap[under]!.sum) under++;
+    if (heap[under]!.sum >= last.sum) break;
+    heap[i] = heap[under]!;
+    i = under;
+  }
+  heap[i] = last;
+  return least;
 }
 
 /** `points` without those a companion can walk straight past. */
