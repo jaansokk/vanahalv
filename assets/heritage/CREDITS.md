@@ -216,6 +216,50 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. Nothing else in it is newer than 1900 as far as the sources say, but its two-storey granary may be too grand for 1875.
 
+### Log smithy from Võrumaa
+
+`smithy_log`. The outside is the smithy of the Sepa farm, from Kasaritsa on the edge of Võru town in Võrumaa, not from Setomaa. Its year isn't known. It was photographed there in 1988 and now stands in the Estonian Open Air Museum. The inside is laid out as the smithy of Mäenurme farm in Tõganitsa village, Setomaa, sketched with measures in 1957. Roofs that suit it: shingle, plank, the first by default.
+
+**Shape references**
+
+- [Mõõga farm's smithy, front, EVM N 326:4](https://www.muis.ee/museaalview/2261305). Mihkel Leetmaa, 1988, Estonian Open Air Museum. Licence: none stated. Taken from it: the hipped roof that comes down over the door's top, the double door between two thick posts, and the round log ends at both corners. The museum files this smithy under the name Mõõga.
+- [Mõõga farm's smithy, right side, EVM N 326:6](https://www.muis.ee/museaalview/2261307). Maker not stated, Estonian Open Air Museum. Licence: none stated. Taken from it: the right wall without a window, and the roof's far end, which slopes too.
+- [Sepa talu sepikoda 2007](https://commons.wikimedia.org/wiki/File:Sepa_talu_sepikoda_2007.jpg). Charlie, 2007, Wikimedia Commons. CC BY 2.0. Taken from it: how far the roof reaches out over the door, the upper logs that step out to carry it, the small gable at the ridge's end, the thick brick chimney with its iron lid and holes, the low stones under the logs, the wall without a window, and the wheel and tyres that lean on it.
+- [Smithy, plan and sections, EVM EJ 118:7](https://www.muis.ee/museaalview/2307060). Jüri Irik, 1995, Estonian Open Air Museum. CC BY-NC 4.0. Taken from it: the room's length and width, the walls' height, the roof's height and slope, the door's width and height, the place of the window, and the two beams. It shows the replacement built in Võru, whose gabled roof is not followed.
+- [Smithy, four sides, EVM EJ 118:8](https://www.muis.ee/museaalview/2307061). Jüri Irik, 1995, Estonian Open Air Museum. Licence: none stated. Taken from it: three upright boards and two iron straps on each leaf, and a window of six panes.
+- [Smithy of Mäenurme farm, Tõganitsa, EVM EJV 1:1](https://www.muis.ee/museaalview/1713343). Karl Tihase, 1957, Estonian Open Air Museum. Public domain. Taken from it: the room's layout: the forge in the far right corner, 1.5 m wide and 0.8 m high, the bellows beside it along the back wall, the anvil on its stump before them, and the coal box by the right wall.
+- [Tallinn Ethnografisches Museum Rocca al Mare 34](https://commons.wikimedia.org/wiki/File:Tallinn_Ethnografisches_Museum_Rocca_al_Mare_34.JPG). Zairon, 2014, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the inside of the Sepa smithy: the workbench and its vice on the left, the shelf on sticks, tongs that hang under the hood's edge, bars of iron on end, a wheel, the barrel and crates, the board ceiling on a beam, and the black floor.
+- [The Sepa farm's forge](https://evm.ee/ekspositsioon/louna-eesti/sepa-talu). Estonian Open Air Museum; maker not stated, undated. Licence: none stated. Taken from it: the brick hearth with its iron edge, the brick hood on an iron frame that narrows upwards, the iron post at its corner, and the bellows on a frame with a stone on top.
+- [Plan of the Võidu farm's smithy, ERM EJ 194:55, Veelikse](https://www.muis.ee/museaalview/643021). A. Lüüs and E. Vaino, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the anvil a step from the hearth with its horn towards the door, the pear shape of the bellows, and the workbench under a window.
+- [Forge of the Võidu farm's smithy, ERM EJ 194:16, Veelikse](https://www.muis.ee/museaalview/642184). A. Lüüs and E. Vaino, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the arched hollow under the hearth, the bellows' posts, and the pole that works them.
+- [Kalmistu smithy, ERM EJ 195:3, Lüganuse parish](https://www.muis.ee/museaalview/643878). Tiiu Pallo, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the masonry between the fire and the bellows, the open side with an iron post, the bellows' leather nailed in folds, and the anvil's shape.
+- [Smithy of Kalmi Lunte farm, ERM EJ 188:100, Karula parish](https://www.muis.ee/museaalview/657516). Eve Oruvee, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: how the hood slopes in on three sides, and the hammer that lies on the anvil.
+
+**Changed**
+
+- The outside and the inside come from two smithies. The room has the Sepa smithy's size, 5.9 by 3.9 m, where Mäenurme's is about 3.9 by 3.9 m, so its things stand further apart.
+- The bench stands on the left under the Sepa window. In Mäenurme the vice stands on the right by the door, under a window of its own.
+- The doors open inward. They open outward in the 1995 plan.
+- Both leaves have upright boards, as in the drawing and in 2007. The outer face of the leaves of 1988 has boards that lie across.
+- The roof has shingle or plank. In 1988 it had roofing felt, which was left out, and so was a lower part built on behind.
+- The window is 0.72 m wide and 0.84 m high. The one drawn in 1995 is 0.85 by about 1.25 m.
+- The window has bars and no glass.
+- The hollow under the hearth is smaller than in Veelikse.
+
+**Copied from other buildings here**
+
+- The lantern's shape, from the fieldstone animal shed.
+
+**Guessed**
+
+- The window wall and the back wall of the old building: the photos show the front and the right side, and the others only behind bushes or not at all. The window's place is the replacement's.
+- The small gable at the roof's far end, which is made like the one in front.
+- The chimney's exact place. The flue bends forward by about 1 m over the ceiling to meet it, which is never seen.
+- The hammers, horseshoes, trough and crates, and where they lie. The trough hewn from a log follows no picture.
+- The lantern.
+
+**Not for a level set around 1900 or 1875:** The iron lid on the chimney and the lantern with a glass suit 1900 and later. The window of six panes, the straight hard-burnt bricks of the hood and chimney, and shingles suit neither 1875 nor most farms of 1900. For those years take plank. Leather bellows, forge, anvil and log walls suit all of them.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

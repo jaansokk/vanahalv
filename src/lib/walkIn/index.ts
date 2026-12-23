@@ -6,8 +6,9 @@ import { farmhouse } from "./farmhouse";
 import { granaryRow } from "./granaryRow";
 import { houseTwoRooms } from "./houseTwoRooms";
 import { shedFieldstone } from "./shedFieldstone";
+import { smithyLog } from "./smithyLog";
 
-export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow];
+export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, shedFieldstone, granaryRow, smithyLog];
 
 export * from "./building";
 export * from "./coverings";

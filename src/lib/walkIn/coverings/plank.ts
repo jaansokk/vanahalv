@@ -11,8 +11,8 @@
 // review, like every heritage asset: never for villains.
 //
 // Everything lies on the roof's underside, which walls and rafters come up to: first the poles, then
-// the two layers. It suits a gabled roof. A hipped one, which never had it, still comes out whole,
-// with a board along each hip.
+// the two layers. On a hipped roof the boards of both slopes end at the hip, under two boards laid
+// along it, one on each slope. That follows no picture: it is a guess.
 
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 import { roofShape, type Point } from "../../buildings";
@@ -152,8 +152,10 @@ function covered(face: readonly Point[], edges: Edges): { boards: BufferGeometry
     // Its foot is sawn a little askew.
     const skew = edges.eave ? (c(3) - 0.5) * 0.025 : 0;
     const past = edges.past(c(4)) - (upper ? 0 : 0.02);
+    // Only what ends at the ridge runs past it: what ends at a hip stops there.
+    const end = (top: number) => (top > t1 - 1e-3 ? top + past : top);
     const curl = edges.eave && upper && c(5) > 0.55 ? 0.05 * c(6) : 0;
-    const g = plankOn(f, [from, to], [a[0] - reach - skew, b[0] - reach + skew], [a[1] + past, b[1] + past], n, curl);
+    const g = plankOn(f, [from, to], [a[0] - reach - skew, b[0] - reach + skew], [end(a[1]), end(b[1])], n, curl);
     boards.push(tint(g, (upper ? 0.86 + 0.36 * c(7) : 0.5 + 0.16 * c(7)) * (c(8) > 0.9 ? 0.82 : 1)));
   };
 
@@ -192,6 +194,58 @@ function covered(face: readonly Point[], edges: Edges): { boards: BufferGeometry
   return { boards, poles, surface: Math.abs(f.out.x) > Math.abs(f.out.z) ? "roofBoardsX" : "roofBoardsZ" };
 }
 
+/** Faces that lie in one slope as one: under a gable in a hip a long side has two, whose boards run on from one to the other. */
+function whole(faces: readonly Point[][]): Point[][] {
+  const out: Point[][] = [];
+  for (const face of faces) {
+    const n = slopeOf(face).out;
+    const i = out.findIndex((f) => slopeOf(f).out.distanceTo(n) < 1e-4);
+    if (i < 0) {
+      out.push(face);
+      continue;
+    }
+    // Round the lower one from its eave, and over the upper one between the two corners they share.
+    const same = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-6;
+    const low = out[i]!;
+    const k = low.findIndex((p, j) => face.some((q) => same(p, q)) && face.some((q) => same(low[(j + 1) % low.length]!, q)));
+    const first = face.findIndex((q) => same(q, low[k]!));
+    const turned = [...face.slice(first), ...face.slice(0, first)];
+    const between = turned.filter((q) => !low.some((p) => same(p, q)));
+    out[i] = [...low.slice(0, k + 1), ...between, ...low.slice(k + 1)];
+  }
+  return out;
+}
+
+/** How wide the boards along a hip are. */
+const HIP = 0.17;
+
+/** Two boards along a hip, one on each of its slopes, the one lapping over the other's edge. */
+function alongHip([a, b]: readonly [Point, Point], slopes: readonly Vector3[]): BufferGeometry[] {
+  const [low, high] = [v(a), v(b)];
+  const along = high.clone().sub(low);
+  if (along.length() < 0.05) return [];
+  along.normalize();
+  // The two slopes it lies in, the long side's first.
+  const [n1, n2] = slopes.filter((n) => Math.abs(n.dot(along)) < 1e-3).sort((p, q) => Math.abs(p.x) - Math.abs(q.x));
+  if (!n1 || !n2) return [];
+  return [n1, n2].map((n, i) => {
+    const other = i ? n1 : n2;
+    const lift = UPPER + PLANK.thick * 1.5 + 0.004;
+    // Where both slopes meet when lifted so far, and from there down this one.
+    const edge = n1.clone().add(n2).multiplyScalar(lift / (1 + n1.dot(n2)));
+    const inward = new Vector3().crossVectors(n, along).normalize();
+    if (inward.dot(other) > 0) inward.negate();
+    edge.addScaledVector(inward, HIP / 2 - (i ? 0 : PLANK.thick * 0.7));
+    return greyed(board(low.clone().addScaledVector(along, -0.1).add(edge), high.clone().addScaledVector(along, i ? 0.02 : 0.05).add(edge), HIP, PLANK.thick, n), 0.76 + 0.2 * hash3(a[0], i, a[2]));
+  });
+}
+
+/** Their grain lies askew to every surface for roofs, so they take `dryWood`, whose grain is short, tinted as grey as the rest. */
+function greyed(g: BufferGeometry, by: number): BufferGeometry {
+  const n = g.getAttribute("position").count;
+  return g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [0.97 * by, 1.17 * by, 1.72 * by]).flat(), 3));
+}
+
 /** What is drawn of some faces, and of boards laid over their edges. */
 function drawn(faces: readonly ReturnType<typeof covered>[], over: readonly BufferGeometry[] = []): Drawing[] {
   return (["roofBoardsX", "roofBoardsZ"] as const).flatMap((surface) => {
@@ -206,7 +260,8 @@ export const plank: CoveringMaker = {
     const pitch = Math.atan2(roof.ridge - roof.eave, roof.depth / 2);
     // The far side's boards stop under the near side's, which run on past the ridge.
     const under = Math.max(0, (LOWER - (UPPER + PLANK.thick) * Math.cos(2 * pitch)) / Math.sin(2 * pitch) - 0.004);
-    const faces = shape.faces.map((face) => {
+    const slopes = whole(shape.faces);
+    const faces = slopes.map((face) => {
       const ys = face.map((p) => p[1]);
       const n = slopeOf(face).out;
       const long = Math.abs(n.z) > Math.abs(n.x);
@@ -217,15 +272,16 @@ export const plank: CoveringMaker = {
         past: (k) => (!atRidge ? 0 : n.z > 0 ? mix(PLANK.past, k) : under - 0.01 * k),
       });
     });
-    // A board along each hip, and along the edge of a gable in a hip.
-    const over = [...shape.hips, ...(roof.gablet < 1 ? shape.verges : [])].flatMap(([a, b]) => {
+    // A board along the edge of a small gable in a hip, lying on the long side.
+    const over = (roof.gablet < 1 ? shape.verges : []).flatMap(([a, b]) => {
       const [from, to] = [v(a), v(b)];
       if (from.distanceTo(to) < 0.05) return [];
-      const up = new Vector3(from.x - roof.cx, 0, from.z - roof.cz).normalize().multiplyScalar(0.6).add(new Vector3(0, 1, 0)).normalize();
-      const lift = up.clone().multiplyScalar(UPPER + PLANK.thick + 0.03);
-      return [tint(board(from.add(lift), to.add(lift), 0.24, 0.03, up), 0.9)];
+      const n = slopes.map((f) => slopeOf(f).out).find((o) => Math.abs(o.z) > Math.abs(o.x) && o.z * (from.z - roof.cz) > 0)!;
+      const place = (p: Vector3) => p.addScaledVector(n, UPPER + PLANK.thick * 1.5 + 0.004).add(new Vector3(Math.sign(from.x - roof.cx) * (PLANK.verge - 0.09), 0, 0));
+      return [tint(board(place(from), place(to), 0.18, PLANK.thick, n), 1)];
     });
-    return drawn(faces, over);
+    const hips = shape.hips.flatMap((h) => alongHip(h, slopes.map((f) => slopeOf(f).out)));
+    return [...drawn(faces, over), ...(hips.length ? [{ surface: "dryWood" as const, geometry: merged(hips) }] : [])];
   },
   slope: (face) => drawn([covered(face, { eave: true, verge: true, past: () => 0 })]),
 };
