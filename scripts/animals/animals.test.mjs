@@ -11,7 +11,7 @@ const HERE = fileURLToPath(new URL("./", import.meta.url));
 const TOOLS = ["build", "check", "sheet"];
 const NAMES = readdirSync(HERE).filter((f) => /^[a-z_]+\.mjs$/.test(f)).map((f) => f.replace(/\.mjs$/, "")).filter((n) => !TOOLS.includes(n));
 /** What a clip played once starts and ends in: the first moment of each of these, so the game can play them end to end. */
-const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"], LowerBack: ["Swim", "Swim"] };
+const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"], LowerBack: ["Swim", "Swim"], PickUp: ["Flying", "FlyingCarrying"] };
 /** How far under the ground a clip may go, in heights: 0.02, but what lies down presses in, and what floats sinks. */
 const UNDER = { Sleep: 0.035, StartUp: 0.035, LowerBack: 0.065 };
 /** Clips that go round and round. The others are played once. */

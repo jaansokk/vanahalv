@@ -117,17 +117,21 @@ const HEIGHTS: Record<string, number> = {
   animal_bear: 1.26,
   animal_wolf: 1,
   animal_dog: 0.7,
+  animal_sheep: 0.75,
   animal_fox: 0.55,
   animal_hare: 0.62,
   animal_owl: 0.45,
   // Afloat, from its feet to the top of its head. The water comes a quarter of the way up.
   animal_duck: 0.45,
-  // A raven at its own size. A level that has it carry someone gives a height of 2 m.
+  // A raven and a stork at their own size. A level that has one carry someone gives it a height of its own.
   animal_raven: 0.5,
+  animal_stork: 1.1,
   // Two to three times life size, or it would be a few pixels.
   animal_tit: 0.28,
   animal_rat: 0.35,
   animal_frog: 0.35,
+  // Three to four times life size, from its belly fins to its raised back fin.
+  animal_ruffe: 0.214,
   animal_snake: 0.35,
   animal_bee: 0.4,
 };

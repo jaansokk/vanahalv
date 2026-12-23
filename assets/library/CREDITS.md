@@ -462,6 +462,84 @@ assets/library/models/characters/animal_duck.glb · Apache License 2.0 (https://
 - Additional credit or notice: How level and steady the drake swims, at 0:04-0:06 and 0:16-0:18, and how its patch and white tail edges show from the side.
 - Changes: A mallard drake made whole in code, afloat, with its skeleton and two clips; its bill, tail and curled tail feathers are a little larger than life. The paddling feet under water, and the way it sinks, flattens its back and looks round to let children climb on, are guessed.
 
+### Giant stork
+
+assets/library/models/characters/animal_stork.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Giant stork, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/stork.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Ciconia ciconia (aka), André Karwath aka Aka, 2005. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_(aka).jpg) · CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5).
+- Additional credit or notice: The proportions of the standing bird: legs, the joint half way up, the slant of the body, the closed wing's black edge.
+- Reference: Weißstorch Walsrode 2014 01, Tuxyso, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Wei%C3%9Fstorch_Walsrode_2014_01.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The head: the bill's length, depth and straight edges, the dark skin round the eye, and the shaggy breast feathers.
+- Reference: 2014-04-02-Cikonio fluganta 030, Dietrich Michael Weidmann, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2014-04-02-Cikonio_fluganta_030.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The flying pose: one straight line from the bill to the toes, the wings raised, the fingers at their ends.
+- Reference: Ciconia ciconia 112916066, Gergely Gajda, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_112916066.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The spread wing from below: its white front half and black back half, its fingers, the legs under the short tail.
+- Reference: White Stork Landing (14663764455), Andy Morffew from Itchen Abbas, Hampshire, UK, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:White_Stork_Landing_(14663764455).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0).
+- Additional credit or notice: The braking pose: wings high and wide, neck ahead, legs reaching for the ground.
+- Reference: Ciconia ciconia - 07, Carlos Delgado, 2013. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_-_07.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The legs hanging straight down below an upright body, from which the carrying pose was made.
+- Reference: Weissstorch42ib2, PeterRohrbeck, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Weissstorch42ib2.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The size of the open wing against the body, and the fanned tail while braking.
+- Reference: Cigogne blanche (Ciconia ciconia) qui s'envole, Gzen92, 2007. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Cigogne_blanche_(Ciconia_ciconia)_qui_s%27envole.ogv) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The slow deep wingbeat at 0:01-0:03, with the wrist drawn in on the way up.
+- Reference: Stork takeoff, Stoyan Tranev, 2018. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Stork_takeoff.webm) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The climb at 0:11-0:12: hard deep strokes with the legs still hanging.
+- Reference: Eigen dorp voor ooievaars, Polygoon Hollands Nieuws, 1969. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Eigen_dorp_voor_ooievaars.ogv) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The landing at 0:36-0:38: short quick beats with the wings held high and wide, body upright, tail fanned.
+- Changes: A white stork made whole in code, with its skeleton and three clips; its legs, bill and the fingers of its wings are a little larger than life. How it closes its toes round a bundle, lifts it and flies with it between its legs is guessed, since no stork carries anything in its feet.
+
+### Estonian native sheep
+
+assets/library/models/characters/animal_sheep.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Estonian native sheep, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/sheep.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Osmussaare lambad (cropped).JPG, Ivo Kruusamägi, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Osmussaare_lambad_(cropped).JPG) · CC BY-SA 3.0 EE (https://creativecommons.org/licenses/by-sa/3.0/ee/deed.en).
+- Additional credit or notice: The proportions from the side: the depth and length of the body, the wool hanging along the belly, breast and thighs, the bare legs and the thin tail. The horns were left out.
+- Reference: Savisarv.jpg, Kihnulammas, 2020. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Savisarv.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The length of the body, the line of the back and belly, and the shaggy outline. The horns were left out.
+- Reference: Lammas.jpg, Taavi Adamberg, 2010. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Lammas.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The front view: the ears straight out below the top of the head, the narrow bare face, the wool on the poll and the width of the body.
+- Reference: Sheeps near Elbe river.webm, Tvabutzku1234, 2012. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Sheeps_near_Elbe_river.webm) · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+- Additional credit or notice: The walk at 0:21-0:22.6: the order of the feet, how the legs bend and how the head is carried. Another breed, so not its shape. It walks slower than this one.
+- Changes: Made whole in code: a ewe of the old Estonian (Kihnu native) breed in long wool, with a bare face and bare legs and no horns. Guessed: the shape from above and behind, the joints hidden in the wool, the quick timing of the walk, and everything in Idle except the look of a standing sheep.
+
+### Ruffe
+
+assets/library/models/characters/animal_ruffe.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Ruffe, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/ruffe.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Ruffe (Gymnocephalus cernua), observation 292521770, Emilio Concari, 2025. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/292521770) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+- Additional credit or notice: The proportions and the outline from the side, measured: the body, the head, where every fin stands, and the spines of the back fin with the skin between them.
+- Reference: Ruffe (Gymnocephalus cernua), observation 292476830, Ewout Knoester, 2014. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/292476830) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The colours of a living fish: the brown and gold, the dark blotches, the rows of spots on the amber back fin, and its short first spine.
+- Reference: Ruffe (Gymnocephalus cernua), observation 188721664, Francois Libert, 2023. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/188721664) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+- Additional credit or notice: The head: the blunt, down-curved snout, the small low mouth, and the large dark eye in its brown ring.
+- Reference: Larger wavelengths suit the hydrodynamics of carangiform swimmers, Muhammad Saif Ullah Khalid, Junshi Wang, Imran Akhtar, Arman Hemmati, Haibo Dong, Moubin Liu, 2020. arXiv.
+- [Source](https://arxiv.org/abs/2010.04748) · arXiv.org perpetual, non-exclusive license 1.0 (http://arxiv.org/licenses/nonexclusive-distrib/1.0/).
+- Additional credit or notice: How far each part of the body swings to the side in a steadily swimming saithe, small at the head and largest at the tail, which the wave of the swimming follows.
+- Changes: A ruffe made whole in code, three to four times life size, with its skeleton and one clip; its eye and the spines of its back fin are a little larger than life. How it swims is guessed from published measurements of other fish, since no open video of a ruffe was found, and so are its width from above, the sculling breast fins, the sinking back fin and the breathing gill covers.
+
 ### Timbered village cottage
 
 assets/library/models/settings/house/cottage_1.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)

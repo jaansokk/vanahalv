@@ -1262,10 +1262,6 @@
         "calf",
         "cattle",
         "herd",
-        "sheep",
-        "lamb",
-        "goat",
-        "goats",
         "pig",
         "swine",
         "boar"
@@ -1390,7 +1386,6 @@
       "category": "character",
       "tags": [
         "bull",
-        "ram",
         "horned beast",
         "devil"
       ],
@@ -1609,14 +1604,8 @@
       "tags": [
         "frog",
         "toad",
-        "fish",
-        "fishes",
-        "pike",
-        "salmon",
-        "perch",
         "crayfish",
-        "crab",
-        "whale"
+        "crab"
       ],
       "affordances": [
         "examine",
@@ -3092,6 +3081,422 @@
         }
       ],
       "changes": "A mallard drake made whole in code, afloat, with its skeleton and two clips; its bill, tail and curled tail feathers are a little larger than life. The paddling feet under water, and the way it sinks, flattens its back and looks round to let children climb on, are guessed."
+    },
+    {
+      "id": "animal_stork",
+      "name": "Giant stork",
+      "path": "models/characters/animal_stork.glb",
+      "category": "character",
+      "tags": [
+        "stork",
+        "storks",
+        "crane"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Giant stork, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/stork.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/stork.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Ciconia ciconia (aka)",
+          "creator": "André Karwath aka Aka",
+          "date": "2005",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_(aka).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Ciconia_ciconia_%28aka%29.jpg",
+          "rights_statement": "CC BY-SA 2.5",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/2.5",
+          "notice": "The proportions of the standing bird: legs, the joint half way up, the slant of the body, the closed wing's black edge."
+        },
+        {
+          "title": "Reference: Weißstorch Walsrode 2014 01",
+          "creator": "Tuxyso",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Wei%C3%9Fstorch_Walsrode_2014_01.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/65/Wei%C3%9Fstorch_Walsrode_2014_01.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The head: the bill's length, depth and straight edges, the dark skin round the eye, and the shaggy breast feathers."
+        },
+        {
+          "title": "Reference: 2014-04-02-Cikonio fluganta 030",
+          "creator": "Dietrich Michael Weidmann",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2014-04-02-Cikonio_fluganta_030.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/2014-04-02-Cikonio_fluganta_030.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The flying pose: one straight line from the bill to the toes, the wings raised, the fingers at their ends."
+        },
+        {
+          "title": "Reference: Ciconia ciconia 112916066",
+          "creator": "Gergely Gajda",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_112916066.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Ciconia_ciconia_112916066.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The spread wing from below: its white front half and black back half, its fingers, the legs under the short tail."
+        },
+        {
+          "title": "Reference: White Stork Landing (14663764455)",
+          "creator": "Andy Morffew from Itchen Abbas, Hampshire, UK",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:White_Stork_Landing_(14663764455).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/White_Stork_Landing_%2814663764455%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The braking pose: wings high and wide, neck ahead, legs reaching for the ground."
+        },
+        {
+          "title": "Reference: Ciconia ciconia - 07",
+          "creator": "Carlos Delgado",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_-_07.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Ciconia_ciconia_-_07.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The legs hanging straight down below an upright body, from which the carrying pose was made."
+        },
+        {
+          "title": "Reference: Weissstorch42ib2",
+          "creator": "PeterRohrbeck",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Weissstorch42ib2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Weissstorch42ib2.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The size of the open wing against the body, and the fanned tail while braking."
+        },
+        {
+          "title": "Reference: Cigogne blanche (Ciconia ciconia) qui s'envole",
+          "creator": "Gzen92",
+          "date": "2007",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Cigogne_blanche_(Ciconia_ciconia)_qui_s%27envole.ogv",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Cigogne_blanche_%28Ciconia_ciconia%29_qui_s%27envole.ogv",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The slow deep wingbeat at 0:01-0:03, with the wrist drawn in on the way up."
+        },
+        {
+          "title": "Reference: Stork takeoff",
+          "creator": "Stoyan Tranev",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Stork_takeoff.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/54/Stork_takeoff.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The climb at 0:11-0:12: hard deep strokes with the legs still hanging."
+        },
+        {
+          "title": "Reference: Eigen dorp voor ooievaars",
+          "creator": "Polygoon Hollands Nieuws",
+          "date": "1969",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eigen_dorp_voor_ooievaars.ogv",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Eigen_dorp_voor_ooievaars.ogv",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The landing at 0:36-0:38: short quick beats with the wings held high and wide, body upright, tail fanned."
+        }
+      ],
+      "changes": "A white stork made whole in code, with its skeleton and three clips; its legs, bill and the fingers of its wings are a little larger than life. How it closes its toes round a bundle, lifts it and flies with it between its legs is guessed, since no stork carries anything in its feet."
+    },
+    {
+      "id": "animal_sheep",
+      "name": "Estonian native sheep",
+      "path": "models/characters/animal_sheep.glb",
+      "category": "character",
+      "tags": [
+        "sheep",
+        "lamb",
+        "ram",
+        "goat",
+        "goats"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 1.2
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Estonian native sheep, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/sheep.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/sheep.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Osmussaare lambad (cropped).JPG",
+          "creator": "Ivo Kruusamägi",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Osmussaare_lambad_(cropped).JPG",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Osmussaare_lambad_%28cropped%29.JPG",
+          "rights_statement": "CC BY-SA 3.0 EE",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/ee/deed.en",
+          "notice": "The proportions from the side: the depth and length of the body, the wool hanging along the belly, breast and thighs, the bare legs and the thin tail. The horns were left out."
+        },
+        {
+          "title": "Reference: Savisarv.jpg",
+          "creator": "Kihnulammas",
+          "date": "2020",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Savisarv.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Savisarv.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The length of the body, the line of the back and belly, and the shaggy outline. The horns were left out."
+        },
+        {
+          "title": "Reference: Lammas.jpg",
+          "creator": "Taavi Adamberg",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Lammas.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/Lammas.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The front view: the ears straight out below the top of the head, the narrow bare face, the wool on the poll and the width of the body."
+        },
+        {
+          "title": "Reference: Sheeps near Elbe river.webm",
+          "creator": "Tvabutzku1234",
+          "date": "2012",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Sheeps_near_Elbe_river.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Sheeps_near_Elbe_river.webm",
+          "rights_statement": "CC0 1.0",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": "The walk at 0:21-0:22.6: the order of the feet, how the legs bend and how the head is carried. Another breed, so not its shape. It walks slower than this one."
+        }
+      ],
+      "changes": "Made whole in code: a ewe of the old Estonian (Kihnu native) breed in long wool, with a bare face and bare legs and no horns. Guessed: the shape from above and behind, the joints hidden in the wool, the quick timing of the walk, and everything in Idle except the look of a standing sheep."
+    },
+    {
+      "id": "animal_ruffe",
+      "name": "Ruffe",
+      "path": "models/characters/animal_ruffe.glb",
+      "category": "character",
+      "tags": [
+        "ruffe",
+        "fish",
+        "fishes",
+        "pike",
+        "salmon",
+        "perch",
+        "whale"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "princess",
+        "trickster",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Swim": 2.34
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Ruffe, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/ruffe.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/ruffe.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Ruffe (Gymnocephalus cernua), observation 292521770",
+          "creator": "Emilio Concari",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/292521770",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/611569901/medium.jpg",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The proportions and the outline from the side, measured: the body, the head, where every fin stands, and the spines of the back fin with the skin between them."
+        },
+        {
+          "title": "Reference: Ruffe (Gymnocephalus cernua), observation 292476830",
+          "creator": "Ewout Knoester",
+          "date": "2014",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/292476830",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/526331229/medium.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The colours of a living fish: the brown and gold, the dark blotches, the rows of spots on the amber back fin, and its short first spine."
+        },
+        {
+          "title": "Reference: Ruffe (Gymnocephalus cernua), observation 188721664",
+          "creator": "Francois Libert",
+          "date": "2023",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/188721664",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/330390026/medium.jpg",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The head: the blunt, down-curved snout, the small low mouth, and the large dark eye in its brown ring."
+        },
+        {
+          "title": "Reference: Larger wavelengths suit the hydrodynamics of carangiform swimmers",
+          "creator": "Muhammad Saif Ullah Khalid, Junshi Wang, Imran Akhtar, Arman Hemmati, Haibo Dong, Moubin Liu",
+          "date": "2020",
+          "collection": "arXiv",
+          "source_url": "https://arxiv.org/abs/2010.04748",
+          "download_url": "https://arxiv.org/pdf/2010.04748",
+          "rights_statement": "arXiv.org perpetual, non-exclusive license 1.0",
+          "rights_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+          "notice": "How far each part of the body swings to the side in a steadily swimming saithe, small at the head and largest at the tail, which the wave of the swimming follows."
+        }
+      ],
+      "changes": "A ruffe made whole in code, three to four times life size, with its skeleton and one clip; its eye and the spines of its back fin are a little larger than life. How it swims is guessed from published measurements of other fish, since no open video of a ruffe was found, and so are its width from above, the sculling breast fins, the sinking back fin and the breathing gill covers."
     },
     {
       "id": "house_cottage_1",

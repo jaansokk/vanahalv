@@ -109,7 +109,7 @@ describe("castItem", () => {
 
   it("casts an item that names an animal as an animal figure", () => {
     expect(castItem(item("a white goat", "gift"))).toEqual({
-      id: "animal_cow",
+      id: "animal_sheep",
       figure: { type_en: "goat", gloss_en: "a white goat", kind: "animal", role: "other" },
       by: "gloss",
     });
@@ -236,7 +236,7 @@ describe("modelFor", () => {
   it("stands a cast member as its figure, an item as its model, and an animal item as a figure", () => {
     expect(modelFor({ member: { type_en: "fox", gloss_en: "fox", kind: "animal", role: "helper" } })).toEqual({ as: "figure", id: "animal_fox", kind: "animal", height: 0.55 });
     expect(modelFor({ item: item("a copper kettle", "container") })).toEqual({ as: "prop", id: "item_iron_pot", size: itemSize("item_iron_pot") });
-    expect(modelFor({ item: item("a white goat", "gift") })).toEqual({ as: "figure", id: "animal_cow", kind: "animal", height: 1.23 });
+    expect(modelFor({ item: item("a white goat", "gift") })).toEqual({ as: "figure", id: "animal_sheep", kind: "animal", height: 0.75 });
     expect(modelFor({})).toBeNull();
   });
 });
