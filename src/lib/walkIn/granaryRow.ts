@@ -12,6 +12,7 @@ import { roofHeightAt, roofOver, type Box, type Panel, type Point, type Roof, ty
 import { hash3 } from "../random";
 import { type BuildingAbout, type BuildingPart, type WalkIn } from "./building";
 import type { Drawing } from "./coverings";
+import { hayInside, hayStalks, hayTop, lumps, Straw, type HayHeap } from "./hay";
 import { block, board, box, merged, rod, tint, varied } from "./shapes";
 import type { SurfaceName } from "./surfaces";
 
@@ -194,9 +195,6 @@ function heap(area: { x: readonly [number, number]; z: readonly [number, number]
   g.computeVertexNormals();
   return g;
 }
-
-/** Soft lumps: waves of several lengths, about -1 to 1. */
-const lumps = (x: number, z: number, size: number) => (Math.sin(x / size + 1.3 * Math.sin(z / size)) + Math.sin(z / (size * 0.8) + 2.1 + Math.sin(x / (size * 1.7))) + 0.6 * Math.sin((x + z) / (size * 0.43))) / 2.6;
 
 /** Thin stalks strewn over an area: flat blades, each lying its own way at the height `at` gives. */
 function stalks(count: number, area: { x: readonly [number, number]; z: readonly [number, number] }, at: (x: number, z: number) => number, seed: number, length = 0.22, lift = 0.012): BufferGeometry {
@@ -556,119 +554,13 @@ function shelterGoods(): BuildingPart[] {
 
 // The hay: a loose heap against the shelter's wall and the back wall, slumped to the floor on its open sides.
 
-const HAY = { x: BARN + R + 0.01, z: BACK + R + 0.01, wide: 2.75, long: 4.2, high: 2.55 };
-
-/** How far in from the heap's foot a spot lies, as a share: 1 in the corner it leans in, 0 and less outside. */
-function hayDepth(x: number, z: number): number {
-  const [u, w] = [Math.max(0, x - HAY.x) / HAY.wide, Math.max(0, z - HAY.z) / HAY.long];
-  const turn = Math.atan2(w, u);
-  // Its foot wanders in and out.
-  const edge = 1 + 0.045 * Math.sin(turn * 4 + 2.2) + 0.05 * Math.sin(turn * 11 + 2) + 0.03 * Math.sin(turn * 23);
-  const r = (u ** 2.3 + w ** 2.3) ** (1 / 2.3);
-  return 1 - r / (1 + (edge - 1) * Math.min(1, r) ** 4);
-}
-function hayTop(x: number, z: number): number {
-  const d = hayDepth(x, z);
-  if (d <= 0) return FLOOR.barn - 0.02;
-  // It rises slowly from a thin foot, then steeply, and is rounded and sunken here and there on top.
-  const foot = Math.min(1, d / 0.24);
-  const rise = (1 - (1 - d) ** 2.6) * foot * foot * (3 - 2 * foot);
-  return FLOOR.barn - 0.02 + HAY.high * rise + (0.1 * lumps(x, z, 0.5) + 0.07 * lumps(x + 5, z - 2, 0.19)) * foot;
-}
-/** The way the heap's surface looks at a spot. */
-function hayFace(x: number, z: number): Vector3 {
-  const e = 0.06;
-  return V(hayTop(x - e, z) - hayTop(x + e, z), 2 * e, hayTop(x, z - e) - hayTop(x, z + e)).normalize();
-}
-
-/** Stalks gathered into one geometry: each a thin strip that bends once and ends in a point, seen from the side `out` looks to. */
-class Straw {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private col: number[] = [];
-
-  stalk(a: Vector3, b: Vector3, c: Vector3, out: Vector3, wide: number, tone: readonly [number, number, number], end = 0.15) {
-    const s1 = new Vector3().crossVectors(out, b.clone().sub(a)).normalize().multiplyScalar(wide / 2);
-    const s2 = s1.clone().multiplyScalar(end);
-    const soft = out.clone().add(V(0, 0.5, 0)).normalize();
-    const p = (q: Vector3, s: Vector3, k: 1 | -1) => q.clone().addScaledVector(s, k);
-    const [a0, a1, b0, b1, c0, c1] = [p(a, s1, -1), p(a, s1, 1), p(b, s1, -1), p(b, s1, 1), p(c, s2, -1), p(c, s2, 1)];
-    for (const [q, dark] of [[a0, 1], [b0, 0], [b1, 0], [a0, 1], [b1, 0], [a1, 1], [b0, 0], [c0, 0], [c1, 0], [b0, 0], [c1, 0], [b1, 0]] as const) {
-      this.pos.push(q.x, q.y, q.z);
-      this.nor.push(soft.x, soft.y, soft.z);
-      // Darker where it goes into the heap.
-      for (const t of tone) this.col.push(t * (dark ? 0.62 : 1));
-    }
-  }
-
-  done(): BufferGeometry {
-    const g = new BufferGeometry();
-    g.setAttribute("position", new Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("normal", new Float32BufferAttribute(this.nor, 3));
-    g.setAttribute("color", new Float32BufferAttribute(this.col, 3));
-    return g;
-  }
-}
-
-const hayTone = (t: number): [number, number, number] => (t < 0.2 ? [0.62, 0.6, 0.45] : t < 0.75 ? [0.92, 0.88, 0.72] : [1.12, 1.06, 0.84]).map((c) => c * (0.85 + 0.3 * ((t * 7) % 1))) as [number, number, number];
-
-/** Tufts over the whole heap, thicker along its foot, and thinning out over the floor before it. */
-function hayStalks(): BufferGeometry {
-  const straw = new Straw();
-  let i = 0;
-  const tuft = (x: number, z: number, count: number, long: number) => {
-    const seed = i++;
-    const at = V(x, Math.max(hayTop(x, z), FLOOR.barn + 0.004), z);
-    const out = hayDepth(x, z) > 0.02 ? hayFace(x, z) : V(0, 1, 0);
-    const down = V(out.x, 0, out.z);
-    const lie = chance(91, seed, 1) * 2 * Math.PI;
-    for (let k = 0; k < count; k++) {
-      const c = (n: number) => chance(92 + n, seed, k * 0.37 + n);
-      // Stalks of a tuft lie much the same way, and hang down a slope.
-      const turn = lie + (c(1) - 0.5) * 2.6;
-      const way = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(down, 0.9);
-      way.addScaledVector(out, -way.dot(out)).normalize();
-      const l = long * (0.5 + 0.8 * c(2));
-      const from = at.clone().add(V((c(3) - 0.5) * 0.16, 0, (c(4) - 0.5) * 0.16));
-      if (hayDepth(from.x, from.z) > 0.02) from.y = hayTop(from.x, from.z);
-      const lift = 0.02 + 0.07 * c(5) * Math.min(1, long * 3);
-      const mid = from.clone().addScaledVector(way, l * 0.55).addScaledVector(out, lift);
-      const end = from.clone().addScaledVector(way, l).addScaledVector(out, lift * (0.2 + 0.9 * c(6)));
-      for (const q of [from, mid, end]) {
-        q.x = Math.max(HAY.x + 0.01, q.x);
-        q.z = Math.max(HAY.z + 0.01, q.z);
-        q.y = Math.max(q.y, FLOOR.barn + 0.004, hayTop(q.x, q.z) + (q === from ? -0.01 : 0.008));
-      }
-      straw.stalk(from, mid, end, out, 0.016 + 0.01 * c(7), hayTone(c(8)));
-    }
-  };
-  // One tuft to each cell of a grid, so that no bare patch is left.
-  const step = 0.21;
-  for (let x = HAY.x + step / 2; x < HAY.x + HAY.wide * 1.15; x += step)
-    for (let z = HAY.z + step / 2; z < HAY.z + HAY.long * 1.15; z += step) {
-      const [jx, jz] = [x + (chance(3, x, z) - 0.5) * step, z + (chance(4, x, z) - 0.5) * step];
-      const d = hayDepth(jx, jz);
-      if (d < 0) continue;
-      const n = d < 0.28 ? 7 : 5;
-      // A steep side shows more of itself than its ground does.
-      tuft(jx, jz, Math.round(n * Math.min(1.7, 1 / Math.max(0.35, hayFace(jx, jz).y) ** 0.5)), 0.3);
-    }
-  // Beyond its foot, fewer and fewer.
-  for (let k = 0; k < 260; k++) {
-    const turn = chance(5, k) * (Math.PI / 2);
-    const r = 0.97 + 0.42 * chance(6, k) ** 2.2;
-    const x = HAY.x + Math.cos(turn) ** 0.87 * HAY.wide * r;
-    const z = HAY.z + Math.sin(turn) ** 0.87 * HAY.long * r;
-    if (z < FRONT - R - 0.35) tuft(x, z, chance(7, k) > 0.5 ? 5 : 2, 0.2);
-  }
-  return straw.done();
-}
+const HAY: HayHeap = { x: BARN + R + 0.01, z: BACK + R + 0.01, wide: 2.75, long: 4.2, high: 2.55, floor: FLOOR.barn, corner: true };
 
 /** The heap's solid boxes, each as high as the lowest hay on its outer edges, so none stands out of it. */
 const HAY_BOXES: Box[] = [[0.42, 0.42], [0.62, 0.36], [0.36, 0.62], [0.58, 0.58], [0.8, 0.4], [0.4, 0.8]].map(([u, w]) => {
   const [x1, z1] = [HAY.x + HAY.wide * u!, HAY.z + HAY.long * w!];
   const along = Array.from({ length: 13 }, (_, i) => i / 12);
-  const low = Math.min(...along.flatMap((k) => [hayTop(between(HAY.x, x1, k), z1), hayTop(x1, between(HAY.z, z1, k))]));
+  const low = Math.min(...along.flatMap((k) => [hayTop(HAY, between(HAY.x, x1, k), z1), hayTop(HAY, x1, between(HAY.z, z1, k))]));
   return span([HAY.x, x1], [FLOOR.barn, low - 0.02], [HAY.z, z1]);
 });
 
@@ -749,8 +641,8 @@ const SHEAVES: readonly { at: Point; way: Point; bend: number; full: number }[] 
 function hay(): Drawing[] {
   const f = FLOOR.barn;
   return [
-    draw("hay", [heap({ x: [HAY.x, HAY.x + HAY.wide * 1.16], z: [HAY.z, HAY.z + HAY.long * 1.16] }, [28, 40], f - 0.03, hayTop, (x, z) => 0.55 + 0.25 * hash3(x, z, 7))]),
-    draw("straw", [hayStalks(), stalks(150, { x: [6.7, 8.9], z: [-2.9, 1.5] }, () => f, 47, 0.2, 0.004)]),
+    draw("hay", [hayInside(HAY, [28, 40])]),
+    draw("straw", [hayStalks(HAY, { free: (_, z) => z < FRONT - R - 0.35 }), stalks(150, { x: [6.7, 8.9], z: [-2.9, 1.5] }, () => f, 47, 0.2, 0.004)]),
   ];
 }
 

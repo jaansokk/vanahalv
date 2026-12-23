@@ -17,14 +17,16 @@ const logs = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surfa
 
 const shingles = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#96938a", "#6b6861", "#7d7f69"], scale: 30, stretch, bump: 0.003, accent: 0.07, accentScale: 0.6, detail: 0.8, roughness: [0.86, 1], twoSided: true });
 const planks = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#9a8563", "#75624a", "#a89672"], scale: 7, stretch, bump: 0.003, accent: 0.1, accentScale: 1.6, detail: 0.7 });
+// Straw combed down a slope. Coarse enough to show its strands over a whole roof: finer grain fades out where it is seen from further off.
+const combed = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#948c7a", "#766d5e", "#727460"], scale: 14, stretch, bump: 0.02, accent: 0.06, accentScale: 0.35, detail: 1, roughness: [0.88, 1], twoSided: true });
 
 export const SURFACES = {
   /** Weathered logs that lie along x. */
   logsX: logs([0.12, 1, 1]),
   /** Weathered logs that lie along z. */
   logsZ: logs([1, 1, 0.12]),
-  // Old straw, grey and brown, with moss in patches, as on the thatch of the 1912 photographs. It runs down the slope.
-  thatch: { kind: "surface", colors: ["#877c61", "#71674f", "#6c7350"], scale: 22, stretch: [1, 0.14, 1], bump: 0.03, accent: 0.14, accentScale: 0.35, detail: 1, roughness: [0.88, 1], twoSided: true },
+  /** Old straw, grey and brown, with moss in patches, as on the thatch of the 1912 photographs. It runs down a slope that falls to ±z. */
+  thatch: combed([1, 0.1, 0.1]),
   /** Weathered boards that stand upright. */
   boards: { kind: "surface", colors: ["#6c6253", "#463f35", "#7d7b68"], scale: 6, stretch: [1, 0.12, 1], bump: 0.004, accent: 0.08, accentScale: 2, detail: 0.7, twoSided: true },
   /** Weathered boards that lie along x. */
@@ -72,12 +74,24 @@ export const SURFACES = {
   hay: { kind: "surface", colors: ["#8f7f56", "#6f6243", "#a3946b"], scale: 24, stretch: [0.5, 1, 0.5], bump: 0.03, accent: 0.18, accentScale: 1.6, detail: 1, roughness: [0.9, 1], twoSided: true },
   /** Sacking of coarse undyed linen. */
   sacking: { kind: "surface", colors: ["#9a8c72", "#7c6f58", "#a99c82"], scale: 40, bump: 0.003, accent: 0.05, accentScale: 3, detail: 0.7, twoSided: true },
-  /** Stamped earth, trodden dry under a roof. */
-  earth: { kind: "surface", colors: ["#6f5f4a", "#625341", "#7a6951"], scale: 5, bump: 0.008, accent: 0.12, accentScale: 1.1, detail: 0.8, roughness: [0.92, 1] },
   /** Single stalks of hay and straw, paler than the heap they lie on. Drawn from one side only, so none turns dark. No source gives the colour. */
   straw: { kind: "surface", colors: ["#c2ab6c", "#a8915a", "#d2bf86"], scale: 30, bump: 0.002, accent: 0.1, accentScale: 6, detail: 0.5, roughness: [0.85, 1] },
-  /** Fieldstones of granite, tinted grey, brown-grey or a little pink stone by stone. */
+  /** The same old straw as `thatch`, running down a slope that falls to ±x. */
+  thatchEnd: combed([0.1, 0.1, 1]),
+  /** Turf along a thatched ridge, as laid in the south-east. */
+  turf: { kind: "surface", colors: ["#5c5c42", "#474334", "#77724f"], scale: 9, bump: 0.03, accent: 0.3, accentScale: 2, detail: 1, roughness: [0.9, 1], twoSided: true },
+  /** Granite of the fields, pale grey: tint each stone grey, brown, rust or near black. After the Setu farm's walls in colour, 2023. */
   granite: { kind: "surface", colors: ["#c9c5bd", "#a29e97", "#dcd8ce"], scale: 34, bump: 0.005, accent: 0.22, accentScale: 5, detail: 1, roughness: [0.8, 1] },
+  /** Lime mortar between stones, cream and grey, after the same walls. */
+  mortar: { kind: "surface", colors: ["#a09784", "#857c6b", "#b0a794"], scale: 14, bump: 0.006, accent: 0.2, accentScale: 2.5, detail: 1, roughness: [0.9, 1], twoSided: true },
+  /** Hand-made brick, a dull weathered brown-red, tinted brick by brick. */
+  brick: { kind: "surface", colors: ["#8b7265", "#6f5a50", "#a08c7f"], scale: 18, bump: 0.004, accent: 0.2, accentScale: 6, detail: 0.9, roughness: [0.85, 1] },
+  /** Stamped earth, brown and grey, trodden dry under a roof. */
+  earth: { kind: "surface", colors: ["#766751", "#645644", "#887a63"], scale: 5, bump: 0.01, accent: 0.18, accentScale: 1, detail: 0.9, roughness: [0.92, 1], twoSided: true },
+  /** This year's straw and hay, yellow and grey-green by their tint. */
+  freshStraw: { kind: "surface", colors: ["#c4bb9f", "#a1987e", "#d6cfb7"], scale: 24, bump: 0.02, accent: 0.2, accentScale: 3, detail: 1, roughness: [0.9, 1], twoSided: true },
+  /** The glass of a lit lantern. */
+  lantern: { kind: "plain", colour: "#ffb765", roughness: 0.4, glow: 1.6 },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceName = keyof typeof SURFACES;

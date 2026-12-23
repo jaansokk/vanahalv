@@ -100,11 +100,11 @@ function cloth(from: Point, to: Point, bottom: number, folds: number, deep: numb
   return tint(merged([polygons(side(front)), polygons(side(-front).map((f) => [...f].reverse()))]), colour);
 }
 
-/** Tints the game's dark rock towards the grey and pink granite of fields in Setomaa. */
+/** Tints a stone as the granite of fields in Setomaa: grey, and a little pink where `pink` is near 1. */
 const granite = (g: BufferGeometry, tone: number, pink: number) => {
   tint(g, tone);
   const own = g.getAttribute("color");
-  for (let i = 0; i < own.count; i++) own.setXYZ(i, tone * (2.3 + 0.3 * pink), tone * (2.45 - 0.15 * pink), tone * (2.6 - 0.35 * pink));
+  for (let i = 0; i < own.count; i++) own.setXYZ(i, tone * (0.43 + 0.05 * pink), tone * (0.42 - 0.03 * pink), tone * (0.39 - 0.05 * pink));
   return g;
 };
 
@@ -821,9 +821,9 @@ const stairs: List = (() => {
 
 const base: List = (() => {
   const list: List = [];
-  for (const z of [-SIDE, SIDE]) list.push(["stone", tint(box({ min: [-END - 0.1, 0, z - 0.1], max: [END + 0.1, BASE, z + 0.1] }), 0.7)]);
-  for (const x of [-END, -MID, MID, END]) list.push(["stone", tint(box({ min: [x - 0.09, 0, -SIDE], max: [x + 0.09, BASE - 0.01, SIDE] }), 0.7)]);
-  const add = (gs: BufferGeometry[]) => list.push(...gs.map((g): List[number] => ["stone", g]));
+  for (const z of [-SIDE, SIDE]) list.push(["granite", tint(box({ min: [-END - 0.1, 0, z - 0.1], max: [END + 0.1, BASE, z + 0.1] }), 0.3)]);
+  for (const x of [-END, -MID, MID, END]) list.push(["granite", tint(box({ min: [x - 0.09, 0, -SIDE], max: [x + 0.09, BASE - 0.01, SIDE] }), 0.3)]);
+  const add = (gs: BufferGeometry[]) => list.push(...gs.map((g): List[number] => ["granite", g]));
   add(stoneRow("x", SIDE, -END - 0.16, -1.25, BASE));
   add(stoneRow("x", SIDE, 1.25, END + 0.16, BASE));
   add(stoneRow("x", -SIDE, -END - 0.16, END + 0.16, BASE));
@@ -836,11 +836,11 @@ const PORCH = { half: 1.3, front: 4.5, eave: 2.3, ridge: 2.9, reach: 1.58, over:
 const porchBase: List = (() => {
   const list: List = [];
   const { half, front } = PORCH;
-  list.push(["stone", tint(box({ min: [-half + 0.1, 0, SIDE], max: [half - 0.1, FLOOR - 0.06, front - 0.1] }), 0.7)]);
+  list.push(["granite", tint(box({ min: [-half + 0.1, 0, SIDE], max: [half - 0.1, FLOOR - 0.06, front - 0.1] }), 0.3)]);
   const rows = [...stoneRow("x", front - 0.1, -half, half, 0.42), ...stoneRow("z", -half + 0.1, SIDE + 0.2, front - 0.25, 0.42), ...stoneRow("z", half - 0.1, SIDE + 0.2, front - 0.25, 0.42)];
-  list.push(...rows.map((g): List[number] => ["stone", g]));
+  list.push(...rows.map((g): List[number] => ["granite", g]));
   // Two broad stone steps.
-  list.push(["stone", granite(block([1.5, 0.31, 0.4], [0, 0.155, front + 0.16]), 0.95, 0.2)], ["stone", granite(block([1.62, 0.155, 0.4], [0.02, 0.0775, front + 0.5]), 1.05, 0.6)]);
+  list.push(["granite", granite(block([1.5, 0.31, 0.4], [0, 0.155, front + 0.16]), 0.95, 0.2)], ["granite", granite(block([1.62, 0.155, 0.4], [0.02, 0.0775, front + 0.5]), 1.05, 0.6)]);
   const count = 12;
   for (let i = 0; i < count; i++) {
     const [a, b] = [-half + (2 * half * i) / count, -half + (2 * half * (i + 1)) / count];
@@ -975,6 +975,7 @@ export const houseTwoRooms: WalkIn = {
       "The back of the house: its door is on the plan, but how it looks, and its two wooden steps, are not recorded.",
       "The height of the ceiling, 2.45 m.",
       "That daylight comes down through the loft's hatch into the entrance room, which has no window on the plan.",
+      "Boards on the porch where the house is thatched.",
       "The oil lamps on the tables: a plain kind of their time, not taken from a picture.",
       "The lantern, the coat, the stacked wood and the water tubs in the entrance room.",
       "The oven's depth inside, and the shape of its flue.",
@@ -1010,7 +1011,8 @@ export const houseTwoRooms: WalkIn = {
       draw: (covering) => {
         const { reach, eave, ridge, over } = PORCH;
         const back = SIDE + 0.25;
-        const slope = COVERINGS[covering].slope;
+        // Too small for thatch: a thatched house has boards on its porch.
+        const slope = COVERINGS[covering === "thatch" ? "plank" : covering].slope;
         return gather([
           ...drawings(porchFrame),
           ...slope([[reach, eave, over], [reach, eave, back], [0, ridge, back], [0, ridge, over]]),
