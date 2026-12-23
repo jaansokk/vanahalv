@@ -53,6 +53,58 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 <!-- walk-in buildings: written from src/lib/walkIn/ by its test, don't edit by hand -->
 
+### House with two heated rooms
+
+`house_two_rooms`. A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903. Roofs that suit it: shingle, thatch, plank, the first by default.
+
+**Shape references**
+
+- [Setu farm, measured drawing of the street front, Estonian Open Air Museum](https://evm.ee/ekspositsioon/louna-eesti/setu-talu). Maker not stated on the page. Licence: none stated. Taken from it: the width of the gable, the heights of the wall, the windows and the ridge, the pitch of the roof, and where the chimneys stand.
+- [Vanatalo house, porch and front wall, 1979, EVM N 264:24, Estonian Open Air Museum](https://www.muis.ee/museaalview/2919167). Vahur Lindunen. Licence: none stated. Taken from it: the porch on fieldstones with its parapet of upright boards and its own small gabled roof, the windows of three small panes over three tall ones, and the round logs.
+- [Vanatalo farm, cattle yard, 1979, EVM N 264:18, Estonian Open Air Museum](https://www.muis.ee/museaalview/2918968). Vahur Lindunen. Licence: none stated. Taken from it: the long crossed log ends at the corners, by turns from the one wall and the other.
+- [Vanatalo house, gable and eaves, 1979, EVM N 263:62, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917796). Leon-Hannes Paiken. Licence: none stated. Taken from it: how far the roof runs out over the gable, on bare round laths, and the hatch in the gable.
+- [Vanatalo house, verge and eaves from below, 1979, EVM N 263:63, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917802). Leon-Hannes Paiken. Licence: none stated. Taken from it: for the shingle roof: laths and the undersides of the shingles seen from below, and the thin board along the verge.
+- [Setu farm (Estonian Open Air Museum) 05, photograph, 2023](https://commons.wikimedia.org/wiki/File:Setu_farm_(Estonian_Open_Air_Museum).05.jpg). Nenea hartia. CC BY-SA 4.0. Taken from it: the outline of the whole house, the low stone base, the colours of logs and shingles, and the whitewashed chimneys.
+- [Plan of a house with two heated rooms, 1903, ERM EJ 50:2, Estonian National Museum](https://www.muis.ee/museaalview/606189). Viktor Reier. CC BY-NC 4.0. Taken from it: the whole plan: the entrance room with a door at the front and one at the back, the stepped porch, and in each room the oven, the stove, the warm bench, the benches, the table, the icon corner and the windows. Also the chest, the shelves and the stair to the loft in the entrance room, and the beds, the cupboard and the loom of the second room.
+- [Oven in Tsäältsüvä, drawing, 1903, ERM EJ 50:11, Estonian National Museum](https://www.muis.ee/museaalview/607319). Viktor Reier. CC BY-NC 4.0. Taken from it: the oven: a tall block with an edge round its top, a mouth with an iron door, a shallow niche over it, an arched space in its foot, and a low stove along its side.
+- [Warm bench of a Seto oven, drawing, 1903, ERM EJ 50:12, Estonian National Museum](https://www.muis.ee/museaalview/607328). Viktor Reier. CC BY-NC 4.0. Taken from it: the warm bench: four niches, two boards along its edge, a stepped back, and the hatch near the floor.
+- [Oven of the Vanatalo house, its walls taken down, 1979, EVM N 264:54, Estonian Open Air Museum](https://www.muis.ee/museaalview/2920639). Juta Saron. Licence: none stated. Taken from it: the tall niche with a pointed head and the soot door in the oven's side.
+- [Woman at a Seto oven, Pankjavitsa, 1952, ERM Fk 1194:53, Estonian National Museum](https://www.muis.ee/museaalview/715786). Uudu Rips. CC BY 4.0. Taken from it: the oven's height against a grown woman, the height of its mouth, the flue to the ceiling, and the beams under the ceiling boards.
+- [Seto room in the museum, 1932, ERM Pk 1:1/307, Estonian National Museum](https://www.muis.ee/museaalview/2160755). Eduard Selleke. Public domain. Taken from it: the pole that runs overhead from the oven to the wall.
+- [A bare Seto room, 1953, ERM Fk 1194:150, Estonian National Museum](https://www.muis.ee/museaalview/717477). Uudu Rips. CC BY 4.0. Taken from it: the plain table, the bench on splayed legs, the bed of boards and the wide floorboards.
+- [Bed, Kossolka, 1953, ERM Fk 1194:155, Estonian National Museum](https://www.muis.ee/museaalview/717482). Uudu Rips. CC BY 4.0. Taken from it: the ends of the beds, of three boards between two posts, and how the blanket hangs over the side.
+- [Holy corner, Tepia, 1952, ERM Fk 1214:128, Estonian National Museum](https://www.muis.ee/museaalview/713588). Uudu Rips. CC BY 4.0. Taken from it: the shape of the cloth over the icons and down both walls, the table under it, and the bench under the window.
+- [Setomaa architecture, booklet, pages 26 to 31](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=26). Ahto Raudoja, Seto Institute, 2014, with photographs by Uudu Rips, 1950s, and Ilmari Manninen, 1924. Licence: none stated. Taken from it: the size of the rooms, the four corners of the room and what each is for, the bed corner's curtain on a pole, and the dish corner with its shelves, barrel and tub.
+- [Shingle roof of a cattle shed, Helme, 1962, EVM N 75:3, Estonian Open Air Museum](https://www.muis.ee/museaalview/2135688). Gea Troska. Licence: none stated. Taken from it: for the shingle roof: rows that lean by turns to the one side and the other, their uneven ends, and the board along the verge.
+- [The same roof, its surface and ridge, 1962, EVM N 75:5, Estonian Open Air Museum](https://www.muis.ee/museaalview/2135692). Gea Troska. Licence: none stated. Taken from it: for the shingle roof: the top row that stands past the ridge.
+- [Shingles going onto laths, exhibition in Tartu, 2008, ERM Fk 2922:11, Estonian National Museum](https://www.muis.ee/museaalview/900594). Merylin Suve. CC BY 4.0. Taken from it: for the shingle roof: how the rows overlap, and the straight edge at the eaves.
+- [Shingle, in Katuseraamat, a handbook of roofs, pages 90 to 94](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=90). Ahto Raudoja, in a book compiled by Joosep Metslang. Licence: none stated. Taken from it: for the shingle roof: pieces 10 to 12 cm wide, rows 19 cm apart, the lowest row 10 cm past its lath, and pieces cut to a point at a hip.
+
+**Changed**
+
+- The outside and the plan come from two houses, since no plan of the Lõkova house was found.
+- The side door of the Lõkova house, with its small lean-to roof, is left out, since the plan of 1903 has none.
+- The porch is 2.6 m wide, about 0.6 m wider than on the plan and 0.4 m deeper, so that a child can turn in it.
+- The inner doorways are 0.95 m wide, about 0.25 m wider than on the plan, and 1.75 m high.
+- The bed corner of the first room is closed by a curtain drawn aside, not by the boarded wall on the plan, so that the bed can be seen.
+- The bed corner of the second room is open, and has one bed where the plan has two.
+- The entrance room has a ceiling with a hatch over the stair, since the plan has a stair to the loft there. The booklet says that such a room mostly had no ceiling.
+- The windows have no glass, so that daylight shows in them by day and none at night.
+- The carved board at the top of the gable, the round marks on the oven, the scalloped bed ends and every pattern on cloth are left out.
+- The icons are dark panels with a pale halo and no face.
+
+**Guessed**
+
+- How long the house is: the plan has no scale. The booklet gives 6 to 6.5 m for the wall of a Seto room. Its rooms are taken as 6 m by 6 m, and the entrance room as 5.8 m wide, which makes it 17.8 m long.
+- The back of the house: its door is on the plan, but how it looks, and its two wooden steps, are not recorded.
+- The height of the ceiling, 2.45 m.
+- That daylight comes down through the loft's hatch into the entrance room, which has no window on the plan.
+- The lantern, the coat, the stacked wood and the water tubs in the entrance room.
+- The oven's depth inside, and the shape of its flue.
+- The colours of the bowls, the blankets and the curtain.
+
+**Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch or plank. The iron-topped stove beside the oven and the chimneys may be too new for 1875.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
