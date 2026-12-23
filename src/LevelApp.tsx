@@ -366,6 +366,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const restartOthers = useCallback(
     (id: Id, place: Place) => {
       if (moment.current) {
+        if (moment.current.line) clearLine(moment.current.line.key);
         moment.current = null;
         setStaged(false);
         life.emit({ kind: "release", why: "moment" });
@@ -373,7 +374,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       rounds.current = restartRounds(module, id);
       company.current = gather(module, shownNow(), place, id, moverParts(module, roundsAt(module, rounds.current)));
     },
-    [life, module, shownNow],
+    [clearLine, life, module, shownNow],
   );
 
   /**
