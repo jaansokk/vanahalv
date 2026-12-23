@@ -47,7 +47,7 @@ let columns = 4;
 if (o.clip) {
   const [n, from, to] = [Number(o.frames), Number(o.from), Number(o.to)];
   const speed = o.speed ? Number(o.speed) : undefined;
-  cells = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - (to === 1 && from === 0 ? 0 : 1))).map((at) => ({
+  cells = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / Math.max(1, n - (to === 1 && from === 0 ? 0 : 1))).map((at) => ({
     label: `${o.clip} ${Math.round(at * 100)}%`, model: 0, clip: o.clip, at, view: o.view ?? "side", look: o.look ?? "own", yaw, speed, ...(speed ? { marks: (models[0].height ?? 1) / 4 } : {}), ...extra,
   }));
 } else if (o.game) {

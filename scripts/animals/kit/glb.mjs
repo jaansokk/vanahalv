@@ -15,7 +15,7 @@ export const ARMATURE = "AnimalArmature";
 export const linear = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 
 function addMesh(doc, buffer, { vertices, faces }, joints, materials) {
-  const mesh = doc.createMesh("Body");
+  const mesh = doc.createMesh(`${ARMATURE}Skin`);
   const used = [...new Set(faces.map((f) => f.mat))];
   for (const mat of used) {
     if (!materials[mat]) throw new Error(`no colour for "${mat}"`);
@@ -28,7 +28,8 @@ function addMesh(doc, buffer, { vertices, faces }, joints, materials) {
       }
     const list = [...to.keys()].map((i) => vertices[i]);
     const J = new Uint8Array(list.length * 4);
-    const W = new Float32Array(list.length * 4);
+    // Weights as bytes: a third of the file is skin. The four of a point add up to exactly 255.
+    const W = new Uint8Array(list.length * 4);
     list.forEach((v, i) => {
       const four = [...v.weights].sort((a, b) => b[1] - a[1]).slice(0, 4);
       const sum = four.reduce((s, [, w]) => s + w, 0);
@@ -37,8 +38,9 @@ function addMesh(doc, buffer, { vertices, faces }, joints, materials) {
         const at = joints.indexOf(b);
         if (at < 0) throw new Error(`no bone ${b}`);
         J[i * 4 + j] = at;
-        W[i * 4 + j] = w / sum;
+        W[i * 4 + j] = Math.round((w / sum) * 255);
       });
+      W[i * 4] += 255 - (W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] + W[i * 4 + 3]);
     });
     const attribute = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
     mesh.addPrimitive(
@@ -46,7 +48,7 @@ function addMesh(doc, buffer, { vertices, faces }, joints, materials) {
         .setAttribute("POSITION", attribute("VEC3", new Float32Array(list.flatMap((v) => v.p))))
         .setAttribute("NORMAL", attribute("VEC3", new Float32Array(list.flatMap((v) => v.n))))
         .setAttribute("JOINTS_0", attribute("VEC4", J))
-        .setAttribute("WEIGHTS_0", attribute("VEC4", W))
+        .setAttribute("WEIGHTS_0", attribute("VEC4", W).setNormalized(true))
         .setIndices(attribute("SCALAR", list.length > 65535 ? new Uint32Array(index) : new Uint16Array(index)))
         .setMaterial(materials[mat]),
     );
@@ -58,6 +60,7 @@ function addMesh(doc, buffer, { vertices, faces }, joints, materials) {
 export function addClips(doc, clips) {
   const buffer = doc.getRoot().listBuffers()[0];
   const nodes = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  if (nodes.size !== doc.getRoot().listNodes().length) throw new Error("two nodes have the same name, so a clip can't tell them apart");
   for (const c of clips) {
     const animation = doc.createAnimation(`${ARMATURE}|${c.name}`);
     const input = doc.createAccessor().setType("SCALAR").setArray(new Float32Array(c.times)).setBuffer(buffer);
@@ -84,7 +87,7 @@ export function animalDocument({ mesh, rig, colours, clips }) {
   const skin = doc.createSkin(ARMATURE).setInverseBindMatrices(doc.createAccessor().setType("MAT4").setArray(inverse).setBuffer(buffer));
   for (const n of rig.names) skin.addJoint(nodes[n]);
   const materials = Object.fromEntries(Object.entries(colours).map(([name, hex]) => [name, doc.createMaterial(name).setBaseColorFactor([...linear(hex), 1]).setRoughnessFactor(0.9).setMetallicFactor(0)]));
-  root.addChild(doc.createNode("Body").setMesh(addMesh(doc, buffer, mesh, rig.names, materials)).setSkin(skin));
+  root.addChild(doc.createNode(`${ARMATURE}Skin`).setMesh(addMesh(doc, buffer, mesh, rig.names, materials)).setSkin(skin));
   doc.createScene("Scene").addChild(root);
   addClips(doc, clips);
   return doc;
@@ -124,9 +127,12 @@ export async function open(from) {
   const joints = new Set(skin.listJoints());
   const names = [];
   const rest = {};
+  // What the whole skeleton hangs from, often scaled by 100.
+  let outer = new Matrix4();
   const visit = (node, parent, above) => {
     const world = above.clone().multiply(new Matrix4().fromArray(node.getMatrix()));
     if (joints.has(node)) {
+      if (!names.length) outer = above;
       const [wt, wq, ws] = [new Vector3(), new Quaternion(), new Vector3()];
       world.decompose(wt, wq, ws);
       names.push(node.getName());
@@ -134,12 +140,7 @@ export async function open(from) {
     }
     for (const c of node.listChildren()) visit(c, joints.has(node) ? node.getName() : parent, world);
   };
-  let outer = new Matrix4();
-  for (const n of doc.getRoot().listScenes()[0].listChildren()) {
-    visit(n, null, new Matrix4());
-    const first = names[0];
-    if (first && n.listChildren().some((c) => c.getName() === first)) outer = new Matrix4().fromArray(n.getMatrix());
-  }
+  for (const n of doc.getRoot().listScenes()[0].listChildren()) visit(n, null, new Matrix4());
   const scale = new Vector3();
   outer.decompose(new Vector3(), new Quaternion(), scale);
   const rig = { names, rest, outer, outerScale: scale.x };

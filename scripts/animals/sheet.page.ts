@@ -3,6 +3,7 @@
 import {
   AgXToneMapping, AnimationMixer, Box3, CapsuleGeometry, CircleGeometry, Color, DirectionalLight, FogExp2, Group, HemisphereLight, LoopOnce, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, type AnimationClip, type Object3D,
+  type SkinnedMesh,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -49,6 +50,22 @@ const loader = new GLTFLoader();
 const models = await Promise.all(spec.models.map(async (m) => ({ gltf: await loader.parseAsync(bytes(m.data), ""), height: m.height })));
 const short = (c: AnimationClip) => c.name.replace(/^.*\|/, "");
 
+/** The bounds of all a clip shows, so wings that open stay in the picture and each moment is as large as the next. */
+const swept = new Map<string, Box3>();
+function sweep(model: Object3D, mixer: AnimationMixer, clip: AnimationClip, key: string): Box3 {
+  const known = swept.get(key);
+  if (known) return known;
+  const all = new Box3();
+  for (let i = 0; i <= 12; i++) {
+    mixer.setTime((clip.duration * i) / 12);
+    model.updateMatrixWorld(true);
+    model.traverse((o) => void ((o as SkinnedMesh).isSkinnedMesh && (o as SkinnedMesh).computeBoundingBox()));
+    all.union(new Box3().setFromObject(model));
+  }
+  swept.set(key, all);
+  return all;
+}
+
 function stand(cell: Cell): { group: Group; box: Box3 } {
   const { gltf, height } = models[cell.model]!;
   const model = clone(gltf.scene) as Object3D;
@@ -68,6 +85,7 @@ function stand(cell: Cell): { group: Group; box: Box3 } {
   model.scale.setScalar(scale);
   model.position.y = -rest.min.y * scale;
   group.add(model);
+  let shows: Box3 | null = null;
   if (cell.clip) {
     const clip = gltf.animations.find((c) => short(c) === cell.clip);
     if (!clip) throw new Error(`no clip ${cell.clip}: ${gltf.animations.map(short).join(", ")}`);
@@ -76,11 +94,13 @@ function stand(cell: Cell): { group: Group; box: Box3 } {
     action.setLoop(LoopOnce, 1);
     action.clampWhenFinished = true;
     action.play();
+    if (cell.view !== "iso" && cell.view !== "side-game") shows = sweep(model, mixer, clip, `${cell.model} ${cell.clip}`);
     mixer.setTime(clip.duration * (cell.at ?? 0));
     if (cell.speed) model.position.z += cell.speed * clip.duration * (cell.at ?? 0);
   }
   group.rotation.y = ((cell.yaw ?? 0) * Math.PI) / 180;
   group.updateMatrixWorld(true);
+  if (shows) return { group, box: shows.clone() };
   const box = rest.clone();
   box.min.multiplyScalar(scale);
   box.max.multiplyScalar(scale);
@@ -161,7 +181,7 @@ spec.cells.forEach((cell, i) => {
   } else {
     const VIEWS: Record<string, [number, number, number]> = { side: [1, 0.06, 0], front: [0, 0.08, 1], back: [0, 0.08, -1], top: [0, 1, 0.001], quarter: [0.75, 0.45, 0.8] };
     const from = VIEWS[cell.view] ?? VIEWS.side!;
-    const far = (radius / Math.sin((15 * Math.PI) / 180)) * 0.86 * (cell.elli ? 1.35 : 1);
+    const far = (radius / Math.sin((15 * Math.PI) / 180)) * 0.86 * (cell.elli ? 1.35 : 1) / spec.zoom;
     const aim = cell.elli ? new Vector3(middle.x, Math.max(middle.y, 0.5), middle.z) : middle;
     camera.position.copy(aim).add(new Vector3(...from).normalize().multiplyScalar(far));
     camera.lookAt(aim);
