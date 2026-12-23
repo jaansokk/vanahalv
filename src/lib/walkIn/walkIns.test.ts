@@ -1,0 +1,119 @@
+// Every building of the catalogue, checked alike: what it says of itself and its credits, its
+// geometry and what it costs to draw, each roof covering that suits it, its walk level, and that
+// Elli can walk into every room of it with the doors open and into none with them shut.
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { BufferGeometry } from "three";
+import { describe, expect, it } from "vitest";
+import { partGeometry } from "../../world/HeritageBuildings";
+import { loadLevel } from "../level/registry";
+import { startLevel } from "../level/state";
+import { validateLevel } from "../level/validate";
+import { ROOM_LIGHT } from "../level/roomLight";
+import { walkId, walkLevel } from "../level/walkLevel";
+import { CELL, walkable } from "../level/walking";
+import { body } from "../traversal/body";
+import { WALK_INS, type Covering, type WalkIn } from ".";
+import { CREDITS_BEGIN, CREDITS_END, creditsOf } from "./credits";
+
+/** What a building may cost, in all its parts, on a phone. */
+const MOST = { triangles: 90_000, meshes: 90 } as const;
+/** The least ground of a room she can stand on, in square metres, so that there is room to play. */
+const ROOM = 3;
+
+const buildings = WALK_INS.filter((b) => b.about);
+const geometries = (b: WalkIn, covering?: Covering) => b.parts.map((p) => ({ part: p.name, list: Object.values(partGeometry(b, p, covering)).filter((g): g is BufferGeometry => g !== null) }));
+const triangles = (g: BufferGeometry) => g.getAttribute("position").count / 3;
+
+/** What is walked to, by room, with every door of the yard's building open or shut. */
+function reached(b: WalkIn, open: boolean) {
+  const module = walkLevel(b.id);
+  const started = startLevel(module);
+  if (!started.ok) throw new Error(started.message);
+  let { world } = started.state;
+  if (open) world = { ...world, objects: Object.fromEntries(Object.entries(world.objects).map(([id, o]) => [id, id.startsWith("yard-") ? { ...o, state: "open" } : o])) };
+  const { area } = module.buildings![0]!;
+  const round = { x: [area.x[0] - 2.5, area.x[1] + 2.5], z: [area.z[0] - 2.5, area.z[1] + 2.5] } as const;
+  const stands = walkable(module, world, { x: area.x[0] - 2, z: area.z[1] + 2 }, round);
+  const rooms = Object.fromEntries(
+    b.rooms.map((r) => {
+      const l = module.locations.find((x) => x.id === `yard-${r.name}`)!.area;
+      const edge = 0.3;
+      return [r.name, stands.filter((s) => s.x > l.x[0] + edge && s.x < l.x[1] - edge && s.z > l.z[0] + edge && s.z < l.z[1] - edge && s.y > r.floor - 0.2 && s.y < r.ceiling).length * CELL * CELL];
+    }),
+  );
+  return { outside: stands.length, rooms };
+}
+
+describe("the catalogue of buildings", () => {
+  it("has each building once, by an id of its own", () => {
+    expect(new Set(WALK_INS.map((b) => b.id)).size).toBe(WALK_INS.length);
+    for (const b of WALK_INS) expect(b.id).toMatch(/^[a-z]+(_[a-z]+)*$/);
+  });
+
+  it("is credited in assets/heritage/CREDITS.md as each building says", () => {
+    const file = fileURLToPath(new URL("../../../assets/heritage/CREDITS.md", import.meta.url));
+    const text = readFileSync(file, "utf8");
+    const [from, to] = [text.indexOf(CREDITS_BEGIN), text.indexOf(CREDITS_END) + CREDITS_END.length];
+    expect(from).toBeGreaterThan(0);
+    if (process.env.UPDATE_CREDITS) writeFileSync(file, text.slice(0, from) + creditsOf(WALK_INS) + text.slice(to));
+    else expect(text.slice(from, to), "run UPDATE_CREDITS=1 npx vitest run src/lib/walkIn").toBe(creditsOf(WALK_INS));
+  });
+});
+
+describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
+  const about = b.about!;
+
+  it("says what it follows, and credits every source in full", () => {
+    expect(about.references.length).toBeGreaterThan(0);
+    for (const r of about.references) for (const [k, value] of Object.entries(r)) expect(k === "url" ? /^https:\/\/\S+$/.test(value ?? "") : (value ?? "").trim().length > 2, `${r.title}: ${k}`).toBe(true);
+    // No record of the tale corpus, and no link to a repository.
+    expect(JSON.stringify(about)).not.toMatch(/mjp\d|github\.com/i);
+    expect(about.settings.length).toBeGreaterThan(0);
+  });
+
+  it("draws every part, in finite numbers, within what a phone can take, under each covering", () => {
+    expect(new Set(b.parts.map((p) => p.name)).size).toBe(b.parts.length);
+    for (const covering of b.coverings ?? [undefined]) {
+      const parts = geometries(b, covering);
+      for (const { part, list } of parts) {
+        expect(list.length, `${part} draws nothing`).toBeGreaterThan(0);
+        for (const g of list) for (const name of ["position", "normal", "color"]) expect((g.getAttribute(name).array as Float32Array).every(Number.isFinite), `${part}'s ${name}`).toBe(true);
+      }
+      const all = parts.flatMap((p) => p.list);
+      expect(all.reduce((n, g) => n + triangles(g), 0), `triangles under ${covering}`).toBeLessThanOrEqual(MOST.triangles);
+      expect(all.length, "meshes").toBeLessThanOrEqual(MOST.meshes);
+    }
+  });
+
+  it("is finished: no part is a stand-in", () => {
+    expect(b.parts.filter((p) => p.temporary).map((p) => p.name)).toEqual([]);
+  });
+
+  it("has a walk level, which validates under each covering", async () => {
+    const loaded = await loadLevel(walkId(id));
+    expect(loaded.ok, `src/lib/level/fixtures/${walkId(id)}.level.ts`).toBe(true);
+    for (const covering of b.coverings ?? [undefined]) {
+      const v = validateLevel(walkLevel(id, { covering }), { file: walkId(id) });
+      expect(v.problems).toEqual([]);
+      expect(v.temporary ?? []).toEqual([]);
+    }
+  });
+
+  it("lets Elli into every room through open doors, with room to play, and into none through a shut one", () => {
+    const open = reached(b, true);
+    expect(open.outside).toBeGreaterThan(100);
+    for (const [room, area] of Object.entries(open.rooms)) expect(area, `${room}, ground she reaches in m²`).toBeGreaterThanOrEqual(ROOM);
+    const always = new Set(b.doorways.filter((d) => d.open && d.from === undefined).map((d) => d.into));
+    for (const [room, area] of Object.entries(reached(b, false).rooms)) if (!always.has(room)) expect(area, `${room}, with the doors shut`).toBe(0);
+  });
+
+  it("gives each room a height she fits under and light of its own", () => {
+    for (const r of b.rooms) {
+      expect(r.ceiling - r.floor, r.name).toBeGreaterThan(body.height + 0.4);
+      const lights = b.lights.filter((l) => l.room === r.name);
+      expect(lights.length, `${r.name}'s lights`).toBeGreaterThan(0);
+      expect(lights.length, `${r.name}'s lights`).toBeLessThanOrEqual(ROOM_LIGHT.most);
+    }
+  });
+});

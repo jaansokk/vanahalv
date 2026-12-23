@@ -1,4 +1,4 @@
-// PROPOSAL, awaiting the owner's decision. What a building has to say of itself for a level to put
+// What a building has to say of itself for a level to put
 // it down and have Elli walk in: its parts, its rooms, its doorways and what lights it. A building
 // file gives one `WalkIn`. ../level/building.ts turns it into the shapes, locations, sills and light
 // sources a level is made of, and ../../world/LevelBuildings.tsx draws its parts. Pure, so it can be
@@ -7,9 +7,12 @@
 // Everything is in the building's own frame, as in ../buildings.ts: x along its length, z across it,
 // y up, in metres, with the ground at y = 0.
 
-import type { BufferGeometry } from "three";
-import { roofHeightAt, solids, wallTop, type Box, type Building, type BuildingId, type LogStyle, type Panel, type Point, type Roof, type Wall } from "../buildings";
+import type { Setting } from "../backdrops";
+import { roofHeightAt, solids, wallTop, type Box, type Building, type LogStyle, type Panel, type Point, type Roof, type Wall } from "../buildings";
+import type { HeritageSource } from "../heritage";
 import type { Area, Downhill, Slope } from "../level/contract";
+import type { Covering, Drawing } from "./coverings";
+import type { DoorLook } from "./door";
 
 /**
  * Some of a building's description, in the words of ../buildings.ts. Take the pieces from the
@@ -25,15 +28,6 @@ export interface PartBox {
   slope?: Slope;
 }
 
-/** The surfaces a drawing of a part's own can use: those of ../../world/HeritageBuildings.tsx. */
-export type SurfaceName = "logsX" | "logsZ" | "thatch" | "boards" | "stone" | "dark";
-
-/** Geometry of a part's own, for a shape the pieces have no word for, in one of the building's surfaces. */
-export interface Drawing {
-  surface: SurfaceName;
-  geometry: BufferGeometry;
-}
-
 /**
  * One part: what a level can leave out or swap, and what is hidden as a whole while Elli is inside.
  * So give each outer wall a part of its own, with its windows, and the roof one too. Beyond that, cut
@@ -44,8 +38,12 @@ export interface BuildingPart {
   name: string;
   /** What it is made of, in the building's words. */
   pieces?: Pieces;
-  /** Or anything else, drawn by the building itself. Give its `boxes` too, or nothing of it blocks. */
-  draw?: () => Drawing[];
+  /**
+   * Or anything else, drawn by the building itself (./shapes.ts has the shapes, ./surfaces.ts the
+   * surfaces). Give its `boxes` too, or nothing of it blocks. `covering` is what the roof has where
+   * it stands, for a lean-to or a gate that takes the same, or a verge board only some have.
+   */
+  draw?: (covering: Covering) => Drawing[];
   /**
    * The boxes that stand for it: what Elli can't walk through, what she stands on, what a reach and
    * a watcher's sight stop at, and what counts as hiding her. Worked out from the pieces by default,
@@ -96,6 +94,10 @@ export interface BuildingDoorway {
    * see her. The roof and the walls begin to fade at its outer edge rather than at the door.
    */
   porch?: Area;
+  /** How its door looks where a level hangs one: boards on two battens by default. */
+  door?: DoorLook;
+  /** An opening that never had a door, as an open shelter's front. */
+  open?: true;
 }
 
 /** What lights a room, as a window, an open doorway or a hearth: at most four to a room (../level/README.md, A room's light). */
@@ -112,9 +114,41 @@ export interface BuildingLight {
   doorway?: string;
 }
 
+/** A source a building's shape follows, and what was taken from it. */
+export interface BuildingSource extends HeritageSource {
+  took: string;
+}
+
+/**
+ * What a building is and what it follows: what the asset gallery says of it, and its entry in
+ * assets/heritage/CREDITS.md, which is written from this (./credits.ts).
+ */
+export interface BuildingAbout {
+  name: string;
+  /** What it was built after: which building, where it stood and when it was built or recorded. */
+  follows: string;
+  settings: readonly Setting[];
+  references: readonly BuildingSource[];
+  /** What differs from the sources on purpose, a sentence each: what was simplified, left out or enlarged for play, and by how much. */
+  changed: readonly string[];
+  /** What no source shows, a sentence each: a side, a roof, a size. */
+  guessed: readonly string[];
+  /** What was copied from another building here, since its own sources show nothing distinct. */
+  shared?: readonly string[];
+  /** What of it wouldn't suit a level set around 1900 or 1875, if anything. */
+  tooNew?: string;
+}
+
 /** A building to walk into. Only `parts` is needed to put it in a level: one with no rooms is an exterior. */
 export interface WalkIn {
-  id: BuildingId;
+  /** Its name in the catalogue, in lowercase words with underscores. */
+  id: string;
+  about?: BuildingAbout;
+  /**
+   * The roof coverings that suit it, its usual one first. A level picks one for each location. A
+   * building without them keeps the heritage buildings' own thatch.
+   */
+  coverings?: readonly [Covering, ...Covering[]];
   /** The rotation about y that turns its entrance to face +z, in quarter turns, as in ../buildings.ts. */
   front: number;
   log: LogStyle;

@@ -21,9 +21,11 @@ import {
   type Collection,
   type GalleryEntry,
   type GalleryFilter,
+  walkInOf,
   type Vec3,
 } from "../lib/gallery";
-import { GalleryPane, type Framed } from "../world/GalleryPane";
+import { isCovering } from "../lib/walkIn";
+import { GalleryPane, type Framed, type Shown } from "../world/GalleryPane";
 
 // Developer mode's asset gallery: every model of the asset library, the heritage assets and every
 // backdrop, filtered by category and setting. A model shows twice, side by side, on one orbit
@@ -46,7 +48,7 @@ function paneAspect(el: HTMLElement | null): number {
 }
 
 /** The two panes of a model, on one orbit camera, framed to the model once it stands. */
-function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed: Framed) => void }) {
+function ModelView({ entry, shown, onFramed }: { entry: GalleryEntry; shown?: Shown; onFramed: (framed: Framed) => void }) {
   const panes = useRef<HTMLDivElement>(null);
   const rig = useMemo(() => new PerspectiveCamera(FOV, 1, 0.01, 1000), []);
   const controls = useRef<OrbitControls | null>(null);
@@ -97,6 +99,26 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
     [entry.id, rig, onFramed, aimControls],
   );
 
+  // For checks: `vanahalvGallery.look(azimuth, height, zoom, [x, y, z])` turns the camera by degrees
+  // from +z towards +x and up, `zoom` times as near, round a point off the model's middle.
+  useEffect(() => {
+    const w = window as unknown as { vanahalvGallery?: unknown };
+    w.vanahalvGallery = {
+      stood,
+      look: (azimuth: number, height: number, zoom = 1, off: [number, number, number] = [0, 0, 0]) => {
+        const a = aim.current;
+        const c = controls.current;
+        if (!a || !c) return;
+        const [turn, up] = [(azimuth * Math.PI) / 180, (height * Math.PI) / 180];
+        c.target.set(a.target.x + off[0], a.target.y + off[1], a.target.z + off[2]);
+        rig.position.set(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up)).multiplyScalar(a.distance / zoom).add(c.target);
+        c.minDistance = 0.1;
+        c.update();
+      },
+    };
+    return () => void delete w.vanahalvGallery;
+  }, [rig, stood]);
+
   // When the window changes shape, the camera fits the model again, looking from where it did,
   // as far in or out against the fit as the user zoomed.
   useEffect(() => {
@@ -137,11 +159,11 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
         stood !== entry.id && <p className="gallery-note">Loading…</p>
       )}
       <figure className="gallery-pane">
-        <GalleryPane entry={entry} look="own" rig={rig} onFramed={frame} onError={onError} />
+        <GalleryPane entry={entry} look="own" shown={shown} rig={rig} onFramed={frame} onError={onError} />
         <figcaption>Its own materials</figcaption>
       </figure>
       <figure className="gallery-pane">
-        <GalleryPane entry={entry} look="game" rig={rig} onError={onError} />
+        <GalleryPane entry={entry} look="game" shown={shown} rig={rig} onError={onError} />
         <figcaption>{mutes(entry) ? "Muted, in the scene's light and fog" : "In the scene's light and fog"}</figcaption>
       </figure>
     </div>
@@ -202,6 +224,15 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
   const [filter, setFilter] = useState<GalleryFilter>(ALL);
   const [selected, setSelected] = useState<GalleryEntry>(() => findEntry(asset) ?? GALLERY[0]!);
   const [framed, setFramed] = useState<Framed | null>(null);
+  // How a building to walk into shows, from `&inside` and `&roof=plank` at first.
+  const [open, setOpen] = useState<Shown>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roof = params.get("roof");
+    return { inside: params.has("inside"), ...(isCovering(roof) ? { covering: roof } : {}) };
+  });
+  const building = walkInOf(selected);
+  // A covering the building doesn't take shows as its usual one.
+  const shows = useMemo<Shown | undefined>(() => building && { inside: open.inside, ...(open.covering && building.coverings?.includes(open.covering) ? { covering: open.covering } : {}) } || undefined, [building, open]);
   const shown = useMemo(() => filterGallery(GALLERY, filter), [filter]);
   const close = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -250,6 +281,22 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
             ))}
           </select>
         </label>
+        {building && (
+          <>
+            <label className="picker">
+              <span>Roof</span>
+              <select value={shows?.covering ?? building.coverings?.[0]} onChange={(e) => setOpen((o) => ({ ...o, ...(isCovering(e.target.value) ? { covering: e.target.value } : {}) }))}>
+                {building.coverings?.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="picker">
+              <span>Inside</span>
+              <input type="checkbox" checked={open.inside} onChange={(e) => setOpen((o) => ({ ...o, inside: e.target.checked }))} />
+            </label>
+          </>
+        )}
         <button ref={close} className="gallery-close" onClick={onClose}>
           Close <kbd>Esc</kbd>
         </button>
@@ -285,7 +332,7 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
             <figcaption>As painted. The game tints the plate towards its light and hazes it into the fog.</figcaption>
           </figure>
         ) : (
-          <ModelView entry={selected} onFramed={setFramed} />
+          <ModelView entry={selected} shown={shows} onFramed={setFramed} />
         )}
         <Info entry={selected} framed={framed} />
       </main>

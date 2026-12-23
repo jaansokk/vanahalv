@@ -409,6 +409,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       return;
     }
     const found = (catalog.buildings ?? WALK_INS).find((x) => x.id === b.building);
+    if (found && b.covering !== undefined && !(found.coverings as readonly unknown[] | undefined)?.includes(b.covering)) add("bad-building", `${path}.covering`, `${b.building} doesn't take ${JSON.stringify(b.covering)} on its roof: it takes ${found.coverings?.join(", ") ?? "only its own thatch"}.`);
     if (!found) add("missing-asset", `${path}.building`, `The catalogue has no building ${JSON.stringify(b.building)} to walk into. Hold its place with rough boxes, and say what it is in proposed.`);
     else if (known) buildings.set(b.id as string, found);
   });

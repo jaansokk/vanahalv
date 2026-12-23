@@ -322,8 +322,9 @@ export const surfaces = {
       accentScale: 1.2,
     }),
   // Lichen rock, Rico Cilliers, Poly Haven, CC0.
-  stone: () =>
+  stone: (more: Pick<SurfaceOptions, "vertexColors"> = {}) =>
     surfaceMaterial({
+      ...more,
       colors: ["#f2f0ea", "#ffffff", "#b8c49a"],
       scale: 1.2,
       space: "world",

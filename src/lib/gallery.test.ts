@@ -5,6 +5,7 @@ import { backdropUrl, libraryUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
 import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
+import { WALK_INS } from "./walkIn";
 import { TIMES_OF_DAY } from "./timeOfDay";
 
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
@@ -21,7 +22,7 @@ describe("the gallery", () => {
   });
 
   it("shows every heritage asset", () => {
-    expect(of("heritage").map((e) => e.id)).toEqual(HERITAGE.map((h) => h.id));
+    expect(of("heritage").map((e) => e.id)).toEqual([...HERITAGE.map((h) => h.id), ...WALK_INS.filter((b) => b.about).map((b) => b.id)]);
     for (const e of of("heritage")) expect(e.status).toMatch(/Kaisa Langer's review.*never used on villains/i);
   });
 

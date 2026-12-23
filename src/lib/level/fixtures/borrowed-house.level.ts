@@ -1,4 +1,4 @@
-// An invented level for the proposal of buildings in levels (../README.md, Buildings in levels).
+// An invented level that tries buildings in levels (../README.md, Buildings in levels).
 // Nothing here comes from a tale. The catalogue's farmhouse stands twice: once as it is, in a yard
 // seen from above, with a door Elli opens, and once changed by this level, turned across a lane seen
 // from the side, so that she walks in at its front and out at a back doorway it doesn't have. Beside

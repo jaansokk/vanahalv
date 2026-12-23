@@ -1,4 +1,4 @@
-// PROPOSAL, awaiting the owner's decision. Puts a building from the catalogue (../walkIn/) into a
+// Puts a building from the catalogue (../walkIn/) into a
 // level, by writing it out as what a level is made of: plain shapes, a location for each room, a turn
 // over each sill, light sources and door objects. A level spreads them into its own lists, and can
 // leave out, change or add to any of them, since they are its own data from then on. Nothing at run
@@ -7,8 +7,9 @@
 
 import type { View } from "../controls";
 import type { Panel, Point } from "../buildings";
-import { WALK_INS, partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type PartBox, type WalkIn } from "../walkIn";
-import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
+import { leafBoxes } from "../walkIn/door";
+import { WALK_INS, partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type Covering, type PartBox, type WalkIn } from "../walkIn";
+import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
 
 /** How a level uses one of a building's rooms: the location it becomes. */
 export interface RoomUse {
@@ -26,6 +27,8 @@ export interface BuildingUse {
   at: Spot;
   /** Which way its entrance faces: 0 for +z, towards the camera, 90 for +x, 180, 270. */
   yaw?: 0 | 90 | 180 | 270;
+  /** Its roof's covering, one of those the building says suit it: its usual one by default. Give every building of a location the same. */
+  covering?: Covering;
   /** The location its outer doorways open onto. */
   outside: Id;
   /** The rooms the level uses, by the building's names for them. One left out has no location, sill or light. */
@@ -41,9 +44,9 @@ export interface PlacedBuilding {
   turns: TurnDef[];
   sources: LightSourceDef[];
   shapes: ShapeDef[];
-  /** Its doors, written shut. The level writes the interactions that open them, with `opened`. */
+  /** Its doors, written shut. The level writes the interactions that open them, with `opened`, or takes them from `openDoors`. A door of two leaves is two objects, the second named with `-2`. */
   objects: ObjectDef[];
-  /** What opening each door changes, by the door's id: `act: () => ({ objects: { [id]: house.opened[id]! } })`. */
+  /** What opening each leaf changes, by its id: `act: () => ({ objects: { [id]: house.opened[id]! } })`. */
   opened: Record<Id, ObjectChange>;
 }
 
@@ -124,30 +127,48 @@ const LIFT = 0.3;
 
 const alongAcross = (p: Panel, along: number, across: number): [number, number] => (p.axis === "x" ? [along, across] : [across, along]);
 
-/** A door for a doorway: rough boards with a handle on each face, written shut, and how it stands open, swung into its room. */
-function doorOf(f: Frame, d: BuildingDoorway, use: { id: Id; name: TextKey }, room: Id): { object: ObjectDef; opened: ObjectChange } {
+/** The leaves of a doorway's door, written shut, and how each stands open, swung into its room. */
+function doorOf(f: Frame, d: BuildingDoorway, use: { id: Id; name: TextKey }, room: Id): { object: ObjectDef; opened: ObjectChange }[] {
   const p = d.panel;
+  const leaves = d.door?.leaves ?? 1;
   const y = round((f.at.y ?? 0) + p.bottom + HANDLE - LIFT);
-  const wide = p.to - p.from - PLAY;
+  const wide = (p.to - p.from - PLAY) / leaves;
   const high = p.top - p.bottom - PLAY;
   // Its leaf runs along x unturned, and a quarter turn either way brings it along z.
   const yaw = (p.axis === "x") === (f.quarter % 2 === 0) ? 0 : 90;
-  const handle = (z: number): Box => ({ at: [wide / 2 - 0.15, LIFT, z], size: [0.12, 0.05, 0.05], colour: "#d8c9a0" });
-  const shut = spotIn(f, ...alongAcross(p, (p.from + p.to) / 2, p.at));
-  const open = spotIn(f, ...alongAcross(p, p.from + 0.04, p.at - p.facing * (wide / 2 + 0.17)));
-  return {
-    object: {
-      id: use.id,
-      name: use.name,
-      location: room,
-      at: { ...shut, y },
-      yaw,
-      state: "shut",
-      solidIn: ["shut"],
-      boxes: [{ at: [0, round(high / 2 - HANDLE + LIFT), 0], size: [round(wide), round(high), 0.08], colour: "#6c6253" }, handle(0.07), handle(-0.07)],
-    },
-    opened: { state: "open", place: { location: room, ...open, y }, yaw: 90 - yaw },
-  };
+  const out = wayIn(f, ...alongAcross(p, 0, p.facing));
+  // Which of the leaf's own faces looks out: its +z is the level's +z unturned, and its +x at 90.
+  const outer = out[0] === "+" ? 1 : -1;
+  return Array.from({ length: leaves }, (_, i) => {
+    // The first leaf hangs by the doorway's lower side, the second by its higher one.
+    const side = i === 0 ? 1 : -1;
+    const hung = i === 0 ? p.from : p.to;
+    const [a, b] = [spotIn(f, ...alongAcross(p, hung, p.at)), spotIn(f, ...alongAcross(p, hung + side, p.at))];
+    // Which way along its own x the leaf runs from its hinge.
+    const run = yaw === 0 ? Math.sign(b.x - a.x) : -Math.sign(b.z - a.z);
+    const shut = spotIn(f, ...alongAcross(p, leaves === 1 ? (p.from + p.to) / 2 : hung + side * (PLAY / 2 + wide / 2), p.at));
+    const open = spotIn(f, ...alongAcross(p, hung + side * 0.04, p.at - p.facing * (wide / 2 + 0.17)));
+    const boxes: Box[] = leafBoxes(d.door, round(wide), round(high), outer, run > 0 ? -1 : 1, Math.min(HANDLE, high * 0.55)).map((b) => ({ ...b, at: [b.at[0], round(b.at[1] - HANDLE + LIFT), b.at[2]] }));
+    return {
+      object: { id: i === 0 ? use.id : `${use.id}-${i + 1}`, name: use.name, location: room, at: { ...shut, y }, yaw, state: "shut", solidIn: ["shut"], boxes },
+      opened: { state: "open", place: { location: room, ...open, y }, yaw: 90 - yaw },
+    };
+  });
+}
+
+/**
+ * The interactions that open a placed building's doors, one for each leaf, each opening every leaf of
+ * its doorway. `prompt` is what the player is asked. A level whose door does more writes its own.
+ */
+export function openDoors(placed: PlacedBuilding, prompt: TextKey): InteractionDef[] {
+  const doorway = (id: Id) => id.replace(/-2$/, "");
+  return placed.objects.map(({ id }) => ({
+    id: `open-${id}`,
+    target: { object: id },
+    prompt,
+    offered: (ctx) => ctx.world.objects[id]?.state === "shut",
+    act: () => ({ objects: Object.fromEntries(Object.entries(placed.opened).filter(([other]) => doorway(other) === doorway(id))) }),
+  }));
 }
 
 /** The ground a building's walls stand round: its walls' extent, or all its boxes' where it has none. */
@@ -160,6 +181,7 @@ function groundOf(b: WalkIn): Area {
 
 /** Writes `b` out as a level's own data. `placeBuilding` does it for a building of the catalogue, by id. */
 export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
+  if (use.covering && !b.coverings?.includes(use.covering)) throw new Error(`${b.id} doesn't take ${use.covering}: ${b.coverings?.join(", ") ?? "it keeps its own thatch"}.`);
   const f: Frame = { at: use.at, quarter: quarterOf(b.front, use.yaw) };
   const ground = use.at.y ?? 0;
   const rooms = Object.entries(use.rooms ?? {}).map(([name, as]) => {
@@ -187,10 +209,12 @@ export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
     const p = d.panel;
     const door = use.doors?.[d.name];
     if (door) {
-      const { object, opened } = doorOf(f, d, door, into.as.id);
-      placed.objects.push(object);
-      placed.opened[door.id] = opened;
-      placed.locations.find((l) => l.id === into.as.id)!.doors = [...(placed.locations.find((l) => l.id === into.as.id)!.doors ?? []), door.id];
+      const location = placed.locations.find((l) => l.id === into.as.id)!;
+      for (const { object, opened } of doorOf(f, d, door, into.as.id)) {
+        placed.objects.push(object);
+        placed.opened[object.id] = opened;
+        location.doors = [...(location.doors ?? []), object.id];
+      }
     }
     const middle = (p.from + p.to) / 2;
     const out = wayIn(f, ...alongAcross(p, 0, p.facing));
@@ -225,7 +249,7 @@ export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
       ...(l.window ? { window: true } : {}),
     });
   }
-  placed.buildings.push({ id: use.id, building: b.id, at: use.at, yaw: use.yaw ?? 0, area: areaIn(f, groundOf(b)), ...(doorways.length ? { doorways } : {}) });
+  placed.buildings.push({ id: use.id, building: b.id, at: use.at, yaw: use.yaw ?? 0, ...(use.covering ? { covering: use.covering } : {}), area: areaIn(f, groundOf(b)), ...(doorways.length ? { doorways } : {}) });
   return placed;
 }
 

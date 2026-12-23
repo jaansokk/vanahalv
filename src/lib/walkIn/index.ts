@@ -1,4 +1,4 @@
-// PROPOSAL. The buildings a level can put down for Elli to walk into. A new building is one file
+// The buildings a level can put down for Elli to walk into. A new building is one file
 // beside this one and one line here.
 
 import type { WalkIn } from "./building";
@@ -7,3 +7,6 @@ import { farmhouse } from "./farmhouse";
 export const WALK_INS: readonly WalkIn[] = [farmhouse];
 
 export * from "./building";
+export * from "./coverings";
+export { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "./surfaces";
+export type { DoorLook } from "./door";

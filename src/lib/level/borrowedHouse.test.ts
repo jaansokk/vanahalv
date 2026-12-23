@@ -1,4 +1,4 @@
-// The invented borrowed house, which tries the proposal of buildings in levels: the farmhouse as it is
+// The invented borrowed house, which tries buildings in levels: the farmhouse as it is
 // and the one the level changed, each walked into and out of by its doorways, solid by its boxes, its
 // roof and camera-facing walls gone while she is inside and back when she is out, its rooms lit by day
 // and by night, and the net shed's place held.
@@ -11,7 +11,7 @@ import type { LevelState, Place, Spot } from "./contract";
 import { doorStates } from "./doors";
 import { occluders } from "./occlusion";
 import { locate, locationAt } from "./place";
-import house from "./proposals/borrowed-house.level";
+import house from "./fixtures/borrowed-house.level";
 import { worldTerrain } from "./reach";
 import { ROOM_LIGHT, roomsLit, roomsOf, shiningAt } from "./roomLight";
 import { interact, offerAt, restoreSave, snapshot, startLevel } from "./state";

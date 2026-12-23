@@ -213,7 +213,7 @@ export interface ShapeDef extends Box {
    */
   fades?: boolean;
   /**
-   * PROPOSAL. The building of the level's it belongs to, by id (`LevelModule.buildings`), so that it
+   * The building of the level's it belongs to, by id (`LevelModule.buildings`), so that it
    * isn't taken for something standing in that building's wall. With `part`, a part of the building
    * from the catalogue: the building's own drawing of that part is shown in place of the box, which
    * still blocks, still hides Elli and is hidden with `hiddenFrom` as any shape. Without the part's
@@ -223,7 +223,7 @@ export interface ShapeDef extends Box {
 }
 
 /**
- * PROPOSAL. A doorway Elli walks through by `at`, the middle of its floor, into `room`, facing `out`
+ * A doorway Elli walks through by `at`, the middle of its floor, into `room`, facing `out`
  * of it. The validator checks that her body fits through and that she can walk over its floor.
  */
 export interface DoorwayDef {
@@ -233,7 +233,7 @@ export interface DoorwayDef {
 }
 
 /**
- * PROPOSAL. A building that stands in the level: one from the catalogue, `building`, or one that
+ * A building that stands in the level: one from the catalogue, `building`, or one that
  * isn't built yet, whose place rough boxes hold, `proposed`. Either way what play uses is the
  * level's own shapes, locations, turns, sources and objects. This says what they are together, for
  * the validator and, for a catalogue building, where to draw its parts. Rough boxes that say nothing
@@ -249,6 +249,8 @@ export interface BuildingDef {
   at: Spot;
   /** Its turn about the vertical in degrees, by quarters: 0, its entrance facing +z, 90 facing +x, as an object's. 0 by default. */
   yaw?: number;
+  /** What its roof is covered with, for a catalogue building that can take more than one: its usual covering by default. */
+  covering?: "thatch" | "shingle" | "plank";
   /** The ground its walls stand round. Nothing else of the level stands across its edge. */
   area: Area;
   doorways?: readonly DoorwayDef[];
@@ -751,7 +753,7 @@ export interface LevelModule {
   /** Hearths, windows, lamps and candles, which light a room, as sun and sky don't (see `LocationDef.ceiling`). */
   sources?: readonly LightSourceDef[];
   shapes?: readonly ShapeDef[];
-  /** PROPOSAL. The buildings some of its shapes belong to, from the catalogue or held for one not built yet. */
+  /** The buildings some of its shapes belong to, from the catalogue or held for one not built yet. */
   buildings?: readonly BuildingDef[];
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];

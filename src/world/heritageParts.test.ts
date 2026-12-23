@@ -7,6 +7,7 @@ import { WALK_INS, type SurfaceName } from "../lib/walkIn";
 import { buildParts, partGeometry } from "./HeritageBuildings";
 
 const farmhouse = WALK_INS.find((b) => b.id === "heritage_farmhouse")!;
+/** The surfaces the farmhouse is drawn in. */
 const SURFACES: SurfaceName[] = ["logsX", "logsZ", "thatch", "boards", "stone", "dark"];
 
 /** Every vertex, to a tenth of a millimetre, in order. */
