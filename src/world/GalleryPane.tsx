@@ -12,7 +12,7 @@ import { Effects } from "./Effects";
 import { HeritageBuilding } from "./HeritageBuildings";
 import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
-import { MUTED, prepareModel } from "./libraryModel";
+import { idleClip, MUTED, prepareModel } from "./libraryModel";
 
 // One pane of developer mode's asset gallery: a model on a plain ground, seen through the
 // gallery's shared orbit camera. "own" shows it in its own materials under a neutral light. "game"
@@ -32,6 +32,8 @@ interface PaneProps {
   look: Look;
   /** The gallery's orbit camera, which every pane's camera follows. */
   rig: PerspectiveCamera;
+  /** The clip it plays, over and over, or null for the one it idles with. */
+  clip?: string | null;
   onFramed?: (framed: Framed) => void;
   onError: (id: string, error: unknown) => void;
 }
@@ -112,7 +114,7 @@ function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | nu
   return box;
 }
 
-function LibraryModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onError">) {
+function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "rig" | "onError">) {
   const gltf = useGLTF(libraryUrl(entry.path!));
   const group = useRef<Group>(null);
   const { model, mixer } = useMemo(
@@ -121,6 +123,17 @@ function LibraryModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErro
   );
   const box = useStanding(group, [model]);
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
+  useEffect(() => {
+    const chosen = gltf.animations.find((a) => a.name === clip);
+    if (!chosen) return;
+    const idling = idleClip(gltf.animations);
+    mixer.stopAllAction();
+    mixer.clipAction(chosen).reset().play();
+    return () => {
+      mixer.stopAllAction();
+      if (idling) mixer.clipAction(idling).reset().play();
+    };
+  }, [clip, gltf, mixer]);
   useEffect(() => {
     if (box) onFramed?.({ id: entry.id, box, clips: gltf.animations.map((a) => a.name) });
   }, [box, entry.id, gltf, onFramed]);
@@ -189,7 +202,7 @@ class PaneBoundary extends Component<{ id: string; onError: (id: string, error: 
   }
 }
 
-export function GalleryPane({ entry, look, rig, onFramed, onError }: PaneProps) {
+export function GalleryPane({ entry, look, rig, clip, onFramed, onError }: PaneProps) {
   const game = look === "game";
   return (
     <Canvas shadows="soft" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
@@ -211,7 +224,7 @@ export function GalleryPane({ entry, look, rig, onFramed, onError }: PaneProps) 
           {entry.collection === "heritage" ? (
             <HeritageModel entry={entry} look={look} onFramed={onFramed} />
           ) : (
-            <LibraryModel entry={entry} look={look} onFramed={onFramed} />
+            <LibraryModel entry={entry} look={look} clip={clip} onFramed={onFramed} />
           )}
         </Suspense>
       </PaneBoundary>

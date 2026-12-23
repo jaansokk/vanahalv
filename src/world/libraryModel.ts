@@ -29,7 +29,7 @@ export function mutedFor(kind: string): MeshStandardMaterial {
 }
 
 /** The clip a figure idles with: a plain idle, never a weapon's. A fish, or a bird that is never seen to stand, swims or flies on the spot. */
-function idleClip(clips: readonly AnimationClip[]): AnimationClip | undefined {
+export function idleClip(clips: readonly AnimationClip[]): AnimationClip | undefined {
   const plain = clips.filter((c) => /idle/i.test(c.name) && !/sword|gun|attack/i.test(c.name));
   return plain.find((c) => /\|idle$/i.test(c.name) || /^idle$/i.test(c.name)) ?? plain[0] ?? clips.find((c) => /(\||_)(swim|flying)$/i.test(c.name));
 }
