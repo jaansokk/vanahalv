@@ -25,6 +25,8 @@ export interface NetCut {
   at: (y: number, angle: number) => Vector3;
   /** The bone its first row is fixed to. */
   bone: string;
+  /** Drawn straight by its own weight from the belt to a knee that pushes it out, instead of falling plumb first. So it hangs on someone who stands bent. */
+  taut?: boolean;
 }
 
 /** A rod the cloth can't go through: from one joint to another, so thick at each end. */
@@ -95,6 +97,9 @@ export function netFor(cut: NetCut): Net {
     drop[Math.floor(i / columns)] = middle.y - cut.rows[Math.floor(i / columns)]!;
     if (i >= columns) long[i] = Math.hypot(x - rest[(i - columns) * 3]!, y - rest[(i - columns) * 3 + 1]!, z - rest[(i - columns) * 3 + 2]!);
   }
+  // How much cloth hangs below the joint above each.
+  const below = long.slice();
+  if (cut.taut) for (let i = count - 1 - columns; i >= columns; i--) below[i] = below[i]! + below[i + columns]!;
   // Each line's way round, from the middle at rest: an oval's points don't lie at even angles.
   const ways = angles.map((_, c) => {
     const i = (rows - 1) * columns + c;
@@ -201,7 +206,7 @@ export function netFor(cut: NetCut): Net {
         if (wideHere <= 0 || d < (r < 3 ? knees : -0.3) * thick) continue;
         const half = Math.sqrt(wideHere);
         const far = Math.sqrt(o * o + d * d);
-        if (far - half > length) continue;
+        if (far - half > below[i]!) continue;
         const way = Math.atan2(o, d);
         if (way < most) by = Math.max(by, Math.min(most, way + Math.asin(Math.min(1, half / far))));
       }

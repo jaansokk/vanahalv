@@ -78,11 +78,11 @@ export function mirrored(k: Key): Key {
   return out;
 }
 
-const FORWARD: V3 = [0, 0, 1];
-const UPWARD: V3 = [0, 1, 0];
+export const FORWARD: V3 = [0, 0, 1];
+export const UPWARD: V3 = [0, 1, 0];
 
 /** Sits down on a seat 0.45 m high behind them, feet on the ground before it. */
-const sitting = (end: Partial<Key>, apart: number): Move => ({
+export const sitting = (end: Partial<Key>, apart: number): Move => ({
   label: "Sit",
   loops: false,
   seconds: 1.5,

@@ -6,17 +6,17 @@
 import { Matrix4, type AnimationClip, type BufferGeometry } from "three";
 import type { SurfaceId } from "../made/surfaces";
 import { around, hands, head, legAt, measured, type Tailor } from "./body";
-import { belt, bodice, footCloths, hanging, shawl, shoes, sleeves, stockings, trouserLeg, trousers } from "./clothes";
+import { belt, bodice, bundle, footCloths, hanging, shawl, shoes, sleeves, stockings, trouserLeg, trousers } from "./clothes";
 import { BONES, frameFor, type Build, type Source } from "./frame";
-import { drawTool, type Tool } from "./held";
+import { drawHeld, type Held, type Stick } from "./held";
 import { netFor, type Net, type NetCut, type Rod } from "./hang";
-import { beard, bun, cap, hair, hat, headscarf, plait } from "./headwear";
+import { beard, bun, cap, feltCap, hair, hat, headscarf, plait } from "./headwear";
 import type { Move } from "./moves";
 import { tablesFor, type Manner, type Tables } from "./tables";
 import { mix, smooth, type Knot } from "./weave";
 
 /** Every piece a person can be made of. The head and the hands are pieces like the clothes, so a body that is no person's can have others in their place. */
-const PIECES = { head, hands, hair, plait, bun, beard, headscarf, hat, cap, bodice, sleeves, shawl, hanging, belt, trousers, stockings, shoes, footCloths };
+const PIECES = { head, hands, hair, plait, bun, beard, headscarf, hat, cap, feltCap, bodice, sleeves, shawl, hanging, belt, bundle, trousers, stockings, shoes, footCloths };
 type Pieces = typeof PIECES;
 /** One piece, by its name, with what it is made of and how it is cut. */
 export type Worn = { [P in keyof Pieces]: { piece: P } & NonNullable<Parameters<Pieces[P]>[1]> }[keyof Pieces];
@@ -28,6 +28,8 @@ export interface Hem {
   /** How far the hem stands out from the seat, in metres, and how full it is at once under the belt. */
   flare: number;
   full?: number;
+  /** It falls straight from the chest, as an unbelted coat does, instead of from the waist. */
+  straight?: boolean;
 }
 
 export interface PersonDesign {
@@ -35,6 +37,8 @@ export interface PersonDesign {
   manner: Manner;
   wears: readonly Worn[];
   hangs?: Hem;
+  /** A stick of their own, in the right hand as they stand and walk. A movement has it where its postures say where its foot is. */
+  stick?: Stick;
   moves: Readonly<Record<string, Move>>;
 }
 
@@ -49,8 +53,8 @@ export interface Made {
   /** A net of its own for each copy, since each hangs as that copy stands. Null where nothing hangs. */
   net: () => Net | null;
   legs: readonly [readonly Rod[], readonly Rod[]];
-  /** The tool one of their movements needs, whose joint comes after the net's. */
-  tool: Tool | null;
+  /** What they ever have in their hands: their stick, and the tools of their movements. The joints of these come after the net's. */
+  held: readonly Held[];
   tables: Tables;
 }
 
@@ -64,9 +68,11 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   const first = cut && netFor(cut);
   const tailor: Tailor = { ...body, hang: cut && first ? { net: first, hem: design.hangs!.hem, knot: knotOn(cut) } : null };
   for (const { piece, ...how } of design.wears) (PIECES[piece] as (t: Tailor, how: object) => void)(tailor, how);
-  const tool = Object.values(design.moves).find((m) => m.tool)?.tool ?? null;
+  const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...Object.values(design.moves).flatMap((m) => m.tool ?? [])])];
   const last = BONES.length + (first?.joints.length ?? 0);
-  if (tool) for (const { surface, geometry } of drawTool(tool)) tailor.weave.stiff(surface, geometry, last, (at) => at);
+  held.forEach((what, i) => {
+    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at);
+  });
   const { geometry, surfaces } = tailor.weave.finish();
   // Cloth keeps clear of the legs as they are dressed.
   const loose = design.wears.find((w) => w.piece === "trousers");
@@ -85,24 +91,28 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
     source,
     geometry,
     surfaces,
-    inverses: [...frame.inverses, ...(first?.inverses ?? []), ...(tool ? [new Matrix4()] : [])],
+    inverses: [...frame.inverses, ...(first?.inverses ?? []), ...held.map(() => new Matrix4())],
     net: () => cut && netFor(cut),
-    tool,
+    held,
     legs: [leg("l"), leg("r")],
-    tables: tablesFor(build, design.manner, design.moves, clips, source),
+    tables: tablesFor(build, design.manner, design.moves, clips, source, design.stick),
   };
 }
 
 /** The net for a person's belt and hem: out over the seat, and from there down it never comes in again. */
-function netCut(t: Omit<Tailor, "hang">, { hem, flare, full = 0.02 }: Hem): NetCut {
+function netCut(t: Omit<Tailor, "hang">, { hem, flare, full = 0.02, straight = false }: Hem): NetCut {
   const { belt: top, hip } = t.y;
-  const count = Math.max(3, Math.round((top - hem) / 0.19) + 1);
+  // On bent knees it has more to go round.
+  const taut = t.frame.build.stoop !== undefined;
+  const count = Math.max(3, Math.round((top - hem) / (taut ? 0.125 : 0.19)) + 1);
   const rows = [top, ...Array.from({ length: count - 1 }, (_, i) => mix(top, hem, ((i + 1) / (count - 1)) ** 0.92))];
-  const [waist, seat] = [t.trunk(top), t.trunk(hip)];
+  const [own, seat, chest] = [t.trunk(top), t.trunk(hip), t.trunk(t.y.chest)];
+  const waist = straight ? { side: Math.max(own.side, chest.side), front: Math.max(own.front, chest.front), back: Math.max(own.back, chest.back), z: own.z } : own;
   return {
     columns: COLUMNS,
     rows,
     bone: "pelvis",
+    taut,
     at: (y, angle) => {
       const u = Math.max(0, (top - y) / (top - hem));
       const over = smooth(top, hip + 0.02, y);

@@ -36,19 +36,21 @@ CREDITS=write npx vitest run src/lib/made
 
 ## Adding a person
 
-A person is one plain object, `design`, in a file of its own in `figures/`. Everything that shows is built in code from it by [`src/lib/figures/`](../figures/): no mesh comes from the shared body file, only the skeleton's turns and its clips. Start from the nearest of the six there.
+A person is one plain object, `design`, in a file of its own in `figures/`. Everything that shows is built in code from it by [`src/lib/figures/`](../figures/): no mesh comes from the shared body file, only the skeleton's turns and its clips. Start from the nearest of those there.
 
 | Part of `design` | What it says |
 | --- | --- |
-| `build` | Proportions in metres: height, how many heads tall, shoulders, hips, limbs, belly, stoop ([`frame.ts`](../figures/frame.ts)) |
+| `build` | Proportions in metres: height, how many heads tall, shoulders, hips, limbs, belly, and how bent the back (`stoop`) and the knees (`knees`) are ([`frame.ts`](../figures/frame.ts)) |
 | `wears` | Pieces, each with its surface and cut: `head` and `hands` too, so another body can have others ([`clothes.ts`](../figures/clothes.ts), [`headwear.ts`](../figures/headwear.ts)). Whole garments are in [`wardrobe.ts`](../figures/wardrobe.ts) |
-| `hangs` | How low the longest cloth below the belt ends, and how wide. All of it follows one net, which hangs clear of the legs ([`hang.ts`](../figures/hang.ts)) |
-| `manner` | How they go: step, sway, arms, toes, lean ([`tables.ts`](../figures/tables.ts)) |
-| `moves` | `MAN`, `WOMAN` or their own: postures at moments, written in arm and leg lengths, so one fits anybody ([`moves.ts`](../figures/moves.ts)) |
+| `hangs` | How low the longest cloth below the belt ends, and how wide. All of it follows one net, which hangs clear of the legs, from the belt or, with `straight`, from the chest ([`hang.ts`](../figures/hang.ts)) |
+| `manner` | How they go: step, sway, arms, toes, lean, and with `flat` a shuffle ([`tables.ts`](../figures/tables.ts)) |
+| `moves` | `MAN`, `WOMAN` or their own: postures at moments, written in arm and leg lengths, so one fits anybody ([`moves.ts`](../figures/moves.ts), [`childMoves.ts`](../figures/childMoves.ts), [`oldMoves.ts`](../figures/oldMoves.ts)) |
+| `stick` | A stick or staff of their own, which stands on the ground every second step ([`held.ts`](../figures/held.ts)) |
 
 - **A new garment** is a function in `clothes.ts` or `headwear.ts` that lays rows of points round the body and says which bones each follows, listed in `PIECES` in [`person.ts`](../figures/person.ts). Rows go down and points go from the front to the left, or the cloth is inside out.
 - **Walking, running, standing and leaping** come from the shared clips and need nothing. `speed` sets the pace, and a movement with `arms` goes on while they walk.
 - **Sitting** is on a seat 0.45 m high whose front edge is at the person's place: the hips are behind it, and the feet before it. Put the person 0 to 5 cm in front of a bench's front edge, with their back to the bench.
+- **What a movement needs in the hands,** an axe or a shovel, comes with it and shows only then. What they carry or lift is not there: a level puts it in the hands' place.
 - **Lying and falling** are on the ground along the way they face, the hips at their place and the feet the way they face. A movement that doesn't loop ends in a pose that is held.
 - **Outline first.** In a level a person is one dark tone, so tell people apart by headgear, hem, width and gait.
 - **Plain clothes.** No pattern, ornament or jewellery: Seto dress is living heritage.

@@ -34,6 +34,8 @@ const recipes = {
   woodScrubbed: wood(["#a1917a", "#786a55", "#b7ab95"], { scale: 9 }),
   /** The wood of small vessels, its grain close enough to show on them. */
   woodVessel: wood(["#927c5d", "#604d36", "#a8926f"], { scale: 26, stretch: [1, 0.05, 1], bump: 0.0015, accentScale: 6 }),
+  /** Wood under old brown varnish, dulled by hands: a fiddle. */
+  varnish: wood(["#634128", "#49301f", "#775337"], { scale: 26, stretch: [1, 0.05, 1], bump: 0.0008, accentScale: 6, roughness: [0.5, 0.75] }),
   /** Wood out in all weathers, silver grey: fences, sheds, boats. */
   woodGrey: wood(["#87847b", "#5f5d56", "#9d9c92"]),
   /** Wood black with tar, as a boat's hull and a cart's hubs. */
@@ -50,6 +52,10 @@ const recipes = {
   barkGrey: { colors: ["#77726a", "#48443e", "#8b8f78"], scale: 6, stretch: [1, 0.2, 1], bump: 0.03, accent: 0.18, accentScale: 1.4, roughness: [0.9, 1] },
   /** Strips of bast, and shoes and baskets plaited of it. */
   bast: { colors: ["#ad8f5f", "#866a42", "#c5ad80"], scale: 22, stretch: [1, 0.06, 1], bump: 0.003, detail: 0.8, roughness: [0.7, 0.95] },
+  /** Lime bast fresh from soaking, in strips: pale, and seen from both sides. */
+  bastPale: { colors: ["#c4ab7c", "#a88d5f", "#d6c199"], scale: 26, stretch: [1, 0.05, 1], bump: 0.002, detail: 0.9, roughness: [0.65, 0.9], bothSides: true },
+  /** Birch leaves on a fresh whisk. */
+  leavesBirch: { colors: ["#66783a", "#4d5f2b", "#808a45"], scale: 22, bump: 0.002, accent: 0.14, accentScale: 9, roughness: [0.6, 0.85], bothSides: true },
   /** A standing birch's trunk: white, with dark marks across it. */
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
@@ -73,6 +79,9 @@ const recipes = {
   leatherBlack: { colors: ["#33302d", "#242120", "#4a423a"], scale: 16, bump: 0.002, accent: 0.15, accentScale: 4, roughness: [0.5, 0.8] },
   /** A raw hide's flesh side, pale and stiff. */
   hide: { colors: ["#c1a688", "#9d7f62", "#a56a55"], scale: 6, bump: 0.004, accent: 0.18, accentScale: 1.8, roughness: [0.6, 0.9] },
+  /** A raw ox or horse hide: its hair side, a pale red brown, and its flesh side, pale and dry, more even than `hide`. */
+  hideHair: { colors: ["#8c6a50", "#7d5d46", "#a08068"], scale: 60, stretch: [1, 0.3, 1], bump: 0.002, detail: 1, accent: 0.14, accentScale: 6, roughness: [0.75, 0.98] },
+  hideFlesh: { colors: ["#bfa88a", "#ab9071", "#b58a70"], scale: 9, bump: 0.003, accent: 0.16, accentScale: 3.5, detail: 0.6, roughness: [0.6, 0.85] },
   /** A hide's hair side. */
   hair: { colors: ["#6b4a31", "#452f20", "#8a6a4a"], scale: 26, stretch: [1, 0.18, 1], bump: 0.004, detail: 1, roughness: [0.8, 1] },
   linen: cloth(["#c9bfa6", "#a99e84", "#8d8168"]),
@@ -88,6 +97,11 @@ const recipes = {
   silk: cloth(["#8d4a3f", "#6c342d", "#b98a5c"], { roughness: [0.4, 0.65], bump: 0.001, detail: 0.3 }),
   sacking: cloth(["#9a8461", "#74613f", "#b19d78"], { scale: 20, bump: 0.003, detail: 0.9 }),
   rope: { colors: ["#a08a62", "#776341", "#bda97f"], scale: 40, stretch: [1, 0.5, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
+  /** A sack of coarse tow, even in colour. */
+  sackCoarse: cloth(["#8f7b5b", "#877354", "#978363"], { scale: 90, bump: 0.003, detail: 1, accent: 0.08, accentScale: 12 }),
+  /** Split willow or spruce, as big baskets are woven of, gone grey brown, and the chaff in one. */
+  splint: { colors: ["#8d795a", "#6c5a41", "#a4906c"], scale: 18, stretch: [1, 0.12, 1], bump: 0.003, detail: 0.9, accent: 0.12, accentScale: 4, roughness: [0.8, 1] },
+  chaff: { colors: ["#b39d68", "#96814f", "#c9b584"], scale: 60, bump: 0.012, detail: 1, accent: 0.24, accentScale: 34, roughness: [0.92, 1] },
   /** Skin, hair and beard, which the game shows as part of a plain dark figure. */
   skin: cloth(["#a58a76", "#957a67", "#b19682"], { bump: 0, detail: 0.2, accent: 0 }),
   hairBrown: { colors: ["#4a3e34", "#332a23", "#5f5144"], scale: 30, stretch: [1, 0.15, 1], bump: 0.003, detail: 1, roughness: [0.75, 0.95] },
@@ -114,6 +128,9 @@ const recipes = {
   ale: { colors: ["#5e4123", "#50361b", "#8d7650"], scale: 5, bump: 0.002, accent: 0.2, accentScale: 7, detail: 0.3, roughness: [0.15, 0.35] },
   soap: { colors: ["#b8ae98", "#a89d84", "#c8bfac"], scale: 8, bump: 0.001, detail: 0.2, roughness: [0.4, 0.6] },
   bone: { colors: ["#cfc6ae", "#a89c80", "#8a7d62"], scale: 14, bump: 0.002, accent: 0.15, accentScale: 5, roughness: [0.6, 0.9] },
+  /** Old teeth, browner than the bone they stand in, and horn: a cow's, a beak. */
+  tooth: { colors: ["#b9a883", "#8c7a57", "#6b5a3f"], scale: 30, stretch: [1, 0.3, 1], bump: 0.001, accent: 0.18, accentScale: 9, roughness: [0.45, 0.7] },
+  horn: { colors: ["#75634a", "#4a3d2e", "#8f7c5d"], scale: 16, stretch: [1, 0.25, 1], bump: 0.0015, accent: 0.14, accentScale: 5, roughness: [0.5, 0.75] },
 
   // Fire.
   ember: { colors: ["#5a1d0c", "#2a1410", "#8d8078"], scale: 26, bump: 0.01, accent: 0.18, accentScale: 9, roughness: [0.9, 1], glow: { colour: "#ff5a1c", strength: 1.7 } },
@@ -177,6 +194,11 @@ const recipes = {
   /** Behind a window or down a hole: nothing to see. */
   dark: { colors: ["#14110f", "#0c0a09", "#1c1815"], scale: 4, bump: 0, detail: 0.2, roughness: [1, 1] },
   paper: { colors: ["#cdbf9d", "#b09f7b", "#8f7f5e"], scale: 10, bump: 0.0005, detail: 0.3, roughness: [0.8, 0.95] },
+  /** The red signs on playing cards, and the cards' plain backs. */
+  cardRed: { colors: ["#8e2f26", "#7c2720", "#9c4035"], scale: 10, bump: 0, detail: 0.2, roughness: [0.8, 0.95] },
+  cardBack: { colors: ["#6e4a41", "#613f38", "#7d5a4f"], scale: 12, bump: 0.0004, detail: 0.3, roughness: [0.8, 0.95] },
+  /** Chalk rubbed on wood by a finger. */
+  chalk: { colors: ["#cfccc2", "#b5b2a8", "#dedcd4"], scale: 30, bump: 0.001, detail: 0.8, roughness: [0.95, 1] },
   ink: { colors: ["#3a2f2a", "#241d1a", "#6b3a2f"], scale: 10, bump: 0, detail: 0.2, roughness: [0.8, 0.95] },
 } satisfies Record<string, SurfaceRecipe>;
 

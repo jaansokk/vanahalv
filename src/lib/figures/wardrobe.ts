@@ -27,6 +27,26 @@ export const jacket = (of: SurfaceId): Worn[] => [
   { piece: "hanging", of, ...JACKET },
 ];
 
+/** A long coat that falls straight from the shoulders to the person's hem, closed in front. */
+export const coat = (of: SurfaceId, folds = 9, deep = 0.026): Worn[] => {
+  const falls = { folds, deep, at: 0.024 };
+  return [
+    { piece: "bodice", of, ease: 0.026, loose: 1, belted: false, collar: 0.03, into: falls },
+    { piece: "sleeves", of, ease: 0.022, full: 0.03, cuff: false },
+    { piece: "hanging", of, ...falls },
+  ];
+};
+
+/** The same worn open over other clothes, which it stands `out` metres off. */
+export const openCoat = (of: SurfaceId, out = 0.024): Worn[] => {
+  const falls = { folds: 7, deep: 0.022, at: 0.022 + out };
+  return [
+    { piece: "bodice", of, ease: 0.024 + out, loose: 1, belted: false, open: 0.42, into: falls },
+    { piece: "sleeves", of, ease: 0.026, full: 0.03, cuff: false },
+    { piece: "hanging", of, ...falls, parted: 0.42, open: 0.5 },
+  ];
+};
+
 /** A blouse with wide sleeves, and a long full skirt drawn in at the waist. */
 export const blouse = (of: SurfaceId, full = 0.036): Worn[] => [
   { piece: "bodice", of, ease: 0.014, loose: 0.7 },

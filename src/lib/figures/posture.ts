@@ -13,8 +13,8 @@ import type { Build, Side } from "./frame";
 export interface Hold {
   /** Outwards, up and ahead, in arm's lengths, along the axes of what it is given from. */
   at: V3;
-  /** From the own shoulder, turned with the chest, by default. `level` is from the shoulder too, but upright. `knee` is from the own knee, upright, and `head` from the head's joint, turned with it. */
-  from?: "shoulder" | "level" | "knee" | "head";
+  /** From the own shoulder, turned with the chest, by default. `level` is from the shoulder too, but upright. `knee` is from the own knee, upright, and `head` from the head's joint, turned with it. `place` is from the ground where the person is, in leg's lengths. */
+  from?: "shoulder" | "level" | "knee" | "head" | "place";
   /** Which way the elbow points: outwards, up and ahead, upright. */
   elbow?: V3;
   /** Which way the palm faces, and which way the fingers point. As the arm has them by default. */
@@ -22,6 +22,8 @@ export interface Hold {
   along?: V3;
   /** How closed the hand is, from 0, flat, to 1, a fist. */
   grip?: number;
+  /** The left hand closes round the person's stick here too. */
+  round?: true;
 }
 
 /** Where a foot is. */
@@ -31,6 +33,8 @@ export interface Step {
   /** How far the toes point down, and how far they turn out, in degrees. */
   down?: number;
   out?: number;
+  /** How far the foot is rolled over outwards about its length, in degrees: lying on a side, a sole faces away from it. */
+  roll?: number;
   /** Which way the knee points: outwards, up and ahead. */
   knee?: V3;
 }
@@ -49,6 +53,10 @@ export interface Posture {
   r: Hold;
   left: Step;
   right: Step;
+  /** Where the foot of the person's own stick is: to the left of their place, up and ahead, in leg's lengths. Their right hand closes round it. Left out, the stick is put away. */
+  stick?: V3;
+  /** Both hands close round one shaft, from the left hand to the right, turned about its length by this much to the left, in degrees. */
+  shaft?: number;
 }
 
 const DEG = Math.PI / 180;
@@ -76,9 +84,10 @@ export function turnTo(rig: Rig, name: string, turn: Quaternion): void {
 
 /** How a person's hips rest on what they sit or lie on: how far above it their joints are. */
 function above(b: Build, lean: V3): number {
-  // Sitting they are half a thigh above it, lying half the seat's depth.
+  // Sitting they are half a thigh above it, lying half the seat's depth, or half its width on a side.
   const lying = Math.min(1, Math.abs(Math.sin(lean[0] * DEG)) ** 2);
-  return (b.thigh * 0.5 + 0.004) * (1 - lying) + b.seat[1] * 0.52 * lying;
+  const side = Math.abs(Math.sin(lean[1] * DEG)) ** 2;
+  return (b.thigh * 0.5 + 0.004) * (1 - lying) + mix(b.seat[1] * 0.52, b.seat[0] * 0.5, side) * lying;
 }
 
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -101,7 +110,12 @@ export function reachOf(rig: Rig): Reach {
 }
 
 /** How much of a stoop the head is lifted out of, to look ahead. */
-export const STOOP_HEAD = 0.75;
+export const STOOP_HEAD = 0.78;
+/** How much of a stoop is in the hips, and how much there is up to each joint of the back: a curve, and more of it towards the shoulders. */
+export const STOOP_HIPS = 0.25;
+export const STOOP_BACK = [["spine_01", 0.42], ["spine_02", 0.68], ["spine_03", 1]] as const;
+/** How far back a stooped person's hips are, so that they stand over their feet, in metres. */
+export const stoopBack = (b: Build): number => ((b.stoop ?? 0) / 90) * 0.075 * b.height;
 
 const HANGS: V3 = [0.35, -0.2, -1];
 
@@ -121,10 +135,20 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
   for (const [name, turn] of rig.local) bone(name).quaternion.copy(turn);
 
   // The hips, turned about the middle of their joints.
-  const lean = mix3(from.lean, to.lean, u);
+  const lean = mix3(from.lean, to.lean, u) as [number, number, number];
+  const back = mix3(from.back, to.back, u) as [number, number, number];
+  // Lying down, nobody stoops, and who bends down anyway is bent already.
+  const upright = Math.max(0, Math.cos(lean[0] * DEG)) ** 2;
+  const bends = Math.min(1, Math.max(0, (lean[0] + back[0] - 15) / 70));
+  const stoop = (b.stoop ?? 0) * upright * (1 - 0.7 * bends);
+  lean[0] += stoop * STOOP_HIPS;
   turnOf(lean, 1, hipTurn);
   const high = (p: Posture) => (p.on === undefined ? reach.ankle + p.hips[1] * reach.leg : p.on + above(b, p.lean));
   hipAt.set(mix(from.hips[0], to.hips[0], u) * reach.leg, mix(high(from), high(to), u), mix(from.hips[2], to.hips[2], u) * reach.leg);
+  // Who stands on bent knees does so in all they do on their feet.
+  const stands = mix(from.on === undefined ? 1 : 0, to.on === undefined ? 1 : 0, u) * upright * Math.min(1, Math.max(0, (hipAt.y / (reach.ankle + reach.leg) - 0.7) / 0.2));
+  hipAt.y -= stands * (b.knees ?? 0) * reach.leg;
+  hipAt.z -= stands * stoopBack(b) * (1 - bends);
   const middle = rig.place.get("thigh_l")!;
   const pelvis = rig.place.get("pelvis")!;
   dir.set(0, pelvis.y - middle.y, pelvis.z - middle.z).applyQuaternion(hipTurn).add(hipAt);
@@ -134,19 +158,49 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
   turnTo(rig, "pelvis", hipTurn);
 
   // The back, a third of its bend at each joint, over how the person always stoops, and the head.
-  const back = mix3(from.back, to.back, u) as [number, number, number];
-  // Lying down, nobody stoops.
-  const stoop = (b.stoop ?? 0) * Math.max(0, Math.cos(lean[0] * DEG)) ** 2;
-  back[0] += stoop;
-  for (const [name, share] of [["spine_01", 0.3], ["spine_02", 0.65], ["spine_03", 1]] as const) turnTo(rig, name, chestTurn.copy(hipTurn).multiply(turnOf(back, share, bend)));
+  const tilt = (b.tilt ?? 0) * upright;
+  STOOP_BACK.forEach(([name, bent], i) => {
+    const share = [0.3, 0.65, 1][i]!;
+    turnTo(rig, name, chestTurn.copy(hipTurn).multiply(turnOf([back[0] * share + stoop * (bent - STOOP_HIPS), (back[1] + tilt) * share, back[2] * share], 1, bend)));
+  });
   const head = mix3(from.head, to.head, u) as [number, number, number];
   head[0] -= stoop * STOOP_HEAD;
+  head[1] -= tilt;
   turnTo(rig, "neck_01", headTurn.copy(chestTurn).multiply(turnOf(head, 0.45, bend)));
   turnTo(rig, "Head", headTurn.copy(chestTurn).multiply(turnOf(head, 1, bend)));
 
   leg(rig, reach, "l", 1, from.left, to.left, u);
   leg(rig, reach, "r", -1, from.right, to.right, u);
   const turned = { l: arm(rig, reach, "l", 1, from.l, to.l, u, turns), r: arm(rig, reach, "r", -1, from.r, to.r, u, turns) };
+  if (from.stick && to.stick) {
+    rig.bones.get("hand_r")!.getWorldPosition(held);
+    shaft.set(...mix3(from.stick, to.stick, u)).multiplyScalar(-reach.leg).add(held).normalize();
+    grasp(rig, "r", held, shaft);
+    const closes = (from.l.round ? 1 - u : 0) + (to.l.round ? u : 0);
+    if (closes > 0) {
+      // On the stick's own line, wherever the posture has the hand beside it.
+      rig.bones.get("hand_l")!.getWorldPosition(fore).sub(held);
+      LEFT_ARM.forEach((n, i) => before[i]!.copy(rig.bones.get(n)!.quaternion));
+      grasp(rig, "l", held.addScaledVector(shaft, fore.dot(shaft)), shaft);
+      LEFT_ARM.forEach((n, i) => {
+        const { quaternion } = rig.bones.get(n)!;
+        quaternion.copy(before[i]!.slerp(quaternion, closes));
+      });
+    }
+  }
+  if (from.shaft !== undefined && to.shaft !== undefined) {
+    // The hand behind goes over the shaft and the one before it under, and both turn some of the way with it.
+    rig.bones.get("hand_r")!.getWorldPosition(held);
+    rig.bones.get("hand_l")!.getWorldPosition(fore);
+    shaft.copy(held).sub(fore).normalize();
+    const roll = mix(from.shaft, to.shaft, u) * DEG * 0.4;
+    bend.setFromAxisAngle(shaft, roll);
+    across.set(-shaft.z, 0, shaft.x).normalize();
+    across.addScaledVector(shaft, -across.dot(shaft));
+    way.copy(across).applyQuaternion(bend);
+    grasp(rig, "r", held, shaft, way);
+    grasp(rig, "l", fore, normalFore.copy(shaft).negate(), way.negate());
+  }
   rig.model.updateMatrixWorld(true);
   return turned;
 }
@@ -160,13 +214,15 @@ function leg(rig: Rig, reach: Reach, s: Side, out: number, a: Step, b: Step, u: 
   const knee = mix3(a.knee ?? [Math.sin((a.out ?? 8) * DEG), 0, 1], b.knee ?? [Math.sin((b.out ?? 8) * DEG), 0, 1], u);
   bendLeg(thigh, calf, ankle, target, pole.set(out * knee[0], knee[1], knee[2]));
   foot.setFromAxisAngle(Y, out * turned * DEG).multiply(part.setFromAxisAngle(X, mix(a.down ?? 0, b.down ?? 0, u) * DEG));
+  if (a.roll || b.roll) foot.multiply(part.setFromAxisAngle(Z, -out * mix(a.roll ?? 0, b.roll ?? 0, u) * DEG));
   turnTo(rig, `foot_${s}`, foot);
 }
 
 /** Where a hand goes, by how it is held. */
 function handAt(rig: Rig, reach: Reach, s: Side, out: number, h: Hold, to: Vector3): Vector3 {
-  to.set(out * h.at[0], h.at[1], h.at[2]).multiplyScalar(reach.arm);
   const from = h.from ?? "shoulder";
+  if (from === "place") return to.set(out * h.at[0], h.at[1], h.at[2]).multiplyScalar(reach.leg);
+  to.set(out * h.at[0], h.at[1], h.at[2]).multiplyScalar(reach.arm);
   if (from === "shoulder") to.applyQuaternion(chestTurn);
   if (from === "head") to.applyQuaternion(headTurn);
   const joint: Bone = rig.bones.get(from === "head" ? "Head" : from === "knee" ? `calf_${s}` : `upperarm_${s}`)!;
@@ -225,6 +281,38 @@ function arm(rig: Rig, reach: Reach, s: Side, out: number, a: Hold, b: Hold, u: 
   const rest = palmTurn(rig, s, out, hand, finger, a.palm, half);
   about(hand, finger, rest);
   return [half, rest];
+}
+
+const [held, fore, shaft, way, normalFore, fingers, faces, thumbs] = Array.from({ length: 8 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
+const LEFT_ARM = ["upperarm_l", "lowerarm_l", "hand_l", "fingers_l", "tips_l", "thumb_l"] as const;
+const before = LEFT_ARM.map(() => new Quaternion());
+const AHEAD_IN: V3 = [-0.4, 0, 1];
+
+/** How far from the wrist, in shares of the way to the knuckles, and how far off the palm, what a closed hand holds goes through it. */
+export const IN_HAND = [0.85, 0.034] as const;
+
+/**
+ * Closes a hand round a stick or a shaft at `at`, its thumb pointing along `thumb`. The fingers go
+ * round it from the outside, or the way `round` points. The arm bends to suit, whatever it held.
+ */
+export function grasp(rig: Rig, s: Side, at: Vector3, thumb: Vector3, round?: Vector3): void {
+  const out = s === "l" ? 1 : -1;
+  const [upper, lower, hand, finger] = (["upperarm", "lowerarm", "hand", "fingers"] as const).map((n) => rig.bones.get(`${n}_${s}`)!) as [Bone, Bone, Bone, Bone];
+  thumbs.copy(thumb).normalize();
+  if (round) fingers.copy(round);
+  else fingers.set(out * AHEAD_IN[0], AHEAD_IN[1], AHEAD_IN[2]);
+  fingers.addScaledVector(thumbs, -fingers.dot(thumbs)).normalize();
+  faces.crossVectors(fingers, thumbs).multiplyScalar(out);
+  const long = rig.place.get(`hand_${s}`)!.distanceTo(rig.place.get(`fingers_${s}`)!);
+  target.copy(at).addScaledVector(fingers, -long * IN_HAND[0]).addScaledVector(faces, -IN_HAND[1]);
+  for (const n of ["lowerarm", "hand"]) rig.bones.get(`${n}_${s}`)!.quaternion.copy(rig.local.get(`${n}_${s}`)!);
+  bendLeg(upper, lower, hand, target, pole.set(out * 0.55, -0.35, -1));
+  aimLimb(hand, finger, fingers);
+  const palm: V3 = [out * faces.x, faces.y, faces.z];
+  about(lower, hand, palmTurn(rig, s, out, hand, finger, palm, -out * MIDDLE) / 2);
+  aimLimb(hand, finger, fingers);
+  about(hand, finger, palmTurn(rig, s, out, hand, finger, palm, 0));
+  curl(rig, s, 0.82);
 }
 
 /** The middle of what a forearm can turn, from the palm down with the arm ahead: more outwards, to the palm up, than inwards. */

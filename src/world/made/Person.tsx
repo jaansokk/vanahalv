@@ -69,9 +69,9 @@ function mutedCloth(kind: MadeFigure["kind"]): MeshStandardMaterial {
 function standUp(person: Made) {
   const rig = rigFor(person.design.build, person.source);
   const net = person.net();
-  // The net's joints and the tool's are bones too, whose places are written straight in.
-  const tool = person.tool ? new Matrix4() : null;
-  const hung = [...(net?.joints ?? []), ...(tool ? [tool] : [])].map((m) => {
+  // The net's joints and those of what is in the hands are bones too, whose places are written straight in.
+  const held = person.held.map(() => new Matrix4());
+  const hung = [...(net?.joints ?? []), ...held].map((m) => {
     const bone = new Bone();
     bone.matrixAutoUpdate = false;
     bone.matrixWorldAutoUpdate = false;
@@ -94,7 +94,7 @@ function standUp(person: Made) {
     performer.step(dt, asked);
     pose(rig, performer.pose);
     net?.hang(from, performer.seated, performer.seat);
-    if (tool) takeUp(rig, performer.tool, tool);
+    takeUp(rig, performer, person.held, held);
   };
   return { mesh, skeleton, performer, step };
 }

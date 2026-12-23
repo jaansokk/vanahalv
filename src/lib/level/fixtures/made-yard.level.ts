@@ -86,6 +86,13 @@ const PEOPLE: readonly Person[] = [
   ["woman-plain", "the woman", "naine", -16.5, 6.4, "carry", 30],
   ["woman-young", "the young woman", "noor naine", -18.6, -2.17, "sit", 0],
   ["woman-tall", "the tall woman", "pikk naine", -14.5, 5, "pray", 60],
+  ["boy", "the boy", "poiss", -12.5, 7.6, "throw", 40],
+  ["girl", "the girl", "tüdruk", -11, 6, "carry", 20],
+  ["man-old", "the old man", "vanamees", -9.4, 7.6, undefined, 60],
+  ["woman-old", "the old woman", "vanaeit", -7.8, 6, "lift", 30],
+  ["witch", "the witch", "nõid", -6.2, 7.6, "beckon", 20],
+  ["traveller-tall", "the tall traveller", "pikk rändur", -4.4, 6, "shovel", 60],
+  ["traveller-bent", "the bent traveller", "küürus rändur", -2.6, 7.6, undefined, 40],
 ];
 
 const placed = [

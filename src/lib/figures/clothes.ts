@@ -13,14 +13,18 @@ import { blend, curve, mix, rumple, smooth, type Knot, type Shares } from "./wea
 const DOWN = new Vector3(0, -1, 0);
 const AHEAD = new Vector3(0, 0, 1);
 
+/** How much shorter a child's trunk is than a grown person's, from the chest to the belt and from the neck to the shoulder: what is cut in metres there is cut by so much less. */
+const shortOf = ({ y }: Pick<Tailor, "y">): readonly [number, number] => [Math.min(1, (y.chest - y.belt) / 0.178), Math.min(1, (y.neck - y.shoulder) / 0.06)];
+
 /** Where the cloth of a shirt, a bodice or a coat is above the belt: off the body by `ease`, falling from the chest rather than following the waist in, by `loose`, and drawn in at the belt. */
 function bodiceAt(t: Tailor, ease: number, loose: number, belted: boolean): (y: number) => Section {
   const { trunk, y } = t;
   const chest = trunk(y.chest);
+  const k = shortOf(t)[0];
   return (at) => {
     const own = trunk(at);
-    const falls = smooth(y.chest + 0.02, y.chest - 0.08, at) * loose;
-    const drawn = belted ? smooth(y.belt + 0.11, y.belt - 0.01, at) : 0;
+    const falls = smooth(y.chest + 0.02 * k, y.chest - 0.08 * k, at) * loose;
+    const drawn = belted ? smooth(y.belt + 0.11 * k, y.belt - 0.01, at) : 0;
     const wide = (mine: number, high: number) => mix(Math.max(mine, mix(mine, high, falls)), mine, drawn) + ease * (1 - 0.7 * drawn) * (1 - 0.75 * smooth(y.shoulder - 0.03, y.neck, at));
     return { side: wide(own.side, chest.side), front: wide(own.front, chest.front), back: wide(own.back, chest.back), z: own.z };
   };
@@ -47,9 +51,10 @@ export interface Bodice {
 export function bodice(t: Tailor, { of, ease = 0.016, loose = 0.8, belted = true, open = 0, collar = 0.02, neckline = 0, into }: Bodice): void {
   const { weave, y } = t;
   const at = bodiceAt(t, ease, loose, belted);
-  const n = into ? ROUND : 30;
+  const n = into ? ROUND + (open ? 1 : 0) : 30;
   const top = y.neck + 0.012;
-  const heights = [top, top - 0.016, y.neck - 0.004, y.neck - 0.022, y.shoulder + 0.034, y.shoulder + 0.012, y.shoulder - 0.03, y.armpit, y.chest, mix(y.chest, y.belt, 0.25), mix(y.chest, y.belt, 0.5), mix(y.chest, y.belt, 0.72), y.belt + 0.05, ...(into ? [y.belt + 0.03, y.belt + 0.012] : [y.belt + 0.022, y.belt - 0.005])];
+  const [k, j] = shortOf(t);
+  const heights = [top, top - 0.016, y.neck - 0.004, y.neck - 0.022 * j, y.shoulder + 0.034 * j, y.shoulder + 0.012 * j, y.shoulder - 0.03 * j, y.armpit, y.chest, mix(y.chest, y.belt, 0.25), mix(y.chest, y.belt, 0.5), mix(y.chest, y.belt, 0.72), y.belt + 0.05 * k, ...(into ? [y.belt + 0.03 * k, y.belt + 0.012] : [y.belt + 0.022 * k, y.belt - 0.005])];
   const angles = open ? Array.from({ length: n }, (_, i) => mix(1, TURN - 1, i / (n - 1))) : Array.from({ length: n }, (_, i) => (i / n) * TURN);
   weave.sheet(of, heights.map((h, r) => angles.map((a, i) => {
     // Worn open, its edges run from the neck's side to `open` at the belt.
@@ -158,12 +163,14 @@ export interface Shoes {
   shaft?: number;
   /** A bast shoe: broad and square in front, with no heel. */
   bast?: boolean;
+  /** No shoe at all, but a bare foot with its toes. */
+  bare?: boolean;
 }
 
 /** Boots or shoes: a foot with a sole and a heel, and a shaft as high as a boot's is. */
-export function shoes(t: Tailor, { of, sole = "leatherBlack", shaft = 0, bast = false }: Shoes): void {
+export function shoes(t: Tailor, { of, sole = "leatherBlack", shaft = 0, bast = false, bare = false }: Shoes): void {
   const { frame, weave } = t;
-  const long = frame.build.foot + 0.012;
+  const long = frame.build.foot + (bare ? 0 : 0.012);
   const own = legAt(frame);
   for (const s of SIDES) {
     const ankle = frame.at(`foot_${s}`);
@@ -176,17 +183,19 @@ export function shoes(t: Tailor, { of, sole = "leatherBlack", shaft = 0, bast = 
     const inward = s === "l" ? -1 : 1;
     // From the heel to the toe: how far along, half the width, how high the top is.
     const w = long * (bast ? 0.19 : 0.172);
-    const cuts = bast
+    const cuts = bare
+      ? [[0, 0.34, 0.03], [0.03, 0.52, 0.05], [0.12, 0.6, 0.075], [0.26, 0.58, 0.1], [0.4, 0.62, 0.085], [0.55, 0.78, 0.062], [0.7, 0.88, 0.044], [0.79, 0.84, 0.034], [0.83, 0.7, 0.026]]
+      : bast
       ? [[0, 0.5, 0.045], [0.03, 0.74, 0.06], [0.14, 0.8, 0.07], [0.3, 0.82, 0.075], [0.45, 0.9, 0.07], [0.62, 1, 0.055], [0.8, 1, 0.045], [0.93, 0.9, 0.038], [0.985, 0.78, 0.03], [1, 0.62, 0.02]]
       : [[0, 0.42, 0.05], [0.025, 0.66, 0.075], [0.1, 0.78, 0.09], [0.24, 0.76, 0.105], [0.38, 0.78, 0.092], [0.52, 0.92, 0.072], [0.68, 1, 0.058], [0.82, 0.92, 0.05], [0.93, 0.68, 0.041], [0.985, 0.38, 0.03], [1, 0.16, 0.02]];
-    const thick = bast ? 0.01 : 0.014;
+    const thick = bare ? 0.004 : bast ? 0.01 : 0.014;
     // The upper is drawn together behind the heel and before the toe.
-    const rows = (upper: boolean) => (upper ? [[-0.012, 0, 0], ...cuts, [1.008, 0, 0]] : cuts).map(([u, wide, high]) => {
+    const rows = (upper: boolean) => (upper ? [[-0.012, 0, 0], ...cuts, [bare ? 0.85 : 1.008, 0, 0]] : cuts).map(([u, wide, high]) => {
       const z = mix(heel, toe, u!);
-      const half = Math.max(0.001, wide! * w + (upper ? 0 : 0.004));
+      const half = Math.max(0.001, wide! * w + (upper || bare ? 0 : 0.004));
       // Feet are not straight: the toes lie a little towards the other foot.
       const x = ankle.x + inward * 0.05 * long * smooth(0.35, 0.8, u!) * (1 - 0.4 * smooth(0.8, 1, u!));
-      const raised = bast ? 0 : 0.012 * smooth(0.26, 0.31, u!) * smooth(0.6, 0.48, u!);
+      const raised = bast || bare ? 0 : 0.012 * smooth(0.26, 0.31, u!) * smooth(0.6, 0.48, u!);
       const count = upper ? 9 : 4;
       return Array.from({ length: count }, (_, i): Knot => {
         if (!upper) {
@@ -200,9 +209,16 @@ export function shoes(t: Tailor, { of, sole = "leatherBlack", shaft = 0, bast = 
     });
     weave.sheet(of, rows(true), { flip: false });
     weave.sheet(sole, rows(false), { round: true, closed: "both", flip: true });
+    if (bare) {
+      // The toes, the big one on the inside.
+      ([[-0.62, 0.2, 0.024], [-0.24, 0.185, 0.0165], [0.07, 0.165, 0.0155], [0.35, 0.14, 0.0145], [0.6, 0.11, 0.0135]] as const).forEach(([across, far, r]) => {
+        const middle = new Vector3(ankle.x + inward * 0.05 * long - inward * across * 0.86 * w, r * 4.2 * long, mix(heel, toe, 0.76));
+        weave.sheet(of, [0, 0.5, 0.85, 1].map((u, i) => hoop(middle.clone().add(new Vector3(0, -r * long * 0.6 * u, far * long * u)), AHEAD, new Vector3(0, 1, 0), 7, () => r * 4 * long * [1, 1.05, 0.8, 0.3][i]!, () => follows(mix(heel, toe, 0.9)))), { round: true, closed: "last" });
+      });
+    }
     if (shaft <= 0) {
       // A shoe's own opening, up to the ankle.
-      weave.sheet(of, [0.034, 0.0, -0.045].map((up, i) => hoop(new Vector3(ankle.x, ankle.y + up, ankle.z - 0.004), DOWN, AHEAD, 14, () => own(1) + [0.009, 0.007, -0.008][i]!, () => follows(ankle.z))), { round: true });
+      weave.sheet(of, [0.034, 0.0, -0.045].map((up, i) => hoop(new Vector3(ankle.x, ankle.y + up, ankle.z - 0.004), DOWN, AHEAD, 14, () => own(1) + (bare ? 0.0035 : [0.009, 0.007, -0.008][i]!), () => follows(ankle.z))), { round: true });
       continue;
     }
     const knee = frame.at(`calf_${s}`);
@@ -273,8 +289,9 @@ export interface Hanging {
   /** How many folds go round it, and how deep they are at the hem, in metres. */
   folds?: number;
   deep?: number;
-  /** Open in front, this far to either side at the hem, in radians. */
+  /** Open in front, this far to either side at the hem and at the belt, in radians. */
   open?: number;
+  parted?: number;
   /** Only the front, this far to either side, in radians: an apron. */
   front?: number;
   /** How far off the net it lies at the belt. */
@@ -291,7 +308,7 @@ function hangsAt(hang: NonNullable<Tailor["hang"]>, { out = 0, at = 0.004, folds
 }
 
 /** Cloth hanging from the belt: a skirt, the tail of a shirt or a coat, an apron. */
-export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.02, open = 0, front = 0, at = 0.004 }: Hanging): void {
+export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.02, open = 0, parted = 0, front = 0, at = 0.004 }: Hanging): void {
   const { hang, weave, y } = t;
   if (!hang) return;
   const top = y.belt + 0.012;
@@ -304,12 +321,51 @@ export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.0
   const row = (u: number, inner = 0) => ways.map((a) => {
     const h = mix(top, hem, u);
     const share = (y.belt - h) / (y.belt - hang.hem);
-    const edge = open * smooth(0, 1, u);
+    const edge = mix(parted, open, smooth(0, 1, u));
     const way = open ? mix(edge, TURN - edge, a / TURN) : a;
     return hangsAt(hang, { at: at + out - inner * 0.012, folds, deep }, h, Math.max(0, share), way);
   });
   // Its hem is turned under, so its edge has some thickness.
   weave.sheet(of, [...Array.from({ length: rows + 1 }, (_, r) => row(r / rows)), row(1 - 0.012 / (top - hem), 1)], { round: !open && !front });
+}
+
+/** A small bundle carried on the back: a sack tied at its neck, on a cord that goes over the left shoulder and under the right arm. It lies `off` metres outside the body. */
+export function bundle(t: Tailor, { of = "sacking", cord = "rope", size = 0.15, off = 0.03 }: { of?: SurfaceId; cord?: SurfaceId; size?: number; off?: number }): void {
+  const { weave, trunk, y } = t;
+  const [low, high] = [mix(y.belt, y.chest, 0.3), y.armpit + 0.02];
+  const middle = mix(low, high, 0.45);
+  const s = trunk(y.chest);
+  const back = s.z - s.back - off + size * 0.3;
+  const on = (h: number, way: number, out: number) => around({ ...trunk(h), side: Math.max(trunk(h).side, s.side), front: Math.max(trunk(h).front, s.front), back: Math.max(trunk(h).back, s.back) }, h, way, off + out);
+  const follows: Shares = [[boneNumber("spine_03"), 0.6], [boneNumber("spine_02"), 0.4]];
+  // Full at the bottom, drawn together towards its neck, and flat against the back.
+  const rows = [[-0.98, 0.3], [-0.86, 0.66], [-0.6, 0.94], [-0.2, 1.03], [0.2, 0.92], [0.55, 0.66], [0.78, 0.36], [0.9, 0.2], [1.02, 0.26], [1.14, 0.36], [1.18, 0.2]] as const;
+  weave.sheet(of, rows.map(([up, wide]) => Array.from({ length: 18 }, (_, i): Knot => {
+    const a = (i / 18) * TURN;
+    const r = size * wide * (1 + 0.05 * rumple(a * 0.3, up * 0.3, a * 0.2, 2));
+    const deep = Math.cos(a);
+    const at = new Vector3(0.015 + Math.sin(a) * r, middle + up * size * 0.98, back - size * (0.42 + 0.1 * wide) + deep * r * (deep > 0 ? 0.42 : 0.72));
+    return { at, follows };
+  })).reverse(), { round: true, closed: "both" });
+  // Round its neck, and round the person.
+  weave.sheet(cord, [-1, 1].map((v) => hoop(new Vector3(0.015, middle + size * (0.89 + v * 0.06), back - size * 0.53), DOWN, AHEAD, 10, () => size * 0.24, () => follows)).reverse(), { round: true });
+  const steps = 44;
+  weave.sheet(cord, Array.from({ length: steps + 1 }, (_, i) => {
+    const a = (i / steps) * TURN;
+    // High on the left, low on the right.
+    const place = (w: number) => {
+      const h = mix(mix(y.belt, y.chest, 0.55), y.shoulder + 0.05, 0.5 + 0.5 * Math.sin(w));
+      const p = on(h, w, 0.004);
+      const top = smooth(y.shoulder - 0.05, y.shoulder + 0.04, h);
+      // Over the shoulder it lies beside the neck, not out on the arm.
+      p.x = mix(p.x, t.frame.build.shoulders * 0.33, top);
+      return p;
+    };
+    const at = place(a);
+    const along = place(a + 0.05).sub(place(a - 0.05)).normalize();
+    const out = new Vector3(Math.sin(a), 0.4, Math.cos(a)).normalize();
+    return hoop(at, along, out, 5, () => 0.0085, (p) => t.trunkFollows(new Vector3(p.x * 0.5, p.y, p.z)));
+  }), { round: true });
 }
 
 /** A belt or a waistband: plain, without any woven pattern. */

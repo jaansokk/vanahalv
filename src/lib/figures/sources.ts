@@ -19,6 +19,16 @@ export const PHOTOGRAPHS = {
   manAtWork: { ...VAISANEN, title: "Hesdosi is manufacturing the kannel SUK127 69", year: "1912", url: "https://commons.wikimedia.org/wiki/File:Hesdosi_is_manufacturing_the_kannel_SUK127_69.jpg", licence: "CC BY 4.0" },
   manOnStep: { ...VAISANEN, title: "Matte plays the kantele SUK127 145", year: "1912 or 1914", url: "https://commons.wikimedia.org/wiki/File:Matte_plays_the_kantele_SUK127_145.jpg", licence: "CC BY 4.0" },
   oldWoman: { title: "Johannes Pääsuke 6 (Eakas naine)", maker: "Johannes Pääsuke", year: "1913", collection: "Narva Muuseum, on Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Johannes_P%C3%A4%C3%A4suke_6.jpg", licence: "public domain" },
+  shepherdBoy: { title: "13-year-old shepherd Vasila Vassil plays the alder horn SUK 127 137", maker: "Armas Otto Väisänen", year: "1912", collection: "National Museum of Finland, on Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:13-year-old_shepherd_Vasila_Vassil_plays_the_alder_horn_SUK_127_137.jpg", licence: "CC BY 4.0" },
+  oldPeopleWithChild: { ...VAISANEN, title: "SUK127 149", year: "1912 to 1914", url: "https://commons.wikimedia.org/wiki/File:SUK127_149.jpg", licence: "CC BY-SA 4.0" },
+  womenAndGirls: { title: "Setu naised ja tüdrukud Võmmorski külas Setomaa vallas (ERM Fk 213:170)", maker: "Johannes Pääsuke", year: "1913", collection: "Eesti Rahva Muuseum", url: "https://www.muis.ee/museaalview/609556", licence: "CC BY 4.0" },
+  girlAtFair: { ...SARAP, title: "TLM Fn 10612:319", year: "1936", collection: "Tallinna Linnamuuseum", url: "https://www.muis.ee/museaalview/4367271" },
+  oldManWalking: { ...SARAP, title: "Petseri laat, setu mees (TLM Fn 10612:310)", year: "1936", collection: "Tallinna Linnamuuseum", url: "https://www.muis.ee/museaalview/4367262" },
+  oldMenTalking: { ...SARAP, title: "Petseri laat, kaks setu meest vestlemas (TLM Fn 10612:289)", year: "1937", collection: "Tallinna Linnamuuseum", url: "https://www.muis.ee/museaalview/4367241" },
+  oldMenSitting: { title: "Johannes Pääsuke 214 209", maker: "Johannes Pääsuke", year: "undated", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Johannes_P%C3%A4%C3%A4suke_214_209.jpg", licence: "public domain" },
+  oldManInHat: { title: "Vanamees Anija vallast - kaapkübara, pihtkuue, põlvpükste ja säärekatetega (AM _ 13741:342 F 11684:316)", maker: "Heinrich Tiidermann", year: "about 1896 to about 1902", collection: "Eesti Ajaloomuuseum", url: "https://www.muis.ee/museaalview/2037073", licence: "none stated" },
+  oldWomanDrawn: { title: "Vanaeit Pakrilt (EKM j 7291 G 7240)", maker: "Kristjan Raud", year: "undated", collection: "Eesti Kunstimuuseum", url: "https://www.muis.ee/museaalview/1479709", licence: "none stated" },
+  oldWomanOnStep: { title: "Tüüpiline vanaeit Mäe tänav 17 (ERM Fk 349:320)", maker: "Johannes Pääsuke", year: "1914", collection: "Eesti Rahva Muuseum", url: "https://www.muis.ee/museaalview/664896", licence: "CC BY 4.0" },
 } as const satisfies Record<string, Photograph>;
 
 /** Credits a photograph for what is taken from it. */

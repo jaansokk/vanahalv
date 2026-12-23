@@ -3,8 +3,9 @@
 // next. Nothing is made as it runs. Pure, so it can be tested without a renderer.
 
 import { BONES, boneNumber } from "./frame";
+import type { Tool } from "./held";
 import type { Move } from "./moves";
-import { POSE, between, sample, type Tables } from "./tables";
+import { HELD, POSE, between, sample, type Tables } from "./tables";
 
 /** What a person is asked to do now. */
 export interface Asked {
@@ -32,10 +33,8 @@ export class Performer {
   /** What the person does now, and how long they have. */
   doing = "";
   seconds = 0;
-  /** Whether the tool of what they do is in their hands. */
-  get tool(): boolean {
-    return this.moves[this.doing]?.tool !== undefined;
-  }
+  /** What is in their hands: the tool of what they do, their own stick, or nothing. */
+  holds: Tool | "stick" | null = null;
   /** How far the seat of a movement that has one is under them, from 0 to 1, and how high it is. */
   seated = 0;
   seat = 0;
@@ -70,12 +69,14 @@ export class Performer {
     } else this.seconds += dt;
     this.entering = Math.min(1, this.entering + dt / this.enter);
     const move = this.moves[does];
+    let stick = tables.stick;
 
     if (does === "walk" || does === "run") this.go(dt, goes ? asked.speed : null, does, asked.at);
     else {
       const table = tables.get(does)!;
       const t = (does === "stand" ? this.stood : this.seconds) / table.seconds;
       sample(table, asked.at ?? (table.loops ? t % 1 : Math.min(1, t)), this.next);
+      stick = table.stick;
     }
     // What is carried stays before them as they go.
     const load = this.moves[asked.does];
@@ -83,12 +84,16 @@ export class Performer {
       const table = tables.get(asked.does)!;
       sample(table, (this.stood / table.seconds) % 1, this.other);
       for (let i = 0; i < BONES.length; i++) if (ARMS[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
+      stick = table.stick;
     }
     const leaps = asked.leaps ?? 0;
     if (leaps > 0.001) {
       sample(tables.get("leap")!, 0, this.other);
       between(this.next, 0, this.other, 0, Math.min(1, leaps), this.next);
     }
+    // A stick taken up again is where it belongs at once.
+    if (stick && this.holds !== "stick") for (let k = HELD; k < POSE; k++) this.from[k] = this.next[k]!;
+    this.holds = move?.tool ?? (stick ? "stick" : null);
     const u = asked.at === undefined ? ease(this.entering) : 1;
     if (u < 1) between(this.from, 0, this.next, 0, u, this.pose);
     else this.pose.set(this.next);

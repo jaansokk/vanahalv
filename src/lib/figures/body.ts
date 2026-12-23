@@ -153,14 +153,24 @@ export function headPlace(f: Frame, p: Vector3 | V3): Vector3 {
 export const HEAD_BONE: Shares = [[boneNumber("Head"), 1]];
 
 /** The head, with a face of no features but a nose, a brow and ears, and the neck under it. */
-export function head(t: Tailor, { of = "skin" }: { of?: SurfaceId } = {}): void {
+export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId; young?: boolean } = {}): void {
   const { frame, weave } = t;
   const across = 26;
+  // A child's face is short and round under a high brow: full cheeks, a small chin.
+  const childish = (p: Vector3): Vector3 => {
+    if (!young) return p;
+    const cheeks = smooth(-0.5, -0.3, p.y) * smooth(0.12, -0.12, p.y);
+    p.x *= 1 + 0.1 * cheeks;
+    if (p.z > 0) p.z *= 1 - 0.09 * smooth(-0.2, -0.45, p.y) + 0.03 * cheeks;
+    p.y += 0.045 * smooth(-0.15, -0.5, p.y);
+    return p;
+  };
   const heights = [-0.5, -0.485, -0.45, -0.39, -0.3, -0.19, -0.08, 0.02, 0.1, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499];
-  weave.sheet(of, heights.slice().reverse().map((y) => Array.from({ length: across }, (_, i) => ({ at: headPlace(frame, onHead(y, (i / across) * TURN)), follows: HEAD_BONE }))), { round: true, closed: "both" });
+  weave.sheet(of, heights.slice().reverse().map((y) => Array.from({ length: across }, (_, i) => ({ at: headPlace(frame, childish(onHead(y, (i / across) * TURN))), follows: HEAD_BONE }))), { round: true, closed: "both" });
   // The nose: a ridge down from the brow, widest at its foot.
   const nose: readonly (readonly [number, number, number])[] = [[0.09, 0.03, 0.4], [0.02, 0.034, 0.415], [-0.06, 0.046, 0.455], [-0.11, 0.062, 0.475], [-0.145, 0.055, 0.43], [-0.155, 0.04, 0.37]];
-  weave.sheet(of, nose.map(([y, w, z]) => [-1, -0.55, 0, 0.55, 1].map((u) => ({ at: headPlace(frame, [u * w, y, mix(z, 0.36, u * u)]), follows: HEAD_BONE }))));
+  const small = young ? 0.6 : 1;
+  weave.sheet(of, nose.map(([y, w, z]) => [-1, -0.55, 0, 0.55, 1].map((u) => ({ at: headPlace(frame, [u * w * small, y * (young ? 0.8 : 1), mix(young && z > 0.4 ? mix(0.4, z, small) : z, 0.36, u * u)]), follows: HEAD_BONE }))));
   // Ears: a flat shell each, standing off a little behind.
   for (const out of [1, -1]) {
     const ear = [0.1, 0.075, 0.0, -0.08, -0.125].map((y, i) => {

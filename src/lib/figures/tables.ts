@@ -12,7 +12,8 @@ import { bendLeg, leanBone } from "../pose";
 import { reshapeClips } from "../reshape";
 import { BONES, rigFor, type Build, type Source } from "./frame";
 import { momentOf, whole, type Move } from "./moves";
-import { STOOP_HEAD, curl, reachOf, settle, settleAt, turnTo } from "./posture";
+import type { Stick } from "./held";
+import { STOOP_BACK, STOOP_HEAD, STOOP_HIPS, curl, grasp, reachOf, settle, settleAt, stoopBack, turnTo } from "./posture";
 
 const DEG = Math.PI / 180;
 
@@ -34,14 +35,18 @@ export interface Manner {
   /** How far the body leans into its walk, in degrees, and how far down the person looks. */
   lean: number;
   chin: number;
+  /** Goes with a shuffle, each foot set down nearly flat and moved forward low over the ground: how much of the feet's tipping is taken out of a step, as a share. */
+  flat?: number;
 }
 
 /** Someone who walks as most do. */
 export const PLAIN: Manner = { step: 1.2, lift: 0.4, swing: 0.75, armOut: 8, elbows: 0.45, sway: 0.012, roll: 2, apart: -0.01, toeOut: 7, lean: 2, chin: 4 };
 
-/** How many numbers a pose has: a turn for each bone, and the hips' place. */
-export const POSE = BONES.length * 4 + 3;
+/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, and how far a shaft is turned about its length. */
+export const POSE = BONES.length * 4 + 7;
 const HIPS = BONES.length * 4;
+/** Where a pose has what is in the hands: the stick's foot, then the shaft's turn in radians. */
+export const HELD = HIPS + 3;
 const RATE = 30;
 
 /** A movement as poses at even moments, `POSE` numbers each. A round one ends as it starts. */
@@ -50,6 +55,8 @@ export interface Table {
   loops: boolean;
   frames: number;
   poses: Float32Array;
+  /** The person's own stick is in their hand. */
+  stick: boolean;
 }
 
 /** Writes down the pose a rig is in. */
@@ -90,12 +97,14 @@ export interface Tables {
   get(name: string): Table | null;
   /** How far one round of the walk and of the run goes, in metres. */
   stride: { walk: number; run: number };
+  /** Whether the person has a stick at all. */
+  stick: boolean;
 }
 
 /** The shared clips' names, and whose each is here. */
 const SHARED = { stand: CLIPS.idle, walk: CLIPS.walk, run: CLIPS.run, leap: CLIPS.jumpLoop } as const;
 
-export function tablesFor(build: Build, manner: Manner, moves: Readonly<Record<string, Move>>, clips: readonly AnimationClip[], source: Source): Tables {
+export function tablesFor(build: Build, manner: Manner, moves: Readonly<Record<string, Move>>, clips: readonly AnimationClip[], source: Source, stick?: Stick): Tables {
   const rig = rigFor(build, source);
   const fitted = reshapeClips(clips, rig.place.get("pelvis")!.y / source.hips);
   const made = new Map<string, Table | null>();
@@ -104,14 +113,20 @@ export function tablesFor(build: Build, manner: Manner, moves: Readonly<Record<s
     if (hit !== undefined) return hit;
     let table: Table | null = null;
     if (name in SHARED) {
-      const clip = fitted.find((c) => c.name === SHARED[name as keyof typeof SHARED]);
-      if (clip) table = fromClip(clip, name as keyof typeof SHARED, rig, build, manner);
+      // Who shuffles doesn't run, but walks in a hurry.
+      const hurries = name === "run" && manner.flat !== undefined;
+      const clip = fitted.find((c) => c.name === SHARED[hurries ? "walk" : (name as keyof typeof SHARED)]);
+      if (clip) {
+        table = hurries ? fromClip(clip, "walk", rig, build, { ...manner, step: manner.step * 1.15, swing: manner.swing + 0.25, lean: manner.lean + 7, roll: manner.roll + 1 }) : fromClip(clip, name as keyof typeof SHARED, rig, build, manner);
+        if (hurries) table.seconds *= 0.55;
+        if (stick) withStick(table, name as keyof typeof SHARED, rig, stick);
+      }
     } else if (moves[name]) table = fromMove(moves[name]!, rig, build);
     made.set(name, table);
     return table;
   };
   const stride = { walk: strideOf(get("walk"), rig), run: strideOf(get("run"), rig) };
-  return { get, stride };
+  return { get, stride, stick: stick !== undefined };
 }
 
 /** Lays a pose of a table on a rig. */
@@ -131,8 +146,11 @@ function fromMove(move: Move, rig: Rig, build: Build): Table {
     const { from, to, u } = momentOf(keys, f / (frames - 1));
     settle(rig, build, reach, keys[from]!.posture, keys[to]!.posture, u, [turns[from]!, turns[to]!]);
     readPose(rig, poses, f * POSE);
+    const [a, b] = [keys[from]!.posture, keys[to]!.posture];
+    for (const k of [0, 1, 2]) poses[f * POSE + HELD + k] = mix(a.stick?.[k] ?? 0, b.stick?.[k] ?? 0, u) * reach.leg;
+    poses[f * POSE + HELD + 3] = mix(a.shaft ?? 0, b.shaft ?? 0, u) * DEG;
   }
-  return { seconds: move.seconds, loops: move.loops, frames, poses };
+  return { seconds: move.seconds, loops: move.loops, frames, poses, stick: keys.every((k) => k.posture.stick) };
 }
 
 /** The shared clip as this person does it. */
@@ -159,13 +177,74 @@ function fromClip(clip: AnimationClip, name: keyof typeof SHARED, rig: Rig, buil
     at(time);
     // From -1, all on the right foot, to 1, all on the left.
     const over = goes ? Math.cos((2 * Math.PI * time) / clip.duration - phase) : 0;
-    mannered(rig, build, m, over, name === "run" ? 0.5 : 1, goes, name);
+    mannered(rig, build, m, over, time / clip.duration - phase / (2 * Math.PI), name === "run" ? 0.5 : 1, goes, name);
     for (const side of ["l", "r"] as const) curl(rig, side, name === "run" ? 0.6 : 0.3);
     readPose(rig, poses, f * POSE);
   });
   if (goes) poses.copyWithin((frames - 1) * POSE, 0, POSE);
-  return { seconds: clip.duration, loops: true, frames, poses };
+  return { seconds: clip.duration, loops: true, frames, poses, stick: false };
 }
+
+/** How much of a round a stick stands on the ground, and how far its foot is lifted between, in metres. */
+const PLANTED = 0.56;
+const LIFTED = 0.075;
+
+/**
+ * Puts a person's stick in their right hand for a table made from a shared clip. Standing, it is
+ * planted beside them. As they go it comes down with the left foot, stays where it stands while they
+ * pass it, and swings forward to the next step but one, the hand at the height of the hips.
+ */
+function withStick(table: Table, name: keyof typeof SHARED, rig: Rig, s: Stick): void {
+  const [at, foot, axis] = [new Vector3(), new Vector3(), new Vector3()];
+  // The hand is a little further in than the foot, and at rest behind it.
+  const [aside, behind] = [0.03, 0.05];
+  const goes = name === "walk" || name === "run";
+  const stride = goes ? strideOf(table, rig) : 0;
+  const long = Math.hypot(s.hand, aside, behind);
+  let phase = 0;
+  if (goes) {
+    // The middle of the left foot's time on the ground, as a share of the round.
+    let [c, sn] = [0, 0];
+    for (let f = 1; f < table.frames; f++) {
+      pose(rig, table.poses, f * POSE);
+      const up = rig.bones.get("foot_r")!.getWorldPosition(at).y - rig.bones.get("foot_l")!.getWorldPosition(foot).y;
+      const a = (2 * Math.PI * f) / (table.frames - 1);
+      c += up * Math.cos(a);
+      sn += up * Math.sin(a);
+    }
+    phase = Math.atan2(sn, c) / (2 * Math.PI);
+  }
+  // Where the hand and the stick's foot are, ahead of the person, `u` of a round from that middle.
+  const hand = (u: number) => s.ahead - behind + 0.13 * stride * Math.cos(2 * Math.PI * (u + 0.25));
+  const planted = (u: number) => s.ahead - u * stride;
+  const half = PLANTED / 2;
+  for (let f = 0; f < table.frames; f++) {
+    pose(rig, table.poses, f * POSE);
+    let [z, y] = [s.ahead, 0];
+    let ahead = s.ahead - behind;
+    if (goes) {
+      const u = f / Math.max(1, table.frames - 1) - phase;
+      const w = u - Math.round(u);
+      ahead = hand(w);
+      if (Math.abs(w) <= half) z = planted(w);
+      else {
+        const t = (w < 0 ? w + 1 - half : w - half) / (1 - PLANTED);
+        z = ahead + mix(planted(half) - hand(half), planted(-half) - hand(-half), t * t * (3 - 2 * t));
+        y = LIFTED * Math.sin(Math.PI * t);
+      }
+    } else if (name === "leap") y = 0.12;
+    foot.set(-s.out, y, z);
+    const slant = ahead - z;
+    at.set(-(s.out - aside), y + Math.sqrt(long * long - aside * aside - slant * slant), ahead);
+    grasp(rig, "r", at, axis.copy(at).sub(foot));
+    rig.model.updateMatrixWorld(true);
+    readPose(rig, table.poses, f * POSE);
+    foot.toArray(table.poses, f * POSE + HELD);
+  }
+  table.stick = true;
+}
+
+const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
 function clipFor(clip: AnimationClip, name: keyof typeof SHARED, rig: Rig, m: Manner): AnimationClip {
   const grown = { reach: 0.996, ankle: 0.5, aloft: 0.25, level: 0.6, chin: m.chin * DEG };
@@ -186,8 +265,8 @@ const AHEAD = new Vector3(0, 0, 1);
 const LEFT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
 
-/** Lays a person's manner over a pose of the shared clip: how they carry their back, sway over their feet and place them. */
-function mannered(rig: Rig, build: Build, m: Manner, over: number, much: number, goes: boolean, name: string): void {
+/** Lays a person's manner over a pose of the shared clip, `round` of the way round from when the left foot bears the weight: how they carry their back, sway over their feet and place them. */
+function mannered(rig: Rig, build: Build, m: Manner, over: number, round: number, much: number, goes: boolean, name: string): void {
   const bone = (n: string) => rig.bones.get(n)!;
   const feet = (["l", "r"] as const).map((s) => ({ s, at: bone(`foot_${s}`).getWorldPosition(new Vector3()), turn: bone(`foot_${s}`).getWorldQuaternion(new Quaternion()), arm: bone(`upperarm_${s}`).getWorldQuaternion(new Quaternion()) }));
   const pelvis = bone("pelvis");
@@ -199,11 +278,21 @@ function mannered(rig: Rig, build: Build, m: Manner, over: number, much: number,
     leanBone(bone("spine_01"), AHEAD, -over * m.roll * much * DEG);
     leanBone(bone("spine_01"), LEFT, m.lean * DEG);
   }
-  const stoop = (build.stoop ?? 0) * DEG;
-  if (stoop) {
-    for (const n of ["spine_01", "spine_02", "spine_03"]) leanBone(bone(n), LEFT, stoop / 3);
+  const [stoop, tilt] = [(build.stoop ?? 0) * DEG, (build.tilt ?? 0) * DEG];
+  if (stoop || build.knees) {
+    const leg = rig.place.get("thigh_l")!.y - rig.place.get("foot_l")!.y;
+    pelvis.position.add(ankle.set(0, -(build.knees ?? 0) * leg, -stoopBack(build)).applyQuaternion(turn.copy(rig.world.get("root")!).invert()));
+    leanBone(pelvis, LEFT, stoop * STOOP_HIPS);
+    let bent = STOOP_HIPS;
+    for (const [n, to] of STOOP_BACK) {
+      leanBone(bone(n), LEFT, stoop * (to - bent));
+      bent = to;
+    }
     leanBone(bone("neck_01"), LEFT, (-stoop * STOOP_HEAD) / 2);
     leanBone(bone("Head"), LEFT, (-stoop * STOOP_HEAD) / 2);
+  }
+  if (tilt) {
+    for (const [n, share] of [["spine_02", 0.5], ["spine_03", 0.5], ["neck_01", -0.5], ["Head", -0.5]] as const) leanBone(bone(n), AHEAD, -tilt * share);
   }
   // A leaning back takes the shoulders along, but the arms hang and swing as they did.
   if (goes || stoop) {
@@ -214,6 +303,25 @@ function mannered(rig: Rig, build: Build, m: Manner, over: number, much: number,
     const out = f.s === "l" ? 1 : -1;
     if (goes) f.at.x += out * m.apart;
     bendLeg(bone(`thigh_${f.s}`), bone(`calf_${f.s}`), bone(`foot_${f.s}`), f.at, ankle.set(Math.sin(m.toeOut * DEG) * out * 0.8, 0, 1));
+    if (goes && m.flat) {
+      // Its ball stands still on the ground while the foot is down, and comes forward low over it.
+      const [ball, rests] = [`ball_${f.s}`, rig.place.get(`ball_${f.s}`)!];
+      const w = round - (out < 0 ? 0.5 : 0);
+      const [u, half] = [w - Math.round(w), 0.31];
+      const leg = rig.place.get("thigh_l")!.y - rig.place.get("foot_l")!.y;
+      const stride = m.step * leg * 1.4;
+      const t = u < 0 ? u + 1 - half : u - half;
+      const s = Math.max(0, t / (1 - 2 * half));
+      const down = Math.abs(u) <= half;
+      ankle.set(rests.x + out * m.apart, rests.y + (down ? 0 : 0.034 * Math.sin(Math.PI * s)), rests.z - (down ? u : half * (1 - 2 * s * s * (3 - 2 * s))) * stride);
+      f.turn.slerp(rig.world.get(`foot_${f.s}`)!, m.flat);
+      bone(ball).quaternion.slerp(rig.local.get(ball)!, m.flat);
+      f.turn.premultiply(turn.setFromAxisAngle(UP, out * m.toeOut * DEG));
+      f.at.copy(rests).sub(rig.place.get(`foot_${f.s}`)!).applyQuaternion(turn.copy(f.turn).multiply(was.copy(rig.world.get(`foot_${f.s}`)!).invert())).negate().add(ankle);
+      bendLeg(bone(`thigh_${f.s}`), bone(`calf_${f.s}`), bone(`foot_${f.s}`), f.at, ankle.set(Math.sin(m.toeOut * DEG) * out * 0.8, 0, 1));
+      turnTo(rig, `foot_${f.s}`, flat.copy(f.turn).multiply(was.copy(rig.world.get(`foot_${f.s}`)!).invert()));
+      continue;
+    }
     if (goes) f.turn.premultiply(turn.setFromAxisAngle(UP, out * m.toeOut * DEG));
     turnTo(rig, `foot_${f.s}`, flat.copy(f.turn).multiply(was.copy(rig.world.get(`foot_${f.s}`)!).invert()));
   }

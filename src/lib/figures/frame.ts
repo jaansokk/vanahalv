@@ -39,8 +39,12 @@ export interface Build {
   /** How thick the upper arm and the thigh are, across. */
   upperArm: number;
   thigh: number;
-  /** How far the back is bent as it always stands, in degrees. */
+  /** How far they are bent as they always stand, from the hips up to the shoulders, in degrees. */
   stoop?: number;
+  /** How much lower their hips are than on straight legs, as a share of the leg: 0.03 is knees a little bent. */
+  knees?: number;
+  /** How much higher the right shoulder is held than the left, as the chest leans, in degrees. */
+  tilt?: number;
 }
 
 /** What a made person takes from the shared body file: how each bone is turned at rest, and how high the clips have its hips. */
