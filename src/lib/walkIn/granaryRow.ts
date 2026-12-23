@@ -71,6 +71,7 @@ const about: BuildingAbout = {
     "The gables over the walls on both sides of the shelter.",
     "The stamped earth in the shelter.",
     "The scoop, the rake, the fork, the sheaves and how high the hay lies.",
+    "The three small lanterns with a candle, which burn by day too, and where they hang and stand.",
     "The colours of the grain, the hay and the earth.",
   ],
   tooNew: "A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. Nothing else in it is newer than 1900 as far as the sources say, but its two-storey granary may be too grand for 1875.",
@@ -225,31 +226,57 @@ function stalks(count: number, area: { x: readonly [number, number]; z: readonly
 /** A round thing turned from its outline, each point a radius and a height. */
 const turned = (outline: readonly (readonly [number, number])[], segments = 16) => new LatheGeometry(outline.map(([r, y]) => new Vector2(r, y)), segments);
 
-/** A fieldstone: a ball pressed and dented, no two alike. `flat` is how high over its middle its top is worn level. */
-function stone(at: Point, size: Point, seed: number, flat = Infinity): BufferGeometry {
-  const g = turned([[0, -1], [0.5, -0.87], [0.87, -0.5], [1, 0], [0.87, 0.5], [0.5, 0.87], [0, 1]], 9);
+/** Granite in its own colour, stone by stone: mostly grey, some brown-grey, a few a little pink. */
+function granite(g: BufferGeometry, at: Point): BufferGeometry {
+  const pick = hash3(at[0] * 1.7, at[1] + 3.1, at[2] * 1.3);
+  const k = 0.5 + 0.26 * hash3(at[2], at[0], 5.7);
+  const [r, gr, b] = pick < 0.6 ? [1, 0.99, 0.96] : pick < 0.88 ? [1, 0.91, 0.8] : [1.08, 0.88, 0.82];
+  const n = g.getAttribute("position").count;
+  return g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => k * [r, gr, b][i % 3]!), 3));
+}
+
+/** A fieldstone: a ball pressed and dented, no two alike. */
+function stone(at: Point, size: Point, seed: number): BufferGeometry {
+  const g = turned([[0, -1], [0.5, -0.87], [0.87, -0.5], [1, 0], [0.87, 0.5], [0.5, 0.87], [0, 1]], 11);
   const p = g.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
     const k = 1 + 0.13 * lumps(x * 1.3 + seed * 3.7, z * 1.3 + y + seed, 0.6);
-    p.setXYZ(i, x * k * size[0], Math.min(flat, y * k * size[1]), z * k * size[2]);
+    p.setXYZ(i, x * k * size[0], y * k * size[1], z * k * size[2]);
   }
   g.computeVertexNormals();
-  return varied(moved(g, at, Math.sin(seed * 2.4) * (flat === Infinity ? 3 : 0.12)), at, 0.2);
+  return granite(moved(g, at, Math.sin(seed * 2.4) * 3), at);
+}
+
+/** A broad stone with a flat top, about as large as the box `b`, for a step. */
+function slab(b: Box, seed: number): BufferGeometry {
+  const g = turned([[0.9, 0], [1, 0.3], [1, 0.78], [0.97, 0.93], [0.9, 1], [0, 1]], 28);
+  const p = g.getAttribute("position");
+  const half = [(b.max[0] - b.min[0]) / 2 + 0.05, b.max[1] - b.min[1], (b.max[2] - b.min[2]) / 2 + 0.02] as const;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const r = Math.hypot(x, z);
+    // Squarer than round, with an uneven edge.
+    const square = r < 1e-6 ? 0 : 1 / (Math.abs(x / r) ** 5 + Math.abs(z / r) ** 5) ** 0.2;
+    const k = square * (1 + 0.05 * lumps(x + seed * 2.3, z + seed, 0.35));
+    p.setXYZ(i, x * k * half[0], y * half[1], z * k * half[2]);
+  }
+  g.computeVertexNormals();
+  const at: Point = [(b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2];
+  return granite(moved(g, at), [at[0] + seed, seed, at[2]]);
 }
 
 /** A row of fieldstones under a wall, from `a` to `b` along its axis, their tops at `top`. */
 function footing(axis: "x" | "z", at: number, a: number, b: number, top: number, seed: number): BufferGeometry[] {
   const out: BufferGeometry[] = [box(axis === "x" ? span([a, b], [0, top], [at - 0.08, at + 0.08]) : span([at - 0.08, at + 0.08], [0, top], [a, b]))];
-  tint(out[0]!, 0.45);
+  tint(out[0]!, 0.36);
   for (let s = a, i = 0; s < b - 0.06; i++) {
-    const w = Math.min(b - s, between(0.34, 0.62, chance(seed, i)));
+    const w = Math.min(b - s, between(0.2, 0.72, chance(seed, i)));
     const c = s + w / 2;
-    const y = top * between(0.42, 0.5, chance(seed, i, 1));
+    const y = top * between(0.36, 0.56, chance(seed, i, 1));
     const deep = between(0.17, 0.23, chance(seed, i, 2));
-    const size: Point = axis === "x" ? [w * 0.56, top - y + 0.01, deep] : [deep, top - y + 0.01, w * 0.56];
-    const g = stone([0, 0, 0], size, 0);
-    out.push(varied(moved(g, axis === "x" ? [c, y, at] : [at, y, c]), [c, at, i], 0.22));
+    const size: Point = axis === "x" ? [w * 0.6, (top - y) * 0.94, deep] : [deep, (top - y) * 0.94, w * 0.6];
+    out.push(granite(moved(stone([0, 0, 0], size, 0), axis === "x" ? [c, y, at] : [at, y, c]), [c, i, at]));
     s += w;
   }
   return out;
@@ -527,36 +554,239 @@ function shelterGoods(): BuildingPart[] {
   ];
 }
 
-// The hay: high against the shelter's wall, sloping down to the barn's floor.
+// The hay: a loose heap against the shelter's wall and the back wall, slumped to the floor on its open sides.
 
-const HAY = { x: [BARN + R + 0.01, 6.5], z: [BACK + R + 0.01, 1.35] } as const;
+const HAY = { x: BARN + R + 0.01, z: BACK + R + 0.01, wide: 2.75, long: 4.2, high: 2.55 };
+
+/** How far in from the heap's foot a spot lies, as a share: 1 in the corner it leans in, 0 and less outside. */
+function hayDepth(x: number, z: number): number {
+  const [u, w] = [Math.max(0, x - HAY.x) / HAY.wide, Math.max(0, z - HAY.z) / HAY.long];
+  const turn = Math.atan2(w, u);
+  // Its foot wanders in and out.
+  const edge = 1 + 0.045 * Math.sin(turn * 4 + 2.2) + 0.05 * Math.sin(turn * 11 + 2) + 0.03 * Math.sin(turn * 23);
+  const r = (u ** 2.3 + w ** 2.3) ** (1 / 2.3);
+  return 1 - r / (1 + (edge - 1) * Math.min(1, r) ** 4);
+}
 function hayTop(x: number, z: number): number {
-  const right = HAY.x[1] + 0.22 * Math.sin(z * 1.7) - x;
-  const near = HAY.z[1] + 0.2 * Math.sin(x * 2.1) - z;
-  const rise = (d: number) => Math.sin((Math.PI / 2) * Math.max(0, Math.min(1, d / 2.3))) ** 0.75;
-  return FLOOR.barn + 0.03 + Math.max(0, 2.5 * rise(right) * rise(near) + 0.13 * lumps(x, z, 0.33) * Math.min(1, 3 * Math.min(right, near)));
+  const d = hayDepth(x, z);
+  if (d <= 0) return FLOOR.barn - 0.02;
+  // It rises slowly from a thin foot, then steeply, and is rounded and sunken here and there on top.
+  const foot = Math.min(1, d / 0.24);
+  const rise = (1 - (1 - d) ** 2.6) * foot * foot * (3 - 2 * foot);
+  return FLOOR.barn - 0.02 + HAY.high * rise + (0.1 * lumps(x, z, 0.5) + 0.07 * lumps(x + 5, z - 2, 0.19)) * foot;
+}
+/** The way the heap's surface looks at a spot. */
+function hayFace(x: number, z: number): Vector3 {
+  const e = 0.06;
+  return V(hayTop(x - e, z) - hayTop(x + e, z), 2 * e, hayTop(x, z - e) - hayTop(x, z + e)).normalize();
 }
 
-/** A sheaf of straw lying along x, tied round its middle. */
-const sheaf = (at: Point, yaw: number, seed: number) =>
-  moved(
-    varied(turned([[0.02, -0.5], [0.15, -0.49], [0.12, -0.2], [0.095, 0], [0.13, 0.22], [0.19, 0.47], [0.03, 0.5]], 10).rotateZ(Math.PI / 2), [seed, 2, 3], 0.16),
-    at,
-    yaw,
+/** Stalks gathered into one geometry: each a thin strip that bends once and ends in a point, seen from the side `out` looks to. */
+class Straw {
+  private pos: number[] = [];
+  private nor: number[] = [];
+  private col: number[] = [];
+
+  stalk(a: Vector3, b: Vector3, c: Vector3, out: Vector3, wide: number, tone: readonly [number, number, number], end = 0.15) {
+    const s1 = new Vector3().crossVectors(out, b.clone().sub(a)).normalize().multiplyScalar(wide / 2);
+    const s2 = s1.clone().multiplyScalar(end);
+    const soft = out.clone().add(V(0, 0.5, 0)).normalize();
+    const p = (q: Vector3, s: Vector3, k: 1 | -1) => q.clone().addScaledVector(s, k);
+    const [a0, a1, b0, b1, c0, c1] = [p(a, s1, -1), p(a, s1, 1), p(b, s1, -1), p(b, s1, 1), p(c, s2, -1), p(c, s2, 1)];
+    for (const [q, dark] of [[a0, 1], [b0, 0], [b1, 0], [a0, 1], [b1, 0], [a1, 1], [b0, 0], [c0, 0], [c1, 0], [b0, 0], [c1, 0], [b1, 0]] as const) {
+      this.pos.push(q.x, q.y, q.z);
+      this.nor.push(soft.x, soft.y, soft.z);
+      // Darker where it goes into the heap.
+      for (const t of tone) this.col.push(t * (dark ? 0.62 : 1));
+    }
+  }
+
+  done(): BufferGeometry {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(this.nor, 3));
+    g.setAttribute("color", new Float32BufferAttribute(this.col, 3));
+    return g;
+  }
+}
+
+const hayTone = (t: number): [number, number, number] => (t < 0.2 ? [0.62, 0.6, 0.45] : t < 0.75 ? [0.92, 0.88, 0.72] : [1.12, 1.06, 0.84]).map((c) => c * (0.85 + 0.3 * ((t * 7) % 1))) as [number, number, number];
+
+/** Tufts over the whole heap, thicker along its foot, and thinning out over the floor before it. */
+function hayStalks(): BufferGeometry {
+  const straw = new Straw();
+  let i = 0;
+  const tuft = (x: number, z: number, count: number, long: number) => {
+    const seed = i++;
+    const at = V(x, Math.max(hayTop(x, z), FLOOR.barn + 0.004), z);
+    const out = hayDepth(x, z) > 0.02 ? hayFace(x, z) : V(0, 1, 0);
+    const down = V(out.x, 0, out.z);
+    const lie = chance(91, seed, 1) * 2 * Math.PI;
+    for (let k = 0; k < count; k++) {
+      const c = (n: number) => chance(92 + n, seed, k * 0.37 + n);
+      // Stalks of a tuft lie much the same way, and hang down a slope.
+      const turn = lie + (c(1) - 0.5) * 2.6;
+      const way = V(Math.cos(turn), 0, Math.sin(turn)).addScaledVector(down, 0.9);
+      way.addScaledVector(out, -way.dot(out)).normalize();
+      const l = long * (0.5 + 0.8 * c(2));
+      const from = at.clone().add(V((c(3) - 0.5) * 0.16, 0, (c(4) - 0.5) * 0.16));
+      if (hayDepth(from.x, from.z) > 0.02) from.y = hayTop(from.x, from.z);
+      const lift = 0.02 + 0.07 * c(5) * Math.min(1, long * 3);
+      const mid = from.clone().addScaledVector(way, l * 0.55).addScaledVector(out, lift);
+      const end = from.clone().addScaledVector(way, l).addScaledVector(out, lift * (0.2 + 0.9 * c(6)));
+      for (const q of [from, mid, end]) {
+        q.x = Math.max(HAY.x + 0.01, q.x);
+        q.z = Math.max(HAY.z + 0.01, q.z);
+        q.y = Math.max(q.y, FLOOR.barn + 0.004, hayTop(q.x, q.z) + (q === from ? -0.01 : 0.008));
+      }
+      straw.stalk(from, mid, end, out, 0.013 + 0.009 * c(7), hayTone(c(8)));
+    }
+  };
+  // One tuft to each cell of a grid, so that no bare patch is left.
+  const step = 0.18;
+  for (let x = HAY.x + step / 2; x < HAY.x + HAY.wide * 1.15; x += step)
+    for (let z = HAY.z + step / 2; z < HAY.z + HAY.long * 1.15; z += step) {
+      const [jx, jz] = [x + (chance(3, x, z) - 0.5) * step, z + (chance(4, x, z) - 0.5) * step];
+      const d = hayDepth(jx, jz);
+      if (d < 0) continue;
+      const n = d < 0.28 ? 9 : 7;
+      // A steep side shows more of itself than its ground does.
+      tuft(jx, jz, Math.round(n * Math.min(1.7, 1 / Math.max(0.35, hayFace(jx, jz).y) ** 0.5)), 0.3);
+    }
+  // Beyond its foot, fewer and fewer.
+  for (let k = 0; k < 260; k++) {
+    const turn = chance(5, k) * (Math.PI / 2);
+    const r = 0.97 + 0.42 * chance(6, k) ** 2.2;
+    const x = HAY.x + Math.cos(turn) ** 0.87 * HAY.wide * r;
+    const z = HAY.z + Math.sin(turn) ** 0.87 * HAY.long * r;
+    if (z < FRONT - R - 0.35) tuft(x, z, chance(7, k) > 0.5 ? 5 : 2, 0.2);
+  }
+  return straw.done();
+}
+
+/** The heap's solid boxes, each as high as the lowest hay on its outer edges, so none stands out of it. */
+const HAY_BOXES: Box[] = [[0.42, 0.42], [0.62, 0.36], [0.36, 0.62], [0.58, 0.58], [0.8, 0.4], [0.4, 0.8]].map(([u, w]) => {
+  const [x1, z1] = [HAY.x + HAY.wide * u!, HAY.z + HAY.long * w!];
+  const along = Array.from({ length: 13 }, (_, i) => i / 12);
+  const low = Math.min(...along.flatMap((k) => [hayTop(between(HAY.x, x1, k), z1), hayTop(x1, between(HAY.z, z1, k))]));
+  return span([HAY.x, x1], [FLOOR.barn, low - 0.02], [HAY.z, z1]);
+});
+
+/**
+ * A sheaf of rye, a metre long: its foot at `at`, its ears towards `way`, tied round its middle with
+ * a twist of straw. `bend` curves it sideways, and `full` is how thick it is.
+ */
+function sheaf(straw: Straw, at: Point, way: Vector3, seed: number, bend: number, full: number): { core: BufferGeometry; band: BufferGeometry[] } {
+  const y = way.clone().normalize();
+  const x = new Vector3().crossVectors(y, Math.abs(y.y) > 0.8 ? V(0, 0, 1) : V(0, 1, 0)).normalize();
+  const z = new Vector3().crossVectors(x, y);
+  const long = 0.98 + 0.12 * chance(seed, 1);
+  const tied = 0.44 + 0.08 * chance(seed, 2);
+  // Narrow at the tie, wide at the foot and wider at the ears.
+  const radius = (k: number) => full * (k < tied ? between(0.07, 0.125, ((tied - k) / tied) ** 0.8) : between(0.07, 0.165, ((k - tied) / (1 - tied)) ** 1.15));
+  const point = (k: number, a: number, r: number) =>
+    V(...at).addScaledVector(y, k * long).addScaledVector(x, bend * (k - tied) ** 2 + Math.cos(a) * r).addScaledVector(z, Math.sin(a) * r);
+  const outward = (a: number) => x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a));
+  // What shows between the stalks: a darker bundle a little inside them.
+  const rings = [0.13, 0.27, tied - 0.03, tied + 0.03, 0.7, 0.86];
+  const sides = 9;
+  const pos: number[] = [];
+  const at2 = (r: number, s: number) => point(rings[r]!, (s / sides) * 2 * Math.PI, radius(rings[r]!) * 0.86);
+  const face = (...q: Vector3[]) => q.forEach((p) => pos.push(p.x, p.y, p.z));
+  for (let s = 0; s < sides; s++) {
+    for (let r = 0; r + 1 < rings.length; r++) face(at2(r, s), at2(r + 1, s), at2(r + 1, s + 1), at2(r, s), at2(r + 1, s + 1), at2(r, s + 1));
+    face(point(0.2, 0, 0), at2(0, s), at2(0, s + 1), point(0.83, 0, 0), at2(5, s + 1), at2(5, s));
+  }
+  const core = new BufferGeometry();
+  core.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  core.computeVertexNormals();
+  tint(core, 0.62);
+  const count = 54;
+  for (let i = 0; i < count; i++) {
+    const c = (n: number) => chance(seed + n * 0.7, i, n);
+    const a = (i / count) * 2 * Math.PI + (c(1) - 0.5) * 0.1;
+    const out = outward(a);
+    const light = 0.88 + 0.34 * c(2);
+    const tone = [light, light * 0.97, light * 0.86] as const;
+    const wide = 0.017 + 0.007 * c(3);
+    const r = 0.94 + 0.14 * c(4);
+    // From the tie down to a ragged foot, and from the tie up to the ear.
+    const foot = -0.05 + 0.13 * c(5);
+    straw.stalk(point(tied, a, radius(tied) * r), point(tied * 0.5, a, radius(tied * 0.5) * r), point(foot, a + (c(6) - 0.5) * 0.3, radius(0) * r * (0.95 + 0.25 * c(7))), out, wide, tone, 0.8);
+    const neck = 0.84 + 0.12 * c(8);
+    const lean = a + (c(9) - 0.5) * 0.5;
+    straw.stalk(point(tied, a, radius(tied) * r), point(0.72, a, radius(0.72) * r), point(neck, lean, radius(neck) * r), out, wide * 0.8, tone, 0.8);
+    // The ear, thicker than its stalk, nodding outward.
+    if (i % 3 === 2) continue;
+    const e = 0.1 + 0.05 * c(10);
+    straw.stalk(point(neck - 0.01, lean, radius(neck) * r), point(neck + e * 0.5, lean, radius(neck) * r + 0.012), point(neck + e, lean, radius(neck) * r + 0.03 + 0.03 * c(11)), out, 0.026, [light * 0.98, light * 0.8, light * 0.55], 0.2);
+  }
+  // The band: two straws twisted round it, with their ends tucked up.
+  const turns = 14;
+  const band = [0, Math.PI].flatMap((phase) =>
+    Array.from({ length: turns }, (_, i) => {
+      const spot = (k: number) => {
+        const a = (k / turns) * 2 * Math.PI;
+        return point(tied + 0.011 * Math.sin(a * 5 + phase), a, radius(tied) * 1.09 + 0.008 * Math.cos(a * 5 + phase));
+      };
+      return tint(rod(spot(i), spot(i + 1), 0.011, 4), i % 2 ? 0.95 : 0.8);
+    }),
   );
+  band.push(tint(rod(point(tied - 0.02, 0.4, radius(tied) * 1.12), point(tied + 0.12, 0.7, radius(tied) * 1.5), 0.01, 4, 0.005), 0.95));
+  return { core, band };
+}
+
+/** Three sheaves stand together in the barn's far corner, and the rest lie before them. */
+const SHEAVES: readonly { at: Point; way: Point; bend: number; full: number }[] = [
+  { at: [8.72, 0.02, -2.42], way: [0.14, 1, -0.2], bend: 0.12, full: 1.1 },
+  { at: [8.42, 0.02, -2.62], way: [0.26, 1, -0.06], bend: -0.1, full: 0.98 },
+  { at: [8.8, 0.02, -2.72], way: [-0.04, 1, -0.04], bend: 0.08, full: 1.04 },
+  { at: [8.78, 0.12, -1.95], way: [-0.02, 0.03, 1], bend: 0.16, full: 1.04 },
+  { at: [8.42, 0.11, -0.95], way: [-0.12, 0.04, -1], bend: -0.12, full: 0.94 },
+  { at: [8.7, 0.33, -1.8], way: [-0.34, -0.06, 1], bend: 0.18, full: 1 },
+];
 
 function hay(): Drawing[] {
   const f = FLOOR.barn;
-  const floorAt = () => f;
   return [
-    draw("hay", [
-      heap(HAY, [26, 34], f, hayTop, (x, z) => 0.86 + 0.3 * hash3(x, z, 7)),
-      stalks(900, { x: [HAY.x[0] + 0.1, HAY.x[1]], z: [HAY.z[0] + 0.1, HAY.z[1]] }, hayTop, 31, 0.3, 0.02),
-      stalks(420, { x: [5.6, 8.9], z: [-2.9, 2.9] }, floorAt, 47, 0.2, 0.004),
-      ...[[8.5, 0.17, -2.72, 0.05], [8.45, 0.17, -2.36, -0.1], [8.55, 0.17, -2.0, 0.12], [8.48, 0.42, -2.55, 0.02], [8.52, 0.42, -2.18, -0.06], [8.5, 0.66, -2.37, 0.1]].map(([x, y, z, yaw], i) => tint(sheaf([x!, f + y!, z!], yaw!, i), 1.25 + 0.12 * (i % 3))),
-    ]),
+    draw("hay", [heap({ x: [HAY.x, HAY.x + HAY.wide * 1.16], z: [HAY.z, HAY.z + HAY.long * 1.16] }, [38, 54], f - 0.03, hayTop, (x, z) => 0.55 + 0.25 * hash3(x, z, 7))]),
+    draw("straw", [hayStalks(), stalks(150, { x: [6.7, 8.9], z: [-2.9, 1.5] }, () => f, 47, 0.2, 0.004)]),
   ];
 }
+
+function sheaves(): Drawing[] {
+  const straw = new Straw();
+  const made = SHEAVES.map(({ at, way, bend, full }, i) => sheaf(straw, [at[0], at[1] + FLOOR.barn, at[2]], V(...way), i * 3.3 + 1.7, bend, full));
+  return [draw("hay", made.map((m) => m.core)), draw("straw", [straw.done(), ...made.flatMap((m) => m.band)])];
+}
+
+/** A small tin lantern, open-sided, with a lit candle, its foot at `at`. `hook` hangs it from a wall that lies that way. */
+function lantern(at: Point, hook?: Point): Drawing[] {
+  const [w, h] = [0.062, 0.25];
+  const iron: BufferGeometry[] = [
+    block([w * 2 + 0.03, 0.018, w * 2 + 0.03], [0, 0.009, 0]),
+    block([w * 2 + 0.03, 0.014, w * 2 + 0.03], [0, h, 0]),
+    new CylinderGeometry(0.02, w * 1.25, 0.06, 4).rotateY(Math.PI / 4).translate(0, h + 0.036, 0),
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => rod(V(x * w, 0.01, z * w), V(x * w, h, z * w), 0.006, 4))),
+    new TorusGeometry(0.035, 0.005, 5, 12).translate(0, h + 0.1, 0),
+  ];
+  if (hook) {
+    const top = h + 0.137;
+    iron.push(rod(V(0, top, 0), V(hook[0], top + 0.02, hook[2]), 0.007, 5), rod(V(0, top, 0), V(-hook[0] * 0.15, top + 0.03, -hook[2] * 0.15), 0.007, 5));
+  }
+  return [
+    draw("iron", iron.map((g) => g.translate(...at))),
+    draw("sacking", [tint(rod(V(0, 0.015, 0), V(0, 0.085, 0), 0.014, 8), 1.35).translate(...at)]),
+    draw("flame", [turned([[0.001, 0.088], [0.011, 0.102], [0.008, 0.122], [0.001, 0.145]], 8).translate(...at)]),
+  ];
+}
+
+/** Where the lanterns stand or hang, by their feet. */
+const LANTERNS = {
+  granary: [-4.55, 1.98, BACK + R + 0.16],
+  shelter: [GRANARY + R + 0.16, 2.0, 2.42],
+  barn: [8.74, FLOOR.barn + 0.69, 2.68],
+} satisfies Record<string, Point>;
 
 // The parts.
 
@@ -588,7 +818,7 @@ function shelterFront(): BuildingPart {
       draw("boards", [...POSTS.map(({ x, thick }) => varied(box(span([x - thick / 2, x + thick / 2], [0.1, BEAM - 0.2], [FRONT - thick / 2, FRONT + thick / 2])), [x, thick, 1], 0.1)), ...braces]),
       draw("boardsX", POSTS.map(({ x }, i) => tint(box(span([x - 0.75, x + 0.75], [BEAM - 0.2, BEAM + 0.03], [FRONT - 0.13, FRONT + 0.13])), 0.95 - i * 0.08))),
       draw("logsX", [plate(FRONT, BAY0, BAY1)]),
-      draw("stone", [...POSTS.map(({ x }, i) => stone([x, 0.03, FRONT], [0.32, 0.1, 0.3], i + 1)), ...footing("x", FRONT, BAY0, first.x - 0.2, 0.15, 71), ...footing("x", FRONT, second.x + 0.2, BAY1, 0.15, 72)]),
+      draw("granite", [...POSTS.map(({ x }, i) => stone([x, 0.03, FRONT], [0.32, 0.1, 0.3], i + 1)), ...footing("x", FRONT, BAY0, first.x - 0.2, 0.15, 71), ...footing("x", FRONT, second.x + 0.2, BAY1, 0.15, 72)]),
       // The hook and the ring of the gate that hung here.
       draw("iron", [rod(V(first.x + 0.17, 1.35, FRONT + 0.05), V(first.x + 0.25, 1.35, FRONT + 0.05), 0.012, 5), rod(V(first.x + 0.25, 1.34, FRONT + 0.05), V(first.x + 0.25, 1.44, FRONT + 0.05), 0.012, 5)]),
     ],
@@ -620,7 +850,7 @@ function shelterBack(): BuildingPart {
     draw: () => [
       draw("boards", [...upright, ...BACK_POSTS.map((x) => varied(box(span([x - 0.14, x + 0.14], [0.02, BEAM + 0.05], [BACK - 0.15, BACK + 0.15])), [x, 1, 1], 0.1))]),
       draw("logsX", [plate(BACK, BAY0, BAY1)]),
-      draw("stone", footing("x", BACK, BAY0, BAY1, 0.15, 61)),
+      draw("granite", footing("x", BACK, BAY0, BAY1, 0.15, 61)),
     ],
     boxes: [boxed(span([BAY0, BAY1], [0, BEAM + 0.47], [BACK - R, BACK + R]))],
   };
@@ -644,7 +874,7 @@ function stairBay(): BuildingPart[] {
       draw: () => [
         draw("boardsZ", boardFloor({ x: [x0, x1], z: [z0, z1] }, "z", STAGE.top, 0.09, 0.19, 0.25, 12)),
         draw("logsX", [z0 + 0.2, 0.3, z1 - 0.2].map((z) => tint(rod(V(x0, 0.39, z), V(x1 - 0.04, 0.39, z), 0.1, 8), 0.85))),
-        draw("stone", [z0 + 0.2, 0.3, z1 - 0.2].flatMap((z, i) => [stone([x1 - 0.2, 0.13, z], [0.2, 0.18, 0.2], i + 3), stone([x0 + 0.16, 0.13, z], [0.18, 0.18, 0.19], i + 7)])),
+        draw("granite", [z0 + 0.2, 0.3, z1 - 0.2].flatMap((z, i) => [stone([x1 - 0.2, 0.13, z], [0.2, 0.18, 0.2], i + 3), stone([x0 + 0.16, 0.13, z], [0.18, 0.18, 0.19], i + 7)])),
         draw("boards", [...steps, ...stands.map((g) => tint(g, 0.7))]),
       ],
       boxes: [boxed(span([x0, x1], [0, STAGE.top], [z0, z1])), ...treads.map((t) => boxed({ min: [t.min[0] - 0.012, 0, t.min[2]], max: t.max }))],
@@ -670,7 +900,7 @@ const parts: BuildingPart[] = [
   {
     name: "granary-stones",
     draw: () => [
-      draw("stone", [
+      draw("granite", [
         ...[WEST, -6.6, GRANARY].flatMap((x) => [BACK, FRONT].map((z) => stone([x, 0.13, z], [0.36, 0.23, 0.33], x + z))),
         ...[WEST, GRANARY].map((x) => stone([x, 0.18, 0], [0.33, 0.29, 0.36], x)),
         ...[-7.9, -5.3].map((x) => stone([x, 0.12, 0.2], [0.3, 0.26, 0.3], x)),
@@ -686,7 +916,7 @@ const parts: BuildingPart[] = [
     ],
     boxes: [boxed(span([WEST + R - 0.03, GRANARY - R + 0.03], [0.35, FLOOR.granary], [BACK + R - 0.03, FRONT - R + 0.03]))],
   },
-  { name: "granary-back", pieces: { walls: [granary.back] }, draw: () => [draw("logsX", [plate(BACK, WEST - 0.25, BAY0)])] },
+  { name: "granary-back", pieces: { walls: [granary.back] }, draw: () => [draw("logsX", [plate(BACK, WEST - 0.25, BAY0)]), ...lantern(LANTERNS.granary, [0, 0, -0.2])] },
   {
     name: "granary-front",
     pieces: { walls: [granary.front] },
@@ -716,6 +946,7 @@ const parts: BuildingPart[] = [
     name: "granary-door-wall",
     pieces: { walls: [granary.east] },
     draw: () => [
+      ...lantern(LANTERNS.shelter, [-0.2, 0, 0]),
       draw("logsZ", gableRafters(GRANARY)),
       draw("boards", [
         ...doorCase(granaryDoor),
@@ -778,11 +1009,11 @@ const parts: BuildingPart[] = [
   {
     name: "barn-footing",
     draw: () => [
-      draw("stone", [
+      draw("granite", [
         ...footing("x", BACK, BARN - 0.15, EAST + 0.15, 0.36, 41),
         ...footing("x", FRONT, BARN - 0.15, EAST + 0.15, 0.36, 42),
-        ...footing("z", BARN, BACK + 0.2, FRONT - 0.2, 0.48, 43),
-        ...footing("z", EAST, BACK + 0.2, FRONT - 0.2, 0.48, 44),
+        ...footing("z", BARN, BACK + 0.2, FRONT - 0.2, 0.45, 43),
+        ...footing("z", EAST, BACK + 0.2, FRONT - 0.2, 0.45, 44),
       ]),
     ],
     boxes: [
@@ -790,15 +1021,17 @@ const parts: BuildingPart[] = [
       ...[BARN, EAST].map((x) => boxed(span([x - 0.18, x + 0.18], [0, 0.46], [BACK, FRONT]))),
     ],
   },
+  // Its floor runs in under the walls. The lowest log of each long side belongs to it, just inside the wall's
+  // own, and stays when the wall hides, so that no gap opens between the floor and the footing.
   {
     name: "barn-floor",
-    draw: () => [draw("boardsX", boardFloor({ x: [BARN + R - 0.03, EAST - R + 0.03], z: [BACK + R - 0.03, FRONT - R + 0.03] }, "x", FLOOR.barn, 0.05, 0.16, 0.32, 8))],
+    draw: () => [draw("boardsX", boardFloor({ x: [BARN, EAST], z: [BACK, FRONT] }, "x", FLOOR.barn, 0.05, 0.16, 0.32, 8)), draw("logsX", [BACK, FRONT].map((z) => rod(V(BARN - 0.26, 0.36 + R, z), V(EAST + 0.26, 0.36 + R, z), R - 0.012, 12)))],
     boxes: [boxed(span([BARN + R - 0.03, EAST - R + 0.03], [0, FLOOR.barn], [BACK + R - 0.03, FRONT - R + 0.03]))],
   },
   // Three flat stones, each low enough to walk up.
   {
     name: "barn-step",
-    draw: () => [draw("stone", BARN_STEPS.map((b, i) => tint(stone([(b.min[0] + b.max[0]) / 2 + 0.05 * (i - 1), b.max[1] * 0.5, (b.min[2] + b.max[2]) / 2 - 0.02], [0.66 - i * 0.06, b.max[1] * 0.75, 0.2], i * 1.31 + 0.2, b.max[1] * 0.5 + 0.004), 1.25 + 0.1 * i)))],
+    draw: () => [draw("granite", BARN_STEPS.map((b, i) => slab(b, i + 1)))],
     boxes: BARN_STEPS.map(boxed),
   },
   { name: "barn-back", pieces: { walls: [barn.back] }, draw: () => [draw("logsX", [plate(BACK, BAY1, EAST + 0.25)]), draw("boards", [hatch.from - 0.02, hatch.to - 0.05, (hatch.from + hatch.to) / 2 - 0.03].map((x) => box(span([x, x + 0.07], [hatch.bottom - 0.03, hatch.top + 0.03], [BACK - 0.09, BACK + 0.09]))))] },
@@ -806,7 +1039,14 @@ const parts: BuildingPart[] = [
   { name: "barn-shelter-wall", pieces: { walls: [barn.west] }, draw: () => [draw("logsZ", gableRafters(BARN))] },
   { name: "barn-end", pieces: { walls: [barn.east] }, draw: () => [draw("logsZ", gableRafters(EAST))] },
   { name: "barn-beams", draw: () => [draw("boardsZ", [5.3, 7.1].map((x) => plank(joist(x))))], boxes: [5.3, 7.1].map((x) => boxed(joist(x))), solid: false },
-  { name: "hay", draw: hay, boxes: [boxed(span([HAY.x[0], HAY.x[1] - 0.75], [FLOOR.barn, 2.9], [HAY.z[0], HAY.z[1] - 0.75])), boxed(span([HAY.x[0], HAY.x[1] - 0.1], [FLOOR.barn, 1.5], [HAY.z[0], HAY.z[1] - 0.1])), boxed(span([7.95, 9.05], [FLOOR.barn, 1.3], [-2.95, -1.8]))] },
+  { name: "hay", draw: hay, boxes: HAY_BOXES.map(boxed) },
+  { name: "sheaves", draw: sheaves, boxes: [boxed(span([8.3, 8.95], [FLOOR.barn, 1.45], [-2.95, -2.3])), boxed(span([8.25, 8.85], [FLOOR.barn, 0.85], [-1.95, -1]))] },
+  // The barn's lantern stands on a barrel beside the door, as far from the hay as it can.
+  {
+    name: "barn-lantern",
+    draw: () => [draw("dryWood", barrel([LANTERNS.barn[0], FLOOR.barn, LANTERNS.barn[2]], 0.22, 0.72, 9)), ...lantern(LANTERNS.barn)],
+    boxes: [boxed(span([8.51, 8.97], [FLOOR.barn, FLOOR.barn + 0.95], [2.45, 2.91]))],
+  },
   {
     name: "barn-tools",
     draw: () => {
@@ -820,6 +1060,9 @@ const parts: BuildingPart[] = [
 ];
 
 const DAY = "#dfe6ee";
+const CANDLE = "#ffb469";
+/** A lantern's light, from its flame. The lights below stand a little off it into the room, so that the wall beside it isn't glaring. */
+const lit = ([x, y, z]: Point): Point => [x, y + 0.12, z];
 
 export const granaryRow: WalkIn = {
   id: "granary_row",
@@ -842,10 +1085,13 @@ export const granaryRow: WalkIn = {
   lights: [
     { name: "window", room: "granary", at: [-5.6, 2.1, 3], colour: DAY, strength: 18, reach: 9, window: true },
     { name: "doorway", room: "granary", at: [-5, 1.9, 0.4], colour: DAY, strength: 13, reach: 9, window: true, doorway: "granary-door" },
+    { name: "candle-granary", room: "granary", at: lit([LANTERNS.granary[0] - 0.35, LANTERNS.granary[1] + 0.1, LANTERNS.granary[2] + 0.75]), colour: CANDLE, strength: 17, reach: 12 },
     { name: "front", room: "shelter", at: [-1.2, 2.1, 1.9], colour: DAY, strength: 16, reach: 9, window: true },
     { name: "cart-bay", room: "shelter", at: [3.05, 1.7, 2.3], colour: DAY, strength: 14, reach: 9, window: true },
+    { name: "candle-shelter", room: "shelter", at: lit([LANTERNS.shelter[0] + 0.75, LANTERNS.shelter[1] + 0.1, LANTERNS.shelter[2] - 0.35]), colour: CANDLE, strength: 17, reach: 12 },
     { name: "hatch", room: "barn", at: [7.6, 2.7, -1.6], colour: DAY, strength: 15, reach: 9, window: true },
     { name: "gaps", room: "barn", at: [6.6, 2.5, 2.9], colour: DAY, strength: 14, reach: 9, window: true },
     { name: "barn-doorway", room: "barn", at: [7.8, 1.7, 2.7], colour: DAY, strength: 10, reach: 9, window: true, doorway: "barn-door" },
+    { name: "candle-barn", room: "barn", at: lit([LANTERNS.barn[0] - 0.45, LANTERNS.barn[1] + 0.55, LANTERNS.barn[2] - 0.45]), colour: CANDLE, strength: 18, reach: 12 },
   ],
 };

@@ -49,6 +49,12 @@ export const SURFACES = {
   earth: { kind: "surface", colors: ["#6f5f4a", "#625341", "#7a6951"], scale: 5, bump: 0.008, accent: 0.12, accentScale: 1.1, detail: 0.8, roughness: [0.92, 1] },
   /** Forged iron, dark and a little rusty. */
   iron: { kind: "plain", colour: "#3a312b", roughness: 0.75, metalness: 0.35 },
+  /** Single stalks of hay and straw, paler than the heap they lie on. Drawn from one side only, so none turns dark. No source gives the colour. */
+  straw: { kind: "surface", colors: ["#c2ab6c", "#a8915a", "#d2bf86"], scale: 30, bump: 0.002, accent: 0.1, accentScale: 6, detail: 0.5, roughness: [0.85, 1] },
+  /** The flame of a small lantern. */
+  flame: { kind: "plain", colour: "#ffb457", roughness: 1, glow: 3 },
+  /** Fieldstones of granite, tinted grey, brown-grey or a little pink stone by stone. */
+  granite: { kind: "surface", colors: ["#c9c5bd", "#a29e97", "#dcd8ce"], scale: 34, bump: 0.005, accent: 0.22, accentScale: 5, detail: 1, roughness: [0.8, 1] },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceName = keyof typeof SURFACES;

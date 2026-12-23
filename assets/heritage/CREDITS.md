@@ -103,6 +103,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 - The gables over the walls on both sides of the shelter.
 - The stamped earth in the shelter.
 - The scoop, the rake, the fork, the sheaves and how high the hay lies.
+- The three small lanterns with a candle, which burn by day too, and where they hang and stand.
 - The colours of the grain, the hay and the earth.
 
 **Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. Nothing else in it is newer than 1900 as far as the sources say, but its two-storey granary may be too grand for 1875.
