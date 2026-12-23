@@ -1241,6 +1241,28 @@ kbd {
   color: var(--ink-dim);
 }
 
+/* What a made asset can be shown in: its states or its movements. */
+.gallery-shows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gallery-shows button {
+  padding: 3px 10px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.gallery-shows button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
 .gallery-info a {
   color: var(--ink);
 }
@@ -2035,4 +2057,24 @@ kbd {
 }
 .figures-strip .figures-bar {
   position: static;
+}
+
+/* Made assets, one view beside another (MadeApp.tsx). */
+.made {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  gap: 2px;
+  background: #17191b;
+}
+.made > div {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.made .figures-label {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 1;
 }

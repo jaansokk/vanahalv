@@ -25,13 +25,13 @@ import {
 } from "../lib/gallery";
 import { GalleryPane, type Framed } from "../world/GalleryPane";
 
-// Developer mode's asset gallery: every model of the asset library, the heritage assets and every
-// backdrop, filtered by category and setting. A model shows twice, side by side, on one orbit
+// Developer mode's asset gallery: every model of the asset library, the heritage and the made assets
+// and every backdrop, filtered by category and setting. A model shows twice, side by side, on one orbit
 // camera: in its own materials, and as the game shows it. GalleryShell loads it only with ?dev,
 // when it opens.
 
 const FOV = 35;
-const COLLECTIONS: Collection[] = ["library", "heritage", "backdrops"];
+const COLLECTIONS: Collection[] = ["library", "heritage", "made", "backdrops"];
 
 interface GalleryProps {
   /** The asset it opens on, or null for the first. */
@@ -46,7 +46,7 @@ function paneAspect(el: HTMLElement | null): number {
 }
 
 /** The two panes of a model, on one orbit camera, framed to the model once it stands. */
-function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed: Framed) => void }) {
+function ModelView({ entry, show, onFramed }: { entry: GalleryEntry; show: string | null; onFramed: (framed: Framed) => void }) {
   const panes = useRef<HTMLDivElement>(null);
   const rig = useMemo(() => new PerspectiveCamera(FOV, 1, 0.01, 1000), []);
   const controls = useRef<OrbitControls | null>(null);
@@ -137,18 +137,18 @@ function ModelView({ entry, onFramed }: { entry: GalleryEntry; onFramed: (framed
         stood !== entry.id && <p className="gallery-note">Loading…</p>
       )}
       <figure className="gallery-pane">
-        <GalleryPane entry={entry} look="own" rig={rig} onFramed={frame} onError={onError} />
+        <GalleryPane entry={entry} look="own" rig={rig} show={show} onFramed={frame} onError={onError} />
         <figcaption>Its own materials</figcaption>
       </figure>
       <figure className="gallery-pane">
-        <GalleryPane entry={entry} look="game" rig={rig} onError={onError} />
+        <GalleryPane entry={entry} look="game" rig={rig} show={show} onError={onError} />
         <figcaption>{mutes(entry) ? "Muted, in the scene's light and fog" : "In the scene's light and fog"}</figcaption>
       </figure>
     </div>
   );
 }
 
-function Info({ entry, framed }: { entry: GalleryEntry; framed: Framed | null }) {
+function Info({ entry, framed, show, onShow }: { entry: GalleryEntry; framed: Framed | null; show: string | null; onShow: (id: string) => void }) {
   const stands = framed?.id === entry.id ? framed : null;
   return (
     <section className="gallery-info" aria-label="About this asset">
@@ -160,6 +160,15 @@ function Info({ entry, framed }: { entry: GalleryEntry; framed: Framed | null })
         {entry.kinds.length > 0 && <> · {entry.kinds.join(", ")}</>}
         {entry.collection !== "backdrops" && <> · {stands ? sizeLabel(stands.box.min, stands.box.max) : "loading…"}</>}
       </p>
+      {entry.shows.length > 1 && (
+        <p className="gallery-shows" role="group" aria-label={entry.category === "character" ? "Movements" : "States"}>
+          {entry.shows.map((s, i) => (
+            <button key={s.id} aria-pressed={show === null ? i === 0 : show === s.id} onClick={() => onShow(s.id)}>
+              {s.label}
+            </button>
+          ))}
+        </p>
+      )}
       {sceneSizes(entry).map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -202,6 +211,8 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
   const [filter, setFilter] = useState<GalleryFilter>(ALL);
   const [selected, setSelected] = useState<GalleryEntry>(() => findEntry(asset) ?? GALLERY[0]!);
   const [framed, setFramed] = useState<Framed | null>(null);
+  // The state or movement a made asset shows: its first, until one is picked.
+  const [show, setShow] = useState<string | null>(null);
   const shown = useMemo(() => filterGallery(GALLERY, filter), [filter]);
   const close = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -218,6 +229,7 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
 
   const select = (e: GalleryEntry) => {
     setSelected(e);
+    setShow(null);
     onSelect(e.id);
   };
 
@@ -285,9 +297,9 @@ export default function Gallery({ asset, onSelect, onClose }: GalleryProps) {
             <figcaption>As painted. The game tints the plate towards its light and hazes it into the fog.</figcaption>
           </figure>
         ) : (
-          <ModelView entry={selected} onFramed={setFramed} />
+          <ModelView entry={selected} show={show} onFramed={setFramed} />
         )}
-        <Info entry={selected} framed={framed} />
+        <Info entry={selected} framed={framed} show={show} onShow={setShow} />
       </main>
     </div>
   );

@@ -23,8 +23,12 @@ export interface SurfaceOptions {
   scale: number;
   /** Per-axis multiplier on the frequency, to stretch the grain, such as along a trunk. */
   stretch?: [number, number, number];
-  /** Sample in object space, so the grain follows the object, or in world space. */
-  space?: "object" | "world";
+  /**
+   * Sample in object space, so the grain follows the object, or in world space. `piece` samples each
+   * piece of a made asset in its own space, by its `grain` attribute (../lib/made/kit.ts), so a
+   * board's grain runs along the board however it lies, and no two boards look the same.
+   */
+  space?: "object" | "world" | "piece";
   /** Bump height in metres. */
   bump: number;
   /** How much of the surface the accent covers, 0 to 1, and its patch frequency. */
@@ -73,13 +77,20 @@ function photoMaps(id: string) {
 const COMMON_VERTEX = /* glsl */ `
   varying vec3 vSurfPos;
   varying float vSurfY;
+  #ifdef SURF_PIECE
+    attribute vec4 grain;
+    varying float vSurfTone;
+  #endif
   #ifdef SURF_TEX
     varying vec3 vSurfNormal;
   #endif
 `;
 
 const SURF_VERTEX = /* glsl */ `
-  #ifdef SURF_OBJECT
+  #ifdef SURF_PIECE
+    vSurfPos = grain.xyz;
+    vSurfTone = grain.w;
+  #elif defined(SURF_OBJECT)
     vSurfPos = transformed;
     #ifdef USE_INSTANCING
       vSurfPos += instanceMatrix[3].xyz * 0.37;
@@ -104,6 +115,9 @@ const SURF_VERTEX = /* glsl */ `
 const COMMON_FRAGMENT = /* glsl */ `
   varying vec3 vSurfPos;
   varying float vSurfY;
+  #ifdef SURF_PIECE
+    varying float vSurfTone;
+  #endif
   uniform vec3 uSurfA;
   uniform vec3 uSurfB;
   uniform vec3 uSurfC;
@@ -197,6 +211,9 @@ const SURF_COLOR = /* glsl */ `
     surfH += dark * 0.4;
   #endif
   surf *= mix(0.82, 1.12, fine);
+  #ifdef SURF_PIECE
+    surf *= vSurfTone;
+  #endif
   diffuseColor.rgb *= surf;
 `;
 
@@ -228,7 +245,8 @@ const SURF_NORMAL = /* glsl */ `
 export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: "#ffffff", vertexColors: o.vertexColors ?? false });
   const defines: Record<string, string> = {};
-  if (o.space !== "world") defines.SURF_OBJECT = "";
+  if (o.space === "piece") defines.SURF_PIECE = "";
+  else if (o.space !== "world") defines.SURF_OBJECT = "";
   if (o.birch) defines.SURF_BIRCH = "";
   if (o.photo) {
     if (o.space !== "world") throw new Error("Photo textures are sampled in world space");

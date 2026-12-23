@@ -123,7 +123,7 @@ describe("assets", () => {
     );
     expect(v.problems.filter((p) => p.code === "missing-asset").map((p) => p.message)).toEqual([
       '"item_apple_red" isn\'t a figure, which an actor needs.',
-      '"models/cat.glb" isn\'t an asset reference: name a library model as library:ID.',
+      '"models/cat.glb" isn\'t an asset reference: name a library model as library:ID, or a made asset as made:ID.',
       'The asset library has no model "item_golden_teapot".',
     ]);
   });

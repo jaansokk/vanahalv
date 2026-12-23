@@ -102,7 +102,7 @@ export function restingParts(module: LevelModule, world: WorldState): Part[] {
     for (const o of module.objects ?? []) {
       const s = world.objects[o.id];
       if (!o.carry || !s || typeof s.place !== "object" || o.hiddenIn?.includes(s.state)) continue;
-      if (o.boxes) parts.push(...bodyOf(o.id, o.boxes, s.place, s.yaw));
+      if (o.boxes) parts.push(...bodyOf(o.id, o.boxes.filter((b) => !b.in || b.in.includes(s.state)), s.place, s.yaw));
       else {
         const size = o.size ?? 0.4;
         parts.push({ id: o.id, x: s.place.x, z: s.place.z, r: size / 2, y0: s.place.y ?? 0, y1: (s.place.y ?? 0) + size });

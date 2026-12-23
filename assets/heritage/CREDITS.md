@@ -63,3 +63,20 @@ A belt pattern and a shirt sleeve's pattern in [`patterns/`](patterns/), cropped
 
 - Seto female festive shirt, handwoven and handsewn linen, 19th century, collected by A. O. Heikel in 1902. National Museum of Finland. [Source](https://commons.wikimedia.org/wiki/File:Seto_female_festive_shirt.jpg) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). [Museum record](https://finna.fi/Record/museovirasto.AD7143A841CB1017E85BF3248FCBFD83).
 - Changes: from the 3501 × 2466 px photograph, the woven red band on the right sleeve: the region from (1850, 400) to (2650, 1200), turned 31.5° clockwise to level the band, cropped to one repeat of its motifs, an eight-pointed star and a pair of hearts, over the band's full height (177 × 542 px from (396, 254) of the turned region). Not scaled. The sleeve curves away from the camera, so the band is slightly foreshortened and soft. The photograph has no scale: a tile is taken to cover 3.9 by 12 cm, an estimate.
+
+<!-- made assets: written from src/lib/made by src/lib/made/credits.ts, don't edit by hand -->
+
+## Built for levels
+
+Things, places and people built in code by Claude in December 2026, at Jaan's request, in [`src/lib/made/`](../../src/lib/made/README.md). They show in developer mode's asset gallery under *Built for levels*.
+
+**Licence.** Code under the project's Apache-2.0 licence. The references listed under each keep their own licences, given as their pages state them. The assets take shapes, proportions and colours from them and copy no image, so Jaan decided on 23 December 2026 that a reference may have any licence, or state none.
+
+### Bench that splits in two
+
+`splitting-bench`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, until its sources are followed.
+
+<!-- end of made assets -->

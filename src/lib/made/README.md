@@ -1,0 +1,64 @@
+# Made assets
+
+Things, places and people built in code for levels, after photographs, drawings and plans. A level names one `made:ID`, the asset gallery shows it under *Built for levels*, and [`assets/heritage/CREDITS.md`](../../../assets/heritage/CREDITS.md) credits what it follows. Nothing is copied from a picture: an asset takes shapes, proportions and colours.
+
+| File | What it holds |
+| --- | --- |
+| [`contract.ts`](contract.ts) | What an asset says of itself: its pieces, states, body and credits |
+| [`kit.ts`](kit.ts) | The pieces everything is built from |
+| [`surfaces.ts`](surfaces.ts) | What things are made of: colours and grain, by name |
+| [`things/`](things/) | Things and places, one file a group |
+| [`figures/`](figures/) | People, on the skeleton the cast shares with Elli |
+| [`catalogue.ts`](catalogue.ts) | Finds them all, and builds each once |
+| [`place.ts`](place.ts) | Puts one in a level |
+| [`credits.ts`](credits.ts) | Writes their part of the credits |
+| [`review.ts`](review.ts) | Reads the review page's address |
+
+[`src/world/made/`](../../world/made/) draws them.
+
+## Adding a thing or a place
+
+Add it to its group's file in `things/`, or start a file whose default export is a list. Nothing else has to know of it.
+
+- **One origin.** It stands on the ground at y 0, in the middle of its base. Its front faces +z. Something long that Elli carries lies along x.
+- **Real sizes, in metres.** Elli is 1.15 m tall, a woman about 1.6 m and a man about 1.7 m.
+- **Pieces, each with its grain.** The kit makes each piece along its own length, so grain runs along a board however it lies, and no two boards look alike. Make a piece at the origin, then `put` it in place.
+- **States are poses.** A `state` says where named parts go, so a lid turns on its hinge and a bench comes apart without being rebuilt. The first state is how it starts. A level can use state names of its own, which show the first.
+- **A body in boxes.** `body` is what Elli walks into and stands on. Leave out what she passes under or through. A slope, an edge she can catch and water go there too, as a place's ground, and then the place turns by quarters only. What she carries has one box round it: her hands hold its sides.
+- **Its own surfaces.** A level shows a thing as it is built, not muted as the cast is. Embers and flames glow but light nothing: the level's light `sources` do that ([level contract](../level/README.md)).
+- **Credits.** List each reference followed, with what was taken from it, then what was changed and what was guessed. Say when a picture's page states no licence. Leave out pictures that were only looked at.
+
+Then bring the credits up to date and run the tests:
+
+```bash
+CREDITS=write npx vitest run src/lib/made
+```
+
+## Looking at one
+
+`?made=ID` shows an asset from several sides at once. Several ids stand in a row, and `all` is everything.
+
+| Address | Shows |
+| --- | --- |
+| `views=three,front,back,left,right,top,iso,lane` | Those sides, a pane each. `iso` and `lane` stand where a level's cameras do |
+| `look=game&time=night` | A level's light, at a time of day |
+| `show=open,shut` | States or movements, a row of panes each |
+| `frames=6`, `at=0.5` | A movement's moments in a row, or one of them |
+| `elli`, `elli=holds` | Elli beside it for scale, or with it in her hands |
+| `zoom=3&target=0,1,0` | Closer, at a point |
+
+## In a level
+
+```ts
+import { placeMade, placePerson } from "@vanahalv/level";
+
+const chest = placeMade("tall-box", { id: "box", name: "box", location: "room", at: { x: 2, z: -1 }, yaw: 90 });
+// objects: [chest.object], shapes: [...chest.shapes]
+// actors: [{ id: "aunt", name: "aunt", ...placePerson("village-woman"), location: "room", at: { x: 0, z: 0 }, does: "sit", yaw: 90 }]
+```
+
+`placeMade` writes the asset's body into the level as the object's boxes, so every rule of play reads it as it reads any other object. An outcome that changes the object's `state` changes what is drawn and what blocks.
+
+## Review
+
+Every made asset is pending Kaisa Langer's review. No villain wears or lives in Seto heritage, except where an asset's `status` names a preliminary yes from Jaan. Those are kept easy to change.

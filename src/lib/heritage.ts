@@ -40,7 +40,8 @@ export interface HeritagePattern extends HeritageAsset {
   measured: boolean;
 }
 
-const CODE_LICENCE = { name: "Apache-2.0, as the project's code", url: "https://www.apache.org/licenses/LICENSE-2.0" };
+/** What is built in code here is under the code's licence, whatever it follows. */
+export const CODE_LICENCE = { name: "Apache-2.0, as the project's code", url: "https://www.apache.org/licenses/LICENSE-2.0" };
 
 /** The status every heritage asset carries until it has been reviewed. */
 export const HERITAGE_STATUS = "Pending Kaisa Langer's review. Never used on villains.";

@@ -59,6 +59,7 @@ import { controlHint, textOf } from "./lib/level/text";
 import { bandOf, movementView, shotAt, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import type { LookTarget } from "./lib/look";
+import { madeId } from "./lib/made/catalogue";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { body as inPlay, sized } from "./lib/traversal/body";
 import { standing as standingNow } from "./lib/traversal/step";
@@ -706,7 +707,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
    */
   const onModelFailed = useCallback(
     (url: string) => {
-      for (const ref of module.locations.flatMap((l) => l.needs ?? [])) if (assetUrl(ref) === url) failedModels.current.add(ref);
+      for (const ref of module.locations.flatMap((l) => l.needs ?? [])) if (madeId(ref) === null && assetUrl(ref) === url) failedModels.current.add(ref);
       const next = closedRooms(module, failedModels.current);
       if (next.size === closedRef.current.size) return;
       closedRef.current = next;

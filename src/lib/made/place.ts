@@ -1,0 +1,79 @@
+// Puts a made asset in a level, as the level's own data: an object that draws it, with its body as
+// the object's boxes, and for a place its ground as shapes the asset draws itself. So the rules of
+// play read a made asset's body as they read any other, and nothing in them knows of it.
+
+import type { AssetRef, Id, ObjectBox, ObjectDef, ShapeDef, Downhill, Spot, TextKey } from "../level/contract";
+import type { BodyBox, MadeThing } from "./contract";
+import { findPerson, findThing, statesOf } from "./catalogue";
+
+export interface Placing extends Pick<ObjectDef, "prevents" | "hiddenIn"> {
+  id: Id;
+  name: TextKey;
+  location: Id;
+  at: Spot;
+  /** Its turn about the vertical in degrees: 0 faces +z, 90 faces +x. A place with ground of its own turns by quarters. */
+  yaw?: number;
+  state?: string;
+  /** Whether Elli can carry it: as the asset says, by default. */
+  carry?: boolean;
+  /** The states it blocks movement in: all of its own by default, and none for something carried. */
+  solidIn?: readonly string[];
+}
+
+export interface Placed {
+  object: ObjectDef;
+  /** A place's ground: slopes, edges to catch and water. Empty for a thing. */
+  shapes: ShapeDef[];
+}
+
+const isGround = (b: BodyBox) => b.slope !== undefined || b.grip !== undefined || b.water === true;
+const WAYS: readonly Downhill[] = ["+z", "+x", "-z", "-x"];
+
+/** The object and shapes that put the made asset `id`, as `barrow`, in a level. Throws for one the catalogue hasn't. */
+export function placeMade(id: string, p: Placing): Placed {
+  const thing = findThing(id);
+  if (!thing) throw new Error(`There is no made asset "${id}"`);
+  const { carry = thing.carry ?? false, solidIn, state, ...rest } = p;
+  const states = Object.keys(statesOf(thing));
+  const boxes: ObjectBox[] = thing.body.filter((b) => !isGround(b)).map((b) => ({ at: b.at, size: b.size, ...(b.in ? { in: b.in } : {}) }));
+  return {
+    object: {
+      ...rest,
+      asset: `made:${id}`,
+      boxes,
+      state: state ?? states[0]!,
+      ...(carry ? { carry } : {}),
+      solidIn: solidIn ?? (carry ? [] : [...new Set([...states, ...(state ? [state] : [])])]),
+    },
+    shapes: groundOf(thing, p),
+  };
+}
+
+/** A place's slopes, edges and water where it stands, for a turn by quarters. */
+function groundOf(thing: MadeThing, { id, at, yaw = 0 }: Placing): ShapeDef[] {
+  const ground = thing.body.filter(isGround);
+  if (ground.length === 0) return [];
+  const quarters = (((yaw / 90) % 4) + 4) % 4;
+  if (!Number.isInteger(quarters)) throw new Error(`"${thing.id}" has ground of its own, so it turns by quarters, not by ${yaw} degrees`);
+  const [c, n] = [[1, 0], [0, 1], [-1, 0], [0, -1]][quarters]! as [number, number];
+  return ground.map((b, i) => {
+    const [x, y, z] = b.at;
+    const [w, h, d] = b.size;
+    return {
+      id: `${id}-ground-${i}`,
+      at: [at.x + x * c + z * n, (at.y ?? 0) + y, at.z - x * n + z * c],
+      size: quarters % 2 ? [d, h, w] : [w, h, d],
+      undrawn: true,
+      ...(b.water ? { water: true } : {}),
+      ...(b.grip ? { grip: b.grip } : {}),
+      ...(b.slope ? { slope: { down: WAYS[(WAYS.indexOf(b.slope.down) + quarters) % 4]!, degrees: b.slope.degrees } } : {}),
+    } satisfies ShapeDef;
+  });
+}
+
+/** What an actor or a companion says of who it is, for the made person `id`: the asset, and a height of its own. */
+export function placePerson(id: string): { asset: AssetRef; height: number } {
+  const person = findPerson(id);
+  if (!person) throw new Error(`There is no made person "${id}"`);
+  return { asset: `made:${id}`, height: person.height };
+}

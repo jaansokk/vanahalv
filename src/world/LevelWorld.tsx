@@ -4,7 +4,7 @@ import { useEffect, useRef, type MutableRefObject, type ReactNode, type RefObjec
 import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import type { ActorDef, Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { heldAt } from "../lib/level/gesture";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { BODY, elliParts } from "../lib/level/bodies";
@@ -16,6 +16,7 @@ import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
 import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
+import { findThing, madeId } from "../lib/made/catalogue";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
@@ -23,6 +24,8 @@ import { CastProp } from "./CastProp";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { ModelBoundary } from "./ModelBoundary";
+import { Made } from "./made/Made";
+import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
@@ -45,7 +48,8 @@ export function levelModelUrls(module: LevelModule): string[] {
     ...module.locations.flatMap((l) => l.needs ?? []),
     ...(module.guidance?.guides ?? []).flatMap((g) => (g.asset ? [g.asset] : [])),
   ];
-  return [...new Set(refs.map(assetUrl))];
+  // A made asset is built, not loaded.
+  return [...new Set(refs.filter((r) => madeId(r) === null).map(assetUrl))];
 }
 
 /**
@@ -345,7 +349,8 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
           <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} rotation={tiltOf(s)} />
         ))}
       </RigidBody>
-      {shapes.map((s) => (
+      {/* A made place draws its own ground. */}
+      {shapes.filter((s) => !s.undrawn).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
       ))}
     </>
@@ -377,7 +382,9 @@ function Carried({ children }: { children: ReactNode }) {
 }
 
 /** An object's model or boxes. Nothing of it fades. What Elli carries doesn't hide her: it is hers. */
-function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolean }) {
+function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
+  const made = def.asset ? madeId(def.asset) : null;
+  if (made !== null) return <Made thing={findThing(made)!} state={state} />;
   if (def.asset) {
     return (
       <LevelModel id={def.asset} hides={!carried}>
@@ -399,7 +406,7 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
   if (state.place === "carried") {
     return (
       <Carried>
-        <ObjectBody def={def} carried />
+        <ObjectBody def={def} state={state.state} carried />
       </Carried>
     );
   }
@@ -409,12 +416,12 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
   return (
     <>
       <group position={[x, y, z]} rotation={rotation}>
-        <ObjectBody def={def} />
+        <ObjectBody def={def} state={state.state} />
       </group>
       {solid && (
         // Keyed by where it stands, so a moved or changed object gets a new body.
         <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={rotation}>
-          {def.boxes!.map((b, i) => (
+          {def.boxes!.filter((b) => !b.in || b.in.includes(state.state)).map((b, i) => (
             <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
           ))}
         </RigidBody>
@@ -570,11 +577,42 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
   );
 }
 
+/** A made person where it stands: a body as any figure is, doing its movement, and turning to Elli unless the level says which way it faces. */
+function MadeActor({ def, id }: { def: ActorDef; id: string }) {
+  const ref = useRef<Group>(null);
+  useHider(ref, true);
+  const height = def.height ?? 1.6;
+  const r = BODY.figure;
+  const half = Math.max(0.01, height / 2 - r);
+  const at: [number, number, number] = [def.at.x, def.at.y ?? 0, def.at.z];
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g || def.yaw !== undefined) return;
+    const target = Math.atan2(playerState.position.x - def.at.x, playerState.position.z - def.at.z);
+    const d = target - g.rotation.y;
+    g.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-Math.min(dt, 1 / 20) * 3));
+  });
+  return (
+    <>
+      <RigidBody type="fixed" colliders={false} position={at}>
+        <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
+      </RigidBody>
+      <group ref={ref} position={at} rotation={[0, (def.yaw ?? 0) * DEG, 0]}>
+        <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
+          <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0 })} />
+        </ModelBoundary>
+      </group>
+    </>
+  );
+}
+
 /** The level's figures, each turning to face Elli. */
 export function LevelActors({ module }: { module: LevelModule }) {
   return (
     <>
       {(module.actors ?? []).map((a) => {
+        const made = madeId(a.asset);
+        if (made !== null) return <MadeActor key={a.id} def={a} id={made} />;
         const id = libraryId(a.asset);
         const kind = FIGURES.find((f) => f.id === id)!.character_kinds[0] ?? "human";
         return <LevelActor key={a.id} at={[a.at.x, a.at.y ?? 0, a.at.z]} asset={a.asset} id={id} kind={kind} height={a.height ?? 1.6} />;

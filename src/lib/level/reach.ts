@@ -28,6 +28,7 @@ export function objectSolids(module: LevelModule, world: WorldState, shown = fal
     const c = Math.cos(yaw);
     const n = Math.sin(yaw);
     for (const [i, b] of o.boxes.entries()) {
+      if (b.in && !b.in.includes(s.state)) continue;
       const [bx, by, bz] = b.at;
       solids.push({
         id: `${o.id}#${i}`,

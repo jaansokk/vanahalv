@@ -7,12 +7,15 @@ import { ISO_FOG, presetFor } from "../lib/atmosphere";
 import { BUILDINGS } from "../lib/buildings";
 import { mutedTone, mutes, type GalleryEntry } from "../lib/gallery";
 import type { HeritageBuildingId, HeritagePatternId, HeritagePropId } from "../lib/heritage";
+import { findPerson, findThing } from "../lib/made/catalogue";
 import { DEFAULT_MOMENT } from "../lib/timeOfDay";
 import { Effects } from "./Effects";
 import { HeritageBuilding } from "./HeritageBuildings";
 import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
 import { MUTED, prepareModel } from "./libraryModel";
+import { Made } from "./made/Made";
+import { Person } from "./made/Person";
 
 // One pane of developer mode's asset gallery: a model on a plain ground, seen through the
 // gallery's shared orbit camera. "own" shows it in its own materials under a neutral light. "game"
@@ -32,6 +35,8 @@ interface PaneProps {
   look: Look;
   /** The gallery's orbit camera, which every pane's camera follows. */
   rig: PerspectiveCamera;
+  /** The state or the movement a made asset shows, or null for its first. */
+  show?: string | null;
   onFramed?: (framed: Framed) => void;
   onError: (id: string, error: unknown) => void;
 }
@@ -175,6 +180,25 @@ function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErr
   );
 }
 
+/** A thing, a place or a person built in code for levels, in one of its states or doing one of its movements. */
+function MadeModel({ entry, look, show = null, onFramed }: Omit<PaneProps, "rig" | "onError">) {
+  const group = useRef<Group>(null);
+  const [thing, person] = [findThing(entry.id), findPerson(entry.id)];
+  const box = useStanding(group, [entry.id]);
+  useEffect(() => {
+    if (box) onFramed?.({ id: entry.id, box, clips: [] });
+  }, [box, entry.id, onFramed]);
+  return (
+    <>
+      <group ref={group}>
+        {thing && <Made key={entry.id} thing={thing} state={show ?? undefined} />}
+        {person && <Person key={entry.id} id={entry.id} look={look} height={person.height} motion={() => ({ does: show ?? "stand", speed: 0 })} />}
+      </group>
+      {box && <Ground box={box} look={look} />}
+    </>
+  );
+}
+
 /** Catches a model that fails to load, so one bad file leaves the rest of the gallery working. */
 class PaneBoundary extends Component<{ id: string; onError: (id: string, error: unknown) => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -189,7 +213,7 @@ class PaneBoundary extends Component<{ id: string; onError: (id: string, error: 
   }
 }
 
-export function GalleryPane({ entry, look, rig, onFramed, onError }: PaneProps) {
+export function GalleryPane({ entry, look, rig, show, onFramed, onError }: PaneProps) {
   const game = look === "game";
   return (
     <Canvas shadows="soft" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
@@ -210,6 +234,8 @@ export function GalleryPane({ entry, look, rig, onFramed, onError }: PaneProps) 
         <Suspense fallback={null}>
           {entry.collection === "heritage" ? (
             <HeritageModel entry={entry} look={look} onFramed={onFramed} />
+          ) : entry.collection === "made" ? (
+            <MadeModel entry={entry} look={look} show={show} onFramed={onFramed} />
           ) : (
             <LibraryModel entry={entry} look={look} onFramed={onFramed} />
           )}
