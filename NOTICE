@@ -7,3 +7,6 @@ Estonian Literary Museum.
 
 The assets in assets/ keep their own licences. See the CREDITS.md file in
 each of its folders.
+
+The licence of the code doesn't cover passages of the tales in levels, or
+their translations. See the Licence section of README.md.

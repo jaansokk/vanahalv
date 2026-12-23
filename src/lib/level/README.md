@@ -325,7 +325,7 @@ A level's words come from four places, kept apart:
 
 **What a passage shows.** Under `permission: "text"`, the original, kept byte for byte from the module to the screen: no trimming, change of case, Unicode normalisation or typographic tidying, with its spaces and line breaks, and with the reading, who made it and its review. Under `permission: "reference"`, what can be said of it instead: why the text isn't shown, its source and its credit. Such a passage carries no original and no readings, which the validator checks, so text that may not be shown never sits in a module. A placeholder marked `invented` says so on screen. Every public fixture's passages are invented, and the registry's test checks that.
 
-**Where real passages go.** Only in a private level, outside this repository (see [Private levels](#private-levels)). The [bundle test](bundle.test.ts) runs a production build with a private folder named and checks that none of its text reaches the bundle.
+**Where real passages go.** Only in a [level made from a telling](#levels-made-from-tellings), never in a fixture.
 
 ## Traversal
 
@@ -401,9 +401,21 @@ The fixtures are fitted to her numbers: the traversal course's loft is 2.4 m hig
 
 The result, `LevelValidation`, is plain data for one level revision: `ok`, each problem with its code, path and message, and the languages, variations and endings the level supports. The runtime refuses a level with problems and lists them. An eligibility check can combine the result with availability and permissions. Validation doesn't play the level. Whether each ending can be reached and each failure recovered from is checked in play.
 
+## Levels made from tellings
+
+A level made from a telling is committed here and goes into every build, with the passages it shows and their translations. That can be the whole telling, if the level shows it once it is completed.
+
+- **Which tellings.** Any recorded before 1975 may be used. Check the year first.
+- **What each passage carries.** Its `ref` and its `credit` to the archive, and for each reading who made it and its review. The annotations and translations are still being reviewed. A level needn't wait for that, but a reading no person has reviewed says so.
+- **What stays out.** The rest of the corpus, annotation runs, reviewers' notes and private research notes, in comments too.
+- **Unfinished levels.** One may be merged and built before it is finished. `?level` alone lists every level in the build, so players can find it.
+- **Licence.** The code's licence doesn't cover the passages or their translations. Theirs isn't decided yet: see [Licence](../../../README.md#licence).
+
+There is none here yet, and the registry finds only the fixtures. The first one adds a folder of its own beside `fixtures/` and has the [registry](registry.ts) find it, so the test that fixtures quote no tale still holds.
+
 ## Private levels
 
-A level that mustn't be public stays in a folder outside this repository. Name the folder when starting the dev server:
+A level that isn't to be public can stay in a folder outside this repository. Name the folder when starting the dev server:
 
 ```sh
 VANAHALV_PRIVATE_LEVELS=/absolute/path/to/levels npm run dev
@@ -416,8 +428,6 @@ The dev server then lists every `*.level.ts` in that folder and its subfolders b
 - Only the folder named is added to what the dev server may serve. Its refusals, such as `.env`, still apply.
 - [bundle.test.ts](bundle.test.ts) builds for production with a private folder named, and finds none of its level's text in the output.
 
-A level that quotes a tale's original, or a reading of it, belongs here. A public fixture uses invented placeholders.
-
 To check private levels without a browser, run the registry's test with the same variable. It validates every level it finds:
 
 ```sh
@@ -428,7 +438,7 @@ To typecheck them where they live, give that folder a `tsconfig.json` that maps 
 
 ## Fixtures and tests
 
-Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its test validates it. Keep fixtures invented or cleared, with nothing from the tale corpus.
+Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its test validates it. Keep fixtures invented, with nothing from the tale corpus. A level made from a telling [goes elsewhere](#levels-made-from-tellings).
 
 | Test | Covers |
 | --- | --- |
