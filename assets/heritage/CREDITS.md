@@ -441,6 +441,51 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** The lantern with a glass suits 1900 and later. For 1900 and 1875 take thatch or plank. The iron straps on the door suit a farm that could pay for them: older sheds could have a sliding shutter.
 
+### Large hay barn
+
+`hay_barn`. The old barn at Treski, Setomaa, photographed in 2015 and 2019. Its year isn't known. The shut doors follow the cattle shed and hay barn of Rusi farm in Pugritsa, Karula, which has the year 1893 on its wall, and the hay inside a Votic hay barn drawn in 1942. These two aren't from Setomaa. Roofs that suit it: shingle, thatch, plank, the first by default.
+
+**Shape references**
+
+- [Treski Küün in 2015](https://commons.wikimedia.org/wiki/File:Treski_K%C3%BC%C3%BCn_aastal_2015.jpg). Jalmarwiki, 2015. CC BY-SA 4.0. Taken from it: the whole front: three wide doors and where they are, the wall of stone and mortar under one half, the logs down to the ground in the other, the two posts where they meet, two small hatches beside the doors, the log at the wall's foot, upright boards in the gable, the shingle roof, and how high the wall and the roof are.
+- [Treski Küün in spring 2019, from the air (web 018)](https://commons.wikimedia.org/wiki/File:SilverT%C3%B5nisson_TreskiK%C3%BC%C3%BCn_web_018_31052019.jpg). Silver Tõnisson, 2019. CC BY-SA 4.0. Taken from it: the other long side, with its stone under the same half and one gate of two leaves across from the front's, the boarded gable with a shutter and a ladder, and how long the barn is for its width.
+- [Treski Küün, inside (web 069)](https://commons.wikimedia.org/wiki/File:SilverT%C3%B5nisson_TreskiK%C3%BC%C3%BCn_web_069_31052019.jpg). Silver Tõnisson, 2019. CC BY-SA 4.0. Taken from it: the frame that carries the roof: posts by the walls, a round beam across on them, two struts that lean from the walls' foot past the beam to the ridge, a short beam higher up, round rafters, and no ceiling.
+- [Cattle shed and hay barn of Rusi farm, front and plan, EVM EJ 123:94, Karula](https://www.muis.ee/museaalview/2389801). Jüri Irik, 1992–1997, Estonian Open Air Museum. CC BY-NC 4.0. Taken from it: the door of two leaves with straps and a bar across, the same stone under one half only, and the low stones under the logs of the barn's half.
+- [Rusi farm (Estonian Open Air Museum).08](https://commons.wikimedia.org/wiki/File:Rusi_farm_(Estonian_Open_Air_Museum).08.jpg). Nenea hartia, 2023. CC BY-SA 4.0. Taken from it: how wide the boards of the doors are, their long iron straps, and the fieldstones with gaps between them under the lowest log.
+- [Hay barn, inside, and a flax brake, ERM EJ 161:37, a Votic village east of Narva](https://www.muis.ee/museaalview/654731). Ilmar Linnat, 1942, Estonian National Museum. CC BY-NC 4.0. Taken from it: the hay across the end of the room as high as the beam, lower heaps before it, the short ladder up the hay, and the flax brake, 72 cm high, drawn on the same sheet.
+- [Setomaa arhitektuur, pp. 51–52: larger hay barns](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=52). Text of the booklet; author not stated on these pages. Licence: none stated. Taken from it: that large hay barns came later than the small sheds, and often stood outside the yard.
+- [Küün, Estonian Wikipedia](https://et.wikipedia.org/wiki/K%C3%BC%C3%BCn). Its authors, 2024. CC BY-SA 4.0. Taken from it: that large barns for field hay had gates in their long sides for a cart to drive through.
+- [One-horse wooden cart, ERM EJ 607:36, drawn at Alytus museum, Lithuania](https://www.muis.ee/museaalview/3835249). Lilian Kalvo, 1965, Estonian National Museum. CC BY-NC 4.0. Taken from it: the cart's measures: 1.98 m long, its floor 50 cm up, the front wheels smaller, and the sides that rise to the back.
+- [Cart, EVM N 123:170](https://www.muis.ee/museaalview/2150956). Gea Troska, 1965. CC BY 4.0. Taken from it: the sides of flat slats that lean out, broad fellies, thick naves, and the shafts on the ground.
+- [Model of a sledge, ERM A 392:14](https://www.muis.ee/museaalview/588006). Jaan Tilgor, 1927–1933, Estonian National Museum. Public domain. Taken from it: the sledge: its runners bent up in front, the short posts, the bed of thin poles, and the pole along each side.
+
+**Changed**
+
+- The barn is 18 m long and 7.4 m wide between its walls' middles. By the photos the one at Treski is about 24 m by 9 m.
+- Inside it is one great room for hay. At Treski the half on stone was probably for animals, as at Rusi.
+- The gates open inward. Those at Treski open outward.
+- The front gate is 2.7 m wide, and in the photo it looks about 3 m.
+- The two doors of the stone half are shut. In 2015 they stood open, without leaves.
+- The gaps between the logs are a little wider than in the photo, so that light comes through.
+- The hay is piled to the height of the beams, and not up to the ridge.
+- The lights, the stage and everything else of the concert hall were left out.
+
+**Copied from other buildings here**
+
+- The rakes, the forks and the scythe, from the small log hay shed.
+- The tub, from the houses.
+
+**Guessed**
+
+- How long, wide and high the barn is: worked out from the photos and the people in them.
+- The floor: heavy boards on the cart's way and stamped earth beside it.
+- The end of the log half, which no photo shows near.
+- How far apart the frames stand.
+- The rakes, the fork, the scythe, the tub, the poles by the end wall, and where everything stands.
+- The lanterns.
+
+**Not for a level set around 1900 or 1875:** Large hay barns came late to Setomaa, so it suits 1930 best. For 1900 and 1875 take the small log hay shed. The lanterns with a glass suit 1900 and later.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
