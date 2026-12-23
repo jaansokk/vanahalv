@@ -540,6 +540,67 @@ assets/library/models/characters/animal_ruffe.glb · Apache License 2.0 (https:/
 - Additional credit or notice: How far each part of the body swings to the side in a steadily swimming saithe, small at the head and largest at the tail, which the wave of the swimming follows.
 - Changes: A ruffe made whole in code, three to four times life size, with its skeleton and one clip; its eye and the spines of its back fin are a little larger than life. How it swims is guessed from published measurements of other fish, since no open video of a ruffe was found, and so are its width from above, the sculling breast fins, the sinking back fin and the breathing gill covers.
 
+### Dung beetle
+
+assets/library/models/characters/animal_dung_beetle.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Dung beetle, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/dung_beetle.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Metsäsittiäinen (Anoplotrupes stercorosus), observation 298123289, Pyry Liedes, 2025. iNaturalist.
+- [Source](https://www.inaturalist.org/observations/298123289) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Additional credit or notice: The proportions from above: head, front dome and wing cases, the seam and the ribs, and where the legs stand.
+- Reference: Anoplotrupes stercorosus (Scriba, 1791) Male (19339773078), Udo Schmidt, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Anoplotrupes_stercorosus_(Scriba,_1791)_Male_(19339773078).png) · CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0/).
+- Additional credit or notice: The outline from above measured, the toothed front shins, the spines on the others, the thin feet, the clubs of the feelers and the pale blue edges.
+- Reference: AD2009Sep13 Geotrupes stercorarius, Bernie, 2009. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:AD2009Sep13_Geotrupes_stercorarius.jpg) · Public domain (https://commons.wikimedia.org/wiki/File:AD2009Sep13_Geotrupes_stercorarius.jpg).
+- Additional credit or notice: The outline from the side: the depth of the body, the two domes, the raised feelers and the hind leg stretched back.
+- Reference: Dor beetle (Geotrupes stercorarius), Jessica Towne, 2018. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Dor_beetle_(Geotrupes_stercorarius).jpg) · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+- Additional credit or notice: The front: the shovel of the head, the jaws past its edge, and the bent front legs.
+- Reference: Tordyvel i skogen (Geotrupidae), ParasiteNetwork, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Tordyvel_i_skogen_(Geotrupidae).webm) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: How the six legs stand and bend as it walks, at 0:09-1:48, and its blue shins.
+- Reference: Mistkaefer -2015-06-25, Pristurus, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Mistkaefer_-2015-06-25.webm) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The colours at 1:58-2:42: blue and violet sheen on black, and the bright rim.
+- Changes: A dor beetle made whole in code, with its skeleton and two clips, far larger than life; its legs, their teeth and its feelers are a little stouter than in life. How it falls, turns over and folds its legs is guessed, since no reference shows it, and so is the rhythm of its three-legged gait.
+
+### Monster bird
+
+assets/library/models/characters/animal_monster_bird.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Monster bird, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/monster_bird.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Haliaeetus albicilla (Svolvær, 2012), Yathin S Krishnappa, 2012. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Haliaeetus_albicilla_(Svolv%C3%A6r,_2012).jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The broad open wing from above, with its straight edges and deep fingers.
+- Reference: Pigargo europeo (Haliaeetus albicilla), Svolvær, Lofoten, Noruega, 2019-09-05, DD 56, Diego Delso, 2019. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Pigargo_europeo_(Haliaeetus_albicilla),_Svolv%C3%A6r,_Lofoten,_Noruega,_2019-09-05,_DD_56.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The open wing from below: the arm's even feathers and the parted fingers.
+- Reference: Adult white-tailed eagle (Haliaeetus albicilla) of central Poland in flight (3), Andreas Weith, 2017. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Adult_white-tailed_eagle_(Haliaeetus_albicilla)_of_central_Poland_in_flight_(3).jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The wings and the spread tail while it comes down.
+- Reference: Pygargue à queue blanche (Haliaeetus albicilla) - tête, Gzen92, 2023. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Pygargue_%C3%A0_queue_blanche_(Haliaeetus_albicilla)_-_t%C3%AAte.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The deep hooked beak, nearly as long as the head, and the ridge over the eye.
+- Reference: An adult white-tailed eagle (Haliaeetus albicilla) defending its prey, Andreas Weith, 2017. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:An_adult_white-tailed_eagle_(Haliaeetus_albicilla)_defending_its_prey.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The threat before the strike: reared up with the beak raised.
+- Reference: Long-eared Owl (16404618335), USFWS Mountain-Prairie, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Long-eared_Owl_(16404618335).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: Both wings fanned into a shield, as it comes down.
+- Reference: Bubo bubo winter 1, Kamil. Corrections: Piotr_J, n.d.. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bubo_bubo_winter_1.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The upright body, the orange eyes and the tufts like horns, which run up from the brow.
+- Reference: The bird; its form and function (1906) (14755653415), William Beebe, 1906. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:The_bird;_its_form_and_function_(1906)_(14755653415).jpg) · No restrictions (https://www.flickr.com/commons/usage/).
+- Additional credit or notice: The foot: thick toes, three ahead and one behind, with black hooked claws.
+- Reference: White-tailed eagle (Haliaeetus albicilla), Glen Bowman, 2015. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:White-tailed_eagle_(Haliaeetus_albicilla).webm) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: The wingbeat at 0:01-0:03, slowed for so big a bird, and how the wings are drawn up and shut after landing at 0:28-0:30.
+- Changes: A made-up monster bird made whole in code from a design of its own, with its skeleton and six clips; its parts follow a white-tailed eagle and two owls. Its size, the wings that stand up like a cloak, the slow beat, the strike, the lifted wing and the fall are guessed, and the plain marks under its left wing are invented.
+
 ### Timbered village cottage
 
 assets/library/models/settings/house/cottage_1.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)

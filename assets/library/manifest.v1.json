@@ -3499,6 +3499,314 @@
       "changes": "A ruffe made whole in code, three to four times life size, with its skeleton and one clip; its eye and the spines of its back fin are a little larger than life. How it swims is guessed from published measurements of other fish, since no open video of a ruffe was found, and so are its width from above, the sculling breast fins, the sinking back fin and the breathing gill covers."
     },
     {
+      "id": "animal_dung_beetle",
+      "name": "Dung beetle",
+      "path": "models/characters/animal_dung_beetle.glb",
+      "category": "character",
+      "tags": [
+        "beetle",
+        "beetles",
+        "dung beetle"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "princess",
+        "trickster",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Crawl": 1.75
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Dung beetle, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/dung_beetle.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/dung_beetle.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Metsäsittiäinen (Anoplotrupes stercorosus), observation 298123289",
+          "creator": "Pyry Liedes",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/298123289",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/536970051/medium.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The proportions from above: head, front dome and wing cases, the seam and the ribs, and where the legs stand."
+        },
+        {
+          "title": "Reference: Anoplotrupes stercorosus (Scriba, 1791) Male (19339773078)",
+          "creator": "Udo Schmidt",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Anoplotrupes_stercorosus_(Scriba,_1791)_Male_(19339773078).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Anoplotrupes_stercorosus_%28Scriba%2C_1791%29_Male_%2819339773078%29.png",
+          "rights_statement": "CC BY-SA 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+          "notice": "The outline from above measured, the toothed front shins, the spines on the others, the thin feet, the clubs of the feelers and the pale blue edges."
+        },
+        {
+          "title": "Reference: AD2009Sep13 Geotrupes stercorarius",
+          "creator": "Bernie",
+          "date": "2009",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:AD2009Sep13_Geotrupes_stercorarius.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/AD2009Sep13_Geotrupes_stercorarius.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:AD2009Sep13_Geotrupes_stercorarius.jpg",
+          "notice": "The outline from the side: the depth of the body, the two domes, the raised feelers and the hind leg stretched back."
+        },
+        {
+          "title": "Reference: Dor beetle (Geotrupes stercorarius)",
+          "creator": "Jessica Towne",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Dor_beetle_(Geotrupes_stercorarius).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/61/Dor_beetle_%28Geotrupes_stercorarius%29.jpg",
+          "rights_statement": "CC0 1.0",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": "The front: the shovel of the head, the jaws past its edge, and the bent front legs."
+        },
+        {
+          "title": "Reference: Tordyvel i skogen (Geotrupidae)",
+          "creator": "ParasiteNetwork",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Tordyvel_i_skogen_(Geotrupidae).webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Tordyvel_i_skogen_%28Geotrupidae%29.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "How the six legs stand and bend as it walks, at 0:09-1:48, and its blue shins."
+        },
+        {
+          "title": "Reference: Mistkaefer -2015-06-25",
+          "creator": "Pristurus",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Mistkaefer_-2015-06-25.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Mistkaefer_-2015-06-25.webm",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The colours at 1:58-2:42: blue and violet sheen on black, and the bright rim."
+        }
+      ],
+      "changes": "A dor beetle made whole in code, with its skeleton and two clips, far larger than life; its legs, their teeth and its feelers are a little stouter than in life. How it falls, turns over and folds its legs is guessed, since no reference shows it, and so is the rhythm of its three-legged gait."
+    },
+    {
+      "id": "animal_monster_bird",
+      "name": "Monster bird",
+      "path": "models/characters/animal_monster_bird.glb",
+      "category": "character",
+      "tags": [
+        "monster bird",
+        "giant bird"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Monster bird, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/monster_bird.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/monster_bird.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Haliaeetus albicilla (Svolvær, 2012)",
+          "creator": "Yathin S Krishnappa",
+          "date": "2012",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Haliaeetus_albicilla_(Svolv%C3%A6r,_2012).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Haliaeetus_albicilla_%28Svolv%C3%A6r%2C_2012%29.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The broad open wing from above, with its straight edges and deep fingers."
+        },
+        {
+          "title": "Reference: Pigargo europeo (Haliaeetus albicilla), Svolvær, Lofoten, Noruega, 2019-09-05, DD 56",
+          "creator": "Diego Delso",
+          "date": "2019",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Pigargo_europeo_(Haliaeetus_albicilla),_Svolv%C3%A6r,_Lofoten,_Noruega,_2019-09-05,_DD_56.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/85/Pigargo_europeo_%28Haliaeetus_albicilla%29%2C_Svolv%C3%A6r%2C_Lofoten%2C_Noruega%2C_2019-09-05%2C_DD_56.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The open wing from below: the arm's even feathers and the parted fingers."
+        },
+        {
+          "title": "Reference: Adult white-tailed eagle (Haliaeetus albicilla) of central Poland in flight (3)",
+          "creator": "Andreas Weith",
+          "date": "2017",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Adult_white-tailed_eagle_(Haliaeetus_albicilla)_of_central_Poland_in_flight_(3).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Adult_white-tailed_eagle_%28Haliaeetus_albicilla%29_of_central_Poland_in_flight_%283%29.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The wings and the spread tail while it comes down."
+        },
+        {
+          "title": "Reference: Pygargue à queue blanche (Haliaeetus albicilla) - tête",
+          "creator": "Gzen92",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Pygargue_%C3%A0_queue_blanche_(Haliaeetus_albicilla)_-_t%C3%AAte.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/88/Pygargue_%C3%A0_queue_blanche_%28Haliaeetus_albicilla%29_-_t%C3%AAte.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The deep hooked beak, nearly as long as the head, and the ridge over the eye."
+        },
+        {
+          "title": "Reference: An adult white-tailed eagle (Haliaeetus albicilla) defending its prey",
+          "creator": "Andreas Weith",
+          "date": "2017",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:An_adult_white-tailed_eagle_(Haliaeetus_albicilla)_defending_its_prey.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1d/An_adult_white-tailed_eagle_%28Haliaeetus_albicilla%29_defending_its_prey.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The threat before the strike: reared up with the beak raised."
+        },
+        {
+          "title": "Reference: Long-eared Owl (16404618335)",
+          "creator": "USFWS Mountain-Prairie",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Long-eared_Owl_(16404618335).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/17/Long-eared_Owl_%2816404618335%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "Both wings fanned into a shield, as it comes down."
+        },
+        {
+          "title": "Reference: Bubo bubo winter 1",
+          "creator": "Kamil. Corrections: Piotr_J",
+          "date": "n.d.",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bubo_bubo_winter_1.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Bubo_bubo_winter_1.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The upright body, the orange eyes and the tufts like horns, which run up from the brow."
+        },
+        {
+          "title": "Reference: The bird; its form and function (1906) (14755653415)",
+          "creator": "William Beebe",
+          "date": "1906",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:The_bird;_its_form_and_function_(1906)_(14755653415).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/The_bird%3B_its_form_and_function_%281906%29_%2814755653415%29.jpg",
+          "rights_statement": "No restrictions",
+          "rights_url": "https://www.flickr.com/commons/usage/",
+          "notice": "The foot: thick toes, three ahead and one behind, with black hooked claws."
+        },
+        {
+          "title": "Reference: White-tailed eagle (Haliaeetus albicilla)",
+          "creator": "Glen Bowman",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:White-tailed_eagle_(Haliaeetus_albicilla).webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/34/White-tailed_eagle_%28Haliaeetus_albicilla%29.webm",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The wingbeat at 0:01-0:03, slowed for so big a bird, and how the wings are drawn up and shut after landing at 0:28-0:30."
+        }
+      ],
+      "changes": "A made-up monster bird made whole in code from a design of its own, with its skeleton and six clips; its parts follow a white-tailed eagle and two owls. Its size, the wings that stand up like a cloak, the slow beat, the strike, the lifted wing and the fall are guessed, and the plain marks under its left wing are invented."
+    },
+    {
       "id": "house_cottage_1",
       "name": "Timbered village cottage",
       "path": "models/settings/house/cottage_1.glb",

@@ -10,8 +10,11 @@ import { load, measureClip, shortName, trace } from "./kit/measure.mjs";
 const HERE = fileURLToPath(new URL("./", import.meta.url));
 const TOOLS = ["build", "check", "sheet"];
 const NAMES = readdirSync(HERE).filter((f) => /^[a-z_]+\.mjs$/.test(f)).map((f) => f.replace(/\.mjs$/, "")).filter((n) => !TOOLS.includes(n));
-/** What a clip played once starts and ends in: the first moment of each of these, so the game can play them end to end. */
-const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"], LowerBack: ["Swim", "Swim"], PickUp: ["Flying", "FlyingCarrying"] };
+/**
+ * What a clip played once starts and ends in: the first moment of each of these, so the game can play
+ * them end to end. A fall starts from what the animal was doing, and ends lying where it fell.
+ */
+const JOINS = { StartUp: ["Sleep", "Idle"], TakeOff: ["Idle", "Flying"], Land: ["Flying", "Idle"], LookBack: ["Idle", "Idle"], RearAndStrike: ["Idle", "Idle"], FlyingOpenBeak: ["Flying", "Flying"], LowerBack: ["Swim", "Swim"], PickUp: ["Flying", "FlyingCarrying"], FlyIn: ["Flying", "Idle"], Strike: ["Idle", "Idle"], LiftWing: ["Idle", "Idle"], Fall: [/^(Idle|Crawl)$/, null] };
 /** How far under the ground a clip may go, in heights: 0.02, but what lies down presses in, and what floats sinks. */
 const UNDER = { Sleep: 0.035, StartUp: 0.035, LowerBack: 0.065 };
 /** Clips that go round and round. The others are played once. */
@@ -34,10 +37,11 @@ describe.each(NAMES)("%s", (name) => {
 
   it("joins its clips without a jump", async () => {
     const model = await load(path);
-    const moment = (clip, end) => trace(model, model.clips.find((c) => shortName(c) === clip), 1)[end ? 1 : 0];
+    const moment = (clip, end) => trace(model, model.clips.find((c) => (clip instanceof RegExp ? clip.test(shortName(c)) : shortName(c) === clip)), 1)[end ? 1 : 0];
     for (const [clip, [before, after]] of Object.entries(JOINS)) {
       if (!model.clips.some((c) => shortName(c) === clip)) continue;
       for (const [end, beside] of [[0, before], [1, after]]) {
+        if (!beside) continue;
         const there = moment(beside, 0);
         const jump = Math.max(...moment(clip, end).map((p, k) => Math.hypot(...p.map((v, a) => v - there[k][a]))));
         expect(jump / model.height, `${clip} ${end ? "into" : "out of"} ${beside}`).toBeLessThan(0.01);
@@ -57,7 +61,7 @@ describe.each(NAMES)("%s", (name) => {
       const clip = names[i];
       expect(m.low, `${clip} goes under the ground`).toBeGreaterThan(-(UNDER[clip] ?? 0.02));
       if (LOOPS.test(clip)) expect(m.seam, `${clip} loops`).toBeLessThan(0.02);
-      if (/^(Walk|Run|Gallop)$/.test(clip)) {
+      if (/^(Walk|Run|Gallop|Crawl)$/.test(clip)) {
         expect(m.slide, `${clip} slides`).toBeLessThan(0.05);
         expect(Math.abs(m.speed / gaits[clip] - 1), `${clip}'s pace in the manifest`).toBeLessThan(0.05);
       }

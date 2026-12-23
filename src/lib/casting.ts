@@ -133,6 +133,9 @@ const HEIGHTS: Record<string, number> = {
   // Three to four times life size, from its belly fins to its raised back fin.
   animal_ruffe: 0.214,
   animal_snake: 0.35,
+  // Some ten times life size, or it couldn't be seen.
+  animal_dung_beetle: 0.2,
+  animal_monster_bird: 2.7,
   animal_bee: 0.4,
 };
 
