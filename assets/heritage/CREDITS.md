@@ -401,6 +401,46 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** The storm lantern and iron hoops are too new for a level set around 1900 or 1875: use a splint for light and wooden hoops then. A front room of sawn boards is also late: older saunas had one log room or a half-open shelter of poles before it. The log room, the stove of boulders and the platform suit all three times.
 
+### Small log hay shed
+
+`hay_shed`. The hay shed (kõlgus) of Müürümäe farm in Suurõ-Rääptsüva village, Setomaa, photographed in 2007. Its year isn't known. The door follows a hay shed in Melso, Setomaa. The log gables and the frame follow a hay barn on the Livonian coast in Latvia, measured in 1928, and the hay inside a Votic hay barn drawn in 1942. These two aren't from Setomaa. Roofs that suit it: thatch, shingle, plank, the first by default.
+
+**Shape references**
+
+- [Setomaa arhitektuur, p. 50: hay shed of Müürümäe farm, Suurõ-Rääptsüva](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=50). Kristiina Tiideberg, 2007. Licence: none stated. Taken from it: the whole front: how long and high it is, the roof's height over the wall, about a dozen thin logs, one small door in the middle that starts two logs up, its posts, the upright boards at the corners, three beam ends under the eaves, and the old logs along the wall's foot. The text gives thin logs laid loosely with nothing between them, a board floor, no ceiling, 4 to 6 m of width and a little under 6 m of length.
+- [Setomaa arhitektuur, p. 50: door of the hay shed of Mardimäe farm, Melso](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=50). Kristiina Tiideberg, 2007. Licence: none stated. Taken from it: the single leaf of five or six upright boards, its two iron straps and iron handle, the round logs with gaps where light comes through, and the rounded log ends.
+- [Setomaa arhitektuur, p. 51: hay shed of Luikjärve farm, Tobrova](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=51). Ahto Raudoja, 2010. Licence: none stated. Taken from it: the thin grey logs of the end wall, the crossed corners and the post beside the door. The text gives a threshold of two logs at most. Its second door and its hipped end are not followed.
+- [Hay barn, plan 1:50, ERM EJ 614:67, Viļimi farm, Miķeļtornis, Latvia](https://www.muis.ee/museaalview/4837222). Aarne Mõttus, 1928, Estonian National Museum. CC BY-NC 4.0. Taken from it: one room without inner walls, how far the logs run past the corners, and the door's two posts.
+- [Hay barn, front 1:50, ERM EJ 614:68, Viļimi farm, Miķeļtornis, Latvia](https://www.muis.ee/museaalview/4837223). Aarne Mõttus, 1928, Estonian National Museum. CC BY-NC 4.0. Taken from it: the stone under the corner, and the ends of the logs, by turns of the one wall and the other.
+- [Hay barn, section 1:50, ERM EJ 614:69, Viļimi farm, Miķeļtornis, Latvia](https://www.muis.ee/museaalview/4837224). Aarne Mõttus, 1928, Estonian National Museum. CC BY-NC 4.0. Taken from it: the gable of logs up to the ridge, the roof's slope of about 40°, and rafters that rest on the long walls.
+- [Hay barn, inside, ERM EJ 161:37, a Votic village east of Narva](https://www.muis.ee/museaalview/654731). Ilmar Linnat, 1942, Estonian National Museum. CC BY-NC 4.0. Taken from it: the hay piled across the end of the room up to the roof, lower heaps before it, the short ladder up the hay, the beam across with a post up to the ridge, the open rafters, and the floor of boards.
+
+**Changed**
+
+- The door is 0.9 m wide and 1.52 m high. In the photo it looks about 0.8 by 1.35 m.
+- The threshold is 0.43 m over the ground, two logs. In the photo it looks about 0.55 m. A flat stone and a split log are the steps outside, and trodden hay the slope inside. The photo shows only the old logs along the wall.
+- The door opens inward. A hay shed's door always opens outward in the source.
+- The gaps between the logs are wider and more even than in the photos, about 3.5 cm, so that the light shows from the game's camera.
+- The logs are 17 cm high and 13 cm thick. The ones in the photos are about as high, and look rounder.
+- The roof has thatch, shingle or plank. In 2007 it had corrugated sheets, which were left out.
+- The hay is piled to the height of the eaves, and not up to the ridge.
+- The lowest logs of the front and of the right end stay in sight while Elli is inside.
+
+**Copied from other buildings here**
+
+- The lantern, from the log smithy.
+
+**Guessed**
+
+- The width, 4.3 m between the walls' middles: the photo shows only the front, and the booklet gives 4 to 6 m.
+- The back and both ends: the photo doesn't show them. They have no opening.
+- The gables of logs. The photo doesn't show what closes the ends under the roof.
+- The hewn beam that closes the eaves over the long walls.
+- The rake, the wooden fork, the scythe, the rope, the basket and the hand sledge, and where they are. They follow no picture.
+- The lantern.
+
+**Not for a level set around 1900 or 1875:** The lantern with a glass suits 1900 and later. For 1900 and 1875 take thatch or plank. The iron straps on the door suit a farm that could pay for them: older sheds could have a sliding shutter.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

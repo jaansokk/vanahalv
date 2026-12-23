@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hayDepth, hayInside, hayStalks, hayTop, type HayHeap } from "./hay";
+import { hayDepth, hayInside, hayPressed, hayStalks, hayTop, type HayHeap } from "./hay";
 
 const corner: HayHeap = { x: 1, z: -2, wide: 2, long: 3, high: 2, floor: 0.4, corner: true };
 const free: HayHeap = { x: 0, z: 0, wide: 0.5, long: 0.6, high: 0.6, floor: 0 };
@@ -40,5 +40,23 @@ describe("loose hay", () => {
     const p = hayInside(free, [12, 12]).getAttribute("position");
     expect(p.count).toBeGreaterThan(0);
     for (let i = 0; i < p.count; i++) expect(Math.abs(p.getX(i))).toBeLessThan(free.wide * 1.17);
+  });
+
+  it("leans on one wall, ends straight at the walls beside it and stays under a roof", () => {
+    const h: HayHeap = { x: -2, z: 0, wide: 2, long: 3, high: 2.2, floor: 0.2, wall: true, between: [-1.5, 1.5], under: () => 2 };
+    expect(hayDepth(h, -2, 0)).toBeCloseTo(1);
+    expect(hayTop(h, -2, 0)).toBe(2);
+    for (const g of [hayInside(h, [10, 10]), hayStalks(h)]) {
+      const p = g.getAttribute("position");
+      for (let i = 0; i < p.count; i++) {
+        expect(p.getX(i)).toBeGreaterThan(-2.03);
+        expect(Math.abs(p.getZ(i))).toBeLessThan(1.53);
+      }
+    }
+    const side = hayPressed(h, [-2, -1.5], [-2, 1.5]).getAttribute("position");
+    for (let i = 0; i < side.count; i++) {
+      expect(side.getX(i)).toBeCloseTo(-2);
+      expect(side.getY(i)).toBeLessThanOrEqual(2);
+    }
   });
 });
