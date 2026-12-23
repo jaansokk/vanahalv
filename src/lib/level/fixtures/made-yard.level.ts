@@ -45,6 +45,17 @@ const YARD: readonly Row[] = [
   ["dipper", "the dipper", "kopsik", -10.2, -2.6],
   ["food-vessel", "the food vessel", "toidunõu", -9.4, -2.6],
   ["bread-peel", "the bread peel", "leivalabidas", -7.8, -2.6],
+  // Between the two rows: what tales turn on, and what a horse draws.
+  ["old-gun", "the old gun", "vana püss", -23.6, -5.2],
+  ["harness", "the harness", "hoburakend", -21.6, -5.2],
+  ["fiddle", "the fiddle", "viiul", -19.8, -5.2],
+  ["playing-cards", "the cards", "mängukaardid", -18.4, -5.2],
+  ["wooden-cross", "the wooden cross", "puurist", -17.2, -5.2],
+  ["horse-skull", "the horse's skull", "hobuse pealuu", -15.4, -5.2],
+  ["cow-skull", "the cow's skull", "lehma pealuu", -13.4, -5.2],
+  ["rooster-skull", "the rooster's skull", "kuke pealuu", -11.8, -5.2],
+  ["horse-cart", "the cart", "vanker", -5, -4.9, 0, { reach: 2.6 }],
+  ["chalk-cross", "the cross on the board", "rist laual", -3, -7.94, 0, { y: 1 }],
   // Fires, each with a light of its own from the level.
   ["open-hearth", "the hearth", "lahtine kolle", -21, 1.4],
   ["glowing-coals", "the glowing coals", "hõõguvad söed", -18.8, 1.4],
@@ -67,6 +78,7 @@ const LANE_THINGS: readonly Row[] = [
   ["snow-ground", "the snow on the ground", "lumi maas", 114, 0],
   ["snow-drift", "the snowdrift", "hang", 112, -4],
   ["old-ash-snow", "the snowy ash", "lumine saar", 117, 0, 0, { state: "high", reach: 2.4 }],
+  ["work-sledge", "the work sledge", "tööregi", 121.6, -2.3, 0, { reach: 3 }],
   ["snowy-spruce", "the snowy spruce", "lumine kuusk", 109, -4.6],
   ["snowy-birch", "the snowy birch", "lumine kask", 123, -4],
 ];
@@ -189,6 +201,8 @@ export default defineLevel({
     fence("fence-south", [-26, 0], [10, 10]),
     fence("fence-east-north", [0, 0], [-10, -2.2]),
     fence("fence-east-south", [0, 0], [2.2, 10]),
+    // A dark board for what is drawn on doors.
+    { id: "dark-board", at: [-3, 0.95, -8], size: [1.1, 1.9, 0.12], colour: "#3a2c20" },
     // The lane's ground, left open where the pond brings its own.
     ground("lane-west", [0, 45.47], [-8, 6], LANE),
     ground("lane-east", [54.53, 128], [-8, 6], LANE),

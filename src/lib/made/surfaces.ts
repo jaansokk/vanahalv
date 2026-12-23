@@ -55,7 +55,7 @@ const recipes = {
   /** Lime bast fresh from soaking, in strips: pale, and seen from both sides. */
   bastPale: { colors: ["#c4ab7c", "#a88d5f", "#d6c199"], scale: 26, stretch: [1, 0.05, 1], bump: 0.002, detail: 0.9, roughness: [0.65, 0.9], bothSides: true },
   /** Birch leaves on a fresh whisk. */
-  leavesBirch: { colors: ["#66783a", "#4d5f2b", "#808a45"], scale: 22, bump: 0.002, accent: 0.14, accentScale: 9, roughness: [0.6, 0.85], bothSides: true },
+  leavesBirch: { colors: ["#606f3b", "#4b5a2e", "#7a8246"], scale: 22, bump: 0.002, accent: 0.14, accentScale: 9, roughness: [0.6, 0.85], bothSides: true },
   /** A standing birch's trunk: white, with dark marks across it. */
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
@@ -65,6 +65,8 @@ const recipes = {
   iron: metal(["#3c3d40", "#28292b", "#54463a"]),
   /** Iron worn bright, as an edge, a bit or a nail's shank. */
   ironBright: metal(["#8b8d90", "#696b6f", "#77675a"], { roughness: [0.3, 0.55], metal: 0.8 }),
+  /** Plates beaten out of iron by hand, grey, with rust starting in the hollows. */
+  ironPlate: metal(["#7d7c79", "#666461", "#775643"], { metal: 0.35, roughness: [0.42, 0.7], bump: 0.004, scale: 15, accent: 0.13, accentScale: 7 }),
   /** Forged iron in use for years, grey brown and dull, so that it still shows in poor light. */
   ironWorn: metal(["#6b6660", "#4b4743", "#6e4c38"], { metal: 0.2, roughness: [0.5, 0.75], bump: 0.003, scale: 22, accent: 0.2 }),
   ironRust: metal(["#6a4632", "#442d22", "#875b3e"], { metal: 0.2, roughness: [0.8, 1], bump: 0.003 }),
@@ -95,6 +97,14 @@ const recipes = {
   woolBrown: cloth(["#5e4a37", "#423427", "#725d47"], { bump: 0.004 }),
   woolDark: cloth(["#34322f", "#232120", "#474440"], { bump: 0.004 }),
   silk: cloth(["#8d4a3f", "#6c342d", "#b98a5c"], { roughness: [0.4, 0.65], bump: 0.001, detail: 0.3 }),
+  /** A soldier's greatcoat, thick and grey, even in colour, and its dark lining. */
+  coatGrey: cloth(["#6d6b67", "#63615d", "#78756f"], { scale: 80, bump: 0.003, detail: 1, accent: 0.08, accentScale: 9 }),
+  coatLining: cloth(["#38342f", "#2f2b27", "#423d37"], { scale: 40, bump: 0.001 }),
+  /** Plain silk, a deep wine red, and the darker band along its edge. */
+  silkWine: cloth(["#6b202b", "#611b26", "#762833"], { scale: 30, bump: 0.0004, detail: 0.3, accent: 0.06, accentScale: 5, roughness: [0.3, 0.46] }),
+  silkWineDark: cloth(["#371019", "#300d15", "#401620"], { scale: 30, bump: 0.0004, detail: 0.3, accent: 0.06, accentScale: 5, roughness: [0.3, 0.46] }),
+  /** Old felt, worn thin at its edges. */
+  felt: cloth(["#594b3d", "#4c4034", "#695a4a"], { scale: 160, bump: 0.0008, detail: 1, accent: 0.1, accentScale: 40 }),
   sacking: cloth(["#9a8461", "#74613f", "#b19d78"], { scale: 20, bump: 0.003, detail: 0.9 }),
   rope: { colors: ["#a08a62", "#776341", "#bda97f"], scale: 40, stretch: [1, 0.5, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
   /** A sack of coarse tow, even in colour. */
@@ -152,7 +162,15 @@ const recipes = {
   /** The same, reddish granite or nearly black, for a wall of unlike stones, and the lime mortar between them. */
   fieldstoneRed: { colors: ["#7f6a5f", "#5d4b43", "#94857a"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.6, roughness: [0.8, 1] },
   fieldstoneDark: { colors: ["#5f5e5b", "#444341", "#75766c"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.2, roughness: [0.8, 1] },
+  /** Big boulders of granite, grey and reddish, fine in the grain, so that no blotch is as wide as a stone. */
+  granite: { colors: ["#7d7a73", "#6a6761", "#8b8a7c"], scale: 34, bump: 0.006, accent: 0.18, accentScale: 5, roughness: [0.8, 1] },
+  graniteRed: { colors: ["#7f685c", "#6c574d", "#8b7a6e"], scale: 34, bump: 0.006, accent: 0.18, accentScale: 5, roughness: [0.8, 1] },
   mortar: { colors: ["#7d766a", "#5f594e", "#918a7c"], scale: 12, bump: 0.006, accent: 0.2, accentScale: 2, roughness: [0.95, 1] },
+  /** The soft sandstone of south-east Estonia, in its fine level layers: pale, pink, red and yellow. */
+  sandstonePale: { colors: ["#a89885", "#9b8b78", "#b3a491"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstonePink: { colors: ["#a28069", "#94735e", "#ad8d77"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstoneRed: { colors: ["#8f6148", "#82563f", "#9b6e55"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstoneYellow: { colors: ["#a28560", "#947852", "#ad9270"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
   /** Granite dressed to blocks, as a bridge's arch ring. */
   cutStone: { colors: ["#8f8a80", "#6c675e", "#a7a08f"], scale: 11, bump: 0.008, accent: 0.16, accentScale: 2.4, roughness: [0.8, 1] },
   brick: { colors: ["#87513c", "#643a2b", "#a97a62"], scale: 14, bump: 0.005, accent: 0.18, accentScale: 5, roughness: [0.85, 1] },
@@ -162,8 +180,14 @@ const recipes = {
   plaster: { colors: ["#c8c0ae", "#aaa18d", "#8b8270"], scale: 2.2, bump: 0.006, accent: 0.16, accentScale: 0.9, roughness: [0.9, 1] },
   roofTile: { colors: ["#7d4a36", "#5b3527", "#7f7a5c"], scale: 9, bump: 0.006, accent: 0.2, accentScale: 1.4, roughness: [0.8, 1] },
   earth: earth(["#5a4a38", "#3d3226", "#6d5d47"]),
+  /** Sandy earth, trodden or dug, even in colour, and dark topsoil beside it. */
+  earthSandy: earth(["#7d6951", "#705d47", "#89755c"], { scale: 20, bump: 0.01, accent: 0.16, accentScale: 5 }),
+  earthDark: earth(["#4b3e30", "#403528", "#574939"], { scale: 20, bump: 0.012, accent: 0.16, accentScale: 5 }),
   mud: earth(["#443a2e", "#2e271f", "#5b4e3d"], { roughness: [0.5, 0.85] }),
   sand: earth(["#a8977a", "#8a7a5f", "#beb093"], { scale: 9, bump: 0.008 }),
+  /** The reddish sand of a wide lake's shore, and the white edge of a wave on it. */
+  sandShore: earth(["#9f8468", "#93785c", "#ab9177"], { scale: 26, bump: 0.005, accent: 0.16, accentScale: 7 }),
+  foam: { colors: ["#b9c2c1", "#8fa0a3", "#d3d9d6"], scale: 34, bump: 0.008, accent: 0.24, accentScale: 16, roughness: [0.7, 0.95], bothSides: true },
   grass: earth(["#4d5630", "#424b29", "#625f38"], { scale: 26, bump: 0.03 }),
   moss: earth(["#4d5a2e", "#333e20", "#707339"], { scale: 14, bump: 0.02 }),
   reed: { colors: ["#8f8456", "#6b6640", "#aba073"], scale: 14, stretch: [1, 0.1, 1], bump: 0.003, roughness: [0.8, 1], bothSides: true },
@@ -188,6 +212,10 @@ const recipes = {
   water: { colors: ["#33505a", "#223a44", "#567680"], scale: 1.6, bump: 0.012, accent: 0.1, accentScale: 0.8, detail: 0.4, roughness: [0.08, 0.25], clear: 0.22 },
   /** A small pond's water, brown and nearly black. */
   waterPond: { colors: ["#1b2020", "#111514", "#2b322e"], scale: 1.1, bump: 0.006, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.34, 0.5] },
+  /** A wide lake's water, brown grey, its ripples lying along the waves, x. */
+  waterLake: { colors: ["#35474b", "#2a3a3e", "#435659"], scale: 5, stretch: [0.3, 1, 1], bump: 0.014, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.36, 0.56], clear: 0.16 },
+  /** A forest river's: clear, but brown from the bogs it comes from, its ripples along the current, x. */
+  waterRiver: { colors: ["#34332b", "#282922", "#444238"], scale: 6, stretch: [0.22, 1, 1], bump: 0.012, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.34, 0.54], clear: 0.14 },
   waterDeep: { colors: ["#1c2f38", "#122028", "#2f4a55"], scale: 1.2, bump: 0.012, accent: 0.1, accentScale: 0.6, detail: 0.4, roughness: [0.08, 0.25] },
 
   glass: { colors: ["#7f8f8f", "#647474", "#a9b8b4"], scale: 2, bump: 0, detail: 0, roughness: [0.1, 0.25], clear: 0.5 },
@@ -199,6 +227,8 @@ const recipes = {
   cardBack: { colors: ["#6e4a41", "#613f38", "#7d5a4f"], scale: 12, bump: 0.0004, detail: 0.3, roughness: [0.8, 0.95] },
   /** Chalk rubbed on wood by a finger. */
   chalk: { colors: ["#cfccc2", "#b5b2a8", "#dedcd4"], scale: 30, bump: 0.001, detail: 0.8, roughness: [0.95, 1] },
+  /** Signs painted broad on cloth, nearly black. */
+  inkSign: { colors: ["#1d1a19", "#171413", "#242020"], scale: 40, bump: 0, detail: 0.3, roughness: [0.8, 0.95], bothSides: true },
   ink: { colors: ["#3a2f2a", "#241d1a", "#6b3a2f"], scale: 10, bump: 0, detail: 0.2, roughness: [0.8, 0.95] },
 } satisfies Record<string, SurfaceRecipe>;
 
