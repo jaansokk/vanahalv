@@ -53,6 +53,55 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 <!-- walk-in buildings: written from src/lib/walkIn/ by its test, don't edit by hand -->
 
+### Fieldstone animal shed
+
+`shed_fieldstone`. The cattle shed of the Setu farm (Vanatalo) from Lõkova village in Setomaa, now in Pskov oblast, Russia, built in 1905–1910 and photographed in 1979 before the farm was moved to the Estonian Open Air Museum. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default.
+
+**Shape references**
+
+- [Setu farm, measured drawing of the street front](https://evm.ee/ekspositsioon/louna-eesti/setu-talu). Estonian Open Air Museum; maker not stated, undated. Licence: none stated. Taken from it: the shed's width, the heights of its stones, eaves and ridge, the roof's slope and overhang, the hatch, the window's place, the ledge, and red brick round the openings.
+- [The shed from the street, EVM N 264:35](https://www.muis.ee/museaalview/2919709). Vahur Lindunen, 1979, Estonian Open Air Museum. Licence: none stated. Taken from it: the deep overhang at the gable, the log gable, the small brick-framed window and the size of the stones.
+- [Street front, EVM N 261:11](https://www.muis.ee/museaalview/2910584). Leon-Hannes Paiken, 1979, Estonian Open Air Museum. Licence: none stated. Taken from it: how long and low the shed is, and the hatch in the gable.
+- [The shed from the yard, EVM N 264:66](https://www.muis.ee/museaalview/2920735). Vahur Lindunen, 1979, Estonian Open Air Museum. Licence: none stated. Taken from it: the arched double door, its boards and straps, the toothed brick sides and brick arch, the large stones with chips in the mortar between them, and the thatch hanging over the door.
+- [The shed's yard side, EVM N 264:40](https://www.muis.ee/museaalview/2919723). Vahur Lindunen, 1979, Estonian Open Air Museum. Licence: none stated. Taken from it: two arched double doors in the long wall, the arched tops of their leaves, and the thatch at the eaves.
+- [Inside the shed, EVM N 264:68](https://www.muis.ee/museaalview/2920760). Vahur Lindunen, 1979, Estonian Open Air Museum. Licence: none stated. Taken from it: the smaller stones inside, the wall logs, rafters and roof poles, the log gable, and the hatch's boards and battens.
+- [The shed's doorway from inside, EVM N 263:85](https://www.muis.ee/museaalview/2917868). Leon-Hannes Paiken, 1979, Estonian Open Air Museum. Licence: none stated. Taken from it: the deep doorway with brick outside and stone behind it, wider and higher towards the room, and how light falls through it.
+- [Setu farm (Estonian Open Air Museum).02](https://commons.wikimedia.org/wiki/File:Setu_farm_(Estonian_Open_Air_Museum).02.jpg). Nenea hartia, 2023, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the colours of the stones and the mortar, and the large corner stones.
+- [Plan of a shed, stable and barn, ERM EJ 181:4, Leevaku, Räpina parish](https://www.muis.ee/museaalview/657220). Linda Kohk, 1958, Estonian National Museum. CC BY-NC 4.0. Taken from it: rooms side by side with a doorway between them, a pen in a corner, and the beams across.
+- [Two plans, ERM EJ 188:122, Karula parish](https://www.muis.ee/museaalview/657808). Eve Oruvee, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: cow stalls side by side, each with its manger at the wall, and a separate room for sheep.
+- [Plan of a shed with every stall named, ERM EJ 1:22, Järvamaa](https://www.muis.ee/museaalview/612880). Richard Indreko, 1921, Estonian National Museum. CC BY-NC 4.0. Taken from it: a passage from the door to the back wall, with the cows on one side and the sheep and pigs beyond the other.
+- [Plan and section of a shed, ERM EJ 205:9, Kodavere parish](https://www.muis.ee/museaalview/684892). Mai Susi, 1960, Estonian National Museum. CC BY-NC 4.0. Taken from it: a row of mangers along a wall, and small windows in the long wall across from the door.
+- [Inside a log shed, ERM Fk 1164:12, Rapla county](https://www.muis.ee/museaalview/689320). Uudu Rips, 1950, Estonian National Museum. CC BY 4.0. Taken from it: cows in a row with their heads to the window wall, the bedding, and the trodden passage behind them.
+- [Sheep pen in the Estonian Open Air Museum (Eesti Vabaõhumuuseum 6)](https://commons.wikimedia.org/wiki/File:Eesti_Vaba%C3%B5humuuseum_6.jpg). SofiRussia, 2012, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the low pen of posts, rails and upright sticks.
+- [Cow stall in the Estonian Open Air Museum (Rocca al Mare panoramio 28)](https://commons.wikimedia.org/wiki/File:Rocca_al_Mare,_Tallinn,_Estonia_-_panoramio_(28).jpg). bynyalcin, 2014, Wikimedia Commons. CC BY 3.0. Taken from it: the ceiling of loose poles over a beam.
+- [How a granary is thatched, ERM EJ 214:20, Truba, Petseri district](https://www.muis.ee/museaalview/680917). Hugo Kajara, 1960, Estonian National Museum. CC BY-NC 4.0. Taken from it: the thatch: poles tied along the roof, straw in courses that lap, and the edge cut straight.
+- [Smoke cottage in Setomaa, ERM Fk 669:3](https://www.muis.ee/museaalview/675284). Viktor Reier, 1903, Estonian National Museum. CC BY 4.0. Taken from it: the thatch: its soft, uneven steps, its rounded hips and its plain ridge.
+- [Eaves and corner, ERM Fk 1214:106, Serga, Setomaa](https://www.muis.ee/museaalview/712660). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: the thatch: how thick it is at the eaves and how it hangs over the poles.
+- [Katuseraamat, a roofing handbook, p. 66](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=66). compiled by Joosep Metslang, 2016, Estonian Open Air Museum and Tammerraamat. Licence: none stated, © the museum and the authors. Taken from it: the thatch: flat stones, or turf with stones, on the ridge.
+- [Thatch from below, ERM Fk 3105:4105, Lithuania](https://www.muis.ee/museaalview/4778750). Ants Viires, 1969, Estonian National Museum. CC BY-NC 4.0. Taken from it: the thatch: straw tied to its lowest pole with twists of straw.
+
+**Changed**
+
+- The doors open inward. A shed's door opens outward in the sources, for taking out the dung.
+- The doorways are 0.2 m higher than the one measured by its bricks: 1.9 m at the middle of the arch.
+- The leaves hang 0.4 m into the wall, not near its outer face, so that they can swing inward. The small window and shutter in the leaves are left out.
+- The whole roof has one covering. In 1979 it had shingles towards the street and thatch over the yard.
+- The ground is level. The real one falls to the street, where the ledge under the gable shows.
+- The windows have wooden bars and no glass.
+
+**Guessed**
+
+- The length, 13 m: the photos show a long building, and no source measures it.
+- The thickness of the walls, 0.7 m, by eye from the doorway.
+- How far apart the two doors are.
+- The back wall and its three windows, and the window in the gable away from the street, where only a hatch is known.
+- Two rooms, and the log wall and the way through between them.
+- Everything that stands in the rooms, and the loft with its hay.
+- The boards that close the eaves over the wall logs.
+- Turf with a few flat stones on the ridge: the roofing handbook gives it for the counties south of Pärnu, Viljandi and Tartu, and the photos show none.
+
+**Not for a level set around 1900 or 1875:** The building is from 1905–1910, and brick round the openings suits no earlier. The lantern with a glass suits 1900 and later.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

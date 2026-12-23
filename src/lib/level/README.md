@@ -404,12 +404,12 @@ Give one file in [../walkIn/](../walkIn/) with one `WalkIn`, add it to `WALK_INS
 | `coverings` | The roof coverings that suit it, its usual one first | Yes, if it has a roof |
 | `parts` | The building cut into named parts. Give the roof and each outer wall one of its own, since each is hidden as a whole. Cut the rest as it comes | Yes |
 | `rooms` | Each room's ground, floor and ceiling. Any number | Only to be entered |
-| `doorways` | Each doorway's opening, in any wall, the room it leads into, and the room or the outside it leads from. A `porch` where covered ground lies before it, `door` for how its door looks, with one leaf or two, and `open` for an opening that never had a door | Only to be entered |
+| `doorways` | Each doorway's opening, in any wall, the room it leads into, and the room or the outside it leads from. A `porch` where covered ground lies before it, `door` for how its door looks, with one leaf or two, and `open` for an opening that never had a door. `arch` in `door` cuts its boards to an arch | Only to be entered |
 | `lights` | Windows, open doorways and hearths | One to four for each room |
 
 A part is made of `pieces` in the words of [../buildings.ts](../buildings.ts), or of anything else its own `draw` returns, or both. Its solid boxes are worked out from its pieces, with a gap at each doorway. Give `boxes` where that is wrong: a `ramp` over a step, or the sides and vault of an oven Elli walks into. A part with only a `draw` blocks nothing until it has `boxes`. Mark a stand-in with `temporary`, and every level that uses it says so.
 
-**Shapes and surfaces.** `draw` returns geometry, each piece in a surface by name. [../walkIn/shapes.ts](../walkIn/shapes.ts) has boxes, boards, rods, polygons and tints. [../walkIn/surfaces.ts](../walkIn/surfaces.ts) has the surfaces: add one there when a building needs a material that isn't in it, as brick, whitewash or iron, with what its colour follows. No surface is a photo of a source. Merge what shares a surface, since each surface of each part is drawn on its own.
+**Shapes and surfaces.** `draw` returns geometry, each piece in a surface by name. [../walkIn/shapes.ts](../walkIn/shapes.ts) has boxes, boards, rods, polygons and tints. [../walkIn/surfaces.ts](../walkIn/surfaces.ts) has the surfaces: add one there when a building needs a material that isn't in it, as brick, whitewash or iron, with what its colour follows. No surface is a photo of a source. Merge what shares a surface, since each surface of each part is drawn on its own. [../walkIn/stonework.ts](../walkIn/stonework.ts) lays walls of fieldstones in mortar, with brick round their openings.
 
 **Coverings.** Thatch, shingle and plank are each made once, in [../walkIn/coverings/](../walkIn/coverings/), and a part with `pieces.roof` is drawn in whichever the level picks. All the buildings of one location take the same. A `draw` is given the covering too, for a lean-to that takes the same one.
 
