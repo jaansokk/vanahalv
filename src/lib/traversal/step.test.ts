@@ -9,7 +9,7 @@ import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
 import { BANK_NEAR, CATCH_REACH, HANDS, climbsOut, handsOn, type Catch } from "./catch";
 import { NO_INTENT, combine, type Intent } from "./intent";
-import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_FROM, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, type Drive } from "./step";
+import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_FROM, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, standing, whileHeld, type Drive } from "./step";
 import { clearAhead, terrainOf, topAt, waterAt } from "./terrain";
 import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
 import { ADULT, ELLI, setBody, type Flat, type Vec3 } from "./body";
@@ -81,6 +81,49 @@ describe("walking, running and jumping", () => {
     expect(last(w).jumped).toBe(false);
     play(w, keys("Space"), 8);
     expect(w.drives.filter((d) => d.jumped)).toHaveLength(2);
+  });
+
+  it("comes to stand for a frame where something happens as she lands, before a jump pressed early goes off", () => {
+    for (const matters of [false, true]) {
+      const w = sim([FLOOR], { x: 0, y: 0, z: 0 });
+      w.lands = () => matters;
+      play(w, keys("Space"), 1);
+      let i = 0;
+      while (!(w.v.y < 0 && w.feet.y < 0.25) && i++ < 200) play(w, NO_INTENT, 1);
+      play(w, keys("Space"), 1);
+      let stood = 0;
+      while (w.drives.filter((d) => d.jumped).length < 2 && i++ < 400) {
+        play(w, keys("Space"), 1);
+        if (standing(w.s)) stood++;
+      }
+      expect(stood).toBe(matters ? 1 : 0);
+      expect(w.drives.filter((d) => d.jumped)).toHaveLength(2);
+    }
+  });
+
+  it("takes a Jump held through a hold for no new press, and nothing pressed in it for later", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }), keys("Space"), seconds(2));
+    const jumps = () => w.drives.filter((d) => d.jumped).length;
+    expect(jumps()).toBe(1);
+    const hold = (held: Intent, frames: number) => {
+      for (let i = 0; i < frames; i++) {
+        w.s = whileHeld(w.s, held);
+        play(w, NO_INTENT, 1);
+        w.s = whileHeld(w.s, held);
+      }
+    };
+    hold(keys("Space"), 60);
+    play(w, keys("Space", "KeyD"), 30);
+    expect(jumps()).toBe(1);
+    expect(Math.hypot(w.v.x, w.v.z)).toBeGreaterThan(0.5);
+    // Pressed while she is held, and let go: she doesn't jump as it ends.
+    play(w, NO_INTENT, 5);
+    hold(keys("Space"), 3);
+    hold(NO_INTENT, 1);
+    play(w, NO_INTENT, 5);
+    expect(jumps()).toBe(1);
+    play(w, keys("Space"), 2);
+    expect(jumps()).toBe(2);
   });
 
   it("steers in the air and keeps to the lane in the side view", () => {

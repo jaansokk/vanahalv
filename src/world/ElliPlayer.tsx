@@ -98,9 +98,8 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
       traversal?.reset();
     }
     if (traversal) {
-      const takes = takesKeys && !held?.();
-      const pressed = !takes ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
-      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys: takes, view, world, rapier, dt });
+      const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
+      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, still: held?.() === true, view, world, rapier, dt });
       if (seat && turn.current) {
         seated.current += ((seat.current.seat ?? 0) - seated.current) * (1 - Math.exp(-dt * 8));
         turn.current.position.y = -center - sized(SEAT_DROP) * seated.current;
