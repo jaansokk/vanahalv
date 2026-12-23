@@ -5,10 +5,11 @@
 
 import { ASSETS } from "../casting";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
-import { LEVEL_FORMAT, type Area, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
-import { sized } from "../traversal/body";
+import { WALK_INS, type WalkIn } from "../walkIn";
+import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
+import { body, sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
-import { groundBelow, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
+import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { companyGround, placesBeside } from "./companions";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
@@ -55,11 +56,19 @@ export type ProblemCode =
   /** A companion that couldn't stand where it waits or by a checkpoint, or that starts as nothing the runtime knows. */
   | "bad-companion"
   /** A moment that couldn't finish, holds Elli too long, or has companions stand or walk where they can't. */
-  | "bad-moment";
+  | "bad-moment"
+  /** A building across another or across something of the level's, or a doorway of one that Elli can't walk through. */
+  | "bad-building";
 
 export interface LevelProblem {
   code: ProblemCode;
   /** Where in the module, such as `interactions[2].target`. */
+  path: string;
+  message: string;
+}
+
+/** Something in a level that stands in for what isn't made yet. It never keeps a level from being played. */
+export interface LevelTemporary {
   path: string;
   message: string;
 }
@@ -71,6 +80,8 @@ export interface LevelValidation {
   format: number | null;
   ok: boolean;
   problems: LevelProblem[];
+  /** What is temporary: the places held for buildings not built yet, and the stand-in parts of those it uses. Left out where nothing is. */
+  temporary?: LevelTemporary[];
   /** The languages its strings cover, the default first. */
   languages: string[];
   /** Each variation's options. */
@@ -82,6 +93,8 @@ export interface LevelValidation {
 export interface AssetCatalog {
   /** The asset library's models by id, and whether each is a figure, which an actor needs. */
   library: ReadonlyMap<string, { figure: boolean }>;
+  /** The buildings a level can put down: `WALK_INS` by default. */
+  buildings?: readonly WalkIn[];
 }
 
 export const LIBRARY_CATALOG: AssetCatalog = { library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])) };
@@ -368,6 +381,56 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       challenges.push({ area: { x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] }, what, path });
     }
   });
+
+  // Buildings: each from the catalogue or proposed, and the shapes that belong to one. A proposed one,
+  // and a stand-in part, is noted as temporary, which is no problem.
+  const buildings = new Map<string, WalkIn | null>();
+  const temporary = (path: string, message: string) => void (result.temporary ??= []).push({ path, message });
+  list("buildings", false).forEach((b, i) => {
+    const path = `buildings[${i}]`;
+    if (!isRecord(b)) return add("malformed", path, "A building must be an object.");
+    const known = claim(b.id, `${path}.id`);
+    spot(b.at, `${path}.at`);
+    area(b.area, `${path}.area`);
+    if (b.yaw !== undefined && !(isNumber(b.yaw) && Number.isInteger(b.yaw / 90))) add("bad-geometry", `${path}.yaw`, "A building turns by quarters: 0, 90, 180 or 270 degrees.");
+    if (b.doorways !== undefined && !Array.isArray(b.doorways)) add("malformed", `${path}.doorways`, "doorways must be a list.");
+    (Array.isArray(b.doorways) ? (b.doorways as unknown[]) : []).forEach((d, j) => {
+      const at = `${path}.doorways[${j}]`;
+      if (!isRecord(d)) return add("malformed", at, "A doorway is { room, at, out }.");
+      if (typeof d.room !== "string" || !locations.has(d.room)) add("unknown-reference", `${at}.room`, `There is no location ${JSON.stringify(d.room)}.`);
+      spot(d.at, `${at}.at`);
+      if (!["+x", "-x", "+z", "-z"].includes(d.out as string)) add("malformed", `${at}.out`, 'out is the way out of the room: "+x", "-x", "+z" or "-z".');
+    });
+    if ((b.building === undefined) === (b.proposed === undefined)) return add("malformed", path, "A building is either one of the catalogue's (building) or one not built yet (proposed), not both or neither.");
+    if (b.proposed !== undefined) {
+      if (typeof b.proposed !== "string" || b.proposed.trim() === "") add("malformed", `${path}.proposed`, "Say in a few words what building is proposed.");
+      else temporary(path, `${JSON.stringify(b.id)} holds the place of a building that isn't built yet: ${b.proposed}`);
+      if (known) buildings.set(b.id as string, null);
+      return;
+    }
+    const found = (catalog.buildings ?? WALK_INS).find((x) => x.id === b.building);
+    if (!found) add("missing-asset", `${path}.building`, `The catalogue has no building ${JSON.stringify(b.building)} to walk into. Hold its place with rough boxes, and say what it is in proposed.`);
+    else if (known) buildings.set(b.id as string, found);
+  });
+  const standIns = new Map<string, Set<string>>();
+  (Array.isArray(m.shapes) ? (m.shapes as unknown[]) : []).forEach((s, i) => {
+    if (!isRecord(s) || s.of === undefined) return;
+    const path = `shapes[${i}].of`;
+    if (!isRecord(s.of) || typeof s.of.building !== "string") return add("malformed", path, "of is { building, part }, the building by its id in the level.");
+    const id = s.of.building;
+    // A building the catalogue lacks is reported once, where it is named.
+    if (!buildings.has(id)) return ids.get(id)?.startsWith("buildings[") ? undefined : add("unknown-reference", path, `There is no building "${id}".`);
+    if (s.of.part === undefined) return;
+    const part = buildings.get(id)?.parts.find((p) => p.name === (s.of as Record<string, unknown>).part);
+    if (!part) return add("unknown-reference", `${path}.part`, `"${id}" has no part ${JSON.stringify(s.of.part)} to draw. Leave part out for a box of the level's own.`);
+    if (!part.temporary) return;
+    const key = `${ids.get(id)!.replace(/\.id$/, "")}|"${id}" has stand-in parts, ${part.temporary}`;
+    standIns.set(key, (standIns.get(key) ?? new Set()).add(part.name));
+  });
+  for (const [key, parts] of standIns) {
+    const [path, message] = key.split("|") as [string, string];
+    temporary(path, `${message}: ${[...parts].join(", ")}.`);
+  }
 
   // Assets.
   const library = (ref: unknown, path: string, figure: boolean) => {
@@ -899,6 +962,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // Behaviour, only once the data holds together: start a playthrough with each option of each
   // variation, and ask every check about it.
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkBuildings(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkMoverWays(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
@@ -923,6 +987,62 @@ function checkDoors(module: LevelModule, add: (code: ProblemCode, path: string, 
       const outside = outsideDoor(module, l, door);
       if (!outside || outside.location === l.id || inArea(l.area, outside, LOCATION_MARGIN)) return add("bad-door", path, `Outside "${id}" there is no other location for Elli to stand in, should "${l.id}" be closed.`);
       if (!standable(module, outside)) add("bad-door", path, `Outside "${id}", at (${outside.x.toFixed(2)}, ${outside.z.toFixed(2)}), Elli can't stand, should "${l.id}" be closed: give her level, dry, safe ground with room.`);
+    });
+  });
+}
+
+/** How far something may reach into a building's edge, as a fence that ends at its wall, in metres: about its wall's thickness. */
+const ABUTS = 0.3;
+/** How far either side of a doorway's line her way through it is checked, in metres, and how finely. */
+const THROUGH = 0.6;
+const THROUGH_STEP = 0.05;
+/** The highest edge her round-bottomed body slides up as she walks, in metres, as the physics has it. She has to hop onto a higher one. */
+export const SILL_LIP = 0.15;
+
+/**
+ * Whether each building stands clear, and Elli can walk through its doorways. Two buildings never
+ * cover the same ground. A solid shape that isn't a building's may stand wholly inside one, as
+ * furniture, or outside it, but not across its walls. A doorway lets her body through from one side
+ * to the other, past the level's shapes, on a floor without a step she can't walk up. Objects don't
+ * count, since a door shut now may stand open later.
+ */
+function checkBuildings(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  const terrain = terrainOf(module);
+  const inset = (a: Area, by: number): Area => ({ x: [a.x[0] + by, a.x[1] - by], z: [a.z[0] + by, a.z[1] - by] });
+  const holds = (a: Area, b: Area) => b.x[0] >= a.x[0] && b.x[1] <= a.x[1] && b.z[0] >= a.z[0] && b.z[1] <= a.z[1];
+  module.buildings?.forEach((b: BuildingDef, i) => {
+    const path = `buildings[${i}]`;
+    for (const o of module.buildings!.slice(0, i)) if (overlaps(b.area, o.area)) add("bad-building", `${path}.area`, `"${b.id}" stands on the same ground as "${o.id}".`);
+    const ground = b.at.y ?? 0;
+    for (const s of terrain.solids) {
+      if (module.shapes!.find((x) => x.id === s.id)?.of) continue;
+      const { min, max } = bounds(s);
+      const over: Area = { x: [min.x, max.x], z: [min.z, max.z] };
+      if (max.y < ground + ABUTS || min.y > ground + 2 || !overlaps(over, inset(b.area, ABUTS)) || holds(b.area, over)) continue;
+      add("bad-building", `${path}.area`, `"${s.id}" stands across a wall of "${b.id}". If it is meant to be part of the building, say so with its of.`);
+    }
+    b.doorways?.forEach((d, j) => {
+      const at = `${path}.doorways[${j}]`;
+      const [ox, oz] = d.out[1] === "x" ? [d.out[0] === "+" ? 1 : -1, 0] : [0, d.out[0] === "+" ? 1 : -1];
+      const slopes = new Set(terrain.slopes.map((s) => s.id));
+      const r = body.radius;
+      // From the doorway out to either side, following the floor.
+      for (const way of [1, -1]) {
+        let floor = d.at.y ?? 0;
+        for (let k = 0; k <= Math.round(THROUGH / THROUGH_STEP); k++) {
+          const p = { x: d.at.x + ox * way * k * THROUGH_STEP, z: d.at.z + oz * way * k * THROUGH_STEP };
+          const next = groundBelow(terrain, p.x, p.z, floor + 0.3);
+          if (!Number.isFinite(next)) return add("bad-building", at, `There is no ground under the doorway into "${d.room}", at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}).`);
+          if (Math.abs(next - floor) > SILL_LIP + 1e-6) return add("bad-building", at, `Elli would have to hop over a step of ${Math.abs(next - floor).toFixed(2)} m in the doorway into "${d.room}": she walks up one of ${SILL_LIP} m, or a slope laid over a higher one.`);
+          floor = next;
+          // Clear of the highest floor under her, as on a slope that leads up to the sill, by the lip her rounded feet pass over.
+          const under = Math.max(floor, ...[r, -r].map((d) => groundBelow(terrain, p.x + ox * d, p.z + oz * d, floor + 0.3)));
+          const box = [{ x: p.x - r, y: under + SILL_LIP + 0.01, z: p.z - r }, { x: p.x + r, y: under + body.height, z: p.z + r }] as const;
+          if (roomFor(terrain, ...box, slopes)) continue;
+          const inWay = terrain.solids.find((s) => !slopes.has(s.id) && !roomFor({ ...terrain, solids: [s] }, ...box));
+          return add("bad-building", at, `Elli can't fit through the doorway into "${d.room}": "${inWay?.id}" is in her way at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}).`);
+        }
+      }
     });
   });
 }

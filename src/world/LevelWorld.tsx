@@ -22,6 +22,7 @@ import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
+import { LevelBuildings } from "./LevelBuildings";
 import { ModelBoundary } from "./ModelBoundary";
 import { glowFor } from "./sourceGlow";
 
@@ -66,7 +67,7 @@ interface Fader {
 const faders = new Set<Fader>();
 
 /** Makes the meshes under `ref` fade together as far as they are hidden from where Elli is. Nothing without `hiddenFrom`. */
-function useFader(ref: RefObject<Object3D>, hiddenFrom?: readonly Id[]) {
+export function useFader(ref: RefObject<Object3D>, hiddenFrom?: readonly Id[]) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hiddenFrom?.length) return;
@@ -345,9 +346,11 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
           <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} rotation={tiltOf(s)} />
         ))}
       </RigidBody>
-      {shapes.map((s) => (
+      {/* A shape that stands for a part of a building shows that part's own drawing, not its box. */}
+      {shapes.filter((s) => s.of?.part === undefined).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
       ))}
+      {module.buildings && <LevelBuildings module={module} />}
     </>
   );
 }
