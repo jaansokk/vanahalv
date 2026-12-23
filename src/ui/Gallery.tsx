@@ -216,7 +216,7 @@ function Info({ entry, framed, clip, onClip }: { entry: GalleryEntry; framed: Fr
           <summary>Photos and videos it follows: {entry.follows.length}</summary>
           <ul>
             {entry.follows.map((s) => (
-              <li key={s.url}>
+              <li key={s.title}>
                 <Source of={s} />
               </li>
             ))}
