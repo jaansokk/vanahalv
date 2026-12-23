@@ -15,6 +15,9 @@ export type SurfaceSpec =
 // Weathered grey logs, the grain running along each log, with patches of lichen.
 const logs = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#7f7564", "#564e42", "#8c8f78"], scale: 4.5, stretch, bump: 0.008, accent: 0.14, accentScale: 1.4, detail: 0.8 });
 
+const shingles = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#96938a", "#6b6861", "#7d7f69"], scale: 30, stretch, bump: 0.003, accent: 0.07, accentScale: 0.6, detail: 0.8, roughness: [0.86, 1], twoSided: true });
+const planks = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#9a8563", "#75624a", "#a89672"], scale: 7, stretch, bump: 0.003, accent: 0.1, accentScale: 1.6, detail: 0.7 });
+
 export const SURFACES = {
   /** Weathered logs that lie along x. */
   logsX: logs([0.12, 1, 1]),
@@ -32,6 +35,30 @@ export const SURFACES = {
   stone: { kind: "stone" },
   /** A window's pane, and any opening into the dark. It casts no shadow. */
   dark: { kind: "plain", colour: "#16130f", roughness: 0.45 },
+  // Old shingles, silver-grey with a little moss, as on the roofs of the 1962 and 1979 photographs. The grain runs down the slope.
+  /** Shingles in rows that lie along x. */
+  shinglesX: shingles([1, 0.1, 0.1]),
+  /** Shingles in rows that lie along z. */
+  shinglesZ: shingles([0.1, 0.1, 1]),
+  // Indoor boards, scrubbed and walked on, paler than the walls, as the floor of the bare room of 1953.
+  /** Floor and ceiling boards that lie along x. */
+  planksX: planks([0.12, 1, 1]),
+  /** Floor and ceiling boards that lie along z. */
+  planksZ: planks([1, 1, 0.12]),
+  /** Furniture and door frames of plain wood, darkened by hands. */
+  wood: { kind: "surface", colors: ["#836a4c", "#745c41", "#8c7455"], scale: 22, stretch: [0.4, 0.25, 0.4], bump: 0.0015, accent: 0.08, accentScale: 1.2, detail: 0.8 },
+  /** Lime wash on brick and clay, yellowed and worn, as on the Seto ovens photographed in 1952 and 1953. */
+  whitewash: { kind: "surface", colors: ["#d9d3c4", "#c2b9a6", "#b3a489"], scale: 3.2, bump: 0.006, accent: 0.12, accentScale: 1.1, detail: 0.5, roughness: [0.9, 1], twoSided: true },
+  /** Soot inside an oven or a flue. */
+  soot: { kind: "plain", colour: "#1b1714", roughness: 1 },
+  /** Embers in an oven. */
+  embers: { kind: "plain", colour: "#f0581c", roughness: 1, glow: 1.1 },
+  /** The flame of a lamp or a candle, and the glass round it. */
+  flame: { kind: "plain", colour: "#ffc873", roughness: 1, glow: 1.2 },
+  /** Black iron: a stove's plate, an oven's door, hooks and hoops. */
+  iron: { kind: "plain", colour: "#47433e", roughness: 0.6, metalness: 0.15 },
+  /** One plain colour, white until it is tinted: painted window frames, glazed bowls, linen and wool. */
+  painted: { kind: "plain", colour: "#ffffff", roughness: 0.9 },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceName = keyof typeof SURFACES;
