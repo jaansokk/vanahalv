@@ -85,8 +85,17 @@ const LANE_THINGS: readonly Row[] = [
 
 /** Whole places, on a green seen from above behind the lane. */
 const GREEN_THINGS: readonly Row[] = [
-  ["bread-house", "the house of white bread", "saiamaja", 140, -8, 0, { reach: 5 }],
+  // The high ones along the back.
+  ["bread-house", "the house of white bread", "saiamaja", 137, -15, 0, { reach: 5 }],
+  ["river-bank", "the river bank", "jõekallas", 176, -15],
+  // Rooms, and what stands by itself, through the middle.
+  ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.2 }],
+  ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
+  // The wide ones in front.
+  ["lake-shore", "the lake shore", "järverand", 143, 15, 0, { reach: 6 }],
 ];
+/** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10, 9], "great-pit": [14, 12], "lake-shore": [24, 14] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -150,6 +159,21 @@ const rowOf = (id: string) => ROWS.find((r) => r[0] === id);
 const named = (which: 1 | 2) => Object.fromEntries([...ROWS, ...PEOPLE].map((r) => [r[0], r[which]]));
 const fence = (id: string, x: [number, number], z: [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0] || 0.15, 1, z[1] - z[0] || 0.15], colour: FENCE });
 const ground = (id: string, x: [number, number], z: [number, number], colour: string): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, -1, (z[0] + z[1]) / 2], size: [x[1] - x[0], 2, z[1] - z[0]], colour });
+/** Ground with openings in it: bands from one opening's edge to the next, each cut where an opening crosses it. */
+function groundRound(id: string, [x0, x1]: [number, number], [z0, z1]: [number, number], open: readonly { x: [number, number]; z: [number, number] }[], colour: string): ShapeDef[] {
+  const edges = [...new Set([z0, z1, ...open.flatMap((o) => o.z)])].sort((a, b) => a - b);
+  return edges.slice(1).flatMap((to, i) => {
+    const from = edges[i]!;
+    const across = open.filter((o) => o.z[0] < to && o.z[1] > from).sort((a, b) => a.x[0] - b.x[0]);
+    const starts = [x0, ...across.map((o) => o.x[1])];
+    const ends = [...across.map((o) => o.x[0]), x1];
+    return starts.flatMap((a, k) => (ends[k]! > a ? [ground(`${id}-${i}-${k}`, [a, ends[k]!], [from, to], colour)] : []));
+  });
+}
+const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
+  const dug = DUG[id];
+  return dug ? [{ x: [x - dug[0] / 2, x + dug[0] / 2] as [number, number], z: [z - dug[1] / 2, z + dug[1] / 2] as [number, number] }] : [];
+});
 
 export default defineLevel({
   format: 1,
@@ -208,7 +232,7 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    ground("green-ground", [128, 228], [-24, 24], GROUND),
+    ...groundRound("green-ground", [128, 228], [-24, 24], GREEN_OPEN, GROUND),
     fence("green-west-north", [128, 128], [-24, -2.2]),
     fence("green-west-south", [128, 128], [2.2, 24]),
     fence("green-north", [128, 228], [-24, -24]),

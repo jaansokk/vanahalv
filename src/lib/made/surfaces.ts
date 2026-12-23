@@ -66,7 +66,7 @@ const recipes = {
   /** Iron worn bright, as an edge, a bit or a nail's shank. */
   ironBright: metal(["#8b8d90", "#696b6f", "#77675a"], { roughness: [0.3, 0.55], metal: 0.8 }),
   /** Plates beaten out of iron by hand, grey, with rust starting in the hollows. */
-  ironPlate: metal(["#7d7c79", "#666461", "#775643"], { metal: 0.35, roughness: [0.42, 0.7], bump: 0.004, scale: 15, accent: 0.13, accentScale: 7 }),
+  ironPlate: metal(["#7b7a77", "#73716e", "#736960"], { metal: 0.35, roughness: [0.42, 0.7], bump: 0.004, scale: 34, accent: 0.06, accentScale: 16 }),
   /** Forged iron in use for years, grey brown and dull, so that it still shows in poor light. */
   ironWorn: metal(["#6b6660", "#4b4743", "#6e4c38"], { metal: 0.2, roughness: [0.5, 0.75], bump: 0.003, scale: 22, accent: 0.2 }),
   ironRust: metal(["#6a4632", "#442d22", "#875b3e"], { metal: 0.2, roughness: [0.8, 1], bump: 0.003 }),
@@ -86,6 +86,10 @@ const recipes = {
   hideFlesh: { colors: ["#bfa88a", "#ab9071", "#b58a70"], scale: 9, bump: 0.003, accent: 0.16, accentScale: 3.5, detail: 0.6, roughness: [0.6, 0.85] },
   /** A hide's hair side. */
   hair: { colors: ["#6b4a31", "#452f20", "#8a6a4a"], scale: 26, stretch: [1, 0.18, 1], bump: 0.004, detail: 1, roughness: [0.8, 1] },
+  /** Plain brown fur, thick and even: a collar, the edge of a hat. */
+  fur: { colors: ["#4b3a2b", "#3b2d21", "#5e4a37"], scale: 34, stretch: [1, 0.3, 1], bump: 0.006, detail: 1, accent: 0.14, accentScale: 9, roughness: [0.9, 1] },
+  /** Thick wool dyed a dull red: a rich man's cloak. */
+  woolRed: cloth(["#5f2f2a", "#532824", "#6b3934"], { scale: 40, bump: 0.003, detail: 1, accent: 0.08, accentScale: 6 }),
   linen: cloth(["#c9bfa6", "#a99e84", "#8d8168"]),
   linenWhite: cloth(["#d9d5c8", "#bcb7a8", "#a19a88"]),
   linenBlue: cloth(["#46536a", "#333d50", "#5e6a7d"]),
@@ -101,8 +105,8 @@ const recipes = {
   coatGrey: cloth(["#6d6b67", "#63615d", "#78756f"], { scale: 80, bump: 0.003, detail: 1, accent: 0.08, accentScale: 9 }),
   coatLining: cloth(["#38342f", "#2f2b27", "#423d37"], { scale: 40, bump: 0.001 }),
   /** Plain silk, a deep wine red, and the darker band along its edge. */
-  silkWine: cloth(["#6b202b", "#611b26", "#762833"], { scale: 30, bump: 0.0004, detail: 0.3, accent: 0.06, accentScale: 5, roughness: [0.3, 0.46] }),
-  silkWineDark: cloth(["#371019", "#300d15", "#401620"], { scale: 30, bump: 0.0004, detail: 0.3, accent: 0.06, accentScale: 5, roughness: [0.3, 0.46] }),
+  silkWine: cloth(["#6b202b", "#611b26", "#762833"], { scale: 30, bump: 0.0004, detail: 0.3, accent: 0.06, accentScale: 5, roughness: [0.46, 0.6] }),
+  silkWineDark: cloth(["#371019", "#300d15", "#401620"], { scale: 30, bump: 0.0004, detail: 0.3, accent: 0.06, accentScale: 5, roughness: [0.46, 0.6] }),
   /** Old felt, worn thin at its edges. */
   felt: cloth(["#594b3d", "#4c4034", "#695a4a"], { scale: 160, bump: 0.0008, detail: 1, accent: 0.1, accentScale: 40 }),
   sacking: cloth(["#9a8461", "#74613f", "#b19d78"], { scale: 20, bump: 0.003, detail: 0.9 }),
@@ -163,14 +167,14 @@ const recipes = {
   fieldstoneRed: { colors: ["#7f6a5f", "#5d4b43", "#94857a"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.6, roughness: [0.8, 1] },
   fieldstoneDark: { colors: ["#5f5e5b", "#444341", "#75766c"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.2, roughness: [0.8, 1] },
   /** Big boulders of granite, grey and reddish, fine in the grain, so that no blotch is as wide as a stone. */
-  granite: { colors: ["#7d7a73", "#6a6761", "#8b8a7c"], scale: 34, bump: 0.006, accent: 0.18, accentScale: 5, roughness: [0.8, 1] },
-  graniteRed: { colors: ["#7f685c", "#6c574d", "#8b7a6e"], scale: 34, bump: 0.006, accent: 0.18, accentScale: 5, roughness: [0.8, 1] },
+  granite: { colors: ["#7a7770", "#716e67", "#838176"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
+  graniteRed: { colors: ["#7c665b", "#725d52", "#857369"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
   mortar: { colors: ["#7d766a", "#5f594e", "#918a7c"], scale: 12, bump: 0.006, accent: 0.2, accentScale: 2, roughness: [0.95, 1] },
   /** The soft sandstone of south-east Estonia, in its fine level layers: pale, pink, red and yellow. */
-  sandstonePale: { colors: ["#a89885", "#9b8b78", "#b3a491"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
-  sandstonePink: { colors: ["#a28069", "#94735e", "#ad8d77"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
-  sandstoneRed: { colors: ["#8f6148", "#82563f", "#9b6e55"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
-  sandstoneYellow: { colors: ["#a28560", "#947852", "#ad9270"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstonePale: { colors: ["#a5927e", "#998672", "#b09d89"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstonePink: { colors: ["#a18570", "#957964", "#ab907b"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstoneRed: { colors: ["#97705a", "#8b654f", "#a27c65"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
+  sandstoneYellow: { colors: ["#a48a69", "#987e5e", "#ae9576"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
   /** Granite dressed to blocks, as a bridge's arch ring. */
   cutStone: { colors: ["#8f8a80", "#6c675e", "#a7a08f"], scale: 11, bump: 0.008, accent: 0.16, accentScale: 2.4, roughness: [0.8, 1] },
   brick: { colors: ["#87513c", "#643a2b", "#a97a62"], scale: 14, bump: 0.005, accent: 0.18, accentScale: 5, roughness: [0.85, 1] },
@@ -181,8 +185,11 @@ const recipes = {
   roofTile: { colors: ["#7d4a36", "#5b3527", "#7f7a5c"], scale: 9, bump: 0.006, accent: 0.2, accentScale: 1.4, roughness: [0.8, 1] },
   earth: earth(["#5a4a38", "#3d3226", "#6d5d47"]),
   /** Sandy earth, trodden or dug, even in colour, and dark topsoil beside it. */
-  earthSandy: earth(["#7d6951", "#705d47", "#89755c"], { scale: 20, bump: 0.01, accent: 0.16, accentScale: 5 }),
+  earthSandy: earth(["#7b6750", "#746049", "#836f57"], { scale: 24, bump: 0.01, accent: 0.09, accentScale: 7 }),
   earthDark: earth(["#4b3e30", "#403528", "#574939"], { scale: 20, bump: 0.012, accent: 0.16, accentScale: 5 }),
+  /** Yellow and red sand, cut with a spade. */
+  sandDugYellow: earth(["#97794f", "#8a6d45", "#a3855c"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
+  sandDugRed: earth(["#85583e", "#794e36", "#92654a"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
   mud: earth(["#443a2e", "#2e271f", "#5b4e3d"], { roughness: [0.5, 0.85] }),
   sand: earth(["#a8977a", "#8a7a5f", "#beb093"], { scale: 9, bump: 0.008 }),
   /** The reddish sand of a wide lake's shore, and the white edge of a wave on it. */
