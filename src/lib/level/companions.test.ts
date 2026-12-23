@@ -6,13 +6,14 @@
 // passes through anybody or anything, or is seen to jump.
 import { afterEach, describe, expect, it } from "vitest";
 import { setBody, ELLI, ADULT } from "../traversal/body";
-import { elliParts, nearest } from "./bodies";
+import { elliParts, figureParts, nearest, restingParts } from "./bodies";
 import { COMPANIONS, companyParts, gather, join, standsOf } from "./companions";
 import { cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, wander, type Outing } from "./companionsTesting";
 import type { Id, Outcome, ShapeDef, Spot } from "./contract";
 import causeway from "./fixtures/mist-causeway.level";
 import { laneRoom, WALKS } from "./ground";
 import { figureInFrame } from "./companions";
+import { worldTerrain } from "./reach";
 import { applyOutcome, reach, restoreSave, returnToCheckpoint, snapshot } from "./state";
 
 /** A block standing on the ground. */
@@ -244,6 +245,21 @@ describe("going round and catching up", () => {
     expect(o.wrong).toEqual([]);
   });
 
+  it("goes round a fixed figure and a thing put down that are lower than a step", () => {
+    const low = { id: "hen", name: "t", asset: "library:human_farmer", location: "lane", at: { x: 20, z: -0.75 }, height: 0.3 };
+    const o = outing(walkLevel({ actors: [low], objects: [{ id: "crate", name: "t", location: "lane", at: { x: 25, z: -0.75 }, carry: true, boxes: [{ at: [0, 0.1, 0], size: [0.3, 0.2, 0.3] }] }] }), "on-lane");
+    const things = [...figureParts(o.module), ...restingParts(o.module, o.state.world)];
+    expect(things).toHaveLength(2);
+    let least = Infinity;
+    o.watch = (x) => { for (const p of companyParts(x.module, x.company)) for (const t of things) least = Math.min(least, nearest([p], t)); };
+    goTo(o, { x: 34, z: 0 }, WALK());
+    stand(o, 4);
+    expect(least).toBeGreaterThanOrEqual(0);
+    expect(o.wrong).toEqual([]);
+    // And all of them came by.
+    for (const w of o.company.walkers) expect(w.x).toBeGreaterThan(27);
+  });
+
   it("hurries at 4 m/s when it is more than 2 m behind its place, until it is back in it", () => {
     const o = outing(walkLevel(), "on-lane");
     goTo(o, { x: 22, z: 0 }, RUN());
@@ -336,6 +352,23 @@ describe("leaving and coming back", () => {
     expect(walker(o, "cedar").doing).toBe("waiting");
     expect(from(o, "cedar", { x: 47, z: -3 })).toBeLessThan(0.1);
     expect(o.wrong).toEqual([]);
+  });
+
+  it("never comes in, nor stands after a restore, where something solid is now", () => {
+    // A wall where the level says it comes in and waits, as a doorway shut since.
+    const o = outing(walkLevel({ shapes: [block("shut", [2, 4], [3, 5])] }));
+    const there = { location: "yard", x: 3, z: 4 };
+    tell(o, { companions: { ash: { doing: "away" }, birch: { doing: "away" } } });
+    stand(o, 1);
+    tell(o, { companions: { ash: { doing: "waiting", from: there }, birch: { doing: "following", from: there } } });
+    stand(o, 12);
+    expect(o.wrong).toEqual([]);
+    expect(o.company.walkers).toHaveLength(5);
+    const back = gather(o.module, o.state, { location: "yard", x: 0, z: 0 }, "start");
+    const wall = worldTerrain(o.module, o.state.world).solids.filter((s) => s.id === "shut");
+    expect(wall).toHaveLength(1);
+    for (const p of companyParts(o.module, back)) expect(nearest([p], wall[0]!), p.id).toBeGreaterThanOrEqual(0);
+    expect(back.walkers).toHaveLength(5);
   });
 
   it("walks in from out of sight when the level doesn't say where", () => {

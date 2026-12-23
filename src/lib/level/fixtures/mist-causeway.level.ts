@@ -15,7 +15,7 @@
 // The pickers walk behind the lane, 0.75 m from it, so everything along the causeway leaves them
 // that way free.
 
-import { defineLevel } from "@vanahalv/level";
+import { defineLevel, type MomentDef } from "@vanahalv/level";
 
 const GROUND = "#4f5140";
 const LANE = "#5e5643";
@@ -31,6 +31,20 @@ const PICKERS = ["fern", "reed", "sedge", "moss", "heath"] as const;
 const each = <T>(ids: readonly string[], value: T): Record<string, T> => Object.fromEntries(ids.map((id) => [id, value]));
 /** Where the first two stand by the bell. */
 const BY_THE_BELL = { fern: { location: "green", x: 35.4, z: -2.6 }, reed: { location: "green", x: 38.6, z: -2.6 } } as const;
+
+/**
+ * They run up to the edge for `runUp` seconds, and leap after her into the mist. In two rows, so they
+ * pass one another whatever order they come in, and near enough to the edge that all of them leap
+ * into the mist. One leap's length for all, or those behind would run into those before them in the air.
+ */
+const intoTheMist = (id: string, runUp: number): MomentDef => ({
+  id,
+  beats: [
+    { seconds: runUp, run: true, walk: { fern: { x: 15.15, z: -0.75 }, reed: { x: 14.75, z: -1.5 }, sedge: { x: 14.35, z: -0.75 }, moss: { x: 13.95, z: -1.5 }, heath: { x: 13.55, z: -0.75 } } },
+    { seconds: 1.1, say: "they-follow", leap: { fern: { x: 2.6, z: 0, height: 0.7 }, reed: { x: 2.6, z: 0, height: 0.55 }, sedge: { x: 2.6, z: 0, height: 0.6 }, moss: { x: 2.6, z: 0, height: 0.75 }, heath: { x: 2.6, z: 0, height: 0.5 } }, vanish: [...PICKERS] },
+    { seconds: 0.8 },
+  ],
+});
 
 export default defineLevel({
   format: 1,
@@ -240,21 +254,13 @@ export default defineLevel({
       id: "over-the-gap",
       area: { x: [17.6, 21], z: [-2, 2] },
       landed: true,
-      act: () => ({ stage: "into-the-mist", say: "all-lost", companions: each(PICKERS, { doing: "away" as const }), solve: "across", checkpoint: "far-bank" }),
+      act: (ctx) => ({ stage: ctx.world.objects.marker?.state === "raised" ? "from-the-flag" : "into-the-mist", say: "all-lost", companions: each(PICKERS, { doing: "away" as const }), solve: "across", checkpoint: "far-bank" }),
     },
   ],
   moments: [
-    {
-      id: "into-the-mist",
-      beats: [
-        // They run up to the edge in two rows, so they pass one another whatever order they come in, and
-        // near enough to it that all of them leap into the mist. One leap's length for all, or those
-        // behind would run into those before them in the air.
-        { seconds: 1.5, run: true, walk: { fern: { x: 15.15, z: -0.75 }, reed: { x: 14.75, z: -1.5 }, sedge: { x: 14.35, z: -0.75 }, moss: { x: 13.95, z: -1.5 }, heath: { x: 13.55, z: -0.75 } } },
-        { seconds: 1.1, say: "they-follow", leap: { fern: { x: 2.6, z: 0, height: 0.7 }, reed: { x: 2.6, z: 0, height: 0.55 }, sedge: { x: 2.6, z: 0, height: 0.6 }, moss: { x: 2.6, z: 0, height: 0.75 }, heath: { x: 2.6, z: 0, height: 0.5 } }, vanish: [...PICKERS] },
-        { seconds: 0.8 },
-      ],
-    },
+    intoTheMist("into-the-mist", 1.5),
+    // From where they wait at the flag they have further to run.
+    intoTheMist("from-the-flag", 2.8),
     {
       id: "two-come",
       beats: [

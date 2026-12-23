@@ -205,14 +205,15 @@ export const distances = (o: Outing): number[] => o.company.walkers.map((w) => M
 
 /** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame. */
 export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging) => void) {
-  const first = stage(m, s, company, id)!;
+  const taken = elliParts({ x: at.x, y: at.y ?? 0, z: at.z });
+  const first = stage(m, s, company, id, taken)!;
   let { staging: st, company: c } = first;
   const said = [...first.say];
   let frames = 0;
   const around = { state: s, elli: { feet: { x: at.x, y: at.y ?? 0, z: at.z }, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true };
   for (;;) {
     c = stepCompany(m, c, dt, around, true);
-    const next = play(m, s, c, st, dt);
+    const next = play(m, s, c, st, dt, taken);
     ({ staging: st, company: c } = next);
     said.push(...next.say);
     frames += 1;

@@ -158,8 +158,14 @@ export function figureInFrame(camera: Camera, at: Vec3, height: number): boolean
   return false;
 }
 
-/** Whether one has vanished in a staged moment, when nothing of it is left in the level. */
-export const gone = (w: Walker): boolean => w.vanish !== undefined && w.vanish.at >= w.vanish.seconds;
+/** Whether one has vanished in a staged moment, when nothing of it is left in the level. Its clock, summed over frames, may come a hair short of its end. */
+export const gone = (w: Walker): boolean => w.vanish !== undefined && w.vanish.at >= w.vanish.seconds - 1e-6;
+
+/** Whether a figure `height` tall can be put at `p` now: nothing that stands still is there, as a door shut since, and none of `taken` is nearer than `gap`. */
+export function freeAt(ground: Ground, p: Vec3, height: number, taken: readonly Part[], gap = 0): boolean {
+  const post = [figurePost("@", p, height)];
+  return !taken.some((t) => nearest(post, t) < gap) && !ground.way(p.y).some((o) => nearest(post, o) < 0);
+}
 
 /** Where each companion in the level stands, for one told to wait there (./state.ts `Stands`). */
 export function standsOf(module: LevelModule, company: Company): Stands {
@@ -266,8 +272,8 @@ export function gather(module: LevelModule, state: LevelState, at: Place, restar
     const s = world[c.id]!;
     const y = s.doing === "waiting" && s.place ? ground.foot(s.place.x, s.place.z, s.place.y ?? 0) : null;
     const spot = y === null ? null : { x: s.place!.x, y, z: s.place!.z };
-    // Its waiting place, unless Elli or something else stands on it now: then beside her, and it walks there.
-    if (!spot || taken.some((t) => nearest([figurePost(c.id, spot, heightOf(c))], t) < 0)) {
+    // Its waiting place, unless Elli or something else stands there now: then beside her, and it walks there.
+    if (!spot || !freeAt(ground, spot, heightOf(c), taken)) {
       beside.push(c.id);
       continue;
     }
@@ -409,7 +415,8 @@ class Stepping {
     readonly trail: readonly Crumb[],
     readonly dt: number,
   ) {
-    this.walkers = company.walkers.map((w) => ({ ...w, path: w.path }));
+    // With clocks of their own, so the company it steps from stays as it is.
+    this.walkers = company.walkers.map((w) => ({ ...w, leap: w.leap && { ...w.leap }, vanish: w.vanish && { ...w.vanish } }));
     this.ground = companyGround(module, around.state);
     this.feet = around.elli.feet;
     this.elli = elliParts(this.feet, around.elli.held);
@@ -468,10 +475,9 @@ class Stepping {
     return groundDistance(p, this.feet) > (comes ? CROSSES : CROSSES / 2);
   };
 
-  /** Whether a figure could stand at `p` now, clear of every body. */
+  /** Whether a figure could stand at `p` now, clear of every body and of everything that stands still. */
   clear(id: Id, p: Vec3): boolean {
-    const post = [this.post({ ...p, id })];
-    return !this.bodies(id).some((o) => nearest(post, o) < BODY.gap);
+    return freeAt(this.ground, p, this.height(id), this.bodies(id), BODY.gap);
   }
 
   /** Moves `w` to (x, z) if it can stand there and nothing is in its way. `crosses` lets it cross her lane away from her. `shoves` is how many others in its way, one before the next, it makes give way (`shove`). */
@@ -800,11 +806,10 @@ class Stepping {
       const under = this.ground.foot(next.x, next.z, Math.max(l.from.y, w.y));
       next.y = Math.max(top, under ?? -Infinity);
       const now = [this.post(w)];
-      if (!heldUp(now, [this.post(next)], [...this.ground.way(next.y), ...this.bodies(w.id)], 0)) {
-        w.x = next.x;
-        w.z = next.z;
-      }
-      w.y = next.y;
+      const goes = (to: typeof next) => !heldUp(now, [this.post(to)], [...this.ground.way(to.y), ...this.bodies(w.id)], 0);
+      // As far as nothing stops it: under a roof on below it, and against a wall or another only up and down.
+      const to = [next, ...(under === null || under <= w.y ? [{ ...next, y: w.y }] : []), { ...next, x: w.x, z: w.z }].find(goes);
+      if (to) ({ x: w.x, y: w.y, z: w.z } = to);
     } else if (w.walk && this.walk(w, w.walk.to, w.walk.run ? paced(SPEED.run) : paced(SPEED.walk), dt)) {
       if (groundDistance(w, w.walk.to) <= COMPANIONS.there) w.walk = undefined;
     }

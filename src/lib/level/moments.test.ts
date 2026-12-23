@@ -4,12 +4,12 @@
 // as long as its beats, whatever its walks do, and its companions act without passing through Elli,
 // one another or anything solid.
 import { describe, expect, it } from "vitest";
-import { companyParts, gather, join, stepCompany, type Walker } from "./companions";
+import { companyParts, gather, join, standsOf, stepCompany, type Walker } from "./companions";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { lengthOf } from "./moments";
+import { countedOf, lengthOf, play, stage } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
@@ -205,6 +205,91 @@ describe("a staged moment", () => {
     });
     expect(furthest).toBeLessThan(3 / 60 + 1e-6);
     for (const w of company.walkers) expect(w.y).toBeCloseTo(0);
+  });
+
+  it("brings one in clear of Elli and of whoever stands where it would come in", () => {
+    const m = walkLevel({ moments: [{ id: "come", beats: [{ seconds: 1, enter: { ash: { x: 46, z: -1 }, birch: { x: 50, z: 2 } } }] }] });
+    const s = applyOutcome(m, started(m), { companions: { ...everyone("away"), cedar: { doing: "waiting", place: { location: "green", x: 50, z: 2 } } } }, null, "word").state;
+    const here: Place = { location: "green", x: 46, z: -1 };
+    const her = elliParts({ x: 46, y: 0, z: -1 });
+    const { company } = actOut(m, s, gather(m, s, here, "on-green"), "come", here, 1 / 60, (c) => {
+      const posts = companyParts(m, c);
+      for (const p of posts) expect(nearest(her, p), p.id).toBeGreaterThanOrEqual(0);
+      posts.forEach((p, i) => posts.slice(i + 1).forEach((q) => expect(nearest([p], q), `${p.id} and ${q.id}`).toBeGreaterThanOrEqual(0)));
+    });
+    expect(company.walkers.map((w) => w.id).sort()).toEqual(["ash", "birch", "cedar"]);
+  });
+
+  it("stops a leap at a roof, and lands it all the same", () => {
+    const m = walkLevel({ shapes: [{ id: "roof", at: [17, 1.5, -0.75], size: [6, 0.2, 2] }], moments: [{ id: "up", beats: [{ seconds: 1, leap: { ash: { x: 1, z: 0, height: 0.8 } } }] }] });
+    const s = applyOutcome(m, started(m), { companions: { ...everyone("away"), ash: { doing: "waiting", place: { location: "lane", x: 16, z: -0.75 } } } }, null, "word").state;
+    let highest = 0;
+    const { company } = actOut(m, s, gather(m, s, on(18), "on-lane"), "up", on(20), 1 / 60, (c) => (highest = Math.max(highest, c.walkers[0]!.y)));
+    // Ash is 1.2 m tall, and the roof begins at 1.4 m.
+    expect(highest).toBeLessThanOrEqual(0.2 + 1e-6);
+    expect(company.walkers[0]!.y).toBe(0);
+    expect(company.walkers[0]!.x).toBeCloseTo(17, 1);
+  });
+
+  it("keeps where one it brought in stands, for one then told to wait there", () => {
+    const m = walkLevel({ moments: [{ id: "come", beats: [{ seconds: 1.5, enter: { ash: { x: 41, z: -4 } }, walk: { ash: { x: 44, z: -4 } }, run: true }] }] });
+    const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+    const here: Place = { location: "green", x: 48, z: 0 };
+    const { company } = actOut(m, s, gather(m, s, here, "on-green"), "come", here);
+    const stood = company.walkers[0]!;
+    const told = commitStaged(m, s, { moment: "come", by: "word", at: here, outcome: { companions: { ash: { doing: "waiting", from: { location: "green", x: 41, z: -4 } } } } }, standsOf(m, company)).state;
+    const back = gather(m, told, here, "on-green").walkers[0]!;
+    expect(Math.hypot(back.x - stood.x, back.z - stood.z)).toBeLessThan(0.01);
+  });
+
+  it("brings one back in the beat after it vanished, whatever the frames", () => {
+    const m = walkLevel({ moments: [{ id: "blink", beats: [{ seconds: 0.5, vanish: ["ash"] }, { seconds: 0.5, enter: { ash: { x: 50, z: 3 } } }] }] });
+    const s = started(m);
+    const here: Place = { location: "green", x: 48, z: 0 };
+    for (const fps of [20, 24, 30, 50, 60, 75, 90, 120, 144]) {
+      const { company } = actOut(m, s, gather(m, s, here, "on-green"), "blink", here, 1 / fps);
+      const w = company.walkers.find((x) => x.id === "ash");
+      expect(w && [w.x, w.z], `${fps} frames a second`).toEqual([50, 3]);
+    }
+  });
+
+  it("has one leap and vanish in the beat it comes in", () => {
+    const m = walkLevel({ moments: [{ id: "through", beats: [{ seconds: 1, enter: { ash: { x: 44, z: -4 } }, leap: { ash: { x: 2, z: 0 } }, vanish: ["ash"] }, { seconds: 0.2 }] }] });
+    const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+    const here: Place = { location: "green", x: 48, z: 0 };
+    let highest = 0;
+    let furthest = 0;
+    const { company } = actOut(m, s, gather(m, s, here, "on-green"), "through", here, 1 / 60, (c) => {
+      for (const w of c.walkers) (highest = Math.max(highest, w.y)), (furthest = Math.max(furthest, w.x));
+    });
+    expect(highest).toBeCloseTo(0.6, 1);
+    expect(furthest).toBeCloseTo(46, 1);
+    expect(company.walkers).toEqual([]);
+  });
+
+  it("steps from a company without changing it", () => {
+    const m = level();
+    const s = started(m);
+    const around = { state: s, elli: { feet: { x: 22.5, y: 0, z: 0 }, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true };
+    const first = stage(m, s, gather(m, s, on(18), "on-lane"), "leap-after")!;
+    const leaping = play(m, s, stepCompany(m, first.company, 0.8, around, true), first.staging, 0.8).company;
+    const kept = JSON.stringify(leaping);
+    const once = stepCompany(m, leaping, 0.25, around, true);
+    expect(stepCompany(m, leaping, 0.25, around, true)).toEqual(once);
+    expect(JSON.stringify(leaping)).toBe(kept);
+  });
+
+  it("lasts as long however slowly the frames come, but never counts the time a page was hidden", () => {
+    for (const fps of [4, 10, 15, 60]) {
+      let ran = 0;
+      let frames = 0;
+      while (ran < 3.4 - 1e-9) (ran += countedOf(1 / fps, false).reduce((a, b) => a + b, 0)), frames++;
+      expect(Math.abs(frames / fps - 3.4), `${fps} frames a second`).toBeLessThanOrEqual(1 / fps);
+    }
+    for (const dt of countedOf(0.25, false)) expect(dt).toBeLessThanOrEqual(1 / 20 + 1e-9);
+    // The first frame after a pause brings all the time it lasted.
+    expect(countedOf(40, true)).toEqual([1 / 20]);
+    expect(countedOf(40, false).reduce((a, b) => a + b, 0)).toBeCloseTo(0.25);
   });
 
   it("brings companions in, walks them round Elli to their places, and leaves them there when they are told to wait", () => {

@@ -8,6 +8,7 @@ import { FIGURES } from "../lib/casting";
 import { BODY } from "../lib/level/bodies";
 import { COMPANIONS, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
+import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import { SPEED } from "../lib/locomotion";
 import { leanBone } from "../lib/pose";
@@ -46,11 +47,23 @@ interface ClockProps {
  * with the movers' clock, before everything that reads where they stand.
  */
 export function CompanyClock({ module, company, rounds, state, running, staging, ground, onStaged }: ClockProps) {
+  // Whether the next frame is the first after a pause or a hidden page.
+  const afresh = useRef(true);
+  useEffect(() => {
+    const note = () => void (afresh.current = true);
+    document.addEventListener("visibilitychange", note);
+    return () => document.removeEventListener("visibilitychange", note);
+  }, []);
   useFrame((three, rawDt) => {
     const staged = staging();
-    if (rawDt === 0 || (!staged && !running())) return;
-    // A hidden tab can hand over a long frame: count no more than a short one.
-    const dt = Math.min(rawDt, 1 / 20);
+    if (rawDt === 0 || (!staged && !running())) {
+      afresh.current = true;
+      return;
+    }
+    // A hidden tab can hand over a long frame: count no more than a short one. A moment holds Elli
+    // for as long as it says, so there a slow frame counts in full, in short steps.
+    const steps = staged ? countedOf(rawDt, afresh.current) : [Math.min(rawDt, 1 / 20)];
+    afresh.current = false;
     const p = elliNow();
     const camera = cameraNow(three.camera as PerspectiveCamera);
     const around = {
@@ -59,8 +72,12 @@ export function CompanyClock({ module, company, rounds, state, running, staging,
       others: moverParts(module, roundsAt(module, rounds.current)),
       seen: (at: { x: number; y: number; z: number }, height: number) => figureInFrame(camera, at, height),
     };
-    company.current = stepCompany(module, company.current, dt, around, staged);
-    if (staged) onStaged(dt);
+    for (const dt of steps) {
+      company.current = stepCompany(module, company.current, dt, around, staged);
+      if (!staged) continue;
+      onStaged(dt);
+      if (!staging()) break;
+    }
   });
   return null;
 }

@@ -3,12 +3,15 @@
 // five; as she lands beyond the gap they leap after her and are lost, all at once and saved so; and
 // at the bell two come back, and then three. Every restore brings back exactly those present.
 import { describe, expect, it } from "vitest";
-import { gather, join, standsOf, stepCompany } from "./companions";
-import { actOut, frame, goTo, outing, RUN, stand, type Outing } from "./companionsTesting";
+import { figureInFrame, gather, join, standsOf, stepCompany } from "./companions";
+import { actOut, cameraOf, frame, goTo, outing, RUN, stand, type Outing } from "./companionsTesting";
 import type { Id, LevelState, Place } from "./contract";
 import causeway from "./fixtures/mist-causeway.level";
 import { arrivalAt, arrive, commitStaged, failAttempt, interact, objective, offerAt, restoreSave, returnToCheckpoint, snapshot, startLevel, type Step } from "./state";
 import { validateLevel } from "./validate";
+import { worldTerrain } from "./reach";
+import { standing } from "../traversal/step";
+import { keys, play as playSim, simOn } from "../traversal/testing";
 
 const PICKERS = ["fern", "heath", "moss", "reed", "sedge"];
 const MARKER: Place = { location: "causeway", x: 11.3, z: 0 };
@@ -105,6 +108,22 @@ describe("the mist causeway", () => {
     }
   });
 
+  it("loses them as she lands beyond the gap, even if she jumps on at once", () => {
+    const s = start();
+    for (const presses of [[0, 55, 110], [0, 52, 104], [0]]) {
+      const w = simOn(worldTerrain(causeway, s.world), { x: 15.3, y: 0, z: 0 }, "side");
+      const place = (feet: { x: number; y: number; z: number }): Place => ({ location: "causeway", ...feet });
+      w.lands = (feet) => arrivalAt(causeway, s, place(feet), true) !== null;
+      let arrived = false;
+      playSim(w, keys("KeyD", "ShiftLeft"), 1);
+      for (let i = 0; i < 160 && !arrived; i++) {
+        playSim(w, presses.includes(i) ? keys("KeyD", "ShiftLeft", "Space") : keys("KeyD", "ShiftLeft"), 1);
+        arrived = standing(w.s) && arrivalAt(causeway, s, place(w.feet), true) !== null;
+      }
+      expect(arrived, `jumps at frames ${presses.join(", ")}`).toBe(true);
+    }
+  });
+
   it("has all five leap into the mist without a stop in the air, whatever order they come in", () => {
     const orders = new Set<string>();
     for (const [flag, way] of [
@@ -124,11 +143,17 @@ describe("the mist causeway", () => {
       let was = new Map<Id, number>();
       let least = Infinity;
       let most = 0;
-      actOut(causeway, o.state, o.company, "into-the-mist", LANDING, 1 / 60, (c, st) => {
+      const at: Place = { location: "causeway", x: o.feet.x, z: 0 };
+      const staged = stagedIn(arrive(causeway, o.state, "over-the-gap", at));
+      actOut(causeway, o.state, o.company, staged.moment, at, 1 / 60, (c, st) => {
         if (st.beat === 1) for (const w of c.walkers) if (was.has(w.id) && st.at > 1 / 60) (least = Math.min(least, w.x - was.get(w.id)!)), (most = Math.max(most, w.x - was.get(w.id)!));
         was = new Map(c.walkers.map((w) => [w.id, w.x]));
         // The middle of the leap, whole still: all over the gap, or nearly.
-        if (st.beat === 1 && Math.abs(st.at - 0.55) < 1 / 120 && !flag) for (const w of c.walkers) expect(w.x, w.id).toBeGreaterThan(14.3);
+        if (st.beat !== 1 || Math.abs(st.at - 0.55) >= 1 / 120) return;
+        for (const w of c.walkers) expect(w.x, w.id).toBeGreaterThan(14.3);
+        // An upright phone frames the first of them.
+        const phone = cameraOf({ ...o, aspect: 375 / 812 });
+        expect(c.walkers.some((w) => figureInFrame(phone, w, 1.6))).toBe(true);
       });
       expect(least).toBeCloseTo(2.6 / 1.1 / 60, 3);
       expect(most).toBeCloseTo(2.6 / 1.1 / 60, 3);

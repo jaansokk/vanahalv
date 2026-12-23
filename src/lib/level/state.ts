@@ -419,8 +419,9 @@ function changeCompanions(module: LevelModule, world: WorldState, changes: Reado
       events.push({ kind: "error", message: `"${id}" can't be told ${JSON.stringify(c)}: a companion is "following", "waiting" or "away", at places the level has.` });
       continue;
     }
-    // One that already waits stays at its place, unless it is given another.
-    const place = c.doing !== "waiting" ? undefined : (c.place ?? (was.doing === "waiting" ? was.place : undefined) ?? (was.doing === "away" ? c.from : stands?.[id]));
+    // One that already waits stays at its place, unless it is given another. One that comes back waits
+    // where it comes in, or where a staged moment that brought it in has left it.
+    const place = c.doing !== "waiting" ? undefined : (c.place ?? (was.doing === "waiting" ? was.place : undefined) ?? stands?.[id] ?? (was.doing === "away" ? c.from : undefined));
     companions[id] = place ? { doing: c.doing, place: { ...place } } : { doing: c.doing };
     if (was.doing === "away" && c.doing !== "away") events.push(c.from ? { kind: "joined", companion: id, from: { ...c.from } } : { kind: "joined", companion: id });
     else if (was.doing !== "away" && c.doing === "away") events.push({ kind: "left", companion: id });

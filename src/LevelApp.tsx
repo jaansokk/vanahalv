@@ -18,6 +18,7 @@ import { plain } from "./lib/language/text";
 import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor } from "./lib/level/gesture";
+import { elliParts, type Part } from "./lib/level/bodies";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { NO_COMPANY, gather, join, standsOf, type Company } from "./lib/level/companions";
@@ -34,6 +35,7 @@ import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry"
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
   SLIPPED,
+  arrivalAt,
   arrive,
   checkpointPlace,
   commitStaged,
@@ -59,6 +61,7 @@ import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/le
 import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { body as inPlay, sized } from "./lib/traversal/body";
+import { standing as standingNow } from "./lib/traversal/step";
 import { wantsTouch } from "./lib/touch";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
@@ -319,6 +322,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             return carried ? carriedOf(carried) : null;
           },
         },
+        // Somewhere something is to happen as she comes: she lands there before she jumps on.
+        (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true) !== null,
       ),
     [module, seen],
   );
@@ -448,13 +453,16 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     [life, module, putAt, putPlace, restartOthers],
   );
 
+  /** Elli and the movers as they stand now, whom nobody a moment brings in comes in on. */
+  const bodiesNow = useCallback((): Part[] => [...elliParts(feetNow(), playerState.held), ...moverParts(module, roundsAt(module, rounds.current))], [module]);
+
   /**
    * Stages the moment that `held` waits for: Elli stands still, play is held, and nothing it leads to
    * has happened yet. What her hand was on its way to do is dropped, so nothing else changes meanwhile.
    */
   const beginMoment = useCallback(
     (held: Staged) => {
-      const first = stage(module, shownNow(), company.current, held.moment);
+      const first = stage(module, shownNow(), company.current, held.moment, bodiesNow());
       if (!first || moment.current) return;
       if (traversal.pending) dropReach(traversal);
       company.current = first.company;
@@ -463,7 +471,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       setStaged(true);
       life.emit({ kind: "hold", why: "moment" });
     },
-    [life, module, showLine, shownNow, traversal],
+    [bodiesNow, life, module, showLine, shownNow, traversal],
   );
 
   /** Takes a step's state and shows what it caused, and any passage it enacted, tells what follows play, and saves. */
@@ -512,7 +520,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     (dt: number) => {
       const now = moment.current;
       if (!now) return;
-      const next = play(module, shownNow(), company.current, now.staging, dt);
+      const next = play(module, shownNow(), company.current, now.staging, dt, bodiesNow());
       company.current = next.company;
       now.staging = next.staging;
       // Its lines keep the moment's time, so a pause keeps them too.
@@ -530,7 +538,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       setStaged(false);
       life.emit({ kind: "release", why: "moment" });
     },
-    [apply, clearLine, life, module, showLine, shownNow],
+    [apply, bodiesNow, clearLine, life, module, showLine, shownNow],
   );
 
   // In water too deep to stand in with her hands full, she lets go: the thing goes back to where she
@@ -1090,7 +1098,7 @@ function FailureVeil({ showing }: { showing: Showing }) {
 }
 
 /** Whether Elli has her feet on the ground now, not still rising from a jump. */
-const standsNow = ({ state }: TraversalSetup): boolean => state.mode.kind === "ground" && state.airTime === 0 && !state.jumped;
+const standsNow = ({ state }: TraversalSetup): boolean => standingNow(state);
 
 /** Keeps the renderer where checks can read what it holds. */
 function GlInfo({ into }: { into: MutableRefObject<WebGLRenderer | null> }) {

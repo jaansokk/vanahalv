@@ -70,7 +70,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
   if (known) return known;
   const terrain = worldTerrain(module, state.world);
   const hazards = hazardsNow(module, state);
-  const still = [...figureParts(module), ...restingParts(module, state.world), ...terrain.solids];
+  const things = [...figureParts(module), ...restingParts(module, state.world)];
   const ways = new Map<number, Part[]>();
   const rooms = new Map<number, number | null>();
 
@@ -95,8 +95,11 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     // To the nearest 5 cm, so a slope doesn't list its solids anew at every step.
     const key = Math.round(feet * 20) / 20;
     let parts = ways.get(key);
-    // What it can step onto is ground, not in its way.
-    if (!parts) ways.set(key, (parts = still.filter((s) => heights(s)[1] > key + WALKS.rise + BODY.ground)));
+    if (!parts) {
+      // A solid it can step onto is ground, not in its way. Nobody steps onto a figure or a thing put down, however low.
+      parts = [...things.filter((s) => heights(s)[1] > key + BODY.ground), ...terrain.solids.filter((s) => heights(s)[1] > key + WALKS.rise + BODY.ground)];
+      ways.set(key, parts);
+    }
     return parts;
   };
   const room = (x: number, z: number, from: number): number | null => {
