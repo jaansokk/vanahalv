@@ -390,7 +390,7 @@ assets/library/models/characters/animal_ox.glb · CC0 1.0 (https://creativecommo
 
 - Ultimate Animated Animal Pack (Bull.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Reference: Single ox and cart, from the side (ERM Fk 607:155), Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
+- Reference: Härg veoloomana Kuressaare tänaval, Kärla khk, Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
 - [Source](https://www.muis.ee/museaalview/644812) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
 - Additional credit or notice: The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back.
 - Reference: Pullijaama maatõugu sugupull saani ees, Unknown, 1930–1940. Estonian Agricultural Museum, EPM FP 29:18, MuIS.
@@ -416,7 +416,7 @@ assets/library/models/characters/animal_ox_horned.glb · CC0 1.0 (https://creati
 
 - Ultimate Animated Animal Pack (Bull.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Reference: Single ox and cart, from the side (ERM Fk 607:155), Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
+- Reference: Härg veoloomana Kuressaare tänaval, Kärla khk, Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
 - [Source](https://www.muis.ee/museaalview/644812) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
 - Additional credit or notice: The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back.
 - Reference: Pullijaama maatõugu sugupull saani ees, Unknown, 1930–1940. Estonian Agricultural Museum, EPM FP 29:18, MuIS.
