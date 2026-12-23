@@ -134,6 +134,48 @@ describe("assets", () => {
   });
 });
 
+describe("assets built in code", () => {
+  const catalog = {
+    library: new Map([["item_wooden_barrel", { figure: false }], ["human_farmer", { figure: true }]]),
+    made: new Map<string, { figure: boolean; moves?: readonly string[] }>([
+      ["kettle", { figure: false }],
+      ["miller", { figure: true, moves: ["stand", "sit"] }],
+    ]),
+  };
+  const box = { at: [0, 0.2, 0], size: [0.4, 0.4, 0.4] };
+  const pail = (m: Record<string, unknown>) => (m.objects as Record<string, unknown>[])[0]!;
+  const miller = { id: "miller", name: "pail", asset: "made:miller", height: 1.7, location: "shed", at: { x: 2, z: 3 } };
+  const messages = (change: (m: Record<string, unknown>) => void) =>
+    validateLevel(level(change), { catalog }).problems.map((p) => `${p.path}: ${p.message}`);
+
+  it("stand in a level: a thing with its body, and a figure doing one of its movements", () => {
+    expect(
+      messages((m) => {
+        Object.assign(pail(m), { asset: "made:kettle", boxes: [box, { ...box, in: ["upright"] }] });
+        m.actors = [{ ...miller, does: "sit", yaw: 90 }];
+        (m.shapes as unknown[]).push({ id: "bank", at: [6, 0, 2], size: [1, 0.2, 1], undrawn: true });
+      }),
+    ).toEqual([]);
+  });
+
+  it("are refused by a name the catalogue lacks, and in the other kind's place", () => {
+    expect(messages((m) => Object.assign(pail(m), { asset: "made:teapot", boxes: [box] }))).toEqual(['objects[0].asset: There is no made asset "teapot".']);
+    expect(messages((m) => Object.assign(pail(m), { asset: "made:miller", boxes: [box] }))).toEqual(['objects[0].asset: "miller" is a made figure: put it in actors or companions.']);
+    expect(messages((m) => (m.actors = [{ ...miller, asset: "made:kettle" }]))).toEqual(['actors[0].asset: "kettle" isn\'t a figure, which an actor needs.']);
+  });
+
+  it("carry what placeMade and placePerson write: a body, and the figure's own height", () => {
+    expect(messages((m) => (pail(m).asset = "made:kettle"))).toEqual(["objects[0]: A made asset's boxes are its body: write it with placeMade."]);
+    expect(messages((m) => (m.actors = [{ ...miller, height: undefined }]))).toEqual(["actors[0].height: A made figure has a height of its own: write it with placePerson."]);
+  });
+
+  it("do only what they can", () => {
+    expect(messages((m) => (m.actors = [{ ...miller, does: "fly" }]))).toEqual(['actors[0].does: "fly" isn\'t one of its movements: stand, sit.']);
+    expect(messages((m) => (m.actors = [{ ...miller, asset: "library:human_farmer", does: "sit" }]))).toEqual(["actors[0].does: Only a made figure has movements to do: a library figure stands."]);
+    expect(messages((m) => (m.actors = [{ ...miller, yaw: "east" }]))).toEqual(["actors[0].yaw: A yaw is a number of degrees."]);
+  });
+});
+
 describe("initial state and geometry", () => {
   it("reports a spot outside its location and a broken area or box", () => {
     const v = validateLevel(

@@ -52,14 +52,14 @@ A target that ends a level, or anything `consequential`, is offered on a lane on
 - `lights`: changes of light at story events and landmarks.
 - `sources`: hearths, windows, lamps and candles, which light the level's rooms, interiors with a `ceiling`. See [A room's light](#a-rooms-light).
 - `shapes`: rough boxes for ground, walls and roofs. `hiddenFrom` hides a shape while Elli is in the named locations, as a room's roof and the walls that face the camera. A hidden shape still blocks her and still casts its shadow. `fades` is accepted and has no effect: nothing fades because it stands between the camera and Elli (see [Seeing Elli](#seeing-elli)). A shape can also be traversal terrain: `water`, a `grip` to catch, or a `slope`, `slippery` or not. See [Traversal](#traversal).
-- `actors`: figures from the asset library, as `library:ID`, turning to face Elli. Each is a body that Elli and other characters can't pass through: see [Movers](#movers).
-- `objects`: a library model or rough boxes. Each has a state (`rest` by default), a turn and a place. `carry` lets Elli pick it up, and `prevents` names what she can't do while she carries it. `solidIn` and `hiddenIn` name the states in which it blocks or vanishes. `fades` is accepted and has no effect, as for a shape.
+- `actors`: figures from the asset library, as `library:ID`, or [built in code](#things-places-and-people-built-in-code), as `made:ID`, turning to face Elli. Each is a body that Elli and other characters can't pass through: see [Movers](#movers).
+- `objects`: a library model, rough boxes, or a thing or place [built in code](#things-places-and-people-built-in-code). Each has a state (`rest` by default), a turn and a place. `carry` lets Elli pick it up, and `prevents` names what she can't do while she carries it. `solidIn` and `hiddenIn` name the states in which it blocks or vanishes. `fades` is accepted and has no effect, as for a shape.
 - `interactions`: what Interact (E) does with an actor, an object or a place. `consequential` marks one that gives away or spends what she carries, or leaves the level. See [Interact](#interact).
 - `hazards`: where an attempt fails, such as a ditch's floor, optionally below a height, and `as`, how the failure shows (see [Failures](#failures)). Falling 2 m below the level's lowest shape fails an attempt too, as `@fell`, so Elli can't be stranded outside the level.
 - `paces`: areas where the level sets Elli's pace, `pursuit` or `stealth`, with an optional `active` check like a hazard's.
 - `encounters`: the steps to solve, in order, each an id and an `area`. Its id is the work its success solves. Walking into its area enters it, and a failure there counts as a try at it. The first unsolved encounter is the current objective.
 - `movers`: rough boxes that walk a `path` back and forth at a `speed`, stopping short of whatever is in their way, and may catch Elli within a `reach`. A mover is a body she can't walk through, and can have `eyes` that open and shut and a `patience`. See [Movers](#movers).
-- `companions`: library figures that go with Elli, wait, leave and come back. See [Companions](#companions).
+- `companions`: figures, from the library or built in code, that go with Elli, wait, leave and come back. See [Companions](#companions).
 - `arrivals`: what happens once as Elli reaches an area, or lands in it. See [Arrivals](#arrivals).
 - `moments`: short staged moments, in which companions act while Elli stands still. See [Staged moments](#staged-moments).
 - `guidance`: cues that lead the player to the current step without solving it. See [Guidance](#guidance).
@@ -71,6 +71,32 @@ A target that ends a level, or anything `consequential`, is offered on a lane on
 - `passages`: passages of the tale, each shown once Elli acts out its moment. See [Text and languages](#text-and-languages).
 
 **Behaviour.** Functions that read a frozen `LevelContext` and return what changes: `act` and `offered` on an interaction, `act` and `active` on an arrival, `active` on a hazard, a pace or a mover's catch, `begin` to set up a playthrough for its variations, and `upgrade` on a restore. An `Outcome` can say a line, set facts, change objects and companions, stage a moment first, mark work solved, save at a checkpoint, fail the attempt, with `as` for how the failure shows, or end the level. Write a level's own mechanics this way, in the module, with any state they need in `facts` or the objects' states. The practice yard's vanes are an example that needed no change to the format. Move behaviour into the runtime only once a second level needs it.
+
+## Things, places and people built in code
+
+*A proposal: the contract's additions below have not been agreed.*
+
+Some assets are built in code for the tales: a bench that splits, a bridge, a farmer. The [guide to them](../made/README.md) lists where they are, and the gallery shows them under "Built for levels". A level writes one with a helper, so its size and its body always come from the asset:
+
+```ts
+import { defineLevel, placeMade, placePerson } from "@vanahalv/level";
+
+const bench = placeMade("splitting-bench", { id: "bench", name: "bench", location: "clearing", at: { x: 4, z: 1 }, yaw: 90 });
+
+export default defineLevel({
+  // …
+  objects: [bench.object],
+  shapes: [...bench.shapes],
+  actors: [{ id: "farmer", name: "farmer", ...placePerson("man-plain"), location: "yard", at: { x: 2, z: 3 }, yaw: 90, does: "sit" }],
+});
+```
+
+- **States.** The object's `state` names one of the asset's own states, and its parts move there: an interaction changes it as any object's, with `objects: { bench: { state: "split" } }`. A box with `in` is there only in the states it lists, so the body changes with the drawing.
+- **Ground of its own.** A bridge or a river bank brings slopes, ledges and water as `shapes`. They are `undrawn`, since the asset draws them, and block, hold and wet as any shape does. They are there in every state, as shapes are: what comes and goes, such as a strip of dry ground over a pond, is a box of the object. Such a place turns by quarters only.
+- **People.** `does` names one of a figure's movements, such as `sit`, and `yaw` turns it to face one way. Without `yaw` it turns to face Elli. A figure can also be a companion. It can't be a guide yet.
+- **Looks.** A thing shows in its own colours, as a heritage building does. A person shows as a plain dark figure, as the library's people do.
+
+A building stands as scenery with a body. Going into its rooms isn't wired to doors and roofs yet.
 
 ## State
 
@@ -158,7 +184,7 @@ The validator refuses a mover's way that its body, turned along its way, couldn'
 
 ### Companions
 
-A companion is a library figure that goes with Elli, such as a friend, or five of them in file. The rules are pure and tested in [companions.ts](companions.ts), over the ground as [ground.ts](ground.ts) finds it, and played through in the [mist causeway](fixtures/mist-causeway.level.ts). [LevelCompanions.tsx](../../world/LevelCompanions.tsx) steps and draws them. Every number is a trial value, in `COMPANIONS` and `WALKS`.
+A companion is a figure that goes with Elli, such as a friend, or five of them in file. The rules are pure and tested in [companions.ts](companions.ts), over the ground as [ground.ts](ground.ts) finds it, and played through in the [mist causeway](fixtures/mist-causeway.level.ts). [LevelCompanions.tsx](../../world/LevelCompanions.tsx) steps and draws them. Every number is a trial value, in `COMPANIONS` and `WALKS`.
 
 **What a level supplies.** `companions`, nearest her first as they set out: an id, a `name`, an `asset`, a `height`, and what each does as a playthrough `starts`: `following` by default, `waiting` at `waits`, or `away`. After that the level's outcomes say, by id, in `companions`:
 
@@ -517,7 +543,7 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [../traversal/](../traversal/step.test.ts) | The traversal rules frame by frame with a toy physics, in the grown Elli's numbers, as the code writes them, with her body set for the test: pace on keys and stick, forgiving jumps, water and dives, catches and misses, hanging, climbing, dropping, slopes and slides, and the terrain's geometry; a direction held across a change of view; her hands full: held at a shelf's edge and on a bed that slopes into the deep, in both views, still there for 400 frames, turning back, sliding along the deep, refused once for each press, and letting go when she walks off a jetty or jumps from the shallows, where empty hands swim |
 | [figureYard.test.ts](figureYard.test.ts) | The figure yard: its blocks, ledges, rails, pool steps, doorway, table and shelf are the sizes they say; what Elli manages at each, well inside her limits, with the sack as far as the pool's third step and no further, and off its bank without it; and a flat, dry way from the start past the hut to the bell. |
 | [stature.test.ts](stature.test.ts), [../traversal/stature.test.ts](../traversal/stature.test.ts) | Each rule at Elli's size beside the grown Elli's numbers it is written in: her capsule, pace and jump, the depths she wades, swims and dives at, the edges she catches, what she reaches, flat-footed and on her toes, sees, steps to, holds, lifts a thing onto and fits under, the camera on her, a level's validity measured with her body, and what holds nothing of her size: where she is put outside a door, and a save |
-| [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations, strings, lanes, turns, lights, rooms' ceilings and light sources, boxes that glow with a source, doors, guidance, companions with no room, arrivals and moments that name what isn't there or can't finish, watchers, a mover's way through a wall or a figure and its patience, what a variation may change, a thing's `prevents` beyond a climb, and a checkpoint in water deep enough to swim in beside something to carry |
+| [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations, strings, lanes, turns, lights, rooms' ceilings and light sources, boxes that glow with a source, doors, guidance, companions with no room, assets built in code and what they can do, arrivals and moments that name what isn't there or can't finish, watchers, a mover's way through a wall or a figure and its patience, what a variation may change, a thing's `prevents` beyond a climb, and a checkpoint in water deep enough to swim in beside something to carry |
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
 | [registry.test.ts](registry.test.ts) | Finding and loading levels, and validating every one |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |

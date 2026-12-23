@@ -112,6 +112,8 @@ describe.each(THINGS.map((t) => [t.id, t] as const))("%s", (_, t) => {
     expect(object.asset).toBe(`made:${t.id}`);
     expect(object.boxes!.length + shapes.length).toBe(t.body.length);
     for (const s of shapes) expect(s.undrawn).toBe(true);
+    // A level's shapes are always there, so ground can't come and go with a state: a box of the object can.
+    for (const b of t.body) if (b.slope || b.grip || b.water) expect(b.in).toBeUndefined();
   });
 });
 

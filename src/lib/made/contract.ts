@@ -56,7 +56,7 @@ export interface BodyBox {
   size: V3;
   /** The states it is there in: every one by default. */
   in?: readonly string[];
-  /** Ground, for a place: a slope whose top falls one way, an edge she can catch, or water. */
+  /** Ground, for a place: a slope whose top falls one way, an edge she can catch, or water. It is there in every state. */
   slope?: { down: Downhill; degrees: number };
   grip?: "ledge" | "branch";
   water?: boolean;
