@@ -257,10 +257,10 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
   );
 }
 
-/** The figure's moving clip, a gallop, run or flight, crossfaded with its idle. */
+/** The figure's moving clip, a gallop, run or flight, or else its walk, its crawl or how it swims, crossfaded with its idle. */
 function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D) {
   const named = (re: RegExp) => clips.find((c) => re.test(c.name));
-  const move = named(/gallop$|\|run$|_run$|flying/i) ?? named(/walk/i);
+  const move = named(/gallop$|\|run$|_run$|flying/i) ?? named(/walk|crawl$|swim$/i);
   const idle = named(/\|idle$|_idle$/i);
   const moveAction: AnimationAction | null = move ? mixer.clipAction(move, model) : null;
   const idleAction: AnimationAction | null = idle ? (mixer.existingAction(idle, model) ?? mixer.clipAction(idle, model)) : null;

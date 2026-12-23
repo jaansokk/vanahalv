@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { LoopRepeat, Quaternion, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
+import { figureClips, playedAt, type FigureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
 import { COMPANIONS, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
@@ -178,7 +179,7 @@ function CompanionFigure({ def, height, gait }: { def: CompanionDef; height: num
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
-    return { model, mixer, material, meshes, moves: clipsFor(mixer, gltf.animations, model, height) ?? limbsOf(model, foot, height) };
+    return { model, mixer, material, meshes, moves: clipsFor(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits)) ?? limbsOf(model, foot, height) };
   }, [gltf, height, figure]);
   useEffect(
     () => () => {
@@ -204,20 +205,15 @@ function CompanionFigure({ def, height, gait }: { def: CompanionDef; height: num
 type Moves = (gait: Gait) => void;
 
 /** The figure's own idle, walk and run, crossfaded as it goes, each at the pace it goes at, or null where it has none to move with. */
-function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D, height: number): Moves | null {
-  const named = (re: RegExp) => clips.find((c) => re.test(c.name)) ?? null;
-  const idle = named(/(\||_)idle$/i);
-  const walk = named(/(\||_)walk(ing)?$/i);
-  const run = named(/(\||_)(run|gallop|flying)$/i);
-  if (!walk && !run) return null;
-  const action = (c: AnimationClip | null): AnimationAction | null => {
+function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D, figure: FigureClips): Moves | null {
+  if (!figure.walk && !figure.run) return null;
+  const action = (name: string | undefined | null): AnimationAction | null => {
+    const c = clips.find((x) => x.name === name);
     const a = c ? (mixer.existingAction(c, model) ?? mixer.clipAction(c, model)) : null;
     a?.setLoop(LoopRepeat, Infinity);
     return a;
   };
-  const actions = { idle: action(idle), walk: action(walk ?? run), run: action(run ?? walk) };
-  // About how fast each clip looks to go, by the figure's height: rough, as the packs don't say.
-  const natural = { idle: 0, walk: 0.8 * height, run: 2.2 * height };
+  const actions = { idle: action(figure.idle), walk: action(figure.walk?.name), run: action(figure.run?.name) };
   const middle = paced((SPEED.walk + SPEED.run) / 2);
   let now: keyof typeof actions = "idle";
   return ({ speed, leaps }) => {
@@ -231,7 +227,10 @@ function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model:
       }
       now = next;
     }
-    if (next !== "idle" && to) to.setEffectiveTimeScale(leaps > 0.5 ? 0.15 : Math.min(2.5, Math.max(0.5, speed / natural[next])));
+    if (!to) return;
+    // What stands in the clip it goes in, such as a fish, keeps it going slowly.
+    if (next === "idle") to.setEffectiveTimeScale(to === actions.walk ? 0.6 : 1);
+    else to.setEffectiveTimeScale(leaps > 0.5 ? 0.15 : playedAt(figure[next]!, speed));
   };
 }
 

@@ -15,6 +15,8 @@ export interface Figure {
   character_kinds: string[];
   suitable_roles: string[];
   stand_in: boolean;
+  /** How fast its feet go in the clips that carry it along, by the clip's name, in heights of the figure a second. */
+  gaits?: Record<string, number>;
 }
 
 export interface CastMember {
@@ -46,7 +48,7 @@ export interface LibraryAsset {
 
 export const ASSETS: readonly LibraryAsset[] = manifest.assets as LibraryAsset[];
 
-export const FIGURES: Figure[] = (manifest.assets as (Figure & { category: string })[]).filter((a) => a.category === "character");
+export const FIGURES: Figure[] = (manifest.assets as unknown as (Figure & { category: string })[]).filter((a) => a.category === "character");
 
 /** The fallback when no figure fits even by kind: a plain man. */
 export const DEFAULT_FIGURE = "human_farmer";

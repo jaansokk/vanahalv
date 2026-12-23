@@ -201,6 +201,13 @@ function validateManifest() {
       errors.push(`${label}: item needs item_functions`);
     }
 
+    if (asset.gaits !== undefined) {
+      if (asset.category !== "character") errors.push(`${label}: only a character has gaits`);
+      for (const [clip, speed] of Object.entries(asset.gaits)) {
+        if (typeof speed !== "number" || !(speed > 0)) errors.push(`${label}: gaits.${clip} must be a number above 0`);
+      }
+    }
+
     checkExtraKeys(asset.licence, LICENCE_KEYS, `${label}.licence`, errors);
     if (
       typeof asset.licence?.name !== "string" ||
