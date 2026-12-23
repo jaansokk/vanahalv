@@ -15,6 +15,7 @@ import {
   type Segment,
 } from "../lib/buildings";
 import { hash3 } from "../lib/random";
+import { NO_PIECES, type BuildingPart, type SurfaceName, type WalkIn } from "../lib/walkIn";
 import { useDispose } from "./dispose";
 import { rock } from "./geometry";
 import { surfaceMaterial, surfaces } from "./surface";
@@ -96,57 +97,31 @@ function windowParts(p: Panel, face: number): { frame: Box[]; shutters: Box[] } 
   };
 }
 
-interface Parts {
-  logsX: BufferGeometry;
-  logsZ: BufferGeometry;
-  thatch: BufferGeometry;
-  boards: BufferGeometry;
-  stone: BufferGeometry | null;
-  dark: BufferGeometry | null;
-}
+/** What is drawn of a building, or of one part of it: a geometry in each surface it uses. */
+type Parts = Record<SurfaceName, BufferGeometry | null>;
 
-function buildParts(b: Building): Parts {
+/** A building's pieces, or one part's. `trim` is the roof its log gables are cut to, drawn or not. */
+type Drawn = Pick<Building, "log" | "walls" | "doors" | "windows" | "plinths" | "stones" | "floors" | "boards"> & { roof?: Building["roof"]; trim?: Building["roof"]; logGable: boolean };
+
+export function buildParts(b: Drawn): Parts {
   const r = b.log.diameter / 2;
-  const logs = buildingLogs(b).map((l) => {
+  const logs = buildingLogs({ walls: b.walls, log: b.log, roof: b.trim }).map((l) => {
     // Each log a little thicker or thinner than the next, as hewn from different trees.
     const k = 1 + (hash3(l.at, l.y, l.from) - 0.5) * 0.12;
     const a = l.axis === "x" ? new Vector3(l.from, l.y, l.at) : new Vector3(l.at, l.y, l.from);
     const e = l.axis === "x" ? new Vector3(l.to, l.y, l.at) : new Vector3(l.at, l.y, l.to);
     return { axis: l.axis, g: rod(a, e, r * k, 10) };
   });
-  const shape = roofShape(b.roof);
-  const t = b.roof.thatch;
-  const rolls = [
-    ...shape.eaves.map((s) => [s, t] as const),
-    ...shape.hips.map((s) => [s, t * 0.9] as const),
-    ...shape.verges.map((s) => [s, t * 0.8] as const),
-    [shape.ridge, t * 1.3] as const,
-  ].filter(([s]) => v(s[0]).distanceTo(v(s[1])) > 0.01);
-  const thatch = merged([
-    polygons(shape.faces, t * 0.4),
-    ...rolls.map(([[a, e], radius]: readonly [Segment, number]) => {
-      // Run each roll a little past its ends, so the corners close.
-      const d = v(e).sub(v(a)).normalize().multiplyScalar(radius * 0.6);
-      return rod(v(a).sub(d), v(e).add(d), radius, 9);
-    }),
-  ]);
-  // Boards close the gablets, set back under the thatch. A log gable needs none.
-  const logGable = b.walls.some((w) => w.gable);
-  const gables = logGable
-    ? []
-    : shape.gables.map((tri) => {
-        const inward = Math.sign(b.roof.cx - tri[0]![0]) * 0.08;
-        return tri.map((p): Point => [p[0] + inward, p[1], p[2]]);
-      });
+  const roof = b.roof ? roofParts(b.roof, b.logGable) : { thatch: [], gables: [] };
   const doorBoards = b.doors.map((d) => box(panelBox(d, 0.07)));
   const windows = b.windows.map((w) => windowParts(w, r));
-  const boards = merged([
+  const boards = [
     ...doorBoards,
     ...b.floors.map(box),
     ...b.boards.map(box),
     ...windows.flatMap((w) => [...w.frame, ...w.shutters].map(box)),
-    ...(gables.length ? [polygons(gables)] : []),
-  ]);
+    ...roof.gables,
+  ];
   const stones = [
     ...b.plinths.map(box),
     ...b.stones.map((s) => {
@@ -157,14 +132,57 @@ function buildParts(b: Building): Parts {
     }),
   ];
   const panes = b.windows.map((w) => box(panelBox(w, 0.03)));
+  const some = (list: BufferGeometry[]) => (list.length ? merged(list) : null);
   return {
-    logsX: merged(logs.filter((l) => l.axis === "x").map((l) => l.g)),
-    logsZ: merged(logs.filter((l) => l.axis === "z").map((l) => l.g)),
-    thatch,
-    boards,
-    stone: stones.length ? merged(stones) : null,
-    dark: panes.length ? merged(panes) : null,
+    logsX: some(logs.filter((l) => l.axis === "x").map((l) => l.g)),
+    logsZ: some(logs.filter((l) => l.axis === "z").map((l) => l.g)),
+    thatch: some(roof.thatch),
+    boards: some(boards),
+    stone: some(stones),
+    dark: some(panes),
   };
+}
+
+/** A roof's thatch, and the boards that close its gablets. */
+function roofParts(roof: Building["roof"], logGable: boolean): { thatch: BufferGeometry[]; gables: BufferGeometry[] } {
+  const shape = roofShape(roof);
+  const t = roof.thatch;
+  const rolls = [
+    ...shape.eaves.map((s) => [s, t] as const),
+    ...shape.hips.map((s) => [s, t * 0.9] as const),
+    ...shape.verges.map((s) => [s, t * 0.8] as const),
+    [shape.ridge, t * 1.3] as const,
+  ].filter(([s]) => v(s[0]).distanceTo(v(s[1])) > 0.01);
+  const thatch = [
+    polygons(shape.faces, t * 0.4),
+    ...rolls.map(([[a, e], radius]: readonly [Segment, number]) => {
+      // Run each roll a little past its ends, so the corners close.
+      const d = v(e).sub(v(a)).normalize().multiplyScalar(radius * 0.6);
+      return rod(v(a).sub(d), v(e).add(d), radius, 9);
+    }),
+  ];
+  // Boards close the gablets, set back under the thatch. A log gable needs none.
+  const gables = logGable
+    ? []
+    : shape.gables.map((tri) => {
+        const inward = Math.sign(roof.cx - tri[0]![0]) * 0.08;
+        return tri.map((p): Point => [p[0] + inward, p[1], p[2]]);
+      });
+  return { thatch, gables: gables.length ? [polygons(gables)] : [] };
+}
+
+/** One part of a building to walk into: its pieces, and what it draws itself. */
+export function partGeometry(b: WalkIn, part: BuildingPart): Parts {
+  const logGable = b.parts.some((p) => p.pieces?.walls?.some((w) => w.gable));
+  const parts = buildParts({ ...NO_PIECES, ...part.pieces, log: b.log, trim: b.roof, logGable });
+  for (const d of part.draw?.() ?? []) {
+    const g = d.geometry.clone();
+    // The surfaces need no uvs, and what is merged has to have the same attributes.
+    g.deleteAttribute("uv");
+    const was = parts[d.surface];
+    parts[d.surface] = was ? merged([was, g]) : g;
+  }
+  return parts;
 }
 
 // Weathered grey logs, the grain running along each log, with patches of lichen.
@@ -199,20 +217,32 @@ function useMats() {
   }, []);
 }
 
-/** A heritage building in its own frame, at the origin. `solid` gives it colliders, in a fixed rigid body of the caller's. */
-export function HeritageBuilding({ id, solid = true }: { id: BuildingId; solid?: boolean }) {
-  const b = BUILDINGS[id];
-  const parts = useMemo(() => buildParts(b), [b]);
+/** Each geometry in its surface. The panes of a window cast no shadow. */
+function Surfaces({ parts }: { parts: Parts }) {
   const mats = useMats();
   useDispose(useMemo(() => [...Object.values(parts), ...Object.values(mats)], [parts, mats]));
   return (
+    <>
+      {(Object.keys(parts) as SurfaceName[]).map((k) => {
+        const lit = k !== "dark";
+        return parts[k] && <mesh key={k} geometry={parts[k]!} material={mats[k]} castShadow={lit} receiveShadow={lit} />;
+      })}
+    </>
+  );
+}
+
+/** One part of a building to walk into, in the building's own frame, without colliders: the level's shapes are its. */
+export function HeritagePart({ building, part }: { building: WalkIn; part: BuildingPart }) {
+  return <Surfaces parts={useMemo(() => partGeometry(building, part), [building, part])} />;
+}
+
+/** A heritage building in its own frame, at the origin. `solid` gives it colliders, in a fixed rigid body of the caller's. */
+export function HeritageBuilding({ id, solid = true }: { id: BuildingId; solid?: boolean }) {
+  const b = BUILDINGS[id];
+  const parts = useMemo(() => buildParts({ ...b, trim: b.roof, logGable: b.walls.some((w) => w.gable) }), [b]);
+  return (
     <group>
-      <mesh geometry={parts.logsX} material={mats.logsX} castShadow receiveShadow />
-      <mesh geometry={parts.logsZ} material={mats.logsZ} castShadow receiveShadow />
-      <mesh geometry={parts.thatch} material={mats.thatch} castShadow receiveShadow />
-      <mesh geometry={parts.boards} material={mats.boards} castShadow receiveShadow />
-      {parts.stone && <mesh geometry={parts.stone} material={mats.stone} castShadow receiveShadow />}
-      {parts.dark && <mesh geometry={parts.dark} material={mats.dark} />}
+      <Surfaces parts={parts} />
       {solid &&
         solids(b).map((s, i) => (
           <CuboidCollider

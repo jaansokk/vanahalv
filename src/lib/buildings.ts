@@ -466,7 +466,7 @@ export const BUILDINGS: Record<BuildingId, Building> = {
 };
 
 /** Every log of a building. */
-export function buildingLogs(b: Building): Log[] {
+export function buildingLogs(b: Pick<Building, "walls" | "log"> & { roof?: Roof }): Log[] {
   return b.walls.flatMap((w) => wallLogs(w, b.log, b.roof));
 }
 
@@ -481,7 +481,7 @@ export function stoneBox(s: { at: Point; r: number }): Box {
  * its full height, as the gallery's does, but with its doors and windows closed, so no one goes
  * inside; and its plinths, floors, boards and stones, to stand on or walk round.
  */
-export function solids(b: Building): Box[] {
+export function solids(b: Pick<Building, "log" | "walls" | "plinths" | "floors" | "boards" | "stones">): Box[] {
   const r = b.log.diameter / 2;
   const walls = b.walls.flatMap((w): Box[] => {
     const top = wallTop(w, b.log);
