@@ -358,6 +358,50 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch. The rest suits 1900 and 1875 too.
 
+### Low granary with a loft and a gallery
+
+`granary_loft`. It follows the granary of Mihli Ruusi's farm in Unkavitsa village, Setomaa, today in Pskov oblast, Russia. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the bins follow a booklet on Seto farm architecture, and the goods follow granaries in southern Estonia. Roofs that suit it: thatch, shingle, plank, the first by default.
+
+**Shape references**
+
+- [Plan and section of the granary, Ruusi farm, Unkavitsa village, Estonian National Museum, ERM EJ 14:29](https://www.muis.ee/museaalview/628047). Richard Indreko, 1924. CC BY-NC 4.0. Taken from it: The measures, at 2 cm to 1 m: the square plan, the door a little right of the middle, the one ceiling beam that runs out through the gable, the two wall logs that run out beside it, the gallery and its rail, the roof's reach on each side, the log's thickness and the height of the corner stones, the doors and the eaves.
+- [The granary from its gable end, Ruusi farm, Unkavitsa village, Estonian National Museum, ERM EJ 14:30](https://www.muis.ee/museaalview/628058). Richard Indreko, 1924. CC BY-NC 4.0. Taken from it: The gable front: logs up to the ridge, the small upper door, the rail of thirteen rough boards with its open end at the right, the door between two posts over one sill log, the stones, and the poles under the roof's edge.
+- [Seto farm architecture, a booklet, page 40: granary with a gallery in Unkavitsa, ERM Fk 444:24](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=40). Ilmari Manninen, 1924; the booklet is by Ahto Raudoja, 2014. Licence: none stated. Taken from it: A photograph from the same village, year and kind of front: the slope of the roof, the rail pole that runs on past its boards, the crossed boards before the upper door and the uneven log ends.
+- [Seto farm architecture, a booklet, pages 36 to 40](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf). Ahto Raudoja, 2014. Licence: none stated. Taken from it: The bins of halved logs in two steps along the end wall and their heights, a door that opens inward and starts at the second log, the gallery's floor of halved logs on three beams, a plain ladder up to it, the small vents cut between two logs, and that horse gear was kept in granaries.
+- [Inside the granary of the Moloka farm, Akste, Estonian National Museum, ERM EJ 210:33](https://www.muis.ee/museaalview/678276). Eha Pajuste, 1960. CC BY-NC 4.0. Taken from it: The chest with a rounded lid, the tall tub that narrows upwards, the wide barrel, the sack on a low bench with a sieve on the wall over it, the basket of wood splints with a cloth in it, and the dried bunches.
+- [Groats chest in the granary of the Rusi farm, Karula, Estonian National Museum, ERM EJ 188:127](https://www.muis.ee/museaalview/657813). Eve Oruvee, 1959. CC BY-NC 4.0. Taken from it: The open chest: its dovetailed corners, its one large and two small compartments, and the two long hinges on its lid.
+- [A grain bin of the Kaniku farm, Tõravere, Estonian National Museum, ERM EJ 234:113](https://www.muis.ee/museaalview/684452). Gennadi Leontjev, 1961. CC BY-NC 4.0. Taken from it: The square posts with grooves that hold the bins' walls on three sides.
+- [Shaft bow, Estonian Museum of Rural Life, EPM TR 373:1 E 119:1](https://www.muis.ee/museaalview/1224748). Maker and year not stated. Licence: none stated. Taken from it: The plain bow with a ring at its top, 95 cm wide and 61 cm high.
+- [Flat basket from Lõkova, Estonian Open Air Museum, EVM E 209:51](https://www.muis.ee/museaalview/994630). Maker and year not stated. CC BY-NC 4.0. Taken from it: The round, shallow shape of plaited twigs.
+
+**Changed**
+
+- The whole building is 12 percent larger than measured, so that a child can walk between the goods: 4.7 m by 4.8 m between the walls' middles, not 4.2 m by 4.3 m.
+- The lower doorway is 1.5 m high and 0.92 m wide. The section gives a height of 1.36 m, and the plan a width of about 0.75 m.
+- The two drawings differ on the roof: about 42 degrees in the front view and 56 in the section. Here it is 48 degrees, as in the photograph from the same village.
+- The stones under the walls are 0.36 m high, not 0.45 m, so that three low steps lead up to the door.
+- The basket on the wall is 40 cm across, not 25 cm, so that it can be seen.
+- The light from the small vent is stronger than so small an opening would give.
+
+**Copied from other buildings here**
+
+- The sacks, the lanterns and the grain are drawn much as in the granary in a row.
+- The logs are shaded by where they lie, as in the smoke sauna entered through its gable.
+
+**Guessed**
+
+- The back gable and both long sides, which no drawing shows. They are plain log walls, as the plan has them.
+- The two small vents in the back gable. The booklet says only that such vents are found in granary gables.
+- The ladder. The booklet says that a plain ladder or a stair led up to such a gallery, but neither drawing has one. It leans where the rail is open.
+- The three flat stones before the door.
+- The inside: where the bins stand follows the booklet, and that there are three is a guess. So are the places of the chests, tubs and sacks, and of what hangs on the walls.
+- The shovel, the scoop and the rope, which come from no source.
+- The upper door's leaf. The drawing shows a dark opening.
+- The two lanterns with a candle, which burn by day too.
+- The colours of the grain, the groats and the dried bunches.
+
+**Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. No source says that anything else in it is too new for 1900.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
