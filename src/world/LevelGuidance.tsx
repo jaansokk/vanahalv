@@ -18,8 +18,7 @@ import { ModelBoundary } from "./ModelBoundary";
 // What guidance shows: a stir of leaves near the relevant place and the guides that lead towards
 // the target. The rules are in ../lib/level/guidance.ts; this only steps them each frame, while the
 // frame loop runs, and draws what they decide. A guide is a library figure or rough boxes, moved by
-// code along its way. The leaves are rough stand-ins, and so are the library's animals, which stand
-// in for a hare or a bird. Nothing here makes a sound.
+// code along its way. The leaves are rough stand-ins. Nothing here makes a sound.
 
 const DEG = Math.PI / 180;
 /** A guide's tone: lighter than the muted cast, so a small animal reads against the ground, with a faint warmth for dusk. *Claude's choice, to revisit.* */
@@ -223,7 +222,7 @@ function alongPoints(points: readonly Spot[], t: number): Spot {
   return points[0]!;
 }
 
-/** A guide drawn as a library figure, a stand-in for the animal it plays, running or flying while it moves and idling while it waits. */
+/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. */
 function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));

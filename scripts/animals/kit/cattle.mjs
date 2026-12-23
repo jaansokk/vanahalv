@@ -45,8 +45,10 @@ const LEVELS = [0.04, 0.2, 0.38, 0.6, 0.8, 0.97];
  * Opens a pack's cow or bull as ./pack.mjs `openPacked` does and gives it the outline `form`, in metres, faces +z:
  * - `along` `[[pack's z, z], …]`: where each part of the trunk and the neck comes to stand.
  * - `trunk` `[[z, back, belly, [half widths]], …]`: its sections from the rump to the nape, the widths at `LEVELS`.
+ * - `under` `[[pack's z, pack's height], …]`: the line of the pack's belly, where it isn't the cow's.
  * - `front` and `hind` `[[pack's height, height, x, z, thick, wide], …]`: each leg from the ground up: its middle and how
  *   much thicker and wider it is than the pack's.
+ * - `armpit`: the pack's height from which the front leg goes over into the trunk, 2.25 by default.
  * - `head`: `poll` and `muzzle`, the ends of its face, and `mouth`, the front of its mouth, `[y, z]`, and `deep` and `wide`, `[[share of the way, times], …]`.
  * - `ear`: its `root` and its `tip`, and `size`, how much taller and thicker it is.
  * - `tail`: its middle line `[[y, z], …]`, and `thick`, `[[share, times], …]`.
@@ -72,6 +74,7 @@ export async function openCattle(bytes, form) {
   for (const f of faces) f.v = f.v.map((i) => to.get(i));
 
   const along = line(form.along);
+  const below = form.under ? line(form.under) : BELLY;
   const trunk = line(form.trunk.map(([z, back, belly, wide]) => [z, [back, belly, ...wide]]));
   const girth = girthOf(points, faces);
   const head = headOf(form.head);
@@ -80,7 +83,7 @@ export async function openCattle(bytes, form) {
   const shaped = points.map(({ p: [x, y, z], weights, horn }) => {
     const [side, out] = [x < 0 ? -1 : 1, Math.abs(x)];
     // The trunk and the neck, section by section.
-    const [under, over] = [BELLY(z), BACK(z)];
+    const [under, over] = [below(z), BACK(z)];
     const up = (y - under) / (over - under);
     const at = along(z);
     const [back, belly, ...wide] = trunk(at);
@@ -92,7 +95,7 @@ export async function openCattle(bytes, form) {
       const [mx, mz] = middle(y);
       to = lerp(to, [lx + (out - mx) * UNIT * broad, height, lz + (z - mz) * UNIT * thick], k);
     };
-    if (out > 0.15 && share(weights, FRONT) > 0.3) leg(front, FRONT_LEG, smooth((2.25 - y) / 0.4));
+    if (out > 0.15 && share(weights, FRONT) > 0.3) leg(front, FRONT_LEG, smooth(((form.armpit ?? 2.25) - y) / 0.4));
     if (out > 0.15 && share(weights, HIND) > 0.3) leg(hind, HIND_LEG, smooth((2.75 - y) / 0.6) * smooth((-1.4 - z) / 0.45));
     const faced = horn ? 1 : smooth((z - 3.45) / 0.4);
     if (faced) to = lerp(to, head([out, y, z]), faced);
@@ -309,8 +312,20 @@ function marked({ vertices, faces }, [colour, over, inside]) {
   return { vertices: points, faces: out };
 }
 
-/** Where every foot stands at rest, or `[x, z]` metres from there: `{ FL: [0, 0.15] }`. */
-export const standing = (it, moved = {}) => Object.fromEntries(Object.entries(it.feet).map(([leg, { home: [x, y, z] }]) => [leg, { at: [x + (moved[leg]?.[0] ?? 0), y, z + (moved[leg]?.[1] ?? 0)] }]));
+/**
+ * Where every foot stands at rest, or `[x, z]` metres from there: `{ FL: [0, 0.15] }`. A third number lifts it, in metres,
+ * and a fourth tips it up on its toe, with a fifth for how far the bone above it leans, in degrees.
+ */
+export const standing = (it, moved = {}) =>
+  Object.fromEntries(
+    Object.entries(it.feet).map(([leg, { home: [x, y, z], toe }]) => {
+      const [dx = 0, dz = 0, up = 0, pitch = 0, ankle = 0] = moved[leg] ?? [];
+      const at = [x + dx, y, z + dz];
+      if (!up && !pitch) return [leg, { at, ankle }];
+      const [c, s] = [Math.cos((pitch * Math.PI) / 180), Math.sin((pitch * Math.PI) / 180)];
+      return [leg, { at: [at[0], y + up + toe[0] - (toe[0] * c - toe[1] * s), at[2] + toe[1] - (toe[0] * s + toe[1] * c)], pitch, ankle }];
+    }),
+  );
 
 /** A quick flick, there and back twice, from `at` on, and nothing for the rest of the cycle. */
 export const flick = (at, long = 0.05) => keyed([[0, 0], [at, 0], [at + long * 0.2, 1], [at + long * 0.45, 0.15], [at + long * 0.65, 0.8], [at + long, 0], [1, 0]]);
@@ -438,13 +453,16 @@ export function eating(it, { seconds = 5, ahead = { FL: [0, 0.17], FR: [0, -0.05
  * - `period`: seconds a cycle; `speed`: metres a second.
  * - `low`: how far its neck sinks, `nod`: how far its head nods at each step in front, `sway`: how far its hips sway,
  *   times; all but the last in degrees.
+ * - `ahead`: how far its front steps are shifted ahead, in metres. `knees`: how far the bone under its knee leans back as
+ *   the front foot leaves the ground, as it folds, and as it comes forward, in degrees.
+ * - `blades`: how far each shoulder blade swings with its leg, in degrees.
  */
-export function walk(it, { period = 1.2, speed = 1, duty = 0.61, lift = 0.06, sink = 0.026, low = 10, nod = 4, sway = 1 } = {}) {
+export function walk(it, { period = 1.2, speed = 1, duty = 0.61, lift = 0.06, sink = 0.026, low = 10, nod = 4, sway = 1, ahead = 0.035, knees = [40, 56, 16], blades = 8 } = {}) {
   const swing = (k, ground) => (ground ? k * duty : duty + k * (1 - duty));
   // How far the long bone under the knee or the hock leans, foot back, through the step.
-  const knee = keyed([[0, -20], [duty * 0.4, -2], [duty * 0.8, 20], [duty, 40], [duty + 0.13, 56], [duty + 0.25, 16], [0.96, -20]], 1);
+  const knee = keyed([[0, -20], [duty * 0.4, -2], [duty * 0.8, 20], [duty, knees[0]], [duty + 0.13, knees[1]], [duty + 0.25, knees[2]], [0.96, -20]], 1);
   const hock = keyed([[0, -20], [duty * 0.4, -4], [duty * 0.8, 16], [duty, 34], [duty + 0.13, 36], [duty + 0.26, -2], [0.96, -19]], 1);
-  const front = (down) => ({ down, duty, lift, ahead: 0.035, roll: [-4, 30], fold: 42, ankle: (k, g) => knee(swing(k, g)) });
+  const front = (down) => ({ down, duty, lift, ahead, roll: [-4, 30], fold: 42, ankle: (k, g) => knee(swing(k, g)) });
   const hind = (down) => ({ down, duty, lift: lift * 0.8, ahead: 0.03, roll: [-4, 28], fold: 26, ankle: (k, g) => hock(swing(k, g)) });
   const steps = { HL: hind(0), FL: front(0.25), HR: hind(0.5), FR: front(0.75) };
   for (const [leg, step] of Object.entries(steps)) {
@@ -461,7 +479,7 @@ export function walk(it, { period = 1.2, speed = 1, duty = 0.61, lift = 0.06, si
       const once = (peak, by) => wave(p, peak) * by;
       const twice = (peak, by) => wave(p, peak, 2) * by;
       // A blade leans forward with its leg and back as the leg pushes off.
-      const blade = (down) => [-8 * wave(p, down - 0.03), 0, 0];
+      const blade = (down) => [-blades * wave(p, down - 0.03), 0, 0];
       return {
         move: { Body: [once(0.3, 0.014 * sway), -sink + twice(0.06, 0.007), 0], "FrontShoulder.L": [0, once(0.53, 0.008), 0], "FrontShoulder.R": [0, once(0.03, 0.008), 0] },
         turn: {

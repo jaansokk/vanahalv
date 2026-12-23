@@ -109,6 +109,9 @@ const HEIGHTS: Record<string, number> = {
   animal_horse: 1.7,
   animal_horse_white: 1.7,
   animal_cow: 1.23,
+  animal_ox: 1.2,
+  // At its horns' tips: as tall at the withers as the other.
+  animal_ox_horned: 1.35,
   animal_bull: 1.5,
   animal_deer: 1.4,
   animal_bear: 1.26,
@@ -119,6 +122,8 @@ const HEIGHTS: Record<string, number> = {
   animal_owl: 0.45,
   // A raven at its own size. A level that has it carry someone gives a height of 2 m.
   animal_raven: 0.5,
+  // Two to three times life size, or it would be a few pixels.
+  animal_tit: 0.28,
   animal_rat: 0.35,
   animal_frog: 0.35,
   animal_snake: 0.35,

@@ -113,7 +113,7 @@ describe("castItem", () => {
       figure: { type_en: "goat", gloss_en: "a white goat", kind: "animal", role: "other" },
       by: "gloss",
     });
-    expect(castItem(item("a pair of oxen", "gift")).id).toBe("animal_bull");
+    expect(castItem(item("a pair of oxen", "gift")).id).toBe("animal_ox");
   });
 
   it("casts an item that names a person as a figure of that kind", () => {

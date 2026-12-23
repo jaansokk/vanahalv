@@ -133,7 +133,22 @@ assets/library/models/characters/animal_fox.glb · CC0 1.0 (https://creativecomm
 
 - Ultimate Animated Animal Pack (Fox.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
+- Reference: Mountain Moment- Sleepy Fox, Mount Rainier National Park, 2013. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Sleepy_Fox.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The curled pose of the sleep, nose at the brush, at 0:07-0:14.
+- Reference: A Chance to Relax, Peter Trimming, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:A_Chance_to_Relax.webm) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: The order in which a fox gets up, at 0:52-0:58, made much quicker and without the yawn.
+- Reference: 2018-06-05-loup, User:Peupleloup, 2018. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:2018-06-05-loup.webm) · FAL-1.3 (http://artlibre.org/licence/lal/en).
+- Additional credit or notice: The steps of the walk, from a wolf, at 0:03-0:05, made lighter and quicker.
+- Reference: Bear and Wolf meet at the swamp 4K HDR 04 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The gallop stretched out, from a wolf.
+- Reference: Bear and Wolf meet at the swamp 4K HDR 05 (cropped), Jukka Lämsä, 2021. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_(cropped).png) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+- Additional credit or notice: The gallop a moment later, from a wolf.
+- Changes: Quaternius's fox reshaped: shorter legs, a longer trunk, a deeper chest, larger pointed ears with black backs and a thicker brush, with the pack's markings and the grey parts made white; Idle adapted, Walk and Gallop remade, Sleep and StartUp added. Guessed: the changed proportions, since no photos of a standing fox were followed, the walk and the gallop, which follow a wolf's, their speeds, and the breathing.
 
 ### Estonian native cow
 
@@ -339,6 +354,93 @@ assets/library/models/characters/animal_raven.glb · Apache License 2.0 (https:/
 - [Source](https://commons.wikimedia.org/wiki/File:2022-09-12_LJUBLJANA_Karlov%C5%A1ko_predmestje_Corvus_corax_UJEDA.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0).
 - Additional credit or notice: The glides between wingbeats, with the wings a little raised and the tail spread, 0:06-0:35 and 1:00-1:03.
 - Changes: A raven made whole in code and enlarged to carry a man, with its skeleton and three clips; its beak, throat feathers and legs are a little larger than life. The slow wingbeat of so big a bird, its shuffle and throat movements, and the look back with an open beak are guessed.
+
+### Great tit
+
+assets/library/models/characters/animal_tit.glb · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+- Great tit, built in code, The Vanahalv authors, 2026.
+- [Source](https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/tit.mjs) · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Reference: Great tit side-on, Francis C. Franklin, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Great_tit_side-on.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0).
+- Additional credit or notice: The proportions from the side, the closed wing and its white bar, and the tail.
+- Reference: Great tit (00308), Rhododendrites, 2025. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Great_tit_(00308).jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The breadth of the head and body from the front, the cheek, the bib and stripe, and the legs.
+- Reference: Parus major - Great tit, Adana 2016-12-10 03-3, Zeynel Cebeci, 2016. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_tit,_Adana_2016-12-10_03-3.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The slant of the body and the stance on flat ground.
+- Reference: 13 bis 15 Zentimeter wird eine Kohlmeise lang. 04, Holger Uwe Schmitt, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._04.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The body, the level tail and the broad rounded wings in flight, wings down.
+- Reference: 13 bis 15 Zentimeter wird eine Kohlmeise lang. 02, Holger Uwe Schmitt, 2011. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._02.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).
+- Additional credit or notice: The landing pose: body upright, feet held out ahead, wings and tail spread.
+- Reference: Bird feeder in the mountains of Slovakia, Lubo Ondrasko, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bird_feeder_in_the_mountains_of_Slovakia.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0).
+- Additional credit or notice: The perched bird and its quick turns of the head, 1:09-1:12, and how soon its wings are shut after it lands, 1:10-1:11.
+- Reference: Koolmees-4961770, Marc Plomp, 2010. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Koolmees-4961770.webm) · CC BY-SA 3.0 NL (https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en).
+- Additional credit or notice: The head's jerks with stillness between them, the lifts of the tail and the place of the wing's white bar, 0:34-0:38.
+- Changes: A great tit made whole in code, enlarged, with its skeleton and three clips; its head, bill and legs are a little larger than life. The wings' beat, its timing, the hops on the spot and the way the wings fold as it lands are guessed.
+
+### Estonian native ox
+
+assets/library/models/characters/animal_ox.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+- Ultimate Animated Animal Pack (Bull.glb), Quaternius, 2022.
+- [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+- Reference: Single ox and cart, from the side (ERM Fk 607:155), Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
+- [Source](https://www.muis.ee/museaalview/644812) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+- Additional credit or notice: The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back.
+- Reference: Pullijaama maatõugu sugupull saani ees, Unknown, 1930–1940. Estonian Agricultural Museum, EPM FP 29:18, MuIS.
+- [Source](https://www.muis.ee/museaalview/1217898) · Public domain (https://www.muis.ee/museaalview/1217898).
+- Additional credit or notice: How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed.
+- Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses, Unknown, before 1940. Saaremaa Museum, SM F 3982:3 F, MuIS.
+- [Source](https://www.muis.ee/museaalview/307002) · Public domain (https://www.muis.ee/museaalview/307002).
+- Additional credit or notice: The size beside a man, and the length of the legs of the pale one.
+- Reference: Ox trotting (rbm-QP301M8-1887-672a~01), Eadweard Muybridge, 1884–1886. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg).
+- Additional credit or notice: The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank.
+- Reference: Ox trotting (rbm-QP301M8-1887-672), Eadweard Muybridge, 1884–1886. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg).
+- Additional credit or notice: How the legs fold and reach in a step. Not the order of the feet, which is a trot's.
+- Reference: Maakari (herd, with one from the side), Estonian Native Cattle society (EK Selts), 2025. maakari.ee.
+- [Source](https://www.maakari.ee/maakari/) · No licence stated (https://www.maakari.ee/maakari/).
+- Additional credit or notice: The breed's colour, made a shade darker.
+- Changes: Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has no horns, and new colours. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle.
+
+### Estonian native ox, horned, with a white back
+
+assets/library/models/characters/animal_ox_horned.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+- Ultimate Animated Animal Pack (Bull.glb), Quaternius, 2022.
+- [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+- Reference: Single ox and cart, from the side (ERM Fk 607:155), Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
+- [Source](https://www.muis.ee/museaalview/644812) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+- Additional credit or notice: The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back.
+- Reference: Pullijaama maatõugu sugupull saani ees, Unknown, 1930–1940. Estonian Agricultural Museum, EPM FP 29:18, MuIS.
+- [Source](https://www.muis.ee/museaalview/1217898) · Public domain (https://www.muis.ee/museaalview/1217898).
+- Additional credit or notice: How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed.
+- Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses, Unknown, before 1940. Saaremaa Museum, SM F 3982:3 F, MuIS.
+- [Source](https://www.muis.ee/museaalview/307002) · Public domain (https://www.muis.ee/museaalview/307002).
+- Additional credit or notice: The size beside a man, and the length of the legs of the pale one.
+- Reference: Ox trotting (rbm-QP301M8-1887-672a~01), Eadweard Muybridge, 1884–1886. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg).
+- Additional credit or notice: The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank.
+- Reference: Ox trotting (rbm-QP301M8-1887-672), Eadweard Muybridge, 1884–1886. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg).
+- Additional credit or notice: How the legs fold and reach in a step. Not the order of the feet, which is a trot's.
+- Reference: Maatõugu (küütselg) lehm Muhus, Unknown, about 1930–1940. Saaremaa Museum, SM F 3995:45 F, MuIS.
+- [Source](https://www.muis.ee/museaalview/330968) · Public domain (https://www.muis.ee/museaalview/330968).
+- Additional credit or notice: The pattern: white back, belly and legs, with coloured sides, neck and head.
+- Reference: Žene s sanmi vozijo hrano iz garnizije v Predgrad, januar 1945, Franjo Veselko, 1945. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad,_januar_1945.jpg) · Public domain (https://commons.wikimedia.org/wiki/File:%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad,_januar_1945.jpg).
+- Additional credit or notice: How the horns curve: out from the poll, then ahead and up. Slovenian oxen: not their shape.
+- Reference: Maakari (herd, with one from the side), Estonian Native Cattle society (EK Selts), 2025. maakari.ee.
+- [Source](https://www.maakari.ee/maakari/) · No licence stated (https://www.maakari.ee/maakari/).
+- Additional credit or notice: The breed's colour, made a shade darker.
+- Changes: Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has new horns and the breed's old white-backed pattern. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle.
 
 ### Timbered village cottage
 

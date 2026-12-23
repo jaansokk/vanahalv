@@ -144,19 +144,22 @@ export function layTail(canine, line, thick = () => 1, wide = thick) {
 
 // Movement. Every clip below takes `it`, from `alive`: the shaped animal, its skeleton and its feet.
 
-/** Its skeleton, `rig`, and where each foot stands and what of its sole it rolls over, as ./motion.mjs `gait` takes them. */
-export function alive(canine) {
+/**
+ * Its skeleton, `rig`, and where each foot stands and what of its sole it rolls over, as ./motion.mjs `gait` takes them.
+ * `size` is its height beside the wolf's, which is 1 m: the clips below give their distances for an animal of that height.
+ */
+export function alive(canine, { size = 1 } = {}) {
   const rig = makeRig(canine.bones);
   const feet = Object.fromEntries(
     Object.entries(LEGS).map(([leg, { foot }]) => {
       const at = canine.bones[foot].at;
-      const sole = canine.points.filter((q) => (q.weights[foot] ?? 0) + (q.weights[foot.replace("IKBackLeg", "FFB")] ?? 0) > 0.6 && q.p[1] < 0.012).map((q) => q.p[2] - at[2]);
+      const sole = canine.points.filter((q) => (q.weights[foot] ?? 0) + (q.weights[foot.replace("IKBackLeg", "FFB")] ?? 0) > 0.6 && q.p[1] < 0.012 * size).map((q) => q.p[2] - at[2]);
       return [leg, { home: at, toe: [-at[1], Math.max(...sole)], heel: [-at[1], Math.min(...sole)] }];
     }),
   );
   // How high the middle of each part of the tail is when it lies on the ground.
   const tailRests = TAILS.map((n) => 0.95 * Math.max(...canine.points.filter((q) => (q.weights[n] ?? 0) > 0.4).map((q) => q.p[0])));
-  return { ...canine, rig, feet, tailRests };
+  return { ...canine, rig, feet, tailRests, size };
 }
 
 /** Its document, with its skin painted as `skinOf` takes it. */
@@ -209,19 +212,27 @@ const share = (duty) => (k, ground) => (ground ? k * duty : duty + k * (1 - duty
  * - `period`: seconds a cycle. The speed follows, since the hind foot lands in the front one's print.
  * - `low`: how far the neck sinks, in degrees. `nod`: how far the head's own tip follows it.
  * - `tail`: how far the tail is lifted from how it hangs, and `swing` how far it swings, in degrees.
+ * - `line`: how far apart its feet go, as a share of how they stand. `round`: how far a foot swings out past the other.
+ * - `tuck`: how far the hock folds as the hind foot comes forward, in degrees, for short legs, whose knee would rise into the flank.
  */
-export function walk(it, { period = 1, duty = 0.62, lift = 0.05, sink = 0.03, low = 54, nod = 20, tail = 4, swing = 5 }) {
-  const ahead = { F: 0.01, H: 0.03 };
+export function walk(it, { period = 1, duty = 0.62, lift = 0.05, sink = 0.03, low = 54, nod = 20, tail = 4, swing = 5, line = 0.8, round = 0, tuck = 0 }) {
+  const m = it.size;
+  const ahead = { F: 0.01 * m, H: 0.03 * m };
   // The front foot lands a quarter of a cycle after the hind one of its side, which lands on its print three quarters later.
   const sole = ({ home, toe, heel }) => home[2] + (toe[1] + heel[1]) / 2;
   const speed = (sole(it.feet.FL) + ahead.F - sole(it.feet.HL) - ahead.H) / 0.75 / period;
   const wrist = keyed([[0, -24], [duty * 0.5, 0], [duty * 0.85, 26], [duty + 0.06, 52], [duty + 0.17, 54], [duty + 0.29, 0], [0.97, -26]], 1);
   const hock = keyed([[0, -14], [duty * 0.4, -2], [duty * 0.8, 24], [duty + 0.02, 38], [duty + 0.15, 26], [duty + 0.28, -4], [0.96, -15]], 1);
-  const front = (down) => ({ down, duty, lift, ahead: ahead.F, roll: [-10, 42], fold: 45, ankle: (k, g) => wrist(share(duty)(k, g)) });
-  const hind = (down) => ({ down, duty, lift: lift * 0.8, ahead: ahead.H, roll: [-6, 38], fold: 14, ankle: (k, g) => hock(share(duty)(k, g)) });
+  const front = (down) => ({ down, duty, lift: lift * m, ahead: ahead.F, roll: [-10, 42], fold: 45, ankle: (k, g) => wrist(share(duty)(k, g)) });
+  const hind = (down) => ({ down, duty, lift: lift * m * 0.8, ahead: ahead.H, roll: [-6, 38], fold: 14, ankle: (k, g) => hock(share(duty)(k, g)) - (g ? 0 : tuck * Math.sin(Math.PI * k)) });
   const steps = { HL: hind(0), FL: front(0.25), HR: hind(0.5), FR: front(0.75) };
-  for (const leg of Object.keys(steps)) steps[leg] = { ...it.feet[leg], ...steps[leg], home: [it.feet[leg].home[0] * 0.8, it.feet[leg].home[1], it.feet[leg].home[2]] };
-  const feet = gait({ period, speed, steps });
+  for (const leg of Object.keys(steps)) steps[leg] = { ...it.feet[leg], ...steps[leg], home: [it.feet[leg].home[0] * line, it.feet[leg].home[1], it.feet[leg].home[2]] };
+  const steady = gait({ period, speed, steps });
+  const feet = (p) => {
+    const all = steady(p);
+    if (round) for (const [leg, f] of Object.entries(all)) if (!f.down) f.at[0] += Math.sign(steps[leg].home[0]) * round * m * Math.sin((Math.PI * ((((p - steps[leg].down) % 1) + 1) % 1 - duty)) / (1 - duty)) ** 2;
+    return all;
+  };
   return clip(it.rig, LEGS, {
     name: "Walk",
     seconds: period,
@@ -230,10 +241,10 @@ export function walk(it, { period = 1, duty = 0.62, lift = 0.05, sink = 0.03, lo
       const sway = (peak, by) => wave(p, peak) * by;
       return {
         move: {
-          Body: [sway(0.3, 0.008), -sink + 0.007 * wave(p, 0.12, 2), 0],
+          Body: [sway(0.3, 0.008 * m), (-sink + 0.007 * wave(p, 0.12, 2)) * m, 0],
           // The shoulder blades slide with the legs under them, and rise as they bear.
-          "FrontShoulder.L": [0, sway(0.52, 0.012), sway(0.22, 0.05)],
-          "FrontShoulder.R": [0, sway(0.02, 0.012), sway(0.72, 0.05)],
+          "FrontShoulder.L": [0, sway(0.52, 0.012 * m), sway(0.22, 0.05 * m)],
+          "FrontShoulder.R": [0, sway(0.02, 0.012 * m), sway(0.72, 0.05 * m)],
         },
         turn: {
           Back: [1.2 * wave(p, 0.05, 2), sway(0, -5), sway(0.3, 3)],
@@ -256,16 +267,19 @@ export function walk(it, { period = 1, duty = 0.62, lift = 0.05, sink = 0.03, lo
 /**
  * A gallop: the hind feet one after the other, a long reach, the front feet, then all four gathered under it in the air.
  * - `period`: seconds a cycle; `speed`: metres a second.
- * - `bend`: how far the back bends and stretches, in degrees; `rock`: how far the whole body tips.
+ * - `bend`: how far the back bends and stretches, in degrees; `rock`: how far the whole body tips;
+ *   `bob`: how much of the wolf's rise and fall it has.
  * - `low`: how far the neck sinks; `tail`: how far the tail is lifted from how it hangs, both in degrees.
+ * - `line`: how far apart its feet go, as a share of how they stand; `tuck`: as for the walk.
  */
-export function gallop(it, { period = 0.5, speed = 4.4, duty = 0.22, lift = 0.13, sink = 0.06, bend = 13, rock = 8, low = 38, tail = 34 }) {
+export function gallop(it, { period = 0.5, speed = 4.4, duty = 0.22, lift = 0.13, sink = 0.06, bend = 13, rock = 8, bob = 1, low = 38, tail = 34, line = 0.8, tuck = 0 }) {
+  const m = it.size;
   const wrist = keyed([[0, -30], [duty * 0.5, 0], [duty * 0.9, 34], [duty + 0.1, 80], [duty + 0.33, 95], [duty + 0.52, 40], [0.94, -28]], 1);
   const hock = keyed([[0, -26], [duty * 0.5, 0], [duty * 0.9, 40], [duty + 0.1, 50], [duty + 0.3, 16], [duty + 0.5, -14], [0.95, -26]], 1);
-  const front = (down) => ({ down, duty, lift, ahead: -0.015, roll: [-10, 50], fold: 60, ankle: (k, g) => wrist(share(duty)(k, g)) });
-  const hind = (down) => ({ down, duty, lift: lift * 0.5, ahead: 0.02, roll: [-6, 50], fold: 20, ankle: (k, g) => hock(share(duty)(k, g)) });
+  const front = (down) => ({ down, duty, lift: lift * m, ahead: -0.015 * m, roll: [-10, 50], fold: 60, ankle: (k, g) => wrist(share(duty)(k, g)) });
+  const hind = (down) => ({ down, duty, lift: lift * m * 0.5, ahead: 0.02 * m, roll: [-6, 50], fold: 20, ankle: (k, g) => hock(share(duty)(k, g)) - (g ? 0 : tuck * Math.sin(Math.PI * k)) });
   const steps = { HL: hind(0), HR: hind(0.09), FL: front(0.43), FR: front(0.54) };
-  for (const leg of Object.keys(steps)) steps[leg] = { ...it.feet[leg], ...steps[leg], home: [it.feet[leg].home[0] * 0.8, it.feet[leg].home[1], it.feet[leg].home[2]] };
+  for (const leg of Object.keys(steps)) steps[leg] = { ...it.feet[leg], ...steps[leg], home: [it.feet[leg].home[0] * line, it.feet[leg].home[1], it.feet[leg].home[2]] };
   const steady = gait({ period, speed, steps });
   // Off the ground the hind feet trail behind before they come under it.
   const trail = keyed([[0, 0], [duty, 0], [duty + 0.2, 1], [duty + 0.45, 0.25], [0.9, 0], [1, 0]], 1);
@@ -274,7 +288,7 @@ export function gallop(it, { period = 0.5, speed = 4.4, duty = 0.22, lift = 0.13
     for (const leg of ["HL", "HR"]) {
       const t = trail(p - steps[leg].down);
       const [x, y, z] = all[leg].at;
-      all[leg] = { ...all[leg], at: [x, y + 0.07 * t, z - 0.17 * t], ankle: all[leg].ankle + 25 * t, pitch: all[leg].pitch + 30 * t };
+      all[leg] = { ...all[leg], at: [x, y + 0.07 * m * t, z - 0.17 * m * t], ankle: all[leg].ankle + 25 * t, pitch: all[leg].pitch + 30 * t };
     }
     return all;
   };
@@ -287,12 +301,12 @@ export function gallop(it, { period = 0.5, speed = 4.4, duty = 0.22, lift = 0.13
       // Stretched as the hind feet leave, and gathered as they come under it again.
       const arch = bend * wave(p, 0.9);
       const tip = [rock * wave(p, 0.7), 0, 0];
-      const by = round(it, "Body", tip, [0, 0.55, 0.05]);
-      const drop = -sink + 0.022 * wave(p, 0.92) + 0.014 * wave(p, 0.42, 2);
+      const by = round(it, "Body", tip, [0, 0.55 * m, 0.05 * m]);
+      const drop = (-sink + 0.022 * bob * wave(p, 0.92) + 0.014 * bob * wave(p, 0.42, 2)) * m;
       return {
         move: {
           Body: [by[0], by[1] + drop, by[2]],
-          ...pair("FrontShoulder", (s) => [0, 0, 0.05 * wave(p, s > 0 ? 0.4 : 0.5)]),
+          ...pair("FrontShoulder", (s) => [0, 0, 0.05 * m * wave(p, s > 0 ? 0.4 : 0.5)]),
         },
         turn: {
           Body: tip,
@@ -336,8 +350,13 @@ function settleDown(it, pose, by = 0, but = /^$/) {
  * and tail bend round to its left in the plane of the ground.
  * - `sink`: how far its weight presses its fur and flesh into the ground.
  * - `back`, `neck`: how far each bone of them bends; `tail`: which way each bone of it points, degrees from straight ahead to the left.
+ *   An eighth angle turns the tip.
+ * - `sag`: how much wider the waist gets as its weight spreads it.
+ * - `upright`: how far the neck's last bones and the head turn from its side towards upright, the last how far the chin
+ *   is drawn in; `ear`: how far the ears lie back; `chin`: how high its jaw lies.
  */
-export function curled(it, { lean = 84, sink = 0.025, back = [0, 32, 44, 44], neck = [38, 32, 20, 12], tail = [140, 112, 98, 92, 88, 80, 62] } = {}) {
+export function curled(it, { lean = 84, sink = 0.025, back = [0, 32, 44, 44], neck = [38, 32, 20, 12], tail = [140, 112, 98, 92, 88, 80, 62], upright = [14, 16, 24, 14], ear = 22, chin = 0.05, sag = 0 } = {}) {
+  const press = sink * it.size;
   const about = (axis, by) => new Quaternion().setFromAxisAngle(new Vector3(...axis), (by * Math.PI) / 180);
   // The upright as the leaning body has it: turned about this, a bone bends along the ground.
   const bend = (by) => about([Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180), 0], by);
@@ -347,9 +366,9 @@ export function curled(it, { lean = 84, sink = 0.025, back = [0, 32, 44, 44], ne
   ["Back", "Torso", "Torso2", "Torso3"].forEach((n, i) => (turn[n] = bend(back[i])));
   ["Neck1", "Neck2", "Neck3", "Head"].forEach((n, i) => (turn[n] = bend(neck[i])));
   // The head comes half upright, to lie on its jaw.
-  turn.Neck2.multiply(tilt(-14));
-  turn.Neck3.multiply(tilt(-16));
-  turn.Head.multiply(tilt(-24)).multiply(nod(14));
+  turn.Neck2.multiply(tilt(-upright[0]));
+  turn.Neck3.multiply(tilt(-upright[1]));
+  turn.Head.multiply(tilt(-upright[2])).multiply(nod(upright[3]));
   const arm = tilt(84 - lean).multiply(nod(25));
   for (const s of SIDES) {
     // The legs lie folded inside the curl, level with the ground.
@@ -361,32 +380,35 @@ export function curled(it, { lean = 84, sink = 0.025, back = [0, 32, 44, 44], ne
     turn[`BackUpperLeg.${s}`] = nod(48);
     turn[`BackLowerLeg.${s}`] = nod(-78);
     turn[`IKBackLeg.${s}`] = nod(70);
-    turn[`Ear1.${s}`] = nod(-22);
+    turn[`Ear1.${s}`] = nod(-ear);
   }
-  const pose = settleDown(it, poseOf(it.rig, LEGS, { size: { Eyes: SHUT }, turn }), -sink, /^(?!Back$|BackShoulder|Torso$)/);
+  const pose = settleDown(it, poseOf(it.rig, LEGS, { size: { Eyes: SHUT, ...(sag ? { Torso: [1 + sag, 1, 1], Torso2: [1 / (1 + sag), 1, 1] } : {}) }, turn }), -press, /^(?!Back$|BackShoulder|Torso$)/);
   // From the loins forward and from the hips back, each part lies down with its own weight.
-  layAt(it, pose, "Torso", /^Torso2?$/, -sink * 0.8);
-  layAt(it, pose, "Torso2", /^(Torso3|FrontShoulder)/, -sink);
-  layAt(it, pose, "Neck1", /^Neck/, -sink * 0.8);
-  for (const [s, height] of [["R", -sink * 0.7], ["L", 0.06]]) {
+  layAt(it, pose, "Torso", /^Torso2?$/, -press * 0.8);
+  layAt(it, pose, "Torso2", /^(Torso3|FrontShoulder)/, -press);
+  layAt(it, pose, "Neck1", /^Neck/, -press * 0.8);
+  for (const [s, height] of [["R", -press * 0.7], ["L", 0.06 * it.size]]) {
     layAt(it, pose, `BackLeg.${s}`, new RegExp(`^(Back(Upper|Lower)|IKBack|FFB).*${s}$`), height);
     layAt(it, pose, `FrontUpperLeg.${s}`, new RegExp(`^(FrontLower|IKFront|FF\\.).*${s}$`), height);
   }
   layOnGround(it, pose, tail);
-  layAt(it, pose, "Neck3", /^Head/, 0.05);
+  layAt(it, pose, "Neck3", /^Head/, chin * it.size);
   return pose;
 }
 
 /** Lays the tail round on the ground: `headings` say which way each bone goes, degrees from straight ahead to the left. */
 function layOnGround(it, pose, headings) {
+  const tip = it.points.filter((q) => q.weights.Tail8 > 0.5).reduce((a, b) => (b.p[2] < a.p[2] ? b : a)).p;
   headings.forEach((heading, i) => {
     const world = worldOf(it.rig, pose);
     const [n, next] = [TAILS[i], TAILS[i + 1]];
     const at = new Vector3().setFromMatrixPosition(world[n]);
-    const now = new Vector3().setFromMatrixPosition(world[next]).sub(at);
+    // The last bone reaches to the tip of the skin.
+    const end = next ? new Vector3().setFromMatrixPosition(world[next]) : new Vector3(...tip).sub(it.rig.rest[n].wt).applyMatrix4(world[n]);
+    const now = end.sub(at);
     const long = now.length();
     // Down to the height of its own thickness, as steeply as it can bend.
-    const fall = Math.max(-0.3, Math.min(0.8, (at.y - it.tailRests[i + 1]) / long));
+    const fall = Math.max(-0.3, Math.min(0.8, (at.y - (it.tailRests[i + 1] ?? 0.01 * it.size)) / long));
     const flat = Math.sqrt(1 - fall * fall);
     const a = (heading * Math.PI) / 180;
     const want = new Vector3(Math.sin(a) * flat, -fall, Math.cos(a) * flat);
@@ -430,7 +452,7 @@ export function sleep(it, curl, { seconds = 5, breath = 0.045 } = {}) {
       const full = 1 + breath * chest(p);
       const late = chest((p + 0.97) % 1);
       return {
-        move: { Body: [0, 0.004 * chest(p), 0] },
+        move: { Body: [0, 0.004 * it.size * chest(p), 0] },
         // The ribs fill, and what hangs from them keeps its size.
         size: { Torso: full, Torso2: 1 / full },
         turn: { Torso3: [-1.2 * chest(p), 0, 0], Neck2: [1.4 * late, 0, 0], Head: [-0.8 * late, 0, 0], "Ear1.L": [0, 0, -14 * twitch(p)] },
@@ -444,9 +466,9 @@ export function sleep(it, curl, { seconds = 5, breath = 0.045 } = {}) {
  * It starts in the pose `curl` and ends in `end`, the first of the clip that follows.
  */
 export function startUp(it, curl, end, { seconds = 1.4, crouch = 0.19, rear = 16 } = {}) {
-  const { rig } = it;
+  const { rig, size: m } = it;
   // Halfway: its chest is up on straight front legs and its haunches are still down.
-  const half = poseOf(rig, LEGS, { move: { Body: [0, -crouch, 0.02] }, turn: { Body: [-rear, 0, 0] } });
+  const half = poseOf(rig, LEGS, { move: { Body: [0, -crouch * m, 0.02 * m] }, turn: { Body: [-rear, 0, 0] } });
   // When each part leaves the curl and when it is where it stands. The spine and the tail unbend along the ground, before the body rolls up.
   const when = (n) => {
     if (/^E/.test(n)) return [0, 0.1];
@@ -476,7 +498,7 @@ export function startUp(it, curl, end, { seconds = 1.4, crouch = 0.19, rear = 16
     const [lift, chest] = [side * part(p, [0.02, 0.18]), side * part(p, [0.08, 0.26])];
     const spring = keyed([[0, 0], [0.7, 0], [0.88, 1], [1, 0]])(p);
     return poseOf(rig, LEGS, {
-      move: { Body: [0, 0.012 * spring, 0] },
+      move: { Body: [0, 0.012 * m * spring, 0] },
       turn: {
         Torso2: [0, 16 * chest, 0],
         Torso3: [-8 * look, 16 * chest, 0],
@@ -502,7 +524,7 @@ export function startUp(it, curl, end, { seconds = 1.4, crouch = 0.19, rear = 16
       const p = t / seconds;
       const pose = stoodAt(p);
       // What was pressed into the ground comes out of it as the weight goes.
-      const depth = 0.025 * (1 - part(p, [0, 0.25]));
+      const depth = 0.025 * m * (1 - part(p, [0, 0.25]));
       for (const [leg, l] of Object.entries(LEGS))
         if (p < steps[leg][1]) {
           for (const n of [l.upper, l.lower, l.ankle, l.foot]) pose[n].q.copy(curl[n].q).slerp(landed[leg][n].q, part(p, steps[leg]));

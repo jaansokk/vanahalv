@@ -1122,6 +1122,7 @@
       "category": "character",
       "tags": [
         "fox",
+        "foxes",
         "cat",
         "cats",
         "squirrel"
@@ -1170,6 +1171,10 @@
         "side"
       ],
       "stand_in": true,
+      "gaits": {
+        "Walk": 1.65,
+        "Gallop": 6.36
+      },
       "licence": {
         "name": "CC0 1.0",
         "spdx": "CC0-1.0",
@@ -1186,9 +1191,64 @@
           "rights_statement": "CC0 1.0 Universal",
           "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
           "notice": null
+        },
+        {
+          "title": "Reference: Mountain Moment- Sleepy Fox",
+          "creator": "Mount Rainier National Park",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Sleepy_Fox.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Mountain_Moment-_Sleepy_Fox.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The curled pose of the sleep, nose at the brush, at 0:07-0:14."
+        },
+        {
+          "title": "Reference: A Chance to Relax",
+          "creator": "Peter Trimming",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_Chance_to_Relax.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/A_Chance_to_Relax.webm",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The order in which a fox gets up, at 0:52-0:58, made much quicker and without the yawn."
+        },
+        {
+          "title": "Reference: 2018-06-05-loup",
+          "creator": "User:Peupleloup",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2018-06-05-loup.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/2018-06-05-loup.webm",
+          "rights_statement": "FAL-1.3",
+          "rights_url": "http://artlibre.org/licence/lal/en",
+          "notice": "The steps of the walk, from a wolf, at 0:03-0:05, made lighter and quicker."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 04 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop stretched out, from a wolf."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 05 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop a moment later, from a wolf."
         }
       ],
-      "changes": "Used as published (renamed to snake_case)."
+      "changes": "Quaternius's fox reshaped: shorter legs, a longer trunk, a deeper chest, larger pointed ears with black backs and a thicker brush, with the pack's markings and the grey parts made white; Idle adapted, Walk and Gallop remade, Sleep and StartUp added. Guessed: the changed proportions, since no photos of a standing fox were followed, the walk and the gallop, which follow a wolf's, their speeds, and the breathing."
     },
     {
       "id": "animal_cow",
@@ -1330,8 +1390,6 @@
       "category": "character",
       "tags": [
         "bull",
-        "ox",
-        "oxen",
         "ram",
         "horned beast",
         "devil"
@@ -1708,8 +1766,6 @@
         "wasp",
         "ant",
         "ants",
-        "bird",
-        "birds",
         "rooster",
         "cock",
         "hen",
@@ -1719,11 +1775,6 @@
         "geese",
         "swan",
         "swans",
-        "dove",
-        "pigeon",
-        "cuckoo",
-        "nightingale",
-        "sparrow",
         "fly",
         "gnat",
         "mosquito"
@@ -2471,6 +2522,457 @@
         }
       ],
       "changes": "A raven made whole in code and enlarged to carry a man, with its skeleton and three clips; its beak, throat feathers and legs are a little larger than life. The slow wingbeat of so big a bird, its shuffle and throat movements, and the look back with an open beak are guessed."
+    },
+    {
+      "id": "animal_tit",
+      "name": "Great tit",
+      "path": "models/characters/animal_tit.glb",
+      "category": "character",
+      "tags": [
+        "tit",
+        "titmouse",
+        "bird",
+        "birds",
+        "sparrow",
+        "nightingale",
+        "cuckoo",
+        "dove",
+        "pigeon"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Great tit, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/tit.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/tit.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Great tit side-on",
+          "creator": "Francis C. Franklin",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Great_tit_side-on.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Great_tit_side-on.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The proportions from the side, the closed wing and its white bar, and the tail."
+        },
+        {
+          "title": "Reference: Great tit (00308)",
+          "creator": "Rhododendrites",
+          "date": "2025",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Great_tit_(00308).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Great_tit_%2800308%29.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The breadth of the head and body from the front, the cheek, the bib and stripe, and the legs."
+        },
+        {
+          "title": "Reference: Parus major - Great tit, Adana 2016-12-10 03-3",
+          "creator": "Zeynel Cebeci",
+          "date": "2016",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_tit,_Adana_2016-12-10_03-3.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b2/Parus_major_-_Great_tit%2C_Adana_2016-12-10_03-3.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The slant of the body and the stance on flat ground."
+        },
+        {
+          "title": "Reference: 13 bis 15 Zentimeter wird eine Kohlmeise lang. 04",
+          "creator": "Holger Uwe Schmitt",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._04.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._04.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The body, the level tail and the broad rounded wings in flight, wings down."
+        },
+        {
+          "title": "Reference: 13 bis 15 Zentimeter wird eine Kohlmeise lang. 02",
+          "creator": "Holger Uwe Schmitt",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._02.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/45/13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._02.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The landing pose: body upright, feet held out ahead, wings and tail spread."
+        },
+        {
+          "title": "Reference: Bird feeder in the mountains of Slovakia",
+          "creator": "Lubo Ondrasko",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bird_feeder_in_the_mountains_of_Slovakia.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/30/Bird_feeder_in_the_mountains_of_Slovakia.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0",
+          "notice": "The perched bird and its quick turns of the head, 1:09-1:12, and how soon its wings are shut after it lands, 1:10-1:11."
+        },
+        {
+          "title": "Reference: Koolmees-4961770",
+          "creator": "Marc Plomp",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Koolmees-4961770.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Koolmees-4961770.webm",
+          "rights_statement": "CC BY-SA 3.0 NL",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en",
+          "notice": "The head's jerks with stillness between them, the lifts of the tail and the place of the wing's white bar, 0:34-0:38."
+        }
+      ],
+      "changes": "A great tit made whole in code, enlarged, with its skeleton and three clips; its head, bill and legs are a little larger than life. The wings' beat, its timing, the hops on the spot and the way the wings fold as it lands are guessed."
+    },
+    {
+      "id": "animal_ox",
+      "name": "Estonian native ox",
+      "path": "models/characters/animal_ox.glb",
+      "category": "character",
+      "tags": [
+        "ox",
+        "oxen",
+        "bullock"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "antagonist",
+        "obstructor",
+        "victim",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 0.75
+      },
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Bull.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Bull.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        },
+        {
+          "title": "Reference: Single ox and cart, from the side (ERM Fk 607:155)",
+          "creator": "Alfred Veitmann",
+          "date": "1931",
+          "collection": "Estonian National Museum, ERM Fk 607:155, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/644812",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=644812",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back."
+        },
+        {
+          "title": "Reference: Pullijaama maatõugu sugupull saani ees",
+          "creator": "Unknown",
+          "date": "1930–1940",
+          "collection": "Estonian Agricultural Museum, EPM FP 29:18, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/1217898",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=1217898",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/1217898",
+          "notice": "How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed."
+        },
+        {
+          "title": "Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses",
+          "creator": "Unknown",
+          "date": "before 1940",
+          "collection": "Saaremaa Museum, SM F 3982:3 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/307002",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=307002",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/307002",
+          "notice": "The size beside a man, and the length of the legs of the pale one."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672a~01)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Ox_trotting_%28rbm-QP301M8-1887-672a~01%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "notice": "The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Ox_trotting_%28rbm-QP301M8-1887-672%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "notice": "How the legs fold and reach in a step. Not the order of the feet, which is a trot's."
+        },
+        {
+          "title": "Reference: Maakari (herd, with one from the side)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "2025",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2025/10/IMG_5269-705x470.jpg",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/",
+          "notice": "The breed's colour, made a shade darker."
+        }
+      ],
+      "changes": "Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has no horns, and new colours. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle."
+    },
+    {
+      "id": "animal_ox_horned",
+      "name": "Estonian native ox, horned, with a white back",
+      "path": "models/characters/animal_ox_horned.glb",
+      "category": "character",
+      "tags": [
+        "horned ox"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "antagonist",
+        "obstructor",
+        "victim",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 0.67
+      },
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Bull.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Bull.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        },
+        {
+          "title": "Reference: Single ox and cart, from the side (ERM Fk 607:155)",
+          "creator": "Alfred Veitmann",
+          "date": "1931",
+          "collection": "Estonian National Museum, ERM Fk 607:155, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/644812",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=644812",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back."
+        },
+        {
+          "title": "Reference: Pullijaama maatõugu sugupull saani ees",
+          "creator": "Unknown",
+          "date": "1930–1940",
+          "collection": "Estonian Agricultural Museum, EPM FP 29:18, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/1217898",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=1217898",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/1217898",
+          "notice": "How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed."
+        },
+        {
+          "title": "Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses",
+          "creator": "Unknown",
+          "date": "before 1940",
+          "collection": "Saaremaa Museum, SM F 3982:3 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/307002",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=307002",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/307002",
+          "notice": "The size beside a man, and the length of the legs of the pale one."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672a~01)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Ox_trotting_%28rbm-QP301M8-1887-672a~01%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "notice": "The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Ox_trotting_%28rbm-QP301M8-1887-672%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "notice": "How the legs fold and reach in a step. Not the order of the feet, which is a trot's."
+        },
+        {
+          "title": "Reference: Maatõugu (küütselg) lehm Muhus",
+          "creator": "Unknown",
+          "date": "about 1930–1940",
+          "collection": "Saaremaa Museum, SM F 3995:45 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/330968",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=330968",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/330968",
+          "notice": "The pattern: white back, belly and legs, with coloured sides, neck and head."
+        },
+        {
+          "title": "Reference: Žene s sanmi vozijo hrano iz garnizije v Predgrad, januar 1945",
+          "creator": "Franjo Veselko",
+          "date": "1945",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad,_januar_1945.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad%2C_januar_1945.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad,_januar_1945.jpg",
+          "notice": "How the horns curve: out from the poll, then ahead and up. Slovenian oxen: not their shape."
+        },
+        {
+          "title": "Reference: Maakari (herd, with one from the side)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "2025",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2025/10/IMG_5269-705x470.jpg",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/",
+          "notice": "The breed's colour, made a shade darker."
+        }
+      ],
+      "changes": "Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has new horns and the breed's old white-backed pattern. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle."
     },
     {
       "id": "house_cottage_1",
