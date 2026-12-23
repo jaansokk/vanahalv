@@ -822,3 +822,6 @@ export const saunaGable: WalkIn = {
     { name: "platform-lantern", room: "steam-room", at: [LANTERN[0] - 0.12, LANTERN[1] + 0.62, LANTERN[2] + 0.55], colour: LAMP, strength: 17, reach: 11 },
   ],
 };
+
+/** What the older sauna, ./saunaLongSide.ts, draws in the same way. */
+export { coopered, dipper, drawings, earth, heapStone, lantern, mix, ease, piece, pole, shaded, solid, towel, whisk, type List };
