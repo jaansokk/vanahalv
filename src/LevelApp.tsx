@@ -15,23 +15,28 @@ import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
-import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Spot, TextKey, WorldState } from "./lib/level/contract";
+import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor } from "./lib/level/gesture";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
-import { eyesOpen, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
-import { createLifecycle, running } from "./lib/level/lifecycle";
+import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
+import { NO_COMPANY, gather, join, standsOf, type Company } from "./lib/level/companions";
+import { createLifecycle, running, staging } from "./lib/level/lifecycle";
+import { play, settle, stage, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import type { LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
+import { locationAt } from "./lib/level/place";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
   SLIPPED,
+  arrive,
   checkpointPlace,
+  commitStaged,
   encounterAt,
   failAttempt,
   hazardAt,
@@ -45,6 +50,7 @@ import {
   worldShown,
   type LevelEvent,
   type Offer,
+  type Staged,
   type Step,
 } from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
@@ -66,12 +72,13 @@ import { ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
 import { presses } from "./world/touch";
-import { createTraversal, dropReach, type PoseNote } from "./world/traverse";
+import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -203,6 +210,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   const guidance = useMemo(() => createGuidance(module), [module]);
   // The movers' rounds since they last restarted, which go on only while play runs.
   const rounds = useRef<Rounds>(restartRounds(module, start.checkpoint));
+  // Her companions where they stand since play last restarted. A save keeps only who is present and
+  // where one waits, and each restart stands exactly those by her.
+  const company = useRef<Company>(NO_COMPANY);
+  // The moment being staged and the outcome held back until it ends, and for how much longer its line stays.
+  const moment = useRef<{ held: Staged; staging: Staging; line: { key: number; left: number } | null } | null>(null);
+  const [staged, setStaged] = useState(false);
   // A failure being shown, the close view and Elli's seat it moves, and the timings measured.
   const [shown, setShown] = useState<Showing | null>(null);
   const showingRef = useRef(false);
@@ -315,32 +328,52 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     setLocation(id);
   }, []);
 
-  /** Puts Elli on checkpoint `id`, in its location, or outside the door of a closed room it lies in. */
+  /** Where a restart at checkpoint `id` puts Elli: in its location, or outside the door of a closed room it lies in, and in a side view on its lane. */
+  const putPlace = useCallback(
+    (id: Id): Place => {
+      const place = restartPlace(module, id, closedRef.current);
+      const l = module.locations.find((x) => x.id === place.location)!;
+      return l.view === "side" ? { ...place, z: l.lane ?? 0 } : place;
+    },
+    [module],
+  );
   const putAt = useCallback(
     (id: Id) => {
-      const place = restartPlace(module, id, closedRef.current);
-      // In a side view, on its lane.
-      const l = module.locations.find((x) => x.id === place.location)!;
-      playerState.teleport = { x: place.x, z: l.view === "side" ? (l.lane ?? 0) : place.z, y: place.y };
+      const place = putPlace(id);
+      playerState.teleport = { x: place.x, z: place.z, y: place.y };
       holdUntil.current = performance.now() + RESTORE_HOLD_MS;
       toLocation(place.location);
     },
-    [module, toLocation],
+    [putPlace, toLocation],
   );
 
-  const say = useCallback((text: TextKey, failed: boolean, name: TextKey | null = null) => {
+  const showLine = useCallback((text: TextKey, failed: boolean, name: TextKey | null = null) => {
     lineKey.current += 1;
-    const key = lineKey.current;
-    setLine({ text, name, failed, key });
-    window.setTimeout(() => setLine((l) => (l?.key === key ? null : l)), failed ? FAIL_MS : LINE_MS);
+    setLine({ text, name, failed, key: lineKey.current });
+    return lineKey.current;
   }, []);
+  const clearLine = useCallback((key: number, ms = 0) => void window.setTimeout(() => setLine((l) => (l?.key === key ? null : l)), ms), []);
+  const say = useCallback(
+    (text: TextKey, failed: boolean, name: TextKey | null = null) => clearLine(showLine(text, failed, name), failed ? FAIL_MS : LINE_MS),
+    [clearLine, showLine],
+  );
 
-  /** Movers start their rounds again from where checkpoint `id` puts them, and wait through the reaction window. */
-  const restartMovers = useCallback(
-    (id: Id) => {
+  /**
+   * Movers start their rounds again from where checkpoint `id` puts them, and wait through the
+   * reaction window, and whoever the restored world has present stands by Elli at `place`. A moment
+   * that was being staged is over, and nothing of it has happened.
+   */
+  const restartOthers = useCallback(
+    (id: Id, place: Place) => {
+      if (moment.current) {
+        moment.current = null;
+        setStaged(false);
+        life.emit({ kind: "release", why: "moment" });
+      }
       rounds.current = restartRounds(module, id);
+      company.current = gather(module, shownNow(), place, id, moverParts(module, roundsAt(module, rounds.current)));
     },
-    [module],
+    [life, module, shownNow],
   );
 
   /**
@@ -399,7 +432,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         closeView.current.seat = 0;
         failing.current = null;
         putAt(after.checkpoint);
-        restartMovers(after.checkpoint);
+        restartOthers(after.checkpoint, putPlace(after.checkpoint));
         setShown((s) => s && { ...s, world: null });
         timings.current.push({ kind: e.as, repeat: e.repeat, restoreMs: Math.round(performance.now() - began), controlMs: 0 });
       });
@@ -411,7 +444,25 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         if (last) last.controlMs = Math.round(performance.now() - began);
       });
     },
-    [life, module, putAt, restartMovers],
+    [life, module, putAt, putPlace, restartOthers],
+  );
+
+  /**
+   * Stages the moment that `held` waits for: Elli stands still, play is held, and nothing it leads to
+   * has happened yet. What her hand was on its way to do is dropped, so nothing else changes meanwhile.
+   */
+  const beginMoment = useCallback(
+    (held: Staged) => {
+      const first = stage(module, shownNow(), company.current, held.moment);
+      if (!first || moment.current) return;
+      if (traversal.pending) dropReach(traversal);
+      company.current = first.company;
+      const text = first.say.at(-1);
+      moment.current = { held, staging: first.staging, line: text === undefined ? null : { key: showLine(text, false), left: LINE_MS } };
+      setStaged(true);
+      life.emit({ kind: "hold", why: "moment" });
+    },
+    [life, module, showLine, shownNow, traversal],
   );
 
   /** Takes a step's state and shows what it caused, and any passage it enacted, tells what follows play, and saves. */
@@ -421,6 +472,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       const enacted = newlyExperienced(module, before, step.state);
       stateRef.current = step.state;
       setState(step.state);
+      company.current = join(company.current, step.events);
       const failure = step.events.some((e) => e.kind === "failed");
       // A failure, a restore or an ending drops what her hand was on its way to do, and what changes hands.
       if (step.events.some((e) => e.kind === "failed" || e.kind === "restored" || e.kind === "ended")) dropReach(traversal);
@@ -432,9 +484,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         else if (e.kind === "failed") {
           say(e.text, true);
           present(e, worldShown(before.world, step), step.state);
-        } else if (e.kind === "restored" && !failure) {
+        } else if (e.kind === "staged") beginMoment(e.staged);
+        else if (e.kind === "restored" && !failure) {
           putAt(e.checkpoint);
-          restartMovers(e.checkpoint);
+          restartOthers(e.checkpoint, putPlace(e.checkpoint));
           life.emit({ kind: "returned", checkpoint: e.checkpoint, objective: goal });
         } else if (e.kind === "saved") life.emit({ kind: "checkpoint", checkpoint: e.checkpoint, objective: goal });
         else if (e.kind === "solved") life.emit({ kind: "solved", id: e.id, objective: goal });
@@ -447,26 +500,55 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       setFresh((shown) => showing(module, shown, step.state, enacted));
       persist(step.state);
     },
-    [life, module, persist, present, putAt, restartMovers, say, traversal],
+    [beginMoment, life, module, persist, present, putAt, putPlace, restartOthers, say, traversal],
+  );
+
+  /**
+   * The staged moment `dt` seconds on, its companions already there. As it ends, everything it was
+   * staged for happens at once, saved with it, and Elli is given back.
+   */
+  const onStaged = useCallback(
+    (dt: number) => {
+      const now = moment.current;
+      if (!now) return;
+      const next = play(module, shownNow(), company.current, now.staging, dt);
+      company.current = next.company;
+      now.staging = next.staging;
+      // Its lines keep the moment's time, so a pause keeps them too.
+      const text = next.say.at(-1);
+      if (text !== undefined) now.line = { key: showLine(text, false), left: LINE_MS };
+      else if (now.line && (now.line.left -= dt * 1000) <= 0) {
+        clearLine(now.line.key);
+        now.line = null;
+      }
+      if (!next.over) return;
+      moment.current = null;
+      if (now.line) clearLine(now.line.key, now.line.left);
+      company.current = settle(module, shownNow(), company.current);
+      apply(commitStaged(module, stateRef.current, now.held, standsOf(module, company.current)));
+      setStaged(false);
+      life.emit({ kind: "release", why: "moment" });
+    },
+    [apply, clearLine, life, module, showLine, shownNow],
   );
 
   // In water too deep to stand in with her hands full, she lets go: the thing goes back to where she
   // picked it up, and she swims with empty hands. Not while a failure shows or she is being put back.
   useLayoutEffect(() => {
     letGoNow.current = () => {
-      if (showingRef.current || performance.now() < holdUntil.current) return;
+      if (showingRef.current || moment.current || performance.now() < holdUntil.current) return;
       apply(letGo(module, stateRef.current));
     };
   }, [apply, module]);
 
   /** Begins play: Elli on the checkpoint, unless ?start has placed her for a check, and the objective told before any second counts. */
   const begin = useCallback(
-    (s: LevelState, how: "new" | "resumed", place = true) => {
-      if (place) putAt(s.checkpoint);
-      restartMovers(s.checkpoint);
+    (s: LevelState, how: "new" | "resumed", place: Place | null = null) => {
+      if (!place) putAt(s.checkpoint);
+      restartOthers(s.checkpoint, place ?? putPlace(s.checkpoint));
       life.emit({ kind: "begin", how, checkpoint: s.checkpoint, objective: objective(module, s), ending: s.world.ending });
     },
-    [life, module, putAt, restartMovers],
+    [life, module, putAt, putPlace, restartOthers],
   );
 
   // A dead end's close view, as through Elli's eyes, from the moment the view comes close until her
@@ -482,7 +564,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   useEffect(() => {
     if (begun.current) return clearTimers;
     begun.current = true;
-    begin(start, opened.how, !params.has("start"));
+    const [x = NaN, z = NaN] = (params.get("start") ?? "").split(",").filter(Boolean).map(Number);
+    begin(start, opened.how, Number.isFinite(x) && Number.isFinite(z) ? { location: locationAt(module.locations, { x, z }) ?? locationRef.current, x, z } : null);
     if (opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
     if (!opened.writable || opened.written?.ok === false) {
       unsavedRef.current = true;
@@ -512,7 +595,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // in water or at an edge, she keeps it and shows why.
   const gate = useMemo(createPressGate, []);
   const act = useCallback(() => {
-    if (pausedRef.current || showingRef.current || performance.now() < holdUntil.current) return;
+    if (pausedRef.current || showingRef.current || moment.current || performance.now() < holdUntil.current) return;
     const mode = traversal.state.mode.kind;
     if (mode === "hang" || mode === "climb" || busy(traversal.gesture)) return;
     const at = feetPlace(module, locationRef.current);
@@ -527,7 +610,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     // walks her through it: she crosses a sill only by moving.
     const before = worldTerrain(module, seen(stateRef.current).world);
     const put = o.kind === "put" ? o.place : undefined;
-    const step = interact(module, stateRef.current, o.id, at, put);
+    const step = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
     if (step.events.some((e) => e.kind === "ignored" || e.kind === "error")) {
       apply(step);
       return;
@@ -538,7 +621,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
     const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
     traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
     traversal.pending = () => {
-      const now = interact(module, stateRef.current, o.id, at, put);
+      const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
       if (now.events.some((e) => e.kind === "ignored" || e.kind === "error")) dropReach(traversal);
       apply(now);
     };
@@ -576,6 +659,16 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // Where Elli looks: at what Interact would act on, or a glance at something she sees.
   const [look, setLook] = useState<LookTarget | null>(null);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
+  /** Elli reached an area where something happens. A moment it stages waits until she stands, so it never holds her in the air. */
+  const onArrive = useCallback(
+    (id: Id, at: Place) => {
+      if (showingRef.current || moment.current) return;
+      const step = arrive(module, stateRef.current, id, at, standsOf(module, company.current));
+      if (step.events.some((e) => e.kind === "staged") && !standsNow(traversal)) return;
+      apply(step);
+    },
+    [apply, module, traversal],
+  );
   const onFail = useCallback(
     (by: string, text: TextKey, as: FailureKind) => {
       if (showingRef.current) return;
@@ -617,8 +710,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       playerState.teleport = { x: out.x, z: out.z, y: out.y };
       holdUntil.current = performance.now() + RESTORE_HOLD_MS;
       toLocation(out.location);
+      restartOthers(stateRef.current.checkpoint, out);
     },
-    [module, toLocation],
+    [module, restartOthers, toLocation],
   );
 
   /** An explicit new playthrough, from the ending's Play again or the menu: saved at once, and begun afresh. */
@@ -769,6 +863,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
         const waiting = Object.fromEntries(Object.entries(r.going).map(([id, g]) => [id, g.waited]));
         return { restart: r.restart, seconds: r.seconds, spots, eyes, waiting };
       },
+      /** The companions where they stand, in file and still to come in, and the moment being staged. */
+      get companions() {
+        const c = company.current;
+        return { walkers: c.walkers.map(({ id, x, y, z, yaw, speed, doing, shown: s, hurries }) => ({ id, x, y, z, yaw, speed, doing, shown: s, hurries })), file: c.file, coming: c.coming.map((x) => x.id) };
+      },
+      get moment() {
+        return moment.current && { ...moment.current.staging, by: moment.current.held.by };
+      },
       get shot() {
         const p = playerState.position;
         const feet = { x: p.x, y: p.y - inPlay.center, z: p.z };
@@ -850,16 +952,19 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           <Sky mode="scene" />
           <Lights />
           {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
-          <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} />
+          <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
+          <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
             <LevelObjects module={module} world={objectsWorld} />
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
+            <LevelCompanions module={module} company={company} />
             <ElliPlayer
               view={view}
               active
               paused={ended || paused || shown !== null}
+              held={() => moment.current !== null}
               targets={targets}
               debug={debug}
               traversal={traversal}
@@ -880,6 +985,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onTick={(dt) => life.tick(dt)}
             onLocation={onWalked}
             onReach={onReach}
+            onArrive={onArrive}
             onFail={onFail}
             onSeen={onSeen}
             onEnter={onEnter}
@@ -887,13 +993,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
             onLook={setLook}
             hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
             standing={() => traversal.state.mode.kind === "ground"}
+            landed={() => standsNow(traversal)}
             swimming={() => traversal.state.mode.kind === "swim" || traversal.state.mode.kind === "dive"}
             onLight={onLight}
             shown={shown?.world ?? null}
             seen={seen}
             withheld={withheld}
           />
-          <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} />
+          <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} company={company} />
           <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} />
           <Mist />
           <Rain />
@@ -908,7 +1015,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       <div ref={covered}>
         {touch && !ended && !paused && !shown && (
           <TouchControls
-            prompt={offer ? plain(t(offer.prompt, offer.name)) : null}
+            prompt={offer && !staged ? plain(t(offer.prompt, offer.name)) : null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
             lang={MODES[language].tag}
@@ -923,7 +1030,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           language={language}
           title={t(module.title)}
           place={t(where.name)}
-          prompt={offer && !shown ? t(offer.prompt, offer.name) : null}
+          prompt={offer && !shown && !staged ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
             const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep);
@@ -980,6 +1087,9 @@ function FailureVeil({ showing }: { showing: Showing }) {
     </div>
   );
 }
+
+/** Whether Elli has her feet on the ground now, not still rising from a jump. */
+const standsNow = ({ state }: TraversalSetup): boolean => state.mode.kind === "ground" && state.airTime === 0 && !state.jumped;
 
 /** Keeps the renderer where checks can read what it holds. */
 function GlInfo({ into }: { into: MutableRefObject<WebGLRenderer | null> }) {

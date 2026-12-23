@@ -8,11 +8,12 @@ import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef
 import { heldAt } from "../lib/level/gesture";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { BODY, elliParts } from "../lib/level/bodies";
+import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
+import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
 import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
@@ -39,6 +40,7 @@ export function assetUrl(ref: string): string {
 export function levelModelUrls(module: LevelModule): string[] {
   const refs = [
     ...(module.actors ?? []).map((a) => a.asset),
+    ...(module.companions ?? []).map((c) => c.asset),
     ...(module.objects ?? []).flatMap((o) => (o.asset ? [o.asset] : [])),
     ...module.locations.flatMap((l) => l.needs ?? []),
     ...(module.guidance?.guides ?? []).flatMap((g) => (g.asset ? [g.asset] : [])),
@@ -84,7 +86,7 @@ function useFader(ref: RefObject<Object3D>, hiddenFrom?: readonly Id[]) {
 /** The library models and figures on show that can hide Elli. Each counts by the boxes around its parts. */
 const hiders = new Set<Object3D>();
 
-function useHider(ref: RefObject<Object3D>, hides: boolean) {
+export function useHider(ref: RefObject<Object3D>, hides: boolean) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hides) return;
@@ -183,7 +185,7 @@ export function hiddenShapes(): { full: number; part: number } {
 }
 
 /** How far Elli moves in a frame before it counts as being put somewhere, as by a restore, in metres. */
-const PUT = 1.5;
+export const PUT = 1.5;
 /** How fast her feet go, in metres a second, before she counts as moving rather than standing still. */
 const MOVING = 0.3;
 
@@ -513,17 +515,17 @@ export function LevelMovers({ module, rounds }: { module: LevelModule; rounds: M
 
 /**
  * Each frame that play runs, takes the movers on round their ways (../lib/level/movers.ts
- * `stepRounds`), each stopping short of Elli, another character, anything solid in the world on show
- * and a thing put down. Placed before everything that reads where they stand, so all of it reads the
+ * `stepRounds`), each stopping short of Elli, her companions, another character, anything solid in the
+ * world on show and a thing put down. Placed before everything that reads where they stand, so all of it reads the
  * same frame's rounds.
  */
-export function MoverClock({ module, rounds, running, world }: { module: LevelModule; rounds: MutableRefObject<Rounds>; running: () => boolean; world: () => WorldState }) {
+export function MoverClock({ module, rounds, running, world, company }: { module: LevelModule; rounds: MutableRefObject<Rounds>; running: () => boolean; world: () => WorldState; company: MutableRefObject<Company> }) {
   useFrame((_, rawDt) => {
     if (!running()) return;
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
     const p = elliNow();
-    rounds.current = stepRounds(module, rounds.current, dt, world(), elliParts({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.held));
+    rounds.current = stepRounds(module, rounds.current, dt, world(), [...elliParts({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.held), ...companyParts(module, company.current)]);
   });
   return null;
 }
@@ -617,6 +619,8 @@ interface WatcherProps {
   onTick: (seconds: number) => void;
   onLocation: (id: Id) => void;
   onReach: (checkpoint: Id) => void;
+  /** Elli reached an area where something happens (../lib/level/state.ts `arrivalAt`). It may wait, and is told again until it has happened. */
+  onArrive: (arrival: Id, at: Place) => void;
   /** A failed attempt, by a hazard, a fall out of the level or a mover's catch. */
   onFail: (by: string, text: TextKey, as: FailureKind) => void;
   /** A mover whose catch is harmless saw Elli: its line, at most once in a while. */
@@ -630,6 +634,8 @@ interface WatcherProps {
   hands: () => boolean;
   /** Whether she stands on the ground, where she may rise on her toes for a target (../lib/level/state.ts `Stance`): taken as standing without it. */
   standing?: () => boolean;
+  /** Whether she has come down and stands, not still rising from a jump, for an arrival that waits for it. */
+  landed: () => boolean;
   /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
   swimming?: () => boolean;
   /** The light changed, at a story event or a landmark. */
@@ -644,10 +650,10 @@ interface WatcherProps {
 
 /**
  * Each frame, counts the seconds of play and tells the level where Elli is: the location that holds
- * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas and
- * encounters she walks into, and the offer in her reach.
+ * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas,
+ * arrivals and encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -674,7 +680,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       light.current = key;
       onLight(lit);
     }
-    if (!active || performance.now() < holdUntil.current) return;
+    if (!active || !running() || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
     if (f.kind === "fail") {
       onFail(f.by, f.text, f.as);
@@ -694,6 +700,12 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
+    const arrival = arrivalAt(module, state.current, at, landed());
+    if (arrival) {
+      onArrive(arrival.id, at);
+      // It failed the attempt, or a moment is staged.
+      if (!running()) return;
+    }
     const now = encounterAt(module, at);
     if (now !== encounter.current) {
       encounter.current = now;

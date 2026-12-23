@@ -279,6 +279,7 @@ export function traverseFrame(f: Frame): void {
     b.setLinvel({ x: drive.velocity.x, y: drive.velocity.y ?? v.y, z: vz }, true);
   }
   playerState.position.set(at.x, at.y + center, at.z);
+  playerState.going = { x: drive.velocity.x, z: held !== null ? 0 : drive.velocity.z };
 
   // Turn: to what she holds or slides down, else towards where she goes.
   const a = f.anim;
