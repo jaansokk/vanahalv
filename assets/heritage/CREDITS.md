@@ -107,6 +107,61 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** The shingle roof, which spread in Setomaa only after 1900: take thatch or plank. The iron-topped stove beside the oven, the chimneys and the oil lamps may be too new for 1875.
 
+### Granary, open shelter and barn in a row
+
+`granary_row`. It follows the granary, shelter and barn that stood in one row on the Vanatalo farm in Lõkova village, Setomaa. The museum dates the farm to about 1900. The row was measured and taken down in 1979, and a copy of it stands in the Estonian Open Air Museum. The bins and some of the goods follow other farms, mostly outside Setomaa. Roofs that suit it: shingle, thatch, plank, the first by default.
+
+**Shape references**
+
+- [Setu talu: measured drawing of the street front, Estonian Open Air Museum](https://evm.ee/ekspositsioon/louna-eesti/setu-talu). Maker not stated. Licence: none stated. Taken from it: The row's width, the slope of its roof, the heights of its walls, eaves and ridge, and how far the eaves stand out.
+- [The whole row and the yard's gate wall, seen from the yard, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 264:13](https://www.muis.ee/museaalview/2918855). Vahur Lindunen, 1979. Licence: none stated. Taken from it: The order of the three parts, their share of the length, the one long roof and the beam ends under the eaves.
+- [Granary and shelter, where they join in the yard wall, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 263:80](https://www.muis.ee/museaalview/2917882). Leon-Hannes Paiken, 1979. Licence: none stated. Taken from it: The bay beside the granary, the thick squared post with its short beam and brace, the long logs it carries, and the hook of the gate.
+- [The same joint, its upper part, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 263:25](https://www.muis.ee/museaalview/2917364). Leon-Hannes Paiken, 1979. Licence: none stated. Taken from it: How the post, the short beam and the long logs meet.
+- [Granary, the side of the stair bay and the end of the ladder to the upper floor, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 263:73](https://www.muis.ee/museaalview/2918035). Leon-Hannes Paiken, 1979. Licence: none stated. Taken from it: The ladder with flat treads that goes up from the bay.
+- [The row with its roof covering off, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 264:29](https://www.muis.ee/museaalview/2919510). Vahur Lindunen, 1979. Licence: none stated. Taken from it: The pairs of rafters with their collar beams.
+- [The laths being taken off, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 264:16](https://www.muis.ee/museaalview/2918913). Vahur Lindunen, 1979. Licence: none stated. Taken from it: The poles that carry the covering and run out over the gable.
+- [The row's left end, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 264:15](https://www.muis.ee/museaalview/2918899). Vahur Lindunen, 1979. Licence: none stated. Taken from it: The granary's log gable with its small vent, and the stones and the dark gap under its walls.
+- [The row's back wall, Vanatalo farm, Lõkova village, Estonian Open Air Museum, EVM N 263:6](https://www.muis.ee/museaalview/2916591). Leon-Hannes Paiken, 1979. Licence: none stated. Taken from it: The shelter's back wall: a bay of upright boards, then logs let into posts, up to the barn's corner.
+- [Setu farm (Estonian Open Air Museum).03](https://commons.wikimedia.org/wiki/File:Setu_farm_(Estonian_Open_Air_Museum).03.jpg). Nenea hartia, 2023. CC BY-SA 4.0. Taken from it: The barn's end towards the street: a low footing of fieldstones and a log gable with no opening.
+- [Seto farm architecture, a booklet, pages 36 to 39, 50 and 51](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf). Ahto Raudoja, 2014. Licence: none stated. Taken from it: The bins in two steps along the end wall and their heights, the platform before the granary's door, the low door that opens inward, the barn without a ceiling, its board floor, its high sill and its loose logs, and that a shelter's front was open or had a gate.
+- [Bins in the granary of the Nurga farm, Estonian National Museum, ERM EJ 219:19](https://www.muis.ee/museaalview/678419). Hillar Jaanus and Mati Ruljand, 1960. CC BY-NC 4.0. Taken from it: Bins of planks across the end wall under a ceiling beam.
+- [A grain bin of the Kaniku farm, Tõravere, Estonian National Museum, ERM EJ 234:113](https://www.muis.ee/museaalview/684452). Gennadi Leontjev, 1961. CC BY-NC 4.0. Taken from it: Planks slid into grooved posts.
+- [Grain bin in the granary of the Kotkari farm, Suure-Rõude, Estonian Open Air Museum, EVM N 63:59](https://www.muis.ee/museaalview/2104353). Fredi-Armand Tomps, 1960. Licence: none stated. Taken from it: The partitions and the board lid.
+- [Inside the granary of the Moloka farm, Akste, Estonian National Museum, ERM EJ 210:33](https://www.muis.ee/museaalview/678276). Eha Pajuste, 1960. CC BY-NC 4.0. Taken from it: The sacks, the stave barrel and the board floor, and how they stand along the walls.
+- [Groats chest in the granary of the Rusi farm, Karula, Estonian National Museum, ERM EJ 188:127](https://www.muis.ee/museaalview/657813). Eve Oruvee, 1959. CC BY-NC 4.0. Taken from it: The plain chest with a flat lid.
+- [Külimit, a grain measure, A. H. Tammsaare Museum at Vargamäe, AT _ 222 E 3](https://www.muis.ee/museaalview/3425135). Maker and year not stated. Public domain. Taken from it: The measure's shape and size: a round of bent aspen, 14 cm high and 100 cm round.
+- [One-horse wooden cart, drawn in the Alytus museum, Lithuania, Estonian National Museum, ERM EJ 607:36](https://www.muis.ee/museaalview/3835249). Lilian Kalvo, 1965. CC BY-NC 4.0. Taken from it: The cart's measures: its body, wheels, sloping ladder sides and shafts.
+- [A cart from Setomaa, Estonian National Museum, ERM EJ 6:17](https://www.muis.ee/museaalview/617498). Juhan Vasar, 1923. CC BY-NC 4.0. Taken from it: That a cart of this kind was used in Setomaa, and the ends of its shafts.
+- [Sledge, a model, Estonian National Museum, ERM A 392:14](https://www.muis.ee/museaalview/588006). Jaan Tilgor, 1927 to 1933. Public domain. Taken from it: The sledge's bent runners, posts, rails and slats.
+- [Harrow from Lõkova, Estonian National Museum, ERM EJ 6:19](https://www.muis.ee/museaalview/617485). Juhan Vasar, 1923. CC BY-NC 4.0. Taken from it: The harrow's two side beams, three crossbars and teeth.
+- [Wooden spade, Estonian National Museum, ERM A 569:45](https://www.muis.ee/museaalview/470863). Maker and year not stated. Public domain. Taken from it: The spade's narrow wooden blade.
+
+**Changed**
+
+- The shelter's yard side is open. In 1979 a two-leaved gate about 2.3 m wide closed its first bay, and logs filled the two bays beside it to the top. Here the first bay is 2.7 m wide with no gate, and one bay of 2.5 m has only its four lowest logs. The booklet says that such a shelter was either open or had a gate.
+- The granary's door is 1.05 m wide and 1.55 m high. The booklet's doors are small, some of them square, and a wider one lets a player in without bending the way.
+- The granary's inside is 4.95 m by 6.15 m, or 30 m², the most the booklet gives.
+- The second light in the granary is the small barred window that the real one has in its yard wall. The light through it is stronger than so small a window would give.
+- The barn gets its second light from a gap one log high under the eaves in its back wall, 1.6 m long. The booklet says only that a barn's logs lay loose, with no moss between them. A third light stands for what came in through those gaps on the yard side, which are not cut into the wall.
+- The barn's door opens inward, as all doors in the game do. A real one opened outward.
+- The barn's sill is one log high rather than two, with three stones before it, so that a child can step over it.
+- The small board door in the shelter's back wall is left out.
+- The bins stand 1.06 m high behind and 42 cm in front, within the booklet's measures.
+- The harrow stands on its side beams without its runners.
+
+**Guessed**
+
+- The length of each part, estimated from the photographs: 5.2 m, 7.4 m and 5.8 m between the walls' middles.
+- Which way round the granary's door and its ladder stand in the bay, and the small door at the ladder's top.
+- The inside of all three rooms, since no picture shows them. The bins stand where the booklet puts them.
+- The gables over the walls on both sides of the shelter.
+- The stamped earth in the shelter.
+- The scoop, the rake, the fork, the sheaves and how high the hay lies.
+- The four small lanterns with a candle, which burn by day too, and where they hang and stand.
+- The colours of the grain, the hay and the earth.
+
+**Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. Nothing else in it is newer than 1900 as far as the sources say, but its two-storey granary may be too grand for 1875.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

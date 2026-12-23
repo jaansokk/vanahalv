@@ -3,9 +3,10 @@
 
 import type { WalkIn } from "./building";
 import { farmhouse } from "./farmhouse";
+import { granaryRow } from "./granaryRow";
 import { houseTwoRooms } from "./houseTwoRooms";
 
-export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms];
+export const WALK_INS: readonly WalkIn[] = [farmhouse, houseTwoRooms, granaryRow];
 
 export * from "./building";
 export * from "./coverings";

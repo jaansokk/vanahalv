@@ -54,11 +54,30 @@ export const SURFACES = {
   /** Embers in an oven. */
   embers: { kind: "plain", colour: "#f0581c", roughness: 1, glow: 1.1 },
   /** The flame of a lamp or a candle, and the glass round it. */
-  flame: { kind: "plain", colour: "#ffc873", roughness: 1, glow: 1.2 },
-  /** Black iron: a stove's plate, an oven's door, hooks and hoops. */
-  iron: { kind: "plain", colour: "#47433e", roughness: 0.6, metalness: 0.15 },
+  flame: { kind: "plain", colour: "#ffc068", roughness: 1, glow: 1.6 },
+  /** Forged iron, black and a little rusty: a stove's plate, an oven's door, hooks, hoops and tools. */
+  iron: { kind: "plain", colour: "#403a35", roughness: 0.66, metalness: 0.22 },
   /** One plain colour, white until it is tinted: painted window frames, glazed bowls, linen and wool. */
   painted: { kind: "plain", colour: "#ffffff", roughness: 0.9 },
+  // Old roof boards, silver-grey, darker where they stay wet, as on the Muhu roof of 1975 (EVM N 231:40). The grain runs down the slope.
+  /** Roof boards on a slope that falls along x. */
+  roofBoardsX: { kind: "surface", colors: ["#84827b", "#5d5b55", "#757868"], scale: 9, stretch: [0.05, 0.05, 1], bump: 0.004, accent: 0.05, accentScale: 1.6, detail: 0.8, roughness: [0.85, 1], twoSided: true },
+  /** Roof boards on a slope that falls along z. */
+  roofBoardsZ: { kind: "surface", colors: ["#84827b", "#5d5b55", "#757868"], scale: 9, stretch: [1, 0.05, 0.05], bump: 0.004, accent: 0.05, accentScale: 1.6, detail: 0.8, roughness: [0.85, 1], twoSided: true },
+  /** Wood kept dry indoors, paler and browner than what the weather greys, as the granary's insides of the 1960s photographs. Its grain is short, so it suits boards that lie any way. */
+  dryWood: { kind: "surface", colors: ["#85755b", "#77674e", "#8c7d63"], scale: 14, stretch: [0.5, 0.5, 0.5], bump: 0.003, accent: 0.04, accentScale: 3, detail: 0.7, twoSided: true },
+  /** Threshed rye and oats in a bin. No source gives the colour. */
+  grain: { kind: "surface", colors: ["#a68a58", "#846b41", "#bba271"], scale: 60, bump: 0.006, accent: 0.2, accentScale: 9, detail: 1 },
+  /** Dry hay. No source gives the colour. */
+  hay: { kind: "surface", colors: ["#8f7f56", "#6f6243", "#a3946b"], scale: 24, stretch: [0.5, 1, 0.5], bump: 0.03, accent: 0.18, accentScale: 1.6, detail: 1, roughness: [0.9, 1], twoSided: true },
+  /** Sacking of coarse undyed linen. */
+  sacking: { kind: "surface", colors: ["#9a8c72", "#7c6f58", "#a99c82"], scale: 40, bump: 0.003, accent: 0.05, accentScale: 3, detail: 0.7, twoSided: true },
+  /** Stamped earth, trodden dry under a roof. */
+  earth: { kind: "surface", colors: ["#6f5f4a", "#625341", "#7a6951"], scale: 5, bump: 0.008, accent: 0.12, accentScale: 1.1, detail: 0.8, roughness: [0.92, 1] },
+  /** Single stalks of hay and straw, paler than the heap they lie on. Drawn from one side only, so none turns dark. No source gives the colour. */
+  straw: { kind: "surface", colors: ["#c2ab6c", "#a8915a", "#d2bf86"], scale: 30, bump: 0.002, accent: 0.1, accentScale: 6, detail: 0.5, roughness: [0.85, 1] },
+  /** Fieldstones of granite, tinted grey, brown-grey or a little pink stone by stone. */
+  granite: { kind: "surface", colors: ["#c9c5bd", "#a29e97", "#dcd8ce"], scale: 34, bump: 0.005, accent: 0.22, accentScale: 5, detail: 1, roughness: [0.8, 1] },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceName = keyof typeof SURFACES;
