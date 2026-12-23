@@ -1,14 +1,15 @@
-// Where levels come from: the invented fixtures in ./fixtures, and on the dev server alone, private
+// Where levels come from: the invented fixtures in ./fixtures, invented levels that try a proposal
+// not yet agreed in ./proposals, and on the dev server alone, private
 // levels from a folder outside the repository (`VANAHALV_PRIVATE_LEVELS`, see ./README.md). A level
 // is found by its file's name, `ID.level.ts`, and loaded only when it is played.
 
 import { PRIVATE_LEVELS } from "virtual:vanahalv-private-levels";
 
-const FIXTURES = import.meta.glob("./fixtures/*.level.ts");
+const FIXTURES = import.meta.glob(["./fixtures/*.level.ts", "./proposals/*.level.ts"]);
 
 export interface LevelSource {
   id: string;
-  origin: "fixture" | "private";
+  origin: "fixture" | "proposal" | "private";
   /** The file's path, for messages. */
   file: string;
   load: () => Promise<unknown>;
@@ -21,7 +22,7 @@ const idOf = (file: string) => file.replace(/^.*[\\/]/, "").replace(/\.level\.ts
 /** Every level there is to play, fixtures first, each by its file's id. */
 export function levelSources(fixtures: Loaders = FIXTURES, privates: Loaders = PRIVATE_LEVELS): LevelSource[] {
   return [
-    ...Object.entries(fixtures).map(([file, load]) => ({ id: idOf(file), origin: "fixture" as const, file, load })),
+    ...Object.entries(fixtures).map(([file, load]) => ({ id: idOf(file), origin: file.startsWith("./proposals/") ? ("proposal" as const) : ("fixture" as const), file, load })),
     ...Object.entries(privates).map(([file, load]) => ({ id: idOf(file), origin: "private" as const, file, load })),
   ];
 }
