@@ -7,6 +7,7 @@
 import { body, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type Solid, type Terrain } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
+import type { CarriedThing } from "./gesture";
 import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
 
 const DEG = Math.PI / 180;
@@ -218,7 +219,7 @@ export function putHigh(): number {
  * it reaches ahead of its middle and to each side. A model is taken as its `size` every way, which is
  * its largest.
  */
-export function carriedOf(o: ObjectDef): { height: number; depth: number; width: number } {
+export function carriedOf(o: ObjectDef): CarriedThing {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
     return { height: size, depth: size / 2, width: size / 2 };
@@ -231,7 +232,7 @@ export function carriedOf(o: ObjectDef): { height: number; depth: number; width:
     depth = Math.max(depth, Math.abs(b.at[2]) + b.size[2] / 2);
     width = Math.max(width, Math.abs(b.at[0]) + b.size[0] / 2);
   }
-  return { height, depth, width };
+  return { height, depth, width, ...(o.hands ? { hands: o.hands } : {}) };
 }
 
 /** Whether `object` is solid, and seen, in `state`: a thing she can't stand in. */

@@ -433,6 +433,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (o.yaw !== undefined && !isNumber(o.yaw)) add("bad-geometry", `${path}.yaw`, "A yaw is a number of degrees.");
     if (o.state !== undefined && typeof o.state !== "string") add("malformed", `${path}.state`, "A state is a string.");
     if (o.carry !== undefined && typeof o.carry !== "boolean") add("malformed", `${path}.carry`, "carry is true or false.");
+    if (o.hands !== undefined) {
+      const at = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNumber);
+      if (!isRecord(o.hands) || !at(o.hands.l) || !at(o.hands.r)) add("bad-geometry", `${path}.hands`, "hands gives two places on the thing, l and r, each as [x, y, z].");
+      else if (o.carry !== true) add("malformed", `${path}.hands`, "Only something Elli can carry has places for her hands: give it carry: true, or leave hands out.");
+    }
     if (o.prevents !== undefined) {
       if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out, and only "climb" can be: she never swims or dives with her hands full, so nothing needs to rule those out.');
       else if (o.carry !== true) add("malformed", `${path}.prevents`, "Only something Elli can carry rules a movement out: give it carry: true, or leave prevents out.");

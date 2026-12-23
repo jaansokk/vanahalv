@@ -8,7 +8,7 @@ Things, places and people built in code for levels, after photographs, drawings 
 | [`kit.ts`](kit.ts) | The pieces everything is built from |
 | [`surfaces.ts`](surfaces.ts) | What things are made of: colours and grain, by name |
 | [`things/`](things/) | Things and places, one file a group |
-| [`figures/`](figures/) | People, on the skeleton the cast shares with Elli |
+| [`figures/`](figures/) | People, one file each: [`src/lib/figures/`](../figures/) builds and moves them |
 | [`catalogue.ts`](catalogue.ts) | Finds them all, and builds each once |
 | [`place.ts`](place.ts) | Puts one in a level |
 | [`credits.ts`](credits.ts) | Writes their part of the credits |
@@ -24,7 +24,7 @@ Add it to its group's file in `things/`, or start a file whose default export is
 - **Real sizes, in metres.** Elli is 1.15 m tall, a woman about 1.6 m and a man about 1.7 m.
 - **Pieces, each with its grain.** The kit makes each piece along its own length, so grain runs along a board however it lies, and no two boards look alike. Make a piece at the origin, then `put` it in place.
 - **States are poses.** A `state` says where named parts go, so a lid turns on its hinge and a bench comes apart without being rebuilt. The first state is how it starts. A level can use state names of its own, which show the first.
-- **A body in boxes.** `body` is what Elli walks into and stands on. Leave out what she passes under or through. A slope, an edge she can catch and water go there too, as a place's ground, and then the place turns by quarters only. What she carries has one box round it: her hands hold its sides.
+- **A body in boxes.** `body` is what Elli walks into and stands on. Leave out what she passes under or through. A slope, an edge she can catch and water go there too, as a place's ground, and then the place turns by quarters only. Ground that is dug, as a pond's, brings its own square of ground flush with y 0, and a level leaves a hole there. What she carries has one box round it, and her hands hold its sides, or a handle where `hands` says.
 - **Its own surfaces.** A level shows a thing as it is built, not muted as the cast is. Embers and flames glow but light nothing: the level's light `sources` do that ([level contract](../level/README.md)).
 - **Credits.** List each reference followed, with what was taken from it, then what was changed and what was guessed. Say when a picture's page states no licence. Leave out pictures that were only looked at.
 
@@ -33,6 +33,25 @@ Then bring the credits up to date and run the tests:
 ```bash
 CREDITS=write npx vitest run src/lib/made
 ```
+
+## Adding a person
+
+A person is one plain object, `design`, in a file of its own in `figures/`. Everything that shows is built in code from it by [`src/lib/figures/`](../figures/): no mesh comes from the shared body file, only the skeleton's turns and its clips. Start from the nearest of the six there.
+
+| Part of `design` | What it says |
+| --- | --- |
+| `build` | Proportions in metres: height, how many heads tall, shoulders, hips, limbs, belly, stoop ([`frame.ts`](../figures/frame.ts)) |
+| `wears` | Pieces, each with its surface and cut: `head` and `hands` too, so another body can have others ([`clothes.ts`](../figures/clothes.ts), [`headwear.ts`](../figures/headwear.ts)). Whole garments are in [`wardrobe.ts`](../figures/wardrobe.ts) |
+| `hangs` | How low the longest cloth below the belt ends, and how wide. All of it follows one net, which hangs clear of the legs ([`hang.ts`](../figures/hang.ts)) |
+| `manner` | How they go: step, sway, arms, toes, lean ([`tables.ts`](../figures/tables.ts)) |
+| `moves` | `MAN`, `WOMAN` or their own: postures at moments, written in arm and leg lengths, so one fits anybody ([`moves.ts`](../figures/moves.ts)) |
+
+- **A new garment** is a function in `clothes.ts` or `headwear.ts` that lays rows of points round the body and says which bones each follows, listed in `PIECES` in [`person.ts`](../figures/person.ts). Rows go down and points go from the front to the left, or the cloth is inside out.
+- **Walking, running, standing and leaping** come from the shared clips and need nothing. `speed` sets the pace, and a movement with `arms` goes on while they walk.
+- **Sitting** is on a seat 0.45 m high whose front edge is at the person's place: the hips are behind it, and the feet before it. Put the person 0 to 5 cm in front of a bench's front edge, with their back to the bench.
+- **Lying and falling** are on the ground along the way they face, the hips at their place and the feet the way they face. A movement that doesn't loop ends in a pose that is held.
+- **Outline first.** In a level a person is one dark tone, so tell people apart by headgear, hem, width and gait.
+- **Plain clothes.** No pattern, ornament or jewellery: Seto dress is living heritage.
 
 ## Looking at one
 
@@ -44,6 +63,7 @@ CREDITS=write npx vitest run src/lib/made
 | `look=game&time=night` | A level's light, at a time of day |
 | `show=open,shut` | States or movements, a row of panes each |
 | `frames=6`, `at=0.5` | A movement's moments in a row, or one of them |
+| `turn=90` | Everything turned to face along the row. With `views=front` it shows a movement from the side |
 | `elli`, `elli=holds` | Elli beside it for scale, or with it in her hands |
 | `zoom=3&target=0,1,0` | Closer, at a point |
 

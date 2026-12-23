@@ -2,7 +2,7 @@
 // its pieces, its states and its body. Adding a file there adds what it lists, and nothing else has
 // to know of it.
 
-import type { BufferGeometry } from "three";
+import { Box3, type BufferGeometry } from "three";
 import type { BodyBox, MadeFigure, MadeState, MadeThing, PartPose } from "./contract";
 import { freshSeeds, merged, type Drawn } from "./kit";
 import type { SurfaceId } from "./surfaces";
@@ -71,6 +71,17 @@ export function layersOf(t: MadeThing): readonly Layer[] {
   for (const l of layers) l.geometry.computeBoundingSphere();
   built.set(t.id, layers);
   return layers;
+}
+
+/** Where ground that is dug, as a pond's, needs the ground round it left open: its extent. Null for whatever stands on the ground. */
+export function dugOf(t: MadeThing): { x: [number, number]; z: [number, number] } | null {
+  if (t.category !== "terrain") return null;
+  const all = new Box3();
+  for (const l of layersOf(t)) {
+    if (!l.geometry.boundingBox) l.geometry.computeBoundingBox();
+    all.union(l.geometry.boundingBox!);
+  }
+  return all.min.y < -0.1 ? { x: [all.min.x, all.max.x], z: [all.min.z, all.max.z] } : null;
 }
 
 /** A thing's pieces as it builds them, the same each time. */

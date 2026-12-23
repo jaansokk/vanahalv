@@ -338,6 +338,26 @@ describe("how low Elli carries", () => {
   });
 });
 
+describe("a handle, held where it says", () => {
+  const feet = { x: 2, y: 0.4, z: -1 };
+  const staff = { height: 0.05, depth: 0.03, width: 0.7, hands: { l: [0.18, 0.02, 0], r: [-0.12, 0.03, 0.01] } } as const;
+
+  it("has a palm on each place, whichever way she faces, with her wrists above and behind", () => {
+    setBody(SIX);
+    for (const yaw of [0, Math.PI / 2, 2]) {
+      const hold = heldAt(feet, yaw, 0, staff);
+      const grips = gripsAt(hold, feet, yaw, staff)!;
+      for (const side of ["l", "r"] as const) {
+        const [x, y, z] = staff.hands[side];
+        const from = { x: grips[side].x - hold.x, y: grips[side].y - hold.y, z: grips[side].z - hold.z };
+        expect(from.x * Math.cos(yaw) - from.z * Math.sin(yaw)).toBeCloseTo(x);
+        expect(from.x * Math.sin(yaw) + from.z * Math.cos(yaw)).toBeCloseTo(z - CARRY.palm.back * SIX);
+        expect(from.y).toBeCloseTo(y + CARRY.palm.up * SIX);
+      }
+    }
+  });
+});
+
 describe("on her toes", () => {
   const feet = { x: 0, y: 0.2, z: 0 };
   const at = (above: number) => ({ x: 0.4, y: feet.y + above, z: 0 });

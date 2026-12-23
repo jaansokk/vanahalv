@@ -1,20 +1,30 @@
-import { DoubleSide, type MeshStandardMaterial } from "three";
+import { Color, DoubleSide, type MeshStandardMaterial } from "three";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
 import { surfaceMaterial } from "../surface";
 
 // The materials of the made assets: one for each surface (../../lib/made/surfaces.ts), made when it
 // is first drawn and then shared by everything of that surface.
 
-const made = new Map<SurfaceId, MeshStandardMaterial>();
+const made = new Map<string, MeshStandardMaterial>();
 
-export function materialOf(id: SurfaceId): MeshStandardMaterial {
-  const hit = made.get(id);
+/** Of how much a surface's colours differ on a thing, what is left of it on a person: a shirt isn't mottled as a sack is. */
+const EVEN = 0.35;
+const evened = (colors: readonly [string, string, string]): [string, string, string] => {
+  const base = new Color(colors[0]);
+  const near = (c: string) => `#${base.clone().lerp(new Color(c), EVEN).getHexString()}`;
+  return [colors[0], near(colors[1]), near(colors[2])];
+};
+
+/** A surface's material, or as a person has it on, `worn`: more even, and seen from inside too, since a hem and a sleeve are open. */
+export function materialOf(id: SurfaceId, worn = false): MeshStandardMaterial {
+  const key = worn ? `${id}|worn` : id;
+  const hit = made.get(key);
   if (hit) return hit;
   const { metal = 0, glow, clear = 0, bothSides = false, ...grain } = SURFACES[id];
-  const m = surfaceMaterial({ ...grain, space: "piece" });
+  const m = surfaceMaterial({ ...grain, colors: worn ? evened(grain.colors) : grain.colors, space: "piece" });
   m.name = id;
   m.metalness = metal;
-  if (bothSides) m.side = DoubleSide;
+  if (bothSides || worn) m.side = DoubleSide;
   if (clear > 0) {
     m.transparent = true;
     m.opacity = 1 - clear;
@@ -35,7 +45,7 @@ export function materialOf(id: SurfaceId): MeshStandardMaterial {
     };
     m.customProgramCacheKey = () => "surface|glow";
   }
-  made.set(id, m);
+  made.set(key, m);
   return m;
 }
 

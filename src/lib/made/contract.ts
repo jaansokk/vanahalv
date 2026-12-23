@@ -3,6 +3,7 @@
 // one file a group, and the catalogue (./catalogue.ts) finds them there. See ./README.md.
 
 import type { Setting } from "../backdrops";
+import type { PersonDesign } from "../figures/person";
 import type { Downhill } from "../level/contract";
 import type { Drawn, V3 } from "./kit";
 
@@ -91,6 +92,11 @@ export interface MadeThing extends MadeAbout {
   body: readonly BodyBox[];
   /** Whether it is something Elli can carry: at most 0.33 m across and 0.25 m high where her hands go, unless it is long. */
   carry?: boolean;
+  /**
+   * Where her two palms go on it, for something not held by its sides, as a staff or a handle: her left
+   * hand on +x. No further from the middle than 0.2 m, since her arms are short.
+   */
+  hands?: { l: V3; r: V3 };
   /** Parts that flicker, as flames do. */
   flickers?: readonly string[];
 }
@@ -112,4 +118,6 @@ export interface MadeFigure extends MadeAbout {
   height: number;
   /** What it can do, `stand` first. */
   moves: Readonly<Record<string, MadeMove>>;
+  /** The whole of who it is: its proportions, what it wears, how it goes and how it does each movement (../figures/person.ts). */
+  design: PersonDesign;
 }

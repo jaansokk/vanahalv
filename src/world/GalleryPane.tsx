@@ -7,13 +7,14 @@ import { ISO_FOG, presetFor } from "../lib/atmosphere";
 import { BUILDINGS } from "../lib/buildings";
 import { mutedTone, mutes, type GalleryEntry } from "../lib/gallery";
 import type { HeritageBuildingId, HeritagePatternId, HeritagePropId } from "../lib/heritage";
-import { findPerson, findThing } from "../lib/made/catalogue";
+import { dugOf, findPerson, findThing } from "../lib/made/catalogue";
 import { DEFAULT_MOMENT } from "../lib/timeOfDay";
 import { Effects } from "./Effects";
 import { HeritageBuilding } from "./HeritageBuildings";
 import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
 import { MUTED, prepareModel } from "./libraryModel";
+import { Floor, type Dug } from "./made/Floor";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
 
@@ -64,7 +65,7 @@ function FollowRig({ rig }: { rig: PerspectiveCamera }) {
  * The ground and the key light, sized to the model so its shadow falls inside the light's frame.
  * The light aims at its default target, the origin, where the model stands.
  */
-function Ground({ box, look }: { box: Box3; look: Look }) {
+function Ground({ box, look, dug = false }: { box: Box3; look: Look; dug?: boolean }) {
   const { radius, center } = useMemo(() => {
     const size = box.getSize(new Vector3());
     return { radius: Math.max(size.length() / 2, 0.25), center: box.getCenter(new Vector3()) };
@@ -75,6 +76,7 @@ function Ground({ box, look }: { box: Box3; look: Look }) {
     return from.normalize().multiplyScalar(radius * 6).add(center);
   }, [look, radius, center]);
   const extent = radius * 1.6;
+  const hole = useMemo<Dug[]>(() => (dug ? [{ x: [box.min.x - center.x, box.max.x - center.x], z: [box.min.z - center.z, box.max.z - center.z] }] : []), [dug, box, center]);
   return (
     <>
       <directionalLight
@@ -92,16 +94,15 @@ function Ground({ box, look }: { box: Box3; look: Look }) {
         shadow-bias={-0.0004}
         shadow-normalBias={radius * 0.01}
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, box.min.y - 0.001, center.z]} receiveShadow>
-        <circleGeometry args={[radius * 5, 48]} />
-        <meshStandardMaterial color={look === "game" ? "#3d382f" : "#8b8d91"} roughness={1} />
-      </mesh>
+      <group position={[center.x, 0, center.z]}>
+        <Floor radius={radius * 5} colour={look === "game" ? "#3d382f" : "#8b8d91"} holes={hole} y={(dug ? 0 : box.min.y) - 0.001} />
+      </group>
     </>
   );
 }
 
-/** Stands a group on the ground at the origin, and gives its bounds once it is in place. */
-function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | null {
+/** Stands a group on the ground at the origin, and gives its bounds once it is in place. Dug ground stays as deep as it is dug. */
+function useStanding(group: RefObject<Group | null>, deps: unknown[], dug = false): Box3 | null {
   const [box, setBox] = useState<Box3 | null>(null);
   useLayoutEffect(() => {
     const g = group.current;
@@ -110,7 +111,7 @@ function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | nu
     g.updateMatrixWorld(true);
     const b = new Box3().setFromObject(g);
     const c = b.getCenter(new Vector3());
-    g.position.set(-c.x, -b.min.y, -c.z);
+    g.position.set(-c.x, dug ? 0 : -b.min.y, -c.z);
     setBox(b.clone().translate(g.position));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -184,7 +185,8 @@ function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErr
 function MadeModel({ entry, look, show = null, onFramed }: Omit<PaneProps, "rig" | "onError">) {
   const group = useRef<Group>(null);
   const [thing, person] = [findThing(entry.id), findPerson(entry.id)];
-  const box = useStanding(group, [entry.id]);
+  const dug = thing !== null && dugOf(thing) !== null;
+  const box = useStanding(group, [entry.id], dug);
   useEffect(() => {
     if (box) onFramed?.({ id: entry.id, box, clips: [] });
   }, [box, entry.id, onFramed]);
@@ -194,7 +196,7 @@ function MadeModel({ entry, look, show = null, onFramed }: Omit<PaneProps, "rig"
         {thing && <Made key={entry.id} thing={thing} state={show ?? undefined} />}
         {person && <Person key={entry.id} id={entry.id} look={look} height={person.height} motion={() => ({ does: show ?? "stand", speed: 0 })} />}
       </group>
-      {box && <Ground box={box} look={look} />}
+      {box && <Ground box={box} look={look} dug={dug} />}
     </>
   );
 }

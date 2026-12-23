@@ -2,7 +2,8 @@
 // level's, at the distance a level's cameras stand, beside Elli or in her hands, in any of its states
 // or at moments of a movement. `?made=ID` opens it, several ids stand in a row, and `all` is
 // everything. `&views=three,front,left,top,iso,lane` picks the panes, `&look=game&time=night` the
-// light, `&show=open` a state or a movement, `&frames=6` a movement's moments in a row, `&elli`
+// light, `&show=open` a state or a movement, `&frames=6` a movement's moments in a row, `&turn=90`
+// turns everything to face along the row, `&elli`
 // stands her beside it and `&elli=holds` gives it to her. `&zoom=3&target=0,1,0` looks closer. A
 // developer's page, not part of the game, so its few words are not in the interface's languages.
 
@@ -15,11 +16,12 @@ import { FOV, ISO_OFFSET, SIDE_OFFSET } from "./lib/controls";
 import { fitDistance } from "./lib/gallery";
 import { carriedOf } from "./lib/level/reach";
 import { gripsAt, heldAt } from "./lib/level/gesture";
-import { findPerson, findThing } from "./lib/made/catalogue";
+import { dugOf, findPerson, findThing } from "./lib/made/catalogue";
 import { placeMade } from "./lib/made/place";
 import { readReview, type Review, type ReviewView } from "./lib/made/review";
 import { Effects } from "./world/Effects";
 import { Elli, type ElliHandle } from "./world/Elli";
+import { Floor, type Dug } from "./world/made/Floor";
 import { Made } from "./world/made/Made";
 import { Person } from "./world/made/Person";
 
@@ -121,7 +123,7 @@ function One({ id, look, show, at }: { id: string; look: Review["look"]; show: s
 }
 
 /** Everything a pane shows, in a row along x, and its bounds once it stands. */
-function Row({ review, show, onBox }: { review: Review; show: string | null; onBox: (box: Box3) => void }) {
+function Row({ review, show, onBox, onDug }: { review: Review; show: string | null; onBox: (box: Box3) => void; onDug: (dug: Dug[]) => void }) {
   const group = useRef<Group>(null);
   const [xs, setXs] = useState<number[] | null>(null);
   const copies = useMemo(
@@ -151,6 +153,13 @@ function Row({ review, show, onBox }: { review: Review; show: string | null; onB
     if (review.elli) all.union(new Box3(new Vector3(holds ? -0.35 : -0.95, 0, -0.2), new Vector3(holds ? 0.35 : -0.3, 1.2, holds ? 0.5 : 0.2)));
     setXs(holds ? places.map(() => 0) : places);
     if (!all.isEmpty()) onBox(all);
+    onDug(
+      copies.flatMap((c, i) => {
+        const thing = findThing(c.id);
+        const dug = thing && dugOf(thing);
+        return dug ? [{ x: [dug.x[0] + places[i]!, dug.x[1] + places[i]!], z: dug.z } satisfies Dug] : [];
+      }),
+    );
   });
   return (
     <>
@@ -158,7 +167,9 @@ function Row({ review, show, onBox }: { review: Review; show: string | null; onB
         <group ref={group}>
           {copies.map((c, i) => (
             <group key={i} position={[xs?.[i] ?? 0, 0, 0]}>
-              <One id={c.id} look={review.look} show={show} at={c.at} />
+              <group rotation={[0, (review.turn * Math.PI) / 180, 0]}>
+                <One id={c.id} look={review.look} show={show} at={c.at} />
+              </group>
             </group>
           ))}
         </group>
@@ -187,6 +198,7 @@ function Settled({ panes }: { panes: number }) {
 
 function Pane({ review, view, show, panes }: { review: Review; view: ReviewView; show: string | null; panes: number }) {
   const [box, setBox] = useState<Box3 | null>(null);
+  const [dug, setDug] = useState<Dug[]>([]);
   const game = review.look === "game";
   const preset = useMemo(() => presetFor({ time: review.time, weather: "fog" }), [review.time]);
   return (
@@ -194,12 +206,9 @@ function Pane({ review, view, show, panes }: { review: Review; view: ReviewView;
       <Canvas shadows="soft" flat dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ fov: fovOf(view), near: 0.05, far: 200, position: [2, 2, 4] }}>
         <Light look={review.look} time={review.time} box={box} />
         <Suspense fallback={null}>
-          <Row review={review} show={show} onBox={setBox} />
+          <Row review={review} show={show} onBox={setBox} onDug={setDug} />
         </Suspense>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]} receiveShadow>
-          <circleGeometry args={[60, 48]} />
-          <meshStandardMaterial color={game ? "#3d382f" : "#8b8d91"} roughness={1} />
-        </mesh>
+        <Floor radius={60} colour={game ? "#3d382f" : "#8b8d91"} holes={dug} y={-0.002} />
         <OrbitControls makeDefault />
         <Aim view={view} box={box} zoom={review.zoom} target={review.look_at} />
         <Settled panes={panes} />

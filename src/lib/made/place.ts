@@ -43,6 +43,7 @@ export function placeMade(id: string, p: Placing): Placed {
       boxes,
       state: state ?? states[0]!,
       ...(carry ? { carry } : {}),
+      ...(carry && thing.hands ? { hands: thing.hands } : {}),
       solidIn: solidIn ?? (carry ? [] : [...new Set([...states, ...(state ? [state] : [])])]),
     },
     shapes: groundOf(thing, p),

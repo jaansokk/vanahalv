@@ -278,6 +278,11 @@ export interface ObjectDef {
   state?: string;
   /** Whether Elli can pick it up and carry it. She carries one thing at a time. */
   carry?: boolean;
+  /**
+   * Where her two palms go on it while she carries it, in its own space, as along a handle: on its sides
+   * by default. Her left is its +x.
+   */
+  hands?: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
   /** What carrying it rules out, such as `["climb"]` for a full bucket. Nothing by default. */
   prevents?: readonly Restriction[];
   /** The states in which it blocks movement, for boxes. */

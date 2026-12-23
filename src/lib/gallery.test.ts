@@ -5,6 +5,7 @@ import { backdropUrl, libraryUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
 import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
+import { PEOPLE } from "./made/catalogue";
 import { TIMES_OF_DAY } from "./timeOfDay";
 
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
@@ -75,7 +76,7 @@ describe("filterGallery", () => {
   });
 
   it("filters by category", () => {
-    const characters = [...manifest.assets, ...HERITAGE].filter((a) => a.category === "character").map((a) => a.id);
+    const characters = [...manifest.assets, ...HERITAGE, ...PEOPLE].filter((a) => a.category === "character").map((a) => a.id);
     expect(filterGallery(GALLERY, { category: "character", setting: "all" }).map((e) => e.id).sort()).toEqual(characters.sort());
     expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength(PLATES.length * (1 + TIMES_OF_DAY.length) + 1);
     for (const c of CATEGORIES) expect(filterGallery(GALLERY, { category: c, setting: "all" }).length).toBeGreaterThan(0);

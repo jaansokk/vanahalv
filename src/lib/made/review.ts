@@ -20,6 +20,8 @@ export interface Review {
   frames: number;
   /** One moment to hold a movement at, from 0 to 1. */
   at: number | null;
+  /** How far everything is turned, in degrees: at 90 it faces along the row, so a movement's moments are seen from its side. */
+  turn: number;
   /** Elli beside it, for scale, or holding it. */
   elli: "beside" | "holds" | null;
   /** How much closer than a view that fits it all. */
@@ -50,6 +52,7 @@ export function readReview(search: string): Review {
     shows: shows.length ? shows : [null],
     frames: Math.max(0, Math.min(12, Math.round(number(p.get("frames"), 0)))),
     at: at === null ? null : Math.min(1, Math.max(0, number(at, 0))),
+    turn: number(p.get("turn"), 0),
     elli: elli === "holds" ? "holds" : p.has("elli") ? "beside" : null,
     zoom: Math.max(0.1, number(p.get("zoom"), 1)),
     look_at: target.length === 3 && target.every(Number.isFinite) ? (target as [number, number, number]) : null,

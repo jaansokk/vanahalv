@@ -169,6 +169,13 @@ describe("assets built in code", () => {
     expect(messages((m) => (m.actors = [{ ...miller, height: undefined }]))).toEqual(["actors[0].height: A made figure has a height of its own: write it with placePerson."]);
   });
 
+  it("say where her hands go only on something she can carry", () => {
+    const hands = { l: [0.1, 0, 0], r: [-0.1, 0, 0] };
+    expect(messages((m) => Object.assign(pail(m), { hands }))).toEqual([]);
+    expect(messages((m) => Object.assign(pail(m), { hands: { l: [0.1, 0], r: hands.r } }))).toEqual(["objects[0].hands: hands gives two places on the thing, l and r, each as [x, y, z]."]);
+    expect(messages((m) => Object.assign(pail(m), { hands, carry: undefined }))).toEqual(["objects[0].hands: Only something Elli can carry has places for her hands: give it carry: true, or leave hands out."]);
+  });
+
   it("do only what they can", () => {
     expect(messages((m) => (m.actors = [{ ...miller, does: "fly" }]))).toEqual(['actors[0].does: "fly" isn\'t one of its movements: stand, sit.']);
     expect(messages((m) => (m.actors = [{ ...miller, asset: "library:human_farmer", does: "sit" }]))).toEqual(["actors[0].does: Only a made figure has movements to do: a library figure stands."]);
