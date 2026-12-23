@@ -4,7 +4,7 @@
 // unchanged. Pending Kaisa Langer's review, like every heritage asset: never for villains.
 
 import { BUILDINGS, wallTop, type Wall } from "../buildings";
-import { ramp, type WalkIn } from "./building";
+import { ramp, type Pieces, type WalkIn } from "./building";
 
 const b = BUILDINGS.heritage_farmhouse;
 const [back, front, west, east, entrance, galleryWest, galleryEast] = b.walls as [Wall, Wall, Wall, Wall, Wall, Wall, Wall];
@@ -36,6 +36,12 @@ export const farmhouse: WalkIn = {
     { name: "post", pieces: { boards: b.boards.slice(1) } },
     { name: "roof", pieces: { roof: b.roof } },
     { name: "stand-in-floor", pieces: { floors: [{ min: [west.at, b.plinths[0]!.max[1], back.at], max: [east.at, floor, line] }] }, temporary: STAND_IN },
+    // The end walls start half a course higher than the long ones, which leaves a gap over the plinth that shows light from inside.
+    ...[west, east].map((w, i) => ({
+      name: `stand-in-sill-${i === 0 ? "west" : "east"}`,
+      pieces: { boards: [{ min: [w.at - 0.08, w.base, w.from], max: [w.at + 0.08, w.base + b.log.rise / 2 + 0.03, w.to] }] } satisfies Pieces,
+      temporary: STAND_IN,
+    })),
     {
       name: "stand-in-partition",
       pieces: {

@@ -408,7 +408,9 @@ A part is made of `pieces` in the words of the building's description, or of any
 
 Elli walks up a sill of 0.15 m or less and a slope of up to 40°. Anything higher on the way in needs a `ramp`, which can lie unseen over drawn steps.
 
-[The farmhouse](../walkIn/farmhouse.ts) is the example. Its inside is a temporary stand-in, a floor, a partition and a bench, and not a design for the room.
+Look at the building from inside, against the light. Walls with an `offset` of half a course start that much higher than the walls they cross, and the gap over the plinth shows as a bright strip until something fills it.
+
+[The farmhouse](../walkIn/farmhouse.ts) is the example. Its inside is a temporary stand-in, a floor, two sills, a partition and a bench, and not a design for the room.
 
 ### What validation says
 

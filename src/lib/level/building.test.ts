@@ -212,10 +212,10 @@ describe("the validator, of buildings", () => {
     expect(v.ok).toBe(true);
     expect(v.temporary!.map((t) => t.path)).toEqual(["buildings[1]", "buildings[0]"]);
     expect(v.temporary![0]!.message).toBe('"shed" holds the place of a building that isn\'t built yet: a shed on posts');
-    expect(v.temporary![1]!.message).toContain("stand-in-floor, stand-in-partition, stand-in-bench");
+    expect(v.temporary![1]!.message).toContain("stand-in-floor, stand-in-sill-west, stand-in-sill-east, stand-in-partition, stand-in-bench");
     // Without its stand-ins, nothing of it is temporary. A level with nothing temporary says nothing of it.
     const { shapes } = withHouse({ rooms: {} });
-    const bare = level({ ...withHouse({ rooms: {} }), shapes: without(shapes, "stand-in-floor", "stand-in-partition", "stand-in-bench") });
+    const bare = level({ ...withHouse({ rooms: {} }), shapes: without(shapes, "stand-in-floor", "stand-in-sill-west", "stand-in-sill-east", "stand-in-partition", "stand-in-bench") });
     expect("temporary" in validateLevel(bare)).toBe(false);
   });
 
