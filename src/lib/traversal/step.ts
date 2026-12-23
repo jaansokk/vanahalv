@@ -130,6 +130,8 @@ export interface Sense {
    * (`Drive.letsGo`).
    */
   laden?: boolean;
+  /** Whether something is to happen as she lands here: then a jump pressed before she landed goes off a frame after it, so she has landed. */
+  lands?: boolean;
 }
 
 /**
@@ -194,6 +196,21 @@ export function restart(s: Traverse): Traverse {
   return { ...START, held: s.held };
 }
 
+/** Whether she has her feet on the ground now, not still rising from a jump. */
+export const standing = (s: Traverse): boolean => s.mode.kind === "ground" && s.airTime === 0 && !s.jumped;
+
+/** What `intent` holds down, so a hold acts once. */
+const heldIn = (intent: Intent): Traverse["held"] => ({ jump: intent.jump, up: intent.y > 0.5, down: intent.y < -0.5 });
+
+/**
+ * While something holds her where she is, as a staged moment does, and `asked` is what the player
+ * holds down: nothing pressed meanwhile waits for the end of it, and what is still held then is no
+ * new press. Asked before and after each step taken with no intent.
+ */
+export function whileHeld(s: Traverse, asked: Intent): Traverse {
+  return { ...s, jumpWait: Infinity, held: heldIn(asked) };
+}
+
 /**
  * How far her feet are above where they rest on a slope. Her body is round at the bottom, so on a
  * slope her feet rest a little above the surface under them.
@@ -252,7 +269,7 @@ export function climbPath(hold: Catch, u: number): Vec3 {
  * spot is safe to pull up onto.
  */
 export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sense, safe: SafeSpot, dt: number): { state: Traverse; drive: Drive } {
-  const held = { jump: intent.jump, up: intent.y > 0.5, down: intent.y < -0.5 };
+  const held = heldIn(intent);
   const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
   const base = { ...s, held, balked: false };
   const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, refused: null, tooDeep: false, letsGo: false, ...d });
@@ -373,6 +390,11 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const landed = grounded && sense.velocity.y <= 0.5;
   const jumped = landed ? false : s.jumped;
   const common = { ...base, gait: g.gait, airTime, carry, diving: 0, dropped: landed ? null : s.dropped, balked };
+
+  // Where something happens as she lands, she stands for a frame before a jump pressed too early goes off.
+  if (sense.lands && landed && (s.jumped || s.airTime > 0) && jumpWait <= JUMP_WAIT) {
+    return { state: { ...common, mode: { kind: "ground" }, jumped: false, jumpWait: 0 }, drive: drive({ velocity: { x: vx, y: null, z: vz }, face }) };
+  }
 
   // A jump: from the ground, a moment after leaving it, or pressed a moment before landing.
   if (jumpWait <= JUMP_WAIT && !jumped && (grounded || airTime <= COYOTE)) {

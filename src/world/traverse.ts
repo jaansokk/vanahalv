@@ -13,7 +13,7 @@ import { body as inPlay, sized, type Vec3 } from "../lib/traversal/body";
 import { handsOn, type SafeSpot } from "../lib/traversal/catch";
 import { NO_INTENT, carryHeld, combine, keysIntent, type Held, type Pace } from "../lib/traversal/intent";
 import { SWIM } from "../lib/locomotion";
-import { CLIMB_TIME, START, restart, stepTraverse, type Pose, type Traverse } from "../lib/traversal/step";
+import { CLIMB_TIME, START, restart, stepTraverse, whileHeld, type Pose, type Traverse } from "../lib/traversal/step";
 import { clearAhead, groundBelow, waterAt, type Terrain } from "../lib/traversal/terrain";
 import type { ElliHandle } from "./Elli";
 import { playerState } from "./input";
@@ -61,6 +61,8 @@ export interface TraversalSetup {
    * z = 0 in a side view.
    */
   steer?: (feet: Vec3) => { view: View; band: Band | null };
+  /** Whether something is to happen as she lands at `feet`, before she can jump on. */
+  lands?: (feet: Vec3) => boolean;
   /** The movement's state now. */
   state: Traverse;
   /** A direction held across a change of view, which carries on until it changes. */
@@ -87,6 +89,7 @@ export function createTraversal(
   onSubmerged: TraversalSetup["onSubmerged"],
   steer?: TraversalSetup["steer"],
   hands?: Hands,
+  lands?: TraversalSetup["lands"],
 ): TraversalSetup {
   const terrainNow = typeof terrain === "function" ? terrain : () => terrain;
   const setup: TraversalSetup = {
@@ -100,6 +103,7 @@ export function createTraversal(
     onSubmerged,
     steer,
     hands,
+    lands,
     state: START,
     held: null,
     approach: null,
@@ -130,6 +134,8 @@ interface Frame {
   feet: Vec3;
   keys: ReadonlySet<string>;
   takesKeys: boolean;
+  /** Whether she is held where she is, whatever the player asks for. */
+  still: boolean;
   view: View;
   world: Rapier["world"];
   rapier: Rapier["rapier"];
@@ -208,7 +214,9 @@ export function traverseFrame(f: Frame): void {
     if (hit) toi = Math.min(toi, (hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi);
   }
   const feet = { x: t.x, y: t.y - center, z: t.z };
-  const asked = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
+  const told = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
+  const asked = f.still ? NO_INTENT : told;
+  if (f.still) tr.state = whileHeld(tr.state, told);
   presses.jump = false;
   // A direction held as the view changes carries on the way it was taking her.
   const carried = carryHeld(tr.held, asked, view);
@@ -223,9 +231,10 @@ export function traverseFrame(f: Frame): void {
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
     prevents: tr.hands?.prevents(),
     laden: tr.hands?.carrying() === true,
+    lands: tr.lands?.(feet),
   };
   const stepped = stepTraverse(tr.terrain, tr.state, intent, sense, tr.safe, dt);
-  const state = stepped.state;
+  const state = f.still ? whileHeld(stepped.state, told) : stepped.state;
   let drive = stepped.drive;
   tr.state = state;
   // A press's approach: a turn towards what she acts on, and a short step if one was safe. Movement
@@ -279,6 +288,7 @@ export function traverseFrame(f: Frame): void {
     b.setLinvel({ x: drive.velocity.x, y: drive.velocity.y ?? v.y, z: vz }, true);
   }
   playerState.position.set(at.x, at.y + center, at.z);
+  playerState.going = { x: drive.velocity.x, z: held !== null ? 0 : drive.velocity.z };
 
   // Turn: to what she holds or slides down, else towards where she goes.
   const a = f.anim;

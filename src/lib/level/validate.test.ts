@@ -1070,3 +1070,123 @@ describe("guidance, watchers and what a variation may change", () => {
     ]);
   });
 });
+
+describe("companions, arrivals and staged moments", () => {
+  /** The small level's shed and a yard with a lane beyond it, with two companions, an arrival and a moment they act. */
+  const joined = (change: (m: Record<string, unknown>) => void = () => {}) =>
+    level((m) => {
+      m.locations = [
+        { id: "shed", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [0, 4] } },
+        { id: "lane", name: "shed", kind: "exterior", view: "side", lane: 2, area: { x: [4, 16], z: [0, 4] } },
+      ];
+      m.shapes = [{ id: "floor", at: [8, -0.1, 2], size: [16, 0.2, 4] }];
+      m.checkpoints = [{ id: "door", location: "shed", at: { x: 2, z: 2 } }, { id: "far-end", location: "lane", at: { x: 12, z: 2 } }];
+      m.companions = [
+        { id: "ash", name: "shed", asset: "library:human_farmer" },
+        { id: "birch", name: "shed", asset: "library:human_villager", height: 1.5, starts: "waiting", waits: { location: "lane", x: 8, z: 0.8 } },
+      ];
+      m.arrivals = [{ id: "at-the-end", area: { x: [14, 16], z: [0, 4] }, landed: true, act: () => ({ stage: "they-leap", companions: { ash: { doing: "away" }, birch: { doing: "away" } } }) }];
+      m.moments = [{ id: "they-leap", beats: [{ seconds: 1, say: "wet", walk: { ash: { x: 10, z: 0.8 } } }, { seconds: 1, leap: { ash: { x: 2, z: 0 }, birch: { x: 2, z: 0, height: 0.8 } }, vanish: ["ash", "birch"] }] }];
+      change(m);
+    });
+  type Loose = Record<string, unknown>;
+  const at = (m: Loose, key: string, i = 0) => (m[key] as Loose[])[i]!;
+  const beat = (m: Loose, j = 0) => (at(m, "moments").beats as Loose[])[j]!;
+  const found = (change: (m: Loose) => void) => validateLevel(joined(change)).problems.map((p) => [p.code, p.path]);
+
+  it("passes companions with room at every checkpoint, an arrival and a moment that finishes", () => {
+    expect(validateLevel(joined()).problems).toEqual([]);
+  });
+
+  it("refuses a companion that isn't a library figure, has no name, or starts as nothing the runtime knows", () => {
+    expect(found((m) => (at(m, "companions").asset = "library:item_wooden_barrel"))).toEqual([["missing-asset", "companions[0].asset"]]);
+    expect(found((m) => (at(m, "companions").name = "nobody"))).toContainEqual(["missing-string", "companions[0].name"]);
+    expect(found((m) => (at(m, "companions").starts = "asleep"))).toContainEqual(["bad-companion", "companions[0].starts"]);
+    expect(found((m) => (at(m, "companions").starts = "waiting"))).toContainEqual(["bad-companion", "companions[0].waits"]);
+    expect(found((m) => (at(m, "companions").id = "pail"))).toContainEqual(["duplicate-id", "companions[0].id"]);
+  });
+
+  it("refuses a checkpoint without room beside it for everyone", () => {
+    // The lane's end walled into a cell that holds Elli and nobody else.
+    const cell = (m: Loose) =>
+      (m.shapes = [...(m.shapes as unknown[]), { id: "west", at: [11.2, 1, 2], size: [0.4, 2, 4] }, { id: "east", at: [12.8, 1, 2], size: [0.4, 2, 4] }, { id: "north", at: [12, 1, 1.2], size: [2, 2, 0.4] }, { id: "south", at: [12, 1, 2.8], size: [2, 2, 0.4] }]);
+    const v = validateLevel(joined(cell));
+    expect(problem(v, "bad-companion")).toMatchObject({ path: "checkpoints[1].at" });
+    expect(problem(v, "bad-companion")!.message).toMatch(/"ash", "birch"/);
+  });
+
+  it("refuses a companion that waits in a wall, over a hazard, outside or on Elli's lane", () => {
+    const waits = (p: Loose) => found((m) => (at(m, "companions", 1).waits = { location: "lane", ...p }));
+    expect(waits({ x: 8, z: 2 })).toEqual([["bad-companion", "companions[1].waits"]]);
+    expect(waits({ x: 40, z: 2 })).toHaveLength(1);
+    expect(found((m) => (m.shapes = [...(m.shapes as unknown[]), { id: "block", at: [8, 1, 0.8], size: [1, 2, 1] }]))).toEqual([["bad-companion", "companions[1].waits"]]);
+    expect(found((m) => (m.hazards = [{ id: "puddle", area: { x: [7, 9], z: [0, 1.2] }, fail: "wet" }]))).toEqual([["bad-companion", "companions[1].waits"]]);
+  });
+
+  it("refuses an arrival nowhere in the level, without an act, or that names what the level lacks", () => {
+    expect(found((m) => (at(m, "arrivals").area = { x: [50, 52], z: [0, 4] }))).toEqual([["bad-geometry", "arrivals[0].area"]]);
+    expect(found((m) => delete at(m, "arrivals").act)).toEqual([["malformed", "arrivals[0].act"]]);
+    for (const [outcome, what] of [
+      [{ stage: "no-moment" }, /moment "no-moment"/],
+      [{ companions: { oak: { doing: "away" } } }, /companion "oak"/],
+      [{ checkpoint: "nowhere" }, /checkpoint "nowhere"/],
+      [{ objects: { lid: { state: "open" } } }, /object "lid"/],
+      [{ end: "none" }, /ending "none"/],
+    ] as const) {
+      const v = validateLevel(joined((m) => (at(m, "arrivals").act = () => outcome)));
+      expect(v.problems).toEqual([expect.objectContaining({ code: "unknown-reference", path: "arrivals[0].act", message: expect.stringMatching(what) })]);
+    }
+  });
+
+  it("refuses an interaction, and a companion's place or doorway, that names what the level lacks", () => {
+    const missing = (change: (m: Loose) => void) => validateLevel(joined(change)).problems.map((p) => [p.code, p.path, p.message]);
+    const nowhere = { location: "attic", x: 1, z: 1 };
+    for (const companions of [{ ash: { doing: "waiting", place: nowhere } }, { ash: { doing: "following", from: nowhere } }]) {
+      expect(missing((m) => (at(m, "arrivals").act = () => ({ companions })))).toEqual([["unknown-reference", "arrivals[0].act", expect.stringMatching(/location "attic"/)]]);
+    }
+    const does = (outcome: Loose) => missing((m) => (m.interactions = [{ id: "whistle", target: { place: { location: "shed", x: 1, z: 1 } }, prompt: "shed", act: () => outcome }]));
+    expect(does({ stage: "they-leap" })).toEqual([]);
+    expect(does({ stage: "no-moment" })).toEqual([["unknown-reference", "interactions[0].act", expect.stringMatching(/moment "no-moment"/)]]);
+    expect(does({ companions: { oak: { doing: "away" } } })).toEqual([["unknown-reference", "interactions[0].act", expect.stringMatching(/companion "oak"/)]]);
+    expect(does({ companions: { ash: { doing: "waiting", place: nowhere } } })).toEqual([["unknown-reference", "interactions[0].act", expect.stringMatching(/location "attic"/)]]);
+  });
+
+  it("asks an arrival's rules with Elli in its area, as play does", () => {
+    expect(found((m) => (at(m, "arrivals").active = (ctx: { at: { x: number } | null }) => ctx.at!.x > 13))).toEqual([]);
+    const seen: unknown[] = [];
+    found((m) => (at(m, "arrivals").act = (ctx: { at: unknown }) => (seen.push(ctx.at), {})));
+    expect(seen[0]).toEqual({ location: "lane", x: 15, z: 2 });
+  });
+
+  it("refuses two that come in on the same spot at once", () => {
+    const enter = (birch: Loose) => found((m) => (beat(m).enter = { ash: { x: 10, z: 0.8 }, birch }));
+    expect(enter({ x: 10.2, z: 0.8 })).toEqual([["bad-moment", "moments[0].beats[0].enter.birch"]]);
+    expect(enter({ x: 11, z: 0.8 })).toEqual([]);
+  });
+
+  it("refuses a moment that can't finish, or holds Elli longer than any may", () => {
+    expect(found((m) => (at(m, "moments").beats = []))).toEqual([["bad-moment", "moments[0].beats"]]);
+    for (const seconds of [0, -1, Infinity, NaN, undefined, "2"]) expect(found((m) => (beat(m).seconds = seconds))).toEqual([["bad-moment", "moments[0].beats[0].seconds"]]);
+    expect(found((m) => (beat(m).seconds = 25))).toEqual([["bad-moment", "moments[0].beats"]]);
+  });
+
+  it("refuses a beat for a companion the level lacks, or that has one walk and leap at once, or stand where it can't", () => {
+    expect(found((m) => (beat(m, 1).vanish = ["oak"]))).toEqual([["unknown-reference", "moments[0].beats[1].vanish[0]"]]);
+    expect(found((m) => (beat(m).enter = { oak: { x: 10, z: 0.8 } }))).toEqual([["unknown-reference", "moments[0].beats[0].enter.oak"]]);
+    expect(found((m) => (beat(m, 1).walk = { ash: { x: 10, z: 0.8 } }))).toEqual([["bad-moment", "moments[0].beats[1].leap.ash"]]);
+    expect(found((m) => (beat(m).say = "nothing"))).toContainEqual(["missing-string", "moments[0].beats[0].say"]);
+    // On her lane, and in a wall.
+    expect(found((m) => (beat(m).walk = { ash: { x: 10, z: 2 } }))).toEqual([["bad-moment", "moments[0].beats[0].walk.ash"]]);
+    expect(found((m) => (m.shapes = [...(m.shapes as unknown[]), { id: "block", at: [10, 1, 0.8], size: [0.5, 2, 1] }]))).toEqual([["bad-moment", "moments[0].beats[0].walk.ash"]]);
+  });
+
+  it("refuses a variation that lists what it changes and changes who starts with her too", () => {
+    const by = (changes?: string[]) =>
+      found((m) => {
+        m.variations = [{ id: "who", scope: "playthrough", options: ["both", "one"], default: "both", ...(changes && { changes }) }];
+        m.begin = (ctx: { variation: Record<string, string> }) => (ctx.variation.who === "one" ? { companions: { ash: { doing: "away" } } } : {});
+      });
+    expect(by()).toEqual([]);
+    expect(by(["pail"])).toEqual([["bad-variation", "variations"]]);
+  });
+});

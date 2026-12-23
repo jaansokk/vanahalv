@@ -1,0 +1,946 @@
+// The figures that go with Elli: where each walks, waits and steps aside. A follower keeps to the way
+// she came, about a metre behind her or the one before it, at her walk or run. It is a body like any
+// character's, so it never passes through her, another or anything solid, and it keeps out of her
+// way: off her lane in a side view, and aside for her everywhere. One that falls behind hurries, and
+// one left far behind walks in again from just outside the frame, never while the player can see it.
+// Who is present, and who waits where, is the world's (./state.ts); where followers are between
+// checkpoints is only play's, and never saved. Pure, so it can be tested. See ./README.md, Companions.
+
+import { SPEED } from "../locomotion";
+import { body, paced, type Flat, type Vec3 } from "../traversal/body";
+import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies";
+import type { CompanionDef, Id, LeapDef, LevelModule, LevelState, Place, Spot } from "./contract";
+import { figurePost, groundOf, laneAt, laneRoom, onHerLane, spotsAround, WALKS, wayRound, type Ground } from "./ground";
+import { inFrame, type Camera } from "./guidance";
+import { groundDistance, locationAt } from "./place";
+import type { LevelEvent, Stands } from "./state";
+
+/** How companions keep with Elli, as trial values in metres, metres a second and seconds. */
+export const COMPANIONS = Object.freeze({
+  /** How far behind Elli, and behind one another, they walk. */
+  apart: 1,
+  /** How much further she gets before one that stands sets off after her. */
+  slack: 0.35,
+  /** One more than this behind its place hurries at this speed until it is back in it. */
+  behind: 2,
+  hurry: 4,
+  /** One further than this from her, and out of the frame for so long, walks in again from just outside the frame. */
+  far: 10,
+  lost: 2,
+  /** How far beyond touching her one keeps as it steps aside. */
+  aside: 0.05,
+  /** How near its place one that waits stands. */
+  there: 0.08,
+  /** How long one looks for no other way round after it has looked. */
+  rest: 1.5,
+  /** How long one waits for the place it comes in at to clear, before it walks in from out of sight instead. */
+  door: 6,
+  /** How long one takes to show where it comes in. */
+  appear: 0.35,
+  /** The longest step of play they take at once, as movers do. */
+  step: 1 / 20,
+});
+
+/** A companion's height, in metres, unless the level gives one. */
+export const COMPANION_HEIGHT = 1.6;
+
+/** A companion where it is now. */
+export interface Walker extends Vec3 {
+  id: Id;
+  /** The way it faces, in degrees as an object's yaw: 0 faces +z, 90 faces +x. */
+  yaw: number;
+  /** How fast it goes, in m/s, for how it moves. */
+  speed: number;
+  doing: "following" | "waiting";
+  /** How much of it shows, from 0 to 1, as it comes in or vanishes. */
+  shown: number;
+  /** How far along the way Elli came it is, in metres, and how far along it was when it last stood on it. */
+  arc: number;
+  trod: number;
+  /** Whether it is on its way to its place, and whether it hurries there. */
+  keeping: boolean;
+  hurries: boolean;
+  /** Where it waits. */
+  to: Spot | null;
+  /** For how long it has been far from Elli and out of the frame. */
+  lost: number;
+  /** For how long something has kept it from going on, the way round it goes, and how long it looks for no other. */
+  stuck: number;
+  path: Vec3[];
+  rest: number;
+  /** Which way it last went round something. */
+  veer: 1 | -1;
+  /** Where it walks first, to leave the way it came in by clear for the next. */
+  off: Spot | null;
+  /** Where it was going when it found no way there: it stands until it is to go somewhere else, or has stood a while. */
+  noWay: Spot | null;
+  /** What a staged moment has it do (./moments.ts). */
+  walk?: { to: Spot; run: boolean };
+  leap?: { from: Vec3; by: LeapDef; seconds: number; at: number };
+  vanish?: { seconds: number; at: number };
+  face?: Spot;
+}
+
+/** A point of the way Elli came, `s` metres along it. */
+interface Crumb extends Vec3 {
+  s: number;
+}
+
+/** One that has come back and isn't in the level yet: until where it comes in is clear, or out of the player's sight. */
+interface Coming {
+  id: Id;
+  from: Spot | null;
+  waited: number;
+  rest: number;
+}
+
+/** The companions in the level, and the way Elli came. Only play knows it: it is never saved. */
+export interface Company {
+  walkers: readonly Walker[];
+  /** The followers in file, nearest Elli first. */
+  file: readonly Id[];
+  coming: readonly Coming[];
+  trail: readonly Crumb[];
+  /** Whether Elli last walked or ran. */
+  runs: boolean;
+}
+
+/** What companions keep to as they walk: the level as play shows it, Elli, the bodies that move by their own rules, and what the player sees. */
+export interface Around {
+  state: LevelState;
+  elli: {
+    feet: Vec3;
+    /** The way her movement asks to go and how fast, whether or not something stops her. */
+    going: Flat;
+    /** Where she holds what she carries, if anything. */
+    held: Vec3 | null;
+    /** Whether she stands on the ground. */
+    ground: boolean;
+  };
+  others: readonly Part[];
+  /** Whether any of a figure `height` tall standing at `at` is in the frame. */
+  seen: (at: Vec3, height: number) => boolean;
+}
+
+export const NO_COMPANY: Company = Object.freeze({ walkers: Object.freeze([]), file: Object.freeze([]), coming: Object.freeze([]), trail: Object.freeze([]), runs: false }) as Company;
+
+/** The share of the frame, from the middle to its edges, one must be out of to be out of sight: a little past them, so no shadow or sleeve shows. */
+const FRAME = 1.08;
+
+const heightOf = (def: CompanionDef | undefined): number => def?.height ?? COMPANION_HEIGHT;
+
+/** How tall the companion `id` is. */
+export const heightIn = (module: LevelModule, id: Id): number => heightOf(module.companions?.find((c) => c.id === id));
+
+const tallest = (module: LevelModule): number => Math.max(...(module.companions ?? []).map(heightOf));
+
+/** The ground as the level's companions walk it. */
+export const companyGround = (module: LevelModule, state: LevelState): Ground => groundOf(module, state, tallest(module));
+
+/** The companions' bodies where they stand, for what keeps clear of them. One that has vanished has none. */
+export function companyParts(module: LevelModule, company: Company, except?: Id): Post[] {
+  return company.walkers.filter((w) => w.id !== except && !gone(w)).map((w) => figurePost(w.id, w, heightIn(module, w.id)));
+}
+
+/** Whether `camera` frames any of a figure `height` tall standing at `at`, or nearly does: its feet, its middle, its head or its sides. */
+export function figureInFrame(camera: Camera, at: Vec3, height: number): boolean {
+  const r = BODY.figure;
+  for (const y of [0, height / 2, height]) {
+    for (const [dx, dz] of [
+      [r, 0],
+      [-r, 0],
+      [0, r],
+      [0, -r],
+    ] as const) {
+      if (inFrame(camera, { x: at.x + dx, y: at.y + y, z: at.z + dz }, FRAME)) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether one has vanished in a staged moment, when nothing of it is left in the level. Its clock, summed over frames, may come a hair short of its end. */
+export const gone = (w: Walker): boolean => w.vanish !== undefined && w.vanish.at >= w.vanish.seconds - 1e-6;
+
+/** Whether a figure `height` tall can be put at `p` now: nothing that stands still is there, as a door shut since, and none of `taken` is nearer than `gap`. */
+export function freeAt(ground: Ground, p: Vec3, height: number, taken: readonly Part[], gap = 0): boolean {
+  const post = [figurePost("@", p, height)];
+  return !taken.some((t) => nearest(post, t) < gap) && !ground.way(p.y).some((o) => nearest(post, o) < 0);
+}
+
+/** Where each companion in the level stands, for one told to wait there (./state.ts `Stands`). */
+export function standsOf(module: LevelModule, company: Company): Stands {
+  return Object.fromEntries(company.walkers.map((w) => [w.id, placeOf(module, w)]));
+}
+
+function placeOf(module: LevelModule, w: Vec3): Place {
+  const location = locationAt(module.locations, w) ?? module.locations[0]!.id;
+  const at = { location, x: Math.round(w.x * 1000) / 1000, z: Math.round(w.z * 1000) / 1000 };
+  return Math.abs(w.y) < 0.05 ? at : { ...at, y: Math.round(w.y * 1000) / 1000 };
+}
+
+const newWalker = (id: Id, at: Vec3, yaw: number, doing: Walker["doing"], to: Spot | null, shown: number): Walker => ({
+  id,
+  x: at.x,
+  y: at.y,
+  z: at.z,
+  yaw,
+  speed: 0,
+  doing,
+  shown,
+  arc: -Infinity,
+  trod: -Infinity,
+  keeping: false,
+  hurries: false,
+  to,
+  lost: 0,
+  stuck: 0,
+  path: [],
+  rest: 0,
+  veer: 1,
+  off: null,
+  noWay: null,
+});
+
+/** One a staged moment brings in at `at`, facing `towards`: fading in as it comes. */
+export const enterWalker = (id: Id, at: Vec3, towards: Spot): Walker => newWalker(id, at, yawTo(at, towards), "following", null, 0);
+
+const yawTo = (from: Spot, to: Spot): number => (((Math.atan2(to.x - from.x, to.z - from.z) * 180) / Math.PI) + 360) % 360;
+
+/** The way back from checkpoint `id`: towards the one before it in the level's order, or towards -x from the first. */
+function backFrom(module: LevelModule, at: Spot, id: Id): Flat {
+  const i = module.checkpoints.findIndex((c) => c.id === id);
+  const before = module.checkpoints[i - 1]?.at;
+  const d = before ? groundDistance(before, at) : 0;
+  return before && d > 0.5 ? { x: (before.x - at.x) / d, z: (before.z - at.z) / d } : { x: -1, z: 0 };
+}
+
+/**
+ * Where each of `ids` stands beside Elli at `at`, put there as play starts or restarts at
+ * checkpoint `restart`: on ground each could walk to her from, off her lane, clear of `others` and of
+ * one another, about a metre apart and rather behind her than ahead. One there is no room for is left out.
+ */
+export function placesBeside(module: LevelModule, state: LevelState, at: Place, restart: Id, ids: readonly Id[], others: readonly Part[] = []): Map<Id, Vec3> {
+  const places = new Map<Id, Vec3>();
+  if (ids.length === 0) return places;
+  const ground = companyGround(module, state);
+  const feet: Vec3 = { x: at.x, y: at.y ?? 0, z: at.z };
+  const back = backFrom(module, at, restart);
+  // In a side view, behind her lane, where they never hide her.
+  const lane = laneAt(module, at, at.location);
+  const spots: Vec3[] = [];
+  for (const s of spotsAround(ground, feet, ids.length * COMPANIONS.apart + 3)) {
+    if (!onHerLane(module, s, at.location)) spots.push({ x: s.x, y: s.y, z: s.z });
+  }
+  const taken: Part[] = [...elliParts(feet), ...others];
+  ids.forEach((id, i) => {
+    const height = heightIn(module, id);
+    let best: Vec3 | null = null;
+    let least = Infinity;
+    for (const s of spots) {
+      const d = groundDistance(s, at);
+      // A place in file behind her costs nothing. One ahead of her costs as much as three metres.
+      const ahead = d === 0 ? 1 : (1 - ((s.x - at.x) * back.x + (s.z - at.z) * back.z) / d) / 2;
+      const cost = Math.abs(d - (i + 1) * COMPANIONS.apart) + 3 * ahead + (lane !== null && s.z > lane.center ? 1.5 : 0);
+      if (cost >= least) continue;
+      const post = [figurePost(id, s, height)];
+      if (taken.some((t) => nearest(post, t) < BODY.gap)) continue;
+      best = s;
+      least = cost;
+    }
+    if (!best) return;
+    places.set(id, best);
+    taken.push(figurePost(id, best, height));
+  });
+  return places;
+}
+
+/**
+ * The company as play starts or restarts with Elli at `at`, checkpoint `restart`'s place or outside
+ * a closed room: exactly those the world has present, each once. One that waits at a place stands
+ * there, and the rest stand by her. One there is no room for walks in when there is.
+ */
+export function gather(module: LevelModule, state: LevelState, at: Place, restart: Id, others: readonly Part[] = []): Company {
+  const world = state.world.companions;
+  if (!module.companions?.length || !world) return NO_COMPANY;
+  const feet: Vec3 = { x: at.x, y: at.y ?? 0, z: at.z };
+  const present = module.companions.filter((c) => world[c.id] && world[c.id]!.doing !== "away");
+  const ground = companyGround(module, state);
+  const walkers: Walker[] = [];
+  const beside: Id[] = [];
+  const taken: Part[] = [...elliParts(feet), ...others];
+  for (const c of present) {
+    const s = world[c.id]!;
+    const y = s.doing === "waiting" && s.place ? ground.foot(s.place.x, s.place.z, s.place.y ?? 0) : null;
+    const spot = y === null ? null : { x: s.place!.x, y, z: s.place!.z };
+    // Its waiting place, unless Elli or something else stands there now: then beside her, and it walks there.
+    if (!spot || !freeAt(ground, spot, heightOf(c), taken)) {
+      beside.push(c.id);
+      continue;
+    }
+    walkers.push(newWalker(c.id, spot, yawTo(spot, at), "waiting", s.place!, 1));
+    taken.push(figurePost(c.id, spot, heightOf(c)));
+  }
+  const places = placesBeside(module, state, at, restart, beside, taken.slice(1));
+  for (const [id, spot] of places) {
+    const s = world[id]!;
+    walkers.push(newWalker(id, spot, yawTo(spot, at), s.doing === "waiting" ? "waiting" : "following", s.doing === "waiting" ? (s.place ?? spot) : null, 1));
+  }
+  const coming = beside.filter((id) => !places.has(id)).map((id) => ({ id, from: null, waited: 0, rest: 0 }));
+  return { walkers, file: [...places.keys()].filter((id) => world[id]!.doing === "following"), coming, trail: [{ ...feet, s: 0 }], runs: false };
+}
+
+/** The company once a step's `events` have told who left, and who came back and where they come in. */
+export function join(company: Company, events: readonly LevelEvent[]): Company {
+  let { coming, walkers } = company;
+  for (const e of events) {
+    if (e.kind === "left") {
+      coming = coming.filter((c) => c.id !== e.companion);
+      walkers = walkers.filter((w) => w.id !== e.companion);
+    }
+    // One a staged moment has already brought in stays where it stands.
+    if (e.kind !== "joined" || walkers.some((w) => w.id === e.companion && !gone(w))) continue;
+    coming = [...coming.filter((c) => c.id !== e.companion), { id: e.companion, from: e.from ?? null, waited: 0, rest: 0 }];
+  }
+  if (coming === company.coming && walkers === company.walkers) return company;
+  return { ...company, coming, walkers, file: company.file.filter((id) => walkers.some((w) => w.id === id)) };
+}
+
+/** How far Elli has come along her way, in metres. */
+const lengthOf = (trail: readonly Crumb[]): number => trail[trail.length - 1]?.s ?? 0;
+
+/** The point `s` metres along the way she came, its first point before it. */
+function pointAt(trail: readonly Crumb[], s: number): Vec3 {
+  let hi = trail.length - 1;
+  if (s >= trail[hi]!.s) return trail[hi]!;
+  if (s <= trail[0]!.s) return trail[0]!;
+  let lo = 0;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (trail[mid]!.s <= s) lo = mid;
+    else hi = mid;
+  }
+  const a = trail[lo]!;
+  const b = trail[hi]!;
+  const k = b.s === a.s ? 0 : (s - a.s) / (b.s - a.s);
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k };
+}
+
+/** How near the way she came one must be to be on it: as far as it walks off her lane, and a little. */
+const ON_TRAIL = WALKS.lane + 0.45;
+const CRUMB = 0.25;
+/** How much of the way she came is kept, in metres. */
+const TRAIL = 60;
+/** How far she goes in one frame before she has been put somewhere, not walked. */
+const PUT = 1.5;
+
+/** The way she came with her feet now at `feet`. */
+function trod(trail: readonly Crumb[], feet: Vec3): readonly Crumb[] {
+  const last = trail[trail.length - 1];
+  if (!last || groundDistance(last, feet) > PUT) return [{ ...feet, s: 0 }];
+  const settled = trail[trail.length - 2];
+  const s = last.s + groundDistance(last, feet);
+  // The last crumb goes with her until she is a step from the one before it.
+  if (settled && last.s - settled.s < CRUMB) {
+    const next = { ...feet, s: settled.s + groundDistance(settled, feet) };
+    return [...trail.slice(0, -1), next];
+  }
+  if (s === last.s) return trail;
+  const kept = s - trail[0]!.s > TRAIL ? trail.slice(1) : trail;
+  return [...kept, { ...feet, s }];
+}
+
+/**
+ * Notes how far along the way she came `w` is: the latest part of it by which it stands, so a way she
+ * has doubled back over is never walked twice. One off it counts by how far from her it stands.
+ */
+function follows(trail: readonly Crumb[], w: Walker): void {
+  for (let i = trail.length - 1; i >= 0 && trail[i]!.s >= w.trod; i--) {
+    let d = groundDistance(trail[i]!, w);
+    if (d > ON_TRAIL || Math.abs(trail[i]!.y - w.y) > 0.8) continue;
+    // Back to the nearest point of that part.
+    let near = i;
+    for (let j = i - 1; j >= 0; j--) {
+      const e = groundDistance(trail[j]!, w);
+      if (e >= d) break;
+      d = e;
+      near = j;
+    }
+    // And between it and the next, or before the way's beginning.
+    const a = trail[near]!;
+    const b = trail[near + 1];
+    const past = b && b.s > a.s ? ((w.x - a.x) * (b.x - a.x) + (w.z - a.z) * (b.z - a.z)) / (b.s - a.s) : 0;
+    w.arc = w.trod = Math.max(a.s + (near === 0 ? past : Math.max(0, past)), w.trod);
+    return;
+  }
+  w.arc = lengthOf(trail) - groundDistance(trail[trail.length - 1]!, w);
+}
+
+/** How far before Elli one may cross her lane, and half as far behind her; and how wide a turn's way onto the lane is, either side, when one starts to be led behind it. */
+const CROSSES = 2;
+const LED = 2;
+
+/** How near before her a wall turns her way along it, in metres. */
+const NEAR_WALL = 0.08;
+
+/** The angles one tries as it goes round something, in radians, nearest its way first: each still brings it nearer where it goes, so it never paces to and fro. */
+const TURNS = [0, 0.35, 0.8, 1.25];
+
+/** Which way one makes way, as a direction, and how far in one step at most. */
+interface Aim {
+  x: number;
+  z: number;
+  by: number;
+}
+
+/** One step of the whole company, its walkers drafts to change. */
+class Stepping {
+  readonly walkers: Walker[];
+  readonly ground: Ground;
+  readonly elli: Post[];
+  readonly feet: Vec3;
+  /** Where each was as the step began, for the way it faces and its gait, and how far it has gone since. */
+  readonly from = new Map<Id, Spot>();
+  readonly went = new Map<Id, number>();
+  /** The way she goes: as she asks to, or where a wall stops her, along it. */
+  readonly way: Flat;
+  /** Who makes way for Elli in this step, themselves or for another that does, and which way: nothing else moves them in it. */
+  readonly aside = new Map<Id, Aim>();
+  /** Whether anyone has looked for a way round in this step: one at a time, since it takes a while. */
+  planned = false;
+
+  constructor(
+    readonly module: LevelModule,
+    company: Company,
+    readonly around: Around,
+    readonly trail: readonly Crumb[],
+    readonly dt: number,
+  ) {
+    // With clocks of their own, so the company it steps from stays as it is.
+    this.walkers = company.walkers.map((w) => ({ ...w, leap: w.leap && { ...w.leap }, vanish: w.vanish && { ...w.vanish } }));
+    this.ground = companyGround(module, around.state);
+    this.feet = around.elli.feet;
+    this.elli = elliParts(this.feet, around.elli.held);
+    this.way = this.along(around.elli.going);
+    for (const w of this.walkers) this.from.set(w.id, { x: w.x, z: w.z });
+  }
+
+  /** `going` without what a wall or two just before Elli keep her from, as she slides along them. */
+  along(going: Flat): Flat {
+    const solids = this.ground.way(this.feet.y);
+    const at = (dx: number, dz: number) => elliParts({ x: this.feet.x + dx, y: this.feet.y, z: this.feet.z + dz });
+    let way = going;
+    for (let i = 0; i < 2; i++) {
+      const pace = Math.hypot(way.x, way.z);
+      if (pace < 0.1) return way;
+      const wall = heldUp(this.elli, at((way.x / pace) * NEAR_WALL, (way.z / pace) * NEAR_WALL), solids, 0);
+      if (!wall) return way;
+      // Straight away from the wall, by how much further each way takes her from it.
+      const d = nearest(this.elli, wall);
+      const nx = nearest(at(0.01, 0), wall) - d;
+      const nz = nearest(at(0, 0.01), wall) - d;
+      const n = Math.hypot(nx, nz);
+      const into = n > 1e-6 ? (way.x * nx + way.z * nz) / n : 0;
+      if (into >= 0) return way;
+      way = { x: way.x - (into * nx) / n, z: way.z - (into * nz) / n };
+    }
+    return way;
+  }
+
+  height(id: Id): number {
+    return heightIn(this.module, id);
+  }
+
+  post(w: Vec3 & { id: Id }): Post {
+    return figurePost(w.id, w, this.height(w.id));
+  }
+
+  /** Everyone but `id`: Elli, the movers and the other companions. */
+  bodies(id: Id): Part[] {
+    return [...this.elli, ...this.around.others, ...this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.post(o))];
+  }
+
+  location(): Id {
+    return locationAt(this.module.locations, this.feet) ?? this.module.locations[0]!.id;
+  }
+
+  onLane(p: Spot): boolean {
+    return onHerLane(this.module, p, this.location());
+  }
+
+  /** Whether `p` may be walked over: not on her lane where she is, nor where she comes. */
+  readonly passable = (p: Spot): boolean => {
+    if (!this.onLane(p)) return true;
+    const { going } = this.around.elli;
+    const comes = (p.x - this.feet.x) * going.x + (p.z - this.feet.z) * going.z > 0.1;
+    return groundDistance(p, this.feet) > (comes ? CROSSES : CROSSES / 2);
+  };
+
+  /** Whether a figure could stand at `p` now, clear of every body and of everything that stands still. */
+  clear(id: Id, p: Vec3): boolean {
+    return freeAt(this.ground, p, this.height(id), this.bodies(id), BODY.gap);
+  }
+
+  /** Moves `w` to (x, z) if it can stand there and nothing is in its way. `crosses` lets it cross her lane away from her. `shoves` is how many others in its way, one before the next, it makes give way (`shove`). */
+  go(w: Walker, x: number, z: number, crosses: boolean, shoves = 0): boolean {
+    // However many make it give way in one step, it goes no faster than it hurries.
+    const sum = (this.went.get(w.id) ?? 0) + Math.hypot(x - w.x, z - w.z);
+    if (sum > COMPANIONS.hurry * this.dt * 1.1) return false;
+    const y = this.ground.foot(x, z, w.y);
+    if (y === null) return false;
+    const next = { id: w.id, x, y, z };
+    if (this.onLane(next) && !(crosses && this.passable(next))) {
+      const lane = laneAt(this.module, next, this.location())!;
+      if (Math.abs(z - lane.center) < Math.abs(w.z - lane.center) - 1e-9) return false;
+    }
+    const now = [this.post(w)];
+    const then = [this.post(next)];
+    if (heldUp(now, then, this.ground.way(Math.max(w.y, y)), WALKS.wall)) return false;
+    const held = heldUp(now, then, this.bodies(w.id));
+    if (held) {
+      const other = shoves > 0 ? this.walkers.find((o) => o.id === held.id && !gone(o)) : undefined;
+      if (!other || !this.shove(other, x - w.x, z - w.z, shoves - 1) || heldUp(now, then, this.bodies(w.id))) return false;
+    }
+    w.x = x;
+    w.y = y;
+    w.z = z;
+    this.went.set(w.id, sum);
+    return true;
+  }
+
+  /** Makes `w` give way to one that comes by (dx, dz), to a side of it, unless it already makes way for Elli. */
+  shove(w: Walker, dx: number, dz: number, shoves: number): boolean {
+    if (this.aside.has(w.id)) return false;
+    const len = Math.hypot(dx, dz) * 1.05 + 1e-4;
+    const yaw = Math.atan2(dx, dz);
+    for (const turn of [1.4, -1.4, 0.7, -0.7]) {
+      if (this.go(w, w.x + Math.sin(yaw + turn) * len, w.z + Math.cos(yaw + turn) * len, true, shoves)) return true;
+    }
+    return false;
+  }
+
+  /** Walks `w` straight towards `goal`, going round what is just before it. Whether it moved. */
+  toward(w: Walker, goal: Spot, speed: number, dt: number, crosses: boolean): boolean {
+    const d = groundDistance(w, goal);
+    const len = Math.min(speed * dt, d);
+    if (len < 1e-5) return false;
+    const yaw = Math.atan2(goal.x - w.x, goal.z - w.z);
+    // Kept from going on for a while, it has another that stands in its way make room.
+    const shoves = w.stuck > 0.3 ? 2 : 0;
+    for (const turn of TURNS) {
+      for (const side of turn === 0 ? [1] : [w.veer, -w.veer]) {
+        const a = yaw + turn * side;
+        if (!this.go(w, w.x + Math.sin(a) * len, w.z + Math.cos(a) * len, crosses, shoves)) continue;
+        if (turn !== 0) w.veer = side as 1 | -1;
+        // Along something rather than towards the goal is little headway.
+        w.stuck = turn > 1 ? w.stuck + dt : Math.max(0, w.stuck - dt);
+        return true;
+      }
+    }
+    w.stuck += dt;
+    return false;
+  }
+
+  /** Walks `w` to `goal`, looking for a way round when something keeps it from going on. Whether it moved. */
+  walk(w: Walker, goal: Spot, speed: number, dt: number): boolean {
+    if (w.noWay && (w.rest <= 0 || groundDistance(w.noWay, goal) > 1)) w.noWay = null;
+    if (w.noWay) return false;
+    while (w.path.length > 0 && groundDistance(w.path[0]!, w) < 0.15) w.path = w.path.slice(1);
+    const lane = laneAt(this.module, goal, this.location());
+    // Its place may be over her lane from it, as where the ground behind it ends.
+    const over = lane !== null && lane.half < laneRoom() && (goal.z - lane.center) * (w.z - lane.center) < 0;
+    const moved = this.toward(w, w.path[0] ?? goal, speed, dt, over || w.path.length > 0);
+    if (w.stuck > 0.5) this.plan(w, goal);
+    return moved;
+  }
+
+  /** Looks for a way for `w` to `goal` round everything that stands still. Without one it stands a while. */
+  plan(w: Walker, goal: Spot): void {
+    if (w.rest > 0 || this.planned) return;
+    this.planned = true;
+    w.rest = COMPANIONS.rest;
+    w.stuck = 0;
+    const still = [this.elli[0]!, ...this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.post(o))];
+    const clear = (p: Vec3) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap);
+    w.path = wayRound(this.ground, w, goal, clear) ?? [];
+    w.noWay = w.path.length > 0 ? null : { x: goal.x, z: goal.z };
+  }
+
+  /**
+   * `p`, or in a side view off her lane beside it: behind the lane, where it never hides her, or
+   * before it where it can't stand behind, or while it is there already and too near her to cross.
+   * Through a turn onto a lane it is led behind the lane as she is led onto it. Null where there is
+   * no ground for it on either side.
+   */
+  beside(w: Walker, p: Vec3): Vec3 | null {
+    const lane = laneAt(this.module, p, this.location());
+    if (!lane || lane.half >= LED) return p;
+    const at = (z: number): Vec3 | null => {
+      const y = this.ground.room(p.x, z, p.y);
+      return y === null ? null : { x: p.x, y, z };
+    };
+    const behind = lane.center - WALKS.lane;
+    if (lane.half >= laneRoom()) return at(p.z + ((behind - p.z) * (LED - lane.half)) / (LED - laneRoom())) ?? p;
+    const stays = w.z - lane.center > laneRoom() - 0.05 && !this.passable({ x: w.x, z: lane.center });
+    const sides = stays ? [WALKS.lane, -WALKS.lane] : [-WALKS.lane, WALKS.lane];
+    return at(lane.center + sides[0]!) ?? at(lane.center + sides[1]!);
+  }
+
+  /**
+   * Has everyone in Elli's way make way: first who must, and which way, those before her and then
+   * those who stand where these are to go; and then the last of them first, so each finds the room
+   * it needs. So a whole file backs out of a passage before her, round its corners too.
+   */
+  makeWay(dt: number): void {
+    const { going } = this.around.elli;
+    const pace = Math.hypot(going.x, going.z);
+    const far = Math.min(Math.max(2.2, 1.3 * pace), COMPANIONS.hurry) * dt;
+    for (const w of this.walkers) {
+      const aim = gone(w) ? null : this.outOfHerWay(w, far);
+      if (aim) this.aside.set(w.id, aim);
+    }
+    // The nearest to her first, each time again, as a Map keeps what is added while it is gone through.
+    for (const [id, aim] of this.aside) {
+      const w = this.walkers.find((o) => o.id === id)!;
+      for (const o of this.walkers) {
+        if (this.aside.has(o.id) || gone(o)) continue;
+        const ahead = (o.x - w.x) * aim.x + (o.z - w.z) * aim.z;
+        const off = Math.abs((o.z - w.z) * aim.x - (o.x - w.x) * aim.z);
+        if (ahead > 0 && ahead < 2 * BODY.figure + 0.4 && off < 2 * BODY.figure + BODY.gap) this.aside.set(o.id, { ...this.wayFrom(o, w), by: far });
+      }
+    }
+    for (const [id, aim] of [...this.aside].reverse()) {
+      const w = this.walkers.find((o) => o.id === id)!;
+      // Along a wall it is against, if not straight.
+      for (const turn of [0, 0.35, -0.35, 0.8, -0.8]) {
+        const x = aim.x * Math.cos(turn) - aim.z * Math.sin(turn);
+        const z = aim.x * Math.sin(turn) + aim.z * Math.cos(turn);
+        if (this.go(w, w.x + x * aim.by, w.z + z * aim.by, true)) break;
+      }
+    }
+  }
+
+  /**
+   * Which way `w` goes if Elli is coming at it or stands against it, at most `far` metres: to the
+   * side of her way it is already on, or over it to the other where there is no room, or away from
+   * her until there is. Null where it isn't in her way.
+   */
+  outOfHerWay(w: Walker, far: number): Aim | null {
+    const going = this.way;
+    const room = laneRoom() + COMPANIONS.aside;
+    const rx = w.x - this.feet.x;
+    const rz = w.z - this.feet.z;
+    const pace = Math.hypot(going.x, going.z);
+    if (pace < 0.1) return null;
+    // Over her head or under her feet, it is not in her way.
+    if (this.feet.y > w.y + this.height(w.id) || w.y > this.feet.y + body.height) return null;
+    const ux = going.x / pace;
+    const uz = going.z / pace;
+    const ahead = rx * ux + rz * uz;
+    // How far to the side of her way it is, the side (-uz, ux) counted as more than 0.
+    const off = -rx * uz + rz * ux;
+    if (ahead < -0.15 || ahead > room + 0.6 * pace || Math.abs(off) >= room) return null;
+    const near = off < 0 ? -1 : 1;
+    const fits = (side: number) => {
+      const by = room + 0.02 - off * side;
+      const p = { x: w.x - uz * side * by, z: w.z + ux * side * by };
+      return this.ground.room(p.x, p.z, w.y) !== null && !this.onLane(p);
+    };
+    const side = fits(near) ? near : fits(-near) && ahead > room ? -near : 0;
+    if (side !== 0) return { x: -uz * side, z: ux * side, by: Math.min(far, room + 0.02 - off * side) };
+    return { ...this.wayFrom(w, this.feet), by: far };
+  }
+
+  /** The way `w` goes to get away from `from` where there is no room to a side: the most open, and of those the one furthest from it, so on round a corner. */
+  wayFrom(w: Walker, from: Spot): { x: number; z: number } {
+    const d = Math.hypot(w.x - from.x, w.z - from.z) || 1;
+    const ax = (w.x - from.x) / d;
+    const az = (w.z - from.z) / d;
+    let best = { x: ax, z: az };
+    let most = -Infinity;
+    for (let i = 0; i < 16; i++) {
+      const x = Math.sin((i * Math.PI) / 8);
+      const z = Math.cos((i * Math.PI) / 8);
+      const away = x * ax + z * az;
+      if (away < -0.1) continue;
+      let open = 0;
+      while (open < 5 && this.ground.room(w.x + x * 0.15 * (open + 1), w.z + z * 0.15 * (open + 1), w.y) !== null) open++;
+      const worth = open / 5 + 0.5 * away;
+      if (worth <= most) continue;
+      most = worth;
+      best = { x, z };
+    }
+    return best;
+  }
+
+  /** The nearest ground out of the player's sight that one could walk to Elli from, on the way she came if there is any. */
+  outOfSight(id: Id): Vec3 | null {
+    if (!this.around.elli.ground) return null;
+    const height = this.height(id);
+    const fits = (p: Vec3) => !this.onLane(p) && !this.around.seen(p, height) && this.clear(id, p);
+    const total = lengthOf(this.trail);
+    let y = this.feet.y;
+    const w = { ...newWalker(id, this.feet, 0, "following", null, 1), z: this.feet.z };
+    for (let s = total; s > this.trail[0]!.s; s -= CRUMB) {
+      const p = pointAt(this.trail, s);
+      const at = this.ground.foot(p.x, p.z, y);
+      // As far back as it could follow her from, not over a ditch she jumped.
+      if (at === null) break;
+      y = at;
+      const b = this.beside(w, { x: p.x, y, z: p.z });
+      if (!b) continue;
+      const by = this.ground.room(b.x, b.z, b.y);
+      if (by !== null && fits({ x: b.x, y: by, z: b.z })) return { x: b.x, y: by, z: b.z };
+    }
+    // Or anywhere it can walk to her from, in a side view behind her lane if it can.
+    let before: Vec3 | null = null;
+    for (const p of spotsAround(this.ground, this.feet, 2 * COMPANIONS.far)) {
+      if (!fits(p)) continue;
+      const lane = laneAt(this.module, p, this.location());
+      if (!lane || p.z < lane.center) return { x: p.x, y: p.y, z: p.z };
+      before ??= { x: p.x, y: p.y, z: p.z };
+    }
+    return before;
+  }
+
+  /** Where one that comes in at a door goes to leave it clear: a little way from it, on her side, where nobody stands or is going. */
+  offTheDoor(w: Walker): Spot | null {
+    let best: Spot | null = null;
+    let least = Infinity;
+    for (const p of spotsAround(this.ground, w, 3.5)) {
+      const d = groundDistance(p, w);
+      if (d < 1.2 || this.onLane(p) || !this.clear(w.id, p)) continue;
+      if (this.walkers.some((o) => o.id !== w.id && [o.off, o.to].some((t) => t && groundDistance(t, p) < 0.8))) continue;
+      const cost = d + 0.5 * Math.abs(groundDistance(p, this.feet) - 1.2);
+      if (cost >= least) continue;
+      best = { x: p.x, z: p.z };
+      least = cost;
+    }
+    return best;
+  }
+
+  /** Follows Elli as `place`th in file, from 0, at `pace` m/s. */
+  follow(w: Walker, place: number, pace: number, dt: number): void {
+    const behindHer = (place + 1) * COMPANIONS.apart;
+    const goal = lengthOf(this.trail) - behindHer;
+    const behind = goal - w.arc;
+    const away = groundDistance(w, this.feet);
+    // It waits while she is about, as when she doubles back, and sets off once she has gone on.
+    if (!w.keeping && behind > COMPANIONS.slack && away > behindHer + COMPANIONS.slack) w.keeping = true;
+    if (behind <= 0.03 || away < behindHer - 0.25) w.keeping = false;
+    if (behind > COMPANIONS.behind) w.hurries = true;
+    else if (behind < 0.3) w.hurries = false;
+    if (w.keeping || (w.off && groundDistance(w, w.off) <= COMPANIONS.there)) w.off = null;
+    if (w.off) {
+      this.walk(w, w.off, paced(SPEED.walk), dt);
+      return;
+    }
+    if (!w.keeping) {
+      w.hurries = false;
+      w.path = [];
+      w.stuck = 0;
+      return;
+    }
+    const speed = (w.hurries ? COMPANIONS.hurry : pace) * Math.min(1, Math.max(0.25, behind / 0.25));
+    const last = this.beside(w, pointAt(this.trail, goal));
+    // Along the way she came, or from off it straight to its place.
+    let next = w.arc === w.trod ? this.beside(w, pointAt(this.trail, Math.min(goal, w.arc + 0.7))) : last;
+    // Where she jumped, climbed or swam there is nothing for it to walk on: it goes round to its
+    // place if there is a way, or stands at the edge.
+    if (next && this.ground.foot(next.x, next.z, w.y) === null) next = null;
+    if (w.path.length > 0) this.walk(w, last ?? w.path[w.path.length - 1]!, speed, dt);
+    else if (next) this.walk(w, next, speed, dt);
+    else if (last && !(w.noWay && groundDistance(w.noWay, last) < 1)) this.plan(w, last);
+  }
+
+  /** Moves one on that has been far from Elli and out of the frame for a while to just outside the frame, to walk in. */
+  catchUp(w: Walker, dt: number): void {
+    const far = groundDistance(w, this.feet) > COMPANIONS.far && !this.around.seen(w, this.height(w.id));
+    w.lost = far ? w.lost + dt : 0;
+    if (w.lost < COMPANIONS.lost || this.planned) return;
+    this.planned = true;
+    // Looked for once a second until there is somewhere.
+    w.lost -= 1;
+    const at = this.outOfSight(w.id);
+    if (!at || groundDistance(at, this.feet) >= groundDistance(w, this.feet)) return;
+    this.put(w, at);
+  }
+
+  put(w: Walker, at: Vec3): void {
+    w.x = at.x;
+    w.y = at.y;
+    w.z = at.z;
+    w.yaw = yawTo(at, this.feet);
+    w.trod = -Infinity;
+    follows(this.trail, w);
+    w.path = [];
+    w.stuck = 0;
+    w.lost = 0;
+    w.noWay = null;
+    this.from.set(w.id, { x: w.x, z: w.z });
+  }
+
+  /** Goes to where it waits, and back there once Elli has let it. */
+  wait(w: Walker, dt: number): void {
+    if (!w.to) w.to = { x: w.x, y: w.y, z: w.z };
+    if (groundDistance(w, w.to) <= COMPANIONS.there) {
+      w.path = [];
+      w.stuck = 0;
+      w.keeping = false;
+      return;
+    }
+    // Not back into her way while she stands on its place.
+    if (groundDistance(w.to, this.feet) < laneRoom() + 0.1) return;
+    this.walk(w, w.to, paced(SPEED.walk), dt);
+  }
+
+  /** What a staged moment has `w` do, `dt` seconds on. */
+  perform(w: Walker, dt: number): void {
+    if (w.leap) {
+      const l = w.leap;
+      const was = l.at / l.seconds;
+      l.at = Math.min(l.seconds, l.at + dt);
+      const u = l.at / l.seconds;
+      // On from where it is, so one that something held up in the air never makes up for it in a hop.
+      const next = { id: w.id, x: w.x + l.by.x * (u - was), y: w.y, z: w.z + l.by.z * (u - was) };
+      const top = l.from.y + 4 * (l.by.height ?? 0.6) * u * (1 - u);
+      const under = this.ground.foot(next.x, next.z, Math.max(l.from.y, w.y));
+      next.y = Math.max(top, under ?? -Infinity);
+      const now = [this.post(w)];
+      const goes = (to: typeof next) => !heldUp(now, [this.post(to)], [...this.ground.way(to.y), ...this.bodies(w.id)], 0);
+      // As far as nothing stops it: under a roof on below it, and against a wall or another only up and down.
+      const to = [next, ...(under === null || under <= w.y ? [{ ...next, y: w.y }] : []), { ...next, x: w.x, z: w.z }].find(goes);
+      if (to) ({ x: w.x, y: w.y, z: w.z } = to);
+    } else if (w.walk && this.walk(w, w.walk.to, w.walk.run ? paced(SPEED.run) : paced(SPEED.walk), dt)) {
+      if (groundDistance(w, w.walk.to) <= COMPANIONS.there) w.walk = undefined;
+    }
+    if (w.vanish) {
+      const v = w.vanish;
+      v.at = Math.min(v.seconds, v.at + dt);
+      // Over the second half, so it is seen to act first.
+      w.shown = v.seconds > 0 ? Math.min(1, Math.max(0, 2 * (1 - v.at / v.seconds))) : 0;
+    }
+  }
+
+  /** Turns each the way it went, or while it stands towards Elli, and measures how fast it went. */
+  face(dt: number): void {
+    for (const w of this.walkers) {
+      const was = this.from.get(w.id)!;
+      const went = groundDistance(was, w) / dt;
+      w.speed += (went - w.speed) * (1 - Math.exp(-dt * 12));
+      if (w.speed < 0.02) w.speed = 0;
+      const goal = went > 0.3 ? yawTo(was, w) : yawTo(w, w.face ?? this.feet);
+      const d = ((goal - w.yaw + 540) % 360) - 180;
+      w.yaw = (w.yaw + d * (1 - Math.exp(-dt * (went > 0.3 ? 10 : 4))) + 360) % 360;
+    }
+  }
+}
+
+/** The world's word on who is present and what each does, taken up by those in the level. */
+function reconcile(module: LevelModule, company: Company, state: LevelState): Company {
+  const world = state.world.companions ?? {};
+  const present = (id: Id) => world[id] !== undefined && world[id]!.doing !== "away";
+  const walkers = company.walkers
+    .filter((w) => present(w.id) && !gone(w))
+    .map((w): Walker => {
+      const s = world[w.id]!;
+      const doing = s.doing === "waiting" ? "waiting" : "following";
+      if (doing === "following") return w.doing === doing ? w : { ...w, doing, to: null, path: [], stuck: 0, trod: -Infinity };
+      const to = s.place ?? (w.doing === "waiting" ? w.to : null);
+      const same = w.doing === doing && (to === w.to || (to !== null && w.to !== null && groundDistance(to, w.to) < 1e-6));
+      return same ? w : { ...w, doing, to, path: [], stuck: 0, keeping: false, hurries: false, lost: 0, off: null, noWay: null };
+    });
+  const coming = company.coming.filter((c) => present(c.id) && !walkers.some((w) => w.id === c.id));
+  for (const c of module.companions ?? []) {
+    if (present(c.id) && !walkers.some((w) => w.id === c.id) && !coming.some((x) => x.id === c.id)) coming.push({ id: c.id, from: null, waited: 0, rest: 0 });
+  }
+  return { ...company, walkers, coming };
+}
+
+/**
+ * The company `dt` seconds of play on, with Elli and everything else as `around` has them. `staged`
+ * while a moment is staged: then only what it has them do, and the rest stand.
+ */
+export function stepCompany(module: LevelModule, company: Company, dt: number, around: Around, staged = false): Company {
+  if (!module.companions?.length) return company;
+  let c = staged ? company : reconcile(module, company, around.state);
+  let left = Math.max(0, dt);
+  while (left > 1e-9) {
+    const d = Math.min(left, COMPANIONS.step);
+    c = stepOnce(module, c, d, around, staged);
+    left -= d;
+  }
+  return c;
+}
+
+function stepOnce(module: LevelModule, company: Company, dt: number, around: Around, staged: boolean): Company {
+  const { feet, going } = around.elli;
+  const trail = trod(company.trail, feet);
+  const afresh = trail.length === 1 && company.trail.length > 1;
+  const s = new Stepping(module, company, around, trail, dt);
+  const pace = Math.hypot(going.x, going.z);
+  const middle = paced((SPEED.walk + SPEED.run) / 2);
+  const runs = pace < 0.3 ? company.runs : pace > middle;
+  for (const w of s.walkers) {
+    w.rest = Math.max(0, w.rest - dt);
+    if (!w.vanish) w.shown = Math.min(1, w.shown + dt / COMPANIONS.appear);
+    if (afresh) w.trod = -Infinity;
+    follows(trail, w);
+  }
+  if (staged) {
+    for (const w of s.walkers) s.perform(w, dt);
+    s.face(dt);
+    return { ...company, walkers: s.walkers, trail, runs };
+  }
+
+  // In file by how far behind her each is, changing places only where one is clearly nearer.
+  const followers = s.walkers.filter((w) => w.doing === "following");
+  const byId = new Map(followers.map((w) => [w.id, w]));
+  const file = company.file.filter((id) => byId.has(id));
+  for (const w of followers) if (!file.includes(w.id)) file.push(w.id);
+  for (let n = 0; n < file.length; n++) {
+    for (let i = file.length - 1; i > 0; i--) {
+      if (byId.get(file[i]!)!.arc > byId.get(file[i - 1]!)!.arc + 0.4) [file[i - 1], file[i]] = [file[i]!, file[i - 1]!];
+    }
+  }
+
+  // Out of her way first, all of them, so one that follows never walks into one that steps aside.
+  s.makeWay(dt);
+  const walks = runs ? paced(SPEED.run) : paced(SPEED.walk);
+  file.forEach((id, place) => {
+    const w = byId.get(id)!;
+    if (!s.aside.has(id)) s.follow(w, place, walks, dt);
+    s.catchUp(w, dt);
+  });
+  for (const w of s.walkers) if (w.doing === "waiting" && !s.aside.has(w.id)) s.wait(w, dt);
+
+  // Those that come back, one at a time through the same door.
+  const coming: Coming[] = [];
+  for (const c of company.coming) {
+    const next = { ...c, waited: c.waited + dt, rest: Math.max(0, c.rest - dt) };
+    let at: Vec3 | null = null;
+    if (next.from) {
+      const y = s.ground.foot(next.from.x, next.from.z, next.from.y ?? 0);
+      const spot = y === null ? null : { x: next.from.x, y, z: next.from.z };
+      if (spot && s.clear(c.id, spot)) at = spot;
+      else if (!spot || next.waited > COMPANIONS.door) next.from = null;
+    } else if (next.rest <= 0 && !s.planned) {
+      s.planned = true;
+      next.rest = COMPANIONS.rest;
+      at = s.outOfSight(c.id);
+    }
+    if (!at) {
+      coming.push(next);
+      continue;
+    }
+    const told = around.state.world.companions?.[c.id];
+    const waits = told?.doing === "waiting";
+    const w = newWalker(c.id, at, yawTo(at, feet), waits ? "waiting" : "following", waits ? (told.place ?? at) : null, 0);
+    if (next.from && !waits) w.off = s.offTheDoor(w);
+    follows(trail, w);
+    s.walkers.push(w);
+    s.from.set(c.id, { x: w.x, z: w.z });
+    if (!waits) file.push(c.id);
+  }
+  s.face(dt);
+  return { walkers: s.walkers, file, coming, trail, runs };
+}

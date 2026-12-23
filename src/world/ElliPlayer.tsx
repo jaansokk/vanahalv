@@ -39,6 +39,8 @@ interface ElliPlayerProps {
    * Elli moves as she always has.
    */
   traversal?: TraversalSetup;
+  /** In a level, asked each frame: whether she is held where she is, as while a moment is staged. Keys held down meanwhile move her again once she isn't. */
+  held?: () => boolean;
   /** In a level, how far she has sat down, from 0 to 1, as on a stone at a dead end: a rough stand-in that lowers her. */
   seat?: MutableRefObject<{ seat: number }>;
   /** Hides her while the view is as through her eyes. */
@@ -51,7 +53,7 @@ interface ElliPlayerProps {
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug, traversal, seat, hidden = false, glow = false }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const shadow = useRef<Mesh>(null);
@@ -97,7 +99,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, se
     }
     if (traversal) {
       const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
-      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, view, world, rapier, dt });
+      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, still: held?.() === true, view, world, rapier, dt });
       if (seat && turn.current) {
         seated.current += ((seat.current.seat ?? 0) - seated.current) * (1 - Math.exp(-dt * 8));
         turn.current.position.y = -center - sized(SEAT_DROP) * seated.current;

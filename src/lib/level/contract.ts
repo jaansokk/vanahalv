@@ -395,6 +395,89 @@ export interface MoverDef {
   };
 }
 
+/** What a companion does: goes with Elli, waits at a place, or is away, when nothing of it is in the level. */
+export type CompanionDoing = "following" | "waiting" | "away";
+
+/**
+ * A figure that goes with Elli. While it follows, it keeps about a metre behind her or behind the
+ * companion before it, at her walk or run, waits when she turns back, and stands off her lane in a
+ * side view and aside from her in an isometric one. It is a body: neither she nor anything else
+ * passes through it. The level's outcomes tell it to wait, to follow, to leave and to come back
+ * (`Outcome.companions`), and the world records which it does. Where a follower is between
+ * checkpoints is never saved: a restore stands it by the checkpoint. See ./README.md, Companions.
+ */
+export interface CompanionDef {
+  id: Id;
+  name: TextKey;
+  /** A figure of the asset library: `library:ID`. */
+  asset: AssetRef;
+  /** Its height in metres, 1.6 by default. */
+  height?: number;
+  /** What it does as a playthrough starts: `following` by default. */
+  starts?: CompanionDoing;
+  /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
+  waits?: Place;
+}
+
+/**
+ * Something that happens once, as Elli reaches a place: her feet in `area`, or with `landed`, her
+ * feet on the ground there, as after a jump over a ditch, however she came. The world records that
+ * it happened as its outcome applies, so a checkpoint saved after it, by its own outcome too, never
+ * lets it happen again, and a restore from before it does.
+ */
+export interface ArrivalDef {
+  id: Id;
+  area: Area;
+  /** Whether it waits until she stands on the ground in `area`, rather than passing over it in the air. */
+  landed?: boolean;
+  /** Whether it can happen now. Always, by default. Its context's `at` is where she is. */
+  active?: (ctx: LevelContext) => boolean;
+  /** What happens. Reads the context and returns what changes. */
+  act: (ctx: LevelContext) => Outcome;
+}
+
+/** A leap over the ground, from wherever the figure stands: how far along x and z, and how high at its top. */
+export interface LeapDef {
+  x: number;
+  z: number;
+  /** 0.6 m by default. */
+  height?: number;
+}
+
+/**
+ * One part of a staged moment, `seconds` long. What it gives each companion begins with it. A walk
+ * goes on into the next beats until the companion gets there, or is given something else to do.
+ */
+export interface BeatDef {
+  /** How long it lasts, in seconds, more than 0. The same under reduced motion. */
+  seconds: number;
+  /** A line to show as it begins. */
+  say?: TextKey;
+  /** Who comes in, and where, as out of a doorway: only one that is away, or has vanished. */
+  enter?: Readonly<Record<Id, Spot>>;
+  /** Who walks where, each round what is in its way. In a side view, off Elli's lane. */
+  walk?: Readonly<Record<Id, Spot>>;
+  /** Whether those that set out in this beat run. */
+  run?: boolean;
+  /** Who leaps, for as long as the beat lasts. */
+  leap?: Readonly<Record<Id, LeapDef>>;
+  /** Who fades out over the beat's second half, and is gone for the rest of the moment. */
+  vanish?: readonly Id[];
+  /** Which way each turns while it stands: towards Elli by default. */
+  face?: Readonly<Record<Id, Spot>>;
+}
+
+/**
+ * A short staged moment, in which companions act while Elli stands still: she takes no movement and
+ * no Interact until it ends. An outcome stages it (`Outcome.stage`) and takes effect whole as it
+ * ends, so an interruption resumes from before the moment or from after it. A pause and a hidden
+ * page freeze it. See ./README.md, Staged moments.
+ */
+export interface MomentDef {
+  id: Id;
+  beats: readonly BeatDef[];
+}
+
 /**
  * Where Elli's pace is set for her while her feet are in `area`: in `pursuit` she runs whenever she
  * moves, and in `stealth` she moves slowly and can't run. Nothing about it is saved: `active` reads
@@ -444,7 +527,7 @@ export type Permission = "text" | "reference";
 
 /**
  * The action that enacts a passage: work solved, an ending reached, or an attempt failed by a hazard,
- * an interaction or a mover. Once enacted, a passage is kept in the playthrough's kept part, so a
+ * an interaction, an arrival or a mover. Once enacted, a passage is kept in the playthrough's kept part, so a
  * restore leaves it listed and a save brings it back.
  */
 export type Enactment = { solved: Id } | { ending: Id } | { failed: Id };
@@ -638,6 +721,12 @@ export interface LevelModule {
   encounters?: readonly EncounterDef[];
   /** Things that move by themselves, and may catch Elli. */
   movers?: readonly MoverDef[];
+  /** Figures that go with Elli, nearest her first as they set out. */
+  companions?: readonly CompanionDef[];
+  /** What happens once as Elli reaches or lands in an area. */
+  arrivals?: readonly ArrivalDef[];
+  /** Short staged moments, which outcomes stage. */
+  moments?: readonly MomentDef[];
   /** Cues that lead the player towards the current step without solving it. None by default. */
   guidance?: GuidanceDef;
   checkpoints: readonly CheckpointDef[];
@@ -648,7 +737,7 @@ export interface LevelModule {
   facts?: Facts;
   /**
    * Sets up a playthrough once its variations are chosen, such as turning a pennant to the
-   * playthrough's wind. Only its `facts`, `objects` and `solve` apply.
+   * playthrough's wind. Only its `facts`, `objects`, `companions` and `solve` apply.
    */
   begin?: (ctx: LevelContext) => Outcome;
 }
@@ -670,6 +759,12 @@ export interface Rest {
   yaw: number;
 }
 
+/** What a companion does now, and for one that waits, where: left out where nothing says, when it waits where it stands, and after a restore by the checkpoint. */
+export interface CompanionState {
+  doing: CompanionDoing;
+  place?: Place;
+}
+
 /** The world: what a checkpoint restores. */
 export interface WorldState {
   /** The object Elli carries, or null. */
@@ -681,6 +776,10 @@ export interface WorldState {
    */
   pickedUp?: Rest;
   objects: Record<Id, ObjectState>;
+  /** What each companion does, by id: who is present, and who waits. Left out in a level without companions. */
+  companions?: Record<Id, CompanionState>;
+  /** The arrivals that have happened, by id, in order. Left out until one has. */
+  arrived?: Id[];
   /** The work solved, by id, in the order it was solved. */
   solved: Id[];
   facts: Facts;
@@ -693,7 +792,7 @@ export interface WorldState {
  * restores for the rest of the playthrough.
  */
 export interface KeptState {
-  /** Failed attempts, by the hazard, interaction or mover that failed them. */
+  /** Failed attempts, by the hazard, interaction, arrival or mover that failed them. */
   attempts: Record<Id, number>;
   /** How many times a checkpoint was restored after a failure. */
   restored: number;
@@ -753,9 +852,18 @@ export interface ObjectChange {
   yaw?: number;
 }
 
+/** What a companion is told to do. */
+export interface CompanionChange {
+  doing: CompanionDoing;
+  /** With `waiting`, where it goes and waits: where it stands, by default. */
+  place?: Place;
+  /** For one that was away, where it comes in, as out of a doorway: out of the player's sight, by default. */
+  from?: Place;
+}
+
 /**
- * What an interaction does. Its parts apply in this order: facts, objects, solved work, the line
- * to say, the ending, then the checkpoint to save at. `fail` overrides the rest: it records a failed
+ * What an interaction or an arrival does. Its parts apply in this order: facts, objects, companions,
+ * solved work, the line to say, the ending, then the checkpoint to save at. `fail` overrides the rest: it records a failed
  * attempt and restores the last checkpoint. An object placed anywhere other than in Elli's hands is
  * no longer carried.
  */
@@ -765,6 +873,13 @@ export interface Outcome {
   /** Facts to set, merged over the current ones. */
   facts?: Facts;
   objects?: Readonly<Record<Id, ObjectChange>>;
+  /** What companions do from now on, by id: follow, wait, leave or come back. */
+  companions?: Readonly<Record<Id, CompanionChange>>;
+  /**
+   * The moment to stage first. Everything else in the outcome takes effect together as it ends, and
+   * nothing before, so nothing is ever saved halfway through it.
+   */
+  stage?: Id;
   /** Work to mark solved, such as an encounter's id. */
   solve?: Id;
   /** A checkpoint to save at once the change is made. */

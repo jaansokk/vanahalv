@@ -203,7 +203,7 @@ export function nearest(parts: readonly Part[], other: Part): number {
  * than it already is. Moving away from something it touches, or along it, is never held up, so a
  * body that finds itself against something, as after a restore, can always move off.
  */
-export function heldUp(now: readonly Part[], next: readonly Part[], way: readonly Part[], gap = BODY.gap): Part | null {
+export function heldUp(now: readonly Part[], next: readonly Part[], way: readonly Part[], gap: number = BODY.gap): Part | null {
   for (const o of way) {
     const after = nearest(next, o);
     if (after < gap && after < nearest(now, o) - 1e-6) return o;

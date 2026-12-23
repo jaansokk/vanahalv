@@ -1,0 +1,261 @@
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { LoopRepeat, Quaternion, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
+import { libraryUrl } from "../lib/assets";
+import { FIGURES } from "../lib/casting";
+import { BODY } from "../lib/level/bodies";
+import { COMPANIONS, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
+import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
+import { countedOf } from "../lib/level/moments";
+import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
+import { SPEED } from "../lib/locomotion";
+import { leanBone } from "../lib/pose";
+import { between, LEAP, strideAt, strideOf } from "../lib/stride";
+import { body as inPlay, paced } from "../lib/traversal/body";
+import { elliNow, playerState } from "./input";
+import { cameraNow, fade } from "./LevelGuidance";
+import { PUT, useHider } from "./LevelWorld";
+import { mutedFor, prepareModel } from "./libraryModel";
+import { ModelBoundary } from "./ModelBoundary";
+
+// The level's companions: figures that go with Elli. The rules are in ../lib/level/companions.ts and
+// ../lib/level/moments.ts; this only steps them each frame and draws where they are. A figure
+// without clips of its own swings its limbs as a stand-in for a walk (../lib/stride.ts).
+
+const DEG = Math.PI / 180;
+
+interface ClockProps {
+  module: LevelModule;
+  company: MutableRefObject<Company>;
+  rounds: MutableRefObject<Rounds>;
+  /** The playthrough as play shows it, with closed rooms' doors held shut. */
+  state: () => LevelState;
+  /** Whether play runs, and whether a staged moment does instead, with nothing else holding it. */
+  running: () => boolean;
+  staging: () => boolean;
+  /** Whether Elli stands on the ground. */
+  ground: () => boolean;
+  /** Each frame's seconds of a staged moment, once its companions have acted them. */
+  onStaged: (seconds: number) => void;
+}
+
+/**
+ * Each frame that play runs, takes the companions on with Elli, or while a moment is staged, on in
+ * what it has them do. Neither goes on while the menu, a hidden page or a failure holds play. Placed
+ * with the movers' clock, before everything that reads where they stand.
+ */
+export function CompanyClock({ module, company, rounds, state, running, staging, ground, onStaged }: ClockProps) {
+  // Whether the next frame is the first after a pause or a hidden page.
+  const afresh = useRef(true);
+  useEffect(() => {
+    const note = () => void (afresh.current = true);
+    document.addEventListener("visibilitychange", note);
+    return () => document.removeEventListener("visibilitychange", note);
+  }, []);
+  useFrame((three, rawDt) => {
+    const staged = staging();
+    if (rawDt === 0 || (!staged && !running())) {
+      afresh.current = true;
+      return;
+    }
+    // A hidden tab can hand over a long frame: count no more than a short one. A moment holds Elli
+    // for as long as it says, so there a slow frame counts in full, in short steps.
+    const steps = staged ? countedOf(rawDt, afresh.current) : [Math.min(rawDt, 1 / 20)];
+    afresh.current = false;
+    const p = elliNow();
+    const camera = cameraNow(three.camera as PerspectiveCamera);
+    const around = {
+      state: state(),
+      elli: { feet: { x: p.x, y: p.y - inPlay.center, z: p.z }, going: playerState.going, held: playerState.held, ground: ground() },
+      others: moverParts(module, roundsAt(module, rounds.current)),
+      seen: (at: { x: number; y: number; z: number }, height: number) => figureInFrame(camera, at, height),
+    };
+    for (const dt of steps) {
+      company.current = stepCompany(module, company.current, dt, around, staged);
+      if (!staged) continue;
+      onStaged(dt);
+      if (!staging()) break;
+    }
+  });
+  return null;
+}
+
+/** What a companion's figure shows now: how much of it, how fast it goes, how far it went in the last frame, and how far it is into a leap's pose, from 0 to 1. */
+interface Gait {
+  on: boolean;
+  shown: number;
+  speed: number;
+  went: number;
+  leaps: number;
+}
+
+/**
+ * A companion where the rules have taken it, a body Elli can't walk through, as tall as it is. Put
+ * somewhere, as by a restore, it is there at once and never swept there. One that leaves fades where
+ * it stood.
+ */
+function LevelCompanion({ module, def, company }: { module: LevelModule; def: CompanionDef; company: MutableRefObject<Company> }) {
+  const group = useRef<Group>(null);
+  const body = useRef<RapierRigidBody>(null);
+  const solid = useRef(true);
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0 });
+  useHider(group, true);
+  const height = heightIn(module, def.id);
+  const half = Math.max(0.01, height / 2 - BODY.figure);
+  useFrame((_, rawDt) => {
+    const g = group.current;
+    const b = body.current;
+    if (!g || !b || rawDt === 0) return;
+    const dt = Math.min(rawDt, 1 / 20);
+    const l = gait.current;
+    const w = company.current.walkers.find((x) => x.id === def.id);
+    const there = w !== undefined && !gone(w);
+    if (there !== solid.current) {
+      b.setEnabled(there);
+      solid.current = there;
+    }
+    if (!w) {
+      l.on = false;
+      l.shown = Math.max(0, l.shown - dt / COMPANIONS.appear);
+      l.went = 0;
+    } else {
+      const went = Math.hypot(w.x - g.position.x, w.z - g.position.z);
+      const put = !l.on || went > PUT;
+      const was = b.translation();
+      const to = { x: w.x, y: w.y, z: w.z };
+      if (Math.hypot(to.x - was.x, to.y - was.y, to.z - was.z) > PUT) b.setTranslation(to, true);
+      else b.setNextKinematicTranslation(to);
+      l.on = true;
+      l.shown = w.shown;
+      l.went = put ? 0 : went;
+      l.speed = put ? 0 : l.speed + (went / dt - l.speed) * (1 - Math.exp(-dt * 12));
+      l.leaps += ((w.leap ? 1 : 0) - l.leaps) * (1 - Math.exp(-dt * 12));
+      // Up and down a step it eases, as its body doesn't.
+      const y = put || w.leap ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
+      g.position.set(w.x, y, w.z);
+      g.rotation.set(0, w.yaw * DEG, 0);
+    }
+    g.visible = l.shown > 0.01;
+  });
+  return (
+    <>
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -50, 0]}>
+        <CapsuleCollider args={[half, BODY.figure]} position={[0, half + BODY.figure, 0]} />
+      </RigidBody>
+      <group ref={group} visible={false}>
+        <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
+          <CompanionFigure def={def} height={height} gait={gait} />
+        </ModelBoundary>
+      </group>
+    </>
+  );
+}
+
+/** The level's companions, each where the rules have it. Inside the physics, as bodies. */
+export function LevelCompanions({ module, company }: { module: LevelModule; company: MutableRefObject<Company> }) {
+  return (
+    <>
+      {(module.companions ?? []).map((def) => (
+        <LevelCompanion key={def.id} module={module} def={def} company={company} />
+      ))}
+    </>
+  );
+}
+
+/** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. */
+function CompanionFigure({ def, height, gait }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait> }) {
+  const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
+  const gltf = useGLTF(libraryUrl(figure.path));
+  const { model, mixer, material, meshes, moves } = useMemo(() => {
+    // Its own material, so it fades without the rest of the cast.
+    const material: MeshStandardMaterial = mutedFor(figure.character_kinds[0] ?? "human").clone();
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
+    const scale = height / (box.max.y - box.min.y || 1);
+    const foot = -box.min.y * scale;
+    model.scale.setScalar(scale);
+    model.position.y = foot;
+    const meshes: Mesh[] = [];
+    model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
+    return { model, mixer, material, meshes, moves: clipsFor(mixer, gltf.animations, model, height) ?? limbsOf(model, foot, height) };
+  }, [gltf, height, figure]);
+  useEffect(
+    () => () => {
+      mixer.stopAllAction();
+      material.dispose();
+    },
+    [mixer, material],
+  );
+  useFrame((_, rawDt) => {
+    const l = gait.current;
+    if (l.shown <= 0.01 || rawDt === 0) return;
+    const dt = Math.min(rawDt, 1 / 20);
+    fade([material], l.shown);
+    // Half gone, it casts no shadow.
+    const casts = l.shown > 0.5;
+    if (meshes[0] && meshes[0].castShadow !== casts) for (const m of meshes) m.castShadow = casts;
+    moves(l);
+    mixer.update(dt);
+  });
+  return <primitive object={model} />;
+}
+
+type Moves = (gait: Gait) => void;
+
+/** The figure's own idle, walk and run, crossfaded as it goes, each at the pace it goes at, or null where it has none to move with. */
+function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D, height: number): Moves | null {
+  const named = (re: RegExp) => clips.find((c) => re.test(c.name)) ?? null;
+  const idle = named(/(\||_)idle$/i);
+  const walk = named(/(\||_)walk(ing)?$/i);
+  const run = named(/(\||_)(run|gallop|flying)$/i);
+  if (!walk && !run) return null;
+  const action = (c: AnimationClip | null): AnimationAction | null => {
+    const a = c ? (mixer.existingAction(c, model) ?? mixer.clipAction(c, model)) : null;
+    a?.setLoop(LoopRepeat, Infinity);
+    return a;
+  };
+  const actions = { idle: action(idle), walk: action(walk ?? run), run: action(run ?? walk) };
+  // About how fast each clip looks to go, by the figure's height: rough, as the packs don't say.
+  const natural = { idle: 0, walk: 0.8 * height, run: 2.2 * height };
+  const middle = paced((SPEED.walk + SPEED.run) / 2);
+  let now: keyof typeof actions = "idle";
+  return ({ speed, leaps }) => {
+    const next = speed < 0.15 ? "idle" : speed > middle ? "run" : "walk";
+    const to = actions[next];
+    if (next !== now && to) {
+      const from = actions[now];
+      if (to !== from) {
+        to.reset().play();
+        if (from) to.crossFadeFrom(from, 0.2, false);
+      }
+      now = next;
+    }
+    if (next !== "idle" && to) to.setEffectiveTimeScale(leaps > 0.5 ? 0.15 : Math.min(2.5, Math.max(0.5, speed / natural[next])));
+  };
+}
+
+const right = new Vector3();
+
+/** The limbs of a figure without clips, swung by how far it has gone and set back to how it stands each time. */
+function limbsOf(model: Object3D, foot: number, height: number): Moves {
+  const names = ["UpperLeg", "LowerLeg", "UpperArm"] as const;
+  const bones = (["L", "R"] as const).map((side) => names.map((n) => model.getObjectByName(`${n}${side}`) ?? model.getObjectByName(`${n}.${side}`)));
+  const stands = bones.map((of) => of.map((b) => b?.quaternion.clone() ?? new Quaternion()));
+  let phase = 0;
+  return ({ speed, went, leaps }) => {
+    phase = (phase + (went / strideOf(speed, height)) * 2 * Math.PI) % (2 * Math.PI);
+    const pose = between(strideAt(phase, speed, height), LEAP, leaps);
+    right.set(1, 0, 0).transformDirection(model.matrixWorld);
+    [pose.left, pose.right].forEach((limbs, i) => {
+      // Turned about its right, what hangs down goes back, so forward is the other way.
+      [-limbs.thigh, limbs.knee, -limbs.arm].forEach((angle, j) => {
+        const bone = bones[i]![j];
+        if (!bone) return;
+        bone.quaternion.copy(stands[i]![j]!);
+        leanBone(bone, right, angle);
+      });
+    });
+    model.position.y = foot - pose.drop;
+  };
+}
