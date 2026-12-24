@@ -7,14 +7,16 @@ import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
 import { figureClips, playedAt, type FigureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
-import { COMPANIONS, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
+import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
+import { footingOf, type Carriage } from "../lib/footing";
 import { SPEED } from "../lib/locomotion";
 import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay, paced } from "../lib/traversal/body";
+import { bendOf, round, type Turns } from "../lib/turning";
 import { elliNow, playerState } from "./input";
 import { cameraNow, fade } from "./LevelGuidance";
 import { PUT, useHider } from "./LevelWorld";
@@ -26,6 +28,9 @@ import { ModelBoundary } from "./ModelBoundary";
 // without clips of its own swings its limbs as a stand-in for a walk (../lib/stride.ts).
 
 const DEG = Math.PI / 180;
+
+/** Below this speed, in m/s, one stands. */
+const STANDS = 0.15;
 
 interface ClockProps {
   module: LevelModule;
@@ -90,6 +95,12 @@ interface Gait {
   speed: number;
   went: number;
   leaps: number;
+  /** For an animal, the way it faces, how it bends into a turn, and whether its clip carries it. */
+  how: Carriage;
+  /** Whether it steps round on the spot. */
+  turning: boolean;
+  /** Draws the figure `dt` seconds on, once it is where it goes: its feet stay where they stand on the ground. */
+  draw: ((dt: number) => void) | null;
 }
 
 /**
@@ -101,10 +112,11 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0 });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, walks: false }, turning: false, draw: null });
   useHider(group, true);
   const height = heightIn(module, def.id);
   const half = Math.max(0.01, height / 2 - BODY.figure);
+  const turns = companionTurns(module, def.id);
   useFrame((_, rawDt) => {
     const g = group.current;
     const b = body.current;
@@ -123,6 +135,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       l.went = 0;
     } else {
       const went = Math.hypot(w.x - g.position.x, w.z - g.position.z);
+      const way = Math.atan2(w.x - g.position.x, w.z - g.position.z) / DEG;
       const put = !l.on || went > PUT;
       const was = b.translation();
       const to = { x: w.x, y: w.y, z: w.z };
@@ -137,8 +150,17 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       const y = put || w.leap ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
       g.position.set(w.x, y, w.z);
       g.rotation.set(0, w.yaw * DEG, 0);
+      if (turns) {
+        l.how.yaw = w.yaw;
+        l.how.look = w.look;
+        l.how.bend = bendOf(w, l.speed, turns);
+        // Its own steps take it forward. Made to a side, or round on the spot, it is stepped there.
+        l.how.walks = l.leaps > 0.1 || (l.speed >= STANDS && !w.turning && (turns.free || went < 1e-4 || Math.abs(round(w.yaw, way)) < 60));
+        l.turning = w.turning;
+      }
     }
     g.visible = l.shown > 0.01;
+    l.draw?.(dt);
   });
   return (
     <>
@@ -147,7 +169,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       </RigidBody>
       <group ref={group} visible={false}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
-          <CompanionFigure def={def} height={height} gait={gait} />
+          <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
         </ModelBoundary>
       </group>
     </>
@@ -166,10 +188,10 @@ export function LevelCompanions({ module, company }: { module: LevelModule; comp
 }
 
 /** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. */
-function CompanionFigure({ def, height, gait }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait> }) {
+function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait>; turns: Turns | null }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
-  const { model, mixer, material, meshes, moves } = useMemo(() => {
+  const { model, mixer, material, meshes, moves, footing } = useMemo(() => {
     // Its own material, so it fades without the rest of the cast.
     const material: MeshStandardMaterial = mutedFor(figure.character_kinds[0] ?? "human").clone();
     const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
@@ -179,8 +201,8 @@ function CompanionFigure({ def, height, gait }: { def: CompanionDef; height: num
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
-    return { model, mixer, material, meshes, moves: clipsFor(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits)) ?? limbsOf(model, foot, height) };
-  }, [gltf, height, figure]);
+    return { model, mixer, material, meshes, footing: turns && !turns.free ? footingOf(model) : null, moves: clipsFor(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
+  }, [gltf, height, figure, turns]);
   useEffect(
     () => () => {
       mixer.stopAllAction();
@@ -188,24 +210,30 @@ function CompanionFigure({ def, height, gait }: { def: CompanionDef; height: num
     },
     [mixer, material],
   );
-  useFrame((_, rawDt) => {
+  useEffect(() => {
     const l = gait.current;
-    if (l.shown <= 0.01 || rawDt === 0) return;
-    const dt = Math.min(rawDt, 1 / 20);
-    fade([material], l.shown);
-    // Half gone, it casts no shadow.
-    const casts = l.shown > 0.5;
-    if (meshes[0] && meshes[0].castShadow !== casts) for (const m of meshes) m.castShadow = casts;
-    moves(l);
-    mixer.update(dt);
-  });
+    const materials = [material];
+    l.draw = (dt) => {
+      if (l.shown <= 0.01) return;
+      fade(materials, l.shown);
+      // Half gone, it casts no shadow.
+      const casts = l.shown > 0.5;
+      if (meshes[0] && meshes[0].castShadow !== casts) for (const m of meshes) m.castShadow = casts;
+      // What has no feet to step round with, a snake, crawls as it turns.
+      if (l.turning && !footing) l.how.walks = true;
+      moves(l);
+      if (footing) footing.carry(mixer, dt, l.how);
+      else mixer.update(dt);
+    };
+    return () => void (l.draw = null);
+  }, [gait, material, meshes, mixer, moves, footing]);
   return <primitive object={model} />;
 }
 
 type Moves = (gait: Gait) => void;
 
 /** The figure's own idle, walk and run, crossfaded as it goes, each at the pace it goes at, or null where it has none to move with. */
-function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D, figure: FigureClips): Moves | null {
+function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D, figure: FigureClips, animal: boolean): Moves | null {
   if (!figure.walk && !figure.run) return null;
   const action = (name: string | undefined | null): AnimationAction | null => {
     const c = clips.find((x) => x.name === name);
@@ -216,8 +244,8 @@ function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model:
   const actions = { idle: action(figure.idle), walk: action(figure.walk?.name), run: action(figure.run?.name) };
   const middle = paced((SPEED.walk + SPEED.run) / 2);
   let now: keyof typeof actions = "idle";
-  return ({ speed, leaps }) => {
-    const next = speed < 0.15 ? "idle" : speed > middle ? "run" : "walk";
+  return ({ speed, leaps, how }) => {
+    const next = (animal ? !how.walks : speed < STANDS) ? "idle" : speed > middle ? "run" : "walk";
     const to = actions[next];
     if (next !== now && to) {
       const from = actions[now];

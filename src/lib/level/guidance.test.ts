@@ -5,9 +5,10 @@
 // a permitted guide, a resume starting afresh, a side path revealing a guide, a cue that waits until
 // it can be seen, and a guide's way through doors and closed rooms. An invented meadow.
 import { describe, expect, it } from "vitest";
-import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place } from "./index";
+import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
-import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf, type GuideRun } from "./guidance";
+import { round, steers, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
 
@@ -491,6 +492,47 @@ describe("a guide's run", () => {
     let r: ReturnType<typeof stepRun> = startRun({ ...route, points: route.points.slice(0, 2), stops: [1], end: 1, leaves: false }, 3);
     for (let i = 0; i < 200 && r; i++) r = stepRun(r, 0.1, { x: -10, z: 0 });
     expect(r).toBeNull();
+  });
+
+  describe("as an animal", () => {
+    const fox = turnsOf("library:animal_fox", 0.5)!;
+    /** Every tenth of what `run` does, until it is gone. */
+    const all = (run: GuideRun, elli: Spot) => {
+      const seen: GuideRun[] = [run];
+      for (let r: GuideRun | null = run, i = 0; r && i < 1200; i++) if ((r = stepRun(r, 1 / 60, elli))) seen.push(r);
+      return seen;
+    };
+    const off = (r: GuideRun, to: number) => Math.abs(round(r.heading!.yaw, to));
+
+    it("sets out facing its way, and steps round to Elli and back rather than turn at once", () => {
+      const behind = { x: -2, z: 0 };
+      const seen = all(startRun(route, 3, fox), behind);
+      expect(seen[0]!.heading!.yaw).toBeCloseTo(90);
+      seen.slice(1).forEach((r, i) => expect(off(r, seen[i]!.heading!.yaw)).toBeLessThanOrEqual((steers(r.speed, fox) / 60) * 1.001));
+      const waits = seen.filter((r) => r.phase === "wait" && r.at === 1);
+      // It looks back before its body has come round.
+      const first = waits.find((r) => Math.abs(r.heading!.look) > 40)!;
+      expect(off(first, 270)).toBeGreaterThan(90);
+      expect(waits.some((r) => r.heading!.turning)).toBe(true);
+      expect(off(waits[waits.length - 1]!, 270)).toBeLessThanOrEqual(TURNING.enough + 1);
+      // Then round again before it goes on.
+      const on = seen.filter((r) => r.phase === "run" && r.at === 1);
+      const turning = on.filter((r) => !guideGoes(r));
+      expect(turning.length).toBeGreaterThan(20);
+      expect(new Set(turning.map((r) => r.along))).toEqual(new Set([0]));
+    });
+
+    it("begins to turn before a corner, and never faces far off the way it goes", () => {
+      const bend = { ...route, points: [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 7, z: 3 }, { x: 9, z: 9 }], stops: [2], end: 2 };
+      const run = all(startRun(bend, 3, fox), { x: -9, z: 0 }).filter((r) => r.phase === "run");
+      expect(run.find((r) => r.at === 0 && off(r, 90) > 10)).toBeDefined();
+      for (const r of run) expect(off(r, r.at === 0 ? 90 : 45)).toBeLessThan(40);
+    });
+
+    it("turns as it likes on the wing", () => {
+      const bird = turnsOf("library:animal_tit", 0.2, true)!;
+      for (const r of all(startRun(route, 3, bird), { x: -2, z: 0 })) expect(r.heading!.turning).toBe(false);
+    });
   });
 
   describe("keeping clear", () => {
