@@ -133,6 +133,8 @@ The deployment serves the 3D game at the root and the text client at `/proto/`. 
 
 Follow [AGENTS.md](../AGENTS.md) for invented examples, restricted material and licence requirements. The [asset library](../assets/library/README.md) documents the manifest, validation and generated credits. The [backdrops guide](../assets/backdrops/README.md) documents plate variants and generation. See the [heritage credits](../assets/heritage/CREDITS.md) for farm buildings, household props and textile sources.
 
+Levels can use 13 farm buildings that Elli walks into: two houses, two animal sheds, three granaries, two smoke saunas, two smithies and two hay barns. Each follows its own recorded building, which the gallery and the heritage credits name, with what was changed and guessed. Their lofts and upper floors are seen, not entered. Most suit a level set in the 1930s, and each says what in it is too new for 1900 or 1875. Give every building of one location the same roof covering: thatch, shingle or plank. The smithies take no thatch, and the saunas no shingle. See [Buildings in levels](../src/lib/level/README.md#buildings-in-levels). They await folklore review, so never put them on villains' dwellings beyond the exceptions the credits name.
+
 The farmyard shows the buildings and household props. Museum textile patterns appear on a rail at their source scale with `?heritage` and in the gallery. The pieces await folklore review before use on figures.
 
 ## Look
