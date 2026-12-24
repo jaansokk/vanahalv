@@ -14,8 +14,10 @@ import {
 } from "../lib/buildings";
 import { hidesFrom, quarterOf, writeOut } from "../lib/level/building";
 import { hash3 } from "../lib/random";
-import { COVERINGS, NO_PIECES, SURFACES, SURFACE_NAMES, type BuildingPart, type Covering, type Drawing, type SurfaceName, type SurfaceSpec, type WalkIn } from "../lib/walkIn";
+import { NO_PIECES, type BuildingPart, type WalkIn } from "../lib/walkIn/building";
+import { COVERINGS, type Covering, type Drawing } from "../lib/walkIn/coverings";
 import { box, merged, polygons, rod } from "../lib/walkIn/shapes";
+import { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "../lib/walkIn/surfaces";
 import { useDispose } from "./dispose";
 import { rock } from "./geometry";
 import { surfaceMaterial, surfaces } from "./surface";

@@ -395,7 +395,7 @@ Validation lists it under `temporary`. That is a note and never a problem, so th
 
 ### For a building's author
 
-Give one file in [../walkIn/](../walkIn/) with one `WalkIn`, add it to `WALK_INS` in [../walkIn/index.ts](../walkIn/index.ts), and give it a [walk level](#a-walk-level). The type, with a comment on every field, is in [../walkIn/building.ts](../walkIn/building.ts). Everything about a new building is in its own file. The heritage farmhouse is older: its outside is described in [../buildings.ts](../buildings.ts), and its file takes the walls, roof and boards from there.
+Give one file in [../walkIn/](../walkIn/) with one `WalkIn`, add it to `WALK_INS` in [../walkIn/index.ts](../walkIn/index.ts), and give it a [walk level](#a-walk-level). The type, with a comment on every field, is in [../walkIn/building.ts](../walkIn/building.ts). Everything about a new building is in its own file. The catalogue loads with the levels, not with the game's first page: what the first page draws takes [../walkIn/building.ts](../walkIn/building.ts) and its neighbours directly, never [../walkIn/index.ts](../walkIn/index.ts). The heritage farmhouse is older: its outside is described in [../buildings.ts](../buildings.ts), and its file takes the walls, roof and boards from there.
 
 | Field | What to give | Needed |
 | --- | --- | --- |

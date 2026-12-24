@@ -1,14 +1,14 @@
-// Puts a building from the catalogue (../walkIn/) into a
-// level, by writing it out as what a level is made of: plain shapes, a location for each room, a turn
+// Puts a building into a level, by writing it out as what a level is made of: plain shapes, a location for each room, a turn
 // over each sill, light sources and door objects. A level spreads them into its own lists, and can
 // leave out, change or add to any of them, since they are its own data from then on. Nothing at run
 // time knows of a building but the drawing of its parts. Pure, so it can be tested. See ./README.md,
 // Buildings in levels.
 
 import type { View } from "../controls";
-import type { Panel, Point } from "../buildings";
+import type { Panel } from "../buildings";
 import { leafBoxes } from "../walkIn/door";
-import { WALK_INS, partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type Covering, type PartBox, type WalkIn } from "../walkIn";
+import { partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type PartBox, type WalkIn } from "../walkIn/building";
+import type { Covering } from "../walkIn/coverings";
 import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
 
 /** How a level uses one of a building's rooms: the location it becomes. */
@@ -50,7 +50,7 @@ export interface PlacedBuilding {
   opened: Record<Id, ObjectChange>;
 }
 
-const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
+export const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 
 /** A building's frame put into the level's: moved to `at` and turned by quarter turns. */
 interface Frame {
@@ -65,7 +65,8 @@ export function quarterOf(front: number, yaw = 0): 0 | 1 | 2 | 3 {
 
 const turnedBy = (q: number, x: number, z: number): [number, number] => (q === 0 ? [x, z] : q === 1 ? [z, -x] : q === 2 ? [-x, -z] : [-z, x]);
 
-const spotIn = (f: Frame, x: number, z: number): { x: number; z: number } => {
+/** Where a place in a building's own frame lies in the level. */
+export const spotIn = (f: Frame, x: number, z: number): { x: number; z: number } => {
   const [a, b] = turnedBy(f.quarter, x, z);
   return { x: round(f.at.x + a), z: round(f.at.z + b) };
 };
@@ -277,27 +278,8 @@ function shapesOf(f: Frame, b: WalkIn, part: BuildingPart, id: Id, rooms: readon
   }));
 }
 
-/**
- * Puts the catalogue's building `building` into a level. Spread what it returns into the level's
- * lists. A building the catalogue doesn't have writes out as nothing but its name, which the
- * validator reports.
- */
-export function placeBuilding(building: string, use: BuildingUse): PlacedBuilding {
-  const b = WALK_INS.find((x) => x.id === building);
-  if (b) return writeOut(b, use);
-  const area: Area = { x: [use.at.x - 0.5, use.at.x + 0.5], z: [use.at.z - 0.5, use.at.z + 0.5] };
-  return { buildings: [{ id: use.id, building, at: use.at, yaw: use.yaw ?? 0, area }], locations: [], turns: [], sources: [], shapes: [], objects: [], opened: {} };
-}
-
 /** A placed building's shapes without the parts named, which are then neither solid nor drawn. */
 export function without(shapes: readonly ShapeDef[], ...parts: string[]): ShapeDef[] {
   for (const p of parts) if (!shapes.some((s) => s.of?.part === p)) throw new Error(`There is no part "${p}" to leave out: there is ${[...new Set(shapes.flatMap((s) => s.of?.part ?? []))].join(", ")}.`);
   return shapes.filter((s) => s.of?.part === undefined || !parts.includes(s.of.part));
-}
-
-/** Where a point of a placed building's own frame lies in the level, for what a level adds to it. */
-export function inBuilding(building: BuildingDef, p: Point): [number, number, number] {
-  const b = WALK_INS.find((x) => x.id === building.building);
-  const { x, z } = spotIn({ at: building.at, quarter: quarterOf(b?.front ?? 0, building.yaw) }, p[0], p[2]);
-  return [x, round((building.at.y ?? 0) + p[1]), z];
 }

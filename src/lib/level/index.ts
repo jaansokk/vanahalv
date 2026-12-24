@@ -2,8 +2,9 @@
 // it. See ./README.md.
 
 export * from "./contract";
-export { ramp } from "../walkIn";
-export { hidesFrom, inBuilding, openDoors, placeBuilding, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
+export { ramp } from "../walkIn/building";
+export { hidesFrom, openDoors, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
+export { inBuilding, placeBuilding } from "./placeBuilding";
 export { SETO_TAG } from "../language/modes";
 export { enacted, experienced, newlyExperienced, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
