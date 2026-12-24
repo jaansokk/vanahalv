@@ -417,6 +417,10 @@ A part is made of `pieces` in the words of [../buildings.ts](../buildings.ts), o
 
 Elli walks up a sill of 0.15 m or less and a slope of up to 40°. Anything higher on the way in needs a `ramp`, which can lie unseen over drawn steps. A room needs at least 3 m² of ground she can reach.
 
+**Light.** A room is lit only by its own lights, and only while Elli is in it, so a room seen through a wide opening is dark: put a wall between them, or make them one room. Judge a room's light with the fog off, by day and at night. A light set in front of a post or a beam leaves it black to the camera, so set a lantern's light between the lantern and what it should show.
+
+**What hides a room.** In both views, a part that hangs over the room Elli is in, or stands between it and the camera, goes away while she is in it. What stays is what rises too little above that room's floor to hide it: 1 m seen from above, 0.4 m from the side, where the camera is low. So a nearer room's furniture goes away in a side view. Don't hide it by hand.
+
 Look at the building from inside, against the light. Walls with an `offset` of half a course start that much higher than the walls they cross, and the gap over the plinth shows as a bright strip until something fills it.
 
 [walkIns.test.ts](../walkIn/walkIns.test.ts) checks every building with an `about` alike. After changing an `about`, write the credits with `UPDATE_CREDITS=1 npx vitest run src/lib/walkIn`. In the gallery, `?dev&gallery=ID`, a building stands with a picker for its roof and a box to look inside.
