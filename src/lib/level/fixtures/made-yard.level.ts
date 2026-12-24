@@ -100,12 +100,17 @@ const LANE_THINGS: readonly Row[] = [
 const GREEN_THINGS: readonly Row[] = [
   // The high ones along the back.
   ["bread-house", "the house of white bread", "saiamaja", 137, -15, 0, { reach: 5 }],
+  ["manor-house", "the manor", "mõis", 155.4, -15, 0, { reach: 7 }],
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
   // Rooms, and what stands by itself, through the middle.
   ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.2 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
-  ["farm-gate", "the farm gate", "talu värav", 206, 2, 0, { reach: 3 }],
+  ["manor-room", "the manor's room", "mõisa tuba", 163.5, 0, 0, { reach: 4 }],
+  ["manor-kitchen", "the manor's kitchen", "mõisa köök", 172.5, 0, 0, { reach: 4 }],
+  ["barrack-room", "the soldiers' quarters", "sõdurite magamisruum", 183, 0, 0, { reach: 4 }],
+  ["guard-post", "the sentry box", "tunnimehe putka", 190, 0],
+  ["farm-gate", "the farm gate", "talu värav", 198, 2, 0, { reach: 3 }],
   // The wide ones in front.
   ["lake-shore", "the lake shore", "järverand", 143, 15, 0, { reach: 6 }],
 ];

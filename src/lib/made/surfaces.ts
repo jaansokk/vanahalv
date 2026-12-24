@@ -50,6 +50,8 @@ const recipes = {
   woodTarred: wood(["#332b24", "#1f1a16", "#453a30"], { roughness: [0.55, 0.85] }),
   /** Wood charred at a fire. */
   woodCharred: wood(["#2a2623", "#141210", "#4a443e"], { bump: 0.01 }),
+  /** What shows in the cracks of charred wood: silver grey, as dead wood bleaches. */
+  woodBurntGrey: wood(["#6f6c66", "#4b4843", "#8b8880"], { bump: 0.004 }),
   /** Painted boards, weathered: a gentleman's house, a steamer's upper works. */
   paintWhite: wood(["#c9c5b8", "#a9a597", "#8b8576"], { bump: 0.002, accent: 0.16 }),
   paintDark: wood(["#3a403d", "#2a2f2d", "#565b55"], { bump: 0.002, accent: 0.12 }),
@@ -124,6 +126,8 @@ const recipes = {
   felt: cloth(["#594b3d", "#4c4034", "#695a4a"], { scale: 160, bump: 0.0008, detail: 1, accent: 0.1, accentScale: 40 }),
   sacking: cloth(["#9a8461", "#74613f", "#b19d78"], { scale: 20, bump: 0.003, detail: 0.9 }),
   rope: { colors: ["#a08a62", "#776341", "#bda97f"], scale: 40, stretch: [1, 0.5, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
+  /** The twine of a fishing net, steeped in bark and bleached again by sun and water. */
+  netTwine: { colors: ["#857866", "#776b5a", "#938674"], scale: 30, bump: 0.001, detail: 0.6, accent: 0.1, accentScale: 5, roughness: [0.9, 1] },
   /** A sack of coarse tow, even in colour. */
   sackCoarse: cloth(["#8f7b5b", "#877354", "#978363"], { scale: 90, bump: 0.003, detail: 1, accent: 0.08, accentScale: 12 }),
   /** Split willow or spruce, as big baskets are woven of, gone grey brown, and the chaff in one. */
