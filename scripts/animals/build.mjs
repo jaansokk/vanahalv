@@ -6,19 +6,22 @@
 //
 // Each is a file beside this one, whose default export gives the animal as a document (./kit/glb.mjs).
 
-import { readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { ANIMALS } from "./kit/animals.mjs";
 import { write } from "./kit/glb.mjs";
 
 const HERE = new URL("./", import.meta.url);
 const LIBRARY = fileURLToPath(new URL("../../assets/library/models/characters/", HERE));
-const TOOLS = new Set(["build", "check", "sheet"]);
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
-const all = readdirSync(HERE).filter((f) => f.endsWith(".mjs")).map((f) => f.replace(/\.mjs$/, "")).filter((n) => !TOOLS.has(n));
-const names = positionals.length ? positionals : all;
+const names = positionals.length ? positionals : ANIMALS;
 if (values.out && names.length !== 1) throw new Error("--out takes one animal");
-for (const name of names) {
+if (names.length > 1) {
+  // Each in a process of its own: what thins the meshes keeps something from one to the next, and would make the next a little different.
+  for (const name of names) execFileSync(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: "inherit" });
+} else {
+  const [name] = names;
   const { default: make } = await import(new URL(`${name}.mjs`, HERE).href);
   const path = values.out ?? `${LIBRARY}animal_${name}.glb`;
   console.log(`${name}: ${((await write(await make(), path)) / 1024).toFixed(0)} KB`);

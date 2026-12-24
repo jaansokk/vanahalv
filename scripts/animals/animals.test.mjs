@@ -1,15 +1,13 @@
 // What every animal made here promises the game, read from the built files in the library.
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import manifest from "../../assets/library/manifest.v1.json";
 import { figureHeight } from "../../src/lib/casting";
+import { ANIMALS } from "./kit/animals.mjs";
 import { load, measureClip, shortName, trace } from "./kit/measure.mjs";
 
-const HERE = fileURLToPath(new URL("./", import.meta.url));
-const TOOLS = ["build", "check", "sheet"];
-const NAMES = readdirSync(HERE).filter((f) => /^[a-z_]+\.mjs$/.test(f)).map((f) => f.replace(/\.mjs$/, "")).filter((n) => !TOOLS.includes(n));
 /**
  * What a clip played once starts and ends in: the first moment of each of these, so the game can play
  * them end to end. A fall starts from what the animal was doing, and ends lying where it fell.
@@ -20,7 +18,12 @@ const UNDER = { Sleep: 0.035, StartUp: 0.035, LowerBack: 0.065 };
 /** Clips that go round and round. The others are played once. */
 const LOOPS = /^(Idle|Walk|Run|Gallop|Flying|Swim|Crawl|Eat|Eating|Sleep)/;
 
-describe.each(NAMES)("%s", (name) => {
+it("builds every animal the library follows references for, and nothing else", () => {
+  const shaped = manifest.assets.filter((a) => a.category === "character" && a.sources.some((s) => s.title.startsWith("Reference: ")));
+  expect(ANIMALS.map((n) => `animal_${n}`).sort()).toEqual(shaped.map((a) => a.id).sort());
+});
+
+describe.each(ANIMALS)("%s", (name) => {
   const asset = manifest.assets.find((a) => a.id === `animal_${name}`);
   const path = fileURLToPath(new URL(`../../assets/library/models/characters/animal_${name}.glb`, import.meta.url));
 
