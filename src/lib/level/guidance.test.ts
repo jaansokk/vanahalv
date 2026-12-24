@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
-import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf, type GuideRun } from "./guidance";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf, type GuideRun } from "./guidance";
 import { round, steers, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
@@ -527,6 +527,20 @@ describe("a guide's run", () => {
       const run = all(startRun(bend, 3, fox), { x: -9, z: 0 }).filter((r) => r.phase === "run");
       expect(run.find((r) => r.at === 0 && off(r, 90) > 10)).toBeDefined();
       for (const r of run) expect(off(r, r.at === 0 ? 90 : 45)).toBeLessThan(40);
+    });
+
+    it("says how fast it goes, slower into a corner and not at all where it stands", () => {
+      const bend = { ...route, points: [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 5, z: 3 }, { x: 9, z: 9 }], stops: [2], end: 2 };
+      const seen = all(startRun(bend, 3, fox), { x: -9, z: 0 });
+      seen.slice(1).forEach((r, i) => {
+        const [was, is] = [runAt(seen[i]!, { x: -9, z: 0 }), runAt(r, { x: -9, z: 0 })];
+        // Past a corner within the step it may go at either speed.
+        if (r.at === seen[i]!.at) expect(Math.hypot(is.x - was.x, is.z - was.z) * 60).toBeCloseTo(guideSpeed(seen[i]!), 3);
+      });
+      const speeds = seen.filter((r) => r.phase === "run").map(guideSpeed);
+      expect(speeds[0]).toBeCloseTo(3);
+      expect(Math.min(...speeds)).toBeLessThan(2.7);
+      expect(seen.filter((r) => r.phase === "wait" || r.phase === "fade").every((r) => guideSpeed(r) === 0)).toBe(true);
     });
 
     it("turns as it likes on the wing", () => {

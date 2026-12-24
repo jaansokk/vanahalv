@@ -1,15 +1,17 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { DoubleSide, LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type Object3D, type PerspectiveCamera } from "three";
+import { DoubleSide, MeshStandardMaterial, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
+import { figureClips } from "../lib/clips";
 import { footingOf, type Carriage } from "../lib/footing";
+import { clipMoves } from "../lib/moves";
 import { bendOf } from "../lib/turning";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
 import { elliParts } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
-import { cameraSees, GUIDE, guideGoes, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
+import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
 import { prepareModel } from "./libraryModel";
@@ -30,15 +32,12 @@ const GUIDE_GLOW = "#3a2a14";
 const LEAVES = 6;
 const LEAF = "#d4a63a";
 
-/** A figure drawn for a guide: its group, the materials it fades, and how to show it moving or still. */
+/** A figure drawn for a guide: its group, the materials it fades, and how to show it going or still. */
 interface Figure {
   group: Group;
   materials: MeshStandardMaterial[];
-  moving: (on: boolean) => void;
-  /** Takes it `dt` seconds on once it is where it goes, going or standing as `run` does. */
+  /** Takes it `dt` seconds on once it is where it goes, going or standing as `run` does, or standing without one. */
   draw?: (dt: number, run: GuideRun | null) => void;
-  /** Whether it has no feet to step round with, as a snake, and so crawls as it turns. */
-  crawls?: boolean;
 }
 
 /** Where each guide's figure was when its cue retired, fading out where it stood. */
@@ -128,7 +127,6 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
         const appear = Math.min(1, cue.ran / GUIDE.fade);
         const vanish = run.phase === "fade" ? 1 - run.waited / GUIDE.fade : 1;
         fade(figure.materials, Math.max(0, Math.min(appear, vanish)));
-        figure.moving(run.heading ? guideGoes(run) || (figure.crawls === true && run.heading.turning) : run.phase === "run" || run.phase === "leave");
         figure.draw?.(dt, run);
       } else if (going) {
         going.left -= dt;
@@ -140,7 +138,6 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
         figure.group.visible = true;
         figure.group.position.set(going.at.x, going.at.y, going.at.z);
         fade(figure.materials, going.left / GUIDE.fade);
-        figure.moving(false);
         figure.draw?.(dt, null);
       } else figure.group.visible = false;
     }
@@ -235,65 +232,50 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
   const group = useRef<Group>(null);
-  const { model, mixer, material, actions, draw, crawls } = useMemo(() => {
+  const { model, mixer, material, draw } = useMemo(() => {
     const material = new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
     const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
     const size = box.max.y - box.min.y || 1;
-    const scale = (def.height ?? GUIDE.height) / size;
+    const height = def.height ?? GUIDE.height;
+    const scale = height / size;
     model.scale.setScalar(scale);
     model.position.y = -box.min.y * scale;
     const turns = guideTurns(def);
     const footing = turns && !turns.free ? footingOf(model) : null;
+    const moves = clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null);
     const how: Carriage = { yaw: 0, bend: 0, look: 0, walks: false };
     const draw = (dt: number, run: GuideRun | null) => {
-      if (!footing || !turns) return void mixer.update(dt);
+      const speed = run ? guideSpeed(run) : 0;
+      how.walks = speed > 0;
       const h = run?.heading;
-      if (h) {
-        how.walks = guideGoes(run);
+      if (h && turns) {
         how.yaw = h.yaw;
         how.look = h.look;
         how.bend = bendOf(h, how.walks ? run.speed : 0, turns);
+        // What has no feet to step round with, a snake, crawls as it turns.
+        if (h.turning && !footing && !turns.free) how.walks = true;
       }
-      footing.carry(mixer, dt, how);
+      moves?.({ speed, how });
+      if (footing) footing.carry(mixer, dt, how);
+      else mixer.update(dt);
     };
-    return { model, mixer, material, draw, crawls: turns !== null && !turns.free && !footing, actions: clipsFor(mixer, gltf.animations, model) };
-  }, [gltf, def]);
+    return { model, mixer, material, draw };
+  }, [gltf, def, figure]);
   useEffect(() => {
     const g = group.current;
     if (!g) return;
-    into.current.set(def.id, { group: g, materials: [material], moving: actions.moving, draw, crawls });
+    into.current.set(def.id, { group: g, materials: [material], draw });
     return () => {
       into.current.delete(def.id);
       mixer.stopAllAction();
       material.dispose();
     };
-  }, [def.id, into, material, mixer, actions, draw, crawls]);
+  }, [def.id, into, material, mixer, draw]);
   return (
     <group ref={group} visible={false}>
       <primitive object={model} />
     </group>
   );
-}
-
-/** The figure's moving clip, a gallop, run or flight, or else its walk, its crawl or how it swims, crossfaded with its idle. */
-function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D) {
-  const named = (re: RegExp) => clips.find((c) => re.test(c.name));
-  const move = named(/gallop$|\|run$|_run$|flying/i) ?? named(/walk|crawl$|swim$/i);
-  const idle = named(/\|idle$|_idle$/i);
-  const moveAction: AnimationAction | null = move ? mixer.clipAction(move, model) : null;
-  const idleAction: AnimationAction | null = idle ? (mixer.existingAction(idle, model) ?? mixer.clipAction(idle, model)) : null;
-  moveAction?.setLoop(LoopRepeat, Infinity);
-  let now: boolean | null = null;
-  return {
-    moving(on: boolean) {
-      if (on === now) return;
-      now = on;
-      const [to, from] = on ? [moveAction, idleAction] : [idleAction, moveAction];
-      if (!to) return;
-      to.reset().play();
-      if (from) to.crossFadeFrom(from, 0.2, false);
-    },
-  };
 }
 
 /** A guide drawn as rough boxes, a stand-in. */
@@ -303,7 +285,7 @@ function BoxGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id,
   useEffect(() => {
     const g = group.current;
     if (!g) return;
-    into.current.set(def.id, { group: g, materials, moving: () => undefined });
+    into.current.set(def.id, { group: g, materials });
     return () => {
       into.current.delete(def.id);
       for (const m of materials) m.dispose();

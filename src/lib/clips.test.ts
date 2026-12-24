@@ -24,7 +24,12 @@ describe("the clips a figure goes with", () => {
 
   it("keeps a fish swimming where it stops, and lets a beetle crawl", () => {
     expect(figureClips(pack("Swim"), 0.2)).toMatchObject({ idle: "AnimalArmature|Swim", walk: { name: "AnimalArmature|Swim" }, run: { name: "AnimalArmature|Swim" } });
-    expect(figureClips(pack("Idle", "Crawl"), 0.1).walk?.name).toBe("AnimalArmature|Crawl");
+    expect(figureClips(pack("Crawl"), 0.1)).toMatchObject({ idle: null, walk: { name: "AnimalArmature|Crawl" } });
+  });
+
+  it("keeps a bird that never stands in the air", () => {
+    expect(figureClips(pack("Flying", "FlyingCarrying"), 1).idle).toBe("AnimalArmature|Flying");
+    expect(figureClips(pack("Flying", "Idle"), 1).idle).toBe("AnimalArmature|Idle");
   });
 
   it("has nothing for a figure without clips of its own", () => {

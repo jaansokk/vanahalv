@@ -22,7 +22,8 @@ export const shortName = (name: string) => name.replace(/^.*\|/, "");
 /**
  * A figure's clips among `names`, for one `height` metres tall. `gaits` is the manifest's: the speed
  * of its walk and run in heights a second. A figure that only walks or only runs does the one for
- * both, and what never stands still, such as a fish, idles in the clip it swims in.
+ * both, and what never stands still, such as a fish or a bird always in the air, idles in the clip
+ * it swims or flies in. A beetle that only crawls has no idle: it stands as its model does.
  */
 export function figureClips(names: readonly string[], height: number, gaits: Readonly<Record<string, number>> = {}): FigureClips {
   const named = (re: RegExp) => names.find((n) => re.test(n)) ?? null;
@@ -31,7 +32,7 @@ export function figureClips(names: readonly string[], height: number, gaits: Rea
   const swim = named(/(^|\||_)swim$/i);
   const walk = going(named(/(^|\||_)walk(ing)?$/i) ?? swim ?? named(/(^|\||_)crawl$/i), GUESSED.walk);
   const run = going(named(/(^|\||_)(run|gallop|flying)$/i), GUESSED.run);
-  return { idle: named(/(^|\||_)idle$/i) ?? swim, walk: walk ?? run, run: run ?? walk };
+  return { idle: named(/(^|\||_)idle$/i) ?? swim ?? named(/(^|\||_)flying$/i), walk: walk ?? run, run: run ?? walk };
 }
 
 /** How fast to play `clip` for a figure going `speed` metres a second, within what still looks like it. */

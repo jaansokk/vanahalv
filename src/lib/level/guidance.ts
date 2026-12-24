@@ -331,8 +331,11 @@ const leadOf = (run: GuideRun): number => Math.max(run.turns?.radius ?? 0, 0.2 *
 /** The share of its speed a guide goes at: an animal slows into a turn, and stands while it steps round to go another way. */
 const shareNow = (run: GuideRun): number => (run.turns && run.heading ? shareOf(run.heading.yaw, aheadOf(run, leadOf(run)), run.turns) : 1);
 
+/** How fast a guide goes now, in m/s: not at all while it waits, fades or is held up, or steps round to go another way. */
+export const guideSpeed = (run: GuideRun): number => ((run.phase === "run" || run.phase === "leave") && !run.held ? run.speed * shareNow(run) : 0);
+
 /** Whether a guide goes along its way now, rather than stands, waits or turns on the spot. */
-export const guideGoes = (run: GuideRun): boolean => (run.phase === "run" || run.phase === "leave") && !run.held && shareNow(run) > 0;
+export const guideGoes = (run: GuideRun): boolean => guideSpeed(run) > 0;
 
 /**
  * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to

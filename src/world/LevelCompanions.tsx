@@ -2,20 +2,20 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { LoopRepeat, Quaternion, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
+import { Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
-import { figureClips, playedAt, type FigureClips } from "../lib/clips";
+import { figureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
 import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import { footingOf, type Carriage } from "../lib/footing";
-import { SPEED } from "../lib/locomotion";
+import { clipMoves, STANDS } from "../lib/moves";
 import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
-import { body as inPlay, paced } from "../lib/traversal/body";
+import { body as inPlay } from "../lib/traversal/body";
 import { bendOf, round, type Turns } from "../lib/turning";
 import { elliNow, playerState } from "./input";
 import { cameraNow, fade } from "./LevelGuidance";
@@ -28,9 +28,6 @@ import { ModelBoundary } from "./ModelBoundary";
 // without clips of its own swings its limbs as a stand-in for a walk (../lib/stride.ts).
 
 const DEG = Math.PI / 180;
-
-/** Below this speed, in m/s, one stands. */
-const STANDS = 0.15;
 
 interface ClockProps {
   module: LevelModule;
@@ -201,7 +198,7 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
-    return { model, mixer, material, meshes, footing: turns && !turns.free ? footingOf(model) : null, moves: clipsFor(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
+    return { model, mixer, material, meshes, footing: turns && !turns.free ? footingOf(model) : null, moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
   }, [gltf, height, figure, turns]);
   useEffect(
     () => () => {
@@ -230,42 +227,10 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
   return <primitive object={model} />;
 }
 
-type Moves = (gait: Gait) => void;
-
-/** The figure's own idle, walk and run, crossfaded as it goes, each at the pace it goes at, or null where it has none to move with. */
-function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D, figure: FigureClips, animal: boolean): Moves | null {
-  if (!figure.walk && !figure.run) return null;
-  const action = (name: string | undefined | null): AnimationAction | null => {
-    const c = clips.find((x) => x.name === name);
-    const a = c ? (mixer.existingAction(c, model) ?? mixer.clipAction(c, model)) : null;
-    a?.setLoop(LoopRepeat, Infinity);
-    return a;
-  };
-  const actions = { idle: action(figure.idle), walk: action(figure.walk?.name), run: action(figure.run?.name) };
-  const middle = paced((SPEED.walk + SPEED.run) / 2);
-  let now: keyof typeof actions = "idle";
-  return ({ speed, leaps, how }) => {
-    const next = (animal ? !how.walks : speed < STANDS) ? "idle" : speed > middle ? "run" : "walk";
-    const to = actions[next];
-    if (next !== now && to) {
-      const from = actions[now];
-      if (to !== from) {
-        to.reset().play();
-        if (from) to.crossFadeFrom(from, 0.2, false);
-      }
-      now = next;
-    }
-    if (!to) return;
-    // What stands in the clip it goes in, such as a fish, keeps it going slowly.
-    if (next === "idle") to.setEffectiveTimeScale(to === actions.walk ? 0.6 : 1);
-    else to.setEffectiveTimeScale(leaps > 0.5 ? 0.15 : playedAt(figure[next]!, speed));
-  };
-}
-
 const right = new Vector3();
 
 /** The limbs of a figure without clips, swung by how far it has gone and set back to how it stands each time. */
-function limbsOf(model: Object3D, foot: number, height: number): Moves {
+function limbsOf(model: Object3D, foot: number, height: number): (gait: Gait) => void {
   const names = ["UpperLeg", "LowerLeg", "UpperArm"] as const;
   const bones = (["L", "R"] as const).map((side) => names.map((n) => model.getObjectByName(`${n}${side}`) ?? model.getObjectByName(`${n}.${side}`)));
   const stands = bones.map((of) => of.map((b) => b?.quaternion.clone() ?? new Quaternion()));
