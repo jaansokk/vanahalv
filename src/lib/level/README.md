@@ -432,7 +432,7 @@ Each building has an invented level that tries it, `fixtures/walk-ID.level.ts`, 
 ```ts
 import { walkLevel } from "../walkLevel";
 
-export default walkLevel("heritage_farmhouse");
+export default walkLevel("house_one_room");
 ```
 
 The building stands in a yard seen from above, with every room and door, and again across a lane seen from the side, turned so that Elli walks straight in at its first doorway. `lane` names the rooms the lane goes through, the one behind the first doorway by default, and `covering` its roof. The page's `time` variation is daytime, evening or night.

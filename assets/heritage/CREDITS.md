@@ -530,6 +530,50 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** Large hay barns came late to Setomaa, so it suits 1930 best. For 1900 and 1875 take the small log hay shed. The lanterns with a glass suit 1900 and later.
 
+### Tall granary with a balcony on posts
+
+`granary_balcony`. It follows the granary of Vasil Lambriki's farm in Koselki village, Vilo parish, Setomaa. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the room follows a granary drawn in Tsilli village, Setomaa, in 1935. Roofs that suit it: shingle, thatch, plank, the first by default.
+
+**Shape references**
+
+- [Plan and section of the granary with a balcony, Lambriki farm, Koselki village, Estonian National Museum, ERM EJ 14:50](https://www.muis.ee/museaalview/630482). Richard Indreko, 1924. CC BY-NC 4.0. Taken from it: The measures, at 2 cm to 1 m: the nearly square plan, the two floors and their heights, the low roof, the balcony's depth, its three posts, the beams between two cross logs, the boards of its floor, the stair's place at the left with ten treads, both doors, the four steps, the handrail, and how far the roof reaches on each side.
+- [The granary with a balcony from the front, Lambriki farm, Koselki village, Estonian National Museum, ERM EJ 14:49](https://www.muis.ee/museaalview/630477). Richard Indreko, 1924. CC BY-NC 4.0. Taken from it: The front: the rail of twelve sawn boards between two end posts and the shape of each board, the squared beam ends one over the other, the thick left post on a round stone, the thinner post right of the door, the stair that starts above the ground behind the left post, the upper door over the lower one, the footing of fitted stones, the steps with the low boarded hatch beside them, logs up to the ridge, and the low, wide roof with a board along each edge.
+- [Granary with a balcony, Estonian National Museum, ERM EJ 50:63](https://www.muis.ee/museaalview/607893). Viktor Reier, 1903. CC BY-NC 4.0. Taken from it: The upper door's frame and three boards, the stair with flat treads beside the lower door, and the plain slats at the balcony's sides.
+- [Inside the granary of the Paavel Mattise farm, Tsilli village, Estonian National Museum, ERM EJ 64:79](https://www.muis.ee/museaalview/607577). Hugo Blaubrück, 1935. CC BY-NC 4.0. Taken from it: The room: bins in two steps along the end wall, their post with a rounded head, the large open tub on three of its staves, the two small tubs with lids, the long trough with a board lid and a small box on it, the tall tub with a dipper on its lid, the shelf high on the wall, the ceiling beam and the pole in loops of twisted withy.
+- [Seto farm architecture, a booklet, pages 36 to 40](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf). Ahto Raudoja, 2014. Licence: none stated. Taken from it: The heights of the two-step bins, bins of broad hewn planks, a bin for each kind of grain, that clothes chests stood in granaries, the framed chest on legs of the photograph on page 36, small holes cut in the gables between two logs, a door that opens inward, the balcony's beams, two wall logs and a ceiling beam, and what covered granaries: straw, and from the 1920s and 1930s shingle too.
+- [Sections and views of the granary of the Suurpuu farm, Molnika village, Estonian National Museum, ERM EJ 64:15](https://www.muis.ee/museaalview/604335). Hugo Blaubrück, 1935. CC BY-NC 4.0. Taken from it: The vent one log high in its gable.
+- [Steelyard, Setomaa Museums, Saatse Museum, STM SSM 26 E](https://www.muis.ee/museaalview/2820388). Maker and year not stated. Public domain. Taken from it: The wooden rod, 71 cm long, with its ringed head at one end and an iron hook at the other.
+
+**Changed**
+
+- The whole building is 15 percent larger than measured, so that a child can walk between the goods: 5 m by 5 m between the walls' middles, not 4.36 m by 4.34 m.
+- The roof slopes at 34 degrees. The section of 1924 gives 32 degrees, and the front view about 28. The ridge is 6.2 m high. The measured one, made 15 percent larger, would be 6 m.
+- The lower doorway is 0.94 m wide. The plan gives 0.86 m.
+- The door and the post beside it stand between their places in the plan and in the front view, which differ by about 0.8 m.
+- The stair is shut: boards lie over its opening in the balcony's floor, and a panel covers its lowest treads.
+- The space under the floor is closed and has no cellar. The section shows one about 1.2 m high, with steps down into it.
+- The light from the small hatch is stronger than so small an opening would give.
+
+**Copied from other buildings here**
+
+- The lanterns, the sacks and the grain are drawn much as in the low granary with a loft, and so is the way the logs are shaded.
+- The footing is laid as the fieldstone shed's walls are.
+
+**Guessed**
+
+- The covering, which neither drawing names. The front view shows a thin roof with a smooth board along each edge and what look like broad boards under it, and no straw. So it was most likely a wooden roof, and shingle comes first here. So low a slope is unusual for thatch: the granary of the Suurpuu farm in the same parish, drawn in 1935, slopes at about 45 degrees.
+- The back gable and both long sides, which no drawing shows. They are plain log walls, as the plan has them.
+- The hatch with a sliding board in the back wall. The booklet says only that granaries had no windows but small holes in their gables.
+- The rail's boards are read from a drawing 33 cm wide: a flat board with two pairs of points and a narrower part between them. An expert should check this shape. It is the one sawn detail here.
+- The log that carries the foot of the stair. The front view only shows that the stair starts above the ground.
+- That the boards beside the steps are the hatch of the cellar.
+- A second ceiling beam and the two bin posts that carry both beams.
+- Where the chest, the tubs, the trough, the sacks and the clothes stand and hang. The clothes are plain, and no source shows them in a Seto granary: the booklet only says that they were kept there.
+- The two lanterns with a candle, which burn by day too.
+- The colours of the grain and the clothes.
+
+**Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. For 1900 or 1875 give it plank, or thatch, though the slope is low for thatch. A granary with such a balcony was drawn in 1903, so the rest suits 1900.
+
 ### Fieldstone smithy with a sauna, from Võrumaa
 
 `smithy_fieldstone`. The smithy and sauna of the Soka farm in Nogo village, Rõuge parish, Võrumaa, not from Setomaa. A stone in its wall is dated 1889. It was photographed and measured for a book of 2012, when a kitchen range stood where the forge had been. The forge and the smith's things follow smithies from other parts of Estonia. Roofs that suit it: shingle, plank, the first by default.
