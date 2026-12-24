@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gaitsProblems } from "./gaits.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const LIB_DIR = path.resolve(SCRIPT_DIR, "..");
@@ -201,12 +202,7 @@ function validateManifest() {
       errors.push(`${label}: item needs item_functions`);
     }
 
-    if (asset.gaits !== undefined) {
-      if (asset.category !== "character") errors.push(`${label}: only a character has gaits`);
-      for (const [clip, speed] of Object.entries(asset.gaits)) {
-        if (typeof speed !== "number" || !(speed > 0)) errors.push(`${label}: gaits.${clip} must be a number above 0`);
-      }
-    }
+    for (const wrong of gaitsProblems(asset)) errors.push(`${label}: ${wrong}`);
 
     checkExtraKeys(asset.licence, LICENCE_KEYS, `${label}.licence`, errors);
     if (

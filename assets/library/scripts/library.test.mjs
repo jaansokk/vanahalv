@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { gaitsProblems } from "./gaits.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const LIB_DIR = path.resolve(SCRIPT_DIR, "..");
@@ -73,4 +74,13 @@ test("CREDITS.md includes every asset path and CC0 source attribution", () => {
       `CREDITS.md missing path for ${asset.id}`
     );
   }
+});
+
+test("a character's gaits are speeds by clip, and nothing else passes for them", () => {
+  const of = (gaits, category = "character") => gaitsProblems({ category, gaits });
+  assert.deepEqual(gaitsProblems({ category: "item" }), []);
+  assert.deepEqual(of({ Walk: 0.8, Gallop: 4 }), []);
+  for (const wrong of [true, 1, "fast", [], [1], null]) assert.deepEqual(of(wrong), ["gaits must be an object of speeds by clip"]);
+  for (const speed of [0, -1, "1", null, Infinity]) assert.deepEqual(of({ Walk: speed }), ["gaits.Walk must be a number above 0"]);
+  assert.deepEqual(of({ Walk: 1 }, "item"), ["only a character has gaits"]);
 });
