@@ -80,6 +80,16 @@ export function put<T extends BufferGeometry>(g: T, at: V3 = [0, 0, 0], turn: V3
   return g.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(1, 1, 1))) as T;
 }
 
+/**
+ * Gives a direction to every normal without a length, as where a tip or a fold draws a triangle down to
+ * nothing: up. The game's light divides by that length, and one such point blanks the whole picture.
+ */
+export function faced<T extends BufferGeometry>(g: T): T {
+  const normal = g.getAttribute("normal");
+  for (let i = 0; i < normal.count; i++) if (Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 1e-3) normal.setXYZ(i, 0, 1, 0);
+  return g;
+}
+
 /** Many pieces as one. All of one surface and part are merged when the asset is drawn, so this is only for turning several together. */
 export function merged(parts: readonly BufferGeometry[]): BufferGeometry {
   const g = mergeGeometries(parts as BufferGeometry[]);

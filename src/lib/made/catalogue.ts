@@ -4,7 +4,7 @@
 
 import { Box3, type BufferGeometry } from "three";
 import type { BodyBox, MadeFigure, MadeState, MadeThing, PartPose } from "./contract";
-import { freshSeeds, merged, type Drawn } from "./kit";
+import { faced, freshSeeds, merged, type Drawn } from "./kit";
 import type { SurfaceId } from "./surfaces";
 
 const thingFiles = import.meta.glob<{ default: readonly MadeThing[] }>("./things/*.ts", { eager: true });
@@ -87,5 +87,7 @@ export function dugOf(t: MadeThing): { x: [number, number]; z: [number, number] 
 /** A thing's pieces as it builds them, the same each time. */
 export function drawnOf(t: MadeThing): Drawn[] {
   freshSeeds();
-  return t.draw();
+  const drawn = t.draw();
+  for (const d of drawn) faced(d.geometry);
+  return drawn;
 }

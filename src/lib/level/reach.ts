@@ -6,7 +6,7 @@
 
 import { body, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type Solid, type Terrain } from "../traversal/terrain";
-import type { LevelModule, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
+import type { LevelModule, ObjectBox, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
 import type { CarriedThing } from "./gesture";
 import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
 
@@ -215,11 +215,21 @@ export function putHigh(): number {
 }
 
 /**
- * What her hold reads of an object she carries (./gesture.ts `holdOf`): how tall it is, and how far
- * it reaches ahead of its middle and to each side. A model is taken as its `size` every way, which is
- * its largest.
+ * The boxes an object has in `state`, so that a coat is as big as it is folded and not as it hangs.
+ * All of them where the state isn't named, or has none of its own.
  */
-export function carriedOf(o: ObjectDef): CarriedThing {
+function boxesAs(o: ObjectDef, state: string | undefined): readonly ObjectBox[] {
+  const all = o.boxes ?? [];
+  const own = state === undefined ? all : all.filter((b) => !b.in || b.in.includes(state));
+  return own.length > 0 ? own : all;
+}
+
+/**
+ * What her hold reads of an object she carries, as it is in `state` (./gesture.ts `holdOf`): how tall
+ * it is, and how far it reaches ahead of its middle and to each side. A model is taken as its `size`
+ * every way, which is its largest.
+ */
+export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
     return { height: size, depth: size / 2, width: size / 2 };
@@ -227,7 +237,7 @@ export function carriedOf(o: ObjectDef): CarriedThing {
   let height = 0;
   let depth = 0;
   let width = 0;
-  for (const b of o.boxes) {
+  for (const b of boxesAs(o, state)) {
     height = Math.max(height, b.at[1] + b.size[1] / 2);
     depth = Math.max(depth, Math.abs(b.at[2]) + b.size[2] / 2);
     width = Math.max(width, Math.abs(b.at[0]) + b.size[0] / 2);
@@ -241,8 +251,8 @@ function solidAs(object: ObjectDef, state: string | undefined): boolean {
 }
 
 /** How far from her middle a solid `object`'s middle must be for it to clear her body. */
-function clearanceOf(object: ObjectDef): number {
-  return footprint(object).radius + body.radius + PUT_CLEAR;
+function clearanceOf(object: ObjectDef, state: string | undefined): number {
+  return footprint(object, state).radius + body.radius + PUT_CLEAR;
 }
 
 /**
@@ -252,18 +262,18 @@ function clearanceOf(object: ObjectDef): number {
  * Elli that is a thing reaching 0.72 m from its middle, and for a body the grown Elli's size 0.85 m.
  */
 export function liftable(object: ObjectDef, state: string | undefined): boolean {
-  return !solidAs(object, state) || clearanceOf(object) + PUT_SPARE <= reachOf(DEFAULT_REACH);
+  return !solidAs(object, state) || clearanceOf(object, state) + PUT_SPARE <= reachOf(DEFAULT_REACH);
 }
 
-/** How far an object reaches from its spot on the ground, and how tall it is. */
-export function footprint(o: ObjectDef): { radius: number; height: number } {
+/** How far an object reaches from its spot on the ground as it is in `state`, and how tall it is. */
+export function footprint(o: ObjectDef, state?: string): { radius: number; height: number } {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
     return { radius: size / 2, height: size };
   }
   let radius = 0;
   let height = 0;
-  for (const b of o.boxes) {
+  for (const b of boxesAs(o, state)) {
     radius = Math.max(radius, Math.hypot(Math.abs(b.at[0]) + b.size[0] / 2, Math.abs(b.at[2]) + b.size[2] / 2));
     height = Math.max(height, b.at[1] + b.size[1] / 2);
   }
@@ -284,12 +294,13 @@ export type Safe = (feet: Vec3) => boolean;
  */
 export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, facing: Flat | null, object: ObjectDef, safe: Safe): Place | null {
   const terrain = worldTerrain(module, world);
-  const { radius, height } = footprint(object);
-  const solid = solidAs(object, world.objects[object.id]?.state);
+  const state = world.objects[object.id]?.state;
+  const { radius, height } = footprint(object, state);
+  const solid = solidAs(object, state);
   // A solid thing goes down where it clears her body. Its size is its own while her arms are hers, so
   // for a small figure that is further ahead than she sets other things: as far as it needs, her
   // hands on its near side, which is then a hand's breadth from her and always within her arm.
-  const clearance = clearanceOf(object);
+  const clearance = clearanceOf(object, state);
   const ahead = solid ? Math.max(sized(PUT_AHEAD), clearance + PUT_SPARE) : sized(PUT_AHEAD);
   const spots = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
   for (const p of spots) {

@@ -319,8 +319,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           carrying: () => stateRef.current.world.carrying !== null,
           letGo: () => letGoNow.current(),
           thing: () => {
-            const carried = module.objects?.find((o) => o.id === stateRef.current.world.carrying);
-            return carried ? carriedOf(carried) : null;
+            const { carrying, objects } = stateRef.current.world;
+            const carried = module.objects?.find((o) => o.id === carrying);
+            return carried ? carriedOf(carried, objects[carried.id]?.state) : null;
           },
         },
         // Somewhere something is to happen as she comes: she lands there before she jumps on.

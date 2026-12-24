@@ -92,11 +92,11 @@ function ElliThere({ id, holds, x, state }: { id: string; holds: boolean; x: num
   const held = useMemo(() => {
     if (!holds || !thing) return null;
     const { object } = placeMade(id, { id: "held", name: "", location: "", at: { x: 0, z: 0 }, carry: true });
-    const carried = carriedOf(object);
+    const carried = carriedOf(object, state ?? object.state);
     const feet = { x, y: 0, z: 0 };
     const hold = heldAt(feet, 0, 0, carried);
     return { hold, grips: gripsAt(hold, feet, 0, carried) };
-  }, [holds, thing, id, x]);
+  }, [holds, thing, id, x, state]);
   useFrame((_, dt) => {
     elli.current?.update(Math.min(dt, 1 / 20), { speed: 0, grounded: true, jumped: false, airTime: 0, facingYaw: 0, position: { x, y: 0, z: 0 }, ...(held ? { hold: held.hold, grips: held.grips } : {}) });
   });

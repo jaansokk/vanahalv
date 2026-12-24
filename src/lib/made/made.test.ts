@@ -65,6 +65,11 @@ describe.each(THINGS.map((t) => [t.id, t] as const))("%s", (_, t) => {
         const values = d.geometry.getAttribute(name).array as Float32Array;
         expect(values.every(Number.isFinite), `${d.surface} ${name}`).toBe(true);
       }
+      // A normal without a length turns the game's whole picture black.
+      const normals = d.geometry.getAttribute("normal").array as Float32Array;
+      let flat = 0;
+      for (let i = 0; i < normals.length; i += 3) if (Math.hypot(normals[i]!, normals[i + 1]!, normals[i + 2]!) < 1e-3) flat++;
+      expect(flat, `${d.surface}: points whose normal has no length`).toBe(0);
     }
     const again = drawnOf(t);
     expect(again.map((d) => Array.from(d.geometry.getAttribute("position").array.slice(0, 60)))).toEqual(drawn.map((d) => Array.from(d.geometry.getAttribute("position").array.slice(0, 60))));

@@ -62,6 +62,19 @@ const YARD: readonly Row[] = [
   ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
   ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
   ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
+  // Hides, cloth and what is plaited, nearest the people.
+  ["raw-hide", "the raw hide", "toornahk", -23.6, 3.4],
+  ["man-sack", "the sack", "kott", -21.4, 3.4],
+  ["rope", "the rope", "köis", -20, 3.4],
+  ["chaff-basket", "the basket for chaff", "aganakorv", -18.6, 3.4],
+  ["bast-strips", "the bast strips", "niineribad", -17, 3.4],
+  ["bast-shoes", "the bast shoes", "viisud", -15.6, 3.4],
+  ["bath-whisk", "the bath whisk", "vihk", -14.4, 3.4],
+  ["washing-bat", "the washing bat", "pesukurikas", -13.2, 3.4],
+  ["silk-kerchief", "the silk kerchief", "siidrätt", -11.8, 3.4],
+  ["little-hat", "the little hat", "väike kübar", -10.6, 3.4],
+  ["greatcoat", "the greatcoat", "sinel", -8.8, 3.4],
+  ["iron-clothes", "the iron clothes", "raudriided", -6.4, 3.4],
 ];
 
 const LANE_THINGS: readonly Row[] = [
