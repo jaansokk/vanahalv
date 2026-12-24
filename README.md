@@ -53,6 +53,6 @@ The code is released under the [Apache License 2.0](LICENSE). The [NOTICE](NOTIC
 | [3D asset library](assets/library/CREDITS.md), [Elli](assets/elli/CREDITS.md), [textures](assets/textures/CREDITS.md) | CC0 1.0 |
 | [Shirt sleeve pattern](assets/heritage/CREDITS.md#shirt-sleeve-pattern) | CC BY 4.0 |
 | [Belt pattern](assets/heritage/CREDITS.md#belt-pattern) | No known copyright restrictions, as its museum marks it |
-| [Farm buildings and household props](assets/heritage/CREDITS.md), built in code | Apache-2.0, as the code |
+| [Farm buildings, household props, and the things, places and people](assets/heritage/CREDITS.md) built in code | Apache-2.0, as the code |
 | [Backdrops](assets/backdrops/CREDITS.md) | Not decided yet |
 | Passages of the tales in [levels](src/lib/level/README.md#levels-made-from-tellings), and their translations, credited to the archive | Not decided yet |
