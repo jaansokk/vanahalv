@@ -101,9 +101,11 @@ const GREEN_THINGS: readonly Row[] = [
   // The high ones along the back.
   ["bread-house", "the house of white bread", "saiamaja", 137, -15, 0, { reach: 5 }],
   ["river-bank", "the river bank", "jõekallas", 176, -15],
+  ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
   // Rooms, and what stands by itself, through the middle.
   ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.2 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
+  ["farm-gate", "the farm gate", "talu värav", 206, 2, 0, { reach: 3 }],
   // The wide ones in front.
   ["lake-shore", "the lake shore", "järverand", 143, 15, 0, { reach: 6 }],
 ];

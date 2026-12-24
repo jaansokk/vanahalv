@@ -30,6 +30,8 @@ const recipes = {
   woodDark: wood(["#5a4a38", "#3a2f24", "#6e6250"]),
   /** Pale wood, new or scrubbed: a table top, a peel, a fresh split. */
   woodPale: wood(["#b89d74", "#94794f", "#cbb691"]),
+  /** Sawn pine boards on a wall inside, unpainted, gone a dull yellow brown. */
+  woodPlank: wood(["#927d5e", "#836f52", "#a08c6d"], { bump: 0.003, accent: 0.08, accentScale: 3 }),
   /** Pine floorboards, scrubbed and trodden for years, close in colour. */
   woodFloor: wood(["#94805f", "#867252", "#9f8c6c"], { bump: 0.003, accent: 0.08, accentScale: 3 }),
   /** Pale wood gone grey with years of use and scrubbing: a farm table, a bowl. */
@@ -41,9 +43,9 @@ const recipes = {
   /** Wood out in all weathers, silver grey: fences, sheds, boats. */
   woodGrey: wood(["#87847b", "#5f5d56", "#9d9c92"]),
   /** The logs of an old house's walls, even in colour, their sawn ends, and the boards of its roof, doors and floors. */
-  logOld: wood(["#74695a", "#625849", "#80776a"], { scale: 9, bump: 0.007, accentScale: 1.1 }),
-  logEnd: { colors: ["#8c806b", "#776c59", "#988d78"], scale: 34, bump: 0.003, accent: 0.12, accentScale: 9, detail: 0.9, roughness: [0.85, 1] },
-  plankOld: wood(["#7b7265", "#685f53", "#888074"], { scale: 11, bump: 0.006, accentScale: 1.6 }),
+  logOld: wood(["#8f8473", "#7c7161", "#9b9181"], { scale: 9, bump: 0.007, accentScale: 1.1 }),
+  logEnd: { colors: ["#9c8f78", "#877b66", "#a89c86"], scale: 34, bump: 0.003, accent: 0.12, accentScale: 9, detail: 0.9, roughness: [0.85, 1] },
+  plankOld: wood(["#958b7c", "#80776a", "#a1988a"], { scale: 11, bump: 0.006, accentScale: 1.6 }),
   /** Wood black with tar, as a boat's hull and a cart's hubs. */
   woodTarred: wood(["#332b24", "#1f1a16", "#453a30"], { roughness: [0.55, 0.85] }),
   /** Wood charred at a fire. */
@@ -230,7 +232,7 @@ const recipes = {
   hayOld: { colors: ["#857b64", "#595240", "#9b9279"], scale: 26, stretch: [1, 0.12, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.3, roughness: [0.92, 1] },
   straw: { colors: ["#a08c5c", "#776642", "#6c6b47"], scale: 24, stretch: [1, 0.07, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 0.9, roughness: [0.88, 1] },
   /** Thatch some years old: rye straw gone grey brown, its stalks lying down the slope. */
-  thatchOld: { colors: ["#766c59", "#5d5546", "#878069"], scale: 30, stretch: [1, 0.06, 1], bump: 0.01, detail: 1, accent: 0.12, accentScale: 1.2, roughness: [0.9, 1] },
+  thatchOld: { colors: ["#877d68", "#6d6452", "#989078"], scale: 30, stretch: [1, 0.06, 1], bump: 0.01, detail: 1, accent: 0.12, accentScale: 1.2, roughness: [0.9, 1] },
   shingle: wood(["#7c7467", "#565047", "#8d8b72"], { bump: 0.008 }),
   leaves: { colors: ["#5e6c33", "#3c4a20", "#8a8339"], scale: 9, bump: 0.03, accent: 0.18, accentScale: 1.2, roughness: [0.8, 1], bothSides: true },
   needles: { colors: ["#2d4430", "#0f1a11", "#5a6232"], scale: 8, bump: 0.05, accent: 0.22, accentScale: 0.9, roughness: [0.8, 0.95], bothSides: true },
