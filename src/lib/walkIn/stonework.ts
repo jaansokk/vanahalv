@@ -96,6 +96,10 @@ export interface Laying {
   out: number;
   /** A flat face with a bevelled edge for its larger stones. Without it each is a low cushion, for half the triangles. */
   bevel?: boolean;
+  /** How much wider half a joint is than where stones fit tight, in metres: a wall with much mortar showing. */
+  joint?: number;
+  /** How dark the chips are beside the other stones: as they are by default, near black at 0.3. */
+  chips?: number;
 }
 
 /** The outside of a wall that is seen near: split fieldstones up to 0.7 m across, with chips wedged between them. */
@@ -110,6 +114,8 @@ const CHIPS = [0.035, 0.07] as const;
 const CLOSE = 0.76;
 /** Half the joint beside a large stone, a middling one and a chip, at its narrowest. It is up to half as wide again. */
 const JOINT = [0.01, 0.008, 0.005] as const;
+/** What share of a wall's wider joints each of them gives way to: chips lie in the mortar. */
+const WIDER = [1, 0.7, 0.25] as const;
 
 type Flat = readonly [number, number];
 interface Laid {
@@ -185,7 +191,7 @@ export function stones(at: WallFrame, area: { from: number; to: number; bottom: 
 
   /** A stone's outline: its cell, less its joint, with its corners worn and cut to what is free. */
   const outlineOf = (s: Laid): Flat[] => {
-    const joint = JOINT[s.kind] * (1 + 0.5 * hash3(s.u, s.y, 11));
+    const joint = (JOINT[s.kind] + (lay.joint ?? 0) * WIDER[s.kind]) * (1 + 0.5 * hash3(s.u, s.y, 11));
     const reach = s.r * 1.7 + 0.04;
     const [u0, u1] = [Math.max(from + 0.004, s.u - reach), Math.min(to - 0.004, s.u + reach)];
     const [y0, y1] = [Math.max(bottom, s.y - reach), Math.min(high - 0.004, s.y + reach)];
@@ -239,7 +245,7 @@ export function stones(at: WallFrame, area: { from: number; to: number; bottom: 
     const r = (k: number) => hash3(s.u, s.y, k);
     const stand = lay.out * (s.kind === 0 ? 0.7 + 0.6 * r(4) : s.kind === 1 ? 0.5 + 0.6 * r(4) : 0.3 + 0.35 * r(4));
     const tone = STONES[Math.floor(r(6) * STONES.length)]!;
-    const by = (s.kind === 2 ? 0.74 : 0.84) + 0.34 * r(7);
+    const by = ((s.kind === 2 ? 0.74 : 0.84) + 0.34 * r(7)) * (s.kind === 2 ? (lay.chips ?? 1) : 1);
     // Its face leans a little, never into the mortar.
     const most = (stand * 0.55) / across;
     const [lu, ly] = [(2 * r(8) - 1) * most * 0.7, (2 * r(9) - 1) * most * 0.7];

@@ -17,7 +17,7 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 import { roofShape, type Point } from "../../buildings";
 import { hash3 } from "../../random";
-import { board, merged, rod, tint, v } from "../shapes";
+import { board, merged, polygons, rod, tint, v } from "../shapes";
 import type { CoveringMaker, Drawing } from "./index";
 
 const PLANK = {
@@ -285,3 +285,22 @@ export const plank: CoveringMaker = {
   },
   slope: (face) => drawn([covered(face, { eave: true, verge: [true, true], past: () => 0 })]),
 };
+
+/**
+ * The same boards over the faces of a roof of any shape, as a round end made of many narrow ones
+ * (../roundHip.ts), with two boards along each of its sharp `hips`. `over` is laid on top of them.
+ * The faces that `ridge` picks end at the ridge, the +z one past it.
+ */
+export function plankFaces(list: readonly Point[][], hips: readonly (readonly [Point, Point])[], ridge: (n: Vector3) => boolean, over: readonly BufferGeometry[] = []): Drawing[] {
+  const outs = list.map((f) => slopeOf(f).out);
+  const faces = list.map((face, i) => {
+    const n = outs[i]!;
+    const pitch = Math.acos(n.y);
+    const under = Math.max(0, (LOWER - (UPPER + PLANK.thick) * Math.cos(2 * pitch)) / Math.sin(2 * pitch) - 0.004);
+    return covered(face, { eave: true, verge: [false, false], past: (k) => (!ridge(n) ? 0 : n.z > 0 ? mix(PLANK.past, k) : under - 0.01 * k) });
+  });
+  // Narrow boards that draw together leave wide gaps low down: old boards lie under them.
+  const lining = list.filter((_, i) => !ridge(outs[i]!)).map((f) => tint(polygons([f], 0.03), 0.42));
+  const laid = [...hips.flatMap((h) => alongHip(h, outs)), ...over, ...lining];
+  return [...drawn(faces), ...(laid.length ? [{ surface: "dryWood" as const, geometry: merged(laid) }] : [])];
+}

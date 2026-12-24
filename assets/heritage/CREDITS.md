@@ -573,6 +573,99 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. A granary with such a balcony was drawn in 1903, so the rest suits 1900.
 
+### Fieldstone smithy with a sauna, from Võrumaa
+
+`smithy_fieldstone`. The smithy and sauna of the Soka farm in Nogo village, Rõuge parish, Võrumaa, not from Setomaa. A stone in its wall is dated 1889. It was photographed and measured for a book of 2012, when a kitchen range stood where the forge had been. The forge and the smith's things follow smithies from other parts of Estonia. Roofs that suit it: shingle, plank, the first by default.
+
+**Shape references**
+
+- [The Soka sauna and smithy from outside, Mi uma savvusann, PDF p. 45](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=45). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the low walls under a high roof, the roof's round front end with its fan of laths and the lump at its top, the plain hip behind, fieldstones in wide pale mortar with dark chips, the boulders at their foot, the doorway's thick posts, the boards with an old sash and panel for a window, the hewn grey logs, and the slit in them. The text says that the sauna's stove used to be of stone.
+- [The Soka sauna and smithy inside, with a plan, Mi uma savvusann, PDF p. 46](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=46). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the plan: three rooms, where stone, boards and logs begin and end, the doorways, the windows, the firewood along the wall, the stove, platform, step, benches and table; the sauna's height and its ceiling of thin poles; the wide pale boards between the smithy and the steam room; the smithy open to the roof; the table's crossed legs, the two benches one behind the other, and the board floor.
+- [Smithy of Kalmi Lunte farm, ERM EJ 188:100, Karula parish](https://www.muis.ee/museaalview/657516). Eve Oruvee, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the forge as a brick booth open on one side, the thick beam across its mouth that runs past it at both ends, the tongs and the bar with holes that hang there, a square hole in each cheek, and the anvil with two points.
+- [Forge of Meo manor's smithy, ERM EJ 192:28](https://www.muis.ee/museaalview/641764). Aino Pori, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the smooth hood that draws in towards the top, and the proportions of the mouth.
+- [Inside the smithy of Pantaloni farm, ERM EJ 188:38, Karula parish](https://www.muis.ee/museaalview/655718). Linda Kohk, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: a forge that stands away from the corner, under a wide hood.
+- [Plan of the Võidu farm's smithy, ERM EJ 194:55, Veelikse](https://www.muis.ee/museaalview/643021). A. Lüüs and E. Vaino, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the double door that opens inward, the stones let into the earth floor inside it, the workbench under a window, and the coal behind boards.
+- [Rocca al Mare 2023 124838968](https://commons.wikimedia.org/wiki/File:Rocca_al_Mare_2023_124838968.jpg). Michał Derela, 2023, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the inside of a stone smithy: a hearth of stones, the bellows on two bars with a pole over them, the chest and the slabs under them, a tall hewn stump with a chain round it, a coil of wire, leather on the wall, and a low bench with a box of tongs.
+
+**Changed**
+
+- The smithy is 5.2 m wide inside, not 4.8 m. Its length of 4.65 m is kept.
+- The sauna is 3.3 m deep inside, not 2.8 m. The steam room is 2.7 m wide, not 2.25 m, and the front room 2.4 m, not 2.5 m.
+- The door has two leaves and is 1.45 m wide. The plan has one leaf and about 1 m.
+- The sauna's doors are 1 m and 0.95 m wide and 1.6 m high, so that Elli and what she carries fit through.
+- The platform is 0.96 m over the floor, not 1.06 m, and its bench is lower and shorter.
+- The roof has shingle or plank. In the photo it has roofing felt under laths. The laths over the fan are kept on the plank roof.
+- The kitchen range, the iron barrel that is the sauna's stove today, and all plastic things are left out.
+- The windows have bars and no glass.
+
+**Copied from other buildings here**
+
+- The hammers, tongs, horseshoes, crates and lumps of coal, and the way bricks are laid, from the log smithy.
+- The whisks, towels, dippers, tubs, lanterns and the stove's loose stones, from the sauna entered through its gable.
+
+**Guessed**
+
+- The left side, the back and the roof's far side: no photo shows them. The openings follow the plan.
+- How round the front corners are. The plan draws the stone walls' corners square, and in the photo the stones seem to run on round them.
+- The wall's and the roof's heights, judged from the photo.
+- The forge, which is gone. It stands where the range stands, with its mouth to the right. Its smoke goes up a low chimney behind the ridge, where the photo wouldn't show it.
+- The sauna's stove of fieldstones, its size and its mouth. The range's corner and the barrel's place are its place.
+- The double skin of boards towards the steam room, and the plate and boards that close the eaves.
+- The grindstone, the apron, the sickles, the chain, the hoops and the tub of water, and where the smith's things lie.
+- The things in the sauna, the lanterns, the earth and moss on its ceiling, and the stones before the door.
+
+**Not for a level set around 1900 or 1875:** The lanterns with a glass and the sash with panes suit 1900 and later. For 1875 the building itself is too new: its stone says 1889. For 1900 take plank rather than shingle.
+
+### Low log animal shed
+
+`shed_log`. The old shed of Koplioru farm in Härmä village, Setomaa, photographed in 2008. Its year isn't known. Sheds of this older kind, without a stone base, are rare now. The rooms follow a shed, stable and barn in one row at Leevaku, in Räpina parish next to Setomaa, measured in 1958. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default.
+
+**Shape references**
+
+- [Setomaa arhitektuur, p. 49: shed of Koplioru farm, Härmä](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=49). Ahto Raudoja, 2008. Licence: none stated. Taken from it: the outside: thin, uneven logs almost on the ground, their long ends at the corner, the low plank door in its crooked frame, the hewn posts upright beside it, a small square hole beside the door and one in the gable, the log gable under a deep overhang with its laths showing, the roof's height over the wall, the loose laths on the roof, the split wood stacked under the gable, the poles leaning there, and the block and billets by the wall.
+- [Setomaa arhitektuur, pp. 46–49: animal sheds](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=46). Ahto Raudoja, 2014. Licence: none stated. Taken from it: from the text: crossed corners, thin and poor logs of several kinds of wood, a door in the long side, wide low windows that were sometimes only a piece sawn out of a log, one shed for all the animals, and the pig in a small lean-to against another building.
+- [Plan of a shed, stable and barn, ERM EJ 181:4, Leevaku, Räpina parish](https://www.muis.ee/museaalview/657220). Linda Kohk, 1958, Estonian National Museum. CC BY-NC 4.0. Taken from it: the shed at one end with its door off the middle of the long side, a pen in its far corner with a window over it, a corner by the door closed off aslant, the stable with a double door in the middle of the long side, two windows in the back and a small opening beside the door, a narrow door in the wall between rooms, and beams across.
+- [Long log shed, ERM Fk 1214:368, Tsiistre, Vastseliina parish](https://www.muis.ee/museaalview/713419). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: the double door of rough boards between posts, the posts that hold the logs in line, the ends of a cross wall in the front, the few stones under the logs, and the ladder, the hewn trough and the poles that lean along the front.
+- [Inside a log shed, ERM Fk 1164:12, Rapla county](https://www.muis.ee/museaalview/689320). Uudu Rips, 1950, Estonian National Museum. CC BY 4.0. Taken from it: cows side by side with their heads to the window wall, the squared log that ends their bedding, the wet strip and the trodden way behind it, the browner logs inside, and light from one side.
+- [Two plans, ERM EJ 188:122, Karula parish](https://www.muis.ee/museaalview/657808). Eve Oruvee and Maie Vill, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: two cows only, each with a manger of its own, posts under the beams at the ends of the stalls, and hens and sheep in the same shed.
+- [Plan and section of a shed, ERM EJ 205:9, Kodavere parish](https://www.muis.ee/museaalview/684892). Mai Susi, 1960, Estonian National Museum. CC BY-NC 4.0. Taken from it: mangers in a row along the back wall, and how low the room is under its beams.
+- [Sheep pen in the Estonian Open Air Museum (Eesti Vabaõhumuuseum 6)](https://commons.wikimedia.org/wiki/File:Eesti_Vaba%C3%B5humuuseum_6.jpg). SofiRussia, 2012, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the pen's height, and its round posts that stand higher than its poles.
+- [Cow stall in the Estonian Open Air Museum (Rocca al Mare panoramio 28)](https://commons.wikimedia.org/wiki/File:Rocca_al_Mare,_Tallinn,_Estonia_-_panoramio_(28).jpg). bynyalcin, 2014, Wikimedia Commons. CC BY 3.0. Taken from it: the loose thin poles over a round beam, and a hole in the wall one log high.
+- [Shaft bow, Estonian Museum of Rural Life, EPM TR 373:1 E 119:1](https://www.muis.ee/museaalview/1224748). Maker and year not stated. Licence: none stated. Taken from it: the plain bow with a ring at its top.
+- [Collar wood, ERM 8180:1, Rõuge parish](https://www.muis.ee/museaalview/560382). Maker not stated, collected in 1912–1913, Estonian National Museum. Public domain. Taken from it: the bowed wood on each side of the collar. Its ornament is left out.
+- [Bridle with a bit, Estonian Museum of Rural Life, EPM TR 389:14 E 120:14](https://www.muis.ee/museaalview/1214412). Maker and year not stated. Licence: none stated. Taken from it: the straps, the two rings and the jointed bit.
+- [Horse and wooden cart, ERM Fk 451:31, Änge, Pärnumaa](https://www.muis.ee/museaalview/648370). Ilmari Manninen, 1925, Estonian National Museum. CC BY 4.0. Taken from it: the cart's wheel with thin spokes and a narrow iron tyre, and how collar and bow belong together.
+
+**Changed**
+
+- The doors open inward. A shed's door opens outward in the sources, for taking out the dung.
+- The rooms are smaller than on the plan: the cows' room is 5.2 by 4.7 m where the plan has about 4.6 by 6.1 m, and the stable 4 by 4.7 m where it has about 7.9 by 6 m. The two barns of the plan are left out, and the shed and the stable stand side by side.
+- The door is 1.3 m wide and 1.56 m high, and hangs straight. In the photo it looks about 1.1 by 1.4 m, has its battens outside, and hangs askew.
+- The roof has thatch, shingle or plank. In 2008 it had roofing felt under laths, which was left out.
+- The roof is whole. In the photo its corner by the gable has come open.
+- The walls have sunk 17 cm at most, and the ridge sways by 20 cm. The photo shows a straighter ridge.
+- The lowest logs of the front and of the right end stay in sight while Elli is inside.
+
+**Copied from other buildings here**
+
+- The lantern, from the fieldstone animal shed.
+- The wooden fork, from the small log hay shed.
+
+**Guessed**
+
+- The size, 9.6 by 4.9 m between the walls' middles: the photo shows one end and part of the front, and no source measures the building.
+- The right half of the front, the back and the right end. The photo doesn't show them.
+- The lean-to for the pig, its size and its hatch. The booklet only says that there were such.
+- The horses' stalls, their trough and rack, and where the harness hangs.
+- The troughs hewn from logs inside: the plans only mark where mangers stood. The trough at Tsiistre leans outside.
+- The pen's poles laid flat, with loose ones for a gate, and the rack in it.
+- That the closed corner by the door was for hens. The plan doesn't say what it was for.
+- The hay on poles over the horses.
+- The fork, shovel, besom, pail and stool. They follow no picture.
+- The lanterns.
+
+**Not for a level set around 1900 or 1875:** The lanterns with a glass suit 1900 and later. For 1900 and 1875 take thatch or plank. All else suits them.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns

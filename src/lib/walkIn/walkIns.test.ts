@@ -3,7 +3,7 @@
 // Elli can walk into every room of it with the doors open and into none with them shut.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { BufferGeometry } from "three";
+import { Vector3, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import { partGeometry } from "../../world/HeritageBuildings";
 import { loadLevel } from "../level/registry";
@@ -24,6 +24,23 @@ const ROOM = 3;
 const buildings = WALK_INS.filter((b) => b.about);
 const geometries = (b: WalkIn, covering?: Covering) => b.parts.map((p) => ({ part: p.name, list: Object.values(partGeometry(b, p, covering)).filter((g): g is BufferGeometry => g !== null) }));
 const triangles = (g: BufferGeometry) => g.getAttribute("position").count / 3;
+
+/** The shortest normal on any triangle of these that has an area. One of no length blackens the whole picture once the light's glow spreads it, and no error says so. */
+function leastNormal(list: readonly BufferGeometry[]): number {
+  let least = Infinity;
+  for (const g of list) {
+    const [p, n] = [g.getAttribute("position"), g.getAttribute("normal")];
+    const at = (i: number) => new Vector3().fromBufferAttribute(p, i);
+    for (let i = 0; i < n.count; i++) {
+      const long = Math.hypot(n.getX(i), n.getY(i), n.getZ(i));
+      if (long > 0.5) continue;
+      const first = i - (i % 3);
+      const a = at(first);
+      if (at(first + 1).sub(a).cross(at(first + 2).sub(a)).length() > 1e-12) least = Math.min(least, long);
+    }
+  }
+  return least;
+}
 
 /** What is walked to, by room, with every door of the yard's building open or shut. */
 function reached(b: WalkIn, open: boolean) {
@@ -79,6 +96,7 @@ describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
       for (const { part, list } of parts) {
         expect(list.length, `${part} draws nothing`).toBeGreaterThan(0);
         for (const g of list) for (const name of ["position", "normal", "color"]) expect((g.getAttribute(name).array as Float32Array).every(Number.isFinite), `${part}'s ${name}`).toBe(true);
+        expect(leastNormal(list), `${part} has a point without a direction it faces`).toBeGreaterThan(0.5);
       }
       const all = parts.flatMap((p) => p.list);
       expect(all.reduce((n, g) => n + triangles(g), 0), `triangles under ${covering}`).toBeLessThanOrEqual(MOST.triangles);

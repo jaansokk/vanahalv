@@ -13,6 +13,8 @@ import { houseTwoRooms } from "./houseTwoRooms";
 import { saunaGable } from "./saunaGable";
 import { saunaLongSide } from "./saunaLongSide";
 import { shedFieldstone } from "./shedFieldstone";
+import { smithyFieldstone } from "./smithyFieldstone";
+import { shedLog } from "./shedLog";
 import { smithyLog } from "./smithyLog";
 
 // One a line, so that two buildings added at once don't meet.
@@ -29,6 +31,8 @@ export const WALK_INS: readonly WalkIn[] = [
   granaryLoft,
   hayBarn,
   granaryBalcony,
+  smithyFieldstone,
+  shedLog,
 ];
 
 export * from "./building";

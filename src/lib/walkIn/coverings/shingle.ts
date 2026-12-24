@@ -221,3 +221,10 @@ export const shingle: CoveringMaker = {
     return drawn([{ slope: f, past: false }], verges);
   },
 };
+
+/**
+ * Shingles over the faces of a roof of any shape, wound so that each faces up and out, as a round
+ * end made of many narrow ones (../roundHip.ts). The faces that reach the ridge on `past`'s side have a top row
+ * that stands past the other's.
+ */
+export const shingleFaces = (faces: readonly Point[][], past: (n: Vector3) => boolean): Drawing[] => drawn(bySlope(faces).map(slopeOf).map((slope) => ({ slope, past: past(slope.n) })), []);
