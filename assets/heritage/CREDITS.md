@@ -530,6 +530,56 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** Large hay barns came late to Setomaa, so it suits 1930 best. For 1900 and 1875 take the small log hay shed. The lanterns with a glass suit 1900 and later.
 
+### Low log animal shed
+
+`shed_log`. The old shed of Koplioru farm in Härmä village, Setomaa, photographed in 2008. Its year isn't known. Sheds of this older kind, without a stone base, are rare now. The rooms follow a shed, stable and barn in one row at Leevaku, in Räpina parish next to Setomaa, measured in 1958. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default.
+
+**Shape references**
+
+- [Setomaa arhitektuur, p. 49: shed of Koplioru farm, Härmä](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=49). Ahto Raudoja, 2008. Licence: none stated. Taken from it: the outside: thin, uneven logs almost on the ground, their long ends at the corner, the low plank door in its crooked frame, the hewn posts upright beside it, a small square hole beside the door and one in the gable, the log gable under a deep overhang with its laths showing, the roof's height over the wall, the loose laths on the roof, the split wood stacked under the gable, the poles leaning there, and the block and billets by the wall.
+- [Setomaa arhitektuur, pp. 46–49: animal sheds](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=46). Ahto Raudoja, 2014. Licence: none stated. Taken from it: from the text: crossed corners, thin and poor logs of several kinds of wood, a door in the long side, wide low windows that were sometimes only a piece sawn out of a log, one shed for all the animals, and the pig in a small lean-to against another building.
+- [Plan of a shed, stable and barn, ERM EJ 181:4, Leevaku, Räpina parish](https://www.muis.ee/museaalview/657220). Linda Kohk, 1958, Estonian National Museum. CC BY-NC 4.0. Taken from it: the shed at one end with its door off the middle of the long side, a pen in its far corner with a window over it, a corner by the door closed off aslant, the stable with a double door in the middle of the long side, two windows in the back and a small opening beside the door, a narrow door in the wall between rooms, and beams across.
+- [Long log shed, ERM Fk 1214:368, Tsiistre, Vastseliina parish](https://www.muis.ee/museaalview/713419). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: the double door of rough boards between posts, the posts that hold the logs in line, the ends of a cross wall in the front, the few stones under the logs, and the ladder, the hewn trough and the poles that lean along the front.
+- [Inside a log shed, ERM Fk 1164:12, Rapla county](https://www.muis.ee/museaalview/689320). Uudu Rips, 1950, Estonian National Museum. CC BY 4.0. Taken from it: cows side by side with their heads to the window wall, the squared log that ends their bedding, the wet strip and the trodden way behind it, the browner logs inside, and light from one side.
+- [Two plans, ERM EJ 188:122, Karula parish](https://www.muis.ee/museaalview/657808). Eve Oruvee and Maie Vill, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: two cows only, each with a manger of its own, posts under the beams at the ends of the stalls, and hens and sheep in the same shed.
+- [Plan and section of a shed, ERM EJ 205:9, Kodavere parish](https://www.muis.ee/museaalview/684892). Mai Susi, 1960, Estonian National Museum. CC BY-NC 4.0. Taken from it: mangers in a row along the back wall, and how low the room is under its beams.
+- [Sheep pen in the Estonian Open Air Museum (Eesti Vabaõhumuuseum 6)](https://commons.wikimedia.org/wiki/File:Eesti_Vaba%C3%B5humuuseum_6.jpg). SofiRussia, 2012, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the pen's height, and its round posts that stand higher than its poles.
+- [Cow stall in the Estonian Open Air Museum (Rocca al Mare panoramio 28)](https://commons.wikimedia.org/wiki/File:Rocca_al_Mare,_Tallinn,_Estonia_-_panoramio_(28).jpg). bynyalcin, 2014, Wikimedia Commons. CC BY 3.0. Taken from it: the loose thin poles over a round beam, and a hole in the wall one log high.
+- [Shaft bow, Estonian Museum of Rural Life, EPM TR 373:1 E 119:1](https://www.muis.ee/museaalview/1224748). Maker and year not stated. Licence: none stated. Taken from it: the plain bow with a ring at its top.
+- [Collar wood, ERM 8180:1, Rõuge parish](https://www.muis.ee/museaalview/560382). Maker not stated, collected in 1912–1913, Estonian National Museum. Public domain. Taken from it: the bowed wood on each side of the collar. Its ornament is left out.
+- [Bridle with a bit, Estonian Museum of Rural Life, EPM TR 389:14 E 120:14](https://www.muis.ee/museaalview/1214412). Maker and year not stated. Licence: none stated. Taken from it: the straps, the two rings and the jointed bit.
+- [Horse and wooden cart, ERM Fk 451:31, Änge, Pärnumaa](https://www.muis.ee/museaalview/648370). Ilmari Manninen, 1925, Estonian National Museum. CC BY 4.0. Taken from it: the cart's wheel with thin spokes and a narrow iron tyre, and how collar and bow belong together.
+
+**Changed**
+
+- The doors open inward. A shed's door opens outward in the sources, for taking out the dung.
+- The rooms are smaller than on the plan: the cows' room is 5.2 by 4.7 m where the plan has about 4.6 by 6.1 m, and the stable 4 by 4.7 m where it has about 7.9 by 6 m. The two barns of the plan are left out, and the shed and the stable stand side by side.
+- The door is 1.3 m wide and 1.56 m high, and hangs straight. In the photo it looks about 1.1 by 1.4 m, has its battens outside, and hangs askew.
+- The roof has thatch, shingle or plank. In 2008 it had roofing felt under laths, which was left out.
+- The roof is whole. In the photo its corner by the gable has come open.
+- The walls have sunk 17 cm at most, and the ridge sways by 20 cm. The photo shows a straighter ridge.
+- The lowest logs of the front and of the right end stay in sight while Elli is inside.
+
+**Copied from other buildings here**
+
+- The lantern, from the fieldstone animal shed.
+- The wooden fork, from the small log hay shed.
+
+**Guessed**
+
+- The size, 9.6 by 4.9 m between the walls' middles: the photo shows one end and part of the front, and no source measures the building.
+- The right half of the front, the back and the right end. The photo doesn't show them.
+- The lean-to for the pig, its size and its hatch. The booklet only says that there were such.
+- The horses' stalls, their trough and rack, and where the harness hangs.
+- The troughs hewn from logs inside: the plans only mark where mangers stood. The trough at Tsiistre leans outside.
+- The pen's poles laid flat, with loose ones for a gate, and the rack in it.
+- That the closed corner by the door was for hens. The plan doesn't say what it was for.
+- The hay on poles over the horses.
+- The fork, shovel, besom, pail and stool. They follow no picture.
+- The lanterns.
+
+**Not for a level set around 1900 or 1875:** The lanterns with a glass suit 1900 and later. For 1900 and 1875 take thatch or plank. All else suits them.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
