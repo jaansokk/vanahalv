@@ -5,6 +5,7 @@ Each file beside this one builds one of the library's animals: `hare.mjs` makes 
 ```bash
 npm run animals -- hare                                        # build it into the library
 npm run animals -- hare --out /tmp/hare.glb                    # or somewhere else
+npm run animals                                                # every animal, each as it comes out alone
 node scripts/animals/check.mjs hare                            # size, clips, and how much its feet slide
 node scripts/animals/sheet.mjs hare --out hare.png             # its shape from every side, drawn by Chrome
 node scripts/animals/sheet.mjs hare --clip Run --out run.png   # a clip's moments

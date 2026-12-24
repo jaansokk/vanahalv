@@ -23,7 +23,7 @@ export interface Cell {
   time?: TimeOfDay;
   /** Which way it faces, degrees about the vertical, 0 as the view has it. */
   yaw?: number;
-  /** Moves the model on by its clip's speed, metres a second, so a planted foot stays over its mark. */
+  /** Moves the ground's marks back by its clip's speed, metres a second, so a planted foot stays over its mark and the model in the picture. */
   speed?: number;
   /** A figure of Elli's height beside it. */
   elli?: boolean;
@@ -66,7 +66,8 @@ function sweep(model: Object3D, mixer: AnimationMixer, clip: AnimationClip, key:
   return all;
 }
 
-function stand(cell: Cell): { group: Group; box: Box3 } {
+/** A cell's model at its moment, with its bounds and how far it has gone by then. */
+function stand(cell: Cell): { group: Group; box: Box3; gone: number } {
   const { gltf, height } = models[cell.model]!;
   const model = clone(gltf.scene) as Object3D;
   model.updateMatrixWorld(true);
@@ -86,6 +87,7 @@ function stand(cell: Cell): { group: Group; box: Box3 } {
   model.position.y = -rest.min.y * scale;
   group.add(model);
   let shows: Box3 | null = null;
+  let gone = 0;
   if (cell.clip) {
     const clip = gltf.animations.find((c) => short(c) === cell.clip);
     if (!clip) throw new Error(`no clip ${cell.clip}: ${gltf.animations.map(short).join(", ")}`);
@@ -98,16 +100,16 @@ function stand(cell: Cell): { group: Group; box: Box3 } {
     // Swept to its end, the clip has stopped there.
     action.paused = false;
     mixer.setTime(clip.duration * (cell.at ?? 0));
-    if (cell.speed) model.position.z += cell.speed * clip.duration * (cell.at ?? 0);
+    if (cell.speed) gone = cell.speed * clip.duration * (cell.at ?? 0);
   }
   group.rotation.y = ((cell.yaw ?? 0) * Math.PI) / 180;
   group.updateMatrixWorld(true);
-  if (shows) return { group, box: shows.clone() };
+  if (shows) return { group, box: shows.clone(), gone };
   const box = rest.clone();
   box.min.multiplyScalar(scale);
   box.max.multiplyScalar(scale);
   box.translate(new Vector3(0, -rest.min.y * scale, 0));
-  return { group, box };
+  return { group, box, gone };
 }
 
 const labels = document.createElement("div");
@@ -115,7 +117,7 @@ document.body.append(labels);
 spec.cells.forEach((cell, i) => {
   const [x, y] = [(i % spec.columns) * W, Math.floor(i / spec.columns) * H];
   const scene = new Scene();
-  const { group, box } = stand(cell);
+  const { group, box, gone } = stand(cell);
   scene.add(group);
   const size = box.getSize(new Vector3());
   const middle = box.getCenter(new Vector3());
@@ -143,10 +145,11 @@ spec.cells.forEach((cell, i) => {
   }
   if (cell.marks) {
     // Marks across the way it goes, so a foot that slides can be seen to.
-    for (let k = -12; k <= 24; k++) {
+    const under = Math.round(gone / cell.marks);
+    for (let k = under - 18; k <= under + 18; k++) {
       const mark = new Mesh(new PlaneGeometry(size.x * 3, cell.marks * 0.06), new MeshBasicMaterial({ color: k % 5 ? "#5b5d62" : "#b3452e" }));
       mark.rotation.x = -Math.PI / 2;
-      mark.position.set(0, radius * 0.002, k * cell.marks);
+      mark.position.set(0, radius * 0.002, k * cell.marks - gone);
       const turned = new Group();
       turned.rotation.y = group.rotation.y;
       turned.add(mark);

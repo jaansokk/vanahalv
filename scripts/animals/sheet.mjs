@@ -3,7 +3,7 @@
 //
 //   node scripts/animals/sheet.mjs hare --out hare.png                      its shape from every side
 //   node scripts/animals/sheet.mjs hare --clip Run --out run.png            twelve moments of a clip
-//   node scripts/animals/sheet.mjs hare --clip Run --speed 5 --out run.png  the same, moving on over marked ground
+//   node scripts/animals/sheet.mjs hare --clip Run --speed 5 --out run.png  the same, over marked ground that goes by
 //   node scripts/animals/sheet.mjs hare --game --out game.png               as the game shows it, in both views
 //   node scripts/animals/sheet.mjs hare bear fox --together --out all.png   several side by side
 //
