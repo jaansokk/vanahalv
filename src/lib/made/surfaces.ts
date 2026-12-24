@@ -285,7 +285,7 @@ const recipes = {
   paneLit: { colors: ["#c98a3f", "#b97a34", "#d79c52"], scale: 0.5, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#e2933a", strength: 0.95 } },
   /** The day, seen from far down through a hole, and its light where it falls through dust. */
   daylight: { colors: ["#aab4b8", "#9eaab0", "#b6bfc1"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.6 } },
-  daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.25 }, clear: 0.9, bothSides: true },
+  daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.3 }, clear: 0.965, bothSides: true },
   /** Behind a window or down a hole: nothing to see. */
   dark: { colors: ["#14110f", "#0c0a09", "#1c1815"], scale: 4, bump: 0, detail: 0.2, roughness: [1, 1] },
   paper: { colors: ["#cdbf9d", "#b09f7b", "#8f7f5e"], scale: 10, bump: 0.0005, detail: 0.3, roughness: [0.8, 0.95] },

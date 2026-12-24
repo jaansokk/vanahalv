@@ -47,6 +47,35 @@ export interface LogShape {
   grain?: V3;
   /** How light it is, against its surface. */
   tone?: number;
+  /** Burnt: how far apart cracks run across it, about, in metres. No crack goes all the way round. */
+  char?: number;
+}
+
+const ease = (a: number, b: number, n: number) => {
+  const t = Math.min(1, Math.max(0, (n - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Where a log is drawn along its length: how deep it is cracked there, how light it is, and which crack it belongs to. */
+interface Station {
+  x: number;
+  dip: number;
+  light: number;
+  crack: number;
+}
+
+/** The stations of a burnt log: three at every crack, its two edges and its bottom, no two pieces between them equally long. */
+function burnt(long: number, each: number, seed: number): Station[] {
+  const out: Station[] = [{ x: 0, dip: 0, light: 0.8, crack: -1 }];
+  let x = each * (0.3 + 0.6 * hash3(seed, 1, 21));
+  for (let n = 0; x < long - 0.06; n++) {
+    const [before, after] = [hash3(seed, n, 22), hash3(seed, n + 1, 22)].map((h) => 0.88 + 0.3 * h) as [number, number];
+    const deep = 0.5 + 0.5 * hash3(seed, n, 24);
+    out.push({ x: x - 0.013, dip: 0, light: before, crack: n }, { x, dip: 0.17 * deep, light: 0.2, crack: n }, { x: x + 0.013, dip: 0, light: after, crack: n });
+    x += each * (0.35 + 1.5 * hash3(seed, n, 23) ** 1.6);
+  }
+  out.push({ x: long, dip: 0, light: 0.8, crack: -1 });
+  return out;
 }
 
 /**
@@ -54,14 +83,20 @@ export interface LogShape {
  * little flat above and below, darker towards the groove it shares with the next, and no two are
  * equally straight.
  */
-export function log({ long, up, deep = up, taper = 0, bow = 0.01, sides = 12, seed, grain, tone = 1 }: LogShape): { round: BufferGeometry; ends: BufferGeometry } {
-  const steps = Math.max(2, Math.round(long / 0.62));
+export function log({ long, up, deep = up, taper = 0, bow = 0.01, sides = 12, seed, grain, tone = 1, char = 0 }: LogShape): { round: BufferGeometry; ends: BufferGeometry } {
+  const plain = Math.max(2, Math.round(long / 0.62));
+  const stations: readonly Station[] = char > 0 ? burnt(long, char, seed) : Array.from({ length: plain + 1 }, (_, k) => ({ x: (long * k) / plain, dip: 0, light: 1, crack: -1 }));
+  const steps = stations.length - 1;
   const from: V3 = grain ?? [hash3(seed, 1, 1) * 40, hash3(seed, 2, 1) * 40, hash3(seed, 3, 1) * 40];
+  /** How far a crack opens where it meets each side of the log: not at all on some. */
+  const opens = (k: number, j: number) => (stations[k]!.crack < 0 ? 0 : ease(0.3, 0.62, smooth(j * 0.55 + 3 * hash3(seed, stations[k]!.crack, 25), seed, stations[k]!.crack * 3.3)));
   const at = (k: number, j: number, inset = 0): V3 => {
-    const x = (long * k) / steps;
+    const { x: middle, dip, crack } = stations[k]!;
+    // A crack doesn't go straight round, nor equally deep.
+    const x = crack < 0 ? middle : middle + 0.05 * (hash3(seed, crack, j % sides) - 0.5);
     const a = (j / sides) * Math.PI * 2;
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    const wide = (1 - (taper * k) / steps) * (1 + 0.11 * (smooth(x * 1.1 + seed * 3.7, j % sides, seed) - 0.5)) * (1 - inset);
+    const wide = (1 - (taper * x) / long) * (1 - dip * opens(k, j % sides)) * (1 + 0.11 * (smooth(x * 1.1 + seed * 3.7, j % sides, seed) - 0.5)) * (1 - inset);
     const round = (Math.abs(c) ** 2.5 + Math.abs(s) ** 2.5) ** (-1 / 2.5);
     const sway = (n: number) => 2 * bow * (smooth(x * 0.6 + seed * 5.3, n, seed * 1.9) - 0.5);
     return [x, s * round * up * wide + sway(1) * 0.5, c * round * deep * wide + sway(7)];
@@ -75,7 +110,8 @@ export function log({ long, up, deep = up, taper = 0, bow = 0.01, sides = 12, se
   };
   for (let k = 0; k <= steps; k++) for (let j = 0; j <= sides; j++) {
     const s = Math.abs(Math.sin((j / sides) * Math.PI * 2));
-    add(at(k, j % sides), tone * (1.03 - 0.46 * s ** 3));
+    const light = stations[k]!.dip > 0 ? 1.03 + (stations[k]!.light - 1.03) * opens(k, j % sides) : stations[k]!.light;
+    add(at(k, j % sides), tone * light * (1.03 - 0.46 * s ** 3));
     if (k === steps || j === sides) continue;
     const [a, b] = [k * (sides + 1) + j, (k + 1) * (sides + 1) + j];
     faces.push(a, b, a + 1, a + 1, b, b + 1);
@@ -87,11 +123,11 @@ export function log({ long, up, deep = up, taper = 0, bow = 0.01, sides = 12, se
     const start = 0.1 + (long - reach - 0.2) * hash3(seed, i, 13);
     const a = (Math.round(j) / sides) * Math.PI * 2;
     // Bends lie where the log's own do, so that it stays on the wood.
-    const xs = [start, ...Array.from({ length: steps - 1 }, (_, k) => ((k + 1) * long) / steps).filter((x) => x > start + 0.05 && x < start + reach - 0.05), start + reach];
+    const xs = [start, ...stations.slice(1, -1).map((st) => st.x).filter((x) => x > start + 0.05 && x < start + reach - 0.05), start + reach];
     const base = points.length / 3;
     xs.forEach((x, n) => {
-      const k = Math.min(steps - 1, Math.floor((x / long) * steps));
-      const t = (x / long) * steps - k;
+      const k = Math.max(0, Math.min(steps - 1, stations.findIndex((st) => st.x > x + 1e-6) - 1));
+      const t = (x - stations[k]!.x) / (stations[k + 1]!.x - stations[k]!.x);
       const [p, q] = [at(k, Math.round(j)), at(k + 1, Math.round(j))];
       const wide = n === 0 || n === xs.length - 1 ? 0.001 : 0.008;
       for (const side of [-1, 1]) add([x, p[1] + (q[1] - p[1]) * t + Math.sin(a) * 0.003 + side * Math.cos(a) * wide, p[2] + (q[2] - p[2]) * t + Math.cos(a) * 0.003 - side * Math.sin(a) * wide], tone * 0.36);
@@ -134,10 +170,10 @@ export function log({ long, up, deep = up, taper = 0, bow = 0.01, sides = 12, se
 }
 
 /** A log between two points, for a beam or a post, thinner at `to` by `taper`. */
-export function beam(from: V3, to: V3, r: number, { seed, taper = 0, sides = 10, tone = 1, surface = "logOld" as SurfaceId }: { seed: number; taper?: number; sides?: number; tone?: number; surface?: SurfaceId }): Drawn[] {
+export function beam(from: V3, to: V3, r: number, { seed, taper = 0, sides = 10, tone = 1, char = 0, surface = "logOld" as SurfaceId }: { seed: number; taper?: number; sides?: number; tone?: number; char?: number; surface?: SurfaceId }): Drawn[] {
   const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
   const long = Math.hypot(...d);
-  const { round, ends } = log({ long, up: r, taper, sides, seed, tone, bow: 0.012 });
+  const { round, ends } = log({ long, up: r, taper, sides, seed, tone, char, bow: 0.012 });
   const turn: V3 = [0, -Math.atan2(d[2], d[0]), Math.asin(d[1] / long)];
   // About z first, then about the upright.
   const lay = (g: BufferGeometry) => put(put(g, [0, 0, 0], [0, 0, turn[2]]), from, [0, turn[1], 0]);
@@ -187,6 +223,9 @@ export interface LogWall {
   tone?: number;
   /** The height of the ground, or the floor, it is dark over: its own foot by default. */
   foot?: number;
+  /** Burnt, as a log is, and how many sides its logs are drawn with. */
+  char?: number;
+  sides?: number;
   seed: number;
 }
 
@@ -195,7 +234,7 @@ const weather = (over: number) => 0.8 + 0.2 * Math.min(1, Math.max(0, over / 0.9
 
 /** A wall of logs. */
 export function logWall(w: LogWall): Drawn[] {
-  const { runs, at, from, to, lines, deep = 0.13, past = [0, 0], holes = [], part, ends, surface = "logOld", tone = 1, foot = lines[0]!, seed } = w;
+  const { runs, at, from, to, lines, deep = 0.13, past = [0, 0], holes = [], part, ends, surface = "logOld", tone = 1, foot = lines[0]!, char = 0, sides = 12, seed } = w;
   const kept = new Map<string | undefined, { rounds: BufferGeometry[]; ends: BufferGeometry[] }>();
   for (let i = 0; i + 1 < lines.length; i++) {
     const [low, high] = [lines[i]!, lines[i + 1]!];
@@ -215,7 +254,7 @@ export function logWall(w: LogWall): Drawn[] {
     const turn = i % 2 === 1;
     for (const [s, e] of spans) {
       const long = e - s;
-      const made = log({ long, up: ((high - low) / 2) * 1.1, deep: deep * (0.95 + 0.1 * hash3(seed, i, 6)), taper: Math.min(0.09, long * 0.012), seed: seed * 7.7 + i, bow: 0.014, tone: light, grain: [seed * 3.1 + y, seed * 5.7 + (turn ? -e : s), seed * 2.3] });
+      const made = log({ long, up: ((high - low) / 2) * 1.1, deep: deep * (0.95 + 0.1 * hash3(seed, i, 6)), taper: Math.min(0.09, long * 0.012), seed: seed * 7.7 + i, bow: 0.014, tone: light, char, sides, grain: [seed * 3.1 + y, seed * 5.7 + (turn ? -e : s), seed * 2.3] });
       for (const [g, list] of [[made.round, bin.rounds], [made.ends, bin.ends]] as const) {
         // The far end of every second one is turned round, so its grain goes on being the wall's.
         const lay = put(g, [turn ? e : s, 0, 0], [0, turn ? Math.PI : 0, 0]);
