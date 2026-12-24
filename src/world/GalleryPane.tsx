@@ -1,7 +1,7 @@
 import { useGLTF } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Box3, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
+import { Box3, Vector3, type AnimationMixer, type Group, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ISO_FOG, presetFor } from "../lib/atmosphere";
 import { BUILDINGS } from "../lib/buildings";
@@ -20,7 +20,7 @@ import { idleClip, MUTED, prepareModel } from "./libraryModel";
 
 export type Look = "own" | "game";
 
-/** What a pane reports once its model stands: its bounds, and the clips it carries. */
+/** What a pane reports once its model stands, and again for each clip it plays: its bounds, and the clips it carries. */
 export interface Framed {
   id: string;
   /** What the camera takes in. */
@@ -62,7 +62,7 @@ function FollowRig({ rig }: { rig: PerspectiveCamera }) {
 
 /**
  * The ground and the key light, sized to the model so its shadow falls inside the light's frame.
- * The light aims at its default target, the origin, where the model stands.
+ * The light aims at its default target, the origin, where the model stands, on ground at 0.
  */
 function Ground({ box, look }: { box: Box3; look: Look }) {
   const { radius, center } = useMemo(() => {
@@ -92,7 +92,7 @@ function Ground({ box, look }: { box: Box3; look: Look }) {
         shadow-bias={-0.0004}
         shadow-normalBias={radius * 0.01}
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, box.min.y - 0.001, center.z]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, -0.001, center.z]} receiveShadow>
         <circleGeometry args={[radius * 5, 48]} />
         <meshStandardMaterial color={look === "game" ? "#3d382f" : "#8b8d91"} roughness={1} />
       </mesh>
@@ -117,6 +117,19 @@ function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | nu
   return box;
 }
 
+/** The bounds of all that `group` shows in the `seconds` its mixer plays from now, which it is then set back to the start of. */
+function sweptBy(group: Group, mixer: AnimationMixer, seconds: number): Box3 {
+  const all = new Box3();
+  for (let i = 0; i <= 12; i++) {
+    // Short of the end, where a clip begins again.
+    mixer.setTime((seconds * Math.min(i, 11.99)) / 12);
+    group.updateMatrixWorld(true);
+    all.union(new Box3().setFromObject(group, true));
+  }
+  mixer.setTime(0);
+  return all;
+}
+
 function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "rig" | "onError">) {
   const gltf = useGLTF(libraryUrl(entry.path!));
   const group = useRef<Group>(null);
@@ -125,26 +138,26 @@ function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "r
     [gltf, look, entry],
   );
   const box = useStanding(group, [model]);
-  // What flies on the spot has no idle, and is framed where it flies as well as where it stands.
-  const framed = useMemo(() => {
-    const idling = idleClip(gltf.animations);
-    if (!box || !group.current || !idling || !/flying$/i.test(idling.name)) return box;
-    mixer.update(0);
-    group.current.updateMatrixWorld(true);
-    return new Box3().setFromObject(group.current, true).union(box);
-  }, [box, gltf, mixer]);
-  useEffect(() => () => void mixer.stopAllAction(), [mixer]);
+  // Framed as it stands and, playing a clip, all the way through it, so wings that open or a bear
+  // that rears stay in the picture. What only flies on the spot has no idle, and is framed so too.
+  const [framed, setFramed] = useState<Box3 | null>(null);
   useEffect(() => {
-    const chosen = gltf.animations.find((a) => a.name === clip);
-    if (!chosen) return;
+    if (!box || !group.current) return;
     const idling = idleClip(gltf.animations);
-    mixer.stopAllAction();
-    mixer.clipAction(chosen).reset().play();
+    const chosen = gltf.animations.find((a) => a.name === clip);
+    const shown = chosen ?? (idling && /flying$/i.test(idling.name) ? idling : undefined);
+    if (chosen) {
+      mixer.stopAllAction();
+      mixer.clipAction(chosen).reset().play();
+    }
+    setFramed(shown ? sweptBy(group.current, mixer, shown.duration).union(box) : box);
+    if (!chosen) return;
     return () => {
       mixer.stopAllAction();
       if (idling) mixer.clipAction(idling).reset().play();
     };
-  }, [clip, gltf, mixer]);
+  }, [box, clip, gltf, mixer]);
+  useEffect(() => () => void mixer.stopAllAction(), [mixer]);
   useEffect(() => {
     if (box && framed) onFramed?.({ id: entry.id, box: framed, rest: box, clips: gltf.animations.map((a) => a.name) });
   }, [box, framed, entry.id, gltf, onFramed]);

@@ -104,7 +104,7 @@ The runtime checks each level before it plays and refuses a broken one with the 
 
 `?dev` enables the backdrop and light menus, view and screen switches, and the asset gallery. **V** switches view, **B** cycles backdrops, **T** cycles time of day and **M** switches between dream and scene. Shift reverses **B** and **T**. The regular Controls card includes these keys only in developer mode. See [developer controls](../src/lib/dev.ts).
 
-The gallery opens from its button, with `?dev&gallery`, or at a specific asset with `?dev&gallery=animal_fox`. It shows library models, heritage assets and backdrop variants. Models share an orbit camera across their original materials and their in-game look, and a button plays each of a figure's clips. Credits show the source and licence. The gallery loads on demand and a hosted build carries its assets. Escape and Close work during loading and on error.
+The gallery opens from its button, with `?dev&gallery`, or at a specific asset with `?dev&gallery=animal_fox`. It shows library models, heritage assets and backdrop variants. Models share an orbit camera across their original materials and their in-game look, and a button plays each of a figure's clips, with the view fitted to all the clip shows. Credits show the source and licence. The gallery loads on demand and a hosted build carries its assets. Escape and Close work during loading and on error.
 
 These URL options also work without `?dev`.
 

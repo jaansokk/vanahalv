@@ -47,7 +47,7 @@ function paneAspect(el: HTMLElement | null): number {
   return el && el.clientHeight > 0 ? el.clientWidth / 2 / el.clientHeight : 1;
 }
 
-/** The two panes of a model, on one orbit camera, framed to the model once it stands. */
+/** The two panes of a model, on one orbit camera, framed to the model once it stands and to each clip it plays. */
 function ModelView({ entry, clip, onFramed }: { entry: GalleryEntry; clip: string | null; onFramed: (framed: Framed) => void }) {
   const panes = useRef<HTMLDivElement>(null);
   const rig = useMemo(() => new PerspectiveCamera(FOV, 1, 0.01, 1000), []);
@@ -59,6 +59,7 @@ function ModelView({ entry, clip, onFramed }: { entry: GalleryEntry; clip: strin
   const fit = useRef<{ min: Vec3; max: Vec3; aspect: number } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [stood, setStood] = useState<string | null>(null);
+  const framedId = useRef<string | null>(null);
 
   const aimControls = useCallback((c: OrbitControls) => {
     const a = aim.current;
@@ -86,12 +87,17 @@ function ModelView({ entry, clip, onFramed }: { entry: GalleryEntry; clip: strin
       const aspect = paneAspect(panes.current);
       const { position, target, near, far } = framing(f.box.min, f.box.max, FOV, aspect);
       fit.current = { min: f.box.min.clone(), max: f.box.max.clone(), aspect };
-      rig.position.set(position.x, position.y, position.z);
+      const distance = Math.hypot(position.x - target.x, position.y - target.y, position.z - target.z);
+      const [a, c] = [aim.current, controls.current];
+      // A clip of the model that already stands is looked at from where the user looks, as near against the fit as they zoomed.
+      if (framedId.current === f.id && a && c) rig.position.sub(c.target).multiplyScalar(distance / a.distance).add(target);
+      else rig.position.set(position.x, position.y, position.z);
+      framedId.current = f.id;
       rig.near = near;
       rig.far = far;
       rig.updateProjectionMatrix();
       rig.lookAt(target.x, target.y, target.z);
-      aim.current = { target, distance: Math.hypot(position.x - target.x, position.y - target.y, position.z - target.z) };
+      aim.current = { target, distance };
       if (controls.current) aimControls(controls.current);
       setStood(f.id);
       onFramed(f);
