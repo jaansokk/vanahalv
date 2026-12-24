@@ -112,8 +112,11 @@ export default defineLevel({
     wall("fence-west", [-14, 0.5, 0], [0.15, 1, 16]),
     wall("fence-north", [-6, 0.5, -8], [16, 1, 0.15]),
     wall("fence-south", [-6, 0.5, 8], [16, 1, 0.15]),
-    wall("fence-east-north", [2, 0.5, -6], [0.15, 1, 4]),
-    wall("fence-east-south", [2, 0.5, 5.5], [0.15, 1, 5]),
+    wall("fence-east-north", [2, 0.5, -4.8], [0.15, 1, 6.4]),
+    wall("fence-east-south", [2, 0.5, 4.8], [0.15, 1, 6.4]),
+    // From where the camera begins to turn, fences lead her onto the lane, so she neither comes to it nor leaves it from the side.
+    wall("lead-north", [0.5, 0.5, -1.6], [3, 1, 0.15]),
+    wall("lead-south", [0.5, 0.3, 1.6], [3, 0.6, 0.15]),
     wall("lane-back", [LANE_MIDDLE, 0.2, -4], [LANE_LENGTH, 0.4, 0.15]),
     wall("lane-end", [EAST, 0.5, -0.5], [0.15, 1, 7]),
   ],
@@ -142,7 +145,7 @@ export default defineLevel({
   endings: [{ id: "bell-rung", text: "ending-bell" }],
   guidance: {
     guides: [
-      { id: "running-hare", asset: "library:animal_hare", height: 0.62, path: [{ x: -8, z: -1.6 }, { x: -3, z: -1 }, { x: 1, z: 0.6 }], stops: [1], leave: [{ x: 1.2, z: 4 }], speed: 4 },
+      { id: "running-hare", asset: "library:animal_hare", height: 0.62, path: [{ x: -8, z: -1.6 }, { x: -3, z: -1 }, { x: 1, z: 0.6 }], stops: [1], leave: [{ x: 6, z: -0.4 }], speed: 4 },
       { id: "flying-owl", asset: "library:animal_owl", height: 0.45, flies: true, path: [{ x: -10, z: -2, y: 1.6 }, { x: -4, z: -0.6, y: 1.9 }, { x: 1, z: 0, y: 1.6 }], leave: [{ x: -2, z: -7, y: 4 }], speed: 3.5 },
     ],
     steps: [{ id: "to-the-bell", objective: "to-the-end", target: { object: "bell" }, clue: ["lane-ground"], stir: { location: "meadow", at: { x: -5, z: 0.6 }, drift: [{ x: 0, z: 0 }], colour: "#c9a545" }, guides: ["running-hare", "flying-owl"] }],
