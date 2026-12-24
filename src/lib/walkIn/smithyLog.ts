@@ -913,3 +913,6 @@ export const smithyLog: WalkIn = {
     { name: "lantern", room: "smithy", at: [LANTERN[0], LANTERN[1], LANTERN[2] - 0.45], colour: "#ffb469", strength: 5, reach: 7.5 },
   ],
 };
+
+/** What the fieldstone smithy, ./smithyFieldstone.ts, draws in the same way. */
+export { bricks, crate, facing, hammer, horseshoe, lump, ring, tongs, wedge };
