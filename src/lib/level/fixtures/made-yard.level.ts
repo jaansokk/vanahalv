@@ -204,6 +204,7 @@ export default defineLevel({
       bell: "the bell",
       "ring-bell": "Ring the bell",
       "ending-bell": "The bell rings over the lane. That was everything.",
+      "pit-fail": "Elli falls into the pit. Nobody climbs out of it alone.",
       ...named(1),
     },
     // Invented test strings, pending a language review.
@@ -216,6 +217,7 @@ export default defineLevel({
       bell: "kell",
       "ring-bell": "Löö kella",
       "ending-bell": "Kell heliseb üle raja. See oli kõik.",
+      "pit-fail": "Elli kukub auku. Üksi sealt välja ei saa.",
       ...named(2),
     },
   },
@@ -262,6 +264,8 @@ export default defineLevel({
     // It ends the level, so it is offered only while Elli faces the bell.
     { id: "ring-bell", target: { object: "bell" }, prompt: "ring-bell", consequential: true, act: () => ({ end: "bell-rung" }) },
   ],
+  // The great pit's sides are sheer, and she catches no edge 3.5 m up.
+  hazards: [{ id: "great-pit-floor", area: { x: [145, 155], z: [-4, 4] }, below: -2, fail: "pit-fail" }],
   checkpoints: [
     { id: "yard-start", location: "yard", at: { x: -14, z: 3.4 } },
     { id: "lane-start", location: "lane", at: { x: 3, z: 0 }, reach: { x: [2, 5], z: [-2, 2] } },
