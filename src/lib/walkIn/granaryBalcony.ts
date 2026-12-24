@@ -14,7 +14,7 @@ import { roofBoxes, type BuildingAbout, type BuildingPart, type PartBox, type Wa
 import { COVERINGS } from "./coverings";
 import { lumps } from "./hay";
 import { bar, drawings, extruded, jug, solidBox, stone, tintBy, turned, type List } from "./house";
-import { block, board, merged, polygons, rod, tint } from "./shapes";
+import { block, board, merged, rod, tint } from "./shapes";
 import { mortarWall, stones, type Laying, type WallFrame } from "./stonework";
 import type { SurfaceName } from "./surfaces";
 
@@ -30,17 +30,17 @@ const about: BuildingAbout = {
     "It follows the granary of Vasil Lambriki's farm in Koselki village, Vilo parish, Setomaa. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the room follows a granary drawn in Tsilli village, Setomaa, in 1935.",
   settings: ["yard", "village"],
   references: [
-    { title: `Plan and section of the granary with a balcony, ${LAMBRIKI}, ERM EJ 14:50`, creator: "Richard Indreko, 1924", url: muis(630482), licence: NC, took: "The measures, at 2 cm to 1 m: the nearly square plan, the two floors and their heights, the balcony's depth, its three posts, the beams between two cross logs, the boards of its floor, the stair's place at the left with ten treads, both doors, the four steps, the handrail, and how far the roof reaches on each side." },
-    { title: `The granary with a balcony from the front, ${LAMBRIKI}, ERM EJ 14:49`, creator: "Richard Indreko, 1924", url: muis(630477), licence: NC, took: "The front: the rail of twelve sawn boards between two end posts and the shape of each board, the squared beam ends one over the other, the thick left post on a round stone, the thinner post right of the door, the stair that starts above the ground behind the left post, the upper door over the lower one, the footing of fitted stones, the steps with the low boarded hatch beside them, and logs up to the ridge." },
-    { title: "Granary with a balcony, Estonian National Museum, ERM EJ 50:63", creator: "Viktor Reier, 1903", url: muis(607893), licence: NC, took: "The big thatched roof and its steeper slope, the upper door's frame and three boards, the stair with flat treads beside the lower door, and the plain slats at the balcony's sides." },
+    { title: `Plan and section of the granary with a balcony, ${LAMBRIKI}, ERM EJ 14:50`, creator: "Richard Indreko, 1924", url: muis(630482), licence: NC, took: "The measures, at 2 cm to 1 m: the nearly square plan, the two floors and their heights, the low roof, the balcony's depth, its three posts, the beams between two cross logs, the boards of its floor, the stair's place at the left with ten treads, both doors, the four steps, the handrail, and how far the roof reaches on each side." },
+    { title: `The granary with a balcony from the front, ${LAMBRIKI}, ERM EJ 14:49`, creator: "Richard Indreko, 1924", url: muis(630477), licence: NC, took: "The front: the rail of twelve sawn boards between two end posts and the shape of each board, the squared beam ends one over the other, the thick left post on a round stone, the thinner post right of the door, the stair that starts above the ground behind the left post, the upper door over the lower one, the footing of fitted stones, the steps with the low boarded hatch beside them, logs up to the ridge, and the low, wide roof with a board along each edge." },
+    { title: "Granary with a balcony, Estonian National Museum, ERM EJ 50:63", creator: "Viktor Reier, 1903", url: muis(607893), licence: NC, took: "The upper door's frame and three boards, the stair with flat treads beside the lower door, and the plain slats at the balcony's sides." },
     { title: "Inside the granary of the Paavel Mattise farm, Tsilli village, Estonian National Museum, ERM EJ 64:79", creator: "Hugo Blaubrück, 1935", url: muis(607577), licence: NC, took: "The room: bins in two steps along the end wall, their post with a rounded head, the large open tub on three of its staves, the two small tubs with lids, the long trough with a board lid and a small box on it, the tall tub with a dipper on its lid, the shelf high on the wall, the ceiling beam and the pole in loops of twisted withy." },
-    { title: "Seto farm architecture, a booklet, pages 36 to 40", creator: "Ahto Raudoja, 2014", url: BOOKLET, licence: NONE, took: "The heights of the two-step bins, bins of broad hewn planks, a bin for each kind of grain, that clothes chests stood in granaries, the framed chest on legs of the photograph on page 36, small holes cut in the gables between two logs, a door that opens inward, and the balcony's beams: two wall logs and a ceiling beam." },
-    { title: "Sections and views of the granary of the Suurpuu farm, Molnika village, Estonian National Museum, ERM EJ 64:15", creator: "Hugo Blaubrück, 1935", url: muis(604335), licence: NC, took: "The slope of a thatched granary roof in the same parish, about 45 degrees, and the vent one log high in its gable." },
+    { title: "Seto farm architecture, a booklet, pages 36 to 40", creator: "Ahto Raudoja, 2014", url: BOOKLET, licence: NONE, took: "The heights of the two-step bins, bins of broad hewn planks, a bin for each kind of grain, that clothes chests stood in granaries, the framed chest on legs of the photograph on page 36, small holes cut in the gables between two logs, a door that opens inward, the balcony's beams, two wall logs and a ceiling beam, and what covered granaries: straw, and from the 1920s and 1930s shingle too." },
+    { title: "Sections and views of the granary of the Suurpuu farm, Molnika village, Estonian National Museum, ERM EJ 64:15", creator: "Hugo Blaubrück, 1935", url: muis(604335), licence: NC, took: "The vent one log high in its gable." },
     { title: "Steelyard, Setomaa Museums, Saatse Museum, STM SSM 26 E", creator: "Maker and year not stated", url: muis(2820388), licence: "Public domain", took: "The wooden rod, 71 cm long, with its ringed head at one end and an iron hook at the other." },
   ],
   changed: [
     "The whole building is 15 percent larger than measured, so that a child can walk between the goods: 5 m by 5 m between the walls' middles, not 4.36 m by 4.34 m.",
-    "The roof slopes at 43 degrees. The section of 1924 gives 32 degrees, and the drawing of 1903 nearly 50. So the ridge is 7.1 m high. The measured one, made 15 percent larger, would be 6 m.",
+    "The roof slopes at 34 degrees. The section of 1924 gives 32 degrees, and the front view about 28. The ridge is 6.2 m high. The measured one, made 15 percent larger, would be 6 m.",
     "The lower doorway is 0.94 m wide. The plan gives 0.86 m.",
     "The door and the post beside it stand between their places in the plan and in the front view, which differ by about 0.8 m.",
     "The stair is shut: boards lie over its opening in the balcony's floor, and a panel covers its lowest treads.",
@@ -48,18 +48,19 @@ const about: BuildingAbout = {
     "The light from the small hatch is stronger than so small an opening would give.",
   ],
   guessed: [
+    "The covering, which neither drawing names. The front view shows a thin roof with a smooth board along each edge and what look like broad boards under it, and no straw. So it was most likely a wooden roof, and shingle comes first here. So low a slope is unusual for thatch: the granary of the Suurpuu farm in the same parish, drawn in 1935, slopes at about 45 degrees.",
     "The back gable and both long sides, which no drawing shows. They are plain log walls, as the plan has them.",
     "The hatch with a sliding board in the back wall. The booklet says only that granaries had no windows but small holes in their gables.",
     "The rail's boards are read from a drawing 33 cm wide: a flat board with two pairs of points and a narrower part between them. An expert should check this shape. It is the one sawn detail here.",
     "The log that carries the foot of the stair. The front view only shows that the stair starts above the ground.",
     "That the boards beside the steps are the hatch of the cellar.",
     "A second ceiling beam and the two bin posts that carry both beams.",
-    "Where the chest, the tubs, the trough, the sacks and the clothes stand and hang, and the pile of empty sacks. The clothes are plain, and no source shows them in a Seto granary: the booklet only says that they were kept there.",
+    "Where the chest, the tubs, the trough, the sacks and the clothes stand and hang. The clothes are plain, and no source shows them in a Seto granary: the booklet only says that they were kept there.",
     "The two lanterns with a candle, which burn by day too.",
     "The colours of the grain and the clothes.",
   ],
   shared: ["The lanterns, the sacks and the grain are drawn much as in the low granary with a loft, and so is the way the logs are shaded.", "The footing is laid as the fieldstone shed's walls are."],
-  tooNew: "A shingle roof on a granary, which came in the 1920s and 1930s. Give it thatch. A granary with such a balcony was drawn in 1903, so the rest suits 1900.",
+  tooNew: "A shingle roof on a granary, which came in the 1920s and 1930s. For 1900 or 1875 give it plank, or thatch, though the slope is low for thatch. A granary with such a balcony was drawn in 1903, so the rest suits 1900.",
 };
 
 // Measures, in metres: those of the 1924 drawings, 15 percent larger.
@@ -74,12 +75,13 @@ const SIDE = 2.5;
 const IX = BACK - R;
 const IZ = SIDE - R;
 const BASE = 0.45;
-const COURSES = 17;
+const COURSES = 16;
 const F = 0.62;
 
-const PITCH = 0.95;
+/** 34 degrees: a low, wide roof, as both drawings of 1924 have it. */
+const PITCH = 0.675;
 const ROOF: Roof = (() => {
-  const half = SIDE + 0.95;
+  const half = SIDE + 1;
   const eave = 3.8;
   const [x0, x1] = [FRONT - 2.32, BACK + 1.02];
   return { cx: (x0 + x1) / 2, cz: 0, length: x1 - x0, depth: 2 * half, eave, ridge: eave + PITCH * half, gablet: 1, thatch: 0.24 };
@@ -465,19 +467,25 @@ function bins(): List {
   const list: List = [];
   const { back, high: hx, low: lx, tops, splits } = BINS;
   /** A wall of hewn planks along z or x, each with its own tone and set a little in or out. */
-  const planks = (from: Point, to: Point, n: number, seed: number) => {
+  const planks = (from: Point, to: Point, n: number, seed: number, tone = 1) => {
     let y = from[1];
     for (let k = 0; k < n; k++) {
       const next = k === n - 1 ? to[1] : y + ((to[1] - from[1]) / n) * mix(0.9, 1.1, chance(seed, k));
       const out = 0.008 * (chance(seed, k, 1) - 0.5);
       const alongZ = to[2] - from[2] > to[0] - from[0];
-      put(list, "dryWood", lifted(bar([from[0] + (alongZ ? out : 0), y + 0.003, from[2] + (alongZ ? 0 : out)], [to[0] + (alongZ ? out : 0), next - 0.003, to[2] + (alongZ ? 0 : out)], 1.0 + 0.3 * chance(seed, k, 2), 0.03), (n) => n.z > 0.9));
+      put(list, "dryWood", lifted(bar([from[0] + (alongZ ? out : 0), y + 0.003, from[2] + (alongZ ? 0 : out)], [to[0] + (alongZ ? out : 0), next - 0.003, to[2] + (alongZ ? 0 : out)], tone + 0.3 * chance(seed, k, 2), 0.03), (n) => n.z > 0.9));
       y = next;
     }
   };
   splits.forEach((z, i) => {
     // At the long walls the planks' ends are let into the logs.
-    if (i === 0 || i === splits.length - 1) return;
+    if (i === 0) return;
+    // By the right-hand wall the bins end in planks of their own, which are seen once that wall is hidden.
+    if (i === splits.length - 1) {
+      planks([hx + 0.035, F, IZ - 0.05], [back, tops.high - 0.02, IZ - 0.004], 4, 30 + i, 1.7);
+      planks([lx + 0.032, F, IZ - 0.05], [hx - 0.035, tops.low - 0.03, IZ - 0.004], 2, 40 + i, 1.5);
+      return;
+    }
     // Two posts go up to the ceiling's beams. The middle one ends in a rounded head.
     const beams = i === 1 || i === 3;
     const top = beams ? BEAM - R + 0.02 : tops.high + 0.09;
@@ -494,18 +502,8 @@ function bins(): List {
     planks([lx - 0.032, F, z0], [lx + 0.032, tops.low, z1], 2, 20 + i);
     const top = (x: number, z: number) => F + level + 0.12 * ((x - hx) / 0.92 - 0.55) + 0.045 * lumps(x, z + i, 0.2);
     const run = (x: number, z: number) => F + mix(0.2, 0.37, (x - lx) / 0.52) + 0.018 * lumps(x, z + i, 0.14);
-    if (i === GRAIN.length - 1) {
-      // The grain's side, seen when the wall it lies against is hidden.
-      for (const [a, b, at] of [[hx + 0.03, back, top], [lx + 0.02, hx + 0.05, run]] as const) {
-        const face = Array.from({ length: 5 }, (_, k): Point[] => {
-          const [p, q] = [mix(a, b, k / 5), mix(a, b, (k + 1) / 5)];
-          return [[p, F, IZ - 0.004], [q, F, IZ - 0.004], [q, at(q, IZ), IZ - 0.004], [p, at(p, IZ), IZ - 0.004]];
-        });
-        put(list, "grain", lifted(shaded(tint(polygons(face), 0.85), () => colour)));
-      }
-    }
-    put(list, "grain", skin([hx + 0.03, back], [Math.max(-IZ, z0 - 0.03), Math.min(IZ, z1 + 0.03)], [8, 11], top, specks(colour, i)));
-    put(list, "grain", skin([lx + 0.02, hx + 0.05], [Math.max(-IZ, z0 - 0.03), Math.min(IZ, z1 + 0.03)], [6, 11], run, specks(colour, i + 4)));
+    put(list, "grain", skin([hx + 0.03, back], [Math.max(-IZ, z0 - 0.03), Math.min(IZ - 0.02, z1 + 0.03)], [8, 11], top, specks(colour, i)));
+    put(list, "grain", skin([lx + 0.02, hx + 0.05], [Math.max(-IZ, z0 - 0.03), Math.min(IZ - 0.02, z1 + 0.03)], [6, 11], run, specks(colour, i + 4)));
   });
   // A box for measuring lies in the oats, and a scoop in the rye.
   crate(list, [hx + 0.3, F + 0.98, 0.42], [hx + 0.56, F + 1.14, 0.74], 0.018, 1.25);
@@ -702,7 +700,6 @@ function tubAndSacks(): List {
 const TROUGH = { x: [0.28, 0.77], z: [0.46, 1.86], high: 0.44 } as const;
 const TALL = { x: -2.06, z: -1.14, r: 0.25, top: F + 0.78 } as const;
 const SMALL = [{ x: 0.04, z: 1.72, r: 0.15 }, { x: 0.02, z: 1.38, r: 0.135 }] as const;
-const SACKS = { x: -1.3, z: IZ - 0.3 } as const;
 
 /** The long trough hewn from one log, before the bins as in the drawing of 1935, with a board lid, a box and a lantern on it. */
 function trough(): List {
@@ -728,12 +725,6 @@ function trough(): List {
 /** The two small tubs with lids beside the trough, and by the front wall the tall tub with a dipper on its lid. */
 function smallerTubs(): List {
   const list: List = [];
-  // Empty sacks, folded and piled by the right-hand wall.
-  for (let i = 0; i < 5; i++) {
-    const g = block([0.62 - 0.05 * chance(16, i), 0.046, 0.42 - 0.04 * chance(16, i, 1)], [0, 0, 0], [0, 0.2 * (chance(16, i, 4) - 0.5), 0]);
-    g.translate(SACKS.x + 0.03 * (chance(16, i, 2) - 0.5), F + 0.023 + i * 0.042, SACKS.z + 0.03 * (chance(16, i, 3) - 0.5));
-    put(list, "sacking", tint(lifted(g), 0.85 + 0.25 * chance(16, i, 5)));
-  }
   SMALL.forEach((s, i) => {
     staved(list, [s.x, F, s.z], s.r, s.r * 0.94, 0.22 + 0.03 * i, [0.22, 0.78], 5 + i);
     lid(list, [s.x, F + 0.222 + 0.03 * i, s.z], s.r * 1.02, 0.6 + i);
@@ -750,7 +741,7 @@ function smallerTubs(): List {
 function purlins(): List {
   const list: List = [];
   const [x0, x1] = [ROOF.cx - ROOF.length / 2 + 0.06, ROOF.cx + ROOF.length / 2 - 0.06];
-  for (const s of [SIDE, -SIDE]) put(list, "logsX", beam(V(x0, under(s) - 0.115, s), V(x1, under(s) - 0.115, s), 0.115, 0.95));
+  for (const s of [SIDE, -SIDE]) put(list, "logsX", beam(V(x0, under(s) - 0.135, s), V(x1, under(s) - 0.135, s), 0.115, 0.95));
   for (const z of [0, 1.25, -1.25]) put(list, "logsX", beam(V(x0, under(z) - (z ? 0.08 * SLANT : 0.12), z), V(x1, under(z) - (z ? 0.08 * SLANT : 0.12), z), 0.082, 0.95));
   return list;
 }
@@ -800,7 +791,6 @@ const parts: BuildingPart[] = [
   part("trough", trough, [solidBox([TROUGH.x[0], F, TROUGH.z[0]], [TROUGH.x[1], F + TROUGH.high, TROUGH.z[1]])]),
   part("tubs", smallerTubs, [
     solidBox([-0.12, F, 1.24], [0.2, F + 0.28, 1.88]),
-    solidBox([SACKS.x - 0.31, F, SACKS.z - 0.21], [SACKS.x + 0.31, F + 0.23, SACKS.z + 0.21]),
     cylinder(TALL.x, TALL.z, TALL.r, F, TALL.top + 0.1),
   ]),
   { name: "roof", draw: (covering) => [...COVERINGS[covering].roof(ROOF), ...drawings(purlins())], boxes: roofBoxes(ROOF), solid: false },
@@ -813,7 +803,7 @@ const DOORWAY: Panel = { axis: "z", at: FRONT, facing: -1, ...DOOR };
 export const granaryBalcony: WalkIn = {
   id: "granary_balcony",
   about,
-  coverings: ["thatch", "shingle", "plank"],
+  coverings: ["shingle", "thatch", "plank"],
   front: Math.PI / 2,
   log: LOG,
   roof: ROOF,
