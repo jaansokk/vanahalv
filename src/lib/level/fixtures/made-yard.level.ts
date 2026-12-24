@@ -103,6 +103,7 @@ const GREEN_THINGS: readonly Row[] = [
   ["manor-house", "the manor", "mõis", 155.4, -15, 0, { reach: 7 }],
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
+  ["lake-house", "the house by the lake", "maja järve ääres", 214.4, -15, 0, { reach: 5.6 }],
   // Rooms, and what stands by itself, through the middle.
   ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.2 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
@@ -111,11 +112,15 @@ const GREEN_THINGS: readonly Row[] = [
   ["barrack-room", "the soldiers' quarters", "sõdurite magamisruum", 183, 0, 0, { reach: 4 }],
   ["guard-post", "the sentry box", "tunnimehe putka", 190, 0],
   ["farm-gate", "the farm gate", "talu värav", 198, 2, 0, { reach: 3 }],
+  ["ship-cabin", "the ship's cabin", "laevakajut", 216, 0, 0, { reach: 2.4 }],
   // The wide ones in front.
   ["lake-shore", "the lake shore", "järverand", 143, 15, 0, { reach: 6 }],
+  ["steamer", "the steamer", "aurulaev", 204.5, 14, 0, { reach: 5.4 }],
+  ["jetty", "the jetty", "paadisild", 207, 17.96],
+  ["net-poles", "the drying nets", "võrgud kuivamas", 220, 17],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10, 9], "great-pit": [14, 12], "lake-shore": [24, 14] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10, 9], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -261,6 +266,9 @@ export default defineLevel({
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
     ...groundRound("green-ground", [128, 228], [-24, 24], GREEN_OPEN, GROUND),
+    // What the steamer floats on, over a bed of its own.
+    { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
+    { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
     fence("green-west-north", [128, 128], [-24, -2.2]),
     fence("green-west-south", [128, 128], [2.2, 24]),
     fence("green-north", [128, 228], [-24, -24]),

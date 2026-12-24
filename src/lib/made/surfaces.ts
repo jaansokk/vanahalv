@@ -52,10 +52,15 @@ const recipes = {
   woodCharred: wood(["#2a2623", "#141210", "#4a443e"], { bump: 0.01 }),
   /** What shows in the cracks of charred wood: silver grey, as dead wood bleaches. */
   woodBurntGrey: wood(["#6f6c66", "#4b4843", "#8b8880"], { bump: 0.004 }),
+  /** Logs and planks burnt black and still standing, with a grey sheen, so that they keep an outline at night, and their burnt ends. */
+  logBurnt: wood(["#54504d", "#36322f", "#8b8a87"], { scale: 14, stretch: [1, 0.07, 1], bump: 0.008, accent: 0.16, accentScale: 5, roughness: [0.6, 0.9] }),
+  logBurntEnd: { colors: ["#4b4744", "#3f3b38", "#5a5652"], scale: 40, bump: 0.005, accent: 0.08, accentScale: 12, detail: 0.9, roughness: [0.8, 1] },
   /** Painted boards, weathered: a gentleman's house, a steamer's upper works. */
   paintWhite: wood(["#c9c5b8", "#a9a597", "#8b8576"], { bump: 0.002, accent: 0.16 }),
   paintDark: wood(["#3a403d", "#2a2f2d", "#565b55"], { bump: 0.002, accent: 0.12 }),
   paintRed: wood(["#7b4034", "#5c2f27", "#8f6353"], { bump: 0.002, accent: 0.12 }),
+  /** Boards painted a pale cream inside, dulled by smoke and hands, even in colour: a ship's cabin. */
+  paintCabin: wood(["#b3ae9d", "#a9a493", "#9e9988"], { bump: 0.001, accent: 0.08, accentScale: 1.2, detail: 0.4 }),
   /** Black and white paint on a guard's box, worn by weather. */
   stripeBlack: wood(["#2b2a28", "#232220", "#46423b"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
   stripeWhite: wood(["#b9b4a6", "#aca697", "#8d8574"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
@@ -169,12 +174,18 @@ const recipes = {
   emberCrust: { colors: ["#5a1d0c", "#2a1410", "#2b2320"], scale: 44, bump: 0.008, accent: 0.52, accentScale: 30, roughness: [0.9, 1], glow: { colour: "#ff4f16", strength: 1.6 } },
   /** The same nearly out: a low red in a few cracks. */
   emberLow: { colors: ["#3a211a", "#211917", "#2e2927"], scale: 44, bump: 0.008, accent: 0.58, accentScale: 30, roughness: [0.9, 1], glow: { colour: "#b02a0c", strength: 0.6 } },
+  /** A dull red fire seen through a chink, the wood right at the chink that it reddens, and the dark of a room it is far back in. */
+  chinkGlow: { colors: ["#7a2410", "#5a180b", "#8a3012"], scale: 3, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#f0400f", strength: 1.5 } },
+  chinkEdge: { colors: ["#3a1610", "#2a100c", "#451c14"], scale: 9, bump: 0, accent: 0, detail: 0.4, roughness: [1, 1], glow: { colour: "#6e1606", strength: 0.55 } },
+  redDark: { colors: ["#180b09", "#120807", "#1d0e0b"], scale: 0.4, bump: 0, accent: 0, detail: 0.2, roughness: [1, 1], glow: { colour: "#4e0f05", strength: 0.34 } },
   flame: { colors: ["#ffb347", "#ff7a1f", "#ffe39a"], scale: 5, bump: 0, detail: 0, roughness: [1, 1], glow: { colour: "#ff9a3c", strength: 2.4 }, clear: 0.25 },
   /** The outside of a flame, redder and thinner than its middle. */
   flameEdge: { colors: ["#e0641c", "#c8430f", "#f08a2c"], scale: 5, bump: 0, detail: 0, roughness: [1, 1], glow: { colour: "#ff4d10", strength: 0.9 }, clear: 0.45 },
   coal: { colors: ["#2b2927", "#171514", "#5b5650"], scale: 18, bump: 0.01, accent: 0.2, accentScale: 7, roughness: [0.85, 1] },
   /** A coal gone over to ash: black still, with a grey bloom in patches. */
   coalAshy: { colors: ["#4a4642", "#2a2725", "#8d8981"], scale: 20, bump: 0.01, accent: 0.34, accentScale: 24, roughness: [0.95, 1] },
+  /** Coal smoke, drawn in many thin layers one inside the other, so that its edge is soft. */
+  smoke: { colors: ["#6f6d69", "#5d5b58", "#85827d"], scale: 1.6, bump: 0, accent: 0.1, accentScale: 0.9, detail: 0.2, roughness: [1, 1], clear: 0.87 },
   ash: { colors: ["#8d8981", "#6c6861", "#b0aca3"], scale: 16, bump: 0.008, roughness: [0.98, 1] },
   soot: { colors: ["#2a2725", "#191716", "#3b3733"], scale: 9, bump: 0.004, roughness: [0.92, 1] },
 
@@ -186,6 +197,8 @@ const recipes = {
   /** Big boulders of granite, grey and reddish, fine in the grain, so that no blotch is as wide as a stone. */
   granite: { colors: ["#7a7770", "#716e67", "#838176"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
   graniteRed: { colors: ["#7c665b", "#725d52", "#857369"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
+  /** Stone that has lain by a fire: grey black, close in colour. */
+  stoneBurnt: { colors: ["#696763", "#5f5d5a", "#74716c"], scale: 30, bump: 0.006, accent: 0.12, accentScale: 14, roughness: [0.8, 1] },
   mortar: { colors: ["#7d766a", "#5f594e", "#918a7c"], scale: 12, bump: 0.006, accent: 0.2, accentScale: 2, roughness: [0.95, 1] },
   /** The soft sandstone of south-east Estonia, in its fine level layers: pale, pink, red and yellow. */
   sandstonePale: { colors: ["#a5927e", "#998672", "#b09d89"], scale: 26, stretch: [0.12, 1, 0.12], bump: 0.008, accent: 0.16, accentScale: 3, roughness: [0.9, 1] },
@@ -199,6 +212,8 @@ const recipes = {
   clayGlazed: { colors: ["#70502c", "#583d22", "#7f6432"], scale: 9, bump: 0.0008, accent: 0.16, accentScale: 4, detail: 0.4, roughness: [0.28, 0.5] },
   /** Clay smoothed over an oven by hand, grey with smoke. */
   clayOven: { colors: ["#857c6e", "#776f62", "#938a7c"], scale: 7, bump: 0.008, accent: 0.14, accentScale: 1.8, roughness: [0.9, 1] },
+  /** The clay of an oven fired far too hot, for years: brown black. */
+  clayBurnt: { colors: ["#5f534a", "#534840", "#6b5e54"], scale: 9, bump: 0.009, accent: 0.12, accentScale: 3, roughness: [0.88, 1] },
   /** Lime plaster, cracked and stained. */
   plaster: { colors: ["#c8c0ae", "#aaa18d", "#8b8270"], scale: 2.2, bump: 0.006, accent: 0.16, accentScale: 0.9, roughness: [0.9, 1] },
   /** The same outside, limewashed long ago and grey with weather, even in colour, and the raised bands and columns on it, a little paler. */
@@ -215,6 +230,8 @@ const recipes = {
   flagstone: { colors: ["#85817a", "#7a766f", "#918c82"], scale: 12, bump: 0.005, accent: 0.14, accentScale: 3, detail: 0.7, roughness: [0.7, 0.95] },
   roofTile: { colors: ["#7d4a36", "#5b3527", "#7f7a5c"], scale: 9, bump: 0.006, accent: 0.2, accentScale: 1.4, roughness: [0.8, 1] },
   earth: earth(["#5a4a38", "#3d3226", "#6d5d47"]),
+  /** Ash trodden hard. */
+  ashTrodden: earth(["#7c7a77", "#71706c", "#898783"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
   /** Sandy earth, trodden or dug, even in colour, and dark topsoil beside it. */
   earthSandy: earth(["#7b6750", "#746049", "#836f57"], { scale: 24, bump: 0.01, accent: 0.09, accentScale: 7 }),
   earthDark: earth(["#4b3e30", "#403528", "#574939"], { scale: 20, bump: 0.012, accent: 0.16, accentScale: 5 }),
@@ -237,6 +254,8 @@ const recipes = {
   straw: { colors: ["#a08c5c", "#776642", "#6c6b47"], scale: 24, stretch: [1, 0.07, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 0.9, roughness: [0.88, 1] },
   /** Thatch some years old: rye straw gone grey brown, its stalks lying down the slope. */
   thatchOld: { colors: ["#877d68", "#6d6452", "#989078"], scale: 30, stretch: [1, 0.06, 1], bump: 0.01, detail: 1, accent: 0.12, accentScale: 1.2, roughness: [0.9, 1] },
+  /** Thatch that fire has run over: brown black, and greyer where only the ash of it is left. */
+  thatchBurnt: { colors: ["#625e59", "#46423e", "#827d75"], scale: 30, stretch: [1, 0.06, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 1.6, roughness: [0.9, 1] },
   shingle: wood(["#7c7467", "#565047", "#8d8b72"], { bump: 0.008 }),
   leaves: { colors: ["#5e6c33", "#3c4a20", "#8a8339"], scale: 9, bump: 0.03, accent: 0.18, accentScale: 1.2, roughness: [0.8, 1], bothSides: true },
   needles: { colors: ["#2d4430", "#0f1a11", "#5a6232"], scale: 8, bump: 0.05, accent: 0.22, accentScale: 0.9, roughness: [0.8, 0.95], bothSides: true },
@@ -250,6 +269,8 @@ const recipes = {
   /** Hoar frost on hanging twigs, thin enough to be seen from both sides. */
   frost: { colors: ["#cdd7e0", "#a5b4c4", "#e8edf1"], scale: 7, bump: 0.01, accent: 0.2, accentScale: 3, detail: 0.8, roughness: [0.8, 1], bothSides: true },
   water: { colors: ["#33505a", "#223a44", "#567680"], scale: 1.6, bump: 0.012, accent: 0.1, accentScale: 0.8, detail: 0.4, roughness: [0.08, 0.25], clear: 0.22 },
+  /** Water with no bottom to it, black. */
+  waterBlack: { colors: ["#0d0f10", "#08090a", "#15181a"], scale: 1.1, bump: 0.003, accent: 0, accentScale: 0.6, detail: 0.2, roughness: [0.2, 0.32] },
   /** A small pond's water, brown and nearly black. */
   waterPond: { colors: ["#1b2020", "#111514", "#2b322e"], scale: 1.1, bump: 0.006, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.34, 0.5] },
   /** A wide lake's water, brown grey, its ripples lying along the waves, x. */
@@ -262,6 +283,9 @@ const recipes = {
   /** A window's pane by day, with a dark room behind it, and by night, with a candle in that room. */
   paneDark: { colors: ["#1f2322", "#191d1c", "#2a2e2c"], scale: 1.4, bump: 0.0012, accent: 0.1, accentScale: 0.9, detail: 0.1, roughness: [0.24, 0.42] },
   paneLit: { colors: ["#c98a3f", "#b97a34", "#d79c52"], scale: 0.5, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#e2933a", strength: 0.95 } },
+  /** The day, seen from far down through a hole, and its light where it falls through dust. */
+  daylight: { colors: ["#aab4b8", "#9eaab0", "#b6bfc1"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.6 } },
+  daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.25 }, clear: 0.9, bothSides: true },
   /** Behind a window or down a hole: nothing to see. */
   dark: { colors: ["#14110f", "#0c0a09", "#1c1815"], scale: 4, bump: 0, detail: 0.2, roughness: [1, 1] },
   paper: { colors: ["#cdbf9d", "#b09f7b", "#8f7f5e"], scale: 10, bump: 0.0005, detail: 0.3, roughness: [0.8, 0.95] },
