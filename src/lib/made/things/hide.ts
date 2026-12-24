@@ -86,6 +86,7 @@ export function settle(n: Net, cutTo: Net, { solids = [], steps = 45, rounds = 7
   }
   const still = new Uint8Array(w * h);
   for (const i of pins) still[i] = 1;
+  // This runs millions of times, so nothing in it makes a list, however short.
   for (let s = 0; s < steps; s++) {
     for (let i = 0; i < p.length; i += 3) {
       if (still[i / 3]) continue;
@@ -97,11 +98,15 @@ export function settle(n: Net, cutTo: Net, { solids = [], steps = 45, rounds = 7
     }
     for (let round = 0; round < rounds; round++) {
       for (let c = 0; c < lengths.length; c++) {
-        const [a, b] = [links[c * 2]!, links[c * 2 + 1]!];
-        const [dx, dy, dz] = [p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!];
+        const a = links[c * 2]!;
+        const b = links[c * 2 + 1]!;
+        const dx = p[b]! - p[a]!;
+        const dy = p[b + 1]! - p[a + 1]!;
+        const dz = p[b + 2]! - p[a + 2]!;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
         const k = holds[c]!;
-        const [sa, sb] = [still[a / 3] ? 0 : 1, still[b / 3] ? 0 : 1];
+        const sa = still[a / 3] ? 0 : 1;
+        const sb = still[b / 3] ? 0 : 1;
         if (sa + sb === 0) continue;
         const pull = (k * (d - lengths[c]!)) / d / (sa + sb);
         p[a]! += dx * pull * sa;
@@ -129,11 +134,17 @@ function keepOut(p: Float64Array, before: Float64Array, solids: readonly Solid[]
     if (still[i / 3]) continue;
     let touched = false;
     for (const s of solids) {
-      const [ax, ay, az] = s.a;
-      const [ux, uy, uz] = [s.b[0] - ax, s.b[1] - ay, s.b[2] - az];
+      const ax = s.a[0];
+      const ay = s.a[1];
+      const az = s.a[2];
+      const ux = s.b[0] - ax;
+      const uy = s.b[1] - ay;
+      const uz = s.b[2] - az;
       const along = Math.max(0, Math.min(1, ((p[i]! - ax) * ux + (p[i + 1]! - ay) * uy + (p[i + 2]! - az) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
       const r = s.r + ((s.r2 ?? s.r) - s.r) * along + clear;
-      const [dx, dy, dz] = [p[i]! - ax - ux * along, p[i + 1]! - ay - uy * along, p[i + 2]! - az - uz * along];
+      const dx = p[i]! - ax - ux * along;
+      const dy = p[i + 1]! - ay - uy * along;
+      const dz = p[i + 2]! - az - uz * along;
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
       if (d >= r) continue;
       p[i]! += dx * (r / d - 1);

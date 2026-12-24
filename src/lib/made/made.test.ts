@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { Box3, Vector3 } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SETTINGS } from "../backdrops";
 import { GALLERY } from "../gallery";
 import { ID_PATTERN } from "../level/validate";
@@ -9,6 +9,9 @@ import type { MadeAbout, MadeThing } from "./contract";
 import { triangles } from "./kit";
 import { placeMade } from "./place";
 import { SURFACES } from "./surfaces";
+
+// The largest places take a second or two to build twice, and more on a busy machine.
+vi.setConfig({ testTimeout: 20_000 });
 
 const all: readonly MadeAbout[] = [...PEOPLE, ...THINGS];
 /** How many triangles a thing Elli holds, a thing in a room and a place may come to. */

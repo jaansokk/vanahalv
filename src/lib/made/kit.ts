@@ -255,16 +255,23 @@ export function ball(r: number, scale: V3 = [1, 1, 1], lumps = 0, detail = 3, bu
 
 /** Smooth noise from 0 to 1, for lumps that roll rather than jag. */
 export function smooth(x: number, y: number, z: number): number {
-  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  const [u, v, w] = [ease(x - i), ease(y - j), ease(z - k)];
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  const c = (a: number, b: number, d: number) => hash3(i + a, j + b, k + d);
-  return mix(
-    mix(mix(c(0, 0, 0), c(1, 0, 0), u), mix(c(0, 1, 0), c(1, 1, 0), u), v),
-    mix(mix(c(0, 0, 1), c(1, 0, 1), u), mix(c(0, 1, 1), c(1, 1, 1), u), v),
-    w,
-  );
+  // Called millions of times as things are built, so it makes no list and no function.
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const k = Math.floor(z);
+  const u = (x - i) * (x - i) * (3 - 2 * (x - i));
+  const v = (y - j) * (y - j) * (3 - 2 * (y - j));
+  const w = (z - k) * (z - k) * (3 - 2 * (z - k));
+  const a = hash3(i, j, k);
+  const b = hash3(i, j + 1, k);
+  const c = hash3(i, j, k + 1);
+  const d = hash3(i, j + 1, k + 1);
+  const near = a + (hash3(i + 1, j, k) - a) * u;
+  const above = b + (hash3(i + 1, j + 1, k) - b) * u;
+  const far = c + (hash3(i + 1, j, k + 1) - c) * u;
+  const both = d + (hash3(i + 1, j + 1, k + 1) - d) * u;
+  const front = near + (above - near) * v;
+  return front + (far + (both - far) * v - front) * w;
 }
 
 /** A ring lying flat, or a part of one: a hoop, a link, a shackle. */
