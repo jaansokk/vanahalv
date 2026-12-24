@@ -127,6 +127,12 @@ const PEOPLE: readonly Person[] = [
   ["witch", "the witch", "nõid", -6.2, 7.6, "beckon", 20],
   ["traveller-tall", "the tall traveller", "pikk rändur", -4.4, 6, "shovel", 60],
   ["traveller-bent", "the bent traveller", "küürus rändur", -2.6, 7.6, undefined, 40],
+  ["king", "the king", "kuningas", -23.6, 7.6, "point", 30],
+  ["soldier", "the soldier", "soldat", -17.4, 8.4, "guard", 20],
+  ["gentleman", "the gentleman", "saks", -14.8, 8.4, "plead", 40],
+  ["priest", "the priest", "papp", -10.2, 9, "bless", 20],
+  ["strongman", "the strong man", "vägimees", -3.6, 9, "lift", 30],
+  ["thumb-man", "the man as big as a thumb", "pöidlapikkune mees", -13.4, 4.6, undefined, 60],
 ];
 
 const placed = [

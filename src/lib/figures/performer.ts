@@ -35,6 +35,8 @@ export class Performer {
   seconds = 0;
   /** What is in their hands: the tool of what they do, their own stick, or nothing. */
   holds: Tool | "stick" | null = null;
+  /** The tool stands or lies as the pose says, not where both hands have it. */
+  planted = false;
   /** How far the seat of a movement that has one is under them, from 0 to 1, and how high it is. */
   seated = 0;
   seat = 0;
@@ -58,7 +60,10 @@ export class Performer {
     const { tables } = this;
     const goes = asked.speed > STILL;
     const known = asked.does in this.moves || asked.does === "walk" || asked.does === "run" ? asked.does : "stand";
-    const does = goes ? "walk" : known;
+    // Something done on the go, or that they go with in a way of its own.
+    const load = this.moves[asked.does];
+    const gait = load?.goes && (goes || load.goes.always) ? tables.going(asked.does) : null;
+    const does = gait && !load!.goes!.always ? `${known} going` : gait ? known : goes ? "walk" : known;
     this.stood += dt;
     if (does !== this.doing) {
       this.from.set(this.pose);
@@ -68,10 +73,14 @@ export class Performer {
       this.seconds = 0;
     } else this.seconds += dt;
     this.entering = Math.min(1, this.entering + dt / this.enter);
-    const move = this.moves[does];
+    const move = gait ? load : this.moves[does];
     let stick = tables.stick;
 
-    if (does === "walk" || does === "run") this.go(dt, goes ? asked.speed : null, does, asked.at);
+    if (gait) {
+      this.round = (this.round + (dt * (goes ? asked.speed : gait.stride / gait.table.seconds)) / gait.stride) % 1;
+      sample(gait.table, asked.at ?? this.round, this.next);
+      stick = false;
+    } else if (does === "walk" || does === "run") this.go(dt, goes ? asked.speed : null, does, asked.at);
     else {
       const table = tables.get(does)!;
       const t = (does === "stand" ? this.stood : this.seconds) / table.seconds;
@@ -79,8 +88,7 @@ export class Performer {
       stick = table.stick;
     }
     // What is carried stays before them as they go.
-    const load = this.moves[asked.does];
-    if (goes && load?.arms) {
+    if (goes && !gait && load?.arms) {
       const table = tables.get(asked.does)!;
       sample(table, (this.stood / table.seconds) % 1, this.other);
       for (let i = 0; i < BONES.length; i++) if (ARMS[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
@@ -94,13 +102,14 @@ export class Performer {
     // A stick taken up again is where it belongs at once.
     if (stick && this.holds !== "stick") for (let k = HELD; k < POSE; k++) this.from[k] = this.next[k]!;
     this.holds = move?.tool ?? (stick ? "stick" : null);
+    this.planted = stick && !!move?.tool;
     const u = asked.at === undefined ? ease(this.entering) : 1;
     if (u < 1) between(this.from, 0, this.next, 0, u, this.pose);
     else this.pose.set(this.next);
 
     // The seat comes under them in the second half of sitting down, once the hips are over it.
     if (move?.seat) this.seat = move.seat;
-    const down = move?.seat ? Math.min(1, Math.max(0, (asked.at ?? this.seconds / move.seconds) * 2 - 1)) : 0;
+    const down = move?.seat && !gait ? Math.min(1, Math.max(0, (asked.at ?? this.seconds / move.seconds) * 2 - 1)) : 0;
     this.seated = move?.seat ? down : Math.max(0, this.seated - dt / ENTER);
   }
 

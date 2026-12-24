@@ -15,13 +15,13 @@ const evened = (colors: readonly [string, string, string]): [string, string, str
   return [colors[0], near(colors[1]), near(colors[2])];
 };
 
-/** A surface's material, or as a person has it on, `worn`: more even, and seen from inside too, since a hem and a sleeve are open. */
-export function materialOf(id: SurfaceId, worn = false): MeshStandardMaterial {
-  const key = worn ? `${id}|worn` : id;
+/** A surface's material, or as a person has it on, `worn`: more even, and seen from inside too, since a hem and a sleeve are open. On a thing made `scale` times its built size the grain's bumps are as much lower. */
+export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandardMaterial {
+  const key = `${id}${worn ? "|worn" : ""}${scale === 1 ? "" : `|${scale}`}`;
   const hit = made.get(key);
   if (hit) return hit;
   const { metal = 0, glow, clear = 0, bothSides = false, ...grain } = SURFACES[id];
-  const m = surfaceMaterial({ ...grain, colors: worn ? evened(grain.colors) : grain.colors, space: "piece" });
+  const m = surfaceMaterial({ ...grain, bump: (grain.bump ?? 0) * scale, colors: worn ? evened(grain.colors) : grain.colors, space: "piece" });
   m.name = id;
   m.metalness = metal;
   if (bothSides || worn) m.side = DoubleSide;

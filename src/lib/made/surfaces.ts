@@ -30,6 +30,8 @@ const recipes = {
   woodDark: wood(["#5a4a38", "#3a2f24", "#6e6250"]),
   /** Pale wood, new or scrubbed: a table top, a peel, a fresh split. */
   woodPale: wood(["#b89d74", "#94794f", "#cbb691"]),
+  /** Pine floorboards, scrubbed and trodden for years, close in colour. */
+  woodFloor: wood(["#94805f", "#867252", "#9f8c6c"], { bump: 0.003, accent: 0.08, accentScale: 3 }),
   /** Pale wood gone grey with years of use and scrubbing: a farm table, a bowl. */
   woodScrubbed: wood(["#a1917a", "#786a55", "#b7ab95"], { scale: 9 }),
   /** The wood of small vessels, its grain close enough to show on them. */
@@ -38,6 +40,10 @@ const recipes = {
   varnish: wood(["#634128", "#49301f", "#775337"], { scale: 26, stretch: [1, 0.05, 1], bump: 0.0008, accentScale: 6, roughness: [0.5, 0.75] }),
   /** Wood out in all weathers, silver grey: fences, sheds, boats. */
   woodGrey: wood(["#87847b", "#5f5d56", "#9d9c92"]),
+  /** The logs of an old house's walls, even in colour, their sawn ends, and the boards of its roof, doors and floors. */
+  logOld: wood(["#74695a", "#625849", "#80776a"], { scale: 9, bump: 0.007, accentScale: 1.1 }),
+  logEnd: { colors: ["#8c806b", "#776c59", "#988d78"], scale: 34, bump: 0.003, accent: 0.12, accentScale: 9, detail: 0.9, roughness: [0.85, 1] },
+  plankOld: wood(["#7b7265", "#685f53", "#888074"], { scale: 11, bump: 0.006, accentScale: 1.6 }),
   /** Wood black with tar, as a boat's hull and a cart's hubs. */
   woodTarred: wood(["#332b24", "#1f1a16", "#453a30"], { roughness: [0.55, 0.85] }),
   /** Wood charred at a fire. */
@@ -46,6 +52,9 @@ const recipes = {
   paintWhite: wood(["#c9c5b8", "#a9a597", "#8b8576"], { bump: 0.002, accent: 0.16 }),
   paintDark: wood(["#3a403d", "#2a2f2d", "#565b55"], { bump: 0.002, accent: 0.12 }),
   paintRed: wood(["#7b4034", "#5c2f27", "#8f6353"], { bump: 0.002, accent: 0.12 }),
+  /** Black and white paint on a guard's box, worn by weather. */
+  stripeBlack: wood(["#2b2a28", "#232220", "#46423b"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
+  stripeWhite: wood(["#b9b4a6", "#aca697", "#8d8574"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
   /** The bark of a big old tree, split in ridges along the trunk. */
   bark: { colors: ["#6c6355", "#3c362e", "#7f8567"], scale: 5, stretch: [1, 0.22, 1], bump: 0.05, accent: 0.2, accentScale: 1.2, roughness: [0.9, 1] },
   /** An old ash's bark, and an apple tree's: grey, with lichen. */
@@ -71,6 +80,8 @@ const recipes = {
   ironWorn: metal(["#6b6660", "#4b4743", "#6e4c38"], { metal: 0.2, roughness: [0.5, 0.75], bump: 0.003, scale: 22, accent: 0.2 }),
   ironRust: metal(["#6a4632", "#442d22", "#875b3e"], { metal: 0.2, roughness: [0.8, 1], bump: 0.003 }),
   copper: metal(["#a8623d", "#7e4529", "#5e7a63"], { metal: 0.8, roughness: [0.3, 0.6], accent: 0.06 }),
+  /** Copper pans in daily use, wiped but not polished. Less metallic than `copper`, so that they still show in a dark room. */
+  copperDull: metal(["#a5633f", "#985a39", "#8a5236"], { metal: 0.3, scale: 9, roughness: [0.36, 0.55], accent: 0.1, bump: 0.001 }),
   brass: metal(["#a88a4a", "#7d6433", "#c3a868"], { metal: 0.8, roughness: [0.3, 0.55] }),
   /** Sheet metal on a roof, once painted. */
   sheetMetal: metal(["#5b5f5e", "#474b4b", "#7a5a45"], { metal: 0.35, scale: 3, roughness: [0.5, 0.8] }),
@@ -180,8 +191,22 @@ const recipes = {
   brick: { colors: ["#87513c", "#643a2b", "#a97a62"], scale: 14, bump: 0.005, accent: 0.18, accentScale: 5, roughness: [0.85, 1] },
   /** Red clay thrown on a wheel, under a brown glaze. */
   clayGlazed: { colors: ["#70502c", "#583d22", "#7f6432"], scale: 9, bump: 0.0008, accent: 0.16, accentScale: 4, detail: 0.4, roughness: [0.28, 0.5] },
+  /** Clay smoothed over an oven by hand, grey with smoke. */
+  clayOven: { colors: ["#857c6e", "#776f62", "#938a7c"], scale: 7, bump: 0.008, accent: 0.14, accentScale: 1.8, roughness: [0.9, 1] },
   /** Lime plaster, cracked and stained. */
   plaster: { colors: ["#c8c0ae", "#aaa18d", "#8b8270"], scale: 2.2, bump: 0.006, accent: 0.16, accentScale: 0.9, roughness: [0.9, 1] },
+  /** The same outside, limewashed long ago and grey with weather, even in colour, and the raised bands and columns on it, a little paler. */
+  plasterWorn: { colors: ["#a39b89", "#978f7d", "#8e8674"], scale: 9, bump: 0.004, accent: 0.14, accentScale: 1.4, detail: 0.8, roughness: [0.92, 1] },
+  plasterBand: { colors: ["#b4ad9b", "#a8a08e", "#989080"], scale: 12, bump: 0.003, accent: 0.12, accentScale: 2, detail: 0.7, roughness: [0.9, 1] },
+  /** Limewash inside, put on by hand year after year, and a wall painted a dull dark red with glue paint. */
+  limewash: { colors: ["#c3bcab", "#b9b2a1", "#aea694"], scale: 6, bump: 0.007, accent: 0.12, accentScale: 1.6, detail: 0.5, roughness: [0.92, 1] },
+  gluePaintRed: { colors: ["#834538", "#7a4034", "#713c31"], scale: 7, bump: 0.002, accent: 0.12, accentScale: 1.3, detail: 0.6, roughness: [0.9, 1] },
+  /** Where a wall is cut away to look into a room: plain and dark, so that the eye goes past it. */
+  wallCut: { colors: ["#5a544a", "#544e45", "#615b50"], scale: 14, bump: 0.003, accent: 0.08, accentScale: 5, roughness: [0.95, 1] },
+  /** White glazed stove tiles, their glaze gone dull. */
+  tileWhite: { colors: ["#c2bcaa", "#b8b19e", "#ada591"], scale: 5, bump: 0.0008, accent: 0.1, accentScale: 5, detail: 0.3, roughness: [0.34, 0.55] },
+  /** Slabs of grey limestone, trodden smooth. */
+  flagstone: { colors: ["#85817a", "#7a766f", "#918c82"], scale: 12, bump: 0.005, accent: 0.14, accentScale: 3, detail: 0.7, roughness: [0.7, 0.95] },
   roofTile: { colors: ["#7d4a36", "#5b3527", "#7f7a5c"], scale: 9, bump: 0.006, accent: 0.2, accentScale: 1.4, roughness: [0.8, 1] },
   earth: earth(["#5a4a38", "#3d3226", "#6d5d47"]),
   /** Sandy earth, trodden or dug, even in colour, and dark topsoil beside it. */
@@ -204,6 +229,8 @@ const recipes = {
   /** Hay that has stood out all winter, grey outside. */
   hayOld: { colors: ["#857b64", "#595240", "#9b9279"], scale: 26, stretch: [1, 0.12, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.3, roughness: [0.92, 1] },
   straw: { colors: ["#a08c5c", "#776642", "#6c6b47"], scale: 24, stretch: [1, 0.07, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 0.9, roughness: [0.88, 1] },
+  /** Thatch some years old: rye straw gone grey brown, its stalks lying down the slope. */
+  thatchOld: { colors: ["#766c59", "#5d5546", "#878069"], scale: 30, stretch: [1, 0.06, 1], bump: 0.01, detail: 1, accent: 0.12, accentScale: 1.2, roughness: [0.9, 1] },
   shingle: wood(["#7c7467", "#565047", "#8d8b72"], { bump: 0.008 }),
   leaves: { colors: ["#5e6c33", "#3c4a20", "#8a8339"], scale: 9, bump: 0.03, accent: 0.18, accentScale: 1.2, roughness: [0.8, 1], bothSides: true },
   needles: { colors: ["#2d4430", "#0f1a11", "#5a6232"], scale: 8, bump: 0.05, accent: 0.22, accentScale: 0.9, roughness: [0.8, 0.95], bothSides: true },
@@ -226,6 +253,9 @@ const recipes = {
   waterDeep: { colors: ["#1c2f38", "#122028", "#2f4a55"], scale: 1.2, bump: 0.012, accent: 0.1, accentScale: 0.6, detail: 0.4, roughness: [0.08, 0.25] },
 
   glass: { colors: ["#7f8f8f", "#647474", "#a9b8b4"], scale: 2, bump: 0, detail: 0, roughness: [0.1, 0.25], clear: 0.5 },
+  /** A window's pane by day, with a dark room behind it, and by night, with a candle in that room. */
+  paneDark: { colors: ["#1f2322", "#191d1c", "#2a2e2c"], scale: 1.4, bump: 0.0012, accent: 0.1, accentScale: 0.9, detail: 0.1, roughness: [0.24, 0.42] },
+  paneLit: { colors: ["#c98a3f", "#b97a34", "#d79c52"], scale: 0.5, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#e2933a", strength: 0.95 } },
   /** Behind a window or down a hole: nothing to see. */
   dark: { colors: ["#14110f", "#0c0a09", "#1c1815"], scale: 4, bump: 0, detail: 0.2, roughness: [1, 1] },
   paper: { colors: ["#cdbf9d", "#b09f7b", "#8f7f5e"], scale: 10, bump: 0.0005, detail: 0.3, roughness: [0.8, 0.95] },

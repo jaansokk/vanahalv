@@ -11,9 +11,9 @@ import { CLIPS } from "../locomotion";
 import { bendLeg, leanBone } from "../pose";
 import { reshapeClips } from "../reshape";
 import { BONES, rigFor, type Build, type Source } from "./frame";
-import { momentOf, whole, type Move } from "./moves";
+import { momentOf, whole, type Gait, type Move } from "./moves";
 import type { Stick } from "./held";
-import { STOOP_BACK, STOOP_HEAD, STOOP_HIPS, curl, grasp, reachOf, settle, settleAt, stoopBack, turnTo } from "./posture";
+import { STOOP_BACK, STOOP_HEAD, STOOP_HIPS, curl, grasp, reachOf, settle, settleArms, settleAt, stoopBack, turnTo } from "./posture";
 
 const DEG = Math.PI / 180;
 
@@ -42,11 +42,15 @@ export interface Manner {
 /** Someone who walks as most do. */
 export const PLAIN: Manner = { step: 1.2, lift: 0.4, swing: 0.75, armOut: 8, elbows: 0.45, sway: 0.012, roll: 2, apart: -0.01, toeOut: 7, lean: 2, chin: 4 };
 
-/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, and how far a shaft is turned about its length. */
-export const POSE = BONES.length * 4 + 7;
+/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, how far a shaft is turned about its length, how far the stick is out of the hand and which way it lies then, how far a robe is gathered up, and how a long beard trails. */
+export const POSE = BONES.length * 4 + 14;
 const HIPS = BONES.length * 4;
-/** Where a pose has what is in the hands: the stick's foot, then the shaft's turn in radians. */
+/** Where a pose has what is in the hands: the stick's foot, then the shaft's turn in radians, how much the stick lies by itself, from 0 to 1, and its way from its foot. */
 export const HELD = HIPS + 3;
+/** Where it has how much of the cloth below the belt is gathered up. */
+export const LIFTED_CLOTH = HELD + 8;
+/** Where it has how far a long beard is drawn out behind, and after that how far it hangs from above. */
+export const TRAILING = LIFTED_CLOTH + 1;
 const RATE = 30;
 
 /** A movement as poses at even moments, `POSE` numbers each. A round one ends as it starts. */
@@ -95,6 +99,8 @@ export function between(a: Float32Array, i: number, b: Float32Array, j: number, 
 export interface Tables {
   /** A movement by name: `stand`, `walk`, `run`, `leap`, or one of the person's own. Null for one they haven't. */
   get(name: string): Table | null;
+  /** How they go while they do something that has a gait of its own: its table, and how far one round of it goes. Null for a movement that has none. */
+  going(name: string): { table: Table; stride: number } | null;
   /** How far one round of the walk and of the run goes, in metres. */
   stride: { walk: number; run: number };
   /** Whether the person has a stick at all. */
@@ -108,6 +114,17 @@ export function tablesFor(build: Build, manner: Manner, moves: Readonly<Record<s
   const rig = rigFor(build, source);
   const fitted = reshapeClips(clips, rig.place.get("pelvis")!.y / source.hips);
   const made = new Map<string, Table | null>();
+  const gaits = new Map<string, { table: Table; stride: number } | null>();
+  const going = (name: string) => {
+    const hit = gaits.get(name);
+    if (hit !== undefined) return hit;
+    const move = moves[name];
+    const clip = move?.goes && fitted.find((c) => c.name === SHARED[move.goes!.clip]);
+    const table = clip ? loaded(clip, move!, move!.goes!, rig, build, manner) : null;
+    const made = table && { table, stride: strideOf(table, rig) };
+    gaits.set(name, made);
+    return made;
+  };
   const get = (name: string): Table | null => {
     const hit = made.get(name);
     if (hit !== undefined) return hit;
@@ -121,12 +138,13 @@ export function tablesFor(build: Build, manner: Manner, moves: Readonly<Record<s
         if (hurries) table.seconds *= 0.55;
         if (stick) withStick(table, name as keyof typeof SHARED, rig, stick);
       }
-    } else if (moves[name]) table = fromMove(moves[name]!, rig, build);
+    } else if (moves[name]?.goes?.always) table = going(name)?.table ?? null;
+    else if (moves[name]) table = fromMove(moves[name]!, rig, build);
     made.set(name, table);
     return table;
   };
   const stride = { walk: strideOf(get("walk"), rig), run: strideOf(get("run"), rig) };
-  return { get, stride, stick: stick !== undefined };
+  return { get, going, stride, stick: stick !== undefined };
 }
 
 /** Lays a pose of a table on a rig. */
@@ -147,10 +165,33 @@ function fromMove(move: Move, rig: Rig, build: Build): Table {
     settle(rig, build, reach, keys[from]!.posture, keys[to]!.posture, u, [turns[from]!, turns[to]!]);
     readPose(rig, poses, f * POSE);
     const [a, b] = [keys[from]!.posture, keys[to]!.posture];
-    for (const k of [0, 1, 2]) poses[f * POSE + HELD + k] = mix(a.stick?.[k] ?? 0, b.stick?.[k] ?? 0, u) * reach.leg;
+    const [p, q] = [a.stick ?? a.laid?.at, b.stick ?? b.laid?.at];
+    const [v, w] = [a.laid?.along ?? b.laid?.along, b.laid?.along ?? a.laid?.along];
+    for (const k of [0, 1, 2]) {
+      poses[f * POSE + HELD + k] = mix(p?.[k] ?? 0, q?.[k] ?? 0, u) * reach.leg;
+      poses[f * POSE + HELD + 5 + k] = mix(v?.[k] ?? 0, w?.[k] ?? 0, u);
+    }
     poses[f * POSE + HELD + 3] = mix(a.shaft ?? 0, b.shaft ?? 0, u) * DEG;
+    poses[f * POSE + HELD + 4] = mix(a.laid ? 1 : 0, b.laid ? 1 : 0, u);
+    poses[f * POSE + LIFTED_CLOTH] = mix(a.lifted ?? 0, b.lifted ?? 0, u);
+    poses[f * POSE + TRAILING] = mix(a.beard?.pull ?? 0, b.beard?.pull ?? 0, u);
+    poses[f * POSE + TRAILING + 1] = mix(a.beard?.caught ?? 0, b.beard?.caught ?? 0, u);
   }
-  return { seconds: move.seconds, loops: move.loops, frames, poses, stick: keys.every((k) => k.posture.stick) };
+  return { seconds: move.seconds, loops: move.loops, frames, poses, stick: keys.every((k) => k.posture.stick ?? k.posture.laid) };
+}
+
+/** The shared walk or run under a load: the person bent and stepping as it makes them, and their arms holding it. */
+function loaded(clip: AnimationClip, move: Move, gait: Gait, rig: Rig, build: Build, manner: Manner): Table {
+  const table = fromClip(clip, gait.clip, rig, { ...build, ...gait.build }, { ...manner, ...gait.manner });
+  const { posture } = whole(move.keys)[0]!;
+  const reach = reachOf(rig);
+  for (let f = 0; f < table.frames; f++) {
+    pose(rig, table.poses, f * POSE);
+    settleArms(rig, reach, posture);
+    readPose(rig, table.poses, f * POSE);
+    table.poses[f * POSE + LIFTED_CLOTH] = posture.lifted ?? 0;
+  }
+  return table;
 }
 
 /** The shared clip as this person does it. */
@@ -180,6 +221,7 @@ function fromClip(clip: AnimationClip, name: keyof typeof SHARED, rig: Rig, buil
     mannered(rig, build, m, over, time / clip.duration - phase / (2 * Math.PI), name === "run" ? 0.5 : 1, goes, name);
     for (const side of ["l", "r"] as const) curl(rig, side, name === "run" ? 0.6 : 0.3);
     readPose(rig, poses, f * POSE);
+    poses[f * POSE + TRAILING] = name === "run" ? 1 : name === "walk" ? 0.6 : 0;
   });
   if (goes) poses.copyWithin((frames - 1) * POSE, 0, POSE);
   return { seconds: clip.duration, loops: true, frames, poses, stick: false };

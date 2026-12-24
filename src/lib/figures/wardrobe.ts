@@ -47,6 +47,30 @@ export const openCoat = (of: SurfaceId, out = 0.024): Worn[] => {
   ];
 };
 
+/** A gentleman's coat, cut to the body and open over a waistcoat and a white collar, down to the person's hem. */
+export const frockCoat = (of: SurfaceId, waistcoat: SurfaceId): Worn[] => {
+  const falls = { folds: 5, deep: 0.014, at: 0.028 };
+  return [
+    { piece: "bodice", of: "linenWhite", ease: 0.006, loose: 0.2, belted: false, collar: 0.036 },
+    { piece: "bodice", of: waistcoat, ease: 0.014, loose: 0.5, belted: false, collar: 0 },
+    { piece: "bodice", of, ease: 0.032, loose: 0.55, belted: false, open: 0.4, into: falls },
+    { piece: "sleeves", of, ease: 0.016, full: 0.016, cuff: false },
+    { piece: "hanging", of, ...falls, parted: 0.4, open: 0.62 },
+    { piece: "collar", of, ease: 0.034, wide: 0.075, open: 0.42 },
+  ];
+};
+
+/** A long heavy coat drawn in by a belt, one side of its front lying over the other, with a turned-down collar and wide cuffs. */
+export const greatcoat = (of: SurfaceId): Worn[] => [
+  { piece: "bodice", of, ease: 0.026, loose: 1 },
+  { piece: "sleeves", of, ease: 0.022, full: 0.026, cuff: false },
+  { piece: "hanging", of, folds: 8, deep: 0.03, at: 0.012 },
+  { piece: "coatFront", of, ease: 0.026, out: 0.016 },
+  { piece: "collar", of, ease: 0.026 },
+  { piece: "cuffs", of },
+  { piece: "belt", of: "leatherBlack", wide: 0.052, out: 0.026 },
+];
+
 /** A blouse with wide sleeves, and a long full skirt drawn in at the waist. */
 export const blouse = (of: SurfaceId, full = 0.036): Worn[] => [
   { piece: "bodice", of, ease: 0.014, loose: 0.7 },

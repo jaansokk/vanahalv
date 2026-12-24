@@ -128,6 +128,19 @@ export function beard(t: Tailor, { of = "beard", long = 0.18, full = 0.07, off =
   t.weave.sheet(of, grid);
 }
 
+/** A moustache, brushed out to both sides under the nose. */
+export function moustache(t: Tailor, { of = "hairBrown", wide = 0.19 }: { of?: SurfaceId; wide?: number }): void {
+  for (const side of [1, -1]) {
+    const rows = [0, 0.2, 0.45, 0.75, 1].map((u, i) => {
+      const a = side * mix(0.02, wide * 2.7, u);
+      const at = onHead(-0.2 - 0.045 * u ** 2, a, 0.012);
+      const r = [0.034, 0.04, 0.034, 0.022, 0.006][i]!;
+      return hoop(headPlace(t.frame, at), new Vector3(side, -0.25 - 0.3 * u, -0.5 * u).normalize(), new Vector3(0, 0, 1), 7, (b) => r * t.frame.head * (1 - 0.25 * Math.abs(Math.cos(b))), () => HEAD_BONE);
+    });
+    t.weave.sheet(of, rows, { round: true, closed: "both" });
+  }
+}
+
 // A headscarf's cloth as lines from its front edge back over the head to its hem: the first line
 // starts under the chin and goes round the neck, and the last starts over the brow and goes over the
 // crown down to the corner on the back. In heads from the middle of the head, on the left.
@@ -235,10 +248,12 @@ export interface Hat {
   loose?: number;
   /** Its crown is round, never pressed in: old felt that has lost its shape, its brim hanging. */
   round?: boolean;
+  /** Stiff, with a round crown and a narrow brim that curls up at the sides: a gentleman's. */
+  hard?: boolean;
 }
 
 /** A felt hat with a brim, its crown pressed in along the top. */
-export function hat(t: Tailor, { of, brim = 0.058, crown = 0.105, loose = 0, round = false }: Hat): void {
+export function hat(t: Tailor, { of, brim = 0.058, crown = 0.105, loose = 0, round = false, hard = false }: Hat): void {
   const { frame, weave } = t;
   const n = 28;
   const [b, c] = [brim / frame.head, crown / frame.head];
@@ -251,8 +266,8 @@ export function hat(t: Tailor, { of, brim = 0.058, crown = 0.105, loose = 0, rou
     return { at: headPlace(frame, [p.x * wide, y + 0.05 * p.z + shape(a), p.z * wide - 0.01]), follows: HEAD_BONE };
   }));
   // The top, with a crease from front to back and the front pinched in.
-  const crease = (much: number) => (a: number) => (round ? 0.7 * much * Math.sin(a * 2 + 1) : -much * Math.abs(Math.cos(a)) ** 3);
-  const dome = round ? 1 : 0;
+  const crease = (much: number) => (a: number) => (hard ? 0 : round ? 0.7 * much * Math.sin(a * 2 + 1) : -much * Math.abs(Math.cos(a)) ** 3);
+  const dome = hard ? 0.9 : round ? 1 : 0;
   row(seat + c - 0.03 + 0.055 * dome, 0, crease(0.02), 0.32);
   row(seat + c + 0.015 - 0.035 * dome, 0, crease(0.045), 0.66 - 0.09 * dome);
   row(seat + c + 0.01 - 0.1 * dome, 0, crease(0.04), 0.84 - 0.09 * dome);
@@ -261,7 +276,7 @@ export function hat(t: Tailor, { of, brim = 0.058, crown = 0.105, loose = 0, rou
   row(seat + 0.09, 0.006);
   row(seat + 0.01, 0.01);
   // The brim: down in front and behind, up at the sides, with an edge.
-  const bends = (much: number) => (a: number) => much * (round ? -0.075 + 0.035 * Math.sin(a * 2 + 0.7) + 0.015 * Math.sin(a * 3) : 0.055 * Math.sin(a) ** 2 - 0.05 * Math.cos(a) ** 2);
+  const bends = (much: number) => (a: number) => much * (hard ? 0.02 + 0.085 * Math.sin(a) ** 2 : round ? -0.075 + 0.035 * Math.sin(a * 2 + 0.7) + 0.015 * Math.sin(a * 3) : 0.055 * Math.sin(a) ** 2 - 0.05 * Math.cos(a) ** 2);
   row(seat - 0.012, b * 0.35, bends(0.3));
   row(seat - 0.012, b * 0.75, bends(0.8));
   row(seat - 0.008, b, bends(1.15));
@@ -271,8 +286,8 @@ export function hat(t: Tailor, { of, brim = 0.058, crown = 0.105, loose = 0, rou
   weave.sheet(of, rows, { round: true, closed: "first" });
 }
 
-/** A low cap of thick felt without a brim, close to the head and a little higher in the middle. */
-export function feltCap(t: Tailor, { of }: { of: SurfaceId }): void {
+/** A low cap of thick felt without a brim, close to the head and a little higher in the middle. A `soft` one is lower, of cloth, round on top. */
+export function feltCap(t: Tailor, { of, soft = false }: { of: SurfaceId; soft?: boolean }): void {
   const { frame, weave } = t;
   const seat = 0.17;
   const ring = (y: number, out: number, wide = 1) => Array.from({ length: 26 }, (_, i) => {
@@ -280,11 +295,12 @@ export function feltCap(t: Tailor, { of }: { of: SurfaceId }): void {
     const p = onHead(0.2, a, out + 0.006 * Math.sin(a * 3 + 1));
     return { at: headPlace(frame, [p.x * wide, y + 0.13 * p.z, p.z * wide - 0.012]), follows: HEAD_BONE };
   });
-  weave.sheet(of, [ring(0.625, 0.05, 0.3), ring(0.59, 0.05, 0.62), ring(0.52, 0.06, 0.86), ring(0.42, 0.07, 0.97), ring(0.31, 0.075), ring(seat + 0.05, 0.08), ring(seat, 0.082), ring(seat - 0.012, 0.05), ring(seat + 0.02, 0.02)], { round: true, closed: "first" });
+  if (soft) weave.sheet(of, [ring(0.585, 0.05, 0.3), ring(0.568, 0.05, 0.6), ring(0.525, 0.056, 0.83), ring(0.45, 0.066, 0.95), ring(0.36, 0.07), ring(0.27, 0.07), ring(0.225, 0.068), ring(0.215, 0.045), ring(0.235, 0.02)], { round: true, closed: "first" });
+  else weave.sheet(of, [ring(0.625, 0.05, 0.3), ring(0.59, 0.05, 0.62), ring(0.52, 0.06, 0.86), ring(0.42, 0.07, 0.97), ring(0.31, 0.075), ring(seat + 0.05, 0.08), ring(seat, 0.082), ring(seat - 0.012, 0.05), ring(seat + 0.02, 0.02)], { round: true, closed: "first" });
 }
 
 /** A cloth cap with a stiff peak, broad and soft on top, as the men in the photographs of 1912 wear. */
-export function cap(t: Tailor, { of, peak = "leatherBlack" }: { of: SurfaceId; peak?: SurfaceId }): void {
+export function cap(t: Tailor, { of, peak = "leatherBlack", stiff = false }: { of: SurfaceId; peak?: SurfaceId; stiff?: boolean }): void {
   const { frame, weave } = t;
   const n = 28;
   const seat = 0.2;
@@ -294,7 +310,9 @@ export function cap(t: Tailor, { of, peak = "leatherBlack" }: { of: SurfaceId; p
     // Its top slopes from a high front to the back.
     return { at: headPlace(frame, [p.x * wide, y + (back + 0.09) * p.z, p.z * wide - 0.01]), follows: HEAD_BONE };
   });
-  weave.sheet(of, [ring(0.55, 0.05, 0.1, 0.4), ring(0.555, 0.07, 0.1, 0.8), ring(0.525, 0.105, 0.1), ring(0.48, 0.118, 0.08), ring(0.44, 0.1, 0.04), ring(0.385, 0.05), ring(0.3, 0.042), ring(0.22, 0.045), ring(0.215, 0.0)], { round: true, closed: "first" });
+  // A soldier's is stiff: a flat round top, wider than the straight band under it.
+  if (stiff) weave.sheet(of, [ring(0.6, 0.05, 0.1, 0.4), ring(0.605, 0.12, 0.1, 0.9), ring(0.59, 0.185, 0.1), ring(0.565, 0.2, 0.09), ring(0.535, 0.17, 0.07), ring(0.45, 0.075, 0.03), ring(0.43, 0.058, 0.02), ring(0.3, 0.05), ring(0.22, 0.05), ring(0.215, 0.0)], { round: true, closed: "first" });
+  else weave.sheet(of, [ring(0.55, 0.05, 0.1, 0.4), ring(0.555, 0.07, 0.1, 0.8), ring(0.525, 0.105, 0.1), ring(0.48, 0.118, 0.08), ring(0.44, 0.1, 0.04), ring(0.385, 0.05), ring(0.3, 0.042), ring(0.22, 0.045), ring(0.215, 0.0)], { round: true, closed: "first" });
   const visor = (out: number, low: number, up: number) => Array.from({ length: 13 }, (_, i) => {
     const s = (i / 12) * 2 - 1;
     const a = s * 1.02;
@@ -302,4 +320,28 @@ export function cap(t: Tailor, { of, peak = "leatherBlack" }: { of: SurfaceId; p
     return { at: headPlace(frame, [p.x, 0.25 + 0.09 * p.z - low * (1 - s * s) + up, p.z - 0.01]), follows: HEAD_BONE };
   });
   weave.sheet(peak, [visor(-0.02, 0, 0), visor(0.1, 0.035, 0), visor(0.2, 0.095, 0), visor(0.2, 0.1, -0.012), visor(0.1, 0.05, -0.012), visor(-0.02, 0.015, -0.012)]);
+}
+
+export interface FurHat {
+  /** The fur of its edge, and the cloth of its crown. */
+  of: SurfaceId;
+  crown: SurfaceId;
+  /** How far the fur stands out from the head, and how high it is, in heads. */
+  wide?: number;
+  high?: number;
+}
+
+/** A round hat with a broad edge of fur and a low plain crown of cloth, wide and low on the head. */
+export function furHat(t: Tailor, { of, crown, wide = 0.24, high = 0.27 }: FurHat): void {
+  const { frame, weave } = t;
+  const n = 30;
+  const seat = 0.13;
+  const ring = (y: number, out: number, fur: number, across = 1) => Array.from({ length: n }, (_, i): Knot => {
+    const a = (i / n) * TURN;
+    const p = onHead(0.2, a, out + fur * 0.016 * rumple(a * 0.33, y * 0.5, a * 0.21, 2.4));
+    return { at: headPlace(frame, [p.x * across, y + 0.1 * p.z + fur * 0.008 * rumple(a * 0.4, y, 1, 2), p.z * across - 0.01]), follows: HEAD_BONE };
+  });
+  weave.sheet(crown, [ring(seat + high + 0.2, 0.06, 0, 0.25), ring(seat + high + 0.185, 0.06, 0, 0.6), ring(seat + high + 0.13, 0.06, 0, 0.9), ring(seat + high + 0.04, 0.06, 0), ring(seat + high - 0.06, 0.05, 0)], { round: true, closed: "first" });
+  // The fur, a thick roll all the way round.
+  weave.sheet(of, [ring(seat + high - 0.03, 0.045, 1), ring(seat + high, wide * 0.5, 1), ring(seat + high * 0.93, wide * 0.8, 1), ring(seat + high * 0.72, wide * 0.98, 1), ring(seat + high * 0.45, wide, 1), ring(seat + high * 0.18, wide * 0.86, 1), ring(seat, wide * 0.55, 1), ring(seat + 0.01, 0.02, 0)], { round: true });
 }

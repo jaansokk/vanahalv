@@ -27,6 +27,8 @@ export interface NetCut {
   bone: string;
   /** Drawn straight by its own weight from the belt to a knee that pushes it out, instead of falling plumb first. So it hangs on someone who stands bent. */
   taut?: boolean;
+  /** A wide heavy cloak, this thick in metres: when its wearer lies down it falls to the ground on both sides and flat over the legs. */
+  heavy?: number;
 }
 
 /** A rod the cloth can't go through: from one joint to another, so thick at each end. */
@@ -66,8 +68,8 @@ export interface Net {
   /** For each joint, row by row: what takes a point from the pose the cloth was cut in to the joint's own space, and the joint now. */
   inverses: Matrix4[];
   joints: Matrix4[];
-  /** Hangs the net for the pose the bones are in. `seated` is how far there is a seat under the person, from 0 to 1, `seat` metres high, behind their place. */
-  hang(from: HangFrom, seated: number, seat: number): void;
+  /** Hangs the net for the pose the bones are in. `seated` is how far there is a seat under the person, from 0 to 1, `seat` metres high, behind their place. `lifted` is how much of the cloth's length is gathered up. */
+  hang(from: HangFrom, seated: number, seat: number, lifted?: number): void;
 }
 
 const [round, fall, outward] = [new Vector3(), new Vector3(), new Vector3()];
@@ -142,7 +144,9 @@ export function netFor(cut: NetCut): Net {
     }
   }
 
-  function hang(from: HangFrom, seated: number, seat: number): void {
+  let kept = 1;
+  function hang(from: HangFrom, seated: number, seat: number, lifted = 0): void {
+    kept = 1 - lifted;
     fixed.multiplyMatrices(from.bones.get(cut.bone)!.matrixWorld, from.inverse);
     const e = fixed.elements;
     origin.copy(middle).applyMatrix4(fixed);
@@ -183,14 +187,14 @@ export function netFor(cut: NetCut): Net {
     const wx = left.x * s + ahead.x * f;
     const wy = left.y * s + ahead.y * f;
     const wz = left.z * s + ahead.z * f;
-    const length = long[i]!;
+    const length = long[i]! * kept;
     let by = angle;
     if (by < 0) {
       // Straight down from the belt as it is cut, and no further in than the cloth above it.
       const out = (ax - origin.x) * wx + (ay - origin.y) * wy + (az - origin.z) * wz;
       // Lying down, what stands up from the legs sinks onto them.
-      const sinks = 1 - lying * (0.3 + 0.2 * Math.max(0, wy));
-      const lean = Math.asin(Math.min(0.9, Math.max(lying > 0.5 ? -0.5 : 0, (wide[i]! * sinks - out) / length)));
+      const sinks = 1 - lying * (0.3 + (cut.heavy ? 0.6 : 0.2) * Math.max(0, wy));
+      const lean = Math.asin(Math.min(0.9, Math.max(lying > 0.5 ? -0.5 : 0, ((wide[i]! * sinks - out) * kept) / length)));
       by = lean;
       const most = r < 3 && rows > 4 ? MOST + 0.5 : MOST;
       const knees = rows > 4 ? -2.5 : -0.8;
@@ -206,7 +210,7 @@ export function netFor(cut: NetCut): Net {
         if (wideHere <= 0 || d < (r < 3 ? knees : -0.3) * thick) continue;
         const half = Math.sqrt(wideHere);
         const far = Math.sqrt(o * o + d * d);
-        if (far - half > below[i]!) continue;
+        if (far - half > below[i]! * kept) continue;
         const way = Math.atan2(o, d);
         if (way < most) by = Math.max(by, Math.min(most, way + Math.asin(Math.min(1, half / far))));
       }
@@ -214,7 +218,8 @@ export function netFor(cut: NetCut): Net {
     let [o, d] = [Math.sin(by) * length, Math.cos(by) * length];
     let [x, y, z] = [ax + wx * o + down.x * d, ay + wy * o + down.y * d, az + wz * o + down.z * d];
     // On the ground, or on the seat behind the person's place: what is left of it spreads a little, and lies.
-    const floor = LIES + (seated > 0 ? seat * seated * smooth(0.06, -0.02, z) : 0);
+    const floor = LIES + (cut.heavy ?? 0) * lying + (seated > 0 ? seat * seated * smooth(0.06, -0.02, z) : 0);
+    if (cut.heavy && lying > 0) y = Math.max(floor, y - lying * Math.max(0, 1 - Math.abs(wy) * 1.3) * Math.max(0, y - floor) * Math.min(1, r / 4));
     if (y < floor && lying > 0.5) {
       // Along the ground already.
       y = floor;

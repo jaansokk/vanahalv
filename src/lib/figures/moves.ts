@@ -5,8 +5,10 @@
 
 import type { MadeMove } from "../made/contract";
 import type { V3 } from "../made/kit";
+import type { Build } from "./frame";
 import type { Tool } from "./held";
 import type { Hold, Posture, Step } from "./posture";
+import type { Manner } from "./tables";
 
 /** A posture at a moment, from 0 to 1. What it leaves out is as the one before has it. `both` sets both hands, and `feet` both feet. */
 export interface Key extends Partial<Omit<Posture, "on">> {
@@ -16,6 +18,15 @@ export interface Key extends Partial<Omit<Posture, "on">> {
   on?: number | null;
   both?: Hold;
   feet?: Step;
+}
+
+/** How somebody goes while they do something: the shared walk or run, their body and manner changed by the load, and the arms as the movement's first key has them. */
+export interface Gait {
+  clip: "walk" | "run";
+  build?: Partial<Build>;
+  manner?: Partial<Manner>;
+  /** It is done only on the go, so they go in place when they don't move. */
+  always?: true;
 }
 
 export interface Move extends MadeMove {
@@ -30,6 +41,8 @@ export interface Move extends MadeMove {
   arms?: boolean;
   /** Something is in the hands (./held.ts) while it lasts. */
   tool?: Tool;
+  /** They go with it in a way of its own. */
+  goes?: Gait;
 }
 
 const HANGING: Hold = { at: [0.13, -0.965, 0.1], from: "level", grip: 0.3 };
@@ -52,6 +65,9 @@ export function whole(keys: readonly Key[]): { t: number; ease: NonNullable<Key[
     const next: Posture = { ...last, ...(both ? { l: both, r: both } : {}), ...(feet ? { left: feet, right: feet } : {}), ...rest };
     if (on === null || (rest.hips && on === undefined)) delete next.on;
     else if (on !== undefined) next.on = on;
+    // A stick is in the hand or out of it.
+    if (rest.laid) delete next.stick;
+    else if (rest.stick) delete next.laid;
     last = next;
     return { t, ease, posture: next };
   });
@@ -81,16 +97,16 @@ export function mirrored(k: Key): Key {
 export const FORWARD: V3 = [0, 0, 1];
 export const UPWARD: V3 = [0, 1, 0];
 
-/** Sits down on a seat 0.45 m high behind them, feet on the ground before it. */
-export const sitting = (end: Partial<Key>, apart: number): Move => ({
+/** Sits down on a seat behind them, 0.45 m high unless it is said otherwise, feet on the ground before it. */
+export const sitting = (end: Partial<Key>, apart: number, seat = 0.45): Move => ({
   label: "Sit",
   loops: false,
   seconds: 1.5,
-  seat: 0.45,
+  seat,
   keys: [
     { t: 0 },
     { t: 0.5, hips: [0, 0.78, -0.16], lean: [30, 0, 0], back: [16, 0, 0], head: [-12, 0, 0], both: { at: [0.02, 0.06, -0.12], from: "knee", palm: [0, -1, 0] }, feet: { at: [apart, 0, 0.1] } },
-    { t: 1, hips: [0, 0, -0.4], on: 0.45, lean: [-4, 0, 0], back: [14, 0, 0], head: [-6, 0, 0], feet: { at: [apart, 0, 0.13], out: 10, knee: [apart, 0.2, 1] }, ...end },
+    { t: 1, hips: [0, 0, -0.4], on: seat, lean: [-4, 0, 0], back: [14, 0, 0], head: [-6, 0, 0], feet: { at: [apart, 0, 0.13], out: 10, knee: [apart, 0.2, 1] }, ...end },
   ],
 });
 

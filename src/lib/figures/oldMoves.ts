@@ -11,7 +11,7 @@ import type { Hold } from "./posture";
 const OVER_KNEE: Hold = { at: [0.04, 0.32, -0.12], from: "knee", palm: [0, -1, 0] };
 
 /** Standing with the stick planted beside them, as they do before and after a movement. */
-function leaning(stick: Stick, b: Build): Partial<Key> & { stick: NonNullable<Key["stick"]>; r: Hold } {
+export function leaning(stick: Stick, b: Build): Partial<Key> & { stick: NonNullable<Key["stick"]>; r: Hold } {
   const leg = b.height * (b.legs - 0.045);
   return { stick: [-stick.out / leg, 0, stick.ahead / leg], r: { at: [(stick.out - 0.03) / leg, stick.hand / leg, (stick.ahead - 0.05) / leg], from: "place" } };
 }
@@ -27,8 +27,8 @@ const sitsOnStick = (stick: Stick, b: Build): Move => {
 };
 
 /** Sits with the staff upright beside the knee in the right hand, the left in the lap. */
-const sitsByStaff = (stick: Stick, b: Build): Move => {
-  const { keys, ...sit } = sitting({}, 0.08);
+export const sitsByStaff = (stick: Stick, b: Build, seat = 0.45): Move => {
+  const { keys, ...sit } = sitting({}, 0.08, seat);
   const leg = b.height * (b.legs - 0.045);
   const beside: Partial<Key> = { stick: [-0.36, 0, 0.42], r: { at: [0.33, 0.86 / leg, 0.36], from: "place" } };
   return { ...sit, seconds: 2.2, keys: [{ ...keys[0]!, ...leaning(stick, b) }, { ...keys[1]!, both: undefined, l: OVER_KNEE, ...beside }, { ...keys[2]!, ...beside, l: { at: [-0.02, 0.23, -0.26], from: "knee", elbow: [1, 0.1, -0.6], palm: [0, -1, 0], along: [-0.35, -0.35, 1], grip: 0.25 } }] };
@@ -117,7 +117,7 @@ export const witchMoves = (stick: Stick, b: Build): Readonly<Record<string, Move
 };
 
 /** Where the two hands are on a shovel, in leg's lengths from their place: how far to the left, how high and how far ahead each is. */
-const shovelled = (r: readonly [number, number, number], l: readonly [number, number, number], shaft = 0): Partial<Key> => ({
+export const shovelled = (r: readonly [number, number, number], l: readonly [number, number, number], shaft = 0): Partial<Key> => ({
   shaft,
   r: { at: [-r[0], r[1], r[2]], from: "place", elbow: [1, 0, -0.8] },
   l: { at: [l[0], l[1], l[2]], from: "place", elbow: [1, -0.4, -0.2] },
@@ -126,7 +126,7 @@ const STANCE: Partial<Key> = { left: { at: [0.1, 0, 0.3], out: 12 }, right: { at
 const READY: Partial<Key> = { hips: [0, 0.8, -0.1], lean: [34, 0, -16], back: [24, 0, -14], head: [-4, 0, 16], ...shovelled([-0.35, 0.86, -0.02], [-0.24, 0.6, 0.42]) };
 
 /** Takes a shovelful from the ground in front, and tips it out to the left at the height of the waist. */
-const shovel: Move = {
+export const shovel: Move = {
   label: "Shovel",
   loops: true,
   seconds: 3.8,

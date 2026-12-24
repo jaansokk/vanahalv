@@ -22,7 +22,7 @@ export interface Hold {
   along?: V3;
   /** How closed the hand is, from 0, flat, to 1, a fist. */
   grip?: number;
-  /** The left hand closes round the person's stick here too. */
+  /** The left hand closes round the person's stick here too. The right hand with this closes round a shaft from its other side, as on the handle of a spade held upright. */
   round?: true;
 }
 
@@ -55,6 +55,12 @@ export interface Posture {
   right: Step;
   /** Where the foot of the person's own stick is: to the left of their place, up and ahead, in leg's lengths. Their right hand closes round it. Left out, the stick is put away. */
   stick?: V3;
+  /** Instead of `stick`: it is out of the hand, and stands or lies by itself. Where its foot is, in leg's lengths, and which way it goes from there, to the left, up and ahead. */
+  laid?: { at: V3; along: V3 };
+  /** How much of what hangs below the belt is gathered up, as a share of its length: a long robe held clear of the feet. */
+  lifted?: number;
+  /** A beard that trails on the ground: how far it is drawn out straight behind them, and how far it hangs from where it is caught above them, from 0 to 1. */
+  beard?: { pull?: number; caught?: number };
   /** Both hands close round one shaft, from the left hand to the right, turned about its length by this much to the left, in degrees. */
   shaft?: number;
 }
@@ -172,10 +178,18 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
   leg(rig, reach, "l", 1, from.left, to.left, u);
   leg(rig, reach, "r", -1, from.right, to.right, u);
   const turned = { l: arm(rig, reach, "l", 1, from.l, to.l, u, turns), r: arm(rig, reach, "r", -1, from.r, to.r, u, turns) };
-  if (from.stick && to.stick) {
+  const [foot0, foot1] = [from.stick ?? from.laid?.at, to.stick ?? to.laid?.at];
+  if (foot0 && foot1 && (from.stick || to.stick)) {
     rig.bones.get("hand_r")!.getWorldPosition(held);
-    shaft.set(...mix3(from.stick, to.stick, u)).multiplyScalar(-reach.leg).add(held).normalize();
+    shaft.set(...mix3(foot0, foot1, u)).multiplyScalar(-reach.leg).add(held).normalize();
+    // The hand lets go of a stick that is laid down, and closes on one taken up.
+    const holds = mix(from.stick ? 1 : 0, to.stick ? 1 : 0, u);
+    if (holds < 1) RIGHT_ARM.forEach((n, i) => before[i]!.copy(rig.bones.get(n)!.quaternion));
     grasp(rig, "r", held, shaft);
+    if (holds < 1) RIGHT_ARM.forEach((n, i) => {
+      const { quaternion } = rig.bones.get(n)!;
+      quaternion.copy(before[i]!.slerp(quaternion, holds));
+    });
     const closes = (from.l.round ? 1 - u : 0) + (to.l.round ? u : 0);
     if (closes > 0) {
       // On the stick's own line, wherever the posture has the hand beside it.
@@ -198,11 +212,25 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
     across.set(-shaft.z, 0, shaft.x).normalize();
     across.addScaledVector(shaft, -across.dot(shaft));
     way.copy(across).applyQuaternion(bend);
-    grasp(rig, "r", held, shaft, way);
-    grasp(rig, "l", fore, normalFore.copy(shaft).negate(), way.negate());
+    grasp(rig, "l", fore, normalFore.copy(shaft).negate(), away.copy(way).negate());
+    grasp(rig, "r", held, shaft, from.r.round && to.r.round ? way.negate() : way);
   }
   rig.model.updateMatrixWorld(true);
   return turned;
+}
+
+const [ofChest, ofHead] = [new Quaternion(), new Quaternion()];
+/** Lays only a posture's arms on a rig that is in some pose already, as over the shared walk. */
+export function settleArms(rig: Rig, reach: Reach, at: Posture): void {
+  const turned = (n: string, to: Quaternion) => rig.bones.get(n)!.getWorldQuaternion(to).multiply(part.copy(rig.world.get(n)!).invert());
+  chestTurn.copy(turned("spine_03", ofChest));
+  headTurn.copy(turned("Head", ofHead));
+  for (const s of ["l", "r"] as const) {
+    for (const n of ["clavicle", "upperarm", "lowerarm", "hand"]) rig.bones.get(`${n}_${s}`)!.quaternion.copy(rig.local.get(`${n}_${s}`)!);
+    rig.bones.get(`clavicle_${s}`)!.updateWorldMatrix(false, true);
+    arm(rig, reach, s, s === "l" ? 1 : -1, at[s], at[s], 0, null);
+  }
+  rig.model.updateMatrixWorld(true);
 }
 
 function leg(rig: Rig, reach: Reach, s: Side, out: number, a: Step, b: Step, u: number): void {
@@ -229,7 +257,7 @@ function handAt(rig: Rig, reach: Reach, s: Side, out: number, h: Hold, to: Vecto
   return to.add(joint.getWorldPosition(dir));
 }
 
-const second = new Vector3();
+const [second, away] = [new Vector3(), new Vector3()];
 function arm(rig: Rig, reach: Reach, s: Side, out: number, a: Hold, b: Hold, u: number, turns: readonly [Turns, Turns] | null): readonly [number, number] {
   const [upper, lower, hand] = [rig.bones.get(`upperarm_${s}`)!, rig.bones.get(`lowerarm_${s}`)!, rig.bones.get(`hand_${s}`)!];
   handAt(rig, reach, s, out, a, target);
@@ -285,6 +313,7 @@ function arm(rig: Rig, reach: Reach, s: Side, out: number, a: Hold, b: Hold, u: 
 
 const [held, fore, shaft, way, normalFore, fingers, faces, thumbs] = Array.from({ length: 8 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
 const LEFT_ARM = ["upperarm_l", "lowerarm_l", "hand_l", "fingers_l", "tips_l", "thumb_l"] as const;
+const RIGHT_ARM = ["upperarm_r", "lowerarm_r", "hand_r", "fingers_r", "tips_r", "thumb_r"] as const;
 const before = LEFT_ARM.map(() => new Quaternion());
 const AHEAD_IN: V3 = [-0.4, 0, 1];
 

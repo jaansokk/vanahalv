@@ -9,7 +9,7 @@ import type { HangFrom } from "../../lib/figures/hang";
 import { takeUp } from "../../lib/figures/held";
 import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
-import { pose } from "../../lib/figures/tables";
+import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
 import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
 import type { Look } from "../GalleryPane";
@@ -71,7 +71,8 @@ function standUp(person: Made) {
   const net = person.net();
   // The net's joints and those of what is in the hands are bones too, whose places are written straight in.
   const held = person.held.map(() => new Matrix4());
-  const hung = [...(net?.joints ?? []), ...held].map((m) => {
+  const trail = person.trail?.joints() ?? [];
+  const hung = [...(net?.joints ?? []), ...held, ...trail].map((m) => {
     const bone = new Bone();
     bone.matrixAutoUpdate = false;
     bone.matrixWorldAutoUpdate = false;
@@ -87,14 +88,17 @@ function standUp(person: Made) {
   mesh.receiveShadow = true;
   // Wide enough for any movement, lying down and leaping too.
   const { height } = person.design.build;
-  mesh.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), height * 1.25);
+  mesh.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), height * 1.25 + (person.design.trail?.long ?? 0));
   const performer = new Performer(person.tables, person.design.moves);
+  const scale = person.design.scale ?? 1;
   const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
   const step = (dt: number, asked: Asked) => {
-    performer.step(dt, asked);
+    // Their steps are as much smaller as they are.
+    performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
     pose(rig, performer.pose);
-    net?.hang(from, performer.seated, performer.seat);
+    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
     takeUp(rig, performer, person.held, held);
+    person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
   };
   return { mesh, skeleton, performer, step };
 }
@@ -120,7 +124,7 @@ function Standing({ figure, look, height, motion }: Omit<PersonProps, "id"> & { 
   useEffect(() => () => copy.skeleton.dispose(), [copy]);
 
   // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
-  const material = useMemo(() => (look === "game" ? mutedCloth(figure.kind) : person.surfaces.map((s) => materialOf(s, true))), [look, figure, person]);
+  const material = useMemo(() => (look === "game" ? mutedCloth(figure.kind) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, figure, person]);
   const fading = useRef<MeshStandardMaterial | null>(null);
   useEffect(() => {
     copy.mesh.material = material;
@@ -150,7 +154,7 @@ function Standing({ figure, look, height, motion }: Omit<PersonProps, "id"> & { 
     // Half gone, it casts no shadow.
     mesh.castShadow = shown > 0.5;
   });
-  return <primitive object={copy.mesh} scale={height / figure.height} />;
+  return <primitive object={copy.mesh} scale={(height / figure.height) * (figure.design.scale ?? 1)} />;
 }
 
 useGLTF.preload(bodyUrl);

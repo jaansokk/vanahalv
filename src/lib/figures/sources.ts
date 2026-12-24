@@ -29,6 +29,11 @@ export const PHOTOGRAPHS = {
   oldManInHat: { title: "Vanamees Anija vallast - kaapkübara, pihtkuue, põlvpükste ja säärekatetega (AM _ 13741:342 F 11684:316)", maker: "Heinrich Tiidermann", year: "about 1896 to about 1902", collection: "Eesti Ajaloomuuseum", url: "https://www.muis.ee/museaalview/2037073", licence: "none stated" },
   oldWomanDrawn: { title: "Vanaeit Pakrilt (EKM j 7291 G 7240)", maker: "Kristjan Raud", year: "undated", collection: "Eesti Kunstimuuseum", url: "https://www.muis.ee/museaalview/1479709", licence: "none stated" },
   oldWomanOnStep: { title: "Tüüpiline vanaeit Mäe tänav 17 (ERM Fk 349:320)", maker: "Johannes Pääsuke", year: "1914", collection: "Eesti Rahva Muuseum", url: "https://www.muis.ee/museaalview/664896", licence: "CC BY 4.0" },
+  tsarWithCourt: { title: "Tale of tsar Saltan - Kucherenko's workshop (1910s) 02", maker: "Kucherenko's workshop", year: "1910s", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Tale_of_tsar_Saltan_-_Kucherenko%27s_workshop_%281910s%29_02.jpg", licence: "public domain" },
+  twoSoldiers: { title: "Dmitry Bagaev with a fellow soldier in winter uniforms, Novonikolaevsk (now Novosibirsk), 1916", maker: "maker unknown", year: "1916", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Dmitry_Bagaev_with_a_fellow_soldier_in_winter_uniforms,_Novonikolaevsk_(now_Novosibirsk),_1916.jpg", licence: "public domain" },
+  lordAndGuard: { title: "Mõisnik ja väljavaht (EKM j 153:967/21 G 558)", maker: "Kristjan Raud", year: "1885", collection: "Eesti Kunstimuuseum", url: "https://www.muis.ee/museaalview/1495772", licence: "none stated" },
+  villagePriest: { title: "Preester Karl Ustav, visiitportree (ERM Fk 493:56)", maker: "Aleksandr Kononov", year: "about 1900 to about 1907", collection: "Eesti Rahva Muuseum", url: "https://www.muis.ee/museaalview/653876", licence: "CC BY-NC 4.0" },
+  threeYoungMen: { ...VAISANEN, title: "SUK127 135", year: "1912 to 1914", url: "https://commons.wikimedia.org/wiki/File:SUK127_135.jpg", licence: "CC BY 4.0" },
 } as const satisfies Record<string, Photograph>;
 
 /** Credits a photograph for what is taken from it. */

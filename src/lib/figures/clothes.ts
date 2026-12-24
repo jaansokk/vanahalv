@@ -17,7 +17,7 @@ const AHEAD = new Vector3(0, 0, 1);
 const shortOf = ({ y }: Pick<Tailor, "y">): readonly [number, number] => [Math.min(1, (y.chest - y.belt) / 0.178), Math.min(1, (y.neck - y.shoulder) / 0.06)];
 
 /** Where the cloth of a shirt, a bodice or a coat is above the belt: off the body by `ease`, falling from the chest rather than following the waist in, by `loose`, and drawn in at the belt. */
-function bodiceAt(t: Tailor, ease: number, loose: number, belted: boolean): (y: number) => Section {
+export function bodiceAt(t: Tailor, ease: number, loose: number, belted: boolean): (y: number) => Section {
   const { trunk, y } = t;
   const chest = trunk(y.chest);
   const k = shortOf(t)[0];
@@ -127,17 +127,19 @@ export interface Trousers {
   /** How far down the leg they come: 1 is the ankle. They bag a little over what they are tucked into. */
   to?: number;
   tucked?: boolean;
+  /** Cut narrow, close to the leg, as a townsman's. */
+  slim?: boolean;
 }
 
 /** How far trousers stand out from the middle of the leg, `u` of the way from the hip to the ankle: loose ones fall from the thigh, and don't show the knee or the calf. */
-export function trouserLeg(f: Frame, ease = 0.014): (u: number) => number {
+export function trouserLeg(f: Frame, ease = 0.014, slim = false): (u: number) => number {
   const own = legAt(f);
   const r = f.build.thigh / 2;
-  const falls = curve([0, 0.3, 0.55, 0.8, 1], [r * 1.08, r * 1.04, r * 0.9, r * 0.82, r * 0.72]);
+  const falls = curve([0, 0.3, 0.55, 0.8, 1], slim ? [r * 1.02, r * 0.9, r * 0.7, r * 0.66, r * 0.68] : [r * 1.08, r * 1.04, r * 0.9, r * 0.82, r * 0.72]);
   return (u) => Math.max(own(u), falls(u)) + ease;
 }
 
-export function trousers(t: Tailor, { of, ease = 0.014, to = 0.98, tucked = false }: Trousers): void {
+export function trousers(t: Tailor, { of, ease = 0.014, to = 0.98, tucked = false, slim = false }: Trousers): void {
   const { weave, trunk, y, frame } = t;
   const heights = [y.belt + 0.006, y.belt - 0.012, mix(y.belt, y.hip, 0.5), y.hip, y.hip - 0.05, y.hip - 0.085];
   weave.sheet(of, heights.map((h, r) => Array.from({ length: 22 }, (_, i) => {
@@ -145,7 +147,7 @@ export function trousers(t: Tailor, { of, ease = 0.014, to = 0.98, tucked = fals
     const last = r === heights.length - 1;
     return { at: around(last ? { ...s, side: s.side * 0.8, front: s.front * 0.6, back: s.back * 0.7 } : s, h, (i / 22) * TURN, last || r < 2 ? 0 : 0.008), follows: [[boneNumber("pelvis"), 1]] as Shares };
   })), { round: true, closed: "last" });
-  const wide = trouserLeg(frame, ease);
+  const wide = trouserLeg(frame, ease, slim);
   const steps = [-0.03, 0.05, 0.13, 0.24, 0.36, 0.45, 0.5, 0.54, 0.6, 0.72, 0.84, 0.92, 1].map((u) => u * to);
   for (const s of SIDES) {
     weave.sheet(of, steps.map((u) => {
