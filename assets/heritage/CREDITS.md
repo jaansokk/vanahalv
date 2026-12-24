@@ -530,6 +530,49 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 **Not for a level set around 1900 or 1875:** Large hay barns came late to Setomaa, so it suits 1930 best. For 1900 and 1875 take the small log hay shed. The lanterns with a glass suit 1900 and later.
 
+### Fieldstone smithy with a sauna, from Võrumaa
+
+`smithy_fieldstone`. The smithy and sauna of the Soka farm in Nogo village, Rõuge parish, Võrumaa, not from Setomaa. A stone in its wall is dated 1889. It was photographed and measured for a book of 2012, when a kitchen range stood where the forge had been. The forge and the smith's things follow smithies from other parts of Estonia. Roofs that suit it: shingle, plank, the first by default.
+
+**Shape references**
+
+- [The Soka sauna and smithy from outside, Mi uma savvusann, PDF p. 45](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=45). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the low walls under a high roof, the roof's round front end with its fan of laths and the lump at its top, the plain hip behind, fieldstones in wide pale mortar with dark chips, the boulders at their foot, the doorway's thick posts, the boards with an old sash and panel for a window, the hewn grey logs, and the slit in them. The text says that the sauna's stove used to be of stone.
+- [The Soka sauna and smithy inside, with a plan, Mi uma savvusann, PDF p. 46](https://savvusann.ee/wp-content/uploads/2022/05/Savvusann_raamat.pdf#page=46). Epp Margna (compiler); photos by Toomas Kalve and others, 2012. Licence: none stated, © the authors and Võro Selts VKKF. Taken from it: the plan: three rooms, where stone, boards and logs begin and end, the doorways, the windows, the firewood along the wall, the stove, platform, step, benches and table; the sauna's height and its ceiling of thin poles; the wide pale boards between the smithy and the steam room; the smithy open to the roof; the table's crossed legs, the two benches one behind the other, and the board floor.
+- [Smithy of Kalmi Lunte farm, ERM EJ 188:100, Karula parish](https://www.muis.ee/museaalview/657516). Eve Oruvee, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the forge as a brick booth open on one side, the thick beam across its mouth that runs past it at both ends, the tongs and the bar with holes that hang there, a square hole in each cheek, and the anvil with two points.
+- [Forge of Meo manor's smithy, ERM EJ 192:28](https://www.muis.ee/museaalview/641764). Aino Pori, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the smooth hood that draws in towards the top, and the proportions of the mouth.
+- [Inside the smithy of Pantaloni farm, ERM EJ 188:38, Karula parish](https://www.muis.ee/museaalview/655718). Linda Kohk, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: a forge that stands away from the corner, under a wide hood.
+- [Plan of the Võidu farm's smithy, ERM EJ 194:55, Veelikse](https://www.muis.ee/museaalview/643021). A. Lüüs and E. Vaino, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the double door that opens inward, the stones let into the earth floor inside it, the workbench under a window, and the coal behind boards.
+- [Rocca al Mare 2023 124838968](https://commons.wikimedia.org/wiki/File:Rocca_al_Mare_2023_124838968.jpg). Michał Derela, 2023, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the inside of a stone smithy: a hearth of stones, the bellows on two bars with a pole over them, the chest and the slabs under them, a tall hewn stump with a chain round it, a coil of wire, leather on the wall, and a low bench with a box of tongs.
+
+**Changed**
+
+- The smithy is 5.2 m wide inside, not 4.8 m. Its length of 4.65 m is kept.
+- The sauna is 3.3 m deep inside, not 2.8 m. The steam room is 2.7 m wide, not 2.25 m, and the front room 2.4 m, not 2.5 m.
+- The door has two leaves and is 1.45 m wide. The plan has one leaf and about 1 m.
+- The sauna's doors are 1 m and 0.95 m wide and 1.6 m high, so that Elli and what she carries fit through.
+- The platform is 0.96 m over the floor, not 1.06 m, and its bench is lower and shorter.
+- The roof has shingle or plank. In the photo it has roofing felt under laths. The laths over the fan are kept on the plank roof.
+- The kitchen range, the iron barrel that is the sauna's stove today, and all plastic things are left out.
+- The windows have bars and no glass.
+
+**Copied from other buildings here**
+
+- The hammers, tongs, horseshoes, crates and lumps of coal, and the way bricks are laid, from the log smithy.
+- The whisks, towels, dippers, tubs, lanterns and the stove's loose stones, from the sauna entered through its gable.
+
+**Guessed**
+
+- The left side, the back and the roof's far side: no photo shows them. The openings follow the plan.
+- How round the front corners are. The plan draws the stone walls' corners square, and in the photo the stones seem to run on round them.
+- The wall's and the roof's heights, judged from the photo.
+- The forge, which is gone. It stands where the range stands, with its mouth to the right. Its smoke goes up a low chimney behind the ridge, where the photo wouldn't show it.
+- The sauna's stove of fieldstones, its size and its mouth. The range's corner and the barrel's place are its place.
+- The double skin of boards towards the steam room, and the plate and boards that close the eaves.
+- The grindstone, the apron, the sickles, the chain, the hoops and the tub of water, and where the smith's things lie.
+- The things in the sauna, the lanterns, the earth and moss on its ceiling, and the stones before the door.
+
+**Not for a level set around 1900 or 1875:** The lanterns with a glass and the sash with panes suit 1900 and later. For 1875 the building itself is too new: its stone says 1889. For 1900 take plank rather than shingle.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
