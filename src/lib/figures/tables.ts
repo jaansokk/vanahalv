@@ -37,6 +37,8 @@ export interface Manner {
   chin: number;
   /** Goes with a shuffle, each foot set down nearly flat and moved forward low over the ground: how much of the feet's tipping is taken out of a step, as a share. */
   flat?: number;
+  /** How much further they are bent when they run, in degrees. Their arms hang from there, and swing low. */
+  bent?: number;
 }
 
 /** Someone who walks as most do. */
@@ -296,7 +298,7 @@ function clipFor(clip: AnimationClip, name: keyof typeof SHARED, rig: Rig, m: Ma
     case "walk":
       return soften(clip, rig, { ...grown, step: m.step, ahead: 0.6, lift: m.lift, upright: 0.9, neck: 0.6, twist: 0.6, swing: m.swing, elbows: m.elbows, armOut: m.armOut * DEG, arms: 0.85 } satisfies Going);
     case "run":
-      return soften(clip, rig, { ...grown, step: 0.7 * m.step, ahead: 0.5, lift: Math.min(0.9, 1.55 * m.lift), ankle: 0.4, upright: 0.75, neck: 0.5, twist: 0.5, swing: 0.6 * Math.min(1.1, m.swing + 0.3), elbows: 0.85, armOut: (m.armOut + 5) * DEG, arms: 0.75 } satisfies Going);
+      return soften(clip, rig, { ...grown, step: 0.7 * m.step, ahead: 0.5, lift: Math.min(0.9, 1.55 * m.lift), ankle: 0.4, upright: 0.75, neck: 0.5, twist: 0.5, swing: 0.6 * Math.min(1.1, m.swing + 0.3), elbows: m.bent ? m.elbows : 0.85, armOut: (m.armOut + 5) * DEG, arms: 0.75 } satisfies Going);
     default:
       return easeJump(clip, rig);
   }
@@ -310,6 +312,7 @@ const UP = new Vector3(0, 1, 0);
 /** Lays a person's manner over a pose of the shared clip, `round` of the way round from when the left foot bears the weight: how they carry their back, sway over their feet and place them. */
 function mannered(rig: Rig, build: Build, m: Manner, over: number, round: number, much: number, goes: boolean, name: string): void {
   const bone = (n: string) => rig.bones.get(n)!;
+  if (name === "run" && m.bent) build = { ...build, stoop: (build.stoop ?? 0) + m.bent };
   const feet = (["l", "r"] as const).map((s) => ({ s, at: bone(`foot_${s}`).getWorldPosition(new Vector3()), turn: bone(`foot_${s}`).getWorldQuaternion(new Quaternion()), arm: bone(`upperarm_${s}`).getWorldQuaternion(new Quaternion()) }));
   const pelvis = bone("pelvis");
   if (goes) {

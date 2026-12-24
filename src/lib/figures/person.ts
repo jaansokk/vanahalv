@@ -16,9 +16,10 @@ import type { Move } from "./moves";
 import { tablesFor, type Manner, type Tables } from "./tables";
 import { trailFor, trailJoints, weaveTrail, type Trail } from "./trail";
 import { mix, smooth, type Knot } from "./weave";
+import { bole, boughs, rootLegs, stalk } from "./wood";
 
 /** Every piece a person can be made of. The head and the hands are pieces like the clothes, so a body that is no person's can have others in their place. */
-const PIECES = { head, hands, hair, plait, bun, beard, moustache, headscarf, hat, cap, feltCap, furHat, bodice, sleeves, shawl, hanging, belt, bundle, trousers, stockings, shoes, footCloths, furEdge, collar, coatFront, cuffs, forearms, rolled };
+const PIECES = { head, hands, hair, plait, bun, beard, moustache, headscarf, hat, cap, feltCap, furHat, bodice, sleeves, shawl, hanging, belt, bundle, trousers, stockings, shoes, footCloths, furEdge, collar, coatFront, cuffs, forearms, rolled, bole, boughs, rootLegs, stalk };
 type Pieces = typeof PIECES;
 /** One piece, by its name, with what it is made of and how it is cut. */
 export type Worn = { [P in keyof Pieces]: { piece: P } & NonNullable<Parameters<Pieces[P]>[1]> }[keyof Pieces];
@@ -83,7 +84,9 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...(design.armed ? ["slung" as const] : []), ...Object.values(design.moves).flatMap((m) => m.tool ?? [])])];
   const last = BONES.length + (first?.joints.length ?? 0);
   held.forEach((what, i) => {
-    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at);
+    // A sack on the back is as large as its bearer.
+    const large = what === "sack" ? build.height / 1.74 : 1;
+    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at.multiplyScalar(large));
   });
   const trailing = design.trail ? weaveTrail(tailor.weave, design.trail, last + held.length) : [];
   const { geometry, surfaces } = tailor.weave.finish();

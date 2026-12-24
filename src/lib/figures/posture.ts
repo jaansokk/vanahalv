@@ -175,6 +175,8 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
   turnTo(rig, "neck_01", headTurn.copy(chestTurn).multiply(turnOf(head, 0.45, bend)));
   turnTo(rig, "Head", headTurn.copy(chestTurn).multiply(turnOf(head, 1, bend)));
 
+  // Who comes up out of the ground has their hands in it too.
+  ground = Math.min(0, 0.05 + Math.min(mix(from.left.at[1], to.left.at[1], u), mix(from.right.at[1], to.right.at[1], u)) * reach.leg);
   leg(rig, reach, "l", 1, from.left, to.left, u);
   leg(rig, reach, "r", -1, from.right, to.right, u);
   const turned = { l: arm(rig, reach, "l", 1, from.l, to.l, u, turns), r: arm(rig, reach, "r", -1, from.r, to.r, u, turns) };
@@ -223,6 +225,7 @@ const [ofChest, ofHead] = [new Quaternion(), new Quaternion()];
 /** Lays only a posture's arms on a rig that is in some pose already, as over the shared walk. */
 export function settleArms(rig: Rig, reach: Reach, at: Posture): void {
   const turned = (n: string, to: Quaternion) => rig.bones.get(n)!.getWorldQuaternion(to).multiply(part.copy(rig.world.get(n)!).invert());
+  ground = 0;
   chestTurn.copy(turned("spine_03", ofChest));
   headTurn.copy(turned("Head", ofHead));
   for (const s of ["l", "r"] as const) {
@@ -258,6 +261,8 @@ function handAt(rig: Rig, reach: Reach, s: Side, out: number, h: Hold, to: Vecto
 }
 
 const [second, away] = [new Vector3(), new Vector3()];
+/** How high the ground is for the hands: lower only for who stands under it. */
+let ground = 0;
 function arm(rig: Rig, reach: Reach, s: Side, out: number, a: Hold, b: Hold, u: number, turns: readonly [Turns, Turns] | null): readonly [number, number] {
   const [upper, lower, hand] = [rig.bones.get(`upperarm_${s}`)!, rig.bones.get(`lowerarm_${s}`)!, rig.bones.get(`hand_${s}`)!];
   handAt(rig, reach, s, out, a, target);
@@ -270,7 +275,7 @@ function arm(rig: Rig, reach: Reach, s: Side, out: number, a: Hold, b: Hold, u: 
   if (near > reach.arm * 0.15) target.setLength(mix(near, Math.max(near, far), 0.85));
   target.add(dir);
   // No hand goes into the ground.
-  target.y = Math.max(target.y, 0.045);
+  target.y = Math.max(target.y, ground + 0.045);
   // The shoulder goes up and forward with an arm that does.
   upper.getWorldPosition(dir);
   const up = Math.min(1, Math.max(0, (target.y - dir.y) / reach.arm + 0.15));

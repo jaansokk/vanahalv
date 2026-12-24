@@ -145,6 +145,14 @@ const PEOPLE: readonly Person[] = [
   ["priest", "the priest", "papp", -10.2, 9, "bless", 20],
   ["strongman", "the strong man", "vägimees", -3.6, 9, "lift", 30],
   ["thumb-man", "the man as big as a thumb", "pöidlapikkune mees", -13.4, 4.6, undefined, 60],
+  // The devils stand on the green, by themselves.
+  ["devil", "the devil", "vanahalv", 220.5, 4, "sleep", 40],
+  ["devil-small", "the shrunken devil", "kokkutõmbunud vanahalv", 222.3, 3.4, undefined, 40],
+  ["devil-three", "the devil with three heads", "kolme peaga vanahalv", 223, 5.8, "strike", 40],
+  ["devil-six", "the devil with six heads", "kuue peaga vanahalv", 220.4, 8.2, undefined, 40],
+  ["devil-twelve", "the devil with twelve heads", "kaheteistkümne peaga vanahalv", 224.4, 10.4, undefined, 40],
+  ["stepmother", "the stepmother", "võõrasema", 219.8, -6.5, "reach", 30],
+  ["stepmother-devil", "the devil in the stepmother's clothes", "vanahalv võõrasema riietes", 222, -6.5, undefined, 30],
 ];
 
 const placed = [
@@ -278,7 +286,7 @@ export default defineLevel({
     { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),
   ],
-  actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id), location: "yard", at: { x, z }, ...(does ? { does } : {}), ...(yaw === undefined ? {} : { yaw }) })),
+  actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id), location: x > 0 ? "green" : "yard", at: { x, z }, ...(does ? { does } : {}), ...(yaw === undefined ? {} : { yaw }) })),
   objects: [...placed.map((p) => p.object), BELL],
   interactions: [
     ...placed.flatMap((p) => goesOn(p.object)),

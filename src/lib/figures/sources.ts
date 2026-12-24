@@ -38,3 +38,10 @@ export const PHOTOGRAPHS = {
 
 /** Credits a photograph for what is taken from it. */
 export const from = (photograph: keyof typeof PHOTOGRAPHS, took: string): Reference => ({ ...PHOTOGRAPHS[photograph], took });
+
+/** The old pollard willows that the devil's wooden body follows. */
+export const WILLOWS: readonly Reference[] = [
+  { title: "Alte Kopfweide am Nordrand der Oderhänge Mallnow", maker: "F. Peter Müller", year: "1996", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Alte_Kopfweide_am_Nordrand_der_Oderh%C3%A4nge_Mallnow.jpg", licence: "CC BY 4.0", took: "The bark in long ridges that twist round the trunk, and the trunk widening to a head of healed cuts" },
+  { title: "Alte Kopfweide im Maisbachtal", maker: "Michael Linnenbach", year: "2015", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Alte_Kopfweide_im_Maisbachtal.jpg", licence: "CC BY-SA 4.0", took: "The trunk split open from below, so that it stands as if on legs" },
+  { title: "Pollard Willow", maker: "Vincent van Gogh", year: "1882", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Pollard_Willow.jpg", licence: "public domain", took: "The stubs of cut branches round the top, and a few withered shoots" },
+];

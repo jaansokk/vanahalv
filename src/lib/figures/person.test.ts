@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Box3, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
 import { PEOPLE } from "../made/catalogue";
 import type { MadeFigure } from "../made/contract";
 import { SURFACES } from "../made/surfaces";
@@ -71,6 +72,10 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
     expect(geometry.index!.count / 3).toBeLessThan(15_000);
     for (const s of surfaces) expect(s in SURFACES, s).toBe(true);
     for (const n of ["position", "normal", "grain", "skinWeight"]) expect((geometry.getAttribute(n).array as Float32Array).every(Number.isFinite), n).toBe(true);
+    // A normal without a direction can make a whole picture black.
+    const normal = geometry.getAttribute("normal");
+    const without = Array.from({ length: normal.count }, (_, i) => i).filter((i) => Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 0.5);
+    expect(without, "normals without a direction").toEqual([]);
     expect(Math.max(...(geometry.getAttribute("skinIndex").array as Uint16Array))).toBeLessThan(inverses.length);
   });
 
@@ -85,7 +90,8 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
     const points = made.points();
     // Points are in the size of the build, which somebody very small is made much smaller from.
     const tall = figure.height / (figure.design.scale ?? 1);
-    const skin = pointsOf(made.person, "skin").map((i) => points[i]!.y);
+    // A wooden body has no skin, and bark all over.
+    const skin = pointsOf(made.person, made.person.surfaces.includes("skin") ? "skin" : "woodCharred").map((i) => points[i]!.y);
     expect(Math.max(...skin)).toBeGreaterThan(tall * 0.965);
     expect(Math.max(...skin)).toBeLessThan(tall * 1.01);
     const low = Math.min(...points.map((p) => p.y));
@@ -121,6 +127,8 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
         const digs = id === "dig" ? BONES.length + (made.person.net()?.joints.length ?? 0) + made.person.held.indexOf("spade") : -1;
         const low = points.reduce((a, p, i) => (p.y < a.y && index.getX(i) !== digs ? { y: p.y, i } : a), { y: 9, i: 0 });
         const by = BONES[index.getX(low.i)] ?? "cloth";
+        // Who comes up out of the water begins under it.
+        if (id === "rise" && at < 0.8) continue;
         expect(low.y, `${id} ${at} ${by}`).toBeGreaterThan(id === "lie" || id === "fall" ? -0.12 : by === "cloth" ? -0.015 : -0.05);
       }
     }
@@ -271,6 +279,95 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
       const both = ["carry", "shovel", "lie", "bite"].includes(id);
       expect(performer.holds === "stick", id).toBe(!both);
     }
+  });
+});
+
+describe("the devils", () => {
+  /** Where each head's hollow is, which is made of the same number of points in every one. */
+  const heads = (id: string) => {
+    const one = standing(person(id));
+    const stalks = person(id).design.wears.filter((w) => w.piece === "stalk").length;
+    return (does: string, t: number) => {
+      one.show(does, t);
+      const points = one.points();
+      const hollow = pointsOf(one.person, "soot").sort((a, b) => a - b).map((i) => points[i]!);
+      const each = hollow.length / stalks;
+      return Array.from({ length: stalks }, (_, i) => hollow.slice(i * each, (i + 1) * each).reduce((sum, p) => sum.addScaledVector(p, 1 / each), new Vector3()));
+    };
+  };
+
+  it.each([["devil", 1], ["devil-three", 3], ["devil-six", 6], ["devil-twelve", 12]] as const)("%s has %i heads, which can be counted from both of the game's cameras", (id, n) => {
+    const all = heads(id);
+    for (const [does, t] of [["stand", 0], ["walk", 0.2], ["walk", 0.7]] as const) {
+      const at = all(does, t);
+      expect(at.length).toBe(n);
+      for (const offset of [ISO_OFFSET, SIDE_OFFSET]) {
+        const camera = new Vector3(offset.x, offset.y, offset.z);
+        const seen = at.map((p) => p.clone().sub(camera).normalize());
+        // No two are nearer each other than a head and a bit is high.
+        for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) expect(seen[i]!.angleTo(seen[j]!) * camera.distanceTo(at[i]!), `${does} ${i} ${j} ${offset.x}`).toBeGreaterThan(0.24);
+      }
+    }
+  });
+
+  it("is hard: each plate of his bark turns whole with the bone it is on", () => {
+    const { geometry } = standing(person("devil")).person;
+    const weight = geometry.getAttribute("skinWeight");
+    const index = geometry.getAttribute("skinIndex");
+    const limbs = new Set(["upperarm_l", "lowerarm_l", "thigh_r", "calf_r"].map((b) => BONES.indexOf(b)));
+    const [soft, all] = Array.from({ length: weight.count }, (_, i) => i).filter((i) => limbs.has(index.getX(i))).reduce(([a, b], i) => [a! + (weight.getX(i) < 0.999 ? 1 : 0), b! + 1], [0, 0]) as [number, number];
+    // Only the burls over the joints are between two bones.
+    expect(soft / all).toBeLessThan(0.15);
+  });
+
+  it("comes up out of the water from right under it, and never sinks again", () => {
+    const one = standing(person("devil"));
+    const top = steps(20).map((t) => {
+      one.show("rise", t);
+      return Math.max(...one.points().map((p) => p.y));
+    });
+    expect(top[0]!).toBeLessThan(-0.05);
+    for (let i = 1; i < top.length; i++) expect(top[i]!).toBeGreaterThan(top[i - 1]! - 0.005);
+    expect(at(one.rig, "foot_l").y).toBeGreaterThan(0);
+  });
+
+  it("sleeps as a stump, less than two thirds as high as he stands", () => {
+    const one = standing(person("devil"));
+    one.show("sleep", 1);
+    expect(at(one.rig, "neck_01").y).toBeLessThan(person("devil").height * 0.55);
+    expect(at(one.rig, "Head").y).toBeLessThan(at(one.rig, "neck_01").y + 0.1);
+  });
+});
+
+describe("the stepmother and the devil in her clothes", () => {
+  it("wear the same clothes in the same colours, so that one can stand where the other stood", () => {
+    const clothes = (id: string) => person(id).design.wears.filter((w) => ["bodice", "sleeves", "hanging", "belt", "headscarf"].includes(w.piece)).map((w) => (w.piece === "sleeves" ? { ...w, to: 1 } : w));
+    expect(clothes("stepmother-devil")).toEqual(clothes("stepmother"));
+    expect(clothes("stepmother").length).toBeGreaterThan(5);
+    const middle = (id: string) => {
+      const one = standing(person(id));
+      one.show("stand", 0);
+      return new Box3().setFromPoints(["foot_l", "foot_r"].map((b) => at(one.rig, b))).getCenter(new Vector3());
+    };
+    const [her, him] = [middle("stepmother"), middle("stepmother-devil")];
+    expect(Math.hypot(her.x - him.x, her.z - him.z)).toBeLessThan(0.05);
+  });
+
+  it("he has arms past his knees, and a head that hangs", () => {
+    const one = standing(person("stepmother-devil"));
+    one.show("stand", 0);
+    for (const s of ["l", "r"]) expect(at(one.rig, `tips_${s}`).y).toBeLessThan(at(one.rig, `calf_${s}`).y);
+    const looks = new Vector3(0, 0, 1).applyQuaternion(one.rig.bones.get("Head")!.getWorldQuaternion(new Quaternion()).multiply(one.rig.world.get("Head")!.clone().invert()));
+    expect((Math.asin(-looks.y) * 180) / Math.PI).toBeGreaterThan(30);
+  });
+
+  it("she reaches a hand out to where a child of six has its face", () => {
+    const one = standing(person("stepmother"));
+    one.show("reach", 1);
+    const hand = at(one.rig, "hand_r");
+    expect(hand.y).toBeGreaterThan(0.75);
+    expect(hand.y).toBeLessThan(1.15);
+    expect(hand.z).toBeGreaterThan(0.55);
   });
 });
 
