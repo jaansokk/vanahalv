@@ -35,9 +35,9 @@ const priest: MadeFigure = {
     hangs: { hem: 0.05, flare: 0.12, full: 0.03 },
     wears: [
       ...BARE,
-      { piece: "hair", under: true, falls: true, thick: 0.05, nape: -0.64 },
+      { piece: "hair", under: true, falls: true, thick: 0.05, nape: -0.74 },
       { piece: "mouth" },
-      { piece: "fullBeard", of: "hairGreying", dark: "hairBrown", long: 0.72, full: 0.14, off: 0.026, seed: 7 },
+      { piece: "fullBeard", of: "hairGreying", dark: "beardBrown", long: 0.72, full: 0.14, off: 0.026, tufts: [[-0.7, 0.94], [-0.36, 1.03], [-0.1, 1.08], [0.3, 1], [0.66, 0.95]], seed: 7 },
       ...coat("woolDark", 9, 0.03).map((w) => (w.piece === "sleeves" ? { ...w, full: 0.05 } : w)),
       { piece: "trousers", of: "woolDark", to: 0.8, tucked: true },
       { piece: "shoes", of: "leatherBlack", shaft: 0.6 },

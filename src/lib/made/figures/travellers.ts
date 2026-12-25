@@ -41,7 +41,7 @@ const tall: MadeFigure = {
     hangs: { hem: 0.12, flare: 0.026, full: 0.004, straight: true },
     wears: [
       ...BARE,
-      { piece: "hair", of: "hairWhite", falls: true, thick: 0.045, nape: -0.62 },
+      { piece: "hair", of: "hairWhite", falls: true, thick: 0.045, nape: -0.74 },
       { piece: "mouth" },
       { piece: "fullBeard", of: "beardWhite", sides: 0.82, long: 0.94, full: 0.12, wide: [1.08, 1], ends: [0.44, 0.84, 1, 0.92, 0.98, 0.82, 0.46], wave: 0.035, whiskers: 0.2, off: 0.036, seed: 9 },
       ...coat("linenCoarse", 9, 0.024),
@@ -81,7 +81,7 @@ const bent: MadeFigure = {
     hangs: { hem: 0.14, flare: 0.03, full: 0.004, straight: true },
     wears: [
       ...BARE,
-      { piece: "hair", of: "hairWhite", under: true, falls: true, nape: -0.62 },
+      { piece: "hair", of: "hairWhite", under: true, falls: true, nape: -0.74 },
       { piece: "mouth" },
       { piece: "fullBeard", of: "beardWhite", sides: 0.78, long: 0.66, full: 0.08, wide: [0.8, 0.42], cheek: -0.08, ends: [0.12, 0.34, 0.78, 1, 0.7, 0.3, 0.12], wave: 0.06, whiskers: 0.26, off: 0.026, seed: 2 },
       ...coat("woolCoarse", 8, 0.026),

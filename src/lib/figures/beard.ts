@@ -30,6 +30,8 @@ export interface FullBeard {
   cheek?: number;
   /** How long it is across, from his right side to his left, as shares of `long`: its end is rounded, parted or drawn to one side. */
   ends?: readonly number[];
+  /** Where the locks of its end grow together, from -1 at his right side to 1, and how far down each tuft comes, 1 being its end. Without them the locks end side by side. */
+  tufts?: readonly (readonly [at: number, long: number])[];
   /** How far its locks wave from side to side, in heads. */
   wave?: number;
   /** How long the ends of the moustache are, in heads. */
@@ -71,7 +73,7 @@ const over = (a: number, b: number, k: number): number => {
 };
 
 /** The outside of the beard, in metres: `s` across from -1 at the right ear to 1 at the left, and `v` down from its upper edge to its end at 1. */
-function outside(t: Tailor, { long, full = 0.14, wide = [1.12, 0.85], cheek = 0, ends = ENDS, off = 0.02 }: FullBeard): { at: (s: number, v: number, out?: number) => Vector3; deep: (s: number, v: number) => number } {
+function outside(t: Tailor, { long, full = 0.14, wide = [1.12, 0.85], cheek = 0, ends = ENDS, off = 0.02 }: FullBeard): { at: (s: number, v: number, out?: number) => Vector3; facing: (s: number, v: number, near?: number) => Vector3; deep: (s: number, v: number) => number } {
   const { head } = t.frame;
   const cloth = clothOf(t, off);
   const reach = curve(ends.map((_, i) => (i / (ends.length - 1)) * 2 - 1), ends);
@@ -109,13 +111,13 @@ function outside(t: Tailor, { long, full = 0.14, wide = [1.12, 0.85], cheek = 0,
     if (v > JAW) p.z = over(p.z, cloth(p.x, p.y) + 0.004 + deep(s, v) * head, 0.02);
     return out ? p.addScaledVector(facing(s, v), out * head) : p;
   };
-  /** Which way it faces there. */
-  const facing = (s: number, v: number): Vector3 => {
+  /** Which way it faces there, by what lies as `near` as that to either side. */
+  const facing = (s: number, v: number, near = 0.04): Vector3 => {
     const w = Math.min(1.1, Math.max(0.05, v));
-    const across = at(s + 0.04, w).sub(at(s - 0.04, w));
+    const across = at(s + near, w).sub(at(s - near, w));
     return at(s, w + 0.04).sub(at(s, w - 0.04)).cross(across).normalize();
   };
-  return { at, deep };
+  return { at, facing, deep };
 }
 
 /** One strand of the moustache along a line: thin where it starts, narrowing to its end, and raised along its middle. */
@@ -133,8 +135,8 @@ const SWELLS = curve([0, 0.18, 0.45, 0.85, 1], [0.4, 0.8, 1, 0.8, 0.26]);
 export function fullBeard(t: Tailor, how: FullBeard): void {
   const { frame, weave } = t;
   const { head } = frame;
-  const { of, dark = of, sides = 0.52, full = 0.14, wave = 0.05, whiskers = 0.14, seed = 1 } = how;
-  const { at, deep } = outside(t, how);
+  const { of, dark = of, sides = 0.52, full = 0.14, wave = 0.05, whiskers = 0.14, tufts, seed = 1 } = how;
+  const { at, facing, deep } = outside(t, how);
   const next = mulberry32(seed * 977);
   const any = (a: number, b: number) => mix(a, b, next());
   const follows = (p: Vector3): Shares => (t.drop ? t.drop.follows(p) : fromHeadToChest(frame, p));
@@ -181,17 +183,19 @@ export function fullBeard(t: Tailor, how: FullBeard): void {
   const along = (s: number, from: number, to: number, wide: number, high: number, { steps = 5, round = false, surface = of, curls = 0 }: { steps?: number; round?: boolean; surface?: SurfaceId; curls?: number } = {}) => {
     const [gx, gy] = grainAt(s, from);
     const own = any(0.94, 1.06) * (surface === of ? 1 : 1.12);
-    const off = any(-0.012, 0.012);
+    const shift = any(-0.012, 0.012);
     weave.sheet(surface, Array.from({ length: steps + 1 }, (_, i): Knot[] => {
       const u = i / steps;
       const v = mix(from, to, u);
       const x = Math.max(-0.9, Math.min(0.9, s + winds(s, v) - winds(s, from) + curls * u * u));
       const half = wide * SWELLS(u);
       const by = (half * head) / (at(x + 0.03, v).distanceTo(at(x - 0.03, v)) / 0.06);
+      // All its width stands off one way, or it would fold over where the beard turns to the side.
+      const off = facing(x, v, 0.12);
       const light = own * mix(0.95, 1.02, u) * (surface === of ? shaded(x, v) : 1);
       const knot = (k: number, out: number, tone: number): Knot => {
-        const p = at(x + k * by, v, out);
-        return { at: p, follows: follows(p), tone: light * tone, grain: [gx + k * half * fine[0], gy + (v - from) * (how.long + 0.4) * fine[1], off] };
+        const p = at(x + k * by, v).addScaledVector(off, out * head);
+        return { at: p, follows: follows(p), tone: light * tone, grain: [gx + k * half * fine[0], gy + (v - from) * (how.long + 0.4) * fine[1], shift] };
       };
       // Its end lies down into the rest, or thins out where it goes on past it.
       const lies = high * SWELLS(u) + (round ? -0.01 : 0.006 - 0.022 * u ** 3 - 0.04 * (1 - u) ** 5);
@@ -229,7 +233,13 @@ export function fullBeard(t: Tailor, how: FullBeard): void {
   /** The surface a lock has by where it is: his sideburns stay dark longest. */
   const aged = (s: number): { surface: SurfaceId } => ({ surface: next() < smooth(0.38, 0.7, Math.abs(s)) ? dark : of });
   // Its end: soft locks of unlike length side by side, and thinner ones that stray from between them.
-  spread(14, 0.84, (s) => along(s, any(0.5, 0.62), any(0.93, 1.08), any(0.055, 0.085), 0.03, { round: true, steps: 6, curls: any(-0.09, 0.09), ...aged(s) }));
+  spread(14, 0.84, (s) => {
+    const [from, to, wide, curls] = [any(0.5, 0.62), any(0.93, 1.08), any(0.055, 0.085), any(-0.09, 0.09)];
+    // The locks of a tuft lean together, each a little longer or shorter than the next.
+    const tuft = tufts?.reduce((a, b) => (Math.abs(b[0] - s) < Math.abs(a[0] - s) ? b : a));
+    const own = tuft ? { to: tuft[1] + (to - 1) * 0.9, wide: wide * 1.8 - 0.063, curls: (tuft[0] - s) * 0.65 + curls * 0.5 } : { to, wide, curls };
+    along(s, from, own.to, own.wide, 0.03, { round: true, steps: 6, curls: own.curls, ...aged(s) });
+  });
   spread(9, 0.78, (s) => along(s, 0.7, any(0.98, 1.13), any(0.026, 0.042), 0.022, { round: true, steps: 4, curls: any(-0.16, 0.16), ...aged(s) }));
   // Shorter ones over them, higher and higher up.
   spread(12, 0.88, (s) => along(s, any(0.26, 0.42), any(0.74, 0.98), any(0.045, 0.075), 0.026, { curls: any(-0.06, 0.06), ...aged(s) }));

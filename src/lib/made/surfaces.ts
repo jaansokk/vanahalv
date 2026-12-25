@@ -142,12 +142,14 @@ const recipes = {
   skin: cloth(["#a58a76", "#957a67", "#b19682"], { bump: 0, detail: 0.2, accent: 0 }),
   hairBrown: { colors: ["#4a3e34", "#332a23", "#5f5144"], scale: 30, stretch: [1, 0.15, 1], bump: 0.003, detail: 1, roughness: [0.75, 0.95] },
   beard: { colors: ["#8f8b82", "#6d6a62", "#aaa69b"], scale: 30, stretch: [1, 0.15, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
-  /** Brown hair going grey hair by hair, as a beard does before the head. */
-  hairGreying: { colors: ["#574a3e", "#b5aa9a", "#574a3e"], scale: 32, stretch: [1, 0.15, 1], bump: 0.0012, detail: 1, roughness: [0.8, 0.98] },
-  /** An old person's hair and beard, nearly white. */
+  // The hair of a full beard. Its locks stand up in its own shape, so it has no bump: on the many
+  // faces that are nearly edge-on along its outline, a bump goes to dark specks.
+  /** Brown hair going grey hair by hair, as a beard does before the head, and what of it is still brown. */
+  hairGreying: { colors: ["#574a3e", "#b5aa9a", "#574a3e"], scale: 32, stretch: [1, 0.15, 1], bump: 0, detail: 1, roughness: [0.8, 0.98] },
+  beardBrown: { colors: ["#4a3e34", "#332a23", "#5f5144"], scale: 32, stretch: [1, 0.15, 1], bump: 0, detail: 1, roughness: [0.8, 0.98] },
+  /** An old person's hair, nearly white, and his beard. */
   hairWhite: { colors: ["#b9b2a2", "#978f7f", "#cdc7b8"], scale: 30, stretch: [1, 0.15, 1], bump: 0.004, detail: 1, roughness: [0.85, 1] },
-  /** The same in a long beard, whose grain is finer. */
-  beardWhite: { colors: ["#b9b2a2", "#948b7b", "#cdc7b8"], scale: 32, stretch: [1, 0.15, 1], bump: 0.0012, detail: 1, roughness: [0.85, 1] },
+  beardWhite: { colors: ["#b9b2a2", "#948b7b", "#cdc7b8"], scale: 32, stretch: [1, 0.15, 1], bump: 0, detail: 1, roughness: [0.85, 1] },
 
   // Food.
   breadCrust: { colors: ["#6d4426", "#472a17", "#a97e4d"], scale: 12, bump: 0.006, accent: 0.2, accentScale: 5, detail: 0.8, roughness: [0.7, 0.95] },
