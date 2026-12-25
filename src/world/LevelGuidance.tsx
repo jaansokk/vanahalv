@@ -1,13 +1,18 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { DoubleSide, LoopRepeat, MeshStandardMaterial, Vector3, type AnimationAction, type AnimationClip, type AnimationMixer, type Group, type Mesh, type Object3D, type PerspectiveCamera } from "three";
+import { DoubleSide, MeshStandardMaterial, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
+import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
+import { figureClips } from "../lib/clips";
+import { footingOf, type Carriage } from "../lib/footing";
+import { clipMoves } from "../lib/moves";
+import { bankOf, bendOf } from "../lib/turning";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
 import { elliParts } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
-import { cameraSees, GUIDE, guideWay, runAt, type Camera, type Cue, type Guidance } from "../lib/level/guidance";
+import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
 import { prepareModel } from "./libraryModel";
@@ -18,8 +23,7 @@ import { ModelBoundary } from "./ModelBoundary";
 // What guidance shows: a stir of leaves near the relevant place and the guides that lead towards
 // the target. The rules are in ../lib/level/guidance.ts; this only steps them each frame, while the
 // frame loop runs, and draws what they decide. A guide is a library figure or rough boxes, moved by
-// code along its way. The leaves are rough stand-ins, and so are the library's animals, which stand
-// in for a hare or a bird. Nothing here makes a sound.
+// code along its way. The leaves are rough stand-ins. Nothing here makes a sound.
 
 const DEG = Math.PI / 180;
 /** A guide's tone: lighter than the muted cast, so a small animal reads against the ground, with a faint warmth for dusk. *Claude's choice, to revisit.* */
@@ -29,11 +33,12 @@ const GUIDE_GLOW = "#3a2a14";
 const LEAVES = 6;
 const LEAF = "#d4a63a";
 
-/** A figure drawn for a guide: its group, the materials it fades, and how to show it moving or still. */
+/** A figure drawn for a guide: its group, the materials it fades, and how to show it going or still. */
 interface Figure {
   group: Group;
   materials: MeshStandardMaterial[];
-  moving: (on: boolean) => void;
+  /** Takes it `dt` seconds on once it is where it goes, going or standing as `run` does, or standing without one. */
+  draw?: (dt: number, run: GuideRun | null) => void;
 }
 
 /** Where each guide's figure was when its cue retired, fading out where it stood. */
@@ -123,7 +128,7 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
         const appear = Math.min(1, cue.ran / GUIDE.fade);
         const vanish = run.phase === "fade" ? 1 - run.waited / GUIDE.fade : 1;
         fade(figure.materials, Math.max(0, Math.min(appear, vanish)));
-        figure.moving(run.phase === "run" || run.phase === "leave");
+        figure.draw?.(dt, run);
       } else if (going) {
         going.left -= dt;
         if (going.left <= 0) {
@@ -134,7 +139,7 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
         figure.group.visible = true;
         figure.group.position.set(going.at.x, going.at.y, going.at.z);
         fade(figure.materials, going.left / GUIDE.fade);
-        figure.moving(false);
+        figure.draw?.(dt, null);
       } else figure.group.visible = false;
     }
     // The stir: leaves twirling up near the relevant place, or one drifting along its way.
@@ -223,59 +228,57 @@ function alongPoints(points: readonly Spot[], t: number): Spot {
   return points[0]!;
 }
 
-/** A guide drawn as a library figure, a stand-in for the animal it plays, running or flying while it moves and idling while it waits. */
+/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing. */
 function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
   const group = useRef<Group>(null);
-  const { model, mixer, material, actions } = useMemo(() => {
+  const { model, mixer, material, draw } = useMemo(() => {
     const material = new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
     const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
     const size = box.max.y - box.min.y || 1;
-    const scale = (def.height ?? 0.5) / size;
+    const height = def.height ?? GUIDE.height;
+    const scale = height / size;
     model.scale.setScalar(scale);
     model.position.y = -box.min.y * scale;
-    return { model, mixer, material, actions: clipsFor(mixer, gltf.animations, model) };
-  }, [gltf, def.height]);
+    const turns = guideTurns(def);
+    const carrier = !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model);
+    const clips = figureClips(gltf.animations.map((c) => c.name), height, figure.gaits);
+    const moves = clipMoves(mixer, gltf.animations, model, turns && turns.air > 0 && clips.run ? { ...clips, idle: clips.run.name } : clips, turns !== null);
+    const how: Carriage = { yaw: 0, bend: 0, look: 0, bank: 0, walks: false };
+    const draw = (dt: number, run: GuideRun | null) => {
+      const speed = run ? guideSpeed(run) : 0;
+      how.walks = speed > 0;
+      const h = run?.heading;
+      if (h && turns) {
+        how.yaw = h.yaw;
+        how.look = h.look;
+        how.bend = bendOf(h, how.walks ? run.speed : 0, turns);
+        how.bank = bankOf(h, speed, turns);
+        // What has no feet to step round with, a snake, crawls as it turns.
+        if (h.turning && !carrier && !turns.free) how.walks = true;
+      }
+      moves?.({ speed, how });
+      if (carrier) carrier.carry(mixer, dt, how);
+      else mixer.update(dt);
+    };
+    return { model, mixer, material, draw };
+  }, [gltf, def, figure]);
   useEffect(() => {
     const g = group.current;
     if (!g) return;
-    into.current.set(def.id, { group: g, materials: [material], moving: actions.moving });
+    into.current.set(def.id, { group: g, materials: [material], draw });
     return () => {
       into.current.delete(def.id);
       mixer.stopAllAction();
       material.dispose();
     };
-  }, [def.id, into, material, mixer, actions]);
-  useFrame((_, dt) => {
-    if (group.current?.visible) mixer.update(Math.min(dt, 1 / 20));
-  });
+  }, [def.id, into, material, mixer, draw]);
   return (
     <group ref={group} visible={false}>
       <primitive object={model} />
     </group>
   );
-}
-
-/** The figure's moving clip, a gallop, run or flight, crossfaded with its idle. */
-function clipsFor(mixer: AnimationMixer, clips: readonly AnimationClip[], model: Object3D) {
-  const named = (re: RegExp) => clips.find((c) => re.test(c.name));
-  const move = named(/gallop$|\|run$|_run$|flying/i) ?? named(/walk/i);
-  const idle = named(/\|idle$|_idle$/i);
-  const moveAction: AnimationAction | null = move ? mixer.clipAction(move, model) : null;
-  const idleAction: AnimationAction | null = idle ? (mixer.existingAction(idle, model) ?? mixer.clipAction(idle, model)) : null;
-  moveAction?.setLoop(LoopRepeat, Infinity);
-  let now: boolean | null = null;
-  return {
-    moving(on: boolean) {
-      if (on === now) return;
-      now = on;
-      const [to, from] = on ? [moveAction, idleAction] : [idleAction, moveAction];
-      if (!to) return;
-      to.reset().play();
-      if (from) to.crossFadeFrom(from, 0.2, false);
-    },
-  };
 }
 
 /** A guide drawn as rough boxes, a stand-in. */
@@ -285,7 +288,7 @@ function BoxGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id,
   useEffect(() => {
     const g = group.current;
     if (!g) return;
-    into.current.set(def.id, { group: g, materials, moving: () => undefined });
+    into.current.set(def.id, { group: g, materials });
     return () => {
       into.current.delete(def.id);
       for (const m of materials) m.dispose();

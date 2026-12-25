@@ -50,7 +50,9 @@ The code is released under the [Apache License 2.0](LICENSE). The [NOTICE](NOTIC
 
 | What | Licence |
 | --- | --- |
-| [3D asset library](assets/library/CREDITS.md), [Elli](assets/elli/CREDITS.md), [textures](assets/textures/CREDITS.md) | CC0 1.0 |
+| [3D asset library](assets/library/CREDITS.md), but for the animals made here, [Elli](assets/elli/CREDITS.md), [textures](assets/textures/CREDITS.md) | CC0 1.0 |
+| [Animals](scripts/animals/README.md) built in code, as the library's credits mark them | Apache-2.0, as the code |
+| [Sounds](assets/sounds/CREDITS.md) | Public domain |
 | [Shirt sleeve pattern](assets/heritage/CREDITS.md#shirt-sleeve-pattern) | CC BY 4.0 |
 | [Belt pattern](assets/heritage/CREDITS.md#belt-pattern) | No known copyright restrictions, as its museum marks it |
 | [Farm buildings and household props](assets/heritage/CREDITS.md), built in code | Apache-2.0, as the code |

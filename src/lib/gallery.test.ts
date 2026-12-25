@@ -50,8 +50,16 @@ describe("the gallery", () => {
     for (const e of of("library")) {
       expect(e.licence?.name).toBeTruthy();
       expect(e.sources.length).toBeGreaterThan(0);
-      for (const s of e.sources) expect(s.url).toMatch(/^https:\/\//);
+      for (const s of [...e.sources, ...e.follows]) expect(s.url).toMatch(/^https:\/\//);
     }
+  });
+
+  it("lists what a model made for the game follows apart from its sources", () => {
+    const hare = findEntry("animal_hare")!;
+    expect(hare.sources.map((s) => s.title)).toEqual(["Brown hare, built in code"]);
+    expect(hare.follows.length).toBeGreaterThan(1);
+    for (const s of hare.follows) expect(s.title).not.toMatch(/^Reference/);
+    expect(findEntry("human_farmer")!.follows).toEqual([]);
   });
 
   it("names each backdrop's painter, and states no licence its credits don't give", () => {

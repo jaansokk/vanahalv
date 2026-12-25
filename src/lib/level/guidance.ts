@@ -12,6 +12,7 @@
 // page and a failure being shown freeze it all. A failure or a return keeps the stage the restored
 // step had reached, with a short grace. See ./README.md, Guidance.
 
+import { facing, go, round, shareOf, stand, sweepOf, turnsOf, type Heading, type Turns } from "../turning";
 import { guidePart, heldUp, inTheWay, nearest, type Part } from "./bodies";
 import type { DiscoveryDef, GuidanceStepDef, GuidanceTiming, GuideDef, Id, LevelModule, LevelState, Place, Spot, WorldState } from "./contract";
 import { closedOff, closedRoomAt, roomOfDoor } from "./doors";
@@ -47,6 +48,8 @@ export const GUIDE = Object.freeze({
   stir: 3.5,
   /** How long a guide takes to fade in or out, in seconds. */
   fade: 0.5,
+  /** A library figure's height, in metres, unless the guide gives one. */
+  height: 0.5,
   /** How high above its way a guide on the ground is checked against walls, in metres. */
   clearance: 0.3,
   /** The most of a frame a cue moves by, in seconds, so a long frame never jumps it along. */
@@ -212,12 +215,61 @@ function passage(module: LevelModule, state: LevelState, a: Spot, b: Spot, flies
   return doors.size > 0 && !segmentBlocked(terrain, from, to, doors) ? "door" : "blocked";
 }
 
+/** How finely a rounded corner is drawn, in degrees, and the least turn worth rounding. */
+const ARC = 8;
+
+/**
+ * `route` with its corners rounded for a bird on the wing, which goes round each on an arc of `radius`
+ * metres, or a tighter one where the ways to and from it are too short. A corner stays as it is where
+ * it stops, where it would have to turn on the spot, and where the arc isn't `clear`.
+ */
+export function swept(route: Route, radius: number, clear: (a: Spot, b: Spot) => boolean): Route {
+  const { points } = route;
+  const out: Spot[] = [];
+  const at: number[] = [];
+  const flat = (a: Spot, b: Spot) => Math.hypot(b.x - a.x, b.z - a.z);
+  points.forEach((p, i) => {
+    const [a, b] = [points[i - 1], points[i + 1]];
+    if (a && b && !route.stops.includes(i)) {
+      const [into, from] = [Math.atan2(p.x - a.x, p.z - a.z), Math.atan2(b.x - p.x, b.z - p.z)];
+      const turn = (round((into * 180) / Math.PI, (from * 180) / Math.PI) * Math.PI) / 180;
+      const half = Math.tan(Math.abs(turn) / 2);
+      // How far before and after the corner the arc begins and ends: no further than halfway to another corner.
+      const room = (o: Spot, j: number) => flat(o, p) * (j === 0 || j === points.length - 1 || route.stops.includes(j) ? 0.95 : 0.5);
+      const back = Math.min(radius * half, room(a, i - 1), room(b, i + 1));
+      const r = half > 0 ? back / half : 0;
+      const steps = Math.ceil((Math.abs(turn) * 180) / Math.PI / ARC);
+      if (steps > 1 && r > radius / 4) {
+        const [ka, kb] = [back / flat(a, p), back / flat(b, p)];
+        const [ya, yb] = [(p.y ?? 0) + ((a.y ?? 0) - (p.y ?? 0)) * ka, (p.y ?? 0) + ((b.y ?? 0) - (p.y ?? 0)) * kb];
+        const start = { x: p.x - Math.sin(into) * back, z: p.z - Math.cos(into) * back };
+        const side = Math.sign(turn);
+        const arc = Array.from({ length: steps + 1 }, (_, n) => {
+          const k = n / steps;
+          const on = Math.abs(turn) * k;
+          const [ahead, over] = [r * Math.sin(on), side * r * (1 - Math.cos(on))];
+          // To its left is +x where it faces +z.
+          return { ...p, x: start.x + Math.sin(into) * ahead + Math.cos(into) * over, z: start.z + Math.cos(into) * ahead - Math.sin(into) * over, y: (1 - k) ** 2 * ya + 2 * k * (1 - k) * (p.y ?? 0) + k ** 2 * yb };
+        });
+        if (arc.every((q, n) => n === 0 || clear(arc[n - 1]!, q))) {
+          at.push(out.length);
+          out.push(...arc);
+          return;
+        }
+      }
+    }
+    at.push(out.length);
+    out.push(p);
+  });
+  return { ...route, points: out, stops: route.stops.map((s) => at[s]!), end: at[route.end]! };
+}
+
 /**
  * The route `guide` can run now with Elli's feet at `feet`, in `state` as play shows it with the rooms
  * in `closed` closed, or null while it can't. It starts at the first point of its way the player
  * `sees`, so it never starts out of sight: until one is seen, it waits. Its way must be clear in the
  * world as it stands. A shut door that offers something ends it there, where it waits and fades;
- * anything else in the way, or a point in a closed room, holds it back.
+ * anything else in the way, or a point in a closed room, holds it back. A bird sweeps round its corners.
  */
 export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef, feet: Place, closed: ReadonlySet<Id> = new Set(), sees: Sees = seenByElli(module, state, feet)): Route | null {
   const way = [...guide.path, ...guide.leave];
@@ -244,7 +296,9 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
   if (start < 0) return null;
   const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
   const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
-  return { guide: guide.id, points, stops, end: end - start, leaves };
+  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves };
+  const turns = guideTurns(guide);
+  return turns && turns.air > 0 ? swept(route, sweepOf(guide.speed, turns), (a, b) => passage(module, state, a, b, guide.flies === true) === "clear") : route;
 }
 
 /** Whether `step`'s stir can start with Elli's feet at `feet`: where the player `sees` it, and not in a closed room. */
@@ -266,6 +320,9 @@ export interface GuideRun extends Route {
   waited: number;
   /** Seconds it has stood while something was in its way. */
   held?: number;
+  /** How it turns, and the way it faces as it does, for a guide that is an animal (../turning.ts). Any other faces where it goes at once. */
+  turns?: Turns;
+  heading?: Heading;
 }
 
 /**
@@ -297,10 +354,46 @@ export function guideWay(module: LevelModule, world: WorldState, bodies: readonl
   };
 }
 
-/** A guide setting out on `route` at `speed`. On a route of one point it waits there at once. */
-export function startRun(route: Route, speed: number): GuideRun {
-  return { ...route, speed, at: 0, along: 0, phase: route.end === 0 ? "wait" : "run", waited: 0 };
+/** A guide setting out on `route` at `speed`, facing its way, and turning as `turns` where it is an animal. On a route of one point it waits there at once. */
+export function startRun(route: Route, speed: number, turns: Turns | null = null): GuideRun {
+  const run: GuideRun = { ...route, speed, at: 0, along: 0, phase: route.end === 0 ? "wait" : "run", waited: 0 };
+  return turns ? { ...run, turns, heading: facing(aheadOf(run, 0.5)) } : run;
 }
+
+/** How `guide` turns, or null where it isn't an animal of the library. */
+export const guideTurns = (guide: GuideDef): Turns | null => (guide.asset ? turnsOf(guide.asset, guide.height ?? GUIDE.height, guide.flies) : null);
+
+/** The way a guide goes, in degrees: to where its route is `far` metres on, so it begins to turn before a corner, but never past where it stops. */
+function aheadOf(run: GuideRun, far: number): number {
+  const at = runAt({ ...run, heading: undefined }, run.points[run.at]!);
+  let to: Spot = at;
+  let left = far + run.along;
+  for (let i = run.at; i < run.points.length - 1; i++) {
+    const [a, b] = [run.points[i]!, run.points[i + 1]!];
+    const length = Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
+    const k = length === 0 ? 1 : Math.min(1, left / length);
+    to = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+    left -= length;
+    if (left <= 0 || run.stops.includes(i + 1)) break;
+  }
+  const [dx, dz] = [to.x - at.x, to.z - at.z];
+  return Math.hypot(dx, dz) < 1e-3 ? (run.heading?.yaw ?? at.yaw) : (Math.atan2(dx, dz) * 180) / Math.PI;
+}
+
+/** Whether a guide is on the wing. */
+const flies = (run: GuideRun): boolean => (run.turns?.air ?? 0) > 0;
+
+/** How far on an animal looks for the way it goes at `speed`. A bird looks as far on as brings it round with its arc, for the time it takes to lean over. */
+const leadOf = (run: GuideRun): number => (flies(run) ? 2.5 * run.turns!.gather * run.speed : Math.max(run.turns?.radius ?? 0, 0.2 * run.speed));
+
+/** The share of its speed a guide goes at: an animal slows into a turn, and stands while it steps round to go another way. A bird keeps its speed round an arc, and turns on the spot only where it must go another way. */
+const shareNow = (run: GuideRun): number => (run.turns && run.heading ? shareOf(run.heading.yaw, aheadOf(run, flies(run) ? 0.05 : leadOf(run)), run.turns) : 1);
+
+/** How fast a guide goes now, in m/s: not at all while it waits, fades or is held up, or steps round to go another way. */
+export const guideSpeed = (run: GuideRun): number => ((run.phase === "run" || run.phase === "leave") && !run.held ? run.speed * shareNow(run) : 0);
+
+/** Whether a guide goes along its way now, rather than stands, waits or turns on the spot. */
+export const guideGoes = (run: GuideRun): boolean => guideSpeed(run) > 0;
 
 /**
  * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to
@@ -311,6 +404,18 @@ export function startRun(route: Route, speed: number): GuideRun {
  * `GUIDE.giveWay`, or as soon as Elli or a mover comes into it, from behind or at a stop too.
  */
 export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun | null {
+  const next = moveOn(run, dt, elli, way);
+  if (!next?.turns || !next.heading) return next;
+  const { turns, heading } = next;
+  if (next.phase === "run" || next.phase === "leave") return { ...next, heading: go(heading, aheadOf(next, leadOf(next)), next.speed, dt, turns) };
+  // Waiting it looks back at her, and steps round to her if it must; fading it stays as it is.
+  const at = runAt(next, elli);
+  const to = next.phase === "wait" ? (Math.atan2(elli.x - at.x, elli.z - at.z) * 180) / Math.PI : heading.yaw;
+  return { ...next, heading: stand(heading, to, dt, turns) };
+}
+
+/** A guide `dt` seconds of play on along its way, facing as it did. */
+function moveOn(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun | null {
   let r = { ...run };
   let left = dt;
   while (left > 0) {
@@ -334,10 +439,12 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
     const b = r.points[r.at + 1];
     if (!b) return { ...r, phase: "fade", waited: 0 };
     const length = Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z);
-    const go = left * r.speed;
+    const speed = r.speed * shareNow(r);
+    if (speed === 0) return r;
+    const on = left * speed;
     if (way) {
       // Never into Elli, a character or anything solid: it stands, and gives way if it must.
-      const k = length === 0 ? 1 : Math.min(1, (r.along + go) / length);
+      const k = length === 0 ? 1 : Math.min(1, (r.along + on) / length);
       const here = runAt(r, elli);
       const ahead = { x: a.x + (b.x - a.x) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k, z: a.z + (b.z - a.z) * k };
       if (way.blocked(here, ahead)) {
@@ -346,8 +453,8 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
       }
       if (r.held) r = { ...r, held: 0 };
     }
-    if (r.along + go < length) return { ...r, along: r.along + go };
-    left -= (length - r.along) / r.speed;
+    if (r.along + on < length) return { ...r, along: r.along + on };
+    left -= (length - r.along) / speed;
     r = { ...r, at: r.at + 1, along: 0 };
     if (r.phase === "run" && r.stops.includes(r.at)) r = { ...r, phase: "wait", waited: 0 };
     else if (r.phase === "leave" && r.at === r.points.length - 1) r = { ...r, phase: "fade", waited: 0 };
@@ -355,7 +462,7 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
   return r;
 }
 
-/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, or fades between two points, and towards Elli while it waits. */
+/** Where a guide on its run is, and the way it faces, in degrees as an object's yaw: along its way while it moves, or fades between two points, and towards Elli while it waits. An animal faces as far as it has turned. */
 export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: number } {
   const a = run.points[run.at]!;
   const b = run.points[Math.min(run.at + 1, run.points.length - 1)]!;
@@ -368,7 +475,7 @@ export function runAt(run: GuideRun, elli: Spot): Spot & { y: number; yaw: numbe
   const prev = run.points[Math.max(0, run.at - 1)]!;
   const [dx, dz] = moving && length > 0 ? [b.x - a.x, b.z - a.z] : run.phase === "wait" ? [elli.x - x, elli.z - z] : [a.x - prev.x, a.z - prev.z];
   const yaw = dx === 0 && dz === 0 ? 0 : (((Math.atan2(dx, dz) * 180) / Math.PI) + 360) % 360;
-  return { x, y, z, yaw };
+  return { x, y, z, yaw: run.heading?.yaw ?? yaw };
 }
 
 /** A cue running now: the stir, a guide, its repeat, or a guide a discovery revealed. */
@@ -509,6 +616,11 @@ export function follow(g: GuidanceState, t: Transition, after: Watch, step: Id |
   }
 }
 
+const setOut = (module: LevelModule, { route, speed }: { route: Route; speed: number }): GuideRun => {
+  const def = module.guidance?.guides.find((d) => d.id === route.guide);
+  return startRun(route, speed, def ? guideTurns(def) : null);
+};
+
 /** What the runtime tells guidance each frame. */
 export interface GuidanceInput {
   /** The guidance step for the world now (`stepFor`). */
@@ -594,7 +706,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
   if (s.reveal !== null && !s.cue && s.clock >= s.notBefore) {
     const ready = input.route(s.reveal);
     if (ready) {
-      s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
+      s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: setOut(module, ready) };
       s.reveal = null;
       events.push({ kind: "started", cue: s.cue });
     }
@@ -609,7 +721,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
     } else {
       const guide = guideFor(stepDef, stage === 3, input.tries, input.available);
       const ready = guide === null ? null : input.route(guide);
-      if (ready) cue = { kind: "guide", stage, step: stepDef.id, made: cueFor(w), ran: 0, run: startRun(ready.route, ready.speed) };
+      if (ready) cue = { kind: "guide", stage, step: stepDef.id, made: cueFor(w), ran: 0, run: setOut(module, ready) };
       else if (guide === null) {
         // No permitted guide can be drawn: the clue and the stir remain.
         s = { ...s, shown: stage, postponed: false };

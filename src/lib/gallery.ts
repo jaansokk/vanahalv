@@ -56,6 +56,8 @@ export interface GalleryEntry {
   /** Null where its credits state none. */
   licence: { name: string; url: string | null } | null;
   sources: readonly Credit[];
+  /** The photos and videos a model made for the game follows. */
+  follows: readonly Credit[];
   changes: string | null;
   /** A review it waits on, for the heritage assets. */
   status: string | null;
@@ -73,6 +75,10 @@ interface ManifestAsset {
   changes: string;
 }
 
+/** What a source's title starts with when a model follows it and holds nothing of it. */
+const REFERENCE = "Reference: ";
+const credit = (s: ManifestAsset["sources"][number]): Credit => ({ title: s.title.replace(REFERENCE, ""), creator: s.creator, url: s.source_url });
+
 const library: GalleryEntry[] = (manifest.assets as ManifestAsset[]).map((a) => ({
   id: a.id,
   name: a.name,
@@ -82,7 +88,8 @@ const library: GalleryEntry[] = (manifest.assets as ManifestAsset[]).map((a) => 
   path: a.path,
   kinds: a.character_kinds,
   licence: { name: a.licence.name, url: a.licence.url },
-  sources: a.sources.map((s) => ({ title: s.title, creator: s.creator, url: s.source_url })),
+  sources: a.sources.filter((s) => !s.title.startsWith(REFERENCE)).map(credit),
+  follows: a.sources.filter((s) => s.title.startsWith(REFERENCE)).map(credit),
   changes: a.changes,
   status: null,
 }));
@@ -101,6 +108,7 @@ const heritage: GalleryEntry[] = HERITAGE.map((h) => ({
     creator: r.creator,
     url: r.url,
   })),
+  follows: [],
   changes: h.changes,
   status: HERITAGE_STATUS,
 }));
@@ -122,6 +130,7 @@ const walkIns: GalleryEntry[] = WALK_INS.flatMap((b) =>
             ...b.about.references.map((r) => ({ title: `Shape reference: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url })),
             ...(b.coverings ?? []).flatMap((c) => COVERING_ABOUT[c].references.map((r) => ({ title: `Shape reference for its ${c} roof: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url }))),
           ],
+          follows: [],
           changes: `${b.about.follows} ${changesOf(b.about)}`,
           status: HERITAGE_STATUS,
         },
@@ -149,6 +158,7 @@ const backdrop = (id: string, name: string, settings: Setting[]): GalleryEntry =
   // The backdrops' credits record the model, the prompt and the reference photos, but no licence.
   licence: null,
   sources: [{ title: `Painted by ${painter(id)} from a prompt, 1 December 2026. Prompt and references: assets/backdrops/CREDITS.md`, creator: null, url: null }],
+  follows: [],
   changes: null,
   status: null,
 });

@@ -7,13 +7,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setBody, ELLI, ADULT } from "../traversal/body";
 import { elliParts, figureParts, nearest, restingParts } from "./bodies";
-import { COMPANIONS, companyParts, gather, join, standsOf } from "./companions";
-import { cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, wander, type Outing } from "./companionsTesting";
+import { COMPANIONS, companionTurns, companyParts, gather, join, standsOf } from "./companions";
+import { BEASTS, cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, wander, type Outing } from "./companionsTesting";
 import type { Id, Outcome, ShapeDef, Spot } from "./contract";
 import causeway from "./fixtures/mist-causeway.level";
 import { laneRoom, WALKS } from "./ground";
 import { figureInFrame } from "./companions";
 import { worldTerrain } from "./reach";
+import { round, TURNING } from "../turning";
 import { applyOutcome, reach, restoreSave, returnToCheckpoint, snapshot } from "./state";
 
 /** A block standing on the ground. */
@@ -102,6 +103,91 @@ describe("following", () => {
     expect(before).toHaveLength(5);
     expect(o.wrong).toEqual([]);
   });
+});
+
+describe("animals", () => {
+  const beasts = (at: Id) => outing(walkLevel({ companions: BEASTS }), at);
+  const yawOf = (a: Spot, b: Spot) => (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI;
+
+  it("keep with her as any other does", () => {
+    for (const [speed, at, to] of [[WALK, "start", { x: 5, z: 0 }], [RUN, "on-lane", { x: 36, z: 0 }]] as const) {
+      const o = beasts(at);
+      goTo(o, to, speed());
+      distances(o).forEach((d, i) => expect(d).toBeLessThan((i + 1) * COMPANIONS.apart + 1));
+      stand(o, 2.5);
+      distances(o).forEach((d, i) => expect(d).toBeLessThan((i + 1) * COMPANIONS.apart + 0.45));
+      expect(o.wrong).toEqual([]);
+    }
+  });
+
+  it("step round before they set off the other way, never spinning where they stand", () => {
+    const o = beasts("on-lane");
+    goTo(o, { x: 28, z: 0 }, WALK());
+    stand(o, 3);
+    const cow = companionTurns(o.module, "cow")!;
+    let was = walker(o, "cow");
+    let turned = 0;
+    let stepped = 0;
+    o.watch = () => {
+      const w = walker(o, "cow");
+      const by = Math.abs(round(was.yaw, w.yaw));
+      turned += by;
+      if (w.turning) stepped++;
+      // It goes nowhere while it faces away from its way.
+      if (w.turning && w.doing === "following") expect(Math.hypot(w.x - was.x, w.z - was.z)).toBeLessThan(0.02);
+      if (w.speed < 0.05 && !w.turning) expect(by).toBeLessThan(cow.rate * DT * 1.01);
+      was = w;
+    };
+    goTo(o, { x: 14, z: 0 }, WALK());
+    expect(turned).toBeGreaterThan(120);
+    expect(stepped * DT).toBeGreaterThan(0.5);
+    expect(o.wrong).toEqual([]);
+  });
+
+  it("look at her with their heads as she goes about them, and turn only once that isn't enough", () => {
+    const o = outing(walkLevel({ companions: [BEASTS[0]!] }));
+    stand(o, 3);
+    const w = walker(o, "wolf");
+    expect(Math.abs(round(w.yaw + w.look, yawOf(w, o.feet)))).toBeLessThan(TURNING.enough);
+    // She goes about it, as far from it as she is: a little way, and then half round it.
+    const [far, from] = [Math.hypot(o.feet.x - w.x, o.feet.z - w.z), yawOf(w, o.feet)];
+    const goesRound = (degrees: number) => {
+      for (let i = 1; i <= degrees / 10; i++) goTo(o, { x: w.x + Math.sin(((from + i * 10) * Math.PI) / 180) * far, z: w.z + Math.cos(((from + i * 10) * Math.PI) / 180) * far }, WALK(), 0.1);
+      stand(o, 1.5);
+      const then = walker(o, "wolf");
+      expect(Math.hypot(then.x - w.x, then.z - w.z)).toBeLessThan(0.05);
+      expect(Math.abs(round(then.yaw + then.look, yawOf(then, o.feet)))).toBeLessThan(TURNING.enough);
+      return Math.abs(round(w.yaw, then.yaw));
+    };
+    expect(goesRound(40)).toBeLessThan(1);
+    expect(goesRound(180)).toBeGreaterThan(60);
+  });
+
+  for (const [seed, at, x, z] of [
+    [3, "start", [-12, 5], [-7, 7]],
+    [27, "start", [-12, 5], [-7, 7]],
+    [11, "on-lane", [8, 38], [-2, 2]],
+  ] as const) {
+    it(`go the way they face, but to make way, wherever she walks and runs from ${at} (${seed})`, { timeout: 20_000 }, () => {
+      const o = beasts(at);
+      let was = new Map(o.company.walkers.map((w) => [w.id, w]));
+      let [all, aside] = [0, 0];
+      o.watch = () => {
+        for (const w of o.company.walkers) {
+          const b = was.get(w.id);
+          const went = b ? Math.hypot(w.x - b.x, w.z - b.z) : 0;
+          if (!b || went > 0.2) continue;
+          all += went;
+          if (went > 0.2 * DT && Math.abs(round(w.yaw, yawOf(b, w))) > 60) aside += went;
+        }
+        was = new Map(o.company.walkers.map((w) => [w.id, w]));
+      };
+      expect(wander(o, seed, 10, x, z)).toBeLessThan(0.3);
+      expect(all).toBeGreaterThan(50);
+      expect(aside / all).toBeLessThan(0.04);
+      expect(o.wrong).toEqual([]);
+    });
+  }
 });
 
 describe("keeping out of Elli's way", () => {

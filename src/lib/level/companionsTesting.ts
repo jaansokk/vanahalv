@@ -27,6 +27,15 @@ export const FIVE: CompanionDef[] = [
   { id: "elm", name: "t", asset: "library:human_woman_adventurer", height: 1.25 },
 ];
 
+/** Five animals, from a fox to a cow. */
+export const BEASTS: CompanionDef[] = [
+  { id: "wolf", name: "t", asset: "library:animal_wolf", height: 1 },
+  { id: "fox", name: "t", asset: "library:animal_fox", height: 0.5 },
+  { id: "sheep", name: "t", asset: "library:animal_sheep", height: 0.8 },
+  { id: "cow", name: "t", asset: "library:animal_cow", height: 1.3 },
+  { id: "dog", name: "t", asset: "library:animal_dog", height: 0.6 },
+];
+
 /** A yard, a lane seen from the side to its east, and a green beyond, flat all along: x from -14 to 60. */
 export function walkLevel(extra: Partial<LevelModule> = {}): LevelModule {
   return defineLevel({

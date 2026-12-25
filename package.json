@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "models": "node scripts/build-elli-models.mjs"
+    "models": "node scripts/build-elli-models.mjs",
+    "animals": "node scripts/animals/build.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.122.0",
@@ -29,6 +30,8 @@
     "@types/react-dom": "^18.3.5",
     "@types/three": "0.172.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^0.18.1",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
     "vitest": "^4.1.12"

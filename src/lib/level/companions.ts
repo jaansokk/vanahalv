@@ -8,6 +8,7 @@
 
 import { SPEED } from "../locomotion";
 import { body, paced, type Flat, type Vec3 } from "../traversal/body";
+import { facing, go, shareOf, stand, turnsOf, type Turns } from "../turning";
 import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies";
 import type { CompanionDef, Id, LeapDef, LevelModule, LevelState, Place, Spot } from "./contract";
 import { figurePost, groundOf, laneAt, laneRoom, onHerLane, spotsAround, WALKS, wayRound, type Ground } from "./ground";
@@ -49,6 +50,10 @@ export interface Walker extends Vec3 {
   id: Id;
   /** The way it faces, in degrees as an object's yaw: 0 faces +z, 90 faces +x. */
   yaw: number;
+  /** How it turns, for one that is an animal (../turning.ts): how fast, how far its head looks round, and whether it steps round on the spot. */
+  spin: number;
+  look: number;
+  turning: boolean;
   /** How fast it goes, in m/s, for how it moves. */
   speed: number;
   doing: "following" | "waiting";
@@ -127,6 +132,17 @@ export const NO_COMPANY: Company = Object.freeze({ walkers: Object.freeze([]), f
 /** The share of the frame, from the middle to its edges, one must be out of to be out of sight: a little past them, so no shadow or sleeve shows. */
 const FRAME = 1.08;
 
+const DEG = 180 / Math.PI;
+
+const turnsIn = new WeakMap<LevelModule, Map<Id, Turns | null>>();
+
+/** How companion `id` turns, or null where it isn't an animal of the library. */
+export function companionTurns(module: LevelModule, id: Id): Turns | null {
+  let of = turnsIn.get(module);
+  if (!of) turnsIn.set(module, (of = new Map((module.companions ?? []).map((c) => [c.id, turnsOf(c.asset, heightOf(c))]))));
+  return of.get(id) ?? null;
+}
+
 const heightOf = (def: CompanionDef | undefined): number => def?.height ?? COMPANION_HEIGHT;
 
 /** How tall the companion `id` is. */
@@ -183,7 +199,7 @@ const newWalker = (id: Id, at: Vec3, yaw: number, doing: Walker["doing"], to: Sp
   x: at.x,
   y: at.y,
   z: at.z,
-  yaw,
+  ...facing(yaw),
   speed: 0,
   doing,
   shown,
@@ -403,6 +419,8 @@ class Stepping {
   readonly went = new Map<Id, number>();
   /** The way she goes: as she asks to, or where a wall stops her, along it. */
   readonly way: Flat;
+  /** Which way each animal means to go in this step, in degrees. */
+  readonly heads = new Map<Id, number>();
   /** Who makes way for Elli in this step, themselves or for another that does, and which way: nothing else moves them in it. */
   readonly aside = new Map<Id, Aim>();
   /** Whether anyone has looked for a way round in this step: one at a time, since it takes a while. */
@@ -524,12 +542,26 @@ class Stepping {
     const len = Math.min(speed * dt, d);
     if (len < 1e-5) return false;
     const yaw = Math.atan2(goal.x - w.x, goal.z - w.z);
+    const turns = companionTurns(this.module, w.id);
+    if (turns && d > 0.3) {
+      // An animal goes the way it faces, so round an arc, once it nearly faces its goal.
+      const [a, by] = [w.yaw / DEG, len * shareOf(w.yaw, yaw * DEG, turns)];
+      if (by > 0 && this.go(w, w.x + Math.sin(a) * by, w.z + Math.cos(a) * by, crosses)) {
+        this.heads.set(w.id, yaw * DEG);
+        w.stuck = Math.max(0, w.stuck - dt);
+        return true;
+      }
+    }
     // Kept from going on for a while, it has another that stands in its way make room.
     const shoves = w.stuck > 0.3 ? 2 : 0;
     for (const turn of TURNS) {
       for (const side of turn === 0 ? [1] : [w.veer, -w.veer]) {
         const a = yaw + turn * side;
-        if (!this.go(w, w.x + Math.sin(a) * len, w.z + Math.cos(a) * len, crosses, shoves)) continue;
+        const share = turns ? shareOf(w.yaw, a * DEG, turns) : 1;
+        if (share === 0 ? !this.could(w, a, len, crosses) : !this.go(w, w.x + Math.sin(a) * len * share, w.z + Math.cos(a) * len * share, crosses, shoves)) continue;
+        if (turns) this.heads.set(w.id, a * DEG);
+        // It steps round to go that way first.
+        if (share === 0) return false;
         if (turn !== 0) w.veer = side as 1 | -1;
         // Along something rather than towards the goal is little headway.
         w.stuck = turn > 1 ? w.stuck + dt : Math.max(0, w.stuck - dt);
@@ -538,6 +570,16 @@ class Stepping {
     }
     w.stuck += dt;
     return false;
+  }
+
+  /** Whether `w` could go `len` metres that way, which it doesn't yet face. */
+  could(w: Walker, a: number, len: number, crosses: boolean): boolean {
+    const { x, y, z } = w;
+    const went = this.went.get(w.id) ?? 0;
+    const free = this.go(w, x + Math.sin(a) * len, z + Math.cos(a) * len, crosses);
+    Object.assign(w, { x, y, z });
+    this.went.set(w.id, went);
+    return free;
   }
 
   /** Walks `w` to `goal`, looking for a way round when something keeps it from going on. Whether it moved. */
@@ -769,7 +811,7 @@ class Stepping {
     w.x = at.x;
     w.y = at.y;
     w.z = at.z;
-    w.yaw = yawTo(at, this.feet);
+    Object.assign(w, facing(yawTo(at, this.feet)));
     w.trod = -Infinity;
     follows(this.trail, w);
     w.path = [];
@@ -821,13 +863,20 @@ class Stepping {
     }
   }
 
-  /** Turns each the way it went, or while it stands towards Elli, and measures how fast it went. */
+  /** Turns each the way it went, or while it stands towards Elli, and measures how fast it went. An animal steps round, or goes round an arc. */
   face(dt: number): void {
     for (const w of this.walkers) {
       const was = this.from.get(w.id)!;
       const went = groundDistance(was, w) / dt;
       w.speed += (went - w.speed) * (1 - Math.exp(-dt * 12));
       if (w.speed < 0.02) w.speed = 0;
+      const turns = companionTurns(this.module, w.id);
+      if (turns) {
+        // An animal: where it means to go, or is made to, and else at Elli, with its head first.
+        const heads = this.heads.get(w.id) ?? (went > 0.3 ? yawTo(was, w) : null);
+        Object.assign(w, heads === null ? stand(w, yawTo(w, w.face ?? this.feet), dt, turns) : go(w, heads, Math.max(w.speed, paced(SPEED.walk)), dt, turns));
+        continue;
+      }
       const goal = went > 0.3 ? yawTo(was, w) : yawTo(w, w.face ?? this.feet);
       const d = ((goal - w.yaw + 540) % 360) - 180;
       w.yaw = (w.yaw + d * (1 - Math.exp(-dt * (went > 0.3 ? 10 : 4))) + 360) % 360;
