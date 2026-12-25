@@ -236,6 +236,9 @@ assets/library/models/characters/animal_hare.glb · Apache License 2.0 (https://
 - Reference: Lepus timidus, observation 311335054, Aurelie Laurent, 2025. iNaturalist.
 - [Source](https://www.inaturalist.org/observations/311335054) · CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - Additional credit or notice: Measurements of the standing body: the height of the back, the depth of the chest and how the hind foot stands.
+- Reference: Hare in Solna, Sweden 2014 04.JPG, Jopparn, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Hare_in_Solna,_Sweden_2014_04.JPG) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The front: the width of the muzzle and its full lips, and the round breast between the forelegs.
 - Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC.webm, NaIzletuSi ™, 2022. Wikimedia Commons.
 - [Source](https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC.webm) · CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
 - Additional credit or notice: The run at 0:46-0:50: the order and the timing of the feet and the bend of the back.
