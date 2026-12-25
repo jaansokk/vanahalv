@@ -35,7 +35,7 @@ export interface PartPose {
   about?: V3;
   /** How large it is, against how it was built. */
   scale?: number | V3;
-  /** It isn't there. It goes as the change ends. */
+  /** It isn't there. It goes as the change ends, from where it is, or on the way to a place this pose says. */
   hidden?: boolean;
 }
 
