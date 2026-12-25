@@ -136,7 +136,7 @@ describe("assets", () => {
 
 describe("assets built in code", () => {
   const catalog = {
-    library: new Map([["item_wooden_barrel", { figure: false }], ["human_farmer", { figure: true }]]),
+    library: new Map([["item_wooden_barrel", { figure: false }], ["human_king", { figure: true }]]),
     made: new Map<string, { figure: boolean; moves?: readonly string[]; lies?: readonly string[] }>([
       ["kettle", { figure: false }],
       ["miller", { figure: true, moves: ["stand", "sit", "lie"], lies: ["lie"] }],
@@ -178,7 +178,7 @@ describe("assets built in code", () => {
 
   it("do only what they can", () => {
     expect(messages((m) => (m.actors = [{ ...miller, does: "fly" }]))).toEqual(['actors[0].does: "fly" isn\'t one of its movements: stand, sit, lie.']);
-    expect(messages((m) => (m.actors = [{ ...miller, asset: "library:human_farmer", does: "sit" }]))).toEqual(["actors[0].does: Only a made figure has movements to do: a library figure stands."]);
+    expect(messages((m) => (m.actors = [{ ...miller, asset: "library:human_king", does: "sit" }]))).toEqual(["actors[0].does: Only a made figure has movements to do: a library figure stands."]);
     expect(messages((m) => (m.actors = [{ ...miller, yaw: "east" }]))).toEqual(["actors[0].yaw: A yaw is a number of degrees."]);
   });
 
@@ -557,7 +557,7 @@ describe("encounters, movers and kinds of failure", () => {
     const v = validateLevel(
       level((m) => {
         m.shapes = [...(m.shapes as unknown[]), wall];
-        m.actors = [{ id: "keeper", name: "pail", asset: "library:human_woman_medieval", location: "shed", at: { x: 2, z: 3 } }];
+        m.actors = [{ id: "keeper", name: "pail", asset: "library:human_king", location: "shed", at: { x: 2, z: 3 } }];
         m.movers = [goose(), goose({ id: "gander", path: [{ x: 1, z: 3 }, { x: 3, z: 3 }] })];
       }),
     );
@@ -1073,7 +1073,7 @@ describe("guidance, watchers and what a variation may change", () => {
   });
 
   it("refuses a variation that would change an essential character, or that changes what it doesn't list", () => {
-    const keeper = { id: "keeper", name: "shed", asset: "library:human_farmer", location: "shed", at: { x: 3, z: 1 } };
+    const keeper = { id: "keeper", name: "shed", asset: "library:human_king", location: "shed", at: { x: 3, z: 1 } };
     const moved = (changes: string[]) =>
       level((m) => {
         m.actors = [keeper];
@@ -1150,8 +1150,8 @@ describe("companions, arrivals and staged moments", () => {
       m.shapes = [{ id: "floor", at: [8, -0.1, 2], size: [16, 0.2, 4] }];
       m.checkpoints = [{ id: "door", location: "shed", at: { x: 2, z: 2 } }, { id: "far-end", location: "lane", at: { x: 12, z: 2 } }];
       m.companions = [
-        { id: "ash", name: "shed", asset: "library:human_farmer" },
-        { id: "birch", name: "shed", asset: "library:human_villager", height: 1.5, starts: "waiting", waits: { location: "lane", x: 8, z: 0.8 } },
+        { id: "ash", name: "shed", asset: "library:human_king" },
+        { id: "birch", name: "shed", asset: "made:man-young", height: 1.5, starts: "waiting", waits: { location: "lane", x: 8, z: 0.8 } },
       ];
       m.arrivals = [{ id: "at-the-end", area: { x: [14, 16], z: [0, 4] }, landed: true, act: () => ({ stage: "they-leap", companions: { ash: { doing: "away" }, birch: { doing: "away" } } }) }];
       m.moments = [{ id: "they-leap", beats: [{ seconds: 1, say: "wet", walk: { ash: { x: 10, z: 0.8 } } }, { seconds: 1, leap: { ash: { x: 2, z: 0 }, birch: { x: 2, z: 0, height: 0.8 } }, vanish: ["ash", "birch"] }] }];
@@ -1166,7 +1166,7 @@ describe("companions, arrivals and staged moments", () => {
     expect(validateLevel(joined()).problems).toEqual([]);
   });
 
-  it("refuses a companion that isn't a library figure, has no name, or starts as nothing the runtime knows", () => {
+  it("refuses a companion that isn't a figure, has no name, or starts as nothing the runtime knows", () => {
     expect(found((m) => (at(m, "companions").asset = "library:item_wooden_barrel"))).toEqual([["missing-asset", "companions[0].asset"]]);
     expect(found((m) => (at(m, "companions").name = "nobody"))).toContainEqual(["missing-string", "companions[0].name"]);
     expect(found((m) => (at(m, "companions").starts = "asleep"))).toContainEqual(["bad-companion", "companions[0].starts"]);

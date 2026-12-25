@@ -60,7 +60,7 @@ const meadow = defineLevel({
   guidance: {
     guides: [
       { id: "hare", asset: "library:animal_fox", path: [{ x: -4, z: 0 }, { x: 0, z: 0 }, { x: 4, z: 0 }], stops: [1], leave: [{ x: 6, z: 3 }, { x: 10, z: 9 }], speed: 3 },
-      { id: "bird", asset: "library:animal_bee", flies: true, path: [{ x: -4, z: -1, y: 2 }, { x: 4, z: -1, y: 1.5 }], leave: [{ x: 12, z: -12, y: 4 }], speed: 4 },
+      { id: "bird", asset: "library:animal_tit", flies: true, path: [{ x: -4, z: -1, y: 2 }, { x: 4, z: -1, y: 1.5 }], leave: [{ x: 12, z: -12, y: 4 }], speed: 4 },
       { id: "hare-burrow", asset: "library:animal_fox", path: [{ x: -14, z: 14 }, { x: -4, z: 4 }, { x: 4, z: 0 }], leave: [{ x: 10, z: -9 }], speed: 3 },
       { id: "bell-hare", asset: "library:animal_fox", path: [{ x: 2, z: 2 }, { x: -5, z: 6 }], leave: [{ x: -10, z: 12 }], speed: 3 },
     ],

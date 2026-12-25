@@ -16,7 +16,7 @@ const last = (all: Heading[]) => all[all.length - 1]!;
 
 describe("turnsOf", () => {
   it("is for the library's animals only", () => {
-    expect(turnsOf("library:human_farmer", 1.7)).toBeNull();
+    expect(turnsOf("library:human_king", 1.7)).toBeNull();
     expect(turnsOf("level:my-own", 1)).toBeNull();
     expect(turnsOf("animal_wolf", 1)).toEqual(wolf);
   });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import manifest from "../../assets/library/manifest.v1.schema.json";
 import {
   ASSETS,
+  CAST,
   DEFAULT_FIGURE,
   FIGURES,
   GENERIC_ITEM,
@@ -8,21 +10,54 @@ import {
   ITEM_SIZES,
   castFigure,
   castItem,
+  figureHeight,
   forms,
   headIndex,
   heightFor,
   itemSize,
   itemStandIn,
+  madePerson,
   modelFor,
   wordForms,
 } from "./casting";
+import { PEOPLE } from "./made/catalogue";
 
 const member = (type_en: string, gloss_en: string, kind = "human", role = "helper") => ({ type_en, gloss_en, kind, role });
 
 describe("castFigure", () => {
   it("reads the library's character figures", () => {
     expect(FIGURES.length).toBeGreaterThanOrEqual(20);
+    expect(FIGURES.filter((f) => f.character_kinds[0] !== "animal").map((f) => f.id)).toEqual(["human_king"]);
     expect(FIGURES.every((f) => f.path.startsWith("models/characters/"))).toBe(true);
+  });
+
+  it("names the people built in code as they are: each is there, as tall as it stands", () => {
+    const people = CAST.filter((c) => madePerson(c.id) !== null);
+    expect(people.length).toBeGreaterThan(10);
+    for (const { id, tags } of people) {
+      const person = PEOPLE.find((p) => p.id === madePerson(id));
+      expect(person, id).toBeDefined();
+      expect(figureHeight(id), id).toBe(person!.height);
+      expect(tags.length, id).toBeGreaterThan(0);
+    }
+    // No word stands for two of them.
+    const words = people.flatMap((p) => p.tags);
+    expect(words.filter((w, i) => words.indexOf(w) !== i)).toEqual([]);
+  });
+
+  it("has somebody for every kind in every role, by a stand-in if nothing names them", () => {
+    for (const kind of manifest.$defs.character_kind.enum) for (const role of manifest.$defs.role.enum) {
+      expect(CAST.some((c) => c.stand_in && c.character_kinds.includes(kind) && c.suitable_roles.includes(role)), `${kind}, ${role}`).toBe(true);
+    }
+  });
+
+  it("casts people as those built in code", () => {
+    expect(castFigure(member("farmer", "a farmer"))).toBe("made:man-plain");
+    expect(castFigure(member("soldier", "an old soldier"))).toBe("made:soldier");
+    expect(castFigure(member("girl", "the youngest daughter"))).toBe("made:girl");
+    expect(castFigure(member("witch", "a witch", "supernatural", "antagonist"))).toBe("made:witch");
+    expect(castFigure(member("devil", "the devil", "supernatural", "antagonist"))).toBe("made:devil");
+    expect(castFigure(member("zzz", "zzz", "supernatural"))).toBe("made:man-plain");
   });
 
   it("casts by the type noun first", () => {
@@ -41,11 +76,11 @@ describe("castFigure", () => {
   });
 
   it("prefers a longer tag", () => {
-    expect(castFigure(member("person", "a wise woman", "human"))).toBe("supernatural_witch");
+    expect(castFigure(member("person", "a wise woman", "human"))).toBe("made:witch");
   });
 
   it("keeps to the character's kind", () => {
-    // "devil" tags both the knight and the bull; an animal devil gets the bull.
+    // "devil" tags both the devil built in code and the bull; an animal devil gets the bull.
     expect(castFigure(member("devil", "the devil", "animal", "antagonist"))).toBe("animal_bull");
   });
 
@@ -59,7 +94,9 @@ describe("castFigure", () => {
 
 describe("heightFor", () => {
   it("makes giants taller than the figure", () => {
-    expect(heightFor("human_knight", member("giant", "the giant"))).toBeGreaterThan(heightFor("human_knight", member("knight", "a knight")));
+    expect(heightFor("made:strongman", member("giant", "the giant"))).toBeGreaterThan(heightFor("made:strongman", member("robber", "a robber")));
+    // The devil built in code is as tall as one already.
+    expect(heightFor("made:devil", member("devil", "the devil", "supernatural"))).toBe(figureHeight("made:devil"));
   });
 });
 
@@ -113,12 +150,12 @@ describe("castItem", () => {
       figure: { type_en: "goat", gloss_en: "a white goat", kind: "animal", role: "other" },
       by: "gloss",
     });
-    expect(castItem(item("a pair of oxen", "gift")).id).toBe("animal_ox");
+    expect(castItem(item("a pair of oxen", "gift")).id).toBe("animal_ox_horned");
   });
 
   it("casts an item that names a person as a figure of that kind", () => {
     const cast = castItem(item("a hired servant", "gift"));
-    expect(cast.id).toBe("human_villager");
+    expect(cast.id).toBe("made:man-plain");
     expect(cast.figure?.kind).toBe("human");
   });
 
@@ -154,7 +191,7 @@ describe("castItem", () => {
   });
 
   it("lets an item's own word beat a figure's plural", () => {
-    // "spirits" to drink, not a spirit: the bottle's tag is as written, the witch's a singular.
+    // "spirits" to drink, not a spirit: the bottle's tag is as written, the plain man's a singular.
     expect(castItem(item("strong spirits", "food"))).toEqual({ id: "item_bottle_brown", figure: null, by: "gloss" });
   });
 

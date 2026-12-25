@@ -39,6 +39,8 @@ export interface PersonMotion {
 export interface PersonProps {
   id: string;
   look: Look;
+  /** The game's tone for it, when it isn't its own kind's. */
+  tone?: MadeFigure["kind"];
   /** How tall it stands here, in metres. */
   height: number;
   motion: () => PersonMotion;
@@ -103,13 +105,13 @@ function standUp(person: Made) {
   return { mesh, skeleton, performer, step };
 }
 
-export function Person({ id, look, height, motion }: PersonProps) {
+export function Person({ id, ...how }: PersonProps) {
   const figure = findPerson(id);
   if (!figure) return null;
-  return <Standing figure={figure} look={look} height={height} motion={motion} />;
+  return <Standing figure={figure} {...how} />;
 }
 
-function Standing({ figure, look, height, motion }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
+function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
   const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
@@ -124,7 +126,7 @@ function Standing({ figure, look, height, motion }: Omit<PersonProps, "id"> & { 
   useEffect(() => () => copy.skeleton.dispose(), [copy]);
 
   // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
-  const material = useMemo(() => (look === "game" ? mutedCloth(figure.kind) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, figure, person]);
+  const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);
   const fading = useRef<MeshStandardMaterial | null>(null);
   useEffect(() => {
     copy.mesh.material = material;

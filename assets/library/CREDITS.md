@@ -4,68 +4,12 @@ Generated from [`manifest.v1.json`](manifest.v1.json) by `node assets/library/sc
 Each model in `models/` keeps the licence given with it. Most came from open packs whose creators dedicated them to the public domain, CC0 1.0, and those changed here stay CC0. The animals built in code for Vanahalv are under the Apache License 2.0, as the code is.
 A source whose title starts with "Reference:" is a photo or a video that a model follows, for its shape or its movement. None of it is copied into the model or this repository.
 
-### Peasant man figure
-
-assets/library/models/characters/human_farmer.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Modular Men Pack (Farmer.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimatemodularcharacters.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Young traveller figure
-
-assets/library/models/characters/human_adventurer.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Modular Men Pack (Adventurer.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimatemodularcharacters.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
 ### Crowned ruler figure
 
 assets/library/models/characters/human_king.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
 - Ultimate Modular Men Pack (King.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/ultimatemodularcharacters.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Townsman or villager figure
-
-assets/library/models/characters/human_villager.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Modular Men Pack (Casual2.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimatemodularcharacters.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Village woman figure
-
-assets/library/models/characters/human_woman_medieval.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Modular Women Pack (Medieval.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimatemodularwomen.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Huntress or guard figure
-
-assets/library/models/characters/human_woman_adventurer.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Modular Women Pack (Adventurer.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimatemodularwomen.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Armoured figure
-
-assets/library/models/characters/human_knight.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Animated Knight Pack (KnightCharacter.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/knightcharacter.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Cloaked figure
-
-assets/library/models/characters/supernatural_witch.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Modular Women Pack (Witch.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimatemodularwomen.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
 - Changes: Used as published (renamed to snake_case).
 
 ### Bay horse
@@ -211,14 +155,6 @@ assets/library/models/characters/animal_snake.glb · CC0 1.0 (https://creativeco
 
 - Easy Enemy Pack (Snake.glb), Quaternius, 2022.
 - [Source](https://quaternius.com/packs/easyenemy.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Changes: Used as published (renamed to snake_case).
-
-### Winged creature
-
-assets/library/models/characters/animal_bee.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Platformer Game Kit (Bee.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimateplatformer.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
 - Changes: Used as published (renamed to snake_case).
 
 ### Brown hare
@@ -398,32 +334,6 @@ assets/library/models/characters/animal_tit.glb · Apache License 2.0 (https://w
 - [Source](https://commons.wikimedia.org/wiki/File:Koolmees-4961770.webm) · CC BY-SA 3.0 NL (https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en).
 - Additional credit or notice: The head's jerks with stillness between them, the lifts of the tail and the place of the wing's white bar, 0:34-0:38.
 - Changes: A great tit made whole in code, enlarged, with its skeleton and three clips; its head, bill and legs are a little larger than life. The wings' beat, its timing, the hops on the spot and the way the wings fold as it lands are guessed.
-
-### Estonian native ox
-
-assets/library/models/characters/animal_ox.glb · CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
-
-- Ultimate Animated Animal Pack (Bull.glb), Quaternius, 2022.
-- [Source](https://quaternius.com/packs/ultimateanimatedanimals.html) · CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
-- Reference: Härg veoloomana Kuressaare tänaval, Kärla khk, Alfred Veitmann, 1931. Estonian National Museum, ERM Fk 607:155, MuIS.
-- [Source](https://www.muis.ee/museaalview/644812) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
-- Additional credit or notice: The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back.
-- Reference: Pullijaama maatõugu sugupull saani ees, Unknown, 1930–1940. Estonian Agricultural Museum, EPM FP 29:18, MuIS.
-- [Source](https://www.muis.ee/museaalview/1217898) · Public domain (https://www.muis.ee/museaalview/1217898).
-- Additional credit or notice: How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed.
-- Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses, Unknown, before 1940. Saaremaa Museum, SM F 3982:3 F, MuIS.
-- [Source](https://www.muis.ee/museaalview/307002) · Public domain (https://www.muis.ee/museaalview/307002).
-- Additional credit or notice: The size beside a man, and the length of the legs of the pale one.
-- Reference: Ox trotting (rbm-QP301M8-1887-672a~01), Eadweard Muybridge, 1884–1886. Wikimedia Commons.
-- [Source](https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg).
-- Additional credit or notice: The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank.
-- Reference: Ox trotting (rbm-QP301M8-1887-672), Eadweard Muybridge, 1884–1886. Wikimedia Commons.
-- [Source](https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg) · Public domain (https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg).
-- Additional credit or notice: How the legs fold and reach in a step. Not the order of the feet, which is a trot's.
-- Reference: Maakari (herd, with one from the side), Estonian Native Cattle society (EK Selts), 2025. maakari.ee.
-- [Source](https://www.maakari.ee/maakari/) · No licence stated (https://www.maakari.ee/maakari/).
-- Additional credit or notice: The breed's colour, made a shade darker.
-- Changes: Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has no horns, and new colours. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle.
 
 ### Estonian native ox, horned, with a white back
 

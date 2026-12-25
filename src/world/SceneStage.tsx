@@ -1,8 +1,8 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Vector3, type Camera, type Object3D } from "three";
-import { modelFor } from "../lib/casting";
+import { madePerson, modelFor } from "../lib/casting";
 import { hidingFor, hidingSize } from "../lib/hidingPlaces";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
@@ -13,6 +13,8 @@ import { nextInteraction, openExits, type SceneSpec } from "../lib/sceneSpec";
 import { currentPlan, stageFor, step, subjectFigure, type Placed, type Stage } from "../lib/stage";
 import type { Layout } from "../lib/stages";
 import { playerState } from "./input";
+
+const CastPerson = lazy(() => import("./CastPerson"));
 
 /**
  * The open dialogue bar's way back into the scene, which the page's bar uses: a pick goes through the
@@ -57,7 +59,7 @@ function StageLabel({ y, children }: { y: number; children: ReactNode }) {
 }
 
 /**
- * A cast member or an item, as the asset library's model for it (`modelFor`). Its label is its name,
+ * A cast member or an item, as the asset library's model for it or a person built in code (`modelFor`). Its label is its name,
  * and E while Elli can open the dialogue bar there. The label shows alone while the model loads, so
  * a spot Elli can act at is never unmarked, and a model that can't be loaded leaves it alone, so the
  * scene stays playable. No box or capsule stands in for the model.
@@ -66,6 +68,7 @@ function Figure({ placed, act }: { placed: Placed; act: boolean }) {
   const { x, z, label, member, item } = placed;
   const model = useMemo(() => modelFor({ member, item }), [member, item]);
   if (!model) return null;
+  const person = madePerson(model.id);
   const text = (
     <>
       {label}
@@ -79,7 +82,7 @@ function Figure({ placed, act }: { placed: Placed; act: boolean }) {
         <Suspense fallback={alone}>
           {model.as === "figure" ? (
             <>
-              <CastFigure id={model.id} kind={model.kind} height={model.height} />
+              {person === null ? <CastFigure id={model.id} kind={model.kind} height={model.height} /> : <CastPerson id={person} kind={model.kind} height={model.height} />}
               <StageLabel y={labelHeight(model.height)}>{text}</StageLabel>
             </>
           ) : (

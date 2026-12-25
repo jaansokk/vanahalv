@@ -60,7 +60,7 @@ describe("the gallery", () => {
     expect(hare.sources.map((s) => s.title)).toEqual(["Brown hare, built in code"]);
     expect(hare.follows.length).toBeGreaterThan(1);
     for (const s of hare.follows) expect(s.title).not.toMatch(/^Reference/);
-    expect(findEntry("human_farmer")!.follows).toEqual([]);
+    expect(findEntry("human_king")!.follows).toEqual([]);
   });
 
   it("names each backdrop's painter, and states no licence its credits don't give", () => {
@@ -116,8 +116,8 @@ describe("filterGallery", () => {
 describe("mutedTone", () => {
   it("gives a figure its first kind's material, as a cast member of that kind gets", () => {
     expect(mutedTone(findEntry("animal_fox")!)).toBe("animal");
-    expect(mutedTone(findEntry("supernatural_witch")!)).toBe("supernatural");
-    expect(mutedTone(findEntry("human_farmer")!)).toBe("human");
+    expect(mutedTone({ ...findEntry("animal_fox")!, kinds: ["supernatural", "human"] })).toBe("supernatural");
+    expect(mutedTone(findEntry("human_king")!)).toBe("human");
   });
 
   it("gives an item the items' material, as a scene casts it", () => {
