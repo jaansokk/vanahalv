@@ -24,6 +24,7 @@ const tucked: Hold = { at: [-0.16, -0.08, 0.42], elbow: [0.2, -1, 0.6], palm: [-
 const curl: Move = {
   label: "Curl up",
   loops: false,
+  lies: { x: [-0.04, 0.32], y: 0.28, z: [-0.37, 0.22] },
   seconds: 3,
   keys: [
     { t: 0 },

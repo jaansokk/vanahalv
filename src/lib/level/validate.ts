@@ -79,19 +79,26 @@ export interface LevelValidation {
   endings: Id[];
 }
 
+/** What a module may ask of a made thing or person: what a person can do, and which of that ends on the ground. */
+interface MadeEntry {
+  figure: boolean;
+  moves?: readonly string[];
+  lies?: readonly string[];
+}
+
 /** The models a module may name. */
 export interface AssetCatalog {
   /** The asset library's models by id, and whether each is a figure, which an actor needs. */
   library: ReadonlyMap<string, { figure: boolean }>;
   /** The made things and people by id, and what each person can do (../made/catalogue.ts). None by default. */
-  made?: ReadonlyMap<string, { figure: boolean; moves?: readonly string[] }>;
+  made?: ReadonlyMap<string, MadeEntry>;
 }
 
 export const LIBRARY_CATALOG: AssetCatalog = {
   library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])),
-  made: new Map<string, { figure: boolean; moves?: readonly string[] }>([
+  made: new Map<string, MadeEntry>([
     ...THINGS.map((t) => [t.id, { figure: false }] as const),
-    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves) }] as const),
+    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves), lies: Object.keys(p.moves).filter((m) => p.moves[m]!.lies) }] as const),
   ]),
 };
 
@@ -403,10 +410,16 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (a.height !== undefined && !(isNumber(a.height) && a.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
     if (a.height === undefined && isMade(a.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
     if (a.yaw !== undefined && !isNumber(a.yaw)) add("bad-geometry", `${path}.yaw`, "A yaw is a number of degrees.");
+    if (a.body !== undefined) {
+      if (!Array.isArray(a.body) || a.body.length === 0) add("bad-geometry", `${path}.body`, "List at least one box, or leave body out for an upright figure.");
+      else a.body.forEach((b, j) => box(b, `${path}.body[${j}]`));
+    }
     if (a.does !== undefined) {
-      const moves = isMade(a.asset) ? catalog.made?.get(a.asset.slice(5))?.moves : undefined;
+      const made = isMade(a.asset) ? catalog.made?.get(a.asset.slice(5)) : undefined;
+      const moves = made?.moves;
       if (!moves) add("malformed", `${path}.does`, "Only a made figure has movements to do: a library figure stands.");
       else if (!moves.includes(a.does as string)) add("unknown-reference", `${path}.does`, `${JSON.stringify(a.does)} isn't one of its movements: ${moves.join(", ")}.`);
+      else if (made?.lies?.includes(a.does as string) && a.body === undefined) add("bad-geometry", `${path}.body`, `It ends on the ground, so its body is where it lies: write it with placePerson(id, ${JSON.stringify(a.does)}).`);
     }
   });
 

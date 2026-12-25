@@ -87,13 +87,13 @@ export default defineLevel({
   // …
   objects: [bench.object],
   shapes: [...bench.shapes],
-  actors: [{ id: "farmer", name: "farmer", ...placePerson("man-plain"), location: "yard", at: { x: 2, z: 3 }, yaw: 90, does: "sit" }],
+  actors: [{ id: "farmer", name: "farmer", ...placePerson("man-plain", "sit"), location: "yard", at: { x: 2, z: 3 }, yaw: 90 }],
 });
 ```
 
 - **States.** The object's `state` names one of the asset's own states, and its parts move there: an interaction changes it as any object's, with `objects: { bench: { state: "split" } }`. A box with `in` is there only in the states it lists, so the body changes with the drawing. In a state the asset hasn't, a name of the level's own, it is drawn as in its first state and blocks as in it: `placeMade` writes the asset's `states` for that.
 - **Ground of its own.** A bridge or a river bank brings slopes, ledges and water as `shapes`. They are `undrawn`, since the asset draws them, and block, hold and wet as any shape does. They are there in every state, as shapes are: what comes and goes, such as a strip of dry ground over a pond, is a box of the object. Such a place turns by quarters only.
-- **People.** `does` names one of a figure's movements, such as `sit`, and `yaw` turns it to face one way. Without `yaw` it turns to face Elli. A figure can also be a companion. It can't be a guide yet.
+- **People.** `placePerson` takes one of a figure's movements, such as `sit`, and `yaw` turns the figure to face one way. Without `yaw` it turns to face Elli. One who ends on the ground, as in `lie` or `fall`, has a low `body` there, so she walks round their legs and not into a post over their hips. A figure can also be a companion. It can't be a guide yet.
 - **Looks.** A thing shows in its own colours, as a heritage building does. A person shows as a plain dark figure, as the library's people do.
 
 A building stands as scenery with a body. Going into its rooms isn't wired to doors and roofs yet.
@@ -168,7 +168,7 @@ A mover walks its way from its first point to its last and back. It moves only w
 
 **Bodies.** No character passes through Elli, another character or a solid thing. The rules are pure and tested in [movers.ts](movers.ts) (`stepRounds`) and [bodies.ts](bodies.ts).
 
-- A mover's boxes are a body Elli can't walk through, from the front, the side or behind, and so is each of the level's figures, a rounded post 0.3 m in radius and as tall as the figure.
+- A mover's boxes are a body Elli can't walk through, from the front, the side or behind, and so is each of the level's figures, a rounded post 0.3 m in radius and as tall as the figure, or for one less than 0.6 m tall half its height in radius. A made figure that lies on the ground has a low box where it lies instead.
 - A mover stops short of whatever is in its way, by `BODY.gap`, 0.1 m: Elli and what she carries, another mover, a figure, a companion, a solid shape, an object solid in its state (a shut door, a shut gate) and a thing that can be carried, wherever it rests, by its boxes or, for a model, as a post as wide and tall as its `size`. The ground under it and what isn't solid, as an open door's leaf or a model that can't be carried, don't stop it. It stands and waits there, and walks on as soon as its way clears.
 - If its way is still blocked after its `patience`, 2 s of play by default (`MOVERS.patience`), it turns back the way it came, from where it stands. It turns only where its body, turned about, comes no nearer than the gap to anything, or no nearer than it is: a body that reaches further one way than the other never swings its longer end into Elli in front of it, or into what stands behind it. Until there is room it waits on, and turns as soon as there is. A level can set a mover's `patience` from 0, to turn back at once, to 10 s. There is no choice to wait for ever: a mover that held a doorway or a corridor could shut Elli in. With the patience, a mover that stops where it would corner her leaves within a few seconds, and two movers that meet turn back or follow one another. One whose body reaches further behind its spot than ahead can't turn while she stands right in front of it, so where a mover could corner her, give it a body that reaches no further behind than ahead.
 - It only ever stops: it never pushes Elli, so it can't put her off safe ground, into water or a hazard or through a wall. Moving away from something it touches, or along it, is never held up, so one that a restart leaves against her walks off.

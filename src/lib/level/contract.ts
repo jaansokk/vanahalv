@@ -240,6 +240,11 @@ export interface ActorDef {
   does?: string;
   /** The way it faces, in degrees, 0 to +z and 90 to +x. Without one it turns to face Elli, as someone sitting or lying shouldn't. */
   yaw?: number;
+  /**
+   * Its body as boxes, turned with `yaw`, for one that lies on the ground: `placePerson` writes them
+   * for what it does. Without them it is an upright post as tall as the figure, and it never turns with them.
+   */
+  body?: readonly Box[];
 }
 
 /** A box of an object. */

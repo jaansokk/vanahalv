@@ -289,7 +289,7 @@ export default defineLevel({
     { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),
   ],
-  actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id), location: x > 0 ? "green" : "yard", at: { x, z }, ...(does ? { does } : {}), ...(yaw === undefined ? {} : { yaw }) })),
+  actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id, does), location: x > 0 ? "green" : "yard", at: { x, z }, ...(yaw === undefined ? {} : { yaw }) })),
   objects: [...placed.map((p) => p.object), BELL],
   interactions: [
     ...placed.flatMap((p) => goesOn(p.object)),

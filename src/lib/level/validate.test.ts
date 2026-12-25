@@ -137,9 +137,9 @@ describe("assets", () => {
 describe("assets built in code", () => {
   const catalog = {
     library: new Map([["item_wooden_barrel", { figure: false }], ["human_farmer", { figure: true }]]),
-    made: new Map<string, { figure: boolean; moves?: readonly string[] }>([
+    made: new Map<string, { figure: boolean; moves?: readonly string[]; lies?: readonly string[] }>([
       ["kettle", { figure: false }],
-      ["miller", { figure: true, moves: ["stand", "sit"] }],
+      ["miller", { figure: true, moves: ["stand", "sit", "lie"], lies: ["lie"] }],
     ]),
   };
   const box = { at: [0, 0.2, 0], size: [0.4, 0.4, 0.4] };
@@ -177,9 +177,16 @@ describe("assets built in code", () => {
   });
 
   it("do only what they can", () => {
-    expect(messages((m) => (m.actors = [{ ...miller, does: "fly" }]))).toEqual(['actors[0].does: "fly" isn\'t one of its movements: stand, sit.']);
+    expect(messages((m) => (m.actors = [{ ...miller, does: "fly" }]))).toEqual(['actors[0].does: "fly" isn\'t one of its movements: stand, sit, lie.']);
     expect(messages((m) => (m.actors = [{ ...miller, asset: "library:human_farmer", does: "sit" }]))).toEqual(["actors[0].does: Only a made figure has movements to do: a library figure stands."]);
     expect(messages((m) => (m.actors = [{ ...miller, yaw: "east" }]))).toEqual(["actors[0].yaw: A yaw is a number of degrees."]);
+  });
+
+  it("have their body where they lie, not a post over their hips", () => {
+    const body = [{ at: [0, 0.17, 0], size: [0.5, 0.34, 1.7] }];
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", yaw: 90, body }]))).toEqual([]);
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", yaw: 90 }]))).toEqual(['actors[0].body: It ends on the ground, so its body is where it lies: write it with placePerson(id, "lie").']);
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", body: [] }]))).toEqual(["actors[0].body: List at least one box, or leave body out for an upright figure."]);
   });
 });
 

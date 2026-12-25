@@ -134,6 +134,30 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
     }
   });
 
+  it("has a body on the ground for what ends there, round most of the person, and for nothing else", () => {
+    const index = made.person.geometry.getAttribute("skinIndex");
+    const net = made.person.net()?.joints.length ?? 0;
+    const tall = figure.height / (figure.design.scale ?? 1);
+    for (const [id, { loops, lies }] of Object.entries(figure.moves)) {
+      if (loops) continue;
+      made.show(id, 1);
+      // What fell from the hands isn't the body.
+      const points = made.points().filter((_, i) => index.getX(i) < BONES.length + net).map((p) => p.divideScalar(tall));
+      const high = points.map((p) => p.y).sort((a, b) => a - b)[Math.floor(points.length * 0.95)]!;
+      expect(high < 0.6, `${id} ends ${high.toFixed(2)} of a height up`).toBe(lies !== undefined);
+      if (!lies) continue;
+      const near = 0.06;
+      const within = points.filter((p) => p.x > lies.x[0] - near && p.x < lies.x[1] + near && p.y < lies.y + near && p.z > lies.z[0] - near && p.z < lies.z[1] + near);
+      // A king's cloak lies spread out beside him, and is only cloth.
+      expect(within.length / points.length, id).toBeGreaterThan(0.65);
+      // And it doesn't reach past them.
+      for (const k of ["x", "z"] as const) {
+        expect(Math.min(...points.map((p) => p[k])), `${id} ${k}`).toBeLessThan(lies[k][0] + near);
+        expect(Math.max(...points.map((p) => p[k])), `${id} ${k}`).toBeGreaterThan(lies[k][1] - near);
+      }
+    }
+  });
+
   it("keeps its legs inside what hangs round them, standing and at the ends of a stride", () => {
     if (!made.person.net()) return;
     const hem = figure.design.hangs!.hem;
@@ -212,6 +236,26 @@ describe("going from one movement to the next", () => {
         last.set(performer.pose.subarray(0, POSE));
       }
       // No bone turns more than about 20 degrees in a sixtieth of a second.
+      expect(most, figure.id).toBeLessThan(0.35);
+    }
+  });
+
+  it("has no jumps as they take up a load on the way, and put it down", () => {
+    const bearers = PEOPLE.filter((p) => Object.values(p.design.moves).some((m) => m.arms));
+    expect(bearers.length).toBeGreaterThan(5);
+    for (const figure of bearers) {
+      const load = Object.keys(figure.design.moves).find((m) => figure.design.moves[m]!.arms)!;
+      const { performer } = standing(figure);
+      const last = new Float32Array(POSE);
+      let most = 0;
+      for (let i = 0; i < 300; i++) {
+        performer.step(1 / 60, { does: i > 100 && i < 200 ? load : "stand", speed: 1.2 });
+        if (i > 0) for (let b = 0; b < BONES.length; b++) {
+          const same = Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + last[b * 4 + k]! * performer.pose[b * 4 + k]!, 0));
+          most = Math.max(most, 2 * Math.acos(Math.min(1, same)));
+        }
+        last.set(performer.pose.subarray(0, POSE));
+      }
       expect(most, figure.id).toBeLessThan(0.35);
     }
   });

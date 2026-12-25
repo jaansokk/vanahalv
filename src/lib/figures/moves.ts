@@ -124,6 +124,7 @@ export const MAN: Readonly<Record<string, Move>> = {
   lie: {
     label: "Lie down",
     loops: false,
+    lies: { x: [-0.16, 0.13], y: 0.2, z: [-0.48, 0.53] },
     seconds: 2.6,
     keys: [
       { t: 0 },
@@ -200,6 +201,7 @@ export const MAN: Readonly<Record<string, Move>> = {
   fall: {
     label: "Fall",
     loops: false,
+    lies: { x: [-0.16, 0.2], y: 0.17, z: [-0.78, 0.2] },
     seconds: 1.2,
     enter: 0.12,
     keys: [

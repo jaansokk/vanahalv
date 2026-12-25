@@ -89,7 +89,7 @@ export const WOMANLY: Manner = { ...PLAIN, step: 1.05, lift: 0.28, armOut: 11, s
 /** A person's movements as the gallery and a level know them: those everyone has, then their own. */
 export function movesOf(own: Readonly<Record<string, Move>>): Record<string, MadeMove> {
   const all: Record<string, MadeMove> = { stand: { label: "Stand", loops: true }, walk: { label: "Walk", loops: true }, run: { label: "Run", loops: true } };
-  for (const [id, { label, loops }] of Object.entries(own)) all[id] = { label, loops };
+  for (const [id, { label, loops, lies }] of Object.entries(own)) all[id] = { label, loops, ...(lies ? { lies } : {}) };
   return all;
 }
 

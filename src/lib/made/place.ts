@@ -2,8 +2,8 @@
 // the object's boxes, and for a place its ground as shapes the asset draws itself. So the rules of
 // play read a made asset's body as they read any other, and nothing in them knows of it.
 
-import type { AssetRef, Id, ObjectBox, ObjectDef, ShapeDef, Downhill, Spot, TextKey } from "../level/contract";
-import type { BodyBox, MadeThing } from "./contract";
+import type { ActorDef, Box, Id, ObjectBox, ObjectDef, ShapeDef, Downhill, Spot, TextKey } from "../level/contract";
+import type { BodyBox, Lying, MadeThing } from "./contract";
 import { findPerson, findThing, statesOf } from "./catalogue";
 
 export interface Placing extends Pick<ObjectDef, "prevents" | "hiddenIn"> {
@@ -73,9 +73,24 @@ function groundOf(thing: MadeThing, { id, at, yaw = 0 }: Placing): ShapeDef[] {
   });
 }
 
-/** What an actor or a companion says of who it is, for the made person `id`: the asset, and a height of its own. */
-export function placePerson(id: string): { asset: AssetRef; height: number } {
+/**
+ * What an actor or a companion says of who it is, for the made person `id`: the asset, and a height of
+ * its own. For an actor, `does` is what it does there, one of its movements: one who ends on the ground,
+ * as in lying, has a low body where they lie instead of an upright one.
+ */
+export function placePerson(id: string, does?: string): Pick<ActorDef, "asset" | "does" | "body"> & { height: number } {
   const person = findPerson(id);
   if (!person) throw new Error(`There is no made person "${id}"`);
-  return { asset: `made:${id}`, height: person.height };
+  const { height } = person;
+  if (does === undefined) return { asset: `made:${id}`, height };
+  const move = person.moves[does];
+  if (!move) throw new Error(`"${id}" has no movement "${does}": ${Object.keys(person.moves).join(", ")}`);
+  return { asset: `made:${id}`, height, does, ...(move.lies ? { body: [lying(move.lies, height)] } : {}) };
+}
+
+/** The box of a body on the ground, for a person `height` tall. */
+function lying({ x, y, z }: Lying, height: number): Box {
+  const middle = ([from, to]: readonly [number, number]) => ((from + to) / 2) * height;
+  const across = ([from, to]: readonly [number, number]) => (to - from) * height;
+  return { at: [middle(x), (y * height) / 2, middle(z)], size: [across(x), y * height, across(z)] };
 }

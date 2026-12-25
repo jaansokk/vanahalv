@@ -27,7 +27,7 @@ export type Part = Solid | Post;
 export const BODY = Object.freeze({
   /** How far short of anything in its way a character stops. */
   gap: 0.1,
-  /** A fixed figure's body: a post of this radius, as tall as the figure. */
+  /** A fixed figure's body: a post of this radius, as tall as the figure (`figureRadius`). */
   figure: 0.3,
   /** A guide's body: a post of this radius and height. */
   guide: 0.2,
@@ -76,13 +76,20 @@ export function guidePart(id: Id, at: Vec3): Post {
   return { id, x: at.x, z: at.z, r: BODY.guide, y0: at.y, y1: at.y + BODY.guideHeight };
 }
 
-const figures = new WeakMap<LevelModule, Post[]>();
+/** How wide the post of a figure `height` tall is, as a radius: no wider than it is tall, for somebody very small. */
+export const figureRadius = (height: number): number => Math.min(BODY.figure, height / 2);
 
-/** The level's fixed figures as bodies: each a post where it stands, as tall as it is. */
-export function figureParts(module: LevelModule): Post[] {
+const figures = new WeakMap<LevelModule, Part[]>();
+
+/** The level's fixed figures as bodies: each a post where it stands, as tall as it is, or the boxes of one that lies. */
+export function figureParts(module: LevelModule): Part[] {
   let parts = figures.get(module);
   if (!parts) {
-    parts = (module.actors ?? []).map((a) => ({ id: a.id, x: a.at.x, z: a.at.z, r: BODY.figure, y0: a.at.y ?? 0, y1: (a.at.y ?? 0) + (a.height ?? 1.6) }));
+    parts = (module.actors ?? []).flatMap((a): Part[] => {
+      if (a.body) return bodyOf(a.id, a.body, a.at, a.yaw ?? 0);
+      const height = a.height ?? 1.6;
+      return [{ id: a.id, x: a.at.x, z: a.at.z, r: figureRadius(height), y0: a.at.y ?? 0, y1: (a.at.y ?? 0) + height }];
+    });
     figures.set(module, parts);
   }
   return parts;

@@ -107,6 +107,15 @@ export interface MadeMove {
   label: string;
   /** Whether it goes round again, as a walk does. Otherwise it holds its last moment. */
   loops: boolean;
+  /** Where the body is when it ends on the ground, as lying does. Without it the person counts as an upright post. */
+  lies?: Lying;
+}
+
+/** The box round a body on the ground, arms and what fell from the hands left out: from and to across, up and along, in shares of the person's height, from their place and facing +z. */
+export interface Lying {
+  x: readonly [number, number];
+  y: number;
+  z: readonly [number, number];
 }
 
 /** A person, or something in a person's shape, on the skeleton the cast shares with Elli. */

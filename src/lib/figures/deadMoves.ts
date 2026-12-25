@@ -35,6 +35,7 @@ const FLUNG: Hold = { at: [0.66, -0.3, 0.55], from: "level", elbow: [0.8, -1, 0]
 export const topples = (nods = 16): Move => ({
   label: "Fall",
   loops: false,
+  lies: { x: [-0.2, 0.2], y: 0.2, z: [-0.9, 0.05] },
   seconds: 2.1,
   enter: 0.15,
   keys: [
@@ -65,6 +66,7 @@ export const rises = (b: Build, deep: number): Move => {
 export const sleep: Move = {
   label: "Sleep like a stump",
   loops: false,
+  lies: { x: [-0.2, 0.2], y: 0.42, z: [-0.1, 0.28] },
   seconds: 3.6,
   enter: 0.5,
   keys: [

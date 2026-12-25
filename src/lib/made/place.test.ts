@@ -27,6 +27,22 @@ describe("placeMade", () => {
   });
 });
 
+describe("placePerson", () => {
+  it("gives one who stands or sits no body of their own, and one who lies a low one where they lie", () => {
+    expect(placePerson("man-plain")).toEqual({ asset: "made:man-plain", height: 1.74 });
+    expect(placePerson("man-plain", "sit")).toEqual({ asset: "made:man-plain", height: 1.74, does: "sit" });
+    const [box] = placePerson("man-plain", "lie").body!;
+    expect(box!.size[1]).toBeLessThan(0.4);
+    expect(box!.size[2]).toBeGreaterThan(1.6);
+    // On the ground, whoever it is.
+    expect(box!.at[1]).toBeCloseTo(box!.size[1] / 2, 9);
+  });
+
+  it("throws for a movement the person hasn't", () => {
+    expect(() => placePerson("king", "dig")).toThrow(/"king" has no movement "dig"/);
+  });
+});
+
 describe("a box that is there in some states only", () => {
   it("blocks in those alone", () => {
     const { object } = placeMade("splitting-bench", put);

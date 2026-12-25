@@ -64,12 +64,15 @@ export class Performer {
     const load = this.moves[asked.does];
     const gait = load?.goes && (goes || load.goes.always) ? tables.going(asked.does) : null;
     const does = gait && !load!.goes!.always ? `${known} going` : gait ? known : goes ? "walk" : known;
+    // What is carried on the way changes only the arms, so taking it up or putting it down is a change too.
+    const carries = goes && !gait && load?.arms ? asked.does : null;
+    const doing = carries ? `${does} with ${carries}` : does;
     this.stood += dt;
-    if (does !== this.doing) {
+    if (doing !== this.doing) {
       this.from.set(this.pose);
       this.entering = this.doing === "" ? 1 : 0;
       this.enter = this.moves[does]?.enter ?? ENTER;
-      this.doing = does;
+      this.doing = doing;
       this.seconds = 0;
     } else this.seconds += dt;
     this.entering = Math.min(1, this.entering + dt / this.enter);
@@ -88,8 +91,8 @@ export class Performer {
       stick = table.stick;
     }
     // What is carried stays before them as they go.
-    if (goes && !gait && load?.arms) {
-      const table = tables.get(asked.does)!;
+    if (carries) {
+      const table = tables.get(carries)!;
       sample(table, (this.stood / table.seconds) % 1, this.other);
       for (let i = 0; i < BONES.length; i++) if (ARMS[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
       stick = table.stick;

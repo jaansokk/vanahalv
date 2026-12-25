@@ -81,7 +81,7 @@ import { placeMade, placePerson } from "@vanahalv/level";
 
 const chest = placeMade("tall-box", { id: "box", name: "box", location: "room", at: { x: 2, z: -1 }, yaw: 90 });
 // objects: [chest.object], shapes: [...chest.shapes]
-// actors: [{ id: "aunt", name: "aunt", ...placePerson("village-woman"), location: "room", at: { x: 0, z: 0 }, does: "sit", yaw: 90 }]
+// actors: [{ id: "aunt", name: "aunt", ...placePerson("woman-plain", "sit"), location: "room", at: { x: 0, z: 0 }, yaw: 90 }]
 ```
 
 `placeMade` writes the asset's body into the level as the object's boxes, so every rule of play reads it as it reads any other object. An outcome that changes the object's `state` changes what is drawn and what blocks.

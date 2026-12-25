@@ -7,7 +7,7 @@ import { ASSETS, FIGURES } from "../lib/casting";
 import type { ActorDef, Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { heldAt } from "../lib/level/gesture";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
-import { BODY, elliParts } from "../lib/level/bodies";
+import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
@@ -555,13 +555,13 @@ export function DeadEndStone({ at }: { at: Spot }) {
 
 /**
  * A figure where it stands, turning to face Elli, which can hide her and shows nothing if it can't be
- * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `BODY.figure`), so
+ * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
  * Elli can't walk through it, model or not.
  */
 function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
   const ref = useRef<Group>(null);
   useHider(ref, true);
-  const r = BODY.figure;
+  const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
   return (
     <>
@@ -577,27 +577,32 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
   );
 }
 
-/** A made person where it stands: a body as any figure is, doing its movement, and turning to Elli unless the level says which way it faces. */
+/** A made person where it stands: a body as any figure is, or a low one where it lies, doing its movement, and turning to Elli unless the level says which way it faces. */
 function MadeActor({ def, id }: { def: ActorDef; id: string }) {
   const ref = useRef<Group>(null);
   useHider(ref, true);
   const height = def.height ?? 1.6;
-  const r = BODY.figure;
+  const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
   const at: [number, number, number] = [def.at.x, def.at.y ?? 0, def.at.z];
+  const rotation: [number, number, number] = [0, (def.yaw ?? 0) * DEG, 0];
   useFrame((_, dt) => {
     const g = ref.current;
-    if (!g || def.yaw !== undefined) return;
+    if (!g || def.yaw !== undefined || def.body) return;
     const target = Math.atan2(playerState.position.x - def.at.x, playerState.position.z - def.at.z);
     const d = target - g.rotation.y;
     g.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-Math.min(dt, 1 / 20) * 3));
   });
   return (
     <>
-      <RigidBody type="fixed" colliders={false} position={at}>
-        <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
+      <RigidBody type="fixed" colliders={false} position={at} rotation={rotation}>
+        {def.body ? (
+          def.body.map((b, i) => <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />)
+        ) : (
+          <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
+        )}
       </RigidBody>
-      <group ref={ref} position={at} rotation={[0, (def.yaw ?? 0) * DEG, 0]}>
+      <group ref={ref} position={at} rotation={rotation}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0 })} />
         </ModelBoundary>
