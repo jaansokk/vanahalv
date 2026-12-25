@@ -10,6 +10,7 @@ import { CATCH_HIGH } from "../traversal/catch";
 import { DIVE_FROM, FLOAT, JUMP, SWIM_FROM } from "../traversal/step";
 import { roomFor, topAt, waterAt, type Terrain } from "../traversal/terrain";
 import type { Id, LevelModule, LevelState, Place } from "./contract";
+import animalMeadow from "./fixtures/animal-meadow.level";
 import cottageYard from "./fixtures/cottage-yard.level";
 import encounterTrail from "./fixtures/encounter-trail.level";
 import ferryLanding from "./fixtures/ferry-landing.level";
@@ -43,6 +44,7 @@ const FIXTURES: readonly { module: LevelModule; first?: readonly { id: Id; at: P
   { module: practiceYard },
   { module: ferryLanding, first: [{ id: "open-wicket", at: { location: "landing", x: 18.2, z: 0 } }] },
   { module: cottageYard },
+  { module: animalMeadow },
   { module: traversalCourse },
   { module: encounterTrail },
   { module: sluiceCrossing },
@@ -172,8 +174,8 @@ function unfitted(fixtures: readonly Fixture[] = FIXTURES, scale = ELLI.scale): 
 }
 
 describe("the fixtures, fitted to Elli", () => {
-  it("covers all nine invented fixtures", () => {
-    expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "mist-causeway", "practice-yard", "sluice-crossing", "traversal-course"]);
+  it("covers all ten invented fixtures", () => {
+    expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["animal-meadow", "cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "mist-causeway", "practice-yard", "sluice-crossing", "traversal-course"]);
   });
 
   it("offers her every interaction and every thing to pick up, with room to spare", () => {

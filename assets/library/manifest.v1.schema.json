@@ -196,6 +196,14 @@
           "type": "boolean",
           "description": "True when the asset may stand in as a fallback for rare characters, items or setting elements that lack a dedicated model."
         },
+        "gaits": {
+          "type": "object",
+          "description": "How fast the figure's feet go in the clips that carry it along, by the clip's name without its armature's, in heights of the figure a second, so the game can play them without the feet sliding. Characters only.",
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
         "licence": { "$ref": "#/$defs/licence" },
         "sources": {
           "type": "array",

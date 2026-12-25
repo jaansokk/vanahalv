@@ -28,10 +28,10 @@ export function mutedFor(kind: string): MeshStandardMaterial {
   return CAST_KINDS.has(kind) ? MUTED[kind as MutedTone] : MUTED.human;
 }
 
-/** The clip a figure idles with: a plain idle, never a weapon's. */
-function idleClip(clips: readonly AnimationClip[]): AnimationClip | undefined {
+/** The clip a figure idles with: a plain idle, never a weapon's. A fish, or a bird that is never seen to stand, swims or flies on the spot. */
+export function idleClip(clips: readonly AnimationClip[]): AnimationClip | undefined {
   const plain = clips.filter((c) => /idle/i.test(c.name) && !/sword|gun|attack/i.test(c.name));
-  return plain.find((c) => /\|idle$/i.test(c.name) || /^idle$/i.test(c.name)) ?? plain[0];
+  return plain.find((c) => /\|idle$/i.test(c.name) || /^idle$/i.test(c.name)) ?? plain[0] ?? clips.find((c) => /(\||_)(swim|flying)$/i.test(c.name));
 }
 
 export interface PreparedModel {
