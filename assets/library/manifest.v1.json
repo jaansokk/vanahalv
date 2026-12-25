@@ -2276,7 +2276,7 @@
           "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/286972118/medium.jpg",
           "rights_statement": "CC BY 4.0",
           "rights_url": "https://creativecommons.org/licenses/by/4.0/",
-          "notice": "The head from the front: its breadth against the body, the ears set wide, the eyes and the muzzle."
+          "notice": "The head from the front: its breadth against the body, the ears set wide and the eyes."
         },
         {
           "title": "Reference: Ursus arctos arctos, observation 70345400",
@@ -2287,7 +2287,7 @@
           "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/114338131/medium.jpeg",
           "rights_statement": "CC BY-NC 4.0",
           "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
-          "notice": "The head: broad cheeks and brow, a deep, blunt muzzle."
+          "notice": "The head: broad cheeks and brow."
         },
         {
           "title": "Reference: Ursus arctos - Norway.jpg",
@@ -2332,9 +2332,64 @@
           "rights_statement": "CC BY-SA 3.0",
           "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
           "notice": "The sleeping pose: the low mound, the chin on a front paw and the legs folded in."
+        },
+        {
+          "title": "Reference: Eurasian Brown Bear Ursus arctos at Kuwait Zoo Photo by Prof Dr Norman Ali Khalaf.jpg",
+          "creator": "JaffaFalcon",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_Brown_Bear_Ursus_arctos_at_Kuwait_Zoo_Photo_by_Prof_Dr_Norman_Ali_Khalaf.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Eurasian_Brown_Bear_Ursus_arctos_at_Kuwait_Zoo_Photo_by_Prof_Dr_Norman_Ali_Khalaf.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The trunk from the side: as deep at the haunches as at the shoulders, a level back, a low belly, and a third of its height under it."
+        },
+        {
+          "title": "Reference: Eurasian brown bear.jpg",
+          "creator": "MrPanyGoff",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/58/Eurasian_brown_bear.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The body from above: widest at the belly and the rump, and narrower at the shoulders."
+        },
+        {
+          "title": "Reference: Eurasian brown bear (Ursus arctos arctos) adult female head.jpg",
+          "creator": "Charles J. Sharp",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear_(Ursus_arctos_arctos)_adult_female_head.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Eurasian_brown_bear_%28Ursus_arctos_arctos%29_adult_female_head.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The head from the front: a muzzle less than a third as wide as the cheeks, and the eyes set close."
+        },
+        {
+          "title": "Reference: Bruine beer (4065523532).jpg",
+          "creator": "Alias 0591",
+          "date": "2009",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bruine_beer_(4065523532).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Bruine_beer_%284065523532%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The head from the side: a muzzle that tapers from a steep brow."
+        },
+        {
+          "title": "Reference: Ours brun Finlande.jpg",
+          "creator": "Ludovic Péron",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ours_brun_Finlande.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/12/Ours_brun_Finlande.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The coat over the hump, the back and the rump of a bear in Finland in summer."
         }
       ],
-      "changes": "The bear was made whole in code: its shape, its skeleton and its five clips. Legs, claws and ears are larger than life. Guessed: how it starts up from sleep and how it strikes, which no reference shows on dry land, its sleeping pose from the far side, and the speed of the walk."
+      "changes": "The bear was made whole in code: its shape, its skeleton and its five clips. It is as fat as a bear is in autumn. Legs, claws and ears are larger than life. Guessed: how it starts up from sleep and how it strikes, which no reference shows on dry land, its sleeping pose from the far side, and the speed of the walk."
     },
     {
       "id": "animal_raven",

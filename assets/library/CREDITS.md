@@ -305,10 +305,10 @@ assets/library/models/characters/animal_bear.glb · Apache License 2.0 (https://
 - Additional credit or notice: The breadth of the body from behind and how close together the feet tread, at 0:20-0:25.
 - Reference: Ursus arctos arctos, observation 165762369, tomas_kay, 2023. iNaturalist.
 - [Source](https://www.inaturalist.org/observations/165762369) · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-- Additional credit or notice: The head from the front: its breadth against the body, the ears set wide, the eyes and the muzzle.
+- Additional credit or notice: The head from the front: its breadth against the body, the ears set wide and the eyes.
 - Reference: Ursus arctos arctos, observation 70345400, Livio Rey, 2018. iNaturalist.
 - [Source](https://www.inaturalist.org/observations/70345400) · CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
-- Additional credit or notice: The head: broad cheeks and brow, a deep, blunt muzzle.
+- Additional credit or notice: The head: broad cheeks and brow.
 - Reference: Ursus arctos - Norway.jpg, Taral Jansen/Soldatnytt, 2010. Wikimedia Commons.
 - [Source](https://commons.wikimedia.org/wiki/File:Ursus_arctos_-_Norway.jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
 - Additional credit or notice: The upright stance from the front: the height, the short hind legs, the belly and the claws.
@@ -321,7 +321,22 @@ assets/library/models/characters/animal_bear.glb · Apache License 2.0 (https://
 - Reference: Braunbaer anholter schweiz.JPG, jpr65, 2007. Wikimedia Commons.
 - [Source](https://commons.wikimedia.org/wiki/File:Braunbaer_anholter_schweiz.JPG) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
 - Additional credit or notice: The sleeping pose: the low mound, the chin on a front paw and the legs folded in.
-- Changes: The bear was made whole in code: its shape, its skeleton and its five clips. Legs, claws and ears are larger than life. Guessed: how it starts up from sleep and how it strikes, which no reference shows on dry land, its sleeping pose from the far side, and the speed of the walk.
+- Reference: Eurasian Brown Bear Ursus arctos at Kuwait Zoo Photo by Prof Dr Norman Ali Khalaf.jpg, JaffaFalcon, 2014. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Eurasian_Brown_Bear_Ursus_arctos_at_Kuwait_Zoo_Photo_by_Prof_Dr_Norman_Ali_Khalaf.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The trunk from the side: as deep at the haunches as at the shoulders, a level back, a low belly, and a third of its height under it.
+- Reference: Eurasian brown bear.jpg, MrPanyGoff, 2013. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The body from above: widest at the belly and the rump, and narrower at the shoulders.
+- Reference: Eurasian brown bear (Ursus arctos arctos) adult female head.jpg, Charles J. Sharp, 2022. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear_(Ursus_arctos_arctos)_adult_female_head.jpg) · CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Additional credit or notice: The head from the front: a muzzle less than a third as wide as the cheeks, and the eyes set close.
+- Reference: Bruine beer (4065523532).jpg, Alias 0591, 2009. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Bruine_beer_(4065523532).jpg) · CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+- Additional credit or notice: The head from the side: a muzzle that tapers from a steep brow.
+- Reference: Ours brun Finlande.jpg, Ludovic Péron, 2010. Wikimedia Commons.
+- [Source](https://commons.wikimedia.org/wiki/File:Ours_brun_Finlande.jpg) · CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+- Additional credit or notice: The coat over the hump, the back and the rump of a bear in Finland in summer.
+- Changes: The bear was made whole in code: its shape, its skeleton and its five clips. It is as fat as a bear is in autumn. Legs, claws and ears are larger than life. Guessed: how it starts up from sleep and how it strikes, which no reference shows on dry land, its sleeping pose from the far side, and the speed of the walk.
 
 ### Raven
 

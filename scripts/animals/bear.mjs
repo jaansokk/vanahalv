@@ -1,5 +1,6 @@
-// The brown bear: a hump of muscle over the shoulders, higher than the rump, a broad head with a dished
-// face and small round ears set wide, a heavy belly, legs like posts on flat feet with long claws.
+// The brown bear, fat as in autumn: widest at its hanging belly and round rump, a soft hump over the
+// shoulders, a broad head with a dished face, a narrow muzzle and small round ears set wide, and legs
+// like posts on flat feet with long claws.
 // 1.26 m to its ear tips on all fours, 1.17 m to the hump, 2 m long.
 
 import { Vector3 } from "three";
@@ -20,7 +21,7 @@ const BONES = {
   Spine: { parent: "Hips", at: [0, 0.84, -0.26] },
   Chest: { parent: "Spine", at: [0, 0.8, 0.06] },
   // The seat: on the skin, behind the hump.
-  Back: { parent: "Spine", at: [0, 1.03, -0.12] },
+  Back: { parent: "Spine", at: [0, 1.08, -0.12] },
   // The belly hangs, swings after the body, and flattens when it lies on it.
   Belly: { parent: "Spine", at: [0, 0.68, -0.2] },
   Neck: { parent: "Chest", at: [0, 0.88, 0.42] },
@@ -56,22 +57,24 @@ const LEGS = Object.fromEntries(["L", "R"].flatMap((s) => [
 ]));
 
 const PARTS = [
-  // The trunk: a broad rump that falls away behind, a hanging belly, deep ribs.
-  ball("Hips", [0, 0.755, -0.6], [0.265, 0.27, 0.3], { mat: "fur", turn: [-16, 0, 0], k: 0.12 }),
-  ball("Spine", [0, 0.735, -0.2], [0.3, 0.285, 0.4], { mat: "fur", k: 0.12 }),
-  ball("Belly", [0, 0.61, -0.2], [0.25, 0.225, 0.34], { mat: "fur", k: 0.1 }),
-  ball("Chest", [0, 0.755, 0.22], [0.29, 0.3, 0.33], { mat: "fur", k: 0.12 }),
-  // The hump: the tops of both shoulder blades and the muscle over them.
-  ...both(ball("Shoulder.L", [0.055, 0.983, 0.24], [0.12, 0.175, 0.19], { mat: "fur", k: 0.11 })),
-  // The neck, thicker than the head, and the head: wide cheeks, a steep brow, a long square muzzle.
-  limb("Neck", [0, 0.87, 0.36], [0, 0.92, 0.6], 0.255, 0.19, { mat: "fur", k: 0.1 }),
+  // The trunk, fat for the winter: widest at the belly and the rump, which are round and level with the
+  // back, and hanging low all the way from the elbows to the knees.
+  ball("Hips", [0, 0.785, -0.58], [0.335, 0.31, 0.32], { mat: "fur", turn: [-10, 0, 0], k: 0.14 }),
+  ball("Spine", [0, 0.765, -0.22], [0.38, 0.325, 0.42], { mat: "fur", k: 0.14 }),
+  ball("Belly", [0, 0.59, -0.21], [0.335, 0.265, 0.4], { mat: "fur", k: 0.14 }),
+  ball("Belly", [0, 0.545, -0.45], [0.27, 0.2, 0.2], { mat: "fur", k: 0.12 }),
+  ball("Chest", [0, 0.75, 0.2], [0.345, 0.315, 0.34], { mat: "fur", k: 0.14 }),
+  // The hump: the tops of both shoulder blades and the muscle over them, under a thick coat.
+  ...both(ball("Shoulder.L", [0.06, 0.975, 0.22], [0.13, 0.17, 0.21], { mat: "fur", k: 0.16 })),
+  // The neck, thicker than the head, and the head: round, with wide cheeks, a steep brow and a narrow muzzle, a third as wide.
+  limb("Neck", [0, 0.86, 0.36], [0, 0.915, 0.6], 0.27, 0.205, { mat: "fur", k: 0.12 }),
   ball("Head", [0, 0.987, 0.686], [0.23, 0.17, 0.184], { mat: "fur", turn: [22, 0, 0], k: 0.05 }),
-  ...both(ball("Head", [0.145, 0.9, 0.686], [0.126, 0.133, 0.125], { mat: "fur", k: 0.03 })),
+  ...both(ball("Head", [0.142, 0.91, 0.67], [0.138, 0.142, 0.125], { mat: "fur", k: 0.03 })),
   ball("Head", [0, 1.02, 0.746], [0.165, 0.11, 0.103], { mat: "fur", k: 0.03 }),
-  ...both(limb("Head", [0.028, 0.878, 0.814], [0.038, 0.842, 0.955], 0.104, 0.096, { mat: "fur", k: 0.03 })),
+  ...both(limb("Head", [0.02, 0.888, 0.8], [0.018, 0.862, 0.972], 0.094, 0.064, { mat: "fur", k: 0.045 })),
   // The hind legs.
-  ...both(ball("Thigh.L", [0.17, 0.66, -0.63], [0.155, 0.28, 0.25], { mat: "fur", turn: [-6, 0, 0], k: 0.07 })),
-  ...both(limb("Thigh.L", [0.18, 0.6, -0.57], at("Shin.L"), 0.18, 0.145, { mat: "fur", k: 0.05 })),
+  ...both(ball("Thigh.L", [0.18, 0.66, -0.62], [0.16, 0.28, 0.25], { mat: "fur", turn: [-6, 0, 0], k: 0.12 })),
+  ...both(limb("Thigh.L", [0.185, 0.6, -0.57], at("Shin.L"), 0.18, 0.15, { mat: "fur", k: 0.09 })),
   ...both(limb("Shin.L", at("Shin.L"), at("Foot.L"), 0.14, 0.1, { mat: "fur", k: 0.05 })),
   ...both(limb("Foot.L", [0.18, 0.065, -0.73], [0.175, 0.058, -0.56], 0.07, 0.06, { mat: "fur", k: 0.03 })),
   ...both(ball("FootToes.L", [0.173, 0.048, -0.51], [0.096, 0.049, 0.08], { mat: "fur", turn: [0, -6, 0], k: 0.03 })),
@@ -79,16 +82,16 @@ const PARTS = [
 /** The front legs, a shape of their own: each turns in the shoulder like a ball in its socket, so a raised arm
  * leaves the ribs behind and an armpit opens under it. */
 const ARMS = [
-  ...both(ball("Shoulder.L", [0.175, 0.86, 0.3], [0.15, 0.205, 0.185], { mat: "fur", turn: [-22, 0, 0], k: 0.1 })),
+  ...both(ball("Shoulder.L", [0.18, 0.79, 0.29], [0.145, 0.185, 0.175], { mat: "fur", turn: [-22, 0, 0], k: 0.12 })),
   ...both(limb("Arm.L", at("Arm.L"), at("Forearm.L"), 0.155, 0.145, { mat: "fur", k: 0.12 })),
   ...both(limb("Forearm.L", at("Forearm.L"), at("Paw.L"), 0.13, 0.102, { mat: "fur", k: 0.04 })),
   ...both(ball("Paw.L", [0.178, 0.062, 0.33], [0.1, 0.063, 0.115], { mat: "fur", turn: [0, -12, 0], k: 0.04 })),
   ...both(ball("PawToes.L", [0.168, 0.048, 0.43], [0.104, 0.049, 0.07], { mat: "fur", turn: [0, -12, 0], k: 0.03 })),
 ];
-const JAW = both(limb("Jaw", [0.03, 0.828, 0.726], [0.038, 0.76, 0.94], 0.078, 0.062, { mat: "tan", k: 0.03 }));
+const JAW = both(limb("Jaw", [0.028, 0.832, 0.726], [0.014, 0.797, 0.955], 0.074, 0.042, { mat: "tan", k: 0.03 }));
 /** Above 0 inside the mouth: under the muzzle, and on top of the jaw. */
-const palate = ([x, y, z]) => Math.min(z - 0.79, 0.985 - z, 0.074 - Math.abs(x), 0.878 - (z - 0.814) * 0.274 - 0.045 - y);
-const tongue = ([x, y, z]) => Math.min(z - 0.73, 0.982 - z, 0.092 - Math.abs(x), y - (0.828 - (z - 0.726) * 0.32 + 0.012));
+const palate = ([x, y, z]) => Math.min(z - 0.79, 0.99 - z, 0.056 - Math.abs(x), 0.888 - (z - 0.8) * 0.151 - 0.034 - y);
+const tongue = ([x, y, z]) => Math.min(z - 0.73, 0.98 - z, 0.075 - Math.abs(x), y - (0.832 - (z - 0.726) * 0.153 + 0.012));
 
 /** A saw's edge along `v`, `deep` metres, a tooth every `wide`: where one colour of fur falls over another. */
 const teeth = (v, wide, deep) => (Math.abs((((v / wide) % 1) + 1) % 1 - 0.5) * 2 - 0.5) * deep;
@@ -273,12 +276,12 @@ const REST = Object.fromEntries(Object.entries(LEGS).map(([n, l]) => [n, { at: a
 const LAID = {
   // The neck sinks between the shoulders, so the nape makes one line with the hump.
   nape: 0.8,
-  move: { Hips: [0, -0.475, 0], "Shoulder.L": [0, -0.045, 0], "Shoulder.R": [0, -0.045, 0], "Ear.L": [-0.025, -0.045, 0.03], "Ear.R": [0.02, -0.03, 0.02] },
+  move: { Hips: [0, -0.43, 0], "Shoulder.L": [0, -0.015, 0], "Shoulder.R": [0, -0.015, 0], "Ear.L": [-0.025, -0.045, 0.03], "Ear.R": [0.02, -0.03, 0.02] },
   turn: {
     Hips: [-4, 14, 3], Spine: [2, -10, -1], Chest: [6, -14, -1], Belly: [0, 0, -2],
     Neck: [40, -14, 0], Head: [-48, -4, 4], "Ear.L": [-14, 0, -8], "Ear.R": [-14, 0, 8],
   },
-  size: { Belly: [1.15, 0.61, 1.05], Eyes: [1, 0.2, 1] },
+  size: { Belly: [1.08, 0.69, 1.03], Eyes: [1, 0.2, 1] },
   at: { FL: [0.2, 0.105, 0.7], FR: [-0.12, 0.105, 0.7], HL: [0.24, 0.115, -0.72], HR: [-0.33, 0.115, -0.66] },
   face: { FL: [0, -24, 0], FR: [0, 30, 0], HL: [0, 14, 0], HR: [0, -8, 0] },
   pole: { FL: [1, 0.1, -0.5], FR: [-1, 0.15, -0.5], HL: [0.9, -0.1, 1], HR: [-0.9, -0.1, 1] },
@@ -424,8 +427,8 @@ export default async function bear() {
     ear(),
     bead("Eyes", [0.09, 0.98, 0.848], [0.019, 0.022, 0.015], { mat: "black", rows: 4, sides: 6 }),
     // Eye teeth, hidden in the closed mouth.
-    tube([{ at: [0.064, 0.8, 0.93], r: 0.015, bone: "Head" }, { at: [0.06, 0.732, 0.925], r: 0, bone: "Head" }], { mat: "horn", sides: 4 }),
-    tube([{ at: [0.06, 0.77, 0.962], r: 0.014, bone: "Jaw" }, { at: [0.06, 0.848, 0.962], r: 0, bone: "Jaw" }], { mat: "horn", sides: 4 }),
+    tube([{ at: [0.045, 0.83, 0.94], r: 0.014, bone: "Head" }, { at: [0.042, 0.77, 0.936], r: 0, bone: "Head" }], { mat: "horn", sides: 4 }),
+    tube([{ at: [0.036, 0.8, 0.965], r: 0.013, bone: "Jaw" }, { at: [0.036, 0.862, 0.965], r: 0, bone: "Jaw" }], { mat: "horn", sides: 4 }),
     claws("PawToes.L", [0.147, 0.045, 0.475], { yaw: -12 }),
     claws("FootToes.L", [0.168, 0.04, -0.45], { yaw: -6, long: 0.055, spread: 0.035 }),
     // Shaggy fur: the cheeks, behind the elbows, low on the belly and down the back of the haunches.
@@ -434,13 +437,13 @@ export default async function bear() {
     lock("Arm.L", [0.25, 0.6, 0.17], [0.252, 0.44, 0.065], 0.08, [1, 0, 0]),
     lock("Belly", [0.09, 0.455, 0], [0.1, 0.372, -0.22], 0.08, [0.4, -1, 0]),
     lock("Belly", [0.11, 0.455, -0.2], [0.11, 0.405, -0.42], 0.08, [0.5, -1, 0]),
-    lock("Thigh.L", [0.18, 0.74, -0.79], [0.22, 0.48, -0.905], 0.13, [0.4, 0, -1]),
-    lock("Thigh.L", [0.22, 0.56, -0.7], [0.215, 0.36, -0.835], 0.09, [0.4, 0, -1]),
+    lock("Thigh.L", [0.18, 0.74, -0.79], [0.22, 0.53, -0.875], 0.13, [0.4, 0, -1]),
+    lock("Thigh.L", [0.22, 0.56, -0.7], [0.215, 0.4, -0.8], 0.09, [0.4, 0, -1]),
   );
   const mesh = join(
     MARKS.reduce(marked, join(await body(PARTS, BONES, { cell: 0.026, triangles: 1280, soft: 0.11 }), await body(ARMS, BONES, { cell: 0.024, triangles: 680, soft: 0.09 }))),
     marked(await body(JAW, BONES, { cell: 0.016, triangles: 240, soft: 0.05 }), ["mouth", ["tan"], tongue]),
-    bead("Head", [0, 0.888, 1.036], [0.056, 0.042, 0.028], { mat: "black", rows: 4, sides: 6 }),
+    bead("Head", [0, 0.888, 1.03], [0.043, 0.035, 0.026], { mat: "black", rows: 4, sides: 6 }),
     lock("Hips", [0, 0.86, -0.82], [0, 0.7, -0.93], 0.055, [0, 0, -1]),
     left, mirrored(left),
   );
