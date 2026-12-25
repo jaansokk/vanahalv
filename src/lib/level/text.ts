@@ -12,10 +12,14 @@ import type { LevelModule, TextKey } from "./contract";
  * swimming and diving. Nothing for walking, running, jumping or sliding. A swimmer is told how to
  * dive only where she can, and how to climb out only by a bank she can climb out over: in water with
  * neither, nothing. Wading with her hands full to where she would swim (`tooDeep`), she is told to
- * put the thing down first.
+ * put the thing down first. Hanging, she is told how to move along only where she can (`canMove`),
+ * and how to pull up only where there is room.
  */
-export function controlHint(pose: string, canDive: boolean, input: "keys" | "touch", canClimb = true, tooDeep = false): TextKey | null {
-  if (pose === "hang") return `@hint-hang-${input}`;
+export function controlHint(pose: string, canDive: boolean, input: "keys" | "touch", canClimb = true, tooDeep = false, canMove = false): TextKey | null {
+  if (pose === "hang") {
+    if (canMove) return canClimb ? `@hint-along-${input}` : `@hint-along-drop-${input}`;
+    return canClimb ? `@hint-hang-${input}` : `@hint-drop-${input}`;
+  }
   if (tooDeep && (pose === "wade" || pose === "stand")) return `@hint-laden-${input}`;
   if (pose === "swim") {
     if (canDive) return canClimb ? `@hint-dive-${input}` : `@hint-plunge-${input}`;

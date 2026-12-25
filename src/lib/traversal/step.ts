@@ -83,6 +83,8 @@ export interface Hanging {
   gone: number;
   /** How fast she moves along it now, her right positive, 0 where she stays. */
   pace: number;
+  /** How much she is on the move along it and which way, eased from -1 to 1, her right positive, for her hands and her weight as she starts and stops. */
+  stir: number;
   /**
    * The way along it she was last asked to go, and the direction that asked, which carries on round a
    * corner, where the same direction on screen would turn her back, until it is let go or changed.
@@ -96,8 +98,11 @@ export interface Hanging {
   swing: Swing;
 }
 
+/** How fast `Hanging.stir` follows her setting off and stopping, each second. */
+const STIR = 9;
+
 /** Hanging from `hold` as she catches it, with what the physics tells of her. */
-const hanging = (hold: Catch, { feet, velocity }: Sense): Hanging => ({ kind: "hang", hold, time: 0, gone: 0, pace: 0, going: null, press: null, balked: false, swing: swingFrom(hold, feet, velocity) });
+const hanging = (hold: Catch, { feet, velocity }: Sense): Hanging => ({ kind: "hang", hold, time: 0, gone: 0, pace: 0, stir: 0, going: null, press: null, balked: false, swing: swingFrom(hold, feet, velocity) });
 
 export type Mode =
   | { kind: "ground" }
@@ -355,9 +360,11 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const speed = asked && !laden ? going!.way * shuffleSpeed(intent) : 0;
     const { hold, went } = shuffle(t, m.hold, speed * dt, view, dt);
     const refused: Refused | null = pullUp ? "room" : asked && laden && !m.balked ? "along" : null;
-    const moved = hold !== m.hold;
+    const pace = hold !== m.hold ? speed : 0;
+    const stir = m.stir + (Math.sign(pace) - m.stir) * (1 - Math.exp(-dt * STIR));
+    const swing = stepSwing(m.swing, swingRoom(t, hold), dt, pace - m.pace);
     return {
-      state: { ...base, mode: { kind: "hang", hold, time, gone: m.gone + went, pace: moved ? speed : 0, going, press, balked: asked && laden, swing: stepSwing(m.swing, swingRoom(t, hold), dt) } },
+      state: { ...base, mode: { kind: "hang", hold, time, gone: m.gone + went, pace, stir, going, press, balked: asked && laden, swing } },
       drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang", canClimb, canMove: along && !laden, refused }),
     };
   }

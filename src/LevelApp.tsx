@@ -240,7 +240,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const ended = state.world.ending !== null;
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
-  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false });
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
   const glRef = useRef<WebGLRenderer | null>(null);
@@ -1058,7 +1058,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           prompt={offer && !shown && !staged ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
-            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep);
+            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep, pose.canMove);
             return key && !ended ? t(key) : null;
           })()}
           line={line && { words: t(line.text, line.name ?? null), failed: line.failed, key: line.key }}

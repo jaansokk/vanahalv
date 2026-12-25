@@ -15,7 +15,7 @@ const ALONG: ShapeDef = { id: "bough", at: [0, 2.3, 0], size: [6, 0.2, 0.3], gri
 const BLOCK: ShapeDef = { id: "block", at: [2, 1.2, 0], size: [3, 2.4, 4], grip: "ledge" };
 
 /** The swing, frame by frame, from the catch on: she goes `on` from `x`, jumps after `run` seconds, and lets go of the direction as she hangs. */
-function swings(shapes: ShapeDef[], x: number, on: Intent, run: number, view: View = "side", s = 8): { w: Sim; frames: Swing[] } {
+function swings(shapes: ShapeDef[], x: number, on: Intent, run: number, view: View = "side", s = 16): { w: Sim; frames: Swing[] } {
   const w = play(simOn(terrainOf(levelWith([FLOOR, ...shapes], view)), { x, y: 0, z: 0 }, view), on, seconds(run));
   play(w, { ...on, jump: true }, 1);
   for (let i = 0; i < seconds(1.5) && w.s.mode.kind !== "hang"; i++) play(w, on, 1);
@@ -37,10 +37,13 @@ describe("the swing after a catch", () => {
     const { w, frames } = swings([ACROSS], -2.6, run, 0.2);
     const ahead = frames.map((f) => f.ahead.at);
     const top = Math.max(...ahead);
-    expect(top).toBeGreaterThan(0.25);
-    expect(top).toBeLessThanOrEqual(SWING.most);
-    // Back past the middle, less far, and less again.
     const first = ahead.indexOf(top);
+    // Film of children who jump to a bar has 35 to 75 degrees; she comes less far from behind it.
+    expect(top).toBeGreaterThan(0.6);
+    expect(top).toBeLessThanOrEqual(SWING.most);
+    expect(first * DT).toBeGreaterThan(0.4);
+    expect(first * DT).toBeLessThan(0.9);
+    // Back past the middle, less far, and less again.
     const low = Math.min(...ahead.slice(first));
     const second = Math.max(...ahead.slice(ahead.indexOf(low, first)));
     expect(low).toBeLessThan(-0.05);
@@ -60,13 +63,14 @@ describe("the swing after a catch", () => {
     expect(period).toBeCloseTo((2 * Math.PI * Math.sqrt(sized(SWING.length) / 9.81)) / Math.sqrt(1 - SWING.damping ** 2), 1);
   });
 
-  it("goes further the faster she came, and hardly at all from a jump straight up", () => {
+  it("goes further the faster she came, and only a little from a jump straight up", () => {
     // On past the bough: she starts as far behind it as she caught it from.
     const from = (on: Intent, x: number, r: number) => peak(swings([ACROSS], x, on, r).frames, (f) => f.ahead.at);
     const [ran, walked, still] = [from(run, -2.6, 0.2), from(walk, -1, 0.2), from(keys("Space"), 0, 0)];
     expect(ran).toBeGreaterThan(walked);
     expect(walked).toBeGreaterThan(still);
-    expect(still).toBeLessThan(0.05);
+    expect(still).toBeGreaterThan(0.02);
+    expect(still).toBeLessThan(0.17);
   });
 
   it("starts from where she was, with no leap", () => {
@@ -81,15 +85,28 @@ describe("the swing after a catch", () => {
   it("goes to her side along a bough that runs the way she came, and her legs follow late", () => {
     const { frames } = swings([ALONG], -2.5, run, 0.2);
     expect(peak(frames, (f) => f.side.at)).toBeGreaterThan(0.12);
-    expect(peak(frames, (f) => Math.abs(f.ahead.at))).toBeLessThan(0.05);
+    expect(peak(frames, (f) => Math.abs(f.ahead.at))).toBeLessThan(0.17);
     const at = (of: (s: Swing) => number) => frames.findIndex((f) => of(f) === peak(frames, of));
     expect(at((f) => f.legsSide.at)).toBeGreaterThan(at((f) => f.side.at));
   });
 
-  it("stops at the face of a ledge, and settles sooner than on a free bough", () => {
+  it("has her legs trail as she comes, and lead as she goes up in front", () => {
+    const { frames } = swings([ACROSS], -2.6, run, 0.2);
+    const lead = frames.map((f) => f.legsAhead.at - f.ahead.at);
+    const top = frames.findIndex((f) => f.ahead.at === peak(frames, (s) => s.ahead.at));
+    expect(Math.min(...lead.slice(0, top))).toBeLessThan(-0.25);
+    expect(lead[top]).toBeGreaterThan(0.05);
+  });
+
+  it("folds her knees against the face of a ledge, with no swing back, and is soon still", () => {
     const wall = swings([BLOCK], -1, run, 0.1).frames;
     const free = swings([ACROSS], -2.6, run, 0.2).frames;
     expect(peak(wall, (f) => Math.max(f.ahead.at, f.legsAhead.at))).toBeLessThan(0.13);
+    expect(peak(wall, (f) => f.fold.at)).toBeGreaterThan(0.5);
+    expect(peak(wall, (f) => f.fold.at)).toBeLessThanOrEqual(SWING.fold.most);
+    expect(peak(free, (f) => f.fold.at)).toBe(0);
+    expect(Math.min(...wall.map((f) => f.ahead.at))).toBeGreaterThan(-0.03);
+    expect(wall.findIndex(settled) * DT).toBeLessThan(1.5);
     expect(wall.findIndex(settled)).toBeLessThan(free.findIndex(settled));
   });
 

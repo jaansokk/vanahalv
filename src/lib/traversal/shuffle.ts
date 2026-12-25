@@ -10,8 +10,8 @@ import { CLIMB_IN, END_MARGIN, HANG_GAP, handsOn, hangHeight, hangsFree, type Ca
 import { onScreen, type Intent } from "./intent";
 import type { Branch, LedgeEdge, Terrain } from "./terrain";
 
-/** How fast she moves along a hold, the grown Elli's, `paced` for Elli: about half her walk, whatever the pace or Shift. A trial value. */
-export const SHUFFLE = 0.6;
+/** How fast she moves along a hold, the grown Elli's, `paced` for Elli: 0.4 m a second for her, whatever the pace or Shift. A trial value. */
+export const SHUFFLE = 0.48;
 /** How fast she comes down to hang full length where the ground under a low hold falls away. */
 const LOWER = 1.5;
 /** The slowest a slight push of the stick moves her, as a share, and how far it is pushed for all of it. */
@@ -257,10 +257,31 @@ export function pointAlong(t: Terrain, c: Catch, offset: number, view: View): Ve
   return { x: to.hands.x, y: at.y, z: to.hands.z };
 }
 
-/** How her hands take turns, as trial values: how far each goes at a time, and how high it comes off the hold, the grown Elli's, `sized`. */
-export const HANDOVER = { stride: 0.36, up: 0.06 } as const;
+/**
+ * How her hands take turns, as trial values: how far each goes at a time and how high it comes off the
+ * hold, the grown Elli's, `sized`, and which shares of a whole turn of both hands each is off it, the
+ * leading one first. With `SHUFFLE` a turn takes 0.73 s for her: the quickest grown person filmed takes
+ * 0.87 s, which is as much at her size (../level/README.md).
+ */
+export const HANDOVER = { stride: 0.42, up: 0.06, lead: [0.13, 0.37], trail: [0.63, 0.87] } as const;
+
+/**
+ * How her weight goes with her hands, as trial values read off film. Her chest is ahead of the middle of
+ * her hands, the way she goes, most as the hand behind lets go, and her hips and feet lag. `chest` is
+ * how far, at the least and the most, `drop` how far it hangs below her hands, both the grown Elli's,
+ * `sized`. `lean` and `legs` are how far her body and her legs hang back from straight down, in radians,
+ * and `at` when in a turn each is at its most.
+ */
+export const SWAY = {
+  chest: [0.05, 0.12],
+  drop: 0.55,
+  lean: { least: 0.07, most: 0.17, at: 0.7 },
+  legs: { least: 0.09, most: 0.27, at: 0.55 },
+} as const;
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
+/** How far `u` is through the span `from` to `to`, from 0 to 1. */
+const through = (u: number, [from, to]: readonly [number, number]) => clamp((u - from) / (to - from), 0, 1);
 
 /** Where one hand is: how far to her right of its place beside her shoulder, and how high off the hold. */
 export interface HandAt {
@@ -269,20 +290,42 @@ export interface HandAt {
 }
 
 /**
- * Where her hands are, once they have carried her `gone` metres along a hold, her right positive.
- * The one on the side she goes towards moves first, while the other stays planted and her body
- * passes under them; then the other catches up. Each stands still on the hold between its moves.
- * `moving`, from 0 to 1, is how much she is on the move: as she stops, a hand in the air comes down
- * where it is.
+ * Where her hands are, once they have carried her `gone` metres along a hold, her right positive. The
+ * one on the side she goes towards moves first, while the other stays planted and her body passes under
+ * them; then the other catches up, and both are on the hold in between. Each stands still on it between
+ * its moves. `stir`, from -1 to 1, is how much she is on the move and which way: as she stops, a hand in
+ * the air comes down where it is.
  */
-export function handsAlong(gone: number, moving: number): { l: HandAt; r: HandAt } {
+export function handsAlong(gone: number, stir: number): { l: HandAt; r: HandAt } {
   const stride = sized(HANDOVER.stride);
   const turns = gone / stride;
   const u = turns - Math.floor(turns);
-  const [first, second] = [Math.min(1, 2 * u), Math.max(0, 2 * u - 1)];
-  const lift = (k: number) => Math.sin(Math.PI * k) * sized(HANDOVER.up) * clamp(moving, 0, 1);
+  // Going to her left the same turn runs backwards, so her left hand leads.
+  const [first, second] = [through(u, HANDOVER.lead), through(u, HANDOVER.trail)];
+  const lift = (k: number) => Math.sin(Math.PI * k) * sized(HANDOVER.up) * Math.min(1, Math.abs(stir));
   return {
     r: { along: (smooth(first) - u) * stride, up: lift(first) },
     l: { along: (smooth(second) - u) * stride, up: lift(second) },
+  };
+}
+
+/**
+ * How her body goes with her hands (`handsAlong`): how far to her right of where the rules have her it is
+ * drawn, and how far it and her legs lean from straight down, her feet out to her right positive.
+ */
+export function swayAlong(gone: number, stir: number): { along: number; lean: number; legs: number } {
+  const turns = gone / sized(HANDOVER.stride);
+  const u = turns - Math.floor(turns);
+  // How far through a turn she is, with the hand on the side she goes towards leading.
+  const turn = stir < 0 ? 1 - u : u;
+  /** Between `least` and `most`, once a turn, at its most at `at`. */
+  const pulse = (least: number, most: number, at: number) => least + (most - least) * (0.5 + 0.5 * Math.cos(2 * Math.PI * (turn - at)));
+  const lean = pulse(SWAY.lean.least, SWAY.lean.most, SWAY.lean.at);
+  const chest = pulse(SWAY.chest[0], SWAY.chest[1], SWAY.lean.at);
+  return {
+    // Leaning back from her hands takes her chest back with it, so the whole of her is drawn that much further on.
+    along: stir * sized(chest + SWAY.drop * lean),
+    lean: -stir * lean,
+    legs: -stir * pulse(SWAY.legs.least, SWAY.legs.most, SWAY.legs.at),
   };
 }

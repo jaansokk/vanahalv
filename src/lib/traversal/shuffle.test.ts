@@ -6,7 +6,7 @@ import type { ShapeDef, View } from "../level/contract";
 import { body, paced, sized, type Vec3 } from "./body";
 import { END_MARGIN, HANG_GAP } from "./catch";
 import { NO_INTENT, type Intent } from "./intent";
-import { HANDOVER, SHUFFLE, askOf, handsAlong, pointAlong } from "./shuffle";
+import { HANDOVER, SHUFFLE, SWAY, askOf, handsAlong, pointAlong, swayAlong } from "./shuffle";
 import { HANG_SETTLE, SURE, whileHeld, type Hanging } from "./step";
 import { terrainOf } from "./terrain";
 import { DT, keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
@@ -34,7 +34,7 @@ function hung(shapes: ShapeDef[], at: { x: number; z: number }, view: View = "is
 const drawn = (x: number, z: number, push = 1): Intent => stick(push * (0.774 * x - 0.633 * z), push * (-0.633 * x - 0.774 * z));
 
 describe("moving along a hold", () => {
-  it("goes both ways along a ledge in the isometric view, at half her walk, and stays when let go", () => {
+  it("goes both ways along a ledge in the isometric view, at 0.4 m a second, and stays when let go", () => {
     for (const [right, left] of [
       [keys("KeyD"), keys("KeyA")],
       [stick(1, 0), stick(-1, 0)],
@@ -52,7 +52,7 @@ describe("moving along a hold", () => {
       expect(w.feet.x).toBeCloseTo(0, 1);
       expect(w.s.mode.kind).toBe("hang");
     }
-    expect(paced(SHUFFLE)).toBeCloseTo(0.5, 2);
+    expect(paced(SHUFFLE)).toBeCloseTo(0.4, 2);
   });
 
   it("creeps with a slight push of the stick, and goes no faster with Shift", () => {
@@ -126,7 +126,7 @@ describe("moving along a hold", () => {
     const slab: ShapeDef = { id: "slab", at: [1.5, 2.45, -1.5], size: [1, 0.1, 3] };
     const roof: ShapeDef = { id: "roof", at: [1.5, 2.8, -1.5], size: [1, 0.1, 4] };
     expect(play(hung([BLOCK, slab], { x: 0, z: 0.3 }), keys("KeyD"), seconds(4)).feet.x).toBeLessThan(1);
-    const under = play(hung([BLOCK, roof], { x: 0, z: 0.3 }), keys("KeyD"), seconds(3));
+    const under = play(hung([BLOCK, roof], { x: 0, z: 0.3 }), keys("KeyD"), seconds(4));
     expect(under.feet.x).toBeGreaterThan(1.3);
     // She can climb before the roof, and not under it.
     expect(under.drives.find((d) => d.pose === "hang")).toMatchObject({ canClimb: true });
@@ -143,7 +143,7 @@ describe("moving along a hold", () => {
     untilHang(w, NO_INTENT);
     expect(w.feet.y).toBeCloseTo(0.53, 2);
     const from = w.drives.length;
-    play(w, keys("KeyD"), seconds(3));
+    play(w, keys("KeyD"), seconds(4));
     expect(w.feet.y).toBeCloseTo(1.7 - sized(2), 2);
     const ys = w.drives.slice(from).map((d) => d.place!.y);
     for (let i = 1; i < ys.length; i++) expect(Math.abs(ys[i]! - ys[i - 1]!)).toBeLessThan(0.03);
@@ -164,7 +164,7 @@ describe("a ledge's corners", () => {
     ] as const) {
       const w = hung([BLOCK], { x: 0, z: 0.3 });
       const from = w.drives.length;
-      play(w, intent, seconds(34));
+      play(w, intent, seconds(42));
       const run = w.drives.slice(from);
       const sides = run.map((d) => (Math.abs(d.face!.x) > 0.999 ? (d.face!.x < 0 ? "E" : "W") : Math.abs(d.face!.z) > 0.999 ? (d.face!.z < 0 ? "S" : "N") : null)).filter((s) => s !== null);
       const order = sides.filter((s, i) => s !== sides[i - 1]).join("");
@@ -327,12 +327,37 @@ describe("her hands along a hold", () => {
     }
     // To her right, her right hand first; back to her left, her left.
     expect(handsAlong(stride * 0.25, 1).r.up).toBeGreaterThan(0.03);
-    expect(handsAlong(-stride * 0.25, 1).l.up).toBeGreaterThan(0.03);
+    expect(handsAlong(-stride * 0.25, -1).l.up).toBeGreaterThan(0.03);
+    // Both are on the hold about half the time, as on film.
+    expect(steps.filter((g) => handsAlong(g, 1).r.up + handsAlong(g, 1).l.up < 1e-6).length / steps.length).toBeCloseTo(0.52, 1);
     // A whole stride on, each is back beside its shoulder, as far along as she has come.
     expect(world(stride - 1e-9, "l")).toBeCloseTo(stride, 5);
     expect(world(stride - 1e-9, "r")).toBeCloseTo(stride, 5);
     // Stopped, neither is in the air.
     expect(handsAlong(stride * 0.25, 0).r.up).toBe(0);
+  });
+
+  it("carry her chest ahead and leave her hips and feet behind, most as the hand behind lets go, the same both ways", () => {
+    const stride = sized(HANDOVER.stride);
+    const drop = sized(SWAY.drop);
+    const at = (u: number) => swayAlong(u * stride, 1);
+    for (let u = 0; u < 1; u += 0.01) {
+      const s = at(u);
+      // Her chest, below her hands, is ahead of their middle, and her feet hang back.
+      expect(s.along + drop * s.lean).toBeGreaterThan(0);
+      expect(s.lean).toBeLessThan(0);
+      expect(s.legs).toBeLessThan(0);
+      const back = swayAlong(-u * stride, -1);
+      expect(back.along).toBeCloseTo(-s.along);
+      expect(back.lean).toBeCloseTo(-s.lean);
+      expect(back.legs).toBeCloseTo(-s.legs);
+    }
+    // 4 degrees as the leading hand goes, 10 as the other follows.
+    expect(at(HANDOVER.trail[0]).lean).toBeLessThan(2 * at(HANDOVER.lead[0]).lean);
+    // She never goes back on herself: her chest gets on all through a turn.
+    const chest = (u: number) => u * stride + at(u).along + drop * at(u).lean;
+    for (let u = 0; u < 1; u += 0.01) expect(chest(u + 0.01)).toBeGreaterThan(chest(u));
+    expect(Object.values(swayAlong(0.1, 0)).every((v) => Math.abs(v) === 0)).toBe(true);
   });
 
   it("stay on the edge, one on each side of a corner as her body swings round it", () => {

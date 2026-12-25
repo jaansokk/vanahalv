@@ -40,8 +40,9 @@ export function createPressGate(): PressGate {
 
 /**
  * Why Elli hesitates: carrying something that rules out a climb, pressing on into water too deep to
- * wade with her hands full (`swim`), or `keep`, refusing to put what she carries down where it would
- * be lost, as in water or over an edge.
+ * wade with her hands full (`swim`), moving along what she hangs from with them full (`along`), a
+ * pull-up where there is no room or no safe place on top (`room`), or `keep`, refusing to put what she
+ * carries down where it would be lost, as in water or over an edge.
  */
 export type Refusal = Refused | "keep";
 
@@ -226,21 +227,25 @@ export interface GesturePose {
   /** How far she is on her toes, from 0 to 1 (./reach.ts `TIPTOE`): up by the time her hand arrives, and down again with it. */
   toes: number;
   lift: number;
+  /** How far she heaves herself up towards what she hangs from before she gives up, from 0 to 1. */
+  heave: number;
   look: "point" | "held" | null;
 }
 
 export function gesturePose(g: Gesture | null): GesturePose {
-  if (!g) return { reach: 0, crouch: 0, toes: 0, lift: 0, look: null };
+  if (!g) return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: null };
   if (g.kind === "reach") {
     const { s, contact } = movementOf(g);
     const k = envelope(g.t, contact, s);
-    return { reach: k, crouch: k * g.low, toes: k * (g.toes ?? 0), lift: 0, look: "point" };
+    return { reach: k, crouch: k * g.low, toes: k * (g.toes ?? 0), lift: 0, heave: 0, look: "point" };
   }
   const k = envelope(g.t, 0.2, HESITATE_S);
   // Keeping it: she lowers it a little towards the ground, looks there, and draws it back. A climb,
   // or the deep she can't swim with it: she lifts it and looks at it.
-  if (g.why === "keep") return { reach: 0, crouch: 0, toes: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, look: g.at ? "point" : "held" };
-  return { reach: 0, crouch: 0, toes: 0, lift: k, look: "held" };
+  if (g.why === "keep") return { reach: 0, crouch: 0, toes: 0, lift: g.t < HESITATE_S / 2 ? -0.5 * k : 0, heave: 0, look: g.at ? "point" : "held" };
+  // No way up from where she hangs: she looks up at what is over her, pulls, and sinks back.
+  if (g.why === "room") return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: envelope(g.t, 0.25, HESITATE_S * 0.6), look: g.at ? "point" : null };
+  return { reach: 0, crouch: 0, toes: 0, lift: k, heave: 0, look: "held" };
 }
 
 /**
