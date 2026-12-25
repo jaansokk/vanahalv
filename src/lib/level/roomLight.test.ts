@@ -1,12 +1,14 @@
 // A room's own light: which rooms a level has, what is in them, and which sources shine, where and how strongly.
 
 import { describe, expect, it } from "vitest";
-import type { InteractionDef, LevelModule, LevelState, LightSourceDef, ObjectDef } from "./contract";
+import type { InteractionDef, LevelModule, LevelState, LightSourceDef, LocationDef, ObjectDef } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
 import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
 import { failAttempt, interact, startLevel } from "./state";
+import { walkLevel } from "./walkLevel";
 import { TIMES_OF_DAY } from "../timeOfDay";
+import { WALK_INS } from "../walkIn";
 
 /** A small level: a room with a ceiling, an open shed without one, and the sources given. */
 function level(sources: LightSourceDef[], objects: ObjectDef[] = [], more: Partial<LevelModule> = {}): LevelModule {
@@ -59,8 +61,8 @@ describe("a room's own light", () => {
     const s = stateOf(m);
     const day = shiningAt(m, s, "daytime", { x: 2, y: 0, z: 2 });
     expect(day).toEqual([
-      { id: "glass", at: [2, ROOM_LIGHT.height, 0.3], colour: "#dfe6ee", strength: 3, reach: 4, room: 0 },
       { id: "fire", at: [0.5, 0.8, 3.5], colour: "#ff9a4a", strength: 6, reach: 5, room: 0 },
+      { id: "glass", at: [2, ROOM_LIGHT.height, 0.3], colour: "#dfe6ee", strength: 3, reach: 4, room: 0 },
     ]);
     expect(shiningAt(m, s, "evening", { x: 2, y: 0, z: 2 }).find((l) => l.id === "glass")?.strength).toBeCloseTo(3 * WINDOW_LIGHT.evening);
     // At night a window lets nothing in: a room with no other source is dark.
@@ -133,14 +135,31 @@ describe("a room's own light", () => {
     expect(shiningAt(m, carried, "evening", { x: 3, y: 0, z: 3 }).map((l) => l.id)).toEqual(["lamp-light"]);
   });
 
-  it("shines no more than a few at once: those in Elli's room first, then the nearest", () => {
-    const far = (id: string, x: number): LightSourceDef => ({ ...fire, id, at: { x, z: 2 } });
-    const m = level([far("out-near", 5), far("out-far", 9), far("in-a", 1), far("in-b", 3), far("in-c", 2), far("shed", 12)]);
-    const inside = shiningAt(m, stateOf(m), "daytime", { x: 2, y: 0, z: 2 });
-    expect(inside.map((l) => l.id)).toEqual(["in-c", "in-a", "in-b", "out-near"]);
-    expect(inside).toHaveLength(ROOM_LIGHT.most);
-    const outside = shiningAt(m, stateOf(m), "daytime", { x: 8, y: 0, z: 2 });
-    expect(outside.map((l) => l.id)).toEqual(["out-far", "out-near", "shed", "in-b"]);
+  it("keeps every room's light, and the yard's, wherever Elli goes", () => {
+    const at = (id: string, x: number): LightSourceDef => ({ ...fire, id, at: { x, z: 2 } });
+    const m = level([at("out-a", 5), at("out-b", 9), at("in-a", 1), at("in-b", 3), at("in-c", 2), at("in-d", 2.5), at("shed", 12)]);
+    const all = ["out-a", "out-b", "in-a", "in-b", "in-c", "in-d", "shed"];
+    for (const x of [2, 8, -15, 19]) expect(shiningAt(m, stateOf(m), "daytime", { x, y: 0, z: 2 }).map((l) => l.id), `from ${x}`).toEqual(all);
+    // As in the walk levels, whose rooms side by side have four each: none goes out as she passes from one to the next.
+    for (const b of WALK_INS) {
+      const walk = walkLevel(b.id);
+      const s = stateOf(walk);
+      const lit = (p: { x: number; z: number }) => shiningAt(walk, s, "daytime", { ...p, y: 0 }).map((l) => l.id);
+      const middle = (l: LocationDef) => ({ x: (l.area.x[0] + l.area.x[1]) / 2, z: (l.area.z[0] + l.area.z[1]) / 2 });
+      for (const l of walk.locations) expect(lit(middle(l)), `${b.id} from ${l.id}`).toEqual(lit({ x: 0, z: 0 }));
+    }
+  });
+
+  it("shines the nearest to Elli where more than a few would in one place", () => {
+    const at = (id: string, x: number): LightSourceDef => ({ ...fire, id, at: { x, z: 2 } });
+    const light: LightSourceDef = { id: "lamp-light", object: "lamp", colour: "#ffc27a", strength: 4, reach: 5 };
+    // A lamp carried into a room with four lights of its own puts out the furthest of them, and no light elsewhere.
+    const m = level([at("a", 0.5), at("b", 1.5), at("c", 2.5), at("d", 3.5), light, at("out", 9)], [lamp]);
+    const carried = stateOf(m, { lamp: { place: "carried", state: "lit", yaw: 0 } }, "lamp");
+    const inside = shiningAt(m, carried, "daytime", { x: 3, y: 0, z: 2 });
+    expect(inside.map((l) => l.id)).toEqual(["b", "c", "d", "lamp-light", "out"]);
+    expect(inside.filter((l) => l.room === 0)).toHaveLength(ROOM_LIGHT.most);
+    expect(shiningAt(m, carried, "daytime", { x: 6, y: 0, z: 2 }).map((l) => l.id)).toEqual(["a", "b", "c", "d", "lamp-light", "out"]);
   });
 
   it("lights the cottage yard's cottage by its hearth, which glows low once banked", () => {

@@ -1,5 +1,8 @@
 // What the page's address asks of the level runtime. Pure, so it can be tested.
 
+import type { LevelModule } from "./contract";
+import type { LevelSource } from "./registry";
+
 export interface LevelOptions {
   /** `?level=ID` plays a level, and `?level` alone lists them. Null without it: the regular game. */
   level: string | null;
@@ -7,6 +10,26 @@ export interface LevelOptions {
   lang: string | null;
   /** `?vary=time:evening,wind:west` chooses variations for the playthrough. */
   vary: Record<string, string>;
+  /** `?fog=off` starts a test level that has a fog switch with its fog cleared. */
+  fog: boolean;
+}
+
+/**
+ * Whether a level shows a switch that clears its fog: only the invented test levels with buildings,
+ * so a building can be looked at both ways. A level for players always keeps its fog.
+ */
+export function hasFogSwitch(origin: LevelSource["origin"], module: Pick<LevelModule, "buildings">): boolean {
+  return origin === "fixture" && (module.buildings?.length ?? 0) > 0;
+}
+
+/** The page's address with the fog as it is now, so a reload keeps it. */
+export function withFog(search: string, fog: boolean): string {
+  const params = new URLSearchParams(search);
+  if (fog) params.delete("fog");
+  else params.set("fog", "off");
+  // URLSearchParams would write a bare flag as `fresh=`, and escape the colon and comma of `vary`.
+  const said = params.toString().replace(/=(?=&|$)/g, "").replace(/%3A/g, ":").replace(/%2C/g, ",");
+  return said && `?${said}`;
 }
 
 export function readLevelOptions(search: string): LevelOptions {
@@ -16,5 +39,5 @@ export function readLevelOptions(search: string): LevelOptions {
     const [id, option, ...rest] = pair.split(":");
     if (id && option && rest.length === 0) vary[id] = option;
   }
-  return { level: params.get("level"), lang: params.get("lang"), vary };
+  return { level: params.get("level"), lang: params.get("lang"), vary, fog: params.get("fog") !== "off" };
 }

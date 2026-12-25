@@ -151,7 +151,7 @@ describe("the cottage yard", () => {
     }
   });
 
-  it("over the sill, comes closer at the same angle and field of view as the roof fades, and the location changes once", () => {
+  it("over the sill, comes closer at the same angle and field of view as the room takes over the shot, and the location changes once", () => {
     const frames = walk([{ x: -8, z: -1 }, { x: -8, z: -4.2 }], "yard");
     expect(changes(frames)).toEqual(["cottage"]);
     const entered = frames.findIndex((f) => f.location === "cottage");
@@ -159,7 +159,7 @@ describe("the cottage yard", () => {
     let last = { hidden: -1, distance: Infinity };
     for (const f of frames) {
       const hidden = hiddenIn(f.shot, ROOF.hiddenFrom);
-      // The roof hides exactly as far as the camera has come in: one measure for both.
+      // What sets the roof's fade going is how far the camera has come in: one measure for both.
       expect(hidden).toBeCloseTo(into(f.shot, "cottage"), 10);
       const pose = shotPose(f.shot, { x: f.p.x, y: 0.9, z: f.p.z });
       const d = { x: pose.position.x - pose.target.x, y: pose.position.y - pose.target.y, z: pose.position.z - pose.target.z };
@@ -245,10 +245,14 @@ describe("the cottage yard", () => {
     expect(glowShares(yard, s, inside.time)["hearth-fire"]).toBeCloseTo(0.2);
     const glowing = (id: string) => [...(yard.shapes ?? []), ...(yard.objects ?? []).flatMap((o) => o.boxes ?? [])].filter((b) => b.glowsWith === id).length;
     expect([glowing("hearth-fire"), glowing("oven-fire"), glowing("lantern-light")]).toEqual([2, 1, 1]);
-    expect(lit.length).toBeLessThanOrEqual(ROOM_LIGHT.most);
     // The room's own, all four of them: the hearth, the window, the doorway she came in by and the side door, which stands open.
     const cottage = roomAt(roomsOf(yard), -8, 1, -3.5);
-    expect(lit.map((l) => [l.id, l.room])).toEqual([["front-doorway", cottage], ["window-light", cottage], ["hearth-fire", cottage], ["side-doorway", cottage]]);
+    const own = lit.filter((l) => l.room === cottage);
+    expect(own.map((l) => l.id)).toEqual(["hearth-fire", "window-light", "front-doorway", "side-doorway"]);
+    expect(own.length).toBeLessThanOrEqual(ROOM_LIGHT.most);
+    // The bake-house's oven and the barn's lantern shine on meanwhile, as anything that can be seen from here does.
+    const others = lit.filter((l) => l.room !== cottage).map((l) => l.id);
+    expect(others).toEqual(["oven-fire", "lantern-light", "barn-back-doorway"]);
     // Walking leaves the playthrough as it was: what she carries, the door and the story stay.
     const before = JSON.stringify(s);
     walk([{ x: -8, z: -3.5 }, { x: -8, z: -1 }, { x: -8, z: -3.5 }], "cottage");

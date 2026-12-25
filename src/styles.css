@@ -1294,6 +1294,29 @@ kbd {
   color: var(--ink-dim);
 }
 
+/* A test level's fog switch, beside the menu button. */
+.fog-switch {
+  pointer-events: auto;
+  min-width: 76px;
+  height: 34px;
+  padding: 0 12px;
+  font: 13px/1 var(--sans);
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.fog-switch[aria-checked="false"] {
+  color: var(--ink-dim);
+}
+
+.fog-switch:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
 /* The menu button, top right: three lines, faint during play and full on hover. */
 .menu-button {
   pointer-events: auto;

@@ -51,10 +51,12 @@ describe("the heritage assets", () => {
     for (const h of HERITAGE.filter((h) => h.category !== "pattern")) expect(h.licence.name, h.id).toMatch(/^Apache-2\.0/);
     for (const h of HERITAGE.filter((h) => h.category === "building")) {
       expect(h.references.map((r) => r.creator), h.id).toContain("Richard Indreko");
+      expect(h.references.some((r) => r.title.endsWith("for the thatch")), `${h.id}'s thatch`).toBe(true);
     }
     for (const e of filterGallery(GALLERY, { category: "building", setting: "all" }).filter((e) => e.collection === "heritage")) {
-      expect(e.licence?.name).toMatch(/^Apache-2\.0/);
-      expect(e.sources.some((s) => s.creator === "Richard Indreko")).toBe(true);
+      expect(e.licence?.name, e.id).toMatch(/^Apache-2\.0/);
+      expect(e.sources.length, `${e.id} names what it follows`).toBeGreaterThan(0);
+      for (const s of e.sources) expect(s.creator, `${e.id}: ${s.title}`).toBeTruthy();
     }
   });
 });

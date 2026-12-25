@@ -124,6 +124,24 @@ describe("roofShape", () => {
     expect(both.gables[0]![0]![1]).toBeCloseTo(base.eave + (base.ridge - base.eave) * 0.7);
   });
 
+  it.each([1, -1] as const)("has a gable at one end and a hip at the other, the gable to %s", (gabled) => {
+    const r: Roof = { ...base, gablet: 0, gabled };
+    const shape = roofShape(r);
+    expect(shape.faces).toHaveLength(3);
+    for (const face of shape.faces) {
+      expect(planarity(face)).toBeLessThan(1e-9);
+      expect(polygonNormal(face)[1]).toBeGreaterThan(0);
+    }
+    expect(shape.faces.reduce((sum, f) => sum + polygonNormal(f)[1] / 2, 0)).toBeCloseTo(r.length * r.depth);
+    expect([shape.hips.length, shape.verges.length, shape.gables.length, shape.eaves.length]).toEqual([2, 2, 1, 3]);
+    const end = (way: number) => r.cx + (way * r.length) / 2;
+    expect(shape.verges.flat().every((p) => p[0] === end(gabled))).toBe(true);
+    // The ridge runs out over the gable, and stops as far from the hipped end as the hip runs in.
+    expect(shape.ridge.map((p) => p[0]).sort((a, b) => a - b)).toEqual([end(-1) + (gabled === 1 ? r.depth / 2 : 0), end(1) - (gabled === 1 ? 0 : r.depth / 2)]);
+    expect(roofHeightAt(r, end(gabled), r.cz)).toBeCloseTo(r.ridge);
+    expect(roofHeightAt(r, end(-gabled), r.cz)).toBeCloseTo(r.eave);
+  });
+
   it("knows how high its underside is over a point, and nothing outside it", () => {
     const r: Roof = { ...base, gablet: 0 };
     expect(roofHeightAt(r, r.cx, r.cz)).toBeCloseTo(r.ridge);

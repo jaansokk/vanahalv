@@ -68,6 +68,8 @@ export interface Roof {
   eave: number;
   ridge: number;
   gablet: number;
+  /** With a `gablet` of 0, the one end, +x or -x, that is a gable all the same, while the other stays hipped. */
+  gabled?: 1 | -1;
   thatch: number;
 }
 
@@ -190,8 +192,29 @@ function roofEnds(r: Roof) {
   return { halfL, halfD, f, dg, hipRun, g, hg };
 }
 
+/** The faces and edges of a roof with a gable at one end and a hip at the other. */
+function halfHipped(r: Roof, gabled: 1 | -1): RoofShape {
+  const { halfL, halfD, g } = roofEnds(r);
+  const at = (x: number, y: number, z: number): Point => [r.cx + x, y, r.cz + z];
+  // Where the ridge ends over the gable and over the hip.
+  const [gable, hip] = [at(gabled * halfL, r.ridge, 0), at(-gabled * g, r.ridge, 0)];
+  const [low, high] = gabled === 1 ? [hip, gable] : [gable, hip];
+  const end = (t: 1 | -1): Segment => [at(t * halfL, r.eave, -halfD), at(t * halfL, r.eave, halfD)];
+  const side = (s: 1 | -1): Segment => [at(-halfL, r.eave, s * halfD), at(halfL, r.eave, s * halfD)];
+  const slope = [...end(-gabled as 1 | -1), hip];
+  return {
+    faces: [[...side(1), high, low], [...side(-1), high, low].reverse(), gabled === -1 ? slope.reverse() : slope],
+    eaves: [side(1), side(-1), end(-gabled as 1 | -1)],
+    hips: end(-gabled as 1 | -1).map((p): Segment => [p, hip]),
+    ridge: [low, high],
+    verges: end(gabled).map((p): Segment => [p, gable]),
+    gables: [[...end(gabled), gable]],
+  };
+}
+
 /** The faces and edges of a roof. */
 export function roofShape(r: Roof): RoofShape {
+  if (r.gabled) return halfHipped(r, r.gabled);
   const { halfL, halfD, f, dg, g, hg } = roofEnds(r);
   const at = (x: number, y: number, z: number): Point => [r.cx + x, y, r.cz + z];
   const faces: Point[][] = [];
@@ -233,7 +256,7 @@ export function roofHeightAt(r: Roof, x: number, z: number): number | null {
   if (dx > halfL || dz > halfD) return null;
   const pitch = (r.ridge - r.eave) / halfD;
   const long = r.eave + pitch * (halfD - dz);
-  if (dx <= g || hipRun <= 0) return long;
+  if (dx <= g || hipRun <= 0 || (r.gabled && (x - r.cx) * r.gabled > 0)) return long;
   return Math.min(long, r.eave + pitch * (halfL - dx));
 }
 
@@ -466,7 +489,7 @@ export const BUILDINGS: Record<BuildingId, Building> = {
 };
 
 /** Every log of a building. */
-export function buildingLogs(b: Building): Log[] {
+export function buildingLogs(b: Pick<Building, "walls" | "log"> & { roof?: Roof }): Log[] {
   return b.walls.flatMap((w) => wallLogs(w, b.log, b.roof));
 }
 
@@ -481,7 +504,7 @@ export function stoneBox(s: { at: Point; r: number }): Box {
  * its full height, as the gallery's does, but with its doors and windows closed, so no one goes
  * inside; and its plinths, floors, boards and stones, to stand on or walk round.
  */
-export function solids(b: Building): Box[] {
+export function solids(b: Pick<Building, "log" | "walls" | "plinths" | "floors" | "boards" | "stones">): Box[] {
   const r = b.log.diameter / 2;
   const walls = b.walls.flatMap((w): Box[] => {
     const top = wallTop(w, b.log);

@@ -3,7 +3,7 @@ import { INTERFACE } from "../language/catalogue";
 import { plain } from "../language/text";
 import type { LevelModule } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { readLevelOptions } from "./options";
+import { hasFogSwitch, readLevelOptions, withFog } from "./options";
 import { controlHint, textOf } from "./text";
 
 describe("textOf", () => {
@@ -42,7 +42,23 @@ describe("readLevelOptions", () => {
       level: "practice-yard",
       lang: "et",
       vary: { time: "evening", wind: "west" },
+      fog: true,
     });
+  });
+
+  it("clears the fog with ?fog=off, which the switch writes and takes away, leaving the rest as it was", () => {
+    expect(readLevelOptions("?level=x&fog=off").fog).toBe(false);
+    expect(withFog("?level=x&debug&vary=time:night,wind:west", false)).toBe("?level=x&debug&vary=time:night,wind:west&fog=off");
+    expect(withFog("?level=x&debug&fog=off", true)).toBe("?level=x&debug");
+    expect(withFog("?fog=off", true)).toBe("");
+  });
+
+  it("offers the switch in the invented test levels with buildings alone", () => {
+    const buildings = [{ id: "house", building: "heritage_farmhouse", at: { x: 0, z: 0 }, area: { x: [0, 1], z: [0, 1] } }] as const;
+    expect(hasFogSwitch("fixture", { buildings })).toBe(true);
+    expect(hasFogSwitch("private", { buildings })).toBe(false);
+    expect(hasFogSwitch("fixture", {})).toBe(false);
+    expect(hasFogSwitch("fixture", { buildings: [] })).toBe(false);
   });
 
   it("lists the levels for ?level alone, and is off without it", () => {

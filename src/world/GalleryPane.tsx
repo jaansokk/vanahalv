@@ -5,13 +5,14 @@ import { Box3, Vector3, type AnimationMixer, type Group, type Mesh, type Perspec
 import { libraryUrl } from "../lib/assets";
 import { ISO_FOG, presetFor } from "../lib/atmosphere";
 import { BUILDINGS } from "../lib/buildings";
-import { mutedTone, mutes, type GalleryEntry } from "../lib/gallery";
+import { mutedTone, mutes, walkInOf, type GalleryEntry } from "../lib/gallery";
 import type { HeritageBuildingId, HeritagePatternId, HeritagePropId } from "../lib/heritage";
 import { DEFAULT_MOMENT } from "../lib/timeOfDay";
 import { Effects } from "./Effects";
-import { HeritageBuilding } from "./HeritageBuildings";
+import { HeritageBuilding, WalkInBuilding } from "./HeritageBuildings";
 import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
+import type { Covering } from "../lib/walkIn";
 import { idleClip, MUTED, prepareModel } from "./libraryModel";
 
 // One pane of developer mode's asset gallery: a model on a plain ground, seen through the
@@ -19,6 +20,12 @@ import { idleClip, MUTED, prepareModel } from "./libraryModel";
 // shows it in the cast's muted material, under the scene's light and fog, with the game's grade.
 
 export type Look = "own" | "game";
+
+/** How a building to walk into shows: opened up to its rooms, and under which roof, its usual one by default. */
+export interface Shown {
+  inside: boolean;
+  covering?: Covering;
+}
 
 /** What a pane reports once its model stands, and again for each clip it plays: its bounds, and the clips it carries. */
 export interface Framed {
@@ -33,6 +40,7 @@ export interface Framed {
 interface PaneProps {
   entry: GalleryEntry;
   look: Look;
+  shown?: Shown;
   /** The gallery's orbit camera, which every pane's camera follows. */
   rig: PerspectiveCamera;
   /** The clip it plays, over and over, or null for the one it idles with. */
@@ -173,7 +181,9 @@ function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "r
 }
 
 /** A heritage asset as built: a prop, a building turned to show its entrance, or a pattern's swatch. */
-function HeritageShape({ entry }: { entry: GalleryEntry }) {
+function HeritageShape({ entry, shown }: { entry: GalleryEntry; shown?: Shown }) {
+  const walkIn = walkInOf(entry);
+  if (walkIn) return <WalkInBuilding building={walkIn} {...shown} />;
   if (entry.category === "building") {
     const id = entry.id as HeritageBuildingId;
     return (
@@ -186,7 +196,7 @@ function HeritageShape({ entry }: { entry: GalleryEntry }) {
   return <HeritageProp id={entry.id as HeritagePropId} />;
 }
 
-function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onError">) {
+function HeritageModel({ entry, look, shown, onFramed }: Omit<PaneProps, "rig" | "onError">) {
   const group = useRef<Group>(null);
   // The props and buildings are built in their own surfaces. In the game's look they take the
   // muted material, and a pattern keeps its own colours.
@@ -194,18 +204,18 @@ function HeritageModel({ entry, look, onFramed }: Omit<PaneProps, "rig" | "onErr
     group.current?.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
+      if (walkInOf(entry) === null) mesh.castShadow = true;
       if (look === "game" && mutes(entry)) mesh.material = MUTED[mutedTone(entry)];
     });
-  }, [entry, look]);
-  const box = useStanding(group, [entry.id]);
+  }, [entry, look, shown]);
+  const box = useStanding(group, [entry.id, shown]);
   useEffect(() => {
     if (box) onFramed?.({ id: entry.id, box, rest: box, clips: [] });
   }, [box, entry.id, onFramed]);
   return (
     <>
       <group ref={group}>
-        <HeritageShape entry={entry} />
+        <HeritageShape entry={entry} shown={shown} />
       </group>
       {box && <Ground box={box} look={look} />}
     </>
@@ -226,7 +236,7 @@ class PaneBoundary extends Component<{ id: string; onError: (id: string, error: 
   }
 }
 
-export function GalleryPane({ entry, look, rig, clip, onFramed, onError }: PaneProps) {
+export function GalleryPane({ entry, look, shown, rig, clip, onFramed, onError }: PaneProps) {
   const game = look === "game";
   return (
     <Canvas shadows="soft" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
@@ -246,7 +256,7 @@ export function GalleryPane({ entry, look, rig, clip, onFramed, onError }: PaneP
       <PaneBoundary key={entry.id} id={entry.id} onError={onError}>
         <Suspense fallback={null}>
           {entry.collection === "heritage" ? (
-            <HeritageModel entry={entry} look={look} onFramed={onFramed} />
+            <HeritageModel entry={entry} look={look} shown={shown} onFramed={onFramed} />
           ) : (
             <LibraryModel entry={entry} look={look} clip={clip} onFramed={onFramed} />
           )}

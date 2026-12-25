@@ -38,6 +38,13 @@ export function textureUrl(id: string, map: PhotoMap): string {
   return lookup(TEXTURES, `../../assets/textures/polyhaven/${id}/${id}_${map}_1k.jpg`);
 }
 
+const STRAW = import.meta.glob<string>("../../assets/textures/thatch/*.webp", { eager: true, query: "?url", import: "default" });
+
+/** The straw of thatched roofs, a seamless picture with its stalks upright (assets/textures/CREDITS.md). */
+export function strawUrl(): string {
+  return lookup(STRAW, "../../assets/textures/thatch/thatch_weathered_1k.webp");
+}
+
 // The textile patterns cropped from photographs of Seto dress (assets/heritage/CREDITS.md).
 const PATTERNS = import.meta.glob<string>("../../assets/heritage/patterns/*.jpg", { eager: true, query: "?url", import: "default" });
 
