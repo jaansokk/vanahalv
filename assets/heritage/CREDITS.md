@@ -1780,13 +1780,20 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Five wooden hoops where the museum's tub has two of iron. It is built up from more staves, not made larger.
 - Guessed: Its size, which is a giant's, and the drink.
 
-### Way down under a stone
+### Earth cellar, a way down under a stone
 
 `way-down`. Pending Kaisa Langer's review.
 
-- Kelder Aksi saarel, Ivo Kruusamägi, 2009. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kelder_Aksi_saarel.JPG) · Licence: CC BY-SA 3.0. Taken from it: A low mouth of rough dry-laid stones in a long grassy mound, its flat top stone, and boulders lying in the grass on both sides.
-- Kasti kelder, Marrx, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kasti_kelder.jpg) · Licence: public domain. Taken from it: Walls of flat stones in uneven courses, turf hanging over the edge, and how black it is inside.
-- Changed: The mouth slopes, so that a stone can lie over it, and its opening is spanned by one flat stone, not an arch. Steps begin in front of it. The mound is smaller and steeper in the middle.
-- Guessed: The great flat stone, how it lies and where it is shoved to. The stair, its twelve steps and how deep it goes: 2.4 m, to a dark end where the level takes over. She can walk up the mound's foot but not over its top, because the stair is under it: its body is taller than it is drawn.
+- Kuimetsa linnuse territooriumil asuv kelder, Athanasius Soter, 2015. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kuimetsa_linnuse_territooriumil_asuv_kelder.jpg) · Licence: CC BY-SA 4.0. Taken from it: Old plank doors on iron straps in a front of rough stones, turf right over its top and coming down on both sides, and stones fallen from it lying in the grass.
+- Vargamäe Põhja talu kelder, Katrin Priilaht, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Vargam%C3%A4e_P%C3%B5hja_talu_kelder.jpg) · Licence: CC BY-SA 3.0 ee. Taken from it: A front of unlike fieldstones, grey, dark and reddish, set in mortar, the thick turf that comes over its edge, and long grass down the mound's side.
+- JordkällareNytomta, Janee, 2015. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Jordk%C3%A4llareNytomta.JPG) · Licence: CC BY-SA 3.0. Taken from it: One long rough stone for a lintel, wider than the door, the dark timber frame under it, and the largest stones beside the door.
+- Jordkällare, Janee, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Jordk%C3%A4llare.JPG) · Licence: CC BY-SA 3.0. Taken from it: How the front's top falls away to both sides with the mound, and dry grass hanging down over it.
+- Kelder Aksi saarel, Ivo Kruusamägi, 2009. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kelder_Aksi_saarel.JPG) · Licence: CC BY-SA 3.0. Taken from it: A long grassy mound on open ground, a front not much wider than its door, and boulders lying in the grass on both sides.
+- Kasti kelder, Marrx, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kasti_kelder.jpg) · Licence: public domain. Taken from it: Walls of flat stones in uneven courses, and how black it is inside.
+- Säilituskoha vajaduse tõi kartulikasvatus, Oma Maja, page 42, maker not stated; the page names as its source Karl Tihase, Eesti talurahvaarhitektuur, 2007, undated. DIGAR, National Library of Estonia. [Source](https://digar.ee/arhiiv/en/download/197531) · Licence: none stated. Taken from it: In words: only the front wall is built to be seen, of fieldstone or limestone, earth is heaped over the rest, one hewn stone often spans the door, and steps lead down inside.
+- Maakelder, a book's cover, Urpo Nurmisto, cover design by Andres Toom, published by Ehitame, 2005. Raamatukoi. [Source](https://raamatukoi.ee/raamat/maakelder) · Licence: none stated. Taken from it: The general idea only: a narrow plank door in a rough stone front, dark inside, with long grass over it.
+- Talvel saab edukalt keldreid paigaldada (the post's first words), Revonia, 2016. Facebook. [Source](https://www.facebook.com/RevoniaOfficial/posts/talvel-saab-edukalt-keldreid-paigaldada-revonia-maakelder-keset-metsa-eesm%C3%A4rk-ol/1618636105106135/) · Licence: none stated. Taken from it: The general idea only: great boulders that hold the bank on both sides of the front.
+- Changed: The front is small for its mound, and the mound is shorter and steeper in its middle than a real one. The steps begin right behind the sill, without a room between, so that they are seen through the door.
+- Guessed: The great flat stone, how it leans on the door and where it is shoved to. The stair, its thirteen steps and how deep it goes: 2.4 m, to a dark end where the level takes over. She can walk up the mound's foot but not over its top, because the stair is under it: its body is taller than it is drawn.
 
 <!-- end of made assets -->
