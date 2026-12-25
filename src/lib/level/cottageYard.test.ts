@@ -245,10 +245,14 @@ describe("the cottage yard", () => {
     expect(glowShares(yard, s, inside.time)["hearth-fire"]).toBeCloseTo(0.2);
     const glowing = (id: string) => [...(yard.shapes ?? []), ...(yard.objects ?? []).flatMap((o) => o.boxes ?? [])].filter((b) => b.glowsWith === id).length;
     expect([glowing("hearth-fire"), glowing("oven-fire"), glowing("lantern-light")]).toEqual([2, 1, 1]);
-    expect(lit.length).toBeLessThanOrEqual(ROOM_LIGHT.most);
     // The room's own, all four of them: the hearth, the window, the doorway she came in by and the side door, which stands open.
     const cottage = roomAt(roomsOf(yard), -8, 1, -3.5);
-    expect(lit.map((l) => [l.id, l.room])).toEqual([["front-doorway", cottage], ["window-light", cottage], ["hearth-fire", cottage], ["side-doorway", cottage]]);
+    const own = lit.filter((l) => l.room === cottage);
+    expect(own.map((l) => l.id)).toEqual(["hearth-fire", "window-light", "front-doorway", "side-doorway"]);
+    expect(own.length).toBeLessThanOrEqual(ROOM_LIGHT.most);
+    // The bake-house's oven and the barn's lantern shine on meanwhile, as anything that can be seen from here does.
+    const others = lit.filter((l) => l.room !== cottage).map((l) => l.id);
+    expect(others).toEqual(["oven-fire", "lantern-light", "barn-back-doorway"]);
     // Walking leaves the playthrough as it was: what she carries, the door and the story stay.
     const before = JSON.stringify(s);
     walk([{ x: -8, z: -3.5 }, { x: -8, z: -1 }, { x: -8, z: -3.5 }], "cottage");

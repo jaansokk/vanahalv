@@ -1,14 +1,16 @@
-// How a room's roof, its walls and its open doors fade: once Elli's place has set a fade going, it
+// How a room's roof, its walls and its doors fade: once Elli's place has set a fade going, it
 // runs at its own pace, whether she stops, creeps or runs, and turns back when she does.
 import { describe, expect, it } from "vitest";
-import type { Id, LevelModule, Spot, WorldState } from "./contract";
-import { FADE, doorKey, goneBy, opacityAt, roomsWith, stepFades, wallsKey, type Fades } from "./fading";
+import { hidesFrom } from "./building";
+import type { Id, LevelModule, ObjectDef, ShapeDef, Spot, WorldState } from "./contract";
+import { FADE, doorKey, goneBy, opacityAt, roomsWith, stepFades, wallHiddenFrom, wallsKey, type Fades } from "./fading";
 import yard from "./fixtures/cottage-yard.level";
 import { occluders } from "./occlusion";
 import { locate } from "./place";
 import { initialWorld } from "./state";
 import { shotAt } from "./turns";
 import { walkLevel } from "./walkLevel";
+import { WALK_INS } from "../walkIn";
 
 const DT = 1 / 60;
 const WALLS = wallsKey(["cottage"])!;
@@ -107,12 +109,60 @@ describe("a room's roof and walls", () => {
 });
 
 describe("a room's door", () => {
-  it("stays whole while shut, inside and out, and open while Elli is outside", () => {
-    const shut = play(yard, initialWorld(yard), INSIDE, "cottage");
-    expect(shut.go(FRONT, INSIDE, 0, 1).at(-1)).toBe(0);
-    const open = play(yard, opened(yard, "front-door"), OUTSIDE, "yard");
-    expect(open.go(FRONT, OUTSIDE, 0, 1).at(-1)).toBe(0);
-    expect(open.solids()).toContain("front-door#0");
+  it("stays whole while Elli is outside, shut or open", () => {
+    for (const world of [initialWorld(yard), opened(yard, "front-door")]) {
+      const elli = play(yard, world, OUTSIDE, "yard");
+      expect(elli.go(FRONT, OUTSIDE, 0, 1).at(-1)).toBe(0);
+      expect(elli.solids()).toContain("front-door#0");
+    }
+  });
+
+  it("shut, is never left standing without its wall, and stays in a wall that stays", () => {
+    // In by the front door, past the side door, shut in a wall that goes with the front's, and the back door in the far wall.
+    const elli = play(yard, opened(yard, "front-door"), OUTSIDE, "yard");
+    for (const to of [SILL, INSIDE, OUTSIDE]) {
+      elli.go(SIDE, to);
+      expect(elli.gone(SIDE)).toBe(elli.gone(WALLS));
+      expect(elli.gone(doorKey("back-door"))).toBe(0);
+    }
+    expect(play(yard, initialWorld(yard), INSIDE, "cottage").solids()).not.toContain("side-door#0");
+    expect(play(yard, initialWorld(yard), INSIDE, "cottage").solids()).toContain("back-door#0");
+  });
+
+  it("shut, goes in every building from just the rooms that lose the wall it hangs in", () => {
+    let went = 0;
+    let stayed = 0;
+    for (const b of WALK_INS) {
+      const m = walkLevel(b.id);
+      const world = initialWorld(m);
+      const rooms = m.locations.filter((l) => l.kind === "interior");
+      for (const l of rooms) for (const id of l.doors ?? []) {
+        const door = m.objects!.find((o) => o.id === id)!;
+        // What stands on the camera's side of a room is hidden from it: a wall there, and so the door in it.
+        const turned = (door.yaw ?? 0) % 180 !== 0;
+        const boxes = door.boxes!.map((x) => ({ at: [door.at.x, door.at.y! + x.at[1], door.at.z] as const, size: turned ? ([x.size[2], x.size[1], x.size[0]] as const) : x.size }));
+        for (const from of rooms.filter((r) => roomsWith(m, l.id).includes(r.id))) {
+          const at = { x: (from.area.x[0] + from.area.x[1]) / 2, z: from.lane ?? (from.area.z[0] + from.area.z[1]) / 2 };
+          const gone = goneBy(stepFades(m, world, shotAt(m, from.id, at)), doorKey(id));
+          expect(gone, `${b.id}: ${id} from ${from.id}`).toBe(hidesFrom(boxes, { area: from.area, floor: door.at.y! - 0.7 }, from.view) ? 1 : 0);
+          if (gone) went += 1;
+          else stayed += 1;
+        }
+      }
+    }
+    expect(went).toBeGreaterThan(20);
+    expect(stayed).toBeGreaterThan(20);
+  });
+
+  it("isn't taken for its wall's by a wall it only meets in a corner, or by the roof on it", () => {
+    const wall = (id: string, at: [number, number, number], size: [number, number, number], ...hiddenFrom: Id[]): ShapeDef => ({ id, at, size, ...(hiddenFrom.length ? { hiddenFrom } : {}) });
+    const door: ObjectDef = { id: "d", name: "d", location: "room", at: { x: 1, z: 0, y: 1 }, state: "shut", solidIn: ["shut"], boxes: [{ at: [0, 0, 0], size: [1, 2, 0.1] }] };
+    const level = (...shapes: ShapeDef[]) => ({ ...yard, shapes, locations: [{ ...yard.locations[0]!, id: "room" }, { ...yard.locations[0]!, id: "next" }] });
+    const lintel = wall("over", [1, 2.3, 0], [1.2, 0.5, 0.2], "room");
+    const right = wall("right", [2.1, 1.2, 0], [1.1, 2.4, 0.2], "room");
+    expect(wallHiddenFrom(level(wall("corner", [0.3, 1.2, 1], [0.3, 2.4, 2.2]), lintel, right), door)).toEqual(["room"]);
+    expect(wallHiddenFrom(level(wall("left", [0, 1.2, 0], [0.9, 2.4, 0.2]), wall("roof", [1, 2.2, 0], [6, 0.2, 6], "room", "next"), wall("right", [2.1, 1.2, 0], [1.1, 2.4, 0.2])), door)).toEqual([]);
+    expect(wallHiddenFrom(level(), door)).toEqual([]);
   });
 
   it("standing open, goes with the walls as she walks in and comes back with them", () => {
@@ -126,17 +176,18 @@ describe("a room's door", () => {
   });
 
   it("opened from inside, goes at once at the same pace, though she stands still, and no longer hides her", () => {
+    // The back door, in the far wall, which stays.
+    const BACK = doorKey("back-door");
     const elli = play(yard, initialWorld(yard), INSIDE, "cottage");
-    expect(elli.solids()).toContain("side-door#0");
-    elli.world = opened(yard, "side-door");
-    const seen = elli.go(SIDE, INSIDE, 0, 1);
+    expect(elli.solids()).toContain("back-door#0");
+    elli.world = opened(yard, "back-door");
+    const seen = elli.go(BACK, INSIDE, 0, 1);
     expect(seen[0]).toBeGreaterThan(0);
     expect(took(seen)).toBeCloseTo(FADE.seconds, 1);
-    expect(elli.gone(FRONT)).toBe(0);
-    expect(elli.solids()).not.toContain("side-door#0");
+    expect(elli.solids()).not.toContain("back-door#0");
     // Shut again, it comes back.
     elli.world = initialWorld(yard);
-    expect(elli.go(SIDE, INSIDE, 0, 1).at(-1)).toBe(0);
+    expect(elli.go(BACK, INSIDE, 0, 1).at(-1)).toBe(0);
   });
 
   it("goes from every room of its own building, and from no other's", () => {

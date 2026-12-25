@@ -1,7 +1,8 @@
 // What hides Elli from the camera, and when she counts as fully concealed, so that a glow of her can
 // show through what hides her. Nothing fades for standing between the camera and Elli: only a room's
-// own roof, the walls that face the camera and its open doors fade (./fading.ts). A room that keeps its walls whole keeps what is inside unseen, since only Elli glows. Pure, so it can be
-// tested. See ./README.md.
+// own roof, the walls that face the camera and its doors fade (./fading.ts). A room that keeps its
+// walls whole keeps what is inside unseen, since only Elli glows. Pure, so it can be tested. See
+// ./README.md.
 
 import type { Vec3 } from "../traversal/body";
 import { crosses, inside, slopeRotation, type Solid } from "../traversal/terrain";

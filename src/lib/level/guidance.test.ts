@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place } from "./index";
 import { BODY, elliParts } from "./bodies";
+import type { ObjectDef } from "./contract";
 import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
@@ -419,6 +420,23 @@ describe("where a cue can start", () => {
     const spot = { x: 7.5, y: 0.4, z: 5 };
     expect(cameraSees(roofed, s, { location: "shed", x: 6.5, z: 4.5 }, camera)(spot)).toBe(true);
     expect(cameraSees(roofed, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
+  });
+
+  it("sees past a shut door that went with its wall, never through one that shows", () => {
+    // A wall across the camera's side of the meadow's shed, with a door shut in it.
+    const wall = { size: [1.6, 2.4, 0.2] as const, hiddenFrom: ["shed"] };
+    const front: ObjectDef = { id: "shed-front", name: "door", location: "shed", at: { x: 7, z: 7, y: 1.2 }, state: "shut", solidIn: ["shut"], boxes: [{ at: [0, 0, 0], size: [1.4, 2.4, 0.1] }] };
+    const walled = {
+      ...meadow,
+      shapes: [...meadow.shapes!, { id: "shed-left", at: [5.45, 1.2, 7] as const, ...wall }, { id: "shed-right", at: [8.55, 1.2, 7] as const, ...wall }],
+      objects: [...meadow.objects!, front],
+      locations: meadow.locations.map((l) => (l.id === "shed" ? { ...l, doors: [...l.doors!, "shed-front"] } : l)),
+    };
+    const s = (startLevel(walled) as { state: LevelState }).state;
+    const camera = { position: { x: 7, y: 2.4, z: 14 }, target: { x: 7, y: 0.6, z: 5 }, fov: 40, aspect: 1.6 };
+    const spot = { x: 7, y: 0.6, z: 5 };
+    expect(cameraSees(walled, s, { location: "shed", x: 6.5, z: 4.5 }, camera)(spot)).toBe(true);
+    expect(cameraSees(walled, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
   });
 
   it("asks the camera what is in the frame, clear of its edges", () => {

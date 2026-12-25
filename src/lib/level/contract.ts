@@ -89,7 +89,8 @@ export interface LocationDef {
   distance?: number;
   /**
    * An interior's doors: objects in its walls, each written shut, that the level's interactions
-   * open. An open one fades out while Elli is in its building (./fading.ts). Elli crosses the sill by
+   * open. A shut one fades with the wall it hangs in, and an open one while Elli is in its building
+   * (./fading.ts), so none stands without its wall. Elli crosses the sill by
    * walking; opening a door leaves her on her side, and no door ever ends, saves or spends anything
    * by itself. Optional: an open doorway needs no door.
    */

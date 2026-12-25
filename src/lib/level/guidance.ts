@@ -19,8 +19,8 @@ import { isCurrent, running, cueFor, type CueFor, type Transition, type Watch } 
 import { groundDistance, inArea } from "./place";
 import { inSight, ownerOf, worldTerrain } from "./reach";
 import { contextOf, objective, offers, targetPlace } from "./state";
-import { FADE } from "./fading";
-import { hiddenIn, shotAt } from "./turns";
+import { doorKey, goneBy, stepFades, wallsKey } from "./fading";
+import { shotAt } from "./turns";
 import type { Vec3 } from "../traversal/body";
 import { inside, segmentBlocked } from "../traversal/terrain";
 
@@ -162,13 +162,16 @@ export function inFrame(camera: Camera, point: Vec3, margin: number = GUIDE.fram
 
 /**
  * What the player sees through `camera` with Elli's feet at `feet`, in `state` as play shows it: a
- * point the camera frames (`inFrame`) with nothing shown in between. A roof or a wall faded out for
- * the camera, as over a room Elli is in, still blocks her, but not the view.
+ * point the camera frames (`inFrame`) with nothing shown in between. A roof, a wall or a door faded
+ * out for the camera, as over a room Elli is in, still blocks her, but not the view.
  */
 export function cameraSees(module: LevelModule, state: LevelState, feet: Place, camera: Camera): Sees {
   const terrain = worldTerrain(module, state.world);
-  const shot = shotAt(module, feet.location, feet);
-  const faded = (module.shapes ?? []).filter((s) => hiddenIn(shot, s.hiddenFrom) >= FADE.goes).map((s) => s.id);
+  const fades = stepFades(module, state.world, shotAt(module, feet.location, feet));
+  const faded = [
+    ...(module.shapes ?? []).filter((s) => goneBy(fades, wallsKey(s.hiddenFrom)) === 1).map((s) => s.id),
+    ...terrain.solids.filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 1).map((s) => s.id),
+  ];
   return (p) => {
     if (!inFrame(camera, p)) return false;
     const clear = new Set([...faded, ...terrain.solids.filter((x) => inside(x, p)).map((x) => x.id)]);

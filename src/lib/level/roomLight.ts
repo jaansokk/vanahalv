@@ -14,7 +14,7 @@ import { commitStaged, interact, offers } from "./state";
 export const ROOM_LIGHT = {
   /** The share of sun and sky light that still reaches inside a room, beyond its sources and any existing light. */
   floor: 0.2,
-  /** The most sources that shine at once, and in one room. */
+  /** The most sources that shine at once in one room, and outside every room. */
   most: 4,
   /** The most rooms a level may have. */
   rooms: 8,
@@ -189,33 +189,33 @@ export function sourceRoom(s: LightSourceDef, module: LevelModule, world: WorldS
 const strengthOf = (s: LightSourceDef, share: number) => Math.min(ROOM_LIGHT.strength, Math.max(0, s.strength)) * share;
 
 /**
- * The sources shining now, at most `ROOM_LIGHT.most`: those in the room Elli is in first, then the
- * nearest to her, with each one's room. A source that is out, as a fire at a share of 0, a window at
- * night or one whose check doesn't hold, isn't among them. `state` is the playthrough as shown.
+ * The sources shining now, with each one's room, in the level's order: in every room at once, so a
+ * room seen from outside or from another keeps its light wherever Elli goes. Only where more than
+ * `ROOM_LIGHT.most` would shine in one room, as with a lamp carried in, or outside every room, do
+ * the nearest to her go first. A source that is out, as a fire at a share of 0, a window at night or
+ * one whose check doesn't hold, isn't among them. `state` is the playthrough as shown.
  */
 export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDay, feet: Feet | null): Shining[] {
   const rooms = roomsOf(module);
-  const hers = feet ? roomAt(rooms, feet.x, feet.y + 0.1, feet.z) : -1;
-  const all: (Shining & { far: number })[] = [];
+  const all: Shining[] = [];
   for (const s of module.sources ?? []) {
     const strength = strengthOf(s, shareOf(s, module, state, time));
     if (strength <= 0) continue;
     const at = whereFrom(s, module, state.world, feet);
     if (!at || at === "carried") continue;
-    const [x, y, z] = at;
-    const room = roomAt(rooms, x, y, z);
-    const far = (room === hers ? 0 : 1e6) + (feet ? Math.hypot(x - feet.x, z - feet.z) : 0);
-    all.push({ id: s.id, at, colour: s.colour, strength, reach: Math.min(ROOM_LIGHT.reach[1], Math.max(ROOM_LIGHT.reach[0], s.reach)), room, far });
+    const reach = Math.min(ROOM_LIGHT.reach[1], Math.max(ROOM_LIGHT.reach[0], s.reach));
+    all.push({ id: s.id, at, colour: s.colour, strength, reach, room: roomAt(rooms, ...at) });
   }
-  return all
-    .sort((a, b) => a.far - b.far)
-    .slice(0, ROOM_LIGHT.most)
-    .map((s) => ({ id: s.id, at: s.at, colour: s.colour, strength: s.strength, reach: s.reach, room: s.room }));
+  const far = (s: Shining) => (feet ? Math.hypot(s.at[0] - feet.x, s.at[2] - feet.z) : 0);
+  return all.filter((s) => {
+    const nearer = all.filter((o) => o.room === s.room && (far(o) < far(s) || (far(o) === far(s) && all.indexOf(o) < all.indexOf(s))));
+    return nearer.length < ROOM_LIGHT.most;
+  });
 }
 
 /**
  * Each source's share of its strength now, by id, from 0 to 1, for what glows with it (`Box.glowsWith`):
- * every source, whether or not it is among the few that shine.
+ * every source, whether or not it is among those that shine.
  */
 export function glowShares(module: LevelModule, state: LevelState, time: TimeOfDay): Record<Id, number> {
   const shares: Record<Id, number> = {};

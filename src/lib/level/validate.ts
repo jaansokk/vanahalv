@@ -1244,13 +1244,13 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
         if (swims) once("bad-checkpoint", `checkpoints[${i}].at`, `Restoring to "${c.id}" would put Elli in water deep enough to swim in, where she lets go of what she carries`, label);
       });
     }
-    // A room's sources all shine at once, so no more start in it than shine.
+    // A room's sources all shine at once, so no more start in it than can.
     const lighting = roomsOf(module).map(() => 0);
     module.sources?.forEach((s, i) => {
       const room = sourceRoom(s, module, world);
       if (room < 0) return;
       const n = (lighting[room] = lighting[room]! + 1);
-      if (n === ROOM_LIGHT.most + 1) once("bad-geometry", `sources[${i}]`, `The room "${roomsOf(module)[room]!.id}" has more than ${ROOM_LIGHT.most} sources, which is all that shine at once`, label);
+      if (n === ROOM_LIGHT.most + 1) once("bad-geometry", `sources[${i}]`, `The room "${roomsOf(module)[room]!.id}" has more than ${ROOM_LIGHT.most} sources, which is all that shine in one room at once`, label);
     });
     if (world.carrying !== null || world.ending !== null) once("bad-initial-state", "begin", "A playthrough starts empty-handed and unfinished", label);
     const ctx = contextOf(started.state, null);

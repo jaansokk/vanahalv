@@ -7,12 +7,12 @@ import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, type Feet } from 
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { body } from "../lib/traversal/body";
 import { elliNow, playerState } from "./input";
-import { ROOMS, SOURCES, roomShaders, uniforms } from "./roomShaders";
+import { ROOMS, roomShaders, shine, uniforms } from "./roomShaders";
 import { sourceShares } from "./sourceGlow";
 
 // A room's own light, drawn: every lit material in the level's scene is taught, as it is first
 // drawn, to keep sun and sky out of the level's rooms, down to a low floor, and to add the light of
-// the few sources shining now, each only in its own room. There are no extra three.js lights: their
+// the sources shining now, each only in its own room. There are no extra three.js lights: their
 // number would rebuild every program when it changed, and a point light's shadow costs six more
 // passes a frame. A source casts no shadow, and lights its room through any wall inside it. A room
 // the player has no way to light gets its existing light, all through it.
@@ -36,7 +36,6 @@ const lit = (m: Material): boolean =>
   "isMeshStandardMaterial" in m || "isMeshLambertMaterial" in m || "isMeshPhongMaterial" in m || "isMeshToonMaterial" in m;
 
 const taught = new WeakSet<Material>();
-const colour = new Color();
 /** A room's existing light, as the sky's light is measured. */
 const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT.existing.level);
 
@@ -68,7 +67,7 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
     return () => {
       // Materials shared with other scenes then draw as if there were no rooms.
       uniforms.uRoomCount.value = 0;
-      for (const c of uniforms.uRoomSourceColour.value) c.set(0, 0, 0, 0);
+      shine([]);
       for (const c of uniforms.uRoomExisting.value) c.set(0, 0, 0);
       sourceShares.clear();
     };
@@ -92,15 +91,9 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
       const room = uniforms.uRoomExisting.value[i];
       if (room) room.set(r.existing ? existing.r : 0, r.existing ? existing.g : 0, r.existing ? existing.b : 0);
     });
-    // What glows with a source, as a lamp's pane, glows as it shines: every source, not only the few shining here.
+    // What glows with a source, as a lamp's pane, glows as it shines: every source, not only those shining here.
     for (const [id, share] of Object.entries(glowShares(module, now, time))) sourceShares.set(id, share);
-    const shining = shiningAt(module, now, time, feetNow());
-    shining.forEach((s, i) => {
-      colour.set(s.colour).multiplyScalar(s.strength);
-      uniforms.uRoomSourceAt.value[i]!.set(s.at[0], s.at[1], s.at[2], s.room);
-      uniforms.uRoomSourceColour.value[i]!.set(colour.r, colour.g, colour.b, s.reach);
-    });
-    for (let i = shining.length; i < SOURCES; i++) uniforms.uRoomSourceColour.value[i]!.set(0, 0, 0, 0);
+    shine(shiningAt(module, now, time, feetNow()));
   });
   return null;
 }

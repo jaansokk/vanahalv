@@ -1,5 +1,5 @@
 // What fades out for the camera, and at what pace: a room's roof and the walls that face the camera,
-// and a room's doors once they stand open. Where Elli is decides only which way a fade goes. Then
+// and a room's doors, with the wall they hang in or once they stand open. Where Elli is decides only which way a fade goes. Then
 // it runs at its own pace, whether she walks on, stops or runs. Pure, so it can be tested. See
 // ./README.md, Doors and interiors.
 
@@ -46,10 +46,34 @@ export function roomsWith(module: LevelModule, room: Id): Id[] {
   return rooms;
 }
 
+/** How far past a door's edge its wall is looked for, in metres: past the play round a leaf, and within the narrowest wall. */
+const BESIDE = 0.15;
+
+/**
+ * The locations from which the wall `door` hangs in is hidden, by what stands on either side of it and
+ * over it as it is written, shut: those most of that is hidden from, so that a wall it only meets in a
+ * corner, or a roof that lies on it, doesn't count for its own. None for a door in no wall.
+ */
+export function wallHiddenFrom(module: LevelModule, door: ObjectDef): Id[] {
+  const boxes = door.boxes ?? [];
+  if (boxes.length === 0) return [];
+  const edge = (k: 0 | 1, side: 1 | -1) => side * Math.max(...boxes.map((b) => side * b.at[k] + b.size[k] / 2));
+  const [left, right, foot, top] = [edge(0, -1), edge(0, 1), edge(1, -1), edge(1, 1)];
+  const yaw = ((door.yaw ?? 0) * Math.PI) / 180;
+  const point = (along: number, up: number) => [door.at.x + along * Math.cos(yaw), (door.at.y ?? 0) + up, door.at.z - along * Math.sin(yaw)];
+  const around = [point(left - BESIDE, (foot + top) / 2), point(right + BESIDE, (foot + top) / 2), point((left + right) / 2, top + BESIDE)]
+    .map((p) => (module.shapes ?? []).filter((s) => p.every((v, k) => Math.abs(v - s.at[k]!) <= s.size[k]! / 2 + 0.01)))
+    .filter((shapes) => shapes.length > 0);
+  return module.locations.map((l) => l.id).filter((id) => around.filter((shapes) => shapes.some((s) => s.hiddenFrom?.includes(id))).length * 2 > around.length);
+}
+
 interface Fading {
   key: string;
+  /** The locations it is hidden from. For a door, while it stands open. */
   from: readonly Id[];
   door?: ObjectDef;
+  /** The locations a shut door is hidden from: those its wall is. */
+  shutFrom?: readonly Id[];
 }
 
 const fadings = new WeakMap<LevelModule, Fading[]>();
@@ -66,7 +90,7 @@ function fadingIn(module: LevelModule): Fading[] {
     for (const l of module.locations) {
       for (const id of l.doors ?? []) {
         const door = module.objects?.find((o) => o.id === id);
-        if (door?.boxes) all.set(doorKey(id), { key: doorKey(id), from: roomsWith(module, l.id), door });
+        if (door?.boxes) all.set(doorKey(id), { key: doorKey(id), from: roomsWith(module, l.id), door, shutFrom: wallHiddenFrom(module, door) });
       }
     }
     list = [...all.values()];
@@ -83,15 +107,17 @@ function standsOpen(door: ObjectDef, world: WorldState): boolean {
 
 /**
  * Every fade `dt` seconds after `was`, with the camera's shot now `shot`. Shapes go while the shot is
- * a location's they are hidden from. An open door goes while it is any room's of its building, since
- * it would stand there without its wall, and in the way: with the walls as Elli walks in, or as soon
- * as she opens it from inside. With no `was`, as when she is put somewhere, each is at its end at once.
+ * a location's they are hidden from. No door is left standing without its wall: a shut one goes and
+ * comes back with the wall it hangs in, and can be used all the while. An open one, which stands out
+ * into the room and in the way, goes while the shot is any room's of its building: with the walls as
+ * Elli walks in, or as soon as she opens it from inside. With no `was`, as when she is put somewhere,
+ * each is at its end at once.
  */
 export function stepFades(module: LevelModule, world: WorldState, shot: Shot, was: Fades | null = null, dt = 0): Fades {
   return new Map(
-    fadingIn(module).map(({ key, from, door }) => {
+    fadingIn(module).map(({ key, from, door, shutFrom }) => {
       const before = was?.get(key);
-      const share = door && !standsOpen(door, world) ? 0 : hiddenIn(shot, from);
+      const share = hiddenIn(shot, door && !standsOpen(door, world) ? shutFrom : from);
       const out = share >= (before?.out ? FADE.stays : FADE.goes);
       const step = dt / FADE.seconds;
       const gone = before ? Math.min(1, Math.max(0, before.gone + (out ? step : -step))) : out ? 1 : 0;

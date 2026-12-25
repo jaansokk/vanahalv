@@ -55,7 +55,7 @@ export function levelModelUrls(module: LevelModule): string[] {
 
 /**
  * What fades (../lib/level/fading.ts): a shape hidden from some locations, as a room's roof and the
- * walls that face the camera, or a room's open door. A hidden shape is still drawn into the shadows
+ * walls that face the camera, or a room's door. A hidden shape is still drawn into the shadows
  * and still blocks, so a hidden roof keeps shading the room under it. A door takes its shadow with
  * it. Nothing else fades: not for standing between the camera and Elli, which a glow of her answers
  * instead (./glow.ts).
@@ -235,7 +235,7 @@ interface OcclusionProps {
 
 /**
  * Each frame, fades out what is hidden from where Elli is, as a room's roof, the walls that face the
- * camera and its open doors, and fades back in what no longer is, at the pace of
+ * camera and its doors, and fades back in what no longer is, at the pace of
  * ../lib/level/fading.ts and not hers. Nothing else fades. Then it judges whether Elli is fully concealed from the
  * camera, by what is opaque now (../lib/level/occlusion.ts), and fades her glow in or out. Nothing
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
