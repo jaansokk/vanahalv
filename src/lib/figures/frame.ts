@@ -45,6 +45,13 @@ export interface Build {
   knees?: number;
   /** How much higher the right shoulder is held than the left, as the chest leans, in degrees. */
   tilt?: number;
+  /** How far the neck goes on down past the line of a bent back, in degrees, so that the head hangs before the shoulders and lower than them. It looks ahead all the same. */
+  droop?: number;
+  /** A hump on the back between the shoulder blades: how far it stands off the back, and how far to the left of the middle it is, in metres. Whatever is worn lies over it. */
+  hump?: { high: number; aside?: number };
+  /** How much longer than a common one the nose is, hooked and drooping, and how far the chin juts forward and up, in heads. The face is gaunt then. */
+  nose?: number;
+  chin?: number;
 }
 
 /** What a made person takes from the shared body file: how each bone is turned at rest, and how high the clips have its hips. */

@@ -14,6 +14,8 @@ export type Shares = readonly (readonly [number, number])[];
 export interface Knot {
   at: Vector3;
   follows: Shares;
+  /** It is where it belongs already, over a hump too. */
+  placed?: true;
 }
 
 export interface SheetOptions {
@@ -34,6 +36,14 @@ export interface Woven {
 }
 
 export class Weave {
+  /** `shape` moves every point as it is laid, for a body that is not as its pieces are cut: with a hump, say. */
+  constructor(private readonly shape?: (k: Knot) => Vector3) {}
+
+  /** Where a point comes to be. */
+  shaped(k: Knot): Vector3 {
+    return this.shape && !k.placed ? this.shape(k) : k.at;
+  }
+
   private readonly at: number[] = [];
   private readonly grain: number[] = [];
   private readonly index: number[] = [];
@@ -42,7 +52,7 @@ export class Weave {
   private sheets = 0;
 
   private knot(k: Knot, tone: number, shift: number): number {
-    const { x, y, z } = k.at;
+    const { x, y, z } = this.shaped(k);
     this.at.push(x, y, z);
     this.grain.push(x + shift, y + shift * 0.7, z - shift, tone);
     const kept = [...k.follows].filter(([, w]) => w > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);

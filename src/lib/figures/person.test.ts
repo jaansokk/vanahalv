@@ -431,6 +431,37 @@ describe("the old", () => {
     expect(Math.abs((Math.asin(ahead.y) * 180) / Math.PI)).toBeLessThan(24);
   });
 
+  it("the witch's hump is as high as the crown of her head or higher, whatever she does on her feet", () => {
+    const one = standing(person("witch"));
+    const index = one.person.geometry.getAttribute("skinIndex");
+    const weight = one.person.geometry.getAttribute("skinWeight");
+    const [head, back] = [["Head"], ["spine_02", "spine_03"]].map((names) => names.map((n) => BONES.indexOf(n as (typeof BONES)[number])));
+    const follows = (bones: number[]) => Array.from({ length: index.count }, (_, i) => i).filter((i) => weight.getX(i) > 0.9 && bones.includes(index.getX(i)));
+    const [crown, hump] = [follows(head!), follows(back!)];
+    for (const [does, times] of [["stand", [0]], ["walk", steps(8)], ["run", steps(8)], ["beckon", steps(4)], ["bite", steps(6)], ["sit", [1]]] as const) for (const t of times) {
+      one.show(does, t);
+      const points = one.points();
+      const [a, b] = [hump, crown].map((of) => of.reduce((top, i) => (points[i]!.y > top.y ? points[i]! : top), new Vector3(0, -1, 0))) as [Vector3, Vector3];
+      expect(a.y, `${does} ${t}`).toBeGreaterThan(b.y - 0.01);
+      // It is behind her head, and her head hangs before it.
+      expect(b.z - a.z, `${does} ${t}`).toBeGreaterThan(0.15);
+    }
+  });
+
+  it("the witch's nose and chin stand clear of her headscarf and of each other from the side", () => {
+    const { person: made, rig } = standing(person("witch"));
+    const at = made.geometry.getAttribute("position");
+    const index = made.geometry.getAttribute("skinIndex");
+    const joint = rig.place.get("Head")!;
+    // Points of the head as it rests, from its joint.
+    const [face, scarf] = ["skin", "woolDark"].map((of) => pointsOf(made, of).filter((i) => BONES[index.getX(i)] === "Head").map((i) => new Vector3().fromBufferAttribute(at, i).sub(joint)));
+    const front = (points: Vector3[], low: number, high: number) => Math.max(...points.filter((p) => p.y > low && p.y < high).map((p) => p.z));
+    const [nose, mouth, chin] = [front(face!, 0.02, 0.07), front(face!, 0.018, 0.03), front(face!, -0.04, 0)];
+    expect(nose - front(scarf!, -0.02, 0.3)).toBeGreaterThan(0.04);
+    expect(chin - front(scarf!, -0.04, 0.02)).toBeGreaterThan(0.03);
+    expect(Math.min(nose, chin) - mouth).toBeGreaterThan(0.015);
+  });
+
   it("hurry on foot, one foot always on the ground", () => {
     for (const id of ["man-old", "woman-old", "witch", "traveller-tall", "traveller-bent"]) {
       const { show, rig } = standing(person(id));

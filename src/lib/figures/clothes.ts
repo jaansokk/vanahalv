@@ -54,14 +54,17 @@ export function bodice(t: Tailor, { of, ease = 0.016, loose = 0.8, belted = true
   const n = into ? ROUND + (open ? 1 : 0) : 30;
   const top = y.neck + 0.012;
   const [k, j] = shortOf(t);
-  const heights = [top, top - 0.016, y.neck - 0.004, y.neck - 0.022 * j, y.shoulder + 0.034 * j, y.shoulder + 0.012 * j, y.shoulder - 0.03 * j, y.armpit, y.chest, mix(y.chest, y.belt, 0.25), mix(y.chest, y.belt, 0.5), mix(y.chest, y.belt, 0.72), y.belt + 0.05 * k, ...(into ? [y.belt + 0.03 * k, y.belt + 0.012] : [y.belt + 0.022 * k, y.belt - 0.005])];
+  const marks = [top, top - 0.016, y.neck - 0.004, y.neck - 0.022 * j, y.shoulder + 0.034 * j, y.shoulder + 0.012 * j, y.shoulder - 0.03 * j, y.armpit, y.chest, mix(y.chest, y.belt, 0.25), mix(y.chest, y.belt, 0.5), mix(y.chest, y.belt, 0.72), y.belt + 0.05 * k];
+  // Over a hump it takes twice as many rows to be round.
+  const above = t.frame.build.hump ? marks.flatMap((h, i) => (i > 3 && i < marks.length - 1 ? [h, mix(h, marks[i + 1]!, 0.5)] : [h])) : marks;
+  const heights = [...above, ...(into ? [y.belt + 0.03 * k, y.belt + 0.012] : [y.belt + 0.022 * k, y.belt - 0.005])];
   const angles = open ? Array.from({ length: n }, (_, i) => mix(1, TURN - 1, i / (n - 1))) : Array.from({ length: n }, (_, i) => (i / n) * TURN);
   weave.sheet(of, heights.map((h, r) => angles.map((a, i) => {
     // Worn open, its edges run from the neck's side to `open` at the belt.
     const edge = open ? mix(0.35, open, smooth(top, y.chest, h)) : 0;
     const way = open ? mix(edge, TURN - edge, i / (n - 1)) : a;
     const low = r < 3 ? neckline * Math.max(0, Math.cos(way)) ** 2 : 0;
-    const crease = r > 4 ? 0.005 * (loose + 0.3) * rumple(Math.sin(way) * 0.2, h, Math.cos(way) * 0.2) : 0;
+    const crease = h < y.shoulder + 0.03 * j ? 0.005 * (loose + 0.3) * rumple(Math.sin(way) * 0.2, h, Math.cos(way) * 0.2) : 0;
     if (into && t.hang && r === heights.length - 1) return hangsAt(t.hang, into, h, 0, way);
     const p = around(at(h), h - low, way, crease);
     return { at: p, follows: t.trunkFollows(p) };
@@ -298,6 +301,8 @@ export interface Hanging {
   front?: number;
   /** How far off the net it lies at the belt. */
   at?: number;
+  /** It hangs crooked: `by` how much its hem is higher on one side, in metres, and which way round that is, in radians. Its edge is worn uneven too. */
+  askew?: { by: number; way: number };
 }
 
 /** How many points go round what hangs. */
@@ -310,7 +315,7 @@ function hangsAt(hang: NonNullable<Tailor["hang"]>, { out = 0, at = 0.004, folds
 }
 
 /** Cloth hanging from the belt: a skirt, the tail of a shirt or a coat, an apron. */
-export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.02, open = 0, parted = 0, front = 0, at = 0.004 }: Hanging): void {
+export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.02, open = 0, parted = 0, front = 0, at = 0.004, askew }: Hanging): void {
   const { hang, weave, y } = t;
   if (!hang) return;
   const top = y.belt + 0.012;
@@ -320,8 +325,9 @@ export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.0
   const rows = Math.max(5, Math.round((top - hem) / 0.065));
   const span = front ? Math.round((front / TURN) * all) : 0;
   const ways = front ? Array.from({ length: span * 2 + 1 }, (_, i) => ((i - span) / all) * TURN) : Array.from({ length: open ? all + 1 : all }, (_, i) => (i / all) * TURN);
+  const ends = (a: number) => (askew ? hem + askew.by * (0.5 + 0.5 * Math.cos(a - askew.way)) + 0.012 * rumple(Math.sin(a) * 0.12, 0.3, Math.cos(a) * 0.12) : hem);
   const row = (u: number, inner = 0) => ways.map((a) => {
-    const h = mix(top, hem, u);
+    const h = mix(top, ends(a), u);
     const share = (y.belt - h) / (y.belt - hang.hem);
     const edge = mix(parted, open, smooth(0, 1, u));
     const way = open ? mix(edge, TURN - edge, a / TURN) : a;
