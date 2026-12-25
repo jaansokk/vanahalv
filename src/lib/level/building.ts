@@ -9,7 +9,7 @@ import type { Panel } from "../buildings";
 import { leafBoxes } from "../walkIn/door";
 import { partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type PartBox, type WalkIn } from "../walkIn/building";
 import type { Covering } from "../walkIn/coverings";
-import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
+import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LevelContext, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
 
 /** How a level uses one of a building's rooms: the location it becomes. */
 export interface RoomUse {
@@ -48,6 +48,8 @@ export interface PlacedBuilding {
   objects: ObjectDef[];
   /** What opening each leaf changes, by its id: `act: () => ({ objects: { [id]: house.opened[id]! } })`. */
   opened: Record<Id, ObjectChange>;
+  /** The leaves of each door, by their ids: one, or two that open together. */
+  leaves: Id[][];
 }
 
 export const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
@@ -149,10 +151,13 @@ function doorOf(f: Frame, d: BuildingDoorway, use: { id: Id; name: TextKey }, ro
     const run = yaw === 0 ? Math.sign(b.x - a.x) : -Math.sign(b.z - a.z);
     const shut = spotIn(f, ...alongAcross(p, leaves === 1 ? (p.from + p.to) / 2 : hung + side * (PLAY / 2 + wide / 2), p.at));
     const open = spotIn(f, ...alongAcross(p, hung + side * 0.04, p.at - p.facing * (wide / 2 + 0.17)));
+    // It swings about its hinge into the room, a quarter turn one way or the other: +90 brings what lay along +x to -z.
+    const inward = spotIn(f, ...alongAcross(p, hung, p.at - p.facing));
+    const swing = Math.abs(b.z - a.z - (inward.x - a.x)) + Math.abs(a.x - b.x - (inward.z - a.z)) < 1e-6 ? 90 : 270;
     const boxes: Box[] = leafBoxes(d.door, round(wide), round(high), outer, run > 0 ? -1 : 1, Math.min(HANDLE, high * 0.55)).map((b) => ({ ...b, at: [b.at[0], round(b.at[1] - HANDLE + LIFT), b.at[2]] }));
     return {
       object: { id: i === 0 ? use.id : `${use.id}-${i + 1}`, name: use.name, location: room, at: { ...shut, y }, yaw, state: "shut", solidIn: ["shut"], boxes },
-      opened: { state: "open", place: { location: room, ...open, y }, yaw: 90 - yaw },
+      opened: { state: "open", place: { location: room, ...open, y }, yaw: (yaw + swing) % 360 },
     };
   });
 }
@@ -162,14 +167,15 @@ function doorOf(f: Frame, d: BuildingDoorway, use: { id: Id; name: TextKey }, ro
  * its doorway. `prompt` is what the player is asked. A level whose door does more writes its own.
  */
 export function openDoors(placed: PlacedBuilding, prompt: TextKey): InteractionDef[] {
-  const doorway = (id: Id) => id.replace(/-2$/, "");
-  return placed.objects.map(({ id }) => ({
-    id: `open-${id}`,
-    target: { object: id },
-    prompt,
-    offered: (ctx) => ctx.world.objects[id]?.state === "shut",
-    act: () => ({ objects: Object.fromEntries(Object.entries(placed.opened).filter(([other]) => doorway(other) === doorway(id))) }),
-  }));
+  return placed.leaves.flatMap((leaves) =>
+    leaves.map((id) => ({
+      id: `open-${id}`,
+      target: { object: id },
+      prompt,
+      offered: (ctx: LevelContext) => ctx.world.objects[id]?.state === "shut",
+      act: () => ({ objects: Object.fromEntries(leaves.map((leaf) => [leaf, placed.opened[leaf]!])) }),
+    })),
+  );
 }
 
 /** The ground a building's walls stand round: its walls' extent, or all its boxes' where it has none. */
@@ -200,6 +206,7 @@ export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
     shapes: b.parts.flatMap((part) => shapesOf(f, b, part, use.id, rooms)),
     objects: [],
     opened: {},
+    leaves: [],
   };
   const doorways: DoorwayDef[] = [];
   for (const d of b.doorways) {
@@ -211,7 +218,9 @@ export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
     const door = use.doors?.[d.name];
     if (door) {
       const location = placed.locations.find((l) => l.id === into.as.id)!;
-      for (const { object, opened } of doorOf(f, d, door, into.as.id)) {
+      const leaves = doorOf(f, d, door, into.as.id);
+      placed.leaves.push(leaves.map((l) => l.object.id));
+      for (const { object, opened } of leaves) {
         placed.objects.push(object);
         placed.opened[object.id] = opened;
         location.doors = [...(location.doors ?? []), object.id];

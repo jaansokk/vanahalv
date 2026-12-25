@@ -41,7 +41,7 @@ function level(more: Partial<LevelModule> = {}): LevelModule {
   };
 }
 const withHouse = (more: Partial<BuildingUse> = {}, building = "heritage_farmhouse") => {
-  const { opened: _, ...lists } = placeBuilding(building, use(more));
+  const { opened: _, leaves: __, ...lists } = placeBuilding(building, use(more));
   return lists;
 };
 const said = (m: LevelModule, options = {}) => validateLevel(m, options).problems.map((p) => `${p.code} ${p.message}`);
@@ -186,7 +186,7 @@ describe("a building of several rooms", () => {
   const rooms = { kitchen: { id: "kitchen", name: "t", view: "iso" as const }, chamber: { id: "chamber", name: "t", view: "iso" as const } };
 
   it("writes out a location for each room used, with a sill at every doorway between them and outside", () => {
-    const { opened: _, ...placed } = writeOut(twoRooms, use({ rooms }));
+    const { opened: _, leaves: __, ...placed } = writeOut(twoRooms, use({ rooms }));
     expect(placed.locations.map((l) => l.id)).toEqual(["kitchen", "chamber"]);
     expect(placed.turns.map((t) => [t.id, t.from, t.to])).toEqual([
       ["house-front-sill", "yard", "kitchen"],
@@ -209,9 +209,55 @@ describe("a building of several rooms", () => {
   });
 
   it("stands as an exterior with no room used", () => {
-    const { opened: _, ...placed } = writeOut(twoRooms, use({ rooms: {} }));
+    const { opened: _, leaves: __, ...placed } = writeOut(twoRooms, use({ rooms: {} }));
     expect([placed.locations, placed.turns, placed.sources]).toEqual([[], [], []]);
     expect(said(level(placed), { catalog })).toEqual([]);
+  });
+});
+
+describe("a building behind a lane", () => {
+  it("stands with its entrance step made level, since a slope there would fall across the lane", () => {
+    const placed = placeBuilding("heritage_farmhouse", use({ at: { x: 0, z: -10 }, rooms: undefined, outside: "yard" }));
+    const lane = (shapes: ShapeDef[]) => {
+      const m = level({ buildings: placed.buildings, shapes });
+      return said({ ...m, locations: [{ ...m.locations[0]!, view: "side", lane: 15 }] });
+    };
+    expect(lane(placed.shapes).join()).toMatch(/^bad-terrain .*keeps to the lane/);
+    expect(lane(placed.shapes.map(({ slope: _, ...shape }) => shape))).toEqual([]);
+  });
+});
+
+describe("a door", () => {
+  /** A point of an object's own frame, in the level: turned about y by `yaw` degrees, then moved. */
+  const put = (at: { x: number; z: number }, yaw: number, x: number) => ({ x: at.x + x * Math.cos((yaw * Math.PI) / 180), z: at.z - x * Math.sin((yaw * Math.PI) / 180) });
+  const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  it.each(YAWS)("swings about its hinge into the room, its handle at its free edge, in every building turned %i", (yaw) => {
+    for (const b of WALK_INS) {
+      const rooms = Object.fromEntries(b.rooms.map((r) => [r.name, { id: r.name.replaceAll("_", "-"), name: "t", view: "iso" as const }]));
+      const doors = Object.fromEntries(b.doorways.map((d) => [d.name, { id: `door-${d.name}`, name: "t" }]));
+      const placed = writeOut(b, use({ yaw, rooms, doors }));
+      expect(placed.objects.length, b.id).toBeGreaterThan(0);
+      for (const o of placed.objects) {
+        const open = placed.opened[o.id]! as { yaw: number; place: { x: number; z: number } };
+        const shut = o.at as { x: number; z: number };
+        // The handles are the last two boxes, near the free edge.
+        const handle = o.boxes!.at(-1)!.at[0];
+        const half = Math.max(...o.boxes!.map((x) => Math.abs(x.at[0]) + x.size[0] / 2));
+        const [hinge, free] = [-Math.sign(handle) * half, Math.sign(handle) * half];
+        const name = `${b.id} ${o.id}`;
+        expect(far(put(shut, o.yaw!, hinge), put(open.place, open.yaw, hinge)), `${name}'s hinge`).toBeLessThan(0.3);
+        // A quarter turn, so its free edge goes by the leaf's width along the wall and about as far into the room.
+        expect(far(put(shut, o.yaw!, free), put(open.place, open.yaw, free)), `${name}'s free edge`).toBeGreaterThan(2 * half);
+      }
+    }
+  });
+
+  it("opens by itself, whatever it is called", () => {
+    const placed = writeOut(twoRooms, use({ rooms: { kitchen: { id: "kitchen", name: "t", view: "iso" }, chamber: { id: "chamber", name: "t", view: "iso" } }, doors: { front: { id: "door", name: "t" }, back: { id: "door-2", name: "t" } } }));
+    expect(placed.leaves).toEqual([["door"], ["door-2"]]);
+    const ctx = {} as LevelContext;
+    expect(openDoors(placed, "t").map((i) => Object.keys((i.act(ctx) as { objects: object }).objects))).toEqual([["door"], ["door-2"]]);
   });
 });
 
@@ -265,7 +311,7 @@ describe("a roof's covering", () => {
   });
 
   it("is a problem in a level whose building doesn't take it", () => {
-    const { opened: _, ...placed } = writeOut(covered, { ...uses, covering: "shingle" });
+    const { opened: _, leaves: __, ...placed } = writeOut(covered, { ...uses, covering: "shingle" });
     const catalogOf = { ...LIBRARY_CATALOG, buildings: [covered] };
     expect(said(level(placed), { catalog: catalogOf })).toEqual([]);
     const thatched = placed.buildings.map((b) => ({ ...b, covering: "thatch" as const }));

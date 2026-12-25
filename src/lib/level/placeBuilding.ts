@@ -16,7 +16,7 @@ export function placeBuilding(building: string, use: BuildingUse): PlacedBuildin
   const b = WALK_INS.find((x) => x.id === building);
   if (b) return writeOut(b, use);
   const area: Area = { x: [use.at.x - 0.5, use.at.x + 0.5], z: [use.at.z - 0.5, use.at.z + 0.5] };
-  return { buildings: [{ id: use.id, building, at: use.at, yaw: use.yaw ?? 0, area }], locations: [], turns: [], sources: [], shapes: [], objects: [], opened: {} };
+  return { buildings: [{ id: use.id, building, at: use.at, yaw: use.yaw ?? 0, area }], locations: [], turns: [], sources: [], shapes: [], objects: [], opened: {}, leaves: [] };
 }
 
 /** Where a point of a placed building's own frame lies in the level, for what a level adds to it. */
