@@ -11,10 +11,7 @@ import { BARE, MAN_BUILD, PLAIN, coat, movesOf } from "../../figures/wardrobe";
 import type { MadeFigure } from "../contract";
 
 const settings = ["house", "yard", "village", "forest", "road"] as const;
-const references = [
-  from("oldMenTalking", "The long pale beard, and the long dark coats that fall straight from the shoulders"),
-  from("oldMenSitting", "The staff, a long thin branch with its bark off, taller than its owner's shoulder"),
-] as const;
+const staff = from("oldMenSitting", "The staff, a long thin branch with its bark off, taller than its owner's shoulder");
 
 const upright: Build = { ...MAN_BUILD, height: 1.78, heads: 7.6, legs: 0.52, shoulders: 0.325, chest: [0.29, 0.205], waist: [0.27, 0.2], seat: [0.305, 0.205], neck: 0.104, neckLength: 0.064, upperArm: 0.08, thigh: 0.146 };
 const tallStaff: Stick = { kind: "staff", long: 1.62, hand: 1.08, out: 0.36, ahead: 0.25 };
@@ -27,9 +24,14 @@ const tall: MadeFigure = {
   kind: "human",
   settings,
   height: 1.78,
-  references,
-  changed: "The coat is undyed, and reaches the ankles. The staff is straighter than the one in the photograph.",
-  guessed: "Who he is: no source shows such a traveller. His build, his long hair, the bundle, the colours, how he walks and all he does.",
+  references: [
+    from("oldMenTalking", "The long dark coats that fall straight from the shoulders, and the long pale beard with its broad uneven end"),
+    staff,
+    from("singerWithLongBeard", "The beard as wide as the face all the way down, and a little parted at its end"),
+    from("singersInProfile", "The beard from the side, straight from the lip onto the chest"),
+  ],
+  changed: "The coat is undyed, and reaches the ankles. The staff is straighter than the one in the photograph. The beard is put together from several men's.",
+  guessed: "Who he is: no source shows such a traveller. His build, his long hair, how white his hair and beard are, the bundle, the colours, how he walks and all he does.",
   moves: movesOf(tallMoves),
   design: {
     build: upright,
@@ -40,7 +42,8 @@ const tall: MadeFigure = {
     wears: [
       ...BARE,
       { piece: "hair", of: "hairWhite", falls: true, thick: 0.045, nape: -0.62 },
-      { piece: "beard", of: "hairWhite", long: 0.62, full: 0.08, off: 0.03 },
+      { piece: "mouth" },
+      { piece: "fullBeard", of: "beardWhite", sides: 0.82, long: 0.94, full: 0.12, wide: [1.08, 1], ends: [0.44, 0.84, 1, 0.92, 0.98, 0.82, 0.46], wave: 0.035, whiskers: 0.2, off: 0.036, seed: 9 },
       ...coat("linenCoarse", 9, 0.024),
       { piece: "stockings", of: "linen" },
       { piece: "shoes", of: "bast", sole: "bast", bast: true },
@@ -60,9 +63,15 @@ const bent: MadeFigure = {
   kind: "human",
   settings,
   height: 1.68,
-  references: [...references, from("oldManInHat", "The low crown of thick old felt, close to the head")],
-  changed: "The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap.",
-  guessed: "Who he is: no source shows such a traveller. His build, the bundle, the colours, how he walks and all he does.",
+  references: [
+    from("oldMenTalking", "The long dark coats that fall straight from the shoulders"),
+    staff,
+    from("oldManInHat", "The low crown of thick old felt, close to the head"),
+    from("oldKantelePlayer", "The bare cheeks, the long hanging moustache, and the beard that narrows from the chin to thin wavy points"),
+    from("singerInProfile", "The beard from the side, hanging from the chin clear of the throat"),
+  ],
+  changed: "The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.",
+  guessed: "Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.",
   moves: movesOf(bentMoves),
   design: {
     build: stooped,
@@ -73,7 +82,8 @@ const bent: MadeFigure = {
     wears: [
       ...BARE,
       { piece: "hair", of: "hairWhite", under: true, falls: true, nape: -0.62 },
-      { piece: "beard", of: "hairWhite", long: 0.42, full: 0.09, off: 0.03 },
+      { piece: "mouth" },
+      { piece: "fullBeard", of: "beardWhite", sides: 0.78, long: 0.66, full: 0.08, wide: [0.8, 0.42], cheek: -0.08, ends: [0.12, 0.34, 0.78, 1, 0.7, 0.3, 0.12], wave: 0.06, whiskers: 0.26, off: 0.026, seed: 2 },
       ...coat("woolCoarse", 8, 0.026),
       { piece: "stockings", of: "linen" },
       { piece: "shoes", of: "bast", sole: "bast", bast: true },

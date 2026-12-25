@@ -6,6 +6,7 @@
 import { Matrix4, Vector3 } from "three";
 import type { SurfaceId } from "../made/surfaces";
 import type { V3 } from "../made/kit";
+import type { Drop } from "./beard";
 import { boneNumber, type Frame, type Side } from "./frame";
 import type { Net } from "./hang";
 import { STOOP_HEAD } from "./posture";
@@ -31,6 +32,8 @@ export interface Tailor {
   trunkFollows: (at: Vector3) => Shares;
   /** The net that cloth below the belt hangs by, and where a point of it is at a height and a way round, `out` metres off it. Null for a person nothing hangs from. */
   hang: { net: Net; knot: (y: number, angle: number, out: number) => Knot; hem: number } | null;
+  /** The joints a full beard hangs by. Null for a person without one. */
+  drop?: Drop | null;
 }
 
 export const SIDES = ["l", "r"] as const;
