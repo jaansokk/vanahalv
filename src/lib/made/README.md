@@ -42,7 +42,7 @@ A person is one plain object, `design`, in a file of its own in `figures/`. Ever
 
 | Part of `design` | What it says |
 | --- | --- |
-| `build` | Proportions in metres: height, how many heads tall, shoulders, hips, limbs, belly, and how bent the back (`stoop`) and the knees (`knees`) are ([`frame.ts`](../figures/frame.ts)) |
+| `build` | Proportions in metres: height, how many heads tall, shoulders, hips, limbs, belly, and how bent the back (`stoop`) and the knees (`knees`) are. Somebody very old can have a `hump`, a head that hangs before it (`droop`), and a long `nose` and `chin` ([`frame.ts`](../figures/frame.ts)) |
 | `wears` | Pieces, each with its surface and cut: `head` and `hands` too, so another body can have others, as the devil has ([`wood.ts`](../figures/wood.ts), [`clothes.ts`](../figures/clothes.ts), [`headwear.ts`](../figures/headwear.ts)). Whole garments are in [`wardrobe.ts`](../figures/wardrobe.ts) |
 | `hangs` | How low the longest cloth below the belt ends, and how wide. All of it follows one net, which hangs clear of the legs, from the belt or, with `straight`, from the chest. A `heavy` cloak falls flat over someone lying down ([`hang.ts`](../figures/hang.ts)) |
 | `manner` | How they go: step, sway, arms, toes, lean, with `flat` a shuffle, and with `bent` bent low as they run ([`tables.ts`](../figures/tables.ts)) |

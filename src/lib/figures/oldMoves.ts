@@ -16,13 +16,13 @@ export function leaning(stick: Stick, b: Build): Partial<Key> & { stick: NonNull
   return { stick: [-stick.out / leg, 0, stick.ahead / leg], r: { at: [(stick.out - 0.03) / leg, stick.hand / leg, (stick.ahead - 0.05) / leg], from: "place" } };
 }
 
-/** Sits with the stick upright before them and both hands on it, one over the other. */
-const sitsOnStick = (stick: Stick, b: Build): Move => {
+/** Sits with the stick upright before them and both hands on it, one over the other. `aside` is how far to the right of their face it stands. */
+const sitsOnStick = (stick: Stick, b: Build, aside = 0): Move => {
   const { keys, ...sit } = sitting({}, 0.12);
   const leg = b.height * (b.legs - 0.045);
   const top = Math.min(stick.hand, 0.84) / leg;
   const ahead = 0.4 / leg;
-  const before = (back: number): Partial<Key> => ({ stick: [0, 0, ahead + 0.08], r: { at: [0, top - 0.02, ahead - back], from: "place" }, l: { at: [0, top + 0.09, ahead - back], from: "place", round: true } });
+  const before = (back: number): Partial<Key> => ({ stick: [-aside, 0, ahead + 0.08], r: { at: [aside, top - 0.02, ahead - back], from: "place" }, l: { at: [-aside, top + 0.09, ahead - back], from: "place", round: true } });
   return { ...sit, seconds: 2.2, keys: [{ ...keys[0]!, ...leaning(stick, b) }, { ...keys[1]!, both: undefined, l: OVER_KNEE, r: { at: [0.16, top, ahead - 0.1], from: "place" }, stick: [-0.16, 0, ahead + 0.1] }, { ...keys[2]!, ...before(0), back: [10, 0, 0] }] };
 };
 
@@ -60,13 +60,13 @@ const lift: Move = {
 /** An old woman's movements, without a stick. */
 export const OLD_WOMAN: Readonly<Record<string, Move>> = { sit: sitsHandsInLap, carry: WOMAN.carry!, lift };
 
-/** The stooped woman's with the gnarled stick: she waves somebody nearer, tries with her teeth how thin something is, and lies down to show how. */
-export const witchMoves = (stick: Stick, b: Build): Readonly<Record<string, Move>> => {
+/** The stooped woman's with the gnarled stick: she waves somebody nearer, tries with her teeth how thin something is, and lies down to show how. `mouth` is how high and how far out her hand comes to it, from her head. */
+export const witchMoves = (stick: Stick, b: Build, mouth: readonly [number, number] = [0, 0.36]): Readonly<Record<string, Move>> => {
   const rests = leaning(stick, b);
   const away: Hold = { at: [0.2, 0.02, 0.88], from: "level", elbow: [0.6, -1, 0], palm: [-0.2, 1, 0], along: [-0.15, 0.15, 1], grip: 0.08 };
   const near: Hold = { at: [0.1, 0.12, 0.4], from: "level", elbow: [0.7, -1, 0.2], palm: [-0.2, 0.3, -1], along: [-0.2, 1, 0.1], grip: 0.5 };
   // The thin thing goes from her hand in between her teeth.
-  const bites = (pull: number): Hold => ({ at: [0.34, pull * 0.03, 0.36 + pull * 0.01], from: "head", elbow: [1, -0.2, 0.1], palm: [0, -0.5, -0.9], along: [-1, -0.45, -0.25], grip: 0.7 });
+  const bites = (pull: number): Hold => ({ at: [0.34, mouth[0] + pull * 0.03, mouth[1] + pull * 0.01], from: "head", elbow: [1, -0.2, 0.1], palm: [0, -0.5, -0.9], along: [-1, -0.45, -0.25], grip: 0.7 });
   const lowered: Hold = { at: [-0.02, -0.38, 0.6], from: "level", elbow: [0.8, -0.8, -0.2], palm: [-0.3, -0.9, 0], along: [-0.5, 0.5, 0.6], grip: 0.7 };
   const shakes = (t: number, way: number): Key => ({ t, head: [8, 0, way], l: lowered });
   const lie = WOMAN.lie!.keys;
@@ -112,6 +112,21 @@ export const witchMoves = (stick: Stick, b: Build): Readonly<Record<string, Move
       seconds: 3.4,
       // Drawn out straight and narrow, as on a board half a metre wide.
       keys: [...lie.slice(0, 3), { t: 1, hips: [0, 0, 0.02], on: 0, lean: [-90, 0, 0], back: [0, 0, 0], head: [2, 0, 0], both: { at: [0.02, -0.97, 0.04], elbow: [0.6, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 }, feet: { at: [-0.06, 0, 1], down: -74, out: 6, knee: [0.1, 1, 0] } }],
+    },
+  };
+};
+
+/** The same for the one with a hump: the thin thing goes in between her long nose and her chin, she sits with the stick beside her face, and as she lies the hump under her holds her shoulders up. */
+export const humpedWitchMoves = (stick: Stick, b: Build): Readonly<Record<string, Move>> => {
+  const { lie, ...moves } = witchMoves(stick, b, [0.057, 0.318]);
+  const down = lie!.keys;
+  return {
+    ...moves,
+    sit: sitsOnStick(stick, b, 0.17),
+    lie: {
+      ...lie!,
+      lies: { x: [-0.16, 0.16], y: 0.32, z: [-0.51, 0.62] },
+      keys: [...down.slice(0, -1), { ...down[down.length - 1]!, lean: [-85, 0, 0], back: [40, 0, 0], head: [-18, 0, 0], both: { at: [-0.02, -0.97, 0.04], elbow: [0.1, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 } }],
     },
   };
 };

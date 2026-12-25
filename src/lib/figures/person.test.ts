@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Box3, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
+import { Box3, Matrix4, Quaternion, Ray, Vector3, type AnimationClip, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
@@ -416,7 +416,7 @@ describe("the stepmother and the devil in her clothes", () => {
 });
 
 describe("the old", () => {
-  it.each(["man-old", "woman-old", "witch", "traveller-bent"])("%s is bent in a curve, and looks ahead", (id) => {
+  it.each(["man-old", "woman-old", "witch", "witch-humped", "traveller-bent"])("%s is bent in a curve, and looks ahead", (id) => {
     const { show, rig } = standing(person(id));
     show("stand", 0);
     const pitch = (a: string, b: string) => {
@@ -431,8 +431,66 @@ describe("the old", () => {
     expect(Math.abs((Math.asin(ahead.y) * 180) / Math.PI)).toBeLessThan(24);
   });
 
+  it("the humped witch's hump is as high as the crown of her head or higher, whatever she does on her feet", () => {
+    const one = standing(person("witch-humped"));
+    const index = one.person.geometry.getAttribute("skinIndex");
+    const weight = one.person.geometry.getAttribute("skinWeight");
+    const [head, back] = [["Head"], ["spine_02", "spine_03"]].map((names) => names.map((n) => BONES.indexOf(n as (typeof BONES)[number])));
+    const follows = (bones: number[]) => Array.from({ length: index.count }, (_, i) => i).filter((i) => weight.getX(i) > 0.9 && bones.includes(index.getX(i)));
+    const [crown, hump] = [follows(head!), follows(back!)];
+    for (const [does, times] of [["stand", [0]], ["walk", steps(8)], ["run", steps(8)], ["beckon", steps(4)], ["bite", steps(6)], ["sit", [1]]] as const) for (const t of times) {
+      one.show(does, t);
+      const points = one.points();
+      const [a, b] = [hump, crown].map((of) => of.reduce((top, i) => (points[i]!.y > top.y ? points[i]! : top), new Vector3(0, -1, 0))) as [Vector3, Vector3];
+      expect(a.y, `${does} ${t}`).toBeGreaterThan(b.y - 0.01);
+      // It is behind her head, and her head hangs before it.
+      expect(b.z - a.z, `${does} ${t}`).toBeGreaterThan(0.15);
+    }
+  });
+
+  it("the humped witch's nose and chin stand clear of her headscarf and of each other from the side", () => {
+    const { person: made, rig } = standing(person("witch-humped"));
+    const at = made.geometry.getAttribute("position");
+    const index = made.geometry.getAttribute("skinIndex");
+    const joint = rig.place.get("Head")!;
+    // Points of the head as it rests, from its joint.
+    const [face, scarf] = ["skin", "woolDark"].map((of) => pointsOf(made, of).filter((i) => BONES[index.getX(i)] === "Head").map((i) => new Vector3().fromBufferAttribute(at, i).sub(joint)));
+    const front = (points: Vector3[], low: number, high: number) => Math.max(...points.filter((p) => p.y > low && p.y < high).map((p) => p.z));
+    const [nose, mouth, chin] = [front(face!, 0.02, 0.07), front(face!, 0.018, 0.03), front(face!, -0.04, 0)];
+    expect(nose - front(scarf!, -0.02, 0.3)).toBeGreaterThan(0.04);
+    expect(chin - front(scarf!, -0.04, 0.02)).toBeGreaterThan(0.03);
+    expect(Math.min(nose, chin) - mouth).toBeGreaterThan(0.015);
+  });
+
+  it("the humped witch's headscarf lies smooth from her head over to her back, with no fold through itself and no chin through it", () => {
+    const one = standing(person("witch-humped"));
+    const { geometry, surfaces } = one.person;
+    const [bones, weights, corners] = [geometry.getAttribute("skinIndex"), geometry.getAttribute("skinWeight"), geometry.index!];
+    const shares = (i: number) => new Map([0, 1, 2, 3].map((k) => [BONES[bones.getComponent(i, k)], weights.getComponent(i, k)] as const).filter(([, w]) => w > 0));
+    const triangles = (surface: string, keep: (t: readonly number[]) => boolean) => geometry.groups.filter((g) => surfaces[g.materialIndex!] === surface).flatMap((g) => Array.from({ length: g.count / 3 }, (_, n) => [0, 1, 2].map((k) => corners.getX(g.start + n * 3 + k)))).filter(keep);
+    // What follows her head and her back only is the scarf, and its knot and the turned edge follow the head alone.
+    const cloth = triangles("woolDark", (t) => t.every((i) => [...shares(i).keys()].every((b) => b === "Head" || b === "spine_03")) && t.some((i) => shares(i).has("spine_03")));
+    const skin = triangles("skin", (t) => t.every((i) => shares(i).get("Head") === 1));
+    expect(cloth.length).toBeGreaterThan(700);
+    for (const [does, times] of [["stand", [0]], ["walk", steps(4)], ["bite", [0.42, 0.66]], ["beckon", [0.42]]] as const) for (const t of times) {
+      one.show(does, t);
+      const points = one.points();
+      const placed = (of: number[][]) => of.map((c) => c.map((i) => points[i]!)).map((at) => ({ at, box: new Box3().setFromPoints(at) }));
+      const goes = (a: Vector3[], b: Vector3[]) => [0, 1, 2].some((k) => {
+        const [from, to] = [a[k]!, a[(k + 1) % 3]!];
+        const met = new Ray(from, to.clone().sub(from).normalize()).intersectTriangle(b[0]!, b[1]!, b[2]!, false, new Vector3());
+        return met !== null && met.distanceTo(from) < from.distanceTo(to);
+      });
+      const [scarf, face] = [placed(cloth), placed(skin)];
+      const touch = (a: Vector3[], b: Vector3[]) => a.some((p) => b.some((q) => p.distanceTo(q) < 1e-4));
+      const through = (a: (typeof scarf)[number], b: (typeof scarf)[number]) => a.box.intersectsBox(b.box) && !touch(a.at, b.at) && (goes(a.at, b.at) || goes(b.at, a.at));
+      expect(scarf.filter((a, n) => scarf.slice(n + 1).some((b) => through(a, b))).length, `itself, ${does} ${t}`).toBe(0);
+      expect(scarf.filter((a) => face.some((b) => through(a, b))).length, `skin, ${does} ${t}`).toBe(0);
+    }
+  });
+
   it("hurry on foot, one foot always on the ground", () => {
-    for (const id of ["man-old", "woman-old", "witch", "traveller-tall", "traveller-bent"]) {
+    for (const id of ["man-old", "woman-old", "witch", "witch-humped", "traveller-tall", "traveller-bent"]) {
       const { show, rig } = standing(person(id));
       show("stand", 0);
       const rests = at(rig, "ball_l").y;
@@ -460,16 +518,16 @@ describe("what one of them does", () => {
     expect(at(one.rig, "upperarm_r").y - at(one.rig, "upperarm_l").y).toBeGreaterThan(0.12);
   });
 
-  it("the witch lies straight on a board half a metre wide", () => {
-    const one = standing(person("witch"));
+  it.each(["witch", "witch-humped"])("the %s lies straight on a board half a metre wide", (id) => {
+    const one = standing(person(id));
     one.show("lie", 1);
     const size = reaches(one);
     expect(size.x).toBeLessThan(0.5);
-    expect(size.z).toBeGreaterThan(person("witch").design.build.height * 0.95);
+    expect(size.z).toBeGreaterThan(person(id).design.build.height * 0.95);
   });
 
-  it("the witch's twig goes to her mouth, and she shakes her head", () => {
-    const one = standing(person("witch"));
+  it.each(["witch", "witch-humped"])("the %s puts the twig to her mouth, and shakes her head", (id) => {
+    const one = standing(person(id));
     const joint = one.held[one.person.held.indexOf("twig")]!;
     one.show("bite", 0.36);
     // Her mouth is before the head's joint and a little above it.

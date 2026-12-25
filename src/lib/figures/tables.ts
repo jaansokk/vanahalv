@@ -37,6 +37,10 @@ export interface Manner {
   chin: number;
   /** Goes with a shuffle, each foot set down nearly flat and moved forward low over the ground: how much of the feet's tipping is taken out of a step, as a share. */
   flat?: number;
+  /** Bad on the left foot, from 0 to 1, with a stick in the right hand: on that foot they stand shorter and sink onto the stick, and the right foot only comes up beside it. */
+  limp?: number;
+  /** How many times as long as the shared walk's each step takes, where nothing else sets their pace. */
+  slow?: number;
   /** How much further they are bent when they run, in degrees. Their arms hang from there, and swing low. */
   bent?: number;
 }
@@ -226,7 +230,7 @@ function fromClip(clip: AnimationClip, name: keyof typeof SHARED, rig: Rig, buil
     poses[f * POSE + TRAILING] = name === "run" ? 1 : name === "walk" ? 0.6 : 0;
   });
   if (goes) poses.copyWithin((frames - 1) * POSE, 0, POSE);
-  return { seconds: clip.duration, loops: true, frames, poses, stick: false };
+  return { seconds: clip.duration * (goes ? (m.slow ?? 1) : 1), loops: true, frames, poses, stick: false };
 }
 
 /** How much of a round a stick stands on the ground, and how far its foot is lifted between, in metres. */
@@ -322,6 +326,14 @@ function mannered(rig: Rig, build: Build, m: Manner, over: number, round: number
     leanBone(pelvis, AHEAD, over * m.roll * much * DEG);
     leanBone(bone("spine_01"), AHEAD, -over * m.roll * much * DEG);
     leanBone(bone("spine_01"), LEFT, m.lean * DEG);
+    if (m.limp) {
+      // Down and over to the stick on the bad foot, and heaved up again on the good one.
+      const bad = m.limp * (0.5 + 0.5 * over) ** 1.5;
+      pelvis.position.add(ankle.set(0, -0.034 * bad, 0).applyQuaternion(turn.copy(rig.world.get("root")!).invert()));
+      pelvis.updateWorldMatrix(false, true);
+      leanBone(bone("spine_01"), AHEAD, 5 * bad * DEG);
+      leanBone(bone("spine_01"), LEFT, 5 * bad * DEG);
+    }
   }
   const [stoop, tilt] = [(build.stoop ?? 0) * DEG, (build.tilt ?? 0) * DEG];
   if (stoop || build.knees) {
@@ -333,8 +345,9 @@ function mannered(rig: Rig, build: Build, m: Manner, over: number, round: number
       leanBone(bone(n), LEFT, stoop * (to - bent));
       bent = to;
     }
-    leanBone(bone("neck_01"), LEFT, (-stoop * STOOP_HEAD) / 2);
-    leanBone(bone("Head"), LEFT, (-stoop * STOOP_HEAD) / 2);
+    const droop = (build.droop ?? 0) * DEG;
+    leanBone(bone("neck_01"), LEFT, (-stoop * STOOP_HEAD) / 2 + droop);
+    leanBone(bone("Head"), LEFT, (-stoop * STOOP_HEAD) / 2 - droop);
   }
   if (tilt) {
     for (const [n, share] of [["spine_02", 0.5], ["spine_03", 0.5], ["neck_01", -0.5], ["Head", -0.5]] as const) leanBone(bone(n), AHEAD, -tilt * share);
@@ -352,13 +365,14 @@ function mannered(rig: Rig, build: Build, m: Manner, over: number, round: number
       // Its ball stands still on the ground while the foot is down, and comes forward low over it.
       const [ball, rests] = [`ball_${f.s}`, rig.place.get(`ball_${f.s}`)!];
       const w = round - (out < 0 ? 0.5 : 0);
-      const [u, half] = [w - Math.round(w), 0.31];
+      const limp = m.limp ?? 0;
+      const [u, half] = [w - Math.round(w), 0.31 - out * 0.05 * limp];
       const leg = rig.place.get("thigh_l")!.y - rig.place.get("foot_l")!.y;
       const stride = m.step * leg * 1.4;
       const t = u < 0 ? u + 1 - half : u - half;
       const s = Math.max(0, t / (1 - 2 * half));
       const down = Math.abs(u) <= half;
-      ankle.set(rests.x + out * m.apart, rests.y + (down ? 0 : 0.034 * Math.sin(Math.PI * s)), rests.z - (down ? u : half * (1 - 2 * s * s * (3 - 2 * s))) * stride);
+      ankle.set(rests.x + out * m.apart, rests.y + (down ? 0 : 0.034 * Math.sin(Math.PI * s)), rests.z + (out * 0.07 * limp - (down ? u : half * (1 - 2 * s * s * (3 - 2 * s)))) * stride);
       f.turn.slerp(rig.world.get(`foot_${f.s}`)!, m.flat);
       bone(ball).quaternion.slerp(rig.local.get(ball)!, m.flat);
       f.turn.premultiply(turn.setFromAxisAngle(UP, out * m.toeOut * DEG));

@@ -2,10 +2,10 @@
 // is laid over the head's own shape (./body.ts), in heads from the middle of it, so it fits any
 // size of head. Shapes and measures are Claude's, after the photographs the figures credit.
 
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import type { V3 } from "../made/kit";
 import type { SurfaceId } from "../made/surfaces";
-import { HEAD_BONE, TURN, headPlace, hoop, onHead, type Tailor } from "./body";
+import { HEAD_BONE, TURN, around, headHung, headPlace, hoop, onHead, type Tailor } from "./body";
 import { boneNumber } from "./frame";
 import { curve, mix, rumple, smooth, type Knot, type Shares } from "./weave";
 
@@ -152,25 +152,34 @@ const SCARF: readonly (readonly V3[])[] = [
   [[0, 0.315, 0.41], [0, 0.48, 0.25], [0, 0.55, -0.02], [0, 0.42, -0.37], [0, 0.02, -0.54], [0, -0.45, -0.57], [0, -1.32, -0.68]],
 ];
 
+/** How far below the neck's top a scarf ends that goes from a hanging head to a bent back, in metres, for each line of its cloth. */
+const ENDS = curve([0, 0.3, 0.5, 0.75, 1], [0.045, 0.052, 0.066, 0.15, 0.27]);
+
 /** How far a scarf lies off the body under the clothes, in metres. */
 const LIES_OFF = 0.026;
 
 export interface Scarf {
   of: SurfaceId;
-  /** How far its corner comes down the back, as a share of an everyday one's. */
+  /** How far its corner comes down the back, as a share of an everyday one's. Over a back that a head hangs before it has a length of its own. */
   long?: number;
   /** How far its front edge is pulled forward over the brow, in heads, so that the face is in its shade. */
   peak?: number;
+  /** How far its front edge is set back off the brow and the cheeks, as a share of the way to its hem, so that the face stands clear of it from the side. */
+  back?: number;
+  /** How far it lies off the body where it comes down on thick clothes, in metres. */
+  off?: number;
 }
 
 /** A headscarf tied under the chin, its corner down the back, as the women in the photographs wear one. */
-export function headscarf(t: Tailor, { of, long = 1, peak = 0 }: Scarf): void {
+export function headscarf(t: Tailor, { of, long = 1, peak = 0, back: setBack = 0, off = LIES_OFF }: Scarf): void {
   const { frame, weave } = t;
   const starts = [0, 0.25, 0.5, 0.77, 1];
   const steps = SCARF[0]!.map((_, k) => k / (SCARF[0]!.length - 1));
   const lines = steps.map((_, k) => [0, 1, 2].map((i) => curve(starts, SCARF.map((l) => l[k]![i]!))));
   /** A place on the cloth: `s` of the way along its front edge from the chin to the brow, and `v` of the way back from there. */
-  const cloth = (s: number, v: number): Vector3 => {
+  const cloth = (s: number, along: number): Vector3 => {
+    const from = setBack * smooth(0.03, 0.3, s);
+    const v = from + (1 - from) * along;
     const [x, y, z] = [0, 1, 2].map((i) => curve(steps, lines.map((l) => l[i]!(s)))(v)) as [number, number, number];
     const p = new Vector3(x, y < -0.5 ? -0.5 + (y + 0.5) * mix(1, long, smooth(0.4, 1, s)) : y, z);
     // Creases run back from the knot under the chin, closest together there.
@@ -184,14 +193,13 @@ export function headscarf(t: Tailor, { of, long = 1, peak = 0 }: Scarf): void {
     }
     return p.addScaledVector(out, crease);
   };
-  const knot = (p: Vector3): Knot => {
+  const laid = (p: Vector3): Vector3 => {
     const at = headPlace(frame, p);
-    const hangs = smooth(-0.45, -0.85, p.y);
     // Where it comes down on the shoulders and the back it lies on them: over them or behind them, whichever is nearer.
     if (p.y < -0.5) {
       const inside = (y: number) => {
         const body = t.trunk(y);
-        return Math.hypot(at.x / (body.side + LIES_OFF), (at.z - body.z) / ((at.z < body.z ? body.back : body.front) + LIES_OFF));
+        return Math.hypot(at.x / (body.side + off), (at.z - body.z) / ((at.z < body.z ? body.back : body.front) + off));
       };
       const deep = inside(at.y);
       if (deep < 1 && deep > 0.05) {
@@ -203,21 +211,91 @@ export function headscarf(t: Tailor, { of, long = 1, peak = 0 }: Scarf): void {
         else at.set(at.x / deep, at.y, z + (at.z - z) / deep);
       }
     }
-    return { at, follows: [[boneNumber("Head"), 1 - hangs], [boneNumber("spine_03"), hangs]] };
+    return at;
+  };
+  const shared = (hangs: number): Shares => [[boneNumber("Head"), 1 - hangs], [boneNumber("spine_03"), hangs]];
+  const plain = (p: Vector3): Knot => ({ at: laid(p), follows: shared(smooth(-0.45, -0.85, p.y)) });
+  const flipped = (p: Vector3, side: number) => p.setX(p.x * side);
+  /** Where a cloth lies on what is worn on the body as the person stands, `way` round it from its front and `h` high at rest: a finger's breadth off it however steep a hump is, or `close` on it. */
+  const onBody = (way: number, h: number, close = 0): Vector3 => {
+    const lies = (a: number, y: number) => weave.shaped({ at: around(t.trunk(y), y, a, mix(0.012, off, smooth(t.y.neck, t.y.shoulder - 0.02, y))), follows: shared(1) });
+    const e = 0.006;
+    const out = lies(way + 0.03, h).sub(lies(way - 0.03, h)).cross(lies(way, h + e).sub(lies(way, h - e))).normalize();
+    return lies(way, h).addScaledVector(out, mix(0.012 + 0.01 * smooth(1.8, 2.8, Math.abs(way)), 0.006, close));
+  };
+  // A head that hangs before a bent back is far from where it rests. There the cloth leaves the back of the head
+  // and goes over to the back in one sagging curve: its points are put so that they come there as the person stands.
+  const hung = frame.build.droop ? headHung(frame) : null;
+  /** Bends the cloth round the back of the skull and its hair where it would go through them: an egg, `u` of the way from where the cloth leaves the head. */
+  const roundSkull = (at: Vector3, u: number): Vector3 => {
+    const [middle, egg] = [headPlace(frame, [0, 0.05, -0.03]), new Vector3(0.375, 0.5, 0.475).multiplyScalar(frame.head)];
+    const p = at.clone().applyMatrix4(hung!.clone().invert()).sub(middle);
+    const far = p.toArray().reduce((sum, x, i) => sum + Math.abs(x / egg.getComponent(i)) ** 2.5, 0) ** (1 / 2.5);
+    const soft = 0.07 * Math.log(1 + Math.exp((1 - far) / 0.07));
+    return p.multiplyScalar(1 + (soft * smooth(0, 0.2, u)) / far).add(middle).applyMatrix4(hung!);
+  };
+  /** Where a point of the cloth is as the person stands, and how far it is on the way from the head (0) to the back (1). */
+  const bridge = (s: number, v: number, side: number): { at: Vector3; u: number } => {
+    // It leaves the head at the knot, and behind the ears and the crown, before the head rounds in to the neck.
+    const cheek = smooth(0, 0.3, s);
+    const [leaves, lands] = [mix(0.02, mix(0.3, 0.45, s), cheek), mix(0.74, 0.87, s)];
+    const onIt = (at: number) => headPlace(frame, flipped(cloth(s, at), side)).applyMatrix4(hung!);
+    // It comes down all round the neck, so that no throat shows, and ends on the chest in front and far down the back.
+    const offIt = (at: number) => {
+      const w = (at - lands) / (1 - lands);
+      return onBody(side * Math.PI * s, t.y.neck - ENDS(s) * w, smooth(0.75, 1, w));
+    };
+    const u = Math.min(1, Math.max(0, (v - leaves) / (lands - leaves)));
+    if (u === 0 || u === 1) return { at: u ? offIt(v) : onIt(v), u };
+    const [from, to] = [onIt(leaves), offIt(lands)];
+    const long = from.distanceTo(to);
+    const straight = to.clone().sub(from).normalize();
+    const way = (of: (at: number) => Vector3, at: number, tight: number) => of(at + 0.02).sub(of(at - 0.02)).normalize().lerp(straight, tight).setLength(long * 0.9);
+    const at = from.clone().multiplyScalar((1 + 2 * u) * (1 - u) ** 2)
+      .addScaledVector(way(onIt, leaves, 1 - cheek), u * (1 - u) ** 2)
+      .addScaledVector(to, u * u * (3 - 2 * u))
+      .addScaledVector(way(offIt, lands, 0), u * u * (u - 1));
+    return { at, u };
+  };
+  /** Draws the cloth between the head and the back smooth, so that it lies in one hollow without a fold, and puts it where it rests. */
+  const drawn = (net: { at: Vector3; u: number }[][]): Knot[][] => {
+    for (let n = 0; n < 14; n++) {
+      const were = net.map((r) => r.map((k) => k.at.clone()));
+      net.forEach((r, i) => r.forEach((k, c) => {
+        const free = smooth(0, 0.25, k.u) * smooth(1, 0.75, k.u);
+        if (free <= 0) return;
+        const near = [were[i - 1]?.[c], were[i + 1]?.[c], ...(c > 0 && c < r.length - 1 ? [were[i]![c - 1], were[i]![c + 1]] : [])].filter((p) => p !== undefined);
+        k.at.lerp(near.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(near.length), 0.6 * free);
+      }));
+    }
+    // Its two edges meet behind the knot.
+    for (const r of net) {
+      const [a, b] = [r[0]!, r[r.length - 1]!];
+      const middle = a.at.clone().lerp(b.at, 0.5);
+      for (const edge of [a, b]) edge.at.lerp(middle, smooth(0, 0.3, edge.u));
+    }
+    return net.map((r) => r.map(({ at, u }) => {
+      // By her jaw it still goes with the head, so that her chin stays in it as she nods.
+      const hangs = smooth(0.15, 1, u);
+      const both = new Matrix4();
+      both.elements.forEach((e, i) => (both.elements[i] = mix(hung!.elements[i]!, e, hangs)));
+      return { at: (u > 0 && u < 1 ? roundSkull(at, u) : at).applyMatrix4(both.invert()), follows: shared(hangs), placed: true };
+    }));
   };
   const half = 13;
-  const back = 17;
-  const row = (place: (s: number) => Vector3): Knot[] => {
+  const back = hung ? 24 : 17;
+  const row = <K>(place: (s: number, side: number) => K): K[] => {
     // From the right of the chin over the brow to the left, so that its outside is out.
-    const left = Array.from({ length: half + 1 }, (_, i) => place(i / half));
-    return [...left.map((p) => new Vector3(-p.x, p.y, p.z)), ...left.slice(0, -1).reverse()].map(knot);
+    const ways = Array.from({ length: half + 1 }, (_, i) => i / half);
+    return [...ways.map((s) => place(s, -1)), ...ways.slice(0, -1).reverse().map((s) => place(s, 1))];
   };
+  const down = Array.from({ length: back + 1 }, (_, r) => r / back);
   // Its front edge is turned under, towards the face.
   const under = (s: number) => {
     const p = cloth(s, 0);
     return new Vector3(p.x * 0.88, p.y - 0.03 * smooth(0.5, 0.9, s), p.z - 0.05);
   };
-  weave.sheet(of, [row(under), ...Array.from({ length: back + 1 }, (_, r) => row((s) => cloth(s, r / back)))], { flip: true });
+  weave.sheet(of, [row((s, side) => (hung ? { at: headPlace(frame, flipped(under(s), side)), follows: HEAD_BONE } : plain(flipped(under(s), side)))), ...(hung ? drawn(down.map((v) => row((s, side) => bridge(s, 1 - (1 - v) ** 1.6, side)))) : down.map((v) => row((s, side) => plain(flipped(cloth(s, v), side)))))], { flip: true });
   // The knot under the chin and its two ends.
   weave.sheet(of, [0.9, 0.45, -0.1, -0.6, -0.95].map((v) => Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * TURN;
@@ -229,7 +307,9 @@ export function headscarf(t: Tailor, { of, long = 1, peak = 0 }: Scarf): void {
       const u = r / 5;
       const wide = mix(0.03, 0.1, u ** 0.8) * (r === 5 ? 0.35 : 1);
       return [-1, 0, 1].map((s) => {
-        const p = headPlace(frame, [side * (0.03 + 0.12 * u) + s * wide, -0.61 - 0.4 * u - (s === 0 ? 0 : 0.03 * u), 0.31 - 0.18 * u + 0.02 * (1 - s * s)]);
+        // From a head that hangs before the chest they hang free.
+        const p = headPlace(frame, [side * (0.03 + 0.12 * u) + s * wide, -0.61 - 0.4 * u - (s === 0 ? 0 : 0.03 * u), 0.31 - (hung ? -0.05 : 0.18) * u + 0.02 * (1 - s * s)]);
+        if (hung) return { at: p, follows: HEAD_BONE };
         const body = t.trunk(p.y);
         p.z = Math.max(p.z, body.z + body.front * Math.sqrt(Math.max(0, 1 - (p.x / body.side) ** 2)) + 0.03);
         return { at: p, follows: [[boneNumber("Head"), 1 - u * 0.9], [boneNumber("spine_03"), u * 0.9]] as Shares };

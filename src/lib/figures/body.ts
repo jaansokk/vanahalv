@@ -3,11 +3,12 @@
 // and ears, and no eyes or mouth. Built from the person's own proportions (./frame.ts) in the pose
 // the clothes are cut in. Shapes are Claude's, from common proportions of the body.
 
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import type { SurfaceId } from "../made/surfaces";
 import type { V3 } from "../made/kit";
 import { boneNumber, type Frame, type Side } from "./frame";
 import type { Net } from "./hang";
+import { STOOP_HEAD } from "./posture";
 import { Weave, blend, curve, mix, smooth, type Knot, type Shares } from "./weave";
 
 /** How wide the body is from its middle at a height: to either side, in front and behind, and where that middle is. */
@@ -97,12 +98,35 @@ export function measured(frame: Frame): Omit<Tailor, "hang"> {
     const arm = smooth(0.85, 1.15, far) * smooth(up(0.62), up(0.8), at.y) * 0.25;
     return blend([[own, 1 - collar - arm], [[[boneNumber(`clavicle_${s}`), 1]], collar], [[[boneNumber(`upperarm_${s}`), 1]], arm]]);
   };
+  const trunk = (y: number): Section => ({ side: side(y), front: front(y), back: back(y), z: z(y) });
   return {
     frame,
-    weave: new Weave(),
-    trunk: (y) => ({ side: side(y), front: front(y), back: back(y), z: z(y) }),
+    weave: new Weave(b.hump && over(b.hump, trunk, up, shoulder)),
+    trunk,
     y: { neck, shoulder: frame.at("upperarm_l").y, armpit: up(0.78), chest: up(0.7), belt: up(0.33), hip, knee: frame.at("calf_l").y, ankle: frame.at("foot_l").y },
     trunkFollows,
+  };
+}
+
+/** The bones a hump is on. */
+const HUMPED = new Set(["spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r"].map(boneNumber));
+
+/**
+ * Lifts what lies on the back over a hump: the bare back, a jacket and the end of a scarf by the
+ * same at each place, so none of them sinks into another. It is steep towards the neck, so that the
+ * head stands clear of it, and falls slowly towards the waist, as cloth hangs from it.
+ */
+function over({ high, aside = 0 }: NonNullable<Frame["build"]["hump"]>, trunk: (y: number) => Section, up: (share: number) => number, shoulder: number): (k: Knot) => Vector3 {
+  const [top, above, below, wide] = [up(0.78), up(1.09) - up(0.78), up(0.78) - up(0.16), shoulder * 1.25];
+  return ({ at, follows }) => {
+    const share = follows.reduce((sum, [bone, w]) => sum + (HUMPED.has(bone) ? w : 0), 0);
+    if (share <= 0) return at;
+    const s = trunk(at.y);
+    const behind = smooth(-0.25, 0.7, (s.z - at.z) / s.back);
+    const far = Math.hypot((at.x - aside) / wide, (at.y - top) / (at.y > top ? above : below));
+    // Round on top, and running out softly below.
+    const round = far < 1 ? (1 - far * far) ** mix(0.8, 1.5, smooth(top, top - below * 0.6, at.y)) : 0;
+    return new Vector3(at.x, at.y, at.z - high * round * behind * Math.min(1, share));
   };
 }
 
@@ -150,12 +174,61 @@ export function headPlace(f: Frame, p: Vector3 | V3): Vector3 {
   return f.from("Head", x * f.head, (y + 0.435) * f.head, (z + 0.02) * f.head);
 }
 
+/** What takes a point of the head from where it rests to where it hangs before a bent back as the person stands, seen from the back: for cloth that goes from the one to the other. */
+export function headHung(f: Frame): Matrix4 {
+  const { stoop = 0, droop = 0 } = f.build;
+  const lift = (-stoop * STOOP_HEAD * Math.PI) / 180;
+  const [neck, joint] = [f.at("neck_01"), f.at("Head")];
+  const to = joint.clone().sub(neck).applyAxisAngle(new Vector3(1, 0, 0), lift / 2 + (droop * Math.PI) / 180).add(neck);
+  return new Matrix4().makeRotationX(lift).multiply(new Matrix4().makeTranslation(joint.clone().negate())).premultiply(new Matrix4().makeTranslation(to));
+}
+
 export const HEAD_BONE: Shares = [[boneNumber("Head"), 1]];
+
+/** Down a long nose: how high its foot on the face is, and for each of those how high and how far out the ridge is, `long` for its length, and half its width. */
+const NOSE_FOOT = [-0.215, -0.2, -0.187, -0.174, -0.158, -0.135, -0.1, -0.06, -0.015, 0.03, 0.07, 0.11];
+const RIDGE: readonly (readonly [y: number, longer: number, z: number, longer: number, wide: number])[] = [
+  [-0.215, 0, 0.34, 0.1, 0.052],
+  [-0.205, -0.05, 0.375, 0.3, 0.056],
+  [-0.205, -0.13, 0.4, 0.57, 0.06],
+  [-0.2, -0.26, 0.42, 0.8, 0.062],
+  [-0.185, -0.31, 0.44, 0.91, 0.062],
+  [-0.16, -0.27, 0.45, 0.96, 0.058],
+  [-0.12, -0.17, 0.45, 0.89, 0.052],
+  [-0.075, -0.07, 0.447, 0.73, 0.046],
+  [-0.025, -0.03, 0.436, 0.54, 0.041],
+  [0.028, 0, 0.415, 0.3, 0.037],
+  [0.07, 0, 0.395, 0.03, 0.034],
+  [0.11, 0, 0.38, 0, 0.031],
+];
+/** Across it from the ridge: how far out to the side in half widths, and how much of the ridge's height is left. Round on top, with a soft hollow where it goes over into the cheek. */
+const ACROSS = [0, 0.15, 0.3, 0.45, 0.6, 0.72, 0.85, 1];
+const [ASIDE, LEFT] = [curve(ACROSS, [0, 0.36, 0.66, 0.88, 1, 1.08, 1.22, 1.5]), curve(ACROSS, [1, 0.95, 0.8, 0.57, 0.3, 0.13, 0.04, 0])];
+/** Draws a long nose out of the face: down from between the brows in a gentle hook, a little wider at its wings, its round tip pointing down. */
+function noseOut(long: number): (p: Vector3) => Vector3 {
+  const [y, z, wide] = [RIDGE.map((r) => r[0] + r[1] * long), RIDGE.map((r) => r[2] + r[3] * long), RIDGE.map((r) => r[4])].map((of) => curve(NOSE_FOOT, of)) as [(foot: number) => number, (foot: number) => number, (foot: number) => number];
+  const [from, to] = [NOSE_FOOT[0]!, NOSE_FOOT[NOSE_FOOT.length - 1]!];
+  return (p) => {
+    if (p.z < 0 || p.y <= from || p.y >= to) return p;
+    const half = wide(p.y);
+    const v = Math.abs(p.x) / (half * 1.5);
+    if (v >= 1) return p;
+    const left = LEFT(v);
+    const wing = 0.024 * Math.exp(-(((p.y + 0.163) / 0.028) ** 2)) * Math.exp(-(((v - 0.62) / 0.2) ** 2));
+    return p.set(Math.sign(p.x) * (ASIDE(v) * half + wing), mix(p.y, y(p.y), left), mix(p.z, Math.max(p.z, z(p.y)), left));
+  };
+}
 
 /** The head, with a face of no features but a nose, a brow and ears, and the neck under it. */
 export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId; young?: boolean } = {}): void {
   const { frame, weave } = t;
-  const across = 26;
+  const { nose: long = 0, chin: juts = 0 } = frame.build;
+  const sharp = long > 0 || juts > 0;
+  // Round a sharp face its columns are closest together over the nose.
+  const half = [0, 0.045, 0.09, 0.135, 0.18, 0.23, 0.28, 0.34, 0.41, 0.5];
+  const ways = sharp ? [...half, ...Array.from({ length: 13 }, (_, i) => mix(0.5, Math.PI, (i + 1) / 14))] : [];
+  const angles = sharp ? [...ways, Math.PI, ...ways.slice(1).reverse().map((a) => TURN - a)] : Array.from({ length: 26 }, (_, i) => (i / 26) * TURN);
+  const nosed = long > 0 ? noseOut(long) : (p: Vector3) => p;
   // A child's face is short and round under a high brow: full cheeks, a small chin.
   const childish = (p: Vector3): Vector3 => {
     if (!young) return p;
@@ -165,12 +238,25 @@ export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId
     p.y += 0.045 * smooth(-0.15, -0.5, p.y);
     return p;
   };
-  const heights = [-0.5, -0.485, -0.45, -0.39, -0.3, -0.19, -0.08, 0.02, 0.1, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499];
-  weave.sheet(of, heights.slice().reverse().map((y) => Array.from({ length: across }, (_, i) => ({ at: headPlace(frame, childish(onHead(y, (i / across) * TURN))), follows: HEAD_BONE }))), { round: true, closed: "both" });
+  // The chin goes forward and turns up at its end, and the mouth has fallen in over it, without teeth. Hollow cheeks and eyes.
+  const gaunt = (p: Vector3): Vector3 => {
+    if (!sharp || p.z < 0) return p;
+    const middle = Math.exp(-((p.x / 0.145) ** 2));
+    const chin = middle * smooth(-0.285, -0.43, p.y) * (1 - 0.45 * smooth(-0.455, -0.5, p.y));
+    const mouth = 0.04 * Math.exp(-((p.x / 0.16) ** 2)) * Math.exp(-(((p.y + 0.28) / 0.06) ** 2));
+    const eyes = 0.05 * Math.exp(-(((Math.abs(p.x) - 0.14) / 0.075) ** 2)) * Math.exp(-(((p.y - 0.03) / 0.055) ** 2));
+    const cheeks = Math.exp(-(((p.y + 0.22) / 0.11) ** 2)) * smooth(0.12, 0.24, Math.abs(p.x));
+    p.z += juts * chin - mouth - eyes - 0.03 * cheeks;
+    p.x *= 1 - 0.09 * cheeks;
+    p.y -= 0.02 * chin;
+    return p;
+  };
+  const heights = sharp ? [-0.5, -0.49, -0.475, -0.455, -0.43, -0.4, -0.37, -0.335, -0.3, -0.265, -0.235, -0.215, -0.2, -0.187, -0.174, -0.158, -0.135, -0.1, -0.06, -0.015, 0.03, 0.07, 0.11, 0.15, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499] : [-0.5, -0.485, -0.45, -0.39, -0.3, -0.19, -0.08, 0.02, 0.1, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499];
+  weave.sheet(of, heights.slice().reverse().map((y) => angles.map((a) => ({ at: headPlace(frame, nosed(gaunt(childish(onHead(y, a))))), follows: HEAD_BONE }))), { round: true, closed: "both" });
   // The nose: a ridge down from the brow, widest at its foot.
   const nose: readonly (readonly [number, number, number])[] = [[0.09, 0.03, 0.4], [0.02, 0.034, 0.415], [-0.06, 0.046, 0.455], [-0.11, 0.062, 0.475], [-0.145, 0.055, 0.43], [-0.155, 0.04, 0.37]];
   const small = young ? 0.6 : 1;
-  weave.sheet(of, nose.map(([y, w, z]) => [-1, -0.55, 0, 0.55, 1].map((u) => ({ at: headPlace(frame, [u * w * small, y * (young ? 0.8 : 1), mix(young && z > 0.4 ? mix(0.4, z, small) : z, 0.36, u * u)]), follows: HEAD_BONE }))));
+  if (!long) weave.sheet(of, nose.map(([y, w, z]) => [-1, -0.55, 0, 0.55, 1].map((u) => ({ at: headPlace(frame, [u * w * small, y * (young ? 0.8 : 1), mix(young && z > 0.4 ? mix(0.4, z, small) : z, 0.36, u * u)]), follows: HEAD_BONE }))));
   // Ears: a flat shell each, standing off a little behind.
   for (const out of [1, -1]) {
     const ear = [0.1, 0.075, 0.0, -0.08, -0.125].map((y, i) => {
@@ -190,8 +276,8 @@ export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId
   weave.sheet(of, [-0.35, 0.25, 0.65, 1].map((u, i) => hoop(foot.clone().lerp(top, u), new Vector3(0, -1, 0), new Vector3(0, 0, 1), 14, () => n * [1.2, 1, 0.98, 1][i]!, () => shares[i]!.map(([name, w]) => [boneNumber(name), w] as const))).reverse(), { round: true });
 }
 
-/** The hands: a palm, four fingers that bend at two joints, and a thumb. */
-export function hands(t: Tailor, { of = "skin" }: { of?: SurfaceId } = {}): void {
+/** The hands: a palm, four fingers that bend at two joints, and a thumb. Old ones are `bony`: thin, with thick knuckles. */
+export function hands(t: Tailor, { of = "skin", bony = false }: { of?: SurfaceId; bony?: boolean } = {}): void {
   const { frame, weave } = t;
   const h = frame.build.hand;
   for (const s of SIDES) {
@@ -204,11 +290,12 @@ export function hands(t: Tailor, { of = "skin" }: { of?: SurfaceId } = {}): void
         const a = (i / count) * TURN;
         return { at: place(x, y + Math.cos(a) * thick, z + Math.sin(a) * wide), follows };
       });
+    const knuckle = (u: number) => (bony ? 0.8 + 0.42 * Math.exp(-(((u - 0.04) / 0.13) ** 2)) + 0.46 * Math.exp(-(((u - 0.52) / 0.09) ** 2)) : 1);
     const palm = ([[-0.12, 0.085, 0.115, 0.0], [0.0, 0.085, 0.12, 0], [0.14, 0.085, 0.175, 0.01], [0.34, 0.08, 0.21, 0], [0.48, 0.065, 0.205, -0.01], [0.53, 0.04, 0.19, -0.01]] as const).map(([x, thick, wide, z], i) => ring(x, -0.01, z, thick, wide, 10, i === 0 ? blend([[bone("lowerarm"), 0.7], [bone("hand"), 0.3]]) : i < 4 ? bone("hand") : blend([[bone("hand"), 0.6], [bone("fingers"), 0.4]])));
     weave.sheet(of, palm, { round: true, closed: "last", flip: out > 0 });
     ([[0.15, 0.46, 0.93], [0.05, 0.5, 1.0], [-0.055, 0.49, 0.95], [-0.155, 0.45, 0.82]] as const).forEach(([z, from, to]) => {
       const long = to - from;
-      const finger = ([[0, 0.05], [0.3, 0.05], [0.52, 0.047], [0.75, 0.042], [0.95, 0.034], [1, 0.015]] as const).map(([u, r]) => ring(from + long * u, -0.015, z * (1 + u * 0.05), r, r, 6, u < 0.4 ? bone("fingers") : u < 0.6 ? blend([[bone("fingers"), 0.5], [bone("tips"), 0.5]]) : bone("tips")));
+      const finger = ([[0, 0.05], [0.3, 0.05], [0.52, 0.047], [0.75, 0.042], [0.95, 0.034], [1, 0.015]] as const).map(([u, r]) => ring(from + long * u, -0.015, z * (1 + u * 0.05), r * knuckle(u), r * knuckle(u), 6, u < 0.4 ? bone("fingers") : u < 0.6 ? blend([[bone("fingers"), 0.5], [bone("tips"), 0.5]]) : bone("tips")));
       weave.sheet(of, finger, { round: true, closed: "last", flip: out > 0 });
     });
     const thumb = ([[0.05, -0.03, 0.09, 0.06], [0.2, -0.06, 0.2, 0.062], [0.36, -0.085, 0.27, 0.052], [0.5, -0.1, 0.29, 0.042], [0.55, -0.105, 0.293, 0.018]] as const).map(([x, y, z, r], i) => ring(x, y, z, r, r, 6, i === 0 ? bone("hand") : bone("thumb")));

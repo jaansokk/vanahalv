@@ -131,6 +131,8 @@ export const STOOP_HEAD = 0.78;
 /** How much of a stoop is in the hips, and how much there is up to each joint of the back: a curve, and more of it towards the shoulders. */
 export const STOOP_HIPS = 0.25;
 export const STOOP_BACK = [["spine_01", 0.42], ["spine_02", 0.68], ["spine_03", 1]] as const;
+/** How far a neck that droops goes down past the back, for as much of the stoop as there is, in degrees. The head is lifted out of it again. */
+export const droopOf = (b: Build, stoop: number): number => (b.droop && b.stoop ? (b.droop * stoop) / b.stoop : 0);
 /** How far back a stooped person's hips are, so that they stand over their feet, in metres. */
 export const stoopBack = (b: Build): number => ((b.stoop ?? 0) / 90) * 0.075 * b.height;
 
@@ -183,7 +185,8 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
   const head = mix3(from.head, to.head, u) as [number, number, number];
   head[0] -= stoop * STOOP_HEAD;
   head[1] -= tilt;
-  turnTo(rig, "neck_01", headTurn.copy(chestTurn).multiply(turnOf(head, 0.45, bend)));
+  const droop = droopOf(b, stoop);
+  turnTo(rig, "neck_01", headTurn.copy(chestTurn).multiply(droop ? turnOf([head[0] * 0.45 + droop, head[1] * 0.45, head[2] * 0.45], 1, bend) : turnOf(head, 0.45, bend)));
   turnTo(rig, "Head", headTurn.copy(chestTurn).multiply(turnOf(head, 1, bend)));
 
   // Who comes up out of the ground has their hands in it too.

@@ -140,6 +140,7 @@ const PEOPLE: readonly Person[] = [
   ["man-old", "the old man", "vanamees", -9.4, 7.6, undefined, 60],
   ["woman-old", "the old woman", "vanaeit", -7.8, 6, "lift", 30],
   ["witch", "the witch", "nõid", -6.2, 7.6, "beckon", 20],
+  ["witch-humped", "the witch with a hump", "küürakas nõid", -7.3, 9.2, "walk", 90],
   ["traveller-tall", "the tall traveller", "pikk rändur", -4.4, 6, "shovel", 60],
   ["traveller-bent", "the bent traveller", "küürus rändur", -2.6, 7.6, undefined, 40],
   ["king", "the king", "kuningas", -23.6, 7.6, "point", 30],
