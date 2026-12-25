@@ -17,6 +17,7 @@ import type { BuildingPart, PartBox, WalkIn } from "./building";
 import type { Drawing } from "./coverings";
 import type { DoorLook } from "./door";
 import { block, board, box, merged, polygons, rod, tint, varied } from "./shapes";
+import type { SmokeOutlet } from "./smoke";
 import { BRICK, arch, blockStone, brickSurround, mortarWall, offOpening, type BrickOpening, type WallFrame } from "./stonework";
 import type { SurfaceName } from "./surfaces";
 
@@ -774,6 +775,10 @@ function ceiling(): List {
 }
 
 const STACK = { x0: -1.58, x1: -0.5, z0: -1.78, z1: -0.92, top: 4.42 } as const;
+/** The iron plate over the chimney: how far over its top it lies, and how far past its sides it reaches. */
+const LID = { gap: 0.145, past: 0.17 } as const;
+/** The forge's smoke comes out on all sides under that plate. */
+const SMOKE: SmokeOutlet = { at: [(STACK.x0 + STACK.x1) / 2, STACK.top + LID.gap / 2, (STACK.z0 + STACK.z1) / 2], size: [STACK.x1 - STACK.x0, STACK.z1 - STACK.z0], cover: LID.past };
 /** The roof's covering over its underside, about, where the chimney goes through. */
 const COVER = 0.12;
 const slopeAt = (z: number) => EAVE + PITCH * (DEPTH / 2 - Math.abs(z)) + COVER * Math.hypot(1, PITCH);
@@ -804,9 +809,9 @@ function chimney(): List {
   // An iron band, four short posts and a plate against rain and sparks.
   for (const [p, q] of [[[x0 - 0.02, z0 - 0.022], [x1 + 0.02, z0 - 0.004]], [[x0 - 0.02, z1 + 0.004], [x1 + 0.02, z1 + 0.022]], [[x0 - 0.022, z0], [x0 - 0.004, z1]], [[x1 + 0.004, z0], [x1 + 0.022, z1]]] as const) list.push(["iron", bar([p[0], high - 0.32, p[1]], [q[0], high - 0.275, q[1]], 0.9)]);
   for (const x of [x0 - 0.01, x1 + 0.01]) for (const z of [z0 - 0.01, z1 + 0.01]) list.push(["iron", bar([x - 0.017, high - 0.42, z - 0.017], [x + 0.017, high + 0.17, z + 0.017], 0.9)]);
-  const lid: Rect = [x0 - 0.17, x1 + 0.17, z0 - 0.17, z1 + 0.17];
+  const lid: Rect = [x0 - LID.past, x1 + LID.past, z0 - LID.past, z1 + LID.past];
   const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
-  list.push(["iron", wedge(lid, high + 0.16, [mx - 0.12, mx + 0.12, mz - 0.05, mz + 0.05], high + 0.27, 0.85)], ["iron", wedge([lid[0], lid[1], lid[2], lid[3]], high + 0.145, lid, high + 0.16, 0.75)]);
+  list.push(["iron", wedge(lid, high + 0.16, [mx - 0.12, mx + 0.12, mz - 0.05, mz + 0.05], high + 0.27, 0.85)], ["iron", wedge([lid[0], lid[1], lid[2], lid[3]], high + LID.gap, lid, high + 0.16, 0.75)]);
   return list;
 }
 
@@ -893,7 +898,7 @@ export const smithyLog: WalkIn = {
     wallPart("wall-door", WALLS.door, -1, doorEnds, doorWall),
     wallPart("wall-window", WALLS.window, -1, consoles, windowWall),
     wallPart("wall-forge-side", WALLS.right, 1, consoles, rightWall),
-    { name: "roof", pieces: { roof: ROOF }, draw: () => drawings([...chimney(), ...eaves(), ...eaveBoards()]) },
+    { name: "roof", pieces: { roof: ROOF }, draw: () => drawings([...chimney(), ...eaves(), ...eaveBoards()]), smoke: SMOKE },
     { name: "ceiling", draw: () => drawings(ceiling()), boxes: [solidBox([-HX, CEILING, -HZ], [HX, CEILING + 0.03, HZ])] },
     furniture("forge", forge, [solidBox([HEARTH.x0, 0, HEARTH.z0], [HEARTH.x1, HEARTH.top, SCREEN.z1]), solidBox([HEARTH.x0, HEARTH.top, SCREEN.z0], [HEARTH.x1, HOOD.foot, SCREEN.z1]), solidBox([-IX, HOOD.foot, HOOD.low[2]], [HOOD.low[1], CEILING, HOOD.low[3]])], []),
     furniture("bellows", bellows, [solidBox([-IX, 0, SCREEN.z1], [-1.6, 1.2, 1.36])], []),

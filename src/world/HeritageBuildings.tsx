@@ -19,6 +19,7 @@ import { COVERINGS, type Covering, type Drawing } from "../lib/walkIn/coverings"
 import { box, merged, polygons, rod } from "../lib/walkIn/shapes";
 import { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "../lib/walkIn/surfaces";
 import { BoxesMesh } from "./BoxesMesh";
+import { ChimneySmoke } from "./ChimneySmoke";
 import { useDispose } from "./dispose";
 import { rock } from "./geometry";
 import { surfaceMaterial, surfaces } from "./surface";
@@ -162,7 +163,13 @@ function Surfaces({ parts }: { parts: Parts }) {
 
 /** One part of a building to walk into, in the building's own frame, without colliders: the level's shapes are its. */
 export function HeritagePart({ building, part, covering }: { building: WalkIn; part: BuildingPart; covering?: Covering }) {
-  return <Surfaces parts={useMemo(() => partGeometry(building, part, covering), [building, part, covering])} />;
+  const parts = useMemo(() => partGeometry(building, part, covering), [building, part, covering]);
+  return (
+    <>
+      <Surfaces parts={parts} />
+      {part.smoke && <ChimneySmoke outlet={part.smoke} />}
+    </>
+  );
 }
 
 /** Nothing written, for a building drawn by itself. */

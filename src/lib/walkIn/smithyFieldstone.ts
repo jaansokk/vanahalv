@@ -21,6 +21,7 @@ import { bar, drawings, solidBox, type List } from "./house";
 import { ridgeEnds, roundHipRafters, roundHipRoof, underRoundHip, type RoundHip } from "./roundHip";
 import { coopered, dipper, ease, heapStone, lantern, mix, shaded, towel, whisk } from "./saunaGable";
 import { block, board, polygons, rod, tint } from "./shapes";
+import type { SmokeOutlet } from "./smoke";
 import { bricks, crate, facing, hammer, horseshoe, lump, ring, tongs, wedge } from "./smithyLog";
 import { BRICK, INSIDE, OUTSIDE, blockStone, mortarWall, stones, type Laying, type WallFrame } from "./stonework";
 
@@ -557,6 +558,10 @@ const CHEEK = 0.2;
 const FIRE = { x: 0.68, z: 1.3 } as const;
 /** The chimney, from the hood up through the roof's left slope. */
 const STACK = { x0: 0.32, x1: 0.93, z0: 1.18, z1: 1.68, top: 4.86 } as const;
+/** How far in from the chimney's sides its hole begins. */
+const HOLE = 0.13;
+/** The forge's smoke leaves by the hole between its bricks. */
+const SMOKE: SmokeOutlet = { at: [(STACK.x0 + STACK.x1) / 2, STACK.top, (STACK.z0 + STACK.z1) / 2], size: [STACK.x1 - STACK.x0 - 2 * HOLE, STACK.z1 - STACK.z0 - 2 * HOLE] };
 const ASH = { from: 0.35, to: 0.86, top: 0.4 } as const;
 
 function forge(): List {
@@ -694,7 +699,7 @@ function chimney(): List {
   const faces: [WallFrame, number, number, number][] = [[(u, y, w) => [u, y, z0 - w], x0, x1, over(z0)], [(u, y, w) => [u, y, z1 + w], x0, x1, over(z1)], [(u, y, w) => [x1 + w, y, u], z0, z1, over(z1)], [(u, y, w) => [x0 - w, y, u], z0, z1, over(z1)]];
   for (const [i, [f, a, b, foot]] of faces.entries()) put(list, "brick", bricks(f, { from: () => a, to: () => b, bottom: foot - 0.1, top: top - 2 * BRICK.rise, soot }, 151 + i * 3), bricks((u, y, w) => f(u, y, w + 0.035), { from: () => a - 0.035, to: () => b + 0.035, bottom: top - 2 * BRICK.rise, top, soot }, 171 + i * 3));
   put(list, "mortar", tint(bar([x0 - 0.034, top - 2 * BRICK.rise, z0 - 0.034], [x1 + 0.034, top - 0.004, z1 + 0.034], 1, 0), 0.7));
-  put(list, "soot", bar([x0 + 0.13, top - 0.05, z0 + 0.13], [x1 - 0.13, top + 0.004, z1 - 0.13]));
+  put(list, "soot", bar([x0 + HOLE, top - 0.05, z0 + HOLE], [x1 - HOLE, top + 0.004, z1 - HOLE]));
   const m = 0.09;
   const [y0, y1] = [over(z0) + 0.02, over(z1) + 0.02];
   const p = (ROOF.ridge - ROOF.eave) / ROOF.half;
@@ -1153,7 +1158,7 @@ export const smithyFieldstone: WalkIn = {
     part("sauna-left", () => saunaSide(1), [solidBox([BACK - R, 0, IZ], [MID + R, LONG_TOP, IZ + 2 * R])], { pieces: line("x", LZ, BACK, MID) }),
     part("sauna-right", () => saunaSide(-1), [solidBox([BACK - R, 0, -IZ - 2 * R], [MID + R, LONG_TOP, -IZ])], { pieces: line("x", -LZ, BACK, MID), ...SAUNA_ONLY }),
     part("sauna-back", saunaBack, [solidBox([BACK - R, 0, -LZ], [SX0, CROSS_TOP, LZ])], { pieces: line("z", BACK, -LZ, LZ) }),
-    { name: "roof", draw: (covering) => [...roundHipRoof(ROOF, covering), ...drawings([...timbers().map((g): List[number] => ["boards", g]), ...eaves(), ...as(chimney(), { soot: "mortar" })])], boxes: roofBoxes(PLAIN), solid: false },
+    { name: "roof", draw: (covering) => [...roundHipRoof(ROOF, covering), ...drawings([...timbers().map((g): List[number] => ["boards", g]), ...eaves(), ...chimney()])], boxes: roofBoxes(PLAIN), solid: false, smoke: SMOKE },
     part("ceiling", ceiling, [solidBox([SX0, CEILING, -IZ], [SX1, CEILING + 0.14, IZ])], {}, { logsX: "logsZ" }),
     part("forge", forge, FORGE_BOXES, { hiddenFrom: ["front-room", "steam-room"] }, {}),
     part("bellows", bellows, [solidBox([FORGE.x1, 0, 0.9], [3.05, 1.35, 1.8]), solidBox([2.24, 0, 0.78], [2.36, 2, 0.9])], { hiddenFrom: ["front-room", "steam-room"] }, { logsX: "dryWood", logsZ: "dryWood", sacking: "dryWood" }),

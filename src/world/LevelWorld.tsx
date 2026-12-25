@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
-import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import { Box3, Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Points } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
@@ -62,6 +62,8 @@ export function levelModelUrls(module: LevelModule): string[] {
  */
 interface Fader {
   materials: MeshStandardMaterial[];
+  /** The materials of what is never solid, as smoke, which stay clear all the while. */
+  clear: Material[];
   /** What it fades with, by `wallsKey` or `doorKey`. */
   key: string;
   /** The meshes whose shadows go with it. */
@@ -78,13 +80,16 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
     const object = ref.current;
     if (!object || key === undefined) return;
     const materials: MeshStandardMaterial[] = [];
+    const clear: Material[] = [];
     const shadows: Mesh[] = [];
     object.traverse((o) => {
       const mesh = o as Mesh;
+      const points = o as Points;
+      if (points.isPoints && !Array.isArray(points.material)) clear.push(points.material);
       if (mesh.isMesh && !Array.isArray(mesh.material)) materials.push(mesh.material as MeshStandardMaterial);
       if (withShadows && mesh.isMesh && mesh.castShadow) shadows.push(mesh);
     });
-    const fader: Fader = { materials, key, shadows, gone: 0 };
+    const fader: Fader = { materials, clear, key, shadows, gone: 0 };
     faders.add(fader);
     return () => {
       faders.delete(fader);
@@ -266,6 +271,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
       f.gone = goneBy(fades.current, f.key);
       for (const mesh of f.shadows) mesh.castShadow = f.gone < 0.5;
       const opacity = opacityAt(f.gone);
+      for (const material of f.clear) material.opacity = 1 - f.gone;
       for (const material of f.materials) {
         if (opacity === material.opacity) continue;
         material.opacity = opacity;

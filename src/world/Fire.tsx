@@ -5,13 +5,16 @@ import {
   BufferGeometry,
   Color,
   Float32BufferAttribute,
+  FogExp2,
   NormalBlending,
   PointLight,
   ShaderMaterial,
   type Blending,
+  type Scene,
 } from "three";
 import { live } from "../lib/atmosphere";
 import { mulberry32 } from "../lib/random";
+import type { WispStart } from "../lib/walkIn/smoke";
 import { FIRE_POSITION } from "./Forest";
 
 export const NOISE_GLSL = /* glsl */ `
@@ -37,6 +40,8 @@ export const NOISE_GLSL = /* glsl */ `
 
 const vertex = /* glsl */ `
   attribute float aSeed;
+  // How far it goes sideways, along x and z, before it rises. Most go straight up.
+  attribute vec2 aOut;
   uniform float uTime;
   uniform float uLife;
   uniform float uRise;
@@ -56,10 +61,16 @@ const vertex = /* glsl */ `
     float a = aSeed * 81.7;
     float r = uSpread * (0.3 + 0.7 * fract(aSeed * 7.13));
     vec3 p = position;
-    p.x += sin(a + t * 4.0) * r * t + uWind * t * t;
+    float sideways = step(0.0001, dot(aOut, aOut));
+    p.xz += aOut * (1.0 - exp(-t * 34.0));
+    float up = t - sideways * 0.06 * (1.0 - exp(-t / 0.06));
+    p.x += sin(a + t * 4.0) * r * t;
     p.z += cos(a + t * 3.0) * r * t;
-    p.y += t * uRise * (0.6 + 0.8 * fract(aSeed * 3.7)) * (0.35 + 0.65 * uAmount);
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    p.y += up * uRise * (0.6 + 0.8 * fract(aSeed * 3.7)) * (0.35 + 0.65 * uAmount);
+    // The wind blows along the world's x, however what it rises from is turned.
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    w.x += uWind * t * t;
+    vec4 mv = viewMatrix * w;
     gl_Position = projectionMatrix * mv;
     float size = mix(uSize0, uSize1, t) * (0.6 + 0.4 * uAmount);
     gl_PointSize = size * uScale / -mv.z;
@@ -102,6 +113,8 @@ interface ParticleProps {
   rise: number;
   spread: number;
   base: number;
+  /** Where each starts and how far it goes sideways first, instead of anywhere within `base`. */
+  start?: (rand: () => number) => WispStart;
   size: [number, number];
   color0: Color;
   color1: Color;
@@ -109,27 +122,46 @@ interface ParticleProps {
   wind?: number;
   noise?: number;
   fogAmount?: number;
+  /** Whose fog it goes into: the atmosphere's by default, or that of the scene it stands in. */
+  air?: "scene";
   blending?: Blending;
   amount: () => number;
 }
 
-function Particles(p: ParticleProps) {
+/** The air of a scene as it is now: its fog, or its plain background where it has none, as in the asset gallery. */
+export function sceneAir(scene: Scene): { colour: Color; density: number } {
+  if (scene.fog instanceof FogExp2) return { colour: scene.fog.color, density: scene.fog.density };
+  return { colour: scene.background instanceof Color ? scene.background : live.fogColor, density: 0 };
+}
+
+/** Soft points that rise, spread and go. Under a part that fades (./LevelWorld.tsx) they go with it. */
+export function Particles(p: ParticleProps) {
   const height = useThree((s) => s.size.height * s.viewport.dpr);
   const projection = useThree((s) => s.camera.projectionMatrix);
   const geometry = useMemo(() => {
     const rand = mulberry32(p.count * 31 + Math.round(p.life * 100));
     const pos: number[] = [];
     const seeds: number[] = [];
+    const outs: number[] = [];
     for (let i = 0; i < p.count; i++) {
-      const a = rand() * Math.PI * 2;
-      const r = Math.sqrt(rand()) * p.base;
-      pos.push(Math.cos(a) * r, rand() * 0.05, Math.sin(a) * r);
+      if (p.start) {
+        const { from, out } = p.start(rand);
+        pos.push(from[0], rand() * 0.05, from[1]);
+        outs.push(...out);
+      } else {
+        const a = rand() * Math.PI * 2;
+        const r = Math.sqrt(rand()) * p.base;
+        pos.push(Math.cos(a) * r, rand() * 0.05, Math.sin(a) * r);
+        outs.push(0, 0);
+      }
       seeds.push(rand());
     }
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(pos, 3));
     g.setAttribute("aSeed", new Float32BufferAttribute(seeds, 1));
+    g.setAttribute("aOut", new Float32BufferAttribute(outs, 2));
     return g;
+    // `start` is a constant of each particle system, as the material's props are.
   }, [p.count, p.life, p.base]);
 
   const material = useMemo(
@@ -169,8 +201,10 @@ function Particles(p: ParticleProps) {
     // Pixels per world unit at distance 1.
     u.uScale!.value = height * 0.5 * projection.elements[5]!;
     u.uAmount!.value = p.amount();
-    (u.uFogColor!.value as Color).copy(live.fogColor);
-    u.uFogDensity!.value = live.fogDensity;
+    u.uAlpha!.value = p.alpha * material.opacity;
+    const air = p.air === "scene" ? sceneAir(state.scene) : { colour: live.fogColor, density: live.fogDensity };
+    (u.uFogColor!.value as Color).copy(air.colour);
+    u.uFogDensity!.value = air.density;
   });
 
   return <points geometry={geometry} material={material} frustumCulled={false} />;

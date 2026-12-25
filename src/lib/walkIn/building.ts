@@ -13,6 +13,7 @@ import type { HeritageSource } from "../heritage";
 import type { Area, Downhill, Slope } from "../level/contract";
 import type { Covering, Drawing } from "./coverings";
 import type { DoorLook } from "./door";
+import type { SmokeOutlet } from "./smoke";
 
 /**
  * Some of a building's description, in the words of ../buildings.ts. Take the pieces from the
@@ -58,6 +59,8 @@ export interface BuildingPart {
    * it stands, as `hidesFrom` says. An empty list for a part that always shows.
    */
   hiddenFrom?: readonly string[];
+  /** Smoke that rises from it all the while, as from the chimney over a lit forge. It goes with the part when that fades, and when a level leaves the part out. */
+  smoke?: SmokeOutlet;
   /** Says it is a stand-in, and for what. The validator reports it as temporary in every level that uses it. */
   temporary?: string;
 }
