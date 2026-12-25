@@ -28,6 +28,7 @@ const witch: MadeFigure = {
   ],
   changed: "More bent, one shoulder higher, and with a stick. The scarf is pulled forward over the brow. No ornament and no detail of Seto dress.",
   guessed: "The gnarled stick, her build, the colours, how she walks and all she does.",
+  status: "Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.",
   moves: movesOf(moves),
   design: {
     build,

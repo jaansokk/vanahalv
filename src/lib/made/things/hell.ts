@@ -685,6 +685,7 @@ const hellRoom: MadeThing = {
   ],
   changed: "The oven is taller and wider than its drawings, and its mouth is as large as a child. The walls in front and on the right are cut down to one log, and there is no ceiling.",
   guessed: "The walls that lean in, the light between their logs and in the cracks of the oven, the floor of ash, the broken ends of beams, and the measures.",
+  status: "Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.",
 };
 
 const hellYard: MadeThing = {
@@ -702,13 +703,14 @@ const hellYard: MadeThing = {
   references: [
     CATTLE_YARD,
     { title: "Vanatalo talu kolmerealine suletud õu: laut, sõiduvärav ja tare, EVM N 261:11", maker: "Leon-Hannes Paiken", year: "1979", collection: EVM, url: muis(2910584), licence: "none stated", took: "Log buildings with their gables and long sides close together round a shut yard, one of them with its thatch gone and the poles bare" },
-    { title: "SUK127 117", maker: "Armas Otto Väisänen", year: "1912", collection: "Wikimedia Commons", url: commons("SUK127_117.jpg"), licence: "CC BY-SA 4.0", took: "The way into a yard between two thatched log buildings, with a fence of poles" },
+    { title: "SUK127 117", maker: "Armas Otto Väisänen", year: "1912–1914", collection: "Wikimedia Commons", url: commons("SUK127_117.jpg"), licence: "CC BY-SA 4.0", took: "The way into a yard between two thatched log buildings, with a fence of poles" },
     ROOF,
     BURNT_HOUSE,
     BURNT_LOG,
   ],
   changed: "The buildings are smaller and stand farther apart than round a real yard, so that the camera sees the spring and the door at the back. The front has only a low fence with a wide way in. They lean towards the spring by about seven degrees at the front and bend over more above. The burnt logs still carry whole roofs, which no fire leaves.",
   guessed: "That hell is this farm, and all that is wrong with it: the lean, the light between the logs, the ash, the black spring with its split stones, the holes in the roofs, and how the water stirs. No reference shows it.",
+  status: "Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.",
 };
 
 export default [hellYard, hellRoom];

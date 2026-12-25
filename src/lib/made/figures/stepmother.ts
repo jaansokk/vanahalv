@@ -13,7 +13,7 @@ import { WILLOWS, from } from "../../figures/sources";
 import { BARE, PLAIN, WOMANLY, WOMAN_BUILD, apron, movesOf, skirt } from "../../figures/wardrobe";
 import type { MadeFigure } from "../contract";
 
-const STATUS = "Her clothes have a preliminary yes, pending the folklore expert.";
+const STATUS = "Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.";
 /** What both of them wear. The sleeves come `to` this share of the way to the wrist. */
 const clothes = (to: number): Worn[] => [
   { piece: "bodice", of: "woolGrey", ease: 0.016, loose: 0.6 },

@@ -72,6 +72,8 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 **Licence.** Code under the project's Apache-2.0 licence. The references listed under each keep their own licences, given as their pages state them. The assets take shapes, proportions and colours from them and copy no image, so Jaan decided on 23 December 2026 that a reference may have any licence, or state none.
 
+**How the people go.** Everybody stands, walks, runs and leaps by the clips Elli has, from Quaternius's Universal Animation Library, CC0 1.0, on the skeleton of the same maker's Universal Base Characters, CC0 1.0: [their sources](../elli/CREDITS.md). Each is posed again in code for a build and a manner of their own, which are guessed where a person's entry says how they walk is. All other movements are written in code.
+
 ### Village boy
 
 `boy`. Pending Kaisa Langer's review.
@@ -226,7 +228,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 ### Stepmother
 
-`stepmother`. Her clothes have a preliminary yes, pending the folklore expert.
+`stepmother`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.
 
 - Petseri laat, setu naine laastukorvidega (TLM Fn 10612:324), Carl Sarap, 1936. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367276) · Licence: CC BY 4.0. Taken from it: How the scarf's front edge stands over the brow, the apron's length over the skirt, and the plain dark shoes.
 - Johannes Pääsuke 6 (Eakas naine), Johannes Pääsuke, 1913. Narva Muuseum, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Johannes_P%C3%A4%C3%A4suke_6.jpg) · Licence: public domain. Taken from it: The apron over a full dark skirt, and the scarf drawn close round the face.
@@ -235,7 +237,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 ### Devil in the stepmother's clothes
 
-`stepmother-devil`. Her clothes have a preliminary yes, pending the folklore expert.
+`stepmother-devil`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.
 
 - Petseri laat, setu naine laastukorvidega (TLM Fn 10612:324), Carl Sarap, 1936. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367276) · Licence: CC BY 4.0. Taken from it: The clothes, as on the stepmother.
 - Alte Kopfweide am Nordrand der Oderhänge Mallnow, F. Peter Müller, 1996. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Alte_Kopfweide_am_Nordrand_der_Oderh%C3%A4nge_Mallnow.jpg) · Licence: CC BY 4.0. Taken from it: The bark in long ridges that twist round the trunk, and the trunk widening to a head of healed cuts.
@@ -281,7 +283,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 ### Witch
 
-`witch`. Pending Kaisa Langer's review.
+`witch`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.
 
 - Vanaeit Pakrilt (EKM j 7291 G 7240), Kristjan Raud, undated. Eesti Kunstimuuseum. [Source](https://www.muis.ee/museaalview/1479709) · Licence: none stated. Taken from it: The deep stoop from the hips, the head carried low and forward, the long jacket over the skirt, and the skirt falling plumb, all in one worn dark cloth.
 - Changed: More bent, one shoulder higher, and with a stick. The scarf is pulled forward over the brow. No ornament and no detail of Seto dress.
@@ -687,11 +689,11 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 ### Hell: a burnt farmyard
 
-`hell-yard`. Pending Kaisa Langer's review.
+`hell-yard`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.
 
 - Vanatalo talu karjaõu ("tahr"), EVM N 264:18, Vahur Lindunen, 1979. Estonian Open Air Museum. [Source](https://www.muis.ee/museaalview/2918968) · Licence: none stated. Taken from it: Low log buildings of round logs with crossed corners, standing round a small yard with their doors to it.
 - Vanatalo talu kolmerealine suletud õu: laut, sõiduvärav ja tare, EVM N 261:11, Leon-Hannes Paiken, 1979. Estonian Open Air Museum. [Source](https://www.muis.ee/museaalview/2910584) · Licence: none stated. Taken from it: Log buildings with their gables and long sides close together round a shut yard, one of them with its thatch gone and the poles bare.
-- SUK127 117, Armas Otto Väisänen, 1912. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_117.jpg) · Licence: CC BY-SA 4.0. Taken from it: The way into a yard between two thatched log buildings, with a fence of poles.
+- SUK127 117, Armas Otto Väisänen, 1912–1914. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_117.jpg) · Licence: CC BY-SA 4.0. Taken from it: The way into a yard between two thatched log buildings, with a fence of poles.
 - Kolhoosnik Veemaa katuse detailvaade, Serga k, Setumaa, ERM Fk 1214:106, Uudu Rips, 1952. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/712660) · Licence: CC BY 4.0. Taken from it: How a straw roof wears: straw in layers over poles, ragged at the edge, with crossed poles over the ridge.
 - Burnt-out log cabin, Hin Cheslea, New Forest, Jim Champion, 2007. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Burnt-out_log_cabin,_Hin_Cheslea,_New_Forest_-_geograph.org.uk_-_375100.jpg) · Licence: CC BY-SA 2.0. Taken from it: Log walls that still stand when the fire has gone through them, black all over.
 - Pinus radiata, fire burnt log, Polipoli, Maui, Forest and Kim Starr, 2007. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Starr-070908-9312-Pinus_radiata-fire_burnt_log-Polipoli-Maui_(24892988385).jpg) · Licence: CC BY 3.0 US. Taken from it: Charred wood: brown black with a grey sheen, cracked across the grain into blocks.
@@ -700,7 +702,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 ### Room in hell
 
-`hell-room`. Pending Kaisa Langer's review.
+`hell-room`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.
 
 - Tigase talu ahi, ERM EJ 14:10, Richard Indreko, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/624930) · Licence: CC BY-NC 4.0. Taken from it: The oven: a block of clay with stepped shoulders, a wide arched mouth, stones at its foot and no chimney.
 - Setu ahi, ERM EJ 50:11, Viktor Reier, 1903. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/607319) · Licence: CC BY-NC 4.0. Taken from it: An oven that fills the corner of a room, as large as the people who use it.
@@ -822,7 +824,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 ### Robbers' forest house
 
-`robbers-house`. Pending Kaisa Langer's review.
+`robbers-house`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.
 
 - Petseri linn, laut ja ait, ERM EJ 126:32, Nikolai Jasnetsky, 1939. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/661682) · Licence: CC BY-NC 4.0. Taken from it: The whole front: a gallery along the long side on beams that run out of the wall, a plank door behind it, a steep open stair to one end, a full wall of logs above, and top logs that stick out to carry the eaves.
 - Rõduga ait Laanbergi talus, Voki-Tamme k, Vastseliina khk, ERM Fk 828:34, Gustav Ränk, 1938. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/685735) · Licence: CC BY 4.0. Taken from it: The stair: two thick planks on edge, with plank treads let into them. The field stones under the lowest logs.

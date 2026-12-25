@@ -351,6 +351,7 @@ const robbersHouse: MadeThing = {
   ],
   changed: "A granary made into a house: longer and taller than any of them, with no door below, and a plain rail of poles for the carved one. The stair is less steep and has more treads, so that a child can walk up it. The oven is smaller than its drawing.",
   guessed: "The upper floor as a dwelling: an entry between two rooms, as farmhouses have, its benches, the loft over the entry and the ladder to it. The small windows and the smoke hole. That the stair is drawn up, and stood along the rail. The poles that cross over the ridge. The measures.",
+  status: "Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.",
 };
 
 export default [robbersHouse];

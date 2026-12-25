@@ -30,6 +30,8 @@ export function creditsPart(): string {
     "",
     "**Licence.** Code under the project's Apache-2.0 licence. The references listed under each keep their own licences, given as their pages state them. The assets take shapes, proportions and colours from them and copy no image, so Jaan decided on 23 December 2026 that a reference may have any licence, or state none.",
     "",
+    "**How the people go.** Everybody stands, walks, runs and leaps by the clips Elli has, from Quaternius's Universal Animation Library, CC0 1.0, on the skeleton of the same maker's Universal Base Characters, CC0 1.0: [their sources](../elli/CREDITS.md). Each is posed again in code for a build and a manner of their own, which are guessed where a person's entry says how they walk is. All other movements are written in code.",
+    "",
     [...PEOPLE, ...THINGS].map(about).join("\n\n"),
     "",
     END,
