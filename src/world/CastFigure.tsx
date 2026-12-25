@@ -6,7 +6,8 @@ import { libraryUrl } from "../lib/assets";
 import { FIGURES } from "../lib/casting";
 import { figureClips } from "../lib/clips";
 import { footingOf, type Carriage } from "../lib/footing";
-import { bendOf, facing, stand, turnsOf, type Heading } from "../lib/turning";
+import { bankingOf } from "../lib/banking";
+import { bankOf, bendOf, facing, stand, turnsOf, type Heading } from "../lib/turning";
 import { playerState } from "./input";
 import { mutedFor, prepareModel } from "./libraryModel";
 
@@ -21,7 +22,8 @@ interface CastFigureProps {
 
 /**
  * A library figure, scaled to `height` with its feet on the ground, turning to face Elli. An animal
- * looks at her with its head, and once that isn't enough steps round to her (../lib/turning.ts).
+ * looks at her with its head, and once that isn't enough steps round to her (../lib/turning.ts). A bird
+ * in the air leans into its turn.
  */
 export function CastFigure({ id, kind, height }: CastFigureProps) {
   const figure = FIGURES.find((f) => f.id === id)!;
@@ -40,13 +42,13 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
     }
     const turns = turnsOf(id, height);
     if (!turns) return { model, mixer, animal: null };
-    const footing = turns.free ? null : footingOf(model);
+    const carrier = turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model);
     // What has no feet to step round with, a snake, goes on in the clip it crawls in as it turns.
     const { walk } = figureClips(gltf.animations.map((c) => c.name), height, figure.gaits);
-    const crawl = turns.free || footing ? undefined : gltf.animations.find((c) => c.name === walk?.name);
+    const crawl = turns.free || carrier ? undefined : gltf.animations.find((c) => c.name === walk?.name);
     const crawls = crawl ? mixer.clipAction(crawl).setLoop(LoopRepeat, Infinity).setEffectiveWeight(0).play() : null;
-    const how: Carriage = { yaw: 0, bend: 0, look: 0, walks: false };
-    return { model, mixer, animal: { turns, footing, crawls, how, heading: null as Heading | null } };
+    const how: Carriage = { yaw: 0, bend: 0, look: 0, bank: 0, walks: false };
+    return { model, mixer, animal: { turns, carrier, crawls, how, heading: null as Heading | null } };
   }, [gltf, id, kind, height, figure.gaits]);
 
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
@@ -56,7 +58,7 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
     const g = turn.current;
     const at = g?.parent?.position;
     if (animal && g && at) {
-      const { turns, footing, crawls, how } = animal;
+      const { turns, carrier, crawls, how } = animal;
       const goal = Math.atan2(playerState.position.x - at.x, playerState.position.z - at.z) / DEG;
       // It stands facing her as it appears.
       const h = (animal.heading = stand(animal.heading ?? facing(goal), goal, dt, turns));
@@ -65,7 +67,8 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
       how.yaw = h.yaw;
       how.bend = bendOf(h, 0, turns);
       how.look = h.look;
-      if (footing) footing.carry(mixer, dt, how);
+      how.bank = bankOf(h, 0, turns);
+      if (carrier) carrier.carry(mixer, dt, how);
       else mixer.update(dt);
       return;
     }

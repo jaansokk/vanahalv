@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bendOf, facing, go, round, shareOf, stand, steers, TURNING, turnsOf, type Heading } from "./turning";
+import { bankOf, bendOf, facing, go, round, shareOf, stand, steers, sweepOf, TURNING, turnsOf, type Heading } from "./turning";
 
 const DT = 1 / 60;
 const wolf = turnsOf("library:animal_wolf", 1)!;
@@ -73,6 +73,49 @@ describe("an animal that stands", () => {
     const all = run(facing(0), 2, (h) => stand(h, 60, DT, duck));
     expect(all.some((h) => h.turning)).toBe(false);
     expect(last(all).yaw).toBeCloseTo(60, 0);
+  });
+});
+
+describe("what flies", () => {
+  const owl = turnsOf("animal_owl", 0.45, true)!;
+  const stork = turnsOf("animal_stork", 3.6)!;
+  const G = 9.8;
+
+  it("leans as far as balances its speed and the arc it goes round", () => {
+    const h = run(facing(0), 0.8, (h) => go(h, 179, 3.5, DT, owl)).pop()!;
+    const radius = 3.5 / ((h.spin * Math.PI) / 180);
+    expect(Math.tan((bankOf(h, 3.5, owl) * Math.PI) / 180)).toBeCloseTo(3.5 ** 2 / (G * radius), 5);
+    expect(bankOf(h, 3.5, owl)).toBeGreaterThan(30);
+  });
+
+  it("leans further at the same turn the faster it goes, to the side it turns to, and not at all flying straight", () => {
+    const h = { ...facing(0), spin: 60 };
+    expect(bankOf(h, 6, owl)).toBeGreaterThan(bankOf(h, 3, owl));
+    expect(bankOf({ ...h, spin: -60 }, 3, owl)).toBeCloseTo(-bankOf(h, 3, owl));
+    expect(bankOf(facing(0), 6, owl)).toBe(0);
+  });
+
+  it("turns wider the faster it goes, and never leans past its most", () => {
+    const radius = (speed: number) => speed / ((steers(speed, owl) * Math.PI) / 180);
+    expect(radius(6)).toBeGreaterThan(radius(3.5));
+    expect(sweepOf(6, owl)).toBeGreaterThan(sweepOf(3.5, owl));
+    expect(sweepOf(0, stork)).toBe(stork.radius);
+    for (const [speed, turns] of [[2, owl], [6, owl], [5, stork], [9, stork]] as const)
+      for (const h of run(facing(0), 3, (h) => go(h, 170, speed, DT, turns))) expect(Math.abs(bankOf(h, speed, turns))).toBeLessThanOrEqual(TURNING.bank + 1e-9);
+  });
+
+  it("leans over less at once the larger it is, and leans on the spot too, as it is drawn flying", () => {
+    const leans = (turns: typeof owl) => run(facing(0), 6, (h) => stand(h, 120, DT, turns)).map((h) => bankOf(h, 0, turns));
+    const first = (all: number[]) => all.findIndex((b) => b > Math.max(...all) / 2);
+    expect(first(leans(stork))).toBeGreaterThan(first(leans(owl)));
+    for (const turns of [owl, stork]) {
+      expect(Math.max(...leans(turns))).toBeGreaterThan(10);
+      expect(Math.abs(leans(turns).pop()!)).toBeLessThan(1);
+    }
+  });
+
+  it("is a bird on the wing only: nothing on the ground or in the water leans", () => {
+    for (const turns of [wolf, duck, turnsOf("animal_owl", 0.45)!]) expect(bankOf({ ...facing(0), spin: 90 }, 4, turns)).toBe(0);
   });
 });
 

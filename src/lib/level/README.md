@@ -187,10 +187,11 @@ An animal of the library never turns about its own axis without a step, whether 
 
 - **Standing,** it looks with its head first, as far as its neck goes: 65° for a wolf, 55° for a cow, 120° for an owl. Only once that isn't enough does its body come round, at 45° to 200° a second, the larger the slower. Its chest leads its hips, and each foot stays where it stands until the animal lifts it and sets it down again: diagonal feet together, a hare's in hops, a beetle's three at a time.
 - **Going,** it turns round an arc no tighter than 0.6 of its height, wider the faster it goes, and slows into a sharp turn. Facing more than 70° off its way, it steps round before it sets off. A guide begins its turn before a corner of its path.
-- **In the air or the water,** as a stork, a guide that `flies`, a duck or a ruffe, it turns as it likes. A snake has no feet to step with, and crawls as it turns.
+- **On the wing,** as a stork or a guide that `flies`, it leans into its turn, as far as balances its speed and the arc it goes round: tan(lean) is speed² / (9.8 × radius). It holds its head nearly level. At its ease it leans 35° and at most 45°, so the faster it flies, the wider it turns: an owl at 3.5 m/s sweeps round a corner on an arc of 1.8 m. A larger bird leans over more slowly. One that stays in one place leans as it turns there too, as if flying at 1.9 m/s times the root of its height ([banking.ts](../banking.ts)).
+- **In the water,** as a duck or a ruffe, it turns as it likes. A snake has no feet to step with, and crawls as it turns.
 - **Made to give way,** an animal steps to the side, still facing where it did or on its way round.
 
-An animal stands on the same post as any figure, so a long one, such as a cow, needs clear ground about it to turn in. Give a large animal's guide a path with wide corners.
+An animal stands on the same post as any figure, so a long one, such as a cow, needs clear ground about it to turn in. Give a large animal's guide a path with wide corners. A bird rounds the corners of its path by itself, on a tighter arc where the ways to and from one are short, and leaves a corner sharp where the arc would touch something.
 
 ### Arrivals
 

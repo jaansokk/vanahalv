@@ -3,11 +3,12 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { DoubleSide, MeshStandardMaterial, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
+import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
 import { figureClips } from "../lib/clips";
 import { footingOf, type Carriage } from "../lib/footing";
 import { clipMoves } from "../lib/moves";
-import { bendOf } from "../lib/turning";
+import { bankOf, bendOf } from "../lib/turning";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
 import { elliParts } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
@@ -227,7 +228,7 @@ function alongPoints(points: readonly Spot[], t: number): Spot {
   return points[0]!;
 }
 
-/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. */
+/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing. */
 function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
@@ -241,9 +242,10 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
     model.scale.setScalar(scale);
     model.position.y = -box.min.y * scale;
     const turns = guideTurns(def);
-    const footing = turns && !turns.free ? footingOf(model) : null;
-    const moves = clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null);
-    const how: Carriage = { yaw: 0, bend: 0, look: 0, walks: false };
+    const carrier = !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model);
+    const clips = figureClips(gltf.animations.map((c) => c.name), height, figure.gaits);
+    const moves = clipMoves(mixer, gltf.animations, model, turns && turns.air > 0 && clips.run ? { ...clips, idle: clips.run.name } : clips, turns !== null);
+    const how: Carriage = { yaw: 0, bend: 0, look: 0, bank: 0, walks: false };
     const draw = (dt: number, run: GuideRun | null) => {
       const speed = run ? guideSpeed(run) : 0;
       how.walks = speed > 0;
@@ -252,11 +254,12 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
         how.yaw = h.yaw;
         how.look = h.look;
         how.bend = bendOf(h, how.walks ? run.speed : 0, turns);
+        how.bank = bankOf(h, speed, turns);
         // What has no feet to step round with, a snake, crawls as it turns.
-        if (h.turning && !footing && !turns.free) how.walks = true;
+        if (h.turning && !carrier && !turns.free) how.walks = true;
       }
       moves?.({ speed, how });
-      if (footing) footing.carry(mixer, dt, how);
+      if (carrier) carrier.carry(mixer, dt, how);
       else mixer.update(dt);
     };
     return { model, mixer, material, draw };

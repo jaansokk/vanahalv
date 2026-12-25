@@ -76,17 +76,23 @@ export interface Carriage {
   /** How far its chest is turned ahead of its hips, and its head looks from them. */
   bend: number;
   look: number;
+  /** How far it leans into a turn on the wing, to its left when positive. */
+  bank: number;
   /** Whether its clip carries it along, so its feet are the clip's. */
   walks: boolean;
 }
 
-export interface Footing {
+/** What lays an animal's turning over its clips: its feet and spine here, or its lean on the wing (./banking.ts). */
+export interface Carrier {
   /**
    * Takes the figure's clips on by `dt` seconds and lays the bend and the steps over their pose. It
    * takes off what it laid on last first: the mixer leaves alone a bone its clip holds still, so a
    * turn would add up there frame after frame.
    */
   carry(mixer: AnimationMixer, dt: number, how: Carriage): void;
+}
+
+export interface Footing extends Carrier {
   /** Where each foot stands now, for a check. */
   readonly feet: readonly { name: string; knee: string; at: Vector3; stands: boolean }[];
 }
@@ -103,7 +109,7 @@ const forward = new Vector3();
 const target = new Vector3();
 
 /** Turns a bone about the world's upright axis, whatever its parent's turn. */
-function swivel(bone: Object3D, degrees: number): void {
+export function swivel(bone: Object3D, degrees: number): void {
   if (!bone.parent || Math.abs(degrees) < 1e-3) return;
   bone.parent.updateWorldMatrix(true, false);
   bone.getWorldQuaternion(worldQ);

@@ -12,7 +12,7 @@
 // page and a failure being shown freeze it all. A failure or a return keeps the stage the restored
 // step had reached, with a short grace. See ./README.md, Guidance.
 
-import { facing, go, shareOf, stand, turnsOf, type Heading, type Turns } from "../turning";
+import { facing, go, round, shareOf, stand, sweepOf, turnsOf, type Heading, type Turns } from "../turning";
 import { guidePart, heldUp, inTheWay, nearest, type Part } from "./bodies";
 import type { DiscoveryDef, GuidanceStepDef, GuidanceTiming, GuideDef, Id, LevelModule, LevelState, Place, Spot, WorldState } from "./contract";
 import { closedOff, closedRoomAt, roomOfDoor } from "./doors";
@@ -211,12 +211,61 @@ function passage(module: LevelModule, state: LevelState, a: Spot, b: Spot, flies
   return doors.size > 0 && !segmentBlocked(terrain, from, to, doors) ? "door" : "blocked";
 }
 
+/** How finely a rounded corner is drawn, in degrees, and the least turn worth rounding. */
+const ARC = 8;
+
+/**
+ * `route` with its corners rounded for a bird on the wing, which goes round each on an arc of `radius`
+ * metres, or a tighter one where the ways to and from it are too short. A corner stays as it is where
+ * it stops, where it would have to turn on the spot, and where the arc isn't `clear`.
+ */
+export function swept(route: Route, radius: number, clear: (a: Spot, b: Spot) => boolean): Route {
+  const { points } = route;
+  const out: Spot[] = [];
+  const at: number[] = [];
+  const flat = (a: Spot, b: Spot) => Math.hypot(b.x - a.x, b.z - a.z);
+  points.forEach((p, i) => {
+    const [a, b] = [points[i - 1], points[i + 1]];
+    if (a && b && !route.stops.includes(i)) {
+      const [into, from] = [Math.atan2(p.x - a.x, p.z - a.z), Math.atan2(b.x - p.x, b.z - p.z)];
+      const turn = (round((into * 180) / Math.PI, (from * 180) / Math.PI) * Math.PI) / 180;
+      const half = Math.tan(Math.abs(turn) / 2);
+      // How far before and after the corner the arc begins and ends: no further than halfway to another corner.
+      const room = (o: Spot, j: number) => flat(o, p) * (j === 0 || j === points.length - 1 || route.stops.includes(j) ? 0.95 : 0.5);
+      const back = Math.min(radius * half, room(a, i - 1), room(b, i + 1));
+      const r = half > 0 ? back / half : 0;
+      const steps = Math.ceil((Math.abs(turn) * 180) / Math.PI / ARC);
+      if (steps > 1 && r > radius / 4) {
+        const [ka, kb] = [back / flat(a, p), back / flat(b, p)];
+        const [ya, yb] = [(p.y ?? 0) + ((a.y ?? 0) - (p.y ?? 0)) * ka, (p.y ?? 0) + ((b.y ?? 0) - (p.y ?? 0)) * kb];
+        const start = { x: p.x - Math.sin(into) * back, z: p.z - Math.cos(into) * back };
+        const side = Math.sign(turn);
+        const arc = Array.from({ length: steps + 1 }, (_, n) => {
+          const k = n / steps;
+          const on = Math.abs(turn) * k;
+          const [ahead, over] = [r * Math.sin(on), side * r * (1 - Math.cos(on))];
+          // To its left is +x where it faces +z.
+          return { ...p, x: start.x + Math.sin(into) * ahead + Math.cos(into) * over, z: start.z + Math.cos(into) * ahead - Math.sin(into) * over, y: (1 - k) ** 2 * ya + 2 * k * (1 - k) * (p.y ?? 0) + k ** 2 * yb };
+        });
+        if (arc.every((q, n) => n === 0 || clear(arc[n - 1]!, q))) {
+          at.push(out.length);
+          out.push(...arc);
+          return;
+        }
+      }
+    }
+    at.push(out.length);
+    out.push(p);
+  });
+  return { ...route, points: out, stops: route.stops.map((s) => at[s]!), end: at[route.end]! };
+}
+
 /**
  * The route `guide` can run now with Elli's feet at `feet`, in `state` as play shows it with the rooms
  * in `closed` closed, or null while it can't. It starts at the first point of its way the player
  * `sees`, so it never starts out of sight: until one is seen, it waits. Its way must be clear in the
  * world as it stands. A shut door that offers something ends it there, where it waits and fades;
- * anything else in the way, or a point in a closed room, holds it back.
+ * anything else in the way, or a point in a closed room, holds it back. A bird sweeps round its corners.
  */
 export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef, feet: Place, closed: ReadonlySet<Id> = new Set(), sees: Sees = seenByElli(module, state, feet)): Route | null {
   const way = [...guide.path, ...guide.leave];
@@ -243,7 +292,9 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
   if (start < 0) return null;
   const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
   const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
-  return { guide: guide.id, points, stops, end: end - start, leaves };
+  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves };
+  const turns = guideTurns(guide);
+  return turns && turns.air > 0 ? swept(route, sweepOf(guide.speed, turns), (a, b) => passage(module, state, a, b, guide.flies === true) === "clear") : route;
 }
 
 /** Whether `step`'s stir can start with Elli's feet at `feet`: where the player `sees` it, and not in a closed room. */
@@ -325,11 +376,14 @@ function aheadOf(run: GuideRun, far: number): number {
   return Math.hypot(dx, dz) < 1e-3 ? (run.heading?.yaw ?? at.yaw) : (Math.atan2(dx, dz) * 180) / Math.PI;
 }
 
-/** How far on an animal looks for the way it goes at `speed`. */
-const leadOf = (run: GuideRun): number => Math.max(run.turns?.radius ?? 0, 0.2 * run.speed);
+/** Whether a guide is on the wing. */
+const flies = (run: GuideRun): boolean => (run.turns?.air ?? 0) > 0;
 
-/** The share of its speed a guide goes at: an animal slows into a turn, and stands while it steps round to go another way. */
-const shareNow = (run: GuideRun): number => (run.turns && run.heading ? shareOf(run.heading.yaw, aheadOf(run, leadOf(run)), run.turns) : 1);
+/** How far on an animal looks for the way it goes at `speed`. A bird looks as far on as brings it round with its arc, for the time it takes to lean over. */
+const leadOf = (run: GuideRun): number => (flies(run) ? 2.5 * run.turns!.gather * run.speed : Math.max(run.turns?.radius ?? 0, 0.2 * run.speed));
+
+/** The share of its speed a guide goes at: an animal slows into a turn, and stands while it steps round to go another way. A bird keeps its speed round an arc, and turns on the spot only where it must go another way. */
+const shareNow = (run: GuideRun): number => (run.turns && run.heading ? shareOf(run.heading.yaw, aheadOf(run, flies(run) ? 0.05 : leadOf(run)), run.turns) : 1);
 
 /** How fast a guide goes now, in m/s: not at all while it waits, fades or is held up, or steps round to go another way. */
 export const guideSpeed = (run: GuideRun): number => ((run.phase === "run" || run.phase === "leave") && !run.held ? run.speed * shareNow(run) : 0);

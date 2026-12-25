@@ -4,6 +4,7 @@ import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/r
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
+import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
 import { figureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
@@ -16,7 +17,7 @@ import { clipMoves, STANDS } from "../lib/moves";
 import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay } from "../lib/traversal/body";
-import { bendOf, round, type Turns } from "../lib/turning";
+import { bankOf, bendOf, round, type Turns } from "../lib/turning";
 import { elliNow, playerState } from "./input";
 import { cameraNow, fade } from "./LevelGuidance";
 import { PUT, useHider } from "./LevelWorld";
@@ -92,7 +93,7 @@ interface Gait {
   speed: number;
   went: number;
   leaps: number;
-  /** For an animal, the way it faces, how it bends into a turn, and whether its clip carries it. */
+  /** For an animal, the way it faces, how it bends or leans into a turn, and whether its clip carries it. */
   how: Carriage;
   /** Whether it steps round on the spot. */
   turning: boolean;
@@ -109,7 +110,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, walks: false }, turning: false, draw: null });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, draw: null });
   useHider(group, true);
   const height = heightIn(module, def.id);
   const half = Math.max(0.01, height / 2 - BODY.figure);
@@ -151,6 +152,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
         l.how.yaw = w.yaw;
         l.how.look = w.look;
         l.how.bend = bendOf(w, l.speed, turns);
+        l.how.bank = bankOf(w, l.speed, turns);
         // Its own steps take it forward. Made to a side, or round on the spot, it is stepped there.
         l.how.walks = l.leaps > 0.1 || (l.speed >= STANDS && !w.turning && (turns.free || went < 1e-4 || Math.abs(round(w.yaw, way)) < 60));
         l.turning = w.turning;
@@ -188,7 +190,7 @@ export function LevelCompanions({ module, company }: { module: LevelModule; comp
 function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait>; turns: Turns | null }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
-  const { model, mixer, material, meshes, moves, footing } = useMemo(() => {
+  const { model, mixer, material, meshes, moves, carrier } = useMemo(() => {
     // Its own material, so it fades without the rest of the cast.
     const material: MeshStandardMaterial = mutedFor(figure.character_kinds[0] ?? "human").clone();
     const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
@@ -198,7 +200,7 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
-    return { model, mixer, material, meshes, footing: turns && !turns.free ? footingOf(model) : null, moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
+    return { model, mixer, material, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
   }, [gltf, height, figure, turns]);
   useEffect(
     () => () => {
@@ -217,13 +219,13 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
       const casts = l.shown > 0.5;
       if (meshes[0] && meshes[0].castShadow !== casts) for (const m of meshes) m.castShadow = casts;
       // What has no feet to step round with, a snake, crawls as it turns.
-      if (l.turning && !footing) l.how.walks = true;
+      if (l.turning && !carrier) l.how.walks = true;
       moves(l);
-      if (footing) footing.carry(mixer, dt, l.how);
+      if (carrier) carrier.carry(mixer, dt, l.how);
       else mixer.update(dt);
     };
     return () => void (l.draw = null);
-  }, [gait, material, meshes, mixer, moves, footing]);
+  }, [gait, material, meshes, mixer, moves, carrier]);
   return <primitive object={model} />;
 }
 

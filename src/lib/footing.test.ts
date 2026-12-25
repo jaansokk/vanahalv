@@ -47,7 +47,7 @@ async function figure(id: string, height: number) {
   const turns = turnsOf(id, height)!;
   const show = (h: Heading, walks = false, speed = 0) => {
     ground.rotation.y = h.yaw * DEG;
-    footing.carry(mixer, DT, { yaw: h.yaw, bend: bendOf(h, speed, turns), look: h.look, walks });
+    footing.carry(mixer, DT, { yaw: h.yaw, bend: bendOf(h, speed, turns), look: h.look, bank: 0, walks });
     ground.updateMatrixWorld(true);
   };
   /** How far each foot is from its knee. */

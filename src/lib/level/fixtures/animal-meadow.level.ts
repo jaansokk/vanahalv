@@ -1,8 +1,8 @@
 // An invented level that shows the library's animals at play's distance, in both views. Nothing here
 // comes from a tale. In the meadow, seen from above, the animals stand on open ground, and those
 // that swim are in its pond. A lane then passes them all again, from the side. A cow and a wolf walk
-// with Elli, so their feet can be watched, and a hare runs and an owl flies ahead of her when she
-// lingers. A bell at the lane's end ends the level.
+// with Elli, so their feet can be watched, and a hare runs and a raven flies ahead of her, leaning
+// into its bends, when she lingers. A bell at the lane's end ends the level.
 //
 // Ground: the meadow is x -14 to 2 and z -8 to 8, its pond x -12.5 to -6.5 and z 3.4 to 7.4, 1.2 m
 // deep. The lane runs east from x 2, along z 0, and the animals stand behind it, at z -2.6, the
@@ -144,10 +144,13 @@ export default defineLevel({
   start: "meadow-start",
   endings: [{ id: "bell-rung", text: "ending-bell" }],
   guidance: {
+    // Sooner than in a level that is played, since the guides are here to be looked at.
+    timing: { stir: 4, guide: 8, repeat: 20 },
     guides: [
       { id: "running-hare", asset: "library:animal_hare", height: 0.62, path: [{ x: -8, z: -1.6 }, { x: -3, z: -1 }, { x: 1, z: 0.6 }], stops: [1], leave: [{ x: 6, z: -0.4 }], speed: 4 },
-      { id: "flying-owl", asset: "library:animal_owl", height: 0.45, flies: true, path: [{ x: -10, z: -2, y: 1.6 }, { x: -4, z: -0.6, y: 1.9 }, { x: 1, z: 0, y: 1.6 }], leave: [{ x: -2, z: -7, y: 4 }], speed: 3.5 },
+      // Larger than life, so that its lean into each bend shows.
+      { id: "flying-raven", asset: "library:animal_raven", height: 1, flies: true, path: [{ x: -11.5, z: 6, y: 2.4 }, { x: -4.6, z: 6, y: 2.8 }, { x: -4.6, z: -1.4, y: 2.8 }, { x: 1, z: 0, y: 2 }], leave: [{ x: -1, z: -7, y: 5 }], speed: 4.5 },
     ],
-    steps: [{ id: "to-the-bell", objective: "to-the-end", target: { object: "bell" }, clue: ["lane-ground"], stir: { location: "meadow", at: { x: -5, z: 0.6 }, drift: [{ x: 0, z: 0 }], colour: "#c9a545" }, guides: ["running-hare", "flying-owl"] }],
+    steps: [{ id: "to-the-bell", objective: "to-the-end", target: { object: "bell" }, clue: ["lane-ground"], stir: { location: "meadow", at: { x: -5, z: 0.6 }, drift: [{ x: 0, z: 0 }], colour: "#c9a545" }, guides: ["running-hare", "flying-raven"] }],
   },
 });
