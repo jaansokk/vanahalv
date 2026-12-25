@@ -5,6 +5,7 @@
 
 import { Matrix4, type AnimationClip, type BufferGeometry } from "three";
 import type { SurfaceId } from "../made/surfaces";
+import { dropFor, fullBeard, mouth } from "./beard";
 import { around, hands, head, legAt, measured, type Tailor } from "./body";
 import { belt, bodice, bundle, footCloths, hanging, shawl, shoes, sleeves, stockings, trouserLeg, trousers } from "./clothes";
 import { coatFront, collar, cuffs, forearms, furEdge, rolled } from "./coats";
@@ -19,7 +20,7 @@ import { mix, smooth, type Knot } from "./weave";
 import { bole, boughs, rootLegs, stalk } from "./wood";
 
 /** Every piece a person can be made of. The head and the hands are pieces like the clothes, so a body that is no person's can have others in their place. */
-const PIECES = { head, hands, hair, plait, bun, beard, moustache, headscarf, hat, cap, feltCap, furHat, bodice, sleeves, shawl, hanging, belt, bundle, trousers, stockings, shoes, footCloths, furEdge, collar, coatFront, cuffs, forearms, rolled, bole, boughs, rootLegs, stalk };
+const PIECES = { head, hands, hair, plait, bun, beard, moustache, fullBeard, mouth, headscarf, hat, cap, feltCap, furHat, bodice, sleeves, shawl, hanging, belt, bundle, trousers, stockings, shoes, footCloths, furEdge, collar, coatFront, cuffs, forearms, rolled, bole, boughs, rootLegs, stalk };
 type Pieces = typeof PIECES;
 /** One piece, by its name, with what it is made of and how it is cut. */
 export type Worn = { [P in keyof Pieces]: { piece: P } & NonNullable<Parameters<Pieces[P]>[1]> }[keyof Pieces];
@@ -66,7 +67,7 @@ export interface Made {
   legs: readonly [readonly Rod[], readonly Rod[]];
   /** What they ever have in their hands: their stick, and the tools of their movements. The joints of these come after the net's. */
   held: readonly Held[];
-  /** Lays a trailing beard for the pose a rig is in, and gives it joints of its own. They come last. Null for those who have none. */
+  /** Lays a beard that trails, or one that hangs from the chin, for the pose a rig is in, and gives it joints of its own. They come last. Null for those who have none. */
   trail: { joints: () => Matrix4[]; lay: ReturnType<typeof trailFor> } | null;
   tables: Tables;
 }
@@ -79,16 +80,19 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   const body = measured(frame);
   const cut = design.hangs ? netCut(body, design.hangs) : null;
   const first = cut && netFor(cut);
-  const tailor: Tailor = { ...body, hang: cut && first ? { net: first, hem: design.hangs!.hem, knot: knotOn(cut) } : null };
-  for (const { piece, ...how } of design.wears) (PIECES[piece] as (t: Tailor, how: object) => void)(tailor, how);
   const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...(design.armed ? ["slung" as const] : []), ...Object.values(design.moves).flatMap((m) => m.tool ?? [])])];
   const last = BONES.length + (first?.joints.length ?? 0);
+  // A full beard hangs by joints of its own, unless it goes on into one that trails.
+  const chin = design.trail ? undefined : design.wears.find((w) => w.piece === "fullBeard");
+  const drop = chin ? dropFor(body, chin, last + held.length) : null;
+  const tailor: Tailor = { ...body, hang: cut && first ? { net: first, hem: design.hangs!.hem, knot: knotOn(cut) } : null, drop };
+  for (const { piece, ...how } of design.wears) (PIECES[piece] as (t: Tailor, how: object) => void)(tailor, how);
   held.forEach((what, i) => {
     // A sack on the back is as large as its bearer.
     const large = what === "sack" ? build.height / 1.74 : 1;
     for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at.multiplyScalar(large));
   });
-  const trailing = design.trail ? weaveTrail(tailor.weave, design.trail, last + held.length) : [];
+  const trailing = design.trail ? weaveTrail(tailor.weave, design.trail, last + held.length) : (drop?.inverses ?? []);
   const { geometry, surfaces } = tailor.weave.finish();
   // Cloth keeps clear of the legs as they are dressed.
   const loose = design.wears.find((w) => w.piece === "trousers");
@@ -110,7 +114,7 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
     inverses: [...frame.inverses, ...(first?.inverses ?? []), ...held.map(() => new Matrix4()), ...trailing],
     net: () => cut && netFor(cut),
     held,
-    trail: design.trail ? { joints: trailJoints, lay: trailFor(frame, design.trail) } : null,
+    trail: design.trail ? { joints: trailJoints, lay: trailFor(frame, design.trail) } : drop && { joints: drop.joints, lay: (rig, _pull, _caught, joints) => drop.lay(rig, joints) },
     legs: [leg("l"), leg("r")],
     tables: tablesFor(build, design.manner, design.moves, clips, source, design.stick),
   };

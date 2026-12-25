@@ -5,6 +5,7 @@
 
 import { BufferAttribute, BufferGeometry, Vector3 } from "three";
 import { hash3 } from "../random";
+import type { V3 } from "../made/kit";
 import type { SurfaceId } from "../made/surfaces";
 
 /** The bones or joints a point follows, by number, each with its share. */
@@ -14,6 +15,10 @@ export type Shares = readonly (readonly [number, number])[];
 export interface Knot {
   at: Vector3;
   follows: Shares;
+  /** How light or dark it is there against the rest of its sheet: 1 by default. */
+  tone?: number;
+  /** Where it is in the grain, if that doesn't run straight down: hair's runs along each lock, and goes on from one to the next. */
+  grain?: V3;
 }
 
 export interface SheetOptions {
@@ -42,9 +47,10 @@ export class Weave {
   private sheets = 0;
 
   private knot(k: Knot, tone: number, shift: number): number {
-    const { x, y, z } = k.at;
-    this.at.push(x, y, z);
-    this.grain.push(x + shift, y + shift * 0.7, z - shift, tone);
+    this.at.push(k.at.x, k.at.y, k.at.z);
+    const light = tone * (k.tone ?? 1);
+    if (k.grain) this.grain.push(...k.grain, light);
+    else this.grain.push(k.at.x + shift, k.at.y + shift * 0.7, k.at.z - shift, light);
     const kept = [...k.follows].filter(([, w]) => w > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const total = kept.reduce((s, [, w]) => s + w, 0) || 1;
     for (let i = 0; i < 4; i++) {

@@ -213,9 +213,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 `priest`. Pending Kaisa Langer's review.
 
-- Preester Karl Ustav, visiitportree (ERM Fk 493:56), Aleksandr Kononov, about 1900 to about 1907. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653876) · Licence: CC BY-NC 4.0. Taken from it: The plain dark cassock to the ground with wide sleeves, the full beard and the long hair.
-- Changed: Every cross, belt and ornament is left out, and the sleeves are narrower at the hand.
-- Guessed: The low cap, his build, his age, how he walks and all he does. That he lifts his cassock to run.
+- Preester Karl Ustav, visiitportree (ERM Fk 493:56), Aleksandr Kononov, about 1900 to about 1907. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653876) · Licence: CC BY-NC 4.0. Taken from it: The plain dark cassock to the ground with wide sleeves, and the long hair. How the beard slants up over the cheek with a soft edge and joins the hair, and how the moustache goes on past the corners of the mouth.
+- Õigeusu vaimulik Jakov Boikov, kabinetportree (ERM Fk 493:82), Aleksander Grünbladt, about 1890 to about 1900. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/654269) · Licence: CC BY-NC 4.0. Taken from it: The outline of the beard from the front: widest under the jaw, wider than the face, and narrowing to a wavy end on the chest.
+- Nikolai Bezhanitsky, maker unknown, about 1900. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Nikolai_Bezhanitsky.jpg) · Licence: public domain. Taken from it: The beard's end in uneven points, and its sides that stay broad.
+- LiubimovNeofitPorfirievich, maker unknown, 1900s. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:LiubimovNeofitPorfirievich.jpg) · Licence: public domain. Taken from it: The beard going grey, darkest round the mouth.
+- Head study of a Peasant from Tambov Governorate, Ilya Repin, 1878. The Metropolitan Museum of Art, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Head_study_of_a_Peasant_from_Tambov_Governorate_MET_DP864073.jpg) · Licence: CC0. Taken from it: The beard from the side: nearly straight down from the lip, filled in under the jaw, in clumps of hair.
+- Changed: Every cross, belt and ornament is left out, and the sleeves are narrower at the hand. The beard is put together from several men's, and is like none of theirs.
+- Guessed: The low cap, his build, his age, the colour of his hair and beard, how he walks and all he does. That he lifts his cassock to run.
 
 ### Soldier
 
@@ -266,20 +270,24 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 `traveller-tall`. Pending Kaisa Langer's review.
 
-- Petseri laat, kaks setu meest vestlemas (TLM Fn 10612:289), Carl Sarap, 1937. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367241) · Licence: CC BY 4.0. Taken from it: The long pale beard, and the long dark coats that fall straight from the shoulders.
+- Petseri laat, kaks setu meest vestlemas (TLM Fn 10612:289), Carl Sarap, 1937. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367241) · Licence: CC BY 4.0. Taken from it: The long dark coats that fall straight from the shoulders, and the long pale beard with its broad uneven end.
 - Johannes Pääsuke 214 209, Johannes Pääsuke, undated. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Johannes_P%C3%A4%C3%A4suke_214_209.jpg) · Licence: public domain. Taken from it: The staff, a long thin branch with its bark off, taller than its owner's shoulder.
-- Changed: The coat is undyed, and reaches the ankles. The staff is straighter than the one in the photograph.
-- Guessed: Who he is: no source shows such a traveller. His build, his long hair, the bundle, the colours, how he walks and all he does.
+- Runonlaulaja Petri Shemeikka, Ristivaara 1907 (KK3490-590), Samuli Paulaharju, 1907. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Runonlaulaja_Petri_Shemeikka,_Ristivaara_1907_(KK3490-590).tif) · Licence: CC BY 4.0. Taken from it: The beard as wide as the face all the way down, and a little parted at its end.
+- Inha runonlaulajat, I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Inha_runonlaulajat.jpg) · Licence: public domain. Taken from it: The beard from the side, straight from the lip onto the chest.
+- Changed: The coat is undyed, and reaches the ankles. The staff is straighter than the one in the photograph. The beard is put together from several men's.
+- Guessed: Who he is: no source shows such a traveller. His build, his long hair, how white his hair and beard are, the bundle, the colours, how he walks and all he does.
 
 ### Bent traveller
 
 `traveller-bent`. Pending Kaisa Langer's review.
 
-- Petseri laat, kaks setu meest vestlemas (TLM Fn 10612:289), Carl Sarap, 1937. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367241) · Licence: CC BY 4.0. Taken from it: The long pale beard, and the long dark coats that fall straight from the shoulders.
+- Petseri laat, kaks setu meest vestlemas (TLM Fn 10612:289), Carl Sarap, 1937. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367241) · Licence: CC BY 4.0. Taken from it: The long dark coats that fall straight from the shoulders.
 - Johannes Pääsuke 214 209, Johannes Pääsuke, undated. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Johannes_P%C3%A4%C3%A4suke_214_209.jpg) · Licence: public domain. Taken from it: The staff, a long thin branch with its bark off, taller than its owner's shoulder.
 - Vanamees Anija vallast - kaapkübara, pihtkuue, põlvpükste ja säärekatetega (AM _ 13741:342 F 11684:316), Heinrich Tiidermann, about 1896 to about 1902. Eesti Ajaloomuuseum. [Source](https://www.muis.ee/museaalview/2037073) · Licence: none stated. Taken from it: The low crown of thick old felt, close to the head.
-- Changed: The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap.
-- Guessed: Who he is: no source shows such a traveller. His build, the bundle, the colours, how he walks and all he does.
+- 76-vuotias kanteleensoittaja Fedja Happo 1917 (KK3015-45), Armas Otto Väisänen, 1917. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:76-vuotias_kanteleensoittaja_Fedja_Happo_1917_(KK3015-45).tif) · Licence: CC BY 4.0. Taken from it: The bare cheeks, the long hanging moustache, and the beard that narrows from the chin to thin wavy points.
+- Miihkali Perttunen, Ladvozero, 1894 (1), I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Miihkali_Perttunen,_Ladvozero,_1894_(1).jpg) · Licence: public domain. Taken from it: The beard from the side, hanging from the chin clear of the throat.
+- Changed: The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.
+- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.
 
 ### Witch
 

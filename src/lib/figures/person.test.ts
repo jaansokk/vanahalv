@@ -6,7 +6,9 @@ import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
 import { PEOPLE } from "../made/catalogue";
 import type { MadeFigure } from "../made/contract";
 import { SURFACES } from "../made/surfaces";
-import { BONES, rigFor, sourceOf, type Source } from "./frame";
+import { clothOf } from "./beard";
+import { measured } from "./body";
+import { BONES, boneNumber, frameFor, rigFor, sourceOf, type Source } from "./frame";
 import type { HangFrom } from "./hang";
 import { takeUp } from "./held";
 import { Performer } from "./performer";
@@ -546,6 +548,46 @@ describe("what one of them does", () => {
     pose(rig, performer.pose);
     const back = at(rig, "neck_01").sub(at(rig, "pelvis"));
     expect(Math.atan2(back.z, back.y)).toBeGreaterThan(0.6);
+  });
+
+  const bearded = PEOPLE.filter((p) => !p.design.trail && p.design.wears.some((w) => w.piece === "fullBeard"));
+  it.each(bearded.map((p) => [p.id, p] as const))("the beard of %s lies on the chest and never goes into it", (_, figure) => {
+    const one = standing(figure);
+    const worn = figure.design.wears.find((w) => w.piece === "fullBeard")!;
+    const t = measured(frameFor(figure.design.build, source));
+    const front = clothOf(t, worn.off!);
+    const rest = one.person.geometry.getAttribute("position");
+    const off = (p: Vector3) => p.z - front(p.x, p.y);
+    // What is behind may touch the clothes, or be hidden in them.
+    const shows = pointsOf(one.person, worn.of).filter((i) => off(new Vector3().fromBufferAttribute(rest, i)) > 0.012);
+    const [upper, lower] = (["spine_03", "spine_02"] as const).map((n) => ({ n, inverse: one.person.inverses[boneNumber(n)]! })) as [{ n: string; inverse: Matrix4 }, { n: string; inverse: Matrix4 }];
+    const from = ({ n, inverse }: typeof upper) => one.rig.bones.get(n)!.matrixWorld.clone().multiply(inverse).invert();
+    for (const does of Object.keys(figure.moves)) {
+      let inside = 0;
+      for (const at of steps(20)) {
+        one.show(does, at);
+        const points = one.points();
+        const [chest, waist] = [from(upper), from(lower)];
+        inside += shows.filter((i) => {
+          const p = points[i]!.clone().applyMatrix4(chest);
+          return off(p.y < t.y.chest ? points[i]!.clone().applyMatrix4(waist) : p) < -0.005 && front(p.x, p.y) > -1;
+        }).length;
+      }
+      expect(inside / (shows.length * 21), does).toBeLessThan(0.01);
+    }
+  });
+
+  it("a beard hangs straight down from the chin of a man who bends", () => {
+    for (const id of ["traveller-tall", "traveller-bent"]) {
+      const one = standing(person(id));
+      // The lowest he bends as he shovels.
+      const down = steps(20).map((t) => {
+        one.show("shovel", t);
+        const [chin, end] = [one.trail[0]!, one.trail.at(-1)!].map((m) => new Vector3().setFromMatrixPosition(m)) as [Vector3, Vector3];
+        return { head: at(one.rig, "Head").y, slant: chin.clone().sub(end).normalize().y };
+      });
+      expect(down.sort((a, b) => a.head - b.head)[0]!.slant, id).toBeGreaterThan(0.95);
+    }
   });
 
   it("the thumb-sized man's beard keeps its length, trails behind him, and holds him up when it is caught", () => {
