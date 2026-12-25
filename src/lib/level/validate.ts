@@ -13,6 +13,7 @@ import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { companyGround, placesBeside } from "./companions";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
+import { wallHiddenFrom } from "./fading";
 import { onHerLane } from "./ground";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
@@ -974,8 +975,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 const IN_WALL = 0.3;
 
 /**
- * Each door stands in its room's wall. Outside the first door of a room that needs models, Elli can
- * stand: she is put there if the room can't be entered.
+ * Each door stands in its room's wall, and one between two rooms in a wall that shows from both, or
+ * Elli would stand before a door the player can't see. Outside the first door of a room that needs
+ * models, she can stand: she is put there if the room can't be entered.
  */
 function checkDoors(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
   module.locations.forEach((l, i) => {
@@ -984,8 +986,11 @@ function checkDoors(module: LevelModule, add: (code: ProblemCode, path: string, 
       const door = module.objects!.find((o) => o.id === id)!;
       const edge = nearestEdge(l.area, doorMiddle(door));
       if (edge.distance > IN_WALL) return add("bad-door", path, `"${id}" isn't in a wall of "${l.id}": its middle is ${edge.distance.toFixed(2)} m from the nearest edge.`);
-      if (j > 0 || !l.needs?.length) return;
       const outside = outsideDoor(module, l, door);
+      const other = module.locations.find((x) => x.id === outside?.location && x.id !== l.id && x.kind === "interior");
+      const unseen = other && wallHiddenFrom(module, door).find((from) => from === l.id || from === other.id);
+      if (unseen) return add("bad-door", path, `"${id}" is between "${l.id}" and "${other.id}", in a wall hidden from "${unseen}", so Elli would be stopped there by a door that doesn't show. Keep the wall, or leave the doorway open.`);
+      if (j > 0 || !l.needs?.length) return;
       if (!outside || outside.location === l.id || inArea(l.area, outside, LOCATION_MARGIN)) return add("bad-door", path, `Outside "${id}" there is no other location for Elli to stand in, should "${l.id}" be closed.`);
       if (!standable(module, outside)) add("bad-door", path, `Outside "${id}", at (${outside.x.toFixed(2)}, ${outside.z.toFixed(2)}), Elli can't stand, should "${l.id}" be closed: give her level, dry, safe ground with room.`);
     });

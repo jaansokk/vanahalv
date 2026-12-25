@@ -129,7 +129,7 @@ describe("a room's door", () => {
     expect(play(yard, initialWorld(yard), INSIDE, "cottage").solids()).toContain("back-door#0");
   });
 
-  it("shut, goes in every building from just the rooms that lose the wall it hangs in", () => {
+  it("shut, goes in every building from just the rooms that lose the wall it hangs in, and never between two rooms", () => {
     let went = 0;
     let stayed = 0;
     for (const b of WALK_INS) {
@@ -138,19 +138,21 @@ describe("a room's door", () => {
       const rooms = m.locations.filter((l) => l.kind === "interior");
       for (const l of rooms) for (const id of l.doors ?? []) {
         const door = m.objects!.find((o) => o.id === id)!;
-        // What stands on the camera's side of a room is hidden from it: a wall there, and so the door in it.
+        // What stands on the camera's side of a room is hidden from it: an outer wall there, and so the door in it. From the
+        // room next to it, behind a door, a room shows as it does from inside.
+        const between = b.doorways.some((d) => d.from !== undefined && id.replace(/-2$/, "").endsWith(`-${d.name}`));
         const turned = (door.yaw ?? 0) % 180 !== 0;
         const boxes = door.boxes!.map((x) => ({ at: [door.at.x, door.at.y! + x.at[1], door.at.z] as const, size: turned ? ([x.size[2], x.size[1], x.size[0]] as const) : x.size }));
         for (const from of rooms.filter((r) => roomsWith(m, l.id).includes(r.id))) {
           const at = { x: (from.area.x[0] + from.area.x[1]) / 2, z: from.lane ?? (from.area.z[0] + from.area.z[1]) / 2 };
           const gone = goneBy(stepFades(m, world, shotAt(m, from.id, at)), doorKey(id));
-          expect(gone, `${b.id}: ${id} from ${from.id}`).toBe(hidesFrom(boxes, { area: from.area, floor: door.at.y! - 0.7 }, from.view) ? 1 : 0);
+          expect(gone, `${b.id}: ${id} from ${from.id}`).toBe(!between && [l, from].every((r) => hidesFrom(boxes, { area: r.area, floor: door.at.y! - 0.7 }, r.view)) ? 1 : 0);
           if (gone) went += 1;
           else stayed += 1;
         }
       }
     }
-    expect(went).toBeGreaterThan(20);
+    expect(went).toBeGreaterThan(15);
     expect(stayed).toBeGreaterThan(20);
   });
 

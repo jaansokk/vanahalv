@@ -8,6 +8,7 @@ import { BUILDINGS, solids, type Box as BuildingBox, type LogStyle, type Wall } 
 import { roomFor, terrainOf } from "../traversal/terrain";
 import { WALK_INS, partBoxes, ramp, type PartBox, type WalkIn } from "../walkIn";
 import { hidesFrom, openDoors, without, writeOut, type BuildingUse } from "./building";
+import { wallHiddenFrom } from "./fading";
 import { inBuilding, placeBuilding } from "./placeBuilding";
 import type { BuildingDef, LevelContext, LevelModule, ShapeDef } from "./contract";
 import { ID_PATTERN, LIBRARY_CATALOG, validateLevel } from "./validate";
@@ -200,6 +201,41 @@ describe("a building of several rooms", () => {
     expect(from("loft-floor")).toEqual(["kitchen", "chamber"]);
     expect(from("south")).toEqual(["kitchen", "chamber"]);
     expect(from("oven")).toEqual([]);
+  });
+
+  it("keeps the wall between two rooms where the level gives its doorway a door, and what is beyond it", () => {
+    const hidden = (doors: BuildingUse["doors"], b = twoRooms) => {
+      const { shapes } = writeOut(b, use({ rooms, doors }));
+      return (part: string) => shapes.find((s) => s.of!.part === part)!.hiddenFrom ?? [];
+    };
+    const shut = hidden({ inner: { id: "inner-door", name: "t" }, front: { id: "front-door", name: "t" } });
+    expect(shut("between")).toEqual([]);
+    // The roof over a room and the outer walls that face the camera go as ever, whatever doors they have.
+    expect(shut("loft-floor")).toEqual(["kitchen", "chamber"]);
+    expect(shut("south")).toEqual(["kitchen", "chamber"]);
+    expect(shut("east")).toEqual(["kitchen", "chamber"]);
+    // Left open, the two are seen as one, whatever doors the outer walls have.
+    expect(hidden({ front: { id: "front-door", name: "t" } })("between")).toEqual(["kitchen"]);
+    // What stands in the chamber shows from the kitchen as it does in there, behind a door, and goes with the wall without one.
+    const furnished: WalkIn = { ...twoRooms, parts: [...twoRooms.parts, { name: "cupboard", boxes: [{ at: [1, 0.9, -1.6], size: [0.8, 1.8, 0.5] }], draw: () => [] }] };
+    expect(hidden({ inner: { id: "inner-door", name: "t" } }, furnished)("cupboard")).toEqual([]);
+    expect(hidden({}, furnished)("cupboard")).toEqual(["kitchen"]);
+  });
+
+  it("never leaves a door between two rooms of the catalogue in a wall that goes, and lets a wall with an open doorway go", () => {
+    let doors = 0;
+    for (const b of WALK_INS) {
+      const m = walkLevel(b.id);
+      expect(validateLevel(m).problems.filter((p) => p.code === "bad-door"), b.id).toEqual([]);
+      for (const d of b.doorways.filter((x) => x.from !== undefined && !x.open)) {
+        const door = m.objects!.find((o) => o.id === `yard-${d.name}`)!;
+        expect(wallHiddenFrom(m, door), `${b.id} ${d.name}`).toEqual([]);
+        doors += 1;
+      }
+    }
+    expect(doors).toBeGreaterThan(5);
+    const shed = walkLevel("shed_fieldstone");
+    expect(shed.shapes!.find((s) => s.of?.building === "yard-one" && s.of.part === "partition")!.hiddenFrom).toEqual(["yard-cattle"]);
   });
 
   it("leaves out the sills of a room the level doesn't use", () => {

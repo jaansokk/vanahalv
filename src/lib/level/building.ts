@@ -33,7 +33,12 @@ export interface BuildingUse {
   outside: Id;
   /** The rooms the level uses, by the building's names for them. One left out has no location, sill or light. */
   rooms?: Readonly<Record<string, RoomUse>>;
-  /** The doorways that get a door, by the building's names for them. The others stand open. */
+  /**
+   * The doorways that get a door, by the building's names for them. The others stand open. It is the
+   * level's choice for each, and between two rooms it decides how they are seen: with a door, the wall
+   * it hangs in stays while Elli is in either, and what is in the room beyond it with that. Left open,
+   * the two are seen as one, without the wall between them, and she walks through.
+   */
   doors?: Readonly<Record<string, { id: Id; name: TextKey }>>;
 }
 
@@ -120,6 +125,41 @@ export function hidesFrom(boxes: readonly Pick<Box, "at" | "size">[], room: { ar
   return facing(room.area) || ((outside(0, x) || outside(2, z)) && (room.porches ?? []).some(facing));
 }
 
+/** A room of a building that a level uses: its location, and its ground there. */
+interface UsedRoom {
+  room: BuildingRoom;
+  as: RoomUse;
+  area: Area;
+}
+
+/** The rooms a door shuts off from each room, by the building's names: those reached from it only through a doorway given a door. */
+function shutOff(b: WalkIn, rooms: readonly UsedRoom[], doors: BuildingUse["doors"]): (name: string) => string[] {
+  const reached = (name: string, through: (doorway: BuildingDoorway) => boolean) => {
+    const seen = [name];
+    for (const at of seen) {
+      for (const d of b.doorways) {
+        const next = d.from === undefined ? undefined : d.into === at ? d.from : d.from === at ? d.into : undefined;
+        if (next !== undefined && through(d) && !seen.includes(next) && rooms.some((r) => r.room.name === next)) seen.push(next);
+      }
+    }
+    return seen;
+  };
+  return (name) => {
+    const open = reached(name, (d) => !doors?.[d.name]);
+    return reached(name, () => true).filter((r) => !open.includes(r));
+  };
+}
+
+/** Whose a part is, by its boxes in the level: the rooms it stands in or hangs over, or for a wall, those it stands beside. */
+function roomsOfPart(boxes: readonly Pick<Box, "at" | "size">[], rooms: readonly UsedRoom[]): UsedRoom[] {
+  if (boxes.length === 0) return [];
+  // How far the part reaches over a room's ground, the lesser of the two ways.
+  const over = ({ area }: UsedRoom) =>
+    Math.min(...([[0, area.x], [2, area.z]] as const).map(([k, [from, to]]) => Math.min(to, Math.max(...boxes.map((b) => b.at[k] + b.size[k] / 2))) - Math.max(from, Math.min(...boxes.map((b) => b.at[k] - b.size[k] / 2)))));
+  const within = rooms.filter((r) => over(r) > WALL);
+  return within.length > 0 ? within : rooms.filter((r) => over(r) > -WALL);
+}
+
 /** A door's leaf is this much under its doorway's width, and a turn this far wider than it on each side. */
 const PLAY = 0.05;
 /** How far inside a doorway the room has settled round Elli, in metres. */
@@ -203,7 +243,7 @@ export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
     locations: rooms.map(({ room, as, area }) => locationOf(room, as, area, ground)),
     turns: [],
     sources: [],
-    shapes: b.parts.flatMap((part) => shapesOf(f, b, part, use.id, rooms)),
+    shapes: b.parts.flatMap((part) => shapesOf(f, b, part, use.id, rooms, shutOff(b, rooms, use.doors))),
     objects: [],
     opened: {},
     leaves: [],
@@ -274,10 +314,17 @@ const locationOf = (room: BuildingRoom, as: RoomUse, area: Area, ground: number)
   ceiling: round(ground + room.ceiling),
 });
 
-function shapesOf(f: Frame, b: WalkIn, part: BuildingPart, id: Id, rooms: readonly { room: BuildingRoom; as: RoomUse; area: Area }[]): ShapeDef[] {
+/**
+ * A part's shapes, hidden from the rooms it would hide. But what stands beyond a door stays: from a
+ * room, the wall its door hangs in and all that is in the room behind it show as they do in there,
+ * so that Elli never stands before a door she can't see.
+ */
+function shapesOf(f: Frame, b: WalkIn, part: BuildingPart, id: Id, rooms: readonly UsedRoom[], beyond: (name: string) => string[]): ShapeDef[] {
   const boxes = partBoxes(b, part).map((x) => boxIn(f, x));
   const porches = (room: BuildingRoom) => b.doorways.flatMap((d) => (d.into === room.name && d.porch ? [areaIn(f, d.porch)] : []));
-  const from = rooms.filter(({ room, as, area }) => part.hiddenFrom?.includes(room.name) ?? hidesFrom(boxes, { area, floor: (f.at.y ?? 0) + room.floor, porches: porches(room) }, as.view)).map((r) => r.as.id);
+  const hides = ({ room, as, area }: UsedRoom) => part.hiddenFrom?.includes(room.name) ?? hidesFrom(boxes, { area, floor: (f.at.y ?? 0) + room.floor, porches: porches(room) }, as.view);
+  const shownIn = roomsOfPart(boxes, rooms).filter((r) => !hides(r)).map((r) => r.room.name);
+  const from = rooms.filter((r) => hides(r) && !beyond(r.room.name).some((name) => shownIn.includes(name))).map((r) => r.as.id);
   return boxes.map((x, i) => ({
     id: boxes.length === 1 ? `${id}-${part.name}` : `${id}-${part.name}-${i + 1}`,
     ...x,
