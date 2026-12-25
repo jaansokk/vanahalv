@@ -55,7 +55,7 @@ describe("castFigure", () => {
     expect(castFigure(member("farmer", "a farmer"))).toBe("made:man-plain");
     expect(castFigure(member("soldier", "an old soldier"))).toBe("made:soldier");
     expect(castFigure(member("girl", "the youngest daughter"))).toBe("made:girl");
-    expect(castFigure(member("witch", "a witch", "supernatural", "antagonist"))).toBe("made:witch");
+    expect(castFigure(member("witch", "a witch", "supernatural", "antagonist"))).toBe("made:witch-humped");
     expect(castFigure(member("devil", "the devil", "supernatural", "antagonist"))).toBe("made:devil");
     expect(castFigure(member("zzz", "zzz", "supernatural"))).toBe("made:man-plain");
   });

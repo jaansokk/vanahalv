@@ -87,7 +87,8 @@ const PEOPLE: Readonly<Record<string, readonly [height: number, ...tags: string[
   "woman-old": [1.52, "old woman", "grandmother"],
   girl: [1.22, "girl", "girls"],
   stepmother: [1.76, "stepmother"],
-  witch: [1.46, "witch", "sorceress", "crone", "wise woman"],
+  witch: [1.46, "wise woman"],
+  "witch-humped": [1.37, "witch", "sorceress", "crone"],
 };
 
 const ROLES = ["hero", "antagonist", "victim", "helper", "donor", "false_hero", "trickster", "obstructor", "rival", "princess", "princess_father", "dispatcher", "other"];
