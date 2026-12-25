@@ -242,10 +242,10 @@ function netPoles(): Drawn[] {
 const X = { left: -9, partition: -5.3, house: -1.6, store: 2.7, right: 9 } as const;
 /** Front and back. The store's front stands a little further back, so that the gate shows from its side too. */
 const Z = { front: 3.25, store: 2.75, back: -3.25 } as const;
-/** Three roofs: where each starts and ends, how high and how steep it is, and how far its ridge is from the middle. */
+/** Three roofs: where each starts and ends, how high and how steep it is, and how far its ridge is from the middle. The yard's comes down over the gate, so that the rain runs off before it. */
 const ROOFS = {
   house: { from: X.left - 0.45, to: X.house + 0.2, y: 4.42, pitch: 0.54, z: 0, front: 3.8, back: 3.72 },
-  yard: { from: X.house + 0.16, to: X.store + 0.26, y: 3.5, pitch: 0.36, z: -0.25, front: 3.3, back: 3.35 },
+  yard: { from: X.house + 0.16, to: X.store + 0.26, y: 3.72, pitch: 0.36, z: -0.25, front: 3.7, back: 3.35 },
   store: { from: X.store - 0.24, to: X.right + 0.42, y: 3.2, pitch: 0.36, z: -0.25, front: 3.45, back: 3.4 },
 } as const;
 type Roof = (typeof ROOFS)[keyof typeof ROOFS];
@@ -253,8 +253,8 @@ type Roof = (typeof ROOFS)[keyof typeof ROOFS];
 const under = (r: Roof, z: number) => r.y - Math.abs(z - r.z) * Math.tan(r.pitch);
 /** The tops of the house's walls and the store's. */
 const TOPS = { house: 2.42, store: 2.04 } as const;
-/** The gate's opening between its posts, how high it is, and where it stands. */
-const GATE = { from: -1.1, to: 2.2, high: 2.2, z: 3.3, post: 0.3 } as const;
+/** The gate's opening between its posts, how high it is, and where it stands: under the eaves of the yard's roof. */
+const GATE = { from: -1.1, to: 2.2, high: 2.1, z: 2.95, post: 0.3 } as const;
 const LEAF = (GATE.to - GATE.from) / 2;
 /** The doors inside, all alike: along z, and as high as a man. */
 const DOOR_HIGH = 1.97;
@@ -486,7 +486,7 @@ function roofs(out: Drawn[]): void {
   shut([{ surface: "brick", geometry: merged(bricks) }, { surface: "mortar", geometry: put(block(w - 0.03, 1.38, w - 0.03), [cx, 4.38, cz]) }, { surface: "soot", geometry: put(block(0.26, 0.02, 0.26), [cx, 5.08, cz]) }]);
 }
 
-/** The gate between the house and the store: two heavy posts, a beam over them, the two leaves, and a small roof of its own. */
+/** The gate between the house and the store: two heavy posts, a beam over them, the two leaves, and boards from the beam up to the yard's roof. */
 function gate(out: Drawn[]): void {
   const { from, to, high, z, post } = GATE;
   const middle = (from + to) / 2;
@@ -504,20 +504,13 @@ function gate(out: Drawn[]): void {
   const hang = (d: Drawn[], x: number, part: string) => out.push(...moved(d, [x, 0.045, z], [0, 0, 0], part));
   hang(gateLeaf(LEAF + 0.002, high - 0.055, 1), from - 0.004, "gate-l");
   hang(gateLeaf(LEAF + 0.002, high - 0.055, 2).map((d) => ({ ...d, geometry: mirrored(d.geometry, "x") })), to + 0.004, "gate-r");
-  // Its roof: short boards down both sides from a ridge pole, on short posts.
-  const [ridge, pitch] = [3.04, 0.5];
-  const top: Drawn[] = [];
-  for (const back of [false, true]) {
-    const down = (back ? 0.72 : 0.5) / Math.cos(pitch);
-    top.push(...pitched([...longBoards(wide - 0.02, down, back ? 62 : 61, true), { surface: "logOld", geometry: toned(rod([-wide / 2 + 0.05, -down + 0.16, -0.045], [wide / 2 - 0.05, -down + 0.16, -0.045], 0.045, 0.04, 8, 0.004), 0.8) }], pitch, ridge, back));
+  // Upright boards over the beam, their tops behind the poles under the roof.
+  const [foot, head] = [high + 0.2, under(ROOFS.yard, z - 0.12) - 0.05];
+  const n = Math.round(wide / 0.24);
+  for (let i = 0; i < n; i++) {
+    const w = (wide / n) * (0.95 + 0.05 * hash3(i, 1, 64));
+    out.push({ surface: "plankOld", part: "roof", geometry: toned(put(hewn(w, head - foot, 0.03, 0.008, 0.004), [middle - wide / 2 + ((i + 0.5) * wide) / n, (foot + head) / 2, z - 0.12]), 0.72 + 0.1 * hash3(i, 2, 64)) });
   }
-  top.push(...moved(ridgeBoards({ long: wide + 0.04, pitch, seed: 63, wide: 0.2 }), [0, ridge + 0.085, 0]));
-  top.push(...beam([-wide / 2 + 0.03, ridge - 0.13, 0], [wide / 2 - 0.03, ridge - 0.13, 0], 0.065, { seed: 64 }));
-  for (const x of [-wide / 2 + 0.16, 0, wide / 2 - 0.16]) {
-    top.push({ surface: "plankOld", geometry: put(hewn(0.13, ridge - high - 0.3, 0.13, 0.014, 0.005), [x, (ridge + high + 0.1) / 2, -0.04]) });
-    top.push({ surface: "plankOld", geometry: put(hewn(0.12, 0.12, 0.92, 0.014, 0.005), [x, high + 0.3, -0.06]) });
-  }
-  out.push(...moved(top, [middle, 0, z], [0, 0, 0], "roof"));
 }
 
 /** The kitchen's stove: a broad block of clay and brick with a deep mouth, a hearth before it, and its chimney. */
@@ -779,13 +772,13 @@ const lakeside: MadeThing = {
   },
   body: houseBody(),
   references: [
-    { title: "Kolhoosnik Gorzubovi elamu ja kõrvalhooned, Toni k, Piirissaar, ERM Fk 1214:1107", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(706649), licence: "CC BY 4.0", took: "The whole row: a house, a lower link and a log outbuilding on one line, each roof a step below the last, the ridge the same way throughout, a chimney on the house, and long stakes leant against the end" },
-    { title: "Kolhoosnik Mertsina majapidamine, Eesti k, Piirissaar, ERM Fk 1214:1084", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(708557), licence: "CC BY 4.0", took: "The gate: broad boards laid flat, no handle outside, heavy posts, short boards on a little roof of its own, set between the house and the shed. Upright boards in the gables, and a hatch to the loft" },
+    { title: "Kolhoosnik Gorzubovi elamu ja kõrvalhooned, Toni k, Piirissaar, ERM Fk 1214:1107", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(706649), licence: "CC BY 4.0", took: "The whole row: a house, a lower link and a log outbuilding on one line, each roof a step below the last, the ridge the same way throughout, the lower link's roof running on down over its front, a chimney on the house, and long stakes leant against the end" },
+    { title: "Kolhoosnik Mertsina majapidamine, Eesti k, Piirissaar, ERM Fk 1214:1084", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(708557), licence: "CC BY 4.0", took: "The gate: broad boards laid flat, no handle outside, heavy posts, set between the house and the shed. Upright boards in the gables, and a hatch to the loft" },
     { title: "Kaluri elamu, Piirissaar, ERM Fk 1214:1076", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(708402), licence: "CC BY 4.0", took: "Walls of round logs with their ends sticking out at the corners, shingles in uneven rows, and small windows of four panes in plain plank frames, close under the eaves" },
     { title: "Kolhoosnik Mertsina \"mõrraaida\" seestvaade, Eesti k, Piirissaar, ERM Fk 1214:1091", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(706230), licence: "CC BY 4.0", took: "The net store: nets and gathered skeins of net hung from the beams, floats at their ends, a floor of planks" },
     { title: "Kolhoosnik Mertsina \"mõrraaida\" seestvaade, Eesti k, Piirissaar, ERM Fk 1214:1092", maker: "Uudu Rips", year: "1955", collection: ERM, url: erm(706231), licence: "CC BY 4.0", took: "The trap's hoops of thin bent wood with net round them" },
   ],
-  changed: "Larger than the houses in the pictures, all of it in length. The gate has two leaves that open inwards. The outbuilding is a closed net store of logs. The covered yard has a board roof of its own. The nets have a few big meshes of thick thread, so that they show from far off.",
+  changed: "Larger than the houses in the pictures, all of it in length. The gate has two leaves that open inwards, and stands under the eaves of the covered yard's roof: the one in the picture stands in an open wall, with a little board roof of its own. The outbuilding is a closed net store of logs. The covered yard has a board roof of its own. The nets have a few big meshes of thick thread, so that they show from far off.",
   guessed: "The rooms and the way through them: from the gate into the covered yard, from there to the back room and on to the kitchen, and across to the net store. The stove, the benches, the shelf and the pegs. The long iron hinges on the gate. The trap laid out by itself. The measures.",
 };
 
