@@ -49,8 +49,8 @@ Scene spots share a layout per view, mirrored and offset deterministically per e
 
 ### Casting
 
-- Elli stands in for the player character. Other characters match library tags by type and gloss, with stand-ins of the appropriate kind and role. A type that says only "animal" or "bird" gives way to a gloss that says which. Generic cast use muted, faceless materials, with idle clips where available.
-- Items match the noun named in the gloss first and fall back by function. An item named for an animal or person can use a figure of that kind. The [casting rules](../src/lib/casting.ts) own tag ranking, stand-ins and model sizes.
+- Elli stands in for the player character. Other characters match tags by type and gloss, with stand-ins of the appropriate kind and role. People are those [built in code](../src/lib/made/README.md), which load when a scene first casts one. Animals and a king come from the library. A type that says only "animal" or "bird" gives way to a gloss that says which. Generic cast use muted, faceless materials, with idle clips where available.
+- Items match the noun named in the gloss first and fall back by function. An item named for an animal or person can use a figure of that kind. The [casting rules](../src/lib/casting.ts) own tag ranking, who can be cast as whom, stand-ins and model sizes.
 - A hide scene places a `hide_in` prop, including when Elli is the seeker. Whole-word keywords choose the prop from the hiding-place description, with specific objects ahead of larger places and a fallback for the setting. The [hiding-place table](../src/lib/hidingPlaces.ts) uses generic English.
 - A figure, item or hiding place keeps its label while its model loads or if the load fails. The scene stays playable without box or other primitive placeholders.
 

@@ -59,6 +59,7 @@ A person is one plain object, `design`, in a file of its own in `figures/`. Ever
 - **Going under a load** in a way of its own is a movement's `goes`: bent, with shorter steps, the arms as its first posture has them. `lifted` gathers up a long robe.
 - **What a movement needs in the hands,** an axe or a shovel, comes with it and shows only then. What they carry or lift is not there: a level puts it in the hands' place.
 - **Lying and falling** are on the ground along the way they face, the hips at their place and the feet the way they face. A movement that doesn't loop ends in a pose that is held.
+- **A scene's cast.** The walk's scenes cast some of them by words, in the table at the top of [`casting.ts`](../casting.ts), which repeats each one's height. A test holds the two together.
 - **Outline first.** In a level a person is one dark tone, so tell people apart by headgear, hem, width and gait.
 - **Plain clothes.** No pattern, ornament or jewellery: Seto dress is living heritage.
 
