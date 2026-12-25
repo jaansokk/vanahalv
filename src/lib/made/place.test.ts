@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bodyOf } from "../level/bodies";
-import type { LevelModule, WorldState } from "../level/contract";
-import { objectSolids } from "../level/reach";
+import type { LevelModule, ObjectDef, WorldState } from "../level/contract";
+import { blocksIn, boxesIn, carriedOf, objectSolids } from "../level/reach";
+import { shownState, THINGS } from "./catalogue";
 import { placeMade, placePerson } from "./place";
 
 const at = { x: 0, z: 0 };
@@ -34,5 +35,35 @@ describe("a box that is there in some states only", () => {
     expect(objectSolids(module, world("whole")).map((s) => s.id)).toEqual(["seat#0"]);
     expect(objectSolids(module, world("split")).map((s) => s.id)).toEqual(["seat#1", "seat#2"]);
     expect(bodyOf("seat", object.boxes!, at, 0)).toHaveLength(3);
+  });
+});
+
+describe("a state of the level's own", () => {
+  const module = (object: ObjectDef) => ({ objects: [object] }) as unknown as LevelModule;
+  const world = (state: string) => ({ objects: { seat: { place: { location: "room", ...at }, state, yaw: 0 } } }) as unknown as WorldState;
+
+  it("blocks as what is drawn does, for every thing, whether it starts in it or comes to it", () => {
+    for (const thing of THINGS) {
+      const first = shownState(thing, "of the level's own");
+      const { object } = placeMade(thing.id, { ...put, carry: false });
+      const begun = placeMade(thing.id, { ...put, carry: false, state: "of the level's own" }).object;
+      const drawn = objectSolids(module(object), world(first));
+      expect(objectSolids(module(object), world("of the level's own")), thing.id).toEqual(drawn);
+      expect(objectSolids(module(begun), world("of the level's own")), thing.id).toEqual(drawn);
+    }
+  });
+
+  it("is as big in her hands as what is drawn, and lets her pass where the first state does", () => {
+    const { object } = placeMade("greatcoat", put);
+    expect(carriedOf(object, "of the level's own")).toEqual(carriedOf(object, "folded"));
+    const passable = placeMade("farm-gate", { ...put, solidIn: ["open"] }).object;
+    expect(blocksIn(passable, "of the level's own")).toBe(blocksIn(passable, "shut"));
+  });
+
+  it("leaves rough boxes to the states they name", () => {
+    const rough = { ...put, boxes: [{ at: [0, 0.5, 0], size: [1, 1, 1], in: ["shut"] }], solidIn: ["shut"] } as ObjectDef;
+    expect(boxesIn(rough, "shut")).toHaveLength(1);
+    expect(boxesIn(rough, "open")).toHaveLength(0);
+    expect(blocksIn(rough, "open")).toBe(false);
   });
 });

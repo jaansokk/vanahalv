@@ -12,7 +12,7 @@ import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
-import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
+import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
 import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
@@ -394,7 +394,7 @@ function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: st
   }
   return (
     <>
-      {def.boxes!.map((b, i) => (
+      {boxesIn(def, state).map((b, i) => (
         <BoxMesh key={i} box={b} />
       ))}
     </>
@@ -412,7 +412,7 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
   }
   const { x, y = 0, z } = state.place;
   const rotation: [number, number, number] = [0, state.yaw * DEG, 0];
-  const solid = def.boxes && def.solidIn?.includes(state.state);
+  const solid = def.boxes && blocksIn(def, state.state);
   return (
     <>
       <group position={[x, y, z]} rotation={rotation}>
@@ -421,7 +421,7 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
       {solid && (
         // Keyed by where it stands, so a moved or changed object gets a new body.
         <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={rotation}>
-          {def.boxes!.filter((b) => !b.in || b.in.includes(state.state)).map((b, i) => (
+          {boxesIn(def, state.state).map((b, i) => (
             <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
           ))}
         </RigidBody>

@@ -12,6 +12,23 @@ import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
 
 const DEG = Math.PI / 180;
 
+/** The state `object` shows for `state`: that one, or for one its asset hasn't, the asset's first (./contract.ts `states`). */
+function shownAs(object: ObjectDef, state: string): string {
+  return object.states?.length && !object.states.includes(state) ? object.states[0]! : state;
+}
+
+/** The boxes `object` has in `state`: those there in every state, and those there in this one. */
+export function boxesIn(object: ObjectDef, state: string): readonly ObjectBox[] {
+  const shown = shownAs(object, state);
+  return (object.boxes ?? []).filter((b) => !b.in || b.in.includes(shown));
+}
+
+/** Whether `object` blocks in `state`, as a shut door does: solid, and not hidden. It blocks as it is drawn. */
+export function blocksIn(object: ObjectDef, state: string): boolean {
+  if (object.hiddenIn?.includes(state)) return false;
+  return object.solidIn?.includes(state) === true || object.solidIn?.includes(shownAs(object, state)) === true;
+}
+
 /**
  * The solid boxes of the level's objects as `world` has them: each box of an object whose state is
  * one of its `solidIn`, where the object stands and turned with it, as the physics has it. An object
@@ -23,13 +40,14 @@ export function objectSolids(module: LevelModule, world: WorldState, shown = fal
   const solids: Solid[] = [];
   for (const o of module.objects ?? []) {
     const s = world.objects[o.id];
-    if (!s || typeof s.place !== "object" || !o.boxes || (!shown && !o.solidIn?.includes(s.state)) || o.hiddenIn?.includes(s.state)) continue;
+    if (!s || typeof s.place !== "object" || !o.boxes || (!shown && !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
     const place = s.place;
     const yaw = s.yaw * DEG;
     const c = Math.cos(yaw);
     const n = Math.sin(yaw);
+    const state = shownAs(o, s.state);
     for (const [i, b] of o.boxes.entries()) {
-      if (b.in && !b.in.includes(s.state)) continue;
+      if (b.in && !b.in.includes(state)) continue;
       const [bx, by, bz] = b.at;
       solids.push({
         id: `${o.id}#${i}`,
@@ -220,7 +238,7 @@ export function putHigh(): number {
  */
 function boxesAs(o: ObjectDef, state: string | undefined): readonly ObjectBox[] {
   const all = o.boxes ?? [];
-  const own = state === undefined ? all : all.filter((b) => !b.in || b.in.includes(state));
+  const own = state === undefined ? all : boxesIn(o, state);
   return own.length > 0 ? own : all;
 }
 
@@ -247,7 +265,7 @@ export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
 
 /** Whether `object` is solid, and seen, in `state`: a thing she can't stand in. */
 function solidAs(object: ObjectDef, state: string | undefined): boolean {
-  return state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
+  return state !== undefined && object.boxes !== undefined && blocksIn(object, state);
 }
 
 /** How far from her middle a solid `object`'s middle must be for it to clear her body. */

@@ -16,7 +16,7 @@ export interface Placing extends Pick<ObjectDef, "prevents" | "hiddenIn"> {
   state?: string;
   /** Whether Elli can carry it: as the asset says, by default. */
   carry?: boolean;
-  /** The states it blocks movement in: all of its own by default, and none for something carried. */
+  /** The states it blocks movement in: all by default, and none for something carried. */
   solidIn?: readonly string[];
 }
 
@@ -42,6 +42,7 @@ export function placeMade(id: string, p: Placing): Placed {
       asset: `made:${id}`,
       boxes,
       state: state ?? states[0]!,
+      states,
       ...(carry ? { carry } : {}),
       ...(carry && thing.hands ? { hands: thing.hands } : {}),
       solidIn: solidIn ?? (carry ? [] : [...new Set([...states, ...(state ? [state] : [])])]),

@@ -276,6 +276,11 @@ export interface ObjectDef {
   yaw?: number;
   /** The state it starts in, such as `closed`: `rest` by default. Level behaviour changes it. */
   state?: string;
+  /**
+   * A made asset's own states, as `placeMade` writes them. In a state that isn't one of them, a name of
+   * the level's own, it is drawn as in the first, so it blocks and has its boxes as in the first too.
+   */
+  states?: readonly string[];
   /** Whether Elli can pick it up and carry it. She carries one thing at a time. */
   carry?: boolean;
   /**

@@ -91,7 +91,7 @@ export default defineLevel({
 });
 ```
 
-- **States.** The object's `state` names one of the asset's own states, and its parts move there: an interaction changes it as any object's, with `objects: { bench: { state: "split" } }`. A box with `in` is there only in the states it lists, so the body changes with the drawing.
+- **States.** The object's `state` names one of the asset's own states, and its parts move there: an interaction changes it as any object's, with `objects: { bench: { state: "split" } }`. A box with `in` is there only in the states it lists, so the body changes with the drawing. In a state the asset hasn't, a name of the level's own, it is drawn as in its first state and blocks as in it: `placeMade` writes the asset's `states` for that.
 - **Ground of its own.** A bridge or a river bank brings slopes, ledges and water as `shapes`. They are `undrawn`, since the asset draws them, and block, hold and wet as any shape does. They are there in every state, as shapes are: what comes and goes, such as a strip of dry ground over a pond, is a box of the object. Such a place turns by quarters only.
 - **People.** `does` names one of a figure's movements, such as `sit`, and `yaw` turns it to face one way. Without `yaw` it turns to face Elli. A figure can also be a companion. It can't be a guide yet.
 - **Looks.** A thing shows in its own colours, as a heritage building does. A person shows as a plain dark figure, as the library's people do.
