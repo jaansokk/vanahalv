@@ -1,4 +1,5 @@
 // Thatch over any roof: gabled, hipped and with gablets, and over one slope by itself.
+import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { roofHeightAt, type Roof } from "../../buildings";
 import type { Drawing, SlopeFace } from "./index";
@@ -61,6 +62,40 @@ describe("thatch", () => {
     expect(Math.min(...high)).toBeLessThan(-r.length / 2);
     expect(Math.max(...high)).toBeLessThan(r.length / 2 - r.depth / 2 + 1);
     expect(points(thatch.roof(r), "thatchEnd").every(([x]) => x > r.cx)).toBe(true);
+  });
+
+  it("lays its stalks straight down every slope, and turns them a little towards a hip beside it", () => {
+    const r = roof(0.3);
+    for (const { surface, geometry: g } of thatch.roof(r).filter((d) => d.surface.startsWith("thatch"))) {
+      const [p, n, lay] = [g.getAttribute("position"), g.getAttribute("normal"), g.getAttribute("lay")];
+      const [k, sideways] = surface === "thatch" ? (["z", "x"] as const) : (["x", "z"] as const);
+      const straight = { of: 0, all: 0 };
+      const turned = { of: 0, all: 0 };
+      for (let i = 0; i < p.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((j) => new Vector3().fromBufferAttribute(p, i + j)) as [Vector3, Vector3, Vector3];
+        const [e, f] = [b.clone().sub(a), c.clone().sub(a)];
+        const size = e.clone().cross(f).length();
+        // Its upper side alone, without the cut edge of its eaves and the slivers where two of its lines meet.
+        if (size < 0.006 || n.getY(i) < 0.3 || Math.min(a.y, b.y, c.y) < r.eave + 0.05) continue;
+        const [eu, es, fu, fs] = [lay.getX(i + 1) - lay.getX(i), lay.getY(i + 1) - lay.getY(i), lay.getX(i + 2) - lay.getX(i), lay.getY(i + 2) - lay.getY(i)];
+        // Which way the triangle goes for a metre down the stalks.
+        const down = f.multiplyScalar(eu).sub(e.multiplyScalar(fu)).divideScalar(eu * fs - es * fu);
+        const middle = a.clone().add(b).add(c).divideScalar(3).sub(new Vector3(r.cx, 0, r.cz));
+        expect(down[k] * middle[k]).toBeGreaterThan(0);
+        const fromHip = Math.abs(r.length / 2 - Math.abs(middle.x) - (r.depth / 2 - Math.abs(middle.z)));
+        const lean = (down[sideways] * Math.sign(middle[sideways])) / Math.abs(down[k]);
+        // Above a gablet's foot its side is a verge.
+        const hipped = r.depth / 2 - Math.abs(middle.z) < (r.depth / 2) * (1 - r.gablet) - 0.3;
+        const kind = fromHip > 0.8 ? straight : fromHip < 0.2 && hipped ? turned : null;
+        if (!kind) continue;
+        kind.all += size;
+        // A hip runs out at 1 in plan.
+        if (kind === straight ? Math.abs(lean) < 0.03 : lean > 0.2 && lean < 1) kind.of += size;
+      }
+      // The rest are its loose locks, which lie a little askew.
+      expect(straight.of / straight.all).toBeGreaterThan(0.9);
+      expect(turned.of / turned.all).toBeGreaterThan(0.8);
+    }
   });
 
   it("steps seven to nine times up a farm building's slope, at uneven distances", () => {

@@ -9,12 +9,13 @@ import {
   Vector3,
   type Texture,
 } from "three";
-import { textureUrl } from "../lib/assets";
+import { strawUrl, textureUrl } from "../lib/assets";
 
 // Surfaces for the slice, added to MeshStandardMaterial so lighting, shadows and fog still work.
 // - Procedural: colour, grain, patches and bump from 3D noise in the shader.
 // - Photo: CC0 Poly Haven maps (colour, normal, roughness), sampled triplanar in world space,
 //   since the primitives have no usable UVs. Procedural patches break up the tiling.
+// - Straw: one picture of thatch, lying down each slope by coordinates of the geometry's own.
 
 export interface SurfaceOptions {
   /** Base, variation and accent colours (moss, lichen, litter or bark marks). */
@@ -36,6 +37,8 @@ export interface SurfaceOptions {
   /** White bark with dark horizontal marks, darker towards the root. */
   birch?: boolean;
   vertexColors?: boolean;
+  /** Old straw thatch, from a picture of its own that lies as the geometry's `lay` says. `colors[0]` is its colour and `colors[2]` its patches'. It takes the place of the grain, so `scale`, `stretch` and `detail` do nothing. */
+  straw?: boolean;
   /** A photo texture set, in world space. `colors[0]` tints it and `colors[2]` tints the accent patches. */
   photo?: PhotoTexture;
 }
@@ -47,6 +50,9 @@ export interface PhotoTexture {
   tile: number;
   normalScale?: number;
 }
+
+/** Metres of roof one tile of the straw's picture covers, across the stalks and down them. It was made for 2 by 2: longer stalks show better which way the slope falls. */
+const STRAW_TILE = [2, 2.8] as const;
 
 const loader = new TextureLoader();
 const cache = new Map<string, Texture>();
@@ -76,9 +82,17 @@ const COMMON_VERTEX = /* glsl */ `
   #ifdef SURF_TEX
     varying vec3 vSurfNormal;
   #endif
+  #ifdef SURF_STRAW
+    // Metres across the stalks and down them.
+    attribute vec2 lay;
+    varying vec2 vLay;
+  #endif
 `;
 
 const SURF_VERTEX = /* glsl */ `
+  #ifdef SURF_STRAW
+    vLay = lay;
+  #endif
   #ifdef SURF_OBJECT
     vSurfPos = transformed;
     #ifdef USE_INSTANCING
@@ -155,6 +169,19 @@ const COMMON_FRAGMENT = /* glsl */ `
     }
     return v;
   }
+  #ifdef SURF_STRAW
+    varying vec2 vLay;
+    uniform sampler2D uSurfStraw;
+    // The picture's mean colour: what stands out from it is laid over the surface's own.
+    const vec3 STRAW_MEAN = vec3(0.234, 0.177, 0.123);
+    // The straw about its mean, with its picture doubled in size so many times. A picture not loaded yet is
+    // clear, and adds nothing. The gradients are given, because the size jumps between neighbouring pixels.
+    vec3 sStraw(float times) {
+      vec2 by = STRAW_TILE / exp2(times);
+      vec4 s = textureGrad(uSurfStraw, vLay * by, dFdx(vLay) * by, dFdy(vLay) * by);
+      return s.rgb / STRAW_MEAN - s.a;
+    }
+  #endif
   // Bump from a height in metres, using screen-space derivatives (as three's bump map does).
   vec3 surfPerturb(vec3 p, vec3 n, float h, float faceDir) {
     vec3 dpx = dFdx(p);
@@ -168,6 +195,22 @@ const COMMON_FRAGMENT = /* glsl */ `
 `;
 
 const SURF_COLOR = /* glsl */ `
+  #ifdef SURF_STRAW
+    // From the play camera a stalk is thinner than a pixel, and the straw would run together into one flat
+    // colour. So the further off it is, the larger the picture lies, up to eight times, one size melting
+    // into the next. Two sizes mixed are flatter than either, which the square root makes up for.
+    float across = length(vec2(dFdx(vLay.x), dFdy(vLay.x)));
+    float larger = clamp(log2(across / 0.0047), 0.0, 3.0);
+    float next = smoothstep(0.2, 0.8, fract(larger));
+    vec3 stalk = mix(sStraw(floor(larger)), sStraw(floor(larger) + 1.0), next) / sqrt(next * next + (1.0 - next) * (1.0 - next));
+    // Half its own changes of hue: on our greyer straw the whole of them turns the pale stalks blue.
+    stalk = max(vec3(0.0), 1.0 + 0.8 * mix(vec3(dot(stalk, vec3(1.0 / 3.0))), stalk, 0.5));
+    float mid = min(1.0, 0.5 * stalk.g);
+    float patchN = 0.6 * sNoise(vSurfPos * uSurfAccentScale + 5.2) + 0.4 * sNoise(vSurfPos * uSurfAccentScale * 2.3 + 1.3);
+    float acc = smoothstep(1.0 - uSurfAccent, 1.0 - uSurfAccent + 0.12, patchN) * step(0.001, uSurfAccent);
+    vec3 surf = mix(uSurfA, uSurfC, acc) * stalk;
+    float surfH = mid;
+  #else
   vec3 sp = vSurfPos * uSurfStretch * uSurfScale;
   // Fade fine grain where it would shimmer: when one pixel covers many cycles.
   float fw = length(fwidth(sp));
@@ -197,6 +240,7 @@ const SURF_COLOR = /* glsl */ `
     surfH += dark * 0.4;
   #endif
   surf *= mix(0.82, 1.12, fine);
+  #endif
   diffuseColor.rgb *= surf;
 `;
 
@@ -230,6 +274,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   const defines: Record<string, string> = {};
   if (o.space !== "world") defines.SURF_OBJECT = "";
   if (o.birch) defines.SURF_BIRCH = "";
+  if (o.straw) Object.assign(defines, { SURF_STRAW: "", STRAW_TILE: `vec2(${STRAW_TILE.map((m) => (1 / m).toFixed(4)).join(", ")})` });
   if (o.photo) {
     if (o.space !== "world") throw new Error("Photo textures are sampled in world space");
     defines.SURF_TEX = "";
@@ -247,6 +292,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
     uSurfDetail: { value: o.detail ?? 1 },
     uSurfRough: { value: new Vector2(...(o.roughness ?? [0.85, 1])) },
   };
+  if (o.straw) Object.assign(uniforms, { uSurfStraw: { value: load(strawUrl(), true) } });
   if (o.photo) {
     const maps = photoMaps(o.photo.id);
     Object.assign(uniforms, {

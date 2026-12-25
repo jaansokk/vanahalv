@@ -19,6 +19,8 @@ export const COVERING_ABOUT: Readonly<Record<Covering, CoveringAbout>> = {
       { title: "Eaves and corner, ERM Fk 1214:106, Serga, Setomaa", creator: "Uudu Rips, 1952, Estonian National Museum", licence: "CC BY 4.0", url: "https://www.muis.ee/museaalview/712660", took: "how thick it is at the eaves and how it hangs over the poles." },
       { title: "Katuseraamat, a roofing handbook, p. 66", creator: "compiled by Joosep Metslang, 2016, Estonian Open Air Museum and Tammerraamat", licence: "Licence: none stated, © the museum and the authors", url: "https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=66", took: "flat stones, or turf with stones, on the ridge." },
       { title: "Thatch from below, ERM Fk 3105:4105, Lithuania", creator: "Ants Viires, 1969, Estonian National Museum", licence: "CC BY-NC 4.0", url: "https://www.muis.ee/museaalview/4778750", took: "straw tied to its lowest pole with twists of straw." },
+      { title: "A reed roof being laid, on the Estonian Folk Culture Centre's site, uploaded in March 2020", creator: "Maker not stated", licence: "Licence: none stated", url: "https://rahvakultuur.ee/wp-content/uploads/2020/03/Pillirookatuse-ehitamine-armatuurrauda-kasutades-scaled.jpg", took: "how crisp and straight single stalks look from near. It shows reed, not straw." },
+      { title: "The roof of Lepiku-Mihkli, on the Estonian Folk Culture Centre's site, uploaded in March 2020", creator: "Maker not stated", licence: "Licence: none stated", url: "https://rahvakultuur.ee/wp-content/uploads/2020/03/Lepiku-Mihkli-2-scaled.jpg", took: "how fine the stalks look over a whole roof. It shows reed, not straw." },
     ],
     guessed: [],
   },

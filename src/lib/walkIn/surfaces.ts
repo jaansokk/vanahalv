@@ -5,7 +5,7 @@
 
 import type { SurfaceOptions } from "../../world/surface";
 
-/** A surface: procedural or from the game's own stone photo texture, or one plain colour. */
+/** A surface: procedural or from one of the game's own textures, or one plain colour. */
 export type SurfaceSpec =
   | ({ kind: "surface"; twoSided?: boolean } & Omit<SurfaceOptions, "vertexColors">)
   | { kind: "stone" }
@@ -17,8 +17,8 @@ const logs = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surfa
 
 const shingles = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#96938a", "#6b6861", "#7d7f69"], scale: 30, stretch, bump: 0.003, accent: 0.07, accentScale: 0.6, detail: 0.8, roughness: [0.86, 1], twoSided: true });
 const planks = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#9a8563", "#75624a", "#a89672"], scale: 7, stretch, bump: 0.003, accent: 0.1, accentScale: 1.6, detail: 0.7 });
-// Straw combed down a slope. Coarse enough to show its strands over a whole roof: finer grain fades out where it is seen from further off.
-const combed = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#948c7a", "#766d5e", "#727460"], scale: 14, stretch, bump: 0.02, accent: 0.06, accentScale: 0.35, detail: 1, roughness: [0.88, 1], twoSided: true });
+// Old straw, stalk by stalk down the slope. It has no bump: neither its height map nor the picture itself gave one that showed.
+const straw: SurfaceSpec = { kind: "surface", colors: ["#857e6d", "#857e6d", "#727460"], scale: 1, straw: true, bump: 0, accent: 0.06, accentScale: 0.35, roughness: [0.88, 1], twoSided: true };
 
 export const SURFACES = {
   /** Weathered logs that lie along x. */
@@ -26,7 +26,7 @@ export const SURFACES = {
   /** Weathered logs that lie along z. */
   logsZ: logs([1, 1, 0.12]),
   /** Old straw, grey and brown, with moss in patches, as on the thatch of the 1912 photographs. It runs down a slope that falls to ±z. */
-  thatch: combed([1, 0.1, 0.1]),
+  thatch: straw,
   /** Weathered boards that stand upright. */
   boards: { kind: "surface", colors: ["#6c6253", "#463f35", "#7d7b68"], scale: 6, stretch: [1, 0.12, 1], bump: 0.004, accent: 0.08, accentScale: 2, detail: 0.7, twoSided: true },
   /** Weathered boards that lie along x. */
@@ -77,7 +77,7 @@ export const SURFACES = {
   /** Single stalks of hay and straw, paler than the heap they lie on. Drawn from one side only, so none turns dark. No source gives the colour. */
   straw: { kind: "surface", colors: ["#c2ab6c", "#a8915a", "#d2bf86"], scale: 30, bump: 0.002, accent: 0.1, accentScale: 6, detail: 0.5, roughness: [0.85, 1] },
   /** The same old straw as `thatch`, running down a slope that falls to ±x. */
-  thatchEnd: combed([0.1, 0.1, 1]),
+  thatchEnd: straw,
   /** Turf along a thatched ridge, as laid in the south-east. */
   turf: { kind: "surface", colors: ["#5c5c42", "#474334", "#77724f"], scale: 9, bump: 0.03, accent: 0.3, accentScale: 2, detail: 1, roughness: [0.9, 1], twoSided: true },
   /** Granite of the fields, pale grey: tint each stone grey, brown, rust or near black. After the Setu farm's walls in colour, 2023. */

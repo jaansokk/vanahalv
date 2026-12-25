@@ -20,7 +20,7 @@ Code under the project's Apache-2.0 licence. Shape reference to be confirmed: th
 
 ## Farm buildings
 
-A farmhouse, a granary and a sauna, built in code by Claude on 9 December 2026, at Jaan's request, in [`src/world/HeritageBuildings.tsx`](../../src/world/HeritageBuildings.tsx), and laid out by [`src/lib/buildings.ts`](../../src/lib/buildings.ts): round logs, their ends crossing at the corners, thatched roofs, board doors, floors and parapets, and fieldstone. They use the game's procedural log, board and thatch surfaces and its lichen rock photo texture ([`assets/textures/`](../textures/CREDITS.md)), and copy no image of their sources. They carry no carved or painted ornament. With `?heritage` they stand beside the clearing, behind the side view's lane, where the forest makes room for them: the farmhouse and the granary to the east, the sauna to the west. Since 24 December 2026 their thatch is the one made for the buildings to walk into, and follows the sources under [Roof coverings](#roof-coverings).
+A farmhouse, a granary and a sauna, built in code by Claude on 9 December 2026, at Jaan's request, in [`src/world/HeritageBuildings.tsx`](../../src/world/HeritageBuildings.tsx), and laid out by [`src/lib/buildings.ts`](../../src/lib/buildings.ts): round logs, their ends crossing at the corners, thatched roofs, board doors, floors and parapets, and fieldstone. They use the game's procedural log and board surfaces, its lichen rock photo texture and its thatch texture ([`assets/textures/`](../textures/CREDITS.md)), and copy no image of their sources. They carry no carved or painted ornament. With `?heritage` they stand beside the clearing, behind the side view's lane, where the forest makes room for them: the farmhouse and the granary to the east, the sauna to the west. Since 24 December 2026 their thatch is the one made for the buildings to walk into, and follows the sources under [Roof coverings](#roof-coverings).
 
 **Status: pending Kaisa Langer's review.** Use them for houses, yards, villages and saunas, never for a villain's dwelling, until she has checked them. Two exceptions stand on Jaan's preliminary yes of 23 December 2026, until she answers: hell and the robbers' houses, without carved ornament. Their sizes are estimates: only the porch drawing below gives a scale.
 
@@ -45,7 +45,7 @@ A farmhouse, a granary and a sauna, built in code by Claude on 9 December 2026, 
 
 ## Buildings to walk into
 
-Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, in [`src/lib/walkIn/`](../../src/lib/walkIn/), one file each. They are built in code from the game's procedural surfaces and its lichen rock photo texture ([`assets/textures/`](../textures/CREDITS.md)). They follow the shapes of the sources listed under each, which keep their own licences, and copy no image of them. They show in developer mode's asset gallery, and each has a level to walk through it, `?level=walk-` and its id with hyphens.
+Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, in [`src/lib/walkIn/`](../../src/lib/walkIn/), one file each. They are built in code from the game's procedural surfaces, its lichen rock photo texture and its thatch texture ([`assets/textures/`](../textures/CREDITS.md)). They follow the shapes of the sources listed under each, which keep their own licences, and copy no image of them. They show in developer mode's asset gallery, and each has a level to walk through it, `?level=walk-` and its id with hyphens.
 
 **Status: pending Kaisa Langer's review.** Use them for houses, yards, villages, saunas and smithies, never for a villain's dwelling, until she has checked them. The two exceptions under [Farm buildings](#farm-buildings) hold here too.
 
@@ -64,6 +64,8 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 - [Eaves and corner, ERM Fk 1214:106, Serga, Setomaa](https://www.muis.ee/museaalview/712660). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: how thick it is at the eaves and how it hangs over the poles.
 - [Katuseraamat, a roofing handbook, p. 66](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=66). compiled by Joosep Metslang, 2016, Estonian Open Air Museum and Tammerraamat. Licence: none stated, © the museum and the authors. Taken from it: flat stones, or turf with stones, on the ridge.
 - [Thatch from below, ERM Fk 3105:4105, Lithuania](https://www.muis.ee/museaalview/4778750). Ants Viires, 1969, Estonian National Museum. CC BY-NC 4.0. Taken from it: straw tied to its lowest pole with twists of straw.
+- [A reed roof being laid, on the Estonian Folk Culture Centre's site, uploaded in March 2020](https://rahvakultuur.ee/wp-content/uploads/2020/03/Pillirookatuse-ehitamine-armatuurrauda-kasutades-scaled.jpg). Maker not stated. Licence: none stated. Taken from it: how crisp and straight single stalks look from near. It shows reed, not straw.
+- [The roof of Lepiku-Mihkli, on the Estonian Folk Culture Centre's site, uploaded in March 2020](https://rahvakultuur.ee/wp-content/uploads/2020/03/Lepiku-Mihkli-2-scaled.jpg). Maker not stated. Licence: none stated. Taken from it: how fine the stalks look over a whole roof. It shows reed, not straw.
 
 **Shingle: shape references**
 

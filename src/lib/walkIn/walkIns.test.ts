@@ -101,6 +101,25 @@ describe("the catalogue of buildings", () => {
   });
 });
 
+describe("thatch on every building that takes it", () => {
+  it.each(WALK_INS.filter((b) => !b.coverings || b.coverings.includes("thatch")).map((b) => [b.id, b] as const))("%s shows its stalks: the whole of it says how its straw lies", (_, b) => {
+    // One piece that doesn't say so leaves the whole roof one flat colour, and nothing else fails.
+    const laid = b.parts.flatMap((p) => {
+      const g = partGeometry(b, p, "thatch");
+      return [g.thatch, g.thatchEnd].filter((x) => x !== null);
+    });
+    expect(laid.length).toBeGreaterThan(0);
+    for (const g of laid) {
+      const lay = g.getAttribute("lay");
+      expect(lay?.count).toBe(g.getAttribute("position").count);
+      expect((lay.array as Float32Array).every(Number.isFinite)).toBe(true);
+      // Metres of straw on a roof of metres, and not one spot all over.
+      const across = Array.from({ length: lay.count }, (_, i) => lay.getX(i));
+      expect(across.reduce((m, v) => Math.max(m, v), -Infinity) - across.reduce((m, v) => Math.min(m, v), Infinity)).toBeGreaterThan(2);
+    }
+  });
+});
+
 describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
   const about = b.about!;
 

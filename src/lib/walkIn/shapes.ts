@@ -8,19 +8,20 @@ import { hash3 } from "../random";
 
 export const v = (p: Point) => new Vector3(...p);
 
-/** A geometry with just what the surfaces read: positions, normals and a tint, white where it has none. */
-function plain(g: BufferGeometry): BufferGeometry {
+/** A geometry with just what the surfaces read: positions, normals and a tint, white where it has none, and how its straw lies if `laid`. */
+function plain(g: BufferGeometry, laid: boolean): BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g.clone();
-  for (const name of Object.keys(out.attributes)) if (name !== "position" && name !== "normal" && name !== "color") out.deleteAttribute(name);
+  for (const name of Object.keys(out.attributes)) if (name !== "position" && name !== "normal" && name !== "color" && !(laid && name === "lay")) out.deleteAttribute(name);
   if (!out.getAttribute("normal")) out.computeVertexNormals();
   if (!out.getAttribute("color")) out.setAttribute("color", new Float32BufferAttribute(new Float32Array(out.getAttribute("position").count * 3).fill(1), 3));
   out.morphAttributes = {};
   return out;
 }
 
-/** One geometry of several. */
+/** One geometry of several. Where every one of them says how its straw lies, in `lay`, so does it. */
 export function merged(parts: readonly BufferGeometry[]): BufferGeometry {
-  const g = mergeGeometries(parts.map(plain));
+  const laid = parts.every((p) => p.hasAttribute("lay"));
+  const g = mergeGeometries(parts.map((p) => plain(p, laid)));
   if (!g) throw new Error("Could not merge a building's geometry");
   return g;
 }

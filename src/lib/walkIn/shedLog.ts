@@ -93,9 +93,11 @@ export function settle(x: number, y: number, z: number): Point {
 export function settled(g: BufferGeometry, piece = 0.95): BufferGeometry {
   const from = merged([g]);
   const [p, n, c] = [from.getAttribute("position"), from.getAttribute("normal"), from.getAttribute("color")];
-  const out = { p: [] as number[], n: [] as number[], c: [] as number[] };
+  // How its straw lies, if it is thatch: the stalks bend with it.
+  const lay = from.hasAttribute("lay") ? from.getAttribute("lay") : null;
+  const out = { p: [] as number[], n: [] as number[], c: [] as number[], lay: [] as number[] };
   type Corner = number[];
-  const corner = (i: number): Corner => [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), c.getX(i), c.getY(i), c.getZ(i)];
+  const corner = (i: number): Corner => [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), c.getX(i), c.getY(i), c.getZ(i), ...(lay ? [lay.getX(i), lay.getY(i)] : [])];
   const put = (t: readonly [Corner, Corner, Corner]) => {
     const long = [0, 1, 2].map((i) => Math.abs(t[i]![0]! - t[(i + 1) % 3]![0]!));
     const i = long.indexOf(Math.max(...long));
@@ -111,6 +113,7 @@ export function settled(g: BufferGeometry, piece = 0.95): BufferGeometry {
       out.p.push(...settle(q[0]!, q[1]!, q[2]!));
       out.n.push(q[3]!, q[4]!, q[5]!);
       out.c.push(q[6]!, q[7]!, q[8]!);
+      out.lay.push(...q.slice(9));
     }
   };
   for (let i = 0; i < p.count; i += 3) put([corner(i), corner(i + 1), corner(i + 2)]);
@@ -118,6 +121,7 @@ export function settled(g: BufferGeometry, piece = 0.95): BufferGeometry {
   done.setAttribute("position", new Float32BufferAttribute(out.p, 3));
   done.setAttribute("normal", new Float32BufferAttribute(out.n, 3));
   done.setAttribute("color", new Float32BufferAttribute(out.c, 3));
+  if (lay) done.setAttribute("lay", new Float32BufferAttribute(out.lay, 2));
   return done;
 }
 const sinking = (list: readonly Drawing[], piece?: number): Drawing[] => list.map((d) => ({ surface: d.surface, geometry: settled(d.geometry, piece) }));

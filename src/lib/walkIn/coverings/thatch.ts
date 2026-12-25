@@ -33,6 +33,8 @@ const CUT = 0.6;
 const LEAST = 0.27;
 /** How far from a hip its rounding begins. */
 const ROUND = 0.45;
+/** How much the stalks beside a hip turn towards it, so that those of its two faces don't meet at a sharp angle: at 0 they run straight down. */
+const FAN = 1.2;
 /** The poles under it: their radius, and how far apart they lie. */
 const POLE = 0.035;
 const POLES = 0.42;
@@ -75,10 +77,14 @@ function patches(x: number, y: number, seed: number): number {
 const MOSS = new Color("#b3b598");
 const PALE = new Color("#ffeccb");
 
-/** A point of the straw: where it is, its colour, and which way it looks where that is bent round a hip. */
+/** Where a point lies in its straw, in metres across the stalks and down them, so that they run straight down the slope whichever way it falls. */
+type Lay = readonly [across: number, down: number];
+
+/** A point of the straw: where it is, its colour, how the straw lies there, and which way it looks where that is bent round a hip. */
 interface Straws {
   p: Vector3;
   c: Color;
+  lay: Lay;
   bent?: Vector3;
 }
 
@@ -88,6 +94,7 @@ class Straw {
   private readonly pos: number[] = [];
   private readonly nor: number[] = [];
   private readonly col: number[] = [];
+  private readonly lay: number[] = [];
   /** Rows of points, each as long as the next, joined into a strip that faces `out`. `soft` turns it towards `out`, so its steps cast no hard line. */
   strip(rows: readonly (readonly Straws[])[], out: Vector3, soft = 0): void {
     const wide = rows[0]!.length;
@@ -97,6 +104,7 @@ class Straw {
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(all.flatMap(({ p }) => [p.x, p.y, p.z]), 3));
     g.setAttribute("color", new Float32BufferAttribute(all.flatMap(({ c }) => [c.r, c.g, c.b]), 3));
+    g.setAttribute("lay", new Float32BufferAttribute(all.flatMap(({ lay }) => [...lay]), 2));
     g.setIndex(index);
     g.computeVertexNormals();
     // Wound the other way where that is what faces out.
@@ -114,9 +122,10 @@ class Straw {
     });
     this.parts.push(g);
   }
-  /** One lock of straw: a long thin triangle from `a`, `wide` across, to its tip `b`. */
-  lock(a: Vector3, b: Vector3, across: Vector3, wide: number, looks: Vector3, c: Color): void {
+  /** One lock of straw: a long thin triangle from `a`, `wide` across, to its tip `b`, its stalks lying along it from `lay`. */
+  lock(a: Vector3, b: Vector3, across: Vector3, wide: number, looks: Vector3, c: Color, [u, s]: Lay): void {
     for (const p of [a.clone().addScaledVector(across, -wide / 2), b, a.clone().addScaledVector(across, wide / 2)]) (this.pos.push(p.x, p.y, p.z), this.nor.push(looks.x, looks.y, looks.z), this.col.push(c.r, c.g, c.b));
+    this.lay.push(u - wide / 2, s, u, s + a.distanceTo(b), u + wide / 2, s);
   }
   /** All of it, the locks in one. */
   all(): BufferGeometry[] {
@@ -125,6 +134,7 @@ class Straw {
     g.setAttribute("position", new Float32BufferAttribute(this.pos, 3));
     g.setAttribute("color", new Float32BufferAttribute(this.col, 3));
     g.setAttribute("normal", new Float32BufferAttribute(this.nor, 3));
+    g.setAttribute("lay", new Float32BufferAttribute(this.lay, 2));
     return [...this.parts, g];
   }
 }
@@ -153,6 +163,17 @@ function thatched(f: Face): Drawing[] {
   const straw = new Straw();
   const seed = Math.round((f.origin.x + f.origin.z * 3 + f.up.x * 7 + f.up.z * 11) * 100) / 100;
   const at = (u: number, s: number, h: number) => f.origin.clone().addScaledVector(f.along, u).addScaledVector(f.up, s).addScaledVector(f.out, h);
+  /** Each face has its own stretch of straw, so that no two show the same stalks. The stalks shift a little up and down beside each other, so that their picture doesn't repeat in rows. */
+  const lay = (u: number, s: number): Lay => [u + 13.7 * hash3(seed, 1, 5), 17.3 * hash3(seed, 2, 5) - s + 0.9 * patches(u * 0.5, 7, seed + 11)];
+  /** The same for a shape that isn't built of rows, by where its points lie on the slope. */
+  const laid = (g: BufferGeometry): BufferGeometry => {
+    const p = g.getAttribute("position");
+    const list = Array.from({ length: p.count }, (_, i) => {
+      const q = new Vector3().fromBufferAttribute(p, i).sub(f.origin);
+      return lay(q.dot(f.along), q.dot(f.up));
+    });
+    return g.setAttribute("lay", new Float32BufferAttribute(list.flat(), 2));
+  };
   const T = f.thick;
   const rise = Math.abs(f.up.y);
   /** How far a side of the straw at height `h` stands past the edge of the underside. */
@@ -168,6 +189,8 @@ function thatched(f: Face): Drawing[] {
     const next = f.along.clone().multiplyScalar(left ? -rise : rise).add(new Vector3(0, Math.sqrt(1 - rise * rise), 0));
     return f.out.clone().addScaledVector(next, 1 - d / ROUND).normalize();
   };
+  /** How far the straw is drawn towards a hip at a distance from it, across the stalks: none from where its rounding begins. */
+  const fan = (d: number, side: Side, left: boolean) => (side === "hip" ? ((left ? -1 : 1) * FAN * ROUND * Math.max(0, 1 - d / ROUND) ** 2) / 2 : 0);
   /** Its colour: soft and slow across the roof, so no edge shows, with moss in wide patches, more by the ridge and the eaves. */
   const colour = (u: number, s: number, by: number): Color => {
     const c = new Color().setScalar(by * (0.88 + 0.2 * patches(u * 0.9, s * 0.4, seed)));
@@ -235,7 +258,7 @@ function thatched(f: Face): Drawing[] {
       const s = s0 + waver(l.course, u, free) * l.waver + (i === 0 ? CUT * h * f.meetsWall : 0) + (top ? h * f.meets : 0);
       // The two lines at a gablet's foot look the same way, so that no crease shows between them.
       const looks = (side === "hip" ? bent(d, u - a < b - u) : undefined) ?? (turn > 0 && (i === turn || i === turn + 1) ? f.out : undefined);
-      return { p: at(u, s, h), c: colour(u, s0, l.light), ...(looks ? { bent: looks } : {}) };
+      return { p: at(u, s, h), c: colour(u, s0, l.light), lay: lay(u + fan(d, side, u - a < b - u), s), ...(looks ? { bent: looks } : {}) };
     });
   });
   straw.strip(rows, f.out, 0.75);
@@ -246,14 +269,15 @@ function thatched(f: Face): Drawing[] {
   const cutLooks = f.out.clone().addScaledVector(f.up, -1.1).normalize();
   // It turns over softly into the slope.
   const brow = f.out.clone().addScaledVector(f.up, -0.45).normalize();
-  const under = first.map(({ p, c }): Straws => {
+  const under = first.map(({ p, c, lay: [across, down] }): Straws => {
     const u = Math.min(eaveR, Math.max(eaveL, p.clone().sub(f.origin).dot(f.along)));
-    return { p: at(u, -HANG, 0), c: c.clone().multiplyScalar(0.66), bent: cutLooks };
+    const low = at(u, -HANG, 0);
+    return { p: low, c: c.clone().multiplyScalar(0.66), lay: [across, down + low.distanceTo(p)], bent: cutLooks };
   });
   // Its two ends stand over the underside's own.
   under[0]!.p = at(eaveL, -HANG, 0);
   under[under.length - 1]!.p = at(eaveR, -HANG, 0);
-  straw.strip([under, first.map(({ p, c }) => ({ p, c, bent: brow }))], f.up.clone().negate());
+  straw.strip([under, first.map(({ p, c, lay }) => ({ p, c, lay, bent: brow }))], f.up.clone().negate());
 
   // Loose straw hanging from the eaves, in locks one over another, longer here and there.
   const down = new Vector3(0, -1, 0);
@@ -266,7 +290,7 @@ function thatched(f: Face): Drawing[] {
     const long = (0.13 + 0.22 * r(3)) * (0.55 + 0.95 * patches(u * 1.6, 3, seed + 22));
     const way = f.up.clone().multiplyScalar(-0.75 - 0.5 * r(4)).add(down.clone().multiplyScalar(0.75)).addScaledVector(f.along, 0.5 * (r(5) - 0.5)).normalize();
     const from = at(u, s, h);
-    straw.lock(from, from.clone().addScaledVector(way, long), f.along, 0.025 + 0.035 * r(6), cutLooks, colour(u, 0, 0.62 + 0.62 * r(7)));
+    straw.lock(from, from.clone().addScaledVector(way, long), f.along, 0.025 + 0.035 * r(6), cutLooks, colour(u, 0, 0.62 + 0.62 * r(7)), lay(u, s));
   }
   // And lying down the whole slope, some over the lip of a step.
   let area = 0;
@@ -297,7 +321,7 @@ function thatched(f: Face): Drawing[] {
       if (u < f.left(head) || u > f.right(head)) continue;
       const drift = 0.12 * (r(5) - 0.5);
       const low = over ? shape(lip + 0.07) - 0.3 * step(k, u, free) : shape(tip) + 0.012;
-      straw.lock(at(u, head, shape(head) - 0.018), at(u + drift, tip, low), f.along, 0.02 + 0.035 * r(6), f.out, colour(u, tip, 0.76 + 0.5 * r(7)));
+      straw.lock(at(u, head, shape(head) - 0.018), at(u + drift, tip, low), f.along, 0.02 + 0.035 * r(6), f.out, colour(u, tip, 0.76 + 0.5 * r(7)), lay(u + 5.1 * r(8), head));
     }
   }
 
@@ -307,10 +331,10 @@ function thatched(f: Face): Drawing[] {
     if (edge.length < 2) continue;
     const foot = edge.map(({ q, k }): Straws => {
       const s = Math.min(f.high, k === 0 ? -HANG : q.p.clone().sub(f.origin).dot(f.up));
-      return { p: at(i === 0 ? f.left(s) - VERGE : f.right(s) + VERGE, s, 0), c: q.c.clone().multiplyScalar(0.6) };
+      return { p: at(i === 0 ? f.left(s) - VERGE : f.right(s) + VERGE, s, 0), c: q.c.clone().multiplyScalar(0.6), lay: lay(0, s) };
     });
     const looks = f.along.clone().multiplyScalar(i === 0 ? -1 : 1);
-    straw.strip([foot, edge.map(({ q }) => ({ p: q.p, c: q.c.clone().multiplyScalar(0.85) }))], looks);
+    straw.strip([foot, edge.map(({ q }) => ({ p: q.p, c: q.c.clone().multiplyScalar(0.85), lay: [lay(0, 0)[0] + q.p.clone().sub(f.origin).dot(f.out), q.lay[1]] as Lay }))], looks);
   }
 
   // Its underside, dark with smoke and age, and the poles it is tied to.
@@ -322,6 +346,7 @@ function thatched(f: Face): Drawing[] {
   const flats = bend === null ? [between(low, f.high, f.sides(f.high / 2))] : [between(low, bend, f.sides(0)), between(bend, f.high, f.sides(f.high))];
   const below = tint(polygons(flats), 0.62);
   flipped(below, f.out);
+  laid(below);
   const poles: BufferGeometry[] = [];
   const count = Math.max(2, Math.round((f.high - 0.1) / POLES));
   for (let i = 0; i <= count; i++) {
@@ -331,7 +356,7 @@ function thatched(f: Face): Drawing[] {
     const r = POLE * (0.85 + 0.35 * hash3(i, seed, 2));
     poles.push(tint(rod(at(a, s, -r * 0.9), at(b, s, -r * 0.9), r, 6), 0.75 + 0.4 * hash3(i, 1, seed)));
     // Twists of straw round the lowest pole, which is the one that shows from outside.
-    if (i === 0) for (let u = a + 0.25; u < b - 0.1; u += 0.5 + 0.12 * hash3(u, 0, seed)) straw.parts.push(tint(twist(at(u, s, -r * 0.9), f, r), 0.95));
+    if (i === 0) for (let u = a + 0.25; u < b - 0.1; u += 0.5 + 0.12 * hash3(u, 0, seed)) straw.parts.push(laid(tint(twist(at(u, s, -r * 0.9), f, r), 0.95)));
   }
   const long: SurfaceName = Math.abs(f.along.x) > Math.abs(f.along.z) ? "logsX" : "logsZ";
   return [
