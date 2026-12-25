@@ -108,6 +108,53 @@ describe("a room's roof and walls", () => {
   });
 });
 
+describe("a shut door", () => {
+  const WAY = { "+x": [1, 0], "-x": [-1, 0], "+z": [0, 1], "-z": [0, -1] } as const;
+
+  it("keeps every building's room closed as she comes up to it, whatever porch it has, until it opens", () => {
+    let porches = 0;
+    for (const b of WALK_INS) {
+      const m = walkLevel(b.id);
+      const within = (x: number, z: number) => m.locations.some((l) => l.kind === "interior" && x > l.area.x[0] && x < l.area.x[1] && z > l.area.z[0] && z < l.area.z[1]);
+      const outer = m.buildings!.flatMap((x) => x.doorways ?? []).filter((d) => !within(d.at.x + WAY[d.out][0] * 0.6, d.at.z + WAY[d.out][1] * 0.6));
+      for (const d of outer) {
+        const [x, z] = WAY[d.out];
+        const before = (far: number) => ({ x: d.at.x + x * far, z: d.at.z + z * far, y: d.at.y ?? 0 });
+        // An opening that never had a door, as an open shelter's front, holds nothing back.
+        const doors = m.locations.find((l) => l.id === d.room)!.doors?.filter((id) => {
+          const at = m.objects!.find((o) => o.id === id)!.at;
+          return Math.hypot(at.x - d.at.x, at.z - d.at.z) < 1.2;
+        });
+        if (!doors?.length) continue;
+        const outside = locate(m.locations, before(3), "yard")!;
+        const elli = play(m, initialWorld(m), before(3), outside);
+        const roof = wallsKey(m.shapes!.find((s) => s.hiddenFrom?.includes(d.room))!.hiddenFrom)!;
+        elli.go(roof, before(0.3));
+        elli.go(roof, before(0.3), 0, 1);
+        const name = `${b.id}: ${doors.join(" and ")}`;
+        expect(m.shapes!.filter((s) => s.hiddenFrom && elli.gone(wallsKey(s.hiddenFrom)!) > 0).map((s) => s.id), name).toEqual([]);
+        for (const id of doors) expect(elli.gone(doorKey(id)), name).toBe(0);
+        // Under a porch, where the camera has turned part of the way by now, it goes as soon as the door opens.
+        const early = shotAt(m, outside, before(0.3)).blend >= FADE.goes;
+        elli.world = opened(m, ...doors);
+        const seen = elli.go(roof, before(0.3), 0, 1);
+        expect(seen.at(-1), name).toBe(early ? 1 : 0);
+        if (early) {
+          expect(took(seen), name).toBeCloseTo(FADE.seconds, 1);
+          porches += 1;
+        }
+      }
+    }
+    expect(porches).toBeGreaterThan(5);
+  });
+
+  it("leaves the room open to view while she stands inside, right up to it", () => {
+    const elli = play(yard, initialWorld(yard), INSIDE, "cottage");
+    const seen = [...elli.go(WALLS, { x: -8, z: -2.3 }), ...elli.go(WALLS, { x: -8, z: -2.3 }, 0, 1)];
+    expect(Math.min(...seen)).toBe(1);
+  });
+});
+
 describe("a room's door", () => {
   it("stays whole while Elli is outside, shut or open", () => {
     for (const world of [initialWorld(yard), opened(yard, "front-door")]) {

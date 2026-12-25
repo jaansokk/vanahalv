@@ -91,7 +91,8 @@ export interface BuildingDoorway {
   from?: string;
   /**
    * The covered ground before it, as a porch or a gallery under the roof, where the camera couldn't
-   * see her. The roof and the walls begin to fade at its outer edge rather than at the door.
+   * see her. The camera turns from its outer edge rather than from the door, and the roof and the
+   * walls begin to fade there, once the door is open.
    */
   porch?: Area;
   /** How its door looks where a level hangs one: boards on two battens by default. */

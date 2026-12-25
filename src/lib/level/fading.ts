@@ -4,8 +4,9 @@
 // ./README.md, Doors and interiors.
 
 import type { Id, LevelModule, ObjectDef, WorldState } from "./contract";
-import { isShut } from "./doors";
-import { hiddenIn, type Shot } from "./turns";
+import { doorMiddle, isShut } from "./doors";
+import { inArea } from "./place";
+import { hiddenIn, turnProgress, type Shot } from "./turns";
 
 /** The trial's values, kept together so they can be tuned in one place. */
 export const FADE = {
@@ -99,25 +100,58 @@ function fadingIn(module: LevelModule): Fading[] {
   return list;
 }
 
-/** Whether a door stands open in `world`: in a state that doesn't block. */
-function standsOpen(door: ObjectDef, world: WorldState): boolean {
+/** Whether a door stands open in `world`, in a state that doesn't block, or shut. Neither, if it isn't there. */
+function stands(door: ObjectDef, world: WorldState): "open" | "shut" | null {
   const s = world.objects[door.id];
-  return s !== undefined && typeof s.place === "object" && !isShut(door, s.state);
+  return s === undefined || typeof s.place !== "object" ? null : isShut(door, s.state) ? "shut" : "open";
+}
+
+/** How far outside a sill's ground a door still counts as over it, in metres: a sill may begin at its door's line. */
+const OVER_SILL = 0.2;
+
+const sillDoors = new WeakMap<LevelModule, Map<Id, { door: ObjectDef; progress: number }[]>>();
+
+/** The doors over each turn's sill, by the turn, with how far along it each hangs. Read once per module. */
+function doorsOver(module: LevelModule, turn: Id): { door: ObjectDef; progress: number }[] {
+  let all = sillDoors.get(module);
+  if (!all) {
+    all = new Map(
+      (module.turns ?? []).map((t) => {
+        const ids = module.locations.flatMap((l) => (l.id === t.from || l.id === t.to ? (l.doors ?? []) : []));
+        const doors = (module.objects ?? []).filter((o) => ids.includes(o.id) && inArea(t.area, doorMiddle(o), OVER_SILL));
+        return [t.id, doors.map((door) => ({ door, progress: turnProgress(t, doorMiddle(door)) }))];
+      }),
+    );
+    sillDoors.set(module, all);
+  }
+  return all.get(turn) ?? [];
+}
+
+/**
+ * The camera's shot as the fades take it. The camera may turn from well before a door, as from a
+ * porch's edge, but a shut door keeps the room behind it closed: over its sill, all of the shot is
+ * the location's on Elli's side of it, until it opens.
+ */
+function heldByDoor(module: LevelModule, world: WorldState, shot: Shot): Shot {
+  if (shot.turn === null) return shot;
+  const shut = doorsOver(module, shot.turn).find(({ door }) => stands(door, world) === "shut");
+  return shut ? { ...shot, blend: shot.progress < shut.progress ? 0 : 1 } : shot;
 }
 
 /**
  * Every fade `dt` seconds after `was`, with the camera's shot now `shot`. Shapes go while the shot is
- * a location's they are hidden from. No door is left standing without its wall: a shut one goes and
- * comes back with the wall it hangs in, and can be used all the while. An open one, which stands out
- * into the room and in the way, goes while the shot is any room's of its building: with the walls as
- * Elli walks in, or as soon as she opens it from inside. With no `was`, as when she is put somewhere,
- * each is at its end at once.
+ * a location's they are hidden from, but never before the door between has opened. No door is left
+ * standing without its wall: a shut one goes and comes back with the wall it hangs in, and can be used
+ * all the while. An open one, which stands out into the room and in the way, goes while the shot is any
+ * room's of its building: with the walls as Elli walks in, or as soon as she opens it from inside. With
+ * no `was`, as when she is put somewhere, each is at its end at once.
  */
 export function stepFades(module: LevelModule, world: WorldState, shot: Shot, was: Fades | null = null, dt = 0): Fades {
+  const seen = heldByDoor(module, world, shot);
   return new Map(
     fadingIn(module).map(({ key, from, door, shutFrom }) => {
       const before = was?.get(key);
-      const share = hiddenIn(shot, door && !standsOpen(door, world) ? shutFrom : from);
+      const share = hiddenIn(seen, door && stands(door, world) !== "open" ? shutFrom : from);
       const out = share >= (before?.out ? FADE.stays : FADE.goes);
       const step = dt / FADE.seconds;
       const gone = before ? Math.min(1, Math.max(0, before.gone + (out ? step : -step))) : out ? 1 : 0;
