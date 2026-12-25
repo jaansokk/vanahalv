@@ -115,8 +115,8 @@ const CLIMBING: readonly Key[] = [
 ];
 const climbs = (t: number): Key => ({ ...CLIMBING[0]!, t });
 
-/** Halfway between a blow and the lift: the axe upright before the face, so that it goes round by the front. */
-const axeUpright = (t: number, ease: Key["ease"]): Key => ({ t, ease, hips: [0, 0.92, -0.03], lean: [10, 0, 0], back: [4, 0, 0], head: [0, 0, 0], l: { at: [-0.26, 0.1, 0.55], from: "level", elbow: [1, -0.1, 0.2], grip: 1, palm: [-1, 0, 0], along: [0, 1, 0.45] }, r: { at: [-0.3, 0.2, 0.58], from: "level", elbow: [1, -0.1, 0.2], grip: 1, palm: [-1, 0, 0], along: [0, 1, 0.45] } });
+/** The axe in the wood before him, its haft level and straight ahead and its edge down, his back bent over it. */
+const axeDown = (t: number, ease?: Key["ease"]): Key => ({ t, ease, hips: [0, 0.84, -0.1], lean: [32, 0, 0], back: [24, 0, 0], head: [-6, 0, 0], haft: { at: [0, 0.77, 0.7], along: [0, -0.2, 1], apart: 0.2, elbow: [0.8, -0.3, -0.6] }, feet: { at: [0.2, 0, 0.04], out: 16 } });
 
 /** A man's movements. */
 export const MAN: Readonly<Record<string, Move>> = {
@@ -168,18 +168,19 @@ export const MAN: Readonly<Record<string, Move>> = {
       { t: 1, hips: [0, 0.86, 0.04], lean: [12, 0, 0], back: [14, 0, 0], head: [-12, 0, 0], l: { at: [-0.22, -0.08, 0.88], from: "level", grip: 1, palm: [-1, 0, 0] }, r: { at: [-0.3, -0.12, 0.72], from: "level", grip: 1, palm: [-1, 0, 0] } },
     ],
   },
+  // The axe goes up and comes down before him in one upright plane, its head round the hands in an arc.
   chop: {
     label: "Chop",
     loops: true,
     seconds: 1.7,
     tool: "axe",
     keys: [
-      { t: 0, hips: [0, 0.84, -0.1], lean: [32, 0, 0], back: [24, 0, 0], head: [-6, 0, 0], l: { at: [-0.3, -0.62, 0.56], from: "level", elbow: [1, 0, -0.4], grip: 1, palm: [-1, 0, 0], along: [0, -0.6, 1] }, r: { at: [-0.32, -0.7, 0.72], from: "level", elbow: [1, 0, -0.4], grip: 1, palm: [-1, 0, 0], along: [0, -0.6, 1] }, feet: { at: [0.2, 0, 0.04], out: 16 } },
-      { t: 0.22, ease: "none", hips: [0, 0.84, -0.1] },
-      axeUpright(0.46, "in"),
-      { t: 0.7, ease: "out", hips: [0, 0.97, 0.02], lean: [-8, 0, 0], back: [-14, 0, 0], head: [6, 0, 0], l: { at: [-0.2, 0.62, 0.08], from: "level", elbow: [0.8, 0.3, 0.9], grip: 1, palm: [-1, 0, 0], along: [0, 0.6, -1] }, r: { at: [-0.28, 0.72, 0.02], from: "level", elbow: [0.8, 0.3, 0.9], grip: 1, palm: [-1, 0, 0], along: [0, 0.6, -1] } },
-      axeUpright(0.89, "in"),
-      { t: 1, ease: "none", hips: [0, 0.84, -0.1], lean: [32, 0, 0], back: [24, 0, 0], head: [-6, 0, 0], l: { at: [-0.3, -0.62, 0.56], from: "level", elbow: [1, 0, -0.4], grip: 1, palm: [-1, 0, 0], along: [0, -0.6, 1] }, r: { at: [-0.32, -0.7, 0.72], from: "level", elbow: [1, 0, -0.4], grip: 1, palm: [-1, 0, 0], along: [0, -0.6, 1] } },
+      axeDown(0),
+      axeDown(0.22, "none"),
+      { t: 0.46, ease: "in", hips: [0, 0.92, -0.03], lean: [10, 0, 0], back: [4, 0, 0], head: [0, 0, 0], haft: { at: [0, 1.52, 0.6], along: [0, 1, 0.45], apart: 0.2, elbow: [1, -0.7, -0.3] } },
+      { t: 0.7, ease: "out", hips: [0, 0.97, 0.02], lean: [-8, 0, 0], back: [-14, 0, 0], head: [6, 0, 0], haft: { at: [0, 2.26, 0.08], along: [0, 0.55, -0.85], apart: 0.2, elbow: [1, 0, 0.6] } },
+      { t: 0.88, ease: "in", hips: [0, 0.93, -0.03], lean: [10, 0, 0], back: [2, 0, 0], head: [2, 0, 0], haft: { at: [0, 1.85, 0.62], along: [0, 0.85, 0.5], apart: 0.2, elbow: [1, -0.5, 0] } },
+      axeDown(1, "none"),
     ],
   },
   strike: {

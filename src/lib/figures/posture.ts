@@ -63,6 +63,17 @@ export interface Posture {
   beard?: { pull?: number; caught?: number };
   /** Both hands close round one shaft, from the left hand to the right, turned about its length by this much to the left, in degrees. */
   shaft?: number;
+  /** Both hands close round the haft of what is swung, one below the other, whatever `l` and `r` say, so that it goes the way it is written and not the way the arms happen to lie. */
+  haft?: Haft;
+}
+
+/** Where the haft of an axe is: its upper hand to the left of the person's place, up and ahead, in leg's lengths, which way it goes from there to its head, and how far below the other hand is, in metres. */
+export interface Haft {
+  at: V3;
+  along: V3;
+  apart: number;
+  /** Which way the elbows point: outwards, up and ahead. Down and behind by default. */
+  elbow?: V3;
 }
 
 const DEG = Math.PI / 180;
@@ -217,6 +228,15 @@ export function settle(rig: Rig, b: Build, reach: Reach, from: Posture, to: Post
     grasp(rig, "l", fore, normalFore.copy(shaft).negate(), away.copy(way).negate());
     grasp(rig, "r", held, shaft, from.r.round && to.r.round ? way.negate() : way);
   }
+  if (from.haft && to.haft) {
+    held.set(...mix3(from.haft.at, to.haft.at, u)).multiplyScalar(reach.leg);
+    shaft.set(...mix3(from.haft.along, to.haft.along, u)).normalize();
+    // The fingers go round it from the side its edge is on, which is the way it is swung.
+    way.crossVectors(X, shaft).normalize();
+    const elbow = mix3(from.haft.elbow ?? ELBOW, to.haft.elbow ?? ELBOW, u);
+    grasp(rig, "r", held, shaft, way, elbow);
+    grasp(rig, "l", fore.copy(held).addScaledVector(shaft, -mix(from.haft.apart, to.haft.apart, u)), shaft, way, elbow);
+  }
   rig.model.updateMatrixWorld(true);
   return turned;
 }
@@ -321,6 +341,8 @@ const LEFT_ARM = ["upperarm_l", "lowerarm_l", "hand_l", "fingers_l", "tips_l", "
 const RIGHT_ARM = ["upperarm_r", "lowerarm_r", "hand_r", "fingers_r", "tips_r", "thumb_r"] as const;
 const before = LEFT_ARM.map(() => new Quaternion());
 const AHEAD_IN: V3 = [-0.4, 0, 1];
+/** Which way the elbow points as a hand closes round something: outwards, down and behind. */
+const ELBOW: V3 = [0.55, -0.35, -1];
 
 /** How far from the wrist, in shares of the way to the knuckles, and how far off the palm, what a closed hand holds goes through it. */
 export const IN_HAND = [0.85, 0.034] as const;
@@ -329,7 +351,7 @@ export const IN_HAND = [0.85, 0.034] as const;
  * Closes a hand round a stick or a shaft at `at`, its thumb pointing along `thumb`. The fingers go
  * round it from the outside, or the way `round` points. The arm bends to suit, whatever it held.
  */
-export function grasp(rig: Rig, s: Side, at: Vector3, thumb: Vector3, round?: Vector3): void {
+export function grasp(rig: Rig, s: Side, at: Vector3, thumb: Vector3, round?: Vector3, elbow: V3 = ELBOW): void {
   const out = s === "l" ? 1 : -1;
   const [upper, lower, hand, finger] = (["upperarm", "lowerarm", "hand", "fingers"] as const).map((n) => rig.bones.get(`${n}_${s}`)!) as [Bone, Bone, Bone, Bone];
   thumbs.copy(thumb).normalize();
@@ -340,7 +362,7 @@ export function grasp(rig: Rig, s: Side, at: Vector3, thumb: Vector3, round?: Ve
   const long = rig.place.get(`hand_${s}`)!.distanceTo(rig.place.get(`fingers_${s}`)!);
   target.copy(at).addScaledVector(fingers, -long * IN_HAND[0]).addScaledVector(faces, -IN_HAND[1]);
   for (const n of ["lowerarm", "hand"]) rig.bones.get(`${n}_${s}`)!.quaternion.copy(rig.local.get(`${n}_${s}`)!);
-  bendLeg(upper, lower, hand, target, pole.set(out * 0.55, -0.35, -1));
+  bendLeg(upper, lower, hand, target, pole.set(out * elbow[0], elbow[1], elbow[2]));
   aimLimb(hand, finger, fingers);
   const palm: V3 = [out * faces.x, faces.y, faces.z];
   about(lower, hand, palmTurn(rig, s, out, hand, finger, palm, -out * MIDDLE) / 2);

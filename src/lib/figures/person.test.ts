@@ -573,6 +573,28 @@ describe("what one of them does", () => {
     expect(at(one.rig, "Head").y - at(one.rig, "hand_r").y).toBeLessThan(0.4);
   });
 
+  it.each(PEOPLE.filter((p) => "chop" in p.moves).map((p) => p.id))("%s swings the axe before him in one upright plane, its edge first", (id) => {
+    const one = standing(person(id));
+    const joint = one.held[one.person.held.indexOf("axe")]!;
+    const swung = steps(60).map((t) => {
+      one.show("chop", Math.min(t, 0.999));
+      return { t, along: new Vector3().setFromMatrixColumn(joint, 1), edge: new Vector3().setFromMatrixColumn(joint, 2), head: new Vector3(0, 0.325, 0).applyMatrix4(joint), elbow: at(one.rig, "lowerarm_r"), hands: at(one.rig, "hand_l").y - at(one.rig, "Head").y };
+    });
+    for (const { t, along, head } of swung) {
+      expect(Math.abs(along.x), `${t}`).toBeLessThan(0.05);
+      expect(Math.abs(head.x), `${t}`).toBeLessThan(0.05);
+    }
+    // From over his head and behind it to low before him, by the way its edge faces.
+    const down = swung.filter(({ t }) => t >= 0.75);
+    expect(down[0]!.hands).toBeGreaterThan(0.1);
+    expect(down[0]!.head.z).toBeLessThan(0);
+    expect(down.at(-1)!.head.y).toBeLessThan(0.7);
+    expect(down.at(-1)!.along.z).toBeGreaterThan(0.95);
+    down.slice(1).forEach(({ t, edge, head }, i) => expect(head.clone().sub(down[i]!.head).normalize().dot(edge), `${t}`).toBeGreaterThan(t > 0.85 ? 0.8 : 0.4));
+    // His elbow doesn't jump from one side to the other on the way.
+    swung.slice(1).forEach(({ t, elbow }, i) => expect(elbow.distanceTo(swung[i]!.elbow), `${t}`).toBeLessThan(0.16));
+  });
+
   it.each(["traveller-tall", "traveller-bent"])("%s shovels from the ground to the side at the waist, and has the shovel for nothing else", (id) => {
     const one = standing(person(id));
     const joint = one.held[one.person.held.indexOf("shovel")]!;
