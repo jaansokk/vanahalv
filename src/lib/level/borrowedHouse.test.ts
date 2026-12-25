@@ -15,6 +15,7 @@ import house from "./fixtures/borrowed-house.level";
 import { worldTerrain } from "./reach";
 import { ROOM_LIGHT, roomsLit, roomsOf, shiningAt } from "./roomLight";
 import { interact, offerAt, restoreSave, snapshot, startLevel } from "./state";
+import { stepFades } from "./fading";
 import { hiddenIn, shotAt } from "./turns";
 import { SILL_LIP, validateLevel } from "./validate";
 
@@ -116,7 +117,7 @@ describe("the borrowed house", () => {
     roof.forEach((h, i) => expect(h).toBeGreaterThanOrEqual((roof[i - 1] ?? 0) - 1e-9));
     expect(hidden("lane-house-roof-1", last_)).toBe(0);
     // What is hidden no longer counts as hiding her.
-    const ids = (shot: ReturnType<typeof shotAt>) => occluders(house, start().world, shot).map((s) => s.id);
+    const ids = (shot: ReturnType<typeof shotAt>) => occluders(house, start().world, stepFades(house, start().world, shot)).map((s) => s.id);
     expect(ids(first.shot)).toContain("farmhouse-roof-1");
     expect(ids(last_.shot)).not.toContain("farmhouse-roof-1");
   });

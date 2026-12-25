@@ -151,7 +151,7 @@ describe("the cottage yard", () => {
     }
   });
 
-  it("over the sill, comes closer at the same angle and field of view as the roof fades, and the location changes once", () => {
+  it("over the sill, comes closer at the same angle and field of view as the room takes over the shot, and the location changes once", () => {
     const frames = walk([{ x: -8, z: -1 }, { x: -8, z: -4.2 }], "yard");
     expect(changes(frames)).toEqual(["cottage"]);
     const entered = frames.findIndex((f) => f.location === "cottage");
@@ -159,7 +159,7 @@ describe("the cottage yard", () => {
     let last = { hidden: -1, distance: Infinity };
     for (const f of frames) {
       const hidden = hiddenIn(f.shot, ROOF.hiddenFrom);
-      // The roof hides exactly as far as the camera has come in: one measure for both.
+      // What sets the roof's fade going is how far the camera has come in: one measure for both.
       expect(hidden).toBeCloseTo(into(f.shot, "cottage"), 10);
       const pose = shotPose(f.shot, { x: f.p.x, y: 0.9, z: f.p.z });
       const d = { x: pose.position.x - pose.target.x, y: pose.position.y - pose.target.y, z: pose.position.z - pose.target.z };

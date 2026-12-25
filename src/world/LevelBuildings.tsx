@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import type { Group } from "three";
 import { quarterOf } from "../lib/level/building";
 import type { BuildingDef, Id, LevelModule } from "../lib/level/contract";
+import { wallsKey } from "../lib/level/fading";
 import { WALK_INS, type BuildingPart, type Covering, type WalkIn } from "../lib/walkIn";
 import { HeritagePart } from "./HeritageBuildings";
 import { useFader } from "./LevelWorld";
@@ -13,7 +14,7 @@ import { useFader } from "./LevelWorld";
 /** A part, which fades with the shapes that stand for it. */
 function Part({ building, part, covering, hiddenFrom }: { building: WalkIn; part: BuildingPart; covering?: Covering; hiddenFrom?: readonly Id[] }) {
   const ref = useRef<Group>(null);
-  useFader(ref, hiddenFrom);
+  useFader(ref, wallsKey(hiddenFrom));
   return (
     <group ref={ref}>
       <HeritagePart building={building} part={part} covering={covering} />

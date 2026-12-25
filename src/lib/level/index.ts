@@ -15,6 +15,7 @@ export { MOMENTS, lengthOf, play, settle, stage, type Played, type Staging } fro
 export { GUIDANCE_TRIAL, stepFor, timingOf } from "./guidance";
 export { MAX_DIM, laterTime, lightAt, type Lighting } from "./light";
 export { bandOf, hiddenIn, lensOf, movementView, shotAt, shotPose, turnAt, turnProgress, type Band, type Lens, type Pose, type Shot } from "./turns";
+export { FADE, stepFades, type Fade, type Fades } from "./fading";
 export { OUTSIDE, closedOff, closedRooms, doorStates, heldShut, outsideOf, restartPlace, roomOfDoor, shownState, type DoorState } from "./doors";
 export { cueFor, isCurrent, running, type CueFor, type HoldReason, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 export {

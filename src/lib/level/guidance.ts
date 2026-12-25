@@ -19,6 +19,7 @@ import { isCurrent, running, cueFor, type CueFor, type Transition, type Watch } 
 import { groundDistance, inArea } from "./place";
 import { inSight, ownerOf, worldTerrain } from "./reach";
 import { contextOf, objective, offers, targetPlace } from "./state";
+import { FADE } from "./fading";
 import { hiddenIn, shotAt } from "./turns";
 import type { Vec3 } from "../traversal/body";
 import { inside, segmentBlocked } from "../traversal/terrain";
@@ -167,7 +168,7 @@ export function inFrame(camera: Camera, point: Vec3, margin: number = GUIDE.fram
 export function cameraSees(module: LevelModule, state: LevelState, feet: Place, camera: Camera): Sees {
   const terrain = worldTerrain(module, state.world);
   const shot = shotAt(module, feet.location, feet);
-  const faded = (module.shapes ?? []).filter((s) => hiddenIn(shot, s.hiddenFrom) >= 0.5).map((s) => s.id);
+  const faded = (module.shapes ?? []).filter((s) => hiddenIn(shot, s.hiddenFrom) >= FADE.goes).map((s) => s.id);
   return (p) => {
     if (!inFrame(camera, p)) return false;
     const clear = new Set([...faded, ...terrain.solids.filter((x) => inside(x, p)).map((x) => x.id)]);

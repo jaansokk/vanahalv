@@ -5,6 +5,8 @@ import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMate
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import { roomOfDoor } from "../lib/level/doors";
+import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../lib/level/fading";
 import { heldAt } from "../lib/level/gesture";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { BODY, elliParts } from "../lib/level/bodies";
@@ -14,7 +16,7 @@ import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, 
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
-import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
+import { movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
@@ -52,38 +54,42 @@ export function levelModelUrls(module: LevelModule): string[] {
 }
 
 /**
- * A shape hidden from some locations, as a room's roof and the walls that face the camera: it hides
- * as much as the camera's shot is one of the locations in `hiddenFrom` (../lib/level/turns.ts
- * `hiddenIn`), fading out over a sill. Hidden, it is still drawn into the shadows and still blocks,
- * so a hidden roof keeps shading the room under it. Nothing else fades: not for standing between the
- * camera and Elli, which a glow of her answers instead (./glow.ts).
+ * What fades (../lib/level/fading.ts): a shape hidden from some locations, as a room's roof and the
+ * walls that face the camera, or a room's open door. A hidden shape is still drawn into the shadows
+ * and still blocks, so a hidden roof keeps shading the room under it. A door takes its shadow with
+ * it. Nothing else fades: not for standing between the camera and Elli, which a glow of her answers
+ * instead (./glow.ts).
  */
 interface Fader {
-  object: Object3D;
   materials: MeshStandardMaterial[];
-  hiddenFrom: readonly Id[];
-  /** How hidden it is now, from 0 to 1. */
-  hidden: number;
+  /** What it fades with, by `wallsKey` or `doorKey`. */
+  key: string;
+  /** The meshes whose shadows go with it. */
+  shadows: Mesh[];
+  /** How far gone it is now, from 0 to 1. */
+  gone: number;
 }
 
 const faders = new Set<Fader>();
 
-/** Makes the meshes under `ref` fade together as far as they are hidden from where Elli is. Nothing without `hiddenFrom`. */
-export function useFader(ref: RefObject<Object3D>, hiddenFrom?: readonly Id[]) {
+/** Makes the meshes under `ref` fade together, as what `key` names does, with their shadows or without. Nothing without a `key`. */
+export function useFader(ref: RefObject<Object3D>, key: string | undefined, withShadows = false) {
   useEffect(() => {
     const object = ref.current;
-    if (!object || !hiddenFrom?.length) return;
+    if (!object || key === undefined) return;
     const materials: MeshStandardMaterial[] = [];
+    const shadows: Mesh[] = [];
     object.traverse((o) => {
       const mesh = o as Mesh;
       if (mesh.isMesh && !Array.isArray(mesh.material)) materials.push(mesh.material as MeshStandardMaterial);
+      if (withShadows && mesh.isMesh && mesh.castShadow) shadows.push(mesh);
     });
-    const fader: Fader = { object, materials, hiddenFrom, hidden: 0 };
+    const fader: Fader = { materials, key, shadows, gone: 0 };
     faders.add(fader);
     return () => {
       faders.delete(fader);
     };
-  }, [ref, hiddenFrom]);
+  }, [ref, key, withShadows]);
 }
 
 /** The library models and figures on show that can hide Elli. Each counts by the boxes around its parts. */
@@ -146,7 +152,7 @@ function SourceGlow({ box }: { box: Box }) {
   return <meshStandardMaterial ref={ref} color={box.colour ?? BOX_COLOUR} emissive={box.glow} emissiveIntensity={glowFor(box, GLOW)} toneMapped={false} roughness={1} />;
 }
 
-/** A rough box. It never fades, and what it hides of Elli shows as her glow (see `Occlusion`). */
+/** A rough box. What it hides of Elli shows as her glow (see `Occlusion`). */
 function BoxMesh({ box }: { box: Box }) {
   return (
     <mesh position={[...box.at]} castShadow={!box.glow} receiveShadow={!box.glow}>
@@ -156,7 +162,7 @@ function BoxMesh({ box }: { box: Box }) {
   );
 }
 
-/** An object's boxes: those that glow each by itself, and the rest as one mesh. As `BoxMesh`, they never fade. */
+/** An object's boxes: those that glow each by itself, and the rest as one mesh. */
 function ObjectBoxes({ boxes }: { boxes: readonly Box[] }) {
   const plain = useMemo(() => boxes.filter((b) => !b.glow), [boxes]);
   return (
@@ -180,20 +186,20 @@ function LevelModel({ id, hides, children }: { id: string; hides: boolean; child
   );
 }
 
-/** How many of the level's shapes are faded now, fully or partly, as a room's roof and walls over Elli, for checks. */
+/** How many shapes and doors are faded now, fully or partly, as a room's roof and walls over Elli, for checks. */
 export function fadedShapes(): number {
   let n = 0;
-  for (const f of faders) if (f.hidden > 0.001) n += 1;
+  for (const f of faders) if (f.gone > 0) n += 1;
   return n;
 }
 
-/** How many are hidden from where Elli is, as a room's roof and walls, for checks: fully, and partly. */
+/** How many are faded, as a room's roof and walls, for checks: fully, and partly. */
 export function hiddenShapes(): { full: number; part: number } {
   let full = 0;
   let part = 0;
   for (const f of faders) {
-    if (f.hidden >= 0.999) full += 1;
-    else if (f.hidden > 0.001) part += 1;
+    if (f.gone === 1) full += 1;
+    else if (f.gone > 0) part += 1;
   }
   return { full, part };
 }
@@ -228,9 +234,9 @@ interface OcclusionProps {
 }
 
 /**
- * Each frame, hides the shapes hidden from where Elli is, as a room's roof and the walls that face
- * the camera, as far as the camera's shot is that room's: gradually through a turn over the sill, at
- * once without one. Nothing else fades. Then it judges whether Elli is fully concealed from the
+ * Each frame, fades out what is hidden from where Elli is, as a room's roof, the walls that face the
+ * camera and its open doors, and fades back in what no longer is, at the pace of
+ * ../lib/level/fading.ts and not hers. Nothing else fades. Then it judges whether Elli is fully concealed from the
  * camera, by what is opaque now (../lib/level/occlusion.ts), and fades her glow in or out. Nothing
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
  * hidden at once, and her glow starts afresh.
@@ -240,6 +246,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
   const shownWorld = useRef(world);
   shownWorld.current = world;
   const now = useRef<Concealment>(SEEN);
+  const fades = useRef<Fades | null>(null);
   useEffect(() => {
     tuneGlow(CONCEALMENT);
     return () => {
@@ -249,16 +256,17 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
   }, []);
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
-    const k = 1 - Math.exp(-dt * 10);
     const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
     const shot = shotAt(module, location.current, { x: to.x, y: to.y - inPlay.center, z: to.z });
+    // By the clock, not by `dt`, so a fade takes as long on a slow device.
+    fades.current = stepFades(module, shownWorld.current, shot, put ? null : fades.current, rawDt);
     for (const f of faders) {
-      f.hidden = hiddenIn(shot, f.hiddenFrom);
-      const goal = 1 - f.hidden;
+      f.gone = goneBy(fades.current, f.key);
+      for (const mesh of f.shadows) mesh.castShadow = f.gone < 0.5;
+      const opacity = opacityAt(f.gone);
       for (const material of f.materials) {
-        const opacity = put || Math.abs(goal - material.opacity) < 0.01 ? goal : material.opacity + (goal - material.opacity) * k;
         if (opacity === material.opacity) continue;
         material.opacity = opacity;
         // Transparent only while it fades, so the boxes otherwise draw as they always have. Changing
@@ -276,7 +284,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
     const points: Vec3[] = figure && shown(figure) ? [...elliBody.points] : [];
     if (points.length > 0 && playerState.held) points.push(playerState.held);
     const body: Body = { eye: state.camera.position, points };
-    const solids = [...occluders(module, shownWorld.current, shot, roundsAt(module, rounds.current)), ...hiderSolids()];
+    const solids = [...occluders(module, shownWorld.current, fades.current, roundsAt(module, rounds.current)), ...hiderSolids()];
     const sight = hiddenBy(solids);
     now.current = put || points.length === 0 ? SEEN : stepConcealment(now.current, body, sight, dt);
     concealment = { now: now.current, body, sight };
@@ -311,7 +319,7 @@ function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
  */
 function SolidShape({ shape }: { shape: ShapeDef }) {
   const ref = useRef<Group>(null);
-  useFader(ref, shape.hiddenFrom);
+  useFader(ref, wallsKey(shape.hiddenFrom));
   return (
     <group ref={ref} rotation={tiltOf(shape)} position={[...shape.at]}>
       <mesh castShadow={!shape.glow} receiveShadow={!shape.glow}>
@@ -392,7 +400,7 @@ function Carried({ children }: { children: ReactNode }) {
   return <group ref={ref}>{children}</group>;
 }
 
-/** An object's model or boxes. Nothing of it fades. What Elli carries doesn't hide her: it is hers. */
+/** An object's model or boxes. What Elli carries doesn't hide her: it is hers. */
 function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolean }) {
   if (def.asset) {
     return (
@@ -404,7 +412,18 @@ function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolea
   return <ObjectBoxes boxes={def.boxes!} />;
 }
 
-function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
+/** A leaf of a room's door, which fades once it stands open. */
+function DoorLeaf({ def }: { def: ObjectDef }) {
+  const ref = useRef<Group>(null);
+  useFader(ref, doorKey(def.id), true);
+  return (
+    <group ref={ref}>
+      <ObjectBody def={def} />
+    </group>
+  );
+}
+
+function LevelObject({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
   if (state.place === "gone" || def.hiddenIn?.includes(state.state)) return null;
   if (state.place === "carried") {
     return (
@@ -419,7 +438,7 @@ function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
   return (
     <>
       <group position={[x, y, z]} rotation={rotation}>
-        <ObjectBody def={def} />
+        {door ? <DoorLeaf def={def} /> : <ObjectBody def={def} />}
       </group>
       {solid && (
         // Keyed by where it stands, so a moved or changed object gets a new body.
@@ -438,7 +457,7 @@ export function LevelObjects({ module, world }: { module: LevelModule; world: Wo
   return (
     <>
       {(module.objects ?? []).map((def) => (
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} door={def.boxes !== undefined && roomOfDoor(module, def.id) !== null} />
       ))}
     </>
   );
