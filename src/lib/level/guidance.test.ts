@@ -5,9 +5,11 @@
 // a permitted guide, a resume starting afresh, a side path revealing a guide, a cue that waits until
 // it can be seen, and a guide's way through doors and closed rooms. An invented meadow.
 import { describe, expect, it } from "vitest";
-import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place } from "./index";
+import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
-import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, targetOpen, timingOf } from "./guidance";
+import type { ObjectDef } from "./contract";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
+import { bankOf, round, steers, sweepOf, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
 
@@ -421,6 +423,23 @@ describe("where a cue can start", () => {
     expect(cameraSees(roofed, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
   });
 
+  it("sees past a shut door that went with its wall, never through one that shows", () => {
+    // A wall across the camera's side of the meadow's shed, with a door shut in it.
+    const wall = { size: [1.6, 2.4, 0.2] as const, hiddenFrom: ["shed"] };
+    const front: ObjectDef = { id: "shed-front", name: "door", location: "shed", at: { x: 7, z: 7, y: 1.2 }, state: "shut", solidIn: ["shut"], boxes: [{ at: [0, 0, 0], size: [1.4, 2.4, 0.1] }] };
+    const walled = {
+      ...meadow,
+      shapes: [...meadow.shapes!, { id: "shed-left", at: [5.45, 1.2, 7] as const, ...wall }, { id: "shed-right", at: [8.55, 1.2, 7] as const, ...wall }],
+      objects: [...meadow.objects!, front],
+      locations: meadow.locations.map((l) => (l.id === "shed" ? { ...l, doors: [...l.doors!, "shed-front"] } : l)),
+    };
+    const s = (startLevel(walled) as { state: LevelState }).state;
+    const camera = { position: { x: 7, y: 2.4, z: 14 }, target: { x: 7, y: 0.6, z: 5 }, fov: 40, aspect: 1.6 };
+    const spot = { x: 7, y: 0.6, z: 5 };
+    expect(cameraSees(walled, s, { location: "shed", x: 6.5, z: 4.5 }, camera)(spot)).toBe(true);
+    expect(cameraSees(walled, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
+  });
+
   it("asks the camera what is in the frame, clear of its edges", () => {
     const camera = { position: { x: 0, y: 10, z: 10 }, target: { x: 0, y: 0, z: 0 }, fov: 40, aspect: 1.6 };
     expect(inFrame(camera, { x: 0, y: 0, z: 0 })).toBe(true);
@@ -491,6 +510,105 @@ describe("a guide's run", () => {
     let r: ReturnType<typeof stepRun> = startRun({ ...route, points: route.points.slice(0, 2), stops: [1], end: 1, leaves: false }, 3);
     for (let i = 0; i < 200 && r; i++) r = stepRun(r, 0.1, { x: -10, z: 0 });
     expect(r).toBeNull();
+  });
+
+  describe("as an animal", () => {
+    const fox = turnsOf("library:animal_fox", 0.5)!;
+    /** Every tenth of what `run` does, until it is gone. */
+    const all = (run: GuideRun, elli: Spot) => {
+      const seen: GuideRun[] = [run];
+      for (let r: GuideRun | null = run, i = 0; r && i < 1200; i++) if ((r = stepRun(r, 1 / 60, elli))) seen.push(r);
+      return seen;
+    };
+    const off = (r: GuideRun, to: number) => Math.abs(round(r.heading!.yaw, to));
+
+    it("sets out facing its way, and steps round to Elli and back rather than turn at once", () => {
+      const behind = { x: -2, z: 0 };
+      const seen = all(startRun(route, 3, fox), behind);
+      expect(seen[0]!.heading!.yaw).toBeCloseTo(90);
+      seen.slice(1).forEach((r, i) => expect(off(r, seen[i]!.heading!.yaw)).toBeLessThanOrEqual((steers(r.speed, fox) / 60) * 1.001));
+      const waits = seen.filter((r) => r.phase === "wait" && r.at === 1);
+      // It looks back before its body has come round.
+      const first = waits.find((r) => Math.abs(r.heading!.look) > 40)!;
+      expect(off(first, 270)).toBeGreaterThan(90);
+      expect(waits.some((r) => r.heading!.turning)).toBe(true);
+      expect(off(waits[waits.length - 1]!, 270)).toBeLessThanOrEqual(TURNING.enough + 1);
+      // Then round again before it goes on.
+      const on = seen.filter((r) => r.phase === "run" && r.at === 1);
+      const turning = on.filter((r) => !guideGoes(r));
+      expect(turning.length).toBeGreaterThan(20);
+      expect(new Set(turning.map((r) => r.along))).toEqual(new Set([0]));
+    });
+
+    it("begins to turn before a corner, and never faces far off the way it goes", () => {
+      const bend = { ...route, points: [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 7, z: 3 }, { x: 9, z: 9 }], stops: [2], end: 2 };
+      const run = all(startRun(bend, 3, fox), { x: -9, z: 0 }).filter((r) => r.phase === "run");
+      expect(run.find((r) => r.at === 0 && off(r, 90) > 10)).toBeDefined();
+      for (const r of run) expect(off(r, r.at === 0 ? 90 : 45)).toBeLessThan(40);
+    });
+
+    it("says how fast it goes, slower into a corner and not at all where it stands", () => {
+      const bend = { ...route, points: [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 5, z: 3 }, { x: 9, z: 9 }], stops: [2], end: 2 };
+      const seen = all(startRun(bend, 3, fox), { x: -9, z: 0 });
+      seen.slice(1).forEach((r, i) => {
+        const [was, is] = [runAt(seen[i]!, { x: -9, z: 0 }), runAt(r, { x: -9, z: 0 })];
+        // Past a corner within the step it may go at either speed.
+        if (r.at === seen[i]!.at) expect(Math.hypot(is.x - was.x, is.z - was.z) * 60).toBeCloseTo(guideSpeed(seen[i]!), 3);
+      });
+      const speeds = seen.filter((r) => r.phase === "run").map(guideSpeed);
+      expect(speeds[0]).toBeCloseTo(3);
+      expect(Math.min(...speeds)).toBeLessThan(2.7);
+      expect(seen.filter((r) => r.phase === "wait" || r.phase === "fade").every((r) => guideSpeed(r) === 0)).toBe(true);
+    });
+
+    describe("on the wing", () => {
+      const owl = turnsOf("library:animal_owl", 0.45, true)!;
+      const sharp = { guide: "owl", points: [{ x: 0, z: 0, y: 1 }, { x: 8, z: 0, y: 2 }, { x: 8, z: 8, y: 1 }, { x: 0, z: 14, y: 3 }], stops: [2], end: 2, leaves: true };
+      const route = swept(sharp, sweepOf(3.5, owl), () => true);
+      const at = (r: GuideRun) => runAt(r, { x: 0, z: 0 });
+
+      it("sweeps round a corner on an arc, and stops where its way says", () => {
+        expect(route.points[route.end]).toEqual(sharp.points[2]);
+        expect(route.stops).toEqual([route.end]);
+        const gap = Math.min(...route.points.map((p) => Math.hypot(p.x - 8, p.z)));
+        // As far inside the corner as an arc of that radius passes it.
+        expect(gap).toBeCloseTo(sweepOf(3.5, owl) * (Math.SQRT2 - 1), 1);
+        // It goes on rising to the corner and sinking from it, and no step of its way turns it far.
+        const ways = route.points.slice(1, route.end + 1).map((p, i) => (Math.atan2(p.x - route.points[i]!.x, p.z - route.points[i]!.z) * 180) / Math.PI);
+        ways.slice(1).forEach((w, i) => expect(Math.abs(round(ways[i]!, w))).toBeLessThan(10));
+        for (const p of route.points.slice(0, route.end + 1)) expect(p.y).toBeLessThanOrEqual(2);
+      });
+
+      it("keeps a corner where the arc isn't clear, and where its ways are too short for one", () => {
+        expect(swept(sharp, 2, () => false)).toEqual(sharp);
+        const tight = { ...sharp, points: [{ x: 0, z: 0 }, { x: 0.3, z: 0 }, { x: 0.3, z: 0.3 }] };
+        expect(swept(tight, 2, () => true).points).toEqual(tight.points);
+      });
+
+      it("faces along its arc at its full speed, leaning into it as far as its speed and the arc ask, and level again after", () => {
+        const seen = all(startRun(route, 3.5, owl), { x: -20, z: 0 });
+        const run = seen.filter((r) => r.phase === "run");
+        for (const r of run) expect(guideSpeed(r)).toBeCloseTo(3.5, 1);
+        run.slice(1).forEach((r, i) => {
+          const [a, b] = [at(run[i]!), at(r)];
+          expect(off(r, (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI)).toBeLessThan(15);
+        });
+        const lean = run.map((r) => bankOf(r.heading!, guideSpeed(r), owl));
+        // It turns right, from +x to +z, so it never leans to its left by more than it takes to straighten.
+        expect(Math.max(...lean)).toBeLessThan(4);
+        expect(-Math.min(...lean)).toBeGreaterThan(TURNING.ease - 6);
+        expect(-Math.min(...lean)).toBeLessThan(TURNING.bank);
+        expect(Math.abs(lean[0]!)).toBeLessThan(0.1);
+        expect(Math.abs(lean[lean.length - 1]!)).toBeLessThan(1);
+      });
+
+      it("turns on the spot before it flies back the other way, and never flies sideways", () => {
+        const seen = all(startRun(route, 3.5, owl), { x: 8, z: -9 });
+        const leaves = seen.filter((r) => r.phase === "leave");
+        expect(leaves.length).toBeGreaterThan(30);
+        for (const r of leaves) if (guideGoes(r)) expect(off(r, at({ ...r, heading: undefined }).yaw)).toBeLessThan(TURNING.halt);
+      });
+    });
   });
 
   describe("keeping clear", () => {

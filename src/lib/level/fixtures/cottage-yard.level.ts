@@ -205,8 +205,8 @@ export default defineLevel({
     { id: "funnel-south", at: [6, 0.5, 0.75], size: [4, 1, 0.12], colour: FENCE },
     { id: "lane-end", at: [35.8, 1, 0.75], size: [0.3, 2, 7.5], colour: FENCE },
 
-    // The cottage. Its roof and the walls that face the camera hide while Elli is inside, gradually
-    // as she crosses a sill.
+    // The cottage. Its roof and the walls that face the camera hide while Elli is inside,
+    // fading out as she steps onto a sill.
     { id: "cottage-floor", at: [-8, 0.01, -5], size: [7.8, 0.02, 5.8], colour: "#6b5a47", solid: false },
     { id: "cottage-west", at: [-12, 1.2, -5], size: [0.2, 2.4, 6.2], colour: WALL },
     ...wallWithDoor("cottage-north", "x", -8, -12, -4, -8, 2.4, { colour: WALL }),

@@ -9,7 +9,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import type { WebGLRenderer } from "three";
-import { live, presetFor, stepLive } from "./lib/atmosphere";
+import { live, presetFor, stepLive, withoutFog } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
@@ -26,7 +26,7 @@ import { createLifecycle, running, staging } from "./lib/level/lifecycle";
 import { play, settle, stage, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
-import type { LevelOptions } from "./lib/level/options";
+import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
 import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
@@ -127,7 +127,7 @@ type Phase =
   | { phase: "loading" }
   | { phase: "index"; sources: LevelSource[] }
   | { phase: "problems"; id: string; message: string | null; problems: LevelProblem[] }
-  | { phase: "play"; module: LevelModule; opened: Opened; validation: LevelValidation };
+  | { phase: "play"; module: LevelModule; opened: Opened; validation: LevelValidation; fogSwitch: boolean };
 
 export default function LevelApp({ options }: { options: LevelOptions }) {
   const [phase, setPhase] = useState<Phase>({ phase: "loading" });
@@ -159,7 +159,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
         const search = window.location.search.replace(/([?&])fresh(=[^&]*)?(&|$)/, (_, lead: string, _v, tail: string) => (tail ? lead : "")).replace(/^\?$/, "");
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
       }
-      setPhase({ phase: "play", module, opened: o, validation });
+      setPhase({ phase: "play", module, opened: o, validation, fogSwitch: hasFogSwitch(loaded.source.origin, module) });
     });
     return () => {
       current = false;
@@ -171,7 +171,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} />;
 }
 
 interface LevelPlayProps {
@@ -180,6 +180,9 @@ interface LevelPlayProps {
   firstLanguage: ModeId;
   choices: Record<string, string>;
   validation: LevelValidation;
+  /** Whether this test level shows a switch that clears its fog, and how it starts. */
+  fogSwitch: boolean;
+  firstFog: boolean;
 }
 
 /** A failure being shown: its timeline, the phase it is in, the world on show until Elli is put back, and where she failed. */
@@ -198,7 +201,7 @@ interface Timing {
   controlMs: number;
 }
 
-function LevelPlay({ module, opened, firstLanguage, choices, validation }: LevelPlayProps) {
+function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwitch, firstFog }: LevelPlayProps) {
   const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
@@ -267,7 +270,16 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
   // out from the world and where Elli stands.
   const [lighting, setLighting] = useState<Lighting>(() => lightAt(module, start, checkpointPlace(module, start.checkpoint)));
   const lightingRef = useRef(lighting);
-  const preset = useMemo(() => presetFor({ time: lighting.time, weather: lighting.weather }, shade(lighting.dim)), [lighting.time, lighting.weather, lighting.dim]);
+  // A test level's switch clears the fog. It is part of the page, never of the playthrough.
+  const [fog, setFog] = useState(!fogSwitch || firstFog);
+  const preset = useMemo(() => {
+    const p = presetFor({ time: lighting.time, weather: lighting.weather }, shade(lighting.dim));
+    return fog ? p : withoutFog(p);
+  }, [lighting.time, lighting.weather, lighting.dim, fog]);
+  const onFog = useCallback((on: boolean) => {
+    setFog(on);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${withFog(window.location.search, on)}${window.location.hash}`);
+  }, []);
   useState(() => stepLive(live, preset, 1));
   const onLight = useCallback((l: Lighting) => {
     lightingRef.current = l;
@@ -891,6 +903,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
       get light() {
         return lightingRef.current;
       },
+      /** How dense the fog is now, which eases as the light does: 0 once a test level's switch has cleared it. */
+      get fog() {
+        return live.fogDensity;
+      },
       /** The light sources shining now, where Elli stands, with each one's room's index or -1 outside. */
       get sources() {
         return shiningAt(module, drawnNow(), lightingRef.current.time, feetNow());
@@ -1054,6 +1070,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation }: Level
           onClosePassage={() => setFresh((shown) => shown.slice(1))}
           onAgain={again}
           onMenu={() => setMenu("list")}
+          fog={fogSwitch ? { on: fog, onChange: onFog } : null}
         />
       </div>
       {menu && (

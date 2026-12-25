@@ -6,6 +6,7 @@ import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
 import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
 import { PEOPLE } from "./made/catalogue";
+import { WALK_INS } from "./walkIn";
 import { TIMES_OF_DAY } from "./timeOfDay";
 
 const of = (collection: string) => GALLERY.filter((e) => e.collection === collection);
@@ -22,7 +23,7 @@ describe("the gallery", () => {
   });
 
   it("shows every heritage asset", () => {
-    expect(of("heritage").map((e) => e.id)).toEqual(HERITAGE.map((h) => h.id));
+    expect(of("heritage").map((e) => e.id)).toEqual([...HERITAGE.map((h) => h.id), ...WALK_INS.filter((b) => b.about).map((b) => b.id)]);
     for (const e of of("heritage")) expect(e.status).toMatch(/Kaisa Langer's review.*never used on villains/i);
   });
 
@@ -50,8 +51,16 @@ describe("the gallery", () => {
     for (const e of of("library")) {
       expect(e.licence?.name).toBeTruthy();
       expect(e.sources.length).toBeGreaterThan(0);
-      for (const s of e.sources) expect(s.url).toMatch(/^https:\/\//);
+      for (const s of [...e.sources, ...e.follows]) expect(s.url).toMatch(/^https:\/\//);
     }
+  });
+
+  it("lists what a model made for the game follows apart from its sources", () => {
+    const hare = findEntry("animal_hare")!;
+    expect(hare.sources.map((s) => s.title)).toEqual(["Brown hare, built in code"]);
+    expect(hare.follows.length).toBeGreaterThan(1);
+    for (const s of hare.follows) expect(s.title).not.toMatch(/^Reference/);
+    expect(findEntry("human_farmer")!.follows).toEqual([]);
   });
 
   it("names each backdrop's painter, and states no licence its credits don't give", () => {

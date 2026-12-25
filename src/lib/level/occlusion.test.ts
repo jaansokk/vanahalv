@@ -5,12 +5,13 @@ import { describe, expect, it } from "vitest";
 import { ADULT, ELLI, type Vec3 } from "../traversal/body";
 import type { Solid } from "../traversal/terrain";
 import type { LevelState, Place } from "./contract";
+import { stepFades } from "./fading";
 import yard from "./fixtures/cottage-yard.level";
 import { moversAt, type MoverSpot } from "./movers";
 import { CONCEALMENT, SEEN, bodyHidden, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "./occlusion";
 import { locationAt } from "./place";
 import { startLevel } from "./state";
-import { hiddenIn, shotAt, shotPose } from "./turns";
+import { shotAt, shotPose } from "./turns";
 
 // In the cottage yard these tests play Elli, whose middle stands this far above her feet.
 const CENTER = ELLI.center;
@@ -154,7 +155,7 @@ describe("in the cottage yard", () => {
   function seen(s: LevelState, p: Place, movers?: Record<string, MoverSpot>) {
     const shot = shotAt(yard, p.location, { x: p.x, y: CENTER, z: p.z });
     const eye = shotPose(shot, { x: p.x, y: CENTER, z: p.z }).position;
-    const solids = occluders(yard, s.world, shot, movers);
+    const solids = occluders(yard, s.world, stepFades(yard, s.world, shot), movers);
     return { body: { eye, points: standing({ x: p.x, y: 0, z: p.z }, ELLI.scale) }, solids, sight: hiddenBy(solids), shot };
   }
 
@@ -172,8 +173,8 @@ describe("in the cottage yard", () => {
     const outside = seen(start(), place(-8, -1.2));
     expect(outside.solids.map((s) => s.id)).toEqual(expect.arrayContaining(roofed));
     const sill = seen(start(), { location: "yard", x: -8, z: -2.2 });
-    expect(hiddenIn(sill.shot, ["cottage"])).toBeGreaterThan(0);
-    expect(hiddenIn(sill.shot, ["cottage"])).toBeLessThan(1);
+    expect(sill.shot.blend).toBeGreaterThan(0);
+    expect(sill.shot.blend).toBeLessThan(1);
     const inside = seen(start(), place(-8, -5));
     for (const s of [sill, inside]) expect(s.solids.map((x) => x.id)).not.toEqual(expect.arrayContaining(roofed.slice(0, 1)));
     expect(bodyHidden(inside.body, inside.sight, 0)).toBe(false);

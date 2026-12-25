@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gaitsProblems } from "./gaits.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const LIB_DIR = path.resolve(SCRIPT_DIR, "..");
@@ -201,6 +202,8 @@ function validateManifest() {
       errors.push(`${label}: item needs item_functions`);
     }
 
+    for (const wrong of gaitsProblems(asset)) errors.push(`${label}: ${wrong}`);
+
     checkExtraKeys(asset.licence, LICENCE_KEYS, `${label}.licence`, errors);
     if (
       typeof asset.licence?.name !== "string" ||
@@ -260,7 +263,8 @@ function renderCredits() {
     "# 3D asset library credits",
     "",
     "Generated from [`manifest.v1.json`](manifest.v1.json) by `node assets/library/scripts/check_and_credits.mjs --write`.",
-    "Every redistributed model in `models/` carries a CC0 1.0 public-domain dedication from its creator; upstream pack provenance and file changes are recorded below.",
+    "Each model in `models/` keeps the licence given with it. Most came from open packs whose creators dedicated them to the public domain, CC0 1.0, and those changed here stay CC0. The animals built in code for Vanahalv are under the Apache License 2.0, as the code is.",
+    "A source whose title starts with \"Reference:\" is a photo or a video that a model follows, for its shape or its movement. None of it is copied into the model or this repository.",
     "",
   ];
 

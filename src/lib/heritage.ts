@@ -6,6 +6,7 @@
 // they are never used on villains.
 
 import type { Setting } from "./backdrops";
+import { COVERING_ABOUT } from "./walkIn/coverings/sources";
 
 export interface HeritageSource {
   title: string;
@@ -74,6 +75,9 @@ const indreko = (title: string, accession: string, record: string): HeritageSour
   licence: "CC BY-NC 4.0",
 });
 
+/** What the buildings' thatch follows: the covering of ./walkIn/, which they share. */
+const THATCH: readonly HeritageSource[] = COVERING_ABOUT.thatch.references.map((r) => ({ title: `${r.title}, for the thatch`, creator: r.creator, url: r.url!, licence: r.licence }));
+
 const SHAPES_ONLY = "Built in code from the game's wood surface. Shapes only, simplified. No image is copied.";
 const BUILT =
   "Built in code from the game's log, board, thatch and stone surfaces. Shapes only, simplified, with no carved or painted ornament. No image is copied.";
@@ -128,7 +132,7 @@ export const HERITAGE = [
     settings: ["house", "yard", "village"],
     licence: CODE_LICENCE,
     made: "shape",
-    references: [HOUSE_FROM_THE_YARD, TSANGU_FARM, indreko("Sillaotsa talu", "ERM EJ 14:1", "624359")],
+    references: [HOUSE_FROM_THE_YARD, TSANGU_FARM, indreko("Sillaotsa talu", "ERM EJ 14:1", "624359"), ...THATCH],
     changes: `${BUILT} The gallery's parapet is plain boards, and the windows have plain frames and shutters.`,
   },
   {
@@ -138,7 +142,7 @@ export const HERITAGE = [
     settings: ["yard", "village"],
     licence: CODE_LICENCE,
     made: "shape",
-    references: [indreko("M. Ruusi talu aida otsavaade", "ERM EJ 14:30", "628058")],
+    references: [indreko("M. Ruusi talu aida otsavaade", "ERM EJ 14:30", "628058"), ...THATCH],
     changes: `${BUILT} The drawing shows only the end with the door, so the sides and the back are plain log walls.`,
   },
   {
@@ -148,7 +152,7 @@ export const HERITAGE = [
     settings: ["sauna", "yard"],
     licence: CODE_LICENCE,
     made: "shape",
-    references: [indreko("Piirikivi talu saun", "ERM EJ 14:15", "624935")],
+    references: [indreko("Piirikivi talu saun", "ERM EJ 14:15", "624935"), ...THATCH],
     changes: `${BUILT} The drawing doesn't show the door, so it stands where the porch leads.`,
   },
   {

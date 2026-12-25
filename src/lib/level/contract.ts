@@ -89,8 +89,10 @@ export interface LocationDef {
   distance?: number;
   /**
    * An interior's doors: objects in its walls, each written shut, that the level's interactions
-   * open. Elli crosses the sill by walking; opening a door leaves her on her side, and no door ever
-   * ends, saves or spends anything by itself. Optional: an open doorway needs no door.
+   * open. A shut one fades with the wall it hangs in, and an open one while Elli is in its building
+   * (./fading.ts), so none stands without its wall. Elli crosses the sill by
+   * walking; opening a door leaves her on her side, and no door ever ends, saves or spends anything
+   * by itself. Optional: an open doorway needs no door.
    */
   doors?: readonly Id[];
   /**
@@ -217,6 +219,48 @@ export interface ShapeDef extends Box {
    * @deprecated Leave it out.
    */
   fades?: boolean;
+  /**
+   * The building of the level's it belongs to, by id (`LevelModule.buildings`), so that it
+   * isn't taken for something standing in that building's wall. With `part`, a part of the building
+   * from the catalogue: the building's own drawing of that part is shown in place of the box, which
+   * still blocks, still hides Elli and is hidden with `hiddenFrom` as any shape. Without the part's
+   * last shape, the part isn't drawn.
+   */
+  of?: { building: Id; part?: string };
+}
+
+/**
+ * A doorway Elli walks through by `at`, the middle of its floor, into `room`, facing `out`
+ * of it. The validator checks that her body fits through and that she can walk over its floor.
+ */
+export interface DoorwayDef {
+  room: Id;
+  at: Spot;
+  out: Downhill;
+}
+
+/**
+ * A building that stands in the level: one from the catalogue, `building`, or one that
+ * isn't built yet, whose place rough boxes hold, `proposed`. Either way what play uses is the
+ * level's own shapes, locations, turns, sources and objects. This says what they are together, for
+ * the validator and, for a catalogue building, where to draw its parts. Rough boxes that say nothing
+ * of a building stay as good as ever. See ./README.md, Buildings in levels.
+ */
+export interface BuildingDef {
+  id: Id;
+  /** The catalogue's building, such as `heritage_farmhouse`. */
+  building?: string;
+  /** Or a short note of the building the level would like: what it is, and why it fits better. Not shown in play. */
+  proposed?: string;
+  /** Where its own middle stands, `y` the ground's height there. */
+  at: Spot;
+  /** Its turn about the vertical in degrees, by quarters: 0, its entrance facing +z, 90 facing +x, as an object's. 0 by default. */
+  yaw?: number;
+  /** What its roof is covered with, for a catalogue building that can take more than one: its usual covering by default. */
+  covering?: "thatch" | "shingle" | "plank";
+  /** The ground its walls stand round. Nothing else of the level stands across its edge. */
+  area: Area;
+  doorways?: readonly DoorwayDef[];
 }
 
 /**
@@ -746,6 +790,8 @@ export interface LevelModule {
   /** Hearths, windows, lamps and candles, which light a room, as sun and sky don't (see `LocationDef.ceiling`). */
   sources?: readonly LightSourceDef[];
   shapes?: readonly ShapeDef[];
+  /** The buildings some of its shapes belong to, from the catalogue or held for one not built yet. */
+  buildings?: readonly BuildingDef[];
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];
   interactions?: readonly InteractionDef[];

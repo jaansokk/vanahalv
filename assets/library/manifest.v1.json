@@ -933,14 +933,12 @@
     },
     {
       "id": "animal_wolf",
-      "name": "Forest wolf",
+      "name": "Grey wolf",
       "path": "models/characters/animal_wolf.glb",
       "category": "character",
       "tags": [
         "wolf",
         "wolves",
-        "bear",
-        "bears",
         "lion",
         "lions",
         "beast",
@@ -994,6 +992,10 @@
         "side"
       ],
       "stand_in": true,
+      "gaits": {
+        "Walk": 1.01,
+        "Gallop": 4.4
+      },
       "licence": {
         "name": "CC0 1.0",
         "spdx": "CC0-1.0",
@@ -1010,9 +1012,108 @@
           "rights_statement": "CC0 1.0 Universal",
           "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
           "notice": null
+        },
+        {
+          "title": "Reference: A lone wolf with ravens and crows in 4K HDR. 05 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._05_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/28/A_lone_wolf_with_ravens_and_crows_in_4K_HDR._05_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The proportions from the side: neck and ruff, depth of chest, length of body, hanging tail."
+        },
+        {
+          "title": "Reference: A lone wolf with ravens and crows in 4K HDR. 12 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._12_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/A_lone_wolf_with_ravens_and_crows_in_4K_HDR._12_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The narrow chest and close front legs."
+        },
+        {
+          "title": "Reference: A lone wolf with ravens and crows in 4K HDR. 02 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_lone_wolf_with_ravens_and_crows_in_4K_HDR._02_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/A_lone_wolf_with_ravens_and_crows_in_4K_HDR._02_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The posture of the walk: head low, back almost level, tail hanging."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 04 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop stretched out."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 05 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop a moment later."
+        },
+        {
+          "title": "Reference: Wolf in ZOO Kosice, Slovakia (31942834998)",
+          "creator": "Govisity / Tip na Trip / kosice.guide from Košice, Slovakia",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Wolf_in_ZOO_Kosice,_Slovakia_(31942834998).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Wolf_in_ZOO_Kosice%2C_Slovakia_%2831942834998%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The colours of the coat."
+        },
+        {
+          "title": "Reference: 2018-06-05-loup",
+          "creator": "User:Peupleloup",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2018-06-05-loup.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/2018-06-05-loup.webm",
+          "rights_statement": "FAL-1.3",
+          "rights_url": "http://artlibre.org/licence/lal/en",
+          "notice": "The steps of the walk at 0:03-0:05."
+        },
+        {
+          "title": "Reference: Mountain Moment- Sleepy Fox",
+          "creator": "Mount Rainier National Park",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Sleepy_Fox.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Mountain_Moment-_Sleepy_Fox.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The curled pose of the sleep, from a fox, at 0:07-0:14 and 0:28-0:35."
+        },
+        {
+          "title": "Reference: A Chance to Relax",
+          "creator": "Peter Trimming",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_Chance_to_Relax.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/A_Chance_to_Relax.webm",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The order in which a fox gets up, at 0:52-0:58, made quicker for the start-up."
         }
       ],
-      "changes": "Used as published (renamed to snake_case)."
+      "changes": "Quaternius's wolf reshaped: a raised neck with a ruff, a deeper and narrower chest, a longer trunk, larger feet, a hanging tail and new colours; Idle and Eating adapted, Walk and Gallop remade, Sleep and StartUp added. Guessed: the gallop between the two photographed moments, its speed, the breathing, and the sleep and start-up, which follow foxes because no wolf doing either was found."
     },
     {
       "id": "animal_fox",
@@ -1021,11 +1122,9 @@
       "category": "character",
       "tags": [
         "fox",
+        "foxes",
         "cat",
         "cats",
-        "hare",
-        "hares",
-        "rabbit",
         "squirrel"
       ],
       "affordances": [
@@ -1072,6 +1171,10 @@
         "side"
       ],
       "stand_in": true,
+      "gaits": {
+        "Walk": 1.65,
+        "Gallop": 6.36
+      },
       "licence": {
         "name": "CC0 1.0",
         "spdx": "CC0-1.0",
@@ -1088,13 +1191,68 @@
           "rights_statement": "CC0 1.0 Universal",
           "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
           "notice": null
+        },
+        {
+          "title": "Reference: Mountain Moment- Sleepy Fox",
+          "creator": "Mount Rainier National Park",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Sleepy_Fox.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Mountain_Moment-_Sleepy_Fox.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The curled pose of the sleep, nose at the brush, at 0:07-0:14."
+        },
+        {
+          "title": "Reference: A Chance to Relax",
+          "creator": "Peter Trimming",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:A_Chance_to_Relax.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/A_Chance_to_Relax.webm",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The order in which a fox gets up, at 0:52-0:58, made much quicker and without the yawn."
+        },
+        {
+          "title": "Reference: 2018-06-05-loup",
+          "creator": "User:Peupleloup",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2018-06-05-loup.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/2018-06-05-loup.webm",
+          "rights_statement": "FAL-1.3",
+          "rights_url": "http://artlibre.org/licence/lal/en",
+          "notice": "The steps of the walk, from a wolf, at 0:03-0:05, made lighter and quicker."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 04 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_04_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop stretched out, from a wolf."
+        },
+        {
+          "title": "Reference: Bear and Wolf meet at the swamp 4K HDR 05 (cropped)",
+          "creator": "Jukka Lämsä",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_(cropped).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/Bear_and_Wolf_meet_at_the_swamp_4K_HDR_05_%28cropped%29.png",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The gallop a moment later, from a wolf."
         }
       ],
-      "changes": "Used as published (renamed to snake_case)."
+      "changes": "Quaternius's fox reshaped: shorter legs, a longer trunk, a deeper chest, larger pointed ears with black backs and a thicker brush, with the pack's markings and the grey parts made white; Idle adapted, Walk and Gallop remade, Sleep and StartUp added. Guessed: the changed proportions, since no photos of a standing fox were followed, the walk and the gallop, which follow a wolf's, their speeds, and the breathing."
     },
     {
       "id": "animal_cow",
-      "name": "Farm cow",
+      "name": "Estonian native cow",
       "path": "models/characters/animal_cow.glb",
       "category": "character",
       "tags": [
@@ -1104,10 +1262,6 @@
         "calf",
         "cattle",
         "herd",
-        "sheep",
-        "lamb",
-        "goat",
-        "goats",
         "pig",
         "swine",
         "boar"
@@ -1147,6 +1301,9 @@
         "side"
       ],
       "stand_in": false,
+      "gaits": {
+        "Walk": 0.82
+      },
       "licence": {
         "name": "CC0 1.0",
         "spdx": "CC0-1.0",
@@ -1163,9 +1320,64 @@
           "rights_statement": "CC0 1.0 Universal",
           "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
           "notice": null
+        },
+        {
+          "title": "Reference: Maakari (herd, with one from the side)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "2025",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2025/10/IMG_5269-705x470.jpg",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/",
+          "notice": "The proportions from the side, how the head is carried, and the colour."
+        },
+        {
+          "title": "Reference: Maakari (four from the front)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "2024",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2025/10/20241007_141725-705x492.jpg",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/",
+          "notice": "The front view: narrow shoulders, wide belly, ears straight out, the tuft, the darker face and the pale muzzle."
+        },
+        {
+          "title": "Reference: Maakarja ajalugu (old photo from the side)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "undated",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/maakarja-ajalugu/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2023/01/Screenshot-2023-01-18-at-15.25.47-705x453.png",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/maakarja-ajalugu/",
+          "notice": "The length of the body, the rump and the thin neck; from the page's text, the height and the depth of the chest."
+        },
+        {
+          "title": "Reference: Maatõugu (küütselg) lehm Muhus",
+          "creator": "Unknown",
+          "date": "about 1930–1940",
+          "collection": "Saaremaa Museum, SM F 3995:45 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/330968",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=330968",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/330968",
+          "notice": "The proportions from the side: belly, legs, hip bones, small udder and tail."
+        },
+        {
+          "title": "Reference: Lehmad",
+          "creator": "Loomade Nimel",
+          "date": "2015",
+          "collection": "YouTube",
+          "source_url": "https://www.youtube.com/watch?v=Pvy7vKaHGQE",
+          "download_url": "https://www.youtube.com/watch?v=Pvy7vKaHGQE",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.youtube.com/watch?v=Pvy7vKaHGQE",
+          "notice": "The grazing pose at 0:52-0:57, from modern dairy cows: one front foot ahead, the face upright, the muzzle ahead of the feet. Not their shape."
         }
       ],
-      "changes": "Used as published (renamed to snake_case)."
+      "changes": "Quaternius's cow reshaped into an Estonian native cow: longer and leaner, with a flat narrow back, thinner legs, a long narrow head, no horns, a small udder and new colours. Idle, Eating and Walk are new. Guessed: the steps of the walk and everything in Idle, for which no clip was found, and the widths seen from above."
     },
     {
       "id": "animal_bull",
@@ -1174,9 +1386,6 @@
       "category": "character",
       "tags": [
         "bull",
-        "ox",
-        "oxen",
-        "ram",
         "horned beast",
         "devil"
       ],
@@ -1395,14 +1604,8 @@
       "tags": [
         "frog",
         "toad",
-        "fish",
-        "fishes",
-        "pike",
-        "salmon",
-        "perch",
         "crayfish",
-        "crab",
-        "whale"
+        "crab"
       ],
       "affordances": [
         "examine",
@@ -1552,30 +1755,6 @@
         "wasp",
         "ant",
         "ants",
-        "bird",
-        "birds",
-        "raven",
-        "ravens",
-        "crow",
-        "crows",
-        "eagle",
-        "hawk",
-        "falcon",
-        "rooster",
-        "cock",
-        "hen",
-        "chicken",
-        "duck",
-        "goose",
-        "geese",
-        "swan",
-        "swans",
-        "dove",
-        "pigeon",
-        "magpie",
-        "cuckoo",
-        "nightingale",
-        "sparrow",
         "fly",
         "gnat",
         "mosquito"
@@ -1643,6 +1822,2044 @@
         }
       ],
       "changes": "Used as published (renamed to snake_case)."
+    },
+    {
+      "id": "animal_hare",
+      "name": "Brown hare",
+      "path": "models/characters/animal_hare.glb",
+      "category": "character",
+      "tags": [
+        "hare",
+        "hares",
+        "rabbit",
+        "rabbits"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Run": 6.45
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Brown hare, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/hare.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/hare.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Feldhase (Spiekeroog).jpg",
+          "creator": "Stephan Sprinz",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Feldhase_(Spiekeroog).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Feldhase_%28Spiekeroog%29.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The proportions, the markings and the stretched pose of the run."
+        },
+        {
+          "title": "Reference: Feldhase auf Spiekeroog.jpg",
+          "creator": "Stephan Sprinz",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Feldhase_auf_Spiekeroog.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Feldhase_auf_Spiekeroog.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The gathered pose of the run and the rump higher than the shoulders."
+        },
+        {
+          "title": "Reference: Lepus timidus, observation 311335054",
+          "creator": "Aurelie Laurent",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/311335054",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/561945735/medium.jpg",
+          "rights_statement": "CC BY-NC-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+          "notice": "Measurements of the standing body: the height of the back, the depth of the chest and how the hind foot stands."
+        },
+        {
+          "title": "Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC.webm",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/83/2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The run at 0:46-0:50: the order and the timing of the feet and the bend of the back."
+        },
+        {
+          "title": "Reference: 2022-04-19 ŠTARANCAN LEPORIDAE Lepus Europaeus POLJSKI ZAJEC 2.webm",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC_2.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1c/2022-04-19_%C5%A0TARANCAN_LEPORIDAE_Lepus_Europaeus_POLJSKI_ZAJEC_2.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "Eating: the crouch with the head down at 0:26-0:30."
+        },
+        {
+          "title": "Reference: 2022.06.19 Hare Lepus European in Tsna Minsk Belarus.webm",
+          "creator": "Rabbi Mendl",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022.06.19_Hare_Lepus_European_in_Tsna_Minsk_Belarus.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/2022.06.19_Hare_Lepus_European_in_Tsna_Minsk_Belarus.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "Sleeping: the ears laid along the back at 0:02-0:18, on a body laid lower."
+        }
+      ],
+      "changes": "The hare was made whole in code: its shape, its skeleton and its five clips. Legs, ears and eyes are thicker or larger than life. Guessed: the sleeping pose, lowered from a resting hare, the look back, which no reference shows, and the length of the bound."
+    },
+    {
+      "id": "animal_owl",
+      "name": "Long-eared owl",
+      "path": "models/characters/animal_owl.glb",
+      "category": "character",
+      "tags": [
+        "owl",
+        "owls"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Long-eared owl, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/owl.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/owl.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Ушастая сова",
+          "creator": "Максат79",
+          "date": "2026",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:%D0%A3%D1%88%D0%B0%D1%81%D1%82%D0%B0%D1%8F_%D1%81%D0%BE%D0%B2%D0%B0.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/ce/%D0%A3%D1%88%D0%B0%D1%81%D1%82%D0%B0%D1%8F_%D1%81%D0%BE%D0%B2%D0%B0.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The body narrowing to the tail, the round face and the tufts, from the front."
+        },
+        {
+          "title": "Reference: Asio Otus",
+          "creator": "Goéry Valance",
+          "date": "2020",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Asio_Otus.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Asio_Otus.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The proportions from feet to tufts, the slim stance and the feathered feet, from the front."
+        },
+        {
+          "title": "Reference: Asio otus Downsview Park Toronto2",
+          "creator": "Mykola Swarnyk",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Asio_otus_Downsview_Park_Toronto2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Asio_otus_Downsview_Park_Toronto2.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The lean of the body and the long folded wing beside the tail, from the side."
+        },
+        {
+          "title": "Reference: Búho chico (Asio otus), Arcos de la Frontera, Cádiz, España, 2015-12-08, DD 05",
+          "creator": "Diego Delso",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%BAho_chico_(Asio_otus),_Arcos_de_la_Frontera,_C%C3%A1diz,_Espa%C3%B1a,_2015-12-08,_DD_05.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/06/B%C3%BAho_chico_%28Asio_otus%29%2C_Arcos_de_la_Frontera%2C_C%C3%A1diz%2C_Espa%C3%B1a%2C_2015-12-08%2C_DD_05.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The face: orange eyes, the pale V between them, the dark-edged disc and the tufts."
+        },
+        {
+          "title": "Reference: 'Archimedes' (5611060194)",
+          "creator": "Peter Trimming from Croydon, England",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:%27Archimedes%27_(5611060194).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/55/%27Archimedes%27_%285611060194%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The pose before landing: body upright, wings back, feet ahead, tail spread; the dark patch under the wrist."
+        },
+        {
+          "title": "Reference: Perfect Landing (5788024162)",
+          "creator": "Peter Trimming from Croydon, England",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Perfect_Landing_(5788024162).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Perfect_Landing_%285788024162%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The touchdown with the wings still open."
+        },
+        {
+          "title": "Reference: This Wide (5822511042)",
+          "creator": "Peter Trimming from Croydon, England",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:This_Wide_(5822511042).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/This_Wide_%285822511042%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The spread wing: its span and breadth against the head, its rounded tip and scalloped trailing edge."
+        },
+        {
+          "title": "Reference: Kõrvukräts",
+          "creator": "AndresTamm",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:K%C3%B5rvukr%C3%A4ts.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/73/K%C3%B5rvukr%C3%A4ts.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The flight from the front with the wings down: a blunt head, no neck, no tufts showing."
+        },
+        {
+          "title": "Reference: Wilde Waldohreule im Baum",
+          "creator": "ThomasLendt",
+          "date": "2020",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Wilde_Waldohreule_im_Baum.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/75/Wilde_Waldohreule_im_Baum.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The head turning far to each side with pauses, 0:00-0:18."
+        },
+        {
+          "title": "Reference: Zittende en vliegende kerkuil overdag-4961692",
+          "creator": "Marc Plomp",
+          "date": "2008",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Zittende_en_vliegende_kerkuil_overdag-4961692.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/94/Zittende_en_vliegende_kerkuil_overdag-4961692.webm",
+          "rights_statement": "CC BY-SA 3.0 nl",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en",
+          "notice": "The wingbeat, 6:02-6:04 and 7:24-7:26: a barn owl's, slowed for this owl."
+        },
+        {
+          "title": "Reference: Eagle owl landing on a falconry glove",
+          "creator": "Conor",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eagle_owl_landing_on_a_falconry_glove.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/30/Eagle_owl_landing_on_a_falconry_glove.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0",
+          "notice": "The landing and the wings folding, 0:05-0:08: an eagle owl's, quickened for this owl."
+        }
+      ],
+      "changes": "A long-eared owl made whole in code, with its skeleton and four clips; its head and tufts are larger than life and its tail is shorter. The back and the take-off are guessed, and the wingbeat and the landing come from a barn owl and an eagle owl."
+    },
+    {
+      "id": "animal_bear",
+      "name": "Brown bear",
+      "path": "models/characters/animal_bear.glb",
+      "category": "character",
+      "tags": [
+        "bear",
+        "bears"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 0.87
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Brown bear, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/bear.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/bear.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Grizzlybärin Jane (Tierpark Bischofswerda).webm",
+          "creator": "Fiver, der Hellseher",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Grizzlyb%C3%A4rin_Jane_(Tierpark_Bischofswerda).webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Grizzlyb%C3%A4rin_Jane_%28Tierpark_Bischofswerda%29.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The proportions from the side, measured at 0:07, and the walk at 0:04-0:07: the low head and the working hump."
+        },
+        {
+          "title": "Reference: Bear walking at Kaliningrad Zoo.webm",
+          "creator": "Alexander Grebenkov",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bear_walking_at_Kaliningrad_Zoo.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Bear_walking_at_Kaliningrad_Zoo.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The walk at 0:11-0:14: the order and the timing of the feet and the length of the step. The dark legs and the lighter head."
+        },
+        {
+          "title": "Reference: 2024-06-01 LJUBLJANA ZOO LJUBLJANA - Ursus arctos.webm",
+          "creator": "NaIzletuSi ™",
+          "date": "2024",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2024-06-01_LJUBLJANA_ZOO_LJUBLJANA_-_Ursus_arctos.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/f/f6/2024-06-01_LJUBLJANA_ZOO_LJUBLJANA_-_Ursus_arctos.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "The breadth of the body from behind and how close together the feet tread, at 0:20-0:25."
+        },
+        {
+          "title": "Reference: Ursus arctos arctos, observation 165762369",
+          "creator": "tomas_kay",
+          "date": "2023",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/165762369",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/286972118/medium.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The head from the front: its breadth against the body, the ears set wide and the eyes."
+        },
+        {
+          "title": "Reference: Ursus arctos arctos, observation 70345400",
+          "creator": "Livio Rey",
+          "date": "2018",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/70345400",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/114338131/medium.jpeg",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The head: broad cheeks and brow."
+        },
+        {
+          "title": "Reference: Ursus arctos - Norway.jpg",
+          "creator": "Taral Jansen/Soldatnytt",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ursus_arctos_-_Norway.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Ursus_arctos_-_Norway.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The upright stance from the front: the height, the short hind legs, the belly and the claws."
+        },
+        {
+          "title": "Reference: Eurasian brown bear (Ursus arctos arctos) standing on rear legs, Skansen, Stockholm, Sweden julesvernex2.jpg",
+          "creator": "Jules Verne Times Two",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear_(Ursus_arctos_arctos)_standing_on_rear_legs,_Skansen,_Stockholm,_Sweden_julesvernex2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/41/Eurasian_brown_bear_%28Ursus_arctos_arctos%29_standing_on_rear_legs%2C_Skansen%2C_Stockholm%2C_Sweden_julesvernex2.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The upright stance: how the weight sits on the hind feet and the lean of the back."
+        },
+        {
+          "title": "Reference: Brown bear (Ursus arctos arctos) argument.ogv",
+          "creator": "Malene Thyssen",
+          "date": "2007",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Brown_bear_(Ursus_arctos_arctos)_argument.ogv",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/08/Brown_bear_%28Ursus_arctos_arctos%29_argument.ogv",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The threat at 0:01-0:04: the head held forward over raised shoulders with the jaws open."
+        },
+        {
+          "title": "Reference: Braunbaer anholter schweiz.JPG",
+          "creator": "jpr65",
+          "date": "2007",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Braunbaer_anholter_schweiz.JPG",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/35/Braunbaer_anholter_schweiz.JPG",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The sleeping pose: the low mound, the chin on a front paw and the legs folded in."
+        },
+        {
+          "title": "Reference: Eurasian Brown Bear Ursus arctos at Kuwait Zoo Photo by Prof Dr Norman Ali Khalaf.jpg",
+          "creator": "JaffaFalcon",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_Brown_Bear_Ursus_arctos_at_Kuwait_Zoo_Photo_by_Prof_Dr_Norman_Ali_Khalaf.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Eurasian_Brown_Bear_Ursus_arctos_at_Kuwait_Zoo_Photo_by_Prof_Dr_Norman_Ali_Khalaf.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The trunk from the side: as deep at the haunches as at the shoulders, a level back, a low belly, and a third of its height under it."
+        },
+        {
+          "title": "Reference: Eurasian brown bear.jpg",
+          "creator": "MrPanyGoff",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/58/Eurasian_brown_bear.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The body from above: widest at the belly and the rump, and narrower at the shoulders."
+        },
+        {
+          "title": "Reference: Eurasian brown bear (Ursus arctos arctos) adult female head.jpg",
+          "creator": "Charles J. Sharp",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eurasian_brown_bear_(Ursus_arctos_arctos)_adult_female_head.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Eurasian_brown_bear_%28Ursus_arctos_arctos%29_adult_female_head.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The head from the front: a muzzle less than a third as wide as the cheeks, and the eyes set close."
+        },
+        {
+          "title": "Reference: Bruine beer (4065523532).jpg",
+          "creator": "Alias 0591",
+          "date": "2009",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bruine_beer_(4065523532).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Bruine_beer_%284065523532%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The head from the side: a muzzle that tapers from a steep brow."
+        },
+        {
+          "title": "Reference: Ours brun Finlande.jpg",
+          "creator": "Ludovic Péron",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ours_brun_Finlande.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/12/Ours_brun_Finlande.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The coat over the hump, the back and the rump of a bear in Finland in summer."
+        }
+      ],
+      "changes": "The bear was made whole in code: its shape, its skeleton and its five clips. It is as fat as a bear is in autumn. Legs, claws and ears are larger than life. Guessed: how it starts up from sleep and how it strikes, which no reference shows on dry land, its sleeping pose from the far side, and the speed of the walk."
+    },
+    {
+      "id": "animal_raven",
+      "name": "Raven",
+      "path": "models/characters/animal_raven.glb",
+      "category": "character",
+      "tags": [
+        "raven",
+        "ravens",
+        "crow",
+        "crows",
+        "magpie",
+        "eagle",
+        "hawk",
+        "falcon"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Raven, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/raven.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/raven.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Cuervo grande (Corvus corax), Parque nacional y reserva Denali, Alaska, Estados Unidos, 2017-08-29, DD 114",
+          "creator": "Diego Delso",
+          "date": "2017",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Cuervo_grande_(Corvus_corax),_Parque_nacional_y_reserva_Denali,_Alaska,_Estados_Unidos,_2017-08-29,_DD_114.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/81/Cuervo_grande_%28Corvus_corax%29%2C_Parque_nacional_y_reserva_Denali%2C_Alaska%2C_Estados_Unidos%2C_2017-08-29%2C_DD_114.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The proportions, the slant of the body, the long closed wings along the tail, and the legs, from the side."
+        },
+        {
+          "title": "Reference: Common Raven (Corvus corax), observation 281751545",
+          "creator": "Hanna U.",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/281751545",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/506153310/medium.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The stance on the ground, the shaggy throat and the open beak, from the side."
+        },
+        {
+          "title": "Reference: Raven portrait (89387)",
+          "creator": "Rhododendrites",
+          "date": "2026",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Raven_portrait_(89387).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/Raven_portrait_%2889387%29.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The head: the deep curved beak with bristles over its first half, the flat forehead, the strong neck and the pointed throat feathers."
+        },
+        {
+          "title": "Reference: Common Raven on Seedskadee National Wildlife Refuge (16741673188)",
+          "creator": "USFWS Mountain-Prairie",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(16741673188).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Common_Raven_on_Seedskadee_National_Wildlife_Refuge_%2816741673188%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(16741673188).jpg",
+          "notice": "The spread wings with their separate fingers, the wedge-shaped tail and the tucked feet, from below."
+        },
+        {
+          "title": "Reference: Common Raven on Seedskadee National Wildlife Refuge (22351448823)",
+          "creator": "USFWS Mountain-Prairie",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(22351448823).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/3c/Common_Raven_on_Seedskadee_National_Wildlife_Refuge_%2822351448823%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_National_Wildlife_Refuge_(22351448823).jpg",
+          "notice": "The raised wing, its fingers and the spread tail."
+        },
+        {
+          "title": "Reference: Common Raven on Seedskadee NWR (22850605113)",
+          "creator": "USFWS Mountain-Prairie",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_NWR_(22850605113).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Common_Raven_on_Seedskadee_NWR_%2822850605113%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Common_Raven_on_Seedskadee_NWR_(22850605113).jpg",
+          "notice": "The level body, neck and head in flight, from the side."
+        },
+        {
+          "title": "Reference: Raaf in de sneeuw-4961948",
+          "creator": "Marc Plomp",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Raaf_in_de_sneeuw-4961948.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/12/Raaf_in_de_sneeuw-4961948.webm",
+          "rights_statement": "CC BY-SA 3.0 nl",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en",
+          "notice": "The head turning in quick jerks with still moments between, 0:03-0:23."
+        },
+        {
+          "title": "Reference: 2022-09-12 LJUBLJANA Karlovško predmestje Corvus corax UJEDA",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-09-12_LJUBLJANA_Karlov%C5%A1ko_predmestje_Corvus_corax_UJEDA.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/2022-09-12_LJUBLJANA_Karlov%C5%A1ko_predmestje_Corvus_corax_UJEDA.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0",
+          "notice": "The glides between wingbeats, with the wings a little raised and the tail spread, 0:06-0:35 and 1:00-1:03."
+        }
+      ],
+      "changes": "A raven made whole in code and enlarged to carry a man, with its skeleton and three clips; its beak, throat feathers and legs are a little larger than life. The slow wingbeat of so big a bird, its shuffle and throat movements, and the look back with an open beak are guessed."
+    },
+    {
+      "id": "animal_tit",
+      "name": "Great tit",
+      "path": "models/characters/animal_tit.glb",
+      "category": "character",
+      "tags": [
+        "tit",
+        "titmouse",
+        "bird",
+        "birds",
+        "sparrow",
+        "nightingale",
+        "cuckoo",
+        "dove",
+        "pigeon"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Great tit, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/tit.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/tit.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Great tit side-on",
+          "creator": "Francis C. Franklin",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Great_tit_side-on.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Great_tit_side-on.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The proportions from the side, the closed wing and its white bar, and the tail."
+        },
+        {
+          "title": "Reference: Great tit (00308)",
+          "creator": "Rhododendrites",
+          "date": "2025",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Great_tit_(00308).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Great_tit_%2800308%29.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The breadth of the head and body from the front, the cheek, the bib and stripe, and the legs."
+        },
+        {
+          "title": "Reference: Parus major - Great tit, Adana 2016-12-10 03-3",
+          "creator": "Zeynel Cebeci",
+          "date": "2016",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_tit,_Adana_2016-12-10_03-3.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b2/Parus_major_-_Great_tit%2C_Adana_2016-12-10_03-3.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The slant of the body and the stance on flat ground."
+        },
+        {
+          "title": "Reference: 13 bis 15 Zentimeter wird eine Kohlmeise lang. 04",
+          "creator": "Holger Uwe Schmitt",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._04.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._04.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The body, the level tail and the broad rounded wings in flight, wings down."
+        },
+        {
+          "title": "Reference: 13 bis 15 Zentimeter wird eine Kohlmeise lang. 02",
+          "creator": "Holger Uwe Schmitt",
+          "date": "2011",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._02.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/45/13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._02.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The landing pose: body upright, feet held out ahead, wings and tail spread."
+        },
+        {
+          "title": "Reference: Bird feeder in the mountains of Slovakia",
+          "creator": "Lubo Ondrasko",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bird_feeder_in_the_mountains_of_Slovakia.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/30/Bird_feeder_in_the_mountains_of_Slovakia.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0",
+          "notice": "The perched bird and its quick turns of the head, 1:09-1:12, and how soon its wings are shut after it lands, 1:10-1:11."
+        },
+        {
+          "title": "Reference: Koolmees-4961770",
+          "creator": "Marc Plomp",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Koolmees-4961770.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Koolmees-4961770.webm",
+          "rights_statement": "CC BY-SA 3.0 NL",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en",
+          "notice": "The head's jerks with stillness between them, the lifts of the tail and the place of the wing's white bar, 0:34-0:38."
+        }
+      ],
+      "changes": "A great tit made whole in code, enlarged, with its skeleton and three clips; its head, bill and legs are a little larger than life. The wings' beat, its timing, the hops on the spot and the way the wings fold as it lands are guessed."
+    },
+    {
+      "id": "animal_ox",
+      "name": "Estonian native ox",
+      "path": "models/characters/animal_ox.glb",
+      "category": "character",
+      "tags": [
+        "ox",
+        "oxen",
+        "bullock"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "antagonist",
+        "obstructor",
+        "victim",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 0.75
+      },
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Bull.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Bull.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        },
+        {
+          "title": "Reference: Härg veoloomana Kuressaare tänaval, Kärla khk",
+          "creator": "Alfred Veitmann",
+          "date": "1931",
+          "collection": "Estonian National Museum, ERM Fk 607:155, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/644812",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=644812",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back."
+        },
+        {
+          "title": "Reference: Pullijaama maatõugu sugupull saani ees",
+          "creator": "Unknown",
+          "date": "1930–1940",
+          "collection": "Estonian Agricultural Museum, EPM FP 29:18, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/1217898",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=1217898",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/1217898",
+          "notice": "How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed."
+        },
+        {
+          "title": "Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses",
+          "creator": "Unknown",
+          "date": "before 1940",
+          "collection": "Saaremaa Museum, SM F 3982:3 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/307002",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=307002",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/307002",
+          "notice": "The size beside a man, and the length of the legs of the pale one."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672a~01)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Ox_trotting_%28rbm-QP301M8-1887-672a~01%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "notice": "The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Ox_trotting_%28rbm-QP301M8-1887-672%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "notice": "How the legs fold and reach in a step. Not the order of the feet, which is a trot's."
+        },
+        {
+          "title": "Reference: Maakari (herd, with one from the side)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "2025",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2025/10/IMG_5269-705x470.jpg",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/",
+          "notice": "The breed's colour, made a shade darker."
+        }
+      ],
+      "changes": "Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has no horns, and new colours. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle."
+    },
+    {
+      "id": "animal_ox_horned",
+      "name": "Estonian native ox, horned, with a white back",
+      "path": "models/characters/animal_ox_horned.glb",
+      "category": "character",
+      "tags": [
+        "horned ox"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "antagonist",
+        "obstructor",
+        "victim",
+        "rival",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 0.67
+      },
+      "licence": {
+        "name": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "sources": [
+        {
+          "title": "Ultimate Animated Animal Pack (Bull.glb)",
+          "creator": "Quaternius",
+          "date": "2022",
+          "collection": "Ultimate Animated Animal Pack",
+          "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+          "download_url": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/animals_pack/Bull.glb",
+          "rights_statement": "CC0 1.0 Universal",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": null
+        },
+        {
+          "title": "Reference: Härg veoloomana Kuressaare tänaval, Kärla khk",
+          "creator": "Alfred Veitmann",
+          "date": "1931",
+          "collection": "Estonian National Museum, ERM Fk 607:155, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/644812",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=644812",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The build of a working ox: the deep chest, the hanging brisket and the heavy head, carried level with the back."
+        },
+        {
+          "title": "Reference: Pullijaama maatõugu sugupull saani ees",
+          "creator": "Unknown",
+          "date": "1930–1940",
+          "collection": "Estonian Agricultural Museum, EPM FP 29:18, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/1217898",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=1217898",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/1217898",
+          "notice": "How the head is carried, level with the back, the heavy shoulder and the darker neck and head. A bull: its crest was not followed."
+        },
+        {
+          "title": "Reference: Eesti maatõugu sugupullid Eesti Seemnevilja Ühisuse Sandla Seemnekasvanduses",
+          "creator": "Unknown",
+          "date": "before 1940",
+          "collection": "Saaremaa Museum, SM F 3982:3 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/307002",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=307002",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/307002",
+          "notice": "The size beside a man, and the length of the legs of the pale one."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672a~01)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Ox_trotting_%28rbm-QP301M8-1887-672a~01%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672a~01).jpg",
+          "notice": "The outline from the side, measured: the depth of the chest and neck, the brisket, the length and slope of the head, a level back, high hip bones and a tucked flank."
+        },
+        {
+          "title": "Reference: Ox trotting (rbm-QP301M8-1887-672)",
+          "creator": "Eadweard Muybridge",
+          "date": "1884–1886",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Ox_trotting_%28rbm-QP301M8-1887-672%29.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:Ox_trotting_(rbm-QP301M8-1887-672).jpg",
+          "notice": "How the legs fold and reach in a step. Not the order of the feet, which is a trot's."
+        },
+        {
+          "title": "Reference: Maatõugu (küütselg) lehm Muhus",
+          "creator": "Unknown",
+          "date": "about 1930–1940",
+          "collection": "Saaremaa Museum, SM F 3995:45 F, MuIS",
+          "source_url": "https://www.muis.ee/museaalview/330968",
+          "download_url": "https://www.muis.ee/digitaalhoidla/api/meedia/museaal/esinduspilt?museaalid=330968",
+          "rights_statement": "Public domain",
+          "rights_url": "https://www.muis.ee/museaalview/330968",
+          "notice": "The pattern: white back, belly and legs, with coloured sides, neck and head."
+        },
+        {
+          "title": "Reference: Žene s sanmi vozijo hrano iz garnizije v Predgrad, januar 1945",
+          "creator": "Franjo Veselko",
+          "date": "1945",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad,_januar_1945.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad%2C_januar_1945.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:%C5%BDene_s_sanmi_vozijo_hrano_iz_garnizije_v_Predgrad,_januar_1945.jpg",
+          "notice": "How the horns curve: out from the poll, then ahead and up. Slovenian oxen: not their shape."
+        },
+        {
+          "title": "Reference: Maakari (herd, with one from the side)",
+          "creator": "Estonian Native Cattle society (EK Selts)",
+          "date": "2025",
+          "collection": "maakari.ee",
+          "source_url": "https://www.maakari.ee/maakari/",
+          "download_url": "https://www.maakari.ee/wp-content/uploads/2025/10/IMG_5269-705x470.jpg",
+          "rights_statement": "No licence stated",
+          "rights_url": "https://www.maakari.ee/maakari/",
+          "notice": "The breed's colour, made a shade darker."
+        }
+      ],
+      "changes": "Quaternius's bull reshaped into an ox of the Estonian native breed, taller in the legs than the cow, with a level back, a deep chest and brisket, a flat neck, high hips and a long heavy head. The shoulders and forearms are new. It has new horns and the breed's old white-backed pattern. Idle and Walk are new. Guessed: the widths from above, the steps of the walk, and everything in Idle."
+    },
+    {
+      "id": "animal_duck",
+      "name": "Mallard",
+      "path": "models/characters/animal_duck.glb",
+      "category": "character",
+      "tags": [
+        "duck",
+        "ducks",
+        "goose",
+        "geese",
+        "swan",
+        "swans",
+        "hen",
+        "chicken",
+        "rooster",
+        "cock"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Swim": 1.33
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Mallard, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/duck.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/duck.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: 20130602 Anas platyrhynchos male 7466",
+          "creator": "Jakub Hałun",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:20130602_Anas_platyrhynchos_male_7466.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/e8/20130602_Anas_platyrhynchos_male_7466.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The drake's colours and markings, how deep it floats, the shape of the head and bill, and the closed wing over the flank, from the side."
+        },
+        {
+          "title": "Reference: 20230415 mallard canoe meadows PD19765",
+          "creator": "Paul Danese",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:20230415_mallard_canoe_meadows_PD19765.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/20230415_mallard_canoe_meadows_PD19765.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The proportions of the floating body, the S of the neck, the line of the back and the tipped tail, measured from the side."
+        },
+        {
+          "title": "Reference: Anas December 2014-2",
+          "creator": "Alvesgaspar",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Anas_December_2014-2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Anas_December_2014-2.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The blue wing patch with its white edges, and where the legs stand on the body."
+        },
+        {
+          "title": "Reference: 2022-05-02 RIBNIKI V DOLINI DRAGE ANSERIFORMES Anas platyrhynchos MLAKARICA 2",
+          "creator": "NaIzletuSi ™",
+          "date": "2022",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2022-05-02_RIBNIKI_V_DOLINI_DRAGE_ANSERIFORMES_Anas_platyrhynchos_MLAKARICA_2.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/2022-05-02_RIBNIKI_V_DOLINI_DRAGE_ANSERIFORMES_Anas_platyrhynchos_MLAKARICA_2.webm",
+          "rights_statement": "CC BY 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by/3.0/",
+          "notice": "How level and steady the drake swims, at 0:04-0:06 and 0:16-0:18, and how its patch and white tail edges show from the side."
+        }
+      ],
+      "changes": "A mallard drake made whole in code, afloat, with its skeleton and two clips; its bill, tail and curled tail feathers are a little larger than life. The paddling feet under water, and the way it sinks, flattens its back and looks round to let children climb on, are guessed."
+    },
+    {
+      "id": "animal_stork",
+      "name": "Giant stork",
+      "path": "models/characters/animal_stork.glb",
+      "category": "character",
+      "tags": [
+        "stork",
+        "storks",
+        "crane"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Giant stork, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/stork.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/stork.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Ciconia ciconia (aka)",
+          "creator": "André Karwath aka Aka",
+          "date": "2005",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_(aka).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Ciconia_ciconia_%28aka%29.jpg",
+          "rights_statement": "CC BY-SA 2.5",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/2.5",
+          "notice": "The proportions of the standing bird: legs, the joint half way up, the slant of the body, the closed wing's black edge."
+        },
+        {
+          "title": "Reference: Weißstorch Walsrode 2014 01",
+          "creator": "Tuxyso",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Wei%C3%9Fstorch_Walsrode_2014_01.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/65/Wei%C3%9Fstorch_Walsrode_2014_01.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The head: the bill's length, depth and straight edges, the dark skin round the eye, and the shaggy breast feathers."
+        },
+        {
+          "title": "Reference: 2014-04-02-Cikonio fluganta 030",
+          "creator": "Dietrich Michael Weidmann",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:2014-04-02-Cikonio_fluganta_030.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/2014-04-02-Cikonio_fluganta_030.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The flying pose: one straight line from the bill to the toes, the wings raised, the fingers at their ends."
+        },
+        {
+          "title": "Reference: Ciconia ciconia 112916066",
+          "creator": "Gergely Gajda",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_112916066.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Ciconia_ciconia_112916066.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The spread wing from below: its white front half and black back half, its fingers, the legs under the short tail."
+        },
+        {
+          "title": "Reference: White Stork Landing (14663764455)",
+          "creator": "Andy Morffew from Itchen Abbas, Hampshire, UK",
+          "date": "2014",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:White_Stork_Landing_(14663764455).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/White_Stork_Landing_%2814663764455%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0",
+          "notice": "The braking pose: wings high and wide, neck ahead, legs reaching for the ground."
+        },
+        {
+          "title": "Reference: Ciconia ciconia - 07",
+          "creator": "Carlos Delgado",
+          "date": "2013",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_-_07.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Ciconia_ciconia_-_07.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The legs hanging straight down below an upright body, from which the carrying pose was made."
+        },
+        {
+          "title": "Reference: Weissstorch42ib2",
+          "creator": "PeterRohrbeck",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Weissstorch42ib2.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Weissstorch42ib2.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The size of the open wing against the body, and the fanned tail while braking."
+        },
+        {
+          "title": "Reference: Cigogne blanche (Ciconia ciconia) qui s'envole",
+          "creator": "Gzen92",
+          "date": "2007",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Cigogne_blanche_(Ciconia_ciconia)_qui_s%27envole.ogv",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Cigogne_blanche_%28Ciconia_ciconia%29_qui_s%27envole.ogv",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The slow deep wingbeat at 0:01-0:03, with the wrist drawn in on the way up."
+        },
+        {
+          "title": "Reference: Stork takeoff",
+          "creator": "Stoyan Tranev",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Stork_takeoff.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/54/Stork_takeoff.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "notice": "The climb at 0:11-0:12: hard deep strokes with the legs still hanging."
+        },
+        {
+          "title": "Reference: Eigen dorp voor ooievaars",
+          "creator": "Polygoon Hollands Nieuws",
+          "date": "1969",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Eigen_dorp_voor_ooievaars.ogv",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Eigen_dorp_voor_ooievaars.ogv",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "notice": "The landing at 0:36-0:38: short quick beats with the wings held high and wide, body upright, tail fanned."
+        }
+      ],
+      "changes": "A white stork made whole in code, with its skeleton and three clips; its legs, bill and the fingers of its wings are a little larger than life. How it closes its toes round a bundle, lifts it and flies with it between its legs is guessed, since no stork carries anything in its feet."
+    },
+    {
+      "id": "animal_sheep",
+      "name": "Estonian native sheep",
+      "path": "models/characters/animal_sheep.glb",
+      "category": "character",
+      "tags": [
+        "sheep",
+        "lamb",
+        "ram",
+        "goat",
+        "goats"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Walk": 1.2
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Estonian native sheep, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/sheep.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/sheep.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Osmussaare lambad (cropped).JPG",
+          "creator": "Ivo Kruusamägi",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Osmussaare_lambad_(cropped).JPG",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Osmussaare_lambad_%28cropped%29.JPG",
+          "rights_statement": "CC BY-SA 3.0 EE",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/ee/deed.en",
+          "notice": "The proportions from the side: the depth and length of the body, the wool hanging along the belly, breast and thighs, the bare legs and the thin tail. The horns were left out."
+        },
+        {
+          "title": "Reference: Savisarv.jpg",
+          "creator": "Kihnulammas",
+          "date": "2020",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Savisarv.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Savisarv.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The length of the body, the line of the back and belly, and the shaggy outline. The horns were left out."
+        },
+        {
+          "title": "Reference: Lammas.jpg",
+          "creator": "Taavi Adamberg",
+          "date": "2010",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Lammas.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/Lammas.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The front view: the ears straight out below the top of the head, the narrow bare face, the wool on the poll and the width of the body."
+        },
+        {
+          "title": "Reference: Sheeps near Elbe river.webm",
+          "creator": "Tvabutzku1234",
+          "date": "2012",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Sheeps_near_Elbe_river.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Sheeps_near_Elbe_river.webm",
+          "rights_statement": "CC0 1.0",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": "The walk at 0:21-0:22.6: the order of the feet, how the legs bend and how the head is carried. Another breed, so not its shape. It walks slower than this one."
+        }
+      ],
+      "changes": "Made whole in code: a ewe of the old Estonian (Kihnu native) breed in long wool, with a bare face and bare legs and no horns. Guessed: the shape from above and behind, the joints hidden in the wool, the quick timing of the walk, and everything in Idle except the look of a standing sheep."
+    },
+    {
+      "id": "animal_ruffe",
+      "name": "Ruffe",
+      "path": "models/characters/animal_ruffe.glb",
+      "category": "character",
+      "tags": [
+        "ruffe",
+        "fish",
+        "fishes",
+        "pike",
+        "salmon",
+        "perch",
+        "whale"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "princess",
+        "trickster",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Swim": 2.34
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Ruffe, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/ruffe.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/ruffe.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Ruffe (Gymnocephalus cernua), observation 292521770",
+          "creator": "Emilio Concari",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/292521770",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/611569901/medium.jpg",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The proportions and the outline from the side, measured: the body, the head, where every fin stands, and the spines of the back fin with the skin between them."
+        },
+        {
+          "title": "Reference: Ruffe (Gymnocephalus cernua), observation 292476830",
+          "creator": "Ewout Knoester",
+          "date": "2014",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/292476830",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/526331229/medium.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The colours of a living fish: the brown and gold, the dark blotches, the rows of spots on the amber back fin, and its short first spine."
+        },
+        {
+          "title": "Reference: Ruffe (Gymnocephalus cernua), observation 188721664",
+          "creator": "Francois Libert",
+          "date": "2023",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/188721664",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/330390026/medium.jpg",
+          "rights_statement": "CC BY-NC 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+          "notice": "The head: the blunt, down-curved snout, the small low mouth, and the large dark eye in its brown ring."
+        },
+        {
+          "title": "Reference: Larger wavelengths suit the hydrodynamics of carangiform swimmers",
+          "creator": "Muhammad Saif Ullah Khalid, Junshi Wang, Imran Akhtar, Arman Hemmati, Haibo Dong, Moubin Liu",
+          "date": "2020",
+          "collection": "arXiv",
+          "source_url": "https://arxiv.org/abs/2010.04748",
+          "download_url": "https://arxiv.org/pdf/2010.04748",
+          "rights_statement": "arXiv.org perpetual, non-exclusive license 1.0",
+          "rights_url": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+          "notice": "How far each part of the body swings to the side in a steadily swimming saithe, small at the head and largest at the tail, which the wave of the swimming follows."
+        }
+      ],
+      "changes": "A ruffe made whole in code, three to four times life size, with its skeleton and one clip; its eye and the spines of its back fin are a little larger than life. How it swims is guessed from published measurements of other fish, since no open video of a ruffe was found, and so are its width from above, the sculling breast fins, the sinking back fin and the breathing gill covers."
+    },
+    {
+      "id": "animal_dung_beetle",
+      "name": "Dung beetle",
+      "path": "models/characters/animal_dung_beetle.glb",
+      "category": "character",
+      "tags": [
+        "beetle",
+        "beetles",
+        "dung beetle"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "helper",
+        "donor",
+        "victim",
+        "princess",
+        "trickster",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "gaits": {
+        "Crawl": 1.75
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Dung beetle, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/dung_beetle.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/dung_beetle.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Metsäsittiäinen (Anoplotrupes stercorosus), observation 298123289",
+          "creator": "Pyry Liedes",
+          "date": "2025",
+          "collection": "iNaturalist",
+          "source_url": "https://www.inaturalist.org/observations/298123289",
+          "download_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/536970051/medium.jpg",
+          "rights_statement": "CC BY 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by/4.0/",
+          "notice": "The proportions from above: head, front dome and wing cases, the seam and the ribs, and where the legs stand."
+        },
+        {
+          "title": "Reference: Anoplotrupes stercorosus (Scriba, 1791) Male (19339773078)",
+          "creator": "Udo Schmidt",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Anoplotrupes_stercorosus_(Scriba,_1791)_Male_(19339773078).png",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Anoplotrupes_stercorosus_%28Scriba%2C_1791%29_Male_%2819339773078%29.png",
+          "rights_statement": "CC BY-SA 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+          "notice": "The outline from above measured, the toothed front shins, the spines on the others, the thin feet, the clubs of the feelers and the pale blue edges."
+        },
+        {
+          "title": "Reference: AD2009Sep13 Geotrupes stercorarius",
+          "creator": "Bernie",
+          "date": "2009",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:AD2009Sep13_Geotrupes_stercorarius.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/AD2009Sep13_Geotrupes_stercorarius.jpg",
+          "rights_statement": "Public domain",
+          "rights_url": "https://commons.wikimedia.org/wiki/File:AD2009Sep13_Geotrupes_stercorarius.jpg",
+          "notice": "The outline from the side: the depth of the body, the two domes, the raised feelers and the hind leg stretched back."
+        },
+        {
+          "title": "Reference: Dor beetle (Geotrupes stercorarius)",
+          "creator": "Jessica Towne",
+          "date": "2018",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Dor_beetle_(Geotrupes_stercorarius).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/6/61/Dor_beetle_%28Geotrupes_stercorarius%29.jpg",
+          "rights_statement": "CC0 1.0",
+          "rights_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "notice": "The front: the shovel of the head, the jaws past its edge, and the bent front legs."
+        },
+        {
+          "title": "Reference: Tordyvel i skogen (Geotrupidae)",
+          "creator": "ParasiteNetwork",
+          "date": "2021",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Tordyvel_i_skogen_(Geotrupidae).webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Tordyvel_i_skogen_%28Geotrupidae%29.webm",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "How the six legs stand and bend as it walks, at 0:09-1:48, and its blue shins."
+        },
+        {
+          "title": "Reference: Mistkaefer -2015-06-25",
+          "creator": "Pristurus",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Mistkaefer_-2015-06-25.webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Mistkaefer_-2015-06-25.webm",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The colours at 1:58-2:42: blue and violet sheen on black, and the bright rim."
+        }
+      ],
+      "changes": "A dor beetle made whole in code, with its skeleton and two clips, far larger than life; its legs, their teeth and its feelers are a little stouter than in life. How it falls, turns over and folds its legs is guessed, since no reference shows it, and so is the rhythm of its three-legged gait."
+    },
+    {
+      "id": "animal_monster_bird",
+      "name": "Monster bird",
+      "path": "models/characters/animal_monster_bird.glb",
+      "category": "character",
+      "tags": [
+        "monster bird",
+        "giant bird"
+      ],
+      "affordances": [
+        "examine",
+        "exit_way"
+      ],
+      "suitable_roles": [
+        "hero",
+        "antagonist",
+        "victim",
+        "helper",
+        "donor",
+        "false_hero",
+        "trickster",
+        "obstructor",
+        "rival",
+        "princess",
+        "princess_father",
+        "dispatcher",
+        "other"
+      ],
+      "character_kinds": [
+        "animal",
+        "supernatural"
+      ],
+      "item_functions": [],
+      "settings": [
+        "house",
+        "yard",
+        "sauna",
+        "village",
+        "road",
+        "field",
+        "forest",
+        "water",
+        "sea",
+        "castle",
+        "underworld",
+        "sky",
+        "other"
+      ],
+      "suitable_views": [
+        "isometric",
+        "side"
+      ],
+      "stand_in": false,
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "sources": [
+        {
+          "title": "Monster bird, built in code",
+          "creator": "The Vanahalv authors",
+          "date": "2026",
+          "collection": null,
+          "source_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/monster_bird.mjs",
+          "download_url": "https://github.com/jaansokk/vanahalv/blob/main/scripts/animals/monster_bird.mjs",
+          "rights_statement": "Apache License 2.0",
+          "rights_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "notice": null
+        },
+        {
+          "title": "Reference: Haliaeetus albicilla (Svolvær, 2012)",
+          "creator": "Yathin S Krishnappa",
+          "date": "2012",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Haliaeetus_albicilla_(Svolv%C3%A6r,_2012).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Haliaeetus_albicilla_%28Svolv%C3%A6r%2C_2012%29.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The broad open wing from above, with its straight edges and deep fingers."
+        },
+        {
+          "title": "Reference: Pigargo europeo (Haliaeetus albicilla), Svolvær, Lofoten, Noruega, 2019-09-05, DD 56",
+          "creator": "Diego Delso",
+          "date": "2019",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Pigargo_europeo_(Haliaeetus_albicilla),_Svolv%C3%A6r,_Lofoten,_Noruega,_2019-09-05,_DD_56.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/85/Pigargo_europeo_%28Haliaeetus_albicilla%29%2C_Svolv%C3%A6r%2C_Lofoten%2C_Noruega%2C_2019-09-05%2C_DD_56.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The open wing from below: the arm's even feathers and the parted fingers."
+        },
+        {
+          "title": "Reference: Adult white-tailed eagle (Haliaeetus albicilla) of central Poland in flight (3)",
+          "creator": "Andreas Weith",
+          "date": "2017",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Adult_white-tailed_eagle_(Haliaeetus_albicilla)_of_central_Poland_in_flight_(3).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Adult_white-tailed_eagle_%28Haliaeetus_albicilla%29_of_central_Poland_in_flight_%283%29.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The wings and the spread tail while it comes down."
+        },
+        {
+          "title": "Reference: Pygargue à queue blanche (Haliaeetus albicilla) - tête",
+          "creator": "Gzen92",
+          "date": "2023",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Pygargue_%C3%A0_queue_blanche_(Haliaeetus_albicilla)_-_t%C3%AAte.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/88/Pygargue_%C3%A0_queue_blanche_%28Haliaeetus_albicilla%29_-_t%C3%AAte.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The deep hooked beak, nearly as long as the head, and the ridge over the eye."
+        },
+        {
+          "title": "Reference: An adult white-tailed eagle (Haliaeetus albicilla) defending its prey",
+          "creator": "Andreas Weith",
+          "date": "2017",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:An_adult_white-tailed_eagle_(Haliaeetus_albicilla)_defending_its_prey.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1d/An_adult_white-tailed_eagle_%28Haliaeetus_albicilla%29_defending_its_prey.jpg",
+          "rights_statement": "CC BY-SA 4.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "notice": "The threat before the strike: reared up with the beak raised."
+        },
+        {
+          "title": "Reference: Long-eared Owl (16404618335)",
+          "creator": "USFWS Mountain-Prairie",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Long-eared_Owl_(16404618335).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/17/Long-eared_Owl_%2816404618335%29.jpg",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "Both wings fanned into a shield, as it comes down."
+        },
+        {
+          "title": "Reference: Bubo bubo winter 1",
+          "creator": "Kamil. Corrections: Piotr_J",
+          "date": "n.d.",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Bubo_bubo_winter_1.jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Bubo_bubo_winter_1.jpg",
+          "rights_statement": "CC BY-SA 3.0",
+          "rights_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "notice": "The upright body, the orange eyes and the tufts like horns, which run up from the brow."
+        },
+        {
+          "title": "Reference: The bird; its form and function (1906) (14755653415)",
+          "creator": "William Beebe",
+          "date": "1906",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:The_bird;_its_form_and_function_(1906)_(14755653415).jpg",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/The_bird%3B_its_form_and_function_%281906%29_%2814755653415%29.jpg",
+          "rights_statement": "No restrictions",
+          "rights_url": "https://www.flickr.com/commons/usage/",
+          "notice": "The foot: thick toes, three ahead and one behind, with black hooked claws."
+        },
+        {
+          "title": "Reference: White-tailed eagle (Haliaeetus albicilla)",
+          "creator": "Glen Bowman",
+          "date": "2015",
+          "collection": "Wikimedia Commons",
+          "source_url": "https://commons.wikimedia.org/wiki/File:White-tailed_eagle_(Haliaeetus_albicilla).webm",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/3/34/White-tailed_eagle_%28Haliaeetus_albicilla%29.webm",
+          "rights_statement": "CC BY 2.0",
+          "rights_url": "https://creativecommons.org/licenses/by/2.0/",
+          "notice": "The wingbeat at 0:01-0:03, slowed for so big a bird, and how the wings are drawn up and shut after landing at 0:28-0:30."
+        }
+      ],
+      "changes": "A made-up monster bird made whole in code from a design of its own, with its skeleton and six clips; its parts follow a white-tailed eagle and two owls. Its size, the wings that stand up like a cloak, the slow beat, the strike, the lifted wing and the fall are guessed, and the plain marks under its left wing are invented."
     },
     {
       "id": "house_cottage_1",

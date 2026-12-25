@@ -92,11 +92,10 @@ export function shotAt(module: LevelModule, location: Id, p: Spot): Shot {
 }
 
 /**
- * How hidden a shape hidden from the locations `hiddenFrom` is in `shot`, from 0, shown, to 1: as
- * much as the shot is one of those locations'. Outside a turn that is all or nothing, with the
- * camera's location. Through a turn over a sill, a roof hidden from the room fades out as the camera
- * comes in, holds where Elli stops and comes back as she walks out, so the roof, the walls and the
- * camera follow one measure of how far in she is and never disagree.
+ * How much of `shot` is a location's of `hiddenFrom`, from 0 to 1. Outside a turn that is all or
+ * nothing, with the camera's location, and through a turn over a sill it follows how far in Elli is,
+ * as the camera does. It decides when a roof hidden from the room goes and comes back. The fade
+ * itself runs at its own pace (./fading.ts).
  */
 export function hiddenIn(shot: Shot, hiddenFrom: readonly Id[] | undefined): number {
   if (!hiddenFrom || hiddenFrom.length === 0) return 0;

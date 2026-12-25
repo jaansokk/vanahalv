@@ -932,6 +932,18 @@ describe("doors and interiors", () => {
     expect(problem(validateLevel(withRoom((m) => (m.hazards = [{ id: "puddle", area: { x: [1, 3], z: [4.6, 6] }, fail: "wet" }]))), "bad-door")?.message).toMatch(/can't stand/);
   });
 
+  it("refuses a door between two rooms in a wall that goes from either, and takes it in one that stays or leads outside", () => {
+    // The room's south wall, with the door in it, on the camera's side; and a second room beyond it, or none.
+    const south = (hiddenFrom: string[], beyond = true) => (m: Record<string, unknown>) => {
+      const wall = (id: string, x: number) => ({ id, at: [x, 1.2, 4], size: [1.5, 2.4, 0.2], ...(hiddenFrom.length ? { hiddenFrom } : {}) });
+      (m.shapes as unknown[]).push(wall("south-a", 0.75), wall("south-b", 3.25));
+      if (beyond) (m.locations as unknown[]).push({ id: "store", name: "shed", kind: "interior", view: "iso", area: { x: [0, 4], z: [4, 8] } });
+    };
+    for (const from of ["shed", "store"]) expect(problem(validateLevel(withRoom(south([from]))), "bad-door")?.message, from).toMatch(new RegExp(`a wall hidden from "${from}".*leave the doorway open`));
+    expect(validateLevel(withRoom(south([]))).problems).toEqual([]);
+    expect(validateLevel(withRoom(south(["shed"], false))).problems).toEqual([]);
+  });
+
   it("puts the spot outside a side view's door on its lane, and refuses a door that leads nowhere from it", () => {
     const side = (lane: number) => (m: Record<string, unknown>) => {
       for (const l of m.locations as Record<string, unknown>[]) Object.assign(l, { view: "side", lane });

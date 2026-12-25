@@ -1,15 +1,15 @@
 // What hides Elli from the camera, and when she counts as fully concealed, so that a glow of her can
 // show through what hides her. Nothing fades for standing between the camera and Elli: only a room's
-// own roof and the walls that face the camera fade, over its sill (./turns.ts `hiddenIn`). A room
-// that keeps its walls whole keeps what is inside unseen, since only Elli glows. Pure, so it can be
-// tested. See ./README.md.
+// own roof, the walls that face the camera and its doors fade (./fading.ts). A room that keeps its
+// walls whole keeps what is inside unseen, since only Elli glows. Pure, so it can be tested. See
+// ./README.md.
 
 import type { Vec3 } from "../traversal/body";
 import { crosses, inside, slopeRotation, type Solid } from "../traversal/terrain";
 import type { Box, Id, LevelModule, WorldState } from "./contract";
 import type { MoverSpot } from "./movers";
-import { objectSolids } from "./reach";
-import { hiddenIn, type Shot } from "./turns";
+import { doorKey, goneBy, wallsKey, type Fades } from "./fading";
+import { objectSolids, ownerOf } from "./reach";
 
 const DEG = Math.PI / 180;
 
@@ -81,7 +81,8 @@ function boxAt(id: string, place: { x: number; y?: number; z: number }, yaw: num
 
 interface ShapeSolid {
   solid: Solid;
-  hiddenFrom: readonly Id[] | undefined;
+  /** What it fades with, if it ever does (./fading.ts). */
+  fades: string | undefined;
 }
 
 const shapeSolids = new WeakMap<LevelModule, ShapeSolid[]>();
@@ -95,7 +96,7 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
       .map((s) => {
         const { rx, rz } = s.slope ? slopeRotation(s.slope) : { rx: 0, rz: 0 };
         const solid = { id: s.id, center: { x: s.at[0], y: s.at[1], z: s.at[2] }, half: { x: s.size[0] / 2, y: s.size[1] / 2, z: s.size[2] / 2 }, rx, rz };
-        return { solid, hiddenFrom: s.hiddenFrom };
+        return { solid, fades: wallsKey(s.hiddenFrom) };
       });
     shapeSolids.set(module, shapes);
   }
@@ -103,16 +104,16 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
 }
 
 /**
- * What can hide Elli from the camera in `world`, the world on show, with the camera's shot `shot`:
- * every shape but water, unless it is fading out over the room she is in, even a little; every box
- * of an object on show, solid or not, but none of what she carries; and each mover's boxes where it
- * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The runtime adds the library models and
- * figures on show, by the boxes around their parts, and the made assets, by what they draw
- * (../made/cover.ts `madeCover`).
+ * What can hide Elli from the camera in `world`, the world on show, with the fades as `fades` has
+ * them: every shape but water and every box of an object on show, solid or not, unless it is faded,
+ * even a little; none of what she carries; and each mover's boxes where it
+ * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The library models and figures on show are
+ * the runtime's to add, by the boxes around their parts, and so are the made assets, by what they
+ * draw (../made/cover.ts `madeCover`).
  */
-export function occluders(module: LevelModule, world: WorldState, shot: Shot, movers?: Readonly<Record<Id, MoverSpot>>): Solid[] {
+export function occluders(module: LevelModule, world: WorldState, fades: Fades, movers?: Readonly<Record<Id, MoverSpot>>): Solid[] {
   const shapes = shapesOf(module)
-    .filter((s) => hiddenIn(shot, s.hiddenFrom) === 0)
+    .filter((s) => goneBy(fades, s.fades) === 0)
     .map((s) => s.solid);
   const moving = movers
     ? (module.movers ?? []).flatMap((m) => {
@@ -120,7 +121,8 @@ export function occluders(module: LevelModule, world: WorldState, shot: Shot, mo
         return at ? m.boxes.map((b, i) => boxAt(`${m.id}#${i}`, at, at.yaw, b)) : [];
       })
     : [];
-  return [...shapes, ...objectSolids(module, world, true), ...moving];
+  const objects = objectSolids(module, world, true).filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 0);
+  return [...shapes, ...objects, ...moving];
 }
 
 /** Elli's body as the camera sees it: where the camera is, and points on her, as her joints, the top of her head and what she carries. */

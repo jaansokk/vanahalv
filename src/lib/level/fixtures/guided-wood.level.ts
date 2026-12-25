@@ -283,11 +283,11 @@ export default defineLevel({
   begin: (ctx) => (ctx.variation.cart === "by-stump" ? { objects: { cart: { place: { location: "clearing", x: -3.5, z: 6.6 } } } } : {}),
   guidance: {
     guides: [
-      // Stand-ins: the library's fox for a hare, and its winged creature for a bird.
+      // The bird is a tit, drawn larger than the library has it so that it is noticed.
       {
         id: "hare",
-        asset: "library:animal_fox",
-        height: 0.55,
+        asset: "library:animal_hare",
+        height: 0.62,
         path: [
           { x: -7.5, z: -3.4 },
           { x: -4, z: -3.6 },
@@ -304,8 +304,8 @@ export default defineLevel({
       },
       {
         id: "bird",
-        asset: "library:animal_bee",
-        height: 0.6,
+        asset: "library:animal_tit",
+        height: 0.36,
         flies: true,
         path: [
           { x: -8.5, z: 0.5, y: 2 },
@@ -318,8 +318,8 @@ export default defineLevel({
       // The hare a side path sends out, from the burrow back towards the gate.
       {
         id: "hare-from-burrow",
-        asset: "library:animal_fox",
-        height: 0.55,
+        asset: "library:animal_hare",
+        height: 0.62,
         path: [
           { x: -12.4, z: 6.4 },
           { x: -10.3, z: 5 },
@@ -338,8 +338,8 @@ export default defineLevel({
       // To the strip's mouth, never across it: the crossing is the player's.
       {
         id: "hare-meadow",
-        asset: "library:animal_fox",
-        height: 0.55,
+        asset: "library:animal_hare",
+        height: 0.62,
         path: [
           { x: 4, z: -3 },
           { x: 9, z: -1.5 },
@@ -351,8 +351,8 @@ export default defineLevel({
       },
       {
         id: "bird-meadow",
-        asset: "library:animal_bee",
-        height: 0.6,
+        asset: "library:animal_tit",
+        height: 0.36,
         flies: true,
         path: [
           { x: 5, z: -2, y: 2.5 },
@@ -364,8 +364,8 @@ export default defineLevel({
       },
       {
         id: "bird-home",
-        asset: "library:animal_bee",
-        height: 0.6,
+        asset: "library:animal_tit",
+        height: 0.36,
         flies: true,
         path: [
           { x: 27, z: 3, y: 2.4 },

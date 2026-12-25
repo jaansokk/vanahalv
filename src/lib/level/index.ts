@@ -2,6 +2,9 @@
 // it. See ./README.md.
 
 export * from "./contract";
+export { ramp } from "../walkIn/building";
+export { hidesFrom, openDoors, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
+export { inBuilding, placeBuilding } from "./placeBuilding";
 export { SETO_TAG } from "../language/modes";
 export { enacted, experienced, newlyExperienced, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
@@ -12,6 +15,7 @@ export { MOMENTS, lengthOf, play, settle, stage, type Played, type Staging } fro
 export { GUIDANCE_TRIAL, stepFor, timingOf } from "./guidance";
 export { MAX_DIM, laterTime, lightAt, type Lighting } from "./light";
 export { bandOf, hiddenIn, lensOf, movementView, shotAt, shotPose, turnAt, turnProgress, type Band, type Lens, type Pose, type Shot } from "./turns";
+export { FADE, stepFades, type Fade, type Fades } from "./fading";
 export { OUTSIDE, closedOff, closedRooms, doorStates, heldShut, outsideOf, restartPlace, roomOfDoor, shownState, type DoorState } from "./doors";
 export { cueFor, isCurrent, running, type CueFor, type HoldReason, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 export {

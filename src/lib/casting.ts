@@ -15,6 +15,8 @@ export interface Figure {
   character_kinds: string[];
   suitable_roles: string[];
   stand_in: boolean;
+  /** How fast its feet go in the clips that carry it along, by the clip's name, in heights of the figure a second. */
+  gaits?: Record<string, number>;
 }
 
 export interface CastMember {
@@ -46,7 +48,7 @@ export interface LibraryAsset {
 
 export const ASSETS: readonly LibraryAsset[] = manifest.assets as LibraryAsset[];
 
-export const FIGURES: Figure[] = (manifest.assets as (Figure & { category: string })[]).filter((a) => a.category === "character");
+export const FIGURES: Figure[] = (manifest.assets as unknown as (Figure & { category: string })[]).filter((a) => a.category === "character");
 
 /** The fallback when no figure fits even by kind: a plain man. */
 export const DEFAULT_FIGURE = "human_farmer";
@@ -60,16 +62,21 @@ function mentions(text: string, tag: string): boolean {
   return g.length > 0 && ` ${t} `.includes(` ${g} `);
 }
 
+/** Tags that say only what sort of creature it is. */
+const GENERAL = new Set(["animal", "animals", "beast", "beasts", "bird", "birds"]);
+
 /**
  * How well a figure's tags name the character. The type is the casting noun, so it counts most,
- * and a longer tag ("old man") beats a shorter one ("man").
+ * and a longer tag ("old man") beats a shorter one ("man"). A general one ("animal") gives way to a
+ * gloss that says which ("the bear's two cubs").
  */
 function nameScore(figure: Figure, member: CastMember): number {
   let best = 0;
   for (const tag of figure.tags) {
     const length = words(tag).length;
-    if (mentions(member.type_en, tag)) best = Math.max(best, 10 + length);
-    else if (mentions(member.gloss_en, tag)) best = Math.max(best, 5 + length);
+    const [byType, byGloss] = GENERAL.has(tag) ? [2, 1] : [10, 5];
+    if (mentions(member.type_en, tag)) best = Math.max(best, byType + length);
+    else if (mentions(member.gloss_en, tag)) best = Math.max(best, byGloss + length);
   }
   return best;
 }
@@ -101,15 +108,34 @@ const HEIGHTS: Record<string, number> = {
   human_knight: 1.9,
   animal_horse: 1.7,
   animal_horse_white: 1.7,
-  animal_cow: 1.4,
+  animal_cow: 1.23,
+  animal_ox: 1.2,
+  // At its horns' tips: as tall at the withers as the other.
+  animal_ox_horned: 1.35,
   animal_bull: 1.5,
   animal_deer: 1.4,
-  animal_wolf: 0.95,
+  animal_bear: 1.26,
+  animal_wolf: 1,
   animal_dog: 0.7,
+  animal_sheep: 0.75,
   animal_fox: 0.55,
+  animal_hare: 0.62,
+  animal_owl: 0.45,
+  // Afloat, from its feet to the top of its head. The water comes a quarter of the way up.
+  animal_duck: 0.45,
+  // A raven and a stork at their own size. A level that has one carry someone gives it a height of its own.
+  animal_raven: 0.5,
+  animal_stork: 1.1,
+  // Two to three times life size, or it would be a few pixels.
+  animal_tit: 0.28,
   animal_rat: 0.35,
   animal_frog: 0.35,
+  // Three to four times life size, from its belly fins to its raised back fin.
+  animal_ruffe: 0.214,
   animal_snake: 0.35,
+  // Some ten times life size, or it couldn't be seen.
+  animal_dung_beetle: 0.2,
+  animal_monster_bird: 2.7,
   animal_bee: 0.4,
 };
 

@@ -8,6 +8,9 @@ import { DREAM_PLATE, PLATES, SETTINGS, type Setting } from "./backdrops";
 import { TIME_LABELS, TIMES_OF_DAY, type TimeOfDay } from "./timeOfDay";
 import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
 import { CODE_LICENCE, HERITAGE, HERITAGE_STATUS } from "./heritage";
+import { WALK_INS, type WalkIn } from "./walkIn";
+import { COVERING_ABOUT } from "./walkIn/coverings/sources";
+import { changesOf } from "./walkIn/credits";
 import { HIDING_CHOICES, hidingSize } from "./hidingPlaces";
 import { PEOPLE, STATUS, THINGS, statesOf } from "./made/catalogue";
 import type { MadeAbout } from "./made/contract";
@@ -56,6 +59,8 @@ export interface GalleryEntry {
   /** Null where its credits state none. */
   licence: { name: string; url: string | null } | null;
   sources: readonly Credit[];
+  /** The photos and videos a model made for the game follows. */
+  follows: readonly Credit[];
   changes: string | null;
   /** A review it waits on, for the heritage and the made assets. */
   status: string | null;
@@ -75,6 +80,10 @@ interface ManifestAsset {
   changes: string;
 }
 
+/** What a source's title starts with when a model follows it and holds nothing of it. */
+const REFERENCE = "Reference: ";
+const credit = (s: ManifestAsset["sources"][number]): Credit => ({ title: s.title.replace(REFERENCE, ""), creator: s.creator, url: s.source_url });
+
 const library: GalleryEntry[] = (manifest.assets as ManifestAsset[]).map((a) => ({
   id: a.id,
   name: a.name,
@@ -84,7 +93,8 @@ const library: GalleryEntry[] = (manifest.assets as ManifestAsset[]).map((a) => 
   path: a.path,
   kinds: a.character_kinds,
   licence: { name: a.licence.name, url: a.licence.url },
-  sources: a.sources.map((s) => ({ title: s.title, creator: s.creator, url: s.source_url })),
+  sources: a.sources.filter((s) => !s.title.startsWith(REFERENCE)).map(credit),
+  follows: a.sources.filter((s) => s.title.startsWith(REFERENCE)).map(credit),
   changes: a.changes,
   status: null,
   shows: [],
@@ -104,6 +114,7 @@ const heritage: GalleryEntry[] = HERITAGE.map((h) => ({
     creator: r.creator,
     url: r.url,
   })),
+  follows: [],
   changes: h.changes,
   status: HERITAGE_STATUS,
   shows: [],
@@ -117,6 +128,7 @@ const aboutMade = (a: MadeAbout) => ({
   path: null,
   licence: CODE_LICENCE,
   sources: a.references.map((r) => ({ title: `Follows: ${r.title}, ${r.year}. ${r.collection} (${r.licence}). Taken from it: ${r.took}`, creator: r.maker, url: r.url })),
+  follows: [],
   changes: [a.changed && `Changed: ${a.changed}`, a.guessed && `Guessed: ${a.guessed}`].filter(Boolean).join(" "),
   status: a.status ?? STATUS,
 });
@@ -126,6 +138,36 @@ const made: GalleryEntry[] = [
   ...PEOPLE.map((p) => ({ ...aboutMade(p), category: "character" as const, kinds: [p.kind], shows: Object.entries(p.moves).map(([id, m]) => ({ id, label: m.label })) })),
   ...THINGS.map((t) => ({ ...aboutMade(t), category: t.category, kinds: [], shows: Object.entries(statesOf(t)).map(([id, s]) => ({ id, label: s.label })) })),
 ];
+// The buildings Elli can walk into, each with the credits its own file gives (./walkIn/).
+const walkIns: GalleryEntry[] = WALK_INS.flatMap((b) =>
+  b.about
+    ? [
+        {
+          id: b.id,
+          name: b.about.name,
+          collection: "heritage" as const,
+          category: "building" as const,
+          settings: [...b.about.settings],
+          path: null,
+          kinds: [],
+          licence: { name: "Apache-2.0, as the project's code", url: "https://www.apache.org/licenses/LICENSE-2.0" },
+          sources: [
+            ...b.about.references.map((r) => ({ title: `Shape reference: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url })),
+            ...(b.coverings ?? []).flatMap((c) => COVERING_ABOUT[c].references.map((r) => ({ title: `Shape reference for its ${c} roof: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url }))),
+          ],
+          follows: [],
+          changes: `${b.about.follows} ${changesOf(b.about)}`,
+          status: HERITAGE_STATUS,
+          shows: [],
+        },
+      ]
+    : [],
+);
+
+/** The building to walk into that an entry shows, or null for any other. */
+export function walkInOf(entry: GalleryEntry): WalkIn | null {
+  return WALK_INS.find((b) => b.about && b.id === entry.id) ?? null;
+}
 
 // The model that painted each plate, as assets/backdrops/CREDITS.md records. Jaan picked the
 // sunburst image for every plate but the night sky.
@@ -142,6 +184,7 @@ const backdrop = (id: string, name: string, settings: Setting[]): GalleryEntry =
   // The backdrops' credits record the model, the prompt and the reference photos, but no licence.
   licence: null,
   sources: [{ title: `Painted by ${painter(id)} from a prompt, 1 December 2026. Prompt and references: assets/backdrops/CREDITS.md`, creator: null, url: null }],
+  follows: [],
   changes: null,
   status: null,
   shows: [],
@@ -160,8 +203,8 @@ const backdrops: GalleryEntry[] = [
   backdrop(DREAM_PLATE, "Night sky, the dream's", []),
 ];
 
-/** Everything the gallery shows: the library in the manifest's order, the heritage and the made assets, then the backdrops. */
-export const GALLERY: readonly GalleryEntry[] = [...library, ...heritage, ...made, ...backdrops];
+/** Everything the gallery shows: the library in the manifest's order, the heritage assets, the buildings to walk into, the made assets, then the backdrops. */
+export const GALLERY: readonly GalleryEntry[] = [...library, ...heritage, ...walkIns, ...made, ...backdrops];
 
 export function findEntry(id: string | null, entries: readonly GalleryEntry[] = GALLERY): GalleryEntry | null {
   return entries.find((e) => e.id === id) ?? null;
@@ -206,11 +249,12 @@ export function mutedTone(entry: GalleryEntry): MutedTone {
 /**
  * Whether the game's pane shows an entry in a muted material. A textile pattern keeps its own
  * colours there, under the scene's light: the Seto red, white and black belong to dress as its own
- * colours, and muted it would show nothing of itself. A made thing or place keeps its own surfaces, as
- * a level shows it, and a made person is muted like the rest of the cast.
+ * colours, and muted it would show nothing of itself. A building to walk into and a made thing or
+ * place keep their own surfaces, as a level shows them, and a made person is muted like the rest of
+ * the cast.
  */
 export function mutes(entry: GalleryEntry): boolean {
-  return entry.category !== "pattern" && !(entry.collection === "made" && entry.category !== "character");
+  return entry.category !== "pattern" && walkInOf(entry) === null && !(entry.collection === "made" && entry.category !== "character");
 }
 
 const ITEM_IDS = new Set(ITEM_MODELS.map((m) => m.id));

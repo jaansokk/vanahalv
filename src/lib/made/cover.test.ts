@@ -17,7 +17,7 @@ function hidden(id: string, x: number, z: number, { state, view = ISO_OFFSET, ya
   const module = { objects: [object] } as unknown as LevelModule;
   const world = { objects: { it: { place: { location: "yard", x: 0, z: 0 }, state: object.state, yaw } } } as unknown as WorldState;
   // Its body is no part of it.
-  expect(occluders(module, world, { from: "yard", to: "yard", u: 1 } as never)).toEqual([]);
+  expect(occluders(module, world, new Map())).toEqual([]);
   const sight = madeCover(module, world);
   const points = elli(x, z);
   return points.filter((p) => sight(eyeOf(points[0]!, view), p)).length;
@@ -58,7 +58,7 @@ describe("a rough box beside it", () => {
     const wall = { id: "wall", name: "wall", location: "yard", at: { x: 0, z: 0 }, boxes: [{ at: [0, 1, 0], size: [4, 2, 0.2] }] };
     const module = { objects: [wall] } as unknown as LevelModule;
     const world = { objects: { wall: { place: { location: "yard", x: 0, z: 0 }, state: "rest", yaw: 0 } } } as unknown as WorldState;
-    const sight = hiddenBy(occluders(module, world, { from: "yard", to: "yard", u: 1 } as never));
+    const sight = hiddenBy(occluders(module, world, new Map()));
     expect(sight({ x: 0, y: 2, z: 11 }, { x: 0, y: 0.6, z: -0.6 })).toBe(true);
     expect(madeCover(module, world)({ x: 0, y: 2, z: 11 }, { x: 0, y: 0.6, z: -0.6 })).toBe(false);
   });
