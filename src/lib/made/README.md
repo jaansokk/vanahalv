@@ -11,6 +11,8 @@ Things, places and people built in code for levels, after photographs, drawings 
 | [`figures/`](figures/) | People, one file each: [`src/lib/figures/`](../figures/) builds and moves them |
 | [`catalogue.ts`](catalogue.ts) | Finds them all, and builds each once |
 | [`place.ts`](place.ts) | Puts one in a level |
+| [`moving.ts`](moving.ts) | Takes its parts from one state's places to the next's |
+| [`cover.ts`](cover.ts) | What of it hides Elli from the camera, for her glow |
 | [`credits.ts`](credits.ts) | Writes their part of the credits |
 | [`review.ts`](review.ts) | Reads the review page's address |
 

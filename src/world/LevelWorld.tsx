@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { useEffect, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
@@ -17,6 +17,7 @@ import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offe
 import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
+import { madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
 import { CastFigure } from "./CastFigure";
@@ -229,6 +230,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
+  const cover = useMemo(() => madeCover(module, world), [module, world]);
   const now = useRef<Concealment>(SEEN);
   useEffect(() => {
     tuneGlow(CONCEALMENT);
@@ -267,7 +269,8 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
     if (points.length > 0 && playerState.held) points.push(playerState.held);
     const body: Body = { eye: state.camera.position, points };
     const solids = [...occluders(module, shownWorld.current, shot, roundsAt(module, rounds.current)), ...hiderSolids()];
-    const sight = hiddenBy(solids);
+    const byBoxes = hiddenBy(solids);
+    const sight: Sight = (eye, p) => byBoxes(eye, p) || cover(eye, p);
     now.current = put || points.length === 0 ? SEEN : stepConcealment(now.current, body, sight, dt);
     concealment = { now: now.current, body, sight };
     setGlow(glowStrength(now.current));

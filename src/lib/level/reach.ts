@@ -33,14 +33,15 @@ export function blocksIn(object: ObjectDef, state: string): boolean {
  * The solid boxes of the level's objects as `world` has them: each box of an object whose state is
  * one of its `solidIn`, where the object stands and turned with it, as the physics has it. An object
  * carried, gone or hidden in its state has none. Each box's id is its object's id, `#` and its
- * index, as `wicket#0`: see `ownerOf`. With `shown`, every box on show, solid or not, as for what
- * hides Elli from the camera (./occlusion.ts).
+ * index, as `wicket#0`: see `ownerOf`. With `shown`, every box that is drawn, solid or not, as for
+ * what hides Elli from the camera (./occlusion.ts): not a made asset's, which are its body and not
+ * what is drawn (../made/cover.ts).
  */
 export function objectSolids(module: LevelModule, world: WorldState, shown = false): Solid[] {
   const solids: Solid[] = [];
   for (const o of module.objects ?? []) {
     const s = world.objects[o.id];
-    if (!s || typeof s.place !== "object" || !o.boxes || (!shown && !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
+    if (!s || typeof s.place !== "object" || !o.boxes || (shown ? o.asset !== undefined : !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
     const place = s.place;
     const yaw = s.yaw * DEG;
     const c = Math.cos(yaw);

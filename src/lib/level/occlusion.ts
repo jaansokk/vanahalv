@@ -106,8 +106,9 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
  * What can hide Elli from the camera in `world`, the world on show, with the camera's shot `shot`:
  * every shape but water, unless it is fading out over the room she is in, even a little; every box
  * of an object on show, solid or not, but none of what she carries; and each mover's boxes where it
- * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The library models and figures on show are
- * the runtime's to add, by the boxes around their parts.
+ * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The runtime adds the library models and
+ * figures on show, by the boxes around their parts, and the made assets, by what they draw
+ * (../made/cover.ts `madeCover`).
  */
 export function occluders(module: LevelModule, world: WorldState, shot: Shot, movers?: Readonly<Record<Id, MoverSpot>>): Solid[] {
   const shapes = shapesOf(module)
