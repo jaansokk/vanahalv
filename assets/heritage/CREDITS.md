@@ -281,14 +281,22 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap.
 - Guessed: Who he is: no source shows such a traveller. His build, the bundle, the colours, how he walks and all he does.
 
+### Witch with a hump
+
+`witch-humped`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.
+
+- Vanaeit Pakrilt (EKM j 7291 G 7240), Kristjan Raud, undated. Eesti Kunstimuuseum. [Source](https://www.muis.ee/museaalview/1479709) · Licence: none stated. Taken from it: The deep stoop from the hips, the head carried low and forward, the long jacket over the skirt, and the skirt falling plumb, all in one worn dark cloth.
+- A cartoon of a witch, supplied by the owner of this project, its title and the page it is on not known, maker not stated, undated. Õhtuleht. [Source](https://p.ohtuleht.ee/webp/48/i/000081/7d4b3ce5-315d-4a54-bb49-500c71ce9004.jpg) · Licence: none stated. Taken from it: The general idea only: a hump under the headscarf, and a long nose and chin. Nothing of the drawing itself.
+- Changed: More bent, with a hump as high as her head, one shoulder higher, and with a stick. Her nose and chin are longer than in life. The scarf is set back off her face, and lies over the hump. No ornament and no detail of Seto dress.
+- Guessed: The gnarled stick, her build, how large the hump, the nose and the chin are, the crooked hems, the colours, how she limps and all she does.
+
 ### Witch
 
 `witch`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to a headscarf and plain everyday clothes.
 
 - Vanaeit Pakrilt (EKM j 7291 G 7240), Kristjan Raud, undated. Eesti Kunstimuuseum. [Source](https://www.muis.ee/museaalview/1479709) · Licence: none stated. Taken from it: The deep stoop from the hips, the head carried low and forward, the long jacket over the skirt, and the skirt falling plumb, all in one worn dark cloth.
-- Drawing of a witch, no title given, maker not stated, undated. Õhtuleht. [Source](https://p.ohtuleht.ee/webp/48/i/000081/7d4b3ce5-315d-4a54-bb49-500c71ce9004.jpg) · Licence: none stated. Taken from it: The general idea only: a hump under the headscarf, and a long nose and chin. Nothing of the drawing itself.
-- Changed: More bent, with a hump as high as her head, one shoulder higher, and with a stick. Her nose and chin are longer than in life. The scarf is set back off her face, and lies over the hump. No ornament and no detail of Seto dress.
-- Guessed: The gnarled stick, her build, how large the hump, the nose and the chin are, the crooked hems, the colours, how she limps and all she does.
+- Changed: More bent, one shoulder higher, and with a stick. The scarf is pulled forward over the brow. No ornament and no detail of Seto dress.
+- Guessed: The gnarled stick, her build, the colours, how she walks and all she does.
 
 ### Old woman
 

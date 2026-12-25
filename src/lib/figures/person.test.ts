@@ -416,7 +416,7 @@ describe("the stepmother and the devil in her clothes", () => {
 });
 
 describe("the old", () => {
-  it.each(["man-old", "woman-old", "witch", "traveller-bent"])("%s is bent in a curve, and looks ahead", (id) => {
+  it.each(["man-old", "woman-old", "witch", "witch-humped", "traveller-bent"])("%s is bent in a curve, and looks ahead", (id) => {
     const { show, rig } = standing(person(id));
     show("stand", 0);
     const pitch = (a: string, b: string) => {
@@ -431,8 +431,8 @@ describe("the old", () => {
     expect(Math.abs((Math.asin(ahead.y) * 180) / Math.PI)).toBeLessThan(24);
   });
 
-  it("the witch's hump is as high as the crown of her head or higher, whatever she does on her feet", () => {
-    const one = standing(person("witch"));
+  it("the humped witch's hump is as high as the crown of her head or higher, whatever she does on her feet", () => {
+    const one = standing(person("witch-humped"));
     const index = one.person.geometry.getAttribute("skinIndex");
     const weight = one.person.geometry.getAttribute("skinWeight");
     const [head, back] = [["Head"], ["spine_02", "spine_03"]].map((names) => names.map((n) => BONES.indexOf(n as (typeof BONES)[number])));
@@ -448,8 +448,8 @@ describe("the old", () => {
     }
   });
 
-  it("the witch's nose and chin stand clear of her headscarf and of each other from the side", () => {
-    const { person: made, rig } = standing(person("witch"));
+  it("the humped witch's nose and chin stand clear of her headscarf and of each other from the side", () => {
+    const { person: made, rig } = standing(person("witch-humped"));
     const at = made.geometry.getAttribute("position");
     const index = made.geometry.getAttribute("skinIndex");
     const joint = rig.place.get("Head")!;
@@ -463,7 +463,7 @@ describe("the old", () => {
   });
 
   it("hurry on foot, one foot always on the ground", () => {
-    for (const id of ["man-old", "woman-old", "witch", "traveller-tall", "traveller-bent"]) {
+    for (const id of ["man-old", "woman-old", "witch", "witch-humped", "traveller-tall", "traveller-bent"]) {
       const { show, rig } = standing(person(id));
       show("stand", 0);
       const rests = at(rig, "ball_l").y;
@@ -491,16 +491,16 @@ describe("what one of them does", () => {
     expect(at(one.rig, "upperarm_r").y - at(one.rig, "upperarm_l").y).toBeGreaterThan(0.12);
   });
 
-  it("the witch lies straight on a board half a metre wide", () => {
-    const one = standing(person("witch"));
+  it.each(["witch", "witch-humped"])("the %s lies straight on a board half a metre wide", (id) => {
+    const one = standing(person(id));
     one.show("lie", 1);
     const size = reaches(one);
     expect(size.x).toBeLessThan(0.5);
-    expect(size.z).toBeGreaterThan(person("witch").design.build.height * 0.95);
+    expect(size.z).toBeGreaterThan(person(id).design.build.height * 0.95);
   });
 
-  it("the witch's twig goes to her mouth, and she shakes her head", () => {
-    const one = standing(person("witch"));
+  it.each(["witch", "witch-humped"])("the %s puts the twig to her mouth, and shakes her head", (id) => {
+    const one = standing(person(id));
     const joint = one.held[one.person.held.indexOf("twig")]!;
     one.show("bite", 0.36);
     // Her mouth is before the head's joint and a little above it.
