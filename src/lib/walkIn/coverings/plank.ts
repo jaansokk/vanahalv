@@ -2,13 +2,11 @@
 // the gaps of the lower, on poles laid along the roof. Grey with age, of uneven width, their ends in
 // an uneven line, some curled up. One side's boards run past the ridge and cover the other's ends.
 //
-// It follows three pictures in MuIS: a farm building's roof on Muhu, Juta Saron 1975 (EVM N 231:40,
-// https://www.muis.ee/museaalview/2872405), for the boards' width and tone, the dark lower layer in
-// the gaps and the uneven eave; a roof in an Estonian village in Siberia, Arp Karm 1991 (ERM Fk
-// 2415:247, https://www.muis.ee/museaalview/891543), for the two layers, the side that runs past the
-// ridge and the wide gable with its poles seen from below; and the Sepa farm's sauna (EVM RA 66,
-// https://www.muis.ee/museaalview/1679851), for the poles' ends under the gable. Pending an expert's
-// review, like every heritage asset: never for villains.
+// It follows three pictures, credited in ./sources.ts: a farm building's roof on Muhu, 1975, for the
+// boards' width and tone, the dark lower layer in the gaps and the uneven eave; a roof in an Estonian
+// village in Siberia, 1991, for the two layers, the side that runs past the ridge and the wide gable
+// with its poles seen from below; and the Sepa farm's sauna, for the poles' ends under the gable.
+// Pending an expert's review, like every heritage asset: never for villains.
 //
 // Everything lies on the roof's underside, which walls and rafters come up to: first the poles, then
 // the two layers. On a hipped roof the boards of both slopes end at the hip, under two boards laid

@@ -356,7 +356,7 @@ Existing light is a soft, warm light all through the room, from no one place, `R
 
 The project owner agreed to this on 23 December 2026. [The borrowed house](fixtures/borrowed-house.level.ts), `?level=borrowed-house`, tries what a designer can do with a building, and each building of the catalogue has a [walk level](#a-walk-level) of its own.
 
-The catalogue of buildings is an offer. A level may use one as it is, change it, build its own from rough boxes, or propose one that isn't built yet because it fits the setting or the story better. All four are as good as each other to the runtime and the validator. The heritage buildings are pending an expert's review and are never for villains.
+The catalogue of buildings is an offer. A level may use one as it is, change it, build its own from rough boxes, or propose one that isn't built yet because it fits the setting or the story better. All four are as good as each other to the runtime and the validator. The heritage buildings are pending an expert's review. Until then they are not for villains, beyond the two exceptions their [credits](../../../assets/heritage/CREDITS.md#farm-buildings) name.
 
 ### For a level's designer
 
@@ -374,7 +374,7 @@ const farmhouse = placeBuilding("heritage_farmhouse", {
 // buildings: [...farmhouse.buildings], and the same for locations, turns, sources, shapes and objects
 ```
 
-You get a location for each room you name, a camera turn over each doorway's sill, the light of its windows and doorways, its walls and furniture as shapes, each already hidden from the rooms it would hide, and a door, written shut, for each doorway you name in `doors`. Write the interaction that opens a door yourself, with `farmhouse.opened["farmhouse-door"]` as what it changes. Leave `rooms` out for a building nobody enters. In a side view, stand the building so that its doorways are on the lane.
+You get a location for each room you name, a camera turn over each doorway's sill, the light of its windows and doorways, its walls and furniture as shapes, each already hidden from the rooms it would hide, and a door, written shut, for each doorway you name in `doors`. Write the interaction that opens a door yourself, with `farmhouse.opened["farmhouse-door"]` as what it changes. A door of two leaves is two objects that open together: `openDoors(farmhouse, "open")` writes the interactions for every door. Leave `rooms` out for a building nobody enters. In a side view, stand the building so that its doorways are on the lane.
 
 **Change it.** What you get is plain data, and yours from then on:
 
@@ -407,11 +407,11 @@ Give one file in [../walkIn/](../walkIn/) with one `WalkIn`, add it to `WALK_INS
 | `doorways` | Each doorway's opening, in any wall, the room it leads into, and the room or the outside it leads from. A `porch` where covered ground lies before it, `door` for how its door looks, with one leaf or two, and `open` for an opening that never had a door. `arch` in `door` cuts its boards to an arch | Only to be entered |
 | `lights` | Windows, open doorways and hearths | One to four for each room |
 
-A part is made of `pieces` in the words of [../buildings.ts](../buildings.ts), or of anything else its own `draw` returns, or both. Its solid boxes are worked out from its pieces, with a gap at each doorway. Give `boxes` where that is wrong: a `ramp` over a step, or the sides and vault of an oven Elli walks into. A part with only a `draw` blocks nothing until it has `boxes`. Mark a stand-in with `temporary`, and every level that uses it says so.
+A part is made of `pieces` in the words of [../buildings.ts](../buildings.ts), or of anything else its own `draw` returns, or both. Its solid boxes are worked out from its pieces, with a gap at each doorway. Give `boxes` where that is wrong: a `ramp` over a step, or the sides and vault of an oven Elli walks into. A part with only a `draw` needs `boxes` too: a level draws a part where its boxes stand, so without them it shows in the gallery and in no level. Give it `solid: false` if it shouldn't block Elli. Mark a stand-in with `temporary`, and every level that uses it says so.
 
 **Shapes and surfaces.** `draw` returns geometry, each piece in a surface by name. [../walkIn/shapes.ts](../walkIn/shapes.ts) has boxes, boards, rods, polygons and tints. [../walkIn/surfaces.ts](../walkIn/surfaces.ts) has the surfaces: add one there when a building needs a material that isn't in it, as brick, whitewash or iron, with what its colour follows. No surface is a photo of a source. Merge what shares a surface, since each surface of each part is drawn on its own. [../walkIn/stonework.ts](../walkIn/stonework.ts) lays walls of fieldstones in mortar, with brick round their openings. [../walkIn/looseLogs.ts](../walkIn/looseLogs.ts) lays thin logs with open gaps between them, as a hay barn's, and [../walkIn/hay.ts](../walkIn/hay.ts) heaps loose hay, free, in a corner or against a wall.
 
-**Coverings.** Thatch, shingle and plank are each made once, in [../walkIn/coverings/](../walkIn/coverings/), and a part with `pieces.roof` is drawn in whichever the level picks. All the buildings of one location take the same. A `draw` is given the covering too, for a lean-to that takes the same one.
+**Coverings.** Thatch, shingle and plank are each made once, in [../walkIn/coverings/](../walkIn/coverings/), and a part with `pieces.roof` is drawn in whichever the level picks. Their sources are credited once for all buildings, in [../walkIn/coverings/sources.ts](../walkIn/coverings/sources.ts). All the buildings of one location take the same. A `draw` is given the covering too, for a lean-to that takes the same one.
 
 **What to share.** A door, a window, an oven or a bench is drawn after the building's own source. Take one from another building only where the source shows nothing distinct, and say so in `about.shared`.
 
@@ -455,6 +455,7 @@ The alternative was to keep a building as a thing of its own in the level, which
 - A building turns by quarters only, since shapes and locations lie along the axes.
 - A level can use only one of two rooms that lie one over the other. Locations are told apart by the ground they cover, so using both needs a height on a location, which would change the runtime for every level. So a loft or an upper floor is built and seen, and Elli keeps to the ground floor. The project owner decided this on 23 December 2026.
 - A roof made of `pieces` is not solid, though it counts as hiding Elli.
+- In a side view Elli keeps to the lane, so the validator refuses a slope that falls across it, however far behind the lane. The step of some buildings has one, when they face the lane or turn their back to it. For a building nobody enters, make the step level: `shapes: house.shapes.map(({ slope: _, ...shape }) => shape)`. It looks the same.
 - The validator checks a doorway for 0.6 m on either side, not the whole way to it, and takes doors as open.
 
 ## Text and languages

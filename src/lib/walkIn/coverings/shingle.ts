@@ -1,7 +1,7 @@
 // Shingle roof: rows of thin split or sliced shingles nailed over round laths. After photographs of
 // an old shingle roof in Helme, southern Estonia, 1962, for the rows and the ridge, and of the
 // farmhouse from Lõkova, 1979, for the laths seen from below and the board along the verge. The
-// credits are with the buildings that take it (../houseTwoRooms.ts).
+// credits are in ./sources.ts.
 //
 // Each row is a strip of pieces 10 to 12 cm wide. A piece is one flat face, as thin as a real one,
 // tilted so that its lower end lies on the row below. One dark riser under each row's ends shows the

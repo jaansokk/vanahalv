@@ -6,7 +6,8 @@
 // It follows Hugo Kajara's 1960 section of a granary's thatch from Truba in Setomaa, a smoke cottage
 // in Setomaa photographed by Viktor Reier, the eaves of a house in Serga by Uudu Rips, 1952, and
 // Ants Viires's photo of thatch from below, Lithuania, 1969. Turf or flat stones on the ridge belong
-// to the south-east. Crossed poles belong to the north and the islands, so there are none.
+// to the south-east. Crossed poles belong to the north and the islands, so there are none. The
+// credits are in ./sources.ts.
 
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 import type { Point, Roof } from "../../buildings";

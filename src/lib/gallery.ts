@@ -9,6 +9,7 @@ import { TIME_LABELS, TIMES_OF_DAY, type TimeOfDay } from "./timeOfDay";
 import { ITEM_MODELS, figureHeight, itemSize, type MutedTone } from "./casting";
 import { HERITAGE, HERITAGE_STATUS } from "./heritage";
 import { WALK_INS, type WalkIn } from "./walkIn";
+import { COVERING_ABOUT } from "./walkIn/coverings/sources";
 import { changesOf } from "./walkIn/credits";
 import { HIDING_CHOICES, hidingSize } from "./hidingPlaces";
 
@@ -117,7 +118,10 @@ const walkIns: GalleryEntry[] = WALK_INS.flatMap((b) =>
           path: null,
           kinds: [],
           licence: { name: "Apache-2.0, as the project's code", url: "https://www.apache.org/licenses/LICENSE-2.0" },
-          sources: b.about.references.map((r) => ({ title: `Shape reference: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url })),
+          sources: [
+            ...b.about.references.map((r) => ({ title: `Shape reference: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url })),
+            ...(b.coverings ?? []).flatMap((c) => COVERING_ABOUT[c].references.map((r) => ({ title: `Shape reference for its ${c} roof: ${r.title} (${r.licence}): ${r.took}`, creator: r.creator, url: r.url }))),
+          ],
           changes: `${b.about.follows} ${changesOf(b.about)}`,
           status: HERITAGE_STATUS,
         },

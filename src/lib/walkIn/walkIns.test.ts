@@ -1,12 +1,13 @@
 // Every building of the catalogue, checked alike: what it says of itself and its credits, its
 // geometry and what it costs to draw, each roof covering that suits it, its walk level, and that
 // Elli can walk into every room of it with the doors open and into none with them shut.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Vector3, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import { boxesGeometry } from "../../world/boxes";
 import { partGeometry } from "../../world/HeritageBuildings";
+import { placeBuilding } from "../level/placeBuilding";
 import { loadLevel } from "../level/registry";
 import { startLevel } from "../level/state";
 import { validateLevel } from "../level/validate";
@@ -14,13 +15,19 @@ import { ROOM_LIGHT } from "../level/roomLight";
 import { walkId, walkLevel } from "../level/walkLevel";
 import { CELL, walkable } from "../level/walking";
 import { body } from "../traversal/body";
-import { WALK_INS, type Covering, type WalkIn } from ".";
+import { WALK_INS, type BuildingSource, type Covering, type WalkIn } from ".";
+import { COVERING_ABOUT } from "./coverings/sources";
 import { CREDITS_BEGIN, CREDITS_END, creditsOf } from "./credits";
 
 /** What a building may cost, in all its parts and its doors, on a phone. */
 const MOST = { triangles: 90_000, meshes: 90 } as const;
 /** The least ground of a room she can stand on, in square metres, so that there is room to play. */
 const ROOM = 3;
+
+/** Whether a source is credited in full: its title, maker, licence and link, and what was taken from it. */
+function inFull(r: BuildingSource) {
+  for (const [k, value] of Object.entries(r)) expect(k === "url" ? /^https:\/\/\S+$/.test(value ?? "") : (value ?? "").trim().length > 2, `${r.title}: ${k}`).toBe(true);
+}
 
 const buildings = WALK_INS.filter((b) => b.about);
 const geometries = (b: WalkIn, covering?: Covering) => b.parts.map((p) => ({ part: p.name, list: Object.values(partGeometry(b, p, covering)).filter((g): g is BufferGeometry => g !== null) }));
@@ -79,6 +86,19 @@ describe("the catalogue of buildings", () => {
     if (process.env.UPDATE_CREDITS) writeFileSync(file, text.slice(0, from) + creditsOf(WALK_INS) + text.slice(to));
     else expect(text.slice(from, to), "run UPDATE_CREDITS=1 npx vitest run src/lib/walkIn").toBe(creditsOf(WALK_INS));
   });
+
+  it("credits what each roof covering follows, and every source its code names by a link", () => {
+    for (const { references } of Object.values(COVERING_ABOUT)) {
+      expect(references.length).toBeGreaterThan(0);
+      references.forEach(inFull);
+    }
+    const credits = readFileSync(new URL("../../../assets/heritage/CREDITS.md", import.meta.url), "utf8");
+    const folder = new URL(".", import.meta.url);
+    const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+    const links = files.flatMap((f) => readFileSync(new URL(f, folder), "utf8").match(/https:\/\/(www\.muis\.ee|commons\.wikimedia\.org|evm\.ee|media\.voog\.com|vanaajamaja\.ee)[^\s"`]*[^\s"`.,;)]/g) ?? []).filter((l) => !l.includes("${"));
+    expect(links.length).toBeGreaterThan(50);
+    for (const l of links) expect(credits.includes(l), l).toBe(true);
+  });
 });
 
 describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
@@ -86,7 +106,7 @@ describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
 
   it("says what it follows, and credits every source in full", () => {
     expect(about.references.length).toBeGreaterThan(0);
-    for (const r of about.references) for (const [k, value] of Object.entries(r)) expect(k === "url" ? /^https:\/\/\S+$/.test(value ?? "") : (value ?? "").trim().length > 2, `${r.title}: ${k}`).toBe(true);
+    about.references.forEach(inFull);
     // No record of the tale corpus, and no link to a repository.
     expect(JSON.stringify(about)).not.toMatch(/mjp\d|github\.com/i);
     expect(about.settings.length).toBeGreaterThan(0);
@@ -105,6 +125,12 @@ describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
       expect(all.reduce((n, g) => n + triangles(g), 0), `triangles under ${covering}`).toBeLessThanOrEqual(MOST.triangles);
       expect(all.length, "meshes").toBeLessThanOrEqual(MOST.meshes);
     }
+  });
+
+  it("shows every part in a level, by a box of its own", () => {
+    const { shapes } = placeBuilding(id, { id: "it", at: { x: 0, z: 0 }, outside: "yard" });
+    const shown = new Set(shapes.map((s) => s.of!.part));
+    expect(b.parts.map((p) => p.name).filter((p) => !shown.has(p))).toEqual([]);
   });
 
   it("is finished: no part is a stand-in", () => {

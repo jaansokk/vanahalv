@@ -20,7 +20,7 @@ Code under the project's Apache-2.0 licence. Shape reference to be confirmed: th
 
 ## Farm buildings
 
-A farmhouse, a granary and a sauna, built in code by Claude on 9 December 2026, at Jaan's request, in [`src/world/HeritageBuildings.tsx`](../../src/world/HeritageBuildings.tsx), and laid out by [`src/lib/buildings.ts`](../../src/lib/buildings.ts): round logs, their ends crossing at the corners, thatched roofs, board doors, floors and parapets, and fieldstone. They use the game's procedural log, board and thatch surfaces and its lichen rock photo texture ([`assets/textures/`](../textures/CREDITS.md)), and copy no image of their sources. They carry no carved or painted ornament. With `?heritage` they stand beside the clearing, behind the side view's lane, where the forest makes room for them: the farmhouse and the granary to the east, the sauna to the west.
+A farmhouse, a granary and a sauna, built in code by Claude on 9 December 2026, at Jaan's request, in [`src/world/HeritageBuildings.tsx`](../../src/world/HeritageBuildings.tsx), and laid out by [`src/lib/buildings.ts`](../../src/lib/buildings.ts): round logs, their ends crossing at the corners, thatched roofs, board doors, floors and parapets, and fieldstone. They use the game's procedural log, board and thatch surfaces and its lichen rock photo texture ([`assets/textures/`](../textures/CREDITS.md)), and copy no image of their sources. They carry no carved or painted ornament. With `?heritage` they stand beside the clearing, behind the side view's lane, where the forest makes room for them: the farmhouse and the granary to the east, the sauna to the west. Since 24 December 2026 their thatch is the one made for the buildings to walk into, and follows the sources under [Roof coverings](#roof-coverings).
 
 **Status: pending Kaisa Langer's review.** Use them for houses, yards, villages and saunas, never for a villain's dwelling, until she has checked them. Two exceptions stand on Jaan's preliminary yes of 23 December 2026, until she answers: hell and the robbers' houses, without carved ornament. Their sizes are estimates: only the porch drawing below gives a scale.
 
@@ -53,9 +53,39 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 <!-- walk-in buildings: written from src/lib/walkIn/ by its test, don't edit by hand -->
 
+### Roof coverings
+
+Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverings/), and drawn on every building whose entry names it. The three older [farm buildings](#farm-buildings) have the thatch too.
+
+**Thatch: shape references**
+
+- [How a granary is thatched, ERM EJ 214:20, Truba, Petseri district](https://www.muis.ee/museaalview/680917). Hugo Kajara, 1960, Estonian National Museum. CC BY-NC 4.0. Taken from it: poles tied along the roof, straw in courses that lap, and the edge cut straight.
+- [Smoke cottage in Setomaa, ERM Fk 669:3](https://www.muis.ee/museaalview/675284). Viktor Reier, 1903, Estonian National Museum. CC BY 4.0. Taken from it: its soft, uneven steps, its rounded hips and its plain ridge.
+- [Eaves and corner, ERM Fk 1214:106, Serga, Setomaa](https://www.muis.ee/museaalview/712660). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: how thick it is at the eaves and how it hangs over the poles.
+- [Katuseraamat, a roofing handbook, p. 66](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=66). compiled by Joosep Metslang, 2016, Estonian Open Air Museum and Tammerraamat. Licence: none stated, © the museum and the authors. Taken from it: flat stones, or turf with stones, on the ridge.
+- [Thatch from below, ERM Fk 3105:4105, Lithuania](https://www.muis.ee/museaalview/4778750). Ants Viires, 1969, Estonian National Museum. CC BY-NC 4.0. Taken from it: straw tied to its lowest pole with twists of straw.
+
+**Shingle: shape references**
+
+- [Vanatalo house, verge and eaves from below, 1979, EVM N 263:63, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917802). Leon-Hannes Paiken. Licence: none stated. Taken from it: laths and the undersides of the shingles seen from below, and the thin board along the verge.
+- [Shingle roof of a cattle shed, Helme, 1962, EVM N 75:3, Estonian Open Air Museum](https://www.muis.ee/museaalview/2135688). Gea Troska. Licence: none stated. Taken from it: rows that lean by turns to the one side and the other, their uneven ends, and the board along the verge.
+- [The same roof, its surface and ridge, 1962, EVM N 75:5, Estonian Open Air Museum](https://www.muis.ee/museaalview/2135692). Gea Troska. Licence: none stated. Taken from it: the top row that stands past the ridge.
+- [Shingles going onto laths, exhibition in Tartu, 2008, ERM Fk 2922:11, Estonian National Museum](https://www.muis.ee/museaalview/900594). Merylin Suve. CC BY 4.0. Taken from it: how the rows overlap, and the straight edge at the eaves.
+- [Shingle, in Katuseraamat, a handbook of roofs, pages 90 to 94](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=90). Ahto Raudoja, in a book compiled by Joosep Metslang. Licence: none stated. Taken from it: pieces 10 to 12 cm wide, rows 19 cm apart, the lowest row 10 cm past its lath, and pieces cut to a point at a hip.
+
+**Plank: shape references**
+
+- [Kitchen and sauna of a farm on Muhu island, EVM N 231:40](https://www.muis.ee/museaalview/2872405). Juta Saron, 1975, Estonian Open Air Museum. Licence: none stated. Taken from it: the boards' width and tone, the dark lower layer in the gaps, and the uneven eave.
+- [House in an Estonian village in Siberia, ERM Fk 2415:247](https://www.muis.ee/museaalview/891543). Arp Karm, 1991, Estonian National Museum. CC BY-NC 4.0. Taken from it: the two layers, the side that runs past the ridge, and the wide gable with its poles seen from below.
+- [Sauna of the Sepa farm, EVM RA 66](https://www.muis.ee/museaalview/1679851). Maker not stated, Estonian Open Air Museum. Licence: none stated. Taken from it: the poles' ends under the gable.
+
+**Plank: guessed**
+
+- The two boards along each hip, where the boards of both slopes end.
+
 ### House with two heated rooms
 
-`house_two_rooms`. A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903. Roofs that suit it: shingle, thatch, plank, the first by default.
+`house_two_rooms`. A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -63,7 +93,6 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 - [Vanatalo house, porch and front wall, 1979, EVM N 264:24, Estonian Open Air Museum](https://www.muis.ee/museaalview/2919167). Vahur Lindunen. Licence: none stated. Taken from it: the porch on fieldstones with its parapet of upright boards and its own small gabled roof, the windows of three small panes over three tall ones, and the round logs.
 - [Vanatalo farm, cattle yard, 1979, EVM N 264:18, Estonian Open Air Museum](https://www.muis.ee/museaalview/2918968). Vahur Lindunen. Licence: none stated. Taken from it: the long crossed log ends at the corners, by turns from the one wall and the other.
 - [Vanatalo house, gable and eaves, 1979, EVM N 263:62, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917796). Leon-Hannes Paiken. Licence: none stated. Taken from it: how far the roof runs out over the gable, on bare round laths, and its bare edge.
-- [Vanatalo house, verge and eaves from below, 1979, EVM N 263:63, Estonian Open Air Museum](https://www.muis.ee/museaalview/2917802). Leon-Hannes Paiken. Licence: none stated. Taken from it: for the shingle roof: laths and the undersides of the shingles seen from below, and the thin board along the verge.
 - [Setu farm (Estonian Open Air Museum) 05, photograph, 2023](https://commons.wikimedia.org/wiki/File:Setu_farm_(Estonian_Open_Air_Museum).05.jpg). Nenea hartia. CC BY-SA 4.0. Taken from it: the outline of the whole house, the low stone base, the colours of logs and shingles, and the whitewashed chimneys.
 - [Plan of a house with two heated rooms, 1903, ERM EJ 50:2, Estonian National Museum](https://www.muis.ee/museaalview/606189). Viktor Reier. CC BY-NC 4.0. Taken from it: the whole plan: the entrance room with a door at the front and one at the back, the stepped porch, and in each room the oven, the stove, the warm bench, the benches, the table, the icon corner and the windows. Also the chest, the shelves and the stair to the loft in the entrance room, and the beds, the cupboard and the loom of the second room.
 - [Oven in Tsäältsüvä, drawing, 1903, ERM EJ 50:11, Estonian National Museum](https://www.muis.ee/museaalview/607319). Viktor Reier. CC BY-NC 4.0. Taken from it: the oven: a tall block with an edge round its top, a mouth with an iron door, a shallow niche over it, an arched space in its foot, and a low stove along its side.
@@ -75,10 +104,6 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 - [Bed, Kossolka, 1953, ERM Fk 1194:155, Estonian National Museum](https://www.muis.ee/museaalview/717482). Uudu Rips. CC BY 4.0. Taken from it: the ends of the beds, of three boards between two posts, and how the blanket hangs over the side.
 - [Holy corner, Tepia, 1952, ERM Fk 1214:128, Estonian National Museum](https://www.muis.ee/museaalview/713588). Uudu Rips. CC BY 4.0. Taken from it: the shape of the cloth over the icons and down both walls, the table under it, and the bench under the window.
 - [Setomaa architecture, booklet, pages 26 to 31](https://vanaajamaja.ee/wp-content/uploads/2024/02/Setomaa_arhitektuur_veebiks.pdf#page=26). Ahto Raudoja, Seto Institute, 2014, with photographs by Uudu Rips, 1950s, and Ilmari Manninen, 1924. Licence: none stated. Taken from it: the size of the rooms, the four corners of the room and what each is for, the bed corner's curtain on a pole, and the dish corner with its shelves, barrel and tub.
-- [Shingle roof of a cattle shed, Helme, 1962, EVM N 75:3, Estonian Open Air Museum](https://www.muis.ee/museaalview/2135688). Gea Troska. Licence: none stated. Taken from it: for the shingle roof: rows that lean by turns to the one side and the other, their uneven ends, and the board along the verge.
-- [The same roof, its surface and ridge, 1962, EVM N 75:5, Estonian Open Air Museum](https://www.muis.ee/museaalview/2135692). Gea Troska. Licence: none stated. Taken from it: for the shingle roof: the top row that stands past the ridge.
-- [Shingles going onto laths, exhibition in Tartu, 2008, ERM Fk 2922:11, Estonian National Museum](https://www.muis.ee/museaalview/900594). Merylin Suve. CC BY 4.0. Taken from it: for the shingle roof: how the rows overlap, and the straight edge at the eaves.
-- [Shingle, in Katuseraamat, a handbook of roofs, pages 90 to 94](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=90). Ahto Raudoja, in a book compiled by Joosep Metslang. Licence: none stated. Taken from it: for the shingle roof: pieces 10 to 12 cm wide, rows 19 cm apart, the lowest row 10 cm past its lath, and pieces cut to a point at a hip.
 
 **Changed**
 
@@ -110,7 +135,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Fieldstone animal shed
 
-`shed_fieldstone`. The cattle shed of the Setu farm (Vanatalo) from Lõkova village in Setomaa, now in Pskov oblast, Russia, built in 1905–1910 and photographed in 1979 before the farm was moved to the Estonian Open Air Museum. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default.
+`shed_fieldstone`. The cattle shed of the Setu farm (Vanatalo) from Lõkova village in Setomaa, now in Pskov oblast, Russia, built in 1905–1910 and photographed in 1979 before the farm was moved to the Estonian Open Air Museum. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -129,11 +154,6 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 - [Inside a log shed, ERM Fk 1164:12, Rapla county](https://www.muis.ee/museaalview/689320). Uudu Rips, 1950, Estonian National Museum. CC BY 4.0. Taken from it: cows in a row with their heads to the window wall, the bedding, and the trodden passage behind them.
 - [Sheep pen in the Estonian Open Air Museum (Eesti Vabaõhumuuseum 6)](https://commons.wikimedia.org/wiki/File:Eesti_Vaba%C3%B5humuuseum_6.jpg). SofiRussia, 2012, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the low pen of posts, rails and upright sticks.
 - [Cow stall in the Estonian Open Air Museum (Rocca al Mare panoramio 28)](https://commons.wikimedia.org/wiki/File:Rocca_al_Mare,_Tallinn,_Estonia_-_panoramio_(28).jpg). bynyalcin, 2014, Wikimedia Commons. CC BY 3.0. Taken from it: the ceiling of loose poles over a beam.
-- [How a granary is thatched, ERM EJ 214:20, Truba, Petseri district](https://www.muis.ee/museaalview/680917). Hugo Kajara, 1960, Estonian National Museum. CC BY-NC 4.0. Taken from it: the thatch: poles tied along the roof, straw in courses that lap, and the edge cut straight.
-- [Smoke cottage in Setomaa, ERM Fk 669:3](https://www.muis.ee/museaalview/675284). Viktor Reier, 1903, Estonian National Museum. CC BY 4.0. Taken from it: the thatch: its soft, uneven steps, its rounded hips and its plain ridge.
-- [Eaves and corner, ERM Fk 1214:106, Serga, Setomaa](https://www.muis.ee/museaalview/712660). Uudu Rips, 1952, Estonian National Museum. CC BY 4.0. Taken from it: the thatch: how thick it is at the eaves and how it hangs over the poles.
-- [Katuseraamat, a roofing handbook, p. 66](https://media.voog.com/0000/0048/7241/files/katuseraamat_teabekogu.pdf#page=66). compiled by Joosep Metslang, 2016, Estonian Open Air Museum and Tammerraamat. Licence: none stated, © the museum and the authors. Taken from it: the thatch: flat stones, or turf with stones, on the ridge.
-- [Thatch from below, ERM Fk 3105:4105, Lithuania](https://www.muis.ee/museaalview/4778750). Ants Viires, 1969, Estonian National Museum. CC BY-NC 4.0. Taken from it: the thatch: straw tied to its lowest pole with twists of straw.
 
 **Changed**
 
@@ -163,7 +183,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Granary, open shelter and barn in a row
 
-`granary_row`. It follows the granary, shelter and barn that stood in one row on the Vanatalo farm in Lõkova village, Setomaa. The museum dates the farm to about 1900. The row was measured and taken down in 1979, and a copy of it stands in the Estonian Open Air Museum. The bins and some of the goods follow other farms, mostly outside Setomaa. Roofs that suit it: shingle, thatch, plank, the first by default.
+`granary_row`. It follows the granary, shelter and barn that stood in one row on the Vanatalo farm in Lõkova village, Setomaa. The museum dates the farm to about 1900. The row was measured and taken down in 1979, and a copy of it stands in the Estonian Open Air Museum. The bins and some of the goods follow other farms, mostly outside Setomaa. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -218,7 +238,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Smoke sauna entered through its gable
 
-`sauna_gable`. The Truia smoke sauna in Küllätüvä village, Setomaa, built in 1932, as photographed and measured for a book of 2012. What its pages don't show follows a Seto sauna drawn in 1903 and one photographed in Serga, Setomaa, in 1952. Roofs that suit it: plank, thatch, the first by default.
+`sauna_gable`. The Truia smoke sauna in Küllätüvä village, Setomaa, built in 1932, as photographed and measured for a book of 2012. What its pages don't show follows a Seto sauna drawn in 1903 and one photographed in Serga, Setomaa, in 1952. Roofs that suit it: plank, thatch, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -259,7 +279,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Log smithy from Võrumaa
 
-`smithy_log`. The outside is the smithy of the Sepa farm, from Kasaritsa on the edge of Võru town in Võrumaa, not from Setomaa. Its year isn't known. It was photographed there in 1988 and now stands in the Estonian Open Air Museum. The inside is laid out as the smithy of Mäenurme farm in Tõganitsa village, Setomaa, sketched with measures in 1957. Roofs that suit it: shingle, plank, the first by default.
+`smithy_log`. The outside is the smithy of the Sepa farm, from Kasaritsa on the edge of Võru town in Võrumaa, not from Setomaa. Its year isn't known. It was photographed there in 1988 and now stands in the Estonian Open Air Museum. The inside is laid out as the smithy of Mäenurme farm in Tõganitsa village, Setomaa, sketched with measures in 1957. Roofs that suit it: shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -303,7 +323,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### House with one heated room
 
-`house_one_room`. The house of the Taarka Kivisaare farm in Vilo village in Setomaa, drawn by Richard Indreko and photographed by Ilmari Manninen in 1924. Its plan, its section, its oven, its outside and its rooms all come from that one house. When it was built is not recorded. It is a smoke cottage: its oven has no chimney. Roofs that suit it: thatch, shingle, plank, the first by default.
+`house_one_room`. The house of the Taarka Kivisaare farm in Vilo village in Setomaa, drawn by Richard Indreko and photographed by Ilmari Manninen in 1924. Its plan, its section, its oven, its outside and its rooms all come from that one house. When it was built is not recorded. It is a smoke cottage: its oven has no chimney. Roofs that suit it: thatch, shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -360,7 +380,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Older smoke sauna entered from its long side
 
-`sauna_long_side`. The Piilingi smoke sauna in Obinitsa, Setomaa, as photographed and measured for a book of 2012. The book calls it old and gives no year. Its stove follows a sauna stove of boulders drawn at Piirikivi farm in Lädina, Setomaa, in 1924, and its heap of stones one photographed in Serga, Setomaa, in 1952. Its tubs and trough follow a Seto drawing of 1903. Roofs that suit it: plank, thatch, the first by default.
+`sauna_long_side`. The Piilingi smoke sauna in Obinitsa, Setomaa, as photographed and measured for a book of 2012. The book calls it old and gives no year. Its stove follows a sauna stove of boulders drawn at Piirikivi farm in Lädina, Setomaa, in 1924, and its heap of stones one photographed in Serga, Setomaa, in 1952. Its tubs and trough follow a Seto drawing of 1903. Roofs that suit it: plank, thatch, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -403,7 +423,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Small log hay shed
 
-`hay_shed`. The hay shed (kõlgus) of Müürümäe farm in Suurõ-Rääptsüva village, Setomaa, photographed in 2007. Its year isn't known. The door follows a hay shed in Melso, Setomaa. The log gables and the frame follow a hay barn on the Livonian coast in Latvia, measured in 1928, and the hay inside a Votic hay barn drawn in 1942. These two aren't from Setomaa. Roofs that suit it: thatch, shingle, plank, the first by default.
+`hay_shed`. The hay shed (kõlgus) of Müürümäe farm in Suurõ-Rääptsüva village, Setomaa, photographed in 2007. Its year isn't known. The door follows a hay shed in Melso, Setomaa. The log gables and the frame follow a hay barn on the Livonian coast in Latvia, measured in 1928, and the hay inside a Votic hay barn drawn in 1942. These two aren't from Setomaa. Roofs that suit it: thatch, shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -443,7 +463,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Low granary with a loft and a gallery
 
-`granary_loft`. It follows the granary of Mihli Ruusi's farm in Unkavitsa village, Setomaa, today in Pskov oblast, Russia. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the bins follow a booklet on Seto farm architecture, and the goods follow granaries in southern Estonia. Roofs that suit it: thatch, shingle, plank, the first by default.
+`granary_loft`. It follows the granary of Mihli Ruusi's farm in Unkavitsa village, Setomaa, today in Pskov oblast, Russia. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the bins follow a booklet on Seto farm architecture, and the goods follow granaries in southern Estonia. Roofs that suit it: thatch, shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -487,7 +507,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Large hay barn
 
-`hay_barn`. The old barn at Treski, Setomaa, photographed in 2015 and 2019. Its year isn't known. The shut doors follow the cattle shed and hay barn of Rusi farm in Pugritsa, Karula, which has the year 1893 on its wall, and the hay inside a Votic hay barn drawn in 1942. These two aren't from Setomaa. Roofs that suit it: shingle, thatch, plank, the first by default.
+`hay_barn`. The old barn at Treski, Setomaa, photographed in 2015 and 2019. Its year isn't known. The shut doors follow the cattle shed and hay barn of Rusi farm in Pugritsa, Karula, which has the year 1893 on its wall, and the hay inside a Votic hay barn drawn in 1942. These two aren't from Setomaa. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -532,7 +552,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Tall granary with a balcony on posts
 
-`granary_balcony`. It follows the granary of Vasil Lambriki's farm in Koselki village, Vilo parish, Setomaa. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the room follows a granary drawn in Tsilli village, Setomaa, in 1935. Roofs that suit it: shingle, thatch, plank, the first by default.
+`granary_balcony`. It follows the granary of Vasil Lambriki's farm in Koselki village, Vilo parish, Setomaa. Richard Indreko measured and drew it in 1924. When it was built is not recorded. Neither drawing shows what stood inside, so the room follows a granary drawn in Tsilli village, Setomaa, in 1935. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -576,7 +596,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Fieldstone smithy with a sauna, from Võrumaa
 
-`smithy_fieldstone`. The smithy and sauna of the Soka farm in Nogo village, Rõuge parish, Võrumaa, not from Setomaa. A stone in its wall is dated 1889. It was photographed and measured for a book of 2012, when a kitchen range stood where the forge had been. The forge and the smith's things follow smithies from other parts of Estonia. Roofs that suit it: shingle, plank, the first by default.
+`smithy_fieldstone`. The smithy and sauna of the Soka farm in Nogo village, Rõuge parish, Võrumaa, not from Setomaa. A stone in its wall is dated 1889. It was photographed and measured for a book of 2012, when a kitchen range stood where the forge had been. The forge and the smith's things follow smithies from other parts of Estonia. Roofs that suit it: shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
@@ -619,7 +639,7 @@ Farm buildings with rooms, made by Claude in December 2026, at Jaan's request, i
 
 ### Low log animal shed
 
-`shed_log`. The old shed of Koplioru farm in Härmä village, Setomaa, photographed in 2008. Its year isn't known. Sheds of this older kind, without a stone base, are rare now. The rooms follow a shed, stable and barn in one row at Leevaku, in Räpina parish next to Setomaa, measured in 1958. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default.
+`shed_log`. The old shed of Koplioru farm in Härmä village, Setomaa, photographed in 2008. Its year isn't known. Sheds of this older kind, without a stone base, are rare now. The rooms follow a shed, stable and barn in one row at Leevaku, in Räpina parish next to Setomaa, measured in 1958. What stands inside follows sheds of other counties, since no source from Setomaa shows it. Roofs that suit it: thatch, shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
 
 **Shape references**
 
