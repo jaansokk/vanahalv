@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Box3, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from "three";
+import { Box3, Matrix4, Quaternion, Ray, Vector3, type AnimationClip, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
@@ -460,6 +460,33 @@ describe("the old", () => {
     expect(nose - front(scarf!, -0.02, 0.3)).toBeGreaterThan(0.04);
     expect(chin - front(scarf!, -0.04, 0.02)).toBeGreaterThan(0.03);
     expect(Math.min(nose, chin) - mouth).toBeGreaterThan(0.015);
+  });
+
+  it("the humped witch's headscarf lies smooth from her head over to her back, with no fold through itself and no chin through it", () => {
+    const one = standing(person("witch-humped"));
+    const { geometry, surfaces } = one.person;
+    const [bones, weights, corners] = [geometry.getAttribute("skinIndex"), geometry.getAttribute("skinWeight"), geometry.index!];
+    const shares = (i: number) => new Map([0, 1, 2, 3].map((k) => [BONES[bones.getComponent(i, k)], weights.getComponent(i, k)] as const).filter(([, w]) => w > 0));
+    const triangles = (surface: string, keep: (t: readonly number[]) => boolean) => geometry.groups.filter((g) => surfaces[g.materialIndex!] === surface).flatMap((g) => Array.from({ length: g.count / 3 }, (_, n) => [0, 1, 2].map((k) => corners.getX(g.start + n * 3 + k)))).filter(keep);
+    // What follows her head and her back only is the scarf, and its knot and the turned edge follow the head alone.
+    const cloth = triangles("woolDark", (t) => t.every((i) => [...shares(i).keys()].every((b) => b === "Head" || b === "spine_03")) && t.some((i) => shares(i).has("spine_03")));
+    const skin = triangles("skin", (t) => t.every((i) => shares(i).get("Head") === 1));
+    expect(cloth.length).toBeGreaterThan(700);
+    for (const [does, times] of [["stand", [0]], ["walk", steps(4)], ["bite", [0.42, 0.66]], ["beckon", [0.42]]] as const) for (const t of times) {
+      one.show(does, t);
+      const points = one.points();
+      const placed = (of: number[][]) => of.map((c) => c.map((i) => points[i]!)).map((at) => ({ at, box: new Box3().setFromPoints(at) }));
+      const goes = (a: Vector3[], b: Vector3[]) => [0, 1, 2].some((k) => {
+        const [from, to] = [a[k]!, a[(k + 1) % 3]!];
+        const met = new Ray(from, to.clone().sub(from).normalize()).intersectTriangle(b[0]!, b[1]!, b[2]!, false, new Vector3());
+        return met !== null && met.distanceTo(from) < from.distanceTo(to);
+      });
+      const [scarf, face] = [placed(cloth), placed(skin)];
+      const touch = (a: Vector3[], b: Vector3[]) => a.some((p) => b.some((q) => p.distanceTo(q) < 1e-4));
+      const through = (a: (typeof scarf)[number], b: (typeof scarf)[number]) => a.box.intersectsBox(b.box) && !touch(a.at, b.at) && (goes(a.at, b.at) || goes(b.at, a.at));
+      expect(scarf.filter((a, n) => scarf.slice(n + 1).some((b) => through(a, b))).length, `itself, ${does} ${t}`).toBe(0);
+      expect(scarf.filter((a) => face.some((b) => through(a, b))).length, `skin, ${does} ${t}`).toBe(0);
+    }
   });
 
   it("hurry on foot, one foot always on the ground", () => {

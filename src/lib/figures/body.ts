@@ -185,29 +185,38 @@ export function headHung(f: Frame): Matrix4 {
 
 export const HEAD_BONE: Shares = [[boneNumber("Head"), 1]];
 
-/** A long nose, `long` heads further out than a common one: out from the brow to a hump on its bridge, on down to a tip that hangs over the lip, and back under it. */
-function hooked(long: number): V3[][] {
-  // Down the ridge: how high and how far out it is, how high its foot on the face is, half its width there, and how sharp the ridge is.
-  const down: readonly (readonly [number, number, number, number, number])[] = [
-    [0.13, 0.385, 0.13, 0.034, 1.5],
-    [0.08, 0.41 + 0.08 * long, 0.07, 0.042, 1.7],
-    [0.03, 0.435 + 0.36 * long, 0.02, 0.05, 1.9],
-    [-0.02, 0.45 + 0.6 * long, -0.02, 0.06, 2.1],
-    [-0.075 - 0.05 * long, 0.455 + 0.76 * long, -0.06, 0.074, 2.2],
-    [-0.12 - 0.16 * long, 0.46 + 0.89 * long, -0.09, 0.088, 2],
-    [-0.155 - 0.3 * long, 0.455 + 0.97 * long, -0.115, 0.094, 1.75],
-    [-0.17 - 0.365 * long, 0.443 + long, -0.127, 0.092, 1.6],
-    [-0.18 - 0.42 * long, 0.435 + 0.95 * long, -0.135, 0.088, 1.5],
-    [-0.187 - 0.435 * long, 0.424 + 0.89 * long, -0.14, 0.082, 1.4],
-    [-0.19 - 0.42 * long, 0.41 + 0.8 * long, -0.145, 0.076, 1.5],
-    [-0.18 - 0.2 * long, 0.38 + 0.4 * long, -0.155, 0.062, 1.3],
-    [-0.168, 0.33, -0.168, 0.04, 1],
-  ];
-  return down.map(([y, z, foot, wide, sharp]) => Array.from({ length: 13 }, (_, i): V3 => {
-    const a = ((i / 12) * 2 - 1) * (Math.PI / 2);
-    const [side, out] = [Math.sin(a), Math.cos(a) ** 0.85];
-    return [Math.sign(side) * Math.abs(side) ** sharp * wide, mix(foot, y, out), mix(0.31, z, out)];
-  }));
+/** Down a long nose: how high its foot on the face is, and for each of those how high and how far out the ridge is, `long` for its length, and half its width. */
+const NOSE_FOOT = [-0.215, -0.2, -0.187, -0.174, -0.158, -0.135, -0.1, -0.06, -0.015, 0.03, 0.07, 0.11];
+const RIDGE: readonly (readonly [y: number, longer: number, z: number, longer: number, wide: number])[] = [
+  [-0.215, 0, 0.34, 0.1, 0.052],
+  [-0.205, -0.05, 0.375, 0.3, 0.056],
+  [-0.205, -0.13, 0.4, 0.57, 0.06],
+  [-0.2, -0.26, 0.42, 0.8, 0.062],
+  [-0.185, -0.31, 0.44, 0.91, 0.062],
+  [-0.16, -0.27, 0.45, 0.96, 0.058],
+  [-0.12, -0.17, 0.45, 0.89, 0.052],
+  [-0.075, -0.07, 0.447, 0.73, 0.046],
+  [-0.025, -0.03, 0.436, 0.54, 0.041],
+  [0.028, 0, 0.415, 0.3, 0.037],
+  [0.07, 0, 0.395, 0.03, 0.034],
+  [0.11, 0, 0.38, 0, 0.031],
+];
+/** Across it from the ridge: how far out to the side in half widths, and how much of the ridge's height is left. Round on top, with a soft hollow where it goes over into the cheek. */
+const ACROSS = [0, 0.15, 0.3, 0.45, 0.6, 0.72, 0.85, 1];
+const [ASIDE, LEFT] = [curve(ACROSS, [0, 0.36, 0.66, 0.88, 1, 1.08, 1.22, 1.5]), curve(ACROSS, [1, 0.95, 0.8, 0.57, 0.3, 0.13, 0.04, 0])];
+/** Draws a long nose out of the face: down from between the brows in a gentle hook, a little wider at its wings, its round tip pointing down. */
+function noseOut(long: number): (p: Vector3) => Vector3 {
+  const [y, z, wide] = [RIDGE.map((r) => r[0] + r[1] * long), RIDGE.map((r) => r[2] + r[3] * long), RIDGE.map((r) => r[4])].map((of) => curve(NOSE_FOOT, of)) as [(foot: number) => number, (foot: number) => number, (foot: number) => number];
+  const [from, to] = [NOSE_FOOT[0]!, NOSE_FOOT[NOSE_FOOT.length - 1]!];
+  return (p) => {
+    if (p.z < 0 || p.y <= from || p.y >= to) return p;
+    const half = wide(p.y);
+    const v = Math.abs(p.x) / (half * 1.5);
+    if (v >= 1) return p;
+    const left = LEFT(v);
+    const wing = 0.024 * Math.exp(-(((p.y + 0.163) / 0.028) ** 2)) * Math.exp(-(((v - 0.62) / 0.2) ** 2));
+    return p.set(Math.sign(p.x) * (ASIDE(v) * half + wing), mix(p.y, y(p.y), left), mix(p.z, Math.max(p.z, z(p.y)), left));
+  };
 }
 
 /** The head, with a face of no features but a nose, a brow and ears, and the neck under it. */
@@ -215,7 +224,11 @@ export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId
   const { frame, weave } = t;
   const { nose: long = 0, chin: juts = 0 } = frame.build;
   const sharp = long > 0 || juts > 0;
-  const across = sharp ? 44 : 26;
+  // Round a sharp face its columns are closest together over the nose.
+  const half = [0, 0.045, 0.09, 0.135, 0.18, 0.23, 0.28, 0.34, 0.41, 0.5];
+  const ways = sharp ? [...half, ...Array.from({ length: 13 }, (_, i) => mix(0.5, Math.PI, (i + 1) / 14))] : [];
+  const angles = sharp ? [...ways, Math.PI, ...ways.slice(1).reverse().map((a) => TURN - a)] : Array.from({ length: 26 }, (_, i) => (i / 26) * TURN);
+  const nosed = long > 0 ? noseOut(long) : (p: Vector3) => p;
   // A child's face is short and round under a high brow: full cheeks, a small chin.
   const childish = (p: Vector3): Vector3 => {
     if (!young) return p;
@@ -228,8 +241,8 @@ export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId
   // The chin goes forward and turns up at its end, and the mouth has fallen in over it, without teeth. Hollow cheeks and eyes.
   const gaunt = (p: Vector3): Vector3 => {
     if (!sharp || p.z < 0) return p;
-    const middle = Math.exp(-((p.x / 0.125) ** 2));
-    const chin = middle * smooth(-0.3, -0.425, p.y) * (1 - 0.45 * smooth(-0.455, -0.5, p.y));
+    const middle = Math.exp(-((p.x / 0.145) ** 2));
+    const chin = middle * smooth(-0.285, -0.43, p.y) * (1 - 0.45 * smooth(-0.455, -0.5, p.y));
     const mouth = 0.04 * Math.exp(-((p.x / 0.16) ** 2)) * Math.exp(-(((p.y + 0.28) / 0.06) ** 2));
     const eyes = 0.05 * Math.exp(-(((Math.abs(p.x) - 0.14) / 0.075) ** 2)) * Math.exp(-(((p.y - 0.03) / 0.055) ** 2));
     const cheeks = Math.exp(-(((p.y + 0.22) / 0.11) ** 2)) * smooth(0.12, 0.24, Math.abs(p.x));
@@ -238,13 +251,12 @@ export function head(t: Tailor, { of = "skin", young = false }: { of?: SurfaceId
     p.y -= 0.02 * chin;
     return p;
   };
-  const heights = sharp ? [-0.5, -0.49, -0.475, -0.455, -0.43, -0.4, -0.37, -0.335, -0.3, -0.265, -0.23, -0.19, -0.14, -0.08, -0.03, 0.02, 0.06, 0.1, 0.15, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499] : [-0.5, -0.485, -0.45, -0.39, -0.3, -0.19, -0.08, 0.02, 0.1, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499];
-  weave.sheet(of, heights.slice().reverse().map((y) => Array.from({ length: across }, (_, i) => ({ at: headPlace(frame, gaunt(childish(onHead(y, (i / across) * TURN)))), follows: HEAD_BONE }))), { round: true, closed: "both" });
+  const heights = sharp ? [-0.5, -0.49, -0.475, -0.455, -0.43, -0.4, -0.37, -0.335, -0.3, -0.265, -0.235, -0.215, -0.2, -0.187, -0.174, -0.158, -0.135, -0.1, -0.06, -0.015, 0.03, 0.07, 0.11, 0.15, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499] : [-0.5, -0.485, -0.45, -0.39, -0.3, -0.19, -0.08, 0.02, 0.1, 0.2, 0.3, 0.38, 0.44, 0.48, 0.499];
+  weave.sheet(of, heights.slice().reverse().map((y) => angles.map((a) => ({ at: headPlace(frame, nosed(gaunt(childish(onHead(y, a))))), follows: HEAD_BONE }))), { round: true, closed: "both" });
   // The nose: a ridge down from the brow, widest at its foot.
   const nose: readonly (readonly [number, number, number])[] = [[0.09, 0.03, 0.4], [0.02, 0.034, 0.415], [-0.06, 0.046, 0.455], [-0.11, 0.062, 0.475], [-0.145, 0.055, 0.43], [-0.155, 0.04, 0.37]];
   const small = young ? 0.6 : 1;
-  if (long > 0) weave.sheet(of, hooked(long).map((row) => row.map((p) => ({ at: headPlace(frame, p), follows: HEAD_BONE }))));
-  else weave.sheet(of, nose.map(([y, w, z]) => [-1, -0.55, 0, 0.55, 1].map((u) => ({ at: headPlace(frame, [u * w * small, y * (young ? 0.8 : 1), mix(young && z > 0.4 ? mix(0.4, z, small) : z, 0.36, u * u)]), follows: HEAD_BONE }))));
+  if (!long) weave.sheet(of, nose.map(([y, w, z]) => [-1, -0.55, 0, 0.55, 1].map((u) => ({ at: headPlace(frame, [u * w * small, y * (young ? 0.8 : 1), mix(young && z > 0.4 ? mix(0.4, z, small) : z, 0.36, u * u)]), follows: HEAD_BONE }))));
   // Ears: a flat shell each, standing off a little behind.
   for (const out of [1, -1]) {
     const ear = [0.1, 0.075, 0.0, -0.08, -0.125].map((y, i) => {

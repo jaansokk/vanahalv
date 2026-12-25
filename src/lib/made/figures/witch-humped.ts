@@ -12,7 +12,7 @@ import type { MadeFigure } from "../contract";
 
 /** As she stands, bent. */
 const height = 1.37;
-const build: Build = { ...WOMAN_BUILD, height: 1.63, heads: 7.1, legs: 0.5, shoulders: 0.285, chest: [0.27, 0.205], waist: [0.26, 0.205], seat: [0.32, 0.22], bust: 0, neck: 0.09, neckLength: 0.055, upperArm: 0.07, thigh: 0.126, arm: 0.54, stoop: 72, knees: 0.05, tilt: 9, droop: 42, hump: { high: 0.17, aside: -0.025 }, nose: 0.2, chin: 0.15 };
+const build: Build = { ...WOMAN_BUILD, height: 1.63, heads: 7.1, legs: 0.5, shoulders: 0.285, chest: [0.27, 0.205], waist: [0.26, 0.205], seat: [0.32, 0.22], bust: 0, neck: 0.09, neckLength: 0.055, upperArm: 0.07, thigh: 0.126, arm: 0.54, stoop: 72, knees: 0.05, tilt: 9, droop: 42, hump: { high: 0.17, aside: -0.025 }, nose: 0.15, chin: 0.15 };
 const stick: Stick = { kind: "gnarled", long: 0.92, hand: 0.685, out: 0.33, ahead: 0.42 };
 const moves = humpedWitchMoves(stick, build);
 const JACKET = { folds: 7, deep: 0.014, at: 0.04 };
@@ -43,12 +43,12 @@ const witchHumped: MadeFigure = {
       { piece: "hands", bony: true },
       { piece: "hair", of: "beard", under: true, thick: 0.018 },
       { piece: "hanging", of: "woolDark", folds: 13, deep: 0.05, askew: { by: 0.08, way: 2.6 } },
-      { piece: "bodice", of: "woolBrown", ease: 0.034, loose: 1, belted: false, collar: 0.02, into: JACKET },
+      { piece: "bodice", of: "woolBrown", ease: 0.034, loose: 1, belted: false, collar: 0, into: JACKET },
       { piece: "sleeves", of: "woolBrown", ease: 0.026, full: 0.036, cuff: false },
       { piece: "hanging", of: "woolBrown", ...JACKET, to: 0.34, askew: { by: 0.05, way: 2.9 } },
       { piece: "stockings" },
       { piece: "shoes", of: "leatherBlack" },
-      { piece: "headscarf", of: "woolDark", long: 1.6, back: 0.1, off: 0.036 },
+      { piece: "headscarf", of: "woolDark", back: 0.1, off: 0.036 },
     ],
   },
 };
