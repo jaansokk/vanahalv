@@ -18,10 +18,10 @@ import { plain } from "./lib/language/text";
 import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor } from "./lib/level/gesture";
-import { elliParts, type Part } from "./lib/level/bodies";
+import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
-import { NO_COMPANY, gather, join, standsOf, type Company } from "./lib/level/companions";
+import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, running, staging } from "./lib/level/lifecycle";
 import { play, settle, stage, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -336,6 +336,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         },
         // Somewhere something is to happen as she comes: she lands there before she jumps on.
         (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true) !== null,
+        // No one passes through anyone, as she goes along what she hangs from either.
+        (from, to) => heldUp(elliParts(from), elliParts(to), [...figureParts(module), ...moverParts(module, roundsAt(module, rounds.current)), ...companyParts(module, company.current)]) !== null,
       ),
     [module, seen],
   );

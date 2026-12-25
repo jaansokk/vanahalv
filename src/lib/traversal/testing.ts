@@ -44,6 +44,8 @@ export interface Sim {
   laden?: boolean;
   /** Whether something is to happen as she lands at `feet`. */
   lands?: (feet: Vec3) => boolean;
+  /** Whether another character is in the way of her body, going from one place to the next. */
+  blocked?: (from: Vec3, to: Vec3) => boolean;
 }
 
 /** Elli standing at `feet` on `t`, in `view`. */
@@ -66,7 +68,7 @@ export function play(w: Sim, intent: Intent | ((i: number) => Intent), frames: n
     const g = groundAt(w);
     const grounded = w.feet.y - g <= 0.03 && w.v.y <= 0.5;
     const it = typeof intent === "function" ? intent(i) : intent;
-    const { state, drive } = stepTraverse(w.t, w.s, it, { feet: w.feet, velocity: w.v, grounded, view: w.view, pace: w.pace, facing: w.facing, prevents: w.prevents, laden: w.laden, lands: w.lands?.(w.feet) }, w.safe, DT);
+    const { state, drive } = stepTraverse(w.t, w.s, it, { feet: w.feet, velocity: w.v, grounded, view: w.view, pace: w.pace, facing: w.facing, prevents: w.prevents, laden: w.laden, lands: w.lands?.(w.feet), blocked: w.blocked }, w.safe, DT);
     w.s = state;
     w.drives.push(drive);
     if (drive.place) {

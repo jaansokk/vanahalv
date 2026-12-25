@@ -132,6 +132,12 @@ describe("a mover below her", () => {
     expect(by(low, 0.25, true)).toBe("low");
   });
 
+  it("sees her wherever she hangs or stands, if it catches by sight", () => {
+    // Open from the first second to long after.
+    const watcher: MoverDef = { ...low, id: "watcher", eyes: { boxes: [{ at: [0, 0.2, 0.2], size: [0.1, 0.1, 0.1] }], open: 9, shut: 1 } };
+    expect(by(watcher, 0.9, true)).toBe("watcher");
+  });
+
   it("counts from the ground it stands on", () => {
     const raised = { ...low, path: [{ x: 0, z: 0, y: 0.8 }] };
     expect(by(raised, 0.9, true)).toBe("low");

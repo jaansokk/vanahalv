@@ -62,6 +62,12 @@ export const CLIMB_TIME = 0.7;
  * sooner, it counts at once.
  */
 export const SURE = 0.06;
+/**
+ * Seconds that up or down must be held where the player turned to it from another direction, as a
+ * thumb rolled from the side to straight down, rather than pressing it afresh. A key of a slant let
+ * go a moment after the other, and a stick passing through on its way across, are no longer than that.
+ */
+export const TURNED = 0.25;
 
 /** A slide's speed down the slope as it starts and at most, and how far she can steer across it. */
 export const SLIDE_START = 1.5;
@@ -83,15 +89,18 @@ export interface Hanging {
   gone: number;
   /** How fast she moves along it now, her right positive, 0 where she stays. */
   pace: number;
-  /** How much she is on the move along it and which way, eased from -1 to 1, her right positive, for her hands and her weight as she starts and stops. */
+  /** How much her hands are on the move along it and which way, eased from -1 to 1, her right positive, for her hands and her weight as she starts and stops. */
   stir: number;
   /**
    * The way along it she was last asked to go, and the direction that asked, which carries on round a
    * corner, where the same direction on screen would turn her back, until it is let go or changed.
+   * `facing` is the way she faced as it last meant that way.
    */
-  going: { way: 1 | -1; x: number; y: number; source: Intent["source"] } | null;
-  /** A press up or down that waits to be sure (`SURE`), and for how long. */
-  press: { to: "up" | "down"; held: number } | null;
+  going: { way: 1 | -1; x: number; y: number; source: Intent["source"]; facing: Flat } | null;
+  /** Up or down, where that is asked for now. Undefined before the first frame, whose push was held through the catch and is no press. */
+  want?: "up" | "down" | null;
+  /** A press up or down that waits to be sure, `SURE`, or `TURNED` where she was asked something else just before, and for how long. */
+  press: { to: "up" | "down"; held: number; turned: boolean } | null;
   /** Whether she was asked to move along with her hands full, so it is refused once and not every frame. */
   balked: boolean;
   /** How she swings on it, from how she came: only how she is drawn (./swing.ts). */
@@ -171,6 +180,11 @@ export interface Sense {
   laden?: boolean;
   /** Whether something is to happen as she lands here: then a jump pressed before she landed goes off a frame after it, so she has landed. */
   lands?: boolean;
+  /**
+   * Whether another character is in the way of her body, her feet going from one place to the next.
+   * Her body doesn't collide while she hangs, so moving along a hold asks this.
+   */
+  blocked?: (from: Vec3, to: Vec3) => boolean;
 }
 
 /**
@@ -252,7 +266,8 @@ const heldIn = (intent: Intent): Traverse["held"] => ({ jump: intent.jump, up: i
  * new press. Asked before and after each step taken with no intent.
  */
 export function whileHeld(s: Traverse, asked: Intent): Traverse {
-  return { ...s, jumpWait: Infinity, held: heldIn(asked) };
+  const mode: Mode = s.mode.kind === "hang" ? { ...s.mode, want: undefined, press: null } : s.mode;
+  return { ...s, mode, jumpWait: Infinity, held: heldIn(asked) };
 }
 
 /**
@@ -325,21 +340,29 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const time = m.time + dt;
     const settled = time >= HANG_SETTLE;
     const along = runsOn(t, m.hold, view);
-    // What is asked for. A direction that took her along carries on for as long as it is held.
-    let ask = askOf(intent, view, m.hold.facing, along);
-    let going = m.going;
-    if (going && along && holds(going, intent)) {
-      const way = going.way > 0 ? "right" : "left";
-      if (ask === way) going = { ...going, x: intent.x, y: intent.y };
+    // What is asked for. A direction that took her along carries on round a corner, for as long as it is held.
+    const { facing } = m.hold;
+    let ask = askOf(intent, view, facing, along);
+    const was = m.going;
+    const round = was !== null && was.facing.x * facing.x + was.facing.z * facing.z < 1 - 1e-6;
+    let going: Hanging["going"] = ask === "right" || ask === "left" ? { way: ask === "right" ? 1 : -1, x: intent.x, y: intent.y, source: intent.source, facing } : null;
+    if (round && along && holds(was, intent)) {
+      const way = was.way > 0 ? "right" : "left";
+      if (ask !== way) going = was;
       ask = way;
-    } else going = ask === "right" || ask === "left" ? { way: ask === "right" ? 1 : -1, x: intent.x, y: intent.y, source: intent.source } : null;
-    // Up or down, pressed afresh. Two keys for a slant are never pressed in the same frame, so the
-    // first of them alone waits a moment for the other.
+    }
+    // Up or down, pressed afresh or turned to. Two keys for a slant are never pressed in the same
+    // frame, so the first of them alone waits a moment for the other. Let go within that moment it
+    // counts; with a key added that makes it another direction, it doesn't.
+    const want = (ask === "up" || ask === "down") && Math.hypot(intent.x, intent.y) > 0.5 ? ask : null;
     let press = m.press;
-    if (settled && pressed.up && ask === "up") press = { to: "up", held: 0 };
-    else if (settled && pressed.down && ask === "down") press = { to: "down", held: 0 };
-    else if (press) press = ask === press.to ? { ...press, held: press.held + dt } : ask === null ? { ...press, held: Infinity } : null;
-    const wait = along && view === "iso" && intent.source === "keys" ? SURE : 0;
+    // A key goes down. A thumb presses by leaving the middle: on its way round, it only turns to it.
+    const fresh = want !== null && (intent.source === "keys" ? pressed[want] : was === null && m.want === null);
+    if (settled && want && fresh) press = { to: want, held: 0, turned: false };
+    else if (settled && want && m.want !== undefined && want !== m.want) press = { to: want, held: 0, turned: true };
+    else if (press && want === press.to) press = { ...press, held: press.held + dt };
+    else if (press) press = !press.turned && intent.x === 0 && intent.y === 0 ? { ...press, held: Infinity } : null;
+    const wait = press?.turned ? TURNED : along && view === "iso" && intent.source === "keys" ? SURE : 0;
     const act = press && press.held >= wait ? press.to : null;
     if (act) press = null;
 
@@ -358,13 +381,15 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const laden = sense.laden === true;
     const asked = settled && going !== null;
     const speed = asked && !laden ? going!.way * shuffleSpeed(intent) : 0;
-    const { hold, went } = shuffle(t, m.hold, speed * dt, view, dt);
+    const on = shuffle(t, m.hold, speed * dt, view, dt);
+    const { hold, went } = on.hold !== m.hold && sense.blocked?.(m.hold.hang, on.hold.hang) ? { hold: m.hold, went: 0 } : on;
     const refused: Refused | null = pullUp ? "room" : asked && laden && !m.balked ? "along" : null;
     const pace = hold !== m.hold ? speed : 0;
-    const stir = m.stir + (Math.sign(pace) - m.stir) * (1 - Math.exp(-dt * STIR));
+    // At a corner her hands stay on it, both of them, while her body swings round.
+    const stir = m.stir + (Math.sign(went) - m.stir) * (1 - Math.exp(-dt * STIR));
     const swing = stepSwing(m.swing, swingRoom(t, hold), dt, pace - m.pace);
     return {
-      state: { ...base, mode: { kind: "hang", hold, time, gone: m.gone + went, pace, stir, going, press, balked: asked && laden, swing } },
+      state: { ...base, mode: { kind: "hang", hold, time, gone: m.gone + went, pace, stir, going, want, press, balked: asked && laden, swing } },
       drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang", canClimb, canMove: along && !laden, refused }),
     };
   }

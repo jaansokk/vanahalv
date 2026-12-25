@@ -219,7 +219,7 @@ function stepOnce(module: LevelModule, rounds: Rounds, dt: number, world: WorldS
  * it reaches her body, not her middle: Elli's middle must come nearer by what her body is narrower.
  * Its reach is over the ground, whatever her height, as in a jump: she can't leap a goose. Where she
  * is `aloft`, hanging, pulling up or standing on something, a mover whose body, its boxes, ends
- * below her feet is too low to catch her.
+ * below her feet is too low to catch her, but for one with eyes, which only has to see her.
  */
 export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true, aloft = false): { by: Id; text: TextKey; harmless?: true } | null {
   const seconds = rounds.seconds;
@@ -244,7 +244,7 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
       if (!on) continue;
     }
     if (groundDistance(spots[m.id]!, feet) > c.reach - narrower) continue;
-    if (aloft && m.boxes.length > 0 && Math.max(...bodyOf(m.id, m.boxes, spots[m.id]!, spots[m.id]!.yaw).map((p) => heights(p)[1])) < (feet.y ?? 0)) continue;
+    if (aloft && !m.eyes && m.boxes.length > 0 && Math.max(...bodyOf(m.id, m.boxes, spots[m.id]!, spots[m.id]!.yaw).map((p) => heights(p)[1])) < (feet.y ?? 0)) continue;
     if (c.harmless !== true) return { by: m.id, text: c.fail };
     seen ??= { by: m.id, text: c.fail, harmless: true };
   }

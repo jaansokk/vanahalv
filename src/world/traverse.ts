@@ -66,6 +66,8 @@ export interface TraversalSetup {
   steer?: (feet: Vec3) => { view: View; band: Band | null };
   /** Whether something is to happen as she lands at `feet`, before she can jump on. */
   lands?: (feet: Vec3) => boolean;
+  /** Whether another character is in the way of her body, her feet going from one place to the next, for moving along what she hangs from. */
+  blocked?: (from: Vec3, to: Vec3) => boolean;
   /** The movement's state now. */
   state: Traverse;
   /** A direction held across a change of view, which carries on until it changes. */
@@ -93,6 +95,7 @@ export function createTraversal(
   steer?: TraversalSetup["steer"],
   hands?: Hands,
   lands?: TraversalSetup["lands"],
+  blocked?: TraversalSetup["blocked"],
 ): TraversalSetup {
   const terrainNow = typeof terrain === "function" ? terrain : () => terrain;
   const setup: TraversalSetup = {
@@ -107,6 +110,7 @@ export function createTraversal(
     steer,
     hands,
     lands,
+    blocked,
     state: START,
     held: null,
     approach: null,
@@ -257,6 +261,7 @@ export function traverseFrame(f: Frame): void {
     prevents: tr.hands?.prevents(),
     laden: tr.hands?.carrying() === true,
     lands: tr.lands?.(feet),
+    blocked: tr.blocked,
   };
   const stepped = stepTraverse(tr.terrain, tr.state, intent, sense, tr.safe, dt);
   const state = f.still ? whileHeld(stepped.state, told) : stepped.state;

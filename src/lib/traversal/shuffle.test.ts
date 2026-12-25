@@ -2,12 +2,13 @@
 // ./testing.ts, as Elli herself: which way a push means, ends, corners, what is in her way, her hands
 // full, where she can't pull up, and how her hands take turns.
 import { describe, expect, it } from "vitest";
+import { BODY, elliParts, heldUp, type Part } from "../level/bodies";
 import type { ShapeDef, View } from "../level/contract";
 import { body, paced, sized, type Vec3 } from "./body";
 import { END_MARGIN, HANG_GAP } from "./catch";
 import { NO_INTENT, type Intent } from "./intent";
 import { HANDOVER, SHUFFLE, SWAY, askOf, handsAlong, pointAlong, swayAlong } from "./shuffle";
-import { HANG_SETTLE, SURE, whileHeld, type Hanging } from "./step";
+import { HANG_SETTLE, SURE, TURNED, whileHeld, type Hanging } from "./step";
 import { terrainOf } from "./terrain";
 import { DT, keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
 
@@ -131,6 +132,25 @@ describe("moving along a hold", () => {
     // She can climb before the roof, and not under it.
     expect(under.drives.find((d) => d.pose === "hang")).toMatchObject({ canClimb: true });
     expect(last(under)).toMatchObject({ canClimb: false, canMove: true });
+  });
+
+  it("stops short of another character in her way, passes over a low one, and can always move off", () => {
+    const figure = (x: number, tall: number): Part => ({ id: "figure", x, z: 0, r: BODY.figure, y0: 0, y1: tall });
+    const past = (way: Part[], from = -1.2) => {
+      const w = hung([BOUGH], { x: from, z: 0 });
+      w.blocked = (now, next) => heldUp(elliParts(now), elliParts(next), way) !== null;
+      return w;
+    };
+    const stopped = play(past([figure(0.6, 1.6)]), keys("KeyD"), seconds(6));
+    expect(stopped.feet.x).toBeCloseTo(0.6 - BODY.figure - BODY.gap - body.radius, 1);
+    expect(mode(stopped).pace).toBe(0);
+    expect(play(stopped, keys("KeyA"), seconds(1)).feet.x).toBeLessThan(-0.2);
+    // Her feet hang 0.9 m up.
+    expect(play(past([figure(0.6, 0.4)]), keys("KeyD"), seconds(8)).feet.x).toBeCloseTo(2 - END, 2);
+    // One that came up against her holds her only from going into it.
+    const against = past([figure(-1, 1.6)]);
+    expect(play(against, keys("KeyD"), seconds(1)).feet.x).toBeCloseTo(-1.2, 2);
+    expect(play(against, keys("KeyA"), seconds(0.5)).feet.x).toBeLessThan(-1.3);
   });
 
   it("comes down to hang full length where the ground falls away, and no block under her lifts her", () => {
@@ -263,16 +283,80 @@ describe("what a push means as she hangs", () => {
     const w = hung([BLOCK], { x: 0, z: 0.3 });
     play(w, keys("KeyS"), 2);
     play(w, keys("KeyS", "KeyD"), seconds(1));
-    play(w, keys("KeyS"), 3);
+    play(w, keys("KeyS"), 8);
     play(w, NO_INTENT, 5);
     expect(w.s.mode.kind).toBe("hang");
     expect(w.feet.x).toBeGreaterThan(0.3);
     // Up first, then left, the other way.
     play(w, keys("KeyW"), 2);
     play(w, keys("KeyW", "KeyA"), seconds(1));
-    play(w, keys("KeyW"), seconds(0.5));
+    play(w, keys("KeyW"), 8);
+    play(w, NO_INTENT, 5);
     expect(w.s.mode.kind).toBe("hang");
     expect(w.feet.x).toBeLessThan(0.1);
+  });
+
+  it("doesn't drop her for two keys away from the hold, whichever lands first", () => {
+    // The pair that points away from each side the camera sees.
+    const sides: [Sim, Intent, Intent][] = [1, 2, 3].flatMap(() => [
+      [hung([BLOCK], { x: 0, z: 0.3 }), keys("KeyS"), keys("KeyS", "KeyA")],
+      [hung([BLOCK], { x: 0, z: 0.3 }), keys("KeyA"), keys("KeyS", "KeyA")],
+      [hung([BLOCK], { x: 2.3, z: -1.5 }, "iso", { x: -1, z: 0 }), keys("KeyS"), keys("KeyS", "KeyD")],
+      [hung([BLOCK], { x: 2.3, z: -1.5 }, "iso", { x: -1, z: 0 }), keys("KeyD"), keys("KeyS", "KeyD")],
+    ]);
+    sides.forEach(([w, first, both], i) => {
+      play(w, first, 1 + Math.floor(i / 4));
+      play(w, both, seconds(0.5));
+      expect(w.s.mode.kind).toBe("hang");
+    });
+  });
+
+  it("turns up or down from a push to a side, without letting go first, once it is held there a moment", () => {
+    const at = { x: 0, z: 0.3 };
+    /** The stick rolled from the right to `to` degrees over a fifth of a second. */
+    const rolled = (to: number) => (i: number) => stick(Math.cos((Math.min(1, i / 12) * to * Math.PI) / 180), Math.sin((Math.min(1, i / 12) * to * Math.PI) / 180));
+    for (const [shape, view, spot] of [[BLOCK, "iso", at], [BOUGH, "iso", { x: 0, z: 0 }], [BOUGH, "side", { x: 0, z: 0 }]] as const) {
+      for (const [to, kind] of [[-90, "air"], [90, "climb"]] as const) {
+        const w = play(hung([shape], spot, view), stick(1, 0), seconds(0.5));
+        expect(w.feet.x).toBeGreaterThan(0.1);
+        const from = w.drives.length;
+        play(w, rolled(to), 12);
+        expect(w.s.mode.kind).toBe("hang");
+        play(w, stick(0, Math.sign(to)), seconds(TURNED) + 2);
+        expect(w.s.mode.kind === "climb" || w.drives.slice(from).some((d) => d.pose === "climb") ? "climb" : w.s.mode.kind).toBe(kind);
+      }
+      // Passing through straight down on the way to the other side, she stays.
+      const w = play(hung([shape], spot, view), stick(1, 0), seconds(0.5));
+      play(w, rolled(-180), 12);
+      expect(play(w, stick(-1, 0), seconds(0.5)).s.mode.kind).toBe("hang");
+    }
+    // The same on the keys, D held until after S goes down.
+    const w = play(hung([BOUGH], { x: 0, z: 0 }, "side"), keys("KeyD"), seconds(0.5));
+    play(w, keys("KeyD", "KeyS"), 6);
+    expect(play(w, keys("KeyS"), seconds(TURNED) + 2).s.mode.kind).toBe("air");
+  });
+
+  it("pulls her up for a push in over the edge, on the sides that face away from the camera too", () => {
+    const w = hung([BLOCK], { x: 0, z: -3.3 }, "iso", { x: 0, z: 1 });
+    play(w, keys("KeyS"), 2);
+    play(w, keys("KeyS", "KeyA"), seconds(TURNED) + 2);
+    expect(w.s.mode.kind).toBe("climb");
+    const pushed = play(hung([BLOCK], { x: 0, z: -3.3 }, "iso", { x: 0, z: 1 }), drawn(0, 1), seconds(TURNED) + 2);
+    expect(pushed.s.mode.kind).toBe("climb");
+  });
+
+  it("takes a push up or down held through the catch for no press, until it is let go", () => {
+    for (const held of [keys("KeyS"), keys("KeyW"), stick(0, 1), drawn(0, -1)]) {
+      const w = play(simOn(terrainOf(levelWith([FLOOR, BLOCK])), { x: 0, y: 0, z: 0.3 }, "iso", FACE_NORTH), keys("Space"), 1);
+      untilHang(w, NO_INTENT);
+      const caught = w.s.mode as Hanging;
+      expect(caught.kind).toBe("hang");
+      // As if the direction had been held since before.
+      w.s = { ...w.s, held: { jump: false, up: held.y > 0.5, down: held.y < -0.5 }, mode: { ...caught, time: 0, want: undefined } };
+      expect(play(w, held, seconds(1.5)).s.mode.kind).toBe("hang");
+      play(w, NO_INTENT, 3);
+      expect(play(w, held, seconds(TURNED) + 2).s.mode.kind).not.toBe("hang");
+    }
   });
 
   it("acts on up or down alone, held or tapped, and on Jump at once", () => {
@@ -358,6 +442,22 @@ describe("her hands along a hold", () => {
     const chest = (u: number) => u * stride + at(u).along + drop * at(u).lean;
     for (let u = 0; u < 1; u += 0.01) expect(chest(u + 0.01)).toBeGreaterThan(chest(u));
     expect(Object.values(swayAlong(0.1, 0)).every((v) => Math.abs(v) === 0)).toBe(true);
+  });
+
+  it("come down on the edge while her body swings round a corner, wherever in their turn she comes to it", () => {
+    for (let i = 0; i < 8; i++) {
+      const w = hung([BLOCK], { x: 1 + i * 0.05, z: 0.3 });
+      let turning = 0;
+      for (let k = 0; k < seconds(5); k++) {
+        play(w, keys("KeyD"), 1);
+        const m = mode(w);
+        turning = Math.abs(m.hold.facing.x * m.hold.facing.z) > 1e-6 ? turning + 1 : 0;
+        const { l, r } = handsAlong(m.gone, m.stir);
+        // A quarter of a second into the turn, both are down, or as good as.
+        if (turning > 15) expect(Math.max(l.up, r.up)).toBeLessThan(0.006);
+      }
+      expect(mode(w).hold.facing.x).toBeCloseTo(-1);
+    }
   });
 
   it("stay on the edge, one on each side of a corner as her body swings round it", () => {
