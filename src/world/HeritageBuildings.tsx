@@ -18,6 +18,7 @@ import { NO_PIECES, type BuildingPart, type WalkIn } from "../lib/walkIn/buildin
 import { COVERINGS, type Covering, type Drawing } from "../lib/walkIn/coverings";
 import { box, merged, polygons, rod } from "../lib/walkIn/shapes";
 import { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "../lib/walkIn/surfaces";
+import { BoxesMesh } from "./BoxesMesh";
 import { useDispose } from "./dispose";
 import { rock } from "./geometry";
 import { surfaceMaterial, surfaces } from "./surface";
@@ -194,12 +195,7 @@ export function WalkInBuilding({ building, inside = false, covering }: { buildin
       </group>
       {doors.map((o) => (
         <group key={o.id} position={[o.at.x, o.at.y ?? 0, o.at.z]} rotation={[0, ((o.yaw ?? 0) * Math.PI) / 180, 0]}>
-          {o.boxes?.map((b, i) => (
-            <mesh key={i} position={[...b.at]} castShadow receiveShadow>
-              <boxGeometry args={[...b.size]} />
-              <meshStandardMaterial color={b.colour} roughness={0.95} />
-            </mesh>
-          ))}
+          <BoxesMesh boxes={o.boxes ?? []} />
         </group>
       ))}
     </group>

@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Vector3, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
+import { boxesGeometry } from "../../world/boxes";
 import { partGeometry } from "../../world/HeritageBuildings";
 import { loadLevel } from "../level/registry";
 import { startLevel } from "../level/state";
@@ -16,14 +17,16 @@ import { body } from "../traversal/body";
 import { WALK_INS, type Covering, type WalkIn } from ".";
 import { CREDITS_BEGIN, CREDITS_END, creditsOf } from "./credits";
 
-/** What a building may cost, in all its parts, on a phone. */
+/** What a building may cost, in all its parts and its doors, on a phone. */
 const MOST = { triangles: 90_000, meshes: 90 } as const;
 /** The least ground of a room she can stand on, in square metres, so that there is room to play. */
 const ROOM = 3;
 
 const buildings = WALK_INS.filter((b) => b.about);
 const geometries = (b: WalkIn, covering?: Covering) => b.parts.map((p) => ({ part: p.name, list: Object.values(partGeometry(b, p, covering)).filter((g): g is BufferGeometry => g !== null) }));
-const triangles = (g: BufferGeometry) => g.getAttribute("position").count / 3;
+const triangles = (g: BufferGeometry) => (g.index ?? g.getAttribute("position")).count / 3;
+/** Its door leaves, as a level draws them. */
+const leaves = (b: WalkIn) => walkLevel(b.id).objects!.filter((o) => o.id.startsWith("yard-")).map((o) => boxesGeometry(o.boxes!)!);
 
 /** The shortest normal on any triangle of these that has an area. One of no length blackens the whole picture once the light's glow spreads it, and no error says so. */
 function leastNormal(list: readonly BufferGeometry[]): number {
@@ -98,7 +101,7 @@ describe.each(buildings.map((b) => [b.id, b] as const))("%s", (id, b) => {
         for (const g of list) for (const name of ["position", "normal", "color"]) expect((g.getAttribute(name).array as Float32Array).every(Number.isFinite), `${part}'s ${name}`).toBe(true);
         expect(leastNormal(list), `${part} has a point without a direction it faces`).toBeGreaterThan(0.5);
       }
-      const all = parts.flatMap((p) => p.list);
+      const all = [...parts.flatMap((p) => p.list), ...leaves(b)];
       expect(all.reduce((n, g) => n + triangles(g), 0), `triangles under ${covering}`).toBeLessThanOrEqual(MOST.triangles);
       expect(all.length, "meshes").toBeLessThanOrEqual(MOST.meshes);
     }

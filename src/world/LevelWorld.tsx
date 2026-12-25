@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { useEffect, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
@@ -18,6 +18,8 @@ import { hiddenIn, movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
+import { BOX_COLOUR } from "./boxes";
+import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
@@ -129,7 +131,7 @@ export const GLOW = 2.4;
 export function BoxMaterial({ box }: { box: Box }) {
   if (box.glow && box.glowsWith !== undefined) return <SourceGlow box={box} />;
   if (box.glow) return <meshStandardMaterial color={box.glow} emissive={box.glow} emissiveIntensity={GLOW} toneMapped={false} roughness={1} />;
-  return <meshStandardMaterial color={box.colour ?? "#6b6455"} roughness={0.95} />;
+  return <meshStandardMaterial color={box.colour ?? BOX_COLOUR} roughness={0.95} />;
 }
 
 /**
@@ -141,7 +143,7 @@ function SourceGlow({ box }: { box: Box }) {
   useFrame(() => {
     if (ref.current) ref.current.emissiveIntensity = glowFor(box, GLOW);
   });
-  return <meshStandardMaterial ref={ref} color={box.colour ?? "#6b6455"} emissive={box.glow} emissiveIntensity={glowFor(box, GLOW)} toneMapped={false} roughness={1} />;
+  return <meshStandardMaterial ref={ref} color={box.colour ?? BOX_COLOUR} emissive={box.glow} emissiveIntensity={glowFor(box, GLOW)} toneMapped={false} roughness={1} />;
 }
 
 /** A rough box. It never fades, and what it hides of Elli shows as her glow (see `Occlusion`). */
@@ -151,6 +153,17 @@ function BoxMesh({ box }: { box: Box }) {
       <boxGeometry args={[...box.size]} />
       <BoxMaterial box={box} />
     </mesh>
+  );
+}
+
+/** An object's boxes: those that glow each by itself, and the rest as one mesh. As `BoxMesh`, they never fade. */
+function ObjectBoxes({ boxes }: { boxes: readonly Box[] }) {
+  const plain = useMemo(() => boxes.filter((b) => !b.glow), [boxes]);
+  return (
+    <>
+      <BoxesMesh boxes={plain} />
+      {boxes.map((b, i) => b.glow && <BoxMesh key={i} box={b} />)}
+    </>
   );
 }
 
@@ -388,13 +401,7 @@ function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolea
       </LevelModel>
     );
   }
-  return (
-    <>
-      {def.boxes!.map((b, i) => (
-        <BoxMesh key={i} box={b} />
-      ))}
-    </>
-  );
+  return <ObjectBoxes boxes={def.boxes!} />;
 }
 
 function LevelObject({ def, state }: { def: ObjectDef; state: ObjectState }) {
