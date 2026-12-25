@@ -26,9 +26,9 @@ const BONES = {
   ...pair("Ear", "Head", EAR.base),
   ...pair("EarTip", "Ear.*", EAR.middle),
   Tail: { parent: "Hips", at: [0, 0.35, -0.215] },
-  ...pair("Shoulder", "Chest", [0.036, 0.355, 0.1]),
-  ...pair("Arm", "Shoulder.*", [0.043, 0.262, 0.165]),
-  ...pair("Forearm", "Arm.*", [0.046, 0.198, 0.099]),
+  ...pair("Shoulder", "Chest", [0.044, 0.355, 0.1]),
+  ...pair("Arm", "Shoulder.*", [0.053, 0.262, 0.165]),
+  ...pair("Forearm", "Arm.*", [0.054, 0.198, 0.099]),
   ...pair("Paw", "Forearm.*", [0.042, 0.052, 0.15]),
   ...pair("Thigh", "Hips", [0.045, 0.3, -0.135]),
   ...pair("Shin", "Thigh.*", [0.062, 0.177, -0.08]),
@@ -47,12 +47,13 @@ const PARTS = [
   // The trunk: haunches, loins, the deep ribs and the breast.
   ball("Hips", [0, 0.339, -0.133], [0.066, 0.093, 0.099], { mat: "fur", turn: [-14, 0, 0], k: 0.05 }),
   ball("Spine", [0, 0.342, -0.03], [0.058, 0.074, 0.1], { mat: "fur", k: 0.05 }),
-  ball("Chest", [0, 0.302, 0.085], [0.06, 0.09, 0.115], { mat: "fur", turn: [8, 0, 0], k: 0.05 }),
-  ball("Chest", [0, 0.3, 0.165], [0.046, 0.068, 0.055], { mat: "fur", k: 0.04 }),
-  // The neck and the head: a long face, full cheeks, a blunt nose.
+  ball("Chest", [0, 0.289, 0.083], [0.074, 0.105, 0.116], { mat: "fur", turn: [8, 0, 0], k: 0.05 }),
+  ball("Chest", [0, 0.291, 0.165], [0.06, 0.08, 0.061], { mat: "fur", k: 0.04 }),
+  // The neck and the head: a long face, full cheeks, a deep muzzle that ends blunt in full lips.
   limb("Neck", [0, 0.335, 0.165], [0, 0.402, 0.216], 0.056, 0.042, { mat: "fur", k: 0.03 }),
   ball("Head", [0, 0.413, 0.246], [0.038, 0.044, 0.05], { mat: "fur", turn: [24, 0, 0], k: 0.014 }),
-  limb("Head", [0, 0.408, 0.268], [0, 0.376, 0.327], 0.036, 0.0255, { mat: "fur", k: 0.014 }),
+  limb("Head", [0, 0.405, 0.27], [0, 0.374, 0.322], 0.0365, 0.031, { mat: "fur", k: 0.014 }),
+  ...both(ball("Head", [0.011, 0.3695, 0.316], [0.02, 0.02, 0.028], { mat: "fur", turn: [20, 0, 0], k: 0.016 })),
   ...both(ball("Head", [0.02, 0.386, 0.262], [0.023, 0.031, 0.036], { mat: "fur", turn: [28, 0, 0], k: 0.008 })),
   // The tail.
   limb("Tail", [0, 0.345, -0.222], [0, 0.337, -0.277], 0.027, 0.017, { mat: "black", k: 0.012 }),
@@ -63,7 +64,7 @@ const PARTS = [
   ...both(limb("Hock.L", at("Hock.L"), at("Foot.L"), 0.0195, 0.019, { ...rust, k: 0.008 })),
   ...both(ball("Foot.L", [0.059, 0.0185, -0.092], [0.023, 0.0185, 0.042], { ...rust, k: 0.01 })),
   // The front legs.
-  ...both(ball("Shoulder.L", [0.041, 0.305, 0.13], [0.028, 0.075, 0.048], { mat: "fur", turn: [-28, 0, 0], k: 0.02 })),
+  ...both(ball("Shoulder.L", [0.052, 0.303, 0.13], [0.029, 0.075, 0.048], { mat: "fur", turn: [-28, 0, 0], k: 0.02 })),
   ...both(limb("Arm.L", at("Arm.L"), at("Forearm.L"), 0.036, 0.028, { ...rust, k: 0.018 })),
   ...both(limb("Forearm.L", at("Forearm.L"), at("Paw.L"), 0.025, 0.016, { ...rust, k: 0.012 })),
   ...both(limb("Paw.L", at("Paw.L"), [0.042, 0.019, 0.163], 0.016, 0.0175, { ...rust, k: 0.008 })),
@@ -76,10 +77,10 @@ const past = ([, y, z], a, b) => ((z - a[1]) * (b[0] - a[0]) - (y - a[0]) * (b[1
 /** The fur's markings, later ones over earlier: where each is, above 0, on faces of the colours it covers. */
 const MARKS = [
   // Rust on the neck, the breast, the shoulders and low along the flank, but not on the crown or the face.
-  ["rust", ["fur"], (p) => p[2] < 0.03 ? -1 : Math.min(past(p, [0.24, 0.045], [0.405, 0.165]), past(p, [0.36, 0.268], [0.45, 0.212]) * -1)],
+  ["rust", ["fur"], (p) => Math.min(p[2] - 0.03, past(p, [0.24, 0.045], [0.405, 0.165]), past(p, [0.36, 0.268], [0.45, 0.212]) * -1)],
   // White under the chin, and along the belly from behind the elbows to between the hind legs.
-  ["pale", ["fur"], (p) => (p[2] < 0.24 ? -1 : 0.362 - (p[2] - 0.33) * 0.25 - p[1])],
-  ["pale", ["fur", "rust"], (p) => Math.min(0.244 - p[1] + Math.max(0, 0.05 - p[2]) * 0.16, 0.048 - Math.abs(p[0]), 0.066 - p[2], p[1] - 0.17)],
+  ["pale", ["fur"], (p) => Math.min(p[2] - 0.24, 0.362 - (p[2] - 0.33) * 0.25 - p[1])],
+  ["pale", ["fur", "rust"], (p) => Math.min(0.228 - p[1] + Math.max(0, 0.05 - p[2]) * 0.3, 0.244 - p[1] + Math.max(0, 0.05 - p[2]) * 0.16, 0.048 + Math.max(0, p[2]) * 0.2 - Math.abs(p[0]), 0.066 - p[2], p[1] - 0.17)],
   // The tail, black above and white below.
   ["pale", ["black"], (p) => 0.343 + (p[2] + 0.222) * 0.15 - p[1]],
 ];
@@ -195,7 +196,9 @@ function bounding(rig) {
   const sway = keyed([[0.1, -0.006], [0.6, 0.006]], 1);
   const shoulder = keyed([[0, -34], [0.12, 0], [0.25, 22], [0.5, 8], [0.85, -28]], 1);
   const rest = at("Back");
-  return clip(rig, LEGS, {
+  // The elbows stand out a little, clear of the ribs they are drawn back along.
+  const legs = { ...LEGS, FL: { ...LEGS.FL, out: -14 }, FR: { ...LEGS.FR, out: 14 } };
+  return clip(rig, legs, {
     name: "Run", seconds: BOUND.seconds, fps: 100, gait: { speed },
     pose: (p) => {
       const [hips, spine, chest] = back(p);
@@ -263,7 +266,7 @@ function eating(rig) {
       const flick = between(t, 1.0, 1.08) - between(t, 1.12, 1.3);
       return {
         size: breath(0.015 * (1 - wave(p, 0, 3)) / 2),
-        move: { Hips: [0, -0.078 + 0.012 * u, 0.012], Head: [0, -0.018 * (1 - u), 0.024 * (1 - u)] },
+        move: { Hips: [0, -0.078 + 0.012 * u, 0.012], Head: [0, -0.018 * (1 - u), 0.019 * (1 - u)] },
         turn: {
           Hips: [4 - 2 * u, 0, 0], Spine: [8 - 4 * u, 0, 0], Chest: [10 - 7 * u, 2 * creep(t), 0],
           Neck: [64 - 58 * u, 4 * creep(t) * (1 - u), 0],
@@ -293,7 +296,7 @@ function sleeping(rig) {
     HL: foot(0.085, 0.022, -0.055, { ankle: -30, yaw: 8 }), HR: foot(-0.085, 0.022, -0.055, { ankle: -30, yaw: -8 }),
     FL: foot(0.034, 0.033, 0.172, { pitch: -62 }), FR: foot(-0.034, 0.033, 0.164, { pitch: -62 }),
   };
-  const HEAD = [0, 0.058, 0.232];
+  const HEAD = [0, 0.063, 0.232];
   return clip(rig, lying, {
     name: "Sleep", seconds: S,
     pose: (p) => {
@@ -301,14 +304,15 @@ function sleeping(rig) {
       const b = keyed([[0, 0], [0.42, 1], [0.5, 1]], 1)((p * 2) % 1);
       const late = keyed([[0, 0], [0.42, 1], [0.5, 1]], 1)((p * 2 - 0.08 + 1) % 1);
       const said = {
-        size: breath(0.08 * b),
+        size: breath(0.06 * b),
+        // The deep chest gives a little against the ground: up to 12 mm of it is below.
         // The shoulder blades slide up and back, so the forelegs fold in under the chest.
-        move: { Hips: [0, -0.223 + 0.009 * b, 0], ...two("Shoulder", [0, 0.03, -0.004]) },
+        move: { Hips: [0, -0.217 + 0.009 * b, 0], ...two("Shoulder", [0, 0.03, -0.004]) },
         turn: {
-          Hips: [-5, 0, 0], Spine: [2, 0, 0], Chest: [3 - 1.5 * b, 0, 0],
-          Neck: [84 + 1.5 * b, 0, 0], Head: [-84, 0, 0],
+          Hips: [-7, 0, 0], Spine: [0, 0, 0], Chest: [11 - 1.5 * b, 0, 0],
+          Neck: [76 + 1.5 * b, 0, 0], Head: [-84, 0, 0],
           ...two("Shoulder", [36, 0, 0]),
-          "Ear.L": laid(49 - 5 * late, 40, -34), "Ear.R": laid(46 - 5 * late, -40, 34), ...two("EarTip", [-20, 0, 0]),
+          "Ear.L": laid(48 - 5 * late, 40, -39), "Ear.R": laid(45 - 5 * late, -40, 39), ...two("EarTip", [-20, 0, 0]),
           Tail: [14, 0, 0],
         },
         feet,
