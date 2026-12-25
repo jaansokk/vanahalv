@@ -286,6 +286,21 @@ const SURF_NORMAL = /* glsl */ `
   #endif
 `;
 
+/**
+ * The fog, which three lays on by distance alone. A stair going down or a shaft has no lit mist in it,
+ * so what a made asset paints as lying in the dark, by its tone, takes only a share of the fog. Else the
+ * dark end of a cellar, furthest from the camera, would be the palest thing in the picture.
+ */
+const SURF_FOG = /* glsl */ `
+  #ifdef SURF_PIECE
+    vec3 surfClear = gl_FragColor.rgb;
+  #endif
+  #include <fog_fragment>
+  #ifdef SURF_PIECE
+    gl_FragColor.rgb = mix(surfClear, gl_FragColor.rgb, mix(0.4, 1.0, smoothstep(0.05, 0.3, vSurfTone)));
+  #endif
+`;
+
 export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: "#ffffff", vertexColors: o.vertexColors ?? false });
   const defines: Record<string, string> = {};
@@ -330,7 +345,8 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
       .replace("#include <common>", `#include <common>\n${COMMON_FRAGMENT}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${SURF_COLOR}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${SURF_ROUGHNESS}`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${SURF_NORMAL}`);
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${SURF_NORMAL}`)
+      .replace("#include <fog_fragment>", SURF_FOG);
   };
   // The defines differ per material; the shader source does not.
   m.customProgramCacheKey = () => "surface";

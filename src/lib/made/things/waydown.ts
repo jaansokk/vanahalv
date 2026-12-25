@@ -399,8 +399,10 @@ function descent(): Drawn[] {
   const out: Drawn[] = Object.entries(stones).map(([surface, parts]) => ({ surface: surface as SurfaceId, geometry: merged(parts) }));
 
   // Flat stones across for a roof, each a step lower than the one before.
+  // No daylight falls on their undersides, so they darken sooner than the walls.
+  const under = (_: number, _y: number, z: number) => 0.7 - 0.66 * ease(-0.1, 1.3, FRONT - z);
   const over: BufferGeometry[] = [];
-  for (let z = FRONT - THICK + 0.06; z > END - 0.25; z -= 0.42) over.push(shaded(put(hewn(1.6, 0.3, 0.58, 0.05, 0.03), [0, roof(z + 0.21) + 0.15, z], [0, 0, between(-0.02, 0.02)]), light));
+  for (let z = FRONT - THICK + 0.06; z > END - 0.25; z -= 0.42) over.push(shaded(put(hewn(1.6, 0.3, 0.58, 0.05, 0.03), [0, roof(z + 0.21) + 0.15, z], [0, 0, between(-0.02, 0.02)]), under));
   out.push({ surface: "fieldstoneDark", geometry: merged(over) });
 
   // The steps: worn flat stones, no two alike.
@@ -428,7 +430,7 @@ function descent(): Drawn[] {
   out.push({ surface: "dark", geometry: toned(merged([
     put(block(2 * half + 0.6, 3.2, 0.06), [0, -1.05, END]),
     put(block(2 * half + 0.6, 0.06, to - END + 0.1), [0, -down - 0.03, (to + END) / 2]),
-  ]), 0.2) });
+  ]), 0.05) });
   return out;
 }
 
