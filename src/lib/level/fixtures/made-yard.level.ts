@@ -105,7 +105,7 @@ const GREEN_THINGS: readonly Row[] = [
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
   ["lake-house", "the house by the lake", "maja järve ääres", 214.4, -15, 0, { reach: 5.6 }],
   // Rooms, and what stands by itself, through the middle.
-  ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.2 }],
+  ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.7 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
   ["manor-room", "the manor's room", "mõisa tuba", 163.5, 0, 0, { reach: 4 }],
   ["manor-kitchen", "the manor's kitchen", "mõisa köök", 172.5, 0, 0, { reach: 4 }],
@@ -123,7 +123,7 @@ const GREEN_THINGS: readonly Row[] = [
   ["net-poles", "the drying nets", "võrgud kuivamas", 220, 17],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10, 9], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
