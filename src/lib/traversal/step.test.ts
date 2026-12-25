@@ -290,13 +290,40 @@ describe("ledges and branches", () => {
     expect(jumpAt([WALL]).feet).toEqual(jumpAt([WALL]).feet);
   });
 
-  it("catches nothing through a wall, under a ceiling, or onto a hazard", () => {
+  it("catches nothing through a wall", () => {
     expect(jumpAt([WALL, { id: "screen", at: [1.85, 2, 0], size: [0.1, 4, 4] }], "side", keys("KeyD"), 1.2).s.mode.kind).not.toBe("hang");
-    expect(jumpAt([WALL, { id: "ceiling", at: [3, 3.6, 0], size: [2, 0.2, 4] }]).s.mode.kind).not.toBe("hang");
-    // A lintel over the edge, clear of where she hangs and where she stands, is in the way of the climb.
-    expect(jumpAt([WALL, { id: "lintel", at: [2.1, 3.55, 0], size: [0.16, 0.3, 4] }]).s.mode.kind).not.toBe("hang");
+  });
+
+  it("hangs under a ceiling, a lintel or a hazard, and is refused a pull-up into it, once a press", () => {
+    const roofs: ShapeDef[] = [
+      { id: "ceiling", at: [3, 3.6, 0], size: [2, 0.2, 4] },
+      // A lintel over the edge, clear of where she hangs and where she stands, is in the way of the climb.
+      { id: "lintel", at: [2.1, 3.55, 0], size: [0.16, 0.3, 4] },
+    ];
+    const hung = roofs.map((roof) => jumpAt([WALL, roof]));
     const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
     w.safe = (feet) => feet.y < 1;
+    play(w, keys("KeyD", "Space"), 1);
+    untilHang(w, keys("KeyD"));
+    for (const at of [...hung, w]) {
+      expect(at.s.mode.kind).toBe("hang");
+      expect(last(at).canClimb).toBe(false);
+      for (const up of [keys("KeyW"), keys("Space")]) {
+        const from = at.drives.length;
+        play(at, up, seconds(1));
+        expect(at.s.mode.kind).toBe("hang");
+        expect(at.drives.slice(from).filter((d) => d.refused === "room")).toHaveLength(1);
+        play(at, NO_INTENT, 5);
+      }
+      play(at, keys("KeyS"), seconds(1.5));
+      expect(at.feet.y).toBeCloseTo(0, 1);
+    }
+  });
+
+  it("catches nothing where a slab lies flat on the edge, or where she would hang in a hazard", () => {
+    expect(jumpAt([WALL, { id: "slab", at: [3, 2.7, 0], size: [2, 0.2, 4] }]).s.mode.kind).not.toBe("hang");
+    const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    w.safe = (feet) => feet.x < 1.5;
     play(w, keys("KeyD", "Space"), 1);
     play(w, keys("KeyD"), seconds(1));
     expect(w.s.mode.kind).not.toBe("hang");

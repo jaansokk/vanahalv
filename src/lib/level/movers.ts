@@ -5,7 +5,7 @@
 
 import { ADULT, body } from "../traversal/body";
 import type { Id, LevelModule, LevelState, MoverDef, Place, Spot, TextKey, WorldState } from "./contract";
-import { bodyOf, heldUp, inTheWay, type Part } from "./bodies";
+import { bodyOf, heights, heldUp, inTheWay, type Part } from "./bodies";
 import { groundDistance } from "./place";
 import { contextOf } from "./state";
 
@@ -217,8 +217,11 @@ function stepOnce(module: LevelModule, rounds: Rounds, dt: number, world: WorldS
  * shows that it saw her, and only if no other mover catches her. Being in a mover's way is no catch.
  * A mover's reach is its own and is written to the middle of a body as wide as the grown Elli's, so
  * it reaches her body, not her middle: Elli's middle must come nearer by what her body is narrower.
+ * Its reach is over the ground, whatever her height, as in a jump: she can't leap a goose. Where she
+ * is `aloft`, hanging, pulling up or standing on something, a mover whose body, its boxes, ends
+ * below her feet is too low to catch her.
  */
-export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true): { by: Id; text: TextKey; harmless?: true } | null {
+export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true, aloft = false): { by: Id; text: TextKey; harmless?: true } | null {
   const seconds = rounds.seconds;
   if (seconds < REACTION_S || state.world.ending !== null || !module.movers?.length) return null;
   // The catch reads where Elli stands, so a level can let her hide.
@@ -241,6 +244,7 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
       if (!on) continue;
     }
     if (groundDistance(spots[m.id]!, feet) > c.reach - narrower) continue;
+    if (aloft && m.boxes.length > 0 && Math.max(...bodyOf(m.id, m.boxes, spots[m.id]!, spots[m.id]!.yaw).map((p) => heights(p)[1])) < (feet.y ?? 0)) continue;
     if (c.harmless !== true) return { by: m.id, text: c.fail };
     seen ??= { by: m.id, text: c.fail, harmless: true };
   }

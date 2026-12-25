@@ -101,6 +101,48 @@ describe("a watcher's eyes", () => {
   });
 });
 
+describe("a mover below her", () => {
+  // Two that stand still: a hedgehog 0.3 m tall, and a bear 2 m tall, each with a reach of 1 m.
+  const low: MoverDef = { id: "low", name: "t", location: "yard", path: [{ x: 0, z: 0 }], speed: 0, boxes: [{ at: [0, 0.15, 0], size: [0.3, 0.3, 0.4] }], catches: { reach: 1, fail: "caught" } };
+  const tall: MoverDef = { ...low, id: "tall", boxes: [{ at: [0, 0.6, 0], size: [0.8, 1.2, 1] }, { at: [0, 1.6, 0.4], size: [0.5, 0.8, 0.5] }] };
+  const by = (m: MoverDef, y: number, aloft: boolean) => {
+    const yard = {
+      format: 1,
+      id: "test-yard",
+      revision: 1,
+      title: "t",
+      languages: ["en"],
+      strings: { en: { t: "Yard" } },
+      locations: [{ id: "yard", name: "t", kind: "exterior", view: "iso", area: { x: [-10, 10], z: [-10, 10] } }],
+      movers: [m],
+      checkpoints: [{ id: "start", location: "yard", at: { x: 0, z: 6 } }],
+      start: "start",
+      endings: [{ id: "end", text: "t" }],
+    } as LevelModule;
+    const { state } = startLevel(yard) as { state: LevelState };
+    return caughtBy(yard, state, { location: "yard", x: 0.4, z: 0, y }, freeRounds(yard, "start", 4), true, aloft)?.by ?? null;
+  };
+
+  it("catches her as she hangs or stands above it only where it is tall enough to reach her", () => {
+    // Her feet 0.9 m up, as under a bough 2.3 m up.
+    expect(by(low, 0.9, true)).toBeNull();
+    expect(by(tall, 0.9, true)).toBe("tall");
+    expect(by(tall, 2.1, true)).toBeNull();
+    // Hanging low, the same hedgehog reaches her feet.
+    expect(by(low, 0.25, true)).toBe("low");
+  });
+
+  it("counts from the ground it stands on", () => {
+    const raised = { ...low, path: [{ x: 0, z: 0, y: 0.8 }] };
+    expect(by(raised, 0.9, true)).toBe("low");
+  });
+
+  it("catches her on the ground as ever, and in a jump whatever her height", () => {
+    expect(by(low, 0, true)).toBe("low");
+    expect(by(low, 0.9, false)).toBe("low");
+  });
+});
+
 describe("a mover as a body on its rounds", () => {
   // A cart walking 8 m along z = 0 at 1 m/s, its body 0.6 m square.
   const cart: MoverDef = { id: "cart", name: "t", location: "yard", path: [{ x: -4, z: 0 }, { x: 4, z: 0 }], speed: 1, boxes: [{ at: [0, 0.5, 0], size: [0.6, 1, 0.6] }] };
