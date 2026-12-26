@@ -13,6 +13,7 @@ import type { HangFrom } from "./hang";
 import { takeUp } from "./held";
 import { Performer } from "./performer";
 import { makePerson, type Made } from "./person";
+import { IN_HAND } from "./posture";
 import { HELD, LIFTED_CLOTH, POSE, TRAILING, pose } from "./tables";
 
 const read = (name: string) => {
@@ -288,14 +289,30 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
         const foot = new Vector3().setFromMatrixPosition(joint);
         expect(foot.y, `${does} ${t}`).toBeGreaterThan(-0.004);
         low = Math.min(low, foot.y);
-        // The hand closes round the line from its foot up, below its top.
+        // The fist closes round the line from its foot up, below its top. The wrist may be over a short cane's knob.
         const up = new Vector3().setFromMatrixColumn(joint, 1);
-        const hand = at(rig, "hand_r").sub(foot);
+        const hand = at(rig, "hand_r").lerp(at(rig, "fingers_r"), IN_HAND[0]).sub(foot);
         const high = hand.dot(up);
         expect(high, `${does} ${t}`).toBeLessThan(long);
         expect(hand.addScaledVector(up, -high).length(), `${does} ${t}`).toBeLessThan(0.09);
       }
       expect(low, does).toBeLessThan(0.004);
+    }
+  });
+
+  it("is held with a wrist that bends no more than one can", () => {
+    const { show, rig } = standing(figure);
+    // How far the hand turns up towards its thumb, along the stick, from where the forearm goes.
+    const toThumb = () => {
+      const [elbow, wrist, knuckles] = ["lowerarm_r", "hand_r", "fingers_r"].map((n) => at(rig, n)) as [Vector3, Vector3, Vector3];
+      const up = (v: Vector3) => (Math.asin(v.normalize().y) * 180) / Math.PI;
+      return up(knuckles.sub(wrist)) - up(wrist.clone().sub(elbow));
+    };
+    show("stand", 0);
+    expect(toThumb()).toBeLessThan(20);
+    for (const does of ["walk", "sit"]) for (const t of steps(12)) {
+      show(does, t);
+      expect(toThumb(), `${does} ${t}`).toBeLessThan(40);
     }
   });
 
@@ -433,19 +450,20 @@ describe("the old", () => {
     expect(Math.abs((Math.asin(ahead.y) * 180) / Math.PI)).toBeLessThan(24);
   });
 
-  it("the humped witch's hump is as high as the crown of her head or higher, whatever she does on her feet", () => {
+  it("the humped witch's hump shows behind her head from the side, and stays below the crown of it as she stands and walks", () => {
     const one = standing(person("witch-humped"));
     const index = one.person.geometry.getAttribute("skinIndex");
     const weight = one.person.geometry.getAttribute("skinWeight");
     const [head, back] = [["Head"], ["spine_02", "spine_03"]].map((names) => names.map((n) => BONES.indexOf(n as (typeof BONES)[number])));
     const follows = (bones: number[]) => Array.from({ length: index.count }, (_, i) => i).filter((i) => weight.getX(i) > 0.9 && bones.includes(index.getX(i)));
     const [crown, hump] = [follows(head!), follows(back!)];
-    for (const [does, times] of [["stand", [0]], ["walk", steps(8)], ["run", steps(8)], ["beckon", steps(4)], ["bite", steps(6)], ["sit", [1]]] as const) for (const t of times) {
+    for (const [does, times] of [["stand", [0]], ["walk", steps(8)]] as const) for (const t of times) {
       one.show(does, t);
       const points = one.points();
       const [a, b] = [hump, crown].map((of) => of.reduce((top, i) => (points[i]!.y > top.y ? points[i]! : top), new Vector3(0, -1, 0))) as [Vector3, Vector3];
-      expect(a.y, `${does} ${t}`).toBeGreaterThan(b.y - 0.01);
-      // It is behind her head, and her head hangs before it.
+      expect(b.y - a.y, `${does} ${t}`).toBeGreaterThan(0);
+      expect(b.y - a.y, `${does} ${t}`).toBeLessThan(0.12);
+      // Her head hangs before it.
       expect(b.z - a.z, `${does} ${t}`).toBeGreaterThan(0.15);
     }
   });

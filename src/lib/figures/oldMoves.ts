@@ -125,8 +125,8 @@ export const humpedWitchMoves = (stick: Stick, b: Build): Readonly<Record<string
     sit: sitsOnStick(stick, b, 0.17),
     lie: {
       ...lie!,
-      lies: { x: [-0.16, 0.16], y: 0.32, z: [-0.51, 0.62] },
-      keys: [...down.slice(0, -1), { ...down[down.length - 1]!, lean: [-85, 0, 0], back: [40, 0, 0], head: [-18, 0, 0], both: { at: [-0.02, -0.97, 0.04], elbow: [0.1, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 } }],
+      lies: { x: [-0.16, 0.16], y: 0.29, z: [-0.51, 0.66] },
+      keys: [...down.slice(0, -1), { ...down[down.length - 1]!, lean: [-89, 0, 0], back: [8, 0, 0], head: [-14, 0, 0], both: { at: [-0.02, -0.97, 0.04], elbow: [0.1, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 } }],
     },
   };
 };

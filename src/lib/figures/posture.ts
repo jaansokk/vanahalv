@@ -350,22 +350,34 @@ const ELBOW: V3 = [0.55, -0.35, -1];
 /** How far from the wrist, in shares of the way to the knuckles, and how far off the palm, what a closed hand holds goes through it. */
 export const IN_HAND = [0.85, 0.034] as const;
 
+/** How far a wrist bends towards its thumb, and how far askew a stick can lie across the palm. */
+const [TO_THUMB, ASKEW] = [14 * DEG, 32 * DEG];
+const [level, reaches] = [new Vector3(), new Vector3()];
+
 /**
  * Closes a hand round a stick or a shaft at `at`, its thumb pointing along `thumb`. The fingers go
  * round it from the outside, or the way `round` points. The arm bends to suit, whatever it held.
+ * A wrist hardly bends towards its thumb, so when the arm comes down steeply to a stick the hand
+ * goes some of the way on with it, and the stick lies askew across the palm.
  */
 export function grasp(rig: Rig, s: Side, at: Vector3, thumb: Vector3, round?: Vector3, elbow: V3 = ELBOW): void {
   const out = s === "l" ? 1 : -1;
   const [upper, lower, hand, finger] = (["upperarm", "lowerarm", "hand", "fingers"] as const).map((n) => rig.bones.get(`${n}_${s}`)!) as [Bone, Bone, Bone, Bone];
   thumbs.copy(thumb).normalize();
-  if (round) fingers.copy(round);
-  else fingers.set(out * AHEAD_IN[0], AHEAD_IN[1], AHEAD_IN[2]);
-  fingers.addScaledVector(thumbs, -fingers.dot(thumbs)).normalize();
-  faces.crossVectors(fingers, thumbs).multiplyScalar(out);
+  if (round) level.copy(round);
+  else level.set(out * AHEAD_IN[0], AHEAD_IN[1], AHEAD_IN[2]);
+  level.addScaledVector(thumbs, -level.dot(thumbs)).normalize();
+  faces.crossVectors(level, thumbs).multiplyScalar(out);
   const long = rig.place.get(`hand_${s}`)!.distanceTo(rig.place.get(`fingers_${s}`)!);
-  target.copy(at).addScaledVector(fingers, -long * IN_HAND[0]).addScaledVector(faces, -IN_HAND[1]);
-  for (const n of ["lowerarm", "hand"]) rig.bones.get(`${n}_${s}`)!.quaternion.copy(rig.local.get(`${n}_${s}`)!);
-  bendLeg(upper, lower, hand, target, pole.set(out * elbow[0], elbow[1], elbow[2]));
+  // Where the wrist is depends on how the hand lies, and how it lies on where the arm comes from.
+  for (let pass = 0, askew = 0; pass < (round ? 1 : 4); pass++) {
+    fingers.copy(level).multiplyScalar(Math.cos(askew)).addScaledVector(thumbs, -Math.sin(askew));
+    target.copy(at).addScaledVector(fingers, -long * IN_HAND[0]).addScaledVector(faces, -IN_HAND[1]);
+    for (const n of ["lowerarm", "hand"]) rig.bones.get(`${n}_${s}`)!.quaternion.copy(rig.local.get(`${n}_${s}`)!);
+    bendLeg(upper, lower, hand, target, pole.set(out * elbow[0], elbow[1], elbow[2]));
+    hand.getWorldPosition(reaches).sub(lower.getWorldPosition(across));
+    askew = Math.min(ASKEW, Math.max(0, Math.atan2(-reaches.dot(thumbs), reaches.dot(level)) - TO_THUMB));
+  }
   aimLimb(hand, finger, fingers);
   const palm: V3 = [out * faces.x, faces.y, faces.z];
   about(lower, hand, palmTurn(rig, s, out, hand, finger, palm, -out * MIDDLE) / 2);
