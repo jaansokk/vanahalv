@@ -159,7 +159,7 @@ function alongRim(rim: Rim, from: OnRim, metres: number, out: number, corners: b
 /** Where a hold has her on its rim. */
 function onRim(c: Catch): OnRim {
   const turn = Math.atan2(-c.facing.x, -c.facing.z) / QUARTER;
-  const { at } = handsOn(c);
+  const at = handsOn(c);
   return { turn: Math.abs(turn - Math.round(turn)) < 1e-6 ? Math.round(turn) : turn, hands: { x: at.x, z: at.z } };
 }
 
@@ -239,7 +239,7 @@ export function shuffle(t: Terrain, c: Catch, metres: number, view: View, dt: nu
 
 /** The point on a hold `offset` metres to her right of the middle of her hands: round a ledge's corner in the isometric view, and no further than its end. */
 export function pointAlong(t: Terrain, c: Catch, offset: number, view: View): Vec3 {
-  const { at } = handsOn(c);
+  const at = handsOn(c);
   if (c.kind === "branch") {
     const b = branchOf(t, c);
     const r = rightOf(c.facing);

@@ -40,16 +40,19 @@ export interface Catch {
   shape: string;
   kind: "ledge" | "branch";
   hang: Vec3;
-  /** The height her hands hold. */
+  /** The height her hands hold: a ledge's edge, or the top of a bough. */
   grip: number;
   top: Vec3;
   /** The way she faces while hanging. */
   facing: Flat;
   /**
    * How far ahead of her middle the edge she holds is, where it isn't against the face as she hangs
-   * from a ledge: in a side view she stays on her lane and reaches across to an edge beside it.
+   * from a ledge: in a side view she stays on her lane and reaches across to an edge beside it. The
+   * rules have her under a bough's middle, so the edge of its top on her side is behind her: below zero.
    */
   out?: number;
+  /** How far across a bough's top is, from the edge she holds to the other. A ledge's goes on further than her hands reach. */
+  deep?: number;
 }
 
 /** What a catch reads of Elli: her feet, the way she faces or moves, and how fast she rises. */
@@ -152,23 +155,31 @@ function branch(t: Terrain, b: Branch, who: Reacher, view: View): { c: Catch; di
   // along the lane, as she faces a ledge there.
   const alongX = Math.abs(u.x) >= Math.abs(u.z);
   const facing = alongX ? { x: 0, z: view === "side" ? -1 : sign(who.toward.z) } : { x: sign(who.toward.x), z: 0 };
-  const c: Catch = { shape: b.shape, kind: "branch", hang: { x: at.x, y: hangHeight(t, at, b.y), z: at.z }, grip: b.y, top: { x: at.x, y: b.top, z: at.z }, facing };
+  // The edge of its top on the side she comes from, which her hands go over.
+  const middle = alongX ? { x: at.x, z: b.a.z } : { x: b.a.x, z: at.z };
+  const out = dot({ x: middle.x - at.x, z: middle.z - at.z }, facing) - b.across;
+  const c: Catch = { shape: b.shape, kind: "branch", hang: { x: at.x, y: hangHeight(t, at, b.top), z: at.z }, grip: b.top, top: { x: at.x, y: b.top, z: at.z }, facing, out, deep: 2 * b.across };
   return { c, distance: distance + Math.abs(h - sized(HANDS)) };
 }
 
-/** How far over a ledge's edge her hands lie, and how much room they need above it. */
+/** How far over the edge of what she holds her hands lie, and how much room they need above it. */
 const HANDS_OVER = { in: 0.12, high: 0.12 } as const;
 
 /**
  * Whether she has room to hang from `c` where it has her: her body and her raised arms, up to what
- * she holds, and on a ledge her hands over its edge, so nothing lies flat on top of it there.
+ * she holds, and her hands over its edge, so nothing lies flat on top of it there. From a bough she
+ * needs both the room under it, for her body, and the room at its side, where she is drawn with her
+ * arms up to its top.
  */
 export function hangsFree(t: Terrain, c: Catch): boolean {
   const own = new Set([c.shape]);
   const r = body.radius;
-  if (!roomFor(t, { x: c.hang.x - r, y: c.hang.y + 0.02, z: c.hang.z - r }, { x: c.hang.x + r, y: c.grip - 0.02, z: c.hang.z + r }, own)) return false;
-  if (c.kind === "branch") return true;
-  const { at } = handsOn(c);
+  const at = handsOn(c);
+  const column = (p: Flat, up: number) => roomFor(t, { x: p.x - r, y: c.hang.y + 0.02, z: p.z - r }, { x: p.x + r, y: up, z: p.z + r }, own);
+  if (c.kind === "branch") {
+    const beside = { x: at.x - c.facing.x * (r + HANG_GAP), z: at.z - c.facing.z * (r + HANG_GAP) };
+    if (!column(c.hang, c.hang.y + body.height) || !column(beside, c.grip - 0.02)) return false;
+  } else if (!column(c.hang, c.grip - 0.02)) return false;
   const over = { x: at.x + c.facing.x * sized(HANDS_OVER.in), z: at.z + c.facing.z * sized(HANDS_OVER.in) };
   return roomFor(
     t,
@@ -186,7 +197,7 @@ function reached(t: Terrain, c: Catch, feet: Vec3): boolean {
   const hands = { x: c.hang.x, y: c.grip, z: c.hang.z };
   if (segmentBlocked(t, shoulders, hands, own)) return false;
   // Across to an edge beside her lane, over the gap between.
-  if (c.out !== undefined && segmentBlocked(t, hands, handsOn(c).at, own)) return false;
+  if (c.out !== undefined && segmentBlocked(t, hands, handsOn(c), own)) return false;
   return hangsFree(t, c);
 }
 
@@ -196,7 +207,7 @@ function reached(t: Terrain, c: Catch, feet: Vec3): boolean {
  * an edge beside her lane: its top is off the lane.
  */
 export function climbable(t: Terrain, c: Catch, safe: SafeSpot): boolean {
-  if (c.out !== undefined) return false;
+  if (c.kind === "ledge" && c.out !== undefined) return false;
   const own = new Set([c.shape]);
   const r = body.radius;
   const tall = body.height;
@@ -216,14 +227,13 @@ export function climbable(t: Terrain, c: Catch, safe: SafeSpot): boolean {
 }
 
 /**
- * Where her hands hold a catch: on a ledge's edge, at its top, where her fingers go `over` it the way
- * she faces, or round a bough from underneath, where `over` is null. The figure's arms go there
- * (../../world/Elli.tsx), so her hands sit on what she hangs from and not under it.
+ * Where her hands hold a catch: at the edge of its top on her side, a ledge's or a bough's, which they
+ * lie over the way she faces. The figure's arms go there (../../world/Elli.tsx), so her hands are on
+ * top of what she hangs from.
  */
-export function handsOn(c: Catch): { at: Vec3; over: Flat | null } {
-  if (c.kind === "branch") return { at: { x: c.hang.x, y: 2 * c.grip - c.top.y, z: c.hang.z }, over: null };
+export function handsOn(c: Catch): Vec3 {
   const out = c.out ?? body.radius + HANG_GAP;
-  return { at: { x: c.hang.x + c.facing.x * out, y: c.grip, z: c.hang.z + c.facing.z * out }, over: c.facing };
+  return { x: c.hang.x + c.facing.x * out, y: c.grip, z: c.hang.z + c.facing.z * out };
 }
 
 /** How near a bank she swims, beyond where a hop catches its edge, for it to count as a way out: about a stroke. `sized`. */

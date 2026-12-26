@@ -203,7 +203,6 @@ function gripOf(state: Traverse, terrain: Terrain, view: View, heave: number): G
   const mode = state.mode;
   if (mode.kind !== "hang" && mode.kind !== "climb") return null;
   const { hold } = mode;
-  const hands = handsOn(hold);
   const u = mode.kind === "climb" ? mode.time / CLIMB_TIME : 0;
   const weight = Math.max(0, Math.min(1, (CLIMB_HANDS[1] - u) / (CLIMB_HANDS[1] - CLIMB_HANDS[0])));
   const [gone, stir] = mode.kind === "hang" ? [mode.gone, mode.stir] : [0, 0];
@@ -211,8 +210,9 @@ function gripOf(state: Traverse, terrain: Terrain, view: View, heave: number): G
   const left = Math.max(0, 1 - u / CLIMB_STILL);
   const sway = swayAlong(gone, stir);
   return {
-    at: hands.at,
-    over: hands.over !== null,
+    at: handsOn(hold),
+    deep: hold.deep ?? Infinity,
+    face: hold.kind === "ledge",
     weight,
     facing: hold.facing,
     point: (offset) => pointAlong(terrain, hold, offset, view),
