@@ -8,7 +8,7 @@ import { FIGURES } from "./casting";
 import { shortName } from "./clips";
 
 const DT = 1 / 60;
-const BIRDS = ["animal_owl", "animal_raven", "animal_stork", "animal_tit", "animal_monster_bird", "animal_bee"];
+const BIRDS = ["animal_owl", "animal_raven", "animal_stork", "animal_tit", "animal_monster_bird"];
 
 /** `id` flying in a group that faces +z, as the game places it, and how it is shown for `seconds` at a lean and a look. */
 async function flier(id: string) {

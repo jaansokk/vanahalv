@@ -25,8 +25,7 @@ const ANIMALS: { id: string; en: string; et: string; height: number; at: [x: num
   { id: "wolf", en: "the wolf", et: "hunt", height: 1, at: [-4.6, -2.6], room: 2 },
   { id: "cow", en: "the cow", et: "lehm", height: 1.23, at: [-8, -3.6], room: 2.4 },
   { id: "sheep", en: "the sheep", et: "lammas", height: 0.75, at: [-4.4, 5], room: 1.8 },
-  { id: "ox", en: "the ox", et: "härg", height: 1.2, at: [-11.4, -1.8], room: 2.4 },
-  { id: "ox-horned", en: "the horned ox", et: "sarvedega härg", height: 1.35, at: [-11.6, 1], room: 2.4 },
+  { id: "ox-horned", en: "the ox", et: "härg", height: 1.35, at: [-11.6, 1], room: 2.4 },
   { id: "bear", en: "the bear", et: "karu", height: 1.26, at: [-1.2, -5.4], room: 2.2 },
   // The raven and the stork are as large as those that carry a man.
   { id: "raven", en: "the great raven", et: "suur ronk", height: 2, at: [-11.6, -5.8], room: 2.6 },

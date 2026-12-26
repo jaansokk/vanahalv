@@ -108,7 +108,8 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
  * them: every shape but water and every box of an object on show, solid or not, unless it is faded,
  * even a little; none of what she carries; and each mover's boxes where it
  * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The library models and figures on show are
- * the runtime's to add, by the boxes around their parts.
+ * the runtime's to add, by the boxes around their parts, and so are the made assets, by what they
+ * draw (../made/cover.ts `madeCover`).
  */
 export function occluders(module: LevelModule, world: WorldState, fades: Fades, movers?: Readonly<Record<Id, MoverSpot>>): Solid[] {
   const shapes = shapesOf(module)

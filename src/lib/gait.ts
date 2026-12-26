@@ -52,8 +52,8 @@ export const STANCE = {
   elbows: 0.6,
 };
 
-/** How a child walks or runs, each a share of the kit's own. */
-interface Going {
+/** How a child, or a made person (./figures/tables.ts), walks or runs, each a share of the kit's own. */
+export interface Going {
   /** Her step's length, and the share of what it gains that reaches ahead of her. */
   step: number;
   ahead: number;
@@ -441,9 +441,10 @@ function armDirection(swing: number, out: number, side: string, to: Vector3): Ve
  * set one foot ahead, and her head looks where it did. Her feet stand side by side a little wider
  * than her hip joints, flat, toes a little out, and her hips rise to where nearly straight legs hold
  * them, the kit's small sway and breath kept. Her chest and her head come up out of most of the
- * kit's hunch. Her arms hang nearer her sides with easier elbows, and her fists open.
+ * kit's hunch. Her arms hang nearer her sides with easier elbows, and her fists open. `how` is her
+ * own stance unless another figure's is given (./figures/tables.ts).
  */
-export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
+export function calmIdle(clip: AnimationClip, rig: Rig, how: Readonly<typeof STANCE> = STANCE): AnimationClip {
   const bone = (name: string) => rig.bones.get(name);
   const [pelvis, head] = [bone("pelvis"), bone("Head")];
   const legs = SIDES.flatMap((side) => {
@@ -467,9 +468,9 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
     pelvis.getWorldQuaternion(q);
     const turned = facing(q.clone().multiply(rest.clone().invert()));
     turnTo(pelvis, turned.invert().multiply(q));
-    if (level !== null) raise(pelvis, (level - pelvis.getWorldPosition(v).y) * (1 - STANCE.breath));
+    if (level !== null) raise(pelvis, (level - pelvis.getWorldPosition(v).y) * (1 - how.breath));
     turnTo(head, headWas);
-    carry(rig, STANCE);
+    carry(rig, how);
   };
 
   // First through the clip as she will stand: where her hips are on the whole.
@@ -486,13 +487,13 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
   }
   level = height;
   // Each ankle: to its side of her middle, as far behind her hip joint as it rests, on the ground.
-  const ankle = (leg: (typeof legs)[number]) => new Vector3(middle.x + (leg.side === "l" ? 0.5 : -0.5) * hipsApart * STANCE.apart, leg.ankleAt.y, middle.z + leg.ankleAt.z - leg.hipAt.z);
+  const ankle = (leg: (typeof legs)[number]) => new Vector3(middle.x + (leg.side === "l" ? 0.5 : -0.5) * hipsApart * how.apart, leg.ankleAt.y, middle.z + leg.ankleAt.z - leg.hipAt.z);
   // Then how far her hips can rise before a leg is at its reach.
   let rise = Infinity;
   for (const time of times) {
     asClip(time);
     stand();
-    for (const leg of legs) rise = Math.min(rise, -over(leg.thigh.getWorldPosition(hip), ankle(leg), length(leg) * STANCE.reach));
+    for (const leg of legs) rise = Math.min(rise, -over(leg.thigh.getWorldPosition(hip), ankle(leg), length(leg) * how.reach));
   }
 
   return bake(clip, rig, ["pelvis", CHEST, NECK, HEAD, ...LEGS, ...ARMS, ...FINGERS], () => {
@@ -500,13 +501,13 @@ export function calmIdle(clip: AnimationClip, rig: Rig): AnimationClip {
     raise(pelvis, rise);
     for (const leg of legs) {
       bendLeg(leg.thigh, leg.calf, leg.foot, ankle(leg), AHEAD);
-      const out = q.setFromAxisAngle(UP, leg.side === "l" ? STANCE.toeOut : -STANCE.toeOut);
+      const out = q.setFromAxisAngle(UP, leg.side === "l" ? how.toeOut : -how.toeOut);
       turnTo(leg.foot, out.multiply(leg.flat));
       leg.ball.quaternion.copy(rig.local.get(`ball_${leg.side}`)!);
     }
     for (const side of SIDES) {
-      lowerArm(rig, side, STANCE.armOut, STANCE.arms);
-      easeElbow(rig, side, STANCE.elbows);
+      lowerArm(rig, side, how.armOut, how.arms);
+      easeElbow(rig, side, how.elbows);
     }
     openFingers(rig, FINGERS_OPEN);
   });

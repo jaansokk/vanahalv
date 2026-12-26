@@ -25,7 +25,7 @@ describe("the guided wood", () => {
     expect(validateLevel(wood, { file: "guided-wood" }).problems).toEqual([]);
     // The walk levels are each a building's, not guidance's, so there is one more with every building.
     const others = levelSources().filter((s) => s.origin === "fixture" && !s.id.startsWith("walk-") && s.id !== "guided-wood" && s.id !== "animal-meadow");
-    expect(others).toHaveLength(9);
+    expect(others).toHaveLength(10);
     for (const s of others) {
       const loaded = await loadLevel(s.id);
       expect(loaded.ok && (loaded.module as LevelModule).guidance).toBeUndefined();

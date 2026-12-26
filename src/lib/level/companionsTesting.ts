@@ -20,11 +20,11 @@ export const RUN = () => paced(SPEED.run);
 
 /** Five figures, two of them small. */
 export const FIVE: CompanionDef[] = [
-  { id: "ash", name: "t", asset: "library:human_farmer", height: 1.2 },
-  { id: "birch", name: "t", asset: "library:human_villager", height: 1.1 },
-  { id: "cedar", name: "t", asset: "library:human_adventurer", height: 1.3 },
-  { id: "dogwood", name: "t", asset: "library:human_woman_medieval", height: 1.2 },
-  { id: "elm", name: "t", asset: "library:human_woman_adventurer", height: 1.25 },
+  { id: "ash", name: "t", asset: "made:man-plain", height: 1.2 },
+  { id: "birch", name: "t", asset: "made:man-stout", height: 1.1 },
+  { id: "cedar", name: "t", asset: "made:man-young", height: 1.3 },
+  { id: "dogwood", name: "t", asset: "made:woman-plain", height: 1.2 },
+  { id: "elm", name: "t", asset: "made:woman-young", height: 1.25 },
 ];
 
 /** Five animals, from a fox to a cow. */

@@ -1,0 +1,311 @@
+// The yard of everything built in code (../../made/), invented. Nothing here comes from a tale. Each
+// made thing, place and person stands in it once, by the rules a level places them by, so that they
+// can be seen together, walked round, carried and changed. Interact beside a thing that has several
+// states goes on to its next.
+//
+// Ground: first a yard seen from above, x -26 to 0 and z -10 to 10. Tools lie along its north side,
+// the furniture and the fires stand in the middle, and the people keep to the south. Its gate in the
+// east leads onto a lane seen from the side, along x at z 0: over the bridge, over the folded forest,
+// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 24, where
+// the large places stand. The bell at its far end ends the level.
+
+import { defineLevel, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef } from "@vanahalv/level";
+
+const GROUND = "#4c5333";
+const LANE = "#4c5333";
+const FENCE = "#4a3f33";
+
+/** A made thing and where it stands: its id, its name in both languages, x, z, its turn, and more. */
+type Row = readonly [id: string, en: string, et: string, x: number, z: number, yaw?: number, more?: { y?: number; state?: string; reach?: number }];
+
+const YARD: readonly Row[] = [
+  // Tools and what is carried, along the north side.
+  ["giant-axe", "the giant's axe", "hiiglase kirves", -24, -7.6],
+  ["huge-spade", "the huge spade", "tohutu labidas", -21.4, -7.8],
+  ["harrow", "the harrow", "äke", -19, -7.6],
+  ["ladder", "the ladder", "redel", -17.2, -7.4],
+  ["auger", "the auger", "oherdi", -15.8, -7.4],
+  ["long-nail", "the long nail", "pikk nael", -14.8, -7.4],
+  ["iron-ladle", "the iron ladle", "raudkulp", -13.6, -7.4],
+  ["copper-wire", "the copper wire", "vasktraat", -12.4, -7.4],
+  ["plain-stick", "the stick", "kepp", -11, -7.4],
+  ["finger-stick", "the finger-thin stick", "sõrmejämedune pulk", -9.8, -7.4],
+  ["soap", "the soap", "seep", -8.9, -7.4],
+  ["splitting-bench", "the splitting bench", "lõhkuv pink", -7, -7.4],
+  // Furniture, and what stands on the table.
+  ["plain-table", "the table", "laud", -21, -2.2],
+  ["bread-loaf", "the loaf", "leivapäts", -21.3, -2.2, 0, { y: 0.75 }],
+  ["wooden-bowl", "the wooden bowl", "puukauss", -20.85, -2.1, 0, { y: 0.75 }],
+  ["clay-bowl", "the clay bowl", "savikauss", -20.55, -2.3, 0, { y: 0.75 }],
+  ["plain-bench", "the bench", "pink", -21, -3.2],
+  ["plain-stool", "the stool", "järi", -18.6, -2.4],
+  ["plain-bed", "the bed", "voodi", -16.6, -3],
+  ["tall-box", "the tall box", "kõrge kast", -14, -3],
+  ["giant-tub", "the giant's tub", "hiiglase tõrs", -11.6, -3],
+  ["dipper", "the dipper", "kopsik", -10.2, -2.6],
+  ["food-vessel", "the food vessel", "toidunõu", -9.4, -2.6],
+  ["bread-peel", "the bread peel", "leivalabidas", -7.8, -2.6],
+  // Between the two rows: what tales turn on, and what a horse draws.
+  ["old-gun", "the old gun", "vana püss", -23.6, -5.2],
+  ["harness", "the harness", "hoburakend", -21.6, -5.2],
+  ["fiddle", "the fiddle", "viiul", -19.8, -5.2],
+  ["playing-cards", "the cards", "mängukaardid", -18.4, -5.2],
+  ["wooden-cross", "the wooden cross", "puurist", -17.2, -5.2],
+  ["horse-skull", "the horse's skull", "hobuse pealuu", -15.4, -5.2],
+  ["cow-skull", "the cow's skull", "lehma pealuu", -13.4, -5.2],
+  ["rooster-skull", "the rooster's skull", "kuke pealuu", -11.8, -5.2],
+  ["horse-cart", "the cart", "vanker", -5, -4.9, 0, { reach: 2.6 }],
+  ["chalk-cross", "the cross on the board", "rist laual", -3, -7.94, 0, { y: 1 }],
+  // Fires, each with a light of its own from the level.
+  ["open-hearth", "the hearth", "lahtine kolle", -21, 1.4],
+  ["glowing-coals", "the glowing coals", "hõõguvad söed", -18.8, 1.4],
+  ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
+  ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
+  ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
+  // Hides, cloth and what is plaited, nearest the people.
+  ["raw-hide", "the raw hide", "toornahk", -23.6, 3.4],
+  ["man-sack", "the sack", "kott", -21.4, 3.4],
+  ["rope", "the rope", "köis", -20, 3.4],
+  ["chaff-basket", "the basket for chaff", "aganakorv", -18.6, 3.4],
+  ["bast-strips", "the bast strips", "niineribad", -17, 3.4],
+  ["bast-shoes", "the bast shoes", "viisud", -15.6, 3.4],
+  ["bath-whisk", "the bath whisk", "vihk", -14.4, 3.4],
+  ["washing-bat", "the washing bat", "pesukurikas", -13.2, 3.4],
+  ["silk-kerchief", "the silk kerchief", "siidrätt", -11.8, 3.4],
+  ["little-hat", "the little hat", "väike kübar", -10.6, 3.4],
+  ["greatcoat", "the greatcoat", "sinel", -8.8, 3.4],
+  ["iron-clothes", "the iron clothes", "raudriided", -6.4, 3.4],
+];
+
+const LANE_THINGS: readonly Row[] = [
+  ["stone-bridge", "the stone bridge", "kivisild", 14, 0],
+  ["folded-forest", "the folded forest", "kokku keeratud mets", 33, 0],
+  ["opening-pond", "the pond", "tiik", 50, 0, 0, { reach: 4.5 }],
+  // Trees and stacks beside the way, and across it only what she passes under or walks over.
+  ["old-ash", "the old ash", "vana saar", 62, 0, 0, { state: "low", reach: 2.4 }],
+  ["apple-tree", "the apple tree", "õunapuu", 69, -4],
+  ["haystack", "the haystack", "heinakuhi", 75, -3],
+  ["gatepost", "the gatepost", "väravapost", 79, -1.6, 0, { reach: 2 }],
+  ["old-oak", "the old oak", "vana tamm", 88, -8],
+  ["uprooted-spruce", "the uprooted spruce", "juurtega kuusk", 99, -4.4],
+  ["snow-ground", "the snow on the ground", "lumi maas", 114, 0],
+  ["snow-drift", "the snowdrift", "hang", 112, -4],
+  ["old-ash-snow", "the snowy ash", "lumine saar", 117, 0, 0, { state: "high", reach: 2.4 }],
+  ["work-sledge", "the work sledge", "tööregi", 121.6, -2.3, 0, { reach: 3 }],
+  ["snowy-spruce", "the snowy spruce", "lumine kuusk", 109, -4.6],
+  ["snowy-birch", "the snowy birch", "lumine kask", 123, -4],
+];
+
+/** Whole places, on a green seen from above behind the lane. */
+const GREEN_THINGS: readonly Row[] = [
+  // The high ones along the back.
+  ["bread-house", "the house of white bread", "saiamaja", 137, -15, 0, { reach: 5 }],
+  ["manor-house", "the manor", "mõis", 155.4, -15, 0, { reach: 7 }],
+  ["river-bank", "the river bank", "jõekallas", 176, -15],
+  ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
+  ["lake-house", "the house by the lake", "maja järve ääres", 214.4, -15, 0, { reach: 5.6 }],
+  // Rooms, and what stands by itself, through the middle.
+  ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.7 }],
+  ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
+  ["manor-room", "the manor's room", "mõisa tuba", 163.5, 0, 0, { reach: 4 }],
+  ["manor-kitchen", "the manor's kitchen", "mõisa köök", 172.5, 0, 0, { reach: 4 }],
+  ["barrack-room", "the soldiers' quarters", "sõdurite magamisruum", 183, 0, 0, { reach: 4 }],
+  ["guard-post", "the sentry box", "tunnimehe putka", 190, 0],
+  ["farm-gate", "the farm gate", "talu värav", 198, 2, 0, { reach: 3 }],
+  ["hell-room", "the room in hell", "põrgu tuba", 208, 0, 0, { reach: 4 }],
+  ["ship-cabin", "the ship's cabin", "laevakajut", 216, 0, 0, { reach: 2.4 }],
+  // The wide ones in front.
+  ["lake-shore", "the lake shore", "järverand", 143, 15, 0, { reach: 6 }],
+  ["hell-yard", "hell", "põrgu", 166, 15, 0, { reach: 7.4 }],
+  ["under-yard", "the yard under the ground", "maa-alune õu", 182, 15, 0, { reach: 5.6 }],
+  ["steamer", "the steamer", "aurulaev", 204.5, 14, 0, { reach: 5.4 }],
+  ["jetty", "the jetty", "paadisild", 207, 17.96],
+  ["net-poles", "the drying nets", "võrgud kuivamas", 220, 17],
+];
+/** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98] };
+
+/** Everybody, doing what they can do. */
+type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
+const PEOPLE: readonly Person[] = [
+  ["man-plain", "the man", "mees", -22.5, 5, "chop", 40],
+  ["man-bareheaded", "the bareheaded man", "paljapäine mees", -20.5, 6.4, "carry", 20],
+  ["man-young", "the young man", "noor mees", -18.5, 5, "pull", 90],
+  ["man-stout", "the stout man", "tüse mees", -21, -2.99, "sit", 0],
+  ["woman-plain", "the woman", "naine", -16.5, 6.4, "carry", 30],
+  ["woman-young", "the young woman", "noor naine", -18.6, -2.17, "sit", 0],
+  ["woman-tall", "the tall woman", "pikk naine", -14.5, 5, "pray", 60],
+  ["boy", "the boy", "poiss", -12.5, 7.6, "throw", 40],
+  ["girl", "the girl", "tüdruk", -11, 6, "carry", 20],
+  ["man-old", "the old man", "vanamees", -9.4, 7.6, undefined, 60],
+  ["woman-old", "the old woman", "vanaeit", -7.8, 6, "lift", 30],
+  ["witch", "the witch", "nõid", -6.2, 7.6, "beckon", 20],
+  ["witch-humped", "the witch with a hump", "küürakas nõid", -7.3, 9.2, "walk", 90],
+  ["traveller-tall", "the tall traveller", "pikk rändur", -4.4, 6, "shovel", 60],
+  ["traveller-bent", "the bent traveller", "küürus rändur", -2.6, 7.6, undefined, 40],
+  ["king", "the king", "kuningas", -23.6, 7.6, "point", 30],
+  ["soldier", "the soldier", "soldat", -17.4, 8.4, "guard", 20],
+  ["gentleman", "the gentleman", "saks", -14.8, 8.4, "plead", 40],
+  ["priest", "the priest", "papp", -10.2, 9, "bless", 20],
+  ["strongman", "the strong man", "vägimees", -3.6, 9, "lift", 30],
+  ["thumb-man", "the man as big as a thumb", "pöidlapikkune mees", -13.4, 4.6, undefined, 60],
+  // The devils stand on the green, by themselves.
+  ["devil", "the devil", "vanahalv", 220.5, 4, "sleep", 40],
+  ["devil-small", "the shrunken devil", "kokkutõmbunud vanahalv", 222.3, 3.4, undefined, 40],
+  ["devil-three", "the devil with three heads", "kolme peaga vanahalv", 223, 5.8, "strike", 40],
+  ["devil-six", "the devil with six heads", "kuue peaga vanahalv", 220.4, 8.2, undefined, 40],
+  ["devil-twelve", "the devil with twelve heads", "kaheteistkümne peaga vanahalv", 224.4, 10.4, undefined, 40],
+  ["stepmother", "the stepmother", "võõrasema", 219.8, -6.5, "reach", 30],
+  ["stepmother-devil", "the devil in the stepmother's clothes", "vanahalv võõrasema riietes", 222, -6.5, undefined, 30],
+];
+
+const placed = [
+  ...YARD.map((r) => ({ row: r, location: "yard" })),
+  ...LANE_THINGS.map((r) => ({ row: r, location: "lane" })),
+  ...GREEN_THINGS.map((r) => ({ row: r, location: "green" })),
+].map(({ row: [id, , , x, z, yaw = 0, more = {}], location }) => placeMade(id, { id, name: id, location, at: { x, z, ...(more.y ? { y: more.y } : {}) }, yaw, ...(more.state ? { state: more.state } : {}) }));
+
+const BELL: ObjectDef = {
+  id: "bell",
+  name: "bell",
+  location: "green",
+  at: { x: 226, z: 0, y: 0.8 },
+  boxes: [
+    { at: [0, 0.1, 0], size: [0.16, 0.2, 0.16], colour: "#b08d4a" },
+    { at: [0, 0.28, 0], size: [0.02, 0.16, 0.02], colour: "#3b3026" },
+  ],
+};
+
+/**
+ * For each thing with several states, an interaction that goes on to the next. What she can carry is
+ * picked up instead. One that stands back from the lane is changed from the lane beside it, and a
+ * place on the green from the ground before it, as far off as its row says.
+ */
+function goesOn({ id, location, at, carry, solidIn: states = [], state }: ObjectDef): InteractionDef[] {
+  if (carry || states.length < 2) return [];
+  const next = (now: string | undefined) => states[(states.indexOf(now ?? state ?? "") + 1) % states.length]!;
+  const front = location === "green" ? (rowOf(id)?.[6]?.reach ?? 4) : null;
+  const back = location === "lane" && Math.abs(at.z) > 2;
+  return [
+    {
+      id: `change-${id}`,
+      target: front !== null ? { place: { location, x: at.x, z: at.z + front, y: 0.8 } } : back ? { place: { location, x: at.x, z: -0.5, y: 0.8 } } : { object: id },
+      prompt: "change",
+      reach: front !== null ? 1.8 : (rowOf(id)?.[6]?.reach ?? 1.8),
+      act: (ctx) => ({ objects: { [id]: { state: next(ctx.world.objects[id]?.state) } } }),
+    },
+  ];
+}
+
+const ROWS = [...YARD, ...LANE_THINGS, ...GREEN_THINGS];
+const rowOf = (id: string) => ROWS.find((r) => r[0] === id);
+const named = (which: 1 | 2) => Object.fromEntries([...ROWS, ...PEOPLE].map((r) => [r[0], r[which]]));
+const fence = (id: string, x: [number, number], z: [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0] || 0.15, 1, z[1] - z[0] || 0.15], colour: FENCE });
+const ground = (id: string, x: [number, number], z: [number, number], colour: string): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, -1, (z[0] + z[1]) / 2], size: [x[1] - x[0], 2, z[1] - z[0]], colour });
+/** Ground with openings in it: bands from one opening's edge to the next, each cut where an opening crosses it. */
+function groundRound(id: string, [x0, x1]: [number, number], [z0, z1]: [number, number], open: readonly { x: [number, number]; z: [number, number] }[], colour: string): ShapeDef[] {
+  const edges = [...new Set([z0, z1, ...open.flatMap((o) => o.z)])].sort((a, b) => a - b);
+  return edges.slice(1).flatMap((to, i) => {
+    const from = edges[i]!;
+    const across = open.filter((o) => o.z[0] < to && o.z[1] > from).sort((a, b) => a.x[0] - b.x[0]);
+    const starts = [x0, ...across.map((o) => o.x[1])];
+    const ends = [...across.map((o) => o.x[0]), x1];
+    return starts.flatMap((a, k) => (ends[k]! > a ? [ground(`${id}-${i}-${k}`, [a, ends[k]!], [from, to], colour)] : []));
+  });
+}
+const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
+  const dug = DUG[id];
+  return dug ? [{ x: [x - dug[0] / 2, x + dug[0] / 2] as [number, number], z: [z - dug[1] / 2, z + dug[1] / 2] as [number, number] }] : [];
+});
+
+export default defineLevel({
+  format: 1,
+  id: "made-yard",
+  revision: 1,
+  title: "title",
+  languages: ["en", "et"],
+  strings: {
+    en: {
+      title: "Yard of things built in code (invented)",
+      yard: "Yard",
+      lane: "Lane",
+      green: "Green",
+      change: "Change it",
+      bell: "the bell",
+      "ring-bell": "Ring the bell",
+      "ending-bell": "The bell rings over the lane. That was everything.",
+      "pit-fail": "Elli falls into the pit. Nobody climbs out of it alone.",
+      ...named(1),
+    },
+    // Invented test strings, pending a language review.
+    et: {
+      title: "Koodist ehitatud asjade õu (välja mõeldud)",
+      yard: "Õu",
+      lane: "Rada",
+      green: "Aas",
+      change: "Muuda",
+      bell: "kell",
+      "ring-bell": "Löö kella",
+      "ending-bell": "Kell heliseb üle raja. See oli kõik.",
+      "pit-fail": "Elli kukub auku. Üksi sealt välja ei saa.",
+      ...named(2),
+    },
+  },
+  variations: [{ id: "time", scope: "playthrough", options: ["daytime", "sunset", "evening", "night"], default: "daytime" }],
+  locations: [
+    { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-26, 0], z: [-10, 10] } },
+    { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [0, 128], z: [-10, 6] } },
+    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 24] } },
+  ],
+  sources: [
+    { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
+    { id: "coals-light", object: "glowing-coals", colour: "#ff7a35", strength: 1.5, reach: 2, states: { dull: 0 } },
+    { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0 } },
+    { id: "shirt-light", object: "shirt-of-coals", colour: "#ff7a35", strength: 2, reach: 2.5, states: { empty: 0 } },
+  ],
+  shapes: [
+    ground("yard-ground", [-26, 0], [-10, 10], GROUND),
+    fence("fence-west", [-26, -26], [-10, 10]),
+    fence("fence-north", [-26, 0], [-10, -10]),
+    fence("fence-south", [-26, 0], [10, 10]),
+    fence("fence-east-north", [0, 0], [-10, -2.2]),
+    fence("fence-east-south", [0, 0], [2.2, 10]),
+    // A dark board for what is drawn on doors.
+    { id: "dark-board", at: [-3, 0.95, -8], size: [1.1, 1.9, 0.12], colour: "#3a2c20" },
+    // The lane's ground, left open where the pond brings its own.
+    ground("lane-west", [0, 45.47], [-8, 6], LANE),
+    ground("lane-east", [54.53, 128], [-8, 6], LANE),
+    ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
+    ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
+    ...groundRound("green-ground", [128, 228], [-24, 24], GREEN_OPEN, GROUND),
+    // What the steamer floats on, over a bed of its own.
+    { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
+    { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
+    fence("green-west-north", [128, 128], [-24, -2.2]),
+    fence("green-west-south", [128, 128], [2.2, 24]),
+    fence("green-north", [128, 228], [-24, -24]),
+    fence("green-south", [128, 228], [24, 24]),
+    fence("green-east", [228, 228], [-24, 24]),
+    { id: "bell-post", at: [226.4, 0.65, 0], size: [0.12, 1.3, 0.12], colour: FENCE },
+    { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
+    ...placed.flatMap((p) => p.shapes),
+  ],
+  actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id, does), location: x > 0 ? "green" : "yard", at: { x, z }, ...(yaw === undefined ? {} : { yaw }) })),
+  objects: [...placed.map((p) => p.object), BELL],
+  interactions: [
+    ...placed.flatMap((p) => goesOn(p.object)),
+    // It ends the level, so it is offered only while Elli faces the bell.
+    { id: "ring-bell", target: { object: "bell" }, prompt: "ring-bell", consequential: true, act: () => ({ end: "bell-rung" }) },
+  ],
+  // The great pit's sides are sheer, and she catches no edge 3.5 m up.
+  hazards: [{ id: "great-pit-floor", area: { x: [145, 155], z: [-4, 4] }, below: -2, fail: "pit-fail" }],
+  checkpoints: [
+    { id: "yard-start", location: "yard", at: { x: -14, z: 3.4 } },
+    { id: "lane-start", location: "lane", at: { x: 3, z: 0 }, reach: { x: [2, 5], z: [-2, 2] } },
+    { id: "by-the-forest", location: "lane", at: { x: 23, z: 0 }, reach: { x: [22, 24.5], z: [-2, 2] } },
+    { id: "by-the-pond", location: "lane", at: { x: 42, z: 0 }, reach: { x: [41, 44], z: [-2, 2] } },
+    { id: "green-start", location: "green", at: { x: 131, z: 0 }, reach: { x: [130, 133], z: [-2, 2] } },
+  ],
+  start: "yard-start",
+  endings: [{ id: "bell-rung", text: "ending-bell" }],
+});

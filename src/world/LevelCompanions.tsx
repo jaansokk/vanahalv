@@ -14,6 +14,7 @@ import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import { footingOf, type Carriage } from "../lib/footing";
 import { clipMoves, STANDS } from "../lib/moves";
+import { madeId } from "../lib/made/catalogue";
 import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay } from "../lib/traversal/body";
@@ -23,6 +24,7 @@ import { cameraNow, fade } from "./LevelGuidance";
 import { PUT, useHider } from "./LevelWorld";
 import { mutedFor, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
+import { Person } from "./made/Person";
 
 // The level's companions: figures that go with Elli. The rules are in ../lib/level/companions.ts and
 // ../lib/level/moments.ts; this only steps them each frame and draws where they are. A figure
@@ -113,6 +115,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, draw: null });
   useHider(group, true);
   const height = heightIn(module, def.id);
+  const made = madeId(def.asset);
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
   useFrame((_, rawDt) => {
@@ -168,7 +171,11 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       </RigidBody>
       <group ref={group} visible={false}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
-          <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
+          {made !== null ? (
+            <Person id={made} look="game" height={height} motion={() => ({ does: "stand", speed: gait.current.speed, leaps: gait.current.leaps, shown: gait.current.shown })} />
+          ) : (
+            <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
+          )}
         </ModelBoundary>
       </group>
     </>
