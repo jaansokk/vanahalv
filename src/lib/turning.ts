@@ -62,7 +62,7 @@ const GRAVITY = 9.8;
 const DEG = Math.PI / 180;
 
 /** The animals of the library that are only ever seen in the air, and only in the water. A test holds these against their clips. */
-const ALOFT: ReadonlySet<string> = new Set(["animal_bee", "animal_stork"]);
+const ALOFT: ReadonlySet<string> = new Set(["animal_stork"]);
 const AFLOAT: ReadonlySet<string> = new Set(["animal_duck", "animal_ruffe"]);
 
 /** How far the head and the body of each turn, where it isn't like a grazing animal's: 55 and 16. */

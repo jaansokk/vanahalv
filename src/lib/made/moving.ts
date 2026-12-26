@@ -1,0 +1,65 @@
+// How a made asset's part goes from one of its poses to another. A part turns and grows about a
+// point of its own, as a lid about its hinge, so a pose becomes a place, a turn and a size here, and
+// a change goes from where the part is now to exactly where the new pose has it. Pure, so it can be
+// tested; ../../world/made/Made.tsx puts it on the part. See ./README.md.
+
+import { Euler, Quaternion, Vector3 } from "three";
+import type { PartPose } from "./contract";
+
+/** Where a part's group is: its place, turn and size, and whether it shows. */
+export interface Placing {
+  at: Vector3;
+  turn: Quaternion;
+  scale: Vector3;
+  shown: boolean;
+}
+
+/** The point of the part itself that `pose` turns it about, as it was built. */
+const pivotOf = (pose: PartPose | null): Vector3 => new Vector3(...(pose?.about ?? [0, 0, 0]));
+
+/** Where a part's point `p`, as it was built, is with the part placed so. */
+const pointAt = ({ at, turn, scale }: Placing, p: Vector3): Vector3 => p.clone().multiply(scale).applyQuaternion(turn).add(at);
+
+/** Where a part's group goes for a pose: about the pose's own point, so a lid turns on its hinge. */
+export function placing(pose: PartPose | null): Placing {
+  const turn = new Quaternion().setFromEuler(new Euler(...(pose?.turn ?? [0, 0, 0])));
+  const s = pose?.scale ?? 1;
+  const scale = typeof s === "number" ? new Vector3(s, s, s) : new Vector3(...s);
+  const about = pivotOf(pose);
+  const at = about.clone().sub(about.clone().multiply(scale).applyQuaternion(turn)).add(new Vector3(...(pose?.at ?? [0, 0, 0])));
+  return { at, turn, scale, shown: pose?.hidden !== true };
+}
+
+/** Whether a pose says where the part is, or how it is turned or how large. */
+const places = (pose: PartPose | null): boolean => pose?.at !== undefined || pose?.turn !== undefined || pose?.scale !== undefined;
+
+/** A change of a part from where it is to a pose. */
+export interface Change {
+  from: Placing;
+  to: Placing;
+  /** The part's own point it turns about on the way. */
+  pivot: Vector3;
+}
+
+/**
+ * The change of a part that is at `now` from the pose `from` to the pose `to`. What comes in is where
+ * it will be from the start, and what goes stays where it is until it is gone, so neither crosses the
+ * scene: unless the hidden pose says a place, as soup sinks in its bowl. A change begun before the
+ * last one is done goes on from where the part has come to.
+ */
+export function changeOf(now: Placing, from: PartPose | null, to: PartPose | null): Change {
+  const end = placing(to);
+  const pivot = pivotOf(to?.about ? to : from);
+  if (!now.shown) return { from: places(from) ? placing(from) : end, to: end, pivot };
+  if (!end.shown && !places(to)) return { from: now, to: { ...now, shown: false }, pivot };
+  return { from: now, to: end, pivot };
+}
+
+/** Where the part is `u` of the way through a change, from 0 to 1. It turns about its point as that point goes over, so a lid swings rather than cuts across. */
+export function during({ from, to, pivot }: Change, u: number): Placing {
+  if (u >= 1) return to;
+  const turn = from.turn.clone().slerp(to.turn, u);
+  const scale = from.scale.clone().lerp(to.scale, u);
+  const point = pointAt(from, pivot).lerp(pointAt(to, pivot), u);
+  return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
+}

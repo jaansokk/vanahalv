@@ -7,7 +7,7 @@ import { ADULT, body } from "../traversal/body";
 import { groundBelow, roomFor, terrainOf, waterAt } from "../traversal/terrain";
 import type { Area, AssetRef, Id, LevelModule, LevelState, LocationDef, ObjectDef, Place, Spot, WorldState } from "./contract";
 import { inArea, LOCATION_MARGIN, locationAt } from "./place";
-import { worldTerrain } from "./reach";
+import { blocksIn, worldTerrain } from "./reach";
 import { initialWorld, offers, type Offer } from "./state";
 
 const DEG = Math.PI / 180;
@@ -26,7 +26,7 @@ export function roomOfDoor(module: LevelModule, object: Id): LocationDef | null 
 
 /** Whether an object is in a state that blocks: shut, for a door. */
 export function isShut(def: ObjectDef, state: string): boolean {
-  return def.solidIn?.includes(state) === true && def.hiddenIn?.includes(state) !== true;
+  return blocksIn(def, state);
 }
 
 /** The middle of a door's boxes on the ground, as written, turned with it. */

@@ -37,7 +37,7 @@ interface Weights {
 
 /**
  * Gives each vertex that has no skin weight at all a full weight on its first joint, and returns
- * how many it fixed. Some library figures, such as human_woman_adventurer, ship leg vertices with
+ * how many it fixed. Some published figures ship leg vertices with
  * all four weights at zero: drawn, they collapse to the origin, and measured, they turn the
  * figure's bounds into NaN.
  */

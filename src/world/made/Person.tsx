@@ -1,0 +1,163 @@
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { Bone, DoubleSide, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type AnimationClip, type Box3, type MeshStandardMaterial, type Object3D } from "three";
+import bodyUrl from "../../../assets/elli/elli-body.glb?url";
+import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
+import { BONES, rigFor, sourceOf } from "../../lib/figures/frame";
+import type { HangFrom } from "../../lib/figures/hang";
+import { takeUp } from "../../lib/figures/held";
+import { Performer, type Asked } from "../../lib/figures/performer";
+import { makePerson, type Made } from "../../lib/figures/person";
+import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
+import { findPerson } from "../../lib/made/catalogue";
+import type { MadeFigure } from "../../lib/made/contract";
+import type { Look } from "../GalleryPane";
+import { MUTED } from "../libraryModel";
+import { materialOf } from "./materials";
+
+// A made person: a mesh built in code from a description (../../lib/figures/person.ts), on a skeleton
+// turned as the shared clips' is. Each copy has a skeleton of its own and shares the mesh, the
+// surfaces and the tables of movements. A frame reads a pose, lays it on the skeleton and hangs the
+// cloth for it, and makes nothing. In a level a person is one plain dark figure, as the library's
+// people are, and one mesh with one material to draw.
+
+/** What a person is doing now, read each frame. */
+export interface PersonMotion {
+  /** One of its movements, by name. `stand`, `walk` and `run` follow `speed` when it moves. */
+  does: string;
+  /** How fast it goes, in metres a second. */
+  speed: number;
+  /** How far it is into a leap's pose, from 0 to 1. */
+  leaps?: number;
+  /** How much of it shows as it fades in or out, from 0 to 1. All of it by default. */
+  shown?: number;
+  /** Holds it at one moment of the movement, from 0 to 1, for a still. */
+  at?: number;
+}
+
+export interface PersonProps {
+  id: string;
+  look: Look;
+  /** The game's tone for it, when it isn't its own kind's. */
+  tone?: MadeFigure["kind"];
+  /** How tall it stands here, in metres. */
+  height: number;
+  motion: () => PersonMotion;
+}
+
+const made = new Map<string, { of: MadeFigure; person: Made }>();
+/** A person, made the first time it is asked for. */
+function personOf(figure: MadeFigure, body: Object3D, clips: readonly AnimationClip[]): Made {
+  const hit = made.get(figure.id);
+  if (hit?.of === figure) return hit.person;
+  const person = makePerson(figure.design, clips, sourceOf(body));
+  made.set(figure.id, { of: figure, person });
+  return person;
+}
+
+/** The game's plain dark tone for a figure, seen from inside too, since a hem and a sleeve are open. */
+const muted = new Map<MadeFigure["kind"], MeshStandardMaterial>();
+function mutedCloth(kind: MadeFigure["kind"]): MeshStandardMaterial {
+  const hit = muted.get(kind);
+  if (hit) return hit;
+  const m = MUTED[kind].clone();
+  m.side = DoubleSide;
+  muted.set(kind, m);
+  return m;
+}
+
+/** One copy of a person: its skeleton, and what moves it. */
+function standUp(person: Made) {
+  const rig = rigFor(person.design.build, person.source);
+  const net = person.net();
+  // The net's joints and those of what is in the hands are bones too, whose places are written straight in.
+  const held = person.held.map(() => new Matrix4());
+  const trail = person.trail?.joints() ?? [];
+  const hung = [...(net?.joints ?? []), ...held, ...trail].map((m) => {
+    const bone = new Bone();
+    bone.matrixAutoUpdate = false;
+    bone.matrixWorldAutoUpdate = false;
+    bone.matrixWorld = m;
+    return bone;
+  });
+  const skeleton = new Skeleton([...BONES.map((n) => rig.bones.get(n)!), ...hung], person.inverses);
+  const mesh = new SkinnedMesh(person.geometry);
+  // Its bones are in no scene: their places are in the person's own space, wherever the person stands.
+  mesh.bindMode = "detached";
+  mesh.bind(skeleton, new Matrix4());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  // Wide enough for any movement, lying down and leaping too.
+  const { height } = person.design.build;
+  mesh.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), height * 1.25 + (person.design.trail?.long ?? 0));
+  const performer = new Performer(person.tables, person.design.moves);
+  const scale = person.design.scale ?? 1;
+  const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
+  const step = (dt: number, asked: Asked) => {
+    // Their steps are as much smaller as they are.
+    performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
+    pose(rig, performer.pose);
+    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
+    takeUp(rig, performer, person.held, held);
+    person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
+  };
+  return { mesh, skeleton, performer, step };
+}
+
+export function Person({ id, ...how }: PersonProps) {
+  const figure = findPerson(id);
+  if (!figure) return null;
+  return <Standing figure={figure} {...how} />;
+}
+
+function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
+  const body = useGLTF(bodyUrl);
+  const { animations } = useGLTF(clipsUrl);
+  const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
+  const ask = useRef(motion);
+  ask.current = motion;
+  const copy = useMemo(() => {
+    const c = standUp(person);
+    // It stands as it is asked from the first, for whatever measures it before a frame is drawn.
+    c.step(0, ask.current());
+    return c;
+  }, [person]);
+  useEffect(() => () => copy.skeleton.dispose(), [copy]);
+
+  // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
+  const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);
+  const fading = useRef<MeshStandardMaterial | null>(null);
+  useEffect(() => {
+    copy.mesh.material = material;
+    return () => {
+      fading.current?.dispose();
+      fading.current = null;
+    };
+  }, [copy, material]);
+
+  useFrame((_, rawDt) => {
+    const now = ask.current();
+    const shown = now.shown ?? 1;
+    const { mesh } = copy;
+    mesh.visible = shown > 0.01;
+    if (!mesh.visible) return;
+    const was = copy.performer.doing;
+    copy.step(Math.min(rawDt, 1 / 20), now);
+    // Measured again for a new movement, by whatever asks for its bounds.
+    if (was !== copy.performer.doing) mesh.boundingBox = null as unknown as Box3;
+    if (!Array.isArray(material)) {
+      if (shown < 1) {
+        fading.current ??= Object.assign(material.clone(), { transparent: true });
+        fading.current.opacity = shown;
+      }
+      mesh.material = shown < 1 ? fading.current! : material;
+    }
+    // Half gone, it casts no shadow.
+    mesh.castShadow = shown > 0.5;
+  });
+  return <primitive object={copy.mesh} scale={(height / figure.height) * (figure.design.scale ?? 1)} />;
+}
+
+useGLTF.preload(bodyUrl);
+useGLTF.preload(clipsUrl);

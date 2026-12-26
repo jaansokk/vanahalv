@@ -16,6 +16,7 @@ import encounterTrail from "./fixtures/encounter-trail.level";
 import ferryLanding from "./fixtures/ferry-landing.level";
 import figureYard from "./fixtures/figure-yard.level";
 import guidedWood from "./fixtures/guided-wood.level";
+import madeYard from "./fixtures/made-yard.level";
 import mistCauseway from "./fixtures/mist-causeway.level";
 import practiceYard from "./fixtures/practice-yard.level";
 import sluiceCrossing from "./fixtures/sluice-crossing.level";
@@ -50,6 +51,7 @@ const FIXTURES: readonly { module: LevelModule; first?: readonly { id: Id; at: P
   { module: sluiceCrossing },
   { module: guidedWood },
   { module: mistCauseway },
+  { module: madeYard },
 ];
 
 /** Something Interact may be asked for: an interaction, or a thing to pick up. */
@@ -114,14 +116,15 @@ function reaches(terrain: Terrain, target: Target, feet: Vec3, standing: boolean
   return clearReach(terrain, feet, point, new Set(target.own ? [target.own] : []), standing);
 }
 
-/** The ground `target` is offered to her from: the longest stretch of a lane, in metres, and the area elsewhere, in square metres. */
-function offeredFrom(module: LevelModule, state: LevelState, target: Target): { lane: number; area: number } {
-  const terrain = worldTerrain(module, state.world);
+/**
+ * Whether `target` is offered to her from ground enough to come upon it: a stretch of a lane as long
+ * as `enough.lane` metres, or `enough.area` square metres elsewhere. It stops looking once there is.
+ */
+function offered(module: LevelModule, state: LevelState, terrain: Terrain, target: Target, enough: { lane: number; area: number } = MARGIN): boolean {
   const reach = reachOf(target.reach);
   const lanes = module.locations.filter((l) => l.view === "side");
   const steps = Math.ceil(reach / GRID);
   let cells = 0;
-  let longest = 0;
   for (const lane of lanes) {
     let run = 0;
     for (let i = -steps; i <= steps; i++) {
@@ -129,7 +132,7 @@ function offeredFrom(module: LevelModule, state: LevelState, target: Target): { 
       const z = lane.lane ?? 0;
       const here = locationAt(module.locations, { x, z }) === lane.id && footings(module, state, terrain, x, z, true).some((f) => reaches(terrain, target, f.feet, f.standing, true));
       run = here ? run + 1 : 0;
-      longest = Math.max(longest, run);
+      if (run * GRID >= enough.lane) return true;
     }
   }
   for (let i = -steps; i <= steps; i++) {
@@ -138,10 +141,10 @@ function offeredFrom(module: LevelModule, state: LevelState, target: Target): { 
       const z = target.place.z + j * GRID;
       const location = module.locations.find((l) => l.id === locationAt(module.locations, { x, z }));
       if (!location || location.view === "side") continue;
-      if (footings(module, state, terrain, x, z, false).some((f) => reaches(terrain, target, f.feet, f.standing, false))) cells++;
+      if (footings(module, state, terrain, x, z, false).some((f) => reaches(terrain, target, f.feet, f.standing, false)) && ++cells * GRID * GRID >= enough.area) return true;
     }
   }
-  return { lane: longest * GRID, area: cells * GRID * GRID };
+  return false;
 }
 
 /** The fixture's playthrough with its first steps taken. */
@@ -164,9 +167,9 @@ function unfitted(fixtures: readonly Fixture[] = FIXTURES, scale = ELLI.scale): 
   const short: string[] = [];
   for (const f of fixtures) {
     const state = prepared(f);
+    const terrain = worldTerrain(f.module, state.world);
     for (const target of targetsOf(f.module, state)) {
-      const from = offeredFrom(f.module, state, target);
-      if (from.lane < MARGIN.lane && from.area < MARGIN.area) short.push(`${f.module.id} ${target.id}`);
+      if (!offered(f.module, state, terrain, target)) short.push(`${f.module.id} ${target.id}`);
     }
   }
   setBody(ELLI.scale);
@@ -175,7 +178,7 @@ function unfitted(fixtures: readonly Fixture[] = FIXTURES, scale = ELLI.scale): 
 
 describe("the fixtures, fitted to Elli", () => {
   it("covers all ten invented fixtures", () => {
-    expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["animal-meadow", "cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "mist-causeway", "practice-yard", "sluice-crossing", "traversal-course"]);
+    expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["animal-meadow", "cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "made-yard", "mist-causeway", "practice-yard", "sluice-crossing", "traversal-course"]);
   });
 
   it("offers her every interaction and every thing to pick up, with room to spare", () => {
@@ -241,7 +244,8 @@ describe("the fixtures, fitted to Elli", () => {
     // Stopped by the post, her middle is her own radius and half the post's width from its middle.
     const stopped = { x: post.at.x - 0.075 - body.radius - 0.01, y: 0, z: 0 };
     const finish = targetsOf(traversalCourse, state).find((t) => t.id === "finish")!;
-    expect(reaches(worldTerrain(traversalCourse, state.world), finish, stopped, true, true)).toBe(true);
-    expect(offeredFrom(traversalCourse, state, finish).lane).toBeGreaterThanOrEqual(0.6);
+    const terrain = worldTerrain(traversalCourse, state.world);
+    expect(reaches(terrain, finish, stopped, true, true)).toBe(true);
+    expect(offered(traversalCourse, state, terrain, finish, { lane: 0.6, area: Infinity })).toBe(true);
   });
 });

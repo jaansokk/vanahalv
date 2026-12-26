@@ -182,7 +182,7 @@ describe("the figure yard", () => {
 
   it("has a woman as tall as the grown Elli and a dog standing near the start", () => {
     const [woman, dog] = yard.actors!;
-    expect([woman!.id, woman!.asset, dog!.id, dog!.asset]).toEqual(["woman", "library:human_woman_medieval", "dog", "library:animal_dog"]);
+    expect([woman!.id, woman!.asset, dog!.id, dog!.asset]).toEqual(["woman", "made:woman-plain", "dog", "library:animal_dog"]);
     expect(woman!.height).toBeCloseTo(ADULT.height, 10);
     expect(dog!.height).toBe(0.7);
     for (const a of yard.actors!) expect(Math.hypot(a.at.x - START.x, a.at.z - START.z)).toBeLessThan(3.5);

@@ -262,6 +262,16 @@ describe("where a carried thing goes down", () => {
     expect(carriedOf({ ...lamp, boxes: [{ at: [0, 0.18, 0], size: [0.45, 0.36, 0.35] }, { at: [0.1, 0.4, -0.05], size: [0.1, 0.1, 0.1] }] })).toEqual({ height: 0.45, depth: 0.175, width: 0.225 });
     expect(carriedOf({ ...lamp, boxes: undefined, asset: "library:item_cloth_sack", size: 0.55 })).toEqual({ height: 0.55, depth: 0.275, width: 0.275 });
   });
+
+  it("measures a thing as it is in its state, so a folded coat is carried and set down as a folded coat", () => {
+    const coat: ObjectDef = { ...lamp, id: "coat", boxes: [{ at: [0, 0.05, 0], size: [0.4, 0.1, 0.3], in: ["folded"] }, { at: [0, 0.8, 0], size: [1.4, 1.6, 0.4], in: ["hung"] }] };
+    expect(carriedOf(coat, "folded")).toEqual({ height: 0.1, depth: 0.15, width: 0.2 });
+    expect(carriedOf(coat, "hung")).toEqual({ height: 1.6, depth: 0.2, width: 0.7 });
+    expect(footprint(coat, "folded")).toEqual({ radius: 0.25, height: 0.1 });
+    // A state with no box of its own, or none named, is measured by all of them.
+    expect(carriedOf(coat, "gone")).toEqual(carriedOf(coat));
+    expect(carriedOf(coat).height).toBe(1.6);
+  });
 });
 
 describe("a short step after a press", () => {

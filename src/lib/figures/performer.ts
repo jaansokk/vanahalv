@@ -1,0 +1,142 @@
+// What a person is doing from one frame to the next: which table of poses is read (./tables.ts), and
+// where in it, so that the feet keep to the ground at any speed, and one movement goes over into the
+// next. Nothing is made as it runs. Pure, so it can be tested without a renderer.
+
+import { BONES, boneNumber } from "./frame";
+import type { Tool } from "./held";
+import type { Move } from "./moves";
+import { HELD, POSE, between, sample, type Tables } from "./tables";
+
+/** What a person is asked to do now. */
+export interface Asked {
+  does: string;
+  /** How fast they go, in metres a second. */
+  speed: number;
+  leaps?: number;
+  /** Held at one moment of the movement, from 0 to 1. */
+  at?: number;
+}
+
+/** Below this speed a person stands, in metres a second. */
+const STILL = 0.12;
+/** How long one movement takes to go over into the next, in seconds, unless it says otherwise. */
+const ENTER = 0.35;
+
+/** The bones that carry something, which stay as they are while the legs walk. */
+const ARMS = BONES.map((name) => /^(clavicle|upperarm|lowerarm|hand|fingers|tips|thumb)_/.test(name));
+
+const ease = (u: number) => u * u * (3 - 2 * u);
+
+export class Performer {
+  /** The pose now, `POSE` numbers. */
+  readonly pose = new Float32Array(POSE);
+  /** What the person does now, and how long they have. */
+  doing = "";
+  seconds = 0;
+  /** What is in their hands: the tool of what they do, their own stick, or nothing. */
+  holds: Tool | "stick" | null = null;
+  /** The tool stands or lies as the pose says, not where both hands have it. */
+  planted = false;
+  /** How far the seat of a movement that has one is under them, from 0 to 1, and how high it is. */
+  seated = 0;
+  seat = 0;
+  private readonly from = new Float32Array(POSE);
+  private readonly next = new Float32Array(POSE);
+  private readonly other = new Float32Array(POSE);
+  /** How far they are through a round of walking, how much of it is running, and whether they run. */
+  private round = 0;
+  private running = 0;
+  private runs = false;
+  private entering = 1;
+  private enter = ENTER;
+  private stood = 0;
+
+  constructor(
+    private readonly tables: Tables,
+    private readonly moves: Readonly<Record<string, Move>>,
+  ) {}
+
+  step(dt: number, asked: Asked): void {
+    const { tables } = this;
+    const goes = asked.speed > STILL;
+    const known = asked.does in this.moves || asked.does === "walk" || asked.does === "run" ? asked.does : "stand";
+    // Something done on the go, or that they go with in a way of its own.
+    const load = this.moves[asked.does];
+    const gait = load?.goes && (goes || load.goes.always) ? tables.going(asked.does) : null;
+    const does = gait && !load!.goes!.always ? `${known} going` : gait ? known : goes ? "walk" : known;
+    // What is carried on the way changes only the arms, so taking it up or putting it down is a change too.
+    const carries = goes && !gait && load?.arms ? asked.does : null;
+    const doing = carries ? `${does} with ${carries}` : does;
+    this.stood += dt;
+    if (doing !== this.doing) {
+      this.from.set(this.pose);
+      this.entering = this.doing === "" ? 1 : 0;
+      this.enter = this.moves[does]?.enter ?? ENTER;
+      this.doing = doing;
+      this.seconds = 0;
+    } else this.seconds += dt;
+    this.entering = Math.min(1, this.entering + dt / this.enter);
+    const move = gait ? load : this.moves[does];
+    let stick = tables.stick;
+
+    if (gait) {
+      this.round = (this.round + (dt * (goes ? asked.speed : gait.stride / gait.table.seconds)) / gait.stride) % 1;
+      sample(gait.table, asked.at ?? this.round, this.next);
+      stick = false;
+    } else if (does === "walk" || does === "run") this.go(dt, goes ? asked.speed : null, does, asked.at);
+    else {
+      const table = tables.get(does)!;
+      const t = (does === "stand" ? this.stood : this.seconds) / table.seconds;
+      sample(table, asked.at ?? (table.loops ? t % 1 : Math.min(1, t)), this.next);
+      stick = table.stick;
+    }
+    // What is carried stays before them as they go.
+    if (carries) {
+      const table = tables.get(carries)!;
+      sample(table, (this.stood / table.seconds) % 1, this.other);
+      for (let i = 0; i < BONES.length; i++) if (ARMS[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
+      stick = table.stick;
+    }
+    const leaps = asked.leaps ?? 0;
+    if (leaps > 0.001) {
+      sample(tables.get("leap")!, 0, this.other);
+      between(this.next, 0, this.other, 0, Math.min(1, leaps), this.next);
+    }
+    // A stick taken up again is where it belongs at once.
+    if (stick && this.holds !== "stick") for (let k = HELD; k < POSE; k++) this.from[k] = this.next[k]!;
+    this.holds = move?.tool ?? (stick ? "stick" : null);
+    this.planted = stick && !!move?.tool;
+    const u = asked.at === undefined ? ease(this.entering) : 1;
+    if (u < 1) between(this.from, 0, this.next, 0, u, this.pose);
+    else this.pose.set(this.next);
+
+    // The seat comes under them in the second half of sitting down, once the hips are over it.
+    if (move?.seat) this.seat = move.seat;
+    const down = move?.seat && !gait ? Math.min(1, Math.max(0, (asked.at ?? this.seconds / move.seconds) * 2 - 1)) : 0;
+    this.seated = move?.seat ? down : Math.max(0, this.seated - dt / ENTER);
+  }
+
+  /** A walk or a run at a speed, or in place at its own when there is none. Both are in step, so one goes over into the other. */
+  private go(dt: number, speed: number | null, does: string, at?: number): void {
+    const { stride } = this.tables;
+    const [walk, run] = [this.tables.get("walk")!, this.tables.get("run")!];
+    const own = { walk: stride.walk / walk.seconds, run: stride.run / run.seconds };
+    // A little past the middle to start running and a little before it to stop, so nobody dithers.
+    const middle = Math.sqrt(own.walk * own.run);
+    if (speed === null) this.runs = does === "run";
+    else this.runs = speed > middle * (this.runs ? 0.92 : 1.08);
+    const to = this.runs ? 1 : 0;
+    this.running += Math.max(-dt / 0.3, Math.min(dt / 0.3, to - this.running));
+    if (this.seconds === 0 || at !== undefined) this.running = to;
+    const w = this.running;
+    const goes = speed ?? (this.runs ? own.run : own.walk);
+    this.round = (this.round + (dt * goes) / (stride.walk + (stride.run - stride.walk) * w)) % 1;
+    const t = at ?? this.round;
+    if (w < 1) sample(walk, t, this.next);
+    if (w > 0) sample(run, t, w < 1 ? this.other : this.next);
+    if (w > 0 && w < 1) between(this.next, 0, this.other, 0, ease(w), this.next);
+  }
+}
+
+/** The number of a bone's first number in a pose. */
+export const poseAt = (bone: string): number => boneNumber(bone) * 4;

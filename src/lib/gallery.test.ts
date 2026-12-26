@@ -5,6 +5,7 @@ import { backdropUrl, libraryUrl } from "./assets";
 import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
 import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
+import { PEOPLE } from "./made/catalogue";
 import { WALK_INS } from "./walkIn";
 import { TIMES_OF_DAY } from "./timeOfDay";
 
@@ -59,7 +60,7 @@ describe("the gallery", () => {
     expect(hare.sources.map((s) => s.title)).toEqual(["Brown hare, built in code"]);
     expect(hare.follows.length).toBeGreaterThan(1);
     for (const s of hare.follows) expect(s.title).not.toMatch(/^Reference/);
-    expect(findEntry("human_farmer")!.follows).toEqual([]);
+    expect(findEntry("human_king")!.follows).toEqual([]);
   });
 
   it("names each backdrop's painter, and states no licence its credits don't give", () => {
@@ -84,7 +85,7 @@ describe("filterGallery", () => {
   });
 
   it("filters by category", () => {
-    const characters = [...manifest.assets, ...HERITAGE].filter((a) => a.category === "character").map((a) => a.id);
+    const characters = [...manifest.assets, ...HERITAGE, ...PEOPLE].filter((a) => a.category === "character").map((a) => a.id);
     expect(filterGallery(GALLERY, { category: "character", setting: "all" }).map((e) => e.id).sort()).toEqual(characters.sort());
     expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength(PLATES.length * (1 + TIMES_OF_DAY.length) + 1);
     for (const c of CATEGORIES) expect(filterGallery(GALLERY, { category: c, setting: "all" }).length).toBeGreaterThan(0);
@@ -115,8 +116,8 @@ describe("filterGallery", () => {
 describe("mutedTone", () => {
   it("gives a figure its first kind's material, as a cast member of that kind gets", () => {
     expect(mutedTone(findEntry("animal_fox")!)).toBe("animal");
-    expect(mutedTone(findEntry("supernatural_witch")!)).toBe("supernatural");
-    expect(mutedTone(findEntry("human_farmer")!)).toBe("human");
+    expect(mutedTone({ ...findEntry("animal_fox")!, kinds: ["supernatural", "human"] })).toBe("supernatural");
+    expect(mutedTone(findEntry("human_king")!)).toBe("human");
   });
 
   it("gives an item the items' material, as a scene casts it", () => {

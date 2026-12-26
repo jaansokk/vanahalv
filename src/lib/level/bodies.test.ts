@@ -98,6 +98,16 @@ describe("what is in a character's way", () => {
     expect(restingParts(yard, state.world).find((p) => p.id === "sack")).toMatchObject({ r: 0.25, y1: 0.5 });
   });
 
+  it("has somebody who lies where they lie, turned as they are, and somebody very small no wider than they are tall", () => {
+    const lies = { id: "sleeper", name: "t", asset: "made:man-plain", location: "yard", at: { x: 4, z: 1 }, yaw: 90, height: 1.7, body: [{ at: [0, 0.17, 0.2], size: [0.5, 0.34, 1.7] }] };
+    const small = { id: "thumb", name: "t", asset: "made:thumb-man", location: "yard", at: { x: 5, z: 1 }, height: 0.06 };
+    const [sleeper, thumb] = figureParts({ ...yard, actors: [lies, small] } as unknown as LevelModule);
+    expect(sleeper).toMatchObject({ id: "sleeper#0", center: { y: 0.17 }, half: { y: 0.17, z: 0.85 } });
+    expect((sleeper as Solid).center.x).toBeCloseTo(4.2, 9);
+    expect((sleeper as Solid).center.z).toBeCloseTo(1, 9);
+    expect(thumb).toMatchObject({ id: "thumb", r: 0.03, y1: 0.06 });
+  });
+
   it("leaves out what Elli carries, and a gate once it no longer blocks", () => {
     const world = { ...state.world, carrying: "sack", objects: { ...state.world.objects, sack: { ...state.world.objects.sack!, place: "carried" as const }, gate: { ...state.world.objects.gate!, state: "open" } } };
     const ids = inTheWay(yard, world, 0, []).map((p) => p.id);

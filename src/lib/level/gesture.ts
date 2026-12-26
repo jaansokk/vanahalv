@@ -5,7 +5,7 @@
 
 import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
 import type { Refused } from "../traversal/step";
-import type { ObjectState, WorldState } from "./contract";
+import type { ObjectDef, ObjectState, WorldState } from "./contract";
 import { REACH_HIGH, TIPTOE, tiptoeGain } from "./reach";
 
 /**
@@ -255,6 +255,8 @@ export interface CarriedThing {
   height: number;
   depth: number;
   width: number;
+  /** Where her palms go on it, in its own space, where that isn't its sides (./contract.ts `ObjectDef.hands`). */
+  hands?: ObjectDef["hands"];
 }
 
 /**
@@ -265,10 +267,11 @@ export interface CarriedThing {
  * below `low`, above her knees. Its near side stays `clear` of her middle, ahead of her tummy and of
  * her thighs as she walks, with its middle no further ahead than `far`. Her hands hold its sides, no
  * further apart than `wide`, towards its near side, as low on it as her arms reach: `arm` long, from
- * shoulders `shoulder.height` up and `shoulder.half` to each side. For her: collar 0.89 m, low 0.43 m,
+ * shoulders `shoulder.height` up and `shoulder.half` to each side. On a handle, her palms go where it
+ * says, so her wrists are `palm` above and behind that. For her: collar 0.89 m, low 0.43 m,
  * clear 0.11 m, far 0.31 m, an arm of 0.33 m from shoulders 0.87 m up.
  */
-export const CARRY = { collar: 1.28, low: 0.62, clear: 0.16, far: 0.45, wide: 0.33, arm: 0.47, shoulder: { height: 1.26, half: 0.145 } } as const;
+export const CARRY = { collar: 1.28, low: 0.62, clear: 0.16, far: 0.45, wide: 0.33, arm: 0.47, palm: { up: 0.02, back: 0.08 }, shoulder: { height: 1.26, half: 0.145 } } as const;
 
 /**
  * How high above her feet she holds the base of `thing`, and how far ahead of her its middle. A body
@@ -301,10 +304,19 @@ export function heldAt(feet: Vec3, yaw: number, lift: number, thing: CarriedThin
 /**
  * Where each hand holds `thing`, its base at `hold` and she facing `yaw`: on its two sides, towards
  * its near side, as low on it as her arms reach from her shoulders, `feet` being where she stands
- * (`CARRY`). Null for the grown Elli, whose hands go to her hold as they always have.
+ * (`CARRY`), or on its handle where it says (`hands`). Null for the grown Elli, whose hands go to her
+ * hold as they always have.
  */
 export function gripsAt(hold: Vec3, feet: Vec3, yaw: number, thing: CarriedThing | null): { l: Vec3; r: Vec3 } | null {
   if (!thing || body.scale >= 1) return null;
+  if (thing.hands) {
+    const [ahead, across] = [{ x: Math.sin(yaw), z: Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
+    const wrist = ([x, y, z]: readonly [number, number, number]): Vec3 => {
+      const near = z - sized(CARRY.palm.back);
+      return { x: hold.x + across.x * x + ahead.x * near, y: hold.y + y + sized(CARRY.palm.up), z: hold.z + across.z * x + ahead.z * near };
+    };
+    return { l: wrist(thing.hands.l), r: wrist(thing.hands.r) };
+  }
   const side = Math.min(thing.width, sized(CARRY.wide));
   // How far ahead of her the grips are, and how far below her shoulders her arms then reach.
   const out = Math.hypot(hold.x - feet.x, hold.z - feet.z);

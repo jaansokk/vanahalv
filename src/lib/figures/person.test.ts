@@ -1,0 +1,734 @@
+import { readFileSync } from "node:fs";
+import { Box3, Matrix4, Quaternion, Ray, Vector3, type AnimationClip, type Object3D } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
+import { PEOPLE } from "../made/catalogue";
+import type { MadeFigure } from "../made/contract";
+import { SURFACES } from "../made/surfaces";
+import { clothOf } from "./beard";
+import { measured } from "./body";
+import { BONES, boneNumber, frameFor, rigFor, sourceOf, type Source } from "./frame";
+import type { HangFrom } from "./hang";
+import { takeUp } from "./held";
+import { Performer } from "./performer";
+import { makePerson, type Made } from "./person";
+import { IN_HAND } from "./posture";
+import { HELD, LIFTED_CLOTH, POSE, TRAILING, pose } from "./tables";
+
+const read = (name: string) => {
+  const bytes = readFileSync(new URL(`../../../assets/elli/${name}`, import.meta.url));
+  return new Promise<{ scene: Object3D; animations: AnimationClip[] }>((ok, no) => new GLTFLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, "", ok, no));
+};
+let source: Source;
+let clips: AnimationClip[];
+beforeAll(async () => {
+  source = sourceOf((await read("elli-body.glb")).scene);
+  clips = (await read("elli-clips.glb")).animations;
+});
+
+/** A person standing in a test: its movements, its bones and where the points of its mesh are. */
+function standing(figure: MadeFigure, person: Made = makePerson(figure.design, clips, source)) {
+  const rig = rigFor(person.design.build, source);
+  const net = person.net();
+  const held = person.held.map(() => new Matrix4());
+  const trail = person.trail?.joints() ?? [];
+  const performer = new Performer(person.tables, person.design.moves);
+  const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
+  const show = (does: string, at: number) => {
+    performer.step(0, { does, speed: 0, at });
+    pose(rig, performer.pose);
+    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
+    takeUp(rig, performer, person.held, held);
+    person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
+  };
+  const joints = () => [...BONES.map((n) => rig.bones.get(n)!.matrixWorld), ...(net?.joints ?? []), ...held, ...trail].map((m, i) => m.clone().multiply(person.inverses[i]!));
+  const points = () => {
+    const now = joints();
+    const g = person.geometry;
+    const [p, si, sw] = ["position", "skinIndex", "skinWeight"].map((n) => g.getAttribute(n)) as [ReturnType<typeof g.getAttribute>, ReturnType<typeof g.getAttribute>, ReturnType<typeof g.getAttribute>];
+    const at = new Vector3();
+    const v = new Vector3();
+    return Array.from({ length: p.count }, (_, i) => {
+      const sum = new Vector3();
+      at.fromBufferAttribute(p, i);
+      for (let k = 0; k < 4; k++) if (sw.getComponent(i, k) > 0) sum.addScaledVector(v.copy(at).applyMatrix4(now[si.getComponent(i, k)]!), sw.getComponent(i, k));
+      return sum;
+    });
+  };
+  return { person, performer, show, points, held, trail, rig };
+}
+/** The numbers of the points that belong to a surface. */
+const pointsOf = (person: Made, surface: string): number[] => {
+  const g = person.geometry.groups.find((group) => person.surfaces[group.materialIndex!] === surface)!;
+  return [...new Set(Array.from(person.geometry.index!.array.slice(g.start, g.start + g.count)))];
+};
+
+describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
+  let made: ReturnType<typeof standing>;
+  beforeAll(() => {
+    made = standing(figure);
+  });
+
+  it("is a whole mesh of known surfaces that a phone can draw eight of", () => {
+    const { geometry, surfaces, inverses } = made.person;
+    expect(geometry.index!.count / 3).toBeLessThan(15_000);
+    for (const s of surfaces) expect(s in SURFACES, s).toBe(true);
+    for (const n of ["position", "normal", "grain", "skinWeight"]) expect((geometry.getAttribute(n).array as Float32Array).every(Number.isFinite), n).toBe(true);
+    // A normal without a direction can make a whole picture black.
+    const normal = geometry.getAttribute("normal");
+    const without = Array.from({ length: normal.count }, (_, i) => i).filter((i) => Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 0.5);
+    expect(without, "normals without a direction").toEqual([]);
+    expect(Math.max(...(geometry.getAttribute("skinIndex").array as Uint16Array))).toBeLessThan(inverses.length);
+  });
+
+  it("can do all it says, `stand` first, and no more", () => {
+    expect(Object.keys(figure.moves)[0]).toBe("stand");
+    for (const id of Object.keys(figure.moves)) expect(made.person.tables.get(id), id).not.toBeNull();
+    expect(Object.keys(figure.moves).sort()).toEqual([...new Set(["stand", "walk", "run", ...Object.keys(figure.design.moves)])].sort());
+  });
+
+  it("stands as tall as it says, its feet on the ground and its head above them", () => {
+    made.show("stand", 0);
+    const points = made.points();
+    // Points are in the size of the build, which somebody very small is made much smaller from.
+    const tall = figure.height / (figure.design.scale ?? 1);
+    // A wooden body has no skin, and bark all over.
+    const skin = pointsOf(made.person, made.person.surfaces.includes("skin") ? "skin" : "woodCharred").map((i) => points[i]!.y);
+    expect(Math.max(...skin)).toBeGreaterThan(tall * 0.965);
+    expect(Math.max(...skin)).toBeLessThan(tall * 1.01);
+    const low = Math.min(...points.map((p) => p.y));
+    expect(low).toBeGreaterThan(-0.012);
+    expect(low).toBeLessThan(0.015);
+  });
+
+  it("keeps finite and off the ground's inside in every movement, and comes round where it says it does", () => {
+    for (const [id, { loops }] of Object.entries(figure.moves)) {
+      const table = made.person.tables.get(id)!;
+      expect(table.poses.every(Number.isFinite), id).toBe(true);
+      expect(table.loops, id).toBe(loops);
+      // Nothing flips over from one pose to the next, a thirtieth of a second later.
+      let most = 0;
+      let where = "";
+      for (let f = POSE; f < table.poses.length; f += POSE) for (let i = f; i < f + BONES.length * 4; i += 4) {
+        const by = 2 * Math.acos(Math.min(1, Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + table.poses[i - POSE + k]! * table.poses[i + k]!, 0))));
+        if (by > most) [most, where] = [by, `${BONES[(i - f) / 4]} at ${(f / table.poses.length).toFixed(2)}`];
+      }
+      expect(most, `${id} ${where}`).toBeLessThan(0.75);
+      if (loops) {
+        const [first, last] = [table.poses.slice(0, POSE), table.poses.slice(-POSE)];
+        const off = Math.max(...Array.from({ length: BONES.length }, (_, b) => 1 - Math.abs([0, 1, 2, 3].reduce((s, k) => s + first[b * 4 + k]! * last[b * 4 + k]!, 0))));
+        expect(off, id).toBeLessThan(1e-3);
+      }
+      for (const at of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+        made.show(id, at);
+        const points = made.points();
+        expect(points.every((p) => Number.isFinite(p.x + p.y + p.z)), `${id} ${at}`).toBe(true);
+        // A hat's brim presses into what its wearer lies on, and nothing else does.
+        // What digs goes into the ground.
+        const index = made.person.geometry.getAttribute("skinIndex");
+        const digs = id === "dig" ? BONES.length + (made.person.net()?.joints.length ?? 0) + made.person.held.indexOf("spade") : -1;
+        const low = points.reduce((a, p, i) => (p.y < a.y && index.getX(i) !== digs ? { y: p.y, i } : a), { y: 9, i: 0 });
+        const by = BONES[index.getX(low.i)] ?? "cloth";
+        // Who comes up out of the water begins under it.
+        if (id === "rise" && at < 0.8) continue;
+        expect(low.y, `${id} ${at} ${by}`).toBeGreaterThan(id === "lie" || id === "fall" ? -0.12 : by === "cloth" ? -0.015 : -0.05);
+      }
+    }
+  });
+
+  it("has a body on the ground for what ends there, round most of the person, and for nothing else", () => {
+    const index = made.person.geometry.getAttribute("skinIndex");
+    const net = made.person.net()?.joints.length ?? 0;
+    const tall = figure.height / (figure.design.scale ?? 1);
+    for (const [id, { loops, lies }] of Object.entries(figure.moves)) {
+      if (loops) continue;
+      made.show(id, 1);
+      // What fell from the hands isn't the body.
+      const points = made.points().filter((_, i) => index.getX(i) < BONES.length + net).map((p) => p.divideScalar(tall));
+      const high = points.map((p) => p.y).sort((a, b) => a - b)[Math.floor(points.length * 0.95)]!;
+      expect(high < 0.6, `${id} ends ${high.toFixed(2)} of a height up`).toBe(lies !== undefined);
+      if (!lies) continue;
+      const near = 0.06;
+      const within = points.filter((p) => p.x > lies.x[0] - near && p.x < lies.x[1] + near && p.y < lies.y + near && p.z > lies.z[0] - near && p.z < lies.z[1] + near);
+      // A king's cloak lies spread out beside him, and is only cloth.
+      expect(within.length / points.length, id).toBeGreaterThan(0.65);
+      // And it doesn't reach past them.
+      for (const k of ["x", "z"] as const) {
+        expect(Math.min(...points.map((p) => p[k])), `${id} ${k}`).toBeLessThan(lies[k][0] + near);
+        expect(Math.max(...points.map((p) => p[k])), `${id} ${k}`).toBeGreaterThan(lies[k][1] - near);
+      }
+    }
+  });
+
+  it("keeps its legs inside what hangs round them, standing and at the ends of a stride", () => {
+    if (!made.person.net()) return;
+    const hem = figure.design.hangs!.hem;
+    // Through a coat worn open the legs are seen in front.
+    const open = figure.design.wears.some((w) => w.piece === "hanging" && w.open);
+    // Somebody fresh, with no seat left under them from sitting.
+    const one = standing(figure, made.person);
+    for (const at of [0, 0.25, 0.5, 0.75]) {
+      one.show("walk", at);
+      const points = one.points();
+      const index = one.person.geometry.getAttribute("skinIndex");
+      const weight = one.person.geometry.getAttribute("skinWeight");
+      const net = points.filter((_, i) => index.getX(i) >= BONES.length && weight.getX(i) > 0);
+      const legs = new Set(["thigh_l", "thigh_r"].map((n) => BONES.indexOf(n)));
+      // Seen from the side, no thigh stands out in front of the cloth at its height, or behind it.
+      const bad = points.filter((p, i) => {
+        if (!legs.has(index.getX(i)) || weight.getX(i) < 0.9 || p.y < hem + 0.08 || p.y > (one.person.design.build.legs * figure.height) / (figure.design.scale ?? 1) - 0.06) return false;
+        const near = net.filter((q) => Math.abs(q.y - p.y) < 0.04 && Math.abs(q.x - p.x) < 0.05).map((q) => q.z);
+        return near.length > 3 && ((!open && p.z > Math.max(...near) + 0.012) || p.z < Math.min(...near) - 0.012);
+      });
+      expect(bad.length, `${at}`).toBeLessThan(3);
+    }
+  });
+
+  it("lets its hands hang outside its clothes", () => {
+    made.show("stand", 0);
+    const points = made.points();
+    const index = made.person.geometry.getAttribute("skinIndex");
+    const hand = points.filter((_, i) => index.getX(i) === BONES.indexOf("tips_l"));
+    const cloth = points.filter((_, i) => index.getX(i) >= BONES.length);
+    for (const h of hand) {
+      const beside = cloth.filter((q) => Math.abs(q.y - h.y) < 0.05 && Math.abs(q.z - h.z) < 0.03).map((q) => q.x);
+      if (beside.length) expect(h.x).toBeGreaterThan(Math.max(...beside) - 0.005);
+    }
+  });
+
+  it("goes forward as fast as its feet go back", () => {
+    for (const speed of [0.8, 1.3, 2.6]) {
+      const { performer, person } = standing(figure, made.person);
+      const rig = rigFor(person.design.build, source);
+      performer.step(0, { does: "stand", speed });
+      const dt = 1 / 60;
+      let gone = 0;
+      let slid = 0;
+      const last = new Map<string, Vector3>();
+      for (let i = 0; i < 240; i++) {
+        performer.step(dt, { does: "stand", speed });
+        pose(rig, performer.pose);
+        const now = ["ball_l", "ball_r"].map((n) => [n, rig.bones.get(n)!.getWorldPosition(new Vector3())] as const);
+        const [name, planted] = now.reduce((a, b) => (a[1].y < b[1].y ? a : b));
+        const was = last.get(name);
+        if (i > 60 && was) {
+          gone += speed * dt;
+          slid += planted.z - was.z + speed * dt;
+        }
+        for (const [n, v] of now) last.set(n, v);
+      }
+      expect(Math.abs(slid) / gone, `${speed}`).toBeLessThan(0.12);
+    }
+  });
+});
+
+describe("going from one movement to the next", () => {
+  it("has no jumps: from standing to walking, sitting down, and up again", () => {
+    for (const figure of PEOPLE) {
+      const { performer } = standing(figure);
+      const dt = 1 / 60;
+      const last = new Float32Array(POSE);
+      let most = 0;
+      for (let i = 0; i < 480; i++) {
+        performer.step(dt, { does: i > 200 && i < 380 ? "sit" : "stand", speed: i > 60 && i <= 200 ? 1.2 : 0 });
+        if (i > 0) for (let b = 0; b < BONES.length; b++) {
+          const same = Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + last[b * 4 + k]! * performer.pose[b * 4 + k]!, 0));
+          most = Math.max(most, 2 * Math.acos(Math.min(1, same)));
+        }
+        last.set(performer.pose.subarray(0, POSE));
+      }
+      // No bone turns more than about 20 degrees in a sixtieth of a second.
+      expect(most, figure.id).toBeLessThan(0.35);
+    }
+  });
+
+  it("has no jumps as they take up a load on the way, and put it down", () => {
+    const bearers = PEOPLE.filter((p) => Object.values(p.design.moves).some((m) => m.arms));
+    expect(bearers.length).toBeGreaterThan(5);
+    for (const figure of bearers) {
+      const load = Object.keys(figure.design.moves).find((m) => figure.design.moves[m]!.arms)!;
+      const { performer } = standing(figure);
+      const last = new Float32Array(POSE);
+      let most = 0;
+      for (let i = 0; i < 300; i++) {
+        performer.step(1 / 60, { does: i > 100 && i < 200 ? load : "stand", speed: 1.2 });
+        if (i > 0) for (let b = 0; b < BONES.length; b++) {
+          const same = Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + last[b * 4 + k]! * performer.pose[b * 4 + k]!, 0));
+          most = Math.max(most, 2 * Math.acos(Math.min(1, same)));
+        }
+        last.set(performer.pose.subarray(0, POSE));
+      }
+      expect(most, figure.id).toBeLessThan(0.35);
+    }
+  });
+});
+
+describe("the people beside one another", () => {
+  it("walk differently: no two take the same step", () => {
+    const strides = PEOPLE.filter((p) => p.id !== "man-bareheaded").map((p) => makePerson(p.design, clips, source).tables.stride.walk.toFixed(2));
+    expect(new Set(strides).size).toBeGreaterThan(strides.length - 2);
+  });
+});
+
+const person = (id: string) => PEOPLE.find((p) => p.id === id)!;
+const steps = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n);
+const at = (rig: ReturnType<typeof rigFor>, bone: string) => rig.bones.get(bone)!.getWorldPosition(new Vector3());
+
+describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const))("the stick of %s", (_, figure) => {
+  const { long } = figure.design.stick!;
+
+  it("stands on the ground and never goes under it, and the hand is on it", () => {
+    const { performer, show, held, rig, person: made } = standing(figure);
+    const joint = held[made.held.indexOf("stick")]!;
+    for (const does of ["stand", "walk", "run", "sit"]) {
+      let low = 9;
+      for (const t of steps(30)) {
+        show(does, t);
+        expect(performer.holds, does).toBe("stick");
+        const foot = new Vector3().setFromMatrixPosition(joint);
+        expect(foot.y, `${does} ${t}`).toBeGreaterThan(-0.004);
+        low = Math.min(low, foot.y);
+        // The fist closes round the line from its foot up, below its top. The wrist may be over a short cane's knob.
+        const up = new Vector3().setFromMatrixColumn(joint, 1);
+        const hand = at(rig, "hand_r").lerp(at(rig, "fingers_r"), IN_HAND[0]).sub(foot);
+        const high = hand.dot(up);
+        expect(high, `${does} ${t}`).toBeLessThan(long);
+        expect(hand.addScaledVector(up, -high).length(), `${does} ${t}`).toBeLessThan(0.09);
+      }
+      expect(low, does).toBeLessThan(0.004);
+    }
+  });
+
+  it("is held with a wrist that bends no more than one can", () => {
+    const { show, rig } = standing(figure);
+    // How far the hand turns up towards its thumb, along the stick, from where the forearm goes.
+    const toThumb = () => {
+      const [elbow, wrist, knuckles] = ["lowerarm_r", "hand_r", "fingers_r"].map((n) => at(rig, n)) as [Vector3, Vector3, Vector3];
+      const up = (v: Vector3) => (Math.asin(v.normalize().y) * 180) / Math.PI;
+      return up(knuckles.sub(wrist)) - up(wrist.clone().sub(elbow));
+    };
+    show("stand", 0);
+    expect(toThumb()).toBeLessThan(20);
+    for (const does of ["walk", "sit"]) for (const t of steps(12)) {
+      show(does, t);
+      expect(toThumb(), `${does} ${t}`).toBeLessThan(40);
+    }
+  });
+
+  it("stays where it is planted as they walk past it, and is lifted forward between", () => {
+    const { performer, show, person: made } = standing(figure);
+    const n = 60;
+    const feet = steps(n).map((t) => {
+      show("walk", t);
+      return Array.from(performer.pose.subarray(HELD, HELD + 3)) as [number, number, number];
+    });
+    const stride = made.tables.stride.walk;
+    let planted = 0;
+    for (let i = 1; i <= n; i++) {
+      const [a, b] = [feet[i - 1]!, feet[i]!];
+      if (a[1] > 0.002 || b[1] > 0.002) continue;
+      planted++;
+      expect(Math.abs(b[2] - a[2] + stride / n), `${i}`).toBeLessThan((stride / n) * 0.25);
+    }
+    expect(planted).toBeGreaterThan(n * 0.4);
+    expect(Math.max(...feet.map((f) => f[1]))).toBeGreaterThan(0.03);
+  });
+
+  it("is put away for what needs both hands", () => {
+    const { performer, show } = standing(figure);
+    for (const id of Object.keys(figure.design.moves)) {
+      show(id, 0.5);
+      const both = ["carry", "shovel", "lie", "bite"].includes(id);
+      expect(performer.holds === "stick", id).toBe(!both);
+    }
+  });
+});
+
+describe("the devils", () => {
+  /** Where each head's hollow is, which is made of the same number of points in every one. */
+  const heads = (id: string) => {
+    const one = standing(person(id));
+    const stalks = person(id).design.wears.filter((w) => w.piece === "stalk").length;
+    return (does: string, t: number) => {
+      one.show(does, t);
+      const points = one.points();
+      const hollow = pointsOf(one.person, "soot").sort((a, b) => a - b).map((i) => points[i]!);
+      const each = hollow.length / stalks;
+      return Array.from({ length: stalks }, (_, i) => hollow.slice(i * each, (i + 1) * each).reduce((sum, p) => sum.addScaledVector(p, 1 / each), new Vector3()));
+    };
+  };
+
+  it.each([["devil", 1], ["devil-three", 3], ["devil-six", 6], ["devil-twelve", 12]] as const)("%s has %i heads, which can be counted from both of the game's cameras", (id, n) => {
+    const all = heads(id);
+    for (const [does, t] of [["stand", 0], ["walk", 0.2], ["walk", 0.7]] as const) {
+      const at = all(does, t);
+      expect(at.length).toBe(n);
+      for (const offset of [ISO_OFFSET, SIDE_OFFSET]) {
+        const camera = new Vector3(offset.x, offset.y, offset.z);
+        const seen = at.map((p) => p.clone().sub(camera).normalize());
+        // No two are nearer each other than a head and a bit is high.
+        for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) expect(seen[i]!.angleTo(seen[j]!) * camera.distanceTo(at[i]!), `${does} ${i} ${j} ${offset.x}`).toBeGreaterThan(0.24);
+      }
+    }
+  });
+
+  it("is hard: each plate of his bark turns whole with the bone it is on", () => {
+    const { geometry } = standing(person("devil")).person;
+    const weight = geometry.getAttribute("skinWeight");
+    const index = geometry.getAttribute("skinIndex");
+    const limbs = new Set(["upperarm_l", "lowerarm_l", "thigh_r", "calf_r"].map((b) => BONES.indexOf(b)));
+    const [soft, all] = Array.from({ length: weight.count }, (_, i) => i).filter((i) => limbs.has(index.getX(i))).reduce(([a, b], i) => [a! + (weight.getX(i) < 0.999 ? 1 : 0), b! + 1], [0, 0]) as [number, number];
+    // Only the burls over the joints are between two bones.
+    expect(soft / all).toBeLessThan(0.15);
+  });
+
+  it("comes up out of the water from right under it, and never sinks again", () => {
+    const one = standing(person("devil"));
+    const top = steps(20).map((t) => {
+      one.show("rise", t);
+      return Math.max(...one.points().map((p) => p.y));
+    });
+    expect(top[0]!).toBeLessThan(-0.05);
+    for (let i = 1; i < top.length; i++) expect(top[i]!).toBeGreaterThan(top[i - 1]! - 0.005);
+    expect(at(one.rig, "foot_l").y).toBeGreaterThan(0);
+  });
+
+  it("sleeps as a stump, less than two thirds as high as he stands", () => {
+    const one = standing(person("devil"));
+    one.show("sleep", 1);
+    expect(at(one.rig, "neck_01").y).toBeLessThan(person("devil").height * 0.55);
+    expect(at(one.rig, "Head").y).toBeLessThan(at(one.rig, "neck_01").y + 0.1);
+  });
+});
+
+describe("the stepmother and the devil in her clothes", () => {
+  it("wear the same clothes in the same colours, so that one can stand where the other stood", () => {
+    const clothes = (id: string) => person(id).design.wears.filter((w) => ["bodice", "sleeves", "hanging", "belt", "headscarf"].includes(w.piece)).map((w) => (w.piece === "sleeves" ? { ...w, to: 1 } : w));
+    expect(clothes("stepmother-devil")).toEqual(clothes("stepmother"));
+    expect(clothes("stepmother").length).toBeGreaterThan(5);
+    const middle = (id: string) => {
+      const one = standing(person(id));
+      one.show("stand", 0);
+      return new Box3().setFromPoints(["foot_l", "foot_r"].map((b) => at(one.rig, b))).getCenter(new Vector3());
+    };
+    const [her, him] = [middle("stepmother"), middle("stepmother-devil")];
+    expect(Math.hypot(her.x - him.x, her.z - him.z)).toBeLessThan(0.05);
+  });
+
+  it("he has arms past his knees, and a head that hangs", () => {
+    const one = standing(person("stepmother-devil"));
+    one.show("stand", 0);
+    for (const s of ["l", "r"]) expect(at(one.rig, `tips_${s}`).y).toBeLessThan(at(one.rig, `calf_${s}`).y);
+    const looks = new Vector3(0, 0, 1).applyQuaternion(one.rig.bones.get("Head")!.getWorldQuaternion(new Quaternion()).multiply(one.rig.world.get("Head")!.clone().invert()));
+    expect((Math.asin(-looks.y) * 180) / Math.PI).toBeGreaterThan(30);
+  });
+
+  it("she reaches a hand out to where a child of six has its face", () => {
+    const one = standing(person("stepmother"));
+    one.show("reach", 1);
+    const hand = at(one.rig, "hand_r");
+    expect(hand.y).toBeGreaterThan(0.75);
+    expect(hand.y).toBeLessThan(1.15);
+    expect(hand.z).toBeGreaterThan(0.55);
+  });
+});
+
+describe("the old", () => {
+  it.each(["man-old", "woman-old", "witch", "witch-humped", "traveller-bent"])("%s is bent in a curve, and looks ahead", (id) => {
+    const { show, rig } = standing(person(id));
+    show("stand", 0);
+    const pitch = (a: string, b: string) => {
+      const up = at(rig, b).sub(at(rig, a));
+      return (Math.atan2(up.z, up.y) * 180) / Math.PI;
+    };
+    const back = [pitch("spine_01", "spine_02"), pitch("spine_02", "spine_03"), pitch("spine_03", "neck_01")];
+    expect(back[2]!).toBeGreaterThan(back[0]! + 6);
+    // No joint of it takes the whole bend.
+    for (let i = 1; i < back.length; i++) expect(back[i]! - back[i - 1]!, `${i}`).toBeLessThan((back[2]! - back[0]!) * 0.85 + 12);
+    const ahead = new Vector3(0, 0, 1).applyQuaternion(rig.bones.get("Head")!.getWorldQuaternion(new Quaternion()).multiply(rig.world.get("Head")!.clone().invert()));
+    expect(Math.abs((Math.asin(ahead.y) * 180) / Math.PI)).toBeLessThan(24);
+  });
+
+  it("the humped witch's hump shows behind her head from the side, and stays below the crown of it as she stands and walks", () => {
+    const one = standing(person("witch-humped"));
+    const index = one.person.geometry.getAttribute("skinIndex");
+    const weight = one.person.geometry.getAttribute("skinWeight");
+    const [head, back] = [["Head"], ["spine_02", "spine_03"]].map((names) => names.map((n) => BONES.indexOf(n as (typeof BONES)[number])));
+    const follows = (bones: number[]) => Array.from({ length: index.count }, (_, i) => i).filter((i) => weight.getX(i) > 0.9 && bones.includes(index.getX(i)));
+    const [crown, hump] = [follows(head!), follows(back!)];
+    for (const [does, times] of [["stand", [0]], ["walk", steps(8)]] as const) for (const t of times) {
+      one.show(does, t);
+      const points = one.points();
+      const [a, b] = [hump, crown].map((of) => of.reduce((top, i) => (points[i]!.y > top.y ? points[i]! : top), new Vector3(0, -1, 0))) as [Vector3, Vector3];
+      expect(b.y - a.y, `${does} ${t}`).toBeGreaterThan(0);
+      expect(b.y - a.y, `${does} ${t}`).toBeLessThan(0.12);
+      // Her head hangs before it.
+      expect(b.z - a.z, `${does} ${t}`).toBeGreaterThan(0.15);
+    }
+  });
+
+  it("the humped witch's nose and chin stand clear of her headscarf and of each other from the side", () => {
+    const { person: made, rig } = standing(person("witch-humped"));
+    const at = made.geometry.getAttribute("position");
+    const index = made.geometry.getAttribute("skinIndex");
+    const joint = rig.place.get("Head")!;
+    // Points of the head as it rests, from its joint.
+    const [face, scarf] = ["skin", "woolDark"].map((of) => pointsOf(made, of).filter((i) => BONES[index.getX(i)] === "Head").map((i) => new Vector3().fromBufferAttribute(at, i).sub(joint)));
+    const front = (points: Vector3[], low: number, high: number) => Math.max(...points.filter((p) => p.y > low && p.y < high).map((p) => p.z));
+    const [nose, mouth, chin] = [front(face!, 0.02, 0.07), front(face!, 0.018, 0.03), front(face!, -0.04, 0)];
+    expect(nose - front(scarf!, -0.02, 0.3)).toBeGreaterThan(0.04);
+    expect(chin - front(scarf!, -0.04, 0.02)).toBeGreaterThan(0.03);
+    expect(Math.min(nose, chin) - mouth).toBeGreaterThan(0.015);
+  });
+
+  it("the humped witch's headscarf lies smooth from her head over to her back, with no fold through itself and no chin through it", () => {
+    const one = standing(person("witch-humped"));
+    const { geometry, surfaces } = one.person;
+    const [bones, weights, corners] = [geometry.getAttribute("skinIndex"), geometry.getAttribute("skinWeight"), geometry.index!];
+    const shares = (i: number) => new Map([0, 1, 2, 3].map((k) => [BONES[bones.getComponent(i, k)], weights.getComponent(i, k)] as const).filter(([, w]) => w > 0));
+    const triangles = (surface: string, keep: (t: readonly number[]) => boolean) => geometry.groups.filter((g) => surfaces[g.materialIndex!] === surface).flatMap((g) => Array.from({ length: g.count / 3 }, (_, n) => [0, 1, 2].map((k) => corners.getX(g.start + n * 3 + k)))).filter(keep);
+    // What follows her head and her back only is the scarf, and its knot and the turned edge follow the head alone.
+    const cloth = triangles("woolDark", (t) => t.every((i) => [...shares(i).keys()].every((b) => b === "Head" || b === "spine_03")) && t.some((i) => shares(i).has("spine_03")));
+    const skin = triangles("skin", (t) => t.every((i) => shares(i).get("Head") === 1));
+    expect(cloth.length).toBeGreaterThan(700);
+    for (const [does, times] of [["stand", [0]], ["walk", steps(4)], ["bite", [0.42, 0.66]], ["beckon", [0.42]]] as const) for (const t of times) {
+      one.show(does, t);
+      const points = one.points();
+      const placed = (of: number[][]) => of.map((c) => c.map((i) => points[i]!)).map((at) => ({ at, box: new Box3().setFromPoints(at) }));
+      const goes = (a: Vector3[], b: Vector3[]) => [0, 1, 2].some((k) => {
+        const [from, to] = [a[k]!, a[(k + 1) % 3]!];
+        const met = new Ray(from, to.clone().sub(from).normalize()).intersectTriangle(b[0]!, b[1]!, b[2]!, false, new Vector3());
+        return met !== null && met.distanceTo(from) < from.distanceTo(to);
+      });
+      const [scarf, face] = [placed(cloth), placed(skin)];
+      const touch = (a: Vector3[], b: Vector3[]) => a.some((p) => b.some((q) => p.distanceTo(q) < 1e-4));
+      const through = (a: (typeof scarf)[number], b: (typeof scarf)[number]) => a.box.intersectsBox(b.box) && !touch(a.at, b.at) && (goes(a.at, b.at) || goes(b.at, a.at));
+      expect(scarf.filter((a, n) => scarf.slice(n + 1).some((b) => through(a, b))).length, `itself, ${does} ${t}`).toBe(0);
+      expect(scarf.filter((a) => face.some((b) => through(a, b))).length, `skin, ${does} ${t}`).toBe(0);
+    }
+  });
+
+  it("hurry on foot, one foot always on the ground", () => {
+    for (const id of ["man-old", "woman-old", "witch", "witch-humped", "traveller-tall", "traveller-bent"]) {
+      const { show, rig } = standing(person(id));
+      show("stand", 0);
+      const rests = at(rig, "ball_l").y;
+      for (const t of steps(24)) {
+        show("run", t);
+        expect(Math.min(at(rig, "ball_l").y, at(rig, "ball_r").y), `${id} ${t}`).toBeLessThan(rests + 0.02);
+      }
+    }
+  });
+});
+
+describe("what one of them does", () => {
+  /** How far a person's body reaches, without cloth that hangs loose or what they hold. */
+  const reaches = (one: ReturnType<typeof standing>) => {
+    const index = one.person.geometry.getAttribute("skinIndex");
+    return new Box3().setFromPoints(one.points().filter((_, i) => index.getX(i) < BONES.length)).getSize(new Vector3());
+  };
+
+  it.each(["boy", "girl"])("%s curls up on the side, much smaller than lying straight", (id) => {
+    const one = standing(person(id));
+    one.show("lie", 1);
+    const lying = reaches(one);
+    one.show("curl", 1);
+    expect(reaches(one).z).toBeLessThan(lying.z * 0.72);
+    expect(at(one.rig, "upperarm_r").y - at(one.rig, "upperarm_l").y).toBeGreaterThan(0.12);
+  });
+
+  it.each(["witch", "witch-humped"])("the %s lies straight on a board half a metre wide", (id) => {
+    const one = standing(person(id));
+    one.show("lie", 1);
+    const size = reaches(one);
+    expect(size.x).toBeLessThan(0.5);
+    expect(size.z).toBeGreaterThan(person(id).design.build.height * 0.95);
+  });
+
+  it.each(["witch", "witch-humped"])("the %s puts the twig to her mouth, and shakes her head", (id) => {
+    const one = standing(person(id));
+    const joint = one.held[one.person.held.indexOf("twig")]!;
+    one.show("bite", 0.36);
+    // Her mouth is before the head's joint and a little above it.
+    const mouth = new Vector3(0, 0.035, 0.087).applyQuaternion(one.rig.bones.get("Head")!.getWorldQuaternion(new Quaternion()).multiply(one.rig.world.get("Head")!.clone().invert())).add(at(one.rig, "Head"));
+    const along = [0.03, 0.06, 0.09, 0.12, 0.15].map((y) => new Vector3(0, y, 0).applyMatrix4(joint).distanceTo(mouth));
+    expect(Math.min(...along)).toBeLessThan(0.05);
+    const turned = [0.66, 0.74].map((t) => {
+      one.show("bite", t);
+      return new Vector3(0, 0, 1).applyQuaternion(one.rig.bones.get("Head")!.getWorldQuaternion(new Quaternion()).multiply(one.rig.world.get("Head")!.clone().invert())).x;
+    });
+    expect(turned[0]! * turned[1]!).toBeLessThan(0);
+  });
+
+  it.each([["king", "fall", "stick"], ["gentleman", "plead", "stick"], ["soldier", "fall", "rifle"]] as const)("%s has let go of what he holds at the end of %s, and it lies on the ground beside him", (id, does, what) => {
+    const one = standing(person(id));
+    one.show(does, 1);
+    const joint = one.held[one.person.held.indexOf(what)]!;
+    // A stick's joint is at its foot, and a rifle's where its trigger is.
+    const [a, b] = (what === "rifle" ? [0.36, -0.94] : [0, person(id).design.stick!.long]).map((y) => new Vector3(0, y, 0).applyMatrix4(joint)) as [Vector3, Vector3];
+    for (const end of [a, b]) {
+      expect(end.y).toBeGreaterThan(-0.005);
+      expect(end.y).toBeLessThan(0.08);
+    }
+    expect(Math.min(...[a, b].map((p) => p.distanceTo(at(one.rig, "hand_r"))))).toBeGreaterThan(0.15);
+  });
+
+  it("the soldier stands guard with the rifle upright on its butt in his hand, and has it on his shoulder as he walks", () => {
+    const one = standing(person("soldier"));
+    const [rifle, slung] = (["rifle", "slung"] as const).map((n) => one.held[one.person.held.indexOf(n)]!) as [Matrix4, Matrix4];
+    one.show("guard", 0.5);
+    const butt = new Vector3(0, 0.36, 0).applyMatrix4(rifle);
+    expect(Math.abs(butt.y)).toBeLessThan(0.03);
+    const up = new Vector3(0, -0.94, 0).applyMatrix4(rifle).sub(butt).normalize();
+    expect(up.y).toBeGreaterThan(0.97);
+    const hand = at(one.rig, "hand_r").sub(butt);
+    expect(hand.addScaledVector(up, -hand.dot(up)).length()).toBeLessThan(0.1);
+    expect(slung.determinant()).toBe(0);
+    one.show("walk", 0.3);
+    expect(rifle.determinant()).toBe(0);
+    const onBack = BONES.length + (one.person.net()?.joints.length ?? 0) + one.person.held.indexOf("slung");
+    const index = one.person.geometry.getAttribute("skinIndex");
+    expect(Math.max(...one.points().filter((_, i) => index.getX(i) === onBack).map((p) => p.y))).toBeGreaterThan(person("soldier").height + 0.2);
+  });
+
+  it("the priest runs with his cassock gathered up off his feet, where he stands and as he goes", () => {
+    const one = standing(person("priest"));
+    const hem = () => {
+      const index = one.person.geometry.getAttribute("skinIndex");
+      const net = BONES.length + one.person.net()!.joints.length;
+      return Math.min(...one.points().filter((_, i) => index.getX(i) >= BONES.length && index.getX(i) < net).map((p) => p.y));
+    };
+    one.show("stand", 0);
+    expect(hem()).toBeLessThan(0.08);
+    one.show("run-load", 0.4);
+    expect(hem()).toBeGreaterThan(0.15);
+    const { performer } = one;
+    performer.step(0.02, { does: "run-load", speed: 2 });
+    expect(performer.holds).toBe("sack");
+  });
+
+  it("the strong man digs into the ground, bends under a load as he walks, and holds one over his head", () => {
+    const one = standing(person("strongman"));
+    const joint = one.held[one.person.held.indexOf("spade")]!;
+    const tip = steps(40).map((t) => {
+      one.show("dig", t);
+      return new Vector3(0, -1.2, 0).applyMatrix4(joint).y;
+    });
+    expect(Math.min(...tip)).toBeLessThan(-0.12);
+    expect(Math.max(...tip)).toBeGreaterThan(0.75);
+    one.show("lift", 1);
+    for (const s of ["l", "r"]) expect(at(one.rig, `hand_${s}`).y).toBeGreaterThan(at(one.rig, "Head").y + 0.25);
+    const { performer, rig } = one;
+    for (let i = 0; i < 90; i++) performer.step(1 / 30, { does: "back", speed: 0.8 });
+    pose(rig, performer.pose);
+    const back = at(rig, "neck_01").sub(at(rig, "pelvis"));
+    expect(Math.atan2(back.z, back.y)).toBeGreaterThan(0.6);
+  });
+
+  const bearded = PEOPLE.filter((p) => !p.design.trail && p.design.wears.some((w) => w.piece === "fullBeard"));
+  it.each(bearded.map((p) => [p.id, p] as const))("the beard of %s lies on the chest and never goes into it", (_, figure) => {
+    const one = standing(figure);
+    const worn = figure.design.wears.find((w) => w.piece === "fullBeard")!;
+    const t = measured(frameFor(figure.design.build, source));
+    const front = clothOf(t, worn.off!);
+    const rest = one.person.geometry.getAttribute("position");
+    const off = (p: Vector3) => p.z - front(p.x, p.y);
+    // What is behind may touch the clothes, or be hidden in them.
+    const shows = pointsOf(one.person, worn.of).filter((i) => off(new Vector3().fromBufferAttribute(rest, i)) > 0.012);
+    const [upper, lower] = (["spine_03", "spine_02"] as const).map((n) => ({ n, inverse: one.person.inverses[boneNumber(n)]! })) as [{ n: string; inverse: Matrix4 }, { n: string; inverse: Matrix4 }];
+    const from = ({ n, inverse }: typeof upper) => one.rig.bones.get(n)!.matrixWorld.clone().multiply(inverse).invert();
+    for (const does of Object.keys(figure.moves)) {
+      let inside = 0;
+      for (const at of steps(20)) {
+        one.show(does, at);
+        const points = one.points();
+        const [chest, waist] = [from(upper), from(lower)];
+        inside += shows.filter((i) => {
+          const p = points[i]!.clone().applyMatrix4(chest);
+          return off(p.y < t.y.chest ? points[i]!.clone().applyMatrix4(waist) : p) < -0.005 && front(p.x, p.y) > -1;
+        }).length;
+      }
+      expect(inside / (shows.length * 21), does).toBeLessThan(0.01);
+    }
+  });
+
+  it("a beard hangs straight down from the chin of a man who bends", () => {
+    for (const id of ["traveller-tall", "traveller-bent"]) {
+      const one = standing(person(id));
+      // The lowest he bends as he shovels.
+      const down = steps(20).map((t) => {
+        one.show("shovel", t);
+        const [chin, end] = [one.trail[0]!, one.trail.at(-1)!].map((m) => new Vector3().setFromMatrixPosition(m)) as [Vector3, Vector3];
+        return { head: at(one.rig, "Head").y, slant: chin.clone().sub(end).normalize().y };
+      });
+      expect(down.sort((a, b) => a.head - b.head)[0]!.slant, id).toBeGreaterThan(0.95);
+    }
+  });
+
+  it("the thumb-sized man's beard keeps its length, trails behind him, and holds him up when it is caught", () => {
+    const one = standing(person("thumb-man"));
+    const { long } = person("thumb-man").design.trail!;
+    const line = () => one.trail.map((m) => new Vector3().setFromMatrixPosition(m));
+    for (const [does, t] of [["stand", 0], ["walk", 0.3], ["run", 0.6], ["jump", 0.55], ["hang", 0.2], ["lift", 1]] as const) {
+      one.show(does, t);
+      const points = line();
+      const whole = points.slice(1).reduce((sum, p, i) => sum + p.distanceTo(points[i]!), 0);
+      expect(Math.abs(whole / long - 1), does).toBeLessThan(0.08);
+      if (does !== "hang") expect(points.at(-1)!.z, does).toBeLessThan(-2.5);
+      else {
+        expect(Math.max(...points.map((p) => p.y))).toBeGreaterThan(at(one.rig, "Head").y + 0.5);
+        for (const s of ["l", "r"]) expect(at(one.rig, `foot_${s}`).y).toBeGreaterThan(0.4);
+      }
+    }
+  });
+
+  it("the old woman's hand reaches the ground, and comes up before her face", () => {
+    const one = standing(person("woman-old"));
+    one.show("lift", 0.47);
+    expect(at(one.rig, "tips_r").y).toBeLessThan(0.14);
+    one.show("lift", 1);
+    expect(at(one.rig, "Head").y - at(one.rig, "hand_r").y).toBeLessThan(0.4);
+  });
+
+  it.each(PEOPLE.filter((p) => "chop" in p.moves).map((p) => p.id))("%s swings the axe before him in one upright plane, its edge first", (id) => {
+    const one = standing(person(id));
+    const joint = one.held[one.person.held.indexOf("axe")]!;
+    const swung = steps(60).map((t) => {
+      one.show("chop", Math.min(t, 0.999));
+      return { t, along: new Vector3().setFromMatrixColumn(joint, 1), edge: new Vector3().setFromMatrixColumn(joint, 2), head: new Vector3(0, 0.325, 0).applyMatrix4(joint), elbow: at(one.rig, "lowerarm_r"), hands: at(one.rig, "hand_l").y - at(one.rig, "Head").y };
+    });
+    for (const { t, along, head } of swung) {
+      expect(Math.abs(along.x), `${t}`).toBeLessThan(0.05);
+      expect(Math.abs(head.x), `${t}`).toBeLessThan(0.05);
+    }
+    // From over his head and behind it to low before him, by the way its edge faces.
+    const down = swung.filter(({ t }) => t >= 0.75);
+    expect(down[0]!.hands).toBeGreaterThan(0.1);
+    expect(down[0]!.head.z).toBeLessThan(0);
+    expect(down.at(-1)!.head.y).toBeLessThan(0.7);
+    expect(down.at(-1)!.along.z).toBeGreaterThan(0.95);
+    down.slice(1).forEach(({ t, edge, head }, i) => expect(head.clone().sub(down[i]!.head).normalize().dot(edge), `${t}`).toBeGreaterThan(t > 0.85 ? 0.8 : 0.4));
+    // His elbow doesn't jump from one side to the other on the way.
+    swung.slice(1).forEach(({ t, elbow }, i) => expect(elbow.distanceTo(swung[i]!.elbow), `${t}`).toBeLessThan(0.16));
+  });
+
+  it.each(["traveller-tall", "traveller-bent"])("%s shovels from the ground to the side at the waist, and has the shovel for nothing else", (id) => {
+    const one = standing(person(id));
+    const joint = one.held[one.person.held.indexOf("shovel")]!;
+    const pan = (t: number) => {
+      one.show("shovel", t);
+      return new Vector3(0, -1.2, 0).applyMatrix4(joint);
+    };
+    const low = Math.min(...steps(40).map((t) => pan(t).y));
+    expect(low).toBeGreaterThan(-0.045);
+    expect(low).toBeLessThan(0.03);
+    const tips = pan(0.66);
+    expect(tips.x).toBeGreaterThan(0.7);
+    expect(tips.y).toBeGreaterThan(0.75);
+    for (const does of ["stand", "walk", "run", "sit"]) {
+      one.show(does, 0.5);
+      expect(joint.determinant(), does).toBe(0);
+    }
+  });
+});

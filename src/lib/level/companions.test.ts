@@ -332,7 +332,7 @@ describe("going round and catching up", () => {
   });
 
   it("goes round a fixed figure and a thing put down that are lower than a step", () => {
-    const low = { id: "hen", name: "t", asset: "library:human_farmer", location: "lane", at: { x: 20, z: -0.75 }, height: 0.3 };
+    const low = { id: "hen", name: "t", asset: "library:human_king", location: "lane", at: { x: 20, z: -0.75 }, height: 0.3 };
     const o = outing(walkLevel({ actors: [low], objects: [{ id: "crate", name: "t", location: "lane", at: { x: 25, z: -0.75 }, carry: true, boxes: [{ at: [0, 0.1, 0], size: [0.3, 0.2, 0.3] }] }] }), "on-lane");
     const things = [...figureParts(o.module), ...restingParts(o.module, o.state.world)];
     expect(things).toHaveLength(2);

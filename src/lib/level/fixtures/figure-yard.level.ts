@@ -233,7 +233,7 @@ export default defineLevel({
   // Figures for scale, north of the way so that Elli stands in front of them: a woman as tall as the
   // grown Elli, and a dog.
   actors: [
-    { id: "woman", name: "woman", asset: "library:human_woman_medieval", location: "yard", at: { x: -7.2, z: 0.8 }, height: 1.66 },
+    { id: "woman", name: "woman", asset: "made:woman-plain", location: "yard", at: { x: -7.2, z: 0.8 }, height: 1.66 },
     { id: "dog", name: "dog", asset: "library:animal_dog", location: "yard", at: { x: -6, z: 0.6 }, height: 0.7 },
   ],
   objects: [
