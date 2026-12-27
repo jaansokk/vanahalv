@@ -89,6 +89,8 @@ const chest = placeMade("tall-box", { id: "box", name: "box", location: "room", 
 
 `placeMade` writes the asset's body into the level as the object's boxes, so every rule of play reads it as it reads any other object. An outcome that changes the object's `state` changes what is drawn and what blocks.
 
+A book Elli reads is placed with `placeBook`, which writes what she reads in it too. See [Books](../level/README.md#books).
+
 ## Review
 
 Every made asset is pending Kaisa Langer's review. No villain wears or lives in Seto heritage, except where an asset's `status` names a preliminary yes from Jaan. Those are kept easy to change.
