@@ -26,7 +26,7 @@ const smithy = placeBuilding("smithy_log_tall", { id: "smithy", at: at(0, 0), ya
 const board = placeMade("bored-board", { id: "board", name: "board", location: ROOM, at: at(INSIDE, 0, FLOOR), yaw: 90, state: "whole" });
 const auger = placeMade("auger-standing", { id: "auger", name: "auger", location: ROOM, at: at(INSIDE, 0, FLOOR), yaw: 90, state: "standing" });
 const devil = placeMade("old-devil", { id: "old-devil", name: "heap", location: YARD, at: at(OUTSIDE - 1.4, 0), yaw: 90, state: "asleep" });
-const bench = placeMade("short-bench", { id: "real-bench", name: "real-bench", location: YARD, at: at(1.75, 5.05) });
+const bench = placeMade("short-bench", { id: "real-bench", name: "real-bench", location: YARD, at: at(3.35, 4.95) });
 const answer = placeBook({
   id: "answer",
   name: "book",
@@ -244,7 +244,7 @@ export const smithyScene: Scene = {
         { seconds: 2.2, say: "only-branches" },
       ],
     },
-    { id: "round-the-bench", beats: [{ seconds: 5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, at(0.1 + 0.85 * i, 6.5 + (i % 2) * 0.7)])) }] },
+    { id: "round-the-bench", beats: [{ seconds: 5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, at(1.6 + 0.85 * i, 6.6 + (i % 2) * 0.7)])) }] },
   ],
   encounters: [
     { id: "bore-the-hole", area: within([-1.9, 1.9], [-4.3, 4.3]) },
