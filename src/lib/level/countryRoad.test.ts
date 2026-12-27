@@ -88,6 +88,7 @@ describe("a landscape that can't be drawn", () => {
   it("shows a backdrop and a foreground only from the side", () => {
     expect(problems({ places: { meadow: { backdrop: "lake" } } })).toEqual(["bad-landscape landscape.places.meadow.backdrop"]);
     expect(problems({ places: { meadow: { foreground: true } } })).toEqual(["bad-landscape landscape.places.meadow.foreground"]);
+    expect(problems({ places: { meadow: { open: true } } })).toEqual(["bad-landscape landscape.places.meadow.open"]);
     expect(problems({ places: { lane: { backdrop: "seaside", fog: 0 } } })).toEqual(["bad-landscape landscape.places.lane.backdrop", "bad-landscape landscape.places.lane.fog"]);
     expect(problems({ places: { attic: {} } })).toEqual(["unknown-reference landscape.places.attic"]);
   });

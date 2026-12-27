@@ -75,6 +75,8 @@ export interface StandingDef {
 export interface PlaceLook {
   /** A side view's painted plate, by its name (../../backdrops.ts), in its variant for the time of day. None by default. */
   backdrop?: string;
+  /** Whether the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot and not only over rising land. */
+  open?: boolean;
   /** Dark plants close to a side view's camera, low enough to hide nothing of Elli. None by default. */
   foreground?: boolean;
   /** How much of the time of day's mist and fog there is, from 0.5 to 2: 1 by default. No sky ever clears. */

@@ -1532,6 +1532,27 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: One short row of five poles. The meshes are several times too large and the thread too thick, so that the net shows from far off and one still sees through it.
 - Guessed: The stones at the poles' feet and along the lower line, the shape of the floats, and the measures.
 
+### Old willow, its feet in the water
+
+`old-willow`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a willow of the common kind along a lake's shore, leaning out from the bank, late in the year with few leaves left.
+
+### Smithy far off, its door lit
+
+`far-smithy`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: It is the long log smithy of the buildings to walk into, drawn as plainly as something seen from fifty metres off needs: its walls, its roof, its chimney, its doorway full of light, and its smoke, which goes straight up as on a still evening. The knoll under it is its own, to stand on sloping ground.
+
+### Five pebbles that hop
+
+`five-pebbles`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: they lie loose on ground that is knocked on from below.
+
 ### Manor house
 
 `manor-house`. Pending Kaisa Langer's review.
@@ -1647,6 +1668,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Aganakorv (AT _ 261 E 6:3), maker not stated, undated. A.H. Tammsaare Muuseum Vargamäel. [Source](https://www.muis.ee/museaalview/3425236) · Licence: public domain. Taken from it: The oval, the round bottom, the splints woven round upright ribs, and the thick bound rim.
 - Changed: Two thirds of its size, which is 91 cm by 67 cm and 43 cm high, and more even.
 - Guessed: The two bow handles.
+
+### Scar of sand and sandstone
+
+`sand-scar`. Pending Kaisa Langer's review.
+
+- Makõ sandstone wall in Piusa River Valley Landscape Reserve, Toomas Tsamoot, 2009. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Makõ_sandstone_wall_in_Piusa_River_Valley_Landscape_Reserve_-_panoramio.jpg) · Licence: CC BY 3.0. Taken from it: The level beds of pale, yellow and pink stone, each thickening and thinning by itself, the hard ones standing out, and the upright cracks.
+- Kilátás a Piusa-folyóra, Porbóllett, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kil%C3%A1t%C3%A1s_a_Piusa-foly%C3%B3ra.jpg) · Licence: CC BY-SA 4.0. Taken from it: Bare roots and loose sand at the top edge.
+- Changed: Low and small beside the walls photographed: 3 m at its highest, and 9 m long. It runs out into the slope at one end.
+- Guessed: That a ravine's side shows its beds like this. The loose sand along its foot.
 
 ### Bench that finds room for six
 

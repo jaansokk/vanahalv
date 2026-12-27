@@ -17,7 +17,7 @@ import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
-import { aboveOf, airOf, lookOf, platesOf } from "./looks";
+import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
 const pieces = landPieces(land);
@@ -281,6 +281,12 @@ describe("how a place looks", () => {
   it("names each plate once, to load them", () => {
     expect(platesOf(road)).toEqual(["forest-road", "lake"]);
     expect(platesOf(yard)).toEqual([]);
+  });
+  it("shows a plate to its foot only where the land falls away before it", () => {
+    expect(platesOf(road).filter((p) => opensOnto(road, p))).toEqual([]);
+    const { places } = road.landscape!;
+    const open: LevelModule = { ...road, landscape: { ...road.landscape!, places: { ...places, brow: { ...places!.brow, open: true } } } };
+    expect(platesOf(open).filter((p) => opensOnto(open, p))).toEqual(["lake"]);
   });
   it("has its own mist and fog, and never a clear sky", () => {
     expect(airOf(road, "lane", null)).toBeNull();

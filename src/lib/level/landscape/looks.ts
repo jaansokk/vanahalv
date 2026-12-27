@@ -41,6 +41,9 @@ export function platesOf(module: LevelModule): string[] {
   return [...new Set(module.locations.flatMap((l) => (l.view === "side" && looks[l.id]?.backdrop ? [looks[l.id]!.backdrop!] : [])))];
 }
 
+/** Whether the plate `plate` shows down to its foot: where a place that stands before it is open. */
+export const opensOnto = (module: LevelModule, plate: string): boolean => Object.values(module.landscape?.places ?? {}).some((p) => p.backdrop === plate && p.open === true);
+
 /**
  * The change of light `light`, with location `id`'s mist and fog in it: `light` itself where the
  * location says nothing of them. `presetFor` (../../atmosphere.ts) keeps its floors, so no sky clears.
