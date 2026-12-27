@@ -2,7 +2,7 @@
 
 A level is one playable place and its story, written by hand as a TypeScript module on the runtime's shared primitives. It launches directly, plays without the service or any request once loaded, keeps its playthrough on the device, and signals when it ends. The regular game is unchanged by it.
 
-- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=hang-crossing` the invented crossing where Elli goes along boughs and edges hand over hand, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light, `?level=ferry-landing` the invented landing where Elli picks up, uses and puts down one thing at a time, `?level=cottage-yard` the invented yard of doors and rooms in both views, `?level=guided-wood` the invented wood of environmental guidance, a rule taught where it is safe, and a watcher seen before it is met, `?level=figure-yard` the invented measuring yard where Elli finds what she can hop onto, catch, reach, pass under and wade, `?level=mist-causeway` the invented causeway where five figures follow her, wait, are lost in the mist and come back, `?level=animal-meadow` the invented meadow and lane where the library's animals stand, seen from above and from the side, and `?level=reading-yard` the invented yard of [books](#books) to read. `?level=borrowed-house` plays the invented yard that tries [buildings in levels](#buildings-in-levels), `?level=made-yard` the invented yard of everything [built in code](../made/README.md), each thing in a level once, and `?level=walk-ID` the invented yard and lane round one building of the catalogue, such as `?level=walk-house-two-rooms`. `?level` alone lists the levels.
+- `?level=practice-yard` plays the invented practice level, `?level=traversal-course` the invented course of every traversal action, `?level=hang-crossing` the invented crossing where Elli goes along boughs and edges hand over hand, `?level=encounter-trail` the invented trail of encounters, failures and checkpoints, `?level=sluice-crossing` the invented crossing of camera turns, lanes and story light, `?level=ferry-landing` the invented landing where Elli picks up, uses and puts down one thing at a time, `?level=cottage-yard` the invented yard of doors and rooms in both views, `?level=guided-wood` the invented wood of environmental guidance, a rule taught where it is safe, and a watcher seen before it is met, `?level=figure-yard` the invented measuring yard where Elli finds what she can hop onto, catch, reach, pass under and wade, `?level=mist-causeway` the invented causeway where five figures follow her, wait, are lost in the mist and come back, `?level=animal-meadow` the invented meadow and lane where the library's animals stand, seen from above and from the side, and `?level=reading-yard` the invented yard of [books](#books) to read. `?level=borrowed-house` plays the invented yard that tries [buildings in levels](#buildings-in-levels), `?level=made-yard` the invented yard of everything [built in code](../made/README.md), each thing in a level once, and `?level=walk-ID` the invented yard and lane round one building of the catalogue, such as `?level=walk-house-two-rooms`. `?level` alone lists the levels, [those made from tellings](#levels-made-from-tellings) first.
 - A level resumes the playthrough kept on the device. `?fresh` starts a new one instead, and drops itself from the address so a reload resumes. See [The playthrough](#the-playthrough).
 - `?lang=et` starts in Estonian, and the menu switches language during play. See [Text and languages](#text-and-languages).
 - Esc, P or the menu button pauses the level and opens its menu: Resume, the passages so far, back to the last safe place, the language, fullscreen where the browser offers it, and Start the level again, which asks first. Hiding the page, as a phone does when it switches app, opens it too.
@@ -573,7 +573,7 @@ A level's words come from four places, kept apart:
 
 **What a passage shows.** Under `permission: "text"`, the original, kept byte for byte from the module to the screen: no trimming, change of case, Unicode normalisation or typographic tidying, with its spaces and line breaks, and with the reading, who made it and its review. Under `permission: "reference"`, what can be said of it instead: why the text isn't shown, its source and its credit. Such a passage carries no original and no readings, which the validator checks, so text that may not be shown never sits in a module. A placeholder marked `invented` says so on screen. Every public fixture's passages are invented, and the registry's test checks that.
 
-**Where real passages go.** Only in a [level made from a telling](#levels-made-from-tellings), never in a fixture.
+**Where real passages go.** Only in a [level made from a telling](#levels-made-from-tellings), under `tellings/`, never in a fixture. There none is marked `invented`, and each has its place in the archive, its credit and `permission: "text"`.
 
 ## Traversal
 
@@ -670,15 +670,15 @@ The result, `LevelValidation`, is plain data for one level revision: `ok`, each 
 
 ## Levels made from tellings
 
-A level made from a telling is committed here and goes into every build, with the passages it shows and their translations. That can be the whole telling, if the level shows it once it is completed.
+A level made from a telling is committed here as `tellings/ID.level.ts` and goes into every build, with the passages it shows and their translations. That can be the whole telling, if the level shows it once it is completed. The [registry](registry.ts) finds it by its file's name, as a fixture, with the origin `telling`, and `?level` lists it before the fixtures under a heading of its own.
 
 - **Which tellings.** Any recorded before 1975 may be used. Check the year first.
-- **What each passage carries.** Its `ref` and its `credit` to the archive, and for each reading who made it and its review. The annotations and translations are still being reviewed. A level needn't wait for that, but a reading no person has reviewed says so.
+- **What each passage carries.** Its `ref`, which is its place in the archive, and its `credit` to the archive, `permission: "text"`, its original, and for each reading who made it and its review. None is marked `invented`. The [tellings' test](tellings.test.ts) checks this for every level in the folder, and that the level validates. The annotations and translations are still being reviewed. A level needn't wait for that, but a reading no person has reviewed says so.
 - **What stays out.** The rest of the corpus, annotation runs, reviewers' notes and private research notes, in comments too.
 - **Unfinished levels.** One may be merged and built before it is finished. `?level` alone lists every level in the build, so players can find it.
 - **Licence.** The code's licence doesn't cover the passages or their translations. Theirs isn't decided yet: see [Licence](../../../README.md#licence).
 
-There is none here yet, and the registry finds only the fixtures. The first one adds a folder of its own beside `fixtures/` and has the [registry](registry.ts) find it, so the test that fixtures quote no tale still holds.
+The folder holds only such levels, and `fixtures/` none, so the test that fixtures quote no tale still holds. While no level has been made from a telling, there is no folder: the first one makes it, and needs nothing else changed.
 
 ## Private levels
 
@@ -688,7 +688,7 @@ A level that isn't to be public can stay in a folder outside this repository. Na
 VANAHALV_PRIVATE_LEVELS=/absolute/path/to/levels npm run dev
 ```
 
-The dev server then lists every `*.level.ts` in that folder and its subfolders beside the fixtures, and serves them on this machine alone. A private module imports `@vanahalv/level` like a fixture. It never enters this repository's Git or a build:
+The dev server then lists every `*.level.ts` in that folder and its subfolders after the fixtures, and serves them on this machine alone. A private module imports `@vanahalv/level` like a fixture. It never enters this repository's Git or a build:
 
 - The dev server refuses a folder inside the repository.
 - A build ignores the variable, with a warning, and bundles no private level.
@@ -744,7 +744,8 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [stature.test.ts](stature.test.ts), [../traversal/stature.test.ts](../traversal/stature.test.ts) | Each rule at Elli's size beside the grown Elli's numbers it is written in: her capsule, pace and jump, the depths she wades, swims and dives at, the edges she catches, what she reaches, flat-footed and on her toes, sees, steps to, holds, lifts a thing onto and fits under, the camera on her, a level's validity measured with her body, and what holds nothing of her size: where she is put outside a door, and a save |
 | [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations, strings, lanes, turns, lights, rooms' ceilings and light sources, boxes that glow with a source, doors, guidance, companions with no room, assets built in code and what they can do, arrivals and moments that name what isn't there or can't finish, watchers, a mover's way through a wall or a figure and its patience, what a variation may change, a thing's `prevents` beyond a climb, and a checkpoint in water deep enough to swim in beside something to carry |
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
-| [registry.test.ts](registry.test.ts) | Finding and loading levels, and validating every one |
+| [registry.test.ts](registry.test.ts), [LevelIndex.test.tsx](../../ui/LevelIndex.test.tsx) | Finding and loading levels, validating every one, and listing those made from tellings first |
+| [tellings.test.ts](tellings.test.ts) | What a telling's passages must carry, tried on invented ones, and every level made from a telling |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
 | [text.test.ts](text.test.ts) | A level's strings in each language, the marked fallback, the runtime's prompts, the controls' hints, the deep's among them, the line for a thing she let go of, and the page's options |
 | [passages.test.tsx](passages.test.tsx) | Passages experienced and kept through a restore and a save, gone with a new playthrough, the ones on screen after each step, what each shows in each mode with who made the reading and its review, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |

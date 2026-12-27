@@ -1626,6 +1626,11 @@ kbd {
   font: 24px/1.3 var(--serif);
 }
 
+.level-page h2 {
+  margin-top: 28px;
+  font: 17px/1.3 var(--serif);
+}
+
 .level-page a {
   color: var(--ember);
 }

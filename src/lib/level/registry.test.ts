@@ -1,5 +1,5 @@
-// Finding and loading levels, and the check of every level there is: the fixtures always, and the
-// private levels too when VANAHALV_PRIVATE_LEVELS names their folder (see ./README.md).
+// Finding and loading levels, and the check of every level there is: those made from tellings and the
+// fixtures always, and the private levels too when VANAHALV_PRIVATE_LEVELS names their folder (see ./README.md).
 import { describe, expect, it } from "vitest";
 import { levelSources, loadLevel } from "./registry";
 import { validateLevel } from "./validate";
@@ -17,6 +17,17 @@ describe("levelSources", () => {
       ["a", "fixture"],
       ["b", "private"],
     ]);
+  });
+
+  it("lists the levels made from tellings first, and finds this repository's own beside its own fixtures alone", () => {
+    const sources = levelSources({ "./fixtures/a.level.ts": fake(1) }, { "first/b.level.ts": fake(2) }, { "./tellings/c.level.ts": fake(3) });
+    expect(sources.map((s) => [s.id, s.origin])).toEqual([
+      ["c", "telling"],
+      ["a", "fixture"],
+      ["b", "private"],
+    ]);
+    const all = levelSources().map((s) => s.origin);
+    expect(all.lastIndexOf("telling")).toBeLessThan(all.indexOf("fixture"));
   });
 });
 
