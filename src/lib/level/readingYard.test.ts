@@ -3,13 +3,14 @@
 // check refuses.
 import { describe, expect, it } from "vitest";
 import type { BookDef, GuidanceStepDef, LevelModule, LevelState, ObjectDef, Outcome, PassageDef, Place } from "./contract";
+import madeYard from "./fixtures/made-yard.level";
 import practiceYard from "./fixtures/practice-yard.level";
 import yard from "./fixtures/reading-yard.level";
 import { targetOpen } from "./guidance";
 import { experienced, newlyExperienced } from "./passages";
 import { groundDistance } from "./place";
 import { PUT_APART, booksSeen } from "./reach";
-import { PAGE_MOST } from "./reading";
+import { PAGE_LINES, PAGE_MOST } from "./reading";
 import { PUT, PUT_TO_READ, READ, bookOf, commitStaged, failAttempt, finishBook, interact, offerAt, offers, returnToCheckpoint, restoreSave, seePage, seenThrough, snapshot, startLevel, type Step } from "./state";
 import { validateLevel, type ProblemCode } from "./validate";
 
@@ -65,6 +66,36 @@ describe("coming to a book", () => {
     // Away from the book, what she put down is there to pick up as ever.
     const away = { ...BY_TABLE, x: put.place!.x - 0.6, z: put.place!.z + 0.7 };
     expect(offerAt(yard, down, away, { laid: "basket" })!.id).toBe("take:basket");
+  });
+
+  it("lets her put it down however near the book she stands, and on the lane where she keeps to one", () => {
+    const s = interact(yard, start(), "take:basket", { location: "yard", x: -1, z: -2.4 }).state;
+    const by = (id: string, location: string, dx: number, dz: number, facing: { x: number; z: number }) => {
+      const book = s.world.objects[id]!.place as Place;
+      const at = { location, x: book.x + dx, z: book.z + dz };
+      const put = offerAt(yard, s, at, { facing });
+      expect(put, `${id} from ${dx}, ${dz}`).toMatchObject({ id: "put:basket", prompt: PUT_TO_READ });
+      expect(groundDistance(put!.place!, book)).toBeGreaterThanOrEqual(PUT_APART);
+      return put!.place!;
+    };
+    for (const d of [0, 0.05, 0.08, 0.3]) {
+      for (const facing of [{ x: 1, z: 0 }, { x: -1, z: 0 }]) {
+        for (const dx of [d, -d]) expect(by("lane-book", "lane", dx, 0, facing).z).toBe(0);
+        by("ground-book", "yard", d, 0, facing);
+        by("ground-book", "yard", 0, -d, facing);
+      }
+    }
+    // The book lies a little beside the lane she stands on.
+    const beside: LevelModule = { ...yard, objects: yard.objects!.map((o) => (o.id === "lane-book" ? { ...o, at: { x: 10, z: 0.2 } } : o)) };
+    const there = interact(beside, start(beside), "take:basket", { location: "yard", x: -1, z: -2.4 }).state;
+    for (const x of [9.8, 10, 10.2]) expect(offerAt(beside, there, { location: "lane", x, z: 0 }, { facing: { x: 1, z: 0 } })!.place!.z).toBe(0);
+  });
+
+  it("ends the level at the bell only while she faces it", () => {
+    const at: Place = { location: "lane", x: 15.1, z: 0 };
+    const bell = yard.objects!.find((o) => o.id === "bell")!.at.x < at.x ? -1 : 1;
+    expect(offerAt(yard, start(), at, { facing: { x: bell, z: 0 } })!.id).toBe("ring-bell");
+    expect(offerAt(yard, start(), at, { facing: { x: -bell, z: 0 } })).toBeNull();
   });
 });
 
@@ -158,6 +189,18 @@ describe("saves", () => {
     expect(read(yard, back.state, "stump-book").events).toEqual([]);
   });
 
+  it("of the made yard from before it had a book bring back where she was, with the book in its place", () => {
+    const s = start(madeYard);
+    const save = JSON.parse(JSON.stringify(snapshot(s)));
+    save.revision = 1;
+    delete save.world.objects.book;
+    save.world.facts = { kept: true };
+    const back = restoreSave(madeYard, save);
+    if (!back.ok) throw new Error(back.message);
+    expect(back.state.world.objects.book).toEqual(s.world.objects.book);
+    expect(back.state.world.facts).toEqual({ kept: true });
+  });
+
   it("of a level without books hold nothing new, and one whose list of books is broken is refused", () => {
     expect("read" in start(practiceYard).world).toBe(false);
     const save = JSON.parse(JSON.stringify(snapshot(read(yard, struck(start()), "stump-book").state)));
@@ -207,6 +250,10 @@ describe("the level check on books", () => {
     expect(found(page("lane-page", { original: long }))).toEqual([["bad-book", "books[3].passages[0]"]]);
     expect(found(page("lane-page", { readings: { et: { text: long, by: "model", review: { status: "unreviewed" } } } }))).toEqual([["bad-book", "books[3].passages[0]"]]);
     expect(found(page("lane-page", { original: long.slice(1) }))).toEqual([]);
+    // Short, but in more lines than a phone held sideways has room for.
+    const verse = (lines: number) => Array.from({ length: lines }, () => "aaa bbb").join("\n");
+    expect(found(page("lane-page", { original: verse(PAGE_LINES + 1) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
+    expect(found(page("lane-page", { original: verse(PAGE_LINES) }))).toEqual([]);
   });
 
   it("refuses a pace out of range, and an end that isn't a function or names what the level hasn't", () => {
@@ -227,5 +274,17 @@ describe("the level check on books", () => {
 
   it("checks one she can't see yet too", () => {
     expect(found(object("stump-book", { at: { x: 2.6, z: 3, y: 3 } }))).toEqual([["bad-book", "books[2].object"]]);
+  });
+
+  it("checks them in every playthrough its variations can begin", () => {
+    const shelf = { id: "shelf", scope: "playthrough" as const, options: ["low", "high"], default: "low", changes: ["stump-book"] };
+    const begin: LevelModule["begin"] = (ctx) => (ctx.variation.shelf === "high" ? { objects: { "stump-book": { place: { location: "yard", x: 2.6, z: 3, y: 3 } } } } : {});
+    expect(found((m) => ({ variations: [...m.variations!, shelf], begin }))).toEqual([["bad-book", "books[2].object"]]);
+  });
+
+  it("refuses two that lie in one place, where she could only ever choose the first, unless one is out of sight", () => {
+    const on = yard.objects!.find((o) => o.id === "table-book")!;
+    expect(found(object("lane-book", { location: on.location, at: on.at }))).toEqual([["bad-book", "books[3].object"]]);
+    expect(found(object("stump-book", { location: on.location, at: on.at }))).toEqual([]);
   });
 });

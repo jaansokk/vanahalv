@@ -2167,8 +2167,10 @@ kbd {
   animation: book-puff 1.15s ease-in-out calc(var(--late) + var(--puff-late)) both;
 }
 
+/* The menu stops the words where they are, whichever rule set them going. */
+.book-page[data-paused="true"],
 .book-page[data-paused="true"] * {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
 
 @keyframes book-in {

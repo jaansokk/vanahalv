@@ -163,7 +163,8 @@ export default defineLevel({
       offered: (ctx) => ctx.world.objects["stump-book"]!.state !== "closed",
       act: () => ({ objects: { "stump-book": { state: "closed" } }, say: "book-appears" }),
     },
-    { id: "ring-bell", target: { object: "bell" }, prompt: "ring-bell", act: () => ({ end: "bell-rung" }) },
+    // It ends the level, so it is offered only while Elli faces the bell.
+    { id: "ring-bell", target: { object: "bell" }, prompt: "ring-bell", consequential: true, act: () => ({ end: "bell-rung" }) },
   ],
   encounters: [{ id: "gate-opened", area: { x: [-0.6, 4], z: [1, 5] } }],
   checkpoints: [

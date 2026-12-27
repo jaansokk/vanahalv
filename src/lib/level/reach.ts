@@ -9,6 +9,7 @@ import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type 
 import type { Id, LevelModule, ObjectBox, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
 import type { CarriedThing } from "./gesture";
 import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
+import { bandOf, shotAt } from "./turns";
 
 const DEG = Math.PI / 180;
 
@@ -325,7 +326,9 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
   const ahead = solid ? Math.max(sized(PUT_AHEAD), clearance + PUT_SPARE) : sized(PUT_AHEAD);
   const spots: Flat[] = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
   const books = booksSeen(module, world);
-  spots.push(...besideBook(books, feet, ahead));
+  const here = locationAt(module.locations, feet);
+  const lane = here !== null && bandOf(shotAt(module, here, feet)) !== null;
+  spots.push(...besideBook(books, feet, Math.max(ahead, PUT_APART + PUT_SPARE), lane));
   for (const p of spots) {
     const location = locationAt(module.locations, p);
     if (location === null) continue;
@@ -356,13 +359,14 @@ export function booksSeen(module: LevelModule, world: WorldState): { object: Id;
   });
 }
 
-/** Spots `ahead` of her feet away from the nearest of `books` in her reach, straight away from it first, then to each side. None where there is none. */
-function besideBook(books: readonly { place: Place }[], feet: Vec3, ahead: number): Flat[] {
+/** Spots `ahead` of her feet away from the nearest of `books` in her reach, straight away from it first, then to each side, or along her lane where she keeps to one. None where there is none. */
+function besideBook(books: readonly { place: Place }[], feet: Vec3, ahead: number, lane: boolean): Flat[] {
   const near = books
     .map((b) => b.place)
     .filter((p) => groundDistance(p, feet) <= DEFAULT_REACH)
     .sort((a, b) => groundDistance(a, feet) - groundDistance(b, feet))[0];
   if (!near) return [];
+  if (lane) return (feet.x < near.x ? [-1, 1] : [1, -1]).map((side) => ({ x: feet.x + side * ahead, z: feet.z }));
   const away = Math.atan2(feet.x - near.x, feet.z - near.z);
   return [0, 1, -1].map((side) => ({ x: feet.x + Math.sin(away + (side * Math.PI) / 3) * ahead, z: feet.z + Math.cos(away + (side * Math.PI) / 3) * ahead }));
 }

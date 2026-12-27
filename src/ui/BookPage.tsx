@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { ModeId } from "../lib/language/modes";
-import { plain, uiPlain, uiText } from "../lib/language/text";
+import { uiPlain } from "../lib/language/text";
 import { pageText, type PassageView } from "../lib/level/passages";
 import type { PagePlan, ReadingShown } from "../lib/level/reading";
 import { useOverlay } from "./overlay";
@@ -64,8 +64,14 @@ export function BookPage({ shown, words, view, plan, mode, paused, onClose }: Bo
   return (
     <>
       {/* The live region stays, so a screen reader hears each page as its text is put in. */}
-      <p className="unseen book-heard" role="status" aria-live="polite" lang={heard?.lang}>
-        {heard?.text}
+      <p className="unseen book-heard" role="status" aria-live="polite" >
+        {heard && <span lang={heard.lang}>{heard.text}</span>}
+        {heard?.fallback && (
+          <>
+            {" ("}
+            <Ui k="lang.untranslated" mode={mode} />)
+          </>
+        )}
       </p>
       {open && <Page shown={shown} words={words} view={view} plan={plan} mode={mode} paused={paused} onClose={onClose} />}
     </>
@@ -91,7 +97,7 @@ function Page({ shown, words, view, plan, mode, paused, onClose }: { shown: Read
           {text && <SmokeWords plan={plan} words={words} hurried={shown.hurried} lang={text.lang} />}
         </div>
         <footer className="book-foot">
-          {text?.fallback && <span title={plain(uiText(mode, "lang.untranslated"))}>{text.lang.split("-")[0]!.toUpperCase()}</span>}
+          {text?.fallback && <Ui k="lang.untranslated" mode={mode} />}
           {view.invented && <Ui k="reading.invented" mode={mode} />}
           {view.noReading && <Ui k="reading.none" mode={mode} />}
           {status && (

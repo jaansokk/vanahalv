@@ -15,8 +15,8 @@ import type { BookDef, Id, LevelState } from "./contract";
  */
 export const WORDS = { most: 3, letters: 14, letter: 0.055, least: 0.45, clause: 0.2, sentence: 0.45, rise: 1.3, hurry: 0.35 } as const;
 
-/** How long she takes to open the book and to close it, and how far a direction must be pushed for her to walk away from it. */
-export const BOOK = { open: 0.7, close: 0.45, push: 0.5 } as const;
+/** How long she takes to open the book and to close it, how far a direction must be pushed for her to walk away from it, and how far, in radians, from one still held for it to be another. */
+export const BOOK = { open: 0.7, close: 0.45, push: 0.5, turn: 0.65 } as const;
 
 /** The slowest and the fastest a level may set its words (`BookDef.pace`). */
 export const PACE = { least: 0.5, most: 2 } as const;
@@ -27,6 +27,16 @@ export const PACE = { least: 0.5, most: 2 } as const;
  * .book-page). A longer telling takes more pages.
  */
 export const PAGE_MOST = 240;
+
+/**
+ * The most lines it may take there, and how many letters fit on one: a verse in short lines needs
+ * more room than its letters do.
+ */
+export const PAGE_LINES = 8;
+const LINE = 40;
+
+/** How many lines `text` takes on a phone held sideways, about: each of its own, and what runs over. */
+export const linesOf = (text: string): number => text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / LINE)), 0);
 
 /** One to three words that come up together, each with the space that follows it, `at` seconds after the page's first. */
 export interface Chunk {
@@ -116,8 +126,14 @@ export interface Reading {
   full: number | null;
   /** Whether the player asked for the rest of the page at once. */
   hurried: boolean;
-  /** Whether no direction has been held since she reached for it, so that a push now is a new one. */
-  letGo: boolean;
+  /** The way the player was pushing as she reached for it, while they still push, or null. Only a push another way is a new one. */
+  held: Push | null;
+}
+
+/** The way a direction is pushed, and how far, from 0 to 1. */
+export interface Push {
+  x: number;
+  y: number;
 }
 
 /** What reading does that play acts on: a page came up in full, she puts the book back, or it is back and she is done. */
@@ -132,7 +148,7 @@ export interface ReadingStep {
 /** She reaches for `book`: it opens at its first page the player hasn't seen, or at its first page if all have been. */
 export function openBook(book: BookDef, state: LevelState): Reading {
   const unseen = book.passages.findIndex((id) => !state.kept.passages.includes(id));
-  return { book: book.object, pages: book.passages, page: Math.max(0, unseen), phase: "taking", t: 0, words: 0, inHands: false, full: null, hurried: false, letGo: false };
+  return { book: book.object, pages: book.passages, page: Math.max(0, unseen), phase: "taking", t: 0, words: 0, inHands: false, full: null, hurried: false, held: null };
 }
 
 const go = (r: Reading, phase: ReadingPhase): Reading => ({ ...r, phase, t: 0 });
@@ -161,18 +177,22 @@ export function pressReading(r: Reading): ReadingStep {
   return unchanged(closeBook(r));
 }
 
-/** What a frame tells the reading: how long the page's words take, how far a direction is pushed, from 0 to 1, and whether she still reaches for the book or its place. */
+/** What a frame tells the reading: how long the page's words take, which way a direction is pushed, and whether she still reaches for the book or its place. */
 export interface ReadingFrame {
   seconds: number;
-  push: number;
+  push: Push;
   reaching: boolean;
 }
 
 /** The reading `dt` seconds on. */
 export function stepReading(was: Reading, dt: number, { seconds, push, reaching }: ReadingFrame): ReadingStep {
-  const r: Reading = { ...was, t: was.t + dt, letGo: was.letGo || push < BOOK.push / 2 };
-  // She walks away: a direction pushed since she reached for it, not one still held from the way there.
-  if (was.letGo && push >= BOOK.push && closeBook(r) !== r) return unchanged(closeBook(r));
+  const far = Math.hypot(push.x, push.y);
+  const reached = was.phase === "taking" && was.t === 0;
+  const held = far < BOOK.push / 2 ? null : reached ? { x: push.x, y: push.y } : was.held;
+  const r: Reading = { ...was, t: was.t + dt, held };
+  // She walks away: a direction pushed since she reached for it, not the one still held from the way there.
+  const another = !held || Math.abs(Math.atan2(held.x * push.y - held.y * push.x, held.x * push.x + held.y * push.y)) > BOOK.turn;
+  if (far >= BOOK.push && another && closeBook(r) !== r) return unchanged(closeBook(r));
   switch (r.phase) {
     case "taking":
       if (reaching) return unchanged(r);

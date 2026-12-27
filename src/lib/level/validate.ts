@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
-import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
+import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type Place, type Spot, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
@@ -21,9 +21,9 @@ import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { MOMENTS } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
-import { DEFAULT_REACH, inArea, locationAt, LOCATION_MARGIN } from "./place";
-import { clearReach, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
-import { PACE, PAGE_MOST } from "./reading";
+import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } from "./place";
+import { booksSeen, clearReach, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
+import { PACE, PAGE_LINES, PAGE_MOST, linesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
 export type ProblemCode =
@@ -928,7 +928,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (p.permission === "reference") add("bad-book", at, `${JSON.stringify(id)} may not show its text, so there is nothing on the page to read.`);
       const texts = [["original", p.original] as const, ...Object.entries(isRecord(p.readings) ? p.readings : {}).map(([lang, r]) => [lang, isRecord(r) ? r.text : undefined] as const)];
       for (const [which, words] of texts) {
-        if (typeof words === "string" && words.length > PAGE_MOST) add("bad-book", at, `${JSON.stringify(id)} is ${words.length} characters long in its ${which}, and a page holds ${PAGE_MOST} on a phone: split it into passages of its own.`);
+        if (typeof words !== "string") continue;
+        const lines = linesOf(words);
+        if (words.length <= PAGE_MOST && lines > PAGE_LINES) add("bad-book", at, `${JSON.stringify(id)} takes about ${lines} lines in its ${which}, and a page holds ${PAGE_LINES} on a phone: split it into passages of its own.`);
+        if (words.length > PAGE_MOST) add("bad-book", at, `${JSON.stringify(id)} is ${words.length} characters long in its ${which}, and a page holds ${PAGE_MOST} on a phone: split it into passages of its own.`);
       }
     });
   });
@@ -1059,7 +1062,6 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBuildings(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
-  if (problems.length === 0) checkBooks(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkMoverWays(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
   return done();
@@ -1067,23 +1069,26 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
 /** The one book every level places (../made/things/book.ts). */
 const BOOK_ASSET = "made:book";
+/** How wide it is closed, in metres: two nearer each other than this lie one on the other. */
+const BOOK_WIDE = 0.21;
 
 /**
  * Elli can stand by each book, dry and clear of every hazard, on her lane in a side view, and reach it
- * from there: where it lies as the level starts, whether or not she can see it yet.
+ * from there: where it lies as a playthrough begins in `world`, whether or not she can see it yet.
+ * Two that she can see never lie in one place, where the first would always be the one offered.
  */
-function checkBooks(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
-  const started = startLevel(module);
-  // One that can't start says why in checkBehaviour.
-  if (!started.ok || !module.books) return;
-  const { world } = started.state;
+function checkBooks(module: LevelModule, world: WorldState, add: (path: string, message: string) => void) {
+  if (!module.books) return;
+  const inSight = booksSeen(module, world);
   const terrain = worldTerrain(module, world);
   const reach = reachOf(DEFAULT_REACH);
   module.books.forEach(({ object }, i) => {
     const place = world.objects[object]?.place;
     if (typeof place !== "object") return;
     const y = place.y ?? 0;
-    if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) return add("bad-book", `books[${i}].object`, `"${object}" lies in water.`);
+    if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) return add(`books[${i}].object`, `"${object}" lies in water`);
+    const under = inSight.slice(0, Math.max(0, inSight.findIndex((b) => b.object === object))).find((b) => groundDistance(b.place, place) < BOOK_WIDE);
+    if (under) return add(`books[${i}].object`, `"${object}" lies where "${under.object}" does, so Elli could never choose it`);
     const point = reachPoint(place);
     for (let d = 0; d <= reach; d += 0.1) {
       const around = d === 0 ? 1 : 24;
@@ -1100,7 +1105,7 @@ function checkBooks(module: LevelModule, add: (code: ProblemCode, path: string, 
         if (clearReach(terrain, { ...p, y: ground }, point, new Set([object]), true)) return;
       }
     }
-    add("bad-book", `books[${i}].object`, `Elli can't reach "${object}" from anywhere she can stand.`);
+    add(`books[${i}].object`, `Elli can't reach "${object}" from anywhere she can stand`);
   });
 }
 
@@ -1430,6 +1435,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       const at = world.objects[b.object]?.place;
       if (b.read && typeof at === "object") does(b.read, `books[${i}].read`, at);
     });
+    checkBooks(module, world, (path, message) => once("bad-book", path, message, label));
     checkCompanions(module, started.state, (code, path, message) => once(code, path, message, label));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));

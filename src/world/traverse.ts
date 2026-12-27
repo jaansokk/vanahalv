@@ -86,8 +86,8 @@ export interface TraversalSetup {
   read: Flat | null;
   /** How far she has raised the book to read it, from 0 to 1, eased. */
   raised: number;
-  /** How far the player pushes a direction now, from 0 to 1, though she is held where she is: how she walks away from a book. */
-  push: number;
+  /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
+  push: { x: number; y: number };
   /** Puts her back on her feet, as a restore does. */
   reset(): void;
 }
@@ -125,7 +125,7 @@ export function createTraversal(
     lift: 0,
     read: null,
     raised: 0,
-    push: 0,
+    push: { x: 0, y: 0 },
     reset() {
       setup.state = restart(setup.state);
       setup.held = null;
@@ -256,7 +256,7 @@ export function traverseFrame(f: Frame): void {
   const told = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
   const asked = f.still ? NO_INTENT : told;
   if (f.still) tr.state = whileHeld(tr.state, told);
-  tr.push = Math.min(1, Math.hypot(told.x, told.y));
+  tr.push = { x: told.x, y: told.y };
   presses.jump = false;
   // A direction held as the view changes carries on the way it was taking her.
   const carried = carryHeld(tr.held, asked, view);

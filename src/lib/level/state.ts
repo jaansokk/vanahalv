@@ -637,6 +637,14 @@ export function finishBook(module: LevelModule, state: LevelState, id: Id, at: P
   return staged ? { state, events: [{ kind: "staged", staged: { ...staged.staged, book: id } }] } : step;
 }
 
+/** The state once Elli has read the book `id` to its last page in one go and put it back, and any moment its end stages is over: for looking ahead, as ./roomLight.ts does. */
+export function readThrough(module: LevelModule, state: LevelState, id: Id, at: Place): Step {
+  const seen = (bookOf(module, id)?.passages ?? []).reduce((now, page) => seePage(module, now, page), state);
+  const step = finishBook(module, seen, id, at);
+  const staged = step.events.find((e) => e.kind === "staged");
+  return staged ? commitStaged(module, seen, staged.staged) : step;
+}
+
 /**
  * Whether `object` can rest at `rest` in the world as it is now, and be picked up again there: in a
  * location the level has, in a state it is seen in, out of water and of every hazard that holds now,

@@ -1,7 +1,7 @@
 // A room's own light: which rooms a level has, what is in them, and which sources shine, where and how strongly.
 
 import { describe, expect, it } from "vitest";
-import type { InteractionDef, LevelModule, LevelState, LightSourceDef, LocationDef, ObjectDef } from "./contract";
+import type { InteractionDef, LevelModule, LevelState, LightSourceDef, LocationDef, ObjectDef, Outcome } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
 import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
@@ -214,6 +214,17 @@ describe("a room the player has no way to light has existing light", () => {
     // By day the door can be opened, so the room may stay dark until it is: that is the player's to do.
     expect(room(m, shut, "daytime")).toMatchObject({ existing: false, best: { source: "doorway", strength: 6, after: ["open-door"] } });
     expect(room(m, open, "daytime")).toMatchObject({ existing: false, best: { after: [] } });
+  });
+
+  it("counts what reading a book to its end sets off, at once or after a moment", () => {
+    const book: ObjectDef = { id: "diary", name: "diary", asset: "made:book", location: "out", at: { x: -4, z: 2, y: 0 }, state: "closed" };
+    const lights = (outcome: Outcome) => level([hearthFire], [hearth, book], { books: [{ object: "diary", passages: ["a-page"], read: () => outcome }], passages: [{ id: "a-page", original: "Välja mõeldud.", ref: "INVENTED 1", credit: "Invented for tests", permission: "text", invented: true }] });
+    const lit: Outcome = { objects: { hearth: { state: "lit" } } };
+    for (const m of [lights(lit), { ...lights({ ...lit, stage: "a-moment" }), moments: [{ id: "a-moment", beats: [{ seconds: 1 }] }] }]) {
+      expect(room(m, stateOf(m), "night")).toMatchObject({ existing: false, best: { source: "fire", after: ["read:diary"] } });
+    }
+    const nothing = lights({});
+    expect(room(nothing, stateOf(nothing), "night").existing).toBe(true);
   });
 
   it("judges by what the player can do, not by what could change: a door nobody can open lets nothing in", () => {

@@ -36,6 +36,14 @@ const inside = (html: string, cls: string, end: string) => unescape(new RegExp(`
 const states = (html: string) => [...html.matchAll(/data-up="(\w+)"/g)].map((m) => m[1]);
 
 describe("a book's page", () => {
+  it("says in words, on the page and to a screen reader, that a reading isn't in the player's language yet", () => {
+    const html = page({ mode: "et" });
+    expect(inside(html, "book-foot", "</footer>")).toContain("Veel tõlkimata");
+    expect(inside(html, "book-heard", "</p>")).toBe(`${PASSAGE.readings!.en!.text} (Veel tõlkimata)`);
+    expect(html).toMatch(/class="unseen book-heard"[^>]*><span lang="en">/);
+    expect(page()).not.toMatch(/Not yet translated/);
+  });
+
   it("lays every word out from the start, and shows those that have come up", () => {
     const html = page({ up: 2 });
     expect(inside(html, "book-words", "</p>")).toBe(PASSAGE.readings!.en!.text);
@@ -63,11 +71,6 @@ describe("a book's page", () => {
     expect(inside(page({ mode: "et" }), "book-foot", "</footer>")).toContain("Leht 1/2");
   });
 
-  it("marks a reading shown in another language than the player's", () => {
-    expect(inside(page({ mode: "et" }), "book-foot", "</footer>")).toMatch(/^EN/);
-    expect(inside(page(), "book-foot", "</footer>")).not.toMatch(/^EN/);
-  });
-
   it("comes up as the original alone where there is no reading", () => {
     const { readings: _, ...bare } = PASSAGE;
     const html = page({ passage: bare });
@@ -77,7 +80,7 @@ describe("a book's page", () => {
 
   it("is heard whole by a screen reader as it is turned to, and not word by word", () => {
     const html = page({ up: 1 });
-    expect(html).toMatch(/<p class="unseen book-heard" role="status" aria-live="polite" lang="en">/);
+    expect(html).toMatch(/<p class="unseen book-heard" role="status" aria-live="polite"><span lang="en">/);
     expect(inside(html, "book-heard", "</p>")).toBe(PASSAGE.readings!.en!.text);
     expect(html).toMatch(/class="book-words"[^>]*aria-hidden="true"/);
     // The live region is there before and after, so its change is heard, and is silent until she reads.

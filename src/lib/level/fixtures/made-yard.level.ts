@@ -224,7 +224,9 @@ const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
 export default defineLevel({
   format: 1,
   id: "made-yard",
-  revision: 1,
+  revision: 2,
+  // Revision 2 put the book there: an older save has it where the yard starts with it.
+  restores: [{ from: 1, upgrade: (world) => ({ ...world, objects: { ...world.objects, book: { place: { location: book.object.location, ...book.object.at }, state: book.object.state ?? "closed", yaw: book.object.yaw ?? 0 } } }) }],
   title: "title",
   languages: ["en", "et"],
   strings: {

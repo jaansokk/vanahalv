@@ -27,8 +27,10 @@ import {
 const book: BookDef = { object: "a-book", passages: ["one", "two"] };
 const seen = (...passages: string[]) => ({ kept: { passages } }) as unknown as LevelState;
 const DT = 1 / 60;
+const STILL = { x: 0, y: 0 };
+const RIGHT = { x: 1, y: 0 };
 const PLAN = planPage("Invented words, of a page that is short.");
-const IDLE: ReadingFrame = { seconds: PLAN.seconds, push: 0, reaching: false };
+const IDLE: ReadingFrame = { seconds: PLAN.seconds, push: STILL, reaching: false };
 
 /** Steps `r` for `seconds`, or until it is done, and says what play heard. */
 function run(r: Reading | null, seconds: number, frame: Partial<ReadingFrame> = {}): { reading: Reading | null; events: ReadingEvent[] } {
@@ -139,13 +141,21 @@ describe("reading a book", () => {
   });
 
   it("closes as she walks away, but not for a direction still held from the way there", () => {
-    expect(run(reading(), DT, { push: 1 }).reading!.phase).toBe("closing");
+    expect(run(reading(), DT, { push: RIGHT }).reading!.phase).toBe("closing");
     // Held since before she reached for it.
-    let r = run(run(taken(openBook(book, seen())), DT, { push: 1 }).reading, BOOK.open + 1, { push: 1 }).reading!;
+    let r = run(run(taken(openBook(book, seen())), DT, { push: RIGHT }).reading, BOOK.open + 1, { push: RIGHT }).reading!;
     expect(r.phase).toBe("reading");
-    r = run(r, DT, { push: 0 }).reading!;
-    expect(run(r, DT, { push: 0.2 }).reading!.phase).toBe("reading");
-    expect(run(r, DT, { push: 1 }).reading!.phase).toBe("closing");
+    r = run(r, DT, { push: STILL }).reading!;
+    expect(run(r, DT, { push: { x: 0.2, y: 0 } }).reading!.phase).toBe("reading");
+    expect(run(r, DT, { push: RIGHT }).reading!.phase).toBe("closing");
+  });
+
+  it("closes as she turns another way without letting go, though not as a thumb wavers on the stick", () => {
+    const held = () => run(run(taken(openBook(book, seen())), DT, { push: RIGHT }).reading, BOOK.open + 1, { push: RIGHT }).reading!;
+    expect(run(held(), DT, { push: { x: 0.95, y: 0.3 } }).reading!.phase).toBe("reading");
+    expect(run(held(), DT, { push: { x: 1, y: 1 } }).reading!.phase).toBe("closing");
+    expect(run(held(), DT, { push: { x: 0, y: -1 } }).reading!.phase).toBe("closing");
+    expect(run(held(), DT, { push: { x: -1, y: 0 } }).reading!.phase).toBe("closing");
   });
 
   it("closes while it opens, and does nothing for a press or Esc as she takes it or puts it back", () => {
