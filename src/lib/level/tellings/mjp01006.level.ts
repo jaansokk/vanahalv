@@ -2,7 +2,7 @@
 // ./mjp01006, one file each, and this joins them. Pending an expert's review of the reading.
 
 import { defineLevel } from "@vanahalv/level";
-import { bridgeScene } from "./mjp01006/bridge";
+import { bridgeScene, PIT } from "./mjp01006/bridge";
 import { campScene } from "./mjp01006/camp";
 import { clearingScene } from "./mjp01006/clearing";
 import { forestScene } from "./mjp01006/forest";
@@ -23,7 +23,7 @@ const common: Scene = {
     ...NAMES,
   },
   lights: LIGHTS,
-  checkpoints: [{ id: "at-the-start", location: "stream", at: { x: 4, z: 0 } }],
+  checkpoints: [{ id: "at-the-start", location: "stream", at: PIT }],
 };
 
 const { strings, land, ...lists } = join([common, bridgeScene, campScene, pondScene, clearingScene, forestScene, shoreScene, smithyScene]);
