@@ -78,6 +78,9 @@ const recipes = {
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
 
+  /** Boughs long dead, their bark gone: grey brown, split along their length. */
+  deadwood: { colors: ["#756b5c", "#4c443a", "#8d8676"], scale: 9, stretch: [1, 0.12, 1], bump: 0.012, detail: 0.9, accent: 0.18, accentScale: 1.8, roughness: [0.85, 1] },
+
   // Metal.
   /** Wrought iron, black from the forge. */
   iron: metal(["#3c3d40", "#28292b", "#54463a"]),
@@ -187,6 +190,13 @@ const recipes = {
   flame: { colors: ["#ffb347", "#ff7a1f", "#ffe39a"], scale: 5, bump: 0, detail: 0, roughness: [1, 1], glow: { colour: "#ff9a3c", strength: 2.4 }, clear: 0.25 },
   /** The outside of a flame, redder and thinner than its middle. */
   flameEdge: { colors: ["#e0641c", "#c8430f", "#f08a2c"], scale: 5, bump: 0, detail: 0, roughness: [1, 1], glow: { colour: "#ff4d10", strength: 0.9 }, clear: 0.45 },
+  /**
+   * A devil's pale eye, its dimmer edge, and the dark it lies in (./eyes.ts). Its light is even: its
+   * grain is far finer than any picture shows, and gives way to its mean.
+   */
+  eyePale: { colors: ["#dfe3d0", "#dfe3d0", "#dfe3d0"], scale: 4000, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#dbe0bf", strength: 1.5 } },
+  eyeEdge: { colors: ["#a9ad90", "#a9ad90", "#a9ad90"], scale: 4000, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a8ae84", strength: 0.62 } },
+  eyeHollow: { colors: ["#0f0d0b", "#0a0908", "#15120f"], scale: 6, bump: 0, accent: 0, detail: 0.2, roughness: [1, 1] },
   coal: { colors: ["#2b2927", "#171514", "#5b5650"], scale: 18, bump: 0.01, accent: 0.2, accentScale: 7, roughness: [0.85, 1] },
   /** A coal gone over to ash: black still, with a grey bloom in patches. */
   coalAshy: { colors: ["#4a4642", "#2a2725", "#8d8981"], scale: 20, bump: 0.01, accent: 0.34, accentScale: 24, roughness: [0.95, 1] },
@@ -245,6 +255,9 @@ const recipes = {
   sandDugYellow: earth(["#97794f", "#8a6d45", "#a3855c"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
   sandDugRed: earth(["#85583e", "#794e36", "#92654a"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
   mud: earth(["#443a2e", "#2e271f", "#5b4e3d"], { roughness: [0.5, 0.85] }),
+  /** Mud from a pond's bed, dried pale and hard, and the wet dark skin of what lay in it. */
+  mudDry: earth(["#6f6351", "#625747", "#7d715d"], { scale: 20, bump: 0.008, accent: 0.14, accentScale: 5 }),
+  slick: { colors: ["#23201c", "#181512", "#302b25"], scale: 7, bump: 0.008, accent: 0.16, accentScale: 2, detail: 0.6, roughness: [0.36, 0.62] },
   sand: earth(["#a8977a", "#8a7a5f", "#beb093"], { scale: 9, bump: 0.008 }),
   /** The reddish sand of a wide lake's shore, and the white edge of a wave on it. */
   sandShore: earth(["#9f8468", "#93785c", "#ab9177"], { scale: 26, bump: 0.005, accent: 0.16, accentScale: 7 }),
@@ -253,6 +266,8 @@ const recipes = {
   moss: earth(["#4d5a2e", "#333e20", "#707339"], { scale: 14, bump: 0.02 }),
   reed: { colors: ["#8f8456", "#6b6640", "#aba073"], scale: 14, stretch: [1, 0.1, 1], bump: 0.003, roughness: [0.8, 1], bothSides: true },
   hay: { colors: ["#a59257", "#7c6b3c", "#7f8148"], scale: 30, stretch: [1, 0.25, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.5, roughness: [0.9, 1] },
+  /** Something shaggy by the road at night: old grass, moss and roots, nearly black. */
+  shagDark: { colors: ["#35312a", "#211e1a", "#464033"], scale: 30, stretch: [1, 0.2, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.8, roughness: [0.92, 1] },
   /** Hay from inside a stack, dry and a dull yellow. */
   hayDry: { colors: ["#988a62", "#6f6446", "#87835c"], scale: 26, stretch: [1, 0.12, 1], bump: 0.015, detail: 1, accent: 0.2, accentScale: 1.3, roughness: [0.92, 1] },
   /** Hay that has stood out all winter, grey outside. */

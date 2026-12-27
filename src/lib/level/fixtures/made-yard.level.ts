@@ -6,10 +6,11 @@
 // Ground: first a yard seen from above, x -26 to 0 and z -10 to 10. Tools lie along its north side,
 // the furniture and the fires stand in the middle, and the people keep to the south. Its gate in the
 // east leads onto a lane seen from the side, along x at z 0: over the bridge, over the folded forest,
-// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 24, where
-// the large places stand. The bell at its far end ends the level.
+// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 46, where
+// the large places stand, and along its south side what a road leads past that isn't what it seems.
+// The bell at its far end ends the level.
 
-import { defineLevel, placeBook, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef } from "@vanahalv/level";
+import { defineLevel, placeBook, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef, type WorldState } from "@vanahalv/level";
 
 const GROUND = "#4c5333";
 const LANE = "#4c5333";
@@ -122,8 +123,16 @@ const GREEN_THINGS: readonly Row[] = [
   ["jetty", "the jetty", "paadisild", 207, 17.96],
   ["net-poles", "the drying nets", "võrgud kuivamas", 220, 17],
 ];
+/** What a road leads past, along the green's south side: the devils in disguise, and what goes with them. */
+const ROAD_THINGS: readonly Row[] = [
+  ["six-pond", "the round pond", "ümmargune tiik", 140, 35, 0, { reach: 5.4 }],
+  ["sluice-beam", "the sluice", "lüüs", 138.45, 31.05, 0, { reach: 1.2 }],
+  ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
+  ["giant-footprints", "the giant's footprint", "hiiglase jalajälg", 177, 34],
+  ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
+];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -162,7 +171,7 @@ const PEOPLE: readonly Person[] = [
 const placed = [
   ...YARD.map((r) => ({ row: r, location: "yard" })),
   ...LANE_THINGS.map((r) => ({ row: r, location: "lane" })),
-  ...GREEN_THINGS.map((r) => ({ row: r, location: "green" })),
+  ...[...GREEN_THINGS, ...ROAD_THINGS].map((r) => ({ row: r, location: "green" })),
 ].map(({ row: [id, , , x, z, yaw = 0, more = {}], location }) => placeMade(id, { id, name: id, location, at: { x, z, ...(more.y ? { y: more.y } : {}) }, yaw, ...(more.state ? { state: more.state } : {}) }));
 
 // The book opens as she reads it, so it needs something to read.
@@ -200,7 +209,7 @@ function goesOn({ id, location, at, carry, solidIn: states = [], state }: Object
   ];
 }
 
-const ROWS = [...YARD, ...LANE_THINGS, ...GREEN_THINGS];
+const ROWS = [...YARD, ...LANE_THINGS, ...GREEN_THINGS, ...ROAD_THINGS];
 const rowOf = (id: string) => ROWS.find((r) => r[0] === id);
 const named = (which: 1 | 2) => Object.fromEntries([...ROWS, ...PEOPLE].map((r) => [r[0], r[which]]));
 const fence = (id: string, x: [number, number], z: [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0] || 0.15, 1, z[1] - z[0] || 0.15], colour: FENCE });
@@ -216,17 +225,21 @@ function groundRound(id: string, [x0, x1]: [number, number], [z0, z1]: [number, 
     return starts.flatMap((a, k) => (ends[k]! > a ? [ground(`${id}-${i}-${k}`, [a, ends[k]!], [from, to], colour)] : []));
   });
 }
-const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
+const GREEN_OPEN = [...GREEN_THINGS, ...ROAD_THINGS].flatMap(([id, , , x, z]) => {
   const dug = DUG[id];
   return dug ? [{ x: [x - dug[0] / 2, x + dug[0] / 2] as [number, number], z: [z - dug[1] / 2, z + dug[1] / 2] as [number, number] }] : [];
 });
 
+const OBJECTS: readonly ObjectDef[] = [...placed.map((p) => p.object), book.object, BELL];
+/** An older save lacks what the yard has got since. It has each of those where the yard starts with it. */
+const withNew = (world: WorldState): WorldState => ({ ...world, objects: { ...Object.fromEntries(OBJECTS.map((o) => [o.id, { place: { location: o.location, ...o.at }, state: o.state ?? "rest", yaw: o.yaw ?? 0 }])), ...world.objects } });
+
 export default defineLevel({
   format: 1,
   id: "made-yard",
-  revision: 2,
-  // Revision 2 put the book there: an older save has it where the yard starts with it.
-  restores: [{ from: 1, upgrade: (world) => ({ ...world, objects: { ...world.objects, book: { place: { location: book.object.location, ...book.object.at }, state: book.object.state ?? "closed", yaw: book.object.yaw ?? 0 } } }) }],
+  // Revision 2 put the book there, and revision 3 what stands along the green's south side.
+  revision: 3,
+  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }],
   title: "title",
   languages: ["en", "et"],
   strings: {
@@ -262,7 +275,7 @@ export default defineLevel({
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-26, 0], z: [-10, 10] } },
     { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [0, 128], z: [-10, 6] } },
-    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 24] } },
+    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 46] } },
   ],
   sources: [
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
@@ -284,21 +297,21 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    ...groundRound("green-ground", [128, 228], [-24, 24], GREEN_OPEN, GROUND),
+    ...groundRound("green-ground", [128, 228], [-24, 46], GREEN_OPEN, GROUND),
     // What the steamer floats on, over a bed of its own.
     { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
     { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
     fence("green-west-north", [128, 128], [-24, -2.2]),
-    fence("green-west-south", [128, 128], [2.2, 24]),
+    fence("green-west-south", [128, 128], [2.2, 46]),
     fence("green-north", [128, 228], [-24, -24]),
-    fence("green-south", [128, 228], [24, 24]),
-    fence("green-east", [228, 228], [-24, 24]),
+    fence("green-south", [128, 228], [46, 46]),
+    fence("green-east", [228, 228], [-24, 46]),
     { id: "bell-post", at: [226.4, 0.65, 0], size: [0.12, 1.3, 0.12], colour: FENCE },
     { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),
   ],
   actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id, does), location: x > 0 ? "green" : "yard", at: { x, z }, ...(yaw === undefined ? {} : { yaw }) })),
-  objects: [...placed.map((p) => p.object), book.object, BELL],
+  objects: OBJECTS,
   books: [book.book],
   interactions: [
     ...placed.flatMap((p) => goesOn(p.object)),
