@@ -1,5 +1,5 @@
-// Short staged moments: companions act for a set time while Elli stands still, and then what the
-// moment was staged for takes effect, all of it at once. The clock here is the moment's own: only
+// Short staged moments: companions and objects act for a set time while Elli stands still, and then
+// what the moment was staged for takes effect, all of it at once. The clock here is the moment's own: only
 // play that shows it moves it on, so a pause or a hidden page freezes it, and it lasts as long
 // whatever motion the player asks for. Where it stands is never saved, so an interruption resumes
 // before it or after it. Pure, so it can be tested. See ./README.md, Staged moments.
@@ -7,7 +7,7 @@
 import type { Vec3 } from "../traversal/body";
 import { BODY, type Part } from "./bodies";
 import { companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
-import type { BeatDef, Id, LevelModule, LevelState, MomentDef, Spot, TextKey } from "./contract";
+import type { BeatDef, Id, LevelModule, LevelState, MomentDef, Spot, TextKey, WorldState } from "./contract";
 import { onHerLane, spotsAround } from "./ground";
 import { locationAt } from "./place";
 
@@ -131,6 +131,30 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
     if (next.say !== undefined) say.push(next.say);
   }
   return { staging: { moment: staging.moment, beat, at, ran: staging.ran + dt }, company: c, say, over: beat >= def.beats.length };
+}
+
+/** The beats of `staging`'s moment from its first to the one it is in. */
+const begun = (module: LevelModule, staging: Staging): readonly BeatDef[] => module.moments?.find((m) => m.id === staging.moment)?.beats.slice(0, staging.beat + 1) ?? [];
+
+/**
+ * `world` as it is shown in the moment: each object in the state the last beat to name it gave it, and
+ * all else as it is. The world itself doesn't change, so an interruption finds it as it was.
+ */
+export function shownIn(module: LevelModule, world: WorldState, staging: Staging): WorldState {
+  const objects = { ...world.objects };
+  let changed = false;
+  for (const b of begun(module, staging))
+    for (const [id, { state }] of Object.entries(b.objects ?? {})) {
+      if (!objects[id]) continue;
+      objects[id] = { ...objects[id]!, state };
+      changed = true;
+    }
+  return changed ? { ...world, objects } : world;
+}
+
+/** The spot Elli watches in the moment, or null until a beat gives her one. */
+export function watched(module: LevelModule, staging: Staging): Spot | null {
+  return begun(module, staging).reduce<Spot | null>((at, b) => b.elli?.face ?? at, null);
 }
 
 /** The company as a moment ends: nobody acts any more, and those who vanished are out of the level. */

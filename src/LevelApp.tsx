@@ -23,7 +23,7 @@ import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { play, settle, stage, type Staging } from "./lib/level/moments";
+import { play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
@@ -57,6 +57,7 @@ import {
   worldShown,
   type LevelEvent,
   type Offer,
+  type HangsFrom,
   type Staged,
   type Step,
 } from "./lib/level/state";
@@ -105,6 +106,8 @@ const touch = wantsTouch({
 /** How long a line stays, and a failure's reason, in milliseconds. */
 const LINE_MS = 4000;
 const FAIL_MS = 2500;
+/** How far above her feet a spot lies that a moment has Elli watch and that gives no height, in metres. */
+const WATCH_HEIGHT = 0.8;
 /** How long a passage just acted out stays, unless closed sooner. */
 const PASSAGE_MS = 20000;
 /** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
@@ -230,6 +233,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // The moment being staged and the outcome held back until it ends, and for how much longer its line stays.
   const moment = useRef<{ held: Staged; staging: Staging; line: { key: number; left: number } | null } | null>(null);
   const [staged, setStaged] = useState(false);
+  // The world as the moment has its objects show it, while one is staged: only drawn, never kept.
+  const [acted, setActed] = useState<WorldState | null>(null);
+  const actedRef = useRef<WorldState | null>(null);
   // The book Elli reads, from her reaching for it until it is back where it was, and what the screen
   // shows of it. It is play's own: a restore or a reload drops it, and the book lies where it lay.
   const reading = useRef<Reading | null>(null);
@@ -318,9 +324,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const seen = useCallback((s: LevelState) => shownState(module, s, closedRef.current), [module]);
   const withheld = useCallback((o: Offer) => closedOff(module, o, closedRef.current), [module]);
   const shownNow = useCallback(() => seen(stateRef.current), [seen]);
-  // What is drawn: the playthrough, or a failure's world for a moment. The rooms' light and what glows
-  // with it follow it, as the objects do, so nothing shines from where a thing isn't.
-  const drawnNow = useCallback(() => (failing.current ? seen({ ...stateRef.current, world: failing.current }) : shownNow()), [seen, shownNow]);
+  // What is drawn: the playthrough, or a failure's world or a staged moment's for a moment. The rooms'
+  // light and what glows with it follow it, as the objects do, so nothing shines from where a thing isn't.
+  const drawnNow = useCallback(() => {
+    const world = failing.current ?? actedRef.current;
+    return world ? seen({ ...stateRef.current, world }) : shownNow();
+  }, [seen, shownNow]);
   // Guidance hears every transition, from the first: a layout effect runs before play begins.
   useLayoutEffect(() => life.subscribe((t, after) => guidance.transition(t, after, shownNow())), [life, guidance, shownNow]);
 
@@ -428,6 +437,17 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     [clearLine, showLine],
   );
 
+  /** Shows what the staged moment has objects show and Elli watch, in the beat it is in, or, given null, nothing of it any more. */
+  const showBeat = useCallback(
+    (now: Staging | null) => {
+      actedRef.current = now && shownIn(module, stateRef.current.world, now);
+      setActed(actedRef.current);
+      const spot = now && watched(module, now);
+      traversal.watch = spot && { x: spot.x, y: spot.y ?? feetNow().y + WATCH_HEIGHT, z: spot.z };
+    },
+    [module, traversal],
+  );
+
   /**
    * Movers start their rounds again from where checkpoint `id` puts them, and wait through the
    * reaction window, and whoever the restored world has present stands by Elli at `place`. A moment
@@ -439,6 +459,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         if (moment.current.line) clearLine(moment.current.line.key);
         moment.current = null;
         setStaged(false);
+        showBeat(null);
         life.emit({ kind: "release", why: "moment" });
       }
       // A book she was reading is where it lay, and she has read no more of it than she saw.
@@ -452,7 +473,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       rounds.current = restartRounds(module, id);
       company.current = gather(module, shownNow(), place, id, moverParts(module, roundsAt(module, rounds.current)));
     },
-    [clearLine, life, module, showPage, shownNow, traversal],
+    [clearLine, life, module, showBeat, showPage, shownNow, traversal],
   );
 
   /**
@@ -542,9 +563,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       const text = first.say.at(-1);
       moment.current = { held, staging: first.staging, line: text === undefined ? null : { key: showLine(text, false), left: LINE_MS } };
       setStaged(true);
+      showBeat(first.staging);
       life.emit({ kind: "hold", why: "moment" });
     },
-    [bodiesNow, life, module, showLine, shownNow, traversal],
+    [bodiesNow, life, module, showBeat, showLine, shownNow, traversal],
   );
 
   /** Takes a step's state and shows what it caused, and any passage it enacted, tells what follows play, and saves. */
@@ -595,6 +617,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       if (!now) return;
       const next = play(module, shownNow(), company.current, now.staging, dt, bodiesNow());
       company.current = next.company;
+      if (next.staging.beat !== now.staging.beat && !next.over) showBeat(next.staging);
       now.staging = next.staging;
       // Its lines keep the moment's time, so a pause keeps them too.
       const text = next.say.at(-1);
@@ -609,9 +632,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       company.current = settle(module, shownNow(), company.current);
       apply(commitStaged(module, stateRef.current, now.held, standsOf(module, company.current)));
       setStaged(false);
+      showBeat(null);
       life.emit({ kind: "release", why: "moment" });
     },
-    [apply, bodiesNow, clearLine, life, module, showLine, shownNow],
+    [apply, bodiesNow, clearLine, life, module, showBeat, showLine, shownNow],
   );
 
   /** Takes a step of the reading, and does what it asks: keeps a page seen, puts the book back, and gives Elli back with what the book's end does. */
@@ -813,12 +837,16 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // Where Elli looks: at what Interact would act on, or a glance at something she sees.
   const [look, setLook] = useState<LookTarget | null>(null);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
-  /** Elli reached an area where something happens. A moment it stages waits until she stands, so it never holds her in the air. */
+  /**
+   * Elli reached an area where something happens. A moment it stages waits until she stands, so it
+   * never holds her in the air, but for one that asks for her to hang there: she goes on hanging.
+   */
   const onArrive = useCallback(
     (id: Id, at: Place) => {
       if (showingRef.current || moment.current) return;
       const step = arrive(module, stateRef.current, id, at, standsOf(module, company.current));
-      if (step.events.some((e) => e.kind === "staged") && !standsNow(traversal)) return;
+      const hangs = module.arrivals?.some((a) => a.id === id && a.hangs !== undefined);
+      if (step.events.some((e) => e.kind === "staged") && !hangs && !standsNow(traversal)) return;
       apply(step);
     },
     [apply, module, traversal],
@@ -1086,9 +1114,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       },
     };
   }, [validation, traversal, module, life, look, guidance, planOf, words]);
-  // What the objects show: the playthrough's world, or a failure's for a moment, with closed rooms' doors held shut.
+  // What the objects show: the playthrough's world, or a failure's or a staged moment's for a moment, with closed rooms' doors held shut.
   // A book she reads is drawn in her hands, though it still lies where it lay for everything else.
-  const resting = heldShut(module, shown?.world ?? state.world, closed);
+  const resting = heldShut(module, shown?.world ?? acted ?? state.world, closed);
   const inHand = page?.inHands ? page.book : null;
   const openNow = page !== null && (page.phase === "opening" || page.phase === "reading");
   const objectsWorld = useMemo(() => withBook(resting, inHand, openNow), [resting, inHand, openNow]);
@@ -1128,7 +1156,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
-            <LevelObjects module={module} world={objectsWorld} />
+            <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
             <LevelCompanions module={module} company={company} />
@@ -1167,6 +1195,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
             standing={() => traversal.state.mode.kind === "ground"}
             landed={() => standsNow(traversal)}
+            hanging={() => hangsNow(traversal)}
             swimming={() => traversal.state.mode.kind === "swim" || traversal.state.mode.kind === "dive"}
             onLight={onLight}
             shown={shown?.world ?? null}
@@ -1277,6 +1306,9 @@ function reachBook(traversal: TraversalSetup, way: "take" | "put", place: Place,
 
 /** Whether Elli has her feet on the ground now, not still rising from a jump. */
 const standsNow = ({ state }: TraversalSetup): boolean => standingNow(state);
+
+/** What Elli hangs from now, for an arrival that names it, or null. */
+const hangsNow = ({ state: { mode } }: TraversalSetup): HangsFrom | null => (mode.kind === "hang" ? { shape: mode.hold.shape, time: mode.time, still: mode.pace === 0 } : null);
 
 /** Keeps the renderer where checks can read what it holds. */
 function GlInfo({ into }: { into: MutableRefObject<WebGLRenderer | null> }) {

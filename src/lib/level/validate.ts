@@ -617,12 +617,25 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     else if (c.starts === "waiting") add("bad-companion", `${path}.waits`, "A companion that starts waiting needs a place to wait at.");
   });
 
+  /** An arrival by hanging: from a shape she can hang from, over an area her feet are in as she does. */
+  const hangsFrom = (a: Record<string, unknown>, path: string) => {
+    if (a.landed === true) add("malformed", `${path}.hangs`, "She hangs or she stands: leave landed out of an arrival with hangs.");
+    const shape = (Array.isArray(m.shapes) ? (m.shapes as unknown[]) : []).find((s): s is Record<string, unknown> => isRecord(s) && s.id === a.hangs);
+    if (!shape) return add("unknown-reference", `${path}.hangs`, `There is no shape ${JSON.stringify(a.hangs)} to hang from.`);
+    if (shape.grip === undefined) return add("bad-terrain", `${path}.hangs`, `Elli can't hang from ${JSON.stringify(a.hangs)}: give the shape a grip.`);
+    if (!isTriple(shape.at) || !isTriple(shape.size) || !isRecord(a.area) || !isPair(a.area.x) || !isPair(a.area.z)) return;
+    // Her feet hang under a branch, or as far out from a ledge as her body is thick, whichever way it is turned.
+    const [[x, , z], [w, , d]] = [shape.at, shape.size];
+    const out = Math.hypot(w, d) / 2 + 2 * body.radius;
+    if (!overlaps(a.area as never, { x: [x - out, x + out], z: [z - out, z + out] } as never)) add("bad-geometry", `${path}.area`, `Her feet are never here as she hangs from ${JSON.stringify(a.hangs)}.`);
+  };
   // Arrivals: what happens once as Elli reaches an area.
   list("arrivals", false).forEach((a, i) => {
     const path = `arrivals[${i}]`;
     if (!isRecord(a)) return add("malformed", path, "An arrival must be an object.");
     claim(a.id, `${path}.id`);
     if (a.landed !== undefined && typeof a.landed !== "boolean") add("malformed", `${path}.landed`, "landed is true or false.");
+    if (a.hangs !== undefined) hangsFrom(a, path);
     fn(a.active, `${path}.active`, false);
     fn(a.act, `${path}.act`, true);
     if (!area(a.area, `${path}.area`)) return;
@@ -664,6 +677,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (b.vanish !== undefined) {
         if (!Array.isArray(b.vanish)) add("malformed", `${at}.vanish`, "vanish lists companions.");
         else b.vanish.forEach((id, k) => named(id, `${at}.vanish[${k}]`));
+      }
+      if (b.objects !== undefined) {
+        if (!isRecord(b.objects)) add("malformed", `${at}.objects`, "objects maps objects to the state each shows.");
+        else {
+          for (const [id, change] of Object.entries(b.objects)) {
+            if (!objects.has(id)) add("unknown-reference", `${at}.objects.${id}`, `There is no object ${JSON.stringify(id)}.`);
+            if (!isRecord(change) || typeof change.state !== "string" || Object.keys(change).length > 1) add("malformed", `${at}.objects.${id}`, "A beat changes only the state an object shows, as { state }. Where it stands changes with the moment's outcome.");
+          }
+        }
+      }
+      if (b.elli !== undefined) {
+        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => k !== "face")) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, as { face }.");
+        else spot(b.elli.face, `${at}.elli.face`);
       }
     });
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);

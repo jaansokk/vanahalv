@@ -15,7 +15,7 @@ import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/le
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
+import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type HangsFrom, type Offer } from "../lib/level/state";
 import { movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
@@ -439,7 +439,16 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   );
 }
 
-function LevelObject({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
+function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean }) {
+  return (
+    <>
+      <ObjectShown def={def} state={state} door={door} />
+      <ObjectSolid def={def} state={stands} />
+    </>
+  );
+}
+
+function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
   if (state.place === "gone" || def.hiddenIn?.includes(state.state)) return null;
   if (state.place === "carried") {
     return (
@@ -449,32 +458,37 @@ function LevelObject({ def, state, door }: { def: ObjectDef; state: ObjectState;
     );
   }
   const { x, y = 0, z } = state.place;
-  const rotation: [number, number, number] = [0, state.yaw * DEG, 0];
-  const solid = def.boxes && blocksIn(def, state.state);
   return (
-    <>
-      <group position={[x, y, z]} rotation={rotation}>
-        {door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />}
-      </group>
-      {solid && (
-        // Keyed by where it stands, so a moved or changed object gets a new body.
-        <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={rotation}>
-          {boxesIn(def, state.state).map((b, i) => (
-            <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
-          ))}
-        </RigidBody>
-      )}
-    </>
+    <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
+      {door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />}
+    </group>
   );
 }
 
-/** The level's objects, where `world` puts them: the playthrough's, or for a moment a failure's. */
-export function LevelObjects({ module, world }: { module: LevelModule; world: WorldState }) {
+/** What an object blocks with its boxes, as it stands, shown or not. */
+function ObjectSolid({ def, state }: { def: ObjectDef; state: ObjectState }) {
+  if (typeof state.place !== "object" || !def.boxes || !blocksIn(def, state.state)) return null;
+  const { x, y = 0, z } = state.place;
+  return (
+    // Keyed by where it stands, so a moved or changed object gets a new body.
+    <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
+      {boxesIn(def, state.state).map((b, i) => (
+        <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
+      ))}
+    </RigidBody>
+  );
+}
+
+/**
+ * The level's objects, where `world` puts them: the playthrough's, or for a moment a failure's. While
+ * a staged moment only shows them otherwise, `stands` is the world as it is, which says what is solid.
+ */
+export function LevelObjects({ module, world, stands = world }: { module: LevelModule; world: WorldState; stands?: WorldState }) {
   return (
     <>
       {(module.objects ?? []).map((def) => (
         // A thing built in code is never a leaf alone: the house it stands for would go with its door.
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
       ))}
     </>
   );
@@ -718,6 +732,8 @@ interface WatcherProps {
   standing?: () => boolean;
   /** Whether she has come down and stands, not still rising from a jump, for an arrival that waits for it. */
   landed: () => boolean;
+  /** What she hangs from, for an arrival that names it: taken as nothing without it. */
+  hanging?: () => HangsFrom | null;
   /** What she put down to read, if she just did (../lib/level/state.ts `Stance`). */
   laid?: () => Id | null;
   /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
@@ -737,7 +753,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas,
  * arrivals and encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, hanging, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -787,7 +803,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
-    const arrival = arrivalAt(module, state.current, at, landed());
+    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.());
     if (arrival) {
       onArrive(arrival.id, at);
       // It failed the attempt, or a moment is staged.

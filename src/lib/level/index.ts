@@ -11,7 +11,7 @@ export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type Lev
 export { MOVERS, REACTION_S, caughtBy, eyesOpen, freeRounds, moverAt, moversAt, restartRounds, roundsAt, stepRounds, type MoverSpot, type Rounds } from "./movers";
 export { BODY } from "./bodies";
 export { COMPANIONS, companyParts, figureInFrame, gather, join, standsOf, stepCompany, type Around, type Company, type Walker } from "./companions";
-export { MOMENTS, lengthOf, play, settle, stage, type Played, type Staging } from "./moments";
+export { MOMENTS, lengthOf, play, settle, shownIn, stage, watched, type Played, type Staging } from "./moments";
 export { BOOK, PACE, WORDS, chunksOf, closeBook, openBook, planPage, pressReading, stepReading, type PagePlan, type Reading, type ReadingEvent, type ReadingFrame, type ReadingStep } from "./reading";
 export { GUIDANCE_TRIAL, stepFor, timingOf } from "./guidance";
 export { MAX_DIM, laterTime, lightAt, type Lighting } from "./light";
@@ -21,6 +21,7 @@ export { OUTSIDE, closedOff, closedRooms, doorStates, heldShut, outsideOf, resta
 export { cueFor, isCurrent, running, type CueFor, type HoldReason, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 export {
   FELL,
+  HANGS_S,
   arrivalAt,
   arrive,
   checkpointPlace,
@@ -31,6 +32,7 @@ export {
   restartPoint,
   returnToCheckpoint,
   type FailureHow,
+  type HangsFrom,
   type RestartPoint,
   failAttempt,
   finishBook,

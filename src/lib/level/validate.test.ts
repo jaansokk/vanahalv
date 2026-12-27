@@ -1248,6 +1248,34 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (m.shapes = [...(m.shapes as unknown[]), { id: "block", at: [10, 1, 0.8], size: [0.5, 2, 1] }]))).toEqual([["bad-moment", "moments[0].beats[0].walk.ash"]]);
   });
 
+  it("lets a beat change what an object shows and where Elli looks, and nothing else of theirs", () => {
+    const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
+    expect(of({ objects: { pail: { state: "tipped" } }, elli: { face: { x: 10, y: 1, z: 2 } } })).toEqual([]);
+    expect(of({ objects: { lid: { state: "open" } } })).toEqual([["unknown-reference", "moments[0].beats[0].objects.lid"]]);
+    expect(of({ objects: ["pail"] })).toEqual([["malformed", "moments[0].beats[0].objects"]]);
+    for (const change of [{}, { state: 1 }, "tipped", { state: "tipped", place: "gone" }, { state: "tipped", yaw: 90 }]) expect(of({ objects: { pail: change } })).toEqual([["malformed", "moments[0].beats[0].objects.pail"]]);
+    expect(of({ elli: {} })).toEqual([["bad-geometry", "moments[0].beats[0].elli.face"]]);
+    expect(of({ elli: { face: { x: 1 } } })).toEqual([["bad-geometry", "moments[0].beats[0].elli.face"]]);
+    for (const elli of ["face", { face: { x: 1, z: 1 }, walk: { x: 2, z: 2 } }]) expect(of({ elli })).toEqual([["malformed", "moments[0].beats[0].elli"]]);
+  });
+
+  it("refuses an arrival by hanging from what isn't there or can't be held, or where her feet never hang", () => {
+    const bough = { id: "bough", at: [15, 2.3, 2], size: [2, 0.12, 0.12], grip: "branch" };
+    const hangs = (shape: Loose, change: Loose = {}) =>
+      found((m) => {
+        m.shapes = [...(m.shapes as unknown[]), shape];
+        const a = at(m, "arrivals");
+        delete a.landed;
+        Object.assign(a, { hangs: "bough" }, change);
+      });
+    expect(hangs(bough)).toEqual([]);
+    expect(hangs(bough, { landed: true })).toEqual([["malformed", "arrivals[0].hangs"]]);
+    expect(hangs(bough, { hangs: "twig" })).toEqual([["unknown-reference", "arrivals[0].hangs"]]);
+    expect(hangs(bough, { hangs: 3 })).toEqual([["unknown-reference", "arrivals[0].hangs"]]);
+    expect(hangs({ ...bough, grip: undefined })).toEqual([["bad-terrain", "arrivals[0].hangs"]]);
+    expect(hangs({ ...bough, at: [6, 2.3, 2] })).toEqual([["bad-geometry", "arrivals[0].area"]]);
+  });
+
   it("refuses a variation that lists what it changes and changes who starts with her too", () => {
     const by = (changes?: string[]) =>
       found((m) => {

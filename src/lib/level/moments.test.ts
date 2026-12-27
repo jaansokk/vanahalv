@@ -9,8 +9,8 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { countedOf, lengthOf, play, stage } from "./moments";
-import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
+import { countedOf, lengthOf, play, shownIn, stage, watched, type Staging } from "./moments";
+import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
 const everyone = (doing: "away" | "following") => Object.fromEntries(ALL.map((id) => [id, { doing }]));
@@ -339,6 +339,102 @@ describe("a staged moment", () => {
     expect(step.events.some((e) => e.kind === "error")).toBe(true);
     const begun = startLevel({ ...m, begin: () => ({ stage: "leap-after", companions: { ash: { doing: "away" } } }) });
     expect(begun.ok && begun.state.world.companions!.ash).toEqual({ doing: "away" });
+  });
+});
+
+describe("what things and Elli do in a moment", () => {
+  const door = { location: "green", boxes: [{ at: [0, 1, 0], size: [1, 2, 0.1] }], solidIn: ["shut"] } as const;
+  const m = walkLevel({
+    objects: [
+      { ...door, id: "gate", name: "t", at: { x: 50, z: 3 }, state: "shut" },
+      { ...door, id: "lamp", name: "t", at: { x: 52, z: 3 }, state: "dull" },
+    ],
+    moments: [
+      {
+        id: "it-opens",
+        beats: [
+          { seconds: 0.5 },
+          { seconds: 0.5, objects: { gate: { state: "ajar" } }, elli: { face: { x: 50, y: 1, z: 3 } } },
+          { seconds: 0.5, objects: { lamp: { state: "lit" } } },
+          { seconds: 0.5, objects: { gate: { state: "open" } }, elli: { face: { x: 52, z: 3 } } },
+        ],
+      },
+      { id: "nobody-moves", beats: [{ seconds: 1 }] },
+    ],
+    interactions: [{ id: "push", target: { object: "gate" }, prompt: "t", act: () => ({ stage: "it-opens", objects: { gate: { state: "open" } }, solve: "gate-open" }) }],
+  });
+  const here: Place = { location: "green", x: 48, z: 0 };
+
+  it("has each object show what the last beat to name it gave it, and Elli watch the last spot she was given", () => {
+    const s = started(m);
+    const seen: unknown[] = [];
+    let beat = -1;
+    const note = (st: Staging) => {
+      if (st.beat === beat || st.beat > 3) return;
+      beat = st.beat;
+      const w = shownIn(m, s.world, st);
+      seen.push([w.objects.gate!.state, w.objects.lamp!.state, watched(m, st)?.x ?? null]);
+    };
+    note(stage(m, s, gather(m, s, here, "on-green"), "it-opens")!.staging);
+    actOut(m, s, gather(m, s, here, "on-green"), "it-opens", here, 1 / 60, (_c, st) => note(st));
+    expect(seen).toEqual([
+      ["shut", "dull", null],
+      ["ajar", "dull", 50],
+      ["ajar", "lit", 50],
+      ["open", "lit", 52],
+    ]);
+    // A moment that shows nothing of the kind shows the world itself.
+    const plain = stage(m, s, gather(m, s, here, "on-green"), "nobody-moves")!.staging;
+    expect(shownIn(m, s.world, plain)).toBe(s.world);
+    expect(watched(m, plain)).toBeNull();
+  });
+
+  it("changes nothing in the world until the moment ends, and brings the world before it back after a reload or a return", () => {
+    const s = started(m);
+    const kept = JSON.stringify(s);
+    const step = interact(m, s, "push", here);
+    const e = step.events[0]!;
+    if (e.kind !== "staged") throw new Error("nothing staged");
+    const shown = shownIn(m, step.state.world, { moment: "it-opens", beat: 3, at: 0, ran: 1.5 });
+    expect(shown.objects.gate).toEqual({ ...s.world.objects.gate, state: "open" });
+    expect(JSON.stringify(step.state)).toBe(kept);
+    const reloaded = restoreSave(m, JSON.parse(JSON.stringify(snapshot(step.state))));
+    expect(reloaded.ok && reloaded.state.world.objects.gate!.state).toBe("shut");
+    expect(returnToCheckpoint(step.state).state.world.objects.gate!.state).toBe("shut");
+    // What the outcome says is what stays: the lamp it doesn't name is as it was.
+    const after = commitStaged(m, step.state, e.staged).state.world;
+    expect([after.objects.gate!.state, after.objects.lamp!.state, after.solved]).toEqual(["open", "dull", ["gate-open"]]);
+  });
+});
+
+describe("an arrival by hanging", () => {
+  const m = walkLevel({
+    shapes: [{ id: "bough", at: [50, 2.25, 0], size: [2, 0.1, 0.1], grip: "branch" }, { id: "rail", at: [50, 2.25, 4], size: [2, 0.1, 0.1], grip: "branch" }],
+    moments: [{ id: "it-gives", beats: [{ seconds: 1 }] }],
+    arrivals: [{ id: "pulls-it-down", area: { x: [50, 51], z: [-0.5, 0.5] }, hangs: "bough", act: () => ({ stage: "it-gives", solve: "bough-down" }) }],
+  });
+  const s = started(m);
+  const under: Place = { location: "green", x: 50.5, y: 0.91, z: 0 };
+  const from = (shape: string, time: number, still = true) => arrivalAt(m, s, under, false, { shape, time, still })?.id ?? null;
+
+  it("happens once she has hung there a moment and holds on, not as she catches it, moves along, passes or stands under it", () => {
+    expect(from("bough", HANGS_S)).toBe("pulls-it-down");
+    expect(from("bough", HANGS_S - 0.05)).toBeNull();
+    expect(from("bough", 3, false)).toBeNull();
+    expect(from("rail", 3)).toBeNull();
+    expect(arrivalAt(m, s, under, false)).toBeNull();
+    expect(arrivalAt(m, s, { ...under, y: 0 }, true)).toBeNull();
+    // Nearer the bough's other end, she hangs from it but not over the area.
+    expect(arrivalAt(m, s, { ...under, x: 49.2 }, false, { shape: "bough", time: 3, still: true })).toBeNull();
+  });
+
+  it("stages its moment as any does, and happens once", () => {
+    const step = arrive(m, s, "pulls-it-down", under);
+    const e = step.events[0]!;
+    if (e.kind !== "staged") throw new Error("nothing staged");
+    const after = commitStaged(m, step.state, e.staged).state;
+    expect(after.world).toMatchObject({ solved: ["bough-down"], arrived: ["pulls-it-down"] });
+    expect(arrivalAt(m, after, under, false, { shape: "bough", time: 3, still: true })).toBeNull();
   });
 });
 

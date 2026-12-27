@@ -6,7 +6,7 @@ import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/ra
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
@@ -86,6 +86,8 @@ export interface TraversalSetup {
   read: Flat | null;
   /** How far she has raised the book to read it, from 0 to 1, eased. */
   raised: number;
+  /** What a staged moment has her watch (../lib/level/moments.ts `watched`), or null: she turns to it on the ground, and looks at it. */
+  watch: Vec3 | null;
   /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
   push: { x: number; y: number };
   /** Puts her back on her feet, as a restore does. */
@@ -125,6 +127,7 @@ export function createTraversal(
     lift: 0,
     read: null,
     raised: 0,
+    watch: null,
     push: { x: 0, y: 0 },
     reset() {
       setup.state = restart(setup.state);
@@ -133,6 +136,7 @@ export function createTraversal(
       setup.gesture = null;
       setup.pending = null;
       setup.read = null;
+      setup.watch = null;
     },
   };
   return setup;
@@ -289,6 +293,11 @@ export function traverseFrame(f: Frame): void {
   // A book in her hands: she turns so that it is seen that she reads.
   const reads = tr.read !== null && state.mode.kind === "ground";
   if (reads) drive = { ...drive, face: tr.read! };
+  // A staged moment has her watch something: once she is done with what she was doing, she turns to it.
+  const watches = tr.watch !== null && !busy(tr.gesture);
+  const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
+  const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
+  if (turns) drive = { ...drive, face: aside! };
   // Something she carries ruled a move out: she hesitates over it, which shows why.
   // Where there is no way up from where she hangs, she looks up at what is over her.
   const over = drive.refused === "room" && state.mode.kind === "hang" ? { ...state.mode.hold.top, y: state.mode.hold.grip + sized(0.6) } : null;
@@ -343,7 +352,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (reads ? 6 : drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads || turns ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -373,7 +382,7 @@ export function traverseFrame(f: Frame): void {
   const restYaw = tr.gesture?.kind === "reach" ? tr.gesture.hands?.yaw : undefined;
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
-  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : null;
+  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : watches ? tr.watch : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   f.elli?.update(dt, {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
