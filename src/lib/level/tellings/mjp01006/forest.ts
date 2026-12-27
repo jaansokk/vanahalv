@@ -51,11 +51,11 @@ const going = (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === 
 
 /** In the moment: where each comes in at the slope's foot, runs to along the bank, and how high it leaps, in two rows. */
 const LEAPS = [
-  { from: { x: 136.6, z: -0.8 }, to: { x: NEAR - 0.45, z: -0.8 }, height: 0.75 },
-  { from: { x: 136.2, z: -1.5 }, to: { x: NEAR - 0.6, z: -1.5 }, height: 0.95 },
-  { from: { x: 135.7, z: -0.8 }, to: { x: NEAR - 1.15, z: -0.8 }, height: 0.6 },
-  { from: { x: 135.4, z: -1.5 }, to: { x: NEAR - 1.3, z: -1.5 }, height: 0.8 },
-  { from: { x: 135.6, z: -2.25 }, to: { x: NEAR - 0.9, z: -2.25 }, height: 0.7 },
+  { from: { x: 137.9, z: -0.8 }, to: { x: NEAR - 0.45, z: -0.8 }, height: 0.95 },
+  { from: { x: 137.4, z: -1.5 }, to: { x: NEAR - 0.95, z: -1.5 }, height: 1.25 },
+  { from: { x: 136.8, z: -0.8 }, to: { x: NEAR - 1.55, z: -0.8 }, height: 0.8 },
+  { from: { x: 136.3, z: -1.5 }, to: { x: NEAR - 2.05, z: -1.5 }, height: 1.1 },
+  { from: { x: 135.7, z: -0.8 }, to: { x: NEAR - 2.6, z: -0.8 }, height: 0.9 },
 ] as const;
 const all = <T>(of: (leap: (typeof LEAPS)[number]) => T) => Object.fromEntries(FIVE.map((id, i) => [id, of(LEAPS[i]!)]));
 
@@ -131,8 +131,8 @@ export const forestScene: Scene = {
       beats: [
         // They leave the brow out of the picture, and come into it down the slope.
         { seconds: 0.3, vanish: FIVE, elli: { face: { x: NEAR, z: 0, y: DOWN + 1 } } },
-        { seconds: 1.5, say: "valley-they-run", enter: all((l) => ({ ...l.from, y: DOWN })), walk: all((l) => ({ ...l.to, y: DOWN })), run: true, objects: { "valley-heap": { state: "gaping" } } },
-        { seconds: 1.05, leap: all((l) => ({ x: 2.4, z: 0, height: l.height })), vanish: FIVE },
+        { seconds: 1.1, say: "valley-they-run", enter: all((l) => ({ ...l.from, y: DOWN })), walk: all((l) => ({ ...l.to, y: DOWN })), run: true, objects: { "valley-heap": { state: "gaping" } } },
+        { seconds: 1.35, leap: all((l) => ({ x: 3.4, z: 0, height: l.height })), vanish: FIVE },
         { seconds: 1.4, objects: { "valley-heap": { state: "shut" } }, elli: { face: { ...MIDDLE, y: DOWN + 0.3 } } },
         { seconds: 1.9, objects: { "valley-heap": { state: "over" } }, elli: { face: { x: BED + 5, z: 0, y: DOWN + 3 } } },
         { seconds: 1.6, objects: { "valley-heap": { state: "gone" } }, elli: { face: { x: 158, z: 0, y: -1 } } },
@@ -162,12 +162,13 @@ export const forestScene: Scene = {
       { of: "stream-bed", in: { line: [{ x: 143, z: 14 }, { x: 142, z: 4 }, { x: 142, z: -4 }, { x: 140, z: -13 }, { x: 134, z: -27 }, { x: 136, z: -46 }], width: 4.2 } },
     ],
     roads: [
-      { line: [{ x: SEAM.brow, z: 0 }, { x: 127, z: 0.1 }, { x: 131.4, z: 0 }], width: ROAD },
+      { line: [{ x: SEAM.brow, z: 0 }, { x: 127, z: 0.1 }, { x: 129.2, z: 0 }], width: ROAD },
       { line: [{ x: 144.6, z: 0 }, { x: 150, z: 0.3 }, { x: 156, z: -0.2 }, { x: SHORE, z: 0.1 }], width: ROAD },
     ],
     rises: [
       // The wide valley, far below the brow.
-      { line: [{ x: 112, z: -64, y: -15 }, { x: 150, z: -50, y: -14 }, { x: 202, z: -66, y: -9 }], spread: 44 },
+      { line: [{ x: 112, z: -84, y: -11 }, { x: 202, z: -84, y: -11 }], spread: 40 },
+      { line: [{ x: 112, z: -48, y: -11 }, { x: 150, z: -44, y: -12 }, { x: 202, z: -56, y: -9 }], spread: 34 },
       // The brow's own shoulder, and the ravine's far side.
       { line: [{ x: 112, z: -17, y: 0.8 }, { x: 122, z: -15, y: 0.7 }, { x: 127, z: -9, y: 0.2 }], spread: 9 },
       { line: [{ x: 151, z: -8, y: -2 }, { x: 158, z: -13, y: -0.9 }, { x: 170, z: -14, y: -1.2 }], spread: 9 },
@@ -175,13 +176,14 @@ export const forestScene: Scene = {
       { line: [{ x: 142, z: 3, y: DOWN - 1 }, { x: 143, z: 14, y: DOWN - 2 }], spread: 7 },
     ],
     planting: [
-      { in: { x: [112, 127.5], z: [-30, -5] }, density: 6, mix: { pine: 6, birch: 1, spruce: 1 } },
-      { in: { line: [{ x: 140, z: -13 }, { x: 134, z: -27 }, { x: 136, z: -46 }], width: 9 }, density: 7, mix: { alder: 4, birch: 1 } },
-      { in: { x: [146, 172], z: [-40, -10] }, density: 3, mix: { spruce: 3, birch: 2, pine: 1 } },
+      // None of them far off: by day a far tree is all fog, and would stand pale before the plate.
+      { in: { x: [112, 127.5], z: [-13, -4.5] }, density: 9, mix: { pine: 6, birch: 1, spruce: 1 } },
+      { in: { line: [{ x: 141, z: -8 }, { x: 139, z: -16 }], width: 9 }, density: 8, mix: { alder: 1 }, size: [0.6, 0.9] },
+      { in: { x: [150, 166], z: [-13, -7] }, density: 7, mix: { spruce: 3, birch: 2, pine: 1 } },
       { in: [{ x: [112, 129], z: [-9, -1.6] }, { x: [144.6, 163], z: [-7, -1.4] }, { x: [120, 163], z: [2, 8] }], density: 45, mix: { "tall-grass": 1 } },
       { in: [{ x: [144.6, 163], z: [-12, -2.4] }, { x: [114, 128], z: [-10, -3] }], density: 5, mix: { bush: 1 }, size: [0.6, 1] },
       { in: { line: [{ x: 142, z: -3 }, { x: 140, z: -13 }], width: 5 }, density: 30, mix: { stone: 1 }, size: [0.3, 0.8] },
     ],
-    places: { [VALLEY]: { backdrop: "river-valley", fog: 0.7, mist: 0.8 } },
+    places: { [VALLEY]: { backdrop: "river-valley", open: true, fog: 0.5, mist: 0.5 } },
   },
 };
