@@ -11,7 +11,6 @@ import { eyes, shutEyes, type EyePair } from "../eyes";
 import { branch, ease, mix, plus, rolls, sprout, toned, unit, wooden } from "../growing";
 import { ball, put, type Drawn, type V2, type V3 } from "../kit";
 
-
 /** Half the bed from bank to bank, half the heap's depth, and how far down it goes: the bed may be anything from 0.9 to 1.6 m deep. */
 const BED = { half: 2.3, deep: 2, low: -1.65 };
 
@@ -70,16 +69,25 @@ function jaw(side: 1 | -1, random: () => number): Drawn[] {
     const y = mix(BED.low + 0.12, -0.45, (i + 0.5 * random()) / 9);
     boughs.push({ from: [side * (1.4 + 0.9 * random()), y, mix(2.0, 1.55, i / 9) + 0.12 * random()], way: [-side, 0.03 + 0.14 * random(), (random() - 0.5) * 0.24], long: 1.9 + 1.2 * random(), thick: 0.045 + 0.035 * random(), crook: 0.2, forks: 4, twigs: 2 });
   }
-  return deadwood(boughs, random, part, tone, side * 40 + 100, settled);
+  const own = deadwood(boughs, random, part, tone, side * 40 + 100, settled);
+  // Right over its dark inside, for whoever looks down into it from above.
+  const roll = mulberry32(side * 9 + 60);
+  const under: DeadBough[] = Array.from({ length: 14 }, (_, i): DeadBough => {
+    const turn = mix(-0.7, 0.7, roll()) + (i % 3 === 0 ? 1.4 : 0);
+    return { from: [side * (1.15 + 0.9 * Math.cos(turn)), -0.2 + 0.1 * roll(), mix(-1.2, 1.35, (i + roll()) / 14) - 0.9 * Math.sin(turn)], way: [-side * Math.cos(turn), 0.02, Math.sin(turn)], long: 2 + 0.6 * roll(), thick: 0.06 + 0.035 * roll(), crook: 0.16, forks: 3, twigs: 0 };
+  });
+  // And across its end, which lies against the bank until it gets up.
+  for (let i = 0; i < 9; i++) under.push({ from: [side * (1.95 + 0.2 * roll()), mix(-1.45, -0.25, (i + roll()) / 9), i % 2 ? -1.6 : 1.7], way: [-side * 0.06, 0.1 * (roll() - 0.5), i % 2 ? 1 : -1], long: 2.7 + 0.6 * roll(), thick: 0.06 + 0.035 * roll(), crook: 0.14, forks: 3, twigs: 0 });
+  return [...own, ...deadwood(under, roll, part, tone, side * 40 + 180, settled)];
 }
 
 /** What keeps the light out: its dark inside, one lump on each side of the mouth, and one behind and under it. So low a tone lets little of the fog lie over it, so it stays dark by day. */
 function inside(): Drawn[] {
   const lump = (part: string, at: V3, size: V3): Drawn => ({ part, surface: "dark", geometry: toned(put(ball(1, size, 0.16, 4, 1.9), at), 0.03) });
   return [
-    lump("right", [1.2, -0.82, 0.12], [1.2, 0.68, 1.45]),
-    lump("left", [-1.2, -0.82, 0.12], [1.2, 0.68, 1.45]),
-    lump("back", [0, -0.78, -1.2], [1.95, 0.8, 0.5]),
+    lump("right", [1, -0.92, 0.12], [1.05, 0.66, 1.45]),
+    lump("left", [-1, -0.92, 0.12], [1.05, 0.66, 1.45]),
+    lump("back", [0, -0.7, -1.15], [1.95, 0.88, 0.5]),
     lump("back", [0, -1.28, 0.15], [2.0, 0.32, 1.5]),
   ];
 }
@@ -158,9 +166,7 @@ function heap(): Drawn[] {
 }
 
 // How it goes over. It leans forward, and goes up first and then along, so that it clears whoever
-// stands on the bank: half-way there, everything of it is `RISE` off the straight line. A part turns
-// about a point of its own while that point goes straight (../moving.ts), so what makes a part's way
-// an arc is a point far enough off, which `swung` finds.
+// stands on the bank.
 const LEAN = -0.42;
 const OVER: V3 = [5, 3.5, 0];
 const MIDDLE: V3 = [0, -0.6, 0];
@@ -174,44 +180,22 @@ function carried(p: V3, more: V3 = [0, 0, 0]): V3 {
   return plus(plus(plus([v.x, v.y, v.z], MIDDLE), OVER), more);
 }
 
-/** The pose that takes the point `from` of a part to `to` and turns it by `turn`, by way of an arc that is `RISE` off the straight line half-way. */
-function swung(from: V3, to: V3, turn: Quaternion): PartPose {
-  const axis = new Vector3(turn.x, turn.y, turn.z).normalize();
-  const half = new Quaternion().slerp(turn, 0.5);
-  const off = new Vector3(...RISE).projectOnPlane(axis);
-  const v = off.applyQuaternion(half.clone().invert()).divideScalar(1 - Math.abs(half.w) ** 2 + half.x ** 2 + half.y ** 2 + half.z ** 2);
-  const about: V3 = plus(from, [v.x, v.y, v.z], -1);
-  const end = v.clone().applyQuaternion(turn);
-  const e = new Euler().setFromQuaternion(turn);
-  return { about, at: plus(plus(to, [end.x, end.y, end.z], -1), about, -1), turn: [e.x, e.y, e.z] };
-}
-
-/** How a leg is turned that is held in the heap where that has gone on by `more`, and stands on the ground as far off as its length lets it, the way `reach` says. */
-function standing(id: string, more: V3, reach: V2): Quaternion {
+/** A leg held in the heap where that has gone on by `more`, which stands on the ground as far off as its length lets it, the way `reach` says. */
+function standing(id: string, more: V3, reach: V2): PartPose {
   const { from, way, long } = LEGS[id]!;
   const hip = carried(from, more);
   const off = Math.sqrt(Math.max(0, long ** 2 - hip[1] ** 2)) / Math.hypot(...reach);
-  return new Quaternion().setFromUnitVectors(new Vector3(...unit(way)), new Vector3(...unit([reach[0] * off, -hip[1], reach[1] * off])));
+  const e = new Euler().setFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(...unit(way)), new Vector3(...unit([reach[0] * off, -hip[1], reach[1] * off]))));
+  return { about: from, at: plus(hip, from, -1), turn: [e.x, e.y, e.z] };
 }
 
-const BODY = ["right", "left", "back", "teeth-right", "teeth-left", ...Object.keys(LOOSE)];
-const up = swung(MIDDLE, plus(MIDDLE, OVER), leaning);
-/** Its eyes come round to the front of it on the way. */
-const look = plus(carried(LOOKING), carried(HEAP_EYES.at), -1);
-const over: Record<string, PartPose> = {
-  ...Object.fromEntries(BODY.map((part) => [part, up])),
-  eyes: { ...up, at: plus(up.at!, look) },
-  ...Object.fromEntries(Object.entries(LEGS).map(([id, l]) => [id, swung(l.from, carried(l.from), standing(id, [0, 0, 0], l.reach))])),
-};
-const gone: Record<string, PartPose> = {
-  ...Object.fromEntries(BODY.map((part) => [part, { ...up, at: plus(up.at!, ON), hidden: true }])),
-  eyes: { ...up, at: plus(plus(up.at!, look), ON), hidden: true },
-  // Each leg takes another step.
-  ...Object.fromEntries(Object.entries(LEGS).map(([id, l]) => {
-    const e = new Euler().setFromQuaternion(standing(id, ON, l.next));
-    return [id, { about: l.from, at: plus(carried(l.from, ON), l.from, -1), turn: [e.x, e.y, e.z], hidden: true } satisfies PartPose];
-  })),
-};
+/** Every part where the heap has gone over, or on from there by `more`: its eyes come round to the front of it, and each leg takes a step. */
+const gone = (more: V3, step: "reach" | "next"): Record<string, PartPose> => ({
+  ...Object.fromEntries(["right", "left", "back", "teeth-right", "teeth-left", ...Object.keys(LOOSE)].map((part): [string, PartPose] => [part, { about: MIDDLE, at: plus(OVER, more), turn: [0, 0, LEAN] }])),
+  eyes: { about: HEAP_EYES.at, at: plus(carried(LOOKING, more), HEAP_EYES.at, -1), turn: [0, 0, LEAN] },
+  ...Object.fromEntries(Object.entries(LEGS).map(([id, l]) => [id, standing(id, more, l[step])])),
+});
+const each = (parts: Record<string, PartPose>, more: Partial<PartPose>) => Object.fromEntries(Object.entries(parts).map(([part, pose]) => [part, { ...pose, ...more }]));
 
 /** A side of the mouth drawn back over its bank by `by`, and tipped up at the middle by `tip`. */
 const parted = (side: 1 | -1, by: number, tip: number): PartPose => ({ about: [side * 1.9, -1.4, 0], at: [side * by, 0, 0], turn: [0, 0, -side * tip] });
@@ -247,8 +231,8 @@ const branchHeap: MadeThing = {
       seconds: 0.25,
       parts: { right: parted(1, -0.12, -0.05), left: parted(-1, -0.12, -0.05), "teeth-right": bared(1, -0.25, 0.2), "teeth-left": bared(-1, -0.25, 0.2), eyes: SHUT_EYES },
     },
-    over: { label: "Up, and stepping over", seconds: 1.6, parts: over },
-    gone: { label: "Gone", seconds: 1.3, parts: gone },
+    over: { label: "Up, and stepping over", seconds: 1.6, parts: each(gone([0, 0, 0], "reach"), { arc: RISE }) },
+    gone: { label: "Gone", seconds: 1.3, parts: each(gone(ON, "next"), { hidden: true }) },
   },
   // Nothing in it is solid. This lies in the ground under the bed, and stops nobody.
   body: [{ at: [0, BED.low - 0.15, 0], size: [2 * BED.half, 0.1, 2 * BED.deep] }],

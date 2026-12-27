@@ -20,6 +20,15 @@ function points(id: string, state: string, part: string): Vector3[] {
 const boxOf = (ps: readonly Vector3[]) => new Box3().setFromPoints(ps as Vector3[]);
 const solid = (b: BodyBox) => new Box3().setFromCenterAndSize(new Vector3(...b.at), new Vector3(...b.size));
 
+describe("a pose with an arc", () => {
+  it("goes that far off the straight line half-way, and starts and ends as any other", () => {
+    const change = changeOf(placing(null), null, { at: [4, 0, 0], arc: [0, 2, 0] });
+    expect(during(change, 0).at.toArray()).toEqual([0, 0, 0]);
+    expect(during(change, 0.5).at.toArray()).toEqual([2, 2, 0]);
+    expect(during(change, 1).at.toArray()).toEqual([4, 0, 0]);
+  });
+});
+
 describe("the pair of eyes", () => {
   const pair = { size: 0.1, gap: 0.4, at: [1, 2, 3], way: [0, 0, 1] } as const;
 
@@ -211,6 +220,25 @@ describe("the heap of branches and the bough over it", () => {
         expect(hit, `${part} at ${t}`).toBe(false);
       }
     }
+  });
+
+  it("holds together on its way over, whatever it was doing before", () => {
+    const at = (part: string, from: string, u: number, p: Vector3) => {
+      const [a, b] = [poseOf(heap, from, part), poseOf(heap, "over", part)];
+      const { at, turn, scale } = during(changeOf(placing(a), a, b), u);
+      return p.clone().multiply(scale).applyQuaternion(turn).add(at);
+    };
+    const middle = new Vector3(0, -0.6, 0);
+    const eye = new Vector3(-0.1, 0.44, -0.6);
+    // How far a point of a part has come from the same point of the heap's back, which only goes over.
+    const off = (part: string, from: string, u: number, p: Vector3) => at(part, from, u, p).distanceTo(at("back", from, u, p));
+    for (const from of ["still", "stirring", "gaping", "shut"]) for (const u of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      for (const part of parts.filter((p) => !p.startsWith("leg") && p !== EYES)) expect(off(part, from, u, middle), `${part}, ${from}, ${u}`).toBeLessThanOrEqual(off(part, from, 0, middle) + 0.05);
+      expect(off(EYES, from, u, eye), `eyes, ${from}, ${u}`).toBeLessThanOrEqual(off(EYES, from, 1, eye) + 0.05);
+    }
+    // Half-way it is well above the straight line from the bed to where it stands.
+    const [a, half, b] = [0, 0.5, 1].map((u) => at("back", "shut", u, new Vector3(0, -0.6, 0)));
+    expect(half!.y - (a!.y + b!.y) / 2).toBeCloseTo(1.65, 2);
   });
 
   it("has a bough straight and high enough to hang along from bank to bank", () => {
