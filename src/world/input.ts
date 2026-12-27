@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Vector3 } from "three";
+import { Vector3, type Quaternion } from "three";
 import { elliTakesKey, showsKeyboardFocus } from "../lib/controls";
 import { body } from "../lib/traversal/body";
 
@@ -14,6 +14,7 @@ export const playerState: {
   held: { x: number; y: number; z: number } | null;
   heldYaw: number;
   heldTilt: number;
+  heldTurn: Quaternion | null;
   going: { x: number; z: number };
 } = {
   position: new Vector3(0, 0.8, 0),
@@ -30,6 +31,8 @@ export const playerState: {
   heldYaw: Math.PI / 2,
   /** In a level, how far the far edge of what she holds is tilted up towards her, in radians, as a book she reads. */
   heldTilt: 0,
+  /** In a level, the whole turn of what she strikes with as she swings it, in place of the two above, or null. */
+  heldTurn: null,
   /** In a level, the way her movement asks to go and how fast, in metres a second, whether or not something stops her. */
   going: { x: 0, z: 0 },
 };

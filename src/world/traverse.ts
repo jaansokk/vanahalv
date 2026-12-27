@@ -3,11 +3,12 @@
 // and the cues around her. The regular game doesn't use it. See ../lib/level/README.md.
 
 import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
-import type { Group, Mesh, MeshBasicMaterial } from "three";
+import { Quaternion, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
+import { workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
 import { handsOn, type SafeSpot } from "../lib/traversal/catch";
@@ -76,7 +77,7 @@ export interface TraversalSetup {
   hands?: Hands;
   /** A press's turn and short step towards what she acts on, until it is done or she moves. */
   approach: Approach | null;
-  /** Her body's answer to Interact: a reach, or a hesitation over what she carries. */
+  /** Her body's answer to Interact: a reach, work with her whole body, or a hesitation over what she carries. */
   gesture: Gesture | null;
   /** What a reach does once her hand arrives (../lib/level/gesture.ts `handsMeet`), until then or until she is put back. */
   pending: (() => void) | null;
@@ -86,6 +87,8 @@ export interface TraversalSetup {
   read: Flat | null;
   /** How far she has raised the book to read it, from 0 to 1, eased. */
   raised: number;
+  /** What a staged moment has her watch (../lib/level/moments.ts `watched`), or null: she turns to it on the ground, and looks at it. */
+  watch: Vec3 | null;
   /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
   push: { x: number; y: number };
   /** Puts her back on her feet, as a restore does. */
@@ -125,6 +128,7 @@ export function createTraversal(
     lift: 0,
     read: null,
     raised: 0,
+    watch: null,
     push: { x: 0, y: 0 },
     reset() {
       setup.state = restart(setup.state);
@@ -133,6 +137,7 @@ export function createTraversal(
       setup.gesture = null;
       setup.pending = null;
       setup.read = null;
+      setup.watch = null;
     },
   };
   return setup;
@@ -167,7 +172,22 @@ interface Frame {
  */
 export function dropReach(tr: TraversalSetup): void {
   tr.pending = null;
-  if (tr.gesture?.kind === "reach" && tr.gesture.hands) tr.gesture = { ...tr.gesture, hands: null };
+  const g = tr.gesture;
+  if (g && g.kind !== "hesitate" && g.hands) tr.gesture = { ...g, hands: null };
+}
+
+/** Where the base of what she strikes with is, on its way from her hold at `hold` to where the work has it, she at `feet` facing `yaw`. */
+function swungAt(hold: Vec3, { weight, tool }: WorkPose, feet: Vec3, yaw: number): Vec3 {
+  const { x, y, z } = tool!.at;
+  const [ahead, across] = [{ x: Math.sin(yaw), z: Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
+  const to = { x: feet.x + across.x * x + ahead.x * z, y: feet.y + y, z: feet.z + across.z * x + ahead.z * z };
+  return { x: hold.x + (to.x - hold.x) * weight, y: hold.y + (to.y - hold.y) * weight, z: hold.z + (to.z - hold.z) * weight };
+}
+
+/** The turn of what she strikes with, on its way from the way she faces to how the work has it. */
+function swungTurn(yaw: number, { weight, tool }: WorkPose): Quaternion {
+  const facing = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+  return facing.clone().slerp(facing.multiply(tool!.turn), weight);
 }
 
 /** The turn `w` of the way from `from` to `to`, the short way round, in radians. */
@@ -254,8 +274,11 @@ export function traverseFrame(f: Frame): void {
   }
   const feet = { x: t.x, y: t.y - center, z: t.z };
   const told = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
-  const asked = f.still ? NO_INTENT : told;
-  if (f.still) tr.state = whileHeld(tr.state, told);
+  // At work with her whole body she stands where she is, and asked to go on, straightens as soon as it is done.
+  if (told.x !== 0 || told.y !== 0 || told.jump) tr.gesture = hurried(tr.gesture);
+  const still = f.still || tr.gesture?.kind === "work";
+  const asked = still ? NO_INTENT : told;
+  if (still) tr.state = whileHeld(tr.state, told);
   tr.push = { x: told.x, y: told.y };
   presses.jump = false;
   // A direction held as the view changes carries on the way it was taking her.
@@ -275,7 +298,7 @@ export function traverseFrame(f: Frame): void {
     blocked: tr.blocked,
   };
   const stepped = stepTraverse(tr.terrain, tr.state, intent, sense, tr.safe, dt);
-  const state = f.still ? whileHeld(stepped.state, told) : stepped.state;
+  const state = still ? whileHeld(stepped.state, told) : stepped.state;
   let drive = stepped.drive;
   tr.state = state;
   // A press's approach: a turn towards what she acts on, and a short step if one was safe. Movement
@@ -289,6 +312,11 @@ export function traverseFrame(f: Frame): void {
   // A book in her hands: she turns so that it is seen that she reads.
   const reads = tr.read !== null && state.mode.kind === "ground";
   if (reads) drive = { ...drive, face: tr.read! };
+  // A staged moment has her watch something: once she is done with what she was doing, she turns to it.
+  const watches = tr.watch !== null && !busy(tr.gesture);
+  const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
+  const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
+  if (turns) drive = { ...drive, face: aside! };
   // Something she carries ruled a move out: she hesitates over it, which shows why.
   // Where there is no way up from where she hangs, she looks up at what is over her.
   const over = drive.refused === "room" && state.mode.kind === "hang" ? { ...state.mode.hold.top, y: state.mode.hold.grip + sized(0.6) } : null;
@@ -343,7 +371,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (reads ? 6 : drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads || turns ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -366,14 +394,19 @@ export function traverseFrame(f: Frame): void {
   if (!carrying) tr.raised = 0;
   const book = thing && tr.raised > 0.001 ? readAt(carriedAt, gripsAt(carriedAt, at, a.yaw, thing), at, a.yaw, tr.raised, thing) : null;
   const base = book?.hold ?? carriedAt;
-  const hold = carrying ? (handedAt(tr.gesture, base) ?? base) : null;
+  // What she strikes with goes with her hands: up from her hold, down as it lands, and back.
+  const work = tr.gesture?.kind === "work" && state.mode.kind === "ground" ? tr.gesture : null;
+  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool }, work.t);
+  const swung = pose?.tool && carrying && work?.hands?.way !== "take" ? pose : null;
+  const hold = carrying ? (swung ? swungAt(base, swung, at, a.yaw) : (handedAt(tr.gesture, base) ?? base)) : null;
   playerState.held = hold;
+  playerState.heldTurn = swung ? swungTurn(a.yaw, swung) : null;
   playerState.heldTilt = (book?.tilt ?? 0) * (handedWeight(tr.gesture) ?? 1);
   const handed = handedWeight(tr.gesture);
-  const restYaw = tr.gesture?.kind === "reach" ? tr.gesture.hands?.yaw : undefined;
+  const restYaw = tr.gesture && tr.gesture.kind !== "hesitate" ? tr.gesture.hands?.yaw : undefined;
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
-  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : null;
+  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : watches ? tr.watch : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   f.elli?.update(dt, {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
@@ -385,13 +418,14 @@ export function traverseFrame(f: Frame): void {
     pose: drive.pose,
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold,
-    grips: hold ? (book && hold === base ? book.grips : gripsAt(hold, at, a.yaw, thing)) : null,
+    grips: hold ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
     palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave),
     room: swimming ? swimRoom(tr.terrain, at, a.yaw) : undefined,
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
+    work: pose,
     look,
   });
 

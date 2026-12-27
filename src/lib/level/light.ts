@@ -11,7 +11,7 @@ import { inArea } from "./place";
 /** What a light's check reads: the world and Elli's feet. As state.ts gives behaviour, kept here so state.ts can use this file. */
 export function contextAt(state: LevelState, at: Place | null): LevelContext {
   const solved = new Set(state.world.solved);
-  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id) });
+  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id), sweep: () => null });
 }
 
 /** The light at a moment of play: the time of day and weather, how much darker, and the lights that made it. */
