@@ -6,7 +6,7 @@
 // The smithy's middle is at SMITHY. Its room is 3.86 m by 8.66 m, the door in its end at +z, towards
 // the camera, and the forge at -z. Seen from the hole, everything within 3.5 m is bare floor.
 
-import { placeBook, placeBuilding, placeMade, type LevelContext, type MomentDef, type Outcome } from "@vanahalv/level";
+import { placeBook, placeBuilding, placeMade, type LevelContext, type MomentDef, type Outcome, type ShapeDef } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
 import { ROAD, SEAM } from "./way";
@@ -59,6 +59,39 @@ const byPost = (id: string) => {
 /** They come round the smithy's corner, one behind the other. */
 const CORNER = [at(-4.4, 4.6), at(-5.2, 3.9)] as const;
 
+/**
+ * The yard about them: its ground from the seam to x 222, z -14 to 8. A pole fence stands along the road
+ * towards the camera, alders and bushes along the other sides, and past the smithy a cart waits across
+ * the road for its new wheel. Undrawn walls in all of them hold Elli in.
+ */
+const FENCE = { z: 7, from: 197, to: 220.6 } as const;
+const PANES = 9;
+const pole = (id: string, at: readonly [number, number, number], size: readonly [number, number, number]): ShapeDef => ({ id, at, size, colour: "#77695a" });
+const fence: ShapeDef[] = Array.from({ length: PANES + 1 }, (_, i) => {
+  const step = (FENCE.to - FENCE.from) / PANES;
+  const x = FENCE.from + step * i;
+  // Uneven, as poles are.
+  const lean = [0, 0.05, -0.04, 0.02, -0.06][i % 5]!;
+  return [
+    pole(`fence-post-${i}`, [x, 0.48 + lean, FENCE.z], [0.11, 0.96 + 2 * lean, 0.11]),
+    ...(i === PANES ? [] : [0.42, 0.8].map((y, j) => pole(`fence-rail-${i}-${j}`, [x + step / 2, y - lean / 2, FENCE.z + (j ? 0.09 : -0.09)], [step + 0.3, 0.075, 0.075]))),
+  ];
+}).flat();
+const bound = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 1.5, (z[0] + z[1]) / 2], size: [x[1] - x[0], 3, z[1] - z[0]], colour: "#4f5140" });
+const bounds = [
+  bound("yard-hedge-left", [SEAM.yard, 196.4], [-3.9, -3.5]),
+  bound("yard-hedge-right", [SEAM.yard, 196.4], [3.5, 3.9]),
+  bound("yard-west-far", [196, 196.4], [-14, -3.5]),
+  bound("yard-west-near", [196, 196.4], [3.5, 8]),
+  bound("yard-wood", [196, 222], [-13, -12.6]),
+  bound("yard-east", [221, 221.4], [-14, 8]),
+  bound("yard-fence", [196, 222], [6.8, 7.2]),
+];
+const cart = placeMade("horse-cart", { id: "cart", name: "cart", location: YARD, at: { x: 218.9, z: 0.1 }, yaw: 72 });
+/** It came along the road and sat down behind the smithy. */
+const prints = ([[196.8, -0.5, 104], [199.6, -2.6, 122], [202.6, -4.3, 112]] as const).map(([x, z, yaw], i) => placeMade("giant-footprints", { id: `yard-print-${i + 1}`, name: "footprint", location: YARD, at: { x, z }, yaw }));
+const birches: ShapeDef[] = ([[198.6, -9.4, 1.1], [217.8, -9.8, 1.25], [203.4, -10.8, 0.9]] as const).map(([x, z], i) => ({ id: `yard-birch-${i + 1}`, at: [x, 1.4, z], size: [0.26, 2.8, 0.26], colour: "#b9b4a6" }));
+
 const nailed = (ctx: LevelContext) => (ctx.world.facts.nailed ?? null) as { angle: number; along: number } | null;
 const pulls = (ctx: LevelContext) => ctx.world.facts.pulls as number;
 
@@ -78,7 +111,8 @@ export const smithyScene: Scene = {
     heap: ["the heap of branches", "oksahunnik"],
     nail: ["the long nail", "pikk nael"],
     tongue: ["the tongue", "keel"],
-    post: ["a post", "post"],
+    cart: ["a cart", "vanker"],
+    footprint: ["a footprint", "jalajälg"],
     "real-bench": ["the bench", "pink"],
     bore: ["Turn the auger", "Keera oherdit"],
     "shavings-fall": ["Shavings fall. The board is nearly through.", "Laastud langevad. Laud on peaaegu läbi."],
@@ -105,20 +139,55 @@ export const smithyScene: Scene = {
   },
   locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", area: { x: [SEAM.yard, 222], z: [-14, 8] } }, ...smithy.locations],
   turns: smithy.turns,
-  sources: smithy.sources,
+  sources: [
+    ...smithy.sources,
+    // The fire inside, seen from the yard: it lights the ground before the door as far as the posts.
+    { id: "doorway-glow", at: at(0, 5.1, 1.1), colour: "#ff9a50", strength: 5, reach: 6.5 },
+  ],
   buildings: smithy.buildings,
   arrivals: [{ id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) }],
   land: {
     ground: [{ shapes: ["yard-ground"], of: "meadow" }],
-    roads: [{ line: [{ x: SEAM.yard, z: 0 }, { x: 240, z: 0 }], width: ROAD }],
+    roads: [
+      { line: [{ x: SEAM.yard, z: 0 }, { x: 205, z: 0.3 }, { x: 214, z: 0.4 }, { x: 222, z: 0 }, { x: 236, z: -4 }, { x: 262, z: -6 }], width: ROAD },
+      { line: [{ x: 209.4, z: 0.2 }, { x: 211.6, z: -0.6 }, { x: 212, z: -1.9 }], width: 1.3, ruts: false },
+    ],
+    patches: [
+      // Trodden, burnt and swept out for years: before the door, and along the wall where iron lies.
+      { of: "cinders", in: { at: { x: 212.2, z: -0.4 }, radius: 2.3 } },
+      { of: "cinders", in: { line: [{ x: 213.5, z: -1 }, { x: 215.4, z: -2.4 }, { x: 215.6, z: -6 }], width: 1.5 } },
+      { of: "mud", in: { line: [{ x: 217, z: 0.6 }, { x: 219.5, z: 1.2 }], width: 1.6 } },
+      { of: "forest", in: { x: [190, 232], z: [-50, -13] } },
+    ],
+    bounds: bounds.map((b) => b.id),
+    standing: birches.map(({ id }, i) => ({ shapes: [id], of: "birch" as const, size: [1.1, 1.25, 0.9][i]! })),
+    rises: [
+      { line: [{ x: 196, z: -44, y: 6 }, { x: 214, z: -50, y: 8 }, { x: 236, z: -46, y: 6.5 }], spread: 20 },
+      { line: [{ x: 250, z: -20, y: 3 }, { x: 258, z: 6, y: 2.4 }], spread: 16 },
+    ],
+    planting: [
+      { in: { x: [196, 236], z: [-48, -17] }, density: 6, mix: { spruce: 3, pine: 3, birch: 2, alder: 1 } },
+      { in: { x: [194, 226], z: [-19, -12.6] }, density: 16, mix: { alder: 3, bush: 5, birch: 1 } },
+      { in: { line: [{ x: 194, z: -5 }, { x: 195, z: -13 }], width: 3 }, density: 30, mix: { alder: 2, bush: 4 } },
+      { in: { line: [{ x: 194, z: 5.4 }, { x: 195.4, z: 8 }], width: 2.6 }, density: 30, mix: { bush: 1 } },
+      { in: { line: [{ x: 197, z: 7.9 }, { x: 221, z: 7.9 }], width: 1.5 }, density: 90, mix: { "tall-grass": 7, bush: 1 } },
+      { in: { line: [{ x: 222.6, z: 6 }, { x: 222.6, z: -12 }], width: 2 }, density: 26, mix: { bush: 3, "tall-grass": 5 } },
+      { in: { x: [224, 246], z: [-14, 12] }, density: 1.6, mix: { birch: 3, bush: 4, stone: 1 } },
+      { in: { x: [194, 240], z: [9, 24] }, density: 20, mix: { "tall-grass": 1 } },
+    ],
   },
   shapes: [
+    ...fence,
+    ...bounds,
+    ...birches,
     { id: "yard-ground", at: [(SEAM.yard + 222) / 2, -0.5, -3], size: [222 - SEAM.yard, 1, 22], colour: "#4f5140" },
     ...smithy.shapes,
     ...POSTS.map(({ x, z }, i) => ({ id: `post-${i + 1}`, at: [SMITHY.x + x, 0.62, SMITHY.z + z] as const, size: [0.17, 1.24, 0.17] as const, colour: "#6b5a45" })),
   ],
   objects: [
     ...smithy.objects,
+    cart.object,
+    ...prints.map((p) => p.object),
     board.object,
     auger.object,
     devil.object,
