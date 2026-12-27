@@ -115,7 +115,7 @@ export const campScene: Scene = {
     ],
     rises: [
       { line: [{ x: 44, z: -16, y: 1.4 }, { x: 58, z: -18, y: 2 }, { x: 72, z: -16, y: 1 }], spread: 9 },
-      { line: [{ x: 44, z: -44, y: 6 }, { x: 80, z: -50, y: 7 }], spread: 30 },
+      { line: [{ x: 40, z: -44, y: 6 }, { x: 66, z: -48, y: 7 }], spread: 20 },
     ],
     bounds: BOUNDS.map((s) => s.id),
     planting: [

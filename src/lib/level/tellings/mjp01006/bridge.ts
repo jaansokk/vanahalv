@@ -48,7 +48,7 @@ const joined: Outcome = { solve: "the-five-come", companions: Object.fromEntries
 /** The five, in the order they come over the bridge. */
 const FILE = [...BROTHERS, ...WIVES, LAST];
 /** Where each of them stops: on the bridge's top, or by her on the road. */
-const ON_THE_BRIDGE: readonly Spot[] = [{ x: 10, z: -4.9 }, { x: 9.3, z: -5.1 }, { x: 8.5, z: -4.9 }, { x: 7.7, z: -5.1 }, { x: 7.3, z: -5.9 }].map((p) => ({ ...p, y: BED + 3.2 }));
+const ON_THE_BRIDGE: readonly Spot[] = [{ x: 10, z: -4.9 }, { x: 9.3, z: -5.1 }, { x: 8.5, z: -4.9 }, { x: 7.7, z: -5.1 }, { x: 6.8, z: -4.9 }].map((p) => ({ ...p, y: BED + 3 }));
 const CATCH_UP: readonly Spot[] = [{ x: 19.6, z: -1.5 }, { x: 19.2, z: -2.9 }, { x: 18.2, z: -4.7 }, { x: 16.9, z: -5.4 }, { x: 15.7, z: -4.9 }];
 
 export const bridgeScene: Scene = {
@@ -61,7 +61,7 @@ export const bridgeScene: Scene = {
     "devil-six": ["a dead devil with six heads", "surnud kuue peaga vanahalb"],
     "devil-twelve": ["a dead devil with twelve heads", "surnud kaheteistkümne peaga vanahalb"],
     "stream-hole": ["The hole is just Elli's size.", "Auk on täpselt Elli suurune."],
-    "stream-found": ["“There he is! In the little hole!” says the eldest brother.", "„Seal ta ongi! Väikeses augus!“ ütleb vanem vend."],
+    "stream-found": ["“Look how small his hole is!” says the eldest brother.", "„Vaata, kui väike tema auk on!“ ütleb vanem vend."],
     "stream-come-on": ["“Come on, little brother.”", "„Tule, väikevend.“"],
   },
   locations: [
