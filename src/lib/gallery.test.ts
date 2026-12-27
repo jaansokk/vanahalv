@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import manifest from "../../assets/library/manifest.v1.json";
 import { backdropUrl, libraryUrl } from "./assets";
-import { DREAM_PLATE, PLATES, SETTINGS } from "./backdrops";
+import { DREAM_PLATE, LEVEL_PLATES, PLATES, SETTINGS } from "./backdrops";
 import { CATEGORIES, GALLERY, VIEW_DIRECTION, filterGallery, findEntry, fitDistance, framing, isCategory, isSetting, mutedTone, sceneSizes, sizeLabel } from "./gallery";
 import { HERITAGE } from "./heritage";
 import { PEOPLE } from "./made/catalogue";
@@ -35,7 +35,7 @@ describe("the gallery", () => {
     expect([...paths].sort()).toEqual([...plates, ...variants].map((f) => f.replace(/\.jpg$/, "")).sort());
     expect(paths).toContain(DREAM_PLATE);
     // A variant of each scene plate for each time of day.
-    expect(paths).toHaveLength(PLATES.length + 1 + PLATES.length * TIMES_OF_DAY.length);
+    expect(paths).toHaveLength((PLATES.length + LEVEL_PLATES.length) * (1 + TIMES_OF_DAY.length) + 1);
     for (const e of of("backdrops")) expect(backdropUrl(e.path!)).toMatch(/\.jpg$/);
   });
 
@@ -87,7 +87,7 @@ describe("filterGallery", () => {
   it("filters by category", () => {
     const characters = [...manifest.assets, ...HERITAGE, ...PEOPLE].filter((a) => a.category === "character").map((a) => a.id);
     expect(filterGallery(GALLERY, { category: "character", setting: "all" }).map((e) => e.id).sort()).toEqual(characters.sort());
-    expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength(PLATES.length * (1 + TIMES_OF_DAY.length) + 1);
+    expect(filterGallery(GALLERY, { category: "backdrop", setting: "all" })).toHaveLength((PLATES.length + LEVEL_PLATES.length) * (1 + TIMES_OF_DAY.length) + 1);
     for (const c of CATEGORIES) expect(filterGallery(GALLERY, { category: c, setting: "all" }).length).toBeGreaterThan(0);
   });
 

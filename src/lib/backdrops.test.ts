@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { backdropTimeUrl, backdropUrl, textureUrl } from "./assets";
-import { DEFAULT_PLATE, DREAM_PLATE, PLATES, SETTINGS, isPlate, nextPlate, plateFor, plateImage } from "./backdrops";
+import { DEFAULT_PLATE, DREAM_PLATE, LEVEL_PLATES, PLATES, SETTINGS, isPlate, nextPlate, plateFor, plateImage } from "./backdrops";
 import { TIMES_OF_DAY } from "./timeOfDay";
 
 describe("backdrop plates", () => {
   it("each have an image in assets/backdrops/", () => {
-    for (const p of PLATES) expect(backdropUrl(p.id)).toMatch(/\.jpg$/);
+    for (const p of [...PLATES, ...LEVEL_PLATES]) expect(backdropUrl(p.id)).toMatch(/\.jpg$/);
     expect(backdropUrl(DREAM_PLATE)).toMatch(/\.jpg$/);
   });
 
@@ -26,6 +26,13 @@ describe("backdrop plates", () => {
     expect(isPlate(null)).toBe(false);
   });
 
+  it("include some that only levels name, which the search game never picks", () => {
+    for (const p of LEVEL_PLATES) {
+      expect(isPlate(p.id)).toBe(true);
+      expect(PLATES.map((x) => x.id)).not.toContain(p.id);
+    }
+  });
+
   it("cycle in both directions and wrap round", () => {
     const first = PLATES[0]!.id;
     const last = PLATES[PLATES.length - 1]!.id;
@@ -37,7 +44,7 @@ describe("backdrop plates", () => {
 
 describe("variants for each time of day", () => {
   it("are painted for every scene plate at every time of day, and the dream's sky has none", () => {
-    for (const p of PLATES) {
+    for (const p of [...PLATES, ...LEVEL_PLATES]) {
       for (const t of TIMES_OF_DAY) {
         const image = plateImage(p.id, t);
         expect(image.painted, `${p.id} ${t}`).toBe(true);

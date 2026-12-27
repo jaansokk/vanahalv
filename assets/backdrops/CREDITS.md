@@ -49,3 +49,23 @@ The 48 variants in the folders named for the times of day were generated on 9 De
 | `far-castle` | [image](early-morning/far-castle.jpg), [prompt](generation/prompts/times/early-morning/far-castle.txt) | [image](sunrise/far-castle.jpg), [prompt](generation/prompts/times/sunrise/far-castle.txt) | [image](daytime/far-castle.jpg), [prompt](generation/prompts/times/daytime/far-castle.txt) | [image](sunset/far-castle.jpg), [prompt](generation/prompts/times/sunset/far-castle.txt) | [image](evening/far-castle.jpg), [prompt](generation/prompts/times/evening/far-castle.txt) | [image](night/far-castle.jpg), [prompt](generation/prompts/times/night/far-castle.txt) | 17,919 |
 
 `usage.json` now records all 66 calls.
+
+## For levels
+
+Two plates that only levels use were generated on 27 December 2026, with the image edits endpoint, at the same size and quality, and from both models. Claude picked the sunburst image for both, and Jaan hasn't reviewed the choice. Their variants were generated the same day, as above, and every one was kept at the first try.
+
+- **What the model did:** it painted each plate from a prompt and three reference photos, and repainted it for each time of day.
+- **What we did:** Claude chose the photos, wrote the prompts and looked at every image. Jaan asked for backdrops made from real photos of the landscape.
+- **Reference photos:** from Wikimedia Commons, each under the licence named with it. They served as inspiration for mood, light and depth only, and are not in this repository.
+
+| Backdrop | Prompt | Reference photos | Model | Tokens |
+| --- | --- | --- | --- | --- |
+| `river-valley.jpg` | [river-valley.txt](generation/prompts/river-valley.txt) | [Piusa valley](https://commons.wikimedia.org/wiki/File:Piusa_valley.jpg), Hannu, public domain; [Pechorsky District, Pskov Oblast, Russia - panoramio (43)](https://commons.wikimedia.org/wiki/File:Pechorsky_District,_Pskov_Oblast,_Russia_-_panoramio_%2843%29.jpg), Leonid Evdokimov, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped; [Härma Mäemine müür](https://commons.wikimedia.org/wiki/File:H%C3%A4rma_M%C3%A4emine_m%C3%BC%C3%BCr.jpg), Janek A, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | gpt-image-2.6-sunburst | 5,461 |
+| `reed-shore.jpg` | [reed-shore.txt](generation/prompts/reed-shore.txt) | [Piirissaare rand](https://commons.wikimedia.org/wiki/File:Piirissaare_rand.jpg), Karlakas, public domain; [Pskovsky District, Pskov Oblast, Russia - panoramio (113)](https://commons.wikimedia.org/wiki/File:Pskovsky_District,_Pskov_Oblast,_Russia_-_panoramio_%28113%29.jpg), karel291, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); [Pskovsky District, Pskov Oblast, Russia - panoramio (28)](https://commons.wikimedia.org/wiki/File:Pskovsky_District,_Pskov_Oblast,_Russia_-_panoramio_%2828%29.jpg), karel291, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | gpt-image-2.6-sunburst | 5,507 |
+
+| Plate | Early morning | Sunrise | Daytime | Sunset | Evening | Night | Tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `river-valley` | [image](early-morning/river-valley.jpg), [prompt](generation/prompts/times/early-morning/river-valley.txt) | [image](sunrise/river-valley.jpg), [prompt](generation/prompts/times/sunrise/river-valley.txt) | [image](daytime/river-valley.jpg), [prompt](generation/prompts/times/daytime/river-valley.txt) | [image](sunset/river-valley.jpg), [prompt](generation/prompts/times/sunset/river-valley.txt) | [image](evening/river-valley.jpg), [prompt](generation/prompts/times/evening/river-valley.txt) | [image](night/river-valley.jpg), [prompt](generation/prompts/times/night/river-valley.txt) | 17,895 |
+| `reed-shore` | [image](early-morning/reed-shore.jpg), [prompt](generation/prompts/times/early-morning/reed-shore.txt) | [image](sunrise/reed-shore.jpg), [prompt](generation/prompts/times/sunrise/reed-shore.txt) | [image](daytime/reed-shore.jpg), [prompt](generation/prompts/times/daytime/reed-shore.txt) | [image](sunset/reed-shore.jpg), [prompt](generation/prompts/times/sunset/reed-shore.txt) | [image](evening/reed-shore.jpg), [prompt](generation/prompts/times/evening/reed-shore.txt) | [image](night/reed-shore.jpg), [prompt](generation/prompts/times/night/reed-shore.txt) | 17,859 |
+
+`usage.json` now records all 82 calls.

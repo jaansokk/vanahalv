@@ -2,7 +2,7 @@
 // its areas and numbers make sense. Part of the level's validation (../validate.ts). Pure, so it can
 // be tested.
 
-import { isPlate, PLATES } from "../../backdrops";
+import { isPlate, LEVEL_PLATES, PLATES } from "../../backdrops";
 import type { ShapeDef } from "../contract";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { stretch } from "./lines";
@@ -158,7 +158,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
       continue;
     }
     if (look.backdrop !== undefined) {
-      if (typeof look.backdrop !== "string" || !isPlate(look.backdrop)) bad(`${at}.backdrop`, `There is no backdrop ${JSON.stringify(look.backdrop)}. There are ${PLATES.map((p) => p.id).join(", ")}.`);
+      if (typeof look.backdrop !== "string" || !isPlate(look.backdrop)) bad(`${at}.backdrop`, `There is no backdrop ${JSON.stringify(look.backdrop)}. There are ${[...PLATES, ...LEVEL_PLATES].map((p) => p.id).join(", ")}.`);
       else if (l.view === "iso") bad(`${at}.backdrop`, `"${id}" is seen from above, where no backdrop shows.`);
     }
     if (look.foreground !== undefined && typeof look.foreground !== "boolean") bad(`${at}.foreground`, "foreground is true or false.");
