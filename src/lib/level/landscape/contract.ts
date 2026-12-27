@@ -71,6 +71,20 @@ export interface StandingDef {
   size?: number;
 }
 
+/**
+ * A low thicket right along the walls that hold Elli in, so that what stops her is something she sees.
+ * What is planted keeps a step away from where she walks; this doesn't. It is only as high as leaves
+ * her in the picture when she stands against it.
+ */
+export interface BorderDef {
+  /** Which of `bounds`. */
+  along: readonly Id[];
+  /** What grows in it, and each one's share: bushes with tall grass between them by default. */
+  mix?: Readonly<Partial<Record<"bush" | "tall-grass" | "reeds" | "stone", number>>>;
+  /** How large, as a share of its usual size: from 0.5 to 0.75 by default. */
+  size?: readonly [number, number];
+}
+
 /** How one location looks. */
 export interface PlaceLook {
   /** A side view's painted plate, by its name (../../backdrops.ts), in its variant for the time of day. None by default. */
@@ -100,8 +114,9 @@ export interface LandscapeDef {
   water?: readonly WaterDef[];
   /** Where a made place draws its own ground, so that none is drawn here. */
   gaps?: readonly Area[];
-  /** Solid shapes that only hold Elli in: they aren't drawn and hide nothing. Plant or raise something where they stand. */
+  /** Solid shapes that only hold Elli in: they aren't drawn and hide nothing. Raise a border where they stand. */
   bounds?: readonly Id[];
+  borders?: readonly BorderDef[];
   /** How thick the meadows' short grass is, from 0 to 2: 1 by default. */
   grass?: number;
   planting?: readonly PlantingDef[];

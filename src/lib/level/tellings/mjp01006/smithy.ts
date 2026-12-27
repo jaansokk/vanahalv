@@ -162,6 +162,8 @@ export const smithyScene: Scene = {
       { of: "forest", in: { x: [190, 232], z: [-50, -13] } },
     ],
     bounds: bounds.map((b) => b.id),
+    // The fence stands where its own wall does.
+    borders: [{ along: bounds.map((b) => b.id).filter((id) => id !== "yard-fence") }],
     standing: birches.map(({ id }, i) => ({ shapes: [id], of: "birch" as const, size: [1.1, 1.25, 0.9][i]! })),
     rises: [
       { line: [{ x: 196, z: -44, y: 6 }, { x: 214, z: -50, y: 8 }, { x: 236, z: -46, y: 6.5 }], spread: 20 },

@@ -6,7 +6,7 @@ import type { LevelModule } from "../../lib/level/contract";
 import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
-import { fringeOf, plantsOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
+import { bordersOf, fringeOf, plantsOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 
@@ -179,7 +179,7 @@ function place(p: Plant, o: Object3D): void {
 
 function Plants({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
   const meshes = useMemo(() => {
-    const all = [...plantsOf(module, land), ...standingOf(module, land)];
+    const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land)];
     return groups(all, (p) => `${p.id}|${p.far}|${Math.floor(p.x / PLANTS_PIECE)}`).flatMap((here) =>
       plants.parts(here[0]!.id, here[0]!.far).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {

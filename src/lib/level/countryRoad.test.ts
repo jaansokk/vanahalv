@@ -75,6 +75,14 @@ describe("a landscape that can't be drawn", () => {
     expect(problems({ ground: def.ground.map((g) => ({ ...g, shapes: g.shapes.filter((id) => id !== "bank") })), bounds: ["bank"] })).toEqual(["bad-landscape landscape.bounds[0]"]);
   });
 
+  it("grows a border only along its bounds, and only of what is low", () => {
+    expect(problems({ borders: [{ along: ["meadow-north"] }] })).toEqual([]);
+    expect(problems({ borders: [{ along: [] }] })).toEqual(["bad-landscape landscape.borders[0]"]);
+    expect(problems({ borders: [{ along: ["birch"] }] })).toEqual(["bad-landscape landscape.borders[0].along[0]"]);
+    expect(problems({ borders: [{ along: ["meadow-north"], mix: { spruce: 1 } }] })).toEqual(["bad-landscape landscape.borders[0].mix"]);
+    expect(problems({ borders: [{ along: ["meadow-north"], size: [1, 3] }] })).toEqual(["bad-landscape landscape.borders[0].size"]);
+  });
+
   it("plants what there is, and no more than can be drawn", () => {
     const planting = (p: object) => problems({ planting: [{ in: { x: [0, 10], z: [-20, -10] }, density: 5, mix: { spruce: 1 }, ...p }] });
     expect(planting({})).toEqual([]);

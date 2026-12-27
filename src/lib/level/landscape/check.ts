@@ -6,7 +6,7 @@ import { isPlate, LEVEL_PLATES, PLATES } from "../../backdrops";
 import type { ShapeDef } from "../contract";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { stretch } from "./lines";
-import { MOST_PLANTS } from "./planting";
+import { BORDER, MOST_PLANTS } from "./planting";
 
 type Add = (code: "bad-landscape" | "unknown-reference", path: string, message: string) => void;
 type Obj = Record<string, unknown>;
@@ -19,7 +19,7 @@ const isSpot = (v: unknown): v is { x: number; z: number; y?: number } => isObj(
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
 
 /** How far a landscape's numbers may go: metres, and shares of the usual. */
-export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], tree: [0.3, 2.5], grass: [0, 2], air: [0.5, 2] } as const);
+export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.5, 2] } as const);
 const isIn = ([least, most]: readonly [number, number], v: unknown) => isNum(v) && v >= least && v <= most;
 
 /** Checks `landscape` against the level's shapes and its locations' views, telling `add` what is wrong. */
@@ -34,7 +34,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     bad(key, `${key} must be a list.`);
     return [];
   };
-  const known = ["seed", "ground", "around", "patches", "roads", "rises", "water", "gaps", "bounds", "grass", "planting", "standing", "keepClear", "places"];
+  const known = ["seed", "ground", "around", "patches", "roads", "rises", "water", "gaps", "bounds", "borders", "grass", "planting", "standing", "keepClear", "places"];
   for (const key of Object.keys(landscape)) if (!known.includes(key)) bad(key, `A landscape has no ${JSON.stringify(key)}. It can have ${known.join(", ")}.`);
 
   if (landscape.seed !== undefined && !(Number.isInteger(landscape.seed) && (landscape.seed as number) >= 0)) bad("seed", "seed is a whole number from 0.");
@@ -131,6 +131,18 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
       else if (!isNum(share) || share <= 0) bad(`${at}.mix`, `${id}'s share is a number above 0.`);
     }
     if (p.size !== undefined && !(isPair(p.size) && isIn(LIMITS.size, p.size[0]) && isIn(LIMITS.size, p.size[1]))) bad(`${at}.size`, `size is [least, most], from ${LIMITS.size.join(" to ")}.`);
+  });
+  list("borders").forEach((b, i) => {
+    const at = `borders[${i}]`;
+    if (!isObj(b) || !Array.isArray(b.along) || b.along.length === 0) return bad(at, "A border is { along }, one or more of the bounds.");
+    b.along.forEach((id, j) => {
+      const s = shapes.get(id as string);
+      if (used.get(id as string) !== "a bound" || !s) bad(`${at}.along[${j}]`, `${JSON.stringify(id)} isn't one of the bounds.`);
+      else plants += Math.max(s.size[0], s.size[2]) / BORDER.step;
+    });
+    const low = PLANT_IDS.filter((p) => p === "bush" || p === "tall-grass" || p === "reeds" || p === "stone");
+    if (b.mix !== undefined && !(isObj(b.mix) && Object.keys(b.mix).length > 0 && Object.entries(b.mix).every(([id, share]) => oneOf(low, id) && isNum(share) && share > 0))) bad(`${at}.mix`, `mix names what grows in it, of ${low.join(", ")}, each with its share.`);
+    if (b.size !== undefined && !(isPair(b.size) && isIn(LIMITS.border, b.size[0]) && isIn(LIMITS.border, b.size[1]))) bad(`${at}.size`, `size is [least, most], from ${LIMITS.border.join(" to ")}.`);
   });
   if (plants > MOST_PLANTS) bad("planting", `This asks for about ${Math.round(plants)} plants, and a level can have ${MOST_PLANTS}. Plant fewer to the hundred square metres, or less ground.`);
   list("standing").forEach((s, i) => {

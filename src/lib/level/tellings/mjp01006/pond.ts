@@ -203,6 +203,7 @@ export const pondScene: Scene = {
   land: {
     ground: [{ shapes: [...walk.ground, ...turf.map((s) => s.id)], of: "meadow" }],
     bounds: [...walk.bounds, "over-the-beam"],
+    borders: [{ along: walk.bounds }],
     gaps: open,
     patches: [
       { of: "forest", in: { line: [{ x: 73, z: -18 }, { x: 81, z: -18 }, { x: 86, z: -36 }], width: 17 } },

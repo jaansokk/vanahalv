@@ -11,7 +11,7 @@ type Lists = Pick<LevelModule, (typeof LISTS)[number]>;
 export type Line = readonly [en: string, et: string];
 
 /** What a scene adds to the level's country: everything but what the whole country shares. */
-const LAND = ["ground", "patches", "roads", "rises", "water", "gaps", "bounds", "planting", "standing", "keepClear"] as const;
+const LAND = ["ground", "patches", "roads", "rises", "water", "gaps", "bounds", "borders", "planting", "standing", "keepClear"] as const;
 type Land = Pick<LandscapeDef, (typeof LAND)[number] | "places">;
 
 export interface Scene extends Partial<Lists> {

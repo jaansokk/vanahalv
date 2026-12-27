@@ -518,6 +518,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `planting` | What grows `in` one or more stretches: `density`, how many to 100 m², and a `mix` with shares of `spruce`, `pine`, `birch`, `alder`, `bush`, `tall-grass`, `reeds`, `stone` and `fallen-wood`. `size` is `[0.8, 1.25]` of the usual by default. |
 | `standing` | Solid shapes drawn as a tree, a bush, a stone or a fallen trunk. A stone, a bush and a trunk fit their boxes, so a row of bushes is a hedge just as wide as it blocks; a tree has its own `size`, and its box is its trunk. |
 | `bounds` | Solid shapes that only hold Elli in. They aren't drawn and hide nothing. |
+| `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and its `size` is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. It leaves out roads and water. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
 | `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; and `mist` and `fog`, from 0.5 to 2 of the time of day's. |
@@ -538,7 +539,7 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 **How to lay out a landscape.**
 
 1. Build the way in plain boxes and slopes, and play it. Keep a side view's hills to about 2.5 m, as the camera follows only part of the way up.
-2. Name the boxes in `ground`, and the invisible walls at the edges in `bounds`. A level's edge needs a reason the player can see, so raise a bank, or plant a thicket or water, where each bound stands.
+2. Name the boxes in `ground`, and the invisible walls at the edges in `bounds`. A level's edge needs a reason the player can see, so give each bound one of the `borders`, or raise a bank or lay water there. `planting` alone leaves a bare step beside the wall, and she would stop at nothing.
 3. Run the roads through the whole level and on past both ends. A road drawn beyond where she can go says that the country goes on.
 4. Put `rises` behind and beside the way, 40 to 70 m off and 7 to 13 m high, higher where a location should feel shut in and lower where it should open. In a side view nearer land hides the backdrop's foot, so the two meet in fog.
 5. Plant in layers, as seen from the lane: trees from 7 m behind it, 5 to 100 m² for a wood and 1.5 for a scattered edge; bushes from 2.4 m behind it, 7; tall grass at its sides, 60; a few stones and trunks. Leave gaps between woods, and `keepClear` the line to each landmark.

@@ -206,6 +206,7 @@ export const clearingScene: Scene = {
     places: { [PLACE]: { mist: 0.5, fog: 0.5 } },
     ground: [{ shapes: walk.ground, of: "meadow" }],
     bounds: walk.bounds,
+    borders: [{ along: walk.bounds, mix: { bush: 3, "tall-grass": 2, stone: 0.3 } }],
     patches: [
       { of: "forest", in: { line: [{ x: 100, z: -17 }, { x: 106, z: -17.5 }, { x: 115, z: -19 }], width: 19 } },
       { of: "forest", in: { line: [{ x: 98, z: 17 }, { x: 114, z: 17 }], width: 17 } },

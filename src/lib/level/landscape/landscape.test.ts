@@ -16,7 +16,7 @@ import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
-import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { bordersOf, fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
@@ -189,6 +189,39 @@ describe("what is planted", () => {
       const feet = { x: s.x, y: s.y + 0.1, z: s.z };
       for (const p of tall) expect(hides(eye, feet, p, PLANTS[p.id].spread * p.size[0] * 0.5, PLANTS[p.id].shoulder * p.size[1]), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} hides ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`).toBe(false);
     }
+  });
+
+  describe("a border along the walls that hold her in", () => {
+    const walls = road.landscape!.bounds!.filter((id) => id.startsWith("meadow"));
+    const level: LevelModule = { ...road, landscape: { ...road.landscape!, borders: [{ along: walls }] } };
+    const border = bordersOf(level, landOf(level)!);
+    const edges = level.shapes!.filter((s) => walls.includes(s.id));
+
+    it("is there only where the level asks for it, on the side where nobody walks", () => {
+      expect(bordersOf(road, land)).toEqual([]);
+      expect(border.length).toBeGreaterThan(50);
+      for (const p of border) expect(land.loose(p.x, p.z), `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBeGreaterThan(-0.3);
+    });
+
+    it("leaves no stretch of a wall bare, but where a road or water runs out through it", () => {
+      for (const s of edges) {
+        const [hx, hz] = [s.size[0] / 2, s.size[2] / 2];
+        for (let k = -Math.max(hx, hz) + 0.5; k < Math.max(hx, hz) - 0.5; k += 0.5) {
+          const [x, z] = hx > hz ? [s.at[0] + k, s.at[2]] : [s.at[0], s.at[2] + k];
+          const way = land.way(x, z);
+          if ((way && Math.abs(way.side) < way.half + 1) || [-1, 0, 1].some((d) => land.water(x + d, z) !== null || land.water(x, z + d) !== null)) continue;
+          expect(Math.min(...border.map((p) => Math.hypot(p.x - x, p.z - z))), `${s.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(1.6);
+        }
+      }
+    });
+
+    it("never hides her head, however close she stands to it", () => {
+      for (const s of spots(0.5)) {
+        const near = border.filter((p) => Math.hypot(p.x - s.x, p.z - s.z) < 2.5);
+        const eye = eyeAt(s);
+        for (const p of near) expect(hides(eye, { x: s.x, y: s.y + 1, z: s.z }, p, PLANTS[p.id].spread * p.size[0] * 0.5, PLANTS[p.id].shoulder * p.size[1]), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} hides her at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`).toBe(false);
+      }
+    });
   });
 
   it("leaves a sightline open", () => {

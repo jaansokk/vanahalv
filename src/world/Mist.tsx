@@ -48,7 +48,8 @@ const vertex = /* glsl */ `
     billboard.xy += position.xy * aScale * vec2(1.0, 0.42);
     // Seen from above, it lies flat over the ground, so it doesn't fill the frame. The plane's y runs
     // to -z, so its front face turns up to the camera rather than down, where it would be culled.
-    vec3 ground = c + vec3(position.x * aScale, 0.0, -position.y * aScale * 0.7);
+    // In a level it lies over what grows low there, or each bush would cut a hole with sharp edges in it.
+    vec3 ground = c + vec3(position.x * aScale, uFollows * 1.4, -position.y * aScale * 0.7);
     vec4 lying = modelViewMatrix * vec4(ground, 1.0);
     vec4 mv = mix(billboard, lying, uFlat);
     vDepth = -mv.z;

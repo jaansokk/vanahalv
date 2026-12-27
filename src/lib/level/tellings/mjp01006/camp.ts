@@ -123,6 +123,8 @@ export const campScene: Scene = {
       { line: [{ x: 40, z: -44, y: 6 }, { x: 66, z: -48, y: 7 }], spread: 20 },
     ],
     bounds: BOUNDS.map((s) => s.id),
+    // Not before the road where it is seen from the side, nor round the hedge, which has bushes of its own.
+    borders: [{ along: BOUNDS.map((s) => s.id).filter((id) => !["camp-turn-south", "camp-hedge", "camp-hedge-hollow"].includes(id)) }],
     planting: [
       // The bushes the road goes through, and those between it and the path.
       { in: { x: [54.8, 61], z: [-6, -1] }, density: 500, mix: { bush: 1 }, size: [0.6, 1.1] },
