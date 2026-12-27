@@ -358,6 +358,14 @@ export interface ObjectDef {
 export type Target = { actor: Id } | { object: Id } | { place: Place } | { sweep: Id };
 
 /**
+ * What an interaction has her whole body do, where a reach wouldn't show it: `strike`, with what she
+ * carries raised over her head in both hands and brought down hard, or with her bare fists; `heave`,
+ * where she takes hold low before her with both hands and pulls until it gives, leaning far back; or `bore`, with both
+ * hands on a crossbar at her chest, turning it and leaning in. See ./README.md, Work.
+ */
+export type GestureKind = "strike" | "heave" | "bore";
+
+/**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
  * hands and the target, the runtime offers the nearest, the one she faces counting nearer, and keeps
  * offering it until another is clearly nearer. See ./README.md.
@@ -375,6 +383,12 @@ export interface InteractionDef {
    * over putting down what she carries, by being a step nearer.
    */
   consequential?: boolean;
+  /**
+   * How she does it, with her whole body: a reach by default. What it does takes effect as the blow
+   * lands, as what she heaves at gives, or as the bar comes round the second time. She plays a plain
+   * reach where she doesn't stand on the ground, and for a heave or a bore with her hands full.
+   */
+  gesture?: GestureKind;
   /** Whether it is offered now. Always, by default. A spent mechanism withdraws its prompt. */
   offered?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */
@@ -577,7 +591,8 @@ export interface CompanionDef {
 
 /**
  * Something that happens once, as Elli reaches a place: her feet in `area`, or with `landed`, her
- * feet on the ground there, as after a jump over a ditch, however she came. The world records that
+ * feet on the ground there, as after a jump over a ditch, however she came, or with `hangs`, as she
+ * hangs over it from what it names. The world records that
  * it happened as its outcome applies, so a checkpoint saved after it, by its own outcome too, never
  * lets it happen again, and a restore from before it does.
  */
@@ -586,6 +601,13 @@ export interface ArrivalDef {
   area: Area;
   /** Whether it waits until she stands on the ground in `area`, rather than passing over it in the air. */
   landed?: boolean;
+  /**
+   * The shape, one with a `grip`, that she must hang from, as to pull a beam down by her weight. It
+   * happens once she has hung there a moment, her swing settling, and holds on in one place with her
+   * feet over `area`: not as she catches it, nor while she moves along. A moment it stages finds her
+   * hanging and leaves her so.
+   */
+  hangs?: Id;
   /** Whether it can happen now. Always, by default. Its context's `at` is where she is. */
   active?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */
@@ -602,7 +624,8 @@ export interface LeapDef {
 
 /**
  * One part of a staged moment, `seconds` long. What it gives each companion begins with it. A walk
- * goes on into the next beats until the companion gets there, or is given something else to do.
+ * goes on into the next beats until the companion gets there, or is given something else to do. What
+ * it has objects show, and what Elli watches, last until a later beat says otherwise or the moment ends.
  */
 export interface BeatDef {
   /** How long it lasts, in seconds, more than 0. The same under reduced motion. */
@@ -621,6 +644,16 @@ export interface BeatDef {
   vanish?: readonly Id[];
   /** Which way each turns while it stands: towards Elli by default. */
   face?: Readonly<Record<Id, Spot>>;
+  /**
+   * The state each object shows from here on, wherever it stands. Only shown: what is solid, what
+   * play reads and what is saved change when the moment ends, with its outcome.
+   */
+  objects?: Readonly<Record<Id, { state: string }>>;
+  /**
+   * Elli's own part: the spot she turns to from here on, and looks at, `y` being how high it is, 0.8 m
+   * above the ground by default. Hanging, she only looks. Nothing else of hers.
+   */
+  elli?: { face: Spot };
 }
 
 /**
@@ -644,8 +677,8 @@ export interface BookDef {
 }
 
 /**
- * A short staged moment, in which companions act while Elli stands still: she takes no movement and
- * no Interact until it ends. An outcome stages it (`Outcome.stage`) and takes effect whole as it
+ * A short staged moment, in which companions and objects act while Elli stands still: she takes no
+ * movement and no Interact until it ends. An outcome stages it (`Outcome.stage`) and takes effect whole as it
  * ends, so an interruption resumes from before the moment or from after it. A pause and a hidden
  * page freeze it. See ./README.md, Staged moments.
  */

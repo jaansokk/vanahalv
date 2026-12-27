@@ -599,11 +599,25 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
 /** The state once the arrival `id` has happened. */
 const withArrival = (state: LevelState, id: Id): LevelState => ({ ...state, world: { ...state.world, arrived: [...(state.world.arrived ?? []), id] } });
 
-/** The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on the ground, or null. */
-export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean): ArrivalDef | null {
+/** What Elli hangs from: the shape, for how many seconds, and whether she keeps to one place on it. */
+export interface HangsFrom {
+  shape: Id;
+  time: number;
+  still: boolean;
+}
+
+/** How long she hangs from a grip before an arrival that names it happens, in seconds, her swing settling meanwhile. A trial value. */
+export const HANGS_S = 0.8;
+
+/**
+ * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
+ * the ground and `hanging` what she hangs from, or null.
+ */
+export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null): ArrivalDef | null {
   if (state.world.ending !== null || !module.arrivals?.length) return null;
   const ctx = contextOf(state, at);
-  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && (!a.active || holds(() => a.active!(ctx)));
+  const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= HANGS_S);
+  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
   return module.arrivals.find(happens) ?? null;
 }
 
