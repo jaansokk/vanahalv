@@ -62,11 +62,27 @@ function edge(turn: number): V2 {
   return [c * k, s * k];
 }
 
-function ground(): Drawn[] {
+/** How far its turf goes where it lies in a level's own ground: a little past the stones, unevenly, and out along the outlet. */
+function turfEdge(turn: number): V2 {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const round = 3.95 + 0.2 * rolls(c * 2.6, 21, s * 2.6) + 0.09 * rolls(c * 8, 5, s * 8);
+  // The outlet's two banks, seen from the middle.
+  const from = Math.atan2(-HALF, OUTLET.x);
+  const along = s < 0 ? ease(0.42, 0.2, Math.abs(turnTo(turn, from))) : 0;
+  const k = mix(round, Math.hypot(HALF, OUTLET.x) + 0.12, along);
+  return [c * k, s * k];
+}
+const turnTo = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+/**
+ * Its grass, its bed and its outlet. `sunk`, the grass ends a little way out, going down under the ground
+ * a level has there, so that where the one gives way to the other is a wandering line and not a square.
+ */
+function ground(sunk: boolean): Drawn[] {
   const RINGS = 26;
   const grass = sheet(AROUND, RINGS, (u, v) => {
     const turn = -u * PI * 2;
-    const [ex, ez] = edge(turn);
+    const [ex, ez] = sunk ? turfEdge(turn) : edge(turn);
     // Its rim goes a little way in under the ground round it, so no gap shows.
     if (v === 0) return [ex + Math.sign(ex) * 0.03, Math.min(-0.03, high(ex, ez)), ez + Math.sign(ez) * 0.03];
     const [sx, sz] = shore(turn);
@@ -75,7 +91,9 @@ function ground(): Drawn[] {
     const last = v > 0.97 ? 0.985 : 1;
     const [x, z] = [mix(ex, sx, t) * last, mix(ez, sz, t) * last];
     const y = Math.min(0, high(x, z));
-    const roll = 0.02 * rolls(x * 1.6, 1, z * 1.6) * ease(0, 0.2, t) * ease(1, 0.8, t);
+    const roll = sunk
+      ? mix(-0.05, 0.016, ease(0, 0.45, Math.hypot(ex - x, ez - z) + 0.08 * rolls(x * 5, 3, z * 5))) * ease(1, 0.9, t)
+      : 0.02 * rolls(x * 1.6, 1, z * 1.6) * ease(0, 0.2, t) * ease(1, 0.8, t);
     return [x, v > 0.97 ? Math.min(y, -0.07) : v > 0.93 ? Math.min(y, -0.015) : y + roll, z];
   }, { flip: true });
   const bed = sheet(AROUND, 22, (u, v) => {
@@ -96,7 +114,7 @@ function ground(): Drawn[] {
 }
 
 /** The road, worn down to earth: it comes to the pond at both ends, and goes on, firm, across its bed. */
-function road(): Drawn[] {
+function road(sunk: boolean): Drawn[] {
   return [{ surface: "earthSandy", geometry: sheet(110, 12, (u, v) => {
     const x = (2 * u - 1) * HALF;
     const under = ease(WAY.from + 0.1, WAY.from - 0.5, Math.abs(x));
@@ -105,7 +123,9 @@ function road(): Drawn[] {
     const rim = Math.min(v, 1 - v);
     // Two ruts in it, shallow enough to walk over.
     const ruts = 0.012 * Math.exp(-(((Math.abs(z) - 0.38) / 0.09) ** 2));
-    return [x, Math.min(high(x, z), wayHigh(x) + 0.01) - 0.02 + 0.046 * ease(0, 0.16, rim) - ruts + 0.006 * rolls(x * 7, 4, z * 7), z];
+    // Both its ends go under the level's own road.
+    const down = sunk ? 0.08 * ease(3.7, 4.5, Math.abs(x) + 0.25 * rolls(x * 3, 8, z * 3)) : 0;
+    return [x, Math.min(high(x, z), wayHigh(x) + 0.01) - 0.02 + 0.046 * ease(0, 0.16, rim) - ruts - down + 0.006 * rolls(x * 7, 4, z * 7), z];
   }) }];
 }
 
@@ -253,8 +273,8 @@ function reeds(): Drawn[] {
   return [{ surface: "reed", geometry: merged(leaves) }, { surface: "woodDark", geometry: merged(heads) }];
 }
 
-function pond(): Drawn[] {
-  const out: Drawn[] = [...ground(), ...road(), ...sunken(), ...plates(), ...lid(1), ...lid(-1), ...reeds(), ...eyes(POND_EYES)];
+function pond(sunk: boolean): Drawn[] {
+  const out: Drawn[] = [...ground(sunk), ...road(sunk), ...sunken(), ...plates(), ...lid(1), ...lid(-1), ...reeds(), ...eyes(POND_EYES)];
   out.push({ part: "water", surface: "waterPond", geometry: merged([
     sheet(72, 6, (u, v) => {
       const [x, z] = shore(-u * PI * 2, 1.0 - v * 0.9999);
@@ -347,7 +367,7 @@ const sixPond: MadeThing = {
   name: "Pond with six stones round it",
   category: "terrain",
   settings: ["water", "village", "road"],
-  draw: pond,
+  draw: () => pond(false),
   states: {
     full: { label: "Full", seconds: 1.4, parts: { ...CRACKS_UNDER, ...LIDS_OPEN, ...DRY, eyes: shutEyes(POND_EYES) } },
     watching: { label: "Eyes under the water", seconds: 0.7, parts: { ...CRACKS_UNDER, ...LIDS_OPEN, ...DRY } },
@@ -361,4 +381,7 @@ const sixPond: MadeThing = {
   guessed: "That it is someone in disguise: the six stones round its rim, the eyes under its water, its banks that shut over it like lids, and what lies in its mud. The way across its bed, the outlet, and the measures.",
 };
 
-export default [sixPond];
+/** The same pond, for a level whose own ground comes up to its stones: leave that ground out from over the water and the outlet, no further out than 3.5 m. */
+const sunkPond: MadeThing = { ...sixPond, id: "six-pond-sunk", name: "Pond with six stones, to lie in a level's ground", draw: () => pond(true) };
+
+export default [sixPond, sunkPond];

@@ -1272,6 +1272,48 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A gate by itself, with a wall on both sides instead of one, so that a fence can be joined to either end. The walls are round logs instead of planks. The roof is of long boards in two layers instead of shingles. The small door is a little higher and the cart's opening a little lower than drawn.
 - Guessed: The back: the bar and its hooks, the braces, and how the roof stands on its posts. That the leaves open inwards. The rings and the wooden pull.
 
+### Willow stump sending up rods
+
+`willow-stump`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Four stumps of felled trees
+
+`felled-stumps`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Pile of split logs
+
+`split-logs`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Block for splitting logs, with its chips
+
+`splitting-block`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Axe left standing in wood
+
+`stuck-axe`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Stretch of fireweed in flower
+
+`fireweed`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
 ### Fiddle and bow
 
 `fiddle`. Pending Kaisa Langer's review.
@@ -1671,6 +1713,17 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 ### Pond with six stones round it
 
 `six-pond`. Pending Kaisa Langer's review.
+
+- SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: Dark still water just under a low bank, with field stones lying along the far side.
+- Sika küla 2023, Minnekon, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Sika_k%C3%BCla_2023.jpg) · Licence: CC BY-SA 4.0. Taken from it: A small village pond's shape, with grass right down to the water.
+- Juba küla, Võrumaa - panoramio, urmasr, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Juba_k%C3%BCla,_V%C3%B5rumaa_-_panoramio.jpg) · Licence: CC BY 3.0. Taken from it: A pond nearly empty: steep dark mud under the turf, and the last water low in the middle.
+- Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
+- Changed: Much smaller than the ponds photographed and nearly round, with its reeds at the back only, so that they hide nobody.
+- Guessed: That it is someone in disguise: the six stones round its rim, the eyes under its water, its banks that shut over it like lids, and what lies in its mud. The way across its bed, the outlet, and the measures.
+
+### Pond with six stones, to lie in a level's ground
+
+`six-pond-sunk`. Pending Kaisa Langer's review.
 
 - SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: Dark still water just under a low bank, with field stones lying along the far side.
 - Sika küla 2023, Minnekon, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Sika_k%C3%BCla_2023.jpg) · Licence: CC BY-SA 4.0. Taken from it: A small village pond's shape, with grass right down to the water.
