@@ -1165,9 +1165,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const where = module.locations.find((l) => l.id === location)!;
   const freshPassage = fresh.length === 0 ? null : ((module.passages ?? []).find((p) => p.id === fresh[0]) ?? null);
   // Each passage stays a while once it shows, and then makes way for the next.
-  // A passage just acted out is put by while a book is read or a moment is staged, which it would
-  // cover, and shows again after. With the next one waiting it makes way sooner, so that they keep up with play.
-  const putBy = page !== null || staged;
+  // A passage just acted out is put by while a book is read, a moment is staged or the ending shows,
+  // which it would cover, and shows again after. With the next one waiting it makes way sooner, so that they keep up with play.
+  const putBy = page !== null || staged || state.world.ending !== null;
   const waiting = fresh.length > 1;
   const seenFor = useRef({ id: "", ms: 0 });
   useEffect(() => {

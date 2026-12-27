@@ -57,7 +57,9 @@ const byPost = (id: string) => {
   return at(p.x + 0.45, p.z - 0.45);
 };
 /** They come round the smithy's corner, one behind the other. */
-const CORNER = [at(-4.4, 4.6), at(-5.2, 3.9)] as const;
+const CORNER = [at(-4.2, 5.1), at(-5.1, 4.4)] as const;
+/** They stop in the light of the doorway first, where they are seen from inside, and then go to their posts. */
+const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
 
 /**
  * The yard about them: its ground from the seam to x 222, z -14 to 8. A pole fence stands along the road
@@ -142,7 +144,7 @@ export const smithyScene: Scene = {
   sources: [
     ...smithy.sources,
     // The fire inside, seen from the yard: it lights the ground before the door as far as the posts.
-    { id: "doorway-glow", at: at(0, 5.1, 1.1), colour: "#ff9a50", strength: 5, reach: 6.5 },
+    { id: "doorway-glow", at: at(0, 5.1, 1.1), colour: "#ff9a50", strength: 7, reach: 7 },
   ],
   buildings: smithy.buildings,
   arrivals: [{ id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) }],
@@ -308,7 +310,7 @@ export const smithyScene: Scene = {
       beats: [
         { seconds: 1.1, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state } } },
         { seconds: 2, say: asks, objects: { "old-devil": { state: "straining" } }, elli: { face: HATCH } },
-        { seconds: 4.2, say: come, enter: Object.fromEntries(who.map((id, i) => [id, CORNER[i]!])), walk: Object.fromEntries(who.map((id) => [id, byPost(id)])), elli: { face: at(-2.5, 7, 1.2) } },
+        { seconds: 4.2, say: come, enter: Object.fromEntries(who.map((id, i) => [id, CORNER[i]!])), walk: Object.fromEntries(who.map((id, i) => [id, LIT[i]!])), elli: { face: at(-0.7, 5.6, 1.2) } },
       ],
     })),
     {
