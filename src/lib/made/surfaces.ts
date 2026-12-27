@@ -80,8 +80,6 @@ const recipes = {
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
 
-  /** Boughs long dead, their bark gone: grey brown, split along their length. */
-  deadwood: { colors: ["#756b5c", "#4c443a", "#8d8676"], scale: 9, stretch: [1, 0.12, 1], bump: 0.012, detail: 0.9, accent: 0.18, accentScale: 1.8, roughness: [0.85, 1] },
 
   // Metal.
   /** Wrought iron, black from the forge. */
@@ -309,8 +307,6 @@ const recipes = {
   /** The day, seen from far down through a hole, and its light where it falls through dust. */
   daylight: { colors: ["#aab4b8", "#9eaab0", "#b6bfc1"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.6 } },
   daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.3 }, clear: 0.965, bothSides: true },
-  /** An eye that shines a little of its own, pale and old, so that it shows by night and in fog. */
-  eyePale: { colors: ["#cfd0b4", "#c4c6a8", "#dadbc2"], scale: 9, bump: 0, accent: 0.08, accentScale: 6, detail: 0.2, roughness: [0.4, 0.6], glow: { colour: "#d6dab4", strength: 0.75 } },
   /** Behind a window or down a hole: nothing to see. */
   dark: { colors: ["#14110f", "#0c0a09", "#1c1815"], scale: 4, bump: 0, detail: 0.2, roughness: [1, 1] },
   paper: { colors: ["#cdbf9d", "#b09f7b", "#8f7f5e"], scale: 10, bump: 0.0005, detail: 0.3, roughness: [0.8, 0.95] },
