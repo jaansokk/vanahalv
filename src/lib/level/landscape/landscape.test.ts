@@ -9,6 +9,8 @@ import type { LevelModule } from "../contract";
 import road from "../fixtures/country-road.level";
 import yard from "../fixtures/practice-yard.level";
 import { shade } from "../light";
+import { hiddenBy, occluders } from "../occlusion";
+import { startLevel } from "../state";
 import { shotAt, shotPose } from "../turns";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
@@ -214,6 +216,23 @@ describe("what is planted", () => {
     }
     expect(onRuts / count).toBeLessThan(0.01);
     expect(tuftsOf({ ...road, landscape: { ...road.landscape!, grass: 0 } }, { ...land, def: { ...land.def, grass: 0 } } as Land).count).toBe(0);
+  });
+});
+
+describe("what hides Elli", () => {
+  const started = startLevel(road, {});
+  if (!started.ok) throw new Error(started.message);
+  const { world } = started.state;
+  it("counts a standing tree's crown, and neither the bounds nor what is planted", () => {
+    const ids = occluders(road, world, new Map()).map((s) => s.id);
+    expect(ids).toContain("birch");
+    expect(ids).toContain("birch@92.5,-5");
+    for (const id of road.landscape!.bounds!) expect(ids).not.toContain(id);
+    expect(ids).toHaveLength(road.shapes!.length - road.landscape!.bounds!.length - 1 + 1);
+    // Behind the birch, seen from above.
+    const at = { x: 87, y: 0.6, z: -9 };
+    const { position } = shotPose(shotAt(road, "meadow", at), at);
+    expect(hiddenBy(occluders(road, world, new Map()))(position, at)).toBe(true);
   });
 });
 

@@ -8,6 +8,7 @@ import type { Vec3 } from "../traversal/body";
 import { crosses, inside, slopeRotation, type Solid } from "../traversal/terrain";
 import type { Box, Id, LevelModule, WorldState } from "./contract";
 import { isBound } from "./landscape/land";
+import { crownsOf } from "./landscape/planting";
 import type { MoverSpot } from "./movers";
 import { doorKey, goneBy, wallsKey, type Fades } from "./fading";
 import { objectSolids, ownerOf } from "./reach";
@@ -99,6 +100,8 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
         const solid = { id: s.id, center: { x: s.at[0], y: s.at[1], z: s.at[2] }, half: { x: s.size[0] / 2, y: s.size[1] / 2, z: s.size[2] / 2 }, rx, rz };
         return { solid, fades: wallsKey(s.hiddenFrom) };
       });
+    // And the crowns of the trees that some of them are drawn as.
+    shapes.push(...crownsOf(module).map((solid) => ({ solid, fades: undefined })));
     shapeSolids.set(module, shapes);
   }
   return shapes;

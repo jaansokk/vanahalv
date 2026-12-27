@@ -4,10 +4,11 @@
 // ../README.md, Landscape.
 
 import { body } from "../../traversal/body";
+import type { Solid } from "../../traversal/terrain";
 import { mulberry32 } from "../../random";
 import type { Area, LevelModule } from "../contract";
 import { LAND_KINDS, type PlantId } from "./contract";
-import { landShapes, outside, type Land } from "./land";
+import { landOf, landShapes, outside, type Land } from "./land";
 import { ease, roll, stretch } from "./lines";
 import { shotAt, shotPose } from "../turns";
 
@@ -198,6 +199,29 @@ export function standingOf(module: LevelModule, land: Land): Plant[] {
     }
   }
   return out;
+}
+
+/** The thick of each tree's crown at size 1, as boxes one over another: from how high, up to how high, and how far out. */
+const CROWNS: Readonly<Partial<Record<PlantId, readonly (readonly [number, number, number])[]>>> = {
+  spruce: [[0.7, 2.8, 1.4], [2.8, 4.8, 0.9], [4.8, 6.6, 0.45]],
+  pine: [[6.6, 9, 1.2]],
+  birch: [[3.9, 6.5, 1.3]],
+  alder: [[1.9, 5, 1.2]],
+};
+
+/** The crowns of the trees the level's `standing` shapes are drawn as, which hide Elli as their trunks' boxes do (../occlusion.ts). */
+export function crownsOf(module: LevelModule): Solid[] {
+  const land = landOf(module);
+  if (!land) return [];
+  return standingOf(module, land).flatMap((p) =>
+    (CROWNS[p.id] ?? []).map(([from, to, out]) => ({
+      id: `${p.id}@${p.x},${p.z}`,
+      center: { x: p.x, y: p.y + ((from + to) / 2) * p.size[1], z: p.z },
+      half: { x: out * p.size[0], y: ((to - from) / 2) * p.size[1], z: out * p.size[2] },
+      rx: 0,
+      rz: 0,
+    })),
+  );
 }
 
 /** One tuft of short grass: where it stands, its size, its turn and its tone. */
