@@ -47,7 +47,8 @@ const joined: Outcome = { solve: "the-five-come", companions: Object.fromEntries
 
 /** The five, in the order they come over the bridge. */
 const FILE = [...BROTHERS, ...WIVES, LAST];
-/** One after another out from behind the bridge's middle, running, and each to a place of its own. */
+/** Where each of them stops: on the bridge's top, or by her on the road. */
+const ON_THE_BRIDGE: readonly Spot[] = [{ x: 10, z: -4.9 }, { x: 9.3, z: -5.1 }, { x: 8.5, z: -4.9 }, { x: 7.7, z: -5.1 }, { x: 7.3, z: -5.9 }].map((p) => ({ ...p, y: BED + 3.2 }));
 const CATCH_UP: readonly Spot[] = [{ x: 19.6, z: -1.5 }, { x: 19.2, z: -2.9 }, { x: 18.2, z: -4.7 }, { x: 16.9, z: -5.4 }, { x: 15.7, z: -4.9 }];
 
 export const bridgeScene: Scene = {
@@ -123,9 +124,10 @@ export const bridgeScene: Scene = {
       { in: [{ x: [0, 14], z: [-10, -1.4] }], density: 22, mix: { stone: 1 }, size: [0.3, 0.8] },
       { in: [{ x: [-60, 4], z: [-50, -16] }, { x: [15, 30], z: [-46, -14] }], density: 1.4, mix: { birch: 3, pine: 1, bush: 2 } },
       // The road: two uneven walls of bushes, with pines over them.
-      { in: { x: [25, 43], z: [-5.6, -2.3] }, density: 34, mix: { bush: 5, alder: 0.5 }, size: [0.8, 1.6] },
+      { in: { x: [25, 45], z: [-5.4, -2.9] }, density: 85, mix: { bush: 1 }, size: [0.7, 1.7] },
+      { in: { x: [26, 45], z: [4, 8] }, density: 12, mix: { bush: 1 }, size: [0.4, 0.8] },
       { in: { x: [23, 46], z: [-20, -5] }, density: 7, mix: { pine: 4, birch: 2, bush: 3 } },
-      { in: [{ x: [24, 44], z: [-6, -1.4] }, { x: [24, 44], z: [2, 9] }], density: 60, mix: { "tall-grass": 1 } },
+      { in: [{ x: [24, 44], z: [-6, -1.4] }, { x: [24, 44], z: [2, 9] }], density: 110, mix: { "tall-grass": 1 } },
     ],
     standing: [
       { shapes: ["stream-alder"], of: "alder", size: 1.1 },
@@ -138,9 +140,9 @@ export const bridgeScene: Scene = {
     },
   },
   actors: [
-    { id: "devil-three", name: "devil-three", ...placePerson("devil-three", "fall"), location: "stream", at: { x: 1.9, z: -2, y: BED - 0.12 }, yaw: 270 },
-    { id: "devil-six", name: "devil-six", ...placePerson("devil-six", "fall"), location: "stream", at: { x: 7.7, z: -6.6, y: BED }, yaw: 168 },
-    { id: "devil-twelve", name: "devil-twelve", ...placePerson("devil-twelve", "fall"), location: "stream", at: { x: 9.8, z: -7, y: BED }, yaw: 196 },
+    { id: "devil-three", name: "devil-three", ...placePerson("devil-three", "fall"), done: true, location: "stream", at: { x: 1.9, z: -2, y: BED - 0.12 }, yaw: 270 },
+    { id: "devil-six", name: "devil-six", ...placePerson("devil-six", "fall"), done: true, location: "stream", at: { x: 7.7, z: -6.6, y: BED }, yaw: 168 },
+    { id: "devil-twelve", name: "devil-twelve", ...placePerson("devil-twelve", "fall"), done: true, location: "stream", at: { x: 9.8, z: -7, y: BED }, yaw: 196 },
   ],
   objects: [bridge.object, stone.object, book.object],
   books: [book.book],
@@ -150,15 +152,13 @@ export const bridgeScene: Scene = {
     { id: "stream-up", area: { x: [20.4, 24], z: [-2, 2] }, active: (ctx) => !ctx.solved("the-five-come"), act: () => ({ stage: "stream-they-catch-up", ...joined, checkpoint: "stream-on-the-road" }) },
   ],
   moments: [
-    // Over the bridge and along the top of the bank, to look down at her.
+    // Up onto the bridge from the town's side, to look down at her from its top.
     {
       id: "stream-they-come",
       beats: [
-        { seconds: 1.2, run: true, enter: { elder: { x: 1.4, z: -6 } }, walk: { elder: { x: 15.6, z: -4.9 } }, elli: { face: { x: 8.6, z: -6, y: 1.6 } } },
-        { seconds: 1.2, run: true, enter: { middle: { x: 1.4, z: -6.4 } }, walk: { middle: { x: 14.6, z: -5 } } },
-        { seconds: 1.2, run: true, enter: { "elders-wife": { x: 1.4, z: -5.6 } }, walk: { "elders-wife": { x: 16.6, z: -5.2 } } },
-        { seconds: 1.2, run: true, enter: { "middles-wife": { x: 1.4, z: -6.4 } }, walk: { "middles-wife": { x: 13.6, z: -5.1 } } },
-        { seconds: 2.4, say: "stream-found", run: true, enter: { [LAST]: { x: 1.4, z: -5.6 } }, walk: { [LAST]: { x: 12.7, z: -5.6 } }, elli: { face: { x: 15, z: -5, y: 1.2 } } },
+        ...FILE.map((id, i) => ({ seconds: 0.9, run: true, enter: { [id]: { x: 1.4, z: -5.6 - 0.8 * (i % 2) } }, walk: { [id]: ON_THE_BRIDGE[i]! }, ...(i === 0 ? { elli: { face: { x: 8.6, z: -6, y: 1.6 } } } : {}) })),
+        { seconds: 2.2 },
+        { seconds: 2.6, say: "stream-found" },
         { seconds: 2.4, say: "stream-come-on" },
       ],
     } satisfies MomentDef,
