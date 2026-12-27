@@ -60,6 +60,18 @@ describe("the tall log smithy", () => {
     }
   });
 
+  it("lets Elli out by its door and not by the hatch, with a run or a jump", () => {
+    const out = simOn(terrainOf(module), { ...inYard(0, 1.4), y: room.floor });
+    // West on the ground is up and to the left on the screen.
+    const west = keys("KeyA", "KeyW", "ShiftLeft");
+    for (let k = 0; k < 4; k++) {
+      play(out, west, seconds(0.5));
+      play(out, keys("KeyA", "KeyW", "ShiftLeft", "Space"), 1);
+    }
+    play(out, west, seconds(1));
+    expect(out.feet.x).toBeGreaterThan(-1.95);
+  });
+
   it("keeps the hatch's wall and the forge drawn from above while Elli is inside", () => {
     for (const [name, hidden] of [["wall-hatch", false], ["wall-back", false], ["forge", false], ["wall-door", true], ["wall-window", true], ["beams", true]] as const)
       for (const s of module.shapes!.filter((s) => s.of?.building === "yard-one" && s.of.part === name)) expect(s.hiddenFrom ?? [], name).toEqual(hidden ? ["yard-smithy"] : []);
