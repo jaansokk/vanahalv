@@ -802,7 +802,7 @@ const STACK = { x0: -1.58, x1: -0.5, z0: -1.78, z1: -0.92, top: 4.42 } as const;
 /** The iron plate over the chimney: how far over its top it lies, and how far past its sides it reaches. */
 const LID = { gap: 0.145, past: 0.17 } as const;
 /** The forge's smoke comes out on all sides under that plate. */
-const SMOKE: SmokeOutlet = { at: [(STACK.x0 + STACK.x1) / 2, STACK.top + LID.gap / 2, (STACK.z0 + STACK.z1) / 2], size: [STACK.x1 - STACK.x0, STACK.z1 - STACK.z0], cover: LID.past };
+export const SMOKE: SmokeOutlet = { at: [(STACK.x0 + STACK.x1) / 2, STACK.top + LID.gap / 2, (STACK.z0 + STACK.z1) / 2], size: [STACK.x1 - STACK.x0, STACK.z1 - STACK.z0], cover: LID.past };
 /** The roof's covering over its underside, about, where the chimney goes through. */
 const COVER = 0.12;
 const slopeAt = (z: number) => EAVE + PITCH * (DEPTH / 2 - Math.abs(z)) + COVER * Math.hypot(1, PITCH);
