@@ -3,11 +3,13 @@
 // nor between the camera and Elli's feet wherever she can be. Pure, so it can be tested. See
 // ../README.md, Landscape.
 
+import { body } from "../../traversal/body";
 import { mulberry32 } from "../../random";
 import type { Area, LevelModule } from "../contract";
 import { LAND_KINDS, type PlantId } from "./contract";
 import { landShapes, outside, type Land } from "./land";
 import { ease, roll, stretch } from "./lines";
+import { shotAt, shotPose } from "../turns";
 
 /** What a plant takes up at its usual size, in metres. */
 export interface PlantSize {
@@ -264,7 +266,7 @@ export interface Fringe {
   size: number;
 }
 /** What grows there: grass the most, and young spruces, bushes and stones among it. */
-const FRINGE = ["tall-grass", "tall-grass", "tall-grass", "tall-grass", "spruce", "spruce", "bush", "stone"] as const;
+const FRINGE = ["tall-grass", "tall-grass", "tall-grass", "tall-grass", "spruce", "bush", "bush", "stone"] as const;
 
 /** The dark fringe of side view `location`, all of it under the camera's line to Elli's feet, or null where its look asks for none. */
 export function fringeOf(module: LevelModule, land: Land, location: string): Fringe[] | null {
@@ -273,10 +275,16 @@ export function fringeOf(module: LevelModule, land: Land, location: string): Fri
   const lane = l.lane ?? 0;
   const random = mulberry32(land.seed * 53 + module.locations.indexOf(l) * 17 + 5);
   const out: Fringe[] = [];
+  /** The bottom of the picture at `z`, with Elli before it at `x`. */
+  const foot = (x: number, z: number) => {
+    const { position: eye, target, fov } = shotPose(shotAt(module, location, { x, z: lane }), { x, y: land.height(x, lane) + body.center, z: lane });
+    const down = Math.atan2(eye.y - target.y, eye.z - target.z) + (fov * Math.PI) / 360;
+    return eye.y - (eye.z - z) * Math.tan(down);
+  };
   const far = 11.5 * (l.distance ?? 1);
   const [from, to] = l.area.x;
-  for (let x = from - 9; x < to + 9; x += 0.3 + random() * 1.4) {
-    const z = lane + far * (0.42 + 0.38 * random());
+  for (let x = from - 9; x < to + 9; x += 0.3 + random() * 1.2) {
+    const z = lane + far * (0.42 + 0.42 * random());
     const y = land.height(x, z);
     const id = FRINGE[Math.floor(random() * FRINGE.length)]!;
     const [yaw, share] = [random() * 6.28, 0.6 + 0.4 * random()];
@@ -285,6 +293,8 @@ export function fringeOf(module: LevelModule, land: Land, location: string): Fri
     let room = Infinity;
     for (const d of [-1.2, -0.6, 0, 0.6, 1.2]) room = Math.min(room, land.line(x + d, z) - y);
     if (room > 500) room = 0.9;
+    // All but grass has its foot below the picture: further in, something so dark looks like a hole in the ground.
+    if (id !== "tall-grass" && y > foot(x, z) - 0.05) continue;
     const size = Math.min(id === "stone" ? 0.75 : 1.5, (room * 0.9) / p.tall) * share;
     if (size * p.tall < 0.18 || land.water(x, z) !== null) continue;
     out.push({ id, x, y: y - (id === "stone" ? 0.14 : 0.05), z, yaw, size });

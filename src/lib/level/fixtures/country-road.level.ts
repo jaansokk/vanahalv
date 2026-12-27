@@ -148,7 +148,7 @@ export default defineLevel({
     keepClear: [{ line: [{ x: 26, z: -4 }, { x: 40, z: -50 }], width: 7 }],
     places: {
       lane: { backdrop: "forest-road", foreground: true },
-      brow: { backdrop: "lake", foreground: true, mist: 1.2 },
+      brow: { backdrop: "lake", foreground: true, mist: 0.8 },
       meadow: { fog: 0.8 },
     },
   },

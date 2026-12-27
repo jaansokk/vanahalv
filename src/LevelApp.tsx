@@ -24,7 +24,7 @@ import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./li
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { play, settle, stage, type Staging } from "./lib/level/moments";
-import { airOf, lookOf } from "./lib/level/landscape/looks";
+import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
@@ -314,6 +314,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   );
   // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
   const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  const aboveNow = useCallback(() => aboveOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
   const follow = module.landscape ? feetNow : undefined;
   const urls = useMemo(() => levelModelUrls(module), [module]);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
@@ -1125,7 +1126,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
-          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
+          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} above={module.landscape ? aboveNow : undefined} />
           <Sky mode="scene" />
           <Lights follow={follow} />
           {module.landscape && <LandscapeBackdrop module={module} time={lighting.time} look={lookNow} settling={shown?.phase === "dark"} />}

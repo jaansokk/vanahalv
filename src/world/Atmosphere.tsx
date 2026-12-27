@@ -20,15 +20,16 @@ import { easeStep } from "../lib/move";
 
 /**
  * Eases the shared atmosphere towards the screen's preset, `target`, and applies fog. The dream has
- * its own night; a scene's preset follows the time of day and its weather.
+ * its own night; a scene's preset follows the time of day and its weather. `above` tells how far the
+ * camera has turned to look down, from 0 to 1, where it turns as Elli walks: by the view by default.
  */
-export function AtmosphereDriver({ mode, view, target, settling }: { mode: Mode; view: View; target: Preset; settling: boolean }) {
+export function AtmosphereDriver({ mode, view, target, settling, above }: { mode: Mode; view: View; target: Preset; settling: boolean; above?: () => number }) {
   const scene = useThree((s) => s.scene);
   const viewFog = useRef(1);
   useFrame((_, dt) => {
     stepLive(live, target, easeStep(dt, 1.4, settling));
     // The isometric camera sits further from the ground, so it gets thinner fog.
-    const thinned = mode === "scene" && view === "iso" ? ISO_FOG : 1;
+    const thinned = mode !== "scene" ? 1 : above ? 1 + (ISO_FOG - 1) * above() : view === "iso" ? ISO_FOG : 1;
     viewFog.current += (thinned - viewFog.current) * easeStep(dt, 2, settling);
     if (scene.fog instanceof FogExp2) {
       scene.fog.color.copy(live.fogColor);

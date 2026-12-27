@@ -13,6 +13,12 @@ export interface Look {
   fringes: Readonly<Record<Id, number>>;
 }
 
+/** How far the camera looks down on `shot`, from 0 in a side view to 1 from above, so that the fog thins as it turns. */
+export function aboveOf(module: LevelModule, shot: Shot): number {
+  const above = (id: Id) => (module.locations.find((l) => l.id === id)?.view === "iso" ? 1 : 0);
+  return above(shot.places.from) * (1 - shot.blend) + above(shot.places.to) * shot.blend;
+}
+
 /** The look of `shot`: through a turn, the one's giving way to the other's with the camera. */
 export function lookOf(module: LevelModule, shot: Shot): Look {
   const plates: Record<string, number> = {};

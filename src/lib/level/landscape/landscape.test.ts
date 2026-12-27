@@ -15,7 +15,7 @@ import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
-import { airOf, lookOf, platesOf } from "./looks";
+import { aboveOf, airOf, lookOf, platesOf } from "./looks";
 
 const land = landOf(road)!;
 const pieces = landPieces(land);
@@ -246,6 +246,12 @@ describe("how a place looks", () => {
     expect(at(90, "meadow")).toEqual({ plates: {}, fringes: {} });
     expect(lookOf(yard, shotAt(yard, yard.locations[0]!.id, yard.checkpoints[0]!.at))).toEqual({ plates: {}, fringes: {} });
   });
+  it("tells how far the camera looks down, for the fog to thin with", () => {
+    const at = (x: number, location: string) => aboveOf(road, shotAt(road, location, { x, z: 0 }));
+    expect(at(10, "lane")).toBe(0);
+    expect(at(75.5, "brow")).toBeCloseTo(0.5);
+    expect(at(90, "meadow")).toBe(1);
+  });
   it("names each plate once, to load them", () => {
     expect(platesOf(road)).toEqual(["forest-road", "lake"]);
     expect(platesOf(yard)).toEqual([]);
@@ -254,7 +260,7 @@ describe("how a place looks", () => {
     expect(airOf(road, "lane", null)).toBeNull();
     expect(airOf(yard, yard.locations[0]!.id, shade(0.3))).toEqual(shade(0.3));
     const day = { time: "daytime", weather: "fog" } as const;
-    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 1.2);
+    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 0.8);
     const thin: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: 0.5, mist: 0.5 } } } };
     for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null)))).toBe(false);
   });

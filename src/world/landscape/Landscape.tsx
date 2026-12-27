@@ -49,6 +49,8 @@ function LandMesh({ land }: { land: Land }) {
 
 /** Water's own shade, as the stages' water is mixed towards (../StageScenery.tsx). */
 const WATER_SHADE = new Color("#1d2b30");
+/** The least light the sky on the water has. */
+const NIGHT_SHEEN = 0.14;
 
 /**
  * Still water, clear at its edge and dark where it is deep. It gives back the sky the more, the lower
@@ -112,7 +114,10 @@ diffuseColor.a = max( diffuseColor.a, glance * smoothstep( 0.0, 0.035, below ) )
   const still = useRef(false);
   useEffect(() => void (still.current = stillMotion()), []);
   useFrame((state) => {
-    uniforms.uSky.value.copy(live.skyHorizon);
+    // At night the water still holds more light than the ground round it, or it would look like a hole.
+    const sky = uniforms.uSky.value.copy(live.skyHorizon).lerp(live.skyGlow, 0.4);
+    const light = 0.2126 * sky.r + 0.7152 * sky.g + 0.0722 * sky.b;
+    sky.multiplyScalar(Math.max(1, NIGHT_SHEEN / Math.max(light, 1e-4)));
     if (!still.current) uniforms.uWaterTime.value = state.clock.elapsedTime;
   });
   return (

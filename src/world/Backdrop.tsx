@@ -59,8 +59,9 @@ const fragment = /* glsl */ `
     vec3 c = texture2D(uMap, uv).rgb * uTint;
     // More haze low down, where the backdrop meets the fogged ground.
     float haze = uHaze * mix(1.0, 0.45, smoothstep(0.05, 0.6, vUv.y));
-    // Behind land that rises, the picture comes out of the fog only over it.
-    haze = max(haze, uLow * (1.0 - smoothstep(0.28, 0.7, vUv.y)));
+    // Behind land that rises, the picture comes out of the fog only over it, and by a foggy day
+    // hardly even there, or the far trees, which are all fog, would stand out pale before it.
+    haze = max(haze, uLow * mix(1.0, 0.76 * smoothstep(0.35, 0.75, uHaze), smoothstep(0.28, 0.7, vUv.y)));
     c = mix(c, uFog, haze);
     float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
     float top = mix(1.0, 1.0 - smoothstep(0.45, 0.95, vUv.y), uTopFade);

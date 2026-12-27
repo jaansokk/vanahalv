@@ -25,6 +25,8 @@ const vertex = /* glsl */ `
   varying float vSeed;
   varying float vDepth;
   varying float vEdge;
+  varying vec3 vSeen;
+  varying vec3 vHer;
   void main() {
     vUv = uv;
     vSeed = aSeed;
@@ -50,6 +52,8 @@ const vertex = /* glsl */ `
     vec4 lying = modelViewMatrix * vec4(ground, 1.0);
     vec4 mv = mix(billboard, lying, uFlat);
     vDepth = -mv.z;
+    vSeen = mv.xyz;
+    vHer = (viewMatrix * vec4(uAround + vec3(0.0, 0.6, 0.0), 1.0)).xyz;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -63,6 +67,9 @@ const fragment = /* glsl */ `
   varying float vSeed;
   varying float vDepth;
   varying float vEdge;
+  varying vec3 vSeen;
+  varying vec3 vHer;
+  uniform float uFollows;
   void main() {
     vec2 p = vUv - 0.5;
     float r = length(p * vec2(1.0, 1.6)) * 2.0;
@@ -71,6 +78,11 @@ const fragment = /* glsl */ `
     float a = falloff * smoothstep(0.3, 0.8, n) * uOpacity * vEdge;
     // Fade out right in front of the camera, so the mist never fills the frame.
     a *= smoothstep(2.0, 9.0, vDepth);
+    if (uFollows > 0.5) {
+      // Thinner where it lies before her, so that a pale coat still shows in pale mist.
+      float off = distance(vSeen.xy / vSeen.z, vHer.xy / vHer.z) * -vHer.z;
+      a *= mix(1.0, mix(0.25, 1.0, smoothstep(0.5, 2.6, off)), smoothstep(-0.5, 1.0, vSeen.z - vHer.z));
+    }
     if (a < 0.002) discard;
     gl_FragColor = vec4(uColor, a);
   }

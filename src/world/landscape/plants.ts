@@ -321,7 +321,7 @@ export function nursery(): Nursery {
   const bush = leafy(53, [0, 0.45, 0], [0.78, 0.5, 0.78], 52, 0.56);
   const stone = fitted(rock(2), FITS.stone);
   const part = (geometry: BufferGeometry, material: Material, shadow = true, toned = true): Part => ({ geometry, material, shadow, toned });
-  const birchFar = [part(new CylinderGeometry(0.08, 0.13, 5.2, 5, 1, true).translate(0, 2.6, 0), mats.birchBark, false, false), part(leafCrown(43, [0, 5, 0], [1.8, 1.7, 1.8], 26, 1.9), mats.leaves, false)];
+  const birchFar = [part(new CylinderGeometry(0.08, 0.13, 5.2, 5, 1, true).translate(0, 2.6, 0), mats.birchBark, false, false), part(leafy(43, [0, 5, 0], [1.6, 1.9, 1.6], 44, 1.5), alder, false)];
   const near: Record<PlantId, readonly Part[]> = {
     spruce: [part(spruceTrunk(), mats.bark, true, false), part(spruceFoliage(0.42), mats.core), part(spruceBranches(), mats.needles)],
     pine: [part(merged([pineTrunk(), ...boughs]), mats.bark, true, false), part(soft(merged(clouds), 7.6, 0.5), pine)],
