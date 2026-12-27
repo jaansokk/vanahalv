@@ -64,6 +64,8 @@ const recipes = {
   /** Black and white paint on a guard's box, worn by weather. */
   stripeBlack: wood(["#2b2a28", "#232220", "#46423b"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
   stripeWhite: wood(["#b9b4a6", "#aca697", "#8d8574"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
+  /** Boughs long dead and barkless, bleached a grey brown. */
+  deadwood: wood(["#958c7d", "#665e52", "#b0a696"], { scale: 9, stretch: [1, 0.14, 1], bump: 0.012, accent: 0.16, accentScale: 3, roughness: [0.88, 1] }),
   /** The bark of a big old tree, split in ridges along the trunk. */
   bark: { colors: ["#6c6355", "#3c362e", "#7f8567"], scale: 5, stretch: [1, 0.22, 1], bump: 0.05, accent: 0.2, accentScale: 1.2, roughness: [0.9, 1] },
   /** An old ash's bark, and an apple tree's: grey, with lichen. */
@@ -292,6 +294,8 @@ const recipes = {
   /** The day, seen from far down through a hole, and its light where it falls through dust. */
   daylight: { colors: ["#aab4b8", "#9eaab0", "#b6bfc1"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.6 } },
   daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.3 }, clear: 0.965, bothSides: true },
+  /** An eye that shines a little of its own, pale and old, so that it shows by night and in fog. */
+  eyePale: { colors: ["#cfd0b4", "#c4c6a8", "#dadbc2"], scale: 9, bump: 0, accent: 0.08, accentScale: 6, detail: 0.2, roughness: [0.4, 0.6], glow: { colour: "#d6dab4", strength: 0.75 } },
   /** Behind a window or down a hole: nothing to see. */
   dark: { colors: ["#14110f", "#0c0a09", "#1c1815"], scale: 4, bump: 0, detail: 0.2, roughness: [1, 1] },
   paper: { colors: ["#cdbf9d", "#b09f7b", "#8f7f5e"], scale: 10, bump: 0.0005, detail: 0.3, roughness: [0.8, 0.95] },

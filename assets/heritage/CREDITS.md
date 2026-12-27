@@ -1119,6 +1119,22 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: a design of the game's own, a plain old book in brown leather over boards, sewn on cords, with a page's lines suggested and nothing written that could be read. It copies no book in a collection, and has no title, cross or ornament.
 
+### Board in a log wall, bored through
+
+`bored-board`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own, for a hole bored in a wall. The logs round the board are the log smithy's.
+
+### Auger standing in a board
+
+`auger-standing`. Pending Kaisa Langer's review.
+
+- oherdi (ERM TM E 460:2), maker not stated, undated. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/188158) · Licence: public domain. Taken from it: What the auger above takes from it, since it is drawn by the same code.
+- Changed: It is longer than the auger above, 0.62 m, and its handle wider, so that it stands in a hole 0.35 m up with its handle at a child's chest.
+- Guessed: That it stands by itself.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.
@@ -1327,6 +1343,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The splay is a little wider than in the photograph, so that the legs show from above.
 - Guessed: The measures, taken from the table beside it. The wedges in the tenons.
 
+### Short bench
+
+`short-bench`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Changed: It is the bench above, a little longer and thicker, so that four grown people can sit on it close together.
+- Guessed: The measures.
+
 ### Stool
 
 `plain-stool`. Pending Kaisa Langer's review.
@@ -1519,6 +1543,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Palmse mõisaköök.JPG, Kärt Urman, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Palmse_m%C3%B5isak%C3%B6%C3%B6k.JPG) · Licence: CC BY-SA 3.0. Taken from it: The white vault and the small window high in the wall.
 - Changed: Put together from three views of one kitchen, and smaller. The vault covers only the back half, so that the room can be looked into. Fewer pans than there are, and larger.
 - Guessed: The dresser's doors, since the photographs show a museum's furnishing. The door on the right. How the flue goes into the vault.
+
+### Old devil, a heap of dead branches
+
+`old-devil`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own. It is a heap of dead branches with moss, roots and earth in it, two pale eyes and a gap like a mouth. It has no body, clothes or horns, and nothing Seto or Orthodox.
 
 ### Great pit
 

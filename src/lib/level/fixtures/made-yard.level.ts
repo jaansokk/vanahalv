@@ -62,6 +62,10 @@ const YARD: readonly Row[] = [
   ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
   ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
   ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
+  // A board that is bored through, with the auger in it, and a bench for four.
+  ["bored-board", "the board in the wall", "laud seinas", -9.8, 0.6],
+  ["auger-standing", "the auger in the board", "oherdi laua sees", -9.8, 0.6],
+  ["short-bench", "the short bench", "lühike pink", -6.6, 1.4],
   // Hides, cloth and what is plaited, nearest the people.
   ["raw-hide", "the raw hide", "toornahk", -23.6, 3.4],
   ["man-sack", "the sack", "kott", -21.4, 3.4],
@@ -104,6 +108,7 @@ const GREEN_THINGS: readonly Row[] = [
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
   ["lake-house", "the house by the lake", "maja järve ääres", 214.4, -15, 0, { reach: 5.6 }],
+  ["old-devil", "the heap of branches", "oksahunnik", 224.9, -17, 0, { reach: 2.6 }],
   // Rooms, and what stands by itself, through the middle.
   ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.7 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
@@ -221,12 +226,15 @@ const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
   return dug ? [{ x: [x - dug[0] / 2, x + dug[0] / 2] as [number, number], z: [z - dug[1] / 2, z + dug[1] / 2] as [number, number] }] : [];
 });
 
+/** Where everything starts, for a save from before it came. */
+const STARTS = Object.fromEntries([...placed.map((p) => p.object), book.object].map((o) => [o.id, { place: { location: o.location, ...o.at }, state: o.state ?? "rest", yaw: o.yaw ?? 0 }]));
+
 export default defineLevel({
   format: 1,
   id: "made-yard",
-  revision: 2,
-  // Revision 2 put the book there: an older save has it where the yard starts with it.
-  restores: [{ from: 1, upgrade: (world) => ({ ...world, objects: { ...world.objects, book: { place: { location: book.object.location, ...book.object.at }, state: book.object.state ?? "closed", yaw: book.object.yaw ?? 0 } } }) }],
+  revision: 3,
+  // Revision 2 put the book there, and 3 the board, its auger, the short bench and the heap of branches: an older save has each where the yard starts with it.
+  restores: [1, 2].map((from) => ({ from, upgrade: (world) => ({ ...world, objects: { ...STARTS, ...world.objects } }) })),
   title: "title",
   languages: ["en", "et"],
   strings: {
