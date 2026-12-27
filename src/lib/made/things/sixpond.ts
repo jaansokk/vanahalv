@@ -22,6 +22,8 @@ const WATER = -0.12;
 /** The way across, along x: how far it goes down, how far out that is reached and from where it goes down, and half its width. */
 const WAY = { deep: 0.3, level: 1.4, from: 2.9, half: 0.75 };
 const BED = -0.56;
+/** The bank down to the bed in steps: how far out each begins, as a share of the way to the shore, and how deep it is. */
+const BANK = [[0.9, 0.14], [0.81, 0.28], [0.71, 0.42]] as const;
 /** The outlet at the back, between two of the stones: its middle, half its width, where the gate stands in it (./sluice.ts), and how deep it is there. */
 export const OUTLET = { x: -1.55, half: 0.48, gate: -3.95, deep: 0.3 };
 /** The six stones: how far from the middle, and at which turns, so that the road goes between them. */
@@ -309,12 +311,22 @@ function body(): BodyBox[] {
   for (const s of [1, -1]) out.push(box(s === 1 ? WAY.from : -HALF, s === 1 ? HALF : -WAY.from, BOTTOM, 0, -WAY.half, WAY.half));
   out.push(box(-HALF, HALF, BOTTOM, 0, B, HALF), box(-HALF, OUTLET.x - OUTLET.half, BOTTOM, 0, -HALF, -B), box(OUTLET.x + OUTLET.half, HALF, BOTTOM, 0, -HALF, -B));
   out.push(box(OUTLET.x - OUTLET.half, OUTLET.x + OUTLET.half, BOTTOM, -OUTLET.deep, OUTLET.gate - 0.3, -B), box(OUTLET.x - OUTLET.half, OUTLET.x + OUTLET.half, BOTTOM, -OUTLET.deep * 0.45, -HALF, OUTLET.gate - 0.3));
-  // Its bed, a shelf round it, and the level part of the way.
+  // Its bed, and the bank down to it in steps so low that whoever strays from the way walks out again anywhere.
   out.push(box(-A, A, BOTTOM, BED, -B, B));
-  for (const s of [1, -1]) out.push(box(-1.8, 1.8, BOTTOM, BED * 0.55, s === 1 ? 2.05 : -B, s === 1 ? B : -2.05), box(s === 1 ? 2.1 : -2.7, s === 1 ? 2.7 : -2.1, BOTTOM, BED * 0.55, -2.05, 2.05));
+  BANK.forEach(([k, deep]) => {
+    strips.slice(1).forEach((to, i) => {
+      const [z0, z1] = [Math.max(WAY.half, strips[i]! * k), to * k];
+      if (z1 <= z0) return;
+      const x = shore(Math.asin(Math.min(1, (strips[i]! + to) / 2 / B)), k)[0];
+      for (const s of [1, -1]) for (const t of [1, -1]) out.push(box(s === 1 ? x : -A, s === 1 ? A : -x, BOTTOM, -deep, t === 1 ? z0 : -z1, t === 1 ? z1 : -z0));
+    });
+    for (const t of [1, -1]) out.push(box(-A, A, BOTTOM, -deep, t === 1 ? B * k : -B, t === 1 ? B : -B * k));
+  });
+  // The level part of the way, and the mud beside it.
   out.push(box(-WAY.level, WAY.level, BOTTOM, -WAY.deep, -WAY.half, WAY.half));
+  for (const t of [1, -1]) out.push(box(-2, 2, BOTTOM, (BED - WAY.deep) / 2, t === 1 ? WAY.half : -1, t === 1 ? 1 : -WAY.half));
   // What lies in the mud: she can stand on it.
-  out.push(box(-1.5, 0.85, BOTTOM, -0.2, -1.68, -1.12));
+  out.push(box(-1.7, 1.05, BOTTOM, -0.42, -1.9, -0.9), box(-1.5, 0.85, BOTTOM, -0.28, -1.68, -1.12));
   // The way down to it and up again, at both ends.
   for (const s of [1, -1] as const) {
     const long = Math.hypot(WAY.from - WAY.level, WAY.deep);

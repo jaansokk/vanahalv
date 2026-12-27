@@ -72,6 +72,23 @@ describe("the pond with six stones", () => {
     }
   });
 
+  it("traps nobody who strays from the way: she walks out of its bed without a jump", () => {
+    const flat = pond.body.filter((b) => !b.slope).map(solid);
+    const high = (x: number, z: number) => Math.max(...flat.filter((b) => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z).map((b) => b.max.y));
+    for (let turn = 0; turn < 360; turn += 5) {
+      const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      // Along the way itself, its slopes are what she walks on.
+      if (Math.abs(s) < 0.4) continue;
+      let last = high(c * 1.2, s * 1.2);
+      for (let r = 1.2; r < 3.1; r += 0.05) {
+        const here = high(c * r, s * r);
+        // The highest sill she walks up.
+        expect(here - last, `${turn} degrees, ${r.toFixed(2)} m out`).toBeLessThanOrEqual(0.15);
+        last = here;
+      }
+    }
+  });
+
   it("lets anybody walk to its rim and step in: nothing solid stands above the grass", () => {
     for (const b of pond.body) expect(solid(b).max.y).toBeLessThanOrEqual(0.02);
   });
