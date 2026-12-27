@@ -35,8 +35,7 @@ export default defineLevel({
   title: "title",
   languages: ["en", "et"],
   strings,
-  // Only what the scenes built so far show.
-  passages: PASSAGES.filter(({ id, after }) => (after && "solved" in after ? lists.encounters?.some((e) => e.id === after.solved) : lists.books?.some((b) => b.passages.includes(id)))),
+  passages: PASSAGES,
   variations: [{ id: "time", scope: "playthrough", options: ["sunset"], default: "sunset" }],
   companions: COMPANIONS,
   ...lists,

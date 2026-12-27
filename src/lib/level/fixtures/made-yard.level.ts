@@ -142,9 +142,17 @@ const ROAD_THINGS: readonly Row[] = [
   ["old-willow", "the old willow", "vana paju", 191, 34],
   ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
   ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
+  // South of those: the same pond where the ground round it is the level's own, and what stands on felled ground.
+  ["six-pond-sunk", "the round pond in the grass", "ümmargune tiik rohu sees", 150, 51, 0, { reach: 5.4 }],
+  ["willow-stump", "the willow stump", "pajukänd", 160, 50],
+  ["felled-stumps", "the stumps", "kännud", 164.5, 50],
+  ["split-logs", "the woodpile", "puuriit", 170, 49],
+  ["splitting-block", "the splitting block", "puulõhkumispakk", 174.4, 50.4],
+  ["stuck-axe", "the axe in the block", "kirves pakus", 174.4, 50.4, 25, { y: 0.43 }],
+  ["fireweed", "the fireweed", "põdrakanep", 179.4, 50],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "branch-heap": [4.6, 4] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "branch-heap": [4.6, 4] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -250,9 +258,10 @@ export default defineLevel({
   format: 1,
   id: "made-yard",
   // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
-  // its auger, the short bench and the heap of branches.
-  revision: 3,
-  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }],
+  // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
+  // stands on felled ground.
+  revision: 4,
+  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }],
   title: "title",
   languages: ["en", "et"],
   strings: {
@@ -290,7 +299,7 @@ export default defineLevel({
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-26, 0], z: [-10, 10] } },
     { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [0, 128], z: [-10, 6] } },
-    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 46] } },
+    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 62] } },
   ],
   sources: [
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
@@ -312,7 +321,7 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    ...groundRound("green-ground", [128, 228], [-24, 46], GREEN_OPEN, GROUND),
+    ...groundRound("green-ground", [128, 228], [-24, 62], GREEN_OPEN, GROUND),
     // What the steamer floats on, over a bed of its own.
     { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
     { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
@@ -321,10 +330,10 @@ export default defineLevel({
     { id: "bough-grip", at: [163, 2.3, 35], size: [5.4, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
     { id: "beam-grip", at: [143.95, 2.3, 31.05], size: [2, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
     fence("green-west-north", [128, 128], [-24, -2.2]),
-    fence("green-west-south", [128, 128], [2.2, 46]),
+    fence("green-west-south", [128, 128], [2.2, 62]),
     fence("green-north", [128, 228], [-24, -24]),
-    fence("green-south", [128, 228], [46, 46]),
-    fence("green-east", [228, 228], [-24, 46]),
+    fence("green-south", [128, 228], [62, 62]),
+    fence("green-east", [228, 228], [-24, 62]),
     { id: "bell-post", at: [226.4, 0.65, 0], size: [0.12, 1.3, 0.12], colour: FENCE },
     { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),

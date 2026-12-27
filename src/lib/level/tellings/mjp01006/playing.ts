@@ -13,11 +13,11 @@ export function after(level: LevelModule, step: Step): LevelState {
   return staged ? after(level, commitStaged(level, step.state, staged.staged)) : step.state;
 }
 
-/** The start of a playthrough, with `outcome` already come of what went before. */
-export function begin(level: LevelModule, outcome: Outcome = {}): LevelState {
+/** The start of a playthrough, with `outcomes` already come of what went before, one after another. */
+export function begin(level: LevelModule, ...outcomes: readonly Outcome[]): LevelState {
   const started = startLevel(level);
   if (!started.ok) throw new Error(started.message);
-  return after(level, applyOutcome(level, started.state, outcome, null, "before"));
+  return outcomes.reduce((state, outcome) => after(level, applyOutcome(level, state, outcome, null, "before")), started.state);
 }
 
 export const offered = (level: LevelModule, state: LevelState, at: Place, sweeps?: Sweeps): string | null => offerAt(level, state, at, { sweeps })?.id ?? null;

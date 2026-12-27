@@ -796,6 +796,7 @@ The folder holds only such levels, and `fixtures/` none, so the test that fixtur
 | `six.ts` | The companions |
 | `passages.ts` | The passages, with their readings, credit and review |
 | `bridge.ts`, `camp.ts`, `pond.ts`, `clearing.ts`, `forest.ts`, `shore.ts`, `smithy.ts` | A scene each, with a test beside it that plays it by its rules, in order and out of it, using `playing.ts` |
+| `through.ts` | The whole telling by its rules alone, one step after another. Its test checks that every scene hands her on to the next, that every passage is shown, and that each step can be resumed |
 
 Scenes with fixed seams can be written side by side, and one can be laid out afresh without touching the others.
 
