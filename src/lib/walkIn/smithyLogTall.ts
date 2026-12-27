@@ -175,7 +175,7 @@ export const smithyLogTall: WalkIn = {
     part("wall-door", () => [["logsZ", own.logs(WALLS.door, -1, doorEnds, MORE)], ...placed(own.doorWall(BASE), [MORE, 0, 0])], wallBoxes(WALLS.door, { ...DOOR, bottom: 0 })),
     part("wall-hatch", () => [["logsX", own.logs(WALLS.hatch, -1, consoles, MORE)], ...hatchWall()], wallBoxes(WALLS.hatch, { from: -HATCH.half, to: HATCH.half, bottom: HATCH.bottom, top: HATCH.top })),
     part("wall-window", () => [["logsX", own.logs(WALLS.window, 1, consoles, MORE)], ...own.under(-1, MORE, BASE), ...placed(own.windowFrame(), windowTo, HALF_TURN), ...placed(own.wheels(), [-1.6, 0, 0])], wallBoxes(WALLS.window)),
-    { name: "roof", pieces: { roof: ROOF }, draw: () => drawings([...placed(own.chimney(), SIDE), ...placed([...own.eaves(MORE), ...own.eaveBoards(MORE)], [0, RISE, 0])]) },
+    { name: "roof", pieces: { roof: ROOF }, draw: () => drawings([...placed(own.chimney(), SIDE), ...placed([...own.eaves(MORE), ...own.eaveBoards(MORE)], [0, RISE, 0])]), smoke: { ...own.SMOKE, at: [own.SMOKE.at[0] + SIDE[0], own.SMOKE.at[1] + SIDE[1], own.SMOKE.at[2] + SIDE[2]] } },
     part("ceiling", () => placed(own.boarding(MORE), [0, RISE, 0]), [box([-HX, CEILING, -HZ], [HX, CEILING + 0.03, HZ])]),
     // They stop a jump from the bench or the block, and not one from the floor.
     part("beams", () => placed(own.beams(BEAMS), [0, RISE, 0]), BEAMS.map((x) => box([x - BEAM.r, BEAM.y - BEAM.r, -IZ], [x + BEAM.r, CEILING, IZ]))),

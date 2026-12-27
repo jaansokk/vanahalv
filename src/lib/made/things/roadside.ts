@@ -125,9 +125,9 @@ function footprint(): Drawn[] {
   const zs = every(-0.68, 0.7, 0.02);
   const floor = (x: number, z: number) => inSole(x, z) > 0.02;
   const out: Drawn[] = [
-    { surface: "earth", geometry: strewn(xs, zs, pressed, (x, z) => 0.92 + 0.2 * rolls(x * 6, 3, z * 6), 8, (x, z) => !floor(x, z)) },
+    { surface: "earth", geometry: strewn(xs, zs, pressed, (x, z) => 1.75 + 0.3 * rolls(x * 6, 3, z * 6), 8, (x, z) => !floor(x, z)) },
     // Where it bore down the earth is damp and dark.
-    { surface: "mud", geometry: strewn(xs, zs, pressed, (x, z) => mix(0.9, 0.5, ease(0.02, 0.07, inSole(x, z))), 9, floor) },
+    { surface: "earth", geometry: strewn(xs, zs, pressed, (x, z) => mix(0.9, 0.34, ease(0.02, 0.06, inSole(x, z))), 9, floor) },
   ];
   // Clods pushed up along the edge.
   for (let i = 0; i < 26; i++) {

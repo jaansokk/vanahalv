@@ -1,4 +1,4 @@
-// Smoke from a chimney, open or under a plate, and the two smithies' own.
+// Smoke from a chimney, open or under a plate, and the smithies' own.
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "../random";
 import { roofHeightAt } from "../buildings";
@@ -33,15 +33,15 @@ describe("smoke from a chimney", () => {
     for (const n of Object.values(sides)) expect(n).toBeGreaterThan(50);
   });
 
-  it("rises from both smithies' chimneys, over the roof, and goes with it", () => {
+  it("rises from every smithy's chimney, over the roof, and goes with it", () => {
     const smoking = WALK_INS.flatMap((b) => b.parts.filter((p) => p.smoke).map((p) => ({ b, p })));
-    expect(smoking.map(({ b, p }) => `${b.id} ${p.name}`).sort()).toEqual(["smithy_fieldstone roof", "smithy_log roof"]);
+    expect(smoking.map(({ b, p }) => `${b.id} ${p.name}`).sort()).toEqual(["smithy_fieldstone roof", "smithy_log roof", "smithy_log_tall roof"]);
     for (const { b, p } of smoking) {
       const { at } = p.smoke!;
       expect(at[1], b.id).toBeGreaterThan((roofHeightAt(b.roof!, at[0], at[2]) ?? 0) + 0.3);
     }
-    // The log smithy's has an iron plate over it, the fieldstone one's is open.
-    expect(smoking.find(({ b }) => b.id === "smithy_log")!.p.smoke!.cover).toBeGreaterThan(0.1);
+    // The log smithies' have an iron plate over them, the fieldstone one's is open.
+    for (const id of ["smithy_log", "smithy_log_tall"]) expect(smoking.find(({ b }) => b.id === id)!.p.smoke!.cover).toBeGreaterThan(0.1);
     expect(smoking.find(({ b }) => b.id === "smithy_fieldstone")!.p.smoke!.cover).toBeUndefined();
   });
 
