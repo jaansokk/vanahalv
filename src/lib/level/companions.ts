@@ -848,7 +848,7 @@ class Stepping {
       const under = this.ground.foot(next.x, next.z, Math.max(l.from.y, w.y));
       next.y = Math.max(top, under ?? -Infinity);
       const now = [this.post(w)];
-      const goes = (to: typeof next) => !heldUp(now, [this.post(to)], [...this.ground.way(to.y), ...this.bodies(w.id)], 0);
+      const goes = (to: typeof next) => !heldUp(now, [this.post(to)], [...this.ground.way(to.y, true), ...this.bodies(w.id)], 0);
       // As far as nothing stops it: under a roof on below it, and against a wall or another only up and down.
       const to = [next, ...(under === null || under <= w.y ? [{ ...next, y: w.y }] : []), { ...next, x: w.x, z: w.z }].find(goes);
       if (to) ({ x: w.x, y: w.y, z: w.z } = to);

@@ -4,7 +4,7 @@
 // tested. See ./README.md, Companions.
 
 import { body, type Vec3 } from "../traversal/body";
-import { groundBelow, slopeAt, waterAt, type Terrain } from "../traversal/terrain";
+import { bounds, groundBelow, slopeAt, topAt, waterAt, type Terrain } from "../traversal/terrain";
 import { BODY, figureParts, heights, nearest, restingParts, type Part, type Post } from "./bodies";
 import type { Id, LevelModule, LevelState, Spot } from "./contract";
 import { groundDistance, inArea, locationAt } from "./place";
@@ -54,8 +54,8 @@ export interface Ground {
   terrain: Terrain;
   /** The height of the ground a companion can step onto at (x, z) from ground at height `from`, or null where it can't stand. */
   foot(x: number, z: number, from: number): number | null;
-  /** What stands still and is in the way of feet at height `feet`: solids, fixed figures and things put down. */
-  way(feet: number): readonly Part[];
+  /** What stands still and is in the way of feet at height `feet`: solids, fixed figures and things put down. A slope isn't, for it is ground: `foot` says where it is too high. With `slopes` it counts by the box around it, as for one in the air. */
+  way(feet: number, slopes?: boolean): readonly Part[];
   /** The ground at (x, z) where a companion fits, clear of what stands still, or null. */
   room(x: number, z: number, from: number): number | null;
 }
@@ -71,7 +71,8 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
   const terrain = worldTerrain(module, state.world);
   const hazards = hazardsNow(module, state);
   const things = [...figureParts(module), ...restingParts(module, state.world)];
-  const ways = new Map<number, Part[]>();
+  const ways = new Map<string, Part[]>();
+  const banks = terrain.slopes.map(({ solid }) => ({ solid, box: bounds(solid), deep: (2 * solid.half.y) / Math.cos(solid.rx + solid.rz) }));
   const rooms = new Map<number, number | null>();
 
   const foot = (x: number, z: number, from: number): number | null => {
@@ -89,15 +90,27 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     if (water && water.depth > WALKS.wade) return null;
     if (terrain.slopes.length > 0 && slopeAt(terrain, { x, y, z })?.slippery) return null;
     if (hazards.some((h) => (h.below === undefined || y < h.below) && inArea(h.area, { x, z }, WALKS.sole))) return null;
+    if (banks.some((b) => bars(b, x, z, y))) return null;
     return y;
   };
-  const way = (feet: number): readonly Part[] => {
+  /** Whether a slope stands in the way of a body with its feet at (x, y, z), as its side or its high end does: somewhere round the body it is higher than a step. */
+  const bars = ({ solid, box, deep }: (typeof banks)[number], x: number, z: number, y: number): boolean => {
+    const r = BODY.figure;
+    if (x < box.min.x - r || x > box.max.x + r || z < box.min.z - r || z > box.max.z + r || y > box.max.y || y + height < box.min.y) return false;
+    return EIGHT.some(([dx, dz]) => {
+      const share = r / Math.hypot(dx, dz);
+      const top = topAt(solid, x + dx * share, z + dz * share);
+      return top !== null && top > y + WALKS.rise + BODY.ground && top - deep < y + height;
+    });
+  };
+  const way = (feet: number, slopes = false): readonly Part[] => {
     // To the nearest 5 cm, so a slope doesn't list its solids anew at every step.
-    const key = Math.round(feet * 20) / 20;
+    const from = Math.round(feet * 20) / 20;
+    const key = `${from}${slopes}`;
     let parts = ways.get(key);
     if (!parts) {
       // A solid it can step onto is ground, not in its way. Nobody steps onto a figure or a thing put down, however low.
-      parts = [...things.filter((s) => heights(s)[1] > key + BODY.ground), ...terrain.solids.filter((s) => heights(s)[1] > key + WALKS.rise + BODY.ground)];
+      parts = [...things.filter((s) => heights(s)[1] > from + BODY.ground), ...terrain.solids.filter((s) => (slopes || (s.rx === 0 && s.rz === 0)) && heights(s)[1] > from + WALKS.rise + BODY.ground)];
       ways.set(key, parts);
     }
     return parts;
