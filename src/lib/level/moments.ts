@@ -152,6 +152,16 @@ export function shownIn(module: LevelModule, world: WorldState, staging: Staging
   return changed ? { ...world, objects } : world;
 }
 
+/**
+ * What Elli has in her hands: what `world` has her carry, unless the moment being staged, as `shown`
+ * (`shownIn`), has it in a state it is hidden in, as a nail once it is struck home.
+ */
+export function heldIn(module: LevelModule, { carrying }: WorldState, shown: WorldState | null): Id | null {
+  if (carrying === null || !shown) return carrying;
+  const state = shown.objects[carrying]?.state;
+  return state !== undefined && module.objects?.find((o) => o.id === carrying)?.hiddenIn?.includes(state) ? null : carrying;
+}
+
 /** The spot Elli watches in the moment, or null until a beat gives her one. */
 export function watched(module: LevelModule, staging: Staging): Spot | null {
   return begun(module, staging).reduce<Spot | null>((at, b) => b.elli?.face ?? at, null);

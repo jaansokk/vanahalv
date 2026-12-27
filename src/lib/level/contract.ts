@@ -355,6 +355,14 @@ export interface ObjectDef {
 export type Target = { actor: Id } | { object: Id } | { place: Place };
 
 /**
+ * What an interaction has her whole body do, where a reach wouldn't show it: `strike`, with what she
+ * carries raised over her head in both hands and brought down hard, or with her bare fists; `heave`,
+ * where she takes hold low before her with both hands and pulls until it gives, leaning far back; or `bore`, with both
+ * hands on a crossbar at her chest, turning it and leaning in. See ./README.md, Work.
+ */
+export type GestureKind = "strike" | "heave" | "bore";
+
+/**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
  * hands and the target, the runtime offers the nearest, the one she faces counting nearer, and keeps
  * offering it until another is clearly nearer. See ./README.md.
@@ -372,6 +380,12 @@ export interface InteractionDef {
    * over putting down what she carries, by being a step nearer.
    */
   consequential?: boolean;
+  /**
+   * How she does it, with her whole body: a reach by default. What it does takes effect as the blow
+   * lands, as what she heaves at gives, or as the bar comes round the second time. She plays a plain
+   * reach where she doesn't stand on the ground, and for a heave or a bore with her hands full.
+   */
+  gesture?: GestureKind;
   /** Whether it is offered now. Always, by default. A spent mechanism withdraws its prompt. */
   offered?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */

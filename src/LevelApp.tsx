@@ -17,13 +17,13 @@ import { keepLanguage, localStore, startLanguage } from "./lib/language/preferen
 import { plain } from "./lib/language/text";
 import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
-import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, type Handover } from "./lib/level/gesture";
+import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { heldIn, play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
@@ -64,6 +64,7 @@ import {
 import { controlHint, textOf } from "./lib/level/text";
 import { bandOf, movementView, shotAt, readingPose, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
+import { WORK_ARM, toolOf, topOf } from "./lib/level/work";
 import type { LookTarget } from "./lib/look";
 import { madeId } from "./lib/made/catalogue";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
@@ -330,6 +331,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const world = failing.current ?? actedRef.current;
     return world ? seen({ ...stateRef.current, world }) : shownNow();
   }, [seen, shownNow]);
+  // What she has in her hands: what she carries, unless the moment being staged shows it gone from them.
+  const inHands = useCallback(() => heldIn(module, stateRef.current.world, actedRef.current), [module]);
   // Guidance hears every transition, from the first: a layout effect runs before play begins.
   useLayoutEffect(() => life.subscribe((t, after) => guidance.transition(t, after, shownNow())), [life, guidance, shownNow]);
 
@@ -383,15 +386,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         // What she carries, and what it rules out.
         {
           prevents: () => preventsOf(module, stateRef.current.world),
-          carrying: () => stateRef.current.world.carrying !== null || reading.current?.inHands === true,
+          carrying: () => inHands() !== null || reading.current?.inHands === true,
           letGo: () => letGoNow.current(),
           thing: () => {
             const r = reading.current;
             const book = r?.inHands && module.objects?.find((o) => o.id === r.book);
             if (r && book) return carriedOf(book, bookState(r));
-            const { carrying, objects } = stateRef.current.world;
-            const carried = module.objects?.find((o) => o.id === carrying);
-            return carried ? carriedOf(carried, objects[carried.id]?.state) : null;
+            const id = inHands();
+            const carried = module.objects?.find((o) => o.id === id);
+            return carried ? carriedOf(carried, stateRef.current.world.objects[carried.id]?.state) : null;
           },
         },
         // Somewhere something is to happen as she comes: she lands there before she jumps on.
@@ -399,7 +402,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         // No one passes through anyone, as she goes along what she hangs from either.
         (from, to) => heldUp(elliParts(from), elliParts(to), [...figureParts(module), ...moverParts(module, roundsAt(module, rounds.current)), ...companyParts(module, company.current)]) !== null,
       ),
-    [module, seen],
+    [inHands, module, seen],
   );
 
   const toLocation = useCallback((id: Id) => {
@@ -797,7 +800,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const world = stateRef.current.world;
     const hands = handover(world, worldShown(world, step), reachPoint(o.place), feet);
     const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
-    traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
+    // With her whole body where the level says so: struck with what she carries, or taken hold of with empty hands.
+    const how = o.kind === "level" ? module.interactions?.find((i) => i.id === o.id)?.gesture : undefined;
+    const carried = module.objects?.find((x) => x.id === world.carrying);
+    const works = how !== undefined && mode === "ground" && (how === "strike" || !carried);
+    if (works) {
+      const target = module.objects?.find((x) => x.id === o.object);
+      const top = target ? topOf(target, world.objects[target.id]!.state) : 0;
+      traversal.gesture = workFor(how, { x: o.place.x, y: (o.place.y ?? 0) + top, z: o.place.z }, carried && how === "strike" ? toolOf(carried, world.objects[carried.id]!.state) : null, hands);
+    } else traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
     traversal.pending = () => {
       const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
       if (now.events.some((e) => e.kind === "ignored" || e.kind === "error")) dropReach(traversal);
@@ -805,7 +816,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       apply(now);
     };
     if (mode !== "ground") return;
-    const to = o.kind === "put" ? null : stepToward(module, before, feet, o.place, safe, alongX);
+    // Work she puts her weight to has her come nearer, where there is room.
+    const arm = works ? WORK_ARM[how] : undefined;
+    const nearer = arm === undefined ? null : stepToward(module, before, feet, o.place, safe, alongX, sized(arm));
+    const to = o.kind === "put" ? null : (nearer ?? stepToward(module, before, feet, o.place, safe, alongX));
     traversal.approach = approach(feet, o.place, to);
   }, [apply, life, module, showPage, takeReading, traversal, seen, withheld]);
   useEffect(() => {

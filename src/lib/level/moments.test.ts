@@ -9,7 +9,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { countedOf, lengthOf, play, shownIn, stage, watched, type Staging } from "./moments";
+import { countedOf, lengthOf, play, heldIn, shownIn, stage, watched, type Staging } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
@@ -387,6 +387,19 @@ describe("what things and Elli do in a moment", () => {
     const plain = stage(m, s, gather(m, s, here, "on-green"), "nobody-moves")!.staging;
     expect(shownIn(m, s.world, plain)).toBe(s.world);
     expect(watched(m, plain)).toBeNull();
+  });
+
+  it("takes what she carries out of her hands once a beat shows it in a state it is hidden in", () => {
+    const pinned = walkLevel({
+      objects: [{ id: "pin", name: "t", location: "green", at: { x: 49, z: 0 }, state: "whole", carry: true, hiddenIn: ["home"] }],
+      moments: [{ id: "pinned", beats: [{ seconds: 0.5 }, { seconds: 0.5, objects: { pin: { state: "home" } } }] }],
+    });
+    const world = { ...started(pinned).world, carrying: "pin" };
+    const at = (beat: number) => shownIn(pinned, world, { moment: "pinned", beat, at: 0, ran: 0 });
+    expect(heldIn(pinned, world, null)).toBe("pin");
+    expect(heldIn(pinned, world, at(0))).toBe("pin");
+    expect(heldIn(pinned, world, at(1))).toBeNull();
+    expect(heldIn(pinned, { ...world, carrying: null }, at(1))).toBeNull();
   });
 
   it("changes nothing in the world until the moment ends, and brings the world before it back after a reload or a return", () => {

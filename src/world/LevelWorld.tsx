@@ -408,7 +408,8 @@ function Carried({ children }: { children: ReactNode }) {
     const p = playerState.position;
     const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
     g.position.set(h.x, h.y, h.z);
-    g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
+    if (playerState.held && playerState.heldTurn) g.quaternion.copy(playerState.heldTurn);
+    else g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
     placed.current = true;
   });
   return <group ref={ref}>{children}</group>;

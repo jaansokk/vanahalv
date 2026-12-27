@@ -1276,6 +1276,12 @@ describe("companions, arrivals and staged moments", () => {
     expect(hangs({ ...bough, at: [6, 2.3, 2] })).toEqual([["bad-geometry", "arrivals[0].area"]]);
   });
 
+  it("lets an interaction say how she does it, by the ways there are", () => {
+    const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
+    for (const gesture of [undefined, "strike", "heave", "bore"]) expect(by(gesture)).toEqual([]);
+    for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);
+  });
+
   it("refuses a variation that lists what it changes and changes who starts with her too", () => {
     const by = (changes?: string[]) =>
       found((m) => {
