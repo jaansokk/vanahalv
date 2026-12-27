@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
-import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type Place, type Spot, type SweepDef, type WorldState } from "./contract";
+import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectDef, type Place, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
@@ -1342,11 +1342,18 @@ const SWEEP_LIMITS = { length: [1.5, 6], thick: [0.08, 0.4], pass: [1, 8], rest:
 /** How far apart, in metres at its tip, the ways a sweep lies are checked. */
 const SWEEP_SAMPLE = 0.06;
 
+/** Whether an object has a state in which it blocks nothing, as an auger that has fallen over. */
+function givesWay(o: ObjectDef): boolean {
+  const states = new Set([o.state ?? "rest", ...(o.states ?? []), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])]);
+  return [...states].some((s) => !o.solidIn?.includes(s) || o.hiddenIn?.includes(s) || !o.boxes?.some((b) => !b.in || b.in.includes(s)));
+}
+
 /**
  * Whether each sweep's arc is clear, in a playthrough as it starts: level, dry ground of its location
  * under all of it, and nothing solid in it, from the least distance from its root that it can be
  * reached at (`SWEEPS.near`), nearer than which its hole's own wall is. It passes over the ground only,
- * and is stopped by nothing, so it would go through anything that stood there. And no checkpoint puts
+ * and is stopped by nothing, so it would go through anything that stood there. For one that isn't out as
+ * the level starts, an object that can get out of the way doesn't count. And no checkpoint puts
  * Elli where one that is out as the level starts first lies.
  */
 function checkSweeps(module: LevelModule, state: LevelState, add: (code: ProblemCode, path: string, message: string) => void) {
@@ -1356,7 +1363,10 @@ function checkSweeps(module: LevelModule, state: LevelState, add: (code: Problem
   module.sweeps.forEach((def, i) => {
     const floor = def.floor ?? 0;
     const area = module.locations.find((l) => l.id === def.location)!.area;
-    const way = [...terrain.solids.filter((s) => heights(s)[1] > floor + BODY.ground), ...figureParts(module)];
+    // One that comes out later finds what has got out of its way by then: that is the level's to see to.
+    const later = still.going[def.id]!.out === 0;
+    const gone = new Set((later ? (module.objects ?? []) : []).filter(givesWay).map((o) => o.id));
+    const way = [...terrain.solids.filter((s) => heights(s)[1] > floor + BODY.ground && !gone.has(ownerOf(s.id))), ...figureParts(module)];
     const found = new Set<string>();
     const report = (what: string, path: string, message: string) => {
       if (found.has(what)) return;

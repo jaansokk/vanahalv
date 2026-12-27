@@ -209,6 +209,11 @@ export function spineOf(def: SweepDef, swing: Swing, parts: number = SWEEPS.part
   return Array.from({ length: parts + 1 }, (_, i) => knotAt(def, swing, i / parts));
 }
 
+/** How high its back is above the ground it lies on, `along` metres from its root: where a hand takes hold of it, and a blow lands. */
+export function gripOf(def: SweepDef, along: number): number {
+  return knotAt(def, { ...IN, held: def.from }, Math.min(1, Math.max(0, along / def.length))).high;
+}
+
 /** How high its tip is lifted, from 0 to 1: up over the end of each rest, and down again as the pass begins. Shown only: the rule takes it where it lies. */
 export function tipLift(def: SweepDef, swing: Swing): number {
   if (swing.held !== null || swing.out < 1 || swing.leaving) return 0;
@@ -330,6 +335,19 @@ export function stepSweeps(module: LevelModule, sweeps: Sweeps, dt: number, stat
   const going: Record<Id, Swing> = {};
   for (const def of module.sweeps ?? []) going[def.id] = stepOne(def, sweeps.going[def.id] ?? IN, Math.max(0, dt), says[def.id] ?? UNSAID, seconds, grip === def.id);
   return { seconds, going };
+}
+
+/**
+ * `dt` seconds of a staged moment: only one the level holds moves, so that what pulls it taut in the
+ * moment shows. Every other stays where it is, as all else does that could catch Elli.
+ */
+export function stepHeld(module: LevelModule, sweeps: Sweeps, dt: number, state: LevelState): Sweeps {
+  const says = sayings(module, state);
+  const held = (module.sweeps ?? []).filter((def) => says[def.id]?.held && sweeps.going[def.id]?.out === 1);
+  if (held.length === 0) return sweeps;
+  const going = { ...sweeps.going };
+  for (const def of held) going[def.id] = stepOne(def, going[def.id]!, Math.max(0, dt), says[def.id]!, sweeps.seconds, false);
+  return { ...sweeps, going };
 }
 
 function stepOne(def: SweepDef, was: Swing, dt: number, { here, held }: Said, seconds: number, gripped: boolean): Swing {

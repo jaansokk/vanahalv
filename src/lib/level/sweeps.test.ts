@@ -10,7 +10,7 @@ import { NO_INTENT } from "../traversal/intent";
 import { defineLevel, type LevelModule, type LevelState, type SweepDef, type WorldState } from "./contract";
 import { REACTION_S } from "./movers";
 import { interact, offerAt, offers, startLevel } from "./state";
-import { SWEEPS, fairFrom, jumpWindow, knotAt, readSweeps, restartSweeps, spineOf, stepSweeps, stillSweeps, sweptBy, tipLift, type Sweeps } from "./sweeps";
+import { SWEEPS, fairFrom, gripOf, jumpWindow, knotAt, readSweeps, restartSweeps, spineOf, stepHeld, stepSweeps, stillSweeps, sweptBy, tipLift, type Sweeps } from "./sweeps";
 import { validateLevel } from "./validate";
 
 const ROPE: SweepDef = {
@@ -301,6 +301,24 @@ describe("Interact with a sweep", () => {
   });
 });
 
+describe("a staged moment", () => {
+  it("moves only one that is held, so that a pull shows in it", () => {
+    const state = begin(level);
+    const free = run(level, restartSweeps(level, state), REACTION_S + 2, state);
+    expect(stepHeld(level, free, 1, state)).toBe(free);
+    const pegged = withFacts(state, { at: 10 });
+    let held = run(level, free, 3, pegged);
+    expect(held.going.rope).toMatchObject({ out: 1, held: 10, taut: 0 });
+    for (let i = 0; i < 60; i++) held = stepHeld(level, held, DT, withFacts(pegged, { taut: true }));
+    expect(held.going.rope!.taut).toBe(1);
+  });
+
+  it("says how high its back is, where a hand takes hold of it", () => {
+    expect(gripOf(ROPE, SWEEPS.near)).toBeGreaterThan(gripOf(ROPE, ROPE.length));
+    expect(gripOf(ROPE, ROPE.length)).toBeGreaterThan(0.05);
+  });
+});
+
 describe("the check of a level's sweeps", () => {
   const found = (module: LevelModule) => validateLevel(module).problems.map((p) => `${p.code} ${p.path}`);
   const wall = { id: "wall", at: [1.5, 0.5, 0.5] as const, size: [0.4, 1, 0.4] as const, colour: "#888", solid: true };
@@ -334,6 +352,15 @@ describe("the check of a level's sweeps", () => {
     expect(found(yard({ length: 4.4 }))).toContain("bad-sweep sweeps[0]");
     expect(found({ ...level, shapes: [{ ...level.shapes![0]!, at: [2, -0.1, 0], size: [5, 0.2, 8] }] })).toEqual(["bad-sweep sweeps[0].floor"]);
     expect(found(yard({ floor: 0.3 }))).toContain("bad-sweep sweeps[0].floor");
+  });
+
+  it("doesn't count what can get out of the way of one that comes out later", () => {
+    const crate = (states: readonly string[]) => ({ id: "crate", name: "rope", location: "yard", at: { x: 1.5, z: 0.5 }, state: "whole", solidIn: states, boxes: [{ at: [0, 0.3, 0] as const, size: [0.4, 0.6, 0.4] as const }], hiddenIn: ["away"] });
+    const later = { active: ({ world }: { world: WorldState }) => world.facts.out === true };
+    const through = [{ code: "bad-sweep", path: "sweeps[0]", message: expect.stringContaining('through "crate"') }];
+    expect(validateLevel({ ...yard(later), objects: [crate(["whole"])] }).problems).toEqual([]);
+    expect(validateLevel({ ...yard({}), objects: [crate(["whole"])] }).problems).toEqual(through);
+    expect(validateLevel({ ...yard(later), objects: [{ ...crate(["whole"]), hiddenIn: undefined }] }).problems).toEqual(through);
   });
 
   it("asks it of every state the level starts with", () => {

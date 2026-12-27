@@ -21,7 +21,7 @@ import { approach, busy, createPressGate, handover, hesitate, reachFor, readingW
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
-import { fairFrom, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
+import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { heldIn, play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
@@ -32,7 +32,7 @@ import { experienced, newlyExperienced, passageView, showing } from "./lib/level
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, shownOf, stepReading, taken, wordsUp, type PagePlan, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
-import { locationAt } from "./lib/level/place";
+import { groundDistance, locationAt } from "./lib/level/place";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
@@ -812,7 +812,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const works = how !== undefined && mode === "ground" && (how === "strike" || !carried);
     if (works) {
       const target = module.objects?.find((x) => x.id === o.object);
-      const top = target ? topOf(target, world.objects[target.id]!.state) : 0;
+      const swept = module.sweeps?.find((x) => x.id === o.sweep);
+      const top = target ? topOf(target, world.objects[target.id]!.state) : swept ? gripOf(swept, groundDistance(swept.root, o.place)) : 0;
       traversal.gesture = workFor(how, { x: o.place.x, y: (o.place.y ?? 0) + top, z: o.place.z }, carried && how === "strike" ? toolOf(carried, world.objects[carried.id]!.state) : null, hands);
     } else traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
     gripped.current = o.sweep ?? null;
@@ -1178,7 +1179,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           <Lights />
           {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
-          {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} state={shownNow} grip={() => (traversal.pending ? gripped.current : null)} /> : null}
+          {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={shownNow} grip={() => (traversal.pending ? gripped.current : null)} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>

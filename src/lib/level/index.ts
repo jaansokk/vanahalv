@@ -9,7 +9,7 @@ export { SETO_TAG } from "../language/modes";
 export { enacted, experienced, newlyExperienced, pageHeard, pagePhrases, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export { MOVERS, REACTION_S, caughtBy, eyesOpen, freeRounds, moverAt, moversAt, restartRounds, roundsAt, stepRounds, type MoverSpot, type Rounds } from "./movers";
-export { SWEEPS, fairFrom, jumpWindow, readSweeps, restartSweeps, spineOf, stepSweeps, stillSweeps, sweptBy, tipLift, type Knot, type Sweeps, type Swing } from "./sweeps";
+export { SWEEPS, fairFrom, gripOf, jumpWindow, readSweeps, restartSweeps, spineOf, stepHeld, stepSweeps, stillSweeps, sweptBy, tipLift, type Knot, type Sweeps, type Swing } from "./sweeps";
 export { BODY } from "./bodies";
 export { COMPANIONS, companyParts, figureInFrame, gather, join, standsOf, stepCompany, type Around, type Company, type Walker } from "./companions";
 export { MOMENTS, heldIn, lengthOf, play, settle, shownIn, stage, watched, type Played, type Staging } from "./moments";

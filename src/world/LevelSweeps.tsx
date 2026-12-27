@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RGBAFormat, RepeatWrapping, type Mesh } from "three";
 import type { Id, LevelModule, LevelState, SweepDef } from "../lib/level/contract";
-import { SWEEPS, knotAt, stepSweeps, tipLift, type Swing, type Sweeps } from "../lib/level/sweeps";
+import { SWEEPS, knotAt, stepHeld, stepSweeps, tipLift, type Swing, type Sweeps } from "../lib/level/sweeps";
 
 // The level's sweeps, drawn: each one long, tapered, wet body, with a groove down its back and a round
 // tip that lifts as the sign that it is about to go. It is shaped each frame on the same spine that
@@ -14,10 +14,12 @@ import { SWEEPS, knotAt, stepSweeps, tipLift, type Swing, type Sweeps } from "..
  * before everything that reads where they are, as `MoverClock` is. `grip` is the one that Elli's hand is
  * on its way to, which lies still meanwhile.
  */
-export function SweepClock({ module, sweeps, running, state, grip }: { module: LevelModule; sweeps: MutableRefObject<Sweeps>; running: () => boolean; state: () => LevelState; grip: () => Id | null }) {
+export function SweepClock({ module, sweeps, running, staging, state, grip }: { module: LevelModule; sweeps: MutableRefObject<Sweeps>; running: () => boolean; staging: () => boolean; state: () => LevelState; grip: () => Id | null }) {
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
-    if (running()) sweeps.current = stepSweeps(module, sweeps.current, Math.min(rawDt, 1 / 20), state(), grip());
+    const dt = Math.min(rawDt, 1 / 20);
+    if (running()) sweeps.current = stepSweeps(module, sweeps.current, dt, state(), grip());
+    else if (staging()) sweeps.current = stepHeld(module, sweeps.current, dt, state());
   });
   return null;
 }
