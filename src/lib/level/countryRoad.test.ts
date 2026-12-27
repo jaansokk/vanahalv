@@ -82,7 +82,7 @@ describe("a landscape that can't be drawn", () => {
     expect(planting({ density: 900 })).toEqual(["bad-landscape landscape.planting[0].density"]);
     expect(planting({ size: [2, 1] })).toEqual(["bad-landscape landscape.planting[0].size"]);
     expect(planting({ in: { x: [0, 200], z: [-60, -10] }, density: 500 })).toEqual(["bad-landscape landscape.planting"]);
-    expect(problems({ standing: [{ shapes: ["birch"], of: "bush" }] })).toEqual(["bad-landscape landscape.standing[0].of"]);
+    expect(problems({ standing: [{ shapes: ["birch"], of: "reeds" }] })).toEqual(["bad-landscape landscape.standing[0].of"]);
   });
 
   it("shows a backdrop and a foreground only from the side", () => {
