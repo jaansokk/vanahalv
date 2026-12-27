@@ -2053,18 +2053,37 @@ kbd {
   }
 }
 
-/* A page of a book Elli reads (./ui/BookPage.tsx): the words over the scene, dark behind them so that
-   they stand out on snow at noon as at night, and the scene below them, where she stands reading.
-   Nothing here takes a touch, so the stick under it still walks her away. */
+/* The dark behind a book's page: from nothing a third of the way up the screen, where Elli stands
+   reading, evenly to its most at the top. It comes and goes slowly, and stays light, so that the scene
+   is still there behind the words. */
+.book-shade {
+  position: fixed;
+  inset: 0 0 33%;
+  z-index: 14;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.55));
+  opacity: 0;
+  transition: opacity 3.5s ease-in-out;
+}
+
+.book-shade[data-on="true"] {
+  opacity: 1;
+}
+
+/* A page of a book Elli reads (./ui/BookPage.tsx): its words over the scene, midway between the top of
+   the screen and the third of it she stands in. Only its phrases take a touch, so the stick beside and
+   under them still walks her away. */
 .book-page {
   position: fixed;
-  inset: 0;
-  /* Under the touch controls, the menu button and the prompt. */
-  z-index: 15;
+  inset: 0 0 33%;
+  /* Over the stick, whose place reaches up behind the words, and under the prompt and the menu button. */
+  z-index: 17;
+  display: grid;
+  align-items: center;
+  padding: 0 max(76px, calc(50% - 440px));
   pointer-events: none;
   color: var(--ink);
   --words: clamp(22px, 2.3vw, 30px);
-  animation: book-in 0.6s ease-out both;
 }
 
 .book-page[data-long="true"] {
@@ -2079,53 +2098,50 @@ kbd {
   animation: book-out 0.45s ease-in both;
 }
 
-/* The page's own dark, as tall as its words and fading out below them. */
-.book-open {
-  padding: clamp(26px, 8vh, 84px) max(100px, calc(50% - 540px)) 110px;
-  background: linear-gradient(to bottom, rgba(9, 10, 13, 0.9) 0, rgba(9, 10, 13, 0.82) calc(100% - 130px), rgba(9, 10, 13, 0.5) calc(100% - 70px), rgba(9, 10, 13, 0) 100%);
-}
-
-.book-text {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px clamp(24px, 4vw, 56px);
-  align-items: baseline;
-}
-
-.book-page[data-beside="true"] .book-text {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
-}
-
-.book-words,
-.book-original {
+.book-words {
   margin: 0;
+  text-align: center;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: var(--serif);
-}
-
-.book-words {
-  font-size: var(--words);
-  line-height: 1.42;
-}
-
-/* The original beside it, as written and whole from the start: quieter, but plain to read. */
-.book-original {
-  font-size: calc(var(--words) * 0.72);
-  line-height: 1.45;
-  color: rgba(242, 236, 226, 0.74);
   hyphens: manual;
+  font-family: var(--serif);
+  font-size: var(--words);
   font-variant-ligatures: none;
-  animation: book-in 0.9s ease-out both;
+  line-height: 1.42;
+  text-shadow:
+    0 0 0.7em rgba(9, 10, 13, 0.5),
+    0 0.04em 0.12em rgba(9, 10, 13, 0.45);
 }
 
-.book-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin-top: clamp(8px, 2vh, 18px);
-  font: 12px/1.4 var(--sans);
-  color: rgba(242, 236, 226, 0.7);
+/* A phrase, which is as large as the longer of its languages, one in the other's place. */
+.book-phrase,
+.book-both {
+  display: inline-grid;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+.book-phrase {
+  padding: 0 0.14em;
+  pointer-events: auto;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.book-phrase:focus-visible {
+  outline: 1px solid var(--line);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The shorter language stands in the middle of the longer one's lines. */
+.book-side {
+  grid-area: 1 / 1;
+  align-self: center;
+  min-width: 0;
 }
 
 .book-word {
@@ -2134,7 +2150,8 @@ kbd {
 }
 
 /* A word waits clear of sight in its own place, and comes up out of its smoke: faint and blurred, then
-   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. */
+   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. As a phrase
+   turns, the words of the one language go the same way back while the other's come. */
 .book-ink {
   display: inline-block;
 }
@@ -2147,13 +2164,19 @@ kbd {
   animation: book-ink 1.05s cubic-bezier(0.3, 0, 0.35, 1) var(--late) both;
 }
 
+.book-chunk[data-up="gone"] .book-ink {
+  animation: book-ink 1.05s cubic-bezier(0.3, 0, 0.35, 1) var(--late) both reverse;
+}
+
 .book-chunk[data-up="once"] .book-ink {
   animation: book-in 0.35s ease-out both;
 }
 
-/* Every puff is the same size and is stretched over its word, so that a phone draws its picture once. */
+/* Every puff is the same size and is stretched over its word, so that a phone draws its picture once. It
+   reaches past its phrase, so it lets the pointer through to the one under it. */
 .book-puff {
   position: absolute;
+  pointer-events: none;
   left: calc(50% - 2em);
   top: calc(50% - 1.3em);
   width: 4em;
@@ -2223,12 +2246,35 @@ kbd {
   visibility: hidden;
 }
 
-.touch-jump[data-away="true"] {
+.touch[data-reading="true"] .touch-jump {
   opacity: 0;
   pointer-events: none;
 }
 
-/* A phone held sideways: the page keeps clear of the menu button and of Act, and of her below it. */
+/* Act goes into the corner meanwhile, clear of the words and of her below them. */
+.touch-interact {
+  transition: transform 0.4s ease-out;
+}
+
+.touch[data-reading="true"] .touch-interact {
+  transform: translate(96px, 126px);
+}
+
+/* The key that turns the page, by itself and quiet, once there is nothing more to wait for. */
+.level-prompt-key {
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.8s ease-out;
+}
+
+.level-prompt-key[data-ready="true"] {
+  opacity: 0.75;
+}
+
+/* A phone held sideways. */
 @media (max-height: 480px) {
   .book-page,
   .book-page[data-long] {
@@ -2238,37 +2284,23 @@ kbd {
   .book-page[data-long="very"] {
     --words: 16.5px;
   }
-
-  .book-open {
-    padding: 14px 76px 60px 24px;
-    background: linear-gradient(to bottom, rgba(9, 10, 13, 0.9) 0, rgba(9, 10, 13, 0.82) calc(100% - 66px), rgba(9, 10, 13, 0) 100%);
-  }
-
-  .book-foot {
-    margin-top: 6px;
-    font-size: 11px;
-  }
 }
 
-/* A phone held upright: the original under the words. */
+/* A phone held upright. */
 @media (max-width: 640px) and (min-height: 481px) {
-  .book-page[data-beside="true"] .book-text {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .book-original {
-    order: 1;
-  }
-
-  .book-open {
-    padding: 64px 20px 90px;
+  .book-page {
+    padding: 0 20px;
   }
 }
 
-/* Without motion, the words only fade in: no blur and no smoke. */
+/* Without motion, the words only fade in and out: no blur and no smoke. */
 @media (prefers-reduced-motion: reduce) {
   .book-chunk[data-up="smoke"] .book-ink {
-    animation: book-in 0.4s linear both;
+    animation: book-in 0.4s linear var(--late) both;
+  }
+
+  .book-chunk[data-up="gone"] .book-ink {
+    animation: book-in 0.4s linear var(--late) both reverse;
   }
 
   .book-puff {

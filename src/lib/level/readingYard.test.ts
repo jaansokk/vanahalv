@@ -247,13 +247,26 @@ describe("the level check on books", () => {
     const { original: _, readings: __, ...bare } = yard.passages![4]!;
     expect(found((m) => ({ passages: m.passages!.map((p) => (p.id === "lane-page" ? { ...bare, permission: "reference" as const } : p)) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
     const long = "a".repeat(PAGE_MOST + 1);
-    expect(found(page("lane-page", { original: long }))).toEqual([["bad-book", "books[3].passages[0]"]]);
-    expect(found(page("lane-page", { readings: { et: { text: long, by: "model", review: { status: "unreviewed" } } } }))).toEqual([["bad-book", "books[3].passages[0]"]]);
-    expect(found(page("lane-page", { original: long.slice(1) }))).toEqual([]);
+    const readings = (text: string, phrases?: string[]): Partial<PassageDef> => ({ readings: { et: { text, ...(phrases && { phrases }), by: "model", review: { status: "unreviewed" } } } });
+    expect(found(page("lane-page", { original: long, readings: {} }))).toEqual([["bad-book", "books[3].passages[0]"]]);
+    expect(found(page("lane-page", { original: "Üks rida.", ...readings(long) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
+    expect(found(page("lane-page", { original: long.slice(1), readings: {} }))).toEqual([]);
     // Short, but in more lines than a phone held sideways has room for.
     const verse = (lines: number) => Array.from({ length: lines }, () => "aaa bbb").join("\n");
-    expect(found(page("lane-page", { original: verse(PAGE_LINES + 1) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
-    expect(found(page("lane-page", { original: verse(PAGE_LINES) }))).toEqual([]);
+    expect(found(page("lane-page", { original: verse(PAGE_LINES + 1), readings: {} }))).toEqual([["bad-book", "books[3].passages[0]"]]);
+    expect(found(page("lane-page", { original: verse(PAGE_LINES), readings: {} }))).toEqual([]);
+    // Its reading needs the more lines of the two.
+    expect(found(page("lane-page", { original: "Üks rida.", ...readings(verse(PAGE_LINES + 1)) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
+  });
+
+  it("refuses a page whose reading isn't cut into the original's phrases, and a cut that isn't the reading", () => {
+    const text = "One, two and three.";
+    const cut = (phrases?: unknown) => page("lane-page", { original: "Üks ja kaks, kolm.", readings: { en: { text, phrases, by: "model", review: { status: "unreviewed" } } as never } });
+    expect(found(cut())).toEqual([]);
+    expect(found(cut(["One, two ", "and three."]))).toEqual([]);
+    expect(found(cut(["One, two and three."]))).toEqual([["bad-book", "books[3].passages[0]"]]);
+    for (const not of [["One, two", "and three."], ["One, two and three.", " "], "One, two and three.", [1, 2]]) expect(found(cut(not))).toContainEqual(["bad-passage", "passages[4].readings.en.phrases"]);
+    expect(found(page("lane-page", { original: "Üks, kaks, kolm." }))).toEqual([["bad-book", "books[3].passages[0]"], ["bad-book", "books[3].passages[0]"]]);
   });
 
   it("refuses a pace out of range, and an end that isn't a function or names what the level hasn't", () => {

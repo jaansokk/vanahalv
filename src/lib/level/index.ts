@@ -6,7 +6,7 @@ export { ramp } from "../walkIn/building";
 export { hidesFrom, openDoors, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
 export { inBuilding, placeBuilding } from "./placeBuilding";
 export { SETO_TAG } from "../language/modes";
-export { enacted, experienced, newlyExperienced, pageText, passageView, showing, type PassageView, type ShownReading } from "./passages";
+export { enacted, experienced, newlyExperienced, pageHeard, pagePhrases, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export { MOVERS, REACTION_S, caughtBy, eyesOpen, freeRounds, moverAt, moversAt, restartRounds, roundsAt, stepRounds, type MoverSpot, type Rounds } from "./movers";
 export { BODY } from "./bodies";

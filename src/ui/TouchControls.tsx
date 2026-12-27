@@ -21,13 +21,13 @@ interface TouchControlsProps {
    * touch is its own press. Without an id, every touch on it has ended, as when the controls go.
    */
   onInteractEnd?: (pointer?: number) => void;
-  /** Whether Jump is there to press, as it isn't while she reads a book. */
-  jumps?: boolean;
+  /** Whether she reads a book: Jump is away, and Interact makes room for the page and for her. */
+  reading?: boolean;
   /** Called on any touch of the controls, so the hints can show the touch controls. */
   onUse: () => void;
 }
 
-export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, jumps = true, onUse }: TouchControlsProps) {
+export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, reading = false, onUse }: TouchControlsProps) {
   const zone = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
@@ -115,13 +115,13 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onIntera
   const onInteractUp = (e: ReactPointerEvent) => onInteractEnd?.(e.pointerId);
 
   return (
-    <div className="touch" aria-hidden="true" lang={lang}>
+    <div className="touch" aria-hidden="true" lang={lang} data-reading={reading}>
       <div ref={zone} className="touch-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
         <div ref={base} className="touch-stick">
           <div ref={knob} className="touch-knob" />
         </div>
       </div>
-      <button type="button" tabIndex={-1} className="touch-button touch-jump" data-away={!jumps} onPointerDown={onJumpDown} onPointerUp={onJumpUp} onPointerCancel={onJumpUp} onContextMenu={(e) => e.preventDefault()}>
+      <button type="button" tabIndex={-1} className="touch-button touch-jump" onPointerDown={onJumpDown} onPointerUp={onJumpUp} onPointerCancel={onJumpUp} onContextMenu={(e) => e.preventDefault()}>
         {jumpLabel}
       </button>
       <button

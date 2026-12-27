@@ -14,10 +14,15 @@ const TRODDEN = "#a8a59b";
 const FENCE = "#4a3f33";
 const WOOD = "#6b543c";
 
-const reading = (text: string): ReadingDef => ({ text, by: "model", review: { status: "unreviewed" } });
+/** An invented reading, as its text or, where its commas fall elsewhere than the original's, cut into the original's phrases. */
+const reading = (text: string | string[]): ReadingDef => ({
+  ...(typeof text === "string" ? { text } : { text: text.join(""), phrases: text }),
+  by: "model",
+  review: { status: "unreviewed" },
+});
 
 /** An invented passage: an original, which is Estonian since no tale's words may stand here, and its readings. */
-const passage = (id: string, n: number, original: string, en: string, et?: string) => ({
+const passage = (id: string, n: number, original: string, en: string | string[], et?: string | string[]) => ({
   id,
   original,
   lang: "et",
@@ -179,7 +184,7 @@ export default defineLevel({
       "first-page",
       1,
       "Välja mõeldud algtekst. Üks tüdruk läks üle välja ja leidis lumest raamatu, mida keegi polnud sinna pannud.",
-      "Invented words. A girl went over a field, and in the snow she found a book that nobody had put there.",
+      "Invented words. A girl went over a field and found a book in the snow, one that nobody had put there.",
       "Välja mõeldud sõnad. Tüdruk läks üle põllu ja leidis lume seest raamatu, mille sinna polnud pannud keegi.",
     ),
     passage(
@@ -194,10 +199,22 @@ export default defineLevel({
       "table-page",
       3,
       "Laual oli teine raamat ja selle leht oli pikk: seal räägiti korvist, mis tuli käest panna, sest kahe käega raamatut hoides ei kanna keegi midagi muud, ja sõnast ülipikksõnaüheegatühikuta, mis ei mahtunud ühele reale.",
-      "On the table lay another book, and its page was long: it told of a basket that had to be put down, since nobody who holds a book in both hands carries anything else, and of a word that would not fit on any one line of it.",
-      "Laual oli teine raamat, mille leht oli pikk: see rääkis korvist, mis tuli maha panna, sest kes hoiab raamatut kahe käega, ei kanna midagi muud, ja sõnast ülipikksõnaüheegatühikuta, mis ei mahtunud ühelegi reale.",
+      [
+        "On the table lay another book, and its page was long: it told of a basket ",
+        "that had to be put down, ",
+        "since nobody who holds a book in both hands carries anything else, ",
+        "and of a word ",
+        "that would not fit on any one line of it.",
+      ],
+      [
+        "Laual oli teine raamat, mille leht oli pikk: see rääkis korvist, ",
+        "mis tuli maha panna, ",
+        "sest kes hoiab raamatut kahe käega, ei kanna midagi muud, ",
+        "ja sõnast ülipikksõnaüheegatühikuta, ",
+        "mis ei mahtunud ühelegi reale.",
+      ],
     ),
-    passage("stump-page", 4, "Känd oli tühi. Siis lõi keegi vastu posti ja enam ei olnud.", "The stump was bare. Then somebody struck the post, and it was not."),
+    passage("stump-page", 4, "Känd oli tühi. Siis lõi keegi vastu posti ja enam ei olnud.", "The stump was bare. Then somebody struck the post and it was bare no more."),
     passage("lane-page", 5, "Raja peal oli viimane raamat. Selles oli üksainus rida.", "On the lane lay the last book. It held a single line.", "Rajal oli viimane raamat. Selles oli ainult üks rida."),
   ],
 });

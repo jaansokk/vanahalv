@@ -190,8 +190,8 @@ function orbit(lens: Lens) {
   };
 }
 
-/** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that the page stands clear above her. */
-export const BOOK_VIEW = { near: 0.72, down: 0.17 } as const;
+/** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */
+export const BOOK_VIEW = { near: 0.72, down: 0.22 } as const;
 
 /** `pose` for reading a book: nearer along the same sightline, and raised, so that what it looked at lies lower on the screen at the same angle. */
 export function readingPose({ position, target, fov }: Pose): Pose {

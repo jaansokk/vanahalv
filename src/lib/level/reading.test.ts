@@ -3,14 +3,20 @@
 import { describe, expect, it } from "vitest";
 import type { BookDef, LevelState } from "./contract";
 import {
+  AT_REST,
   BOOK,
+  PAGE_LINES,
   WORDS,
   bookState,
   chunksOf,
   closeBook,
   comeUp,
+  linesOf,
   openBook,
+  pairPhrases,
+  phrasesOf,
   planPage,
+  planTurn,
   pressReading,
   putBack,
   readingPrompt,
@@ -18,6 +24,8 @@ import {
   shownOf,
   stepReading,
   taken,
+  turnTowards,
+  turned,
   wordsUp,
   type Reading,
   type ReadingEvent,
@@ -78,6 +86,67 @@ describe("a page's words", () => {
     expect(fast.seconds - fast.chunks.at(-1)!.at).toBeCloseTo(WORDS.rise);
     expect(comeUp(plan, 0)).toBe(1);
     expect(comeUp(plan, plan.seconds)).toBe(plan.chunks.length);
+  });
+});
+
+describe("a page's phrases", () => {
+  it("go as far as a comma or the sentence's end, and lose nothing", () => {
+    const text = " Üks lause. Teine, mis jätkub: siin,  ja lõpeb!\n„Kes seda loeb,“ seisis seal, „ärgu rutaku.“ Lõpp";
+    expect(phrasesOf(text).join("")).toBe(text);
+    expect(phrasesOf(text).map((p) => p.trim())).toEqual(["Üks lause.", "Teine,", "mis jätkub: siin,", "ja lõpeb!", "„Kes seda loeb,“", "seisis seal,", "„ärgu rutaku.“", "Lõpp"]);
+    expect(phrasesOf("")).toEqual([]);
+  });
+
+  it("don't end at a stop the sentence goes on after", () => {
+    expect(phrasesOf("Ta tuli 3. päeval tagasi. „Kas tuled?“ küsis ta. Oli 1,5 versta.")).toEqual(["Ta tuli 3. päeval tagasi. ", "„Kas tuled?“ küsis ta. ", "Oli 1,5 versta."]);
+  });
+
+  it("are whole groups of words, so that each has come up before it can turn", () => {
+    for (const text of ["Üks tüdruk läks üle välja, „kas nii?“ küsis ta. Jah — nii, ja veel.", "Rida üks,\nrida kaks\nja kolm."]) {
+      const ends = (parts: string[]) => parts.map((_, i) => parts.slice(0, i + 1).join("").length);
+      const groups = ends(chunksOf(text).map((c) => c.join("")));
+      for (const end of ends(phrasesOf(text))) expect(groups).toContain(end);
+    }
+  });
+
+  it("pair with the reading's by its own commas, or as the level cuts it", () => {
+    expect(pairPhrases("Üks, kaks.", "One, two.")).toEqual([{ original: "Üks, ", reading: "One, " }, { original: "kaks.", reading: "two." }]);
+    expect(pairPhrases("Üks, kaks.", "One two.", ["One ", "two."]).map((p) => p.reading)).toEqual(["One ", "two."]);
+    expect(pairPhrases("Üks, kaks.", null).map((p) => p.reading)).toEqual([null, null]);
+    // Where they don't come to as many, the whole page turns at once and nothing is lost.
+    expect(pairPhrases("Üks, kaks.", "One two.")).toEqual([{ original: "Üks, kaks.", reading: "One two." }]);
+  });
+
+  it("take the lines of the longer language, and share a line where they fit", () => {
+    const [short, long] = ["aaaa,", `${"a".repeat(44)},`];
+    expect(linesOf([{ original: short, reading: null }, { original: short, reading: short }])).toBe(1);
+    expect(linesOf([{ original: short, reading: null }, { original: short, reading: long }])).toBe(2);
+    expect(linesOf([{ original: short, reading: long + long }, { original: short, reading: null }])).toBe(3);
+    expect(linesOf([{ original: "aaaa,\n", reading: null }, { original: short, reading: null }])).toBe(2);
+    expect(linesOf(pairPhrases(Array.from({ length: PAGE_LINES }, () => "aa bb").join("\n"), null))).toBe(PAGE_LINES);
+  });
+
+  it("turn with the new words at a page's own pace, and the old gone as those come", () => {
+    const [from, to] = ["Üks tüdruk läks üle välja ja leidis lumest raamatu,", "A girl found a book,"];
+    const turn = planTurn(from, to, 1.4);
+    expect(turn.to).toEqual(planPage(to, 1.4).chunks);
+    expect(turn.from.map((c) => c.words)).toEqual(chunksOf(from));
+    expect(turn.from[0]!.at).toBe(0);
+    expect(turn.from.at(-1)!.at).toBeCloseTo(turn.to.at(-1)!.at);
+    expect(planTurn("Üks.", "One.").from[0]!.at).toBe(0);
+  });
+
+  it("turn to what the player wants, and back from halfway when they have gone", () => {
+    expect(turnTowards(AT_REST, "original")).toBe(AT_REST);
+    const there = turnTowards(AT_REST, "reading");
+    expect(there).toEqual({ face: "original", to: "reading", back: false });
+    expect(turnTowards(there, "reading")).toBe(there);
+    const back = turnTowards(there, "original");
+    expect(back).toEqual({ ...there, back: true });
+    expect(turnTowards(back, "reading")).toEqual(there);
+    expect(turned(back)).toEqual(AT_REST);
+    expect(turned(there)).toEqual({ face: "reading", to: null, back: false });
+    expect(turnTowards(turned(there), "original")).toEqual({ face: "reading", to: "original", back: false });
   });
 });
 

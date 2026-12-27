@@ -23,7 +23,7 @@ import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { booksSeen, clearReach, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
-import { PACE, PAGE_LINES, PAGE_MOST, linesOf } from "./reading";
+import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
 export type ProblemCode =
@@ -897,6 +897,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         continue;
       }
       if (typeof r.text !== "string" || r.text.trim() === "") add("bad-passage", `${at}.text`, "A reading has its text.");
+      if (r.phrases !== undefined && !(Array.isArray(r.phrases) && r.phrases.every((x) => typeof x === "string" && x.trim() !== "") && r.phrases.join("") === r.text))
+        add("bad-passage", `${at}.phrases`, "phrases are the reading's text cut in order, spaces and all: joined, they are the text.");
       if (r.by !== "person" && r.by !== "model") add("bad-passage", `${at}.by`, 'by is "person" or "model".');
       review(r.review, `${at}.review`);
     }
@@ -926,13 +928,20 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!p) return add("unknown-reference", at, `There is no passage ${JSON.stringify(id)}.`);
       if (pageOf.get(id) !== path || pages.indexOf(id) !== j) add("bad-book", at, `${JSON.stringify(id)} is a page already: a passage is in one book, once.`);
       if (p.permission === "reference") add("bad-book", at, `${JSON.stringify(id)} may not show its text, so there is nothing on the page to read.`);
-      const texts = [["original", p.original] as const, ...Object.entries(isRecord(p.readings) ? p.readings : {}).map(([lang, r]) => [lang, isRecord(r) ? r.text : undefined] as const)];
-      for (const [which, words] of texts) {
-        if (typeof words !== "string") continue;
-        const lines = linesOf(words);
-        if (words.length <= PAGE_MOST && lines > PAGE_LINES) add("bad-book", at, `${JSON.stringify(id)} takes about ${lines} lines in its ${which}, and a page holds ${PAGE_LINES} on a phone: split it into passages of its own.`);
-        if (words.length > PAGE_MOST) add("bad-book", at, `${JSON.stringify(id)} is ${words.length} characters long in its ${which}, and a page holds ${PAGE_MOST} on a phone: split it into passages of its own.`);
+      const original = p.original;
+      if (typeof original !== "string") return;
+      const own = phrasesOf(original);
+      const readings = Object.entries(isRecord(p.readings) ? p.readings : {}).flatMap(([lang, r]) => (isRecord(r) && typeof r.text === "string" ? [[lang, r.text, Array.isArray(r.phrases) && r.phrases.every((x) => typeof x === "string") ? (r.phrases as string[]) : undefined] as const] : []));
+      const long = [["original", original] as const, ...readings].filter(([, words]) => words.length > PAGE_MOST);
+      for (const [which, words] of long) add("bad-book", at, `${JSON.stringify(id)} is ${words.length} characters long in its ${which}, and a page holds ${PAGE_MOST} on a phone: split it into passages of its own.`);
+      for (const [lang, words, cut] of readings) {
+        const its = cut ?? phrasesOf(words);
+        if (its.length !== own.length)
+          add("bad-book", at, `${JSON.stringify(id)} has ${own.length} phrases in its original and ${its.length} in its ${lang}, and each turns into the other: cut the reading where the original's fall, with phrases. The original's are ${own.map((x) => JSON.stringify(x.trim())).join(", ")}.`);
       }
+      // A page takes the room of both its languages, whichever it shows.
+      const lines = Math.max(...(readings.length > 0 ? readings.map(([, words, cut]) => linesOf(pairPhrases(original, words, cut))) : [linesOf(pairPhrases(original, null))]));
+      if (long.length === 0 && lines > PAGE_LINES) add("bad-book", at, `${JSON.stringify(id)} takes about ${lines} lines, and a page holds ${PAGE_LINES} on a phone: split it into passages of its own.`);
     });
   });
   for (const [id, o] of things) if (o.asset === BOOK_ASSET && !bound.has(id)) add("bad-book", owner(id) || "objects", `Nothing says what Elli reads in ${JSON.stringify(id)}: list it in books.`);

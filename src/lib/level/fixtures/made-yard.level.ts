@@ -321,7 +321,7 @@ export default defineLevel({
       id: "book-page",
       original: "Välja mõeldud leht: siin õues on kõik, mis on koodist ehitatud.",
       lang: "et",
-      readings: { en: { text: "An invented page: this yard holds everything that is built in code.", by: "model", review: { status: "unreviewed" } } },
+      readings: { en: { text: "An invented page: this yard holds everything that is built in code.", phrases: ["An invented page: this yard holds everything ", "that is built in code."], by: "model", review: { status: "unreviewed" } } },
       ref: "INVENTED, no archive",
       credit: "Invented for tests",
       permission: "text",

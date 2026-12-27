@@ -27,7 +27,7 @@ import { play, settle, stage, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
-import { experienced, newlyExperienced, pageText, passageView, showing } from "./lib/level/passages";
+import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, shownOf, stepReading, taken, wordsUp, type PagePlan, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
@@ -327,18 +327,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // What happens when she comes into water too deep to stand in with her hands full: set once the
   // playthrough's steps can be applied, below.
   const letGoNow = useRef<() => void>(() => {});
-  // A page's words and when they come up, worked out once for each page in the player's language.
-  const plans = useRef(new Map<string, PagePlan>());
+  // A page's words and when they come up, worked out once for each page: the original's, whatever the player's language.
+  const plans = useRef(new Map<Id, PagePlan>());
   const planOf = useCallback(
     (r: Reading): PagePlan => {
       const id = r.pages[r.page]!;
-      const mode = languageRef.current;
-      const key = `${id}:${mode}`;
-      let plan = plans.current.get(key);
+      let plan = plans.current.get(id);
       if (!plan) {
         const passage = module.passages?.find((p) => p.id === id);
-        const text = passage && pageText(passageView(passage, mode));
-        plans.current.set(key, (plan = planPage(text?.text ?? "", bookOf(module, r.book)?.pace)));
+        plans.current.set(id, (plan = planPage(passage?.original ?? "", bookOf(module, r.book)?.pace)));
       }
       return plan;
     },
@@ -1113,6 +1110,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     return () => window.clearTimeout(timer);
   }, [freshPassage, atBook]);
   const pagePassage = page && (module.passages ?? []).find((p) => p.id === page.passage);
+  const pageView = useMemo(() => (pagePassage ? passageView(pagePassage, language) : null), [pagePassage, language]);
   const turns = page && reading.current && readingPrompt(reading.current);
 
   return (
@@ -1191,7 +1189,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         {touch && !ended && !paused && !shown && (
           <TouchControls
             prompt={page ? turns && plain(t(turns)) : offer && !staged ? plain(t(offer.prompt, offer.name)) : null}
-            jumps={!page}
+            reading={page !== null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
             lang={MODES[language].tag}
@@ -1207,7 +1205,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           title={t(module.title)}
           place={t(where.name)}
           prompt={page ? turns && t(turns) : offer && !shown && !staged ? t(offer.prompt, offer.name) : null}
-          reading={page !== null}
+          reading={page && { full: page.full }}
           input={input}
           hint={(() => {
             const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep, pose.canMove);
@@ -1222,7 +1220,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
         />
-        <BookPage shown={page} words={words} view={pagePassage ? passageView(pagePassage, language) : null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} />
+        <BookPage shown={page} words={words} view={pageView} plan={reading.current && planOf(reading.current)} pace={page ? bookOf(module, page.book)?.pace : undefined} mode={language} paused={paused} onClose={onCloseBook} />
       </div>
       {menu && (
         <Menu

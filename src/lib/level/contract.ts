@@ -613,6 +613,11 @@ export type Review = { status: "unreviewed" } | { status: "reviewed"; by: string
 /** A reading of an original passage: its translation into one of the interface's languages. */
 export interface ReadingDef {
   text: string;
+  /**
+   * The text cut into the original's phrases, one for each, for a page of a book (`BookDef`) whose
+   * commas and sentence ends fall elsewhere than the original's. Joined, they are the text.
+   */
+  phrases?: readonly string[];
   /** Who made it: a person, or a model. */
   by: "person" | "model";
   review: Review;

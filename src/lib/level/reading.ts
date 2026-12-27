@@ -1,5 +1,6 @@
 // How Elli reads a book: she takes it, opens it, its lines come up a few words at a time, one passage
-// to a page, and she closes it and puts it back where it was. Where that stands is play's own, like a
+// to a page, each phrase of which the player can turn into its reading, and she closes it and puts it
+// back where it was. Where that stands is play's own, like a
 // staged moment, and never in the playthrough's state: a reload or a restore finds the book where it
 // lies, and the pages already seen kept (./state.ts `seePage`, `finishBook`). Pure, so it can be
 // tested; the runtime steps it each frame and draws it. See ./README.md, Books.
@@ -23,8 +24,8 @@ export const PACE = { least: 0.5, most: 2 } as const;
 
 /**
  * The most letters, spaces and marks a page's text may have, the original or a reading of it, so that
- * both stand whole beside each other on a phone held sideways, 667 by 375 (../../styles.css,
- * .book-page). A longer telling takes more pages.
+ * it stands whole above her on a phone held sideways, 667 by 375 (../../styles.css, .book-page). A
+ * longer telling takes more pages.
  */
 export const PAGE_MOST = 240;
 
@@ -33,10 +34,7 @@ export const PAGE_MOST = 240;
  * more room than its letters do.
  */
 export const PAGE_LINES = 8;
-const LINE = 40;
-
-/** How many lines `text` takes on a phone held sideways, about: each of its own, and what runs over. */
-export const linesOf = (text: string): number => text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / LINE)), 0);
+const LINE = 50;
 
 /** One to three words that come up together, each with the space that follows it, `at` seconds after the page's first. */
 export interface Chunk {
@@ -46,6 +44,9 @@ export interface Chunk {
 
 const SENTENCE_END = /[.!?…]["”“»'’)\]]*$/;
 const CLAUSE_END = /[,;:–—]["”“»'’)\]]*$/;
+const COMMA_END = /,["”“»'’)\]]*$/;
+/** A word that goes on with the sentence before it, as “3. päeval” or “„Kas tuled?“ küsis ta” do. */
+const GOES_ON = /^["”“„»«'’(\[]*\p{Ll}/u;
 
 /**
  * `text` in groups of one to three words, which break where a clause or a line does. The groups joined
@@ -78,6 +79,66 @@ export function chunksOf(text: string): string[][] {
   return chunks;
 }
 
+/**
+ * `text` in phrases, each a part of a sentence as far as its comma or its end, or a whole sentence
+ * without one. The player turns one at a time from the original to its reading. The phrases joined are
+ * the text itself, and each is some whole groups of `chunksOf`.
+ */
+export function phrasesOf(text: string): string[] {
+  const words = text.match(/\s*\S+\s*/g) ?? [];
+  const phrases: string[] = [];
+  let phrase = "";
+  words.forEach((word, i) => {
+    phrase += word;
+    const bare = word.trim();
+    const next = words[i + 1];
+    if (next === undefined || COMMA_END.test(bare) || (SENTENCE_END.test(bare) && !GOES_ON.test(next.trim()))) {
+      phrases.push(phrase);
+      phrase = "";
+    }
+  });
+  return phrases;
+}
+
+/** A phrase of a page's original and the same phrase in its reading, or null where there is no reading. */
+export interface Phrase {
+  original: string;
+  reading: string | null;
+}
+
+/**
+ * A page's phrases, each with its reading's: `cut` as the level cuts the reading, or where the
+ * reading's own commas and ends fall. Where the two don't come to as many, which the validator
+ * refuses in a book, the page is one phrase.
+ */
+export function pairPhrases(original: string, reading: string | null, cut?: readonly string[]): Phrase[] {
+  const own = phrasesOf(original);
+  if (reading === null) return own.map((o) => ({ original: o, reading: null }));
+  const its = cut ?? phrasesOf(reading);
+  return own.length === its.length ? own.map((o, i) => ({ original: o, reading: its[i]! })) : [{ original, reading }];
+}
+
+/**
+ * How many lines a page takes on a phone held sideways, about. A phrase keeps the room of the longer
+ * of its two languages, so nothing moves as it turns, and phrases that fit share a line. One that
+ * doesn't has its lines to itself, and so has one that ends a line of the original.
+ */
+export function linesOf(phrases: readonly Phrase[]): number {
+  let lines = 0;
+  let room = 0;
+  for (const { original, reading } of phrases) {
+    const sides = [original, reading ?? ""].map((s) => s.trim().split("\n").map((line) => line.length));
+    const rows = Math.max(...sides.map((s) => s.reduce((n, long) => n + Math.max(1, Math.ceil(long / LINE)), 0)));
+    const wide = Math.max(...sides.flat()) + 1;
+    if (rows > 1 || wide > room) {
+      lines += rows;
+      room = rows > 1 ? 0 : LINE + 1 - wide;
+    } else room -= wide;
+    if (/\n\s*$/.test(original)) room = 0;
+  }
+  return lines;
+}
+
 /** A page's words and when each group comes up, and when the last has come clear. */
 export interface PagePlan {
   chunks: readonly Chunk[];
@@ -97,6 +158,39 @@ export function planPage(text: string, pace = 1): PagePlan {
   });
   return { chunks, seconds: chunks.length === 0 ? 0 : last + WORDS.rise };
 }
+
+/** A phrase turning from one language to the other: when each group of `from` goes into the smoke, and when each of `to` comes out of it. */
+export interface TurnPlan {
+  from: readonly Chunk[];
+  to: readonly Chunk[];
+}
+
+/** How `from` turns into `to` at `pace`: the new words come up as a page's do, and the old go as fast, each as those that take its place come. */
+export function planTurn(from: string, to: string, pace = 1): TurnPlan {
+  const [going, coming] = [planPage(from, pace).chunks, planPage(to, pace).chunks];
+  const [last, long] = [going.at(-1)?.at ?? 0, coming.at(-1)?.at ?? 0];
+  return { from: going.map((c) => ({ ...c, at: last === 0 ? 0 : (c.at / last) * long })), to: coming };
+}
+
+export type Side = "original" | "reading";
+
+/** Which language a phrase shows, which it is turning to, or null at rest, and whether it is on its way back, as when the pointer left before it had turned. */
+export interface PhraseTurn {
+  face: Side;
+  to: Side | null;
+  back: boolean;
+}
+
+export const AT_REST: PhraseTurn = { face: "original", to: null, back: false };
+
+/** The turn once the player wants to see `want`: it begins, goes on, or goes back the way it came. */
+export function turnTowards(turn: PhraseTurn, want: Side): PhraseTurn {
+  if (turn.to === null) return want === turn.face ? turn : { ...turn, to: want };
+  return (turn.back ? turn.face : turn.to) === want ? turn : { ...turn, back: !turn.back };
+}
+
+/** The turn once its words are still. */
+export const turned = (turn: PhraseTurn): PhraseTurn => ({ face: turn.back || turn.to === null ? turn.face : turn.to, to: null, back: false });
 
 /** How many of a page's groups have begun to come up `t` seconds in. */
 export function comeUp(plan: PagePlan, t: number): number {

@@ -266,7 +266,18 @@ const diary = placeBook({
 
 **Where it lies.** On the ground or on anything she can reach over: she squats for one below her hips and only reaches for one at her hips or above, as for [anything she takes](#interact). At a `yaw` of 0 its foot is towards -z, where whoever reads it stands. It never stands in her way.
 
-**Reading.** Interact beside it, with her feet on the ground, picks it up. Play is held until it is back in its place, so danger waits. She turns a little aside from the camera and holds it open before her, her palms and fingers flat under its boards, and the camera comes nearer and has her lower on the screen (`READING` in [gesture.ts](gesture.ts), `BOOK_VIEW` in [turns.ts](turns.ts), trial values). A passage is a page. Its reading in the player's language comes up out of smoke one to three words at a time, dark behind it, with the original whole beside it, and who made the reading, its review, its source and its credit at the foot. Interact brings up the rest of the page at once, then turns the page, and after the last closes the book. A direction pushed, or Esc, closes it at any time. A direction still held from the way there doesn't, until it is let go or turned another way. It opens at the first page she hasn't seen, or at its first once she has seen them all.
+**Reading.** Interact beside it, with her feet on the ground, picks it up. Play is held until it is back in its place, so danger waits. She turns a little aside from the camera and holds it open before her, her palms and fingers flat under its boards, and the camera comes nearer and has her lower on the screen (`READING` in [gesture.ts](gesture.ts), `BOOK_VIEW` in [turns.ts](turns.ts), trial values). A passage is a page. Its original comes up out of smoke one to three words at a time, midway between the top of the screen and the lower third she stands in, over a light dark that takes 3.5 seconds to come and to go. Nothing else is written there but the key that turns the page, once the words are all up. Who made the reading, its review, its source and its credit are with the passage in the menu. Interact brings up the rest of the page at once, then turns the page, and after the last closes the book. A direction pushed, or Esc, closes it at any time. A direction still held from the way there doesn't, until it is let go or turned another way. It opens at the first page she hasn't seen, or at its first once she has seen them all.
+
+**Turning a phrase.** A phrase runs as far as a comma or its sentence's end. While the pointer is over one, it turns into its reading in the player's language, through the same smoke and at the same pace as the words first came, and it turns back once the pointer has left. On a phone a tap turns it, and a second tap or a tap on another turns it back. On the keys, Tab moves from phrase to phrase. Each phrase keeps the room of the longer of its languages, so nothing else on the page moves.
+
+The reading needs as many phrases as the original, in the same order. Its own commas and ends give them where they fall alike. Where they don't, cut the reading with `phrases`, which joined are its text:
+
+```ts
+original: "Üks tüdruk läks üle välja, ja leidis raamatu.",
+readings: { en: { text: "A girl went over a field and found a book.", phrases: ["A girl went over a field ", "and found a book."], … } }
+```
+
+The validator refuses a page where the numbers differ. It can't tell whether each pair says the same, so read them side by side.
 
 **Its pace.** The words follow how long they are, with a pause at each stop (`WORDS` in [reading.ts](reading.ts), trial values). `pace` from 0.5 to 2 makes a book slower or faster than the usual 1.
 
@@ -278,9 +289,9 @@ const diary = placeBook({
 
 **Nothing is lost.** Where she is with a book is never saved. The menu and a hidden page stop the words where they are. After a reload, or back at the last safe place, the book lies where it lay and she holds nothing. A page counts as seen as its last words come up, is kept at once with the passages acted out, through any failure, and is listed in the menu.
 
-**Without motion, and aloud.** Under reduced motion the words only fade in, without blur or smoke. A screen reader hears each page whole as it is turned to, and none of the words as they come. A reading not yet in the player's language says so in words, at the foot and to a screen reader, since nothing on the page can be hovered.
+**Without motion, and aloud.** Under reduced motion the words only fade in and out, without blur or smoke. A screen reader hears each page's reading whole as it is turned to, and none of the words as they come. A reading not yet in the player's language is marked so there and in the menu.
 
-**Designing for it.** Keep a page to a few lines: 240 characters is the most in any of its languages, and eight lines of about 40, so that a phone held sideways shows all of it beside the original (`PAGE_MOST`, `PAGE_LINES`). A verse in short lines runs out of lines first. Split a longer telling into more passages. Leave her room to stand by the book, on the lane in a side view, and don't put anything she may carry within half a metre of it.
+**Designing for it.** Keep a page to a few lines: 240 characters is the most in any of its languages, and eight lines of about 50, so that a phone held sideways shows all of it above her (`PAGE_MOST`, `PAGE_LINES`). Phrases share a line only where they fit whole, so a verse, or a page of middling phrases, runs out of lines first. A phrase of more than about 60 characters in either language takes two lines on a phone. Split a longer telling into more passages. Leave her room to stand by the book, on the lane in a side view, and don't put anything she may carry within half a metre of it.
 
 ### What guidance follows
 
