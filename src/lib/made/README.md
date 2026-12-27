@@ -7,6 +7,10 @@ Things, places and people built in code for levels, after photographs, drawings 
 | [`contract.ts`](contract.ts) | What an asset says of itself: its pieces, states, body and credits |
 | [`kit.ts`](kit.ts) | The pieces everything is built from |
 | [`surfaces.ts`](surfaces.ts) | What things are made of: colours and grain, by name |
+| [`growing.ts`](growing.ts) | What grows: stems, branches, leaves, and snow on them |
+| [`stones.ts`](stones.ts) | Field stones to sit, kneel or step on, and the grass round them |
+| [`deadwood.ts`](deadwood.ts) | Dead boughs for a heap |
+| [`eyes.ts`](eyes.ts) | A pair of pale round eyes, open or shut: the only sign of a devil in disguise |
 | [`things/`](things/) | Things and places, one file a group |
 | [`figures/`](figures/) | People, one file each: [`src/lib/figures/`](../figures/) builds and moves them |
 | [`catalogue.ts`](catalogue.ts) | Finds them all, and builds each once |

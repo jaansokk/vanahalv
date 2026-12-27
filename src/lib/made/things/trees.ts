@@ -13,10 +13,10 @@ const commons = (file: string) => `https://commons.wikimedia.org/wiki/File:${fil
 const COMMONS = "Wikimedia Commons";
 
 /** A root's place round a trunk: its angle from +x round to +z, how far it reaches and how thick it leaves. */
-type Root = readonly [angle: number, reach: number, thick: number];
+export type Root = readonly [angle: number, reach: number, thick: number];
 
 /** The roots that show above the ground: ridges that go on from the trunk's foot, bend, fork, and go down into the earth. */
-function rootsOf(at: V3, roots: readonly Root[], random: Random, high = 0.3): Branch[] {
+export function rootsOf(at: V3, roots: readonly Root[], random: Random, high = 0.3): Branch[] {
   return roots.flatMap(([a, reach, r]) => {
     const bend = (random() - 0.5) * 0.9;
     const line = [0.18, 0.38, 0.55, 0.72, 0.87, 1].map((k, i): V3 => {
@@ -35,7 +35,7 @@ function rootsOf(at: V3, roots: readonly Root[], random: Random, high = 0.3): Br
 }
 
 /** An old trunk: its foot spread to its roots, and its bark in deep ridges, dark in the cracks. */
-function trunk(line: V3[], r: (t: number) => number, long: number, roots: readonly Root[], { sides = 100, steps = 44, ridges = 24, deep = 0.1, seed = 1, spread = 0.8, high = 0.36 } = {}): BufferGeometry {
+export function trunk(line: V3[], r: (t: number) => number, long: number, roots: readonly Root[], { sides = 100, steps = 44, ridges = 24, deep = 0.1, seed = 1, spread = 0.8, high = 0.36 } = {}): BufferGeometry {
   const foot = line[0]![1];
   const bark = (t: number, a: number) => ridged(a, t * long, ridges, seed);
   return stem(

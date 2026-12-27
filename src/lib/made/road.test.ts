@@ -1,0 +1,212 @@
+// What a road leads past that isn't what it seems (./things/roadside.ts, sixpond.ts, sluice.ts, seat.ts,
+// heap.ts, bough.ts): the measures a level counts on, and that a pair of eyes is all that gives them away.
+import { Box3, Vector3 } from "three";
+import { describe, expect, it } from "vitest";
+import type { BodyBox } from "./contract";
+import { bodyIn, findThing, layersOf, poseOf, statesOf } from "./catalogue";
+import { EYES, eyes, shutEyes } from "./eyes";
+import { during, changeOf, placing } from "./moving";
+import { BOUGH } from "./things/bough";
+
+const thing = (id: string) => findThing(id)!;
+/** A part's points as a state has them. */
+function points(id: string, state: string, part: string): Vector3[] {
+  const { at, turn, scale } = placing(poseOf(thing(id), state, part));
+  return layersOf(thing(id)).filter((l) => l.part === part).flatMap((l) => {
+    const p = l.geometry.getAttribute("position");
+    return Array.from({ length: p.count }, (_, i) => new Vector3(p.getX(i), p.getY(i), p.getZ(i)).multiply(scale).applyQuaternion(turn).add(at));
+  });
+}
+const boxOf = (ps: readonly Vector3[]) => new Box3().setFromPoints(ps as Vector3[]);
+const solid = (b: BodyBox) => new Box3().setFromCenterAndSize(new Vector3(...b.at), new Vector3(...b.size));
+
+describe("the pair of eyes", () => {
+  const pair = { size: 0.1, gap: 0.4, at: [1, 2, 3], way: [0, 0, 1] } as const;
+
+  it("is two round eyes of one size, as far apart as it says, that look where it says", () => {
+    const pale = eyes(pair).filter((d) => d.surface === "eyeEdge").map((d) => new Box3().setFromBufferAttribute(d.geometry.getAttribute("position") as never));
+    expect(pale).toHaveLength(2);
+    const [a, b] = pale.map((x) => x.getCenter(new Vector3()));
+    expect(a!.distanceTo(b!)).toBeCloseTo(0.4, 2);
+    for (const x of pale) {
+      const size = x.getSize(new Vector3());
+      expect(size.x).toBeCloseTo(0.2, 2);
+      expect(size.y).toBeCloseTo(0.2, 2);
+      expect(size.z).toBeLessThan(0.1);
+    }
+  });
+
+  it("shuts from above and below, whichever way is up for it", () => {
+    expect(shutEyes(pair)).toEqual({ scale: [1, 0.05, 1], about: [1, 2, 3], hidden: true });
+    expect(shutEyes({ at: [0, 0, 0], up: [0, 0, -1] }).scale).toEqual([1, 1, 0.05]);
+  });
+
+  it.each([
+    ["night-devil", ["awake"]],
+    ["six-pond", ["watching", "closing", "draining"]],
+    ["seat-for-six", ["reared"]],
+    ["branch-heap", ["stirring", "gaping", "over"]],
+  ])("shows in %s only while that watches", (id, open) => {
+    const shown = Object.keys(statesOf(thing(id))).filter((s) => !poseOf(thing(id), s, EYES)?.hidden);
+    expect(shown).toEqual(open);
+    // Whoever it is, they are the same eyes.
+    expect(layersOf(thing(id)).filter((l) => l.part === EYES).map((l) => l.surface).sort()).toEqual(["eyeEdge", "eyeHollow", "eyePale"]);
+  });
+});
+
+describe("the pond with six stones", () => {
+  const pond = thing("six-pond");
+
+  it("has the same firm way across in every state, wide and level enough for whoever follows", () => {
+    for (const s of Object.keys(statesOf(pond))) expect(bodyIn(pond, s), s).toEqual(pond.body);
+    const way = pond.body.filter((b) => b.at[2] === 0 && b.size[2] < 1.6);
+    for (const b of way) expect(b.size[2]).toBeGreaterThanOrEqual(1.3);
+    // From bank to bank along x, by its flat boxes and its two slopes, with no step.
+    const flat = way.filter((b) => !b.slope).map(solid).sort((a, b) => a.min.x - b.min.x);
+    expect(flat.map((b) => Math.round(b.max.y * 1000))).toEqual([0, -300, 0]);
+    const slopes = way.filter((b) => b.slope);
+    expect(slopes).toHaveLength(2);
+    for (const b of slopes) {
+      expect(b.slope!.degrees).toBeLessThan(15);
+      expect(Math.sin((b.slope!.degrees * Math.PI) / 180) * b.size[0]).toBeCloseTo(0.3, 2);
+    }
+  });
+
+  it("lets anybody walk to its rim and step in: nothing solid stands above the grass", () => {
+    for (const b of pond.body) expect(solid(b).max.y).toBeLessThanOrEqual(0.02);
+  });
+
+  it("hides its bed until it is drained, and what lies in it lies below the grass", () => {
+    const water = boxOf(points("six-pond", "full", "water"));
+    expect(water.max.y).toBeLessThan(-0.05);
+    expect(boxOf(points("six-pond", "draining", "water")).max.y).toBeLessThan(-0.6);
+  });
+
+  it("has its lids under the ground until they shut over it", () => {
+    for (const part of ["lid-near", "lid-far"]) {
+      expect(poseOf(pond, "full", part)?.hidden).toBe(true);
+      expect(boxOf(points("six-pond", "full", part)).max.y).toBeLessThan(0.05);
+      expect(boxOf(points("six-pond", "closing", part)).max.y).toBeGreaterThan(1.6);
+    }
+  });
+});
+
+describe("the sluice", () => {
+  const end = (state: string) => points("sluice-beam", state, "beam").filter((p) => p.x > 6.4);
+  const top = (state: string, from: number, to: number) => Math.max(...points("sluice-beam", state, "beam").filter((p) => p.x >= from && p.x <= to).map((p) => p.y));
+
+  it("dips its beam's end by no more than 0.12 m as its gate comes up clear of the water", () => {
+    const middle = (s: string) => boxOf(end(s)).getCenter(new Vector3()).y;
+    expect(middle("shut") - middle("lifted")).toBeGreaterThan(0.1);
+    expect(middle("shut") - middle("lifted")).toBeLessThanOrEqual(0.121);
+    expect(boxOf(points("sluice-beam", "shut", "gate")).min.y).toBeLessThan(-0.25);
+    expect(boxOf(points("sluice-beam", "lifted", "gate")).min.y).toBeGreaterThan(0.05);
+  });
+
+  it("keeps the beam's top within reach of hands laid at 2.4 m, over 2 m of its end", () => {
+    for (const s of ["shut", "lifted"]) for (const x of [4.6, 5.5, 6.3]) expect(Math.abs(top(s, x - 0.15, x + 0.15) - 2.4), `${s} ${x}`).toBeLessThan(0.075);
+  });
+
+  it("leaves room to hang there: nothing solid 0.42 m beside it or 1.45 m under it", () => {
+    const room = new Box3(new Vector3(4.5, 2.4 - 0.2 - 1.45, -0.15 - 0.42), new Vector3(6.5, 2.2, 0.15 + 0.42));
+    for (const s of ["shut", "lifted"]) for (const b of bodyIn(thing("sluice-beam"), s)) expect(solid(b).intersectsBox(room)).toBe(false);
+  });
+});
+
+describe("the bench for six", () => {
+  const seat = thing("seat-for-six");
+  const long = (s: string) => boxOf([...points("seat-for-six", s, "left"), ...points("seat-for-six", s, "right")]).getSize(new Vector3()).x;
+
+  it("grows by one more seat than its five", () => {
+    expect(long("six") / long("five")).toBeCloseTo(6 / 5, 2);
+    expect(statesOf(seat).six!.seconds).toBe(1.2);
+  });
+
+  it("stands on its feet as it grows and as it rears", () => {
+    for (const [s, legs] of [["five", ["leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]], ["six", ["leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]], ["reared", ["leg-left-front", "leg-left-back"]]] as const) {
+      for (const leg of legs) expect(Math.abs(boxOf(points("seat-for-six", s, leg)).min.y), `${s} ${leg}`).toBeLessThan(0.04);
+    }
+  });
+
+  it("holds together while it rears: its legs and its eyes go with the seat", () => {
+    // The middle of the seat over a leg, and that leg's top, half-way up.
+    const midway = (part: string, p: Vector3) => {
+      const [a, b] = [poseOf(seat, "six", part), poseOf(seat, "reared", part)];
+      const { at, turn, scale } = during(changeOf(placing(a), a, b), 0.5);
+      return p.clone().multiply(scale).applyQuaternion(turn).add(at);
+    };
+    const hip = midway("right", new Vector3(0.775, 0.39, 0));
+    for (const leg of ["leg-right-front", "leg-right-back"]) expect(midway(leg, new Vector3(0.775, 0.39, 0)).distanceTo(hip), leg).toBeLessThan(0.09);
+    const under = midway("right", new Vector3(0.62 / 1.2, 0.39, 0));
+    expect(midway(EYES, new Vector3(0.62, 0.388, 0)).distanceTo(under)).toBeLessThan(0.05);
+  });
+
+  it("leaves a way at least 1.3 m wide between its halves once it is split", () => {
+    const [a, b] = bodyIn(seat, "split").map(solid).sort((p, q) => p.min.x - q.min.x);
+    expect(b!.min.x - a!.max.x).toBeGreaterThanOrEqual(1.3);
+    // And nothing of what is drawn lies in the way.
+    for (const part of ["left", "right", "leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]) for (const p of points("seat-for-six", "split", part)) expect(Math.abs(p.x)).toBeGreaterThan(0.65);
+  });
+});
+
+describe("the heap of branches and the bough over it", () => {
+  const heap = thing("branch-heap");
+  const parts = [...new Set(layersOf(heap).map((l) => l.part!))];
+
+  it("stops nobody, in any state", () => {
+    for (const s of Object.keys(statesOf(heap))) for (const b of bodyIn(heap, s)) expect(solid(b).max.y).toBeLessThan(-1.6);
+  });
+
+  it("stays under the feet of whoever hangs over its middle, lying still or parted", () => {
+    // Her feet are 1.39 m under the bough's top.
+    for (const s of ["still", "stirring", "gaping"]) for (const part of parts) {
+      const high = points("branch-heap", s, part).filter((p) => Math.abs(p.z) < 0.25 && Math.abs(p.x) < 2.3).reduce((y, p) => Math.max(y, p.y), -9);
+      expect(high, `${s} ${part}`).toBeLessThan(BOUGH.top - 1.39);
+    }
+  });
+
+  it("goes 5 m along and 3.5 m up over whoever stands on the far bank", () => {
+    const middle = (s: string) => boxOf(points("branch-heap", s, "back")).getCenter(new Vector3());
+    const by = middle("over").sub(middle("still"));
+    expect(by.x).toBeGreaterThan(4.5);
+    expect(by.y).toBeGreaterThan(3.2);
+    // It clears Elli's head where she lands, and stands on its legs.
+    const above = parts.filter((p) => !p.startsWith("leg")).flatMap((p) => points("branch-heap", "over", p)).filter((p) => Math.abs(p.x - 3.3) < 0.4 && Math.abs(p.z) < 0.4);
+    expect(Math.min(...above.map((p) => p.y))).toBeGreaterThan(1.3);
+    for (const leg of parts.filter((p) => p.startsWith("leg"))) expect(Math.abs(boxOf(points("branch-heap", "over", leg)).min.y), leg).toBeLessThan(0.45);
+  });
+
+  it("goes up before it goes along, so that it never sweeps through whoever stands on the bank", () => {
+    const steps = Array.from({ length: 21 }, (_, i) => i / 20);
+    for (const part of parts.filter((p) => !p.startsWith("leg") && p !== EYES)) {
+      const [a, b] = [poseOf(heap, "shut", part), poseOf(heap, "over", part)];
+      const own = layersOf(heap).filter((l) => l.part === part).flatMap((l) => {
+        const p = l.geometry.getAttribute("position");
+        return Array.from({ length: Math.floor(p.count / 7) }, (_, i) => new Vector3(p.getX(i * 7), p.getY(i * 7), p.getZ(i * 7)));
+      });
+      for (const t of steps) {
+        const { at, turn, scale } = during(changeOf(placing(a), a, b), t);
+        // Somebody 1.15 m tall, a metre and more from the edge.
+        const hit = own.some((p) => {
+          const q = p.clone().multiply(scale).applyQuaternion(turn).add(at);
+          return Math.abs(q.x - 3.8) < 0.25 && Math.abs(q.z) < 0.25 && q.y < 1.15 && q.y > 0;
+        });
+        expect(hit, `${part} at ${t}`).toBe(false);
+      }
+    }
+  });
+
+  it("has a bough straight and high enough to hang along from bank to bank", () => {
+    const bark = layersOf(thing("hanging-bough")).filter((l) => l.surface === "barkGrey").flatMap((l) => {
+      const p = l.geometry.getAttribute("position");
+      return Array.from({ length: p.count }, (_, i) => new Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+    });
+    for (let x = BOUGH.from + 0.1; x < BOUGH.to - 0.1; x += 0.25) {
+      const here = bark.filter((p) => Math.abs(p.x - x) < 0.12 && Math.abs(p.z) < 0.09 && p.y > 1.5 && p.y < 2.6);
+      const high = Math.max(...here.map((p) => p.y));
+      expect(Math.abs(high - BOUGH.top), `at ${x.toFixed(2)}`).toBeLessThan(0.06);
+    }
+    // Only its trunk is solid, and that stands clear of those who follow behind the lane.
+    for (const b of thing("hanging-bough").body) expect(solid(b).max.z).toBeLessThan(-1.8);
+  });
+});

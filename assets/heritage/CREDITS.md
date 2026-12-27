@@ -1072,6 +1072,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: a design of the game's own, a plain old book in brown leather over boards, sewn on cords, with a page's lines suggested and nothing written that could be read. It copies no book in a collection, and has no title, cross or ornament.
 
+### Leaning tree with a long level bough
+
+`hanging-bough`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own, grown in the way the other trees here are: a tree that leans over a bank, with one bough far longer and straighter than a tree would have, for hanging along.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.
@@ -1358,6 +1365,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Jahipüss, ERM A 688:78, maker not stated, undated. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/499175) · Licence: public domain. Taken from it: The lock with its cock, the trigger's guard, and that it is loaded from the muzzle.
 - Changed: One barrel, and one gun made of the two. The barrel and the small parts of the lock are thicker than life.
 - Guessed: The ramrod and its pipes, and the two bands round the barrel.
+
+### Heap of branches in a stream's bed
+
+`branch-heap`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heap of dead branches that is somebody, its eyes, how it parts, and how it gets up and goes. The boughs are bare, and grown in the way the trees here are.
 
 ### Hell: a burnt farmyard
 

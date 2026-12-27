@@ -128,12 +128,14 @@ const ROAD_THINGS: readonly Row[] = [
   ["six-pond", "the round pond", "ümmargune tiik", 140, 35, 0, { reach: 5.4 }],
   ["sluice-beam", "the sluice", "lüüs", 138.45, 31.05, 0, { reach: 1.2 }],
   ["seat-for-six", "the bench with room for six", "pink kuuele", 153, 34, 270, { reach: 1.6 }],
+  ["branch-heap", "the heap of branches", "oksahunnik", 163, 35, 0, { reach: 4 }],
+  ["hanging-bough", "the bough to hang from", "rippumise oks", 163, 35],
   ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
   ["giant-footprints", "the giant's footprint", "hiiglase jalajälg", 177, 34],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "branch-heap": [4.6, 4] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -255,6 +257,7 @@ export default defineLevel({
       "ring-bell": "Ring the bell",
       "ending-bell": "The bell rings over the lane. That was everything.",
       "pit-fail": "Elli falls into the pit. Nobody climbs out of it alone.",
+      "heap-fail": "Elli sinks in among the branches.",
       ...named(1),
     },
     // Invented test strings, pending a language review.
@@ -269,6 +272,7 @@ export default defineLevel({
       "ring-bell": "Löö kella",
       "ending-bell": "Kell heliseb üle raja. See oli kõik.",
       "pit-fail": "Elli kukub auku. Üksi sealt välja ei saa.",
+      "heap-fail": "Elli vajub okste vahele.",
       ...named(2),
     },
   },
@@ -302,6 +306,10 @@ export default defineLevel({
     // What the steamer floats on, over a bed of its own.
     { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
     { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
+    // The dry stream's bed under the heap of branches, and what Elli can hang from: the bough over it, and the sluice's beam.
+    { id: "stream-bed", at: [163, -1.9, 35], size: [4.6, 1, 4], colour: "#5b5344" },
+    { id: "bough-grip", at: [163, 2.3, 35], size: [5.4, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
+    { id: "beam-grip", at: [143.95, 2.3, 31.05], size: [2, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
     fence("green-west-north", [128, 128], [-24, -2.2]),
     fence("green-west-south", [128, 128], [2.2, 46]),
     fence("green-north", [128, 228], [-24, -24]),
@@ -320,7 +328,10 @@ export default defineLevel({
     { id: "ring-bell", target: { object: "bell" }, prompt: "ring-bell", consequential: true, act: () => ({ end: "bell-rung" }) },
   ],
   // The great pit's sides are sheer, and she catches no edge 3.5 m up.
-  hazards: [{ id: "great-pit-floor", area: { x: [145, 155], z: [-4, 4] }, below: -2, fail: "pit-fail" }],
+  hazards: [
+    { id: "great-pit-floor", area: { x: [145, 155], z: [-4, 4] }, below: -2, fail: "pit-fail" },
+    { id: "in-the-heap", area: { x: [160.7, 165.3], z: [33, 37] }, below: -0.9, fail: "heap-fail" },
+  ],
   checkpoints: [
     { id: "yard-start", location: "yard", at: { x: -14, z: 3.4 } },
     { id: "lane-start", location: "lane", at: { x: 3, z: 0 }, reach: { x: [2, 5], z: [-2, 2] } },

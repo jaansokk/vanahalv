@@ -2,7 +2,7 @@
 // way, and darker the deeper they lie. Used by the forest that swallows people (./things/heap.ts).
 
 import type { BufferGeometry } from "three";
-import { branch, clamp, ease, grown, mix, sprout, toned, wooden, type Branch, type Random } from "./growing";
+import { branch, clamp, ease, grown, mix, rolls, sprout, stem, thickness, toned, wooden, type Branch, type Random } from "./growing";
 import type { Drawn, V3 } from "./kit";
 
 export interface DeadBough {
@@ -32,9 +32,23 @@ export function boughsOf(b: DeadBough, random: Random): Branch[] {
 /** How light wood is by how high it lies: as itself at `top`, nearly black at `deep` and below. */
 export const darkening = (top: number, deep: number, least = 0.07) => (_x: number, y: number, _z: number): number => mix(least, 1, ease(deep, top, y) ** 1.2);
 
-/** Boughs as wood, in one part, toned by where each point of them lies. */
-export function deadwood(boughs: readonly DeadBough[], random: Random, part: string, tone: (x: number, y: number, z: number) => number, seed: number): Drawn[] {
+/** A bough's own wood: knobbed and a little flat, and broken off square at its thick end, since nothing holds it any more. */
+function broken(b: Branch, seed: number): BufferGeometry {
+  // It runs from its tip to its foot, for the break to be where the foot is.
+  return stem(
+    [...b.line].reverse(),
+    (t, a) => {
+      const up = 1 - t;
+      const knobs = 1 + 0.2 * rolls(Math.cos(a) * 1.2 + seed, up * b.long * 2.2, Math.sin(a) * 1.2) + 0.09 * Math.cos(2 * a + seed);
+      return thickness(b, up) * (1 + 0.16 * Math.exp((-up * b.long) / (b.r0 * 3))) * knobs;
+    },
+    { sides: b.r0 > 0.07 ? 9 : 7, steps: Math.max(6, Math.round(b.long / 0.24)), seed, end: "broken", tone: (t, a) => 0.86 + 0.24 * rolls(Math.cos(a) * 2 + seed, t * 9, Math.sin(a) * 2) },
+  );
+}
+
+/** Boughs as wood, in one part, toned by where each point of them lies. `settled` moves the points of their lines, for what they lie on or are pressed under. */
+export function deadwood(boughs: readonly DeadBough[], random: Random, part: string, tone: (x: number, y: number, z: number) => number, seed: number, settled: (p: V3) => V3 = (p) => p): Drawn[] {
   const wood: BufferGeometry[] = [];
-  for (const b of boughs) for (const w of boughsOf(b, random)) wood.push(toned(wooden(w, seed + wood.length), (x, y, z) => clamp(tone(x, y, z), 0, 1.4)));
+  for (const b of boughs) for (const w of boughsOf(b, random).map((w) => ({ ...w, line: w.line.map(settled) }))) wood.push(toned(w.order === 0 ? broken(w, seed + wood.length) : wooden(w, seed + wood.length), (x, y, z) => clamp(tone(x, y, z), 0, 1.4)));
   return wood.map((geometry) => ({ surface: "deadwood", geometry, part }));
 }
