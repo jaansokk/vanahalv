@@ -15,7 +15,8 @@ import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/le
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
+import { arrivalAt, encounterAt, footing, offerAt, offersNear, type Offer } from "../lib/level/state";
+import { sweptBy, type Sweeps } from "../lib/level/sweeps";
 import { movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
@@ -697,13 +698,15 @@ interface WatcherProps {
   running: () => boolean;
   /** The movers' rounds, which `MoverClock` steps, for whether one catches her. */
   rounds: MutableRefObject<Rounds>;
+  /** Where the level's sweeps are, which `SweepClock` steps, for whether one touches her and what is offered on it. */
+  sweeps?: MutableRefObject<Sweeps>;
   /** Each frame's seconds, while play runs. */
   onTick: (seconds: number) => void;
   onLocation: (id: Id) => void;
   onReach: (checkpoint: Id) => void;
   /** Elli reached an area where something happens (../lib/level/state.ts `arrivalAt`). It may wait, and is told again until it has happened. */
   onArrive: (arrival: Id, at: Place) => void;
-  /** A failed attempt, by a hazard, a fall out of the level or a mover's catch. */
+  /** A failed attempt, by a hazard, a fall out of the level, a mover's catch or a sweep's touch. */
   onFail: (by: string, text: TextKey, as: FailureKind) => void;
   /** A mover whose catch is harmless saw Elli: its line, at most once in a while. */
   onSeen?: (by: string, text: TextKey) => void;
@@ -734,10 +737,10 @@ interface WatcherProps {
 
 /**
  * Each frame, counts the seconds of play and tells the level where Elli is: the location that holds
- * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas,
+ * her, a hazard, a fall out of the level, a mover or a sweep that catches her, the checkpoint areas,
  * arrivals and encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, sweeps, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -785,6 +788,11 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       onFail(caught.by, caught.text, "capture");
       return;
     }
+    const swept = sweeps && sweptBy(module, state.current, at, sweeps.current);
+    if (swept) {
+      onFail(swept.by, swept.text, "capture");
+      return;
+    }
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
     const arrival = arrivalAt(module, state.current, at, landed());
@@ -801,7 +809,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
     const shownAs = seen ? seen(state.current) : state.current;
-    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false }) : null;
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false, sweeps: sweeps?.current }) : null;
     // The same offer can come to say more, as putting something down does by a book.
     if ((offer?.id ?? null) !== offered.current || (offer?.prompt ?? null) !== prompted.current) {
       offered.current = offer?.id ?? null;
@@ -810,28 +818,30 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     // She looks at what Interact would act on. Putting down needs no look. With nothing to act on, she
     // may glance at the nearest thing on offer that she sees, which commits nothing.
-    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place } : offer ? null : glanceAt(module, shownAs, at, withheld);
-    // Keyed by where it is too, so her eyes follow a target that is moved.
-    const lookKey = look ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : null;
+    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place, sweep: offer.sweep } : offer ? null : glanceAt(module, shownAs, at, withheld, sweeps?.current);
+    // Keyed by where it is too, so her eyes follow a target that is moved: one on a sweep, as she
+    // moves along it, by tenths of a metre.
+    const lookKey = look ? (look.sweep === undefined ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : `${look.id}@${look.place.x.toFixed(1)},${look.place.z.toFixed(1)}`) : null;
     if (lookKey !== looked.current) {
       looked.current = lookKey;
-      onLook(look && { id: look.id, position: { x: look.place.x, y: (look.place.y ?? 0) + 0.8, z: look.place.z } });
+      // A sweep lies on the ground, and there she looks.
+      onLook(look && { id: look.id, position: { x: look.place.x, y: (look.place.y ?? 0) + (look.sweep === undefined ? 0.8 : 0.1), z: look.place.z } });
     }
   });
   return null;
 }
 
 /** The nearest target on offer within a glance of Elli at `at`, that she sees and play doesn't hold back, or null. */
-function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean): { id: string; place: Place } | null {
+function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean, sweeps?: Sweeps): { id: string; place: Place; sweep?: Id } | null {
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
-  let best: { id: string; place: Place } | null = null;
+  let best: { id: string; place: Place; sweep?: Id } | null = null;
   let bestDistance = Infinity;
-  for (const o of offersOf(module, state)) {
+  for (const o of offersNear(module, state, at, sweeps)) {
     if (!o.place || withheld?.(o)) continue;
     const d = groundDistance(o.place, at);
     if (d > LOOK.range || d >= bestDistance || !inSight(terrain, feet, reachPoint(o.place), new Set(o.object ? [o.object] : []))) continue;
-    best = { id: o.id, place: o.place };
+    best = { id: o.id, place: o.place, sweep: o.sweep };
     bestDistance = d;
   }
   return best;

@@ -21,6 +21,7 @@ import { approach, busy, createPressGate, handover, hesitate, reachFor, readingW
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
+import { fairFrom, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { play, settle, stage, type Staging } from "./lib/level/moments";
@@ -81,6 +82,7 @@ import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
+import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { LevelGuidance } from "./world/LevelGuidance";
@@ -224,6 +226,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const guidance = useMemo(() => createGuidance(module), [module]);
   // The movers' rounds since they last restarted, which go on only while play runs.
   const rounds = useRef<Rounds>(restartRounds(module, start.checkpoint));
+  // The level's sweeps, which go on as the movers do, and the one Elli's hand is on its way to, which waits for it.
+  const sweeps = useRef<Sweeps>(restartSweeps(module, start));
+  const gripped = useRef<Id | null>(null);
   // Her companions where they stand since play last restarted. A save keeps only who is present and
   // where one waits, and each restart stands exactly those by her.
   const company = useRef<Company>(NO_COMPANY);
@@ -430,7 +435,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
 
   /**
    * Movers start their rounds again from where checkpoint `id` puts them, and wait through the
-   * reaction window, and whoever the restored world has present stands by Elli at `place`. A moment
+   * reaction window, as sweeps do in their roots unless the world holds them, and whoever the restored world has present stands by Elli at `place`. A moment
    * that was being staged is over, and nothing of it has happened.
    */
   const restartOthers = useCallback(
@@ -450,6 +455,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         life.emit({ kind: "release", why: "reading" });
       }
       rounds.current = restartRounds(module, id);
+      sweeps.current = restartSweeps(module, shownNow());
       company.current = gather(module, shownNow(), place, id, moverParts(module, roundsAt(module, rounds.current)));
     },
     [clearLine, life, module, showPage, shownNow, traversal],
@@ -738,7 +744,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const at = feetPlace(module, locationRef.current);
     const feet = { x: at.x, y: at.y ?? 0, z: at.z };
     const facing = facingNow(module, locationRef.current, at);
-    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", laid: laid.current, swimming: mode === "swim" || mode === "dive" });
+    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", laid: laid.current, swimming: mode === "swim" || mode === "dive", sweeps: sweeps.current });
     if (!o?.place) {
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
@@ -746,7 +752,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     // The step towards it crosses the world as it stood when she reached, so opening a door never
     // walks her through it: she crosses a sill only by moving.
     const before = worldTerrain(module, seen(stateRef.current).world);
-    const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null;
+    const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null && sweptBy(module, stateRef.current, p, sweeps.current) === null;
     const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
     if (o.kind === "read") {
       const book = bookOf(module, o.object!);
@@ -764,7 +770,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       return;
     }
     const put = o.kind === "put" ? o.place : undefined;
-    const step = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
+    const step = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
     if (step.events.some((e) => e.kind === "ignored" || e.kind === "error")) {
       apply(step);
       return;
@@ -774,8 +780,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const hands = handover(world, worldShown(world, step), reachPoint(o.place), feet);
     const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
     traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
+    gripped.current = o.sweep ?? null;
     traversal.pending = () => {
-      const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
+      const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
       if (now.events.some((e) => e.kind === "ignored" || e.kind === "error")) dropReach(traversal);
       if (o.prompt === PUT_TO_READ) laid.current = o.object ?? null;
       apply(now);
@@ -1017,6 +1024,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         const waiting = Object.fromEntries(Object.entries(r.going).map(([id, g]) => [id, g.waited]));
         return { restart: r.restart, seconds: r.seconds, spots, eyes, waiting };
       },
+      /** Where each sweep is now, for where Elli stands, and how far from its root it can catch her. */
+      get sweeps() {
+        const now = readSweeps(module, sweeps.current, feetPlace(module, locationRef.current));
+        return { seconds: sweeps.current.seconds, now, going: sweeps.current.going, fair: Object.fromEntries((module.sweeps ?? []).map((s) => [s.id, fairFrom(s)])) };
+      },
       /** The companions where they stand, in file and still to come in, and the moment being staged. */
       get companions() {
         const c = company.current;
@@ -1124,6 +1136,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           <Lights />
           {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
+          {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} state={shownNow} grip={() => (traversal.pending ? gripped.current : null)} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>
@@ -1131,6 +1144,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             <LevelObjects module={module} world={objectsWorld} />
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
+            <LevelSweeps module={module} sweeps={sweeps} />
             <LevelCompanions module={module} company={company} />
             <ElliPlayer
               view={view}
@@ -1154,6 +1168,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             active={!ended && !paused && shown === null}
             running={() => running(life.watch)}
             rounds={rounds}
+            sweeps={sweeps}
             onTick={(dt) => life.tick(dt)}
             onLocation={onWalked}
             onReach={onReach}
