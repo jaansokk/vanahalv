@@ -927,6 +927,262 @@
     },
     "created": 1796128040
   },
+  "reed-shore-flare": {
+    "usage": {
+      "input_tokens": 4375,
+      "input_tokens_details": {
+        "image_tokens": 4044,
+        "text_tokens": 331
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5507
+    },
+    "created": 1798407602
+  },
+  "reed-shore-sunburst": {
+    "usage": {
+      "input_tokens": 4375,
+      "input_tokens_details": {
+        "image_tokens": 4044,
+        "text_tokens": 331
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5507
+    },
+    "created": 1798407625
+  },
+  "reed-shore.daytime": {
+    "usage": {
+      "input_tokens": 1845,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 309
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2977
+    },
+    "created": 1798407839
+  },
+  "reed-shore.early-morning": {
+    "usage": {
+      "input_tokens": 1846,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 310
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2978
+    },
+    "created": 1798407793
+  },
+  "reed-shore.evening": {
+    "usage": {
+      "input_tokens": 1839,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 303
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2971
+    },
+    "created": 1798407879
+  },
+  "reed-shore.night": {
+    "usage": {
+      "input_tokens": 1847,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 311
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2979
+    },
+    "created": 1798407900
+  },
+  "reed-shore.sunrise": {
+    "usage": {
+      "input_tokens": 1848,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 312
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2980
+    },
+    "created": 1798407814
+  },
+  "reed-shore.sunset": {
+    "usage": {
+      "input_tokens": 1842,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 306
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2974
+    },
+    "created": 1798407859
+  },
+  "river-valley-flare": {
+    "usage": {
+      "input_tokens": 4329,
+      "input_tokens_details": {
+        "image_tokens": 3965,
+        "text_tokens": 364
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5461
+    },
+    "created": 1798407565
+  },
+  "river-valley-sunburst": {
+    "usage": {
+      "input_tokens": 4329,
+      "input_tokens_details": {
+        "image_tokens": 3965,
+        "text_tokens": 364
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 5461
+    },
+    "created": 1798407590
+  },
+  "river-valley.daytime": {
+    "usage": {
+      "input_tokens": 1851,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 315
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2983
+    },
+    "created": 1798407700
+  },
+  "river-valley.early-morning": {
+    "usage": {
+      "input_tokens": 1852,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 316
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2984
+    },
+    "created": 1798407658
+  },
+  "river-valley.evening": {
+    "usage": {
+      "input_tokens": 1845,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 309
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2977
+    },
+    "created": 1798407747
+  },
+  "river-valley.night": {
+    "usage": {
+      "input_tokens": 1853,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 317
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2985
+    },
+    "created": 1798407773
+  },
+  "river-valley.sunrise": {
+    "usage": {
+      "input_tokens": 1854,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 318
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2986
+    },
+    "created": 1798407681
+  },
+  "river-valley.sunset": {
+    "usage": {
+      "input_tokens": 1848,
+      "input_tokens_details": {
+        "image_tokens": 1536,
+        "text_tokens": 312
+      },
+      "output_tokens": 1132,
+      "output_tokens_details": {
+        "image_tokens": 1132,
+        "text_tokens": 0
+      },
+      "total_tokens": 2980
+    },
+    "created": 1798407721
+  },
   "village-edge-flare": {
     "usage": {
       "input_tokens": 258,
