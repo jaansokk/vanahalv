@@ -4,7 +4,7 @@ import type { Group } from "three";
 import { backdropUrl } from "../../lib/assets";
 import { plateImage } from "../../lib/backdrops";
 import type { LevelModule } from "../../lib/level/contract";
-import { platesOf, type Look } from "../../lib/level/landscape/looks";
+import { opensOnto, platesOf, type Look } from "../../lib/level/landscape/looks";
 import type { TimeOfDay } from "../../lib/timeOfDay";
 import { Band } from "../Backdrop";
 
@@ -74,7 +74,7 @@ export function LandscapeBackdrop({ module, time, look, settling }: { module: Le
             onLoaded={onLoaded}
             share={() => look().plates[b.id] ?? 0}
             shift={() => camera.position.x * DRIFT}
-            low
+            low={opensOnto(module, b.id) ? "open" : "behind-land"}
           />
         );
       })}

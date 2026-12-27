@@ -154,13 +154,15 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
       continue;
     }
     if (!isObj(look)) {
-      bad(at, "A location's look is { backdrop, foreground, mist, fog }.");
+      bad(at, "A location's look is { backdrop, open, foreground, mist, fog }.");
       continue;
     }
     if (look.backdrop !== undefined) {
       if (typeof look.backdrop !== "string" || !isPlate(look.backdrop)) bad(`${at}.backdrop`, `There is no backdrop ${JSON.stringify(look.backdrop)}. There are ${[...PLATES, ...LEVEL_PLATES].map((p) => p.id).join(", ")}.`);
       else if (l.view === "iso") bad(`${at}.backdrop`, `"${id}" is seen from above, where no backdrop shows.`);
     }
+    if (look.open !== undefined && typeof look.open !== "boolean") bad(`${at}.open`, "open is true or false.");
+    else if (look.open === true && look.backdrop === undefined) bad(`${at}.open`, `"${id}" has no backdrop to open onto.`);
     if (look.foreground !== undefined && typeof look.foreground !== "boolean") bad(`${at}.foreground`, "foreground is true or false.");
     else if (look.foreground === true && l.view === "iso") bad(`${at}.foreground`, `"${id}" is seen from above, where a foreground would hide Elli.`);
     for (const key of ["mist", "fog"] as const) if (look[key] !== undefined && !isIn(LIMITS.air, look[key])) bad(`${at}.${key}`, `${key} is a share of the time of day's, from ${LIMITS.air.join(" to ")}.`);

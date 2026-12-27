@@ -52,6 +52,7 @@ const fragment = /* glsl */ `
   uniform vec3 uFog;
   uniform float uHaze;
   uniform float uLow;
+  uniform float uOpen;
   varying vec2 vUv;
   void main() {
     // Seen from inside the band, u runs right to left, so flip it.
@@ -62,6 +63,8 @@ const fragment = /* glsl */ `
     // Behind land that rises, the picture comes out of the fog only over it, and by a foggy day
     // hardly even there, or the far trees, which are all fog, would stand out pale before it.
     haze = max(haze, uLow * mix(1.0, 0.76 * smoothstep(0.35, 0.75, uHaze), smoothstep(0.28, 0.7, vUv.y)));
+    // Where the land falls away, only its foot is fog.
+    haze = max(haze, uOpen * (1.0 - smoothstep(0.02, 0.2, vUv.y)));
     c = mix(c, uFog, haze);
     float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
     float top = mix(1.0, 1.0 - smoothstep(0.45, 0.95, vUv.y), uTopFade);
@@ -97,15 +100,15 @@ interface BandProps {
   share?: () => number;
   /** How far the picture has moved along behind the camera, in metres, for a band that goes with the camera all the way: 0 by default. */
   shift?: () => number;
-  /** Whether land rises before it, so that its foot is all fog. */
-  low?: boolean;
+  /** What a level has before it: land that rises, so that it comes out of the fog only over that, or land that falls away, so that only its foot is fog. */
+  low?: "behind-land" | "open";
 }
 
 /** How much of the light's tint a plate painted for its time of day still takes. *Claude's choice, to revisit.* */
 const PAINTED_TINT = 0.35;
 const white = new Color("#ffffff");
 
-export function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed, onLoaded, share, shift, low = false }: BandProps) {
+export function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed, onLoaded, share, shift, low }: BandProps) {
   const mesh = useRef<Mesh>(null);
   const loaded = useRef(false);
   const gone = useRef(false);
@@ -138,7 +141,8 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
         uMap: { value: map },
         uRepeat: { value: repeat },
         uShift: { value: 0 },
-        uLow: { value: low ? 1 : 0 },
+        uLow: { value: low === "behind-land" ? 1 : 0 },
+        uOpen: { value: low === "open" ? 1 : 0 },
         uTopFade: { value: topFade ? 1 : 0 },
         uOpacity: { value: 0 },
         uTint: { value: new Color() },
