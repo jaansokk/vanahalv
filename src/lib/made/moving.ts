@@ -4,7 +4,7 @@
 // tested; ../../world/made/Made.tsx puts it on the part. See ./README.md.
 
 import { Euler, Quaternion, Vector3 } from "three";
-import type { PartPose } from "./contract";
+import type { PartPose, Stir } from "./contract";
 
 /** Where a part's group is: its place, turn and size, and whether it shows. */
 export interface Placing {
@@ -65,4 +65,15 @@ export function during({ from, to, pivot, arc }: Change, u: number): Placing {
   const point = pointAt(from, pivot).lerp(pointAt(to, pivot), u);
   if (arc) point.addScaledVector(arc, 4 * u * (1 - u));
   return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
+}
+
+/** Where a part that stirs round `rest`, where `pose` has it, is after `seconds`. `share` of the way in, from 0 to 1, it stirs as much less. */
+export function stirred(rest: Placing, pose: PartPose | null, stir: Stir, seconds: number, share = 1): Placing {
+  const k = Math.sin((seconds / stir.every + (stir.on ?? 0)) * Math.PI * 2) * share;
+  const pivot = pivotOf(pose);
+  const [x, y, z] = stir.turn ?? [0, 0, 0];
+  const turn = new Quaternion().setFromEuler(new Euler(x * k, y * k, z * k)).multiply(rest.turn);
+  const scale = rest.scale.clone().multiplyScalar(1 + (stir.swell ?? 0) * k);
+  const point = pointAt(rest, pivot).add(new Vector3(...(stir.at ?? [0, 0, 0])).multiplyScalar(k));
+  return { at: point.sub(pivot.multiply(scale).applyQuaternion(turn)), turn, scale, shown: rest.shown };
 }

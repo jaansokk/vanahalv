@@ -90,6 +90,27 @@ const plainBench: MadeThing = {
   guessed: "The measures, taken from the table beside it. The wedges in the tenons.",
 };
 
+/** Room for four grown people who sit close: about 0.42 m each. */
+const SHORT = { long: 1.72, high: 0.45, deep: 0.29, thick: 0.05 };
+const shortBench: MadeThing = {
+  id: "short-bench",
+  name: "Short bench",
+  category: "prop",
+  settings: ["house", "yard", "sauna"],
+  draw: () => {
+    const { long, high, deep, thick } = SHORT;
+    return [
+      { surface: "wood", geometry: put(board(long, deep, thick, 11, 0.004), [0, high - thick / 2, 0]) },
+      ...benchLegs(long / 2 - 0.25, high, thick, deep, 1),
+      ...benchLegs(long / 2 - 0.26, high, thick, deep, -1),
+    ];
+  },
+  body: [{ at: [0, SHORT.high / 2, 0], size: [SHORT.long, SHORT.high, 0.31] }],
+  references: [seto1953("The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top")],
+  changed: "It is the bench above, a little longer and thicker, so that four grown people can sit on it close together.",
+  guessed: "The measures.",
+};
+
 const stool: MadeThing = {
   id: "plain-stool",
   name: "Stool",
@@ -385,4 +406,4 @@ const tallBox: MadeThing = {
   guessed: "The tall box itself, its finger hole and its sliding hatch: none was found.",
 };
 
-export default [plainBench, stool, table, bed, tallBox];
+export default [plainBench, shortBench, stool, table, bed, tallBox];

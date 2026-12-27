@@ -63,6 +63,10 @@ const YARD: readonly Row[] = [
   ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
   ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
   ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
+  // A board that is bored through, with the auger in it, and a bench for four.
+  ["bored-board", "the board in the wall", "laud seinas", -9.8, 0.6],
+  ["auger-standing", "the auger in the board", "oherdi laua sees", -9.8, 0.6],
+  ["short-bench", "the short bench", "lühike pink", -6.6, 1.4],
   // Hides, cloth and what is plaited, nearest the people.
   ["raw-hide", "the raw hide", "toornahk", -23.6, 3.4],
   ["man-sack", "the sack", "kott", -21.4, 3.4],
@@ -105,6 +109,7 @@ const GREEN_THINGS: readonly Row[] = [
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
   ["lake-house", "the house by the lake", "maja järve ääres", 214.4, -15, 0, { reach: 5.6 }],
+  ["old-devil", "the heap of branches", "oksahunnik", 224.9, -17, 0, { reach: 2.6 }],
   // Rooms, and what stands by itself, through the middle.
   ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.7 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
@@ -240,7 +245,8 @@ const withNew = (world: WorldState): WorldState => ({ ...world, objects: { ...Ob
 export default defineLevel({
   format: 1,
   id: "made-yard",
-  // Revision 2 put the book there, and revision 3 what stands along the green's south side.
+  // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
+  // its auger, the short bench and the heap of branches.
   revision: 3,
   restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }],
   title: "title",

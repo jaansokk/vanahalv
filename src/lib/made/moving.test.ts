@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { findThing, poseOf, statesOf, THINGS } from "./catalogue";
-import { changeOf, during, placing, type Placing } from "./moving";
+import { findThing, layersOf, poseOf, statesOf, THINGS } from "./catalogue";
+import { changeOf, during, placing, stirred, type Placing } from "./moving";
 
 /** How far apart two placings put the corners of a box about the origin, at most. */
 function apart(a: Placing, b: Placing): number {
@@ -83,5 +83,52 @@ describe("a change of state", () => {
     const p = during(changeOf(placing(null), null, pose), 0.4);
     expect(hinge.clone().applyQuaternion(p.turn).add(p.at).distanceTo(hinge)).toBeLessThan(1e-9);
     expect(p.turn.angleTo(new Quaternion())).toBeCloseTo((Math.PI / 2) * 0.4, 6);
+  });
+});
+
+describe("a part that stirs", () => {
+  const pose = { at: [1, 0, 0], turn: [0, 0.5, 0], about: [0, 1, 0.2] } as const;
+  const rest = placing(pose);
+
+  it("goes to either side of its place and comes back to it", () => {
+    const stir = { every: 2, at: [0, 0.1, 0] } as const;
+    expect(apart(stirred(rest, pose, stir, 0), rest)).toBeLessThan(1e-9);
+    expect(stirred(rest, pose, stir, 0.5).at.y - rest.at.y).toBeCloseTo(0.1);
+    expect(stirred(rest, pose, stir, 1.5).at.y - rest.at.y).toBeCloseTo(-0.1);
+    expect(apart(stirred(rest, pose, stir, 2), rest)).toBeLessThan(1e-9);
+  });
+
+  it("turns and swells about its pose's own point", () => {
+    const point = (p: Placing) => new Vector3(0, 1, 0.2).multiply(p.scale).applyQuaternion(p.turn).add(p.at);
+    const p = stirred(rest, pose, { every: 1, turn: [0.2, 0, 0.1], swell: 0.05 }, 0.25);
+    expect(point(p).distanceTo(point(rest))).toBeLessThan(1e-9);
+    expect(p.turn.angleTo(rest.turn)).toBeGreaterThan(0.15);
+    expect(p.scale.x).toBeCloseTo(1.05);
+  });
+
+  it("starts further on when it is told to, and gently when it has only begun", () => {
+    const stir = { every: 4, at: [0.2, 0, 0], on: 0.25 } as const;
+    expect(stirred(rest, pose, stir, 0).at.x - rest.at.x).toBeCloseTo(0.2);
+    expect(stirred(rest, pose, stir, 0, 0.5).at.x - rest.at.x).toBeCloseTo(0.1);
+    expect(apart(stirred(rest, pose, stir, 0, 0), rest)).toBeLessThan(1e-9);
+  });
+
+  it("is a part of its asset, moves a little, and never shows what its state hides", () => {
+    for (const t of THINGS.filter((t) => Object.values(statesOf(t)).some((s) => s.stirs))) {
+      const parts = new Set(layersOf(t).map((l) => l.part));
+      for (const [state, { stirs = {} }] of Object.entries(statesOf(t))) {
+        for (const [name, stir] of Object.entries(stirs)) {
+          const says = `${t.id} ${state} ${name}`;
+          expect(parts.has(name), says).toBe(true);
+          expect(stir.every, says).toBeGreaterThan(0.15);
+          const [p, at] = [poseOf(t, state, name), placing(poseOf(t, state, name))];
+          for (let s = 0; s < stir.every; s += stir.every / 8) {
+            const moved = stirred(at, p, stir, s);
+            expect(moved.shown, says).toBe(at.shown);
+            expect(moved.at.distanceTo(at.at), says).toBeLessThan(0.35);
+          }
+        }
+      }
+    }
   });
 });
