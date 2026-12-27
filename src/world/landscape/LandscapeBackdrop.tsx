@@ -15,6 +15,8 @@ import { Band } from "../Backdrop";
 
 /** How much of the camera's way the picture moves by, as ../Backdrop.tsx's bands do. */
 const DRIFT = 0.15;
+/** How high the picture's foot is, behind land that rises and where the land falls away before it, so that the far ground in it lies below the eye. */
+const FOOT = { "behind-land": -6, open: -14 };
 
 interface Plate {
   id: string;
@@ -58,13 +60,14 @@ export function LandscapeBackdrop({ module, time, look, settling }: { module: Le
       {bands.map((b) => {
         const now = wanted.find((w) => w.id === b.id);
         const show = now !== undefined && (now.url === b.url || !loaded.has(now.url));
+        const low = opensOnto(module, b.id) ? "open" : "behind-land";
         return (
           <Band
             key={b.url}
             url={b.url}
             painted={b.painted}
             height={42}
-            bottom={-6}
+            bottom={FOOT[low]}
             topFade
             show={show}
             keep={show}
@@ -74,7 +77,7 @@ export function LandscapeBackdrop({ module, time, look, settling }: { module: Le
             onLoaded={onLoaded}
             share={() => look().plates[b.id] ?? 0}
             shift={() => camera.position.x * DRIFT}
-            low={opensOnto(module, b.id) ? "open" : "behind-land"}
+            low={low}
           />
         );
       })}
