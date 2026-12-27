@@ -337,11 +337,11 @@ const sixPond: MadeThing = {
   settings: ["water", "village", "road"],
   draw: pond,
   states: {
-    full: { label: "Full", seconds: 1.4, parts: { ...CRACKS_UNDER, ...LIDS_OPEN, ...DRY, eyes: shutEyes(POND_EYES, true) } },
+    full: { label: "Full", seconds: 1.4, parts: { ...CRACKS_UNDER, ...LIDS_OPEN, ...DRY, eyes: shutEyes(POND_EYES) } },
     watching: { label: "Eyes under the water", seconds: 0.7, parts: { ...CRACKS_UNDER, ...LIDS_OPEN, ...DRY } },
     closing: { label: "Banks shut over it", seconds: 0.4, parts: { ...CRACKS_UNDER, ...DRY } },
     draining: { label: "Running out", seconds: 2, parts: { ...CRACKS_UNDER, ...LIDS_OPEN, water: { at: SUNK }, eyes: { at: [0, EYES_DOWN, 0] } } },
-    dry: { label: "Dry, with a way across", seconds: 1.2, parts: { ...LIDS_OPEN, ...DRY, water: { at: SUNK, hidden: true }, eyes: { ...shutEyes(POND_EYES, true), at: [0, EYES_DOWN, 0] } } },
+    dry: { label: "Dry, with a way across", seconds: 1.2, parts: { ...LIDS_OPEN, ...DRY, water: { at: SUNK, hidden: true }, eyes: { ...shutEyes(POND_EYES), at: [0, EYES_DOWN, 0] } } },
   },
   body: body(),
   references: ponds[0]!.references,

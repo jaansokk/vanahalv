@@ -127,6 +127,7 @@ const GREEN_THINGS: readonly Row[] = [
 const ROAD_THINGS: readonly Row[] = [
   ["six-pond", "the round pond", "ümmargune tiik", 140, 35, 0, { reach: 5.4 }],
   ["sluice-beam", "the sluice", "lüüs", 138.45, 31.05, 0, { reach: 1.2 }],
+  ["seat-for-six", "the bench with room for six", "pink kuuele", 153, 34, 270, { reach: 1.6 }],
   ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
   ["giant-footprints", "the giant's footprint", "hiiglase jalajälg", 177, 34],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],

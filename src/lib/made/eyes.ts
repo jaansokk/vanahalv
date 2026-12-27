@@ -61,7 +61,10 @@ export function eyes({ size, gap, at, way, up = [0, 1, 0], part = EYES }: EyePai
 }
 
 /**
- * How a pair is when it is shut: drawn down to a slit, and then not there, so what it is in looks like
- * nothing but itself. `flat` is for a pair that looks up, as from under water, which shuts along z.
+ * How a pair is when it is shut: drawn down to a slit from above and below, and then not there, so
+ * what it is in looks like nothing but itself. Its `up` is to run along one of the thing's own ways.
  */
-export const shutEyes = ({ at }: Pick<EyePair, "at">, flat = false): PartPose => ({ scale: flat ? [1, 1, 0.05] : [1, 0.05, 1], about: at, hidden: true });
+export function shutEyes({ at, up = [0, 1, 0] }: Pick<EyePair, "at" | "up">): PartPose {
+  const slit = (n: number) => (Math.abs(n) > 0.7 ? 0.05 : 1);
+  return { scale: [slit(up[0]), slit(up[1]), slit(up[2])], about: at, hidden: true };
+}

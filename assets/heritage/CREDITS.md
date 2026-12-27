@@ -1555,6 +1555,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Two thirds of its size, which is 91 cm by 67 cm and 43 cm high, and more even.
 - Guessed: The two bow handles.
 
+### Bench that finds room for six
+
+`seat-for-six`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Kala talu mõtsu pink ja pingi jalg, ERM EJ 14:64, Richard Indreko, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/622206) · Licence: CC BY-NC 4.0. Taken from it: Wood that opens along its grain, for the way it breaks.
+- Changed: Longer, deeper and thicker than the bench photographed, with a batten under the seat at each pair of legs.
+- Guessed: That it is someone in disguise: that it grows, rears, looks out from under its seat, folds and breaks, and how. The measures.
+
 ### Shore of a lake like a sea
 
 `lake-shore`. Pending Kaisa Langer's review.
