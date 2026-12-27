@@ -1,0 +1,204 @@
+// The land's surface and its water as triangles, cut across x into pieces, so that only those in view
+// are drawn. The points lie on every step's and slope's own edges, so that where Elli walks the
+// surface is the shapes' tops, close together near her ground and further apart beyond it. Pure, so
+// it can be tested; the drawing is in ../../../world/landscape/.
+
+import type { Area } from "../contract";
+import { outside, type Break, type Land } from "./land";
+import { ease } from "./lines";
+
+/** The mesh's trial values, in metres. */
+export const MESH = Object.freeze({
+  /** How wide a piece is. */
+  piece: 32,
+  /** How far apart its points are on Elli's ground, and at most, far from it. */
+  near: 0.7,
+  far: 5,
+  /** How much further apart they lie with each metre beyond it. */
+  grow: 0.11,
+  /** How far the surface goes down at a piece's edges, so that no gap shows between two. */
+  skirt: 0.5,
+});
+
+/** A road's side is this far where no road runs near. */
+const NO_ROAD = 60;
+
+/** One piece of the surface. */
+export interface LandPiece {
+  positions: Float32Array;
+  normals: Float32Array;
+  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the last three with how wet it is. */
+  kindsA: Uint8Array;
+  kindsB: Uint8Array;
+  /** The road at each point: how far from its middle, half its width, and how deep its ruts are. */
+  way: Float32Array;
+  indices: Uint32Array;
+}
+
+/** The points along one axis from `from` to `to`: every break, and as many between as `step` asks. */
+function pointsAlong(from: number, to: number, breaks: readonly number[], step: (at: number) => number): number[] {
+  const fixed = [from, ...breaks.filter((b) => b > from + 0.02 && b < to - 0.02).sort((a, b) => a - b), to];
+  const out: number[] = [from];
+  for (const next of fixed.slice(1)) {
+    const last = out[out.length - 1]!;
+    if (next - last < 0.004) continue;
+    // Evenly by the spacing wanted, which changes along the way.
+    let count = 0;
+    for (let at = last; at < next - 1e-6; ) {
+      const s = step(at);
+      count += Math.min(1, (next - at) / s);
+      at += s;
+    }
+    const n = Math.max(1, Math.round(count));
+    if (n > 1) {
+      const marks: number[] = [];
+      let at = last;
+      for (let i = 1; i < n; i++) marks.push((at += step(at)));
+      // Stretched to end where the next break is.
+      const by = (next - last) / (at + step(at) - last);
+      for (const m of marks) out.push(last + (m - last) * by);
+    }
+    out.push(next);
+  }
+  return out;
+}
+
+const within = (breaks: readonly Break[], lo: number, hi: number) => breaks.filter((b) => b.to >= lo && b.from <= hi).map((b) => b.at);
+
+/** The land's pieces. */
+export function landPieces(land: Land): LandPiece[] {
+  const { extent } = land;
+  const pieces: LandPiece[] = [];
+  const spacing = (away: number) => Math.min(MESH.far, MESH.near + Math.max(0, away - 3) * MESH.grow);
+  const toFirm = (at: number, axis: "x" | "z", among: readonly Area[]) => among.reduce((d, a) => Math.min(d, Math.max(0, a[axis][0] - at, at - a[axis][1])), 200);
+  const count = Math.max(1, Math.round((extent.x[1] - extent.x[0]) / MESH.piece));
+  const cut = (i: number) => extent.x[0] + ((extent.x[1] - extent.x[0]) * i) / count;
+  for (let i = 0; i < count; i++) {
+    const [x0, x1] = [cut(i), cut(i + 1)];
+    const here = land.firm.filter((a) => a.x[1] > x0 - 6 && a.x[0] < x1 + 6);
+    const xs = pointsAlong(x0, x1, within(land.breaks.x, -Infinity, Infinity), (x) => spacing(toFirm(x, "x", land.firm)));
+    const zs = pointsAlong(extent.z[0], extent.z[1], within(land.breaks.z, x0, x1), (z) => spacing(here.length > 0 ? toFirm(z, "z", here) : 10 + toFirm(z, "z", land.firm)));
+    pieces.push(piece(land, xs, zs));
+  }
+  return pieces;
+}
+
+function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPiece {
+  const [w, h] = [xs.length, zs.length];
+  // Each point once, and once more down the skirt along both ends.
+  const total = w * h + 2 * h;
+  const positions = new Float32Array(total * 3);
+  const normals = new Float32Array(total * 3);
+  const kindsA = new Uint8Array(total * 4);
+  const kindsB = new Uint8Array(total * 4);
+  const way = new Float32Array(total * 3);
+  const heights = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) heights[i + w * j] = land.height(xs[i]!, zs[j]!);
+  const put = (at: number, from: number, i: number, j: number, down: number) => {
+    const [x, z] = [xs[i]!, zs[j]!];
+    positions.set([x, heights[from]! - down, z], at * 3);
+    // By the slopes of its neighbours, the nearer weighing more, so that a coarse edge doesn't bend it.
+    const slope = (before: number, after: number, a: number, b: number, line: readonly number[], n: number) => {
+      const left = n > 0 ? (heights[from]! - heights[before]!) / (line[n]! - line[n - 1]!) : null;
+      const right = n < line.length - 1 ? (heights[after]! - heights[from]!) / (line[n + 1]! - line[n]!) : null;
+      if (left === null || right === null) return left ?? right ?? 0;
+      return (left * b + right * a) / (a + b);
+    };
+    const gx = slope(from - 1, from + 1, i > 0 ? xs[i]! - xs[i - 1]! : 1, i < w - 1 ? xs[i + 1]! - xs[i]! : 1, xs, i);
+    const gz = slope(from - w, from + w, j > 0 ? zs[j]! - zs[j - 1]! : 1, j < h - 1 ? zs[j + 1]! - zs[j]! : 1, zs, j);
+    const long = Math.hypot(gx, 1, gz);
+    normals.set([-gx / long, 1 / long, -gz / long], at * 3);
+  };
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const at = i + w * j;
+      const [x, z] = [xs[i]!, zs[j]!];
+      put(at, at, i, j, 0);
+      const k = land.kinds(x, z);
+      for (let n = 0; n < 4; n++) kindsA[at * 4 + n] = Math.round(k[n]! * 255);
+      for (let n = 4; n < 7; n++) kindsB[at * 4 + n - 4] = Math.round(k[n]! * 255);
+      kindsB[at * 4 + 3] = Math.round(damp(land, x, z, heights[at]!) * 255);
+      const road = land.way(x, z);
+      way.set(road ? [road.side, road.half, road.ruts] : [NO_ROAD, 1, 0], at * 3);
+    }
+  }
+  const indices: number[] = [];
+  const open = (i: number, j: number) => !land.gap((xs[i]! + xs[i + 1]!) / 2, (zs[j]! + zs[j + 1]!) / 2);
+  for (let j = 0; j + 1 < h; j++) {
+    for (let i = 0; i + 1 < w; i++) {
+      if (!open(i, j)) continue;
+      const a = i + w * j;
+      // Along the way the ground bends less, so that a ridge isn't cut into teeth.
+      if (Math.abs(heights[a]! - heights[a + w + 1]!) <= Math.abs(heights[a + 1]! - heights[a + w]!)) indices.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
+      else indices.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+    }
+  }
+  for (const end of [0, 1]) {
+    const i = end * (w - 1);
+    const base = w * h + end * h;
+    for (let j = 0; j < h; j++) {
+      const from = i + w * j;
+      const at = base + j;
+      put(at, from, i, j, MESH.skirt);
+      kindsA.copyWithin(at * 4, from * 4, from * 4 + 4);
+      kindsB.copyWithin(at * 4, from * 4, from * 4 + 4);
+      way.copyWithin(at * 3, from * 3, from * 3 + 3);
+      if (j + 1 === h || !open(Math.min(i, w - 2), j)) continue;
+      if (end === 0) indices.push(from, at, at + 1, from, at + 1, from + w);
+      else indices.push(from, at + 1, at, from, from + w, at + 1);
+    }
+  }
+  return { positions, normals, kindsA, kindsB, way, indices: new Uint32Array(indices) };
+}
+
+/** How wet the ground is there, from 0 to 1: under water and just above it. */
+function damp(land: Land, x: number, z: number, y: number): number {
+  let wet = 0;
+  for (const v of land.waters) {
+    const off = outside(v.area, x, z);
+    if (off < 2) wet = Math.max(wet, ease(0.35, 0.02, y - v.y) * ease(2, 0, off));
+  }
+  return wet;
+}
+
+/** A sheet of still water, with how much of it shows at each point: none at the shore's edge. */
+export interface WaterSheet {
+  positions: Float32Array;
+  /** How deep it is at each point, in metres, below 0 where the land rises out of it. */
+  depths: Float32Array;
+  indices: Uint32Array;
+}
+
+/** The land's still water. Where two stretches overlap, only the first is drawn, so that neither shines through the other. */
+export function waterSheets(land: Land): WaterSheet[] {
+  return land.waters.map(({ y, area }, n) => {
+    const earlier = land.waters.slice(0, n).map((v) => v.area);
+    const step = (v: number) => Math.max(0.5, v / 90);
+    const along = (axis: "x" | "z") => {
+      const [from, to] = area[axis];
+      const cuts = [...land.breaks[axis].map((b) => b.at), ...earlier.flatMap((a) => a[axis])];
+      return pointsAlong(from, to, cuts, () => step(to - from));
+    };
+    const [xs, zs] = [along("x"), along("z")];
+    const w = xs.length;
+    const positions = new Float32Array(w * zs.length * 3);
+    const depths = new Float32Array(w * zs.length);
+    const indices: number[] = [];
+    zs.forEach((z, j) =>
+      xs.forEach((x, i) => {
+        positions.set([x, y, z], (i + w * j) * 3);
+        depths[i + w * j] = y - land.height(x, z);
+      }),
+    );
+    for (let j = 0; j + 1 < zs.length; j++) {
+      for (let i = 0; i + 1 < w; i++) {
+        const [mx, mz] = [(xs[i]! + xs[i + 1]!) / 2, (zs[j]! + zs[j + 1]!) / 2];
+        const a = i + w * j;
+        if (Math.max(depths[a]!, depths[a + 1]!, depths[a + w]!, depths[a + w + 1]!) <= 0) continue;
+        if (earlier.some((e) => outside(e, mx, mz) === 0)) continue;
+        indices.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
+      }
+    }
+    return { positions, depths, indices: new Uint32Array(indices) };
+  });
+}

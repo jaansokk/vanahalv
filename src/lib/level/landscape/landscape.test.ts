@@ -1,0 +1,266 @@
+// The country drawn over the invented country road: true to what Elli walks on, out of the camera's
+// way, and the same on every load.
+import { describe, expect, it } from "vitest";
+import { presetFor, showsClearSky } from "../../atmosphere";
+import { TIMES_OF_DAY } from "../../timeOfDay";
+import { body } from "../../traversal/body";
+import { groundBelow, terrainOf } from "../../traversal/terrain";
+import type { LevelModule } from "../contract";
+import road from "../fixtures/country-road.level";
+import yard from "../fixtures/practice-yard.level";
+import { shade } from "../light";
+import { shotAt, shotPose } from "../turns";
+import { LAND_KINDS, PLANT_IDS } from "./contract";
+import { LAND, landOf, landShapes, type Land } from "./land";
+import { smoothLine, stretch, track } from "./lines";
+import { landPieces, waterSheets } from "./mesh";
+import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { airOf, lookOf, platesOf } from "./looks";
+
+const land = landOf(road)!;
+const pieces = landPieces(land);
+const plants = plantsOf(road, land);
+
+/** Every spot of a grid where Elli can stand, with the location the camera is in and the ground's height. */
+function* spots(step: number): Generator<{ x: number; z: number; y: number; location: string }> {
+  for (const l of road.locations) {
+    const zs = l.view === "side" ? [l.lane ?? 0] : Array.from({ length: Math.floor((l.area.z[1] - l.area.z[0]) / step) + 1 }, (_, i) => l.area.z[0] + i * step);
+    for (let x = l.area.x[0] + 0.1; x < l.area.x[1]; x += step) {
+      for (const z of zs) {
+        const y = land.walked(x, z);
+        if (y !== null) yield { x, z, y, location: l.id };
+      }
+    }
+  }
+}
+/** Where the camera stands with Elli standing at a spot. */
+const eyeAt = (s: { x: number; z: number; y: number; location: string }) => shotPose(shotAt(road, s.location, s), { x: s.x, y: s.y + body.center, z: s.z }).position;
+
+describe("a line", () => {
+  const line = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10, y: 2 }];
+  it("runs through its spots, with its corners rounded off", () => {
+    const points = smoothLine(line);
+    for (const s of line) expect(points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 1e-6)).toBe(true);
+    for (let i = 1; i < points.length; i++) expect(Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z)).toBeLessThan(0.9);
+    expect(points[points.length - 1]!.y).toBe(2);
+  });
+  it("knows how far a point is, and on which side", () => {
+    const t = track([{ x: 0, z: 0 }, { x: 20, z: 0 }], 3);
+    expect(t.near(5, 1)).toMatchObject({ away: expect.closeTo(1), side: expect.closeTo(1) });
+    expect(t.near(5, -2)!.side).toBeCloseTo(-2);
+    expect(t.near(5, 4)).toBeNull();
+    expect(t.length).toBeCloseTo(20);
+  });
+});
+
+describe("a stretch of ground", () => {
+  it("holds what is picked in it, and tells how deep in it a point is", () => {
+    for (const r of [{ x: [0, 8], z: [2, 5] } as const, { at: { x: 3, z: 3 }, radius: 4 }, { line: [{ x: 0, z: 0 }, { x: 12, z: 0 }], width: 2 }]) {
+      const s = stretch(r as Parameters<typeof stretch>[0]);
+      for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+        const p = s.pick(i / 10, j / 10);
+        expect(s.inside(p.x, p.z)).toBeGreaterThan(-0.01);
+      }
+      expect(s.inside(60, 60)).toBeLessThan(0);
+      expect(s.size).toBeGreaterThan(20);
+    }
+  });
+});
+
+describe("the land", () => {
+  it("is there only for a level that asks for it, and draws its shapes in place of their boxes", () => {
+    expect(landOf(yard)).toBeNull();
+    expect(landShapes(yard).size).toBe(0);
+    expect([...landShapes(road)]).toEqual(expect.arrayContaining(["first-rise", "bank", "pond", "west-end", "birch"]));
+  });
+
+  it("is within 3 cm of what is walked on, wherever Elli can stand", () => {
+    const terrain = terrainOf(road);
+    let looked = 0;
+    let most = 0;
+    for (const p of pieces) {
+      for (let i = 0; i < p.indices.length; i += 3) {
+        const at = [0, 1, 2].map((k) => p.indices[i + k]! * 3);
+        const mid = (k: number) => (p.positions[at[0]! + k]! + p.positions[at[1]! + k]! + p.positions[at[2]! + k]!) / 3;
+        const [x, y, z] = [mid(0), mid(1), mid(2)];
+        const walked = land.walked(x, z);
+        if (walked === null || land.loose(x, z) > 0 || p.normals[at[0]! + 1] === 0) continue;
+        // A skirt's own triangles stand upright.
+        if (new Set(at.map((a) => p.positions[a])).size === 1) continue;
+        // Out from a higher step by less than her body keeps, its side runs down.
+        if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => (land.walked(x + a * 0.2, z + b * 0.2) ?? -9) > walked + 0.09))) continue;
+        looked++;
+        most = Math.max(most, Math.abs(y - walked));
+        expect(walked).toBeCloseTo(groundBelow(terrain, x, z, walked + 0.05), 4);
+      }
+    }
+    expect(looked).toBeGreaterThan(3000);
+    expect(most).toBeLessThan(LAND.true);
+  });
+
+  it("never rises over a step's own edge, nor between the camera and Elli's feet", () => {
+    for (const s of spots(1)) {
+      const eye = eyeAt(s);
+      for (let t = 0.08; t < 1; t += 0.05) {
+        const [x, z] = [s.x + (eye.x - s.x) * t, s.z + (eye.z - s.z) * t];
+        // What she walks on is the level's own.
+        if (land.loose(x, z) < 1) continue;
+        expect(land.height(x, z), `${s.location} ${s.x.toFixed(1)}, ${s.z.toFixed(1)} at ${t.toFixed(2)}`).toBeLessThan(s.y + (eye.y - s.y) * t + 0.06);
+      }
+    }
+  });
+
+  it("goes on without a cut edge as far as any view reaches", () => {
+    for (const p of pieces) for (const v of p.positions) expect(Number.isFinite(v)).toBe(true);
+    for (const s of spots(4)) {
+      expect(s.x - land.extent.x[0]).toBeGreaterThan(80);
+      expect(land.extent.x[1] - s.x).toBeGreaterThan(80);
+      expect(s.z - land.extent.z[0]).toBeGreaterThan(80);
+      expect(land.extent.z[1]).toBeGreaterThan(eyeAt(s).z);
+    }
+  });
+
+  it("is of the kinds the level says, and goes over from one into the next", () => {
+    const share = (x: number, z: number, kind: (typeof LAND_KINDS)[number]) => land.kinds(x, z)[LAND_KINDS.indexOf(kind)]!;
+    expect(share(25, 0, "road")).toBeGreaterThan(0.9);
+    expect(share(25, 2.6, "meadow")).toBeGreaterThan(0.9);
+    expect(share(41, 2.2, "stream-bed")).toBeGreaterThan(0.9);
+    expect(share(0, -30, "forest")).toBeGreaterThan(0.9);
+    for (const [x, z] of [[25, 0], [41, -2], [94, 8], [-50, -40], [120, 20]] as const) expect(land.kinds(x, z).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
+  });
+
+  it("has water only over land that lies under it", () => {
+    expect(land.water(94, 10)).toBeCloseTo(-0.12);
+    expect(land.water(94, 22)).toBeCloseTo(-0.12);
+    expect(land.water(94, 0)).toBeNull();
+    expect(waterSheets(land).every((w) => w.indices.length > 0)).toBe(true);
+  });
+
+  it("leaves a gap where a made place draws its own ground", () => {
+    const gapped: LevelModule = { ...road, landscape: { ...road.landscape!, gaps: [{ x: [84, 90], z: [-6, 0] }] } };
+    const g = landOf(gapped)!;
+    for (const p of landPieces(g)) {
+      for (let i = 0; i < p.indices.length; i += 3) {
+        const mid = (k: number) => [0, 1, 2].reduce((s, n) => s + p.positions[p.indices[i + n]! * 3 + k]!, 0) / 3;
+        expect(mid(0) > 84.01 && mid(0) < 89.99 && mid(2) > -5.99 && mid(2) < -0.01).toBe(false);
+      }
+    }
+  });
+});
+
+describe("what is planted", () => {
+  it("is the same on every load, and other with another seed", () => {
+    expect(plantsOf(road, land)).toEqual(plants);
+    const other: LevelModule = { ...road, landscape: { ...road.landscape!, seed: 8 } };
+    expect(plantsOf(other, landOf(other)!)).not.toEqual(plants);
+  });
+
+  it("has some of everything the level names", () => {
+    for (const id of PLANT_IDS) expect(plants.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
+  });
+
+  it("keeps off roads, water and Elli's ground, and stands on the land", () => {
+    for (const p of plants) {
+      expect(land.loose(p.x, p.z), p.id).toBeGreaterThan(0.1);
+      const way = land.way(p.x, p.z);
+      if (way) expect(Math.abs(way.side), p.id).toBeGreaterThan(way.half);
+      if (p.id !== "reeds") expect(land.water(p.x, p.z)).toBeNull();
+      expect(p.y).toBeLessThanOrEqual(land.height(p.x, p.z));
+      expect(p.y).toBeGreaterThan(land.height(p.x, p.z) - 0.3);
+    }
+  });
+
+  /** Whether the line from `eye` to `to` passes through a plant's crown or trunk, as an upright post of its size. */
+  const hides = (eye: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }, r: number, tall: number) => {
+    const [dx, dy, dz] = [to.x - eye.x, to.y - eye.y, to.z - eye.z];
+    const long = dx * dx + dz * dz;
+    const t = ((p.x - eye.x) * dx + (p.z - eye.z) * dz) / long;
+    if (t <= 0 || t >= 1) return false;
+    if (Math.hypot(eye.x + dx * t - p.x, eye.z + dz * t - p.z) > r) return false;
+    return eye.y + dy * t < p.y + tall;
+  };
+
+  it("never stands between the camera and Elli, wherever she is", () => {
+    const tall = plants.filter((p) => land.loose(p.x, p.z) < 20);
+    for (const s of spots(2)) {
+      const eye = eyeAt(s);
+      const feet = { x: s.x, y: s.y + 0.1, z: s.z };
+      for (const p of tall) expect(hides(eye, feet, p, PLANTS[p.id].spread * p.size[0] * 0.5, PLANTS[p.id].shoulder * p.size[1]), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} hides ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`).toBe(false);
+    }
+  });
+
+  it("leaves a sightline open", () => {
+    const open = stretch(road.landscape!.keepClear![0]!);
+    for (const p of plants) if (isTree(p.id)) expect(open.inside(p.x, p.z)).toBeLessThan(0);
+  });
+
+  it("puts a tree, a stone and a trunk where the level's own shapes stand", () => {
+    const standing = standingOf(road, land);
+    expect(standing.map((s) => s.id)).toEqual(["birch", "stone", "fallen-wood"]);
+    expect(standing[0]).toMatchObject({ x: 92.5, z: -5, far: false });
+    expect(standing[2]!.size[0] * 3.8).toBeCloseTo(4.6);
+  });
+
+  it("grows short grass on the meadows, none of it over her feet's line, and little on the road", () => {
+    const { data, count } = tuftsOf(road, land);
+    expect(count).toBeGreaterThan(8000);
+    expect(count).toBeLessThan(60000);
+    let onRuts = 0;
+    for (let i = 0; i < count; i++) {
+      const [x, y, z, size] = data.subarray(i * TUFT, i * TUFT + 4) as unknown as [number, number, number, number];
+      expect(y + 0.01 + size * 0.24).toBeLessThanOrEqual(land.line(x, z) + 0.13);
+      const way = land.way(x, z);
+      if (way && way.ruts > 0.9 && Math.abs(way.side) > 0.6 && Math.abs(way.side) < 0.9) onRuts++;
+    }
+    expect(onRuts / count).toBeLessThan(0.01);
+    expect(tuftsOf({ ...road, landscape: { ...road.landscape!, grass: 0 } }, { ...land, def: { ...land.def, grass: 0 } } as Land).count).toBe(0);
+  });
+});
+
+describe("a side view's dark fringe", () => {
+  const fringe = fringeOf(road, land, "lane")!;
+  it("stands near the camera, all under the line to Elli's feet or over her head", () => {
+    expect(fringe.low.length).toBeGreaterThan(15);
+    expect(fringe.boughs.length).toBeGreaterThan(1);
+    expect(fringeOf(road, land, "meadow")).toBeNull();
+    for (const s of spots(1)) {
+      if (s.location !== "lane") continue;
+      const eye = eyeAt(s);
+      for (const p of fringe.low) {
+        if (Math.abs(p.x - s.x) > 0.6) continue;
+        const t = (eye.z - p.z) / (eye.z - s.z);
+        expect(p.y + PLANTS[p.id].tall * p.size).toBeLessThan(eye.y + (s.y - eye.y) * t + 0.05);
+      }
+      for (const b of fringe.boughs) {
+        if (Math.abs(b.x - s.x) > 2) continue;
+        const t = (eye.z - b.z) / (eye.z - s.z);
+        expect(b.y).toBeGreaterThan(eye.y + (s.y + body.height + 0.3 - eye.y) * t);
+      }
+    }
+  });
+});
+
+describe("how a place looks", () => {
+  it("goes over from the side view's plate to none with the camera's turn", () => {
+    const at = (x: number, location: string) => lookOf(road, shotAt(road, location, { x, z: 0 }));
+    expect(at(10, "lane")).toEqual({ plates: { "forest-road": 1 }, fringes: { lane: 1 } });
+    expect(at(50, "brow")).toEqual({ plates: { lake: 1 }, fringes: { brow: 1 } });
+    const half = at(75.5, "brow");
+    expect(half.plates.lake).toBeCloseTo(0.5);
+    expect(half.fringes.brow).toBeCloseTo(0.5);
+    expect(at(90, "meadow")).toEqual({ plates: {}, fringes: {} });
+    expect(lookOf(yard, shotAt(yard, yard.locations[0]!.id, yard.checkpoints[0]!.at))).toEqual({ plates: {}, fringes: {} });
+  });
+  it("names each plate once, to load them", () => {
+    expect(platesOf(road)).toEqual(["forest-road", "lake"]);
+    expect(platesOf(yard)).toEqual([]);
+  });
+  it("has its own mist and fog, and never a clear sky", () => {
+    expect(airOf(road, "lane", null)).toBeNull();
+    expect(airOf(yard, yard.locations[0]!.id, shade(0.3))).toEqual(shade(0.3));
+    const day = { time: "daytime", weather: "fog" } as const;
+    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 1.4);
+    const thin: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: 0.5, mist: 0.5 } } } };
+    for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null)))).toBe(false);
+  });
+});

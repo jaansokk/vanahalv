@@ -2,6 +2,7 @@
 // it. See ./README.md.
 
 export * from "./contract";
+export * from "./landscape/contract";
 export { ramp } from "../walkIn/building";
 export { hidesFrom, openDoors, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
 export { inBuilding, placeBuilding } from "./placeBuilding";

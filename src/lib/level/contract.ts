@@ -5,6 +5,7 @@
 // serialisable data, so a checkpoint and a save are copies of it. See ./README.md.
 
 import type { View } from "../controls";
+import type { LandscapeDef } from "./landscape/contract";
 
 /** The level format this runtime reads. A module names the format it was written for. */
 export const LEVEL_FORMAT = 1;
@@ -820,6 +821,8 @@ export interface LevelModule {
   shapes?: readonly ShapeDef[];
   /** The buildings some of its shapes belong to, from the catalogue or held for one not built yet. */
   buildings?: readonly BuildingDef[];
+  /** What its country looks like: land drawn over its shapes, plants, water and backdrops. Only drawn, never solid. */
+  landscape?: LandscapeDef;
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];
   interactions?: readonly InteractionDef[];
