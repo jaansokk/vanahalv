@@ -19,15 +19,26 @@ const vertex = /* glsl */ `
   uniform float uTime;
   uniform float uDrift;
   uniform float uFlat;
+  uniform vec3 uAround;
+  uniform float uFollows;
   varying vec2 vUv;
   varying float vSeed;
   varying float vDepth;
+  varying float vEdge;
   void main() {
     vUv = uv;
     vSeed = aSeed;
     vec3 c = aOffset;
     // Drift slowly along x and wrap far away in the fog.
-    c.x = mod(c.x + uDrift * uTime * (0.6 + 0.8 * aSeed) + 60.0, 120.0) - 60.0;
+    c.x = mod(c.x + uDrift * uTime * (0.6 + 0.8 * aSeed) - uAround.x + 60.0, 120.0) - 60.0 + uAround.x;
+    vEdge = 1.0;
+    if (uFollows > 0.5) {
+      // Round her in z too, clearing where it wraps, as that is nearer than the fog.
+      float z = mod(c.z - uAround.z + 34.0, 40.0);
+      vEdge = smoothstep(0.0, 4.0, z) * smoothstep(40.0, 36.0, z);
+      c.z = z - 34.0 + uAround.z;
+      c.y += uAround.y;
+    }
     c.z += sin(uTime * 0.05 + aSeed * 10.0) * 1.5;
     c.y += sin(uTime * 0.11 + aSeed * 6.0) * 0.15;
     // Seen from the side, mist is a billboard facing the camera, wide and low.
@@ -51,12 +62,13 @@ const fragment = /* glsl */ `
   varying vec2 vUv;
   varying float vSeed;
   varying float vDepth;
+  varying float vEdge;
   void main() {
     vec2 p = vUv - 0.5;
     float r = length(p * vec2(1.0, 1.6)) * 2.0;
     float falloff = 1.0 - smoothstep(0.15, 1.0, r);
     float n = fbm(vUv * vec2(3.0, 1.6) + vec2(uTime * 0.02 + vSeed * 13.0, vSeed * 7.0 - uTime * 0.01));
-    float a = falloff * smoothstep(0.3, 0.8, n) * uOpacity;
+    float a = falloff * smoothstep(0.3, 0.8, n) * uOpacity * vEdge;
     // Fade out right in front of the camera, so the mist never fills the frame.
     a *= smoothstep(2.0, 9.0, vDepth);
     if (a < 0.002) discard;
@@ -64,7 +76,8 @@ const fragment = /* glsl */ `
   }
 `;
 
-export function Mist({ count = 70 }: { count?: number }) {
+/** Drifting mist, round the middle of the world, or round the spot on the ground `follow` gives, for a level longer than it reaches. */
+export function Mist({ count = 70, follow }: { count?: number; follow?: () => { x: number; y: number; z: number } }) {
   const { geometry, material } = useMemo(() => {
     const base = new PlaneGeometry(1, 1);
     const g = new InstancedBufferGeometry();
@@ -91,6 +104,8 @@ export function Mist({ count = 70 }: { count?: number }) {
         uTime: { value: 0 },
         uDrift: { value: 0.35 },
         uFlat: { value: 0 },
+        uAround: { value: new Vector3() },
+        uFollows: { value: 0 },
         uColor: { value: new Color() },
         uOpacity: { value: 0.3 },
       },
@@ -104,6 +119,13 @@ export function Mist({ count = 70 }: { count?: number }) {
   useFrame((state) => {
     const u = material.uniforms;
     u.uTime!.value = state.clock.elapsedTime;
+    if (follow) {
+      const { x, y, z } = follow();
+      const at = u.uAround!.value as Vector3;
+      // Up and down with the ground, a little at a time, so that no jump lifts it.
+      at.set(x, u.uFollows!.value === 0 ? y : at.y + (y - at.y) * 0.03, z);
+      u.uFollows!.value = 1;
+    }
     (u.uColor!.value as Color).copy(live.mistColor);
     // How steeply the camera looks down decides between billboards and flat layers.
     const down = -state.camera.getWorldDirection(dir).y;

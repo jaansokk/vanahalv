@@ -8,6 +8,7 @@ import type { ActorDef, Box, FailureKind, Id, LevelModule, LevelState, MoverDef,
 import { roomOfDoor } from "../lib/level/doors";
 import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../lib/level/fading";
 import { heldAt } from "../lib/level/gesture";
+import { landShapes } from "../lib/level/landscape/land";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
@@ -313,6 +314,15 @@ const tiltOf = (s: ShapeDef): [number, number, number] => {
   return [rx, 0, rz];
 };
 
+/** Only what shows that a ledge the landscape draws can be caught. */
+function LedgeMarks({ shape }: { shape: ShapeDef }) {
+  return (
+    <group position={[...shape.at]}>
+      <EdgeMarks shape={shape} />
+    </group>
+  );
+}
+
 /** A shape: a block, a slope, or water, whose surface shows the depth below it. */
 function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
   if (shape.water) {
@@ -373,6 +383,7 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
  */
 export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
   const shapes = module.shapes ?? [];
+  const land = landShapes(module);
   return (
     <>
       <RigidBody type="fixed" colliders={false}>
@@ -380,9 +391,12 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
           <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} rotation={tiltOf(s)} />
         ))}
       </RigidBody>
-      {/* A shape that stands for a part of a building shows that part's own drawing, not its box, and a made place draws its own ground. */}
-      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn).map((s) => (
+      {/* A shape that stands for a part of a building shows that part's own drawing, not its box, a made place draws its own ground, and a landscape its land (./landscape/). */}
+      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn && !land.has(s.id)).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
+      ))}
+      {shapes.filter((s) => land.has(s.id) && s.grip === "ledge").map((s) => (
+        <LedgeMarks key={s.id} shape={s} />
       ))}
       {module.buildings && <LevelBuildings module={module} />}
     </>
