@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
 import { NO_INTENT } from "../../../traversal/intent";
+import { groundBelow } from "../../../traversal/terrain";
 import { keys, play, simOn, untilHang } from "../../../traversal/testing";
 import { worldTerrain } from "../../reach";
 import { objective } from "../../state";
@@ -105,6 +106,15 @@ describe("the pond", () => {
 
   it("can't be drained before the five are asked to wait", () => {
     expect(comes(level, START, { ...UNDER_THE_BEAM, y: 1 }, "pond-beam").happened).not.toContain("beam-pulled");
+  });
+
+  it("has firm ground under the whole way on, and round the water, with nothing to fall through", () => {
+    const [before, after] = [worldTerrain(level, asked().world), worldTerrain(level, drained().world)];
+    for (let x = SEAM.pond + 0.1; x < SEAM.brow; x += 0.1) for (const z of [-1.1, 0, 1.1]) expect(groundBelow(after, x, z, 0.1), `${x.toFixed(1)}, ${z}`).toBeGreaterThan(-0.7);
+    for (const way of ROUND) way.slice(1).forEach((to, i) => {
+      const from = way[i]!;
+      for (let t = 0; t <= 1; t += 0.05) expect(groundBelow(before, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 0.1), `${to.x}, ${to.z}`).toBeGreaterThan(-0.1);
+    });
   });
 
   it("is flat and clear at both ends, for what comes before and after", () => {

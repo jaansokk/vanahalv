@@ -32,7 +32,8 @@ export function stretches(id: Id, list: readonly Stretch[], hole?: Area): Stretc
     shapes.push({ id: bounds.at(-1)!, at: [(x0 + x1) / 2, 2, (z0 + z1) / 2], size: [x1 - x0, 4, z1 - z0], colour: COLOUR });
   };
   list.forEach(([x0, x1, z0, z1], i) => {
-    const holed = hole && hole.x[0] < x1 && hole.x[1] > x0;
+    // Only where they truly overlap: 88.2 + 4.9 is a hair past 93.1.
+    const holed = hole && hole.x[0] < x1 - 0.01 && hole.x[1] > x0 + 0.01;
     if (holed) {
       land(x0, x1, z0, hole.z[0]);
       land(x0, x1, hole.z[1], z1);

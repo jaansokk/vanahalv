@@ -130,6 +130,7 @@ export const pondScene: Scene = {
     {
       id: "lift-the-gate",
       target: { object: "sluice" },
+      reach: 1.8,
       prompt: "lift-gate",
       gesture: "heave",
       offered: (ctx) => ctx.world.carrying === null && asked(ctx) && !drained(ctx),
