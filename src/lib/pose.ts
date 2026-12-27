@@ -110,6 +110,25 @@ export function bendLeg(thigh: Object3D, calf: Object3D, foot: Object3D, ankle: 
   aimLimb(calf, foot, toward.copy(ankle).sub(knee));
 }
 
+const wide = new Vector3();
+const turned = new Vector3();
+
+/**
+ * Lays a hand flat: from its wrist to `finger`, a knuckle, along `along`, and its knuckles, from the
+ * first finger's to the little one's, as near to `outward` as that lets them be. Both are directions in
+ * world space. With `outward` away from her middle and `along` ahead, its palm is down.
+ */
+export function layHand(hand: Object3D, finger: Object3D, first: Object3D, little: Object3D, along: Vector3, outward: Vector3): void {
+  aimLimb(hand, finger, along);
+  const axis = turned.copy(along).normalize();
+  first.getWorldPosition(from);
+  little.getWorldPosition(wide).sub(from);
+  wide.addScaledVector(axis, -wide.dot(axis));
+  const to = toward.copy(outward).addScaledVector(axis, -outward.dot(axis));
+  if (wide.lengthSq() < 1e-10 || to.lengthSq() < 1e-10) return;
+  leanBone(hand, axis, Math.atan2(from.crossVectors(wide, to).dot(axis), wide.dot(to)));
+}
+
 /** Turns `bone` by `angle` radians about `axis`, a direction in world space, as a lean. */
 export function leanBone(bone: Object3D, axis: Vector3, angle: number): void {
   if (!bone.parent || angle === 0) return;

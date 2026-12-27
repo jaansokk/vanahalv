@@ -767,7 +767,9 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       onFail(f.by, f.text, f.as);
       return;
     }
-    const caught = caughtBy(module, state.current, at, rounds.current, moving);
+    // Held up, or on her feet, she is out of the reach of what is too low for her. In a jump she isn't.
+    const aloft = !hands() || (standing?.() ?? true);
+    const caught = caughtBy(module, state.current, at, rounds.current, moving, aloft);
     if (caught?.harmless) {
       // A watcher that only shows it saw her: its eyes flare and it says so, now and then.
       const now = performance.now();

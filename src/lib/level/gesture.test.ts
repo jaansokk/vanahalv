@@ -64,7 +64,7 @@ describe("a reach and a hesitation", () => {
     let g: Gesture | null = hesitate(null, "climb");
     expect(busy(g)).toBe(false);
     g = run(g, 0.5);
-    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, look: "held" });
+    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, heave: 0, look: "held" });
     for (let i = 0; i < 120; i++) g = stepGesture(hesitate(g, "climb"), DT);
     expect(gesturePose(g).lift).toBe(1);
     expect(run(g, HESITATE_S)).toBeNull();
@@ -76,7 +76,7 @@ describe("a reach and a hesitation", () => {
     let g: Gesture | null = hesitate(null, "swim");
     expect(busy(g)).toBe(false);
     g = run(g, 0.5);
-    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, look: "held" });
+    expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 1, heave: 0, look: "held" });
     expect(run(g, HESITATE_S)).toBeNull();
   });
 

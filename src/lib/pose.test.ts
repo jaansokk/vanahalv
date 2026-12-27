@@ -1,6 +1,6 @@
-import { Bone, Vector3 } from "three";
+import { Bone, Euler, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { aimLimb, bendLeg, leanBone, relaxArms } from "./pose";
+import { aimLimb, bendLeg, layHand, leanBone, relaxArms } from "./pose";
 
 /** A root with a shoulder, and an upper and lower arm pointing straight out sideways. */
 function tPose(side: "L" | "R", out: number) {
@@ -44,6 +44,32 @@ describe("repairSkinWeights", () => {
     expect(repairSkinWeights(w)).toBe(1);
     expect(Array.from(w.array)).toEqual([0.5, 0.5, 0, 0, 1, 0, 0, 0]);
     expect(repairSkinWeights(w)).toBe(0);
+  });
+});
+
+describe("layHand", () => {
+  it("lays a hand along a direction with its knuckles out to a side, however it was turned", () => {
+    for (const turn of [new Euler(0, 0, 0), new Euler(0.4, 1.1, -0.3), new Euler(2.5, -0.6, 1.4)]) {
+      for (const out of [1, -1]) {
+        const arm = new Bone();
+        arm.rotation.copy(turn);
+        const hand = new Bone();
+        hand.position.set(0, 0.2, 0);
+        arm.add(hand);
+        const knuckle = (x: number) => {
+          const b = new Bone();
+          b.position.set(x * out, 0.05, 0.002);
+          hand.add(b);
+          return b;
+        };
+        const [first, middle, little] = [knuckle(-0.02), knuckle(0), knuckle(0.03)];
+        layHand(hand, middle, first, little, new Vector3(0, -0.3, -1), new Vector3(out, 0, 0));
+        const at = (b: Bone) => b.getWorldPosition(new Vector3());
+        expect(at(middle).sub(at(hand)).angleTo(new Vector3(0, -0.3, -1))).toBeCloseTo(0, 3);
+        // Level from her first finger to her little one, and outward.
+        expect(at(little).sub(at(first)).angleTo(new Vector3(out, 0, 0))).toBeCloseTo(0, 1);
+      }
+    }
   });
 });
 

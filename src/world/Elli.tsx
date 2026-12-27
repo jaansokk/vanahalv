@@ -30,7 +30,7 @@ import { restOf } from "../lib/limbs";
 import { CLIPS, STAND_IN_CLIP, playbackRate, standInPitch, stepMotion, swimStretch, type ClipName, type MotionState, type StandIn } from "../lib/locomotion";
 import { LOOK, damp, lookAngles, lookRotation, pickTarget, type LookTarget, type Vec3 } from "../lib/look";
 import { GOWN, PAINT, booted, type Paint } from "../lib/outfit";
-import { aimLimb, bendLeg, leanBone } from "../lib/pose";
+import { aimLimb, bendLeg, layHand, leanBone } from "../lib/pose";
 import { GROWN_SCALE, applyReshape, reshape, shapeOf } from "../lib/reshape";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
 import { childBody } from "../lib/sculpt";
@@ -61,12 +61,8 @@ export interface ElliMotion {
   hold?: Vec3 | null;
   /** In a level, where each hand holds what she carries, on its sides, where that isn't her hold itself: for a body smaller than the grown Elli's, as hers is. */
   grips?: { l: Vec3; r: Vec3 } | null;
-  /**
-   * In a level, while she hangs or pulls up: the point of the edge or the bough between her hands,
-   * whether her fingers go over it, as over a ledge's edge, and how firmly her hands are on it, from
-   * 1 down to 0 as she lets go of it to step in over the top.
-   */
-  grip?: { at: Vec3; over: boolean; weight: number } | null;
+  /** In a level, while she hangs or pulls up: how her hands hold on, and how her body goes with them. */
+  grip?: Grip | null;
   /** In a level, while she swims: how far the water ahead of her middle is clear of a bank or a wall, in metres. */
   room?: number;
   /** In a level, how far her heels are up as she stands on her toes, in metres. */
@@ -77,6 +73,44 @@ export interface ElliMotion {
   crouch?: { depth: number; lean: number } | null;
   /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
   look?: Vec3 | null;
+}
+
+/** A swing as it is drawn (`Grip.swing`). */
+interface Swung {
+  ahead: number;
+  side: number;
+  legsAhead: number;
+  legsSide: number;
+  drop: number;
+  fold: number;
+}
+
+/** What she hangs from, as she is drawn on it. Lengths are in metres and angles in radians. */
+export interface Grip {
+  /** The point of the edge between her hands, a ledge's or the top of a bough's on her side, which they go over. */
+  at: Vec3;
+  /** How far the top goes on past that edge, in metres. */
+  deep: number;
+  /** Whether there is a face below the edge, which she hangs against, as a ledge's. */
+  face: boolean;
+  /** How firmly her hands are on it, from 1 down to 0 as she lets go of it to step in over the top. */
+  weight: number;
+  /** The way she faces on it, a unit direction on the ground. */
+  facing: { x: number; z: number };
+  /** The point of the edge so far to her right of `at`, round a corner where it has one. */
+  point: (offset: number) => Vec3;
+  /** How far to her right of its place beside her shoulder each hand is, and how high off the hold. */
+  hands: { l: { along: number; up: number }; r: { along: number; up: number } };
+  /** How far to her right of where the rules have her she hangs, her weight on one hand. */
+  along: number;
+  /**
+   * How she swings from her hands: her body and her legs, each from straight down, towards what she
+   * faces and to her right, how far above her arms' length she is, and how far her knees are folded,
+   * her feet against a wall.
+   */
+  swing: Swung;
+  /** How far she heaves herself up where there is no way up, from 0 to 1. */
+  heave: number;
 }
 
 /** One moment of one clip, to hold her at: `at` is how far through the clip, from 0 at its start to 1 at its end. */
@@ -280,17 +314,119 @@ const ahead = new Vector3();
 const across = new Vector3();
 const elbow = new Vector3();
 const handSpot = new Vector3();
+const lying = new Vector3();
+const outward = new Vector3();
 const point = new Vector3();
 const DOWN = new Vector3(0, -1, 0);
 const before = [new Quaternion(), new Quaternion(), new Quaternion()];
 /** How far short of straight an arm stays as it reaches for a hold, so its elbow keeps a bend. */
 const ARM_STRAIGHT = 0.98;
-/** How fast she is drawn up to a hold as she catches it, and back down as she lets go, each second. A trial value. */
+/** How far out to a side a hand is from its shoulder at most as she hangs, of her arm's length: beyond it, she couldn't hang from it. A trial value. */
+const ARM_OUT = 0.8;
+/** How fast she follows her place on a hold, and comes back from it as she lets go, each second. A trial value. */
 const HOLD_EASE = 14;
-/** How far from a ledge's face her shoulders hang, the grown Elli's, `sized`: her chest against it. A trial value. */
-const HANG_NEAR = 0.2;
+/**
+ * How long she takes to her place on a hold from where she caught it, in seconds: her arms up to it,
+ * to its side, as she tips into her swing, and up. Aside comes before up, so she doesn't come up
+ * through a bough. Her hands come up `out` from its edge, the grown Elli's, `sized`, and are on it
+ * after `over`. Trial values.
+ */
+const CATCHING = { arms: 0.18, aside: 0.18, up: 0.33, over: 0.26, out: 0.24 } as const;
+/**
+ * How far from the edge she holds the joint of her head hangs, the grown Elli's, `sized`: as far as her
+ * hair reaches round it, 0.153 m for her, and a little, so that no turn of her head takes a bun into
+ * what she hangs from. A trial value.
+ */
+const HANG_CLEAR = 0.24;
+/** How far she hangs from her shoulders, which come up beside her ears, the grown Elli's, `sized`, and how far her head goes back between her arms, in radians. Trial values. */
+const SHRUG = 0.05;
+const HEAD_BACK = 0.3;
+/** Where her wrist is as her hand lies over an edge: how far out from it and how far above its top, the grown Elli's, `sized`, with the thickness of her arm and her palm between. Trial values. */
+const WRIST = { out: 0.05, up: 0.06 } as const;
+/** How steeply her palm comes down from there to the top: how far for each metre ahead. A trial value. */
+const PALM_DOWN = 0.35;
+/** How fast she comes back under a bough from its side once she lets go, each second: slowly enough that she has dropped below it by then. A trial value. */
+const LET_GO = 5;
+const FINGERS = ["index", "middle", "ring", "pinky"] as const;
 /** How far her legs hang straight down from a ledge, of the way from the borrowed clip's bent knees. A trial value. */
 const HANG_LEGS = 0.85;
+/**
+ * How much of a swing away from what she holds her arms make, and not the rest of her about her
+ * shoulders. Swinging in under it is all about her shoulders: her arms are over its edge, which stops
+ * them, and her head stays on her side of it. A trial value.
+ */
+const ARMS_SWING = 0.5;
+
+/** How high she heaves herself where there is no way up, the grown Elli's, `sized`. A trial value. */
+const HEAVE = 0.12;
+/** How much of what her legs lag behind her body her knees bend as well, where they bend that way. A trial value. */
+const KNEES = 0.7;
+/** How much further than her hips her knees bend as she folds against a wall, so that her feet stay by it. A trial value. */
+const FOLD_KNEES = 1.7;
+const SWUNG = ["ahead", "side", "legsAhead", "legsSide", "drop", "fold"] as const;
+const pivot = new Vector3();
+const toRight = new Vector3();
+const toFace = new Vector3();
+const axis = new Vector3();
+const swingQ = new Quaternion();
+const sideQ = new Quaternion();
+const frameQ = new Quaternion();
+
+/** Turns `model` by `by`, a turn in world space, about the world point `about`. */
+function turnedAbout(model: Object3D, about: Vector3, by: Quaternion): void {
+  if (!model.parent) return;
+  model.getWorldPosition(point).sub(about).applyQuaternion(by).add(about);
+  model.getWorldQuaternion(parentQ).premultiply(by);
+  model.position.copy(model.parent.worldToLocal(point));
+  model.quaternion.copy(model.parent.getWorldQuaternion(frameQ).invert().multiply(parentQ));
+  model.updateMatrixWorld(true);
+}
+
+/** Swings `model` about her hands at `about` and about her shoulders (`ARMS_SWING`), and her legs, which lag behind her, about her hips and knees. */
+function swingAbout(model: Object3D, bones: Map<string, Object3D>, about: Vector3, s: Swung & { facing: { x: number; z: number } }): void {
+  if (!SWUNG.some((part) => part !== "drop" && s[part] !== 0)) return;
+  toFace.set(s.facing.x, 0, s.facing.z);
+  toRight.set(-s.facing.z, 0, s.facing.x);
+  const arms = Math.min(0, s.ahead) * ARMS_SWING;
+  swingQ.setFromAxisAngle(axis.crossVectors(DOWN, toFace), arms);
+  turnedAbout(model, about, swingQ.premultiply(sideQ.setFromAxisAngle(axis.crossVectors(DOWN, toRight), s.side)));
+  const [left, right] = [bones.get("upperarm_l"), bones.get("upperarm_r")];
+  if (left && right) {
+    left.getWorldPosition(shoulder).add(right.getWorldPosition(toward)).multiplyScalar(0.5);
+    turnedAbout(model, shoulder, swingQ.setFromAxisAngle(axis.crossVectors(DOWN, toFace), s.ahead - arms));
+  }
+  for (const side of ["l", "r"] as const) {
+    const [thigh, calf] = [bones.get(`thigh_${side}`), bones.get(`calf_${side}`)];
+    if (!thigh || !calf) continue;
+    leanBone(thigh, axis.crossVectors(DOWN, toRight), s.legsSide - s.side);
+    leanBone(thigh, axis.crossVectors(DOWN, toFace), s.legsAhead - s.ahead + s.fold);
+    leanBone(calf, axis.crossVectors(DOWN, toFace), Math.min(0, s.legsAhead - s.ahead) * KNEES - s.fold * FOLD_KNEES);
+  }
+}
+
+/** Brings both shoulders up by `by` metres, as far as they go, while the rest of her stays. */
+function shrug(bones: Map<string, Object3D>, across: Vector3, by: number): void {
+  for (const side of ["l", "r"] as const) {
+    const [collar, arm] = [bones.get(`clavicle_${side}`), bones.get(`upperarm_${side}`)];
+    if (!collar || !arm) continue;
+    const long = collar.getWorldPosition(shoulder).distanceTo(arm.getWorldPosition(toward));
+    axis.copy(across).multiplyScalar(side === "l" ? 1 : -1).cross(UP);
+    leanBone(collar, axis, Math.asin(Math.min(0.5, by / Math.max(long, 1e-3))));
+  }
+}
+
+/** From 0 to 1 as `u` goes there, slowly at either end. */
+const ease = (u: number) => {
+  const k = Math.min(1, Math.max(0, u));
+  return k * k * (3 - 2 * k);
+};
+
+/** Draws `model` further by `by`, in world space. */
+function moved(model: Object3D, by: Vector3): void {
+  if (!model.parent || by.lengthSq() < 1e-10) return;
+  model.position.copy(model.parent.worldToLocal(model.getWorldPosition(point).add(by)));
+  model.updateMatrixWorld(true);
+}
 
 /** Draws `model` `forward` metres along `ahead` and `up` metres higher than where it stands, in world space. */
 function drawnAt(model: Object3D, ahead: Vector3, forward: number, up: number): void {
@@ -312,18 +448,39 @@ function armOf(bones: Map<string, Object3D>, side: "l" | "r") {
 /**
  * Puts a hand at the world point `to`, bending the elbow towards `bend`, `amount` of the way from
  * the pose the arm has: a stand-in for holding something by its side, or an edge she hangs from.
- * Where her arm doesn't reach, it points straight at it. With `along`, her hand then lies that way.
+ * Where her arm doesn't reach, it points straight at it. `lay` then lays her hand.
  */
-function placeHand(bones: Map<string, Object3D>, side: "l" | "r", to: Vector3, bend: Vector3, amount: number, along: Vector3 | null = null) {
+function placeHand(bones: Map<string, Object3D>, side: "l" | "r", to: Vector3, bend: Vector3, amount: number, lay?: (hand: Object3D) => void) {
   const arm = armOf(bones, side);
   if (!arm || amount <= 0) return;
   const parts = [arm.upper, arm.lower, arm.hand];
   parts.forEach((b, i) => before[i]!.copy(b.quaternion));
   bendLeg(arm.upper, arm.lower, arm.hand, to, bend);
-  const finger = along && bones.get(`middle_01_${side}`);
-  if (along && finger) aimLimb(arm.hand, finger, along);
+  lay?.(arm.hand);
   if (amount < 1) parts.forEach((b, i) => b.quaternion.slerpQuaternions(before[i]!, b.quaternion.clone(), amount));
   arm.upper.updateWorldMatrix(false, true);
+}
+
+/**
+ * Lays a hand over the edge she hangs from: its palm down from her wrist to the top, and her fingers
+ * flat on it, or bent down over the far side of a bough no deeper than they are long.
+ */
+function layOver(bones: Map<string, Object3D>, side: "l" | "r", hand: Object3D, held: Grip) {
+  const bone = (name: string) => bones.get(`${name}_${side}`);
+  const [middle, first, little] = [bone("middle_01"), bone("index_01"), bone("pinky_01")];
+  if (!middle || !first || !little) return;
+  const palm = lying.set(held.facing.x, -PALM_DOWN, held.facing.z);
+  layHand(hand, middle, first, little, palm, outward.set(-held.facing.z, 0, held.facing.x).multiplyScalar(side === "l" ? -1 : 1));
+  for (const finger of FINGERS) {
+    const chain = [bone(`${finger}_01`), bone(`${finger}_02`), bone(`${finger}_03`), bone(`${finger}_04_leaf`)];
+    for (let i = 0; i < 3; i++) {
+      const [joint, next] = [chain[i], chain[i + 1]];
+      if (!joint || !next) break;
+      joint.getWorldPosition(point);
+      const past = (point.x - held.at.x) * held.facing.x + (point.z - held.at.z) * held.facing.z > held.deep;
+      aimLimb(joint, next, past ? DOWN : lying.set(held.facing.x, 0, held.facing.z), held.weight);
+    }
+  }
 }
 
 /**
@@ -469,6 +626,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   const joints = useMemo(() => BODY_JOINTS.flatMap((name) => bones.get(name) ?? []), [bones]);
 
   const mixer = useMemo(() => new AnimationMixer(model), [model]);
+  /** Each joint as the clips alone turn it, before any pose is laid over them. */
+  const unposed = useMemo(() => [...bones.values()].map((bone) => ({ bone, turn: bone.quaternion.clone() })), [bones]);
   const actions = useMemo(() => {
     const map = new Map<ClipName, AnimationAction>();
     for (const clip of clips) {
@@ -500,10 +659,19 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   const tip = useRef(0);
   /** How far above where the rules have her she is drawn, for her hands to be on what she hangs from, in metres. */
   const raised = useRef(0);
-  /** How far towards a ledge's face she is drawn from where the rules have her, for her arms to hang down to it, in metres. */
+  /** How far towards the edge she holds she is drawn from where the rules have her, in metres: below zero at the side of a bough, which they have her under. */
   const nearer = useRef(0);
+  /** How far she hangs from her shoulders, her head back between her arms, from 0 to 1. */
+  const slung = useRef(0);
+  /** How long ago she caught what she holds, and how far from her place on it she then was, from where her hips were drawn the frame before. */
+  const caught = useRef({ on: false, waited: false, time: 0, hips: null as Vector3 | null, from: new Vector3() });
+  /** How she is drawn swinging from her hands (`Grip.swing`), how high above her feet they are, and the way she faces them. */
+  const swung = useRef({ ahead: 0, side: 0, legsAhead: 0, legsSide: 0, drop: 0, fold: 0, hands: 0, facing: { x: 0, z: 1 } });
   // Where the model rests in its own frame, which a stand-in's tip adds to.
-  const rest = useMemo(() => ({ x: model.position.x, y: model.position.y, z: model.position.z, rx: model.rotation.x }), [model]);
+  const rest = useMemo(
+    () => ({ x: model.position.x, y: model.position.y, z: model.position.z, rx: model.rotation.x, ry: model.rotation.y, rz: model.rotation.z }),
+    [model],
+  );
   const look = useRef({ id: null as string | null, yaw: 0, pitch: 0, weight: 0 });
   const marker = useRef<Mesh>(null);
 
@@ -526,6 +694,9 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       update(dt, m) {
         const pose = m.pose ?? "stand";
         const standIn = pose === "stand" || pose === "wade" ? null : pose;
+        // Back to the clips' own pose. The mixer writes a joint only when its turn in the clip changes,
+        // so a pose laid over one it leaves alone would be laid over itself again, frame after frame.
+        for (const u of unposed) u.bone.quaternion.copy(u.turn);
         if (still) {
           // A still: that clip alone, at that moment of it, set again each frame. No time passes.
           for (const [name, action] of actions) {
@@ -555,12 +726,13 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip), figure.height / ADULT.height);
           mixer.update(dt);
         }
+        for (const u of unposed) u.turn.copy(u.bone.quaternion);
 
         // A stand-in, in a level's traversal only: tip her about her hips, and raise her arms
         // overhead or out to the sides.
         if (m.pose !== undefined) {
           tip.current = damp(tip.current, standInPitch(pose, m.heading, m.room), 8, dt);
-          model.rotation.x = rest.rx + tip.current;
+          model.rotation.set(rest.rx + tip.current, rest.ry, rest.rz);
           const hips = sized(HIPS);
           model.position.set(rest.x, rest.y + hips * (1 - Math.cos(tip.current)), rest.z - hips * Math.sin(tip.current));
           model.updateMatrixWorld(true);
@@ -569,10 +741,27 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         // Her left, as she faces.
         across.crossVectors(UP, ahead);
         let handsAgain: (() => void) | null = null;
+        // Her hands on what she hangs from: over the edge of a ledge or a bough, flat on its top. Her
+        // body hangs as far below her hands as her arms are long, so where the rule has her feet lower
+        // than that, she is drawn that much higher, and at the side of a bough which the rule has her
+        // under. As she pulls up, her hands stay on the edge while her body rises past it, and let go
+        // as she steps in over the top.
+        const pelvis = bones.get("pelvis");
+        const holds = (standIn === "hang" || standIn === "climb") && m.grip && m.grip.weight > 0 ? m.grip : null;
+        // The rules put her at a hold at once, and what she is drawn in follows a frame later: until it
+        // has, she is drawn as she was.
+        const c = caught.current;
+        const late = holds !== null && !c.on && model.parent !== null && model.parent.getWorldPosition(point).distanceTo(toward.set(m.position.x, m.position.y, m.position.z)) > 1e-3 && !c.waited;
+        c.waited = late;
+        const held = late ? null : holds;
+        const fresh = held !== null && !c.on;
+        c.time = held === null || fresh ? 0 : c.time + dt;
+        /** How far her arms have come up to what she has caught. */
+        const reached = ease((c.time + dt) / CATCHING.arms);
         if (standIn) {
           model.getWorldQuaternion(bodyQ);
           // Held on an edge, her hands are on it: her arms rise only as far as her hold on it is firm.
-          const firm = (standIn === "hang" || standIn === "climb") && m.grip ? m.grip.weight : 1;
+          const firm = (standIn === "hang" || standIn === "climb") && m.grip ? m.grip.weight * reached : 1;
           // Swimming with a bank or a wall close ahead, her arms go out to her sides rather than into it.
           const laid = standIn === "swim" ? swimStretch(m.room) : 1;
           for (const side of ["l", "r"] as const) {
@@ -587,27 +776,23 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             aimLimb(arm.upper, arm.lower, aim, 0.9 * firm);
             aimLimb(arm.lower, arm.hand, aim, 0.9 * firm);
           }
-          // Her hands on what she hangs from: on a ledge's edge with her fingers over it, or round a
-          // bough. Her body hangs as far below her hands as her arms are long, so where the rule has
-          // her feet lower than that, she is drawn that much higher. As she pulls up, her hands stay
-          // on the edge while her body rises past it, and let go as she steps in over the top.
-          const held = (standIn === "hang" || standIn === "climb") && m.grip && m.grip.weight > 0 ? m.grip : null;
+        }
+        // Hanging from her shoulders, her head back between her arms.
+        slung.current = m.pose === undefined ? 0 : damp(slung.current, held?.weight ?? 0, HOLD_EASE, dt);
+        if (slung.current > 1e-3) {
+          shrug(bones, across, sized(SHRUG) * slung.current);
+          const neck = bones.get("neck_01");
+          if (neck) leanBone(neck, across, -HEAD_BACK * slung.current);
+        }
+        if (held) {
           const [left, right] = [armOf(bones, "l"), armOf(bones, "r")];
-          if (!held && (raised.current > 0 || nearer.current > 0)) {
-            // Let go: she comes back to where the rules have her, over a moment, not at once.
-            raised.current = damp(raised.current, 0, HOLD_EASE, dt);
-            nearer.current = damp(nearer.current, 0, HOLD_EASE, dt);
-            if (raised.current < 1e-3) raised.current = 0;
-            if (nearer.current < 1e-3) nearer.current = 0;
-            drawnAt(model, ahead, nearer.current, raised.current);
-          }
-          if (held && left && right) {
-            // Against a ledge's face she hangs close to it, her legs down, so that her arms hang
-            // down to the edge and not out to it: the rules keep her whole body's width clear of it.
-            let near = 0;
-            if (held.over) {
-              left.upper.getWorldPosition(shoulder).add(right.upper.getWorldPosition(toward)).multiplyScalar(0.5);
-              near = Math.max(0, (held.at.x - shoulder.x) * ahead.x + (held.at.z - shoulder.z) * ahead.z - sized(HANG_NEAR)) * held.weight;
+          if (left && right) {
+            toFace.set(held.facing.x, 0, held.facing.z);
+            // Her head clear of what she holds, whichever way she turns it. Against a ledge's face her
+            // legs hang down it.
+            (bones.get("Head") ?? left.upper).getWorldPosition(shoulder);
+            const near = ((held.at.x - shoulder.x) * toFace.x + (held.at.z - shoulder.z) * toFace.z - sized(HANG_CLEAR)) * held.weight;
+            if (held.face) {
               for (const side of ["l", "r"] as const) {
                 const [thigh, calf, foot] = [bones.get(`thigh_${side}`), bones.get(`calf_${side}`), bones.get(`foot_${side}`)];
                 if (!thigh || !calf || !foot) continue;
@@ -615,31 +800,67 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
                 aimLimb(calf, foot, DOWN, HANG_LEGS * held.weight);
               }
             }
-            nearer.current = damp(nearer.current, near, HOLD_EASE, dt);
-            drawnAt(model, ahead, nearer.current, 0);
+            nearer.current = fresh ? near : damp(nearer.current, near, HOLD_EASE, dt);
+            drawnAt(model, toFace, nearer.current, 0);
+            // Under the hand that has her weight, as she moves along.
+            toRight.set(-held.facing.z, 0, held.facing.x);
+            drawnAt(model, toRight, held.along * held.weight, 0);
             const half = left.upper.getWorldPosition(shoulder).distanceTo(right.upper.getWorldPosition(toward)) / 2;
-            const handAt = (side: "l" | "r") => handSpot.set(held.at.x, held.at.y, held.at.z).addScaledVector(across, side === "l" ? half : -half);
+            const spots = { l: held.at, r: held.at };
+            /** Where her wrist is with her hand over the edge `offset` to her right. */
+            const wrist = (offset: number): Vec3 => {
+              const p = held.point(offset);
+              return { x: p.x - held.facing.x * sized(WRIST.out), y: p.y + sized(WRIST.up), z: p.z - held.facing.z * sized(WRIST.out) };
+            };
             let lift = 0;
             for (const side of ["l", "r"] as const) {
               const arm = side === "l" ? left : right;
               arm.upper.getWorldPosition(shoulder);
               const length = (shoulder.distanceTo(arm.lower.getWorldPosition(toward)) + toward.distanceTo(arm.hand.getWorldPosition(point))) * ARM_STRAIGHT;
-              handAt(side);
-              const flat = Math.hypot(handSpot.x - shoulder.x, handSpot.z - shoulder.z);
-              if (flat < length) lift = Math.max(lift, handSpot.y - Math.sqrt(length * length - flat * flat) - shoulder.y);
+              const offset = (side === "r" ? half : -half) + held.hands[side].along;
+              const out = (at: Vec3) => Math.hypot(at.x - shoulder.x, at.z - shoulder.z);
+              // As her body swings round a corner, a hand that stayed where it was would be too far
+              // round it: it comes along the edge, as far as she can reach.
+              let spot = wrist(offset);
+              if (out(spot) > length * ARM_OUT) {
+                let [near, far] = [0, 1];
+                for (let i = 0; i < 8; i++) {
+                  const k = (near + far) / 2;
+                  if (out(wrist(offset * k)) > length * ARM_OUT) far = k;
+                  else near = k;
+                }
+                spot = wrist(offset * near);
+              }
+              spots[side] = spot;
+              const flat = Math.min(out(spot), length);
+              lift = Math.max(lift, spot.y - Math.sqrt(length * length - flat * flat) - shoulder.y);
             }
-            // Drawn up to it over a moment as she catches it, so she doesn't jump there.
-            raised.current = damp(raised.current, Math.max(0, lift) * held.weight, HOLD_EASE, dt);
-            drawnAt(model, ahead, 0, raised.current);
+            // Pulled up a little further while a hand is off the hold, so that it has the room, and as she heaves.
+            const pull = Math.max(held.hands.l.up, held.hands.r.up) + sized(HEAVE) * held.heave;
+            const higher = (Math.max(0, lift) + pull) * held.weight;
+            raised.current = fresh ? higher : damp(raised.current, higher, HOLD_EASE, dt);
+            const s = swung.current;
+            const tipped = ease((c.time + dt) / CATCHING.aside);
+            for (const part of SWUNG) s[part] = held.swing[part] * (part === "drop" ? 1 : tipped);
+            s.hands = held.at.y - m.position.y;
+            s.facing = held.facing;
+            drawnAt(model, ahead, 0, raised.current + s.drop);
+            swingAbout(model, bones, pivot.set(held.at.x, held.at.y, held.at.z), s);
+            // Her shoulders come up towards her ears as her arms take her weight.
+            if (s.drop < 0) shrug(bones, across, -s.drop);
+            // As she catches it she is still where she was drawn the frame before, and comes to her
+            // place on it over a moment, so she doesn't jump there.
+            if (fresh && pelvis) c.from.copy(c.hips ?? pelvis.getWorldPosition(point)).sub(pelvis.getWorldPosition(point));
+            const [aside, up] = [1 - ease(c.time / CATCHING.aside), 1 - ease(c.time / CATCHING.up)];
+            moved(model, toward.set(c.from.x * aside, c.from.y * up, c.from.z * aside));
+            const round = sized(CATCHING.out) * (1 - ease((c.time + dt) / CATCHING.over));
             const place = () => {
               for (const side of ["l", "r"] as const) {
-                const out = side === "l" ? 1 : -1;
+                const away = side === "l" ? 1 : -1;
                 // Her elbows out to her sides and back, away from the face she hangs against.
-                elbow.copy(across).multiplyScalar(out).addScaledVector(ahead, -0.6);
-                handAt(side);
-                // Her hands flat on a ledge's top, her fingers over its edge; round a bough, up it.
-                const along = held.over ? point.copy(ahead).addScaledVector(UP, 0.15) : point.copy(UP);
-                placeHand(bones, side, handSpot, elbow, held.weight, along);
+                elbow.copy(across).multiplyScalar(away).addScaledVector(ahead, -0.6);
+                handSpot.set(spots[side].x, spots[side].y + held.hands[side].up, spots[side].z).addScaledVector(toFace.set(held.facing.x, 0, held.facing.z), -round);
+                placeHand(bones, side, handSpot, elbow, held.weight * reached, (hand) => layOver(bones, side, hand, held));
               }
             };
             place();
@@ -647,12 +868,17 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             handsAgain = place;
           }
         }
-        if (!standIn && (raised.current > 0 || nearer.current > 0)) {
-          raised.current = damp(raised.current, 0, HOLD_EASE, dt);
-          nearer.current = damp(nearer.current, 0, HOLD_EASE, dt);
-          if (raised.current < 1e-3) raised.current = 0;
-          if (nearer.current < 1e-3) nearer.current = 0;
-          drawnAt(model, ahead, nearer.current, raised.current);
+        c.on = held !== null;
+        if (!held && m.pose !== undefined) {
+          // Let go: she comes back to where the rules have her, over a moment, not at once.
+          const s = swung.current;
+          const back = (v: number) => (Math.abs(v) < 1e-3 ? 0 : damp(v, 0, HOLD_EASE, dt));
+          raised.current = back(raised.current);
+          nearer.current = Math.abs(nearer.current) < 1e-3 ? 0 : damp(nearer.current, 0, LET_GO, dt);
+          for (const part of SWUNG) s[part] = back(s[part]);
+          drawnAt(model, toFace.set(s.facing.x, 0, s.facing.z), nearer.current, raised.current + s.drop);
+          swingAbout(model, bones, pivot.set(m.position.x, m.position.y + s.hands, m.position.z), s);
+          c.hips = pelvis ? pelvis.getWorldPosition(c.hips ?? new Vector3()) : null;
         }
         // In a level: a squat for something low, her hips lowered with her feet kept where they stand
         // and her knees forward, and a lean. A stand-in pose, until clips replace it.
@@ -662,7 +888,6 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             const [thigh, calf, foot] = ["thigh", "calf", "foot"].map((b) => bones.get(`${b}_${side}`));
             return thigh && calf && foot ? [{ thigh, calf, foot, ankle: foot.getWorldPosition(new Vector3()) }] : [];
           });
-          const pelvis = bones.get("pelvis");
           if (pelvis) leanBone(pelvis, across, m.crouch.lean * 0.4);
           model.parent?.getWorldScale(scaleNow);
           model.position.y -= m.crouch.depth / (scaleNow.y || 1);
@@ -762,7 +987,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
       },
     }),
-    [actions, bones, clipSpeed, crownAbove, figure, glow, joints, mixer, model, rest, still, targets],
+    [actions, bones, clipSpeed, crownAbove, figure, glow, joints, mixer, model, rest, still, targets, unposed],
   );
 
   // The debug helpers live in world space, outside the moving player body.

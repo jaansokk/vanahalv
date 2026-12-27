@@ -75,6 +75,14 @@ export function groundIntent(intent: Intent, view: View): { dir: Flat; push: num
   return { dir: { x: x / n, z: z / n }, push };
 }
 
+/** Where a direction on the ground points on screen in `view`, x to the right and y up: the other way round from `groundIntent`. */
+export function onScreen(dir: Flat, view: View): { x: number; y: number } {
+  if (view === "side") return { x: dir.x, y: 0 };
+  const len = Math.hypot(ISO_OFFSET.x, ISO_OFFSET.z);
+  const f = { x: -ISO_OFFSET.x / len, z: -ISO_OFFSET.z / len };
+  return { x: -dir.x * f.z + dir.z * f.x, y: dir.x * f.x + dir.z * f.z };
+}
+
 /**
  * A direction the player holds, as last applied in the view it was taken in, carried across a change
  * of view.
@@ -90,7 +98,7 @@ export interface Held {
 export const HOLD_WANDER = 25;
 
 /** Whether `intent` still asks for the direction `held` took: the same keys, or the stick within `HOLD_WANDER` of it. */
-function holds(held: Held, intent: Intent): boolean {
+export function holds(held: Pick<Held, "x" | "y" | "source">, intent: Intent): boolean {
   if (held.source !== intent.source) return false;
   if (intent.source === "keys") return held.x === intent.x && held.y === intent.y;
   const dot = (held.x * intent.x + held.y * intent.y) / (Math.hypot(held.x, held.y) * Math.hypot(intent.x, intent.y));

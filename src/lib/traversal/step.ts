@@ -1,6 +1,7 @@
 // How Elli moves through a level's terrain, one frame at a time: walking and running, jumping with a
 // little forgiveness either side of the ground, wading into swimming, diving in the side view,
-// catching a ledge or a branch, hanging, pulling up, dropping, and sliding down a slippery slope.
+// catching a ledge or a branch, hanging, moving along it, pulling up, dropping, and sliding down a
+// slippery slope.
 // With her hands full she wades but doesn't swim. Pure: it reads what the physics senses and the
 // player asks, and returns how to drive the body. The physics keeps her out of solid geometry. See
 // ../level/README.md.
@@ -13,8 +14,10 @@
 import type { View } from "../controls";
 import type { Restriction } from "../level/contract";
 import { body, paced, sized, type Flat, type Vec3 } from "./body";
-import { climbsOut, findCatch, type Catch, type SafeSpot } from "./catch";
-import { STILL, groundIntent, stepGait, type Gait, type Intent, type Pace } from "./intent";
+import { climbable, climbsOut, findCatch, type Catch, type SafeSpot } from "./catch";
+import { STILL, groundIntent, holds, stepGait, type Gait, type Intent, type Pace } from "./intent";
+import { askOf, runsOn, shuffle, shuffleSpeed } from "./shuffle";
+import { stepSwing, swingFrom, swingRoom, type Swing } from "./swing";
 import { slopeAt, topAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
 
 /** A jump's take-off speed, as in the regular game, and the smaller ones from water. */
@@ -53,6 +56,18 @@ export const DEEP_NEAR = 0.3;
 /** Seconds a catch settles before a pull-up or a drop, and a pull-up takes. */
 export const HANG_SETTLE = 0.2;
 export const CLIMB_TIME = 0.7;
+/**
+ * Seconds that up or down alone must be held on the keys, in the isometric view, before it counts
+ * there: two keys pressed together for a slant along an edge never land in the same frame. Let go
+ * sooner, it counts at once.
+ */
+export const SURE = 0.06;
+/**
+ * Seconds that up or down must be held where the player turned to it from another direction, as a
+ * thumb rolled from the side to straight down, rather than pressing it afresh. A key of a slant let
+ * go a moment after the other, and a stick passing through on its way across, are no longer than that.
+ */
+export const TURNED = 0.25;
 
 /** A slide's speed down the slope as it starts and at most, and how far she can steer across it. */
 export const SLIDE_START = 1.5;
@@ -65,13 +80,46 @@ export const SLOPE_SETTLE = 0.1;
 /** How far above a walkable slope she may ride while she walks on it. */
 export const SLOPE_RIDE = 0.05;
 
+/** Hanging from `hold`, `time` seconds since she caught it. */
+export interface Hanging {
+  kind: "hang";
+  hold: Catch;
+  time: number;
+  /** How far her hands have carried her along it, her right positive, for which hand moves (./shuffle.ts `handsAlong`). */
+  gone: number;
+  /** How fast she moves along it now, her right positive, 0 where she stays. */
+  pace: number;
+  /** How much her hands are on the move along it and which way, eased from -1 to 1, her right positive, for her hands and her weight as she starts and stops. */
+  stir: number;
+  /**
+   * The way along it she was last asked to go, and the direction that asked, which carries on round a
+   * corner, where the same direction on screen would turn her back, until it is let go or changed.
+   * `facing` is the way she faced as it last meant that way.
+   */
+  going: { way: 1 | -1; x: number; y: number; source: Intent["source"]; facing: Flat } | null;
+  /** Up or down, where that is asked for now. Undefined before the first frame, whose push was held through the catch and is no press. */
+  want?: "up" | "down" | null;
+  /** A press up or down that waits to be sure, `SURE`, or `TURNED` where she was asked something else just before, and for how long. */
+  press: { to: "up" | "down"; held: number; turned: boolean } | null;
+  /** Whether she was asked to move along with her hands full, so it is refused once and not every frame. */
+  balked: boolean;
+  /** How she swings on it, from how she came: only how she is drawn (./swing.ts). */
+  swing: Swing;
+}
+
+/** How fast `Hanging.stir` follows her setting off and stopping, each second. */
+const STIR = 9;
+
+/** Hanging from `hold` as she catches it, with what the physics tells of her. */
+const hanging = (hold: Catch, { feet, velocity }: Sense): Hanging => ({ kind: "hang", hold, time: 0, gone: 0, pace: 0, stir: 0, going: null, press: null, balked: false, swing: swingFrom(hold, feet, velocity) });
+
 export type Mode =
   | { kind: "ground" }
   | { kind: "air" }
   | { kind: "swim" }
   | { kind: "dive" }
-  | { kind: "hang"; hold: Catch; time: number }
-  | { kind: "climb"; hold: Catch; time: number }
+  | Hanging
+  | { kind: "climb"; hold: Catch; time: number; swing: Swing }
   | { kind: "slide"; slope: string; speed: number };
 
 /** What the figure shows. A pose other than `stand` or `wade` is a stand-in for a clip Elli lacks. */
@@ -132,13 +180,20 @@ export interface Sense {
   laden?: boolean;
   /** Whether something is to happen as she lands here: then a jump pressed before she landed goes off a frame after it, so she has landed. */
   lands?: boolean;
+  /**
+   * Whether another character is in the way of her body, her feet going from one place to the next.
+   * Her body doesn't collide while she hangs, so moving along a hold asks this.
+   */
+  blocked?: (from: Vec3, to: Vec3) => boolean;
 }
 
 /**
- * A movement asked for that she doesn't make because of what she carries: a catch and climb that the
- * thing rules out, or `swim`, wading on into water too deep to stand in with her hands full.
+ * A movement asked for that she doesn't make. Because of what she carries: a catch and climb that the
+ * thing rules out, `swim`, wading on into water too deep to stand in with her hands full, or `along`,
+ * moving along what she hangs from with them full. Or `room`: a pull-up where there is no room, or no
+ * safe place, on top.
  */
-export type Refused = Restriction | "swim";
+export type Refused = Restriction | "swim" | "along" | "room";
 
 /** How to drive the body this frame. */
 export interface Drive {
@@ -159,13 +214,16 @@ export interface Drive {
   canDive: boolean;
   /**
    * Whether a hop would catch a bank's edge here, or a stroke nearer it: swimming, which she does
-   * with empty hands, by an edge she can climb out over (./catch.ts `climbsOut`).
+   * with empty hands, by an edge she can climb out over (./catch.ts `climbsOut`). Hanging, whether
+   * she can pull up where she is.
    */
   canClimb: boolean;
+  /** Whether she can move along what she hangs from: it goes on, and her hands are free. */
+  canMove: boolean;
   /**
-   * A movement asked for that she doesn't make because of what she carries, this frame: a catch she
-   * would have made, each frame of it, or a step on into the deep, once for as long as she presses
-   * on. Her posture shows why.
+   * A movement asked for that she doesn't make, this frame: a catch she would have made but for what
+   * she carries, each frame of it, a step on into the deep or along a hold with her hands full, once
+   * for as long as she presses on, or a pull-up with no room, once a press. Her posture shows why.
    */
   refused: Refused | null;
   /**
@@ -208,7 +266,8 @@ const heldIn = (intent: Intent): Traverse["held"] => ({ jump: intent.jump, up: i
  * new press. Asked before and after each step taken with no intent.
  */
 export function whileHeld(s: Traverse, asked: Intent): Traverse {
-  return { ...s, jumpWait: Infinity, held: heldIn(asked) };
+  const mode: Mode = s.mode.kind === "hang" ? { ...s.mode, want: undefined, press: null } : s.mode;
+  return { ...s, mode, jumpWait: Infinity, held: heldIn(asked) };
 }
 
 /**
@@ -266,28 +325,73 @@ export function climbPath(hold: Catch, u: number): Vec3 {
 
 /**
  * One frame of Elli's movement: the next state, and how to drive her body. `safe` says whether a
- * spot is safe to pull up onto.
+ * spot is safe to hang at and to pull up onto.
  */
 export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sense, safe: SafeSpot, dt: number): { state: Traverse; drive: Drive } {
   const held = heldIn(intent);
   const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
   const base = { ...s, held, balked: false };
-  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, refused: null, tooDeep: false, letsGo: false, ...d });
+  const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, canMove: false, refused: null, tooDeep: false, letsGo: false, ...d });
   const { feet, view } = sense;
 
-  // Held: hanging, then a pull-up or a drop.
+  // Held: hanging, moving along, then a pull-up or a drop.
   if (s.mode.kind === "hang") {
-    const hold = s.mode.hold;
-    const time = s.mode.time + dt;
-    if (time >= HANG_SETTLE && (pressed.up || pressed.jump)) {
-      return { state: { ...base, mode: { kind: "climb", hold, time: 0 } }, drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "climb" }) };
+    const m = s.mode;
+    const time = m.time + dt;
+    const settled = time >= HANG_SETTLE;
+    const along = runsOn(t, m.hold, view);
+    // What is asked for. A direction that took her along carries on round a corner, for as long as it is held.
+    const { facing } = m.hold;
+    let ask = askOf(intent, view, facing, along);
+    const was = m.going;
+    const round = was !== null && was.facing.x * facing.x + was.facing.z * facing.z < 1 - 1e-6;
+    let going: Hanging["going"] = ask === "right" || ask === "left" ? { way: ask === "right" ? 1 : -1, x: intent.x, y: intent.y, source: intent.source, facing } : null;
+    if (round && along && holds(was, intent)) {
+      const way = was.way > 0 ? "right" : "left";
+      if (ask !== way) going = was;
+      ask = way;
     }
-    if (time >= HANG_SETTLE && pressed.down) {
+    // Up or down, pressed afresh or turned to. Two keys for a slant are never pressed in the same
+    // frame, so the first of them alone waits a moment for the other. Let go within that moment it
+    // counts; with a key added that makes it another direction, it doesn't.
+    const want = (ask === "up" || ask === "down") && Math.hypot(intent.x, intent.y) > 0.5 ? ask : null;
+    let press = m.press;
+    // A key goes down. A thumb presses by leaving the middle: on its way round, it only turns to it.
+    const fresh = want !== null && (intent.source === "keys" ? pressed[want] : was === null && m.want === null);
+    if (settled && want && fresh) press = { to: want, held: 0, turned: false };
+    else if (settled && want && m.want !== undefined && want !== m.want) press = { to: want, held: 0, turned: true };
+    else if (press && want === press.to) press = { ...press, held: press.held + dt };
+    else if (press) press = !press.turned && intent.x === 0 && intent.y === 0 ? { ...press, held: Infinity } : null;
+    const wait = press?.turned ? TURNED : along && view === "iso" && intent.source === "keys" ? SURE : 0;
+    const act = press && press.held >= wait ? press.to : null;
+    if (act) press = null;
+
+    if (act === "down") {
+      const { hold } = m;
       const away = hold.kind === "ledge" ? 0.06 : 0;
       const at = { x: hold.hang.x - hold.facing.x * away, y: hold.hang.y, z: hold.hang.z - hold.facing.z * away };
       return { state: { ...base, mode: { kind: "air" }, dropped: hold.shape, airTime: COYOTE, jumped: true }, drive: drive({ place: at, velocity: { x: 0, y: 0, z: 0 }, face: hold.facing }) };
     }
-    return { state: { ...base, mode: { kind: "hang", hold, time } }, drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang" }) };
+    const canClimb = climbable(t, m.hold, safe);
+    const pullUp = act === "up" || (settled && pressed.jump);
+    if (pullUp && canClimb) {
+      return { state: { ...base, mode: { kind: "climb", hold: m.hold, time: 0, swing: m.swing } }, drive: drive({ place: m.hold.hang, gravity: 0, solid: false, face: m.hold.facing, pose: "climb" }) };
+    }
+    // Along it, once she has settled, unless her hands are full.
+    const laden = sense.laden === true;
+    const asked = settled && going !== null;
+    const speed = asked && !laden ? going!.way * shuffleSpeed(intent) : 0;
+    const on = shuffle(t, m.hold, speed * dt, view, dt);
+    const { hold, went } = on.hold !== m.hold && sense.blocked?.(m.hold.hang, on.hold.hang) ? { hold: m.hold, went: 0 } : on;
+    const refused: Refused | null = pullUp ? "room" : asked && laden && !m.balked ? "along" : null;
+    const pace = hold !== m.hold ? speed : 0;
+    // At a corner her hands stay on it, both of them, while her body swings round.
+    const stir = m.stir + (Math.sign(went) - m.stir) * (1 - Math.exp(-dt * STIR));
+    const swing = stepSwing(m.swing, swingRoom(t, hold), dt, pace - m.pace);
+    return {
+      state: { ...base, mode: { kind: "hang", hold, time, gone: m.gone + went, pace, stir, going, want, press, balked: asked && laden, swing } },
+      drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang", canClimb, canMove: along && !laden, refused }),
+    };
   }
   if (s.mode.kind === "climb") {
     const hold = s.mode.hold;
@@ -299,7 +403,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
         drive: drive({ place: top, velocity: { x: 0, y: 0, z: 0 }, face: hold.facing }),
       };
     }
-    return { state: { ...base, mode: { kind: "climb", hold, time } }, drive: drive({ place: climbPath(hold, time / CLIMB_TIME), gravity: 0, solid: false, face: hold.facing, pose: "climb" }) };
+    return { state: { ...base, mode: { kind: "climb", hold, time, swing: s.mode.swing } }, drive: drive({ place: climbPath(hold, time / CLIMB_TIME), gravity: 0, solid: false, face: hold.facing, pose: "climb" }) };
   }
 
   const ground = groundIntent(intent, view);
@@ -413,8 +517,8 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     }
     if (hold) {
       return {
-        state: { ...common, mode: { kind: "hang", hold, time: 0 }, carry: ZERO, jumpWait: Infinity },
-        drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang" }),
+        state: { ...common, mode: hanging(hold, sense), carry: ZERO, jumpWait: Infinity },
+        drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang", canClimb: climbable(t, hold, safe), canMove: sense.laden !== true && runsOn(t, hold, view) }),
       };
     }
     return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, face, refused, tooDeep }) };

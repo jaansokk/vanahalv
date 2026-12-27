@@ -18,10 +18,10 @@ import { plain } from "./lib/language/text";
 import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor } from "./lib/level/gesture";
-import { elliParts, type Part } from "./lib/level/bodies";
+import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
-import { NO_COMPANY, gather, join, standsOf, type Company } from "./lib/level/companions";
+import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, running, staging } from "./lib/level/lifecycle";
 import { play, settle, stage, type Staging } from "./lib/level/moments";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -241,7 +241,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const ended = state.world.ending !== null;
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
-  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false });
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
   const glRef = useRef<WebGLRenderer | null>(null);
@@ -338,6 +338,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         },
         // Somewhere something is to happen as she comes: she lands there before she jumps on.
         (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true) !== null,
+        // No one passes through anyone, as she goes along what she hangs from either.
+        (from, to) => heldUp(elliParts(from), elliParts(to), [...figureParts(module), ...moverParts(module, roundsAt(module, rounds.current)), ...companyParts(module, company.current)]) !== null,
       ),
     [module, seen],
   );
@@ -1060,7 +1062,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           prompt={offer && !shown && !staged ? t(offer.prompt, offer.name) : null}
           input={input}
           hint={(() => {
-            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep);
+            const key = controlHint(pose.pose, pose.canDive, input, pose.canClimb, pose.tooDeep, pose.canMove);
             return key && !ended ? t(key) : null;
           })()}
           line={line && { words: t(line.text, line.name ?? null), failed: line.failed, key: line.key }}

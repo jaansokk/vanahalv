@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ISO_OFFSET, type View } from "../controls";
 import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
-import { BANK_NEAR, CATCH_REACH, HANDS, climbsOut, handsOn, type Catch } from "./catch";
+import { BANK_NEAR, CATCH_REACH, HANDS, climbsOut, findCatch, handsOn, type Catch } from "./catch";
 import { NO_INTENT, combine, type Intent } from "./intent";
 import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_FROM, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, standing, whileHeld, type Drive } from "./step";
 import { clearAhead, terrainOf, topAt, waterAt } from "./terrain";
@@ -290,13 +290,40 @@ describe("ledges and branches", () => {
     expect(jumpAt([WALL]).feet).toEqual(jumpAt([WALL]).feet);
   });
 
-  it("catches nothing through a wall, under a ceiling, or onto a hazard", () => {
+  it("catches nothing through a wall", () => {
     expect(jumpAt([WALL, { id: "screen", at: [1.85, 2, 0], size: [0.1, 4, 4] }], "side", keys("KeyD"), 1.2).s.mode.kind).not.toBe("hang");
-    expect(jumpAt([WALL, { id: "ceiling", at: [3, 3.6, 0], size: [2, 0.2, 4] }]).s.mode.kind).not.toBe("hang");
-    // A lintel over the edge, clear of where she hangs and where she stands, is in the way of the climb.
-    expect(jumpAt([WALL, { id: "lintel", at: [2.1, 3.55, 0], size: [0.16, 0.3, 4] }]).s.mode.kind).not.toBe("hang");
+  });
+
+  it("hangs under a ceiling, a lintel or a hazard, and is refused a pull-up into it, once a press", () => {
+    const roofs: ShapeDef[] = [
+      { id: "ceiling", at: [3, 3.6, 0], size: [2, 0.2, 4] },
+      // A lintel over the edge, clear of where she hangs and where she stands, is in the way of the climb.
+      { id: "lintel", at: [2.1, 3.55, 0], size: [0.16, 0.3, 4] },
+    ];
+    const hung = roofs.map((roof) => jumpAt([WALL, roof]));
     const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
     w.safe = (feet) => feet.y < 1;
+    play(w, keys("KeyD", "Space"), 1);
+    untilHang(w, keys("KeyD"));
+    for (const at of [...hung, w]) {
+      expect(at.s.mode.kind).toBe("hang");
+      expect(last(at).canClimb).toBe(false);
+      for (const up of [keys("KeyW"), keys("Space")]) {
+        const from = at.drives.length;
+        play(at, up, seconds(1));
+        expect(at.s.mode.kind).toBe("hang");
+        expect(at.drives.slice(from).filter((d) => d.refused === "room")).toHaveLength(1);
+        play(at, NO_INTENT, 5);
+      }
+      play(at, keys("KeyS"), seconds(1.5));
+      expect(at.feet.y).toBeCloseTo(0, 1);
+    }
+  });
+
+  it("catches nothing where a slab lies flat on the edge, or where she would hang in a hazard", () => {
+    expect(jumpAt([WALL, { id: "slab", at: [3, 2.7, 0], size: [2, 0.2, 4] }]).s.mode.kind).not.toBe("hang");
+    const w = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
+    w.safe = (feet) => feet.x < 1.5;
     play(w, keys("KeyD", "Space"), 1);
     play(w, keys("KeyD"), seconds(1));
     expect(w.s.mode.kind).not.toBe("hang");
@@ -321,9 +348,29 @@ describe("ledges and branches", () => {
     untilHang(w, NO_INTENT);
     expect(w.s.mode.kind).toBe("hang");
     expect(w.feet).toMatchObject({ x: 0, z: 0 });
-    expect(w.feet.y).toBeCloseTo(2.2 - HANDS);
+    // As far below its top, which her hands are on, as they reach.
+    expect(w.feet.y).toBeCloseTo(2.3 - HANDS);
     play(w, keys("Space"), seconds(CLIMB_TIME) + 5);
     expect(w.feet.y).toBeCloseTo(2.3, 1);
+  });
+
+  it("holds a branch by the edge of its top on the side she comes from", () => {
+    const bough: ShapeDef = { id: "bough", at: [0, 2.2, 0], size: [3, 0.2, 0.3], grip: "branch" };
+    const holdFrom = (z: number, view: "iso" | "side", toward: number, more: ShapeDef[] = []) =>
+      findCatch(terrainOf(levelWith([FLOOR, bough, ...more])), { feet: { x: 0, y: 0.5, z }, toward: { x: 0, z: toward }, rising: 0 }, view, () => true);
+    const near = holdFrom(0.3, "iso", -1)!;
+    expect(handsOn(near).x).toBeCloseTo(0);
+    expect(handsOn(near).y).toBeCloseTo(2.3);
+    expect(handsOn(near).z).toBeCloseTo(0.15);
+    expect(near.deep).toBeCloseTo(0.3);
+    expect(handsOn(holdFrom(-0.3, "iso", 1)!).z).toBeCloseTo(-0.15);
+    // On a side view's lane, the edge nearest the camera, wherever under it her lane is.
+    for (const z of [0, 0.1, -0.1]) expect(handsOn(holdFrom(z, "side", 0)!).z).toBeCloseTo(0.15);
+    // She needs room beside it, where she hangs, and not over its far side, where an arm may hold it up.
+    const wall: ShapeDef = { id: "wall", at: [0, 1.5, 0.7], size: [3, 3, 0.4] };
+    expect(holdFrom(0.3, "iso", -1, [wall])).toBeNull();
+    const arm: ShapeDef = { id: "arm", at: [0, 2.36, -0.8], size: [0.2, 0.2, 1.4] };
+    expect(holdFrom(0.3, "iso", -1, [arm])).not.toBeNull();
   });
 
   it("stands where the ground is high under a low ledge, so a low wall can be climbed", () => {
@@ -585,17 +632,16 @@ describe("a way out of the water", () => {
 });
 
 describe("where her hands and arms go", () => {
-  it("puts her hands on a ledge's edge, at its top, and round a bough from underneath", () => {
+  it("puts her hands on the edge of the top, a ledge's or a bough's", () => {
     const ledge: Catch = { shape: "block", kind: "ledge", hang: { x: 1.68, y: 0.6, z: 0 }, grip: 2.6, top: { x: 2.5, y: 2.6, z: 0 }, facing: { x: 1, z: 0 } };
     const on = handsOn(ledge);
     // On the face she hangs against, 0.04 m beyond her body, at the height of the edge.
-    expect(on.at.x).toBeCloseTo(1.68 + ADULT.radius + 0.04);
-    expect(on.at).toMatchObject({ y: 2.6, z: 0 });
-    expect(on.over).toEqual({ x: 1, z: 0 });
-    // A bough 0.2 m thick, its top 2.4 m up: her hands at its underside, her fingers round it.
-    const bough: Catch = { shape: "bough", kind: "branch", hang: { x: 0, y: 0.3, z: 5 }, grip: 2.3, top: { x: 0, y: 2.4, z: 5 }, facing: { x: 0, z: 1 } };
-    expect(handsOn(bough).at.y).toBeCloseTo(2.2);
-    expect(handsOn(bough)).toMatchObject({ at: { x: 0, z: 5 }, over: null });
+    expect(on.x).toBeCloseTo(1.68 + ADULT.radius + 0.04);
+    expect(on).toMatchObject({ y: 2.6, z: 0 });
+    // A bough 0.3 m across, its top 2.4 m up: the edge behind her as the rules have her, under its middle.
+    const bough: Catch = { shape: "bough", kind: "branch", hang: { x: 0, y: 0.4, z: 5 }, grip: 2.4, top: { x: 0, y: 2.4, z: 5 }, facing: { x: 0, z: 1 }, out: -0.15, deep: 0.3 };
+    expect(handsOn(bough)).toMatchObject({ x: 0, y: 2.4 });
+    expect(handsOn(bough).z).toBeCloseTo(4.85);
   });
 
   it("measures the clear way ahead of a swimmer, up to as far as she reaches", () => {
