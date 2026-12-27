@@ -673,7 +673,7 @@ function MadeActor({ def, id }: { def: ActorDef; id: string }) {
       </RigidBody>
       <group ref={ref} position={at} rotation={rotation}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
-          <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0 })} />
+          <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0, ...(def.done ? { at: 1 } : {}) })} />
         </ModelBoundary>
       </group>
     </>

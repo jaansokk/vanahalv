@@ -182,6 +182,13 @@ describe("assets built in code", () => {
     expect(messages((m) => (m.actors = [{ ...miller, yaw: "east" }]))).toEqual(["actors[0].yaw: A yaw is a number of degrees."]);
   });
 
+  it("can have done it before the level starts", () => {
+    const body = [{ at: [0, 0.17, 0], size: [0.5, 0.34, 1.7] }];
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", done: true, yaw: 90, body }]))).toEqual([]);
+    expect(messages((m) => (m.actors = [{ ...miller, done: true }]))).toEqual(["actors[0].done: done is true or false, for a figure that does something."]);
+    expect(messages((m) => (m.actors = [{ ...miller, does: "sit", done: "yes" }]))).toEqual(["actors[0].done: done is true or false, for a figure that does something."]);
+  });
+
   it("have their body where they lie, not a post over their hips", () => {
     const body = [{ at: [0, 0.17, 0], size: [0.5, 0.34, 1.7] }];
     expect(messages((m) => (m.actors = [{ ...miller, does: "lie", yaw: 90, body }]))).toEqual([]);

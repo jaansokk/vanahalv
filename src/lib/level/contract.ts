@@ -283,6 +283,8 @@ export interface ActorDef {
   height?: number;
   /** What a made figure does there, one of its own movements (../made/README.md): `stand` by default. */
   does?: string;
+  /** Whether it has done it before the level starts, as who lies dead there: it is seen as its movement ends, and never in the middle of it. */
+  done?: boolean;
   /** The way it faces, in degrees, 0 to +z and 90 to +x. Without one it turns to face Elli, as someone sitting or lying shouldn't. */
   yaw?: number;
   /**

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { started, walkLevel } from "./companionsTesting";
 import { groundOf, laneRoom, onHerLane, spotsAround, wayRound, WALKS } from "./ground";
 import type { LevelModule, ShapeDef } from "./contract";
+import { ramp } from "../walkIn/building";
 
 const block = (id: string, x: [number, number], z: [number, number], h: number, from = 0): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, from + h / 2, (z[0] + z[1]) / 2], size: [x[1] - x[0], h, z[1] - z[0]] });
 const over = (extra: Partial<LevelModule>) => {
@@ -26,6 +27,34 @@ describe("the ground companions walk", () => {
     expect(g.room(1.8, 0, 0)).toBeNull();
     expect(g.room(-4.5, 0, 0)).toBeCloseTo(0);
     expect(g.room(-4.5, 5.5, 0)).toBeNull();
+  });
+
+  it("goes up and down a slope of any height, and neither into its side nor off its high end", () => {
+    const up: ShapeDef = { id: "up", ...ramp("x", [-1, 1], { at: -4, y: 0 }, { at: 0, y: 2 }) };
+    const g = over({ shapes: [up, block("top", [0, 2], [-1, 1], 2)] });
+    let y = 0;
+    for (let x = -5; x <= 1; x += 0.1) {
+      const at = g.room(x, 0, y);
+      expect(at, `at x ${x.toFixed(1)}`).not.toBeNull();
+      y = at!;
+    }
+    expect(y).toBeCloseTo(2);
+    expect(wayRound(g, { x: -5, y: 0, z: 0 }, { x: 1.5, z: 0 }, () => true)!.at(-1)!.y).toBeCloseTo(2);
+    // Beside it, where it is higher than a step, and where it isn't yet.
+    expect(g.room(-2, 1.2, 0)).toBeNull();
+    expect(g.room(-3.8, 1.2, 0)).toBeCloseTo(0);
+    expect(g.room(-2, 1.4, 0)).toBeCloseTo(0);
+    // Before its high end, and over the edge there.
+    const bare = over({ shapes: [{ id: "up", ...ramp("x", [-1, 1], { at: -4, y: 0 }, { at: 0, y: 1 }) }] });
+    expect(bare.room(0.2, 0, 0)).toBeNull();
+    expect(bare.room(0.4, 0, 0)).toBeCloseTo(0);
+    expect(bare.foot(0.2, 0, 1)).toBeNull();
+  });
+
+  it("goes under a slope that is over its head", () => {
+    const g = over({ shapes: [{ id: "roof", at: [0, 3, 0], size: [6, 0.2, 4], slope: { down: "+x", degrees: 20 } }] });
+    expect(g.room(-2, 0, 0)).toBeCloseTo(0);
+    expect(g.room(2.7, 0, 0)).toBeCloseTo(0);
   });
 
   it("keeps off hazards, deep water and the level's edge", () => {
