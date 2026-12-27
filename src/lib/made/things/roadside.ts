@@ -59,7 +59,7 @@ function hump(): Drawn[] {
     locks.leaf(from, plus(to, from, -1), [Math.cos(a), 0.4, Math.sin(a)], Math.min(l, y + 0.03), 0.03 + 0.035 * random(), 0.6 + 0.55 * random(), 0.3, 0.8);
   }
   // Roots stand out of its foot, as a stump's do. Nothing higher up, which would look like horns or arms.
-  const sticks: readonly (readonly [a: number, y: number, up: number, long: number, thick: number])[] = [[3.6, 0.1, 0.05, 0.4, 0.03], [2.75, 0.08, 0, 0.32, 0.026], [6.1, 0.14, 0.02, 0.38, 0.03], [0.75, 0.08, 0, 0.32, 0.026], [4.6, 0.2, 0.1, 0.36, 0.028]];
+  const sticks: readonly (readonly [a: number, y: number, up: number, long: number, thick: number])[] = [[3.6, 0.1, 0.05, 0.24, 0.03], [2.75, 0.08, 0, 0.18, 0.026], [6.1, 0.14, 0.02, 0.24, 0.03], [0.75, 0.08, 0, 0.24, 0.026], [4.6, 0.2, 0.1, 0.24, 0.028]];
   const wood = deadwood(
     sticks.map(([a, y, up, long, thick]) => ({ from: onHump(a, y, -0.12), way: [Math.cos(a), up, Math.sin(a)], long: long + 0.12, thick, crook: 0.42, forks: 2, twigs: 1 })),
     random, "hump", () => 0.42, 400,
@@ -84,7 +84,7 @@ const nightDevil: MadeThing = {
     // It goes down into the ground it lies on, its eyes shut already.
     gone: { label: "Gone", seconds: 1.4, parts: { eyes: shutEyes(NIGHT_EYES), hump: { at: [0, -1.3, 0], hidden: true } } },
   },
-  body: [{ at: [0, 0.55, 0], size: [0.9, 1.1, 0.9], in: ["awake", "asleep"] }],
+  body: [{ at: [0, 0.55, 0], size: [0.95, 1.1, 0.9], in: ["awake", "asleep"] }],
   references: [],
   changed: "",
   guessed: "All of it is a design of our own: a shape by the road that could be a stump or a haycock, and a pair of pale eyes. The eyes are the only sign of what it is.",
