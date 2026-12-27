@@ -14,9 +14,9 @@ import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 // over the plain boxes Elli walks on. Nothing here is solid. The land and the plants are cut along x
 // into pieces, so that a long level draws only what is in view.
 
-/** How long a stretch of x each group of plants covers, in metres: trees and stones, and short grass. */
+/** How long a stretch of x each group of trees and stones covers, and the side of the square that each group of short grass does, in metres. */
 const PLANTS_PIECE = 60;
-const TUFTS_PIECE = 30;
+const TUFTS_PIECE = 15;
 
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
@@ -197,7 +197,7 @@ function ShortGrass({ module, land, plants }: { module: LevelModule; land: Land;
     const { data, count } = tuftsOf(module, land);
     const { geometry, material } = plants.tuft;
     const at = Array.from({ length: count }, (_, i) => i * TUFT);
-    return groups(at, (i) => Math.floor(data[i]! / TUFTS_PIECE)).map((here) =>
+    return groups(at, (i) => `${Math.floor(data[i]! / TUFTS_PIECE)}|${Math.floor(data[i + 2]! / TUFTS_PIECE)}`).map((here) =>
       instanced(geometry, material, here.length, false, (n, o) => {
         const i = here[n]!;
         o.position.set(data[i]!, data[i + 1]!, data[i + 2]!);
