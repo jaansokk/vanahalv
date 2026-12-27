@@ -1,0 +1,175 @@
+// Reading a book as rules: a page's words in groups of one to three, when each comes up, what a press,
+// Esc and a push of a direction do in each phase, and what play hears of it.
+import { describe, expect, it } from "vitest";
+import type { BookDef, LevelState } from "./contract";
+import {
+  BOOK,
+  WORDS,
+  bookState,
+  chunksOf,
+  closeBook,
+  comeUp,
+  openBook,
+  planPage,
+  pressReading,
+  putBack,
+  readingPrompt,
+  sameShown,
+  shownOf,
+  stepReading,
+  taken,
+  wordsUp,
+  type Reading,
+  type ReadingEvent,
+  type ReadingFrame,
+} from "./reading";
+
+const book: BookDef = { object: "a-book", passages: ["one", "two"] };
+const seen = (...passages: string[]) => ({ kept: { passages } }) as unknown as LevelState;
+const DT = 1 / 60;
+const PLAN = planPage("Invented words, of a page that is short.");
+const IDLE: ReadingFrame = { seconds: PLAN.seconds, push: 0, reaching: false };
+
+/** Steps `r` for `seconds`, or until it is done, and says what play heard. */
+function run(r: Reading | null, seconds: number, frame: Partial<ReadingFrame> = {}): { reading: Reading | null; events: ReadingEvent[] } {
+  const events: ReadingEvent[] = [];
+  for (let t = 0; t < seconds - 1e-9 && r; t += DT) {
+    const step = stepReading(r, DT, { ...IDLE, ...frame });
+    r = step.reading;
+    events.push(...step.events);
+  }
+  return { reading: r, events };
+}
+/** She has it open at its first page. */
+const reading = (state = seen()): Reading => run(run(taken(openBook(book, state)), DT).reading, BOOK.open + DT).reading!;
+
+describe("a page's words", () => {
+  it("come in groups of one to three that break where a clause or a line does, and lose nothing", () => {
+    const text = " Välja mõeldud lause, mis jätkub:  „kas nii?“ Jah.\nUus rida — ja üks ülipikksõnaüheegatühikuta siin.";
+    const chunks = chunksOf(text);
+    expect(chunks.flat().join("")).toBe(text);
+    for (const c of chunks) {
+      expect(c.length).toBeGreaterThanOrEqual(1);
+      expect(c.length).toBeLessThanOrEqual(WORDS.most);
+    }
+    const ends = chunks.map((c) => c.at(-1)!.trim());
+    for (const end of ["lause,", "jätkub:", "nii?“", "Jah.", "—"]) expect(ends).toContain(end);
+    // A long word comes by itself.
+    expect(chunks.find((c) => c.some((w) => w.startsWith("ülipikk")))).toHaveLength(1);
+  });
+
+  it("have none of nothing", () => {
+    expect(chunksOf("")).toEqual([]);
+    expect(planPage("  \n")).toEqual({ chunks: [], seconds: 0 });
+  });
+
+  it("come one group after another, slower for long words and past a stop, and at the level's pace", () => {
+    const plan = planPage("One two three. Four five six seven");
+    expect(plan.chunks.map((c) => c.at)).toEqual([...plan.chunks.map((c) => c.at)].sort((a, b) => a - b));
+    expect(plan.chunks[0]!.at).toBe(0);
+    expect(plan.seconds).toBeCloseTo(plan.chunks.at(-1)!.at + WORDS.rise);
+    const [stop, on] = [planPage("One two three. Four"), planPage("One two three Four")];
+    expect(stop.chunks[1]!.at).toBeCloseTo(on.chunks[1]!.at + WORDS.sentence + WORDS.letter);
+    const fast = planPage("One two three. Four five six seven", 2);
+    expect(fast.chunks[1]!.at).toBeCloseTo(plan.chunks[1]!.at / 2);
+    // However fast they come, each takes as long to come clear.
+    expect(fast.seconds - fast.chunks.at(-1)!.at).toBeCloseTo(WORDS.rise);
+    expect(comeUp(plan, 0)).toBe(1);
+    expect(comeUp(plan, plan.seconds)).toBe(plan.chunks.length);
+  });
+});
+
+describe("reading a book", () => {
+  it("goes from her hand reaching it to its page, once she has it", () => {
+    const r = openBook(book, seen());
+    expect(r).toMatchObject({ phase: "taking", inHands: false, page: 0 });
+    expect(run(r, 1, { reaching: true }).reading!.phase).toBe("taking");
+    const opening = run(taken(r), DT).reading!;
+    expect(opening).toMatchObject({ phase: "opening", inHands: true });
+    expect(run(opening, BOOK.open - 0.1).reading!.phase).toBe("opening");
+    expect(reading().phase).toBe("reading");
+    expect(bookState(r)).toBe("closed");
+    expect(bookState(opening)).toBe("open");
+  });
+
+  it("ends at once if her hand came to nothing", () => {
+    expect(run(openBook(book, seen()), DT)).toEqual({ reading: null, events: [{ kind: "done" }] });
+  });
+
+  it("opens at the first page not seen yet, and at its first once all are", () => {
+    expect(openBook(book, seen("one")).page).toBe(1);
+    expect(openBook(book, seen("two")).page).toBe(0);
+    expect(openBook(book, seen("one", "two")).page).toBe(0);
+  });
+
+  it("says a page is seen once, when its last words have come clear", () => {
+    const r = reading();
+    expect(run(r, PLAN.seconds - 0.1).events).toEqual([]);
+    const full = run(r, PLAN.seconds + 1);
+    expect(full.events).toEqual([{ kind: "seen", passage: "one" }]);
+    expect(full.reading).toMatchObject({ phase: "reading", hurried: false });
+    expect(wordsUp(full.reading!, PLAN)).toBe(PLAN.chunks.length);
+  });
+
+  it("brings up the rest at a press, then turns the page, and closes after the last", () => {
+    let r = run(reading(), 0.5).reading!;
+    expect(readingPrompt(r)).toBe("@page-show");
+    const shown = pressReading(r);
+    expect(shown.events).toEqual([{ kind: "seen", passage: "one" }]);
+    r = shown.reading!;
+    expect(readingPrompt(r)).toBe("@page-turn");
+    // Only those that had come by then came out of smoke.
+    expect(wordsUp(run(r, 3).reading!, PLAN)).toBe(comeUp(PLAN, r.full!));
+    expect(run(r, 3).events).toEqual([]);
+    // A second press at once waits for the words the first asked for.
+    expect(pressReading(run(r, 0.1).reading!).reading!.page).toBe(0);
+    r = pressReading(run(r, WORDS.hurry + 0.05).reading!).reading!;
+    expect(r).toMatchObject({ page: 1, phase: "reading", full: null, hurried: false, words: 0 });
+    r = pressReading(run(pressReading(r).reading!, 1).reading!).reading!;
+    expect(r.phase).toBe("closing");
+    expect(readingPrompt(r)).toBeNull();
+  });
+
+  it("puts the book back once it is shut, and is done when it is there", () => {
+    const shut = run(closeBook(reading()), BOOK.close + DT);
+    expect(shut.events).toEqual([{ kind: "put" }]);
+    expect(shut.reading).toMatchObject({ phase: "putting", inHands: true });
+    expect(run(shut.reading, 0.5, { reaching: true }).events).toEqual([]);
+    expect(run(putBack(shut.reading!), DT)).toEqual({ reading: null, events: [{ kind: "done" }] });
+  });
+
+  it("closes as she walks away, but not for a direction still held from the way there", () => {
+    expect(run(reading(), DT, { push: 1 }).reading!.phase).toBe("closing");
+    // Held since before she reached for it.
+    let r = run(run(taken(openBook(book, seen())), DT, { push: 1 }).reading, BOOK.open + 1, { push: 1 }).reading!;
+    expect(r.phase).toBe("reading");
+    r = run(r, DT, { push: 0 }).reading!;
+    expect(run(r, DT, { push: 0.2 }).reading!.phase).toBe("reading");
+    expect(run(r, DT, { push: 1 }).reading!.phase).toBe("closing");
+  });
+
+  it("closes while it opens, and does nothing for a press or Esc as she takes it or puts it back", () => {
+    const r = taken(openBook(book, seen()));
+    expect(closeBook(r)).toBe(r);
+    expect(pressReading(r).reading).toBe(r);
+    expect(closeBook(run(r, DT).reading!).phase).toBe("closing");
+    const putting = run(closeBook(reading()), BOOK.close + DT).reading!;
+    expect(closeBook(putting)).toBe(putting);
+    expect(pressReading(putting)).toEqual({ reading: putting, events: [] });
+  });
+
+  it("closed before its words have come has not been seen, and they stay as they were while it shuts", () => {
+    const r = run(reading(), 0.6).reading!;
+    const { reading: shutting, events } = run(closeBook(r), BOOK.close / 2);
+    expect(events).toEqual([]);
+    expect(wordsUp(shutting!, PLAN)).toBe(wordsUp(r, PLAN));
+  });
+
+  it("shows the screen something new only when something is", () => {
+    const r = reading();
+    expect(sameShown(shownOf(r), shownOf(run(r, 0.5).reading!))).toBe(true);
+    expect(sameShown(shownOf(r), shownOf(pressReading(r).reading!))).toBe(false);
+    expect(sameShown(null, shownOf(r))).toBe(false);
+    expect(sameShown(null, null)).toBe(true);
+  });
+});

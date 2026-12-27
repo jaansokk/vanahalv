@@ -336,6 +336,40 @@ export function gripsAt(hold: Vec3, feet: Vec3, yaw: number, thing: CarriedThing
 }
 
 /**
+ * How she holds an open book to read it, as trial values, the lengths the grown Elli's and `sized` for
+ * her: its base `height` above her feet and `out` ahead of her, its far edge tilted up `tilt` radians
+ * towards her face, and her palms `side` of the way out from its gutter and `near` towards its foot. She
+ * turns `aside` radians from facing the camera, so that her bowed face, the pages and the book's
+ * outline all show, from above and from the side.
+ */
+export const READING = { height: 1.03, out: 0.38, tilt: 0.55, side: 0.82, near: 0.07, aside: 1.15 } as const;
+
+/**
+ * Where an open book is as she reads it, `raised` of the way up from `hold`, where she would carry it,
+ * how far it is tilted, and where her hands hold it, from `grips`, where they hold what she carries.
+ */
+export function readAt(hold: Vec3, grips: { l: Vec3; r: Vec3 } | null, feet: Vec3, yaw: number, raised: number, thing: CarriedThing): { hold: Vec3; tilt: number; grips: { l: Vec3; r: Vec3 } | null } {
+  const [ahead, across] = [{ x: Math.sin(yaw), z: Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
+  const out = sized(READING.out);
+  const at = lerp(hold, { x: feet.x + ahead.x * out, y: feet.y + sized(READING.height), z: feet.z + ahead.z * out }, raised);
+  const tilt = READING.tilt * raised;
+  // A palm under each side of it, on the tilted board, nearer her than its middle.
+  const palm = (side: 1 | -1): Vec3 => {
+    const [x, near] = [side * thing.width * READING.side, READING.near];
+    return { x: at.x + across.x * x - ahead.x * near * Math.cos(tilt), y: at.y - near * Math.sin(tilt), z: at.z + across.z * x - ahead.z * near * Math.cos(tilt) };
+  };
+  return { hold: at, tilt, grips: grips && { l: lerp(grips.l, palm(1), raised), r: lerp(grips.r, palm(-1), raised) } };
+}
+
+/** The way she turns to read, seen from a camera that stands `towards` her on the ground: aside from it by `READING.aside`, on the side nearer the way she faces, `yaw`. */
+export function readingWay(towards: Flat, yaw: number): Flat {
+  const camera = Math.atan2(towards.x, towards.z);
+  const off = Math.atan2(Math.sin(yaw - camera), Math.cos(yaw - camera));
+  const to = camera + (off < 0 ? -READING.aside : READING.aside);
+  return { x: Math.sin(to), z: Math.cos(to) };
+}
+
+/**
  * A short approach after a press: a turn to `face`, and a step to `to` if one is safe. It lasts at
  * most `left` seconds, and any movement the player asks for ends it.
  */

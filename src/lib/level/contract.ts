@@ -547,6 +547,26 @@ export interface BeatDef {
 }
 
 /**
+ * A book Elli picks up and reads: she opens it, its passages' lines come up over the scene a few words
+ * at a time, one passage to a page, and she puts it back where it was. The same book in every level,
+ * so its object is a `made:book`, which `placeBook` (../made/place.ts) writes together with this.
+ * Play is held while she reads, and she can read it again. See ./README.md, Books.
+ */
+export interface BookDef {
+  /** The object it is. A level makes one appear during play by changing that object's state out of `hiddenIn`. */
+  object: Id;
+  /** The passages it holds, in the order she reads them. Each is in one book only, and has no `after`. */
+  passages: readonly Id[];
+  /** How fast its words come up, against the usual pace: 1 by default, slower below it and faster above. */
+  pace?: number;
+  /**
+   * What happens once she has read it to the end and put it back. The world records it as read as this
+   * applies, so reading it again never does it twice, and a restore from before it lets it happen again.
+   */
+  read?: (ctx: LevelContext) => Outcome;
+}
+
+/**
  * A short staged moment, in which companions act while Elli stands still: she takes no movement and
  * no Interact until it ends. An outcome stages it (`Outcome.stage`) and takes effect whole as it
  * ends, so an interruption resumes from before the moment or from after it. A pause and a hidden
@@ -612,13 +632,14 @@ export type Permission = "text" | "reference";
 export type Enactment = { solved: Id } | { ending: Id } | { failed: Id };
 
 /**
- * A passage of the tale, which the level shows once Elli has acted out its moment: the original in
- * its own spelling, readings of it, where it comes from, and what may be shown. The original and the
+ * A passage of the tale, which the level shows once Elli has acted out its moment, or which she reads
+ * in a book: the original in its own spelling, readings of it, where it comes from, and what may be shown. The original and the
  * readings are kept apart from the level's own strings, and from the interface's.
  */
 export interface PassageDef {
   id: Id;
-  after: Enactment;
+  /** The action that enacts it. Left out for a passage a book holds (`BookDef`), which is seen as its page is read. */
+  after?: Enactment;
   /** The original, exactly as the source spells it. Nothing on its way to the screen changes it. */
   original?: string;
   /** The original's language as a BCP 47 tag: Seto (`SETO_TAG`) by default. */
@@ -779,8 +800,10 @@ export interface LevelModule {
   strings: Readonly<Record<string, Readonly<Record<TextKey, string>>>>;
   /** Whether a person has reviewed each language's strings, by language. Unreviewed if left out. */
   review?: Readonly<Record<string, Review>>;
-  /** Passages of the tale, each shown once Elli has acted out its moment. */
+  /** Passages of the tale, each shown once Elli has acted out its moment, or read in a book. */
   passages?: readonly PassageDef[];
+  /** The books Elli can read, each holding some of its passages. */
+  books?: readonly BookDef[];
   variations?: readonly VariationDef[];
   locations: readonly LocationDef[];
   /** Where the camera turns between two locations' views, over clear ground. */
@@ -861,6 +884,8 @@ export interface WorldState {
   companions?: Record<Id, CompanionState>;
   /** The arrivals that have happened, by id, in order. Left out until one has. */
   arrived?: Id[];
+  /** The books read to the end, by their objects' ids, in order. Left out until one has been. */
+  read?: Id[];
   /** The work solved, by id, in the order it was solved. */
   solved: Id[];
   facts: Facts;
@@ -879,7 +904,7 @@ export interface KeptState {
   restored: number;
   /** Failed attempts, by the encounter Elli was in when she failed. */
   tries: Record<Id, number>;
-  /** The passages the player has seen, by id, in the order they were enacted. A restore keeps them. */
+  /** The passages the player has seen, by id, in the order they were enacted or read. A restore keeps them. */
   passages: Id[];
 }
 
@@ -943,7 +968,7 @@ export interface CompanionChange {
 }
 
 /**
- * What an interaction or an arrival does. Its parts apply in this order: facts, objects, companions,
+ * What an interaction, an arrival or a book read to its end does. Its parts apply in this order: facts, objects, companions,
  * solved work, the line to say, the ending, then the checkpoint to save at. `fail` overrides the rest: it records a failed
  * attempt and restores the last checkpoint. An object placed anywhere other than in Elli's hands is
  * no longer carried.

@@ -6,6 +6,7 @@
 import {
   LEVEL_FORMAT,
   type ArrivalDef,
+  type BookDef,
   type CompanionChange,
   type CompanionState,
   type FailureKind,
@@ -37,7 +38,7 @@ import type { Flat } from "../traversal/body";
 import { inside, waterAt } from "../traversal/terrain";
 import { lightAt } from "./light";
 import { DEFAULT_REACH, checkpointsAt, groundDistance, inArea, type Placed } from "./place";
-import { choose, clearReach, liftable, objectSolids, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
+import { booksSeen, choose, clearReach, liftable, objectSolids, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
@@ -58,6 +59,8 @@ export type LevelEvent =
   /** A companion came back, at `from` if the level says where, or left. */
   | { kind: "joined"; companion: Id; from?: Place }
   | { kind: "left"; companion: Id }
+  /** A book to read. Nothing has changed: `seePage` keeps each page as it comes up, and `finishBook` applies what the end of it does. */
+  | { kind: "opened"; book: Id }
   /** A moment to stage first. Nothing has changed: `commitStaged` applies the rest as it ends. */
   | { kind: "staged"; staged: Staged }
   | { kind: "ignored"; reason: "not-offered" | "ended" }
@@ -77,22 +80,27 @@ export interface Staged {
   outcome: Omit<Outcome, "stage">;
   /** The arrival it came of, which counts as happened only once the outcome applies. */
   arrival?: Id;
+  /** The book whose end it came of, which counts as read only once the outcome applies. */
+  book?: Id;
 }
 
 /** Where each companion in the level stands now, which only play knows: where one told to wait waits. */
 export type Stands = Readonly<Record<Id, Place>>;
 
-/** The runtime's own prompts, which a module's strings don't hold: picking up and putting down. */
+/** The runtime's own prompts, which a module's strings don't hold: picking up, putting down and reading a book. */
 export const TAKE: TextKey = "@take";
 export const PUT: TextKey = "@put";
+export const READ: TextKey = "@read";
+/** Putting down what she carries, beside a book she needs her hands for. */
+export const PUT_TO_READ: TextKey = "@put-to-read";
 /** The runtime's line for a thing she let go of to swim, which names it. */
 export const SLIPPED: TextKey = "@slipped";
 
 /** Something Interact can do now. */
 export interface Offer extends Placed {
-  /** An interaction's id, or `take:OBJECT` or `put:OBJECT` for the runtime's own. */
+  /** An interaction's id, or `take:OBJECT`, `put:OBJECT` or `read:OBJECT` for the runtime's own. */
   id: string;
-  kind: "level" | "take" | "put";
+  kind: "level" | "take" | "put" | "read";
   prompt: TextKey;
   /** The object a runtime prompt names, or null. */
   name: TextKey | null;
@@ -208,7 +216,7 @@ export function startLevel(module: LevelModule, choices: Readonly<Record<string,
  */
 export function remember(module: LevelModule, state: LevelState): LevelState {
   const seen = state.kept.passages;
-  const fresh = (module.passages ?? []).filter((p) => !seen.includes(p.id) && enactedBy(p.after, state)).map((p) => p.id);
+  const fresh = (module.passages ?? []).filter((p) => !seen.includes(p.id) && p.after !== undefined && enactedBy(p.after, state)).map((p) => p.id);
   return fresh.length === 0 ? state : { ...state, kept: { ...state.kept, passages: [...seen, ...fresh] } };
 }
 
@@ -253,8 +261,9 @@ function holds(check: () => boolean): boolean {
 const offered = new WeakMap<LevelModule, WeakMap<LevelState, Offer[]>>();
 
 /**
- * Everything Interact can do now, wherever Elli stands: the level's interactions, then taking and
- * putting down. Putting down has no place here: `offerAt` finds where. Read once per state.
+ * Everything Interact can do now, wherever Elli stands: the level's interactions, then reading a book,
+ * taking and putting down. A book asks for both her hands, so it is offered only while they are empty.
+ * Putting down has no place here: `offerAt` finds where. Read once per state.
  */
 export function offers(module: LevelModule, state: LevelState): Offer[] {
   let byState = offered.get(module);
@@ -277,6 +286,7 @@ function listOffers(module: LevelModule, state: LevelState): Offer[] {
     list.push(offer);
   }
   const carrying = state.world.carrying;
+  if (carrying === null) for (const { object, place } of booksSeen(module, state.world)) list.push({ id: `read:${object}`, kind: "read", prompt: READ, name: null, place, reach: DEFAULT_REACH, object });
   for (const o of module.objects ?? []) {
     const place = state.world.objects[o.id]?.place;
     // Only what she can see: a thing hidden in its state isn't offered.
@@ -302,10 +312,12 @@ export interface Stance {
   withheld?: (offer: Offer) => boolean;
   /**
    * Whether she stands on the ground, where a figure smaller than the grown Elli may rise on her toes
-   * for a target a little above her reach (./reach.ts `TIPTOE`): true unless play says she is in the
-   * air or in water.
+   * for a target a little above her reach (./reach.ts `TIPTOE`), and where she can stop to read a
+   * book: true unless play says she is in the air or in water.
    */
   standing?: boolean;
+  /** What she put down to read, if she just did: while a book is in her reach, picking it up again isn't offered, or the next press would undo the last. */
+  laid?: Id | null;
   /**
    * Whether she swims or dives. She swims with empty hands and keeps them so: nothing is offered to
    * pick up, since she would have to let go of it at once.
@@ -320,7 +332,8 @@ export interface Stance {
  * in her hands, putting it down, at the spot it would go, or nothing where it can't be put down safely.
  * An offer's reach is the grown Elli's, as written: Elli stands as near as her own arm asks
  * (./reach.ts `reachOf`), and, standing, may rise on her toes for it (`TIPTOE`). Swimming, she is
- * offered nothing to pick up.
+ * offered nothing to pick up, and she reads only standing on the ground. With her hands full beside a
+ * book, putting down what she carries says that it is to read.
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offers(module, state);
@@ -333,23 +346,29 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
     const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
     return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);
   };
+  const standing = stance.standing ?? true;
+  const within = (place: Place, reach: number, object?: Id) => groundDistance(place, at) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);
   const inReach = list.filter(
     (o): o is Offer & { place: Place } =>
       o.place !== null &&
-      groundDistance(o.place, at) <= reachOf(o.reach) &&
       !withheld?.(o) &&
       !(stance.swimming === true && o.kind === "take") &&
+      !(o.kind === "read" && (stance.swimming === true || !standing)) &&
       !tooWide(o) &&
-      clearReach(terrain, feet, reachPoint(o.place), new Set(o.object && o.kind !== "put" ? [o.object] : []), stance.standing ?? true),
+      within(o.place, o.reach, o.kind === "put" ? undefined : o.object),
   );
-  const chosen = choose(inReach, at, facing, stance.current ?? null);
+  const reads = inReach.some((o) => o.kind === "read");
+  const chosen = choose(reads && stance.laid ? inReach.filter((o) => o.id !== `take:${stance.laid}`) : inReach, at, facing, stance.current ?? null);
   if (chosen) return chosen;
   const put = list.find((o) => o.kind === "put");
   const object = put && module.objects?.find((o) => o.id === put.object);
   if (!put || !object) return null;
   const safe = stance.safe ?? ((p) => hazardAt(module, state, p) === null);
   const spot = spotFor(module, state.world, feet, facing, object, safe);
-  return spot ? { ...put, place: spot } : null;
+  if (!spot) return null;
+  // Her hands are full beside a book she could read: the prompt says what putting this down is for.
+  const toRead = standing && booksSeen(module, state.world).some((b) => within(b.place, DEFAULT_REACH, b.object) && !withheld?.({ id: `read:${b.object}`, kind: "read", prompt: READ, name: null, place: b.place, reach: DEFAULT_REACH, object: b.object }));
+  return { ...put, place: spot, ...(toRead ? { prompt: PUT_TO_READ } : {}) };
 }
 
 /**
@@ -447,7 +466,8 @@ const ignored = (state: LevelState, reason: "not-offered" | "ended"): Step => ({
 
 /**
  * Interact with the offer `id`, Elli standing at `at`. Putting down sets the object at `put`, the
- * spot `offerAt` found, or else where she stands. An offer that isn't open now, as a spent mechanism
+ * spot `offerAt` found, or else where she stands. A book only says it is opened: reading it is play's
+ * (./reading.ts), which tells `seePage` and `finishBook` as she goes. An offer that isn't open now, as a spent mechanism
  * or a second press, changes nothing. An interaction with a door changes only doors, facts, solved
  * work and what is said: an ending, a save, a failure, a staged moment or a change to anything else is
  * refused. `stands` says where the companions are, for one told to wait there.
@@ -456,6 +476,7 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
   if (state.world.ending !== null) return ignored(state, "ended");
   const offer = offers(module, state).find((o) => o.id === id);
   if (!offer) return ignored(state, "not-offered");
+  if (offer.kind === "read") return { state, events: [{ kind: "opened", book: offer.object! }] };
   if (offer.kind !== "level") {
     const events: LevelEvent[] = [];
     const object = id.slice(id.indexOf(":") + 1);
@@ -495,7 +516,7 @@ function doorRefuses(module: LevelModule, outcome: Outcome): string[] {
 }
 
 /**
- * Applies what an interaction or an arrival did. `by` names it, for a failed attempt. An outcome
+ * Applies what an interaction, an arrival or a book's end did. `by` names it, for a failed attempt. An outcome
  * that stages a moment changes nothing yet: its `staged` event carries it, for `commitStaged`.
  */
 export function applyOutcome(module: LevelModule, state: LevelState, outcome: Outcome, at: Place | null, by: Id, stands?: Stands): Step {
@@ -575,7 +596,45 @@ export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place
 
 /** What a staged moment's outcome does as the moment ends, all of it at once. */
 export function commitStaged(module: LevelModule, state: LevelState, staged: Staged, stands?: Stands): Step {
-  return applyOutcome(module, staged.arrival === undefined ? state : withArrival(state, staged.arrival), staged.outcome, staged.at, staged.by, stands);
+  const arrived = staged.arrival === undefined ? state : withArrival(state, staged.arrival);
+  return applyOutcome(module, staged.book === undefined ? arrived : withRead(arrived, staged.book), staged.outcome, staged.at, staged.by, stands);
+}
+
+/** The state once the book `id` has been read to its end. */
+const withRead = (state: LevelState, id: Id): LevelState => ({ ...state, world: { ...state.world, read: [...(state.world.read ?? []), id] } });
+
+/** The book that is the object `id`, or null. */
+export const bookOf = (module: LevelModule, id: Id): BookDef | null => module.books?.find((b) => b.object === id) ?? null;
+
+/** The state once the passage `id` has come up in full on its page: kept among those seen, as one acted out is, so nothing takes it back. */
+export function seePage(module: LevelModule, state: LevelState, id: Id): LevelState {
+  if (state.kept.passages.includes(id) || !module.passages?.some((p) => p.id === id)) return state;
+  return freeze({ ...state, kept: { ...state.kept, passages: [...state.kept.passages, id] } });
+}
+
+/** Whether the player has seen every page of `book`, in whatever sittings. */
+export const seenThrough = (book: BookDef, state: LevelState): boolean => book.passages.every((id) => state.kept.passages.includes(id));
+
+/**
+ * Elli, her feet at `at`, has put the book `id` back. Once the player has seen every page of it, the
+ * world records it as read and what its end does applies, once: a restore from before it brings back
+ * the world without it, and then putting it back does it again. Before the last page, or read already,
+ * nothing changes. An end that failed the attempt can come again, as an arrival's can.
+ */
+export function finishBook(module: LevelModule, state: LevelState, id: Id, at: Place, stands?: Stands): Step {
+  if (state.world.ending !== null) return ignored(state, "ended");
+  const book = bookOf(module, id);
+  if (!book || state.world.read?.includes(id) || !seenThrough(book, state)) return { state, events: [] };
+  let outcome: Outcome;
+  try {
+    outcome = book.read?.(contextOf(state, at)) ?? {};
+  } catch (e) {
+    // It counts as read, as an arrival that throws counts as happened.
+    return { state: freeze(withRead(state, id)), events: [{ kind: "error", message: `${id} failed once read: ${String(e)}` }] };
+  }
+  const step = applyOutcome(module, withRead(state, id), outcome, at, id, stands);
+  const staged = step.events.find((e) => e.kind === "staged");
+  return staged ? { state, events: [{ kind: "staged", staged: { ...staged.staged, book: id } }] } : step;
 }
 
 /**
@@ -798,6 +857,7 @@ function isWorld(v: unknown): v is WorldState {
   if (v.pickedUp !== undefined && !(isRecord(v.pickedUp) && isPlace(v.pickedUp.place) && typeof v.pickedUp.state === "string" && Number.isFinite(v.pickedUp.yaw))) return false;
   if (!Array.isArray(v.solved) || !v.solved.every((s) => typeof s === "string")) return false;
   if (v.arrived !== undefined && !(Array.isArray(v.arrived) && v.arrived.every((s) => typeof s === "string"))) return false;
+  if (v.read !== undefined && !(Array.isArray(v.read) && v.read.every((s) => typeof s === "string"))) return false;
   if (v.companions !== undefined && !(isRecord(v.companions) && Object.values(v.companions).every((c) => isRecord(c) && DOINGS.includes(c.doing as string) && (c.place === undefined || isPlace(c.place))))) return false;
   return Object.values(v.objects).every(
     (o) => isRecord(o) && (o.place === "carried" || o.place === "gone" || isPlace(o.place)) && typeof o.state === "string" && Number.isFinite(o.yaw),

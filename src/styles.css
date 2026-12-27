@@ -1652,6 +1652,8 @@ kbd {
 .touch {
   position: fixed;
   inset: 0;
+  /* Over a book's page, and under the veil. */
+  z-index: 16;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -2048,6 +2050,227 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .level-passage {
     animation: none;
+  }
+}
+
+/* A page of a book Elli reads (./ui/BookPage.tsx): the words over the scene, dark behind them so that
+   they stand out on snow at noon as at night, and the scene below them, where she stands reading.
+   Nothing here takes a touch, so the stick under it still walks her away. */
+.book-page {
+  position: fixed;
+  inset: 0;
+  /* Under the touch controls, the menu button and the prompt. */
+  z-index: 15;
+  pointer-events: none;
+  color: var(--ink);
+  --words: clamp(22px, 2.3vw, 30px);
+  animation: book-in 0.6s ease-out both;
+}
+
+.book-page[data-long="true"] {
+  --words: clamp(20px, 2vw, 26px);
+}
+
+.book-page[data-long="very"] {
+  --words: clamp(18px, 1.75vw, 23px);
+}
+
+.book-page[data-phase="closing"] {
+  animation: book-out 0.45s ease-in both;
+}
+
+/* The page's own dark, as tall as its words and fading out below them. */
+.book-open {
+  padding: clamp(26px, 8vh, 84px) max(100px, calc(50% - 540px)) 110px;
+  background: linear-gradient(to bottom, rgba(9, 10, 13, 0.9) 0, rgba(9, 10, 13, 0.82) calc(100% - 130px), rgba(9, 10, 13, 0.5) calc(100% - 70px), rgba(9, 10, 13, 0) 100%);
+}
+
+.book-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px clamp(24px, 4vw, 56px);
+  align-items: baseline;
+}
+
+.book-page[data-beside="true"] .book-text {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+}
+
+.book-words,
+.book-original {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+}
+
+.book-words {
+  font-size: var(--words);
+  line-height: 1.42;
+}
+
+/* The original beside it, as written and whole from the start: quieter, but plain to read. */
+.book-original {
+  font-size: calc(var(--words) * 0.72);
+  line-height: 1.45;
+  color: rgba(242, 236, 226, 0.74);
+  hyphens: manual;
+  font-variant-ligatures: none;
+  animation: book-in 0.9s ease-out both;
+}
+
+.book-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: clamp(8px, 2vh, 18px);
+  font: 12px/1.4 var(--sans);
+  color: rgba(242, 236, 226, 0.7);
+}
+
+.book-word {
+  position: relative;
+  display: inline-block;
+}
+
+/* A word waits clear of sight in its own place, and comes up out of its smoke: faint and blurred, then
+   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. */
+.book-ink {
+  display: inline-block;
+}
+
+.book-chunk[data-up="no"] .book-ink {
+  opacity: 0;
+}
+
+.book-chunk[data-up="smoke"] .book-ink {
+  animation: book-ink 1.05s cubic-bezier(0.3, 0, 0.35, 1) var(--late) both;
+}
+
+.book-chunk[data-up="once"] .book-ink {
+  animation: book-in 0.35s ease-out both;
+}
+
+/* Every puff is the same size and is stretched over its word, so that a phone draws its picture once. */
+.book-puff {
+  position: absolute;
+  left: calc(50% - 2em);
+  top: calc(50% - 1.3em);
+  width: 4em;
+  height: 2.6em;
+  opacity: 0;
+  background: center / 100% 100% no-repeat;
+}
+
+.book-chunk[data-up="smoke"] .book-puff {
+  will-change: transform, opacity;
+  animation: book-puff 1.15s ease-in-out calc(var(--late) + var(--puff-late)) both;
+}
+
+.book-page[data-paused="true"] * {
+  animation-play-state: paused;
+}
+
+@keyframes book-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes book-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes book-ink {
+  from {
+    opacity: 0;
+    filter: blur(0.42em);
+  }
+  45% {
+    opacity: 0.35;
+    filter: blur(0.24em);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes book-puff {
+  from {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(calc(var(--wide) * 0.8), calc(var(--high) * 0.8));
+  }
+  35% {
+    opacity: 0.8;
+  }
+  60% {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+    transform: scale(calc(var(--wide) * 0.45), calc(var(--high) * 0.4));
+  }
+}
+
+/* While she reads, the corner's title makes room for the page, and Jump, which does nothing, goes. */
+.hud[data-reading="true"] .hud-corner,
+.hud[data-reading="true"] .fog-switch {
+  visibility: hidden;
+}
+
+.touch-jump[data-away="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A phone held sideways: the page keeps clear of the menu button and of Act, and of her below it. */
+@media (max-height: 480px) {
+  .book-page,
+  .book-page[data-long] {
+    --words: 19px;
+  }
+
+  .book-page[data-long="very"] {
+    --words: 16.5px;
+  }
+
+  .book-open {
+    padding: 14px 76px 60px 24px;
+    background: linear-gradient(to bottom, rgba(9, 10, 13, 0.9) 0, rgba(9, 10, 13, 0.82) calc(100% - 66px), rgba(9, 10, 13, 0) 100%);
+  }
+
+  .book-foot {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+}
+
+/* A phone held upright: the original under the words. */
+@media (max-width: 640px) and (min-height: 481px) {
+  .book-page[data-beside="true"] .book-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-original {
+    order: 1;
+  }
+
+  .book-open {
+    padding: 64px 20px 90px;
+  }
+}
+
+/* Without motion, the words only fade in: no blur and no smoke. */
+@media (prefers-reduced-motion: reduce) {
+  .book-chunk[data-up="smoke"] .book-ink {
+    animation: book-in 0.4s linear both;
+  }
+
+  .book-puff {
+    display: none;
   }
 }
 

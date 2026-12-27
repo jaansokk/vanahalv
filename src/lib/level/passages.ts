@@ -1,16 +1,17 @@
 // A level's passages of the tale: which ones a playthrough has experienced, and what each shows in a
-// language mode. A passage is experienced once Elli enacts its action, and the playthrough keeps it
-// in the kept part of its state, so a failure that restores an earlier checkpoint leaves it listed,
+// language mode. A passage is experienced once Elli enacts its action, or reads its page in a book
+// (./reading.ts), and the playthrough keeps it in the kept part of its state, so a failure that restores an earlier checkpoint leaves it listed,
 // as something the player knows. The original passes through untouched: no trimming, change of
 // case or Unicode normalisation. Pure, so it can be tested.
 
 import { MODES, SETO_TAG, type ModeId } from "../language/modes";
+import type { Shown } from "../language/text";
 import type { LevelModule, LevelState, PassageDef, Permission, ReadingDef, Review } from "./contract";
 import { enactedBy } from "./state";
 
-/** Whether the player has seen `p`: kept as seen, or its action in `state`, its work solved, its ending reached or its failure kept. */
+/** Whether the player has seen `p`: kept as seen, as a page read in a book is, or its action in `state`, its work solved, its ending reached or its failure kept. */
 export function enacted(p: PassageDef, state: LevelState): boolean {
-  return state.kept.passages.includes(p.id) || enactedBy(p.after, state);
+  return state.kept.passages.includes(p.id) || (p.after !== undefined && enactedBy(p.after, state));
 }
 
 /** The passages a playthrough has experienced, in the level's order. */
@@ -77,4 +78,10 @@ export function passageView(p: PassageDef, mode: ModeId): PassageView {
     reading: pick && { text: pick.r.text, lang: MODES[pick.lang as ModeId].tag, fallback: pick.fallback, by: pick.r.by, review: pick.r.review },
     noReading: want !== null && pick === null,
   };
+}
+
+/** What Elli reads on a passage's page, which comes up word by word: its reading, or the original alone where the mode or the passage has none. */
+export function pageText(view: PassageView): Shown | null {
+  if (view.reading) return { text: view.reading.text, lang: view.reading.lang, fallback: view.reading.fallback };
+  return view.original && { ...view.original, fallback: false };
 }

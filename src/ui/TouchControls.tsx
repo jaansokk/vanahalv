@@ -21,11 +21,13 @@ interface TouchControlsProps {
    * touch is its own press. Without an id, every touch on it has ended, as when the controls go.
    */
   onInteractEnd?: (pointer?: number) => void;
+  /** Whether Jump is there to press, as it isn't while she reads a book. */
+  jumps?: boolean;
   /** Called on any touch of the controls, so the hints can show the touch controls. */
   onUse: () => void;
 }
 
-export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, onUse }: TouchControlsProps) {
+export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, jumps = true, onUse }: TouchControlsProps) {
   const zone = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onIntera
           <div ref={knob} className="touch-knob" />
         </div>
       </div>
-      <button type="button" tabIndex={-1} className="touch-button touch-jump" onPointerDown={onJumpDown} onPointerUp={onJumpUp} onPointerCancel={onJumpUp} onContextMenu={(e) => e.preventDefault()}>
+      <button type="button" tabIndex={-1} className="touch-button touch-jump" data-away={!jumps} onPointerDown={onJumpDown} onPointerUp={onJumpUp} onPointerCancel={onJumpUp} onContextMenu={(e) => e.preventDefault()}>
         {jumpLabel}
       </button>
       <button

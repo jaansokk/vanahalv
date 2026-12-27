@@ -9,7 +9,7 @@ import { Ui, Words } from "./Words";
 // text isn't shown.
 
 /** Who made the reading, and whether a person has reviewed it: both, so a reviewed model reading still says it is a model's. */
-function readingStatus(view: PassageView, mode: ModeId) {
+export function readingStatus(view: PassageView, mode: ModeId) {
   const r = view.reading;
   if (!r) return null;
   const who = uiText(mode, r.by === "model" ? "reading.by-model" : "reading.by-person");

@@ -6,10 +6,10 @@ import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/ra
 import type { Group, Mesh, MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Restriction } from "../lib/level/contract";
-import { MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { MOVE, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
-import { body as inPlay, sized, type Vec3 } from "../lib/traversal/body";
+import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
 import { handsOn, type SafeSpot } from "../lib/traversal/catch";
 import { NO_INTENT, carryHeld, combine, keysIntent, type Held, type Pace } from "../lib/traversal/intent";
 import { SWIM } from "../lib/locomotion";
@@ -82,6 +82,12 @@ export interface TraversalSetup {
   pending: (() => void) | null;
   /** How high she holds what she carries, eased: see ../lib/level/gesture.ts `gesturePose`. */
   lift: number;
+  /** While she has an open book to read, the way she turns with it (../lib/level/gesture.ts `readingWay`), or null. */
+  read: Flat | null;
+  /** How far she has raised the book to read it, from 0 to 1, eased. */
+  raised: number;
+  /** How far the player pushes a direction now, from 0 to 1, though she is held where she is: how she walks away from a book. */
+  push: number;
   /** Puts her back on her feet, as a restore does. */
   reset(): void;
 }
@@ -117,12 +123,16 @@ export function createTraversal(
     gesture: null,
     pending: null,
     lift: 0,
+    read: null,
+    raised: 0,
+    push: 0,
     reset() {
       setup.state = restart(setup.state);
       setup.held = null;
       setup.approach = null;
       setup.gesture = null;
       setup.pending = null;
+      setup.read = null;
     },
   };
   return setup;
@@ -246,6 +256,7 @@ export function traverseFrame(f: Frame): void {
   const told = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
   const asked = f.still ? NO_INTENT : told;
   if (f.still) tr.state = whileHeld(tr.state, told);
+  tr.push = Math.min(1, Math.hypot(told.x, told.y));
   presses.jump = false;
   // A direction held as the view changes carries on the way it was taking her.
   const carried = carryHeld(tr.held, asked, view);
@@ -275,6 +286,9 @@ export function traverseFrame(f: Frame): void {
     tr.approach = a.next;
     drive = { ...drive, velocity: { x: a.velocity.x, y: drive.velocity.y, z: a.velocity.z }, face: a.face ?? drive.face };
   }
+  // A book in her hands: she turns so that it is seen that she reads.
+  const reads = tr.read !== null && state.mode.kind === "ground";
+  if (reads) drive = { ...drive, face: tr.read! };
   // Something she carries ruled a move out: she hesitates over it, which shows why.
   // Where there is no way up from where she hangs, she looks up at what is over her.
   const over = drive.refused === "room" && state.mode.kind === "hang" ? { ...state.mode.hold.top, y: state.mode.hold.grip + sized(0.6) } : null;
@@ -329,7 +343,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -347,14 +361,19 @@ export function traverseFrame(f: Frame): void {
   const lift = Math.max(-0.5, Math.min(1, gesture.lift));
   tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt * 10));
   const thing = carrying ? (tr.hands?.thing?.() ?? null) : null;
-  const base = heldAt(at, a.yaw, tr.lift, thing);
+  const carriedAt = heldAt(at, a.yaw, tr.lift, thing);
+  tr.raised += ((reads ? 1 : 0) - tr.raised) * (1 - Math.exp(-dt * 7));
+  if (!carrying) tr.raised = 0;
+  const book = thing && tr.raised > 0.001 ? readAt(carriedAt, gripsAt(carriedAt, at, a.yaw, thing), at, a.yaw, tr.raised, thing) : null;
+  const base = book?.hold ?? carriedAt;
   const hold = carrying ? (handedAt(tr.gesture, base) ?? base) : null;
   playerState.held = hold;
+  playerState.heldTilt = (book?.tilt ?? 0) * (handedWeight(tr.gesture) ?? 1);
   const handed = handedWeight(tr.gesture);
   const restYaw = tr.gesture?.kind === "reach" ? tr.gesture.hands?.yaw : undefined;
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
-  const look = gesture.look === "held" ? hold : gesture.look === "point" && g ? g.at : null;
+  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   f.elli?.update(dt, {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
@@ -366,7 +385,7 @@ export function traverseFrame(f: Frame): void {
     pose: drive.pose,
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold,
-    grips: hold ? gripsAt(hold, at, a.yaw, thing) : null,
+    grips: hold ? (book && hold === base ? book.grips : gripsAt(hold, at, a.yaw, thing)) : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave),
     room: swimming ? swimRoom(tr.terrain, at, a.yaw) : undefined,
     toes: sized(TIPTOE.heels) * gesture.toes,

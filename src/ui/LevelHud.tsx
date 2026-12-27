@@ -30,6 +30,8 @@ interface LevelHudProps {
   place: WordRuns;
   /** What Interact does here, or null. */
   prompt: WordRuns | null;
+  /** Whether she reads a book, whose page takes the top of the screen. */
+  reading?: boolean;
   /** The controls the player last used: the prompt names E on the keys. */
   input: "keys" | "touch";
   /** What the controls do in the moment, such as while Elli hangs, or null. */
@@ -49,13 +51,13 @@ interface LevelHudProps {
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, reading = false, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
   }, [ending]);
   return (
-    <div className="hud" lang={MODES[language].tag}>
+    <div className="hud" lang={MODES[language].tag} data-reading={reading}>
       <div className="hud-top">
         <div className="hud-corner">
           <div className="title">

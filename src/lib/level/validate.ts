@@ -15,14 +15,15 @@ import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { companyGround, placesBeside } from "./companions";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { wallHiddenFrom } from "./fading";
-import { onHerLane } from "./ground";
+import { laneAt, onHerLane } from "./ground";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { MOMENTS } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
-import { inArea, locationAt, LOCATION_MARGIN } from "./place";
-import { REACH_HIGH, REACH_LIFT, tiptoeGain, worldTerrain } from "./reach";
+import { DEFAULT_REACH, inArea, locationAt, LOCATION_MARGIN } from "./place";
+import { clearReach, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
+import { PACE, PAGE_MOST } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 
 export type ProblemCode =
@@ -60,7 +61,9 @@ export type ProblemCode =
   /** A moment that couldn't finish, holds Elli too long, or has companions stand or walk where they can't. */
   | "bad-moment"
   /** A building across another or across something of the level's, or a doorway of one that Elli can't walk through. */
-  | "bad-building";
+  | "bad-building"
+  /** A book that isn't one, holds no pages or a page of another's, has a page too long to show, or lies where Elli can't stand and reach it. */
+  | "bad-book";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -854,13 +857,22 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   }
   const owner = (id: unknown) => (typeof id === "string" ? ids.get(id) ?? "" : "");
+  /** Which book holds each passage that one does, by its path. */
+  const pageOf = new Map<unknown, string>();
+  list("books", false).forEach((b, i) => {
+    if (isRecord(b) && Array.isArray(b.passages)) for (const id of b.passages) if (!pageOf.has(id)) pageOf.set(id, `books[${i}]`);
+  });
   list("passages", false).forEach((p, i) => {
     const path = `passages[${i}]`;
     if (!isRecord(p)) return add("malformed", path, "A passage must be an object.");
     claim(p.id, `${path}.id`);
     const a = p.after;
     const kinds = isRecord(a) ? ["solved", "ending", "failed"].filter((k) => k in a) : [];
-    if (!isRecord(a) || kinds.length !== 1) add("malformed", `${path}.after`, "after is one of { solved }, { ending } or { failed }.");
+    if (pageOf.has(p.id)) {
+      // A book's page is seen by reading it, and by nothing else.
+      if (a !== undefined) add("bad-book", `${path}.after`, `Elli reads ${JSON.stringify(p.id)} in a book, so it has no after: it is acted out or read, not both.`);
+    } else if (a === undefined) add("malformed", `${path}.after`, "A passage says what acts it out, as one of { solved }, { ending } or { failed }, or is in one of the level's books.");
+    else if (!isRecord(a) || kinds.length !== 1) add("malformed", `${path}.after`, "after is one of { solved }, { ending } or { failed }.");
     else if ("solved" in a && !(typeof a.solved === "string" && ID_PATTERN.test(a.solved))) add("bad-id", `${path}.after.solved`, "Work solved is named by an id.");
     else if ("ending" in a && !owner(a.ending).startsWith("endings[")) add("unknown-reference", `${path}.after.ending`, `There is no ending ${JSON.stringify(a.ending)}.`);
     else if ("failed" in a && !/^(hazards|interactions|arrivals|movers)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard, interaction, arrival or mover ${JSON.stringify(a.failed)}.`);
@@ -889,6 +901,38 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       review(r.review, `${at}.review`);
     }
   });
+
+  // Books: each an object of its own that is the book, with its pages in order and none shared. Whether
+  // Elli can stand where it lies and reach it is checked once the data holds.
+  const passages = new Map(list("passages", false).flatMap((p) => (isRecord(p) ? [[p.id, p] as const] : [])));
+  const things = new Map((Array.isArray(m.objects) ? m.objects : []).flatMap((o) => (isRecord(o) ? [[o.id, o] as const] : [])));
+  const bound = new Set<unknown>();
+  list("books", false).forEach((b, i) => {
+    const path = `books[${i}]`;
+    if (!isRecord(b)) return add("malformed", path, "A book must be an object.");
+    const o = things.get(b.object);
+    if (!o) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(b.object)}.`);
+    else if (bound.has(b.object)) add("bad-book", `${path}.object`, `${JSON.stringify(b.object)} is a book already: give one book all its passages.`);
+    else if (o.asset !== BOOK_ASSET) add("bad-book", `${path}.object`, `${JSON.stringify(b.object)} isn't the book: every level's is the same one, ${BOOK_ASSET}, which placeBook places.`);
+    else if (o.carry === true) add("bad-book", `${path}.object`, `${JSON.stringify(b.object)} can't be carried: Elli reads it where it lies, and puts it back there.`);
+    bound.add(b.object);
+    if (b.pace !== undefined && !(isNumber(b.pace) && b.pace >= PACE.least && b.pace <= PACE.most)) add("bad-book", `${path}.pace`, `A pace is from ${PACE.least} to ${PACE.most}, against the usual 1.`);
+    fn(b.read, `${path}.read`, false);
+    if (!Array.isArray(b.passages) || b.passages.length === 0) return add("bad-book", `${path}.passages`, "A book holds one or more of the level's passages, in the order Elli reads them.");
+    const pages: unknown[] = b.passages;
+    pages.forEach((id, j) => {
+      const at = `${path}.passages[${j}]`;
+      const p = passages.get(id);
+      if (!p) return add("unknown-reference", at, `There is no passage ${JSON.stringify(id)}.`);
+      if (pageOf.get(id) !== path || pages.indexOf(id) !== j) add("bad-book", at, `${JSON.stringify(id)} is a page already: a passage is in one book, once.`);
+      if (p.permission === "reference") add("bad-book", at, `${JSON.stringify(id)} may not show its text, so there is nothing on the page to read.`);
+      const texts = [["original", p.original] as const, ...Object.entries(isRecord(p.readings) ? p.readings : {}).map(([lang, r]) => [lang, isRecord(r) ? r.text : undefined] as const)];
+      for (const [which, words] of texts) {
+        if (typeof words === "string" && words.length > PAGE_MOST) add("bad-book", at, `${JSON.stringify(id)} is ${words.length} characters long in its ${which}, and a page holds ${PAGE_MOST} on a phone: split it into passages of its own.`);
+      }
+    });
+  });
+  for (const [id, o] of things) if (o.asset === BOOK_ASSET && !bound.has(id)) add("bad-book", owner(id) || "objects", `Nothing says what Elli reads in ${JSON.stringify(id)}: list it in books.`);
 
   // Guidance: its timings in order, its guides' ways in the level, and each step's objective, target,
   // clue, stir, permitted guides and discoveries. Where the ways run is checked once the data holds.
@@ -938,6 +982,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     });
     // What a target can be led to by: something Interact can offer for it.
     const targeted = new Set((Array.isArray(m.interactions) ? m.interactions : []).flatMap((x) => (isRecord(x) && isRecord(x.target) ? [x.target.actor, x.target.object].filter((t) => typeof t === "string") : [])));
+    for (const id of bound) if (typeof id === "string") targeted.add(id);
     const carried = new Set((Array.isArray(m.objects) ? m.objects : []).flatMap((o) => (isRecord(o) && o.carry === true ? [o.id] : [])));
     (g.steps as unknown[]).forEach((x, i) => {
       const path = `guidance.steps[${i}]`;
@@ -1014,9 +1059,49 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBuildings(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkBooks(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkMoverWays(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
   return done();
+}
+
+/** The one book every level places (../made/things/book.ts). */
+const BOOK_ASSET = "made:book";
+
+/**
+ * Elli can stand by each book, dry and clear of every hazard, on her lane in a side view, and reach it
+ * from there: where it lies as the level starts, whether or not she can see it yet.
+ */
+function checkBooks(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+  const started = startLevel(module);
+  // One that can't start says why in checkBehaviour.
+  if (!started.ok || !module.books) return;
+  const { world } = started.state;
+  const terrain = worldTerrain(module, world);
+  const reach = reachOf(DEFAULT_REACH);
+  module.books.forEach(({ object }, i) => {
+    const place = world.objects[object]?.place;
+    if (typeof place !== "object") return;
+    const y = place.y ?? 0;
+    if (waterAt(terrain, { x: place.x, y: y + 0.02, z: place.z })) return add("bad-book", `books[${i}].object`, `"${object}" lies in water.`);
+    const point = reachPoint(place);
+    for (let d = 0; d <= reach; d += 0.1) {
+      const around = d === 0 ? 1 : 24;
+      for (let k = 0; k < around; k++) {
+        const p = { x: place.x + Math.sin((k * 2 * Math.PI) / around) * d, z: place.z + Math.cos((k * 2 * Math.PI) / around) * d };
+        const location = locationAt(module.locations, p);
+        if (location === null) continue;
+        // Seen from the side, she stands on the lane.
+        const lane = laneAt(module, p, location);
+        if (lane) p.z = Math.min(lane.center + lane.half, Math.max(lane.center - lane.half, p.z));
+        if (Math.hypot(p.x - place.x, p.z - place.z) > reach) continue;
+        const ground = groundBelow(terrain, p.x, p.z, y + 0.3);
+        if (!Number.isFinite(ground) || !standable(module, { ...p, y: ground }, terrain)) continue;
+        if (clearReach(terrain, { ...p, y: ground }, point, new Set([object]), true)) return;
+      }
+    }
+    add("bad-book", `books[${i}].object`, `Elli can't reach "${object}" from anywhere she can stand.`);
+  });
 }
 
 /** How far a door's middle may lie from its room's edge: within the wall. */
@@ -1340,6 +1425,10 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       const at = placeIn(module, a.area);
       ask(a.active, `arrivals[${i}].active`, { ...ctx, at });
       does(a.act, `arrivals[${i}].act`, at);
+    });
+    module.books?.forEach((b, i) => {
+      const at = world.objects[b.object]?.place;
+      if (b.read && typeof at === "object") does(b.read, `books[${i}].read`, at);
     });
     checkCompanions(module, started.state, (code, path, message) => once(code, path, message, label));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));

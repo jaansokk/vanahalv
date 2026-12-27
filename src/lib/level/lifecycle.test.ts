@@ -4,7 +4,7 @@
 // seconds of active play, if it is still current.
 import { describe, expect, it } from "vitest";
 import type { Id } from "./contract";
-import { createLifecycle, cueFor, follow, IDLE, isCurrent, running, tick, type CueFor, type Lifecycle, type Transition, type Watch } from "./lifecycle";
+import { createLifecycle, cueFor, follow, IDLE, isCurrent, readingNow, running, staging, tick, type CueFor, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 
 /** A stand-in guidance: one hint for the current objective after `after` seconds of active play. */
 function standIn(life: Lifecycle, after: number) {
@@ -181,5 +181,24 @@ describe("walking between locations", () => {
     expect(life.watch).toMatchObject({ step: 1, objective: "gate" });
     expect(isCurrent(cue, life.watch)).toBe(true);
     expect(follow(IDLE, { kind: "moved", from: "a", to: "b" })).toBe(IDLE);
+  });
+});
+
+describe("a book she reads", () => {
+  it("holds play, and is read only while nothing else holds it", () => {
+    const life = createLifecycle();
+    life.emit(begin("a"));
+    expect(readingNow(life.watch)).toBe(false);
+    life.emit({ kind: "hold", why: "reading" });
+    expect([running(life.watch), readingNow(life.watch), staging(life.watch)]).toEqual([false, true, false]);
+    // The menu, or the page hidden, stops the words too.
+    for (const why of ["menu", "hidden"] as const) {
+      life.emit({ kind: "hold", why });
+      expect(readingNow(life.watch)).toBe(false);
+      life.emit({ kind: "release", why });
+      expect(readingNow(life.watch)).toBe(true);
+    }
+    life.emit({ kind: "release", why: "reading" });
+    expect([running(life.watch), readingNow(life.watch)]).toEqual([true, false]);
   });
 });

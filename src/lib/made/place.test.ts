@@ -3,7 +3,7 @@ import { bodyOf } from "../level/bodies";
 import type { LevelModule, ObjectDef, WorldState } from "../level/contract";
 import { blocksIn, boxesIn, carriedOf, objectSolids } from "../level/reach";
 import { shownState, THINGS } from "./catalogue";
-import { placeMade, placePerson } from "./place";
+import { placeBook, placeMade, placePerson, UNSEEN } from "./place";
 
 const at = { x: 0, z: 0 };
 const put = { id: "seat", name: "seat", location: "room", at };
@@ -24,6 +24,25 @@ describe("placeMade", () => {
   it("throws for an asset or a person there isn't", () => {
     expect(() => placeMade("nothing", put)).toThrow(/no made asset/);
     expect(() => placePerson("nobody")).toThrow(/no made person/);
+  });
+});
+
+describe("placeBook", () => {
+  const written = { id: "a-book", name: "book", location: "room", at: { x: 1, z: 2 }, passages: ["one", "two"] };
+
+  it("writes the object that is the book and what is read in it, together", () => {
+    const read = () => ({});
+    const { object, book } = placeBook({ ...written, yaw: 40, pace: 1.2, read });
+    expect(object).toMatchObject({ id: "a-book", name: "book", asset: "made:book", location: "room", at: { x: 1, z: 2 }, yaw: 40, state: "closed", solidIn: [] });
+    expect(object.carry).toBeUndefined();
+    expect(object).not.toHaveProperty("passages");
+    expect(book).toEqual({ object: "a-book", passages: ["one", "two"], pace: 1.2, read });
+  });
+
+  it("starts one that appears later out of sight", () => {
+    const { object } = placeBook({ ...written, hidden: true });
+    expect(object.state).toBe(UNSEEN);
+    expect(object.hiddenIn).toEqual([UNSEEN]);
   });
 });
 

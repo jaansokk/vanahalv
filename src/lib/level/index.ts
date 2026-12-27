@@ -6,12 +6,13 @@ export { ramp } from "../walkIn/building";
 export { hidesFrom, openDoors, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
 export { inBuilding, placeBuilding } from "./placeBuilding";
 export { SETO_TAG } from "../language/modes";
-export { enacted, experienced, newlyExperienced, passageView, showing, type PassageView, type ShownReading } from "./passages";
+export { enacted, experienced, newlyExperienced, pageText, passageView, showing, type PassageView, type ShownReading } from "./passages";
 export { ID_PATTERN, LIBRARY_CATALOG, validateLevel, type AssetCatalog, type LevelProblem, type LevelValidation, type ProblemCode } from "./validate";
 export { MOVERS, REACTION_S, caughtBy, eyesOpen, freeRounds, moverAt, moversAt, restartRounds, roundsAt, stepRounds, type MoverSpot, type Rounds } from "./movers";
 export { BODY } from "./bodies";
 export { COMPANIONS, companyParts, figureInFrame, gather, join, standsOf, stepCompany, type Around, type Company, type Walker } from "./companions";
 export { MOMENTS, lengthOf, play, settle, stage, type Played, type Staging } from "./moments";
+export { BOOK, PACE, WORDS, chunksOf, closeBook, openBook, planPage, pressReading, stepReading, type PagePlan, type Reading, type ReadingEvent, type ReadingFrame, type ReadingStep } from "./reading";
 export { GUIDANCE_TRIAL, stepFor, timingOf } from "./guidance";
 export { MAX_DIM, laterTime, lightAt, type Lighting } from "./light";
 export { bandOf, hiddenIn, lensOf, movementView, shotAt, shotPose, turnAt, turnProgress, type Band, type Lens, type Pose, type Shot } from "./turns";
@@ -23,6 +24,7 @@ export {
   arrivalAt,
   arrive,
   checkpointPlace,
+  bookOf,
   commitStaged,
   encounterAt,
   objective,
@@ -31,6 +33,7 @@ export {
   type FailureHow,
   type RestartPoint,
   failAttempt,
+  finishBook,
   footing,
   hazardAt,
   interact,
@@ -40,6 +43,8 @@ export {
   paceAt,
   reach,
   restoreSave,
+  seePage,
+  seenThrough,
   snapshot,
   startLevel,
   type Footing,
@@ -52,4 +57,4 @@ export {
   type Step,
 } from "./state";
 export { clearReach, objectSolids, preventsOf, spotFor, stepToward, worldTerrain } from "./reach";
-export { placeMade, placePerson, type Placed, type Placing } from "../made/place";
+export { placeBook, placeMade, placePerson, type Placed, type PlacedBook, type Placing, type PlacingBook } from "../made/place";
