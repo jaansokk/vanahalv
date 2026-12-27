@@ -138,9 +138,17 @@ const ROAD_THINGS: readonly Row[] = [
   ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
   ["giant-footprints", "the giant's footprint", "hiiglase jalajälg", 177, 34],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
+  // The same pond where the ground round it is the level's own, and what stands on felled ground.
+  ["six-pond-sunk", "the round pond in the grass", "ümmargune tiik rohu sees", 191, 35, 0, { reach: 5.4 }],
+  ["willow-stump", "the willow stump", "pajukänd", 199, 34],
+  ["felled-stumps", "the stumps", "kännud", 203.5, 34],
+  ["split-logs", "the woodpile", "puuriit", 209, 33],
+  ["splitting-block", "the splitting block", "puulõhkumispakk", 213.4, 34.4],
+  ["stuck-axe", "the axe in the block", "kirves pakus", 213.4, 34.4, 25, { y: 0.43 }],
+  ["fireweed", "the fireweed", "põdrakanep", 218.4, 34],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "branch-heap": [4.6, 4] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "branch-heap": [4.6, 4] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -246,9 +254,10 @@ export default defineLevel({
   format: 1,
   id: "made-yard",
   // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
-  // its auger, the short bench and the heap of branches.
-  revision: 3,
-  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }],
+  // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
+  // stands on felled ground.
+  revision: 4,
+  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }],
   title: "title",
   languages: ["en", "et"],
   strings: {
