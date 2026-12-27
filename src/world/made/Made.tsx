@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import type { Group } from "three";
 import { layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
 import type { MadeThing } from "../../lib/made/contract";
-import { changeOf, during, placing, type Change, type Placing } from "../../lib/made/moving";
+import { changeOf, during, placing, stirred, type Change, type Placing } from "../../lib/made/moving";
 import { materialOf, shades } from "./materials";
 
 // A made thing or place, drawn in its own surfaces: each part a group that goes to where the
@@ -12,6 +12,10 @@ import { materialOf, shades } from "./materials";
 
 /** How long a change of state takes when its state doesn't say, in seconds. */
 const CHANGE = 0.6;
+
+/** How long a part takes to stir as much as its state says, once it is in it, in seconds. */
+const STIRS_IN = 0.4;
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /** Puts a part's group where `p` says. */
 function put(g: Group, p: Placing): void {
@@ -28,6 +32,9 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   const shownIn = useRef(state);
   const change = useRef<(Change & { seconds: number; takes: number }) | null>(null);
   const flickers = thing.flickers?.includes(part) ?? false;
+  // Whether it stirs in any state: most things don't, and then nothing is asked each frame.
+  const stirs = useMemo(() => Object.values(statesOf(thing)).some((s) => s.stirs?.[part]) && !prefersReducedMotion(), [thing, part]);
+  const been = useRef(0);
   const start = useMemo(() => placing(poseOf(thing, state, part)), [thing, part]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ clock }, rawDt) => {
     const g = ref.current;
@@ -44,6 +51,14 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
       const u = Math.min(1, c.seconds / c.takes);
       put(g, during(c, ease(u)));
       if (u === 1) change.current = null;
+      been.current = 0;
+    } else if (stirs) {
+      const stir = statesOf(thing)[state]?.stirs?.[part];
+      if (stir) {
+        been.current += Math.min(rawDt, 1 / 20);
+        const pose = poseOf(thing, state, part);
+        put(g, stirred(placing(pose), pose, stir, clock.elapsedTime, Math.min(1, been.current / STIRS_IN)));
+      }
     }
     if (flickers) {
       const t = clock.elapsedTime;

@@ -23,6 +23,7 @@ import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import type { Palm } from "../lib/level/gesture";
+import type { WorkPose } from "../lib/level/work";
 import { legsOf, skirt as hungSkirt } from "../lib/drape";
 import { figureOf, type FigureId, type Weight } from "../lib/figure";
 import { gaitClips } from "../lib/gait";
@@ -38,6 +39,7 @@ import { childBody } from "../lib/sculpt";
 import { sleeves } from "../lib/sleeves";
 import { ADULT, sized } from "../lib/traversal/body";
 import { WELLIES, bootTop, wellies } from "../lib/wellies";
+import { armsNow, bodyAtWork, handsAtWork } from "../lib/workPose";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
 
 /** What the player controller tells the figure each frame. */
@@ -74,6 +76,8 @@ export interface ElliMotion {
   reach?: { at: Vec3; weight: number } | null;
   /** In a level, a squat: how far her hips go down, in metres, with her feet kept where they stand, and how far she leans, in radians. */
   crouch?: { depth: number; lean: number } | null;
+  /** In a level, how she stands and holds on as she strikes, heaves or bores (../lib/level/work.ts). */
+  work?: WorkPose | null;
   /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
   look?: Vec3 | null;
 }
@@ -924,6 +928,9 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           if (spine) leanBone(spine, across, m.crouch.lean * 0.6);
           model.updateMatrixWorld(true);
         }
+        // In a level: at work with her whole body, her hips, legs and back first, and her hands below.
+        const work = m.work && m.work.weight > 0 && !standIn ? m.work : null;
+        if (work) bodyAtWork(model, bones, work, { feet: m.position, ahead, across });
         // In a level: on her toes for something a little above her reach. Her heels come up and her
         // body with them, her feet turned down about the balls of them, which stay on the ground. A
         // stand-in pose, until a clip replaces it.
@@ -966,6 +973,23 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           }
         }
         if (m.reach && m.reach.weight > 0) aimArm(bones, "r", m.reach.at, 0.9 * m.reach.weight, sized(REACH_DROP));
+        if (work) {
+          const { hold, grips } = m;
+          // On what she holds, and then on their way to where the work has them. Her chest turns as she
+          // looks at it, after this: her hands are put back then, from how her arms were.
+          const arms = armsNow(bones);
+          const works = () => {
+            for (const { bone, was } of arms) bone.quaternion.copy(was);
+            if (hold && grips)
+              for (const side of ["l", "r"] as const) {
+                elbow.copy(across).multiplyScalar(side === "l" ? 1 : -1).addScaledVector(ahead, -0.8).addScaledVector(DOWN, 0.5);
+                placeHand(bones, side, handSpot.set(grips[side].x, grips[side].y, grips[side].z), elbow, 1);
+              }
+            handsAtWork(bones, work, { feet: m.position, ahead, across });
+          };
+          works();
+          handsAgain = works;
+        }
 
         // Look at the nearest target in range: a share of the turn for the chest, neck and head.
         model.updateMatrixWorld(true);

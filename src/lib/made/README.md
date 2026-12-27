@@ -6,12 +6,17 @@ Things, places and people built in code for levels, after photographs, drawings 
 | --- | --- |
 | [`contract.ts`](contract.ts) | What an asset says of itself: its pieces, states, body and credits |
 | [`kit.ts`](kit.ts) | The pieces everything is built from |
+| [`growing.ts`](growing.ts), [`branches.ts`](branches.ts) | How trees grow, and dead branches in a heap that can be alive |
 | [`surfaces.ts`](surfaces.ts) | What things are made of: colours and grain, by name |
+| [`growing.ts`](growing.ts) | What grows: stems, branches, leaves, and snow on them |
+| [`stones.ts`](stones.ts) | Field stones to sit, kneel or step on, and the grass round them |
+| [`deadwood.ts`](deadwood.ts) | Dead boughs for a heap |
+| [`eyes.ts`](eyes.ts) | A pair of pale round eyes, open or shut: the only sign of a devil in disguise |
 | [`things/`](things/) | Things and places, one file a group |
 | [`figures/`](figures/) | People, one file each: [`src/lib/figures/`](../figures/) builds and moves them |
 | [`catalogue.ts`](catalogue.ts) | Finds them all, and builds each once |
 | [`place.ts`](place.ts) | Puts one in a level |
-| [`moving.ts`](moving.ts) | Takes its parts from one state's places to the next's |
+| [`moving.ts`](moving.ts) | Takes its parts from one state's places to the next's, and stirs them there |
 | [`cover.ts`](cover.ts) | What of it hides Elli from the camera, for her glow |
 | [`credits.ts`](credits.ts) | Writes their part of the credits |
 | [`review.ts`](review.ts) | Reads the review page's address |
@@ -25,7 +30,8 @@ Add it to its group's file in `things/`, or start a file whose default export is
 - **One origin.** It stands on the ground at y 0, in the middle of its base. Its front faces +z. Something long that Elli carries lies along x.
 - **Real sizes, in metres.** Elli is 1.15 m tall, a woman about 1.6 m and a man about 1.7 m.
 - **Pieces, each with its grain.** The kit makes each piece along its own length, so grain runs along a board however it lies, and no two boards look alike. Make a piece at the origin, then `put` it in place.
-- **States are poses.** A `state` says where named parts go, so a lid turns on its hinge and a bench comes apart without being rebuilt. The first state is how it starts. A level can use state names of its own, which show the first.
+- **States are poses.** A `state` says where named parts go, so a lid turns on its hinge and a bench comes apart without being rebuilt. A pose with an `arc` goes over what is in its way, that far off the straight line. The first state is how it starts. A level can use state names of its own, which show the first.
+- **A state can stir.** `stirs` keeps named parts moving a little while a state lasts, as a breath or a shaken bough, and none of its boxes. Under reduced motion they hold still, so the poses have to say it by themselves.
 - **A body in boxes.** `body` is what Elli walks into and stands on. Leave out what she passes under or through. A slope, an edge she can catch and water go there too, as a place's ground, and then the place turns by quarters only. Ground that is dug, as a pond's, brings its own square of ground flush with y 0, and a level leaves a hole there. What she carries has one box round it, and her hands hold its sides, or a handle where `hands` says.
 - **Its own surfaces.** A level shows a thing as it is built, not muted as the cast is. Embers and flames glow but light nothing: the level's light `sources` do that ([level contract](../level/README.md)).
 - **Credits.** List each reference followed, with what was taken from it, then what was changed and what was guessed. Say when a picture's page states no licence. Leave out pictures that were only looked at.

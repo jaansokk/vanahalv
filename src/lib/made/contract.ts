@@ -37,6 +37,25 @@ export interface PartPose {
   scale?: number | V3;
   /** It isn't there. It goes as the change ends, from where it is, or on the way to a place this pose says. */
   hidden?: boolean;
+  /** How far off the straight line the part goes half-way to this pose, in metres, where it goes over something on its way: straight by default. */
+  arc?: V3;
+}
+
+/**
+ * How a part keeps moving while its asset stays in a state: there and back round the place the state
+ * has it, as a sleeper's breath or a shaken bough. Small, and only to be seen: its body doesn't move.
+ */
+export interface Stir {
+  /** Seconds there and back. */
+  every: number;
+  /** How far it goes to either side, in metres. */
+  at?: V3;
+  /** How far it turns to either side, in radians about x, y and z, about the point its pose turns it about. */
+  turn?: V3;
+  /** How much it swells and shrinks, as a share of its size. */
+  swell?: number;
+  /** How far on it is when the others start, as a share of `every`, so that not all go together. */
+  on?: number;
 }
 
 /** One of an asset's states, such as `open`: what each part does that differs from how it was built. */
@@ -46,6 +65,8 @@ export interface MadeState {
   parts?: Readonly<Record<string, PartPose>>;
   /** How long the change into it takes, in seconds: 0.6 by default. */
   seconds?: number;
+  /** Parts that keep moving in it. They hold still under reduced motion, so the poses alone have to say it. */
+  stirs?: Readonly<Record<string, Stir>>;
 }
 
 /**

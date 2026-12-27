@@ -284,6 +284,8 @@ describe("a short step after a press", () => {
     expect(step.x).toBeCloseTo(1.2 - ARM + 0.05);
     expect(go(0, 0, { x: 0.6, z: 0 })).toBeNull();
     expect(go(0, 0, { x: 3, z: 0 })!.x).toBeCloseTo(0.6);
+    // Nearer than her arm's length where what she does there takes her nearer.
+    expect(stepToward(level, t, feet(0, 0), { x: 0.6, z: 0 }, safe(level), false, 0.4)!.x).toBeCloseTo(0.25);
   });
 
   it("checks the whole step, so it never ends just inside a hazard", () => {

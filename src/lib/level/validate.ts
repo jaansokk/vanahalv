@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
-import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type Place, type ShapeDef, type Spot, type WorldState } from "./contract";
+import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
@@ -23,9 +23,10 @@ import { MOMENTS } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } from "./place";
-import { booksSeen, clearReach, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
+import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
+import { SWEEPS, fairFrom, readSweeps, spineOf, stillSweeps, sweptBy } from "./sweeps";
 
 export type ProblemCode =
   /** The module, or a part of it, isn't the shape the format asks for. */
@@ -57,6 +58,8 @@ export type ProblemCode =
   | "bad-guidance"
   /** A mover whose way runs through something always there, a solid shape or a figure, so its body could never walk it. */
   | "bad-mover"
+  /** A sweep whose numbers can't be played, that no jump could clear over enough of its length, or whose arc isn't clear, level ground. */
+  | "bad-sweep"
   /** A companion that couldn't stand where it waits or by a checkpoint, or that starts as nothing the runtime knows. */
   | "bad-companion"
   /** A moment that couldn't finish, holds Elli too long, or has companions stand or walk where they can't. */
@@ -563,6 +566,48 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   });
 
+  // Sweeps: a root in their location, an arc, and a rhythm a player can read and jump.
+  const sweeps = new Set<string>();
+  list("sweeps", false).forEach((v, i) => {
+    const path = `sweeps[${i}]`;
+    if (!isRecord(v)) return add("malformed", path, "A sweep must be an object.");
+    if (claim(v.id, `${path}.id`)) sweeps.add(v.id);
+    text(v.name, `${path}.name`);
+    standsIn(v.location, v.root, `${path}.root`);
+    const before = problems.length;
+    const between = (key: string, value: unknown, [least, most]: readonly [number, number], what: string) => {
+      if (!(isNumber(value) && value >= least && value <= most)) add("bad-sweep", `${path}.${key}`, `${what}, from ${least} to ${most}.`);
+    };
+    between("length", v.length, SWEEP_LIMITS.length, "length is from its root to the end of its tip, in metres");
+    if (v.pass !== undefined) between("pass", v.pass, SWEEP_LIMITS.pass, "pass is how long it takes from one end of its arc to the other, in seconds");
+    if (v.rest !== undefined) between("rest", v.rest, SWEEP_LIMITS.rest, "rest is how long it lies still at each end, in seconds");
+    if (v.floor !== undefined && !isNumber(v.floor)) add("bad-geometry", `${path}.floor`, "floor is the height of the ground it lies on, in metres.");
+    if (!isNumber(v.from) || !isNumber(v.to)) add("bad-sweep", `${path}.from`, "from and to are the ends of its arc, in degrees.");
+    else between("to", Math.abs(v.to - v.from), SWEEP_LIMITS.arc, "from and to are apart by degrees");
+    if (v.thick !== undefined) {
+      const t = v.thick;
+      if (!isRecord(t) || !isNumber(t.root) || !isNumber(t.tip)) add("bad-sweep", `${path}.thick`, "thick is { root, tip }, how wide it is at each, in metres.");
+      else {
+        between("thick.root", t.root, SWEEP_LIMITS.thick, "It is so wide at its root, in metres");
+        between("thick.tip", t.tip, SWEEP_LIMITS.thick, "It is so wide at its tip, in metres");
+        if (t.tip > t.root) add("bad-sweep", `${path}.thick`, "It tapers: its tip is no wider than its root.");
+      }
+    }
+    if (v.colour !== undefined && typeof v.colour !== "string") add("malformed", `${path}.colour`, "A colour is a CSS colour.");
+    fn(v.active, `${path}.active`, false);
+    fn(v.held, `${path}.held`, false);
+    if (v.catches === undefined) return;
+    if (!isRecord(v.catches)) return add("malformed", `${path}.catches`, "catches is { fail }.");
+    text(v.catches.fail, `${path}.catches.fail`);
+    if (problems.length > before) return;
+    // Near its root no jump clears it, so there it catches no one. That must be the lesser part of it.
+    const def = v as unknown as SweepDef;
+    const fair = fairFrom(def);
+    if (fair > def.length * SWEEPS.harmless) {
+      add("bad-sweep", path, `Elli has ${SWEEPS.window} s to begin a jump that clears it only ${fair === Infinity ? "nowhere along it" : `from ${fair.toFixed(2)} m from its root`}, of its ${def.length} m: make it thinner, longer or quicker across, or its arc wider.`);
+    }
+  });
+
   list("interactions", false).forEach((x, i) => {
     const path = `interactions[${i}]`;
     if (!isRecord(x)) return add("malformed", path, "An interaction must be an object.");
@@ -571,12 +616,14 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     fn(x.act, `${path}.act`, true);
     fn(x.offered, `${path}.offered`, false);
     if (x.consequential !== undefined && typeof x.consequential !== "boolean") add("malformed", `${path}.consequential`, "consequential is true or false.");
+    if (x.gesture !== undefined && x.gesture !== "strike" && x.gesture !== "heave" && x.gesture !== "bore") add("malformed", `${path}.gesture`, 'gesture is "strike", "heave" or "bore".');
     if (x.reach !== undefined && !(isNumber(x.reach) && x.reach > 0)) add("bad-geometry", `${path}.reach`, "A reach is above 0.");
     const t = x.target;
-    const kinds = isRecord(t) ? ["actor", "object", "place"].filter((k) => k in t) : [];
-    if (!isRecord(t) || kinds.length !== 1) return add("malformed", `${path}.target`, "A target is one of { actor }, { object } or { place }.");
+    const kinds = isRecord(t) ? ["actor", "object", "place", "sweep"].filter((k) => k in t) : [];
+    if (!isRecord(t) || kinds.length !== 1) return add("malformed", `${path}.target`, "A target is one of { actor }, { object }, { place } or { sweep }.");
     if ("actor" in t && !actors.has(t.actor as string)) add("unknown-reference", `${path}.target`, `There is no actor ${JSON.stringify(t.actor)}.`);
     if ("object" in t && !objects.has(t.object as string)) add("unknown-reference", `${path}.target`, `There is no object ${JSON.stringify(t.object)}.`);
+    if ("sweep" in t && !sweeps.has(t.sweep as string)) add("unknown-reference", `${path}.target`, `There is no sweep ${JSON.stringify(t.sweep)}.`);
     if ("place" in t) standsIn(isRecord(t.place) ? t.place.location : undefined, t.place, `${path}.target.place`);
   });
 
@@ -622,12 +669,25 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     else if (c.starts === "waiting") add("bad-companion", `${path}.waits`, "A companion that starts waiting needs a place to wait at.");
   });
 
+  /** An arrival by hanging: from a shape she can hang from, over an area her feet are in as she does. */
+  const hangsFrom = (a: Record<string, unknown>, path: string) => {
+    if (a.landed === true) add("malformed", `${path}.hangs`, "She hangs or she stands: leave landed out of an arrival with hangs.");
+    const shape = (Array.isArray(m.shapes) ? (m.shapes as unknown[]) : []).find((s): s is Record<string, unknown> => isRecord(s) && s.id === a.hangs);
+    if (!shape) return add("unknown-reference", `${path}.hangs`, `There is no shape ${JSON.stringify(a.hangs)} to hang from.`);
+    if (shape.grip === undefined) return add("bad-terrain", `${path}.hangs`, `Elli can't hang from ${JSON.stringify(a.hangs)}: give the shape a grip.`);
+    if (!isTriple(shape.at) || !isTriple(shape.size) || !isRecord(a.area) || !isPair(a.area.x) || !isPair(a.area.z)) return;
+    // Her feet hang under a branch, or as far out from a ledge as her body is thick, whichever way it is turned.
+    const [[x, , z], [w, , d]] = [shape.at, shape.size];
+    const out = Math.hypot(w, d) / 2 + 2 * body.radius;
+    if (!overlaps(a.area as never, { x: [x - out, x + out], z: [z - out, z + out] } as never)) add("bad-geometry", `${path}.area`, `Her feet are never here as she hangs from ${JSON.stringify(a.hangs)}.`);
+  };
   // Arrivals: what happens once as Elli reaches an area.
   list("arrivals", false).forEach((a, i) => {
     const path = `arrivals[${i}]`;
     if (!isRecord(a)) return add("malformed", path, "An arrival must be an object.");
     claim(a.id, `${path}.id`);
     if (a.landed !== undefined && typeof a.landed !== "boolean") add("malformed", `${path}.landed`, "landed is true or false.");
+    if (a.hangs !== undefined) hangsFrom(a, path);
     fn(a.active, `${path}.active`, false);
     fn(a.act, `${path}.act`, true);
     if (!area(a.area, `${path}.area`)) return;
@@ -669,6 +729,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (b.vanish !== undefined) {
         if (!Array.isArray(b.vanish)) add("malformed", `${at}.vanish`, "vanish lists companions.");
         else b.vanish.forEach((id, k) => named(id, `${at}.vanish[${k}]`));
+      }
+      if (b.objects !== undefined) {
+        if (!isRecord(b.objects)) add("malformed", `${at}.objects`, "objects maps objects to the state each shows.");
+        else {
+          for (const [id, change] of Object.entries(b.objects)) {
+            if (!objects.has(id)) add("unknown-reference", `${at}.objects.${id}`, `There is no object ${JSON.stringify(id)}.`);
+            if (!isRecord(change) || typeof change.state !== "string" || Object.keys(change).length > 1) add("malformed", `${at}.objects.${id}`, "A beat changes only the state an object shows, as { state }. Where it stands changes with the moment's outcome.");
+          }
+        }
+      }
+      if (b.elli !== undefined) {
+        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => k !== "face")) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, as { face }.");
+        else spot(b.elli.face, `${at}.elli.face`);
       }
     });
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
@@ -880,7 +953,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     else if (!isRecord(a) || kinds.length !== 1) add("malformed", `${path}.after`, "after is one of { solved }, { ending } or { failed }.");
     else if ("solved" in a && !(typeof a.solved === "string" && ID_PATTERN.test(a.solved))) add("bad-id", `${path}.after.solved`, "Work solved is named by an id.");
     else if ("ending" in a && !owner(a.ending).startsWith("endings[")) add("unknown-reference", `${path}.after.ending`, `There is no ending ${JSON.stringify(a.ending)}.`);
-    else if ("failed" in a && !/^(hazards|interactions|arrivals|movers)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard, interaction, arrival or mover ${JSON.stringify(a.failed)}.`);
+    else if ("failed" in a && !/^(hazards|interactions|arrivals|movers|sweeps)\[/.test(owner(a.failed))) add("unknown-reference", `${path}.after.failed`, `There is no hazard, interaction, arrival, mover or sweep ${JSON.stringify(a.failed)}.`);
     if (typeof p.ref !== "string" || p.ref === "") add("bad-passage", `${path}.ref`, "A passage names its source's reference.");
     if (typeof p.credit !== "string" || p.credit === "") add("bad-passage", `${path}.credit`, "A passage names who to credit.");
     if (p.lang !== undefined && (typeof p.lang !== "string" || p.lang === "")) add("bad-passage", `${path}.lang`, "lang is a language tag, if given.");
@@ -998,7 +1071,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       }
     });
     // What a target can be led to by: something Interact can offer for it.
-    const targeted = new Set((Array.isArray(m.interactions) ? m.interactions : []).flatMap((x) => (isRecord(x) && isRecord(x.target) ? [x.target.actor, x.target.object].filter((t) => typeof t === "string") : [])));
+    const targeted = new Set((Array.isArray(m.interactions) ? m.interactions : []).flatMap((x) => (isRecord(x) && isRecord(x.target) ? [x.target.actor, x.target.object, x.target.sweep].filter((t) => typeof t === "string") : [])));
     for (const id of bound) if (typeof id === "string") targeted.add(id);
     const carried = new Set((Array.isArray(m.objects) ? m.objects : []).flatMap((o) => (isRecord(o) && o.carry === true ? [o.id] : [])));
     (g.steps as unknown[]).forEach((x, i) => {
@@ -1008,12 +1081,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!owner(x.objective).startsWith("encounters[")) add("unknown-reference", `${path}.objective`, `There is no encounter ${JSON.stringify(x.objective)} for its cues to lead to.`);
       fn(x.when, `${path}.when`, false);
       const t = x.target;
-      const kinds = isRecord(t) ? ["actor", "object", "place"].filter((k) => k in t) : [];
-      if (!isRecord(t) || kinds.length !== 1) add("malformed", `${path}.target`, "A target is one of { actor }, { object } or { place }.");
+      const kinds = isRecord(t) ? ["actor", "object", "place", "sweep"].filter((k) => k in t) : [];
+      if (!isRecord(t) || kinds.length !== 1) add("malformed", `${path}.target`, "A target is one of { actor }, { object }, { place } or { sweep }.");
       else if ("place" in t) standsIn(isRecord(t.place) ? t.place.location : undefined, t.place, `${path}.target.place`);
       else {
-        const id = (t.actor ?? t.object) as unknown;
-        const kind = "actor" in t ? "actor" : "object";
+        const id = (t.actor ?? t.object ?? t.sweep) as unknown;
+        const kind = kinds[0]!;
         if (!owner(id).startsWith(`${kind}s[`)) add("unknown-reference", `${path}.target`, `There is no ${kind} ${JSON.stringify(id)}.`);
         else if (!targeted.has(id as string) && !carried.has(id)) add("bad-guidance", `${path}.target`, `Nothing ever offers ${JSON.stringify(id)}, so a cue would lead to something that can't be used.`);
       }
@@ -1269,6 +1342,63 @@ function checkMoverWays(module: LevelModule, add: (code: ProblemCode, path: stri
   });
 }
 
+/** The least and the most a sweep's numbers may be: metres, seconds of play and degrees. */
+const SWEEP_LIMITS = { length: [1.5, 6], thick: [0.08, 0.4], pass: [1, 8], rest: [1, 20], arc: [30, 180] } as const;
+/** How far apart, in metres at its tip, the ways a sweep lies are checked. */
+const SWEEP_SAMPLE = 0.06;
+
+/** Whether an object has a state in which it blocks nothing, as an auger that has fallen over. */
+function givesWay(o: ObjectDef): boolean {
+  const states = new Set([o.state ?? "rest", ...(o.states ?? []), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])]);
+  return [...states].some((s) => !o.solidIn?.includes(s) || o.hiddenIn?.includes(s) || !o.boxes?.some((b) => !b.in || b.in.includes(s)));
+}
+
+/**
+ * Whether each sweep's arc is clear, in a playthrough as it starts: level, dry ground of its location
+ * under all of it, and nothing solid in it, from the least distance from its root that it can be
+ * reached at (`SWEEPS.near`), nearer than which its hole's own wall is. It passes over the ground only,
+ * and is stopped by nothing, so it would go through anything that stood there. For one that isn't out as
+ * the level starts, an object that can get out of the way doesn't count. And no checkpoint puts
+ * Elli where one that is out as the level starts first lies.
+ */
+function checkSweeps(module: LevelModule, state: LevelState, add: (code: ProblemCode, path: string, message: string) => void) {
+  if (!module.sweeps?.length) return;
+  const terrain = worldTerrain(module, state.world);
+  const still = stillSweeps(module, state);
+  module.sweeps.forEach((def, i) => {
+    const floor = def.floor ?? 0;
+    const area = module.locations.find((l) => l.id === def.location)!.area;
+    // One that comes out later finds what has got out of its way by then: that is the level's to see to.
+    const later = still.going[def.id]!.out === 0;
+    const gone = new Set((later ? (module.objects ?? []) : []).filter(givesWay).map((o) => o.id));
+    const way = [...terrain.solids.filter((s) => heights(s)[1] > floor + BODY.ground && !gone.has(ownerOf(s.id))), ...figureParts(module)];
+    const found = new Set<string>();
+    const report = (what: string, path: string, message: string) => {
+      if (found.has(what)) return;
+      found.add(what);
+      add("bad-sweep", path, message);
+    };
+    const arc = def.to - def.from;
+    const steps = Math.ceil((Math.abs(arc) * Math.PI * def.length) / 180 / SWEEP_SAMPLE);
+    for (let k = 0; k <= steps; k++) {
+      const lying = { ...still.going[def.id]!, out: 1, slack: 0, taut: 0, held: def.from + (arc * k) / steps };
+      const body = spineOf(def, lying)
+        .filter((p) => p.r >= SWEEPS.near)
+        .map((p) => ({ id: def.id, x: p.x, z: p.z, r: p.wide / 2, y0: floor + BODY.ground, y1: Math.max(p.y + p.high / 2, floor + 2 * BODY.ground) }));
+      const at = (p: { x: number; z: number }) => `at (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`;
+      for (const o of way) if (!found.has(ownerOf(o.id)) && nearest(body, o) < 0) report(ownerOf(o.id), `sweeps[${i}]`, `"${def.id}" would go through "${ownerOf(o.id)}" as it lies at ${lying.held.toFixed(0)} degrees: its arc must be clear of everything solid`);
+      for (const p of body) {
+        if (!inArea(area, p)) report("@area", `sweeps[${i}]`, `"${def.id}" reaches out of "${def.location}" ${at(p)}`);
+        else if (Math.abs(groundBelow(terrain, p.x, p.z, floor + BODY.ground) - floor) > BODY.ground || waterAt(terrain, { x: p.x, y: floor + 0.02, z: p.z })) report("@ground", `sweeps[${i}].floor`, `"${def.id}" would lie on no level, dry ground at height ${floor} ${at(p)}`);
+      }
+    }
+  });
+  module.checkpoints.forEach((c, i) => {
+    const by = sweptBy(module, state, c.at, still);
+    if (by) add("bad-checkpoint", `checkpoints[${i}].at`, `Restoring to "${c.id}" would put Elli where "${by.by}" comes out and lies`);
+  });
+}
+
 /**
  * Whether the level's companions have room, in a playthrough as it starts: all of them beside Elli at
  * every checkpoint, since a restore stands whoever is present there, and each where it is told to
@@ -1421,22 +1551,38 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     };
     // What an outcome would do as the level starts, if it does anything then: one that waits for a
     // later world may throw on this one, which play never asks of it.
-    const does = (act: (c: typeof ctx) => unknown, path: string, at: Place) => {
+    const does = (act: (c: typeof ctx) => unknown, path: string, at: Place, given = ctx) => {
       let outcome: unknown;
       try {
-        outcome = act({ ...ctx, at });
+        outcome = act({ ...given, at });
       } catch {
         return;
       }
       const missing = unknownInOutcome(module, outcome);
       if (missing) once("unknown-reference", path, `The level doesn't have ${missing}`, label);
     };
+    // An interaction reads where the sweeps are, too: as they first lie still.
+    const swept = (at: Place | null) => contextOf(started.state, at, readSweeps(module, stillSweeps(module, started.state), at));
     module.interactions?.forEach((x, i) => {
-      ask(x.offered, `interactions[${i}].offered`);
+      ask(x.offered, `interactions[${i}].offered`, swept(null));
       const first = module.checkpoints.find((c) => c.id === module.start) ?? module.checkpoints[0]!;
       const at = "place" in x.target ? x.target.place : "object" in x.target ? world.objects[x.target.object]?.place : undefined;
-      does(x.act, `interactions[${i}].act`, typeof at === "object" ? at : { location: first.location, ...first.at });
+      const stands = typeof at === "object" ? at : { location: first.location, ...first.at };
+      does(x.act, `interactions[${i}].act`, stands, swept(stands));
     });
+    module.sweeps?.forEach((v, i) => {
+      ask(v.active, `sweeps[${i}].active`);
+      if (!v.held) return;
+      let held: unknown;
+      try {
+        held = v.held(ctx);
+      } catch (e) {
+        return once("behaviour-error", `sweeps[${i}].held`, `It threw on the initial state: ${String(e)}`, label);
+      }
+      const within = (h: Record<string, unknown>) => isNumber(h.angle) && h.angle >= Math.min(v.from, v.to) && h.angle <= Math.max(v.from, v.to);
+      if (held !== null && !(isRecord(held) && within(held))) once("behaviour-error", `sweeps[${i}].held`, "It must return null, or { angle } between its from and its to", label);
+    });
+    checkSweeps(module, started.state, (code, path, message) => once(code, path, message, label));
     module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));
     module.paces?.forEach((p, i) => ask(p.active, `paces[${i}].active`));
     module.arrivals?.forEach((a, i) => {

@@ -16,6 +16,7 @@ import { shedFieldstone } from "./shedFieldstone";
 import { smithyFieldstone } from "./smithyFieldstone";
 import { shedLog } from "./shedLog";
 import { smithyLog } from "./smithyLog";
+import { smithyLogTall } from "./smithyLogTall";
 
 // One a line, so that two buildings added at once don't meet.
 export const WALK_INS: readonly WalkIn[] = [
@@ -33,6 +34,7 @@ export const WALK_INS: readonly WalkIn[] = [
   granaryBalcony,
   smithyFieldstone,
   shedLog,
+  smithyLogTall,
 ];
 
 export * from "./building";
