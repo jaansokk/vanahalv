@@ -30,6 +30,7 @@ const level = (id: string, x: readonly [number, number], top: number): ShapeDef 
 const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y: number }): ShapeDef => ({ id, ...ramp("x", WIDE, foot, top), colour: EARTH });
 
 const heap = placeMade("branch-heap", { id: "valley-heap", name: "valley-heap", location: VALLEY, at: { x: BED, z: 0, y: DOWN }, state: "still", solidIn: [] });
+const scar = placeMade("sand-scar", { id: "valley-sandstone", name: "valley-sandstone", location: VALLEY, at: { x: 133.8, z: -3.3, y: DOWN } });
 const tree = placeMade("hanging-bough", { id: "valley-tree", name: "valley-tree", location: VALLEY, at: { x: BED, z: 0, y: DOWN } });
 
 /** A huge foot's print on the road, unseen until the heap has gone by. */
@@ -49,13 +50,13 @@ const WAITS = [
 const waiting = () => Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: VALLEY, ...WAITS[i]! } }]));
 const going = (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === "following";
 
-/** In the moment: where each comes in at the slope's foot, runs to along the bank, and how high it leaps, in two rows. */
+/** In the moment: where each comes in at the slope's foot, runs to along the bank, and how high and how far it leaps, in two rows, so that each shows over the heap. */
 const LEAPS = [
-  { from: { x: 137.9, z: -0.8 }, to: { x: NEAR - 0.45, z: -0.8 }, height: 0.95 },
-  { from: { x: 137.4, z: -1.5 }, to: { x: NEAR - 0.95, z: -1.5 }, height: 1.25 },
-  { from: { x: 136.8, z: -0.8 }, to: { x: NEAR - 1.55, z: -0.8 }, height: 0.8 },
-  { from: { x: 136.3, z: -1.5 }, to: { x: NEAR - 2.05, z: -1.5 }, height: 1.1 },
-  { from: { x: 135.7, z: -0.8 }, to: { x: NEAR - 2.6, z: -0.8 }, height: 0.9 },
+  { from: { x: 137.9, z: -0.8 }, to: { x: NEAR - 0.45, z: -0.8 }, height: 0.95, far: 4.2 },
+  { from: { x: 137.4, z: -1.5 }, to: { x: NEAR - 0.95, z: -1.5 }, height: 1.25, far: 3.9 },
+  { from: { x: 136.8, z: -0.8 }, to: { x: NEAR - 1.55, z: -0.8 }, height: 0.8, far: 3.6 },
+  { from: { x: 136.3, z: -1.5 }, to: { x: NEAR - 2.05, z: -1.5 }, height: 1.1, far: 3.4 },
+  { from: { x: 135.7, z: -0.8 }, to: { x: NEAR - 2.6, z: -0.8 }, height: 0.9, far: 3.2 },
 ] as const;
 const all = <T>(of: (leap: (typeof LEAPS)[number]) => T) => Object.fromEntries(FIVE.map((id, i) => [id, of(LEAPS[i]!)]));
 
@@ -67,6 +68,7 @@ const MIDDLE = { x: BED, z: 0, y: DOWN } as const;
 const text: Record<string, Line> = {
   valley: ["Valley", "Org"],
   "valley-heap": ["a heap of old branches", "vanade okste hunnik"],
+  "valley-sandstone": ["a bank of sandstone", "liivakivist kallas"],
   "valley-tree": ["a leaning tree", "viltune puu"],
   "valley-footprint": ["a huge footprint", "tohutu jalajälg"],
   "valley-ask": ["Ask them to wait", "Palu neil oodata"],
@@ -82,7 +84,7 @@ const text: Record<string, Line> = {
 
 export const forestScene: Scene = {
   text,
-  locations: [{ id: VALLEY, name: "valley", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.brow, SHORE], z: [WIDE[0], WIDE[1]] } }],
+  locations: [{ id: VALLEY, name: "valley", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.brow, SHORE], z: [-6, WIDE[1]] } }],
   turns: [{ id: "valley-turn", from: "clearing", to: VALLEY, area: { x: [118, 126], z: [-3, 3] }, begins: { x: 118.5, z: 0 }, settles: { x: 125.5, z: 0 } }],
   shapes: [
     level("valley-brow", [SEAM.brow, 129.4], 0),
@@ -95,7 +97,7 @@ export const forestScene: Scene = {
     level("valley-flats", [158, SHORE], FLATS),
     { id: "valley-bough", at: [BED + 0.05, DOWN + 2.3, 0], size: [5.6, 0.2, 0.3], colour: EARTH, grip: "branch", undrawn: true },
   ],
-  objects: [heap.object, tree.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
+  objects: [heap.object, tree.object, scar.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
   interactions: [
     {
       id: "valley-ask",
@@ -132,7 +134,7 @@ export const forestScene: Scene = {
         // They leave the brow out of the picture, and come into it down the slope.
         { seconds: 0.3, vanish: FIVE, elli: { face: { x: NEAR, z: 0, y: DOWN + 1 } } },
         { seconds: 1.1, say: "valley-they-run", enter: all((l) => ({ ...l.from, y: DOWN })), walk: all((l) => ({ ...l.to, y: DOWN })), run: true, objects: { "valley-heap": { state: "gaping" } } },
-        { seconds: 1.35, leap: all((l) => ({ x: 3.4, z: 0, height: l.height })), vanish: FIVE },
+        { seconds: 1.35, leap: all((l) => ({ x: l.far, z: 0, height: l.height })), vanish: FIVE },
         { seconds: 1.4, objects: { "valley-heap": { state: "shut" } }, elli: { face: { ...MIDDLE, y: DOWN + 0.3 } } },
         { seconds: 1.9, objects: { "valley-heap": { state: "over" } }, elli: { face: { x: BED + 5, z: 0, y: DOWN + 3 } } },
         { seconds: 1.6, objects: { "valley-heap": { state: "gone" } }, elli: { face: { x: 158, z: 0, y: -1 } } },
@@ -167,10 +169,12 @@ export const forestScene: Scene = {
     ],
     rises: [
       // The wide valley, far below the brow.
-      { line: [{ x: 112, z: -84, y: -11 }, { x: 202, z: -84, y: -11 }], spread: 40 },
+      { line: [{ x: 112, z: -84, y: -24 }, { x: 202, z: -84, y: -24 }], spread: 40 },
+      { line: [{ x: 112, z: -64, y: -17 }, { x: 202, z: -64, y: -17 }], spread: 20 },
       { line: [{ x: 112, z: -48, y: -11 }, { x: 150, z: -44, y: -12 }, { x: 202, z: -56, y: -9 }], spread: 34 },
       // The brow's own shoulder, and the ravine's far side.
       { line: [{ x: 112, z: -17, y: 0.8 }, { x: 122, z: -15, y: 0.7 }, { x: 127, z: -9, y: 0.2 }], spread: 9 },
+      { line: [{ x: 129, z: -7, y: 0.1 }, { x: 134, z: -7, y: -0.1 }, { x: 138.5, z: -7, y: DOWN - 0.1 }], spread: 5 },
       { line: [{ x: 151, z: -8, y: -2 }, { x: 158, z: -13, y: -0.9 }, { x: 170, z: -14, y: -1.2 }], spread: 9 },
       { line: [{ x: 142, z: -3, y: DOWN - 1 }, { x: 140, z: -13, y: DOWN - 2.2 }, { x: 134, z: -27, y: -8 }, { x: 136, z: -46, y: -14 }], spread: 10 },
       { line: [{ x: 142, z: 3, y: DOWN - 1 }, { x: 143, z: 14, y: DOWN - 2 }], spread: 7 },
