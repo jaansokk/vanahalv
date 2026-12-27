@@ -174,8 +174,8 @@ export function plantsOf(module: LevelModule, land: Land): Plant[] {
 /** How far a plant's foot goes into the ground, so that none floats where the ground falls away. */
 const sunk = (id: PlantId, size: number): number => (id === "stone" ? 0.12 : id === "fallen-wood" ? 0.07 : isTree(id) ? 0.12 : 0.03) * size;
 
-/** The size a stone and a fallen trunk have as they are drawn at size 1: what a shape's box is measured against. */
-export const FITS = Object.freeze({ stone: [1.2, 0.8, 1.2], "fallen-wood": [3.8, 0.4, 0.4] } as const);
+/** The size a stone, a bush and a fallen trunk have as they are drawn at size 1: what a shape's box is measured against. */
+export const FITS = Object.freeze({ stone: [1.2, 0.8, 1.2], bush: [1.7, 1, 1.7], "fallen-wood": [3.8, 0.4, 0.4] } as const);
 
 /** What the level's `standing` shapes are drawn as, each in its box's place. */
 export function standingOf(module: LevelModule, land: Land): Plant[] {
@@ -189,12 +189,12 @@ export function standingOf(module: LevelModule, land: Land): Plant[] {
       const bottom = s.at[1] - s.size[1] / 2;
       const tone = random() * 2 - 1;
       const turn = random();
-      if (of === "stone" || of === "fallen-wood") {
+      if (of === "stone" || of === "bush" || of === "fallen-wood") {
         const [w, h, d] = FITS[of];
         // A trunk lies along its box's longer side.
         const across = of === "fallen-wood" && s.size[2] > s.size[0];
         const [long, wide] = across ? [s.size[2], s.size[0]] : [s.size[0], s.size[2]];
-        out.push({ id: of, x, y: bottom, z, yaw: across ? Math.PI / 2 : of === "stone" && turn < 0.5 ? Math.PI : 0, size: [long / w, s.size[1] / h, wide / d], lean: [0, 0], tone, far: false });
+        out.push({ id: of, x, y: bottom, z, yaw: across ? Math.PI / 2 : of !== "fallen-wood" && turn < 0.5 ? Math.PI : 0, size: [long / w, s.size[1] / h, wide / d], lean: [0, 0], tone, far: false });
       } else out.push({ id: of, x, y: Math.min(bottom, land.height(x, z)) - 0.05, z, yaw: turn * Math.PI * 2, size: [size, size, size], lean: [0, 0], tone, far: false });
     }
   }

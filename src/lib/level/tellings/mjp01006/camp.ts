@@ -39,6 +39,10 @@ const BOUNDS: readonly ShapeDef[] = [
   bound("camp-seam-south", [75.8, 76], [VERGE, 9]),
 ];
 
+/** The hedge between the path and the road: a bush in each spot, low enough to see her behind it, so that she is stopped by what can be seen. */
+const HEDGE = [[56.35, -5.02], [56.35, -3.8], [56.4, -2.5], [57.55, -5.05], [58.6, -4.95], [59.65, -4.25], [60.65, -4.2], [60.6, -3.1], [57.6, -2.45]] as const;
+const BUSHES: readonly ShapeDef[] = HEDGE.map(([x, z], i) => ({ id: `camp-bush-${i + 1}`, at: [x, 0.36, z], size: [1.1, 0.72, 1.14], colour: "#3f4636" }));
+
 /** The three, close together across the road, the first to shut its eyes first. */
 const DEVILS = [
   { id: "camp-devil-one", at: { x: 60.1, z: -1.2 }, yaw: 345 },
@@ -88,7 +92,7 @@ export const campScene: Scene = {
   sources: [
     { id: "camp-firelight", object: "camp-fire", at: { ...FIRE, y: 0.8 }, colour: "#ff9a4a", strength: 7, reach: 9, states: { cold: 0 } },
     // The night sky's own light, where the bushes stand apart round the book.
-    { id: "camp-book-light", at: { x: STONE.x - 0.4, z: STONE.z + 0.4, y: 2.2 }, colour: "#aebbe0", strength: 1.6, reach: 4.5, active: (ctx) => !ctx.solved("plan-heard") },
+    { id: "camp-book-light", at: { x: STONE.x - 0.4, z: STONE.z + 0.4, y: 2.2 }, colour: "#aebbe0", strength: 3.6, reach: 4.5, active: (ctx) => !ctx.solved("plan-heard") },
     ...DEVILS.filter((_, i) => i !== 1).map((d) => ({ id: `${d.id}-light`, object: d.id, at: { x: d.at.x, z: d.at.z - 0.6, y: 1.1 }, colour: "#cfd8c8", strength: 1.1, reach: 6, states: { asleep: 0, gone: 0 } })),
   ],
   shapes: [
@@ -98,6 +102,7 @@ export const campScene: Scene = {
     flat("camp-hollow", [59, 62.7], [-7.2, -4.8]),
     flat("camp-neck", [61.2, 62.7], [-4.8, -VERGE]),
     ...BOUNDS,
+    ...BUSHES,
     ...stone.shapes,
     // An old trunk under the bushes, along the road's edge.
     { id: "camp-trunk", at: [59.6, 0.2, -2.7], size: [2.7, 0.4, 0.4], colour: "#5d5044" },
@@ -133,6 +138,7 @@ export const campScene: Scene = {
     standing: [
       { shapes: ["camp-birch"], of: "birch", size: 1.6 },
       { shapes: ["camp-trunk"], of: "fallen-wood" },
+      { shapes: BUSHES.map((s) => s.id), of: "bush" },
     ],
     places: { camp: { fog: 0.8 } },
   },

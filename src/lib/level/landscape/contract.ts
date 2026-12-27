@@ -62,12 +62,12 @@ export interface PlantingDef {
 
 /**
  * Solid shapes drawn as something that grows or lies there: a trunk's box as its tree, a block as a
- * stone, a long box as a fallen trunk. The shape still blocks, and hides Elli, as any shape does.
+ * stone or a bush, a long box as a fallen trunk. The shape still blocks, and hides Elli, as any shape does.
  */
 export interface StandingDef {
   shapes: readonly Id[];
-  of: Exclude<PlantId, "bush" | "tall-grass" | "reeds">;
-  /** A tree's size, as a share of its usual one: 1 by default. A stone and a trunk fit their boxes. */
+  of: Exclude<PlantId, "tall-grass" | "reeds">;
+  /** A tree's size, as a share of its usual one: 1 by default. A stone, a bush and a trunk fit their boxes. */
   size?: number;
 }
 

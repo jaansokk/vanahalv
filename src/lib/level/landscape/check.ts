@@ -136,7 +136,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
   list("standing").forEach((s, i) => {
     const at = `standing[${i}]`;
     if (!isObj(s)) return bad(at, "Standing is { shapes, of }.");
-    const stands = PLANT_IDS.filter((p) => p !== "bush" && p !== "tall-grass" && p !== "reeds");
+    const stands = PLANT_IDS.filter((p) => p !== "tall-grass" && p !== "reeds");
     if (!oneOf(stands, s.of)) bad(`${at}.of`, `A shape can be drawn as ${stands.join(", ")}, not ${JSON.stringify(s.of)}.`);
     if (s.size !== undefined && !isIn(LIMITS.tree, s.size)) bad(`${at}.size`, `size is a number from ${LIMITS.tree.join(" to ")}.`);
     names(s, at).forEach((id, j) => {

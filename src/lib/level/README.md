@@ -516,7 +516,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `rises` | Hills, banks and hollows beyond play. Along its `line` the land comes to each spot's height, `y`, and its sides run out over `spread`. One spot is a knoll. |
 | `water` | A `shape` of the level's, drawn as ragged-edged water in place of its box, or a stretch beyond play, `{ in, y }`, under which the land goes down. `shore` is `mud` by default. |
 | `planting` | What grows `in` one or more stretches: `density`, how many to 100 m², and a `mix` with shares of `spruce`, `pine`, `birch`, `alder`, `bush`, `tall-grass`, `reeds`, `stone` and `fallen-wood`. `size` is `[0.8, 1.25]` of the usual by default. |
-| `standing` | Solid shapes drawn as a tree, a stone or a fallen trunk. A stone and a trunk fit their boxes; a tree has its own `size`, and its box is its trunk. |
+| `standing` | Solid shapes drawn as a tree, a bush, a stone or a fallen trunk. A stone, a bush and a trunk fit their boxes, so a row of bushes is a hedge just as wide as it blocks; a tree has its own `size`, and its box is its trunk. |
 | `bounds` | Solid shapes that only hold Elli in. They aren't drawn and hide nothing. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |

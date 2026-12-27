@@ -203,6 +203,13 @@ describe("what is planted", () => {
     expect(standing[2]!.size[0] * 3.8).toBeCloseTo(4.6);
   });
 
+  it("draws a solid box as a bush of its size, so that a hedge is as wide as it blocks", () => {
+    const hedge = { ...road, shapes: [...road.shapes!, { id: "hedge", at: [10, 0.4, -4] as const, size: [1.2, 0.8, 2] as const, colour: "#444" }], landscape: { ...road.landscape!, standing: [{ shapes: ["hedge"], of: "bush" as const }] } };
+    const [bush] = standingOf(hedge, landOf(hedge)!);
+    expect(bush).toMatchObject({ id: "bush", x: 10, z: -4, y: 0 });
+    expect([bush!.size[0] * 1.7, bush!.size[1], bush!.size[2] * 1.7].map((n) => +n.toFixed(3))).toEqual([1.2, 0.8, 2]);
+  });
+
   it("grows short grass on the meadows, none of it over her feet's line, and little on the road", () => {
     const { data, count } = tuftsOf(road, land);
     expect(count).toBeGreaterThan(8000);
