@@ -386,6 +386,7 @@ export function traverseFrame(f: Frame): void {
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold,
     grips: hold ? (book && hold === base ? book.grips : gripsAt(hold, at, a.yaw, thing)) : null,
+    palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave),
     room: swimming ? swimRoom(tr.terrain, at, a.yaw) : undefined,
     toes: sized(TIPTOE.heels) * gesture.toes,

@@ -22,6 +22,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
+import type { Palm } from "../lib/level/gesture";
 import { legsOf, skirt as hungSkirt } from "../lib/drape";
 import { figureOf, type FigureId, type Weight } from "../lib/figure";
 import { gaitClips } from "../lib/gait";
@@ -61,6 +62,8 @@ export interface ElliMotion {
   hold?: Vec3 | null;
   /** In a level, where each hand holds what she carries, on its sides, where that isn't her hold itself: for a body smaller than the grown Elli's, as hers is. */
   grips?: { l: Vec3; r: Vec3 } | null;
+  /** In a level, how her hands lie under a book she holds open at `grips`. */
+  palms?: { l: Palm; r: Palm } | null;
   /** In a level, while she hangs or pulls up: how her hands hold on, and how her body goes with them. */
   grip?: Grip | null;
   /** In a level, while she swims: how far the water ahead of her middle is clear of a bank or a wall, in metres. */
@@ -317,6 +320,8 @@ const handSpot = new Vector3();
 const lying = new Vector3();
 const outward = new Vector3();
 const point = new Vector3();
+const facing = new Vector3();
+const loose = new Quaternion();
 const DOWN = new Vector3(0, -1, 0);
 const before = [new Quaternion(), new Quaternion(), new Quaternion()];
 /** How far short of straight an arm stays as it reaches for a hold, so its elbow keeps a bend. */
@@ -459,6 +464,28 @@ function placeHand(bones: Map<string, Object3D>, side: "l" | "r", to: Vector3, b
   lay?.(arm.hand);
   if (amount < 1) parts.forEach((b, i) => b.quaternion.slerpQuaternions(before[i]!, b.quaternion.clone(), amount));
   arm.upper.updateWorldMatrix(false, true);
+}
+
+/** Lays a hand flat under a book she holds open: her palm and fingers against the board, and her thumb round its edge. */
+function layUnder(bones: Map<string, Object3D>, side: "l" | "r", hand: Object3D, held: Palm) {
+  const bone = (name: string) => bones.get(`${name}_${side}`);
+  const [middle, first, little] = [bone("middle_01"), bone("index_01"), bone("pinky_01")];
+  if (!middle || !first || !little) return;
+  const along = lying.set(held.along.x, held.along.y, held.along.z);
+  loose.copy(hand.quaternion);
+  // With her fingers ahead and her little finger inwards, her palm is up.
+  layHand(hand, middle, first, little, along, outward.set(-held.out.x, -held.out.y, -held.out.z));
+  hand.quaternion.slerpQuaternions(loose, hand.quaternion.clone(), held.weight);
+  hand.updateWorldMatrix(false, true);
+  const aim = (name: string, way: (joint: number) => Vector3) => {
+    for (let i = 1; i <= 3; i++) {
+      const [joint, next] = [bone(`${name}_0${i}`), bone(i < 3 ? `${name}_0${i + 1}` : `${name}_04_leaf`)];
+      if (joint && next) aimLimb(joint, next, way(i), held.weight);
+    }
+  };
+  for (const finger of FINGERS) aim(finger, () => along);
+  // Out from under it, up past the pages, and in over them.
+  aim("thumb", (i) => point.set(held.along.x, held.along.y, held.along.z).multiplyScalar(0.5).addScaledVector(facing.set(held.up.x, held.up.y, held.up.z), [0.5, 1.2, 1][i - 1]!).addScaledVector(outward, [-1, -0.1, 0.8][i - 1]!));
 }
 
 /**
@@ -921,11 +948,18 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         // hold its sides, her elbows out and back.
         if (m.hold && !standIn) {
           if (m.grips) {
-            for (const side of ["l", "r"] as const) {
-              const to = m.grips[side];
-              elbow.copy(across).multiplyScalar(side === "l" ? 1 : -1).addScaledVector(ahead, -0.8).addScaledVector(DOWN, 0.5);
-              placeHand(bones, side, handSpot.set(to.x, to.y, to.z), elbow, 1);
-            }
+            const { grips, palms } = m;
+            const holds = () => {
+              for (const side of ["l", "r"] as const) {
+                const to = grips[side];
+                elbow.copy(across).multiplyScalar(side === "l" ? 1 : -1).addScaledVector(ahead, -0.8).addScaledVector(DOWN, 0.5);
+                const palm = palms?.[side];
+                placeHand(bones, side, handSpot.set(to.x, to.y, to.z), elbow, 1, palm && ((hand) => layUnder(bones, side, hand, palm)));
+              }
+            };
+            holds();
+            // She bows over a book, which takes her shoulders with it, so her hands go back to it after.
+            if (palms) handsAgain = holds;
           } else {
             aimArm(bones, "l", m.hold, 0.8, sized(HOLD_DROP));
             aimArm(bones, "r", m.hold, 0.8, sized(HOLD_DROP));

@@ -338,27 +338,53 @@ export function gripsAt(hold: Vec3, feet: Vec3, yaw: number, thing: CarriedThing
 /**
  * How she holds an open book to read it, as trial values, the lengths the grown Elli's and `sized` for
  * her: its base `height` above her feet and `out` ahead of her, its far edge tilted up `tilt` radians
- * towards her face, and her palms `side` of the way out from its gutter and `near` towards its foot. She
- * turns `aside` radians from facing the camera, so that her bowed face, the pages and the book's
+ * towards her face. Each of its halves stands up `splay` radians towards its outer edge, as the made
+ * book's do (../made/things/book.ts), and a hand lies flat under each: her wrist `side` of the way out
+ * from its gutter and `near` from its middle towards its foot, and `under` the board by her palm's
+ * thickness. She turns `aside` radians from facing the camera, so that her bowed face, the pages and the book's
  * outline all show, from above and from the side.
  */
-export const READING = { height: 1.03, out: 0.38, tilt: 0.55, side: 0.82, near: 0.07, aside: 1.15 } as const;
+export const READING = { height: 1.05, out: 0.38, tilt: 0.55, side: 0.82, near: 0.138, under: 0.022, splay: 0.16, aside: 1.15 } as const;
+
+/**
+ * How a hand lies under a book held open: the way its fingers go, the way its palm faces, the way out
+ * past the edge that its thumb comes round, all in world space, and how far it has gone there from
+ * hanging loose, from 0 to 1.
+ */
+export interface Palm {
+  along: Vec3;
+  up: Vec3;
+  out: Vec3;
+  weight: number;
+}
 
 /**
  * Where an open book is as she reads it, `raised` of the way up from `hold`, where she would carry it,
  * how far it is tilted, and where her hands hold it, from `grips`, where they hold what she carries.
  */
-export function readAt(hold: Vec3, grips: { l: Vec3; r: Vec3 } | null, feet: Vec3, yaw: number, raised: number, thing: CarriedThing): { hold: Vec3; tilt: number; grips: { l: Vec3; r: Vec3 } | null } {
+export function readAt(hold: Vec3, grips: { l: Vec3; r: Vec3 } | null, feet: Vec3, yaw: number, raised: number, thing: CarriedThing): { hold: Vec3; tilt: number; grips: { l: Vec3; r: Vec3 } | null; palms: { l: Palm; r: Palm } } {
   const [ahead, across] = [{ x: Math.sin(yaw), z: Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
   const out = sized(READING.out);
   const at = lerp(hold, { x: feet.x + ahead.x * out, y: feet.y + sized(READING.height), z: feet.z + ahead.z * out }, raised);
   const tilt = READING.tilt * raised;
-  // A palm under each side of it, on the tilted board, nearer her than its middle.
-  const palm = (side: 1 | -1): Vec3 => {
-    const [x, near] = [side * thing.width * READING.side, READING.near];
-    return { x: at.x + across.x * x - ahead.x * near * Math.cos(tilt), y: at.y - near * Math.sin(tilt), z: at.z + across.z * x - ahead.z * near * Math.cos(tilt) };
+  // The way up the tilted page, and the way the whole book faces.
+  const along: Vec3 = { x: ahead.x * Math.cos(tilt), y: Math.sin(tilt), z: ahead.z * Math.cos(tilt) };
+  const faces: Vec3 = { x: -ahead.x * Math.sin(tilt), y: Math.cos(tilt), z: -ahead.z * Math.sin(tilt) };
+  // Each half stands up a little towards its outer edge, and a hand lies flat against it from below.
+  const [flat, rise] = [Math.cos(READING.splay), Math.sin(READING.splay)];
+  const palm = (side: 1 | -1): Palm => ({
+    along,
+    up: { x: faces.x * flat - across.x * side * rise, y: faces.y * flat, z: faces.z * flat - across.z * side * rise },
+    out: { x: across.x * side * flat + faces.x * rise, y: faces.y * rise, z: across.z * side * flat + faces.z * rise },
+    weight: raised,
+  });
+  // Her wrist: by the near corner, under the board by the thickness of her palm.
+  const wrist = ({ up, out: to }: Palm): Vec3 => {
+    const [far, near, under] = [thing.width * READING.side, READING.near, sized(READING.under)];
+    return { x: at.x + to.x * far - along.x * near - up.x * under, y: at.y + to.y * far - along.y * near - up.y * under, z: at.z + to.z * far - along.z * near - up.z * under };
   };
-  return { hold: at, tilt, grips: grips && { l: lerp(grips.l, palm(1), raised), r: lerp(grips.r, palm(-1), raised) } };
+  const palms = { l: palm(1), r: palm(-1) };
+  return { hold: at, tilt, grips: grips && { l: lerp(grips.l, wrist(palms.l), raised), r: lerp(grips.r, wrist(palms.r), raised) }, palms };
 }
 
 /** The way she turns to read, seen from a camera that stands `towards` her on the ground: aside from it by `READING.aside`, on the side nearer the way she faces, `yaw`. */
