@@ -6,8 +6,8 @@
 //
 // Ground: the lane runs along z = 0 from x 0 to 78, level at 0, up to 2 m at x 22 to 27, down to 1 m
 // below at x 38 to 44, up to 1.6 m at x 56 to 61 and level again from x 70. The turn begins at x 72
-// and settles at x 79. The meadow is x 78 to 110 and z -14 to 14, with the pond at x 88 to 100 from
-// z 7 on, and the bank, 0.9 m high, at x 98 to 110 up to z -9.
+// and settles at x 79. The meadow is x 78 to 110 and z -14 to 10, with the pond's shore at x 87 to 101
+// from z 6.5 on, and the bank, 0.9 m high, at x 98 to 110 up to z -9.
 
 import { defineLevel, ramp, type ShapeDef } from "@vanahalv/level";
 
@@ -50,11 +50,11 @@ export default defineLevel({
       "ending-rest": "Elli istub kivile ja vaatab tagasi tuldud teele.",
     },
   },
-  variations: [{ id: "time", scope: "playthrough", options: ["sunrise", "daytime", "sunset", "evening"], default: "daytime", localTime: true }],
+  variations: [{ id: "time", scope: "playthrough", options: ["sunrise", "daytime", "sunset", "evening", "night"], default: "daytime", localTime: true }],
   locations: [
     { id: "lane", name: "lane", kind: "exterior", view: "side", lane: 0, area: { x: [0, 41], z: [-3, 3] } },
     { id: "brow", name: "brow", kind: "exterior", view: "side", lane: 0, area: { x: [41, 78], z: [-3, 3] } },
-    { id: "meadow", name: "meadow", kind: "exterior", view: "iso", area: { x: [78, 110], z: [-14, 14] } },
+    { id: "meadow", name: "meadow", kind: "exterior", view: "iso", area: { x: [78, 110], z: [-14, 10] } },
   ],
   turns: [{ id: "into-the-meadow", from: "brow", to: "meadow", area: { x: [71, 80], z: [-3, 3] }, begins: { x: 72, z: 0 }, settles: { x: 79, z: 0 } }],
   shapes: [
@@ -67,15 +67,17 @@ export default defineLevel({
     level("second-brow", [56, 61], WIDE, 1.6),
     slope("second-fall", { at: 70, y: 0 }, { at: 61, y: 1.6 }),
     level("lane-end", [70, 80], WIDE, 0),
-    level("meadow-ground", [80, 110], [-14, 7], 0),
-    level("meadow-south-west", [80, 88], [7, 14], 0),
-    level("meadow-south-east", [100, 110], [7, 14], 0),
+    level("meadow-ground", [80, 110], [-14, 6.5], 0),
+    level("meadow-south-west", [80, 87], [6.5, 10], 0),
+    level("meadow-south-east", [101, 110], [6.5, 10], 0),
     // The bank she can climb.
     { ...level("bank", [98, 110], [-14, -9], 0.9), grip: "ledge" },
-    // The pond: a shelf to wade on, and its bed.
-    level("pond-shelf", [88, 100], [7, 9], -0.28, EARTH),
-    level("pond-bed", [88, 100], [9, 14], -0.6, EARTH),
-    { id: "pond", at: [94, -0.36, 10.5], size: [12, 0.48, 7], colour: "#3f5a66", water: true },
+    // The pond's near shore, going down into it, to wade as far as she is let.
+    { id: "pond-shore", ...ramp("z", [87, 101], { at: 10, y: -0.45 }, { at: 6.5, y: 0 }), colour: EARTH },
+    // And its sides, sloping as gently, so that no part of its edge is a straight line.
+    { id: "pond-side-west", ...ramp("x", [6.5, 10], { at: 90.5, y: -0.45 }, { at: 87, y: 0 }), colour: EARTH },
+    { id: "pond-side-east", ...ramp("x", [6.5, 10], { at: 97.5, y: -0.45 }, { at: 101, y: 0 }), colour: EARTH },
+    { id: "pond", at: [94, -0.3, 8.25], size: [14, 0.36, 3.5], colour: "#3f5a66", water: true },
     // What stands in the meadow.
     { id: "birch", at: [92.5, 1.5, -5], size: [0.3, 3, 0.3], colour: "#8d8a7f" },
     { id: "boulder", at: [106.5, 0.35, 1.6], size: [1.5, 0.7, 1.1], colour: "#8d8a7f" },
@@ -83,10 +85,10 @@ export default defineLevel({
     // What holds Elli in: never drawn, and planted over.
     bound("west-end", [-0.1, 2, 0], [0.2, 4, 6]),
     bound("meadow-west-north", [79.9, 2, -8.5], [0.2, 4, 11]),
-    bound("meadow-west-south", [79.9, 2, 8.5], [0.2, 4, 11]),
+    bound("meadow-west-south", [79.9, 2, 6.5], [0.2, 4, 7]),
     bound("meadow-north", [95, 2, -14.1], [30, 4, 0.2]),
-    bound("meadow-south", [95, 2, 14.1], [30, 4, 0.2]),
-    bound("meadow-east", [110.1, 2, 0], [0.2, 4, 28]),
+    bound("meadow-south", [95, 2, 10.1], [30, 4, 0.2]),
+    bound("meadow-east", [110.1, 2, -2], [0.2, 4, 24]),
   ],
   landscape: {
     seed: 7,
@@ -94,14 +96,14 @@ export default defineLevel({
       { shapes: ["lane-start", "first-rise", "first-brow", "first-fall", "second-rise", "second-brow", "second-fall", "lane-end"], of: "meadow" },
       { shapes: ["meadow-ground", "meadow-south-west", "meadow-south-east", "bank"], of: "meadow" },
       { shapes: ["stream-bed"], of: "stream-bed" },
-      { shapes: ["pond-shelf", "pond-bed"], of: "mud" },
+      { shapes: ["pond-shore", "pond-side-west", "pond-side-east"], of: "mud" },
     ],
     patches: [
       // The dry stream, out of the wood and away past the lane.
       { of: "stream-bed", in: { line: [{ x: 47, z: -44 }, { x: 40, z: -24 }, { x: 43, z: -10 }, { x: 41, z: 0 }, { x: 40, z: 9 }, { x: 44, z: 20 }], width: 4.4 } },
       { of: "forest", in: { x: [-60, 36], z: [-50, -7] } },
       { of: "forest", in: { x: [74, 150], z: [-60, -13] } },
-      { of: "mud", in: { at: { x: 94, z: 6.6 }, radius: 1.8 } },
+      { of: "mud", in: { at: { x: 94, z: 6.2 }, radius: 1.4 } },
     ],
     roads: [
       {
@@ -119,7 +121,7 @@ export default defineLevel({
       { line: [{ x: 47, z: -44, y: 0.6 }, { x: 40, z: -24, y: -0.6 }, { x: 43, z: -10, y: -1 }, { x: 41, z: -3, y: -1.1 }], spread: 7 },
       { line: [{ x: 41, z: 3, y: -1.1 }, { x: 40, z: 9, y: -1.3 }, { x: 44, z: 20, y: -1.6 }], spread: 7 },
     ],
-    water: [{ shape: "pond" }, { in: { x: [84, 106], z: [8, 34] }, y: -0.12 }],
+    water: [{ shape: "pond" }, { in: { x: [84, 107], z: [7, 32] }, y: -0.12 }],
     bounds: ["west-end", "meadow-west-north", "meadow-west-south", "meadow-north", "meadow-south", "meadow-east"],
     planting: [
       // The wood behind the lane, thinner towards the brow, and the one behind the meadow.
@@ -131,11 +133,11 @@ export default defineLevel({
       // Along the stream.
       { in: [{ line: [{ x: 47, z: -44 }, { x: 40, z: -24 }, { x: 43, z: -10 }, { x: 42, z: -4 }], width: 9 }], density: 6, mix: { alder: 3, bush: 2 } },
       // Under and before them.
-      { in: [{ x: [-40, 74], z: [-13, -2.4] }, { x: [72, 116], z: [-19, -14.5] }, { x: [76, 79.6], z: [-14, 14] }], density: 7, mix: { bush: 1 }, size: [0.6, 1.1] },
+      { in: [{ x: [-40, 74], z: [-13, -2.4] }, { x: [72, 116], z: [-19, -14.5] }, { x: [76, 79.6], z: [-14, 12] }], density: 7, mix: { bush: 1 }, size: [0.6, 1.1] },
       { in: [{ x: [-20, 78], z: [-7, -1.4] }, { x: [-10, 78], z: [2, 9] }, { x: [70, 120], z: [-20, -14.2] }, { x: [70, 79.6], z: [4, 16] }, { x: [110.4, 122], z: [-14, 16] }], density: 60, mix: { "tall-grass": 1 } },
       { in: [{ x: [-20, 78], z: [-9, -1.6] }, { x: [80, 130], z: [-22, -14.5] }], density: 2.2, mix: { stone: 4, "fallen-wood": 1 } },
       { in: { line: [{ x: 40, z: -24 }, { x: 43, z: -10 }, { x: 41, z: -2.5 }], width: 4 }, density: 30, mix: { stone: 1 }, size: [0.3, 0.7] },
-      { in: [{ x: [82, 88], z: [14.3, 30] }, { x: [100, 108], z: [14.3, 30] }], density: 90, mix: { reeds: 1 } },
+      { in: [{ x: [81, 89], z: [10.3, 26] }, { x: [99, 109], z: [10.3, 26] }], density: 90, mix: { reeds: 1 } },
     ],
     standing: [
       { shapes: ["birch"], of: "birch" },
@@ -146,12 +148,12 @@ export default defineLevel({
     keepClear: [{ line: [{ x: 26, z: -4 }, { x: 40, z: -50 }], width: 7 }],
     places: {
       lane: { backdrop: "forest-road", foreground: true },
-      brow: { backdrop: "lake", foreground: true, mist: 1.4 },
+      brow: { backdrop: "lake", foreground: true, mist: 1.2 },
       meadow: { fog: 0.8 },
     },
   },
   interactions: [{ id: "rest", target: { place: { location: "meadow", x: 105.4, z: 1.6 } }, prompt: "rest", consequential: true, act: () => ({ solve: "the-way", end: "at-rest" }) }],
-  encounters: [{ id: "the-way", area: { x: [80, 110], z: [-14, 14] } }],
+  encounters: [{ id: "the-way", area: { x: [80, 110], z: [-14, 10] } }],
   checkpoints: [
     { id: "start", location: "lane", at: { x: 3, z: 0 } },
     { id: "on-the-brow", location: "brow", at: { x: 58, z: 0, y: 1.6 }, reach: { x: [57, 60], z: [-3, 3] } },

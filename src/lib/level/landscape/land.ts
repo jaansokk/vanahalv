@@ -16,14 +16,18 @@ import { ease, roll, stretch, track } from "./lines";
 export const LAND = Object.freeze({
   /** How far what is drawn may lie from what is walked on, where anyone can stand. */
   true: 0.03,
-  /** How far out a step's side reaches at its foot where Elli can stand: as near as her body comes to it. */
+  /** How far out a step's side reaches at its foot where Elli can stand: as near as her body comes to it before it lifts her. */
   bank: 0.19,
+  /** The lowest step that has a side. */
+  step: 0.02,
   /** How far to either side of a lane others walk, and the land stays true. */
   lane: 1.3,
   /** How far beyond where she can be there is land: to either side, behind, and towards the camera. */
   beyond: { side: 85, back: 85, front: 17 },
   /** How far the land under the camera's line to her feet stays below it. */
   under: 0.08,
+  /** How far under a side view's camera the land lies, and how far before the lane it has come down to that, so that she stands on a hill and not behind one. */
+  fore: { under: 1.9, by: 9.5 },
 });
 
 /** A land shape's top: a level or tilted plane over a rectangle. */
@@ -87,8 +91,8 @@ export interface Land {
   extent: Area;
   /** The ground someone can stand on, where the land is true to the shapes. */
   firm: readonly Area[];
-  /** Its still water: each surface's height and stretch. */
-  waters: readonly { y: number; area: Area }[];
+  /** Its still water: each surface's height and stretch, and whether it is the landscape's own, beyond play. */
+  waters: readonly { y: number; area: Area; ours: boolean }[];
   /** The top she walks on, or null off the land's shapes. */
   walked(x: number, z: number): number | null;
   /** How far it is to the firm ground, 0 on it. */
@@ -172,6 +176,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const gap = (x: number, z: number) => gaps.some((a) => x > a.x[0] && x < a.x[1] && z > a.z[0] && z < a.z[1]);
 
   const lines = sightlines(module, extent, walked);
+  const fores = foresOf(module, walked);
 
   const height = (x: number, z: number): number => {
     const w = walked(x, z);
@@ -189,7 +194,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
         const d = Math.hypot(x - px, z - pz);
         if (d >= reach || d < 1e-6) continue;
         const rise = topY(t, px, pz) - w;
-        if (rise < 0.02) continue;
+        if (rise < LAND.step) continue;
         y = Math.max(y, w + rise * Math.min(1, (1 - d / reach) ** (0.7 + 0.9 * roll(x * 1.7 + 9, z * 1.7))));
       }
       y += (0.011 * rolls(x, z, 1.3) - 0.009 + 0.03 * rolls(x, z, 1.7) * ease(0, 1, off)) * even;
@@ -215,6 +220,12 @@ function build(module: LevelModule, def: LandscapeDef): Land {
       y += (0.05 * rolls(x, z, 1.7) * ease(0, 1.5, away) + 0.45 * rolls(x, z, 13) * ease(1, 14, away)) * even - 0.009 * (1 - ease(0, 0.6, away));
     }
     const free = ease(0.1, 2.5, off) * even;
+    for (const f of fores) {
+      const [ahead, past] = [z - f.lane, Math.max(0, f.from - x, x - f.to)];
+      if (ahead <= LAND.lane || past >= 12) continue;
+      const most = f.eyes[Math.min(f.eyes.length - 1, Math.max(0, Math.round((x - f.from) * 2)))]! - LAND.fore.under;
+      if (y > most) y += (most - y) * ease(LAND.lane, LAND.fore.by, ahead) * ease(12, 0, past) * free;
+    }
     for (const r of rises) {
       const near = r.at.near(x, z);
       if (near) y += (near.y - y) * (1 - ease(0, r.spread * (0.85 + 0.15 * rolls(x, z, 5)), near.away)) * free;
@@ -239,18 +250,20 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     return best;
   };
 
-  const kinds = (x: number, z: number): Float32Array => {
+  /** The kinds without the roads over them. */
+  const bare = (px: number, pz: number): Float32Array => {
     const out = new Float32Array(LAND_KINDS.length);
+    // As it is a little way off, one way here and another there, so that no kind ends along a box's straight edge.
+    const [x, z] = [px + 1.1 * rolls(px, pz, 2.6), pz + 1.1 * rolls(px + 40, pz - 17, 2.6)];
     const w = walked(x, z);
     let nearest = Infinity;
     for (const t of tops) {
-      const px = Math.min(t.x1, Math.max(t.x0, x));
-      const pz = Math.min(t.z1, Math.max(t.z0, z));
-      const d2 = (x - px) ** 2 + (z - pz) ** 2;
+      const [ex, ez] = [Math.min(t.x1, Math.max(t.x0, x)), Math.min(t.z1, Math.max(t.z0, z))];
+      const d2 = (x - ex) ** 2 + (z - ez) ** 2;
       if (w !== null) {
         // A little of the next shape's kind over its edge, where the two are about as high.
         const d = Math.sqrt(d2);
-        const step = Math.abs(topY(t, px, pz) - w);
+        const step = Math.abs(topY(t, ex, ez) - w);
         if (d === 0 ? step < 0.01 : d < 0.7 && step < 0.6) out[t.kind]! += d === 0 ? 1 : 0.5 * (1 - d / 0.7);
       } else out[t.kind]! += 1 / (d2 + 0.02) ** 2;
       nearest = Math.min(nearest, d2);
@@ -258,14 +271,21 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     level(out);
     if (tops.length === 0) out[everything] = 1;
     else if (w === null) turn(out, everything, ease(0.3, 5, Math.sqrt(nearest) + 2 * rolls(x, z, 3)));
-    for (const p of patches) turn(out, p.kind, ease(-0.5, 0.5, p.at.inside(x, z) + 0.6 * rolls(x, z, 1.9)));
+    for (const p of patches) turn(out, p.kind, ease(-0.5, 0.5, p.at.inside(px, pz) + 0.6 * rolls(px, pz, 1.9)));
     for (const v of waters) {
-      const deep = depthIn(v.area, x, z);
-      if (deep > -2.5) turn(out, v.shore, ease(0.4, 0.1, height(x, z) - v.y + 0.12 * rolls(x, z, 1.4)) * ease(-2.5, -1, deep));
+      const deep = depthIn(v.area, px, pz);
+      if (deep > -2.5) turn(out, v.shore, ease(0.34, 0.08, height(px, pz) - v.y + 0.14 * rolls(px, pz, 1.4)) * ease(-1.2, -0.2, deep + 0.7 * rolls(px, pz, 2.6)) * (v.ours ? ease(0, 0.6, loose(px, pz)) : 1));
     }
+    return out;
+  };
+
+  const kinds = (x: number, z: number): Float32Array => {
+    const out = bare(x, z);
+    // Where a road fords a stream's bed, its stones show through.
+    const stones = 1 - 0.7 * out[STONES]!;
     for (const r of roads) {
       const near = r.at.near(x, z);
-      if (near) turn(out, r.kind, ease(-0.3, 0.3, r.half - near.away + 0.22 * rolls(x, z, 1.1)));
+      if (near) turn(out, r.kind, ease(-0.3, 0.3, r.half - near.away + 0.22 * rolls(x, z, 1.1)) * stones);
     }
     return out;
   };
@@ -288,6 +308,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     }
     // Where two roads meet, neither's ruts run on through the other.
     if (best && second < 1) best.ruts *= ease(0, 1, second);
+    if (best && best.ruts > 0 && least < 1) best.ruts *= 1 - bare(x, z)[STONES]!;
     return best;
   };
 
@@ -297,7 +318,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     play,
     extent,
     firm,
-    waters: waters.map(({ y, area }) => ({ y, area })),
+    waters: waters.map(({ y, area, ours }) => ({ y, area, ours })),
     walked,
     loose,
     height,
@@ -308,6 +329,31 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     gap,
     breaks: breaksOf(tops, gaps),
   };
+}
+
+const STONES = kindIndex("stream-bed");
+
+/** How high a side view's camera stands over each half metre of its lane, from `from` to `to`. */
+interface Fore {
+  lane: number;
+  from: number;
+  to: number;
+  eyes: Float32Array;
+}
+
+function foresOf(module: LevelModule, walked: (x: number, z: number) => number | null): Fore[] {
+  return module.locations.flatMap((l) => {
+    if (l.view !== "side") return [];
+    const lane = l.lane ?? 0;
+    const [from, to] = l.area.x;
+    let ground = 0;
+    const eyes = Float32Array.from({ length: Math.floor((to - from) * 2) + 1 }, (_, i) => {
+      const x = from + i / 2;
+      ground = walked(x, lane) ?? ground;
+      return shotPose(shotAt(module, l.id, { x, z: lane }), { x, y: ground + body.center, z: lane }).position.y;
+    });
+    return [{ lane, from, to, eyes }];
+  });
 }
 
 const footprint = (s: ShapeDef): Area => ({ x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] });
@@ -366,7 +412,7 @@ function breaksOf(tops: readonly Top[], gaps: readonly Area[]): { x: Break[]; z:
   for (const t of tops) {
     const [mx, mz] = [(t.x0 + t.x1) / 2, (t.z0 + t.z1) / 2];
     /** Whether the ground across this edge lies lower or higher than the edge. */
-    const steps = (x: number, z: number, edge: number) => tops.some((o) => o !== t && holds(o, x, z) && Math.abs(topY(o, x, z) - edge) > 0.02);
+    const steps = (x: number, z: number, edge: number) => tops.some((o) => o !== t && holds(o, x, z) && Math.abs(topY(o, x, z) - edge) > LAND.step);
     for (const [at, way] of [[t.x0, -1], [t.x1, 1]] as const) {
       out.x.push({ at, from: t.z0 - 1, to: t.z1 + 1 });
       if ([0.02, 0.25, 0.5, 0.75, 0.98].some((u) => steps(at + way * 0.05, t.z0 + (t.z1 - t.z0) * u, topY(t, at, mz))))

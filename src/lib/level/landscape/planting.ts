@@ -4,9 +4,7 @@
 // ../README.md, Landscape.
 
 import { mulberry32 } from "../../random";
-import { body } from "../../traversal/body";
 import type { Area, LevelModule } from "../contract";
-import { shotAt, shotPose } from "../turns";
 import { LAND_KINDS, type PlantId } from "./contract";
 import { landShapes, outside, type Land } from "./land";
 import { ease, roll, stretch } from "./lines";
@@ -224,9 +222,12 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
   const cell = TUFT_CELL / Math.sqrt(by);
   const random = mulberry32(land.seed * 131 + 71);
   const { play } = land;
+  // Twice as thick close to a side view's camera, where each tuft is seen large.
+  const close = module.locations.filter((l) => l.view === "side").map((l) => ({ x: l.area.x, z: l.lane ?? 0 }));
+  const before = (x: number, z: number) => close.some((l) => x > l.x[0] - 9 && x < l.x[1] + 9 && z > l.z + 3 && z < l.z + 10.5);
   const [x0, x1, z0, z1] = [play.x[0] - 24, play.x[1] + 24, play.z[0] - 30, play.z[1] + 9];
   for (let z = z0; z < z1; z += cell) {
-    for (let x = x0; x < x1; x += cell) {
+    for (let n = 0, x = x0; x < x1; before(x, z) && n === 0 ? n++ : ((n = 0), (x += cell))) {
       const [a, b, c, d, e] = [random(), random(), random(), random(), random()];
       const [px, pz] = [x + a * cell, z + b * cell];
       const off = land.loose(px, pz);
@@ -255,56 +256,38 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
 
 /** What stands dark and close before a side view's camera. */
 export interface Fringe {
-  /** Low plants and stones, all of them under the camera's line to Elli's feet. */
-  low: { id: "bush" | "tall-grass" | "stone"; x: number; y: number; z: number; yaw: number; size: number }[];
-  /** Boughs that hang in from above the picture, all of them over her head as she jumps. */
-  boughs: { x: number; y: number; z: number; yaw: number; size: number }[];
+  id: "tall-grass" | "spruce" | "bush" | "stone";
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  size: number;
 }
+/** What grows there: grass the most, and young spruces, bushes and stones among it. */
+const FRINGE = ["tall-grass", "tall-grass", "tall-grass", "tall-grass", "spruce", "spruce", "bush", "stone"] as const;
 
-/** How high Elli's head comes over her feet as she jumps, with a hand's breadth to spare. */
-const HEAD = 2.5;
-
-/** The dark fringe of side view `location`, or null where its look asks for none. */
-export function fringeOf(module: LevelModule, land: Land, location: string): Fringe | null {
+/** The dark fringe of side view `location`, all of it under the camera's line to Elli's feet, or null where its look asks for none. */
+export function fringeOf(module: LevelModule, land: Land, location: string): Fringe[] | null {
   const l = module.locations.find((o) => o.id === location);
   if (!l || l.view !== "side" || !land.def.places?.[location]?.foreground) return null;
   const lane = l.lane ?? 0;
   const random = mulberry32(land.seed * 53 + module.locations.indexOf(l) * 17 + 5);
-  const low: Fringe["low"] = [];
-  const boughs: Fringe["boughs"] = [];
+  const out: Fringe[] = [];
   const far = 11.5 * (l.distance ?? 1);
   const [from, to] = l.area.x;
-  for (let x = from - 9; x < to + 9; x += 0.5 + random() * 1.5) {
+  for (let x = from - 9; x < to + 9; x += 0.3 + random() * 1.4) {
     const z = lane + far * (0.42 + 0.38 * random());
     const y = land.height(x, z);
-    const id = (["bush", "tall-grass", "tall-grass", "stone"] as const)[Math.floor(random() * 4)]!;
+    const id = FRINGE[Math.floor(random() * FRINGE.length)]!;
     const [yaw, share] = [random() * 6.28, 0.6 + 0.4 * random()];
     const p = PLANTS[id];
     // Its shoulder is under the lines beside it too.
     let room = Infinity;
     for (const d of [-1.2, -0.6, 0, 0.6, 1.2]) room = Math.min(room, land.line(x + d, z) - y);
     if (room > 500) room = 0.9;
-    const size = Math.min(1.5, (room * 0.9) / p.tall) * share;
-    if (size < 0.3 || land.water(x, z) !== null) continue;
-    low.push({ id, x, y: y - 0.05, z, yaw, size });
+    const size = Math.min(id === "stone" ? 0.75 : 1.5, (room * 0.9) / p.tall) * share;
+    if (size * p.tall < 0.18 || land.water(x, z) !== null) continue;
+    out.push({ id, x, y: y - (id === "stone" ? 0.14 : 0.05), z, yaw, size });
   }
-  for (let x = from - 6 + random() * 5; x < to + 6; x += 6 + random() * 9) {
-    const feet = land.walked(Math.min(to, Math.max(from, x)), lane) ?? 0;
-    // Where the camera stands as she stands here, and as she jumps.
-    const eye = (up: number) => shotPose(shotAt(module, location, { x, z: lane }), { x, y: feet + body.center + up, z: lane }).position;
-    const z = lane + far * (0.62 + 0.1 * random());
-    const near = (eye(0).z - z) / (eye(0).z - lane);
-    // Her head's line for every spot within a few steps, so that a rise beside the bough doesn't bring her up into it.
-    let head = -Infinity;
-    for (const d of [-5, -2.5, 0, 2.5, 5]) {
-      const f = land.walked(Math.min(to, Math.max(from, x + d)), lane) ?? 0;
-      const up = shotPose(shotAt(module, location, { x, z: lane }), { x, y: f + body.center + 1.1, z: lane }).position.y;
-      head = Math.max(head, up + (f + HEAD - up) * near);
-    }
-    // The picture's top there: a bough that would hang wholly over it isn't there.
-    const top = eye(0).y + Math.tan((14 * Math.PI) / 180) * (eye(0).z - z);
-    if (head > top - 0.12) continue;
-    boughs.push({ x, y: head, z, yaw: (random() - 0.5) * 1.2, size: 0.8 + 0.5 * random() });
-  }
-  return { low, boughs };
+  return out;
 }

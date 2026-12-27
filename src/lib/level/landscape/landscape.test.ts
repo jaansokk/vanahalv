@@ -87,8 +87,8 @@ describe("the land", () => {
         if (walked === null || land.loose(x, z) > 0 || p.normals[at[0]! + 1] === 0) continue;
         // A skirt's own triangles stand upright.
         if (new Set(at.map((a) => p.positions[a])).size === 1) continue;
-        // Out from a higher step by less than her body keeps, its side runs down.
-        if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => (land.walked(x + a * 0.2, z + b * 0.2) ?? -9) > walked + 0.09))) continue;
+        // Out from a higher step by less than her body keeps, its side runs down, as her round foot rides up it.
+        if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => (land.walked(x + a * 0.2, z + b * 0.2) ?? -9) > walked + LAND.step + 0.006))) continue;
         looked++;
         most = Math.max(most, Math.abs(y - walked));
         expect(walked).toBeCloseTo(groundBelow(terrain, x, z, walked + 0.05), 4);
@@ -218,23 +218,18 @@ describe("what is planted", () => {
 });
 
 describe("a side view's dark fringe", () => {
-  const fringe = fringeOf(road, land, "lane")!;
-  it("stands near the camera, all under the line to Elli's feet or over her head", () => {
-    expect(fringe.low.length).toBeGreaterThan(15);
-    expect(fringe.boughs.length).toBeGreaterThan(1);
+  it("stands near the camera, all under the line to Elli's feet", () => {
+    const fringe = fringeOf(road, land, "lane")!;
+    expect(fringe.length).toBeGreaterThan(25);
     expect(fringeOf(road, land, "meadow")).toBeNull();
+    expect(fringeOf(yard, land, yard.locations[0]!.id)).toBeNull();
     for (const s of spots(1)) {
       if (s.location !== "lane") continue;
       const eye = eyeAt(s);
-      for (const p of fringe.low) {
+      for (const p of fringe) {
         if (Math.abs(p.x - s.x) > 0.6) continue;
         const t = (eye.z - p.z) / (eye.z - s.z);
         expect(p.y + PLANTS[p.id].tall * p.size).toBeLessThan(eye.y + (s.y - eye.y) * t + 0.05);
-      }
-      for (const b of fringe.boughs) {
-        if (Math.abs(b.x - s.x) > 2) continue;
-        const t = (eye.z - b.z) / (eye.z - s.z);
-        expect(b.y).toBeGreaterThan(eye.y + (s.y + body.height + 0.3 - eye.y) * t);
       }
     }
   });
@@ -259,7 +254,7 @@ describe("how a place looks", () => {
     expect(airOf(road, "lane", null)).toBeNull();
     expect(airOf(yard, yard.locations[0]!.id, shade(0.3))).toEqual(shade(0.3));
     const day = { time: "daytime", weather: "fog" } as const;
-    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 1.4);
+    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 1.2);
     const thin: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: 0.5, mist: 0.5 } } } };
     for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null)))).toBe(false);
   });

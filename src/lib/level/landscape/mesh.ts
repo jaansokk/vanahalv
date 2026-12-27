@@ -156,7 +156,7 @@ function damp(land: Land, x: number, z: number, y: number): number {
   let wet = 0;
   for (const v of land.waters) {
     const off = outside(v.area, x, z);
-    if (off < 2) wet = Math.max(wet, ease(0.35, 0.02, y - v.y) * ease(2, 0, off));
+    if (off < 2) wet = Math.max(wet, ease(0.3, 0.02, y - v.y) * ease(0.8, 0, off) * (v.ours ? ease(0, 0.6, land.loose(x, z)) : 1));
   }
   return wet;
 }
