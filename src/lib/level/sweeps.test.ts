@@ -11,6 +11,7 @@ import { defineLevel, type LevelModule, type LevelState, type SweepDef, type Wor
 import { REACTION_S } from "./movers";
 import { interact, offerAt, offers, startLevel } from "./state";
 import { SWEEPS, fairFrom, jumpWindow, knotAt, readSweeps, restartSweeps, spineOf, stepSweeps, stillSweeps, sweptBy, tipLift, type Sweeps } from "./sweeps";
+import { validateLevel } from "./validate";
 
 const ROPE: SweepDef = {
   id: "rope",
@@ -292,6 +293,59 @@ describe("Interact with a sweep", () => {
     expect(offerAt(level, state, at)?.id).toBe("peg");
     expect(interact(level, state, "peg", at).state.world.facts.at).toBe(-75);
     expect(offers(level, withFacts(state, { rope: "in" }))).toEqual([]);
+  });
+});
+
+describe("the check of a level's sweeps", () => {
+  const found = (module: LevelModule) => validateLevel(module).problems.map((p) => `${p.code} ${p.path}`);
+  const wall = { id: "wall", at: [1.5, 0.5, 0.5] as const, size: [0.4, 1, 0.4] as const, colour: "#888", solid: true };
+
+  it("passes one over clear ground, and what is for it", () => {
+    expect(validateLevel(level).problems).toEqual([]);
+  });
+
+  it("refuses numbers that can't be played, and what isn't there", () => {
+    expect(found(yard({ length: 9 }))).toEqual(["bad-sweep sweeps[0].length"]);
+    expect(found(yard({ pass: 0.4, rest: 0 }))).toEqual(["bad-sweep sweeps[0].pass", "bad-sweep sweeps[0].rest"]);
+    expect(found(yard({ from: 0, to: 10 }))).toEqual(["bad-sweep sweeps[0].to"]);
+    expect(found(yard({ thick: { root: 0.1, tip: 0.2 } }))).toEqual(["bad-sweep sweeps[0].thick"]);
+    expect(found(yard({ location: "barn" }))).toContain("unknown-reference sweeps[0].root.location");
+    expect(found(yard({ catches: { fail: "nothing" } }))).toContain("missing-string sweeps[0].catches.fail");
+    expect(found({ ...level, interactions: [{ id: "peg", target: { sweep: "chain" }, prompt: "peg", act: () => ({}) }] })).toEqual(["unknown-reference interactions[0].target"]);
+  });
+
+  it("refuses one that no jump clears over most of its length, unless it catches no one", () => {
+    const slow = { pass: 7, thick: { root: 0.4, tip: 0.4 } };
+    expect(validateLevel(yard(slow)).problems).toEqual([{ code: "bad-sweep", path: "sweeps[0]", message: expect.stringContaining("to begin a jump") }]);
+    expect(found(yard({ ...slow, catches: undefined }))).toEqual([]);
+  });
+
+  it("refuses an arc with something solid in it, out of its location, or over no level ground", () => {
+    const blocked = validateLevel({ ...level, shapes: [...level.shapes!, wall] });
+    expect(blocked.problems).toEqual([{ code: "bad-sweep", path: "sweeps[0]", message: expect.stringContaining('through "wall"') }]);
+    // Over its tip, or behind it, the same wall is in no one's way.
+    expect(found({ ...level, shapes: [...level.shapes!, { ...wall, at: [1.5, 1.7, 0.5] }] })).toEqual([]);
+    expect(found({ ...level, shapes: [...level.shapes!, { ...wall, at: [2.6, 0.5, 1.6] }] })).toEqual([]);
+    expect(found(yard({ length: 4.4 }))).toContain("bad-sweep sweeps[0]");
+    expect(found({ ...level, shapes: [{ ...level.shapes![0]!, at: [2, -0.1, 0], size: [5, 0.2, 8] }] })).toEqual(["bad-sweep sweeps[0].floor"]);
+    expect(found(yard({ floor: 0.3 }))).toContain("bad-sweep sweeps[0].floor");
+  });
+
+  it("asks it of every state the level starts with", () => {
+    const module: LevelModule = {
+      ...level,
+      variations: [{ id: "cart", scope: "playthrough", options: ["away", "in-the-way"], default: "away" }],
+      objects: [{ id: "cart", name: "rope", boxes: [{ at: [0, 0.4, 0], size: [0.6, 0.8, 0.6] }], location: "yard", at: { x: 2.6, z: 1.6 }, state: "still", solidIn: ["still"] }],
+      begin: (ctx) => (ctx.variation.cart === "away" ? {} : { objects: { cart: { place: { location: "yard", x: 0, z: 0 } } } }),
+    };
+    expect(validateLevel(module).problems).toEqual([{ code: "bad-sweep", path: "sweeps[0]", message: expect.stringMatching(/through "cart".* with cart in-the-way\.$/) }]);
+  });
+
+  it("refuses a checkpoint where it comes out and lies, and a hold that says no angle of its arc", () => {
+    const under = { ...level, checkpoints: [{ id: "start", location: "yard", at: { x: spot(2, -75).x, z: spot(2, -75).z } }] };
+    expect(found(under)).toEqual(["bad-checkpoint checkpoints[0].at"]);
+    expect(found(yard({ held: () => ({ angle: 120 }) }))).toEqual(["behaviour-error sweeps[0].held"]);
+    expect(found(yard({ held: () => ({ angle: 30 }) }))).toEqual([]);
   });
 });
 
