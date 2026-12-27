@@ -1135,6 +1135,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: It is longer than the auger above, 0.62 m, and its handle wider, so that it stands in a hole 0.35 m up with its handle at a child's chest.
 - Guessed: That it stands by itself.
 
+### Leaning tree with a long level bough
+
+`hanging-bough`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own, grown in the way the other trees here are: a tree that leans over a bank, with one bough far longer and straighter than a tree would have, for hanging along.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.
@@ -1430,6 +1437,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: One barrel, and one gun made of the two. The barrel and the small parts of the lock are thicker than life.
 - Guessed: The ramrod and its pipes, and the two bands round the barrel.
 
+### Heap of branches in a stream's bed
+
+`branch-heap`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heap of dead branches that is somebody, its eyes, how it parts, and how it gets up and goes. The boughs are bare, and grown in the way the trees here are.
+
 ### Hell: a burnt farmyard
 
 `hell-yard`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.
@@ -1573,6 +1587,27 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Much smaller than the ponds photographed, with its reeds at the back only, so that they hide nobody.
 - Guessed: That its banks rise and lean in like lips, how they give way, and the way over they leave. No picture shows it. The measures.
 
+### Dark hump with a pair of eyes
+
+`night-devil`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a shape by the road that could be a stump or a haycock, and a pair of pale eyes. The eyes are the only sign of what it is.
+
+### Print of a huge foot
+
+`giant-footprints`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heel, a tread and four toes that run out thin like roots, 1.1 m long, pressed into the ground with the earth pushed up round it and snapped twigs trodden in.
+
+### Stone to sit or kneel on
+
+`stone-seat`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.
+
 ### Robbers' forest house
 
 `robbers-house`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.
@@ -1613,6 +1648,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Two thirds of its size, which is 91 cm by 67 cm and 43 cm high, and more even.
 - Guessed: The two bow handles.
 
+### Bench that finds room for six
+
+`seat-for-six`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Kala talu mõtsu pink ja pingi jalg, ERM EJ 14:64, Richard Indreko, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/622206) · Licence: CC BY-NC 4.0. Taken from it: Wood that opens along its grain, for the way it breaks.
+- Changed: Longer, deeper and thicker than the bench photographed, with a batten under the seat at each pair of legs.
+- Guessed: That it is someone in disguise: that it grows, rears, looks out from under its seat, folds and breaks, and how. The measures.
+
 ### Shore of a lake like a sea
 
 `lake-shore`. Pending Kaisa Langer's review.
@@ -1623,6 +1667,17 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Fotopostkaart. Aurulaev "Taara" Peipsi järvel, MM F 557/33, Brachmann, as written on the picture, 1913–1935. Estonian Maritime Museum. [Source](https://www.muis.ee/museaalview/139654) · Licence: none stated. Taken from it: The risen sea: row behind row, white and torn where a wave breaks, with dark water between.
 - Changed: Everything is closer together than on the lake: the sand is four metres wide and the water six, and it ends in a straight line for a level's mist to close. The water comes level with the ground round the place at both ends and far out. Reed, grass and boulders lie close to each other that the pictures show on different shores.
 - Guessed: The sea that rises: how high it comes, and that it stops at the grass. The line of washed-up reed. In play she wades up to her waist and no further. The risen water is a wall to her, not water to swim in, since a level's water is the same in every state.
+
+### Pond with six stones round it
+
+`six-pond`. Pending Kaisa Langer's review.
+
+- SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: Dark still water just under a low bank, with field stones lying along the far side.
+- Sika küla 2023, Minnekon, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Sika_k%C3%BCla_2023.jpg) · Licence: CC BY-SA 4.0. Taken from it: A small village pond's shape, with grass right down to the water.
+- Juba küla, Võrumaa - panoramio, urmasr, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Juba_k%C3%BCla,_V%C3%B5rumaa_-_panoramio.jpg) · Licence: CC BY 3.0. Taken from it: A pond nearly empty: steep dark mud under the turf, and the last water low in the middle.
+- Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
+- Changed: Much smaller than the ponds photographed and nearly round, with its reeds at the back only, so that they hide nobody.
+- Guessed: That it is someone in disguise: the six stones round its rim, the eyes under its water, its banks that shut over it like lids, and what lies in its mud. The way across its bed, the outlet, and the measures.
 
 ### Horse's skull
 
@@ -1649,6 +1704,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - BirdSkull.png, C. William Beebe, 1906. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:BirdSkull.png) · Licence: public domain. Taken from it: A fowl's skull from the side: the great eye, the round braincase, the thin bar of the cheek, the beak and the lower jaw.
 - Changed: Two and a half times as large as life, so that it can be seen. The thin bones are thicker, the nostril is smaller and the beak keeps its horn. A comb is not bone, so there is none.
 - Guessed: That they are clean bone, how they rise and how wide they gape. How wide it is: the drawing shows only its side.
+
+### Sluice with a long beam
+
+`sluice-beam`. Pending Kaisa Langer's review.
+
+- Kooguga kaev Rudolf Tobiase majamuuseumis, vaade kirdest, Ulla Kadakas, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2023-04-21_kooguga_kaev_Rudolf_Tobiase_majamuuseumis,_vaade_kirdest.jpg) · Licence: CC BY-SA 4.0. Taken from it: The well sweep: a long pole that thins towards the end that lifts, pinned in the top of one post.
+- Aegna well.jpg, Mmh, 2006. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Aegna_well.jpg) · Licence: CC BY-SA 3.0. Taken from it: The post that is a tree with its own fork.
+- Changed: Laid nearly level, much lower than a well's sweep, and its heavy end left without a weight, for a child's to be enough.
+- Guessed: That a sluice was ever worked like a well. The gate, its frame and the dam were made without a picture, and so was the rope over the beam's end, which lifts the gate twice as far as the beam rises. The measures.
 
 ### Old crooked ash over a lane, in snow
 

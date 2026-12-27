@@ -39,6 +39,8 @@ export interface Change {
   to: Placing;
   /** The part's own point it turns about on the way. */
   pivot: Vector3;
+  /** How far off the straight line that point goes half-way. */
+  arc?: Vector3;
 }
 
 /**
@@ -52,15 +54,16 @@ export function changeOf(now: Placing, from: PartPose | null, to: PartPose | nul
   const pivot = pivotOf(to?.about ? to : from);
   if (!now.shown) return { from: places(from) ? placing(from) : end, to: end, pivot };
   if (!end.shown && !places(to)) return { from: now, to: { ...now, shown: false }, pivot };
-  return { from: now, to: end, pivot };
+  return { from: now, to: end, pivot, ...(to?.arc && { arc: new Vector3(...to.arc) }) };
 }
 
 /** Where the part is `u` of the way through a change, from 0 to 1. It turns about its point as that point goes over, so a lid swings rather than cuts across. */
-export function during({ from, to, pivot }: Change, u: number): Placing {
+export function during({ from, to, pivot, arc }: Change, u: number): Placing {
   if (u >= 1) return to;
   const turn = from.turn.clone().slerp(to.turn, u);
   const scale = from.scale.clone().lerp(to.scale, u);
   const point = pointAt(from, pivot).lerp(pointAt(to, pivot), u);
+  if (arc) point.addScaledVector(arc, 4 * u * (1 - u));
   return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
 }
 

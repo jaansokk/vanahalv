@@ -37,6 +37,8 @@ export interface PartPose {
   scale?: number | V3;
   /** It isn't there. It goes as the change ends, from where it is, or on the way to a place this pose says. */
   hidden?: boolean;
+  /** How far off the straight line the part goes half-way to this pose, in metres, where it goes over something on its way: straight by default. */
+  arc?: V3;
 }
 
 /**
