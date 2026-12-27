@@ -135,7 +135,7 @@ export const bridgeScene: Scene = {
       { shapes: ["road-pine", "road-pine-last"], of: "pine", size: 0.66 },
     ],
     places: {
-      stream: { backdrop: "village-edge", foreground: true },
+      stream: { backdrop: "village-edge", foreground: true, mist: 0.5 },
       road: { backdrop: "forest-road", foreground: true },
     },
   },
