@@ -497,6 +497,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else if (!moves.includes(a.does as string)) add("unknown-reference", `${path}.does`, `${JSON.stringify(a.does)} isn't one of its movements: ${moves.join(", ")}.`);
       else if (made?.lies?.includes(a.does as string) && a.body === undefined) add("bad-geometry", `${path}.body`, `It ends on the ground, so its body is where it lies: write it with placePerson(id, ${JSON.stringify(a.does)}).`);
     }
+    if (a.done !== undefined && (typeof a.done !== "boolean" || a.does === undefined)) add("malformed", `${path}.done`, "done is true or false, for a figure that does something.");
   });
 
   const objects = new Set<string>();
