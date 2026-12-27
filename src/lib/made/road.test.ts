@@ -117,6 +117,30 @@ describe("the pond with six stones", () => {
   });
 });
 
+describe("the same pond, to lie in a level's ground", () => {
+  const [pond, sunk] = [thing("six-pond"), thing("six-pond-sunk")];
+
+  it("is the pond itself, by its body and its states", () => {
+    expect(sunk.body).toEqual(pond.body);
+    expect(sunk.states).toEqual(pond.states);
+    for (const part of ["water", "eyes", "cracks"]) expect(points("six-pond-sunk", "full", part)).toEqual(points("six-pond", "full", part));
+  });
+
+  it("has its turf and its road's ends under the ground round it, so that no edge of a square shows", () => {
+    const on = (id: string, surface: string) => {
+      const p = layersOf(thing(id)).find((l) => l.part === "body" && l.surface === surface)!.geometry.getAttribute("position");
+      return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i));
+    };
+    const ends = (id: string) => on(id, "earthSandy").filter((p) => Math.abs(p.x) > 4.7).map((p) => p.y);
+    expect(Math.max(...ends("six-pond"))).toBeGreaterThan(0);
+    expect(Math.max(...ends("six-pond-sunk"))).toBeLessThan(-0.02);
+    // Away from the outlet, whose banks go on to the square's edge in both.
+    const rim = (id: string) => on(id, "grass").filter((p) => Math.abs(Math.max(Math.abs(p.x), Math.abs(p.z)) - 4.9) < 0.04 && Math.abs(p.y) < 0.05 && p.z > -4).length;
+    expect(rim("six-pond")).toBeGreaterThan(100);
+    expect(rim("six-pond-sunk")).toBeLessThan(10);
+  });
+});
+
 describe("the sluice", () => {
   const end = (state: string) => points("sluice-beam", state, "beam").filter((p) => p.x > 6.4);
   const top = (state: string, from: number, to: number) => Math.max(...points("sluice-beam", state, "beam").filter((p) => p.x >= from && p.x <= to).map((p) => p.y));
