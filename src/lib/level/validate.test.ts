@@ -123,7 +123,7 @@ describe("assets", () => {
     );
     expect(v.problems.filter((p) => p.code === "missing-asset").map((p) => p.message)).toEqual([
       '"item_apple_red" isn\'t a figure, which an actor needs.',
-      '"models/cat.glb" isn\'t an asset reference: name a library model as library:ID.',
+      '"models/cat.glb" isn\'t an asset reference: name a library model as library:ID, or a made asset as made:ID.',
       'The asset library has no model "item_golden_teapot".',
     ]);
   });
@@ -131,6 +131,62 @@ describe("assets", () => {
   it("needs an object to be a model or boxes, not both", () => {
     const v = validateLevel(level((m) => ((m.objects as Record<string, unknown>[])[0]!.boxes = [{ at: [0, 0, 0], size: [1, 1, 1] }])));
     expect(codes(v)).toEqual(["malformed"]);
+  });
+});
+
+describe("assets built in code", () => {
+  const catalog = {
+    library: new Map([["item_wooden_barrel", { figure: false }], ["human_king", { figure: true }]]),
+    made: new Map<string, { figure: boolean; moves?: readonly string[]; lies?: readonly string[] }>([
+      ["kettle", { figure: false }],
+      ["miller", { figure: true, moves: ["stand", "sit", "lie"], lies: ["lie"] }],
+    ]),
+  };
+  const box = { at: [0, 0.2, 0], size: [0.4, 0.4, 0.4] };
+  const pail = (m: Record<string, unknown>) => (m.objects as Record<string, unknown>[])[0]!;
+  const miller = { id: "miller", name: "pail", asset: "made:miller", height: 1.7, location: "shed", at: { x: 2, z: 3 } };
+  const messages = (change: (m: Record<string, unknown>) => void) =>
+    validateLevel(level(change), { catalog }).problems.map((p) => `${p.path}: ${p.message}`);
+
+  it("stand in a level: a thing with its body, and a figure doing one of its movements", () => {
+    expect(
+      messages((m) => {
+        Object.assign(pail(m), { asset: "made:kettle", boxes: [box, { ...box, in: ["upright"] }] });
+        m.actors = [{ ...miller, does: "sit", yaw: 90 }];
+        (m.shapes as unknown[]).push({ id: "bank", at: [6, 0, 2], size: [1, 0.2, 1], undrawn: true });
+      }),
+    ).toEqual([]);
+  });
+
+  it("are refused by a name the catalogue lacks, and in the other kind's place", () => {
+    expect(messages((m) => Object.assign(pail(m), { asset: "made:teapot", boxes: [box] }))).toEqual(['objects[0].asset: There is no made asset "teapot".']);
+    expect(messages((m) => Object.assign(pail(m), { asset: "made:miller", boxes: [box] }))).toEqual(['objects[0].asset: "miller" is a made figure: put it in actors or companions.']);
+    expect(messages((m) => (m.actors = [{ ...miller, asset: "made:kettle" }]))).toEqual(['actors[0].asset: "kettle" isn\'t a figure, which an actor needs.']);
+  });
+
+  it("carry what placeMade and placePerson write: a body, and the figure's own height", () => {
+    expect(messages((m) => (pail(m).asset = "made:kettle"))).toEqual(["objects[0]: A made asset's boxes are its body: write it with placeMade."]);
+    expect(messages((m) => (m.actors = [{ ...miller, height: undefined }]))).toEqual(["actors[0].height: A made figure has a height of its own: write it with placePerson."]);
+  });
+
+  it("say where her hands go only on something she can carry", () => {
+    const hands = { l: [0.1, 0, 0], r: [-0.1, 0, 0] };
+    expect(messages((m) => Object.assign(pail(m), { hands }))).toEqual([]);
+    expect(messages((m) => Object.assign(pail(m), { hands: { l: [0.1, 0], r: hands.r } }))).toEqual(["objects[0].hands: hands gives two places on the thing, l and r, each as [x, y, z]."]);
+    expect(messages((m) => Object.assign(pail(m), { hands, carry: undefined }))).toEqual(["objects[0].hands: Only something Elli can carry has places for her hands: give it carry: true, or leave hands out."]);
+  });
+
+  it("do only what they can", () => {
+    expect(messages((m) => (m.actors = [{ ...miller, does: "fly" }]))).toEqual(['actors[0].does: "fly" isn\'t one of its movements: stand, sit, lie.']);
+    expect(messages((m) => (m.actors = [{ ...miller, asset: "library:human_king", does: "sit" }]))).toEqual(["actors[0].does: Only a made figure has movements to do: a library figure stands."]);
+    expect(messages((m) => (m.actors = [{ ...miller, yaw: "east" }]))).toEqual(["actors[0].yaw: A yaw is a number of degrees."]);
+  });
+
+  it("have their body where they lie, not a post over their hips", () => {
+    const body = [{ at: [0, 0.17, 0], size: [0.5, 0.34, 1.7] }];
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", yaw: 90, body }]))).toEqual([]);
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", yaw: 90 }]))).toEqual(['actors[0].body: It ends on the ground, so its body is where it lies: write it with placePerson(id, "lie").']);
+    expect(messages((m) => (m.actors = [{ ...miller, does: "lie", body: [] }]))).toEqual(["actors[0].body: List at least one box, or leave body out for an upright figure."]);
   });
 });
 
@@ -501,7 +557,7 @@ describe("encounters, movers and kinds of failure", () => {
     const v = validateLevel(
       level((m) => {
         m.shapes = [...(m.shapes as unknown[]), wall];
-        m.actors = [{ id: "keeper", name: "pail", asset: "library:human_woman_medieval", location: "shed", at: { x: 2, z: 3 } }];
+        m.actors = [{ id: "keeper", name: "pail", asset: "library:human_king", location: "shed", at: { x: 2, z: 3 } }];
         m.movers = [goose(), goose({ id: "gander", path: [{ x: 1, z: 3 }, { x: 3, z: 3 }] })];
       }),
     );
@@ -1017,7 +1073,7 @@ describe("guidance, watchers and what a variation may change", () => {
   });
 
   it("refuses a variation that would change an essential character, or that changes what it doesn't list", () => {
-    const keeper = { id: "keeper", name: "shed", asset: "library:human_farmer", location: "shed", at: { x: 3, z: 1 } };
+    const keeper = { id: "keeper", name: "shed", asset: "library:human_king", location: "shed", at: { x: 3, z: 1 } };
     const moved = (changes: string[]) =>
       level((m) => {
         m.actors = [keeper];
@@ -1094,8 +1150,8 @@ describe("companions, arrivals and staged moments", () => {
       m.shapes = [{ id: "floor", at: [8, -0.1, 2], size: [16, 0.2, 4] }];
       m.checkpoints = [{ id: "door", location: "shed", at: { x: 2, z: 2 } }, { id: "far-end", location: "lane", at: { x: 12, z: 2 } }];
       m.companions = [
-        { id: "ash", name: "shed", asset: "library:human_farmer" },
-        { id: "birch", name: "shed", asset: "library:human_villager", height: 1.5, starts: "waiting", waits: { location: "lane", x: 8, z: 0.8 } },
+        { id: "ash", name: "shed", asset: "library:human_king" },
+        { id: "birch", name: "shed", asset: "made:man-young", height: 1.5, starts: "waiting", waits: { location: "lane", x: 8, z: 0.8 } },
       ];
       m.arrivals = [{ id: "at-the-end", area: { x: [14, 16], z: [0, 4] }, landed: true, act: () => ({ stage: "they-leap", companions: { ash: { doing: "away" }, birch: { doing: "away" } } }) }];
       m.moments = [{ id: "they-leap", beats: [{ seconds: 1, say: "wet", walk: { ash: { x: 10, z: 0.8 } } }, { seconds: 1, leap: { ash: { x: 2, z: 0 }, birch: { x: 2, z: 0, height: 0.8 } }, vanish: ["ash", "birch"] }] }];
@@ -1110,7 +1166,7 @@ describe("companions, arrivals and staged moments", () => {
     expect(validateLevel(joined()).problems).toEqual([]);
   });
 
-  it("refuses a companion that isn't a library figure, has no name, or starts as nothing the runtime knows", () => {
+  it("refuses a companion that isn't a figure, has no name, or starts as nothing the runtime knows", () => {
     expect(found((m) => (at(m, "companions").asset = "library:item_wooden_barrel"))).toEqual([["missing-asset", "companions[0].asset"]]);
     expect(found((m) => (at(m, "companions").name = "nobody"))).toContainEqual(["missing-string", "companions[0].name"]);
     expect(found((m) => (at(m, "companions").starts = "asleep"))).toContainEqual(["bad-companion", "companions[0].starts"]);

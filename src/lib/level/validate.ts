@@ -4,6 +4,7 @@
 // for an eligibility check to combine with availability and permissions. See ./README.md.
 
 import { ASSETS } from "../casting";
+import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
 import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
@@ -90,15 +91,30 @@ export interface LevelValidation {
   endings: Id[];
 }
 
+/** What a module may ask of a made thing or person: what a person can do, and which of that ends on the ground. */
+interface MadeEntry {
+  figure: boolean;
+  moves?: readonly string[];
+  lies?: readonly string[];
+}
+
 /** The models a module may name. */
 export interface AssetCatalog {
   /** The asset library's models by id, and whether each is a figure, which an actor needs. */
   library: ReadonlyMap<string, { figure: boolean }>;
+  /** The made things and people by id, and what each person can do (../made/catalogue.ts). None by default. */
+  made?: ReadonlyMap<string, MadeEntry>;
   /** The buildings a level can put down: `WALK_INS` by default. */
   buildings?: readonly WalkIn[];
 }
 
-export const LIBRARY_CATALOG: AssetCatalog = { library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])) };
+export const LIBRARY_CATALOG: AssetCatalog = {
+  library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])),
+  made: new Map<string, MadeEntry>([
+    ...THINGS.map((t) => [t.id, { figure: false }] as const),
+    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves), lies: Object.keys(p.moves).filter((m) => p.moves[m]!.lies) }] as const),
+  ]),
+};
 
 export interface ValidateOptions {
   catalog?: AssetCatalog;
@@ -372,6 +388,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     box(s, path);
     if (s.solid !== undefined && typeof s.solid !== "boolean") add("malformed", `${path}.solid`, "solid is true or false.");
     strings(s.hiddenFrom, `${path}.hiddenFrom`);
+    if (s.undrawn !== undefined && typeof s.undrawn !== "boolean") add("malformed", `${path}.undrawn`, "undrawn is true or false.");
     if (s.fades !== undefined && typeof s.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
     for (const l of Array.isArray(s.hiddenFrom) ? s.hiddenFrom : []) {
       if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
@@ -436,12 +453,16 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Assets.
   const library = (ref: unknown, path: string, figure: boolean) => {
-    const match = typeof ref === "string" ? /^library:(.+)$/.exec(ref) : null;
-    if (!match) return add("missing-asset", path, `${JSON.stringify(ref)} isn't an asset reference: name a library model as library:ID.`);
-    const asset = catalog.library.get(match[1]!);
-    if (!asset) add("missing-asset", path, `The asset library has no model "${match[1]}".`);
-    else if (figure && !asset.figure) add("missing-asset", path, `"${match[1]}" isn't a figure, which an actor needs.`);
+    const match = typeof ref === "string" ? /^(library|made):(.+)$/.exec(ref) : null;
+    if (!match) return add("missing-asset", path, `${JSON.stringify(ref)} isn't an asset reference: name a library model as library:ID, or a made asset as made:ID.`);
+    const id = match[2]!;
+    const asset = match[1] === "made" ? catalog.made?.get(id) : catalog.library.get(id);
+    if (!asset) add("missing-asset", path, match[1] === "made" ? `There is no made asset "${id}".` : `The asset library has no model "${id}".`);
+    else if (figure && !asset.figure) add("missing-asset", path, `"${id}" isn't a figure, which an actor needs.`);
+    // A library figure can stand as an object, as it always could. A made one needs an actor's place to stand and move in.
+    else if (!figure && match[1] === "made" && asset.figure) add("missing-asset", path, `"${id}" is a made figure: put it in actors or companions.`);
   };
+  const isMade = (ref: unknown): ref is string => typeof ref === "string" && ref.startsWith("made:");
 
   const actors = new Set<string>();
   list("actors", false).forEach((a, i) => {
@@ -452,6 +473,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     library(a.asset, `${path}.asset`, true);
     standsIn(a.location, a.at, path);
     if (a.height !== undefined && !(isNumber(a.height) && a.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
+    if (a.height === undefined && isMade(a.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
+    if (a.yaw !== undefined && !isNumber(a.yaw)) add("bad-geometry", `${path}.yaw`, "A yaw is a number of degrees.");
+    if (a.body !== undefined) {
+      if (!Array.isArray(a.body) || a.body.length === 0) add("bad-geometry", `${path}.body`, "List at least one box, or leave body out for an upright figure.");
+      else a.body.forEach((b, j) => box(b, `${path}.body[${j}]`));
+    }
+    if (a.does !== undefined) {
+      const made = isMade(a.asset) ? catalog.made?.get(a.asset.slice(5)) : undefined;
+      const moves = made?.moves;
+      if (!moves) add("malformed", `${path}.does`, "Only a made figure has movements to do: a library figure stands.");
+      else if (!moves.includes(a.does as string)) add("unknown-reference", `${path}.does`, `${JSON.stringify(a.does)} isn't one of its movements: ${moves.join(", ")}.`);
+      else if (made?.lies?.includes(a.does as string) && a.body === undefined) add("bad-geometry", `${path}.body`, `It ends on the ground, so its body is where it lies: write it with placePerson(id, ${JSON.stringify(a.does)}).`);
+    }
   });
 
   const objects = new Set<string>();
@@ -460,21 +494,33 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!isRecord(o)) return add("malformed", path, "An object must be an object.");
     if (claim(o.id, `${path}.id`)) objects.add(o.id);
     text(o.name, `${path}.name`);
-    if ((o.asset === undefined) === (o.boxes === undefined)) add("malformed", path, "An object is either a library model (asset) or rough boxes, not both or neither.");
+    if (isMade(o.asset)) {
+      if (o.boxes === undefined) add("malformed", path, "A made asset's boxes are its body: write it with placeMade.");
+    } else if ((o.asset === undefined) === (o.boxes === undefined)) add("malformed", path, "An object is either a library model (asset) or rough boxes, not both or neither.");
     if (o.asset !== undefined) library(o.asset, `${path}.asset`, false);
     if (o.boxes !== undefined) {
       if (!Array.isArray(o.boxes) || o.boxes.length === 0) add("bad-geometry", `${path}.boxes`, "List at least one box.");
-      else o.boxes.forEach((b, j) => box(b, `${path}.boxes[${j}]`));
+      else
+        o.boxes.forEach((b, j) => {
+          box(b, `${path}.boxes[${j}]`);
+          if (isRecord(b)) strings(b.in, `${path}.boxes[${j}].in`);
+        });
     }
     standsIn(o.location, o.at, path);
     if (o.size !== undefined && !(isNumber(o.size) && o.size > 0)) add("bad-geometry", `${path}.size`, "A size is above 0.");
     if (o.yaw !== undefined && !isNumber(o.yaw)) add("bad-geometry", `${path}.yaw`, "A yaw is a number of degrees.");
     if (o.state !== undefined && typeof o.state !== "string") add("malformed", `${path}.state`, "A state is a string.");
     if (o.carry !== undefined && typeof o.carry !== "boolean") add("malformed", `${path}.carry`, "carry is true or false.");
+    if (o.hands !== undefined) {
+      const at = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNumber);
+      if (!isRecord(o.hands) || !at(o.hands.l) || !at(o.hands.r)) add("bad-geometry", `${path}.hands`, "hands gives two places on the thing, l and r, each as [x, y, z].");
+      else if (o.carry !== true) add("malformed", `${path}.hands`, "Only something Elli can carry has places for her hands: give it carry: true, or leave hands out.");
+    }
     if (o.prevents !== undefined) {
       if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out, and only "climb" can be: she never swims or dives with her hands full, so nothing needs to rule those out.');
       else if (o.carry !== true) add("malformed", `${path}.prevents`, "Only something Elli can carry rules a movement out: give it carry: true, or leave prevents out.");
     }
+    strings(o.states, `${path}.states`);
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
@@ -561,6 +607,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     text(c.name, `${path}.name`);
     library(c.asset, `${path}.asset`, true);
     if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
+    if (c.height === undefined && isMade(c.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
     if (c.starts !== undefined && c.starts !== "following" && c.starts !== "waiting" && c.starts !== "away") add("bad-companion", `${path}.starts`, 'A companion starts "following", "waiting" or "away".');
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
@@ -871,7 +918,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!isRecord(x)) return add("malformed", path, "A guide must be an object.");
       if (claim(x.id, `${path}.id`)) guideIds.add(x.id);
       if ((x.asset === undefined) === (x.boxes === undefined)) add("malformed", path, "A guide is a library figure (asset) or rough boxes, not both or neither.");
-      if (x.asset !== undefined) library(x.asset, `${path}.asset`, true);
+      if (isMade(x.asset)) add("missing-asset", `${path}.asset`, "A guide is a library figure or rough boxes: a made one can't guide yet.");
+      else if (x.asset !== undefined) library(x.asset, `${path}.asset`, true);
       if (x.boxes !== undefined) {
         if (!Array.isArray(x.boxes) || x.boxes.length === 0) add("bad-geometry", `${path}.boxes`, "List at least one box.");
         else x.boxes.forEach((b, j) => box(b, `${path}.boxes[${j}]`));

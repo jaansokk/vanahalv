@@ -7,6 +7,7 @@ import { ISO_FOG, presetFor } from "../lib/atmosphere";
 import { BUILDINGS } from "../lib/buildings";
 import { mutedTone, mutes, walkInOf, type GalleryEntry } from "../lib/gallery";
 import type { HeritageBuildingId, HeritagePatternId, HeritagePropId } from "../lib/heritage";
+import { dugOf, findPerson, findThing } from "../lib/made/catalogue";
 import { DEFAULT_MOMENT } from "../lib/timeOfDay";
 import { Effects } from "./Effects";
 import { HeritageBuilding, WalkInBuilding } from "./HeritageBuildings";
@@ -14,6 +15,9 @@ import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
 import type { Covering } from "../lib/walkIn";
 import { idleClip, MUTED, prepareModel } from "./libraryModel";
+import { Floor, type Dug } from "./made/Floor";
+import { Made } from "./made/Made";
+import { Person } from "./made/Person";
 
 // One pane of developer mode's asset gallery: a model on a plain ground, seen through the
 // gallery's shared orbit camera. "own" shows it in its own materials under a neutral light. "game"
@@ -43,6 +47,8 @@ interface PaneProps {
   shown?: Shown;
   /** The gallery's orbit camera, which every pane's camera follows. */
   rig: PerspectiveCamera;
+  /** The state or the movement a made asset shows, or null for its first. */
+  show?: string | null;
   /** The clip it plays, over and over, or null for the one it idles with. */
   clip?: string | null;
   onFramed?: (framed: Framed) => void;
@@ -72,7 +78,7 @@ function FollowRig({ rig }: { rig: PerspectiveCamera }) {
  * The ground and the key light, sized to the model so its shadow falls inside the light's frame.
  * The light aims at its default target, the origin, where the model stands, on ground at 0.
  */
-function Ground({ box, look }: { box: Box3; look: Look }) {
+function Ground({ box, look, dug = false }: { box: Box3; look: Look; dug?: boolean }) {
   const { radius, center } = useMemo(() => {
     const size = box.getSize(new Vector3());
     return { radius: Math.max(size.length() / 2, 0.25), center: box.getCenter(new Vector3()) };
@@ -83,6 +89,7 @@ function Ground({ box, look }: { box: Box3; look: Look }) {
     return from.normalize().multiplyScalar(radius * 6).add(center);
   }, [look, radius, center]);
   const extent = radius * 1.6;
+  const hole = useMemo<Dug[]>(() => (dug ? [{ x: [box.min.x - center.x, box.max.x - center.x], z: [box.min.z - center.z, box.max.z - center.z] }] : []), [dug, box, center]);
   return (
     <>
       <directionalLight
@@ -100,16 +107,15 @@ function Ground({ box, look }: { box: Box3; look: Look }) {
         shadow-bias={-0.0004}
         shadow-normalBias={radius * 0.01}
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center.x, -0.001, center.z]} receiveShadow>
-        <circleGeometry args={[radius * 5, 48]} />
-        <meshStandardMaterial color={look === "game" ? "#3d382f" : "#8b8d91"} roughness={1} />
-      </mesh>
+      <group position={[center.x, 0, center.z]}>
+        <Floor radius={radius * 5} colour={look === "game" ? "#3d382f" : "#8b8d91"} holes={hole} y={-0.001} />
+      </group>
     </>
   );
 }
 
-/** Stands a group on the ground at the origin, and gives its bounds once it is in place. */
-function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | null {
+/** Stands a group on the ground at the origin, and gives its bounds once it is in place. Dug ground stays as deep as it is dug. */
+function useStanding(group: RefObject<Group | null>, deps: unknown[], dug = false): Box3 | null {
   const [box, setBox] = useState<Box3 | null>(null);
   useLayoutEffect(() => {
     const g = group.current;
@@ -118,7 +124,7 @@ function useStanding(group: RefObject<Group | null>, deps: unknown[]): Box3 | nu
     g.updateMatrixWorld(true);
     const b = new Box3().setFromObject(g);
     const c = b.getCenter(new Vector3());
-    g.position.set(-c.x, -b.min.y, -c.z);
+    g.position.set(-c.x, dug ? 0 : -b.min.y, -c.z);
     setBox(b.clone().translate(g.position));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -222,6 +228,26 @@ function HeritageModel({ entry, look, shown, onFramed }: Omit<PaneProps, "rig" |
   );
 }
 
+/** A thing, a place or a person built in code for levels, in one of its states or doing one of its movements. */
+function MadeModel({ entry, look, show = null, onFramed }: Omit<PaneProps, "rig" | "onError">) {
+  const group = useRef<Group>(null);
+  const [thing, person] = [findThing(entry.id), findPerson(entry.id)];
+  const dug = thing !== null && dugOf(thing) !== null;
+  const box = useStanding(group, [entry.id], dug);
+  useEffect(() => {
+    if (box) onFramed?.({ id: entry.id, box, rest: box, clips: [] });
+  }, [box, entry.id, onFramed]);
+  return (
+    <>
+      <group ref={group}>
+        {thing && <Made key={entry.id} thing={thing} state={show ?? undefined} />}
+        {person && <Person key={entry.id} id={entry.id} look={look} height={person.height} motion={() => ({ does: show ?? "stand", speed: 0 })} />}
+      </group>
+      {box && <Ground box={box} look={look} dug={dug} />}
+    </>
+  );
+}
+
 /** Catches a model that fails to load, so one bad file leaves the rest of the gallery working. */
 class PaneBoundary extends Component<{ id: string; onError: (id: string, error: unknown) => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -236,7 +262,7 @@ class PaneBoundary extends Component<{ id: string; onError: (id: string, error: 
   }
 }
 
-export function GalleryPane({ entry, look, shown, rig, clip, onFramed, onError }: PaneProps) {
+export function GalleryPane({ entry, look, shown, rig, clip, show, onFramed, onError }: PaneProps) {
   const game = look === "game";
   return (
     <Canvas shadows="soft" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
@@ -257,6 +283,8 @@ export function GalleryPane({ entry, look, shown, rig, clip, onFramed, onError }
         <Suspense fallback={null}>
           {entry.collection === "heritage" ? (
             <HeritageModel entry={entry} look={look} shown={shown} onFramed={onFramed} />
+          ) : entry.collection === "made" ? (
+            <MadeModel entry={entry} look={look} show={show} onFramed={onFramed} />
           ) : (
             <LibraryModel entry={entry} look={look} clip={clip} onFramed={onFramed} />
           )}

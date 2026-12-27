@@ -208,6 +208,11 @@ export interface ShapeDef extends Box {
   /** Standing on it starts a slide downhill. Only with a slope. */
   slippery?: boolean;
   /**
+   * Not drawn, because a made place draws it itself: a slope of its ground, a ledge or its water. It
+   * blocks, holds and wets as any shape does. `placeMade` (../made/place.ts) writes it.
+   */
+  undrawn?: boolean;
+  /**
    * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
    * shape stays whole, and a glow of her shows through what fully hides her. A room's roof and walls
    * fade over its sill by `hiddenFrom` alone. Kept so that a level that sets it still loads.
@@ -260,7 +265,8 @@ export interface BuildingDef {
 
 /**
  * A model from an asset catalogue: `library:ID` for a model of the asset library
- * (`assets/library/manifest.v1.json`).
+ * (`assets/library/manifest.v1.json`), or `made:ID` for a thing, a place or a person built in code
+ * (../made/README.md).
  */
 export type AssetRef = string;
 
@@ -268,12 +274,27 @@ export type AssetRef = string;
 export interface ActorDef {
   id: Id;
   name: TextKey;
-  /** A figure of the asset library: `library:ID`. */
+  /** A figure of the asset library, `library:ID`, or a made one, `made:ID`. */
   asset: AssetRef;
   location: Id;
   at: Spot;
-  /** Its height in metres, 1.6 by default. */
+  /** Its height in metres, 1.6 by default. A made figure's is its own, which `placePerson` writes (../made/place.ts). */
   height?: number;
+  /** What a made figure does there, one of its own movements (../made/README.md): `stand` by default. */
+  does?: string;
+  /** The way it faces, in degrees, 0 to +z and 90 to +x. Without one it turns to face Elli, as someone sitting or lying shouldn't. */
+  yaw?: number;
+  /**
+   * Its body as boxes, turned with `yaw`, for one that lies on the ground: `placePerson` writes them
+   * for what it does. Without them it is an upright post as tall as the figure, and it never turns with them.
+   */
+  body?: readonly Box[];
+}
+
+/** A box of an object. */
+export interface ObjectBox extends Box {
+  /** The states the box is there in, as the halves of a thing that comes apart. Every state by default. */
+  in?: readonly string[];
 }
 
 /**
@@ -284,24 +305,38 @@ export interface ActorDef {
  */
 export type Restriction = "climb";
 
-/** A thing in the level: a model of the asset library or rough boxes, one or the other. */
+/**
+ * A thing in the level: a model of the asset library or rough boxes, one or the other. A made asset,
+ * `made:ID`, has both: it draws itself, by its state, and its boxes are its body. `placeMade`
+ * (../made/place.ts) writes one.
+ */
 export interface ObjectDef {
   id: Id;
   name: TextKey;
-  /** A library model, `library:ID`, scaled to `size`. */
+  /** A library model, `library:ID`, scaled to `size`, or a made asset, `made:ID`, at its own size. */
   asset?: AssetRef;
   /** Its size in metres at its largest, for a library model: 0.4 by default. */
   size?: number;
-  /** Rough boxes, placed relative to its spot and turned with it. */
-  boxes?: readonly Box[];
+  /** Rough boxes, placed relative to its spot and turned with it. A made asset's aren't drawn. */
+  boxes?: readonly ObjectBox[];
   location: Id;
   at: Spot;
   /** Its turn about the vertical in degrees: 0 faces +z, 90 faces +x. */
   yaw?: number;
   /** The state it starts in, such as `closed`: `rest` by default. Level behaviour changes it. */
   state?: string;
+  /**
+   * A made asset's own states, as `placeMade` writes them. In a state that isn't one of them, a name of
+   * the level's own, it is drawn as in the first, so it blocks and has its boxes as in the first too.
+   */
+  states?: readonly string[];
   /** Whether Elli can pick it up and carry it. She carries one thing at a time. */
   carry?: boolean;
+  /**
+   * Where her two palms go on it while she carries it, in its own space, as along a handle: on its sides
+   * by default. Her left is its +x.
+   */
+  hands?: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
   /** What carrying it rules out, such as `["climb"]` for a full bucket. Nothing by default. */
   prevents?: readonly Restriction[];
   /** The states in which it blocks movement, for boxes. */
@@ -453,9 +488,9 @@ export type CompanionDoing = "following" | "waiting" | "away";
 export interface CompanionDef {
   id: Id;
   name: TextKey;
-  /** A figure of the asset library: `library:ID`. */
+  /** A figure of the asset library, `library:ID`, or a made one, `made:ID`. */
   asset: AssetRef;
-  /** Its height in metres, 1.6 by default. */
+  /** Its height in metres, 1.6 by default. A made figure's is its own, which `placePerson` writes (../made/place.ts). */
   height?: number;
   /** What it does as a playthrough starts: `following` by default. */
   starts?: CompanionDoing;

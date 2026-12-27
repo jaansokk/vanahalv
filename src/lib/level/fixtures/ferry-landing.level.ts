@@ -20,7 +20,7 @@
 // landing, which runs along z = 0 from x 2 to 34: the bank to x 15, then the jetty to x 21 over the
 // river, 3.2 m deep, to x 34.
 
-import { defineLevel, type InteractionDef, type ObjectChange, type Place } from "@vanahalv/level";
+import { defineLevel, placePerson, type InteractionDef, type ObjectChange, type Place } from "@vanahalv/level";
 
 const GROUND = "#4f5140";
 const BANK = "#5e5643";
@@ -262,7 +262,7 @@ export default defineLevel({
     { id: "landing-post", at: [19.3, 1.1, -0.6], size: [0.2, 2.2, 0.2], colour: WOOD },
     { id: "landing-backing", at: [11, 0.35, -2.1], size: [18, 0.7, 0.3], colour: "#40512f" },
   ],
-  actors: [{ id: "mender", name: "mender", asset: "library:human_woman_medieval", location: "yard", at: { x: -6.5, z: -1.2 } }],
+  actors: [{ id: "mender", name: "mender", ...placePerson("woman-plain", "stand"), location: "yard", at: { x: -6.5, z: -1.2 } }],
   objects: [
     // The ferry lamp: carried, it lights the boathouse and lets Elli read the beam. Its pane glows all
     // round while its light is lit, and its light comes from the pane.

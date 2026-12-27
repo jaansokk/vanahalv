@@ -6,28 +6,49 @@
 
 import { body, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type Solid, type Terrain } from "../traversal/terrain";
-import type { LevelModule, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
+import type { LevelModule, ObjectBox, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
+import type { CarriedThing } from "./gesture";
 import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
 
 const DEG = Math.PI / 180;
+
+/** The state `object` shows for `state`: that one, or for one its asset hasn't, the asset's first (./contract.ts `states`). */
+function shownAs(object: ObjectDef, state: string): string {
+  return object.states?.length && !object.states.includes(state) ? object.states[0]! : state;
+}
+
+/** The boxes `object` has in `state`: those there in every state, and those there in this one. */
+export function boxesIn(object: ObjectDef, state: string): readonly ObjectBox[] {
+  const shown = shownAs(object, state);
+  return (object.boxes ?? []).filter((b) => !b.in || b.in.includes(shown));
+}
+
+/** Whether `object` blocks in `state`, as a shut door does: solid, and not hidden. It blocks as it is drawn. */
+export function blocksIn(object: ObjectDef, state: string): boolean {
+  if (object.hiddenIn?.includes(state)) return false;
+  return object.solidIn?.includes(state) === true || object.solidIn?.includes(shownAs(object, state)) === true;
+}
 
 /**
  * The solid boxes of the level's objects as `world` has them: each box of an object whose state is
  * one of its `solidIn`, where the object stands and turned with it, as the physics has it. An object
  * carried, gone or hidden in its state has none. Each box's id is its object's id, `#` and its
- * index, as `wicket#0`: see `ownerOf`. With `shown`, every box on show, solid or not, as for what
- * hides Elli from the camera (./occlusion.ts).
+ * index, as `wicket#0`: see `ownerOf`. With `shown`, every box that is drawn, solid or not, as for
+ * what hides Elli from the camera (./occlusion.ts): not a made asset's, which are its body and not
+ * what is drawn (../made/cover.ts).
  */
 export function objectSolids(module: LevelModule, world: WorldState, shown = false): Solid[] {
   const solids: Solid[] = [];
   for (const o of module.objects ?? []) {
     const s = world.objects[o.id];
-    if (!s || typeof s.place !== "object" || !o.boxes || (!shown && !o.solidIn?.includes(s.state)) || o.hiddenIn?.includes(s.state)) continue;
+    if (!s || typeof s.place !== "object" || !o.boxes || (shown ? o.asset !== undefined : !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
     const place = s.place;
     const yaw = s.yaw * DEG;
     const c = Math.cos(yaw);
     const n = Math.sin(yaw);
+    const state = shownAs(o, s.state);
     for (const [i, b] of o.boxes.entries()) {
+      if (b.in && !b.in.includes(state)) continue;
       const [bx, by, bz] = b.at;
       solids.push({
         id: `${o.id}#${i}`,
@@ -213,11 +234,21 @@ export function putHigh(): number {
 }
 
 /**
- * What her hold reads of an object she carries (./gesture.ts `holdOf`): how tall it is, and how far
- * it reaches ahead of its middle and to each side. A model is taken as its `size` every way, which is
- * its largest.
+ * The boxes an object has in `state`, so that a coat is as big as it is folded and not as it hangs.
+ * All of them where the state isn't named, or has none of its own.
  */
-export function carriedOf(o: ObjectDef): { height: number; depth: number; width: number } {
+function boxesAs(o: ObjectDef, state: string | undefined): readonly ObjectBox[] {
+  const all = o.boxes ?? [];
+  const own = state === undefined ? all : boxesIn(o, state);
+  return own.length > 0 ? own : all;
+}
+
+/**
+ * What her hold reads of an object she carries, as it is in `state` (./gesture.ts `holdOf`): how tall
+ * it is, and how far it reaches ahead of its middle and to each side. A model is taken as its `size`
+ * every way, which is its largest.
+ */
+export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
     return { height: size, depth: size / 2, width: size / 2 };
@@ -225,22 +256,22 @@ export function carriedOf(o: ObjectDef): { height: number; depth: number; width:
   let height = 0;
   let depth = 0;
   let width = 0;
-  for (const b of o.boxes) {
+  for (const b of boxesAs(o, state)) {
     height = Math.max(height, b.at[1] + b.size[1] / 2);
     depth = Math.max(depth, Math.abs(b.at[2]) + b.size[2] / 2);
     width = Math.max(width, Math.abs(b.at[0]) + b.size[0] / 2);
   }
-  return { height, depth, width };
+  return { height, depth, width, ...(o.hands ? { hands: o.hands } : {}) };
 }
 
 /** Whether `object` is solid, and seen, in `state`: a thing she can't stand in. */
 function solidAs(object: ObjectDef, state: string | undefined): boolean {
-  return state !== undefined && object.boxes !== undefined && object.solidIn?.includes(state) === true && object.hiddenIn?.includes(state) !== true;
+  return state !== undefined && object.boxes !== undefined && blocksIn(object, state);
 }
 
 /** How far from her middle a solid `object`'s middle must be for it to clear her body. */
-function clearanceOf(object: ObjectDef): number {
-  return footprint(object).radius + body.radius + PUT_CLEAR;
+function clearanceOf(object: ObjectDef, state: string | undefined): number {
+  return footprint(object, state).radius + body.radius + PUT_CLEAR;
 }
 
 /**
@@ -250,18 +281,18 @@ function clearanceOf(object: ObjectDef): number {
  * Elli that is a thing reaching 0.72 m from its middle, and for a body the grown Elli's size 0.85 m.
  */
 export function liftable(object: ObjectDef, state: string | undefined): boolean {
-  return !solidAs(object, state) || clearanceOf(object) + PUT_SPARE <= reachOf(DEFAULT_REACH);
+  return !solidAs(object, state) || clearanceOf(object, state) + PUT_SPARE <= reachOf(DEFAULT_REACH);
 }
 
-/** How far an object reaches from its spot on the ground, and how tall it is. */
-export function footprint(o: ObjectDef): { radius: number; height: number } {
+/** How far an object reaches from its spot on the ground as it is in `state`, and how tall it is. */
+export function footprint(o: ObjectDef, state?: string): { radius: number; height: number } {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
     return { radius: size / 2, height: size };
   }
   let radius = 0;
   let height = 0;
-  for (const b of o.boxes) {
+  for (const b of boxesAs(o, state)) {
     radius = Math.max(radius, Math.hypot(Math.abs(b.at[0]) + b.size[0] / 2, Math.abs(b.at[2]) + b.size[2] / 2));
     height = Math.max(height, b.at[1] + b.size[1] / 2);
   }
@@ -282,12 +313,13 @@ export type Safe = (feet: Vec3) => boolean;
  */
 export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, facing: Flat | null, object: ObjectDef, safe: Safe): Place | null {
   const terrain = worldTerrain(module, world);
-  const { radius, height } = footprint(object);
-  const solid = solidAs(object, world.objects[object.id]?.state);
+  const state = world.objects[object.id]?.state;
+  const { radius, height } = footprint(object, state);
+  const solid = solidAs(object, state);
   // A solid thing goes down where it clears her body. Its size is its own while her arms are hers, so
   // for a small figure that is further ahead than she sets other things: as far as it needs, her
   // hands on its near side, which is then a hand's breadth from her and always within her arm.
-  const clearance = clearanceOf(object);
+  const clearance = clearanceOf(object, state);
   const ahead = solid ? Math.max(sized(PUT_AHEAD), clearance + PUT_SPARE) : sized(PUT_AHEAD);
   const spots = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
   for (const p of spots) {

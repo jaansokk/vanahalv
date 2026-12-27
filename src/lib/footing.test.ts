@@ -14,7 +14,7 @@ const DT = 1 / 60;
 const DEG = Math.PI / 180;
 const ANIMALS = FIGURES.filter((f) => f.id.startsWith("animal_"));
 /** Those that never stand on feet: in the air, in the water, or a snake. */
-const FOOTLESS = ["animal_bee", "animal_duck", "animal_ruffe", "animal_snake", "animal_stork"];
+const FOOTLESS = ["animal_duck", "animal_ruffe", "animal_snake", "animal_stork"];
 
 /** A model of the library without its pictures, which need a browser to read. */
 async function load(path: string): Promise<{ scene: Group; animations: AnimationClip[] }> {

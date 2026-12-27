@@ -155,11 +155,11 @@ export default defineLevel({
     { id: "green-mist", at: [34, 0.9, -8.2], size: [3.6, 1.8, 1.6], colour: MIST },
   ],
   companions: [
-    { id: "fern", name: "fern", asset: "library:human_farmer", height: 1.75 },
-    { id: "reed", name: "reed", asset: "library:human_woman_medieval", height: 1.6 },
-    { id: "sedge", name: "sedge", asset: "library:human_villager", height: 1.65 },
-    { id: "moss", name: "moss", asset: "library:human_woman_adventurer", height: 1.55 },
-    { id: "heath", name: "heath", asset: "library:human_adventurer", height: 1.7 },
+    { id: "fern", name: "fern", asset: "made:man-plain", height: 1.75 },
+    { id: "reed", name: "reed", asset: "made:woman-plain", height: 1.6 },
+    { id: "sedge", name: "sedge", asset: "made:man-stout", height: 1.65 },
+    { id: "moss", name: "moss", asset: "made:woman-young", height: 1.55 },
+    { id: "heath", name: "heath", asset: "made:man-young", height: 1.7 },
   ],
   objects: [
     // The marker stands before the lane, so the pickers' way behind it is free.

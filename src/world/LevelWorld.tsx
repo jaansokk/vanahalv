@@ -4,20 +4,22 @@ import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type
 import { Box3, Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Points } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import type { ActorDef, Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { roomOfDoor } from "../lib/level/doors";
 import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../lib/level/fading";
 import { heldAt } from "../lib/level/gesture";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
-import { BODY, elliParts } from "../lib/level/bodies";
+import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
-import { inSight, reachPoint, worldTerrain } from "../lib/level/reach";
+import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
 import { movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
+import { findThing, madeId } from "../lib/made/catalogue";
+import { madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
 import { BOX_COLOUR } from "./boxes";
@@ -28,6 +30,8 @@ import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
 import { ModelBoundary } from "./ModelBoundary";
+import { Made } from "./made/Made";
+import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
@@ -50,7 +54,8 @@ export function levelModelUrls(module: LevelModule): string[] {
     ...module.locations.flatMap((l) => l.needs ?? []),
     ...(module.guidance?.guides ?? []).flatMap((g) => (g.asset ? [g.asset] : [])),
   ];
-  return [...new Set(refs.map(assetUrl))];
+  // A made asset is built, not loaded.
+  return [...new Set(refs.filter((r) => madeId(r) === null).map(assetUrl))];
 }
 
 /**
@@ -250,6 +255,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
+  const cover = useMemo(() => madeCover(module, world), [module, world]);
   const now = useRef<Concealment>(SEEN);
   const fades = useRef<Fades | null>(null);
   useEffect(() => {
@@ -291,7 +297,8 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
     if (points.length > 0 && playerState.held) points.push(playerState.held);
     const body: Body = { eye: state.camera.position, points };
     const solids = [...occluders(module, shownWorld.current, fades.current, roundsAt(module, rounds.current)), ...hiderSolids()];
-    const sight = hiddenBy(solids);
+    const byBoxes = hiddenBy(solids);
+    const sight: Sight = (eye, p) => byBoxes(eye, p) || cover(eye, p);
     now.current = put || points.length === 0 ? SEEN : stepConcealment(now.current, body, sight, dt);
     concealment = { now: now.current, body, sight };
     setGlow(glowStrength(now.current));
@@ -373,8 +380,8 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
           <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} rotation={tiltOf(s)} />
         ))}
       </RigidBody>
-      {/* A shape that stands for a part of a building shows that part's own drawing, not its box. */}
-      {shapes.filter((s) => s.of?.part === undefined).map((s) => (
+      {/* A shape that stands for a part of a building shows that part's own drawing, not its box, and a made place draws its own ground. */}
+      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
       ))}
       {module.buildings && <LevelBuildings module={module} />}
@@ -407,7 +414,9 @@ function Carried({ children }: { children: ReactNode }) {
 }
 
 /** An object's model or boxes. What Elli carries doesn't hide her: it is hers. */
-function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolean }) {
+function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
+  const made = def.asset ? madeId(def.asset) : null;
+  if (made !== null) return <Made thing={findThing(made)!} state={state} />;
   if (def.asset) {
     return (
       <LevelModel id={def.asset} hides={!carried}>
@@ -415,16 +424,16 @@ function ObjectBody({ def, carried = false }: { def: ObjectDef; carried?: boolea
       </LevelModel>
     );
   }
-  return <ObjectBoxes boxes={def.boxes!} />;
+  return <ObjectBoxes boxes={boxesIn(def, state)} />;
 }
 
 /** A leaf of a room's door, which fades once it stands open. */
-function DoorLeaf({ def }: { def: ObjectDef }) {
+function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   const ref = useRef<Group>(null);
   useFader(ref, doorKey(def.id), true);
   return (
     <group ref={ref}>
-      <ObjectBody def={def} />
+      <ObjectBody def={def} state={state} />
     </group>
   );
 }
@@ -434,22 +443,22 @@ function LevelObject({ def, state, door }: { def: ObjectDef; state: ObjectState;
   if (state.place === "carried") {
     return (
       <Carried>
-        <ObjectBody def={def} carried />
+        <ObjectBody def={def} state={state.state} carried />
       </Carried>
     );
   }
   const { x, y = 0, z } = state.place;
   const rotation: [number, number, number] = [0, state.yaw * DEG, 0];
-  const solid = def.boxes && def.solidIn?.includes(state.state);
+  const solid = def.boxes && blocksIn(def, state.state);
   return (
     <>
       <group position={[x, y, z]} rotation={rotation}>
-        {door ? <DoorLeaf def={def} /> : <ObjectBody def={def} />}
+        {door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />}
       </group>
       {solid && (
         // Keyed by where it stands, so a moved or changed object gets a new body.
         <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={rotation}>
-          {def.boxes!.map((b, i) => (
+          {boxesIn(def, state.state).map((b, i) => (
             <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
           ))}
         </RigidBody>
@@ -463,7 +472,8 @@ export function LevelObjects({ module, world }: { module: LevelModule; world: Wo
   return (
     <>
       {(module.objects ?? []).map((def) => (
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} door={def.boxes !== undefined && roomOfDoor(module, def.id) !== null} />
+        // A thing built in code is never a leaf alone: the house it stands for would go with its door.
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
       ))}
     </>
   );
@@ -583,13 +593,13 @@ export function DeadEndStone({ at }: { at: Spot }) {
 
 /**
  * A figure where it stands, turning to face Elli, which can hide her and shows nothing if it can't be
- * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `BODY.figure`), so
+ * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
  * Elli can't walk through it, model or not.
  */
 function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
   const ref = useRef<Group>(null);
   useHider(ref, true);
-  const r = BODY.figure;
+  const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
   return (
     <>
@@ -605,11 +615,47 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
   );
 }
 
+/** A made person where it stands: a body as any figure is, or a low one where it lies, doing its movement, and turning to Elli unless the level says which way it faces. */
+function MadeActor({ def, id }: { def: ActorDef; id: string }) {
+  const ref = useRef<Group>(null);
+  useHider(ref, true);
+  const height = def.height ?? 1.6;
+  const r = figureRadius(height);
+  const half = Math.max(0.01, height / 2 - r);
+  const at: [number, number, number] = [def.at.x, def.at.y ?? 0, def.at.z];
+  const rotation: [number, number, number] = [0, (def.yaw ?? 0) * DEG, 0];
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g || def.yaw !== undefined || def.body) return;
+    const target = Math.atan2(playerState.position.x - def.at.x, playerState.position.z - def.at.z);
+    const d = target - g.rotation.y;
+    g.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-Math.min(dt, 1 / 20) * 3));
+  });
+  return (
+    <>
+      <RigidBody type="fixed" colliders={false} position={at} rotation={rotation}>
+        {def.body ? (
+          def.body.map((b, i) => <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />)
+        ) : (
+          <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
+        )}
+      </RigidBody>
+      <group ref={ref} position={at} rotation={rotation}>
+        <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
+          <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0 })} />
+        </ModelBoundary>
+      </group>
+    </>
+  );
+}
+
 /** The level's figures, each turning to face Elli. */
 export function LevelActors({ module }: { module: LevelModule }) {
   return (
     <>
       {(module.actors ?? []).map((a) => {
+        const made = madeId(a.asset);
+        if (made !== null) return <MadeActor key={a.id} def={a} id={made} />;
         const id = libraryId(a.asset);
         const kind = FIGURES.find((f) => f.id === id)!.character_kinds[0] ?? "human";
         return <LevelActor key={a.id} at={[a.at.x, a.at.y ?? 0, a.at.z]} asset={a.asset} id={id} kind={kind} height={a.height ?? 1.6} />;

@@ -3,18 +3,23 @@
 // the animals play their own clips, and the humans stand in their rest pose until clips are
 // retargeted onto them. On 8 December 2026 he decided that no asset is shown as a box: the items
 // are cast from the library too, and an item that names an animal, such as a goat, stands as an
-// animal figure. The hiding place has a table of its own (./hidingPlaces).
+// animal figure. The hiding place has a table of its own (./hidingPlaces). On 25 December 2026 he took
+// the library's people out, all but the king: the people built in code (./made) stand for them.
 
 import manifest from "../../assets/library/manifest.v1.json";
 
-export interface Figure {
+/** Who a cast member or an item can stand as: a figure of the library, or a person built in code. */
+export interface Castable {
   id: string;
+  tags: readonly string[];
+  character_kinds: readonly string[];
+  suitable_roles: readonly string[];
+  stand_in: boolean;
+}
+
+export interface Figure extends Castable {
   /** Under assets/library/. */
   path: string;
-  tags: string[];
-  character_kinds: string[];
-  suitable_roles: string[];
-  stand_in: boolean;
   /** How fast its feet go in the clips that carry it along, by the clip's name, in heights of the figure a second. */
   gaits?: Record<string, number>;
 }
@@ -51,7 +56,51 @@ export const ASSETS: readonly LibraryAsset[] = manifest.assets as LibraryAsset[]
 export const FIGURES: Figure[] = (manifest.assets as unknown as (Figure & { category: string })[]).filter((a) => a.category === "character");
 
 /** The fallback when no figure fits even by kind: a plain man. */
-export const DEFAULT_FIGURE = "human_farmer";
+export const DEFAULT_FIGURE = "made:man-plain";
+
+/**
+ * The people built in code who can be cast, with their height and what each stands for. A scene
+ * names them here rather than read them from ./made/catalogue.ts, so that one without any of them
+ * doesn't load them. Each can have any role, and stand for a supernatural character too, tinted as
+ * one. Claude's choice, to revisit.
+ */
+const PEOPLE: Readonly<Record<string, readonly [height: number, ...tags: string[]]>> = {
+  "man-plain": [
+    1.74,
+    ...["man", "men", "farmer", "peasant", "father", "parents", "husband", "master", "people", "household", "human"],
+    ...["servant", "servants", "workman", "farmhand", "hired hand", "smith", "blacksmith", "coachman", "shepherd", "herder", "herders", "herdsman"],
+    ...["tailor", "shoemaker", "carpenter", "thief", "robber", "hunter", "watchman", "townspeople", "villager", "villagers", "crowd", "relatives", "guest", "guests"],
+    // What has no figure of its own is a plain man, tinted.
+    ...["spirit", "forest spirit", "water spirit", "ghost", "corpse", "dead man", "wind", "frost", "death"],
+  ],
+  "man-young": [1.71, "young man", "brother", "brothers", "son", "sons", "prince", "youth", "hero", "friend", "suitor", "messenger", "companion"],
+  "man-old": [1.62, "old man", "elder", "saint", "god", "beggar", "sorcerer", "wizard", "wise man", "wise person"],
+  "man-stout": [1.69, "merchant", "miller", "innkeeper"],
+  "traveller-tall": [1.78, "traveller"],
+  boy: [1.28, "boy", "boys", "child", "children"],
+  soldier: [1.75, "soldier", "soldiers", "guard", "guards", "warrior", "general", "captain", "officer", "executioner", "knight"],
+  strongman: [1.95, "strongman", "giant", "ogre", "bandit", "villain"],
+  devil: [2.3, "devil", "devils", "demon"],
+  "woman-plain": [1.62, "woman", "women", "mother", "godmother", "wife", "widow", "nurse"],
+  "woman-young": [1.6, "daughter", "daughters", "princess", "sister", "sisters", "bride", "maiden", "maid"],
+  "woman-tall": [1.73, "queen", "fairy", "angel", "moon"],
+  "woman-old": [1.52, "old woman", "grandmother"],
+  girl: [1.22, "girl", "girls"],
+  stepmother: [1.76, "stepmother"],
+  witch: [1.46, "wise woman"],
+  "witch-humped": [1.37, "witch", "sorceress", "crone"],
+};
+
+const ROLES = ["hero", "antagonist", "victim", "helper", "donor", "false_hero", "trickster", "obstructor", "rival", "princess", "princess_father", "dispatcher", "other"];
+
+/** A made person's own id, from the id it is cast by, or null for a model of the library. */
+export const madePerson = (id: string): string | null => (id.startsWith("made:") ? id.slice(5) : null);
+
+/** Everyone who can be cast: the people built in code first, as `made:ID`, then the library's figures. */
+export const CAST: readonly Castable[] = [
+  ...Object.entries(PEOPLE).map(([id, [, ...tags]]) => ({ id: `made:${id}`, tags, character_kinds: ["human", "supernatural"], suitable_roles: ROLES, stand_in: `made:${id}` === DEFAULT_FIGURE })),
+  ...FIGURES,
+];
 
 export const words = (text: string) => text.toLowerCase().match(/[a-zõäöü]+/g) ?? [];
 
@@ -70,7 +119,7 @@ const GENERAL = new Set(["animal", "animals", "beast", "beasts", "bird", "birds"
  * and a longer tag ("old man") beats a shorter one ("man"). A general one ("animal") gives way to a
  * gloss that says which ("the bear's two cubs").
  */
-function nameScore(figure: Figure, member: CastMember): number {
+function nameScore(figure: Castable, member: CastMember): number {
   let best = 0;
   for (const tag of figure.tags) {
     const length = words(tag).length;
@@ -83,10 +132,10 @@ function nameScore(figure: Figure, member: CastMember): number {
 
 /**
  * The figure for a cast member: the best tag match of the right kind, then a stand-in of the
- * right kind and role, then any stand-in of the right kind. Ties go to the manifest's order, so
- * a scene always casts the same way.
+ * right kind and role, then any stand-in of the right kind. Ties go to the first in `CAST`, so a
+ * scene always casts the same way.
  */
-export function castFigure(member: CastMember, figures: readonly Figure[] = FIGURES): string {
+export function castFigure(member: CastMember, figures: readonly Castable[] = CAST): string {
   const ofKind = figures.filter((f) => f.character_kinds.includes(member.kind));
   let best: { id: string; score: number } | null = null;
   for (const f of ofKind) {
@@ -105,12 +154,10 @@ export function castFigure(member: CastMember, figures: readonly Figure[] = FIGU
  * kept large enough to read at isometric distance.
  */
 const HEIGHTS: Record<string, number> = {
-  human_knight: 1.9,
   animal_horse: 1.7,
   animal_horse_white: 1.7,
   animal_cow: 1.23,
-  animal_ox: 1.2,
-  // At its horns' tips: as tall at the withers as the other.
+  // At its horns' tips. It is 1.2 m at the withers.
   animal_ox_horned: 1.35,
   animal_bull: 1.5,
   animal_deer: 1.4,
@@ -136,17 +183,18 @@ const HEIGHTS: Record<string, number> = {
   // Some ten times life size, or it couldn't be seen.
   animal_dung_beetle: 0.2,
   animal_monster_bird: 2.7,
-  animal_bee: 0.4,
 };
 
 export function figureHeight(id: string): number {
-  return HEIGHTS[id] ?? 1.72;
+  const person = madePerson(id);
+  return (person === null ? HEIGHTS[id] : PEOPLE[person]?.[0]) ?? 1.72;
 }
 
-/** Giants and the like read taller than the figure's own height. */
+/** Giants and the like read taller than the figure's own height, unless it is built as tall as one. */
 export function heightFor(id: string, member: CastMember): number {
   const tall = ["giant", "strongman", "devil", "ogre"].some((t) => mentions(member.type_en, t) || mentions(member.gloss_en, t));
-  return figureHeight(id) * (tall ? 1.35 : 1);
+  const own = figureHeight(id);
+  return tall && own < 2 ? own * 1.35 : own;
 }
 
 // Items --------------------------------------------------------------------------------------
@@ -158,7 +206,7 @@ export interface ItemLike {
 }
 
 export interface ItemCast {
-  /** The library model it stands as. */
+  /** The library model it stands as, or a person built in code, as `made:ID`. */
   id: string;
   /** Set when the item names an animal or a person: it stands as that figure, of that kind. */
   figure: CastMember | null;
@@ -257,8 +305,8 @@ const PARTICIPLES = new Set([
 /** Nouns that end in -ing, besides those the library's tags name, such as a ring. */
 const ING_NOUNS = new Set(["thing", "wing", "sling", "clothing", "stocking", "earring", "offering", "bedding", "building", "pudding", "herring", "dumpling", "sapling", "duckling", "gosling", "lining", "wedding", "evening", "morning", "nothing", "something"]);
 
-/** Every word of the library's tags, which are nouns. */
-const TAG_WORDS = new Set(ASSETS.flatMap((a) => a.tags.flatMap(words)));
+/** Every word of the tags of the library and of who can be cast, which are nouns. */
+const TAG_WORDS = new Set([...ASSETS, ...CAST].flatMap((a) => a.tags.flatMap(words)));
 
 /** An adverb in -ly, such as "freshly" or "newly". */
 function isAdverb(w: string): boolean {
@@ -348,10 +396,10 @@ export function itemStandIn(fn: string, models: readonly LibraryAsset[] = ITEM_M
  * declare it win a tie, and a match that differs only in that form. Ties after that go to the
  * manifest's order. When no tag names it, it stands as the stand-in for its function.
  */
-export function castItem(item: ItemLike, models: readonly LibraryAsset[] = ITEM_MODELS, figures: readonly Figure[] = FIGURES): ItemCast {
+export function castItem(item: ItemLike, models: readonly LibraryAsset[] = ITEM_MODELS, figures: readonly Castable[] = CAST): ItemCast {
   const text = wordForms(item.gloss_en);
   const head = headIndex(text);
-  let figure: { f: Figure; score: number } | null = null;
+  let figure: { f: Castable; score: number } | null = null;
   for (const f of figures) {
     const score = tagScore(f.tags, text, head, true);
     if (score > 0 && (!figure || score > figure.score)) figure = { f, score };
@@ -450,7 +498,7 @@ export function itemSize(id: string): number {
   return ITEM_SIZES[id] ?? 0.6;
 }
 
-/** The model a figure on the stage stands as: a figure of the library, or a prop that stands still. */
+/** The model a figure on the stage stands as: a figure of the library, a person built in code, as `made:ID`, or a prop that stands still. */
 export type StageModel = { as: "figure"; id: string; kind: string; height: number } | { as: "prop"; id: string; size: number };
 
 /** The model for a cast member or an item on the stage, and the size it is scaled to. */

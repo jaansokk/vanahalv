@@ -24,8 +24,12 @@ export interface SurfaceOptions {
   scale: number;
   /** Per-axis multiplier on the frequency, to stretch the grain, such as along a trunk. */
   stretch?: [number, number, number];
-  /** Sample in object space, so the grain follows the object, or in world space. */
-  space?: "object" | "world";
+  /**
+   * Sample in object space, so the grain follows the object, or in world space. `piece` samples each
+   * piece of a made asset in its own space, by its `grain` attribute (../lib/made/kit.ts), so a
+   * board's grain runs along the board however it lies, and no two boards look the same.
+   */
+  space?: "object" | "world" | "piece";
   /** Bump height in metres. */
   bump: number;
   /** How much of the surface the accent covers, 0 to 1, and its patch frequency. */
@@ -79,6 +83,10 @@ function photoMaps(id: string) {
 const COMMON_VERTEX = /* glsl */ `
   varying vec3 vSurfPos;
   varying float vSurfY;
+  #ifdef SURF_PIECE
+    attribute vec4 grain;
+    varying float vSurfTone;
+  #endif
   #ifdef SURF_TEX
     varying vec3 vSurfNormal;
   #endif
@@ -93,7 +101,10 @@ const SURF_VERTEX = /* glsl */ `
   #ifdef SURF_STRAW
     vLay = lay;
   #endif
-  #ifdef SURF_OBJECT
+  #ifdef SURF_PIECE
+    vSurfPos = grain.xyz;
+    vSurfTone = grain.w;
+  #elif defined(SURF_OBJECT)
     vSurfPos = transformed;
     #ifdef USE_INSTANCING
       vSurfPos += instanceMatrix[3].xyz * 0.37;
@@ -118,6 +129,9 @@ const SURF_VERTEX = /* glsl */ `
 const COMMON_FRAGMENT = /* glsl */ `
   varying vec3 vSurfPos;
   varying float vSurfY;
+  #ifdef SURF_PIECE
+    varying float vSurfTone;
+  #endif
   uniform vec3 uSurfA;
   uniform vec3 uSurfB;
   uniform vec3 uSurfC;
@@ -241,6 +255,9 @@ const SURF_COLOR = /* glsl */ `
   #endif
   surf *= mix(0.82, 1.12, fine);
   #endif
+  #ifdef SURF_PIECE
+    surf *= vSurfTone;
+  #endif
   diffuseColor.rgb *= surf;
 `;
 
@@ -269,10 +286,26 @@ const SURF_NORMAL = /* glsl */ `
   #endif
 `;
 
+/**
+ * The fog, which three lays on by distance alone. A stair going down or a shaft has no lit mist in it,
+ * so what a made asset paints as lying in the dark, by its tone, takes only a share of the fog. Else the
+ * dark end of a cellar, furthest from the camera, would be the palest thing in the picture.
+ */
+const SURF_FOG = /* glsl */ `
+  #ifdef SURF_PIECE
+    vec3 surfClear = gl_FragColor.rgb;
+  #endif
+  #include <fog_fragment>
+  #ifdef SURF_PIECE
+    gl_FragColor.rgb = mix(surfClear, gl_FragColor.rgb, mix(0.4, 1.0, smoothstep(0.05, 0.3, vSurfTone)));
+  #endif
+`;
+
 export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: "#ffffff", vertexColors: o.vertexColors ?? false });
   const defines: Record<string, string> = {};
-  if (o.space !== "world") defines.SURF_OBJECT = "";
+  if (o.space === "piece") defines.SURF_PIECE = "";
+  else if (o.space !== "world") defines.SURF_OBJECT = "";
   if (o.birch) defines.SURF_BIRCH = "";
   if (o.straw) Object.assign(defines, { SURF_STRAW: "", STRAW_TILE: `vec2(${STRAW_TILE.map((m) => (1 / m).toFixed(4)).join(", ")})` });
   if (o.photo) {
@@ -312,7 +345,8 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
       .replace("#include <common>", `#include <common>\n${COMMON_FRAGMENT}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${SURF_COLOR}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${SURF_ROUGHNESS}`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${SURF_NORMAL}`);
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${SURF_NORMAL}`)
+      .replace("#include <fog_fragment>", SURF_FOG);
   };
   // The defines differ per material; the shader source does not.
   m.customProgramCacheKey = () => "surface";

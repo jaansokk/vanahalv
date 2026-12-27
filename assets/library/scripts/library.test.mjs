@@ -38,24 +38,18 @@ test("covered_settings covers the five primary settings and maps all remaining s
   }
 });
 
-test("every character kind, role and item function has both specific (!stand_in) and stand-in coverage", () => {
-  const chars = manifest.assets.filter((a) => a.category === "character");
+// The people of a scene are built in code: src/lib/casting.test.ts sees to those kinds with the roles of the cast.
+test("animals in every role, and every item function, have both specific (!stand_in) and stand-in coverage", () => {
+  const chars = manifest.assets.filter((a) => a.category === "character" && a.character_kinds.includes("animal"));
   const itemCapable = manifest.assets.filter((a) => a.item_functions.length > 0);
 
   for (const role of schema.$defs.role.enum) {
     const specificRole = chars.find((a) => !a.stand_in && a.suitable_roles.includes(role));
-    assert.ok(specificRole, `missing non-stand-in character for role ${role}`);
+    assert.ok(specificRole, `missing non-stand-in animal for role ${role}`);
   }
 
-  for (const kind of schema.$defs.character_kind.enum) {
-    const specificKind = chars.find((a) => !a.stand_in && a.character_kinds.includes(kind));
-    assert.ok(specificKind, `missing non-stand-in character for kind ${kind}`);
-    for (const role of schema.$defs.role.enum) {
-      const standIn = chars.find(
-        (a) => a.stand_in && a.character_kinds.includes(kind) && a.suitable_roles.includes(role)
-      );
-      assert.ok(standIn, `missing stand-in character for (${kind}, ${role})`);
-    }
+  for (const role of schema.$defs.role.enum) {
+    assert.ok(chars.some((a) => a.stand_in && a.suitable_roles.includes(role)), `missing stand-in animal for role ${role}`);
   }
 
   for (const fn of schema.$defs.item_function.enum) {
