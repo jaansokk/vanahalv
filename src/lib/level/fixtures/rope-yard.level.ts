@@ -56,9 +56,9 @@ export default defineLevel({
     },
   },
   variations: [{ id: "time", scope: "playthrough", options: ["daytime", "evening"], default: "daytime" }],
-  locations: [{ id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-2.95, 2.95], z: [-1.95, 1.95] } }],
+  locations: [{ id: "yard", name: "yard", kind: "exterior", view: "iso", distance: 0.6, area: { x: [-2.95, 2.95], z: [-1.95, 1.95] } }],
   shapes: [
-    { id: "ground", at: [0, -0.25, 0], size: [7, 0.5, 5], colour: GROUND },
+    { id: "ground", at: [0, -0.25, 0], size: [30, 0.5, 30], colour: GROUND },
     // The back wall, in three pieces round the hole the rope comes out of, and the dark behind it.
     { id: "wall-back-west", at: [-1.62, 0.8, -2.05], size: [2.86, 1.6, 0.2], colour: WALL },
     { id: "wall-back-east", at: [1.62, 0.8, -2.05], size: [2.86, 1.6, 0.2], colour: WALL },

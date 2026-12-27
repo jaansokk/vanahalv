@@ -230,6 +230,11 @@ describe("a sweep that is held", () => {
     // Straight: halfway to where it is fixed it is halfway down from its hole.
     const [hole, mid, end] = [0, 1, 2].map((r) => knotAt(def, taut.going.rope!, r / 2.8).y) as [number, number, number];
     expect(mid).toBeCloseTo((hole + end) / 2, 1);
+    // Slack, it lies in a bend beside that line, but not where it is fixed.
+    const beside = (now: Sweeps, r: number) => Math.abs(knotAt(def, now.going.rope!, r / 2.8).x);
+    expect(beside(s, 1)).toBeGreaterThan(0.1);
+    expect(beside(s, 2)).toBeLessThan(0.01);
+    expect(beside(taut, 1)).toBeLessThan(0.01);
     // One pull more: taut for a moment, then slack.
     const pulled = withFacts(held, { pulls: 1 });
     s = run(level, s, 0.3, pulled);

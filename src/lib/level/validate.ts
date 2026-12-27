@@ -1339,7 +1339,7 @@ function checkSweeps(module: LevelModule, state: LevelState, add: (code: Problem
     const arc = def.to - def.from;
     const steps = Math.ceil((Math.abs(arc) * Math.PI * def.length) / 180 / SWEEP_SAMPLE);
     for (let k = 0; k <= steps; k++) {
-      const lying = { ...still.going[def.id]!, out: 1, taut: 0, held: def.from + (arc * k) / steps };
+      const lying = { ...still.going[def.id]!, out: 1, slack: 0, taut: 0, held: def.from + (arc * k) / steps };
       const body = spineOf(def, lying)
         .filter((p) => p.r >= SWEEPS.near)
         .map((p) => ({ id: def.id, x: p.x, z: p.z, r: p.wide / 2, y0: floor + BODY.ground, y1: Math.max(p.y + p.high / 2, floor + 2 * BODY.ground) }));

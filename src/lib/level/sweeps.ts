@@ -16,9 +16,9 @@ const FRAME = 1 / 60;
 /** How sweeps lie and go, as trial values, in metres and seconds of play. A level can set its own thickness, `pass` and `rest`. */
 export const SWEEPS = Object.freeze({
   /** How wide one is at its root and at its tip. */
-  thick: Object.freeze({ root: 0.24, tip: 0.15 }),
+  thick: Object.freeze({ root: 0.3, tip: 0.17 }),
   /** Its height as a share of its width: it lies flat. */
-  flat: 0.6,
+  flat: 0.5,
   pass: 2.4,
   rest: 1.8,
   /** How long its tip lifts before a pass, at the end of each rest. Nothing is offered on it meanwhile, unless it is held. */
@@ -31,7 +31,7 @@ export const SWEEPS = Object.freeze({
   out: 0.6,
   /** The height of the hole it comes out of, above the ground, and how far from it the body has come down to lie on the ground. */
   hole: 0.25,
-  droop: 0.5,
+  droop: 0.6,
   /** How deep she may be in it, or her feet below its top, without being caught: a brush is no capture. */
   graze: 0.04,
   /** How long the time to jump must be, for a jump begun within it to clear it. */
@@ -47,6 +47,10 @@ export const SWEEPS = Object.freeze({
   /** How long it takes to come taut or slack, and how long one pull keeps it taut. */
   taut: 0.12,
   pull: 0.6,
+  /** How far it bends aside between its root and where it is held once it lies slack, as a share of that length, how long it takes to, and how much narrower it is when taut. */
+  slack: 0.08,
+  slacken: 0.8,
+  thin: 0.2,
   /** How many parts its spine is worked out in. */
   parts: 24,
 });
@@ -63,6 +67,8 @@ export interface Swing {
   held: number | null;
   /** How far from its root it is held, in metres, or null for near its tip. */
   along: number | null;
+  /** How far it has slackened since it was held, from 0 to 1. */
+  slack: number;
   /** How taut it is, from 0 to 1, how many pulls it has felt, and how long the last still keeps it taut. */
   taut: number;
   pulls: number;
@@ -75,7 +81,7 @@ export interface Sweeps {
   going: Readonly<Record<Id, Swing>>;
 }
 
-const IN: Swing = Object.freeze({ out: 0, leaving: false, t: 0, held: null, along: null, taut: 0, pulls: 0, pull: 0 });
+const IN: Swing = Object.freeze({ out: 0, leaving: false, t: 0, held: null, along: null, slack: 0, taut: 0, pulls: 0, pull: 0 });
 
 /** What the level says of a sweep now: whether it is there, and how it is held. */
 interface Said {
@@ -111,7 +117,7 @@ function sayings(module: LevelModule, state: LevelState): Record<Id, Said> {
 }
 
 /** Held already: out and still at once, as a save restores it. */
-const lying = (h: HeldDef): Swing => ({ ...IN, out: 1, held: h.angle, along: h.along ?? null, taut: h.taut ? 1 : 0, pulls: h.pulls ?? 0 });
+const lying = (h: HeldDef): Swing => ({ ...IN, out: 1, held: h.angle, along: h.along ?? null, slack: 1, taut: h.taut ? 1 : 0, pulls: h.pulls ?? 0 });
 
 /** The sweeps as play restarts, with the world as `state` has it: one that is held lies where it is held, and any other waits in its root. */
 export function restartSweeps(module: LevelModule, state: LevelState): Sweeps {
@@ -182,15 +188,20 @@ const smooth = (u: number) => {
 export function knotAt(def: SweepDef, swing: Swing, k: number): Knot {
   const thick = def.thick ?? SWEEPS.thick;
   const r = def.length * swing.out * k;
-  const wide = (thick.root + (thick.tip - thick.root) * k) * (1 - 0.12 * swing.taut);
+  const wide = (thick.root + (thick.tip - thick.root) * k) * (1 - SWEEPS.thin * swing.taut);
   const high = wide * SWEEPS.flat;
   const way = wayOut(def, swing, r);
   const lies = floorOf(def) + high / 2;
   const hole = def.root.y ?? floorOf(def) + SWEEPS.hole;
   const slack = hole + (lies - hole) * smooth(r / SWEEPS.droop);
-  // Taut, it runs straight from its root to where it is fixed, and lies on the ground beyond.
-  const straight = hole + (lies - hole) * Math.min(1, r / (swing.along ?? def.length - SWEEPS.held));
-  return { x: def.root.x + Math.sin(way) * r, y: slack + (straight - slack) * swing.taut, z: def.root.z + Math.cos(way) * r, r, wide, high };
+  // Taut, it runs straight from its root to where it is fixed, and lies on the ground beyond. Slack,
+  // it lies in a lazy bend between the two, towards the middle of its arc, where it has room.
+  const along = swing.along ?? def.length - SWEEPS.held;
+  const u = Math.min(1, r / along);
+  const straight = hole + (lies - hole) * u;
+  const middle = ((def.from + def.to) / 2) * DEG;
+  const aside = swing.held === null ? 0 : (way > middle ? -1 : 1) * SWEEPS.slack * along * swing.slack * (1 - swing.taut) * Math.sin(Math.PI * u) ** 2;
+  return { x: def.root.x + Math.sin(way) * r + Math.cos(way) * aside, y: slack + (straight - slack) * swing.taut, z: def.root.z + Math.cos(way) * r - Math.sin(way) * aside, r, wide, high };
 }
 
 /** The whole spine, from its root to the end of its tip, in `parts` parts. */
@@ -336,7 +347,7 @@ function stepOne(def: SweepDef, was: Swing, dt: number, { here, held }: Said, se
   }
   const pulls = held?.pulls ?? 0;
   const pull = held && pulls > was.pulls ? SWEEPS.pull : Math.max(0, was.pull - dt);
-  return { out, leaving: false, t, held: way, along: held ? (held.along ?? null) : was.along, taut: toward(was.taut, held && (held.taut || pull > 0) ? 1 : 0, dt / SWEEPS.taut), pulls, pull };
+  return { out, leaving: false, t, held: way, along: held ? (held.along ?? null) : was.along, slack: held ? toward(was.slack, 1, dt / SWEEPS.slacken) : 0, taut: toward(was.taut, held && (held.taut || pull > 0) ? 1 : 0, dt / SWEEPS.taut), pulls, pull };
 }
 
 /**

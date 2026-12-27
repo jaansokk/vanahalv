@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RGBAFormat, RepeatWrapping, type Mesh } from "three";
 import type { Id, LevelModule, LevelState, SweepDef } from "../lib/level/contract";
-import { knotAt, stepSweeps, tipLift, type Swing, type Sweeps } from "../lib/level/sweeps";
+import { SWEEPS, knotAt, stepSweeps, tipLift, type Swing, type Sweeps } from "../lib/level/sweeps";
 
 // The level's sweeps, drawn: each one long, tapered, wet body, with a groove down its back and a round
 // tip that lifts as the sign that it is about to go. It is shaped each frame on the same spine that
@@ -24,7 +24,7 @@ export function SweepClock({ module, sweeps, running, state, grip }: { module: L
 
 /** How one is drawn, in metres and shares of its width, as trial values. */
 const LOOK = {
-  colour: "#a9434c",
+  colour: "#bd4650",
   /** Rings along it, closer together towards its tip. */
   rings: 64,
   /** The points round a ring, in degrees from its right side over its back: close together about the groove. */
@@ -32,8 +32,10 @@ const LOOK = {
   /** How deep and how wide the groove is, as shares of its height and its width. */
   groove: { deep: 0.62, wide: 0.13 },
   /** How high its tip lifts, and how much of its end lifts with it, in metres. */
-  lift: 0.2,
-  end: 0.7,
+  lift: 0.3,
+  end: 0.8,
+  /** How far into its hole it is drawn, and how far out of it it has bent round to the way it lies. */
+  hole: { inside: 0.22, bend: 0.4 },
   /** How much it swells and narrows as it breathes: less than what may brush Elli. */
   swell: 0.05,
   /** How big its grain is, in metres. */
@@ -76,7 +78,7 @@ function grainTexture(): DataTexture {
 }
 
 function wetMaterial(): MeshPhysicalMaterial {
-  const m = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 0.9, clearcoatRoughness: 0.28, bumpMap: grainTexture(), bumpScale: 1.4 });
+  const m = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 0.9, clearcoatRoughness: 0.28, bumpMap: grainTexture(), bumpScale: 0.8 });
   // A room's own light is spread only (./roomShaders.ts), so nothing would shine wet in one: a glint
   // from above, as strong as the light that falls on it there.
   m.onBeforeCompile = (shader) => {
@@ -84,8 +86,9 @@ function wetMaterial(): MeshPhysicalMaterial {
       "#include <opaque_fragment>",
       /* glsl */ `{
         vec3 wetFrom = normalize( ( viewMatrix * vec4( 0.2, 1.0, 0.3, 0.0 ) ).xyz );
-        float wet = pow( max( dot( normal, normalize( wetFrom + normalize( vViewPosition ) ) ), 0.0 ), 48.0 );
-        outgoingLight += ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.08 ) ) * wet * 0.3;
+        vec3 wetNormal = normalize( normal + 2.0 * nonPerturbedNormal );
+        float wet = pow( max( dot( wetNormal, normalize( wetFrom + normalize( vViewPosition ) ) ), 0.0 ), 60.0 );
+        outgoingLight += ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.08 ) ) * wet * 0.4;
       }
       #include <opaque_fragment>`,
     );
@@ -143,11 +146,24 @@ function shape(g: BufferGeometry, def: SweepDef, swing: Swing, seconds: number):
   const p = at.array as Float32Array;
   const rings = LOOK.rings + 1;
   const long = def.length * swing.out;
-  const tip = ((def.thick?.tip ?? 0.15) * 0.75) / Math.max(long, 0.3);
+  const tip = ((def.thick?.tip ?? SWEEPS.thick.tip) * 0.8) / Math.max(long, 0.3);
   const lift = tipLift(def, swing);
+  // Out of its hole, which faces the middle of its arc, it bends round to the way it lies.
+  const { inside, bend } = LOOK.hole;
+  const faces = ((def.from + def.to) / 2) * DEG;
+  const root = knotAt(def, swing, 0);
+  const bent = knotAt(def, swing, Math.min(1, bend / long));
+  const curve = (u: number, behind: number, there: number, ahead: number) => (1 - u) ** 2 * behind + 2 * u * (1 - u) * there + u * u * ahead;
   const spine = Array.from({ length: rings }, (_, i) => {
-    const k = shareOf(i);
+    const drawn = shareOf(i) * (long + inside) - inside;
+    const k = Math.max(0, drawn) / long;
     const knot = knotAt(def, swing, k);
+    if (drawn < bent.r) {
+      const u = (drawn + inside) / (bent.r + inside);
+      knot.x = curve(u, root.x - Math.sin(faces) * inside, root.x, bent.x);
+      knot.y = curve(u, root.y, root.y, bent.y);
+      knot.z = curve(u, root.z - Math.cos(faces) * inside, root.z, bent.z);
+    }
     // The tip is round: its last part closes in to a point.
     const close = k > 1 - tip ? Math.sqrt(Math.max(0, 1 - ((k - 1 + tip) / tip) ** 2)) : 1;
     const breath = 1 + LOOK.swell * Math.sin(k * def.length * 5 - seconds * 2.4) * (1 - swing.taut);
