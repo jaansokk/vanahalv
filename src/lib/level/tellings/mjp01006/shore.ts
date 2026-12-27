@@ -101,7 +101,7 @@ export const shoreScene: Scene = {
     ],
     rises: [
       { line: [{ x: 162, z: -14.5, y: LAKE - 0.1 }, { x: 190, z: -14.5, y: LAKE - 0.1 }], spread: 6 },
-      { line: [{ x: 162, z: -33, y: LAKE - 0.1 }, { x: 176, z: -33, y: LAKE - 0.1 }], spread: 6 },
+      { line: [{ x: 168, z: -33, y: LAKE - 0.3 }, { x: 178, z: -33, y: LAKE - 0.1 }], spread: 6 },
       { line: [{ x: 170, z: -40, y: -3 }, { x: 178, z: -40, y: -1.2 }, { x: 185, z: -40, y: 0.5 }, { x: 202, z: -40, y: 1.2 }], spread: 10 },
     ],
     planting: [

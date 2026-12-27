@@ -138,6 +138,10 @@ const ROAD_THINGS: readonly Row[] = [
   ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
   ["giant-footprints", "the giant's footprint", "hiiglase jalajälg", 177, 34],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
+  ["five-pebbles", "the pebbles that hop", "hüppavad kivikesed", 185, 34, 0, { reach: 1.2 }],
+  ["old-willow", "the old willow", "vana paju", 191, 34],
+  ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
+  ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
 const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "branch-heap": [4.6, 4] };

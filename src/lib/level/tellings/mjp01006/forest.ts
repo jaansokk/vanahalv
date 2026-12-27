@@ -172,10 +172,10 @@ export const forestScene: Scene = {
       { line: [{ x: 112, z: -84, y: -24 }, { x: 202, z: -84, y: -24 }], spread: 40 },
       { line: [{ x: 112, z: -64, y: -17 }, { x: 202, z: -64, y: -17 }], spread: 20 },
       { line: [{ x: 112, z: -48, y: -11 }, { x: 150, z: -44, y: -12 }, { x: 202, z: -56, y: -9 }], spread: 34 },
-      // The brow's own shoulder, and the ravine's far side.
+      // The brow's own shoulder, and the ravine's far side, which hides the lake until she is up on the flats.
       { line: [{ x: 112, z: -17, y: 0.8 }, { x: 122, z: -15, y: 0.7 }, { x: 127, z: -9, y: 0.2 }], spread: 9 },
       { line: [{ x: 129, z: -7, y: 0.1 }, { x: 134, z: -7, y: -0.1 }, { x: 138.5, z: -7, y: DOWN - 0.1 }], spread: 5 },
-      { line: [{ x: 151, z: -8, y: -2 }, { x: 158, z: -13, y: -0.9 }, { x: 170, z: -14, y: -1.2 }], spread: 9 },
+      { line: [{ x: 151, z: -8, y: -2 }, { x: 157, z: -13, y: -0.1 }, { x: 166, z: -14, y: -0.1 }], spread: 9 },
       { line: [{ x: 142, z: -3, y: DOWN - 1 }, { x: 140, z: -13, y: DOWN - 2.2 }, { x: 134, z: -27, y: -8 }, { x: 136, z: -46, y: -14 }], spread: 10 },
       { line: [{ x: 142, z: 3, y: DOWN - 1 }, { x: 143, z: 14, y: DOWN - 2 }], spread: 7 },
     ],
