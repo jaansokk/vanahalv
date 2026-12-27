@@ -16,7 +16,7 @@ import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 
 /** How long a stretch of x each group of plants covers, in metres: trees and stones, and short grass. */
 const PLANTS_PIECE = 60;
-const TUFTS_PIECE = 40;
+const TUFTS_PIECE = 30;
 
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
@@ -159,11 +159,11 @@ function Meshes({ meshes }: { meshes: readonly InstancedMesh[] }) {
   );
 }
 
-/** `items` by the piece of x each lies in. */
-function pieces<T>(items: readonly T[], x: (item: T) => number, long: number): T[][] {
-  const by = new Map<number, T[]>();
+/** `items` in groups of the same `key`: what it is, and the piece of x it lies in. */
+function groups<T>(items: readonly T[], key: (item: T) => string | number): T[][] {
+  const by = new Map<string | number, T[]>();
   for (const item of items) {
-    const k = Math.floor(x(item) / long);
+    const k = key(item);
     const at = by.get(k);
     if (at) at.push(item);
     else by.set(k, [item]);
@@ -171,20 +171,22 @@ function pieces<T>(items: readonly T[], x: (item: T) => number, long: number): T
   return [...by.values()];
 }
 
-function place(p: Plant, o: Object3D): number {
+function place(p: Plant, o: Object3D): void {
   o.position.set(p.x, p.y, p.z);
   o.rotation.set(p.lean[0], p.yaw, p.lean[1]);
   o.scale.set(...p.size);
-  return p.tone;
 }
 
 function Plants({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
   const meshes = useMemo(() => {
     const all = [...plantsOf(module, land), ...standingOf(module, land)];
-    const kinds = new Map<string, Plant[]>();
-    for (const p of all) kinds.set(`${p.id}|${p.far}`, [...(kinds.get(`${p.id}|${p.far}`) ?? []), p]);
-    return [...kinds.values()].flatMap((same) =>
-      pieces(same, (p) => p.x, PLANTS_PIECE).flatMap((here) => plants.parts(here[0]!.id, here[0]!.far).map((part) => instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => (place(here[i]!, o), part.toned ? here[i]!.tone : null)))),
+    return groups(all, (p) => `${p.id}|${p.far}|${Math.floor(p.x / PLANTS_PIECE)}`).flatMap((here) =>
+      plants.parts(here[0]!.id, here[0]!.far).map((part) =>
+        instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {
+          place(here[i]!, o);
+          return part.toned ? here[i]!.tone : null;
+        }),
+      ),
     );
   }, [module, land, plants]);
   return <Meshes meshes={meshes} />;
@@ -195,7 +197,7 @@ function ShortGrass({ module, land, plants }: { module: LevelModule; land: Land;
     const { data, count } = tuftsOf(module, land);
     const { geometry, material } = plants.tuft;
     const at = Array.from({ length: count }, (_, i) => i * TUFT);
-    return pieces(at, (i) => data[i]!, TUFTS_PIECE).map((here) =>
+    return groups(at, (i) => Math.floor(data[i]! / TUFTS_PIECE)).map((here) =>
       instanced(geometry, material, here.length, false, (n, o) => {
         const i = here[n]!;
         o.position.set(data[i]!, data[i + 1]!, data[i + 2]!);

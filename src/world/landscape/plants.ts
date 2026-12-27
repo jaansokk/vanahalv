@@ -1,4 +1,4 @@
-import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Material } from "three";
+import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Material } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PlantId } from "../../lib/level/landscape/contract";
 import { FITS, type Fringe } from "../../lib/level/landscape/planting";
@@ -340,7 +340,7 @@ export function nursery(): Nursery {
     alder: [part(leafy(89, [0, 3, 0], [1.6, 2, 1.6], 44, 1.5), alder, false)],
     stone: [part(stone, mats.stone, false, false)],
   };
-  const tuft = part(blades(101, 8, 0.24, 0.0135, 0.16, 0.5), mats.grass, false);
+  const tuft = part(blades(101, 7, 0.24, 0.0145, 0.16, 0.5), mats.grass, false);
   const all = [...Object.values(near), ...Object.values(far)].flat();
   return {
     parts: (id, isFar) => (isFar ? far[id] : undefined) ?? near[id],
@@ -367,17 +367,18 @@ export interface Dark {
 /** The fringe's dark shapes, drawn `show` of their size, each about its own foot. `sprigs` and `needles` are the nursery's pictures. */
 export function fringeParts({ sprigs, needles }: Nursery["pictures"]) {
   const show = { value: 1 };
-  const shown = <M extends MeshStandardMaterial>(m: M, key: string): M => {
+  // Unlit, so that a low sun doesn't turn them red: they are only ever dark shapes in the fog.
+  const shown = (m: MeshBasicMaterial): MeshBasicMaterial => {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uShow = show;
       shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uShow;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed *= uShow;");
     };
-    m.customProgramCacheKey = () => key;
+    m.customProgramCacheKey = () => "fringe";
     return m;
   };
-  const plain = shown(new MeshStandardMaterial({ color: "#151311", roughness: 1, side: DoubleSide }), "fringe");
-  const darkLeaves = shown(foliageMaterial(sprigs, "#15150f"), "fringe");
-  const darkNeedles = shown(foliageMaterial(needles, "#1b1c18"), "fringe");
+  const plain = shown(new MeshBasicMaterial({ color: "#0d0c0a", side: DoubleSide }));
+  const darkLeaves = shown(new MeshBasicMaterial({ map: sprigs, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide }));
+  const darkNeedles = shown(new MeshBasicMaterial({ map: needles, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide }));
   const shapes: Record<Fringe["id"], Dark> = {
     "tall-grass": { geometry: blades(109, 26, 0.75, 0.016, 0.34, 0.4, 0.3), material: plain },
     spruce: { geometry: farSpruce(), material: darkNeedles },

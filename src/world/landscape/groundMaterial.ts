@@ -67,9 +67,9 @@ vec2 lPebbles( vec2 p ) {
   for ( int a = -1; a <= 1; a ++ ) for ( int b = -1; b <= 1; b ++ ) {
     vec2 c = i + vec2( float( a ), float( b ) );
     float own = lHash( c + 7.3 );
-    vec2 to = p - c - 0.5 - 0.42 * ( vec2( lHash( c ), lHash( c + 19.7 ) ) - 0.5 );
-    to.x *= 0.75 + 0.5 * own;
-    float high = 1.0 - dot( to, to ) / ( 0.09 + 0.16 * own );
+    vec2 to = p - c - 0.5 - 0.8 * ( vec2( lHash( c ), lHash( c + 19.7 ) ) - 0.5 );
+    to.x *= 0.7 + 0.6 * own;
+    float high = 1.0 - dot( to, to ) / ( 0.05 + 0.24 * own * own );
     if ( high > best.x ) best = vec2( high, own );
   }
   return best;
@@ -125,8 +125,11 @@ float lGrey = dot( lPhoto, vec3( 0.35, 0.45, 0.2 ) );
 float lGrain = clamp( lGrey / 0.115, 0.25, 2.2 );
 float lStoneGrey = dot( texture2D( uLandStone, lp / 1.7 ).rgb, vec3( 0.33 ) );
 
-vec2 lPeb = lPebbles( lp * 9.0 + 0.6 * lMid );
-vec2 lBig = lPebbles( lp * 3.4 + 4.0 );
+// Turned and pushed about, so that they lie in no rows, with silt between them here and there.
+vec2 lStrewn = vec2( lp.x * 0.81 - lp.y * 0.59, lp.x * 0.59 + lp.y * 0.81 ) + 0.5 * vec2( lNoise( lp * 1.3 ), lNoise( lp * 1.3 + 31.0 ) );
+vec2 lPeb = lPebbles( lStrewn * 8.0 );
+lPeb.x *= smoothstep( 0.22, 0.5, lMid * 0.7 + lFine * 0.3 );
+vec2 lBig = lPebbles( lStrewn.yx * 3.1 + 4.0 );
 float lCob = lBig.y > 0.62 && lBig.x > 0.08 ? 1.0 : 0.0;
 float lStones = max( lPeb.x * 0.6, lCob * ( 0.5 + lBig.x ) );
 

@@ -295,7 +295,7 @@ export function fringeOf(module: LevelModule, land: Land, location: string): Fri
     if (room > 500) room = 0.9;
     // All but grass has its foot below the picture: further in, something so dark looks like a hole in the ground.
     if (id !== "tall-grass" && y > foot(x, z) - 0.05) continue;
-    const size = Math.min(id === "stone" ? 0.75 : 1.5, (room * 0.9) / p.tall) * share;
+    const size = Math.min(id === "stone" ? 0.75 : id === "bush" ? 1.1 : 1.5, (room * 0.9) / p.tall) * share;
     if (size * p.tall < 0.18 || land.water(x, z) !== null) continue;
     out.push({ id, x, y: y - (id === "stone" ? 0.14 : 0.05), z, yaw, size });
   }
