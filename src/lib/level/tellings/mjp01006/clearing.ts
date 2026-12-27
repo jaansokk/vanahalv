@@ -35,6 +35,9 @@ const walk = stretches("clearing", [
   [117.4, SEAM.brow, -5, 5],
 ]);
 
+/** Where a thicket stops her: all along but at the bench, where the roots and the boulders do, and nothing may hide it. */
+const THICKET = walk.shapes.filter((s) => walk.bounds.includes(s.id) && Math.abs(s.at[0] - BENCH.x) > 1.5).map((s) => s.id);
+
 const asked = (ctx: LevelContext) => ctx.solved("bench-asked");
 const broken = (ctx: LevelContext) => ctx.solved("bench-broken");
 const seatIs = (ctx: LevelContext, ...states: string[]) => states.includes(ctx.world.objects.seat?.state ?? "");
@@ -63,7 +66,7 @@ const shut = { as: "consequence", objects: { seat: { state: "folded" } } } as co
 
 export const clearingScene: Scene = {
   text: {
-    clearing: ["the clearing", "raiesmik"],
+    clearing: ["Clearing", "Raiesmik"],
     seat: ["the bench", "pink"],
     stumps: ["the stumps", "kännud"],
     axe: ["the axe", "kirves"],
@@ -203,10 +206,10 @@ export const clearingScene: Scene = {
   ],
   land: {
     // The sun is high and the mist has gone.
-    places: { [PLACE]: { mist: 0.5, fog: 0.5 } },
+    places: { [PLACE]: { mist: 0.4, fog: 0.25 } },
     ground: [{ shapes: walk.ground, of: "meadow" }],
     bounds: walk.bounds,
-    borders: [{ along: walk.bounds, mix: { bush: 3, "tall-grass": 2, stone: 0.3 } }],
+    borders: [{ along: THICKET, mix: { bush: 3, "tall-grass": 2, stone: 0.3 } }],
     patches: [
       { of: "forest", in: { line: [{ x: 100, z: -17 }, { x: 106, z: -17.5 }, { x: 115, z: -19 }], width: 19 } },
       { of: "forest", in: { line: [{ x: 98, z: 17 }, { x: 114, z: 17 }], width: 17 } },

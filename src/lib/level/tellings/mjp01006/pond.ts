@@ -85,6 +85,7 @@ const shut = { fail: "pond-had-room", as: "consequence", objects: { "six-pond": 
 
 export const pondScene: Scene = {
   text: {
+    "by-the-pond": ["By the pond", "Tiigi ääres"],
     pond: ["the pond", "tiik"],
     sluice: ["the sluice", "lüüs"],
     "willow-stump": ["the willow stump", "pajukänd"],
@@ -102,7 +103,7 @@ export const pondScene: Scene = {
     "pond-runs-out": ["The pond runs out under the gate.", "Tiik jookseb luugi alt tühjaks."],
     "pond-dries": ["Something large and dark lies in the mud. Its eyes dry up.", "Mudas lebab midagi suurt ja tumedat. Selle silmad kuivavad ära."],
   },
-  locations: [{ id: PLACE, name: "pond", kind: "exterior", view: "iso", area: { x: [SEAM.pond, SEAM.clearing], z: [-9, 9] } }],
+  locations: [{ id: PLACE, name: "by-the-pond", kind: "exterior", view: "iso", area: { x: [SEAM.pond, SEAM.clearing], z: [-9, 9] } }],
   shapes: [
     ...walk.shapes,
     ...pond.shapes,

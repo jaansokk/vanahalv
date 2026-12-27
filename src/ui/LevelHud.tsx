@@ -42,6 +42,8 @@ interface LevelHudProps {
   ending: WordRuns | null;
   /** A note about the game itself, as that progress isn't being kept, or null. */
   note?: WordRuns | null;
+  /** Whether she is seen from the side, with the sky over her: the lines go up there, clear of her and of what lies below her. */
+  sky?: boolean;
   /** A passage just acted out, shown until closed or for a while, or null. */
   passage: PassageView | null;
   onClosePassage: () => void;
@@ -51,13 +53,13 @@ interface LevelHudProps {
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, reading = null, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
   }, [ending]);
   return (
-    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null}>
+    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky} data-passage={passage !== null}>
       <div className="hud-top">
         <div className="hud-corner">
           <div className="title">
@@ -128,7 +130,7 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
 }
 
 /**
- * A passage the player has just acted out, at the top of the screen, which play goes on under. It
+ * A passage the player has just acted out, at the side of the screen, which play goes on beside. It
  * closes with its button, with Esc before the menu opens, or by itself after a while. The menu keeps
  * every passage so far.
  */

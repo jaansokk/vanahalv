@@ -180,6 +180,9 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
   const near = nearby(1);
   const walls = [...(module.buildings ?? []).map((b) => b.area), ...(land.def.gaps ?? [])];
   const things = [...(module.actors ?? []), ...(module.objects ?? [])].map((t) => t.at);
+  // Whatever stands there already, as a boulder, stops her as plainly, and nothing grows out of it.
+  const held = new Set(land.def.bounds ?? []);
+  const stands = (module.shapes ?? []).filter((s) => !held.has(s.id) && s.solid !== false && !s.water && s.at[1] + s.size[1] / 2 > land.height(s.at[0], s.at[2]) + 0.3).map((s): Area => ({ x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] }));
   (land.def.borders ?? []).forEach(({ along, mix = BORDER.mix, size = BORDER.size }, n) => {
     const shares = Object.entries(mix) as [PlantId, number][];
     const all = shares.reduce((s, [, share]) => s + share, 0);
@@ -201,7 +204,7 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
         const side = Math.abs(loose[0]! - loose[1]!) < 0.1 ? 0 : loose[1]! > loose[0]! ? 1 : -1;
         const { x, z } = spot(k, side * (thick / 2 + beyond));
         const road = land.way(x, z);
-        if ((road && Math.abs(road.side) < road.half) || land.water(x, z) !== null || walls.some((a) => outside(a, x, z) < 0.1) || things.some((t) => Math.hypot(t.x - x, t.z - z) < 0.6)) continue;
+        if ((road && Math.abs(road.side) < road.half) || land.water(x, z) !== null || walls.some((a) => outside(a, x, z) < 0.1) || things.some((t) => Math.hypot(t.x - x, t.z - z) < 0.6) || stands.some((a) => outside(a, x, z) < PLANTS[plant].spread * grown * 0.6)) continue;
         if (!near.free(x, z, 0.36)) continue;
         near.add(x, z, 0.36);
         out.push({ id: plant, x, y: land.height(x, z) - sunk(plant, grown), z, yaw: turn, size: [grown, grown, grown], lean: [0, 0], tone, far: false });

@@ -16,11 +16,15 @@ const EYES = 0.67;
 const EYES_SEATED = 0.3;
 const CLOSE_FOV = 55;
 
+/** How far the place the camera should be at can go in one frame before it is a cut and not a walk, in metres: Elli has been put somewhere, as when a saved playthrough opens far into a level. */
+const CUT = 8;
+
 /**
  * Eases the camera between the isometric view, the side view and the dream's slow drift. While a
  * move between scenes settles under the veil, it cuts to the new pose instead. In a level, `close`
  * can bring the view close to Elli's eyes, looking the way the play camera looks, and `pose` gives
- * the play camera's pose in place of the view's, as through a turn (../lib/level/turns.ts).
+ * the play camera's pose in place of the view's, as through a turn (../lib/level/turns.ts). There it
+ * also cuts to her from the first frame on, and wherever she is put.
  */
 export function CameraRig({
   mode,
@@ -41,6 +45,7 @@ export function CameraRig({
   const target = useRef(new Vector3());
   const eye = useRef(new Vector3());
   const ahead = useRef(new Vector3());
+  const before = useRef<Vector3 | null>(null);
 
   useFrame((state, dt) => {
     let fov: number;
@@ -66,7 +71,9 @@ export function CameraRig({
         fov += (CLOSE_FOV - fov) * w;
       }
     }
-    const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling);
+    const cut = pose !== undefined && (before.current === null || before.current.distanceTo(pos.current) > CUT);
+    before.current = (before.current ?? new Vector3()).copy(pos.current);
+    const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling || cut);
     camera.position.lerp(pos.current, k);
     look.current.lerp(target.current, k);
     camera.lookAt(look.current);

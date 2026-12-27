@@ -37,6 +37,15 @@ export function showing(module: LevelModule, shown: readonly string[], state: Le
   return shown.filter((id) => kept.has(id));
 }
 
+/** The least and the most time a passage stays by itself, in ms. */
+export const STAYS = Object.freeze({ least: 9000, most: 20000 });
+
+/** How long a passage just acted out stays unless closed sooner, in ms: about as long as both its texts take to read. */
+export function staysFor(view: PassageView): number {
+  const letters = (view.original?.text.length ?? 0) + (view.reading?.text.length ?? 0);
+  return Math.min(STAYS.most, Math.max(STAYS.least, 4000 + letters * 55));
+}
+
 /** A reading as shown: its text and language, whether it stands in for the player's language, who made it and its review. */
 export interface ShownReading {
   text: string;

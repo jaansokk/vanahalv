@@ -6,7 +6,7 @@ import { SETO_TAG } from "../language/modes";
 import { Passage } from "../../ui/Passage";
 import type { LevelModule, LevelState, PassageDef, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { experienced, newlyExperienced, passageView, showing } from "./passages";
+import { experienced, newlyExperienced, passageView, showing, staysFor, STAYS, type PassageView } from "./passages";
 import { failAttempt, interact, reach, restoreSave, snapshot, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
@@ -151,6 +151,15 @@ describe("the passages on screen", () => {
     expect(showing(quiet, shown, failed, newlyExperienced(quiet, greeted, failed))).toEqual(["greeting"]);
     // A new playthrough has seen none, so the screen lets them go.
     expect(showing(quiet, shown, start(quiet), [])).toEqual([]);
+  });
+});
+
+describe("how long a passage stays by itself", () => {
+  const view = (letters: number) => ({ original: { text: "a".repeat(letters), lang: "vro" }, reading: null }) as unknown as PassageView;
+  it("is about as long as its words take to read, and never too short to notice or long enough to be in the way", () => {
+    expect(staysFor(view(10))).toBe(STAYS.least);
+    expect(staysFor(view(160))).toBeCloseTo(12800);
+    expect(staysFor(view(900))).toBe(STAYS.most);
   });
 });
 

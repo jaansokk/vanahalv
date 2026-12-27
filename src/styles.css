@@ -1755,6 +1755,38 @@ kbd {
   text-align: center;
 }
 
+/* Seen from the side she stands low in the picture, with what threatens her below and the sky empty
+   above, so the lines and the hint are written on the sky. */
+.hud[data-sky="true"] .level-line {
+  bottom: auto;
+  top: 104px;
+}
+
+.hud[data-sky="true"] .level-hint {
+  bottom: auto;
+  top: 152px;
+}
+
+@media (max-width: 1000px) {
+  /* Beside the passage, where there is no room under it. */
+  .hud[data-sky="true"][data-passage="true"] :is(.level-line, .level-hint) {
+    left: auto;
+    right: 16px;
+    transform: none;
+    max-width: calc(100% - min(360px, 44%) - 48px);
+  }
+}
+
+@media (max-height: 480px) {
+  .hud[data-sky="true"] .level-line {
+    top: 56px;
+  }
+
+  .hud[data-sky="true"] .level-hint {
+    top: 100px;
+  }
+}
+
 /* A note about the game itself, as that progress isn't being kept on this device, under the title. */
 .level-note {
   position: fixed;
@@ -1985,14 +2017,14 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-/* A passage just acted out, at the top of the screen while play goes on. Taps pass through it to
-   the touch controls, but for its button. */
+/* A passage just acted out, at the side under the place's name while play goes on, so that it covers
+   neither Elli nor what lies ahead of her. Taps pass through it to the touch controls, but for its
+   button. */
 .level-passage {
   position: fixed;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(460px, calc(100% - 32px));
+  top: 92px;
+  left: 22px;
+  width: min(360px, calc(100% - 44px));
   max-height: min(46vh, 420px);
   overflow: hidden;
   pointer-events: none;
@@ -2036,14 +2068,11 @@ kbd {
   outline-offset: 2px;
 }
 
-/* A short screen, as a phone held sideways: the passage keeps to the left under the place's name,
-   clear of Jump and Act, and fades where it runs out of room. The menu's passages show it whole. */
+/* A short screen, as a phone held sideways: the passage keeps clear of the stick, and fades where it runs out of room. The menu's passages show it whole. */
 @media (max-height: 480px) {
   .level-passage {
-    top: 92px;
     left: 16px;
-    transform: none;
-    width: min(400px, 52%);
+    width: min(320px, 44%);
     max-height: calc(100vh - 92px - 112px);
   }
 

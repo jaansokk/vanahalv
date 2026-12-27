@@ -93,7 +93,7 @@ export interface PlaceLook {
   open?: boolean;
   /** Dark plants close to a side view's camera, low enough to hide nothing of Elli. None by default. */
   foreground?: boolean;
-  /** How much of the time of day's mist and fog there is, from 0.5 to 2: 1 by default. No sky ever clears. */
+  /** How much of the time of day's mist and fog there is, from 0.25 to 2: 1 by default. No sky ever clears. */
   mist?: number;
   fog?: number;
 }

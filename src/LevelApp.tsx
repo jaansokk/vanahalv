@@ -29,7 +29,7 @@ import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
-import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
+import { experienced, newlyExperienced, passageView, showing, staysFor } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, shownOf, stepReading, taken, wordsUp, type PagePlan, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
@@ -114,8 +114,7 @@ const LINE_MS = 4000;
 const FAIL_MS = 2500;
 /** How far above her feet a spot lies that a moment has Elli watch and that gives no height, in metres. */
 const WATCH_HEIGHT = 0.8;
-/** How long a passage just acted out stays, unless closed sooner, and how long at least with the next one waiting. */
-const PASSAGE_MS = 20000;
+/** How long a passage just acted out stays at least with the next one waiting. */
 const PASSAGE_LEAST_MS = 6000;
 /** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
 const store = localStore();
@@ -1166,7 +1165,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const freshPassage = fresh.length === 0 ? null : ((module.passages ?? []).find((p) => p.id === fresh[0]) ?? null);
   // Each passage stays a while once it shows, and then makes way for the next.
   // A passage just acted out is put by while a book is read, a moment is staged or the ending shows,
-  // which it would cover, and shows again after. With the next one waiting it makes way sooner, so that they keep up with play.
+  // which it would cover, and shows again after, unless it had its time already. With the next one waiting it makes way sooner, so that they keep up with play.
   const putBy = page !== null || staged || state.world.ending !== null;
   const waiting = fresh.length > 1;
   const seenFor = useRef({ id: "", ms: 0 });
@@ -1175,12 +1174,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     if (seenFor.current.id !== freshPassage.id) seenFor.current = { id: freshPassage.id, ms: 0 };
     const seen = seenFor.current;
     const from = performance.now();
-    const timer = window.setTimeout(() => setFresh((shown) => (shown[0] === freshPassage.id ? shown.slice(1) : shown)), Math.max(0, (waiting ? PASSAGE_LEAST_MS : PASSAGE_MS) - seen.ms));
+    const timer = window.setTimeout(() => setFresh((shown) => (shown[0] === freshPassage.id ? shown.slice(1) : shown)), Math.max(0, (waiting ? PASSAGE_LEAST_MS : staysFor(passageView(freshPassage, language))) - seen.ms));
     return () => {
       window.clearTimeout(timer);
       seen.ms += performance.now() - from;
     };
-  }, [freshPassage, putBy, waiting]);
+  }, [freshPassage, putBy, waiting, language]);
+  useEffect(() => {
+    if (putBy) setFresh((shown) => (shown[0] !== undefined && shown[0] === seenFor.current.id && seenFor.current.ms >= PASSAGE_LEAST_MS ? shown.slice(1) : shown));
+  }, [putBy]);
   const pagePassage = page && (module.passages ?? []).find((p) => p.id === page.passage);
   const pageView = useMemo(() => (pagePassage ? passageView(pagePassage, language) : null), [pagePassage, language]);
   const turns = page && reading.current && readingPrompt(reading.current);
@@ -1292,6 +1294,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           line={line && !page ? { words: t(line.text, line.name ?? null), failed: line.failed, key: line.key } : null}
           note={unsaved ? t("@save-failed") : null}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
+          sky={where.view === "side"}
           passage={freshPassage && !putBy ? passageView(freshPassage, language) : null}
           onClosePassage={() => setFresh((shown) => shown.slice(1))}
           onAgain={again}

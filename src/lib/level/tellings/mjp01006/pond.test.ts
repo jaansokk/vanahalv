@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
 import { NO_INTENT } from "../../../traversal/intent";
+import { ELLI } from "../../../traversal/body";
 import { groundBelow } from "../../../traversal/terrain";
 import { keys, play, simOn, untilHang } from "../../../traversal/testing";
 import { worldTerrain } from "../../reach";
@@ -27,6 +28,20 @@ const asked = () => does(level, START, "ask-at-the-pond", BY_THE_STUMP);
 const drained = () => comes(level, asked(), { ...UNDER_THE_BEAM, y: 1 }, "pond-beam").state;
 
 describe("the pond", () => {
+  it("lets her walk out of the channel before its gate, on either side", () => {
+    const terrain = worldTerrain(level, asked().world);
+    for (const side of [-1, 1]) {
+      let y = groundBelow(terrain, 86.65, -3.3, 0.5);
+      expect(y).toBeLessThan(-0.2);
+      for (let out = 0; out < 1; out += 0.02) {
+        const now = groundBelow(terrain, 86.65 + side * out, -3.3, y + 0.5);
+        expect(now - y, `${out.toFixed(2)} m out`).toBeLessThan(ELLI.radius);
+        y = now;
+      }
+      expect(y).toBeCloseTo(0, 1);
+    }
+  });
+
   it("swallows all six, and gives them back to try again", () => {
     const { state: s, happened } = comes(level, START, AT_THE_WATER);
     expect(happened).toEqual(["six-at-the-pond"]);

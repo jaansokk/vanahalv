@@ -521,7 +521,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and its `size` is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. It leaves out roads and water. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
-| `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; and `mist` and `fog`, from 0.5 to 2 of the time of day's. |
+| `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; and `mist` and `fog`, from 0.25 to 2 of the time of day's. |
 | `seed` | A whole number that picks where each plant stands. The same level looks the same on every load. |
 
 A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.

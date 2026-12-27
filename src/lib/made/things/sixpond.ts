@@ -331,6 +331,8 @@ function body(): BodyBox[] {
   for (const s of [1, -1]) out.push(box(s === 1 ? WAY.from : -HALF, s === 1 ? HALF : -WAY.from, BOTTOM, 0, -WAY.half, WAY.half));
   out.push(box(-HALF, HALF, BOTTOM, 0, B, HALF), box(-HALF, OUTLET.x - OUTLET.half, BOTTOM, 0, -HALF, -B), box(OUTLET.x + OUTLET.half, HALF, BOTTOM, 0, -HALF, -B));
   out.push(box(OUTLET.x - OUTLET.half, OUTLET.x + OUTLET.half, BOTTOM, -OUTLET.deep, OUTLET.gate - 0.3, -B), box(OUTLET.x - OUTLET.half, OUTLET.x + OUTLET.half, BOTTOM, -OUTLET.deep * 0.45, -HALF, OUTLET.gate - 0.3));
+  // Its sides are steps too, so that she can walk out of it as out of the pond.
+  for (const s of [1, -1]) out.push(box(OUTLET.x + s * (OUTLET.half - 0.1) - 0.1, OUTLET.x + s * (OUTLET.half - 0.1) + 0.1, BOTTOM, -OUTLET.deep / 2, OUTLET.gate - 0.3, -B));
   // Its bed, and the bank down to it in steps so low that whoever strays from the way walks out again anywhere.
   out.push(box(-A, A, BOTTOM, BED, -B, B));
   BANK.forEach(([k, deep]) => {
