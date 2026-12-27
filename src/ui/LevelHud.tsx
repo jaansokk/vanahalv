@@ -175,22 +175,36 @@ export function LevelReadings({ views, mode }: { views: PassageView[]; mode: Mod
   );
 }
 
-/** The levels there are to play, from `?level` alone. */
+const ORIGINS: Record<LevelSource["origin"], string> = { telling: "made from a telling", fixture: "invented fixture", private: "private, on this machine" };
+
+function LevelList({ sources }: { sources: LevelSource[] }) {
+  return (
+    <ul>
+      {sources.map((s) => (
+        <li key={`${s.origin}:${s.file}`}>
+          <a href={`?level=${encodeURIComponent(s.id)}`}>{s.id}</a> <span className="level-origin">{ORIGINS[s.origin]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The levels there are to play, from `?level` alone: those made from tellings first, under a heading of their own. */
 export function LevelIndex({ sources }: { sources: LevelSource[] }) {
+  const tellings = sources.filter((s) => s.origin === "telling");
+  const others = sources.filter((s) => s.origin !== "telling");
   return (
     <main className="level-page">
       <h1>Levels</h1>
-      {sources.length === 0 ? (
-        <p>There are no levels.</p>
-      ) : (
-        <ul>
-          {sources.map((s) => (
-            <li key={`${s.origin}:${s.file}`}>
-              <a href={`?level=${encodeURIComponent(s.id)}`}>{s.id}</a> <span className="level-origin">{s.origin === "private" ? "private, on this machine" : "invented fixture"}</span>
-            </li>
-          ))}
-        </ul>
+      {sources.length === 0 && <p>There are no levels.</p>}
+      {tellings.length > 0 && (
+        <>
+          <h2>Made from tellings</h2>
+          <LevelList sources={tellings} />
+          {others.length > 0 && <h2>To try things out</h2>}
+        </>
       )}
+      {others.length > 0 && <LevelList sources={others} />}
     </main>
   );
 }
