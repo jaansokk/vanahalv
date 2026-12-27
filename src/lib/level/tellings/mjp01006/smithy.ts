@@ -9,8 +9,9 @@
 import { placeBook, placeBuilding, placeMade, type LevelContext, type MomentDef, type Outcome } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
+import { ROAD, SEAM } from "./way";
 
-export const SMITHY = { x: 212, z: 0 } as const;
+export const SMITHY = { x: 212, z: -6 } as const;
 const ROOM = "smithy-room";
 const YARD = "smithy-yard";
 const FLOOR = 0.06;
@@ -102,12 +103,17 @@ export const smithyScene: Scene = {
     "they-gather": ["The five come over to the bench.", "Viis tulevad pingi juurde."],
     "ending-room": ["Six of them, and room for four. It must be a real one.", "Neid on kuus, aga ruumi on neljale. See peab olema päris pink."],
   },
-  locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", area: within([-13, 9], [-7, 13]) }, ...smithy.locations],
+  locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", area: { x: [SEAM.yard, 222], z: [-14, 8] } }, ...smithy.locations],
   turns: smithy.turns,
   sources: smithy.sources,
   buildings: smithy.buildings,
-  lights: [{ id: "smithy-morning", time: "sunrise", active: (ctx) => ctx.solved("devil-broken") }],
+  arrivals: [{ id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) }],
+  land: {
+    ground: [{ shapes: ["yard-ground"], of: "meadow" }],
+    roads: [{ line: [{ x: SEAM.yard, z: 0 }, { x: 240, z: 0 }], width: ROAD }],
+  },
   shapes: [
+    { id: "yard-ground", at: [(SEAM.yard + 222) / 2, -0.5, -3], size: [222 - SEAM.yard, 1, 22], colour: "#4f5140" },
     ...smithy.shapes,
     ...POSTS.map(({ x, z }, i) => ({ id: `post-${i + 1}`, at: [SMITHY.x + x, 0.62, SMITHY.z + z] as const, size: [0.17, 1.24, 0.17] as const, colour: "#6b5a45" })),
   ],
@@ -256,7 +262,7 @@ export const smithyScene: Scene = {
     { id: "devil-broken", area: within([-1.9, 1.9], [-4.3, 4.3]) },
   ],
   checkpoints: [
-    { id: "by-the-smithy", location: YARD, at: at(-1.2, 7) },
+    { id: "by-the-smithy", location: YARD, at: { x: 199.5, z: 0 } },
     { id: "by-the-book", location: ROOM, at: at(0.3, 3.2, FLOOR) },
     { id: "tongue-is-nailed", location: ROOM, at: at(0.9, 0.4, FLOOR) },
   ],
