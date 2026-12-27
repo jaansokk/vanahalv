@@ -21,7 +21,7 @@ export const BLOCK = { x: 108.4, z: -3.7 } as const;
 const seat = placeMade("seat-for-six", { id: "seat", name: "seat", location: PLACE, at: BENCH, yaw: 270, state: "five" });
 const inBlock = placeMade("stuck-axe", { id: "axe-in-block", name: "axe", location: PLACE, at: { ...BLOCK, y: 0.43 }, yaw: 25, solidIn: [], hiddenIn: ["taken"] });
 /** Where it stays once the bench is broken: she needs both hands from here on. */
-const inBench = placeMade("stuck-axe", { id: "axe-in-bench", name: "axe", location: PLACE, at: { x: BENCH.x - 0.05, z: 1.2, y: 0.3 }, yaw: 150, state: "unseen", solidIn: [], hiddenIn: ["unseen"] });
+const inBench = placeMade("stuck-axe", { id: "axe-in-bench", name: "axe", location: PLACE, at: { x: BENCH.x + 0.3, z: -1.1, y: 0.25 }, yaw: 265, state: "unseen", solidIn: [], hiddenIn: ["unseen"] });
 const still = (thing: string, id: string, name: string, x: number, z: number, yaw = 0) => placeMade(thing, { id, name, location: PLACE, at: { x, z }, yaw }).object;
 
 const walk = stretches("clearing", [
@@ -90,14 +90,14 @@ export const clearingScene: Scene = {
     // Two pines left to seed the ground again, far taller than anything round them.
     { id: "seed-pine-1", at: [111.6, 1.5, -6.9], size: [0.5, 3, 0.5] },
     { id: "seed-pine-2", at: [102.6, 1.5, -7.6], size: [0.45, 3, 0.45] },
-    { id: "felled-trunk-1", at: [109.6, 0.22, 4.5], size: [4, 0.44, 0.44] },
+    { id: "felled-trunk-1", at: [111, 0.22, 5.3], size: [4, 0.44, 0.44] },
     { id: "felled-trunk-2", at: [100.9, 0.2, -4.6], size: [0.4, 0.4, 3.4] },
   ],
   objects: [
     seat.object,
     still("felled-stumps", "stumps", "stumps", STUMPS.x, STUMPS.z),
     still("felled-stumps", "stumps-by-the-road", "stumps", 107.4, 3.6, 200),
-    still("uprooted-spruce", "fallen-spruce", "fallen-spruce", BENCH.x + 0.1, -7.3, 90),
+    still("uprooted-spruce", "fallen-spruce", "fallen-spruce", BENCH.x + 0.35, -7.7, 90),
     still("split-logs", "woodpile", "woodpile", 109.3, -5.95, 4),
     still("splitting-block", "block", "block", BLOCK.x, BLOCK.z, 30),
     inBlock.object,
@@ -123,6 +123,7 @@ export const clearingScene: Scene = {
     {
       id: "take-the-axe",
       target: { object: "axe-in-block" },
+      reach: 1.6,
       prompt: "take-axe",
       offered: (ctx) => ctx.world.carrying === null && ctx.world.objects["axe-in-block"]?.state !== "taken",
       act: () => ({ objects: { "axe-in-block": { state: "taken" }, axe: { place: "carried", state: "rest" } } }),
@@ -130,6 +131,7 @@ export const clearingScene: Scene = {
     {
       id: "sit-on-the-bench",
       target: { object: "seat" },
+      reach: 1.8,
       prompt: "sit",
       offered: (ctx) => ctx.world.carrying === null && asked(ctx) && seatIs(ctx, "five", "six"),
       act: () => ({ ...shut, fail: "bench-takes-elli" }),
@@ -137,6 +139,7 @@ export const clearingScene: Scene = {
     {
       id: "strike-the-bench",
       target: { object: "seat" },
+      reach: 1.8,
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => ctx.world.carrying === "axe" && asked(ctx) && seatIs(ctx, "five", "six"),
@@ -146,7 +149,7 @@ export const clearingScene: Scene = {
       // Low on it, where it stands on its hind legs.
       id: "strike-it-again",
       target: { place: { location: PLACE, x: BENCH.x, y: 0.5, z: 0.35 } },
-      reach: 1.5,
+      reach: 1.8,
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => ctx.world.carrying === "axe" && !broken(ctx) && seatIs(ctx, "reared"),
