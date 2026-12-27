@@ -72,7 +72,7 @@ function load(url: string, color: boolean): Texture {
   return t;
 }
 
-function photoMaps(id: string) {
+export function photoMaps(id: string) {
   return {
     map: load(textureUrl(id, "diff"), true),
     normal: load(textureUrl(id, "nor_gl"), false),

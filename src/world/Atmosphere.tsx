@@ -20,15 +20,16 @@ import { easeStep } from "../lib/move";
 
 /**
  * Eases the shared atmosphere towards the screen's preset, `target`, and applies fog. The dream has
- * its own night; a scene's preset follows the time of day and its weather.
+ * its own night; a scene's preset follows the time of day and its weather. `above` tells how far the
+ * camera has turned to look down, from 0 to 1, where it turns as Elli walks: by the view by default.
  */
-export function AtmosphereDriver({ mode, view, target, settling }: { mode: Mode; view: View; target: Preset; settling: boolean }) {
+export function AtmosphereDriver({ mode, view, target, settling, above }: { mode: Mode; view: View; target: Preset; settling: boolean; above?: () => number }) {
   const scene = useThree((s) => s.scene);
   const viewFog = useRef(1);
   useFrame((_, dt) => {
     stepLive(live, target, easeStep(dt, 1.4, settling));
     // The isometric camera sits further from the ground, so it gets thinner fog.
-    const thinned = mode === "scene" && view === "iso" ? ISO_FOG : 1;
+    const thinned = mode !== "scene" ? 1 : above ? 1 + (ISO_FOG - 1) * above() : view === "iso" ? ISO_FOG : 1;
     viewFog.current += (thinned - viewFog.current) * easeStep(dt, 2, settling);
     if (scene.fog instanceof FogExp2) {
       scene.fog.color.copy(live.fogColor);
@@ -140,8 +141,17 @@ export function Sky({ mode }: { mode: Mode }) {
   );
 }
 
-/** The key light (sun or moon) and a sky fill. */
-export function Lights() {
+/** Half the width of the ground the key light's shadows fall on, in metres, and one point of their map. */
+const SHADED = 32;
+const SHADE_STEP = (2 * SHADED) / 2048;
+const [across, along, middle] = [new Vector3(), new Vector3(), new Vector3()];
+const UP = new Vector3(0, 1, 0);
+
+/**
+ * The key light (sun or moon) and a sky fill. Its shadows fall round the middle of the world, or
+ * round the spot `follow` gives, for a level longer than they reach.
+ */
+export function Lights({ follow }: { follow?: () => { x: number; y: number; z: number } }) {
   const hemi = useRef<HemisphereLight>(null);
   const key = useRef<DirectionalLight>(null);
   useFrame(() => {
@@ -154,6 +164,18 @@ export function Lights() {
       key.current.color.copy(live.keyColor);
       key.current.intensity = live.keyIntensity;
       key.current.position.copy(live.keyPosition);
+      if (follow) {
+        // By whole points of the shadows' map across the light, so that no shadow's edge crawls as she walks.
+        const at = follow();
+        across.crossVectors(UP, live.keyPosition).normalize();
+        along.crossVectors(live.keyPosition, across).normalize();
+        middle.set(at.x, at.y, at.z);
+        const [u, v] = [middle.dot(across), middle.dot(along)];
+        middle.addScaledVector(across, Math.round(u / SHADE_STEP) * SHADE_STEP - u).addScaledVector(along, Math.round(v / SHADE_STEP) * SHADE_STEP - v);
+        key.current.position.add(middle);
+        key.current.target.position.copy(middle);
+        key.current.target.updateMatrixWorld();
+      }
     }
   });
   return (
@@ -163,10 +185,10 @@ export function Lights() {
         ref={key}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-32}
-        shadow-camera-right={32}
-        shadow-camera-top={32}
-        shadow-camera-bottom={-32}
+        shadow-camera-left={-SHADED}
+        shadow-camera-right={SHADED}
+        shadow-camera-top={SHADED}
+        shadow-camera-bottom={-SHADED}
         shadow-camera-near={1}
         shadow-camera-far={120}
         shadow-bias={-0.0004}

@@ -25,6 +25,7 @@ import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } fro
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { heldIn, play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
@@ -82,6 +83,8 @@ import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
+import { Landscape } from "./world/landscape/Landscape";
+import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
@@ -301,9 +304,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // A test level's switch clears the fog. It is part of the page, never of the playthrough.
   const [fog, setFog] = useState(!fogSwitch || firstFog);
   const preset = useMemo(() => {
-    const p = presetFor({ time: lighting.time, weather: lighting.weather }, shade(lighting.dim));
+    const p = presetFor({ time: lighting.time, weather: lighting.weather }, airOf(module, location, shade(lighting.dim)));
     return fog ? p : withoutFog(p);
-  }, [lighting.time, lighting.weather, lighting.dim, fog]);
+  }, [module, location, lighting.time, lighting.weather, lighting.dim, fog]);
   const onFog = useCallback((on: boolean) => {
     setFog(on);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${withFog(window.location.search, on)}${window.location.hash}`);
@@ -322,6 +325,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     },
     [module],
   );
+  // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
+  const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  const aboveNow = useCallback(() => aboveOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  const follow = module.landscape ? feetNow : undefined;
   const urls = useMemo(() => levelModelUrls(module), [module]);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
   // then: their doors held shut, whatever the save says. The save itself is unchanged.
@@ -1184,9 +1191,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
-          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
+          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} above={module.landscape ? aboveNow : undefined} />
           <Sky mode="scene" />
-          <Lights />
+          <Lights follow={follow} />
+          {module.landscape && <LandscapeBackdrop module={module} time={lighting.time} look={lookNow} settling={shown?.phase === "dark"} />}
           {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
           {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={shownNow} grip={() => (traversal.pending ? gripped.current : null)} /> : null}
@@ -1244,7 +1252,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           />
           <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} company={company} />
           <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} />
-          <Mist />
+          {module.landscape && <Landscape module={module} look={lookNow} />}
+          <Mist follow={follow} />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />
           <Effects />

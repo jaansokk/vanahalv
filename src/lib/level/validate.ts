@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
-import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectDef, type Place, type Spot, type SweepDef, type WorldState } from "./contract";
+import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
@@ -18,6 +18,7 @@ import { wallHiddenFrom } from "./fading";
 import { laneAt, onHerLane } from "./ground";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
+import { checkLandscape } from "./landscape/check";
 import { MOMENTS } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
@@ -66,7 +67,9 @@ export type ProblemCode =
   /** A building across another or across something of the level's, or a doorway of one that Elli can't walk through. */
   | "bad-building"
   /** A book that isn't one, holds no pages or a page of another's, has a page too long to show, or lies where Elli can't stand and reach it. */
-  | "bad-book";
+  | "bad-book"
+  /** A landscape that names what isn't there, draws a shape two ways, or has an area or a number that can't be. */
+  | "bad-landscape";
 
 export interface LevelProblem {
   code: ProblemCode;
@@ -405,6 +408,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       challenges.push({ area: { x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] }, what, path });
     }
   });
+
+  if (m.landscape !== undefined) checkLandscape(m.landscape, new Map(list("shapes", false).flatMap((s) => (isRecord(s) && typeof s.id === "string" && isTriple(s.at) && isTriple(s.size) ? [[s.id, s as unknown as ShapeDef] as const] : []))), locations, add);
 
   // Buildings: each from the catalogue or proposed, and the shapes that belong to one. A proposed one,
   // and a stand-in part, is noted as temporary, which is no problem.

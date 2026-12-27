@@ -45,18 +45,23 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uRepeat;
+  uniform float uShift;
   uniform float uTopFade;
   uniform float uOpacity;
   uniform vec3 uTint;
   uniform vec3 uFog;
   uniform float uHaze;
+  uniform float uLow;
   varying vec2 vUv;
   void main() {
     // Seen from inside the band, u runs right to left, so flip it.
-    vec2 uv = vec2((1.0 - vUv.x) * uRepeat, vUv.y);
+    vec2 uv = vec2((1.0 - vUv.x) * uRepeat + uShift, vUv.y);
     vec3 c = texture2D(uMap, uv).rgb * uTint;
     // More haze low down, where the backdrop meets the fogged ground.
     float haze = uHaze * mix(1.0, 0.45, smoothstep(0.05, 0.6, vUv.y));
+    // Behind land that rises, the picture comes out of the fog only over it, and by a foggy day
+    // hardly even there, or the far trees, which are all fog, would stand out pale before it.
+    haze = max(haze, uLow * mix(1.0, 0.76 * smoothstep(0.35, 0.75, uHaze), smoothstep(0.28, 0.7, vUv.y)));
     c = mix(c, uFog, haze);
     float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
     float top = mix(1.0, 1.0 - smoothstep(0.45, 0.95, vUv.y), uTopFade);
@@ -86,13 +91,21 @@ interface BandProps {
   onGone: (url: string) => void;
   /** Called if the image can't be loaded, so that the plate itself can stand in for its variant. */
   onFailed: (url: string) => void;
+  /** Called once the image has loaded. */
+  onLoaded?: (url: string) => void;
+  /** How much of it shows, from 0 to 1, where the camera turns between two places: all of it by default. */
+  share?: () => number;
+  /** How far the picture has moved along behind the camera, in metres, for a band that goes with the camera all the way: 0 by default. */
+  shift?: () => number;
+  /** Whether land rises before it, so that its foot is all fog. */
+  low?: boolean;
 }
 
 /** How much of the light's tint a plate painted for its time of day still takes. *Claude's choice, to revisit.* */
 const PAINTED_TINT = 0.35;
 const white = new Color("#ffffff");
 
-function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed }: BandProps) {
+export function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed, onLoaded, share, shift, low = false }: BandProps) {
   const mesh = useRef<Mesh>(null);
   const loaded = useRef(false);
   const gone = useRef(false);
@@ -107,6 +120,7 @@ function Band({ url, painted, height, bottom, topFade, show, keep, settling, onG
       () => {
         loaded.current = true;
         backdropImages.settle(url, "loaded");
+        onLoaded?.(url);
       },
       undefined,
       () => {
@@ -123,6 +137,8 @@ function Band({ url, painted, height, bottom, topFade, show, keep, settling, onG
       uniforms: {
         uMap: { value: map },
         uRepeat: { value: repeat },
+        uShift: { value: 0 },
+        uLow: { value: low ? 1 : 0 },
         uTopFade: { value: topFade ? 1 : 0 },
         uOpacity: { value: 0 },
         uTint: { value: new Color() },
@@ -137,9 +153,9 @@ function Band({ url, painted, height, bottom, topFade, show, keep, settling, onG
       fog: false,
     });
     return { geometry: g, material: m, map };
-    // onFailed is stable; a new one shouldn't reload the image.
+    // onFailed and onLoaded are stable; a new one shouldn't reload the image.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, height, bottom, topFade]);
+  }, [url, height, bottom, topFade, low]);
   useEffect(
     () => () => {
       geometry.dispose();
@@ -153,7 +169,8 @@ function Band({ url, painted, height, bottom, topFade, show, keep, settling, onG
   useFrame((_, dt) => {
     const u = material.uniforms;
     // A band shows once its image has loaded, so it never shows blank.
-    const target = show && loaded.current ? 1 : 0;
+    const target = show && loaded.current ? (share ? share() : 1) : 0;
+    if (shift) u.uShift!.value = (shift() * u.uRepeat!.value) / (RADIUS * ARC);
     u.uOpacity!.value += (target - u.uOpacity!.value) * easeStep(dt, 1.4, settling);
     const tint = u.uTint!.value as Color;
     tint.copy(live.backdropTint);
