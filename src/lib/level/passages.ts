@@ -1,16 +1,18 @@
 // A level's passages of the tale: which ones a playthrough has experienced, and what each shows in a
-// language mode. A passage is experienced once Elli enacts its action, and the playthrough keeps it
-// in the kept part of its state, so a failure that restores an earlier checkpoint leaves it listed,
+// language mode. A passage is experienced once Elli enacts its action, or reads its page in a book
+// (./reading.ts), and the playthrough keeps it in the kept part of its state, so a failure that restores an earlier checkpoint leaves it listed,
 // as something the player knows. The original passes through untouched: no trimming, change of
 // case or Unicode normalisation. Pure, so it can be tested.
 
 import { MODES, SETO_TAG, type ModeId } from "../language/modes";
+import type { Shown } from "../language/text";
 import type { LevelModule, LevelState, PassageDef, Permission, ReadingDef, Review } from "./contract";
+import { pairPhrases, type Phrase } from "./reading";
 import { enactedBy } from "./state";
 
-/** Whether the player has seen `p`: kept as seen, or its action in `state`, its work solved, its ending reached or its failure kept. */
+/** Whether the player has seen `p`: kept as seen, as a page read in a book is, or its action in `state`, its work solved, its ending reached or its failure kept. */
 export function enacted(p: PassageDef, state: LevelState): boolean {
-  return state.kept.passages.includes(p.id) || enactedBy(p.after, state);
+  return state.kept.passages.includes(p.id) || (p.after !== undefined && enactedBy(p.after, state));
 }
 
 /** The passages a playthrough has experienced, in the level's order. */
@@ -40,6 +42,8 @@ export interface ShownReading {
   text: string;
   lang: string;
   fallback: boolean;
+  /** How the level cuts it into the original's phrases, if it does. */
+  phrases?: readonly string[];
   by: ReadingDef["by"];
   review: Review;
 }
@@ -74,7 +78,18 @@ export function passageView(p: PassageDef, mode: ModeId): PassageView {
   return {
     ...base,
     original: { text: p.original, lang: p.lang ?? SETO_TAG },
-    reading: pick && { text: pick.r.text, lang: MODES[pick.lang as ModeId].tag, fallback: pick.fallback, by: pick.r.by, review: pick.r.review },
+    reading: pick && { text: pick.r.text, lang: MODES[pick.lang as ModeId].tag, fallback: pick.fallback, ...(pick.r.phrases && { phrases: pick.r.phrases }), by: pick.r.by, review: pick.r.review },
     noReading: want !== null && pick === null,
   };
+}
+
+/** The phrases of a passage's page, which come up in the original's words, each with the reading it turns into. */
+export function pagePhrases(view: PassageView): Phrase[] {
+  return view.original === null ? [] : pairPhrases(view.original.text, view.reading?.text ?? null, view.reading?.phrases);
+}
+
+/** What a screen reader says of a passage's page: its reading, or the original where the mode or the passage has none. */
+export function pageHeard(view: PassageView): Shown | null {
+  if (view.reading) return { text: view.reading.text, lang: view.reading.lang, fallback: view.reading.fallback };
+  return view.original && { ...view.original, fallback: false };
 }

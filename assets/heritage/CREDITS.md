@@ -1065,6 +1065,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Longer than the bench photographed, with a batten under the seat at each pair of legs.
 - Guessed: That it breaks, how, and how it folds. The measures.
 
+### Old book
+
+`book`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a design of the game's own, a plain old book in brown leather over boards, sewn on cords, with a page's lines suggested and nothing written that could be read. It copies no book in a collection, and has no title, cross or ornament.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.

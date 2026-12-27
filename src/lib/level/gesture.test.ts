@@ -13,7 +13,9 @@ import guidedWood from "./fixtures/guided-wood.level";
 import practiceYard from "./fixtures/practice-yard.level";
 import sluiceCrossing from "./fixtures/sluice-crossing.level";
 import traversalCourse from "./fixtures/traversal-course.level";
-import { APPROACH_S, CARRY, HESITATE_S, HOLD, MOVE, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, gripsAt, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, holdOf, reachFor, squatFor, stepApproach, stepGesture, toesFor, type Gesture } from "./gesture";
+import { APPROACH_S, CARRY, HESITATE_S, HOLD, MOVE, READING, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, gripsAt, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, holdOf, reachFor, readAt, readingWay, squatFor, stepApproach, stepGesture, toesFor, type Gesture } from "./gesture";
+import { THINGS } from "../made/catalogue";
+import type { Vec3 } from "../traversal/body";
 import { REACH_HIGH, TIPTOE, carriedOf, tiptoeGain } from "./reach";
 
 beforeEach(() => setBody(ADULT.scale));
@@ -428,5 +430,62 @@ describe("a thing that rests higher than she holds it", () => {
     const p = at(put, 0.2);
     // On the line between them.
     expect((p.y - low.y) / (hold.y - low.y)).toBeCloseTo((p.z - low.z) / (hold.z - low.z), 9);
+  });
+});
+
+describe("reading a book", () => {
+  it("turns her aside from the camera, to the side she already faces", () => {
+    for (const camera of [0, 0.7, 2.5, -1.9]) {
+      for (const yaw of [-3, -1, 0.2, 1.4, 3]) {
+        const way = readingWay({ x: Math.sin(camera) * 9, z: Math.cos(camera) * 9 }, yaw);
+        const off = (a: number) => Math.atan2(Math.sin(a - camera), Math.cos(a - camera));
+        const turned = off(Math.atan2(way.x, way.z));
+        expect(Math.abs(turned)).toBeCloseTo(READING.aside, 9);
+        expect(Math.sign(turned)).toBe(off(yaw) < 0 ? -1 : 1);
+      }
+    }
+  });
+
+  it("raises the book from where she would carry it to before her face, tilted, with a palm under each side", () => {
+    const book = { width: 0.21, depth: 0.28, height: 0.06 } as ReturnType<typeof carriedOf>;
+    const feet = { x: 2, y: 0.5, z: -1 };
+    const hold = { x: 2, y: 1.2, z: -0.7 };
+    const grips = { l: { x: 2.1, y: 1.2, z: -0.7 }, r: { x: 1.9, y: 1.2, z: -0.7 } };
+    expect(readAt(hold, grips, feet, 0, 0, book)).toMatchObject({ hold, tilt: 0, grips, palms: { l: { weight: 0 }, r: { weight: 0 } } });
+    const open = readAt(hold, grips, feet, 0, 1, book);
+    expect(open.hold.y).toBeCloseTo(feet.y + READING.height);
+    expect(open.hold.z).toBeCloseTo(feet.z + READING.out);
+    expect(open.tilt).toBe(READING.tilt);
+    // Her left hand is on her left, which is +x as she faces +z, both the same way from its gutter.
+    expect(open.grips!.l.x - open.hold.x).toBeCloseTo(open.hold.x - open.grips!.r.x);
+    expect(open.grips!.l.x).toBeGreaterThan(open.hold.x);
+    expect(readAt(hold, null, feet, 0, 1, book).grips).toBeNull();
+  });
+
+  it("lays her palms flat against the boards, however she faces, where the open book's boards are", () => {
+    // The made book's own halves stand up as far as her hands take them to.
+    expect(THINGS.find((t) => t.id === "book")!.states!.open!.parts!.back!.turn![2]).toBeCloseTo(-READING.splay);
+    const book = { width: 0.21, depth: 0.14, height: 0.062 } as ReturnType<typeof carriedOf>;
+    const feet = { x: 2, y: 0.5, z: -1 };
+    const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
+    for (const yaw of [0, 1.2, -2.5]) {
+      const none = { x: 0, y: 0, z: 0 };
+      const { hold, grips, palms } = readAt(none, { l: none, r: none }, feet, yaw, 1, book);
+      for (const side of ["l", "r"] as const) {
+        const { along, up, out, weight } = palms[side];
+        expect(weight).toBe(1);
+        for (const [a, b] of [[along, up], [up, out], [out, along]] as const) expect(dot(a, b)).toBeCloseTo(0);
+        for (const v of [along, up, out]) expect(dot(v, v)).toBeCloseTo(1);
+        // Her wrist is under the board, near its edge, by no more than her palm is thick.
+        const from = { x: grips![side].x - hold.x, y: grips![side].y - hold.y, z: grips![side].z - hold.z };
+        expect(dot(from, up)).toBeLessThan(0);
+        expect(dot(from, up)).toBeGreaterThan(-0.025);
+        expect(dot(from, out)).toBeLessThan(book.width);
+        expect(-dot(from, along)).toBeLessThan(book.depth);
+        // Her left hand is on her left.
+        expect(Math.sign(dot(from, { x: Math.cos(yaw), y: 0, z: -Math.sin(yaw) }))).toBe(side === "l" ? 1 : -1);
+      }
+    }
+    expect(readAt(feet, null, feet, 0, 0.25, book).palms.l.weight).toBe(0.25);
   });
 });

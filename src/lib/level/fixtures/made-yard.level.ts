@@ -1,7 +1,7 @@
 // The yard of everything built in code (../../made/), invented. Nothing here comes from a tale. Each
 // made thing, place and person stands in it once, by the rules a level places them by, so that they
 // can be seen together, walked round, carried and changed. Interact beside a thing that has several
-// states goes on to its next.
+// states goes on to its next, and the book is read.
 //
 // Ground: first a yard seen from above, x -26 to 0 and z -10 to 10. Tools lie along its north side,
 // the furniture and the fires stand in the middle, and the people keep to the south. Its gate in the
@@ -9,7 +9,7 @@
 // past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 24, where
 // the large places stand. The bell at its far end ends the level.
 
-import { defineLevel, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef } from "@vanahalv/level";
+import { defineLevel, placeBook, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef } from "@vanahalv/level";
 
 const GROUND = "#4c5333";
 const LANE = "#4c5333";
@@ -165,6 +165,9 @@ const placed = [
   ...GREEN_THINGS.map((r) => ({ row: r, location: "green" })),
 ].map(({ row: [id, , , x, z, yaw = 0, more = {}], location }) => placeMade(id, { id, name: id, location, at: { x, z, ...(more.y ? { y: more.y } : {}) }, yaw, ...(more.state ? { state: more.state } : {}) }));
 
+// The book opens as she reads it, so it needs something to read.
+const book = placeBook({ id: "book", name: "book", location: "yard", at: { x: -9.6, z: -5.2 }, passages: ["book-page"] });
+
 const BELL: ObjectDef = {
   id: "bell",
   name: "bell",
@@ -221,7 +224,9 @@ const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
 export default defineLevel({
   format: 1,
   id: "made-yard",
-  revision: 1,
+  revision: 2,
+  // Revision 2 put the book there: an older save has it where the yard starts with it.
+  restores: [{ from: 1, upgrade: (world) => ({ ...world, objects: { ...world.objects, book: { place: { location: book.object.location, ...book.object.at }, state: book.object.state ?? "closed", yaw: book.object.yaw ?? 0 } } }) }],
   title: "title",
   languages: ["en", "et"],
   strings: {
@@ -232,6 +237,7 @@ export default defineLevel({
       green: "Green",
       change: "Change it",
       bell: "the bell",
+      book: "the book",
       "ring-bell": "Ring the bell",
       "ending-bell": "The bell rings over the lane. That was everything.",
       "pit-fail": "Elli falls into the pit. Nobody climbs out of it alone.",
@@ -245,6 +251,7 @@ export default defineLevel({
       green: "Aas",
       change: "Muuda",
       bell: "kell",
+      book: "raamat",
       "ring-bell": "Löö kella",
       "ending-bell": "Kell heliseb üle raja. See oli kõik.",
       "pit-fail": "Elli kukub auku. Üksi sealt välja ei saa.",
@@ -291,7 +298,8 @@ export default defineLevel({
     ...placed.flatMap((p) => p.shapes),
   ],
   actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id, does), location: x > 0 ? "green" : "yard", at: { x, z }, ...(yaw === undefined ? {} : { yaw }) })),
-  objects: [...placed.map((p) => p.object), BELL],
+  objects: [...placed.map((p) => p.object), book.object, BELL],
+  books: [book.book],
   interactions: [
     ...placed.flatMap((p) => goesOn(p.object)),
     // It ends the level, so it is offered only while Elli faces the bell.
@@ -308,4 +316,16 @@ export default defineLevel({
   ],
   start: "yard-start",
   endings: [{ id: "bell-rung", text: "ending-bell" }],
+  passages: [
+    {
+      id: "book-page",
+      original: "Välja mõeldud leht: siin õues on kõik, mis on koodist ehitatud.",
+      lang: "et",
+      readings: { en: { text: "An invented page: this yard holds everything that is built in code.", phrases: ["An invented page: this yard holds everything ", "that is built in code."], by: "model", review: { status: "unreviewed" } } },
+      ref: "INVENTED, no archive",
+      credit: "Invented for tests",
+      permission: "text",
+      invented: true,
+    },
+  ],
 });

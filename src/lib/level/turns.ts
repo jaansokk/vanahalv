@@ -190,6 +190,22 @@ function orbit(lens: Lens) {
   };
 }
 
+/** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */
+export const BOOK_VIEW = { near: 0.72, down: 0.22 } as const;
+
+/** `pose` for reading a book: nearer along the same sightline, and raised, so that what it looked at lies lower on the screen at the same angle. */
+export function readingPose({ position, target, fov }: Pose): Pose {
+  const from = { x: position.x - target.x, y: position.y - target.y, z: position.z - target.z };
+  const flat = Math.hypot(from.x, from.z);
+  const distance = Math.hypot(flat, from.y) * BOOK_VIEW.near;
+  const pitch = Math.atan2(from.y, flat);
+  // Along the picture's own upright, which leans away from the camera as it looks down.
+  const up = 2 * distance * Math.tan((fov * Math.PI) / 360) * BOOK_VIEW.down;
+  const lean = flat === 0 ? { x: 0, z: 0 } : { x: (-from.x / flat) * Math.sin(pitch), z: (-from.z / flat) * Math.sin(pitch) };
+  const at = { x: target.x + lean.x * up, y: target.y + Math.cos(pitch) * up, z: target.z + lean.z * up };
+  return { position: { x: at.x + from.x * BOOK_VIEW.near, y: at.y + from.y * BOOK_VIEW.near, z: at.z + from.z * BOOK_VIEW.near }, target: at, fov };
+}
+
 /**
  * Where the camera wants to be for Elli at `p` in `shot`, which the rig eases towards. With one
  * lens at its full distance it is the game's `cameraPose`. Through a turn it swings round her, its

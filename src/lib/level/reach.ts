@@ -6,9 +6,10 @@
 
 import { body, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow, inside, roomFor, segmentBlocked, terrainOf, waterAt, type Solid, type Terrain } from "../traversal/terrain";
-import type { LevelModule, ObjectBox, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
+import type { Id, LevelModule, ObjectBox, ObjectDef, Place, Restriction, Spot, WorldState } from "./contract";
 import type { CarriedThing } from "./gesture";
 import { DEFAULT_REACH, groundDistance, locationAt } from "./place";
+import { bandOf, shotAt } from "./turns";
 
 const DEG = Math.PI / 180;
 
@@ -306,7 +307,9 @@ export type Safe = (feet: Vec3) => boolean;
  * Where Elli, her feet at `feet`, would set `object` down: a little ahead of her if she faces a way
  * and there is room, or else where she stands. Never in water, on a hazard, over an edge or onto a
  * step higher than she lifts it (`putHigh`), inside something solid, outside every location, out of
- * her reach, or on top of another carryable thing, so whatever she puts down she can pick up again.
+ * her reach, or on top of another carryable thing or a book, so whatever she puts down she can pick up
+ * again, and read what lies beside it. By a book that leaves no such room, she sets it down on her
+ * other side, since she needs her hands for the book and must be able to free them there.
  * A thing that is solid as it is goes only where it clears her body, as far ahead as that takes,
  * whatever her size, so she can put down any solid thing she can pick up. Null where there is no
  * such spot, as while she wades: she keeps it in hand.
@@ -321,7 +324,11 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
   // hands on its near side, which is then a hand's breadth from her and always within her arm.
   const clearance = clearanceOf(object, state);
   const ahead = solid ? Math.max(sized(PUT_AHEAD), clearance + PUT_SPARE) : sized(PUT_AHEAD);
-  const spots = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
+  const spots: Flat[] = facing ? [{ x: feet.x + facing.x * ahead, z: feet.z + facing.z * ahead }, feet] : [feet];
+  const books = booksSeen(module, world);
+  const here = locationAt(module.locations, feet);
+  const lane = here !== null && bandOf(shotAt(module, here, feet)) !== null;
+  spots.push(...besideBook(books, feet, Math.max(ahead, PUT_APART + PUT_SPARE), lane));
   for (const p of spots) {
     const location = locationAt(module.locations, p);
     if (location === null) continue;
@@ -336,11 +343,32 @@ export function spotFor(module: LevelModule, world: WorldState, feet: Vec3, faci
       const at = world.objects[o.id]?.place;
       return o.carry && o.id !== object.id && typeof at === "object" && groundDistance(at, p) < PUT_APART;
     });
-    if (crowded) continue;
+    if (crowded || books.some((b) => groundDistance(b.place, p) < PUT_APART)) continue;
     if (p !== feet && !clearReach(terrain, feet, reachPoint(base))) continue;
     return Math.abs(ground) < 0.005 ? { location, x: p.x, z: p.z } : { location, x: p.x, z: p.z, y: ground };
   }
   return null;
+}
+
+/** The level's books that lie somewhere she can see them, and where. */
+export function booksSeen(module: LevelModule, world: WorldState): { object: Id; place: Place }[] {
+  return (module.books ?? []).flatMap(({ object }) => {
+    const at = world.objects[object];
+    const hidden = module.objects?.find((o) => o.id === object)?.hiddenIn;
+    return at && typeof at.place === "object" && !hidden?.includes(at.state) ? [{ object, place: at.place }] : [];
+  });
+}
+
+/** Spots `ahead` of her feet away from the nearest of `books` in her reach, straight away from it first, then to each side, or along her lane where she keeps to one. None where there is none. */
+function besideBook(books: readonly { place: Place }[], feet: Vec3, ahead: number, lane: boolean): Flat[] {
+  const near = books
+    .map((b) => b.place)
+    .filter((p) => groundDistance(p, feet) <= DEFAULT_REACH)
+    .sort((a, b) => groundDistance(a, feet) - groundDistance(b, feet))[0];
+  if (!near) return [];
+  if (lane) return (feet.x < near.x ? [-1, 1] : [1, -1]).map((side) => ({ x: feet.x + side * ahead, z: feet.z }));
+  const away = Math.atan2(feet.x - near.x, feet.z - near.z);
+  return [0, 1, -1].map((side) => ({ x: feet.x + Math.sin(away + (side * Math.PI) / 3) * ahead, z: feet.z + Math.cos(away + (side * Math.PI) / 3) * ahead }));
 }
 
 /**

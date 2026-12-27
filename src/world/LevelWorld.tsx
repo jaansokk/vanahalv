@@ -391,7 +391,8 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
 
 /**
  * What Elli carries, in her hands in front of her, turned with her so its front stays in front of
- * her, and raised or lowered as she holds it (../lib/level/gesture.ts `heldAt`). It glows with her
+ * her, and raised or lowered as she holds it (../lib/level/gesture.ts `heldAt`), or tilted up to her as
+ * a book she reads (`readAt`). It glows with her
  * while she is concealed, and is drawn after her glow, as she is (./glow.ts).
  */
 function Carried({ children }: { children: ReactNode }) {
@@ -407,7 +408,7 @@ function Carried({ children }: { children: ReactNode }) {
     const p = playerState.position;
     const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
     g.position.set(h.x, h.y, h.z);
-    g.rotation.set(0, playerState.held ? playerState.heldYaw : playerState.yaw, 0);
+    g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
     placed.current = true;
   });
   return <group ref={ref}>{children}</group>;
@@ -717,6 +718,8 @@ interface WatcherProps {
   standing?: () => boolean;
   /** Whether she has come down and stands, not still rising from a jump, for an arrival that waits for it. */
   landed: () => boolean;
+  /** What she put down to read, if she just did (../lib/level/state.ts `Stance`). */
+  laid?: () => Id | null;
   /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
   swimming?: () => boolean;
   /** The light changed, at a story event or a landmark. */
@@ -734,10 +737,11 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas,
  * arrivals and encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
+  const prompted = useRef<TextKey | null>(null);
   const looked = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
   const light = useRef<string | null>(null);
@@ -797,9 +801,11 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
     const shownAs = seen ? seen(state.current) : state.current;
-    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, swimming: swimming?.() ?? false }) : null;
-    if ((offer?.id ?? null) !== offered.current) {
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false }) : null;
+    // The same offer can come to say more, as putting something down does by a book.
+    if ((offer?.id ?? null) !== offered.current || (offer?.prompt ?? null) !== prompted.current) {
       offered.current = offer?.id ?? null;
+      prompted.current = offer?.prompt ?? null;
       onOffer(offer);
     }
     // She looks at what Interact would act on. Putting down needs no look. With nothing to act on, she

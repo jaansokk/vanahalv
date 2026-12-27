@@ -4,7 +4,7 @@
 // door. Pure, so it can be tested. See ./README.md, Doors and interiors.
 
 import { ADULT, body } from "../traversal/body";
-import { groundBelow, roomFor, terrainOf, waterAt } from "../traversal/terrain";
+import { groundBelow, roomFor, terrainOf, waterAt, type Terrain } from "../traversal/terrain";
 import type { Area, AssetRef, Id, LevelModule, LevelState, LocationDef, ObjectDef, Place, Spot, WorldState } from "./contract";
 import { inArea, LOCATION_MARGIN, locationAt } from "./place";
 import { blocksIn, worldTerrain } from "./reach";
@@ -92,8 +92,7 @@ export function outsideOf(module: LevelModule, room: Id): Place | null {
  * area, with room for her body among the shapes and the objects where they start. A check for a
  * level's author, so it reads the level as written.
  */
-export function standable(module: LevelModule, p: Spot): boolean {
-  const terrain = worldTerrain(module, initialWorld(module));
+export function standable(module: LevelModule, p: Spot, terrain: Terrain = worldTerrain(module, initialWorld(module))): boolean {
   const ground = groundBelow(terrain, p.x, p.z, (p.y ?? 0) + 1.5);
   if (!Number.isFinite(ground) || Math.abs(ground - (p.y ?? 0)) > 0.35) return false;
   const feet = { x: p.x, y: ground, z: p.z };

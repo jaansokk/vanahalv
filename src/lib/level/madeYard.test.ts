@@ -21,6 +21,8 @@ describe("the yard of everything built in code", () => {
       const states = Object.keys(statesOf(t));
       const o = yard.objects!.find((x) => x.id === t.id);
       if (!o || o.carry || states.length < 2) continue;
+      // A book opens while she reads it, and at no other time.
+      if (yard.books!.some((b) => b.object === t.id)) continue;
       const { act } = yard.interactions!.find((i) => i.id === `change-${t.id}`)!;
       let state = o.state!;
       const seen = new Set([state]);

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { cameraPose, type Vec3 } from "../controls";
 import type { LevelModule, LocationDef } from "./contract";
 import crossing from "./fixtures/sluice-crossing.level";
-import { BAND_MAX, bandOf, bandVelocity, hiddenIn, lensOf, movementView, onLane, shotAt, shotPose, turnAt, turnProgress, type Pose } from "./turns";
+import { BAND_MAX, BOOK_VIEW, bandOf, bandVelocity, hiddenIn, lensOf, movementView, onLane, readingPose, shotAt, shotPose, turnAt, turnProgress, type Pose } from "./turns";
 
 const turn = (id: string) => crossing.turns!.find((t) => t.id === id)!;
 const at = (x: number, z: number, y = 0.83): Vec3 => ({ x, y, z });
@@ -178,5 +178,25 @@ describe("what hides from where Elli is", () => {
   it("names the locations a shot blends", () => {
     expect(shotAt(crossing, "meadow", at(39.5, -3.1)).places).toEqual({ from: "meadow", to: "shed" });
     expect(shotAt(crossing, "yard", at(-10, 0)).places).toEqual({ from: "yard", to: "yard" });
+  });
+});
+
+describe("the camera while she reads a book", () => {
+  it("comes nearer at the same angle, and has her lower on the screen by the share it says", () => {
+    for (const l of crossing.locations.filter((x, i, all) => all.findIndex((y) => y.view === x.view) === i)) {
+      const p = at((l.area.x[0] + l.area.x[1]) / 2, l.lane ?? 0);
+      const was = shotPose(shotAt(crossing, l.id, p), p);
+      const now = readingPose(was);
+      const way = (a: Pose) => [a.target.x - a.position.x, a.target.y - a.position.y, a.target.z - a.position.z] as const;
+      const [w, n] = [way(was), way(now)];
+      n.forEach((v, k) => expect(v).toBeCloseTo(w[k]! * BOOK_VIEW.near, 9));
+      // What it looked at, across the picture's upright from its middle, against half its height there.
+      const d = Math.hypot(...n);
+      const off = [was.target.x - now.target.x, was.target.y - now.target.y, was.target.z - now.target.z] as const;
+      const deep = (off[0] * n[0] + off[1] * n[1] + off[2] * n[2]) / d;
+      expect(deep).toBeCloseTo(0, 9);
+      expect(Math.hypot(...off) / (2 * d * Math.tan((now.fov * Math.PI) / 360))).toBeCloseTo(BOOK_VIEW.down, 9);
+      expect(off[1]).toBeLessThan(0);
+    }
   });
 });

@@ -30,6 +30,8 @@ interface LevelHudProps {
   place: WordRuns;
   /** What Interact does here, or null. */
   prompt: WordRuns | null;
+  /** The page of a book she reads, with whether all its words are up, or null. */
+  reading?: { full: boolean } | null;
   /** The controls the player last used: the prompt names E on the keys. */
   input: "keys" | "touch";
   /** What the controls do in the moment, such as while Elli hangs, or null. */
@@ -49,13 +51,13 @@ interface LevelHudProps {
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, reading = null, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ending !== null) again.current?.focus();
   }, [ending]);
   return (
-    <div className="hud" lang={MODES[language].tag}>
+    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null}>
       <div className="hud-top">
         <div className="hud-corner">
           <div className="title">
@@ -94,7 +96,16 @@ export function LevelHud({ language, title, place, prompt, input, hint, line, en
           <Words words={hint} mode={language} />
         </p>
       )}
-      {prompt !== null && ending === null && (
+      {/* Over a page nothing is written but the page: the key alone, once its words are up. */}
+      {reading && prompt !== null && input === "keys" && (
+        <p className="level-prompt level-prompt-key" data-ready={reading.full}>
+          <kbd aria-hidden="true">E</kbd>
+          <span className="unseen">
+            E: <Words words={prompt} mode={language} />
+          </span>
+        </p>
+      )}
+      {!reading && prompt !== null && ending === null && (
         <p className="level-prompt">
           {input === "keys" && <kbd>E</kbd>} <Words words={prompt} mode={language} />
         </p>
