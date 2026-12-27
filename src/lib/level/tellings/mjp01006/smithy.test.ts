@@ -5,6 +5,7 @@ import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
 import { failAttempt, objective } from "../../state";
 import { fairFrom, readSweeps, restartSweeps, stepSweeps, type Sweeps } from "../../sweeps";
+import { comes } from "./coming";
 import { begin, does, offered, reads, resumed, sweepsWhen } from "./playing";
 import { FIVE } from "./six";
 import { SMITHY } from "./smithy";
@@ -97,12 +98,20 @@ describe("the smithy", () => {
       expect(FIVE.filter((id) => doing(resumed(level, s), id) === "waiting")).toEqual(out[i]);
     }
     expect(out).toEqual([FIVE.slice(0, 2), FIVE.slice(0, 4), [...FIVE]]);
-    // No bench to sit on before it is over.
-    expect(offered(level, s, BENCH)).toBeNull();
+    // She doesn't sit down before it is over.
+    expect(does(level, s, "not-yet", BENCH).world.ending).toBeNull();
     s = pull(s);
     expect([state(s, "old-devil"), state(s, "board")]).toEqual(["broken", "burst"]);
     expect(tongueOut(s)).toBe(false);
     expect(objective(level, s)).not.toBe("devil-broken");
+    // Out in the morning the five lead her to the bench, and leave room before it.
+    s = comes(level, s, { ...BENCH, x: SMITHY.x }).state;
+    expect(s.checkpoint).toBe("before-the-bench");
+    const five = FIVE.map((id) => s.world.companions![id]!.place!);
+    for (const p of five) expect(Math.hypot(p.x - SMITHY.x - 3.35, p.z - SMITHY.z - 4.95)).toBeLessThan(2.5);
+    for (const p of five) expect(Math.hypot(p.x - BENCH.x, p.z - BENCH.z)).toBeGreaterThan(1);
+    // She can sit down from well before it, from her way out of the door too.
+    expect(offered(level, s, { ...BENCH, x: BENCH.x - 1.6 })).toBe("sit-down");
     s = does(level, s, "sit-down", BENCH);
     expect(s.world.ending).toBe("room-for-six");
   });

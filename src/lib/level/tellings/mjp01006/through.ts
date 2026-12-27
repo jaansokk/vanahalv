@@ -110,6 +110,8 @@ export function through(level: LevelModule): Step[] {
     state = does(level, state, "pull-tongue", inside(near.x - SMITHY.x, near.z - SMITHY.z + 0.4), sweeps);
     step(`pulled-${pull}`);
   }
+  come({ location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 5.2 });
+  step("the-five-lead-her-out");
   at = { location: "smithy-yard", x: SMITHY.x + 3.35, z: SMITHY.z + 5.5 };
   act("sit-down");
   step("the-end");

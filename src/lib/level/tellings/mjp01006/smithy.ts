@@ -61,6 +61,9 @@ const CORNER = [at(-4.2, 5.1), at(-5.1, 4.4)] as const;
 /** They stop in the light of the doorway first, where they are seen from inside, and then go to their posts. */
 const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
 
+/** In the morning they go to the bench by the door and stand about its ends, out of the way of who looks at it, with its middle left for Elli. */
+const ABOUT_BENCH = [at(1.75, 5.1), at(1.1, 5.75), at(4.95, 4.95), at(5.25, 5.7), at(2.2, 6.5)] as const;
+
 /**
  * The yard about them: its ground from the seam to x 222, z -14 to 8. A pole fence stands along the road
  * towards the camera, alders and bushes along the other sides, and past the smithy a cart waits across
@@ -136,8 +139,10 @@ export const smithyScene: Scene = {
     "wall-bursts": ["Elli pulls with all her strength, and the wall bursts.", "Elli tõmbab kogu jõust ja sein puruneb."],
     "only-branches": ["Behind it there is nothing but broken branches and the morning.", "Selle taga on ainult murdunud oksad ja hommik."],
     sit: ["Sit down", "Istu"],
-    "they-gather": ["The five come over to the bench.", "Viis tulevad pingi juurde."],
-    "ending-room": ["Six of them, and room for four. It must be a real one.", "Neid on kuus, aga ruumi on neljale. See peab olema päris pink."],
+    "not-alone": ["It is a real bench, with room for four. Elli won't sit down without the five.", "See on päris pink, ruumi neljale. Ilma nende viieta Elli ei istu."],
+    "they-gather": ["The five go to the bench by the door. They leave the middle for Elli.", "Viis lähevad ukse kõrvale pingi juurde. Keskkoha jätavad nad Ellile."],
+    "sit-little-brother": ["“Sit down, little brother. We can stand.”", "„Istu, väike vend. Meie võime seista.“"],
+    "ending-room": ["Six of them, and room for four. It is a real bench.", "Neid on kuus ja ruumi on neljale. See on päris pink."],
   },
   locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", area: { x: [SEAM.yard, 222], z: [-14, 8] } }, ...smithy.locations],
   turns: smithy.turns,
@@ -145,9 +150,20 @@ export const smithyScene: Scene = {
     ...smithy.sources,
     // The fire inside, seen from the yard: it lights the ground before the door as far as the posts.
     { id: "doorway-glow", at: at(0, 5.1, 1.1), colour: "#ff9a50", strength: 7, reach: 7 },
+    // And through its window, on the bench by the corner, so that she has seen it before she needs it.
+    { id: "window-glow", at: at(2.9, 4.6, 1.5), colour: "#ffb070", strength: 5, reach: 4 },
   ],
   buildings: smithy.buildings,
-  arrivals: [{ id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) }],
+  arrivals: [
+    { id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) },
+    // As she comes out into the morning.
+    {
+      id: "out-of-the-smithy",
+      area: { x: [SEAM.yard + 4, 221], z: [SMITHY.z + 4.55, 6.8] },
+      active: (ctx) => ctx.solved("devil-broken") && ctx.at?.location === YARD,
+      act: () => ({ stage: "to-the-bench", companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: YARD, ...ABOUT_BENCH[i]! } }])), checkpoint: "before-the-bench" }),
+    },
+  ],
   land: {
     ground: [{ shapes: ["yard-ground"], of: "meadow" }],
     roads: [
@@ -289,10 +305,18 @@ export const smithyScene: Scene = {
       },
     },
     {
-      id: "sit-down",
+      id: "not-yet",
       target: { object: "real-bench" },
       prompt: "sit",
-      consequential: true,
+      offered: (ctx) => !ctx.solved("devil-broken") && ctx.world.carrying === null,
+      act: () => ({ say: "not-alone" }),
+    },
+    {
+      id: "sit-down",
+      target: { object: "real-bench" },
+      // From anywhere about it: there is nothing else left to do.
+      reach: 2,
+      prompt: "sit",
       offered: (ctx) => ctx.solved("devil-broken") && ctx.world.carrying === null,
       act: () => ({ stage: "round-the-bench", end: "room-for-six" }),
     },
@@ -323,7 +347,8 @@ export const smithyScene: Scene = {
         { seconds: 2.2, say: "only-branches" },
       ],
     },
-    { id: "round-the-bench", beats: [{ seconds: 5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, at(1.6 + 0.85 * i, 6.6 + (i % 2) * 0.7)])) }] },
+    { id: "to-the-bench", beats: [{ seconds: 5.5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { face: at(3.35, 4.95) } }] },
+    { id: "round-the-bench", beats: [{ seconds: 3.4, say: "sit-little-brother", elli: { face: at(3.35, 4.95) } }] },
   ],
   encounters: [
     { id: "bore-the-hole", area: within([-1.9, 1.9], [-4.3, 4.3]) },
@@ -337,6 +362,7 @@ export const smithyScene: Scene = {
   checkpoints: [
     { id: "by-the-smithy", location: YARD, at: { x: 199.5, z: 0 } },
     { id: "by-the-book", location: ROOM, at: at(0.3, 3.2, FLOOR) },
+    { id: "before-the-bench", location: YARD, at: at(0.4, 7) },
     { id: "tongue-is-nailed", location: ROOM, at: at(0.9, 0.4, FLOOR) },
   ],
   endings: [{ id: "room-for-six", text: "ending-room" }],
