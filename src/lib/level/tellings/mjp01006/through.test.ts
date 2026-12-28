@@ -39,7 +39,7 @@ describe("Room for six, from the pit to the bench", () => {
   });
 
   it("goes from sunset through a night and a day to the next morning", () => {
-    const light = ["start", "the-five-have-come", "at-the-fire", "the-plan-is-heard", "the-pond-is-drained", "the-five-are-gone", "on-the-shore", "by-the-smithy", "the-end"].map((name) => lightAt(level, at(name), null).time);
+    const light = ["start", "the-five-have-come", "at-the-fire", "the-plan-is-heard", "the-pond-is-drained", "on-the-shelf", "the-five-are-gone", "by-the-smithy", "the-end"].map((name) => lightAt(level, at(name), null).time);
     expect(light).toEqual(["sunset", "evening", "night", "sunrise", "daytime", "sunset", "evening", "night", "sunrise"]);
   });
 

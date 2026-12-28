@@ -113,6 +113,8 @@ export const forestScene: Scene = {
     },
   ],
   arrivals: [
+    // The afternoon has gone by: the light turns as the valley opens before her (./way.ts).
+    { id: "valley-over-the-brow", area: { x: [119.5, 128], z: [-3, 3] }, act: () => ({}) },
     { id: "valley-goes-first", area: { x: [130.2, FOOT], z: [-3, 3] }, active: going, act: () => ({ say: "valley-go-first", companions: waiting() }) },
     { id: "valley-down", area: { x: [136.2, 138.4], z: [-3, 3] }, active: (ctx) => !ctx.solved("forest-crossed"), act: () => ({ checkpoint: "valley-on-the-shelf" }) },
     under("valley-stirs-1", BED - 1.5, "stirring", "valley-stirs"),
@@ -195,6 +197,6 @@ export const forestScene: Scene = {
       { in: [{ x: [144.6, 163], z: [-12, -2.4] }, { x: [114, 128], z: [-10, -3] }], density: 5, mix: { bush: 1 }, size: [0.6, 1] },
       { in: { line: [{ x: 142, z: -3 }, { x: 140, z: -13 }], width: 5 }, density: 30, mix: { stone: 1 }, size: [0.3, 0.8] },
     ],
-    places: { [VALLEY]: { backdrop: "river-valley", open: true, fog: 0.5, mist: 0.5 } },
+    places: { [VALLEY]: { backdrop: "river-valley", open: true, fog: 0.5, mist: 0.5, light: 1.6 } },
   },
 };
