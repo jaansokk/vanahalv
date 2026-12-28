@@ -690,7 +690,7 @@ export interface BeatDef {
 
 /**
  * A book Elli picks up and reads: she opens it, its passages' lines come up over the scene a few words
- * at a time, one passage to a page, and she puts it back where it was. The same book in every level,
+ * at a time, all of them on one page, and she puts it back where it was. The same book in every level,
  * so its object is a `made:book`, which `placeBook` (../made/place.ts) writes together with this.
  * Play is held while she reads, and she can read it again. See ./README.md, Books.
  */

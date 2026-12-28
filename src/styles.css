@@ -2175,15 +2175,15 @@ kbd {
   }
 }
 
-/* The dark behind a book's page: from nothing a third of the way up the screen, where Elli stands
-   reading, evenly to its most at the top. It comes and goes slowly, and stays light, so that the scene
-   is still there behind the words. */
+/* The dark behind a book's page: from nothing at Elli, who stands reading in the lower third, soon as
+   much as its last lines need to be read over snow, and on to its most at the top. It comes and goes
+   slowly, and the scene is still there behind the words. */
 .book-shade {
   position: fixed;
-  inset: 0 0 33%;
+  inset: 0 0 22%;
   z-index: 14;
   pointer-events: none;
-  background: linear-gradient(to top, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.55));
+  background: linear-gradient(to top, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.24) 12%, rgba(9, 10, 13, 0.44) 26%, rgba(9, 10, 13, 0.56) 50%, rgba(9, 10, 13, 0.64));
   opacity: 0;
   transition: opacity 3.5s ease-in-out;
 }
@@ -2192,9 +2192,10 @@ kbd {
   opacity: 1;
 }
 
-/* A page of a book Elli reads (./ui/BookPage.tsx): its words over the scene, midway between the top of
-   the screen and the third of it she stands in. Only its phrases take a touch, so the stick beside and
-   under them still walks her away. */
+/* A book Elli reads (./ui/BookPage.tsx): the whole of it over the scene, midway between the top of the
+   screen and the third of it she stands in. Its room and the size of its letters are worked out with its
+   lines (./lib/level/bookLayout.ts) and written on it. Only its lines take a touch, so the stick beside
+   and under them still walks her away. */
 .book-page {
   position: fixed;
   inset: 0 0 33%;
@@ -2202,18 +2203,8 @@ kbd {
   z-index: 17;
   display: grid;
   align-items: center;
-  padding: 0 max(76px, calc(50% - 440px));
   pointer-events: none;
   color: var(--ink);
-  --words: clamp(22px, 2.3vw, 30px);
-}
-
-.book-page[data-long="true"] {
-  --words: clamp(20px, 2vw, 26px);
-}
-
-.book-page[data-long="very"] {
-  --words: clamp(18px, 1.75vw, 23px);
 }
 
 .book-page[data-phase="closing"] {
@@ -2221,30 +2212,28 @@ kbd {
 }
 
 .book-words {
-  margin: 0;
+  display: grid;
+  justify-items: center;
   text-align: center;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   hyphens: manual;
   font-family: var(--serif);
-  font-size: var(--words);
   font-variant-ligatures: none;
-  line-height: 1.42;
   text-shadow:
-    0 0 0.7em rgba(9, 10, 13, 0.5),
-    0 0.04em 0.12em rgba(9, 10, 13, 0.45);
+    0 0 0.7em rgba(9, 10, 13, 0.6),
+    0 0.04em 0.14em rgba(9, 10, 13, 0.6);
 }
 
-/* A phrase, which is as large as the longer of its languages, one in the other's place. */
-.book-phrase,
+/* What turns: whole lines, with nothing beside them, one language in the other's place. */
+.book-unit,
 .book-both {
-  display: inline-grid;
+  display: grid;
   max-width: 100%;
-  vertical-align: top;
 }
 
-.book-phrase {
-  padding: 0 0.14em;
+.book-unit {
+  padding: 0 0.4em;
   pointer-events: auto;
   cursor: default;
   user-select: none;
@@ -2253,17 +2242,30 @@ kbd {
   -webkit-tap-highlight-color: transparent;
 }
 
-.book-phrase:focus-visible {
+/* A passage's first lines stand a little apart from the passage before. */
+.book-unit[data-apart="true"] {
+  margin-top: var(--gap);
+}
+
+.book-unit:focus-visible {
   outline: 1px solid var(--line);
-  outline-offset: 2px;
+  outline-offset: -1px;
   border-radius: 4px;
 }
 
-/* The shorter language stands in the middle of the longer one's lines. */
 .book-side {
   grid-area: 1 / 1;
   align-self: center;
   min-width: 0;
+}
+
+.book-line {
+  display: block;
+}
+
+/* All the smoke of a line at once is thinner, or it would be a white bar. */
+.book-side[data-turns="true"] {
+  --thick: 0.42;
 }
 
 .book-word {
@@ -2272,8 +2274,8 @@ kbd {
 }
 
 /* A word waits clear of sight in its own place, and comes up out of its smoke: faint and blurred, then
-   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. As a phrase
-   turns, the words of the one language go the same way back while the other's come. */
+   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. As lines
+   turn, the words of the one language go the same way back, all at the same time, and the other's come. */
 .book-ink {
   display: inline-block;
 }
@@ -2295,7 +2297,7 @@ kbd {
 }
 
 /* Every puff is the same size and is stretched over its word, so that a phone draws its picture once. It
-   reaches past its phrase, so it lets the pointer through to the one under it. */
+   reaches past its line, so it lets the pointer through to the one under it. */
 .book-puff {
   position: absolute;
   pointer-events: none;
@@ -2351,10 +2353,10 @@ kbd {
     transform: translate(var(--x), var(--y)) scale(calc(var(--wide) * 0.8), calc(var(--high) * 0.8));
   }
   35% {
-    opacity: 0.8;
+    opacity: calc(0.8 * var(--thick, 1));
   }
   60% {
-    opacity: 0.55;
+    opacity: calc(0.55 * var(--thick, 1));
   }
   to {
     opacity: 0;
@@ -2394,25 +2396,6 @@ kbd {
 
 .level-prompt-key[data-ready="true"] {
   opacity: 0.75;
-}
-
-/* A phone held sideways. */
-@media (max-height: 480px) {
-  .book-page,
-  .book-page[data-long] {
-    --words: 19px;
-  }
-
-  .book-page[data-long="very"] {
-    --words: 16.5px;
-  }
-}
-
-/* A phone held upright. */
-@media (max-width: 640px) and (min-height: 481px) {
-  .book-page {
-    padding: 0 20px;
-  }
 }
 
 /* Without motion, the words only fade in and out: no blur and no smoke. */

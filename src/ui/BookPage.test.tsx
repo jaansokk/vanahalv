@@ -1,10 +1,11 @@
 // The page of a book Elli reads, as React renders it: the original's words in their places from the
-// start, those not yet up waiting, each phrase with its reading out of sight in the same place, nothing
+// start, those not yet up waiting, each unit with its reading out of sight in the same lines, nothing
 // else written there, and the page whole for a screen reader. Every passage here is invented.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PassageDef } from "../lib/level/contract";
-import { passageView } from "../lib/level/passages";
+import { bookRoom, layoutBook } from "../lib/level/bookLayout";
+import { pagePhrases, passageView } from "../lib/level/passages";
 import { planPage, type ReadingShown } from "../lib/level/reading";
 import { SETO_TAG, type ModeId } from "../lib/language/modes";
 import { BookPage, createWordsUp } from "./BookPage";
@@ -15,28 +16,34 @@ vi.mock("./overlay", () => ({ useOverlay: () => {} }));
 
 const PASSAGE: PassageDef = {
   id: "a-page",
-  original: "Välja mõeldud  algtekst, t́ ja „jutumärgid“.",
-  readings: { en: { text: "Invented words, with two  spaces and an end.", by: "model", review: { status: "unreviewed" } } },
+  original: "Välja mõeldud  algtekst, rea pikkune, t́ ja „jutumärgid“, mille järel on lõpp.",
+  readings: { en: { text: "Invented words of an original,  long enough for a line, and an end that goes on for a while.", by: "model", review: { status: "unreviewed" } } },
   ref: "INVENTED 1, no archive",
   credit: "Invented for tests",
   permission: "text",
   invented: true,
 };
-const SHOWN: ReadingShown = { book: "a-book", passage: "a-page", page: 1, pages: 2, phase: "reading", inHands: true, hurried: false, full: false };
+const SECOND: PassageDef = { ...PASSAGE, id: "another", original: "Veel üks. Ja viimane.", readings: { en: { ...PASSAGE.readings!.en!, text: "One more. And a last one." } } };
+const SHOWN: ReadingShown = { book: "a-book", passages: ["a-page"], page: 1, pages: 1, phase: "reading", inHands: true, hurried: false, full: false };
 
-function page({ shown = {}, up = 0, mode = "en", passage = PASSAGE }: { shown?: Partial<ReadingShown> | null; up?: number; mode?: ModeId; passage?: PassageDef } = {}): string {
-  const view = passageView(passage, mode);
+const ROOM = bookRoom(1280, 800);
+function page({ shown = {}, up = 0, mode = "en", passages = [PASSAGE] }: { shown?: Partial<ReadingShown> | null; up?: number; mode?: ModeId; passages?: PassageDef[] } = {}): string {
+  const views = passages.map((p) => passageView(p, mode));
+  const layout = layoutBook(views.map((v) => ({ passage: v.id, phrases: pagePhrases(v) })), ROOM);
   const words = createWordsUp();
   words.set(up);
-  return renderToStaticMarkup(<BookPage shown={shown && { ...SHOWN, ...shown }} words={words} view={view} plan={planPage(passage.original ?? "")} mode={mode} paused={false} onClose={() => {}} />);
+  const plan = planPage(layout.leaves[0]!.units.flat().flatMap((u) => u.original));
+  return renderToStaticMarkup(<BookPage shown={shown && { ...SHOWN, passages: passages.map((p) => p.id), ...shown }} words={words} views={views} layout={layout} room={ROOM} plan={plan} mode={mode} paused={false} onClose={() => {}} />);
 }
 const unescape = (html: string) => html.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 /** The text inside the first element with `cls`, up to `end`. */
 const inside = (html: string, cls: string, end: string) => unescape(new RegExp(`class="[^"]*\\b${cls}\\b[^"]*"[^>]*>(.*?)${end}`, "s").exec(html)![1]!.replace(/<[^>]+>/g, ""));
 const states = (html: string) => [...html.matchAll(/data-up="(\w+)"/g)].map((m) => m[1]);
 
-/** The text of each phrase in one of its languages. */
-const sides = (html: string, side: "original" | "reading") => [...html.matchAll(new RegExp(`class="book-side"[^>]*data-side="${side}"[^>]*>(.*?)(?=<span class="book-side"|<span class="book-place"|</p>)`, "gs"))].map((m) => unescape(m[1]!.replace(/<[^>]+>/g, "")));
+/** The text of each unit in one of its languages. */
+const sides = (html: string, side: "original" | "reading") => [...html.matchAll(new RegExp(`class="book-side"[^>]*data-side="${side}"[^>]*>(.*?)(?=<span class="book-side"|</div>)`, "gs"))].map((m) => unescape(m[1]!.replace(/<[^>]+>/g, "")));
+/** Each line of the first unit in one of its languages, as it stands on the page. */
+const linesOn = (html: string, side: "original" | "reading") => new RegExp(`data-side="${side}"[^>]*>(.*?)(?=<span class="book-side"|</div>)`, "s").exec(html)![1]!.split('<span class="book-line">').slice(1).map((line) => unescape(line.replace(/<[^>]+>/g, "")).trim());
 /** What is written on the page itself. */
 const written = (html: string) => unescape(html.slice(html.indexOf("<section")).replace(/<[^>]+>/g, ""));
 
@@ -51,18 +58,29 @@ describe("a book's page", () => {
     expect(html).toContain(`lang="${SETO_TAG}" data-side="original" data-shown="true"`);
   });
 
-  it("holds each phrase's reading in the same place, out of sight", () => {
+  it("holds each unit's reading in the same place, out of sight, in as many lines", () => {
     const html = page({ up: 99, shown: { full: true } });
-    expect(sides(html, "original").map((x) => x.trim())).toEqual(["Välja mõeldud  algtekst,", "t́ ja „jutumärgid“."]);
-    expect(sides(html, "reading").map((x) => x.trim())).toEqual(["Invented words,", "with two  spaces and an end."]);
+    expect(sides(html, "original")).toEqual([PASSAGE.original]);
+    expect(sides(html, "reading")).toEqual([PASSAGE.readings!.en!.text]);
+    expect(linesOn(html, "original")).toEqual(["Välja mõeldud  algtekst, rea pikkune,", "t́ ja „jutumärgid“, mille järel on lõpp."]);
+    expect(linesOn(html, "reading")).toHaveLength(2);
     expect(html).toMatch(/lang="en" data-side="reading" data-shown="false"/);
-    expect(html).not.toContain('data-shown="true" aria-hidden="true"><span class="book-chunk" data-up="no"');
-    // A keyboard comes to each phrase, which says its reading.
-    expect([...html.matchAll(/role="note" tabindex="0" aria-label="([^"]*)" lang="en"/g)].map((m) => m[1])).toEqual(["Invented words,", "with two  spaces and an end."]);
+    expect(html).not.toContain('data-shown="true" aria-hidden="true"><span class="book-line"><span class="book-chunk" data-up="no"');
+  });
+
+  it("has a keyboard come to each unit, which says its reading", () => {
+    const html = page({ up: 99, shown: { full: true }, passages: [PASSAGE, SECOND] });
+    expect([...html.matchAll(/role="note" tabindex="0" aria-label="([^"]*)" lang="en"/g)].map((m) => m[1])).toEqual([PASSAGE.readings!.en!.text.replace("  ", " "), "One more.", "And a last one."]);
+  });
+
+  it("holds all the book's passages, each a little apart from the one before it", () => {
+    const html = page({ passages: [PASSAGE, SECOND] });
+    expect(sides(html, "original").join("")).toBe(PASSAGE.original! + SECOND.original!);
+    expect([...html.matchAll(/data-apart="(\w+)"/g)].map((m) => m[1])).toEqual(["false", "true", "false"]);
   });
 
   it("writes nothing on the page but the passage", () => {
-    for (const mode of ["en", "et"] as const) expect(written(page({ mode, up: 99, shown: { full: true } })).replace(/\s+/g, "")).toBe("Väljamõeldudalgtekst,Inventedwords,t́ja„jutumärgid“.withtwospacesandanend.");
+    for (const mode of ["en", "et"] as const) expect(written(page({ mode, up: 99, shown: { full: true } }))).toBe(PASSAGE.original! + PASSAGE.readings!.en!.text);
   });
 
   it("brings the rest up without smoke once the player asks", () => {
@@ -73,21 +91,22 @@ describe("a book's page", () => {
 
   it("comes up as the original alone, with nothing to turn, where there is no reading", () => {
     const { readings: _, ...bare } = PASSAGE;
-    const html = page({ passage: bare });
+    const html = page({ passages: [bare] });
     expect(written(html)).toBe(PASSAGE.original);
     expect(html).not.toMatch(/tabindex|data-side/);
   });
 
   it("keeps a verse's lines", () => {
     const { readings: _, ...bare } = PASSAGE;
-    expect(page({ passage: { ...bare, original: "Üks rida,\nteine rida,\nkolmas." } }).match(/<br\/>/g)).toHaveLength(2);
+    expect(page({ passages: [{ ...bare, original: "Üks rida,\nteine rida,\nkolmas." }] }).match(/class="book-line"/g)).toHaveLength(3);
   });
 
   it("is heard whole by a screen reader as it is turned to, in the player's language or marked, and not word by word", () => {
     const html = page({ up: 1 });
-    expect(html).toMatch(/<p class="unseen book-heard" role="status" aria-live="polite"><span lang="en">/);
+    expect(html).toMatch(/<p class="unseen book-heard" role="status" aria-live="polite"><span><span lang="en">/);
     expect(inside(html, "book-heard", "</p>")).toBe(PASSAGE.readings!.en!.text);
     expect(inside(page({ mode: "et" }), "book-heard", "</p>")).toBe(`${PASSAGE.readings!.en!.text} (Veel tõlkimata)`);
+    expect(inside(page({ passages: [PASSAGE, SECOND] }), "book-heard", "</p>")).toBe(`${PASSAGE.readings!.en!.text} One more. And a last one.`);
     // The live region is there before and after, so its change is heard, and is silent until she reads.
     expect(inside(page({ shown: null }), "book-heard", "</p>")).toBe("");
     expect(inside(page({ shown: { phase: "opening" } }), "book-heard", "</p>")).toBe("");

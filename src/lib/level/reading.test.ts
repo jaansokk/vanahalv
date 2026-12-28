@@ -16,17 +16,18 @@ import {
   pairPhrases,
   phrasesOf,
   planPage,
-  planTurn,
   pressReading,
   putBack,
   readingPrompt,
   sameShown,
+  setAnew,
   shownOf,
   stepReading,
   taken,
   turnTowards,
   turned,
   wordsUp,
+  type Pages,
   type Reading,
   type ReadingEvent,
   type ReadingFrame,
@@ -37,7 +38,9 @@ const seen = (...passages: string[]) => ({ kept: { passages } }) as unknown as L
 const DT = 1 / 60;
 const STILL = { x: 0, y: 0 };
 const RIGHT = { x: 1, y: 0 };
-const PLAN = planPage("Invented words, of a page that is short.");
+const PLAN = planPage(["Invented words, of a page that is short."]);
+/** The book on a screen too small for both its passages at once. */
+const SPLIT = [["one"], ["two"]];
 const IDLE: ReadingFrame = { seconds: PLAN.seconds, push: STILL, reaching: false };
 
 /** Steps `r` for `seconds`, or until it is done, and says what play heard. */
@@ -51,7 +54,7 @@ function run(r: Reading | null, seconds: number, frame: Partial<ReadingFrame> = 
   return { reading: r, events };
 }
 /** She has it open at its first page. */
-const reading = (state = seen()): Reading => run(run(taken(openBook(book, state)), DT).reading, BOOK.open + DT).reading!;
+const reading = (state = seen(), pages?: Pages): Reading => run(run(taken(openBook(book, state, pages)), DT).reading, BOOK.open + DT).reading!;
 
 describe("a page's words", () => {
   it("come in groups of one to three that break where a clause or a line does, and lose nothing", () => {
@@ -70,22 +73,32 @@ describe("a page's words", () => {
 
   it("have none of nothing", () => {
     expect(chunksOf("")).toEqual([]);
-    expect(planPage("  \n")).toEqual({ chunks: [], seconds: 0 });
+    expect(planPage(["  \n"])).toEqual({ chunks: [], seconds: 0 });
   });
 
   it("come one group after another, slower for long words and past a stop, and at the level's pace", () => {
-    const plan = planPage("One two three. Four five six seven");
+    const plan = planPage(["One two three. Four five six seven"]);
     expect(plan.chunks.map((c) => c.at)).toEqual([...plan.chunks.map((c) => c.at)].sort((a, b) => a - b));
     expect(plan.chunks[0]!.at).toBe(0);
     expect(plan.seconds).toBeCloseTo(plan.chunks.at(-1)!.at + WORDS.rise);
-    const [stop, on] = [planPage("One two three. Four"), planPage("One two three Four")];
+    const [stop, on] = [planPage(["One two three. Four"]), planPage(["One two three Four"])];
     expect(stop.chunks[1]!.at).toBeCloseTo(on.chunks[1]!.at + WORDS.sentence + WORDS.letter);
-    const fast = planPage("One two three. Four five six seven", 2);
+    const fast = planPage(["One two three. Four five six seven"], 2);
     expect(fast.chunks[1]!.at).toBeCloseTo(plan.chunks[1]!.at / 2);
     // However fast they come, each takes as long to come clear.
     expect(fast.seconds - fast.chunks.at(-1)!.at).toBeCloseTo(WORDS.rise);
     expect(comeUp(plan, 0)).toBe(1);
     expect(comeUp(plan, plan.seconds)).toBe(plan.chunks.length);
+  });
+
+  it("come line after line, no group going on over a line's end, and a long page's in no more time than any", () => {
+    const line = "Välja mõeldud lause, mis jätkub ";
+    const plan = planPage([line, "ja lõpeb siin."]);
+    expect(plan.chunks.map((c) => c.words)).toEqual([...chunksOf(line), ...chunksOf("ja lõpeb siin.")]);
+    const long = planPage(Array.from({ length: 12 }, () => line));
+    expect(long.chunks.at(-1)!.at).toBeCloseTo(WORDS.page);
+    expect(long.seconds).toBeCloseTo(WORDS.page + WORDS.rise);
+    expect(planPage([line]).chunks.at(-1)!.at).toBeLessThan(WORDS.page);
   });
 });
 
@@ -117,24 +130,12 @@ describe("a page's phrases", () => {
     expect(pairPhrases("Üks, kaks.", "One two.")).toEqual([{ original: "Üks, kaks.", reading: "One two." }]);
   });
 
-  it("take the lines of the longer language, and share a line where they fit", () => {
-    const [short, long] = ["aaaa,", `${"a".repeat(44)},`];
-    expect(linesOf([{ original: short, reading: null }, { original: short, reading: short }])).toBe(1);
-    expect(linesOf([{ original: short, reading: null }, { original: short, reading: long }])).toBe(2);
-    expect(linesOf([{ original: short, reading: long + long }, { original: short, reading: null }])).toBe(3);
-    expect(linesOf([{ original: "aaaa,\n", reading: null }, { original: short, reading: null }])).toBe(2);
+  it("take the lines of the longer language, a verse's lines each its own", () => {
+    const [short, long] = ["aaaa.", `${"aaa ".repeat(24)}aaa.`];
+    expect(linesOf([{ original: short, reading: null }])).toBe(1);
+    expect(linesOf([{ original: short, reading: long }])).toBe(2);
+    expect(linesOf([{ original: short, reading: null }, { original: short, reading: null }])).toBe(2);
     expect(linesOf(pairPhrases(Array.from({ length: PAGE_LINES }, () => "aa bb").join("\n"), null))).toBe(PAGE_LINES);
-  });
-
-  it("turn with the new words at a page's own pace, and the old gone as those come", () => {
-    const [from, to] = ["Üks tüdruk läks üle välja ja leidis lumest raamatu,", "A girl found a book,"];
-    const turn = planTurn(from, to, 1.4);
-    expect(turn.to).toEqual(planPage(to, 1.4).chunks);
-    expect(turn.from.map((c) => c.words)).toEqual(chunksOf(from));
-    expect(turn.from[0]!.at).toBe(0);
-    // The old are out of the way before the new have come as far.
-    expect(turn.from.at(-1)!.at).toBeCloseTo(turn.to.at(-1)!.at / 2);
-    expect(planTurn("Üks.", "One.").from[0]!.at).toBe(0);
   });
 
   it("turn to what the player wants, and back from halfway when they have gone", () => {
@@ -168,23 +169,33 @@ describe("reading a book", () => {
     expect(run(openBook(book, seen()), DT)).toEqual({ reading: null, events: [{ kind: "done" }] });
   });
 
+  it("has all its passages on one page unless the screen is too small for them", () => {
+    expect(openBook(book, seen("one"))).toMatchObject({ pages: [["one", "two"]], page: 0 });
+  });
+
   it("opens at the first page not seen yet, and at its first once all are", () => {
-    expect(openBook(book, seen("one")).page).toBe(1);
-    expect(openBook(book, seen("two")).page).toBe(0);
-    expect(openBook(book, seen("one", "two")).page).toBe(0);
+    expect(openBook(book, seen("one"), SPLIT).page).toBe(1);
+    expect(openBook(book, seen("two"), SPLIT).page).toBe(0);
+    expect(openBook(book, seen("one", "two"), SPLIT).page).toBe(0);
   });
 
   it("says a page is seen once, when its last words have come clear", () => {
     const r = reading();
     expect(run(r, PLAN.seconds - 0.1).events).toEqual([]);
     const full = run(r, PLAN.seconds + 1);
-    expect(full.events).toEqual([{ kind: "seen", passage: "one" }]);
+    expect(full.events).toEqual([{ kind: "seen", passage: "one" }, { kind: "seen", passage: "two" }]);
     expect(full.reading).toMatchObject({ phase: "reading", hurried: false });
     expect(wordsUp(full.reading!, PLAN)).toBe(PLAN.chunks.length);
   });
 
-  it("brings up the rest at a press, then turns the page, and closes after the last", () => {
-    let r = run(reading(), 0.5).reading!;
+  it("closes at one press once its words are up", () => {
+    const r = run(reading(), PLAN.seconds + DT).reading!;
+    expect(readingPrompt(r)).toBe("@book-close");
+    expect(pressReading(r).reading!.phase).toBe("closing");
+  });
+
+  it("brings up the rest at a press, then turns to a further page, and closes after the last", () => {
+    let r = run(reading(seen(), SPLIT), 0.5).reading!;
     expect(readingPrompt(r)).toBe("@page-show");
     const shown = pressReading(r);
     expect(shown.events).toEqual([{ kind: "seen", passage: "one" }]);
@@ -200,6 +211,16 @@ describe("reading a book", () => {
     r = pressReading(run(pressReading(r).reading!, 1).reading!).reading!;
     expect(r.phase).toBe("closing");
     expect(readingPrompt(r)).toBeNull();
+  });
+
+  it("reads on where she was when the page is set anew, its words coming again only if they are others", () => {
+    const r = run(reading(seen(), SPLIT), PLAN.seconds + DT).reading!;
+    expect(setAnew(r, SPLIT)).toEqual(r);
+    const one = setAnew(r, [["one", "two"]]);
+    expect(one).toMatchObject({ page: 0, words: 0, full: null, phase: "reading" });
+    const second = run(pressReading(r).reading!, PLAN.seconds + DT).reading!;
+    expect(setAnew(second, [["one", "two"]])).toMatchObject({ page: 0, words: 0, full: null });
+    expect(setAnew(one, SPLIT)).toMatchObject({ page: 0, words: 0 });
   });
 
   it("puts the book back once it is shut, and is done when it is there", () => {

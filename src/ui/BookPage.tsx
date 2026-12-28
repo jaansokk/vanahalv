@@ -1,23 +1,26 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ModeId } from "../lib/language/modes";
 import { uiPlain } from "../lib/language/text";
-import { pageHeard, pagePhrases, type PassageView } from "../lib/level/passages";
-import { AT_REST, chunksOf, linesOf, planTurn, turnTowards, turned, type PagePlan, type Phrase, type ReadingShown, type Side } from "../lib/level/reading";
+import type { BookLayout, BookLeaf, BookRoom, Unit } from "../lib/level/bookLayout";
+import { pageHeard, type PassageView } from "../lib/level/passages";
+import { AT_REST, TURN_AFTER, chunksOf, turnTowards, turned, type PagePlan, type ReadingShown, type Side } from "../lib/level/reading";
 import { useOverlay } from "./overlay";
 import { puffPictures } from "./smoke";
 import { Ui } from "./Words";
 
-// A page of a book Elli reads, over the scene: the original's words come up one to three at a time, as
-// if out of smoke, and nothing else is written there. A phrase, as far as a comma or its sentence's
-// end, turns into its reading in the player's language while the pointer is over it, through the same
-// smoke at the same pace, and back once the pointer has left. A tap turns one on a phone, and Tab moves
+// A book Elli reads, over the scene: the whole of it at once, as large as it fits the top two thirds of
+// the screen (../lib/level/bookLayout.ts). The original's words come up one to three at a time, as if
+// out of smoke, and nothing else is written there. A line, or the few lines of one sentence, turns into
+// its reading in the player's language while the pointer is over it, all its words at the same time and
+// through the same smoke, and back once the pointer has left. A tap turns one on a phone, and Tab moves
 // from one to the next on the keys. Until the player has turned one, each page once it is up turns its
-// first phrase by itself and back, since nothing written says that it can be done. Who made the reading, its review, its source and its credit are
-// with the passage in the menu (./Passage.tsx).
+// lines by itself, one after another and each back, since nothing written says that it can be done. Who
+// made the reading, its review, its source and its credit are with the passage in the menu
+// (./Passage.tsx).
 //
-// Each phrase keeps the room of both its languages from the start, so nothing moves as words come and
-// turn, and only their opacity, their blur and their smoke's place change, for a phone's sake. Under
-// reduced motion they only fade (../styles.css, .book-page).
+// Nothing else stands on the lines that turn, and both languages are broken into as many, so nothing
+// moves as words come and turn, and only their opacity, their blur and their smoke's place change, for
+// a phone's sake. Under reduced motion they only fade (../styles.css, .book-page).
 //
 // A screen reader hears the page's reading whole, once, as it is turned to, and none of the words as
 // they come.
@@ -53,12 +56,13 @@ interface BookPageProps {
   /** The page as it is shown, or null while she reads nothing. */
   shown: ReadingShown | null;
   words: WordsUp;
-  /** Its passage in the player's language. */
-  view: PassageView | null;
+  /** The page's passages in the player's language. */
+  views: readonly PassageView[];
+  /** The book as it is set, and the room it is set in. */
+  layout: BookLayout | null;
+  room: BookRoom | null;
   /** When the original's words come up. */
   plan: PagePlan | null;
-  /** How fast a phrase turns, as the book's words come. */
-  pace?: number;
   mode: ModeId;
   /** Whether play is paused, which stops the words where they are. */
   paused: boolean;
@@ -66,24 +70,30 @@ interface BookPageProps {
   onClose: () => void;
 }
 
-export function BookPage({ shown, words, view, plan, pace = 1, mode, paused, onClose }: BookPageProps) {
-  const open = shown !== null && view !== null && plan !== null && (shown.phase === "reading" || shown.phase === "opening" || shown.phase === "closing");
-  const heard = open && shown.phase === "reading" ? pageHeard(view) : null;
+export function BookPage({ shown, words, views, layout, room, plan, mode, paused, onClose }: BookPageProps) {
+  const leaf = (shown && layout?.leaves[shown.page - 1]) ?? null;
+  const open = shown !== null && leaf !== null && room !== null && plan !== null && (shown.phase === "reading" || shown.phase === "opening" || shown.phase === "closing");
+  const heard = open && shown.phase === "reading" ? views.flatMap((view) => pageHeard(view) ?? []) : [];
   return (
     <>
       {/* The live region stays, so a screen reader hears each page as its text is put in. */}
       <p className="unseen book-heard" role="status" aria-live="polite">
-        {heard && <span lang={heard.lang}>{heard.text}</span>}
-        {heard?.fallback && (
-          <>
-            {" ("}
-            <Ui k="lang.untranslated" mode={mode} />)
-          </>
-        )}
+        {heard.map((h, i) => (
+          <span key={i}>
+            {i > 0 && " "}
+            <span lang={h.lang}>{h.text}</span>
+            {h.fallback && (
+              <>
+                {" ("}
+                <Ui k="lang.untranslated" mode={mode} />)
+              </>
+            )}
+          </span>
+        ))}
       </p>
       {/* It darkens from when she reaches for the book until she shuts it, slower than either takes. */}
       <Shade on={shown !== null && shown.phase !== "closing" && shown.phase !== "putting"} paused={paused} />
-      {open && <Page shown={shown} words={words} view={view} plan={plan} pace={pace} mode={mode} paused={paused} onClose={onClose} />}
+      {open && <Page key={shown.page} shown={shown} words={words} leaf={leaf} layout={layout!} room={room} views={views} plan={plan} mode={mode} paused={paused} onClose={onClose} />}
     </>
   );
 }
@@ -113,23 +123,23 @@ function usePaused(box: React.RefObject<Element>, paused: boolean) {
 interface PageProps {
   shown: ReadingShown;
   words: WordsUp;
-  view: PassageView;
+  leaf: BookLeaf;
+  layout: BookLayout;
+  room: BookRoom;
+  views: readonly PassageView[];
   plan: PagePlan;
-  pace: number;
   mode: ModeId;
   paused: boolean;
   onClose: () => void;
 }
 
-function Page({ shown, words, view, plan, pace, mode, paused, onClose }: PageProps) {
+function Page({ shown, words, leaf, layout, room, views, plan, mode, paused, onClose }: PageProps) {
   useOverlay(onClose);
-  const phrases = useMemo(() => pagePhrases(view), [view]);
-  // The longer the page, the smaller its words, so that the longest still fits a phone held sideways.
-  const letters = Math.max(view.original?.text.length ?? 0, view.reading?.text.length ?? 0);
-  const lines = linesOf(phrases);
+  const set = { padding: `${room.top}px ${room.side}px ${room.foot}px`, fontSize: `${layout.size}px`, lineHeight: layout.lead, "--gap": `${layout.gap}em` };
   return (
-    <section className="book-page" data-phase={shown.phase} data-paused={paused} data-long={letters > 170 || lines > 6 ? "very" : letters > 90 || lines > 4} aria-label={uiPlain(mode, "reading.book")}>
-      <Phrases key={`${shown.passage}:${view.reading?.lang}`} phrases={phrases} view={view} plan={plan} pace={pace} words={words} hurried={shown.hurried} full={shown.full} paused={paused} />
+    <section className="book-page" data-phase={shown.phase} data-paused={paused} style={set as React.CSSProperties} aria-label={uiPlain(mode, "reading.book")}>
+      {/* Set in other words, it starts afresh. */}
+      <Lines key={views.map((v) => `${v.id}:${v.reading?.lang}`).join()} leaf={leaf} views={views} plan={plan} words={words} hurried={shown.hurried} full={shown.full} paused={paused} />
     </section>
   );
 }
@@ -148,14 +158,27 @@ const PUFF_WIDE = 4;
 /** About how wide a letter is, and how far the smoke reaches past a word at both ends together, in the size of its letters. */
 const LETTER_WIDE = 0.47;
 const PAST = 1.8;
+/** How long a group of words is in its smoke, in seconds, with some to spare: after it, its puffs are gone from the page. */
+const SMOKES = 1.6;
 /** How many times as fast the words still in their smoke come once the player asks for the rest of the page. */
 const HURRY = 4;
 
 /** Where a group of words stands: out of sight, coming up out of its smoke, come at once, in plain sight, or going back into the smoke. */
 type Standing = "no" | "smoke" | "once" | "yes" | "gone";
 
-/** One to three words that come and go together, the page's or the phrase's `n`th, `at` seconds after they are asked to, with their smoke if they are `smoky`. */
-function Group({ words, n, up, at = 0, smoky }: { words: readonly string[]; n: number; up: Standing; at?: number; smoky: boolean }) {
+interface GroupProps {
+  words: readonly string[];
+  /** Which of the page's or the line's groups it is. */
+  n: number;
+  up: Standing;
+  /** How long after they are asked to the words come or go, and how much later each than the one before it, in seconds. */
+  at?: number;
+  apart?: number;
+  smoky: boolean;
+}
+
+/** One to three words that come and go together, with their smoke if they are `smoky`. */
+function Group({ words, n, up, at = 0, apart = 0, smoky }: GroupProps) {
   const pictures = useMemo(puffPictures, []);
   return (
     <span className="book-chunk" data-up={up}>
@@ -168,7 +191,7 @@ function Group({ words, n, up, at = 0, smoky }: { words: readonly string[]; n: n
         return (
           <span key={k}>
             {before}
-            <span className="book-word" style={{ "--late": `${(at + k * 0.11).toFixed(2)}s` } as React.CSSProperties}>
+            <span className="book-word" style={{ "--late": `${(at + k * apart).toFixed(2)}s` } as React.CSSProperties}>
               <span className="book-ink">{bare}</span>
               {smoky && pictures.map((picture, j) => {
                 const p = PUFFS[j]!;
@@ -184,11 +207,10 @@ function Group({ words, n, up, at = 0, smoky }: { words: readonly string[]; n: n
   );
 }
 
-interface PhrasesProps {
-  phrases: readonly Phrase[];
-  view: PassageView;
+interface LinesProps {
+  leaf: BookLeaf;
+  views: readonly PassageView[];
   plan: PagePlan;
-  pace: number;
   words: WordsUp;
   hurried: boolean;
   full: boolean;
@@ -196,20 +218,47 @@ interface PhrasesProps {
 }
 
 /**
- * When a page begins to turn its phrases by itself, one after another, after its last words are up, how
- * long each stays turned once its reading has come, and for each of its letters, and how long after it
- * the next one turns, in ms.
+ * When a page begins to turn its lines by itself, one unit after another, after its last words are up,
+ * how long each stays turned once its reading has come, and for each of its letters, and how long after
+ * it the next one turns, in ms.
  */
 export const SHOWS_HOW = Object.freeze({ after: 900, stays: 1500, letter: 40, between: 700 });
-/** How long the last of a reading's words take to come out of their smoke, in ms (../styles.css, `book-ink`). */
-const COMES = 1050;
-/** Whether the player has turned a phrase since the game was opened, and needs no showing. */
+/** How long a reading's words take to come out of their smoke once a unit turns, in ms (../styles.css, `book-ink`). */
+const COMES = 1000 * TURN_AFTER + 1050;
+/** Whether the player has turned a unit since the game was opened, and needs no showing. */
 const knows = { how: false };
 
-/** A page's phrases: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one phrase at a time. */
-function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: PhrasesProps) {
+/** A unit's words in one language. */
+const wordsOf = (lines: readonly string[]): string => lines.join("").trim().replace(/\s+/g, " ");
+
+/** A unit on the page: whose passage it is of, and which of the page's groups of words its lines hold. */
+interface Placed {
+  unit: Unit;
+  view: PassageView;
+  /** Whether a passage before it ends, so that it stands a little lower. */
+  apart: boolean;
+  /** Each line's first group, and the first after the unit's last. */
+  firsts: readonly number[];
+  end: number;
+}
+
+function placed(leaf: BookLeaf, views: readonly PassageView[]): Placed[] {
+  let n = 0;
+  return leaf.units.flatMap((units, p) =>
+    units.map((unit, i) => {
+      const firsts = unit.original.map((line) => {
+        n += chunksOf(line).length;
+        return n - chunksOf(line).length;
+      });
+      return { unit, view: views[p]!, apart: p > 0 && i === 0, firsts, end: n };
+    }),
+  );
+}
+
+/** A page's lines: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one unit at a time. */
+function Lines({ leaf, views, plan, words, hurried, full, paused }: LinesProps) {
   const up = useSyncExternalStore(words.subscribe, words.get, words.get);
-  const page = useRef<HTMLParagraphElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState<number | null>(null);
   usePaused(page, paused);
   // Hurried, the words on their way out of their smoke come the rest of it quickly.
@@ -217,25 +266,16 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
     if (!hurried) return;
     for (const a of moving(page.current)) a.updatePlaybackRate(HURRY);
   }, [hurried]);
-  // Which of the page's groups each phrase is.
-  const groups = useMemo(() => {
-    let first = 0;
-    return phrases.map((p) => {
-      const count = chunksOf(p.original).length;
-      first += count;
-      return { first: first - count, count };
-    });
-  }, [phrases]);
+  const units = useMemo(() => placed(leaf, views), [leaf, views]);
   const off = (i: number) => setOn((was) => (was === i ? null : was));
   // Turned by themselves, once down the page, until the player turns one: to show how, and so that nobody misses what the page says.
   const shows = useRef(false);
   const showing = useRef(0);
   useEffect(() => {
     if (!full || paused || knows.how) return;
-    const stays = ({ original, reading }: Phrase) => 1000 * (planTurn(original, reading!, pace).to.at(-1)?.at ?? 0) + COMES + SHOWS_HOW.stays + SHOWS_HOW.letter * reading!.trim().length;
     let timer = 0;
     const show = () => {
-      const i = phrases.findIndex((p, n) => n >= showing.current && p.reading !== null);
+      const i = units.findIndex(({ unit }, n) => n >= showing.current && unit.reading !== null);
       if (i < 0 || knows.how) return;
       showing.current = i;
       shows.current = true;
@@ -246,81 +286,84 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
         showing.current = i + 1;
         off(i);
         timer = window.setTimeout(show, SHOWS_HOW.between);
-      }, stays(phrases[i]!));
+      }, COMES + SHOWS_HOW.stays + SHOWS_HOW.letter * wordsOf(units[i]!.unit.reading!).length);
     };
     timer = window.setTimeout(show, SHOWS_HOW.after);
     return () => window.clearTimeout(timer);
-  }, [full, paused, phrases, pace]);
-  /** The player's own turn: of phrase `i`, or of one back again by a second tap. */
+  }, [full, paused, units]);
+  /** The player's own turn: of unit `i`, or of one back again by a second tap. */
   const turns = (i: number, tap = false) => {
     const own = !shows.current;
     shows.current = false;
     knows.how = true;
     setOn((was) => (tap && own && was === i ? null : i));
   };
+  // How long ago each group began to come up tells which still have their smoke.
+  const now = plan.chunks[Math.min(up, plan.chunks.length) - 1]?.at ?? 0;
   return (
-    <p ref={page} className="book-words">
-      {phrases.map((phrase, i) => {
-        const { first, count } = groups[i]!;
+    <div ref={page} className="book-words">
+      {units.map(({ unit, view, apart, firsts, end }, i) => {
         const standing = (n: number): Standing => (n < up ? "smoke" : hurried ? "once" : "no");
-        const original = plan.chunks.slice(first, first + count).map((c, k) => {
-          const n = first + k;
-          return <Group key={n} words={c.words} n={n} up={standing(n)} smoky={n >= up - 3 && n <= up && !(hurried && n === up)} />;
-        });
-        const { reading } = phrase;
-        // It can turn once its own words are there: the next group has begun, or the page is up.
-        const ready = full || up > first + count;
-        return (
-          <span key={i} className="book-place">
-            {reading === null ? (
-              <span className="book-phrase" aria-hidden="true">
-                <span className="book-side" lang={view.original!.lang}>
-                  {original}
-                </span>
-              </span>
-            ) : (
-              <span
-                className="book-phrase"
-                role="note"
-                tabIndex={0}
-                aria-label={reading.trim()}
-                lang={view.reading!.lang}
-                // A pointer that moves over it, not one at rest where the words come up.
-                onPointerMove={(e) => e.pointerType !== "touch" && turns(i)}
-                onPointerLeave={(e) => e.pointerType !== "touch" && off(i)}
-                onPointerUp={(e) => e.pointerType === "touch" && turns(i, true)}
-                // Only the keys move the focus here, so a click leaves nothing turned.
-                onMouseDown={(e) => e.preventDefault()}
-                onFocus={() => turns(i)}
-                onBlur={() => off(i)}
-              >
-                <Turning original={phrase.original} reading={reading} langs={{ original: view.original!.lang, reading: view.reading!.lang }} want={on === i && ready ? "reading" : "original"} pace={pace} paused={paused}>
-                  {original}
-                </Turning>
-              </span>
-            )}
-            {/\n\s*$/.test(phrase.original) && <br />}
+        const original = unit.original.map((line, k) => (
+          <span key={k} className="book-line">
+            {chunksOf(line).map((group, j) => {
+              const n = firsts[k]! + j;
+              return <Group key={n} words={group} n={n} up={standing(n)} apart={0.11} smoky={n < up && now - (plan.chunks[n]?.at ?? 0) < SMOKES} />;
+            })}
           </span>
+        ));
+        const lang = view.original!.lang;
+        if (unit.reading === null)
+          return (
+            <div key={i} className="book-unit" data-apart={apart} aria-hidden="true">
+              <span className="book-side" lang={lang}>
+                {original}
+              </span>
+            </div>
+          );
+        // It can turn once its own words are there: the next group has begun, or the page is up.
+        const ready = full || up > end;
+        return (
+          <div
+            key={i}
+            className="book-unit"
+            data-apart={apart}
+            role="note"
+            tabIndex={0}
+            aria-label={wordsOf(unit.reading)}
+            lang={view.reading!.lang}
+            // A pointer that moves over it, not one at rest where the words come up.
+            onPointerMove={(e) => e.pointerType !== "touch" && turns(i)}
+            onPointerLeave={(e) => e.pointerType !== "touch" && off(i)}
+            onPointerUp={(e) => e.pointerType === "touch" && turns(i, true)}
+            // Only the keys move the focus here, so a click leaves nothing turned.
+            onMouseDown={(e) => e.preventDefault()}
+            onFocus={() => turns(i)}
+            onBlur={() => off(i)}
+          >
+            <Turning original={unit.original} reading={unit.reading} langs={{ original: lang, reading: view.reading!.lang }} want={on === i && ready ? "reading" : "original"} paused={paused}>
+              {original}
+            </Turning>
+          </div>
         );
       })}
-    </p>
+    </div>
   );
 }
 
 interface TurningProps {
-  original: string;
-  reading: string;
+  original: readonly string[];
+  reading: readonly string[];
   langs: Record<Side, string>;
   /** The language the player wants to see. */
   want: Side;
-  pace: number;
   paused: boolean;
-  /** The original's words as they first come up. */
+  /** The original's lines as they first come up. */
   children: React.ReactNode;
 }
 
-/** A phrase in both its languages, one in the other's place, which turns to the one the player wants. */
-function Turning({ original, reading, langs, want, pace, paused, children }: TurningProps) {
+/** A unit in both its languages, one in the other's place, which turns to the one the player wants, all its lines at the same time. */
+function Turning({ original, reading, langs, want, paused, children }: TurningProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [turn, setTurn] = useState(AT_REST);
   // Whether it has turned at all, since until then its words are the page's, coming up.
@@ -353,15 +396,21 @@ function Turning({ original, reading, langs, want, pace, paused, children }: Tur
       here = false;
     };
   }, [to, turn.back]);
-  const plan = useMemo(() => to && (to === "reading" ? planTurn(original, reading, pace) : planTurn(reading, original, pace)), [to, original, reading, pace]);
   const side = (which: Side) => {
-    const text = which === "original" ? original : reading;
     const up: Standing = to === null ? (which === face ? "yes" : "no") : which === to ? "smoke" : "gone";
-    const chunks = plan ? (which === to ? plan.to : plan.from) : chunksOf(text).map((words) => ({ words, at: 0 }));
+    const lines = which === "original" ? original : reading;
     return (
       // New words for each turn, so that each one's animation starts afresh.
-      <span key={`${which}:${up}`} className="book-side" lang={langs[which]} data-side={which} data-shown={up !== "no"} aria-hidden="true">
-        {which === "original" && fresh ? children : chunks.map((c, n) => <Group key={n} words={c.words} n={n} up={up} at={c.at} smoky={up === "smoke"} />)}
+      <span key={`${which}:${up}`} className="book-side" lang={langs[which]} data-side={which} data-shown={up !== "no"} data-turns={!(which === "original" && fresh)} aria-hidden="true">
+        {which === "original" && fresh
+          ? children
+          : lines.map((line, k) => (
+              <span key={k} className="book-line">
+                {chunksOf(line).map((words, n) => (
+                  <Group key={n} words={words} n={n + k} up={up} at={up === "smoke" ? TURN_AFTER : 0} smoky={up === "smoke"} />
+                ))}
+              </span>
+            ))}
       </span>
     );
   };
