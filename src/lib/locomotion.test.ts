@@ -90,13 +90,13 @@ describe("stand-in poses", () => {
     expect(STAND_IN_CLIP.slide).toBe(CLIPS.idle);
   });
 
-  it("tips her forward to swim, along a dive, and back to slide", () => {
+  it("tips her forward to swim and along a dive, and not to slide, which has a pose of its own", () => {
     expect(standInPitch("stand")).toBe(0);
     expect(standInPitch("swim")).toBeGreaterThan(1);
     expect(standInPitch("dive", 0)).toBeCloseTo(Math.PI / 2);
     expect(standInPitch("dive", -Math.PI / 2)).toBeGreaterThan(Math.PI / 2);
     expect(standInPitch("dive", Math.PI / 2)).toBeLessThan(0.5);
-    expect(standInPitch("slide")).toBeLessThan(0);
+    expect(standInPitch("slide")).toBe(0);
   });
 
   it("brings a swimmer upright as a bank comes close ahead, so she doesn't lie into it", () => {

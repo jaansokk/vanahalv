@@ -15,6 +15,10 @@ export interface SurfaceRecipe extends Omit<SurfaceOptions, "space"> {
   clear?: number;
   /** Seen from both sides, as thin cloth and leaves are. */
   bothSides?: boolean;
+  /** It is water that moves: how fast it runs along x of each piece's grain, in metres a second, how much its ripples tip it, and how much of it is broken to white, from 0 to 1. It gives back the sky. */
+  water?: { runs: number; chop: number; broken?: number };
+  /** Open water, on which the low sun or the moon lies as a path of glitter, and how much of the sky it gives back, up to 1, a lake's (../../world/water.ts). */
+  open?: number;
 }
 
 const wood = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 7, stretch: [1, 0.09, 1], bump: 0.005, accent: 0.1, accentScale: 2, detail: 0.7, roughness: [0.8, 1], ...more });
@@ -64,10 +68,14 @@ const recipes = {
   /** Black and white paint on a guard's box, worn by weather. */
   stripeBlack: wood(["#2b2a28", "#232220", "#46423b"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
   stripeWhite: wood(["#b9b4a6", "#aca697", "#8d8574"], { bump: 0.002, accent: 0.13, accentScale: 5 }),
+  /** Boughs long dead and barkless, bleached a grey brown. */
+  deadwood: wood(["#958c7d", "#665e52", "#b0a696"], { scale: 9, stretch: [1, 0.14, 1], bump: 0.012, accent: 0.16, accentScale: 3, roughness: [0.88, 1] }),
   /** The bark of a big old tree, split in ridges along the trunk. */
   bark: { colors: ["#6c6355", "#3c362e", "#7f8567"], scale: 5, stretch: [1, 0.22, 1], bump: 0.05, accent: 0.2, accentScale: 1.2, roughness: [0.9, 1] },
   /** An old ash's bark, and an apple tree's: grey, with lichen. */
   barkGrey: { colors: ["#77726a", "#48443e", "#8b8f78"], scale: 6, stretch: [1, 0.2, 1], bump: 0.03, accent: 0.18, accentScale: 1.4, roughness: [0.9, 1] },
+  /** The thin flaking bark high up an old pine, orange where the sun finds it. */
+  barkPine: { colors: ["#93603f", "#5e3a27", "#a97a55"], scale: 6, stretch: [1, 0.35, 1], bump: 0.03, accent: 0.24, accentScale: 1.6, roughness: [0.85, 1] },
   /** Strips of bast, and shoes and baskets plaited of it. */
   bast: { colors: ["#ad8f5f", "#866a42", "#c5ad80"], scale: 22, stretch: [1, 0.06, 1], bump: 0.003, detail: 0.8, roughness: [0.7, 0.95] },
   /** Lime bast fresh from soaking, in strips: pale, and seen from both sides. */
@@ -77,6 +85,7 @@ const recipes = {
   /** A standing birch's trunk: white, with dark marks across it. */
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
+
 
   // Metal.
   /** Wrought iron, black from the forge. */
@@ -187,6 +196,13 @@ const recipes = {
   flame: { colors: ["#ffb347", "#ff7a1f", "#ffe39a"], scale: 5, bump: 0, detail: 0, roughness: [1, 1], glow: { colour: "#ff9a3c", strength: 2.4 }, clear: 0.25 },
   /** The outside of a flame, redder and thinner than its middle. */
   flameEdge: { colors: ["#e0641c", "#c8430f", "#f08a2c"], scale: 5, bump: 0, detail: 0, roughness: [1, 1], glow: { colour: "#ff4d10", strength: 0.9 }, clear: 0.45 },
+  /**
+   * A devil's pale eye, its dimmer edge, and the dark it lies in (./eyes.ts). Its light is even: its
+   * grain is far finer than any picture shows, and gives way to its mean.
+   */
+  eyePale: { colors: ["#dfe3d0", "#dfe3d0", "#dfe3d0"], scale: 4000, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#dbe0bf", strength: 1.5 } },
+  eyeEdge: { colors: ["#a9ad90", "#a9ad90", "#a9ad90"], scale: 4000, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a8ae84", strength: 0.62 } },
+  eyeHollow: { colors: ["#0f0d0b", "#0a0908", "#15120f"], scale: 6, bump: 0, accent: 0, detail: 0.2, roughness: [1, 1] },
   coal: { colors: ["#2b2927", "#171514", "#5b5650"], scale: 18, bump: 0.01, accent: 0.2, accentScale: 7, roughness: [0.85, 1] },
   /** A coal gone over to ash: black still, with a grey bloom in patches. */
   coalAshy: { colors: ["#4a4642", "#2a2725", "#8d8981"], scale: 20, bump: 0.01, accent: 0.34, accentScale: 24, roughness: [0.95, 1] },
@@ -200,6 +216,8 @@ const recipes = {
   /** The same, reddish granite or nearly black, for a wall of unlike stones, and the lime mortar between them. */
   fieldstoneRed: { colors: ["#7f6a5f", "#5d4b43", "#94857a"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.6, roughness: [0.8, 1] },
   fieldstoneDark: { colors: ["#5f5e5b", "#444341", "#75766c"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.2, roughness: [0.8, 1] },
+  /** Concrete cast in a mould and out in the weather for many years, as a well's rings: pale grey, with darker clouds in it. */
+  concrete: { colors: ["#a09d94", "#7d7a72", "#b3b0a5"], scale: 9, bump: 0.005, accent: 0.2, accentScale: 1.6, detail: 0.6, roughness: [0.86, 1] },
   /** Big boulders of granite, grey and reddish, fine in the grain, so that no blotch is as wide as a stone. */
   granite: { colors: ["#7a7770", "#716e67", "#838176"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
   graniteRed: { colors: ["#7c665b", "#725d52", "#857369"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
@@ -245,14 +263,27 @@ const recipes = {
   sandDugYellow: earth(["#97794f", "#8a6d45", "#a3855c"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
   sandDugRed: earth(["#85583e", "#794e36", "#92654a"], { scale: 22, bump: 0.008, accent: 0.12, accentScale: 5 }),
   mud: earth(["#443a2e", "#2e271f", "#5b4e3d"], { roughness: [0.5, 0.85] }),
+  /** Mud from a pond's bed, dried pale and hard, and the wet dark skin of what lay in it. */
+  mudDry: earth(["#6f6351", "#625747", "#7d715d"], { scale: 20, bump: 0.008, accent: 0.14, accentScale: 5 }),
+  slick: { colors: ["#23201c", "#181512", "#302b25"], scale: 7, bump: 0.008, accent: 0.16, accentScale: 2, detail: 0.6, roughness: [0.36, 0.62] },
   sand: earth(["#a8977a", "#8a7a5f", "#beb093"], { scale: 9, bump: 0.008 }),
   /** The reddish sand of a wide lake's shore, and the white edge of a wave on it. */
   sandShore: earth(["#9f8468", "#93785c", "#ab9177"], { scale: 26, bump: 0.005, accent: 0.16, accentScale: 7 }),
   foam: { colors: ["#b9c2c1", "#8fa0a3", "#d3d9d6"], scale: 34, bump: 0.008, accent: 0.24, accentScale: 16, roughness: [0.7, 0.95], bothSides: true },
   grass: earth(["#4d5630", "#424b29", "#625f38"], { scale: 26, bump: 0.03 }),
+  /** Turf as pale as a level's own meadow (../../world/landscape/groundMaterial.ts), for what lies in one, and the edge of it, which thins out into that meadow. */
+  turf: earth(["#7d7743", "#69703b", "#8b7f55"], { scale: 6, bump: 0.02, accent: 0.3, accentScale: 0.5 }),
+  turfEdge: earth(["#7d7743", "#69703b", "#8b7f55"], { scale: 6, bump: 0.02, accent: 0.3, accentScale: 0.5, fades: true }),
   moss: earth(["#4d5a2e", "#333e20", "#707339"], { scale: 14, bump: 0.02 }),
   reed: { colors: ["#8f8456", "#6b6640", "#aba073"], scale: 14, stretch: [1, 0.1, 1], bump: 0.003, roughness: [0.8, 1], bothSides: true },
   hay: { colors: ["#a59257", "#7c6b3c", "#7f8148"], scale: 30, stretch: [1, 0.25, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.5, roughness: [0.9, 1] },
+  /** The shade in a hollow pressed into any ground, which shows through it, and the earth pushed up about it. */
+  printShade: earth(["#14100c", "#100d0a", "#1a1510"], { scale: 9, bump: 0, accent: 0.1, fades: true, clear: 0.34 }),
+  /** Ground a fire has burnt black, passing into what it was round the fire. */
+  scorched: earth(["#1b1714", "#120f0d", "#2a231d"], { scale: 12, bump: 0.006, accent: 0.16, fades: true, clear: 0.08 }),
+  printRim: earth(["#a3906f", "#927f60", "#b39f7d"], { scale: 14, bump: 0.012, accent: 0.14, accentScale: 4, fades: true, clear: 0.12 }),
+  /** Something shaggy by the road at night: old grass, moss and roots, nearly black. */
+  shagDark: { colors: ["#35312a", "#211e1a", "#464033"], scale: 30, stretch: [1, 0.2, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.8, roughness: [0.92, 1] },
   /** Hay from inside a stack, dry and a dull yellow. */
   hayDry: { colors: ["#988a62", "#6f6446", "#87835c"], scale: 26, stretch: [1, 0.12, 1], bump: 0.015, detail: 1, accent: 0.2, accentScale: 1.3, roughness: [0.92, 1] },
   /** Hay that has stood out all winter, grey outside. */
@@ -264,6 +295,8 @@ const recipes = {
   thatchBurnt: { colors: ["#625e59", "#46423e", "#827d75"], scale: 30, stretch: [1, 0.06, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 1.6, roughness: [0.9, 1] },
   shingle: wood(["#7c7467", "#565047", "#8d8b72"], { bump: 0.008 }),
   leaves: { colors: ["#5e6c33", "#3c4a20", "#8a8339"], scale: 9, bump: 0.03, accent: 0.18, accentScale: 1.2, roughness: [0.8, 1], bothSides: true },
+  /** Fireweed's flowers, a dull purple pink. */
+  fireweed: { colors: ["#93517a", "#7a3f64", "#a96a90"], scale: 30, bump: 0.001, accent: 0.14, accentScale: 9, roughness: [0.75, 0.95], bothSides: true },
   needles: { colors: ["#2d4430", "#0f1a11", "#5a6232"], scale: 8, bump: 0.05, accent: 0.22, accentScale: 0.9, roughness: [0.8, 0.95], bothSides: true },
   apple: { colors: ["#a83f2e", "#7f2b22", "#b9a24a"], scale: 14, bump: 0.001, accent: 0.22, accentScale: 9, detail: 0.2, roughness: [0.35, 0.55] },
 
@@ -274,16 +307,24 @@ const recipes = {
   snowTrodden: { colors: ["#bac7d5", "#a9b8c8", "#c8d3dd"], scale: 5, bump: 0.012, accent: 0.2, accentScale: 2.4, detail: 0.9, roughness: [0.7, 0.9] },
   /** Hoar frost on hanging twigs, thin enough to be seen from both sides. */
   frost: { colors: ["#cdd7e0", "#a5b4c4", "#e8edf1"], scale: 7, bump: 0.01, accent: 0.2, accentScale: 3, detail: 0.8, roughness: [0.8, 1], bothSides: true },
-  water: { colors: ["#33505a", "#223a44", "#567680"], scale: 1.6, bump: 0.012, accent: 0.1, accentScale: 0.8, detail: 0.4, roughness: [0.08, 0.25], clear: 0.22 },
+  water: { colors: ["#33505a", "#223a44", "#567680"], scale: 1.6, bump: 0.012, accent: 0.1, accentScale: 0.8, detail: 0.4, roughness: [0.08, 0.25], clear: 0.22, open: 0.5 },
   /** Water with no bottom to it, black. */
-  waterBlack: { colors: ["#0d0f10", "#08090a", "#15181a"], scale: 1.1, bump: 0.003, accent: 0, accentScale: 0.6, detail: 0.2, roughness: [0.2, 0.32] },
+  waterBlack: { colors: ["#0d0f10", "#08090a", "#15181a"], scale: 1.1, bump: 0.003, accent: 0, accentScale: 0.6, detail: 0.2, roughness: [0.2, 0.32], open: 0.3 },
   /** A small pond's water, brown and nearly black. */
-  waterPond: { colors: ["#1b2020", "#111514", "#2b322e"], scale: 1.1, bump: 0.006, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.34, 0.5] },
+  waterPond: { colors: ["#1b2020", "#111514", "#2b322e"], scale: 1.1, bump: 0.006, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.34, 0.5], open: 0.5 },
   /** A wide lake's water, brown grey, its ripples lying along the waves, x. */
-  waterLake: { colors: ["#35474b", "#2a3a3e", "#435659"], scale: 5, stretch: [0.3, 1, 1], bump: 0.014, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.36, 0.56], clear: 0.16 },
+  waterLake: { colors: ["#35474b", "#2a3a3e", "#435659"], scale: 5, stretch: [0.3, 1, 1], bump: 0.014, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.36, 0.56], clear: 0.16, open: 0.5 },
   /** A forest river's: clear, but brown from the bogs it comes from, its ripples along the current, x. */
-  waterRiver: { colors: ["#34332b", "#282922", "#444238"], scale: 6, stretch: [0.22, 1, 1], bump: 0.012, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.34, 0.54], clear: 0.14 },
-  waterDeep: { colors: ["#1c2f38", "#122028", "#2f4a55"], scale: 1.2, bump: 0.012, accent: 0.1, accentScale: 0.6, detail: 0.4, roughness: [0.08, 0.25] },
+  waterRiver: { colors: ["#34332b", "#282922", "#444238"], scale: 6, stretch: [0.22, 1, 1], bump: 0.012, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.34, 0.54], clear: 0.14, open: 0.5 },
+  /** A mill pond's: brown and nearly black, but for the sky on it, and hardly moving. */
+  waterMill: { colors: ["#1b241f", "#131a15", "#28322b"], scale: 1.9, stretch: [1, 1, 1.5], bump: 0, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.2, 0.3], water: { runs: 0.04, chop: 0.16 } },
+  /** A brook over its stones, seen through, gone at its edges as its tone says, and the same after a gate has been opened on it. */
+  waterBrook: { colors: ["#3a3a2e", "#2b2c23", "#4c4a3b"], scale: 5, stretch: [0.4, 1, 1], bump: 0, accent: 0.1, accentScale: 1.4, detail: 0.6, roughness: [0.2, 0.35], fades: true, clear: 0.2, water: { runs: 0.45, chop: 0.34, broken: 0.1 } },
+  waterSpate: { colors: ["#4a4a3d", "#36362b", "#5e5c4c"], scale: 5, stretch: [0.34, 1, 1], bump: 0.012, accent: 0.1, accentScale: 1.4, detail: 0.8, roughness: [0.25, 0.45], fades: true, clear: 0.12, water: { runs: 1.7, chop: 0.6, broken: 0.6 } },
+  /** Water that falls or is driven out white: a thin veil over a dam's planks, and what comes from under its gate. */
+  waterVeil: { colors: ["#8b9b9a", "#6d7d7d", "#a9b5b3"], scale: 9, stretch: [0.13, 1, 1.4], bump: 0.01, accent: 0.1, accentScale: 3, detail: 0.8, roughness: [0.2, 0.45], fades: true, clear: 0.34, bothSides: true, water: { runs: 1.5, chop: 0.3, broken: 0.45 } },
+  waterWhite: { colors: ["#93a19f", "#74827f", "#b6c0bc"], scale: 9, stretch: [0.2, 1, 1], bump: 0.03, accent: 0.14, accentScale: 5, detail: 1, roughness: [0.4, 0.8], fades: true, clear: 0.06, bothSides: true, water: { runs: 2.6, chop: 0.5, broken: 0.95 } },
+  waterDeep: { colors: ["#1c2f38", "#122028", "#2f4a55"], scale: 1.2, bump: 0.012, accent: 0.1, accentScale: 0.6, detail: 0.4, roughness: [0.08, 0.25], open: 0.5 },
 
   glass: { colors: ["#7f8f8f", "#647474", "#a9b8b4"], scale: 2, bump: 0, detail: 0, roughness: [0.1, 0.25], clear: 0.5 },
   /** A window's pane by day, with a dark room behind it, and by night, with a candle in that room. */

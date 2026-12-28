@@ -1,0 +1,88 @@
+// From the valley to the lake, and along its shore to the smithy, alone and by night. Nothing has to be
+// done here, and nothing happens. The road crosses a wet meadow and comes down onto the sand, with the
+// moon over the water. A book lies on a stone in a light of its own, and a small fish turns in the
+// shallows. Far off, where the shore bends, stands the smithy, lit from inside, with smoke over it.
+//
+// The flats go on from the valley's at FLATS, down to the SAND, from x 171 to 181, and up to the yard's 0
+// by x 187. The lake lies behind the lane, from z -2.6 on, and again before it, with reeds in both.
+
+import { flat, placeBook, placeMade, slope, type ActorDef, type Scene } from "@vanahalv/level";
+import { FLATS, SHORE } from "./forest";
+import { ROAD, SEAM } from "./way";
+
+const PLACE = "shore";
+const SAND = -1.1;
+const LAKE = -1.24;
+const WIDE = [-3, 3] as const;
+
+const stone = placeMade("stone-seat", { id: "shore-stone", name: "shore-stone", location: PLACE, at: { x: 178.6, z: -0.74, y: SAND }, yaw: 8, state: "seat" });
+const book = placeBook({ id: "shore-book", name: "book", location: PLACE, at: { x: 178.6, z: -0.66, y: SAND + 0.43 }, yaw: 174, passages: ["into-a-lake", "the-ruffe"] });
+const willow = placeMade("old-willow", { id: "shore-willow", name: "shore-willow", location: PLACE, at: { x: 174.6, z: -5.2, y: LAKE - 0.25 } });
+/** The smithy as it shows from here, small and far off. The next scene has the one she comes to. */
+const FAR_OFF = { x: 186, z: -38, y: 0.95 };
+const smithy = placeMade("far-smithy", { id: "shore-far-smithy", name: "shore-far-smithy", location: PLACE, at: FAR_OFF });
+const ruffe: ActorDef = { id: "shore-ruffe", name: "shore-ruffe", asset: "library:animal_ruffe", location: PLACE, at: { x: 177.1, z: -4.7, y: LAKE - 0.05 }, height: 0.214, yaw: 12 };
+
+export const shoreScene: Scene = {
+  text: {
+    shore: ["Lake shore", "Järve kallas"],
+    "shore-stone": ["a stone", "kivi"],
+    "shore-willow": ["an old willow", "vana paju"],
+    "shore-far-smithy": ["a smithy far off", "sepikoda kaugel"],
+    "shore-ruffe": ["a ruffe", "kiisk"],
+  },
+  locations: [{ id: PLACE, name: "shore", kind: "exterior", view: "side", lane: 0, area: { x: [SHORE, SEAM.yard], z: [-54, 3] } }],
+  turns: [{ id: "shore-turn", from: PLACE, to: "smithy-yard", area: { x: [188, 196], z: [-3, 3] }, begins: { x: 188.5, z: 0 }, settles: { x: 195.5, z: 0 } }],
+  shapes: [
+    flat("shore-flats", [SHORE, 167], WIDE, FLATS),
+    slope("shore-down", WIDE, { at: 171, y: SAND }, { at: 167, y: FLATS }),
+    flat("shore-sand", [171, 181], WIDE, SAND),
+    slope("shore-up", WIDE, { at: 181, y: SAND }, { at: 187, y: 0 }),
+    flat("shore-end", [187, SEAM.yard], WIDE),
+  ],
+  // Warm on the pages in all this blue: its stone is one of many here.
+  sources: [{ id: "shore-book-glow", at: { x: 178.6, z: -0.35, y: SAND + 0.95 }, colour: "#ffc98a", strength: 9, reach: 2.6 }],
+  objects: [stone.object, book.object, willow.object, smithy.object],
+  books: [book.book],
+  actors: [ruffe],
+  arrivals: [
+    { id: "at-the-shore", area: { x: [170.4, SEAM.yard], z: [-3, 3] }, act: () => ({ checkpoint: "shore-first" }) },
+    // Once only: whoever comes back this way from the smithy is still put back in the smithy.
+    { id: "leaves-the-shore", area: { x: [187, 188.4], z: [-3, 3] }, act: () => ({ checkpoint: "shore-last" }) },
+  ],
+  checkpoints: [
+    { id: "shore-first", location: PLACE, at: { x: 171.6, z: 0, y: SAND } },
+    { id: "shore-last", location: PLACE, at: { x: 187.4, z: 0 } },
+  ],
+  land: {
+    ground: [
+      { shapes: ["shore-flats"], of: "meadow" },
+      { shapes: ["shore-down", "shore-sand", "shore-up"], of: "sand" },
+      { shapes: ["shore-end"], of: "meadow" },
+    ],
+    roads: [
+      { line: [{ x: SHORE, z: 0.1 }, { x: 167, z: -0.2 }, { x: 171, z: 0 }], width: ROAD },
+      { line: [{ x: 184.5, z: 0 }, { x: SEAM.yard, z: 0 }], width: ROAD },
+    ],
+    water: [
+      { in: { x: [169, 189], z: [-13, -2.4] }, y: LAKE, shore: "sand" },
+      { in: { x: [160, 190], z: [-30, -16] }, y: LAKE, shore: "mud" },
+      { in: { x: [173, 185], z: [4, 18] }, y: LAKE, shore: "sand" },
+    ],
+    rises: [
+      { line: [{ x: 162, z: -14.5, y: LAKE - 0.1 }, { x: 190, z: -14.5, y: LAKE - 0.1 }], spread: 6 },
+      { line: [{ x: 168, z: -33, y: LAKE - 0.3 }, { x: 178, z: -33, y: LAKE - 0.1 }], spread: 6 },
+      { line: [{ x: 170, z: -40, y: -3 }, { x: 178, z: -40, y: -1.2 }, { x: 185, z: -40, y: 0.5 }, { x: 202, z: -40, y: 1.2 }], spread: 10 },
+    ],
+    planting: [
+      { in: { x: [158, 168.5], z: [-12, -5] }, density: 4, mix: { birch: 2, alder: 2, bush: 1 }, size: [0.7, 1.3] },
+      // Nothing with a crown here: the moon is low behind it, and would lay it across the road as one dark block.
+      { in: { x: [187, 191], z: [-13, -5.5] }, density: 6, mix: { bush: 1 }, size: [0.8, 1.3] },
+      { in: [{ x: [SHORE, 170], z: [-7, -1.4] }, { x: [SHORE, 171], z: [1.9, 8] }, { x: [185, 192], z: [-7, -1.4] }, { x: [184, 192], z: [1.9, 8] }], density: 45, mix: { "tall-grass": 1 } },
+      { in: [{ x: [168, 190], z: [-6, -2] }, { x: [172, 187], z: [3, 8] }], density: 60, mix: { reeds: 1 }, size: [1, 1.7] },
+      { in: { x: [160, 192], z: [-17, -12] }, density: 60, mix: { reeds: 1 }, size: [1.4, 2] },
+      { in: { x: [171, 184], z: [-3.4, -1.9] }, density: 9, mix: { stone: 1 }, size: [0.4, 1] },
+    ],
+    places: { [PLACE]: { backdrop: "reed-shore", open: true, fog: 0.6, foreground: true, light: 2.2 } },
+  },
+};

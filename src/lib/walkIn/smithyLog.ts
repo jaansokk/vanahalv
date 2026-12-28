@@ -9,6 +9,9 @@
 //
 // The frame is that of the measured plan: x runs along its length, with the door at +x. Seen from
 // the door the forge is on the right, at -z, and the window on the left, at +z.
+//
+// ./smithyLogTall.ts is a longer and higher one with its room laid out afresh, and draws most of
+// itself with what is here. `more` is how much further each end is from the middle there: nothing here.
 
 import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { wallLogs, wallTop, type LogStyle, type Panel, type Point, type Roof, type Wall } from "../buildings";
@@ -102,8 +105,8 @@ const SCREEN = { z0: -0.44, z1: -0.24 } as const;
 const HOOD = { foot: 1.7, low: [-IX, -1.4, -1.92, -0.22], high: [-IX, -1.72, -1.82, -0.56] } as const;
 
 /** How black the smoke has made a place in the room, from 0 to 1: most over the forge, and up under the ceiling. */
-function sooted(x: number, y: number, z: number): number {
-  const d = Math.hypot(x + 2.2, (z + 0.9) * 0.85);
+function sooted(x: number, y: number, z: number, more = 0): number {
+  const d = Math.hypot(x + more + 2.2, (z + 0.9) * 0.85);
   const rise = Math.min(1, Math.max(0, (y - 0.5) / 1.3));
   return Math.min(1, Math.max(0, 1.2 - d / 3) * (0.3 + 0.85 * rise) + 0.16 * rise);
 }
@@ -113,7 +116,7 @@ function sooted(x: number, y: number, z: number): number {
  * outside, browner inside and black with soot near the forge. `inward` is the side of the wall the
  * room is on.
  */
-function logs(wall: Wall, inward: 1 | -1, ends: (k: number) => readonly [number, number] = () => [0, 0]): BufferGeometry {
+function logs(wall: Wall, inward: 1 | -1, ends: (k: number) => readonly [number, number] = () => [0, 0], more = 0): BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
@@ -134,8 +137,8 @@ function logs(wall: Wall, inward: 1 | -1, ends: (k: number) => readonly [number,
         const a = (j / sides) * 2 * Math.PI;
         const [c, h] = [Math.cos(a), Math.sin(a)];
         const p: Point = alongX ? [s, l.y + r * h, l.at + r * c] : [l.at + r * c, l.y + r * h, s];
-        const inside = Math.min(1, Math.max(0, c * inward * 1.6 + 0.2)) * (Math.abs(p[0]) < HX && Math.abs(p[2]) < HZ ? 1 : 0);
-        const dark = 1 - 0.84 * inside * sooted(...p);
+        const inside = Math.min(1, Math.max(0, c * inward * 1.6 + 0.2)) * (Math.abs(p[0]) < HX + more && Math.abs(p[2]) < HZ ? 1 : 0);
+        const dark = 1 - 0.84 * inside * sooted(...p, more);
         const t = tone * (0.93 + 0.14 * hash3(Math.round(s * 5), j, l.y)) * dark;
         return { p, n: (alongX ? [0, h, c] : [c, h, 0]) as Point, c: [t * (0.84 + 0.3 * inside), t * (0.86 + 0.14 * inside), t * (0.93 - 0.05 * inside)] as Point };
       });
@@ -241,26 +244,27 @@ const consoles = (k: number): readonly [number, number] => [k === 8 ? -0.16 : 0,
 /** The topmost log of the door wall lies over the porch's ceiling, and its ends stay inside the long walls'. */
 const doorEnds = (k: number): readonly [number, number] => (k === 9 ? [-0.36, -0.36] : [0, 0]);
 
-/** The stones and the sill beam under a long wall. */
-function under(side: 1 | -1): List {
-  const list: List = [["logsX", bar([-HX, 0, side * (HZ - 0.12)], [HX, BASE + 0.16, side * (HZ + 0.115)], 0.72)]];
-  let x = -HX - 0.32;
-  for (let i = 0; x < HX + 0.3; i++) {
-    const wide = Math.min(0.3 + 0.36 * hash3(i, side, 4), HX + 0.34 - x);
-    if (wide > 0.12) list.push(["granite", blockStone([x + 0.006, -0.12, Math.min(side * (HZ - 0.08), side * (HZ + 0.17))], [x + wide - 0.006, 0.13 + 0.03 * hash3(i, side, 6), Math.max(side * (HZ - 0.08), side * (HZ + 0.17))], [[0, 0, side], [0, 1, 0]], i * 2.7 + side)]);
+/** The stones and the sill beam under a long wall, whose lowest log lies on `base`. */
+function under(side: 1 | -1, more = 0, base = BASE): List {
+  const hx = HX + more;
+  const list: List = [["logsX", bar([-hx, 0, side * (HZ - 0.12)], [hx, base + 0.16, side * (HZ + 0.115)], 0.72)]];
+  let x = -hx - 0.32;
+  for (let i = 0; x < hx + 0.3; i++) {
+    const wide = Math.min(0.3 + 0.36 * hash3(i, side, 4), hx + 0.34 - x);
+    if (wide > 0.12) list.push(["granite", blockStone([x + 0.006, -0.12, Math.min(side * (HZ - 0.08), side * (HZ + 0.17))], [x + wide - 0.006, base + 0.01 + 0.03 * hash3(i, side, 6), Math.max(side * (HZ - 0.08), side * (HZ + 0.17))], [[0, 0, side], [0, 1, 0]], i * 2.7 + side)]);
     x += wide;
   }
   return list;
 }
-function underEnd(way: 1 | -1): List {
+function underEnd(way: 1 | -1, base = BASE): List {
   const list: List = [];
   // A beam behind the stones fills the gap under the lowest log.
   const spans: [number, number][] = way > 0 ? [[-HZ - 0.2, OPEN.from + 0.05], [OPEN.to - 0.05, HZ + 0.2]] : [[-HZ - 0.2, HZ + 0.2]];
-  for (const [a, b] of spans) list.push(["logsZ", bar([way * (HX - 0.1), 0, Math.max(a, -HZ)], [way * (HX + 0.1), BASE + 0.1, Math.min(b, HZ)], 0.6)]);
+  for (const [a, b] of spans) list.push(["logsZ", bar([way * (HX - 0.1), 0, Math.max(a, -HZ)], [way * (HX + 0.1), base + 0.1, Math.min(b, HZ)], 0.6)]);
   for (const [a, b] of spans)
     for (let z = a, i = 0; z < b - 0.05; i++) {
       const wide = b - z < 0.5 ? b - z : 0.28 + 0.3 * hash3(i, way, 9);
-      list.push(["granite", blockStone([Math.min(way * (HX - 0.08), way * (HX + 0.17)), -0.12, z + 0.006], [Math.max(way * (HX - 0.08), way * (HX + 0.17)), 0.12 + 0.03 * hash3(i, way, 7), z + wide - 0.006], [[way, 0, 0], [0, 1, 0]], i * 3.3 + way * 8)]);
+      list.push(["granite", blockStone([Math.min(way * (HX - 0.08), way * (HX + 0.17)), -0.12, z + 0.006], [Math.max(way * (HX - 0.08), way * (HX + 0.17)), base + 0.03 * hash3(i, way, 7), z + wide - 0.006], [[way, 0, 0], [0, 1, 0]], i * 3.3 + way * 8)]);
       z += wide;
     }
   return list;
@@ -275,18 +279,19 @@ function wallPart(name: string, wall: Wall, inward: 1 | -1, ends: ((k: number) =
 }
 
 /** The boards that close the eaves over the long walls and the back one, up to the roof's laths. */
-function eaveBoards(): List {
+function eaveBoards(more = 0): List {
   const high = EAVE + PITCH * (REACH.side - 0.03) + 0.03;
+  const hx = HX + more;
   return [
-    ...[1, -1].map((s): List[number] => ["boardsX", bar([-HX + 0.1, 2.46, s * HZ - 0.03], [HX + 0.6, high, s * HZ + 0.03], 0.6)]),
-    ["boards", bar([-HX - 0.03, 2.34, -HZ + 0.1], [-HX + 0.03, high, HZ - 0.1], 0.6)],
+    ...[1, -1].map((s): List[number] => ["boardsX", bar([-hx + 0.1, 2.46, s * HZ - 0.03], [hx + 0.6, high, s * HZ + 0.03], 0.6)]),
+    ["boards", bar([-hx - 0.03, 2.34, -HZ + 0.1], [-hx + 0.03, high, HZ - 0.1], 0.6)],
   ];
 }
 
 /** What hangs on the back wall, over the bellows and beside the hood. */
-function backWall(): List {
+function backWall(base = BASE): List {
   const x = -IX + 0.012;
-  const list: List = [...underEnd(-1)];
+  const list: List = [...underEnd(-1, base)];
   for (const [z, y, r] of [[0.32, 1.86, 0.17], [0.4, 1.8, 0.13], [1.62, 1.72, 0.2]] as const) list.push(["iron", tint(ring([x + 0.02, y, z], r, 0.008, [1, 0, 0]), 0.9)]);
   for (const [i, z] of [0.72, 0.9, 1.08, 1.26].entries()) list.push(["iron", horseshoe([x, 2.05 - 0.02 * (i % 2), z], [1, 0, 0], 0.1 * (i - 1.5))]);
   for (const z of [0.32, 1.62]) list.push(["iron", rod(at(x - 0.05, 2.03 - (z > 1 ? 0.12 : 0), z), at(x + 0.05, 2.045 - (z > 1 ? 0.12 : 0), z), 0.008, 5)]);
@@ -325,11 +330,10 @@ function hammer(p: Point, along: Point, across: Point, long: number, size: numbe
 }
 
 const LANTERN: Point = [0.42, 1.62, IZ - 0.14];
-/** What is fixed to the window wall: the frame, a shelf, a rail of hammers, horseshoes and the lantern. */
-function windowWall(): List {
+/** A shelf on the window wall, a thick board on two slanting sticks, with odds and ends on it, and a rail of hammers under it. */
+function shelf(): List {
   const z = IZ;
-  const list: List = [...under(1), ...windowFrame()];
-  // The shelf: a thick board on two slanting sticks, with odds and ends on it.
+  const list: List = [];
   list.push(["dryWood", bar([-2.05, 1.56, z - 0.27], [-0.25, 1.6, z + 0.03], 0.9)]);
   for (const x of [-1.85, -0.45]) list.push(["dryWood", pole(at(x, 1.2, z - 0.0), at(x, 1.57, z - 0.22), 0.022)]);
   list.push(["dryWood", bar([-0.72, 1.6, z - 0.24], [-0.4, 1.76, z - 0.04], 0.75)], ["dryWood", tint(rod(at(-1.62, 1.6, z - 0.13), at(-1.62, 1.82, z - 0.13), 0.09, 9, 0.075), 0.85)]);
@@ -337,6 +341,13 @@ function windowWall(): List {
   // A rail with hammers and chisels hung by their heads.
   list.push(["dryWood", bar([-1.7, 1.24, z - 0.05], [-0.5, 1.3, z + 0.03], 0.8)]);
   for (const [i, x] of [-1.52, -1.3, -1.08, -0.86, -0.66].entries()) list.push(...hammer([x, 1.33 + 0.01 * (i % 2), z - 0.085], [0.05 * (i - 2) * 0.3, -1, 0.02], [0, 0, 1], 0.32 + 0.05 * (i % 3), 0.042 + 0.008 * (i % 3)));
+  return list;
+}
+
+/** What is fixed to the window wall: the frame, the shelf, horseshoes and the lantern. */
+function windowWall(): List {
+  const z = IZ;
+  const list: List = [...under(1), ...windowFrame(), ...shelf()];
   // Horseshoes on nails, beside the window and over it.
   for (const [i, x] of [0.0, 0.17, 0.72, 0.89].entries()) list.push(["iron", horseshoe([x, 2.06 - 0.03 * (i % 2), z - 0.012], [0, 0, -1], 0.08 * (i - 1.5))]);
   list.push(...lantern(LANTERN));
@@ -351,8 +362,8 @@ function lantern([x, y, z]: Point): List {
 }
 
 /** The door's posts, lintel and sill. */
-function doorWall(): List {
-  const list: List = [...underEnd(1)];
+function doorWall(base = BASE): List {
+  const list: List = [...underEnd(1, base)];
   const [x0, x1] = [HX - R + 0.01, HX + R + 0.03];
   for (const [a, b] of [[OPEN.from - 0.02, DOOR.from], [DOOR.to, OPEN.to + 0.02]] as const) list.push(["boards", bar([x0, 0.02, a], [x1, OPEN.top + 0.01, b], 0.8)]);
   list.push(["boardsZ", bar([x0 + 0.005, DOOR.top, DOOR.from], [x1 - 0.005, OPEN.top + 0.01, DOOR.to], 0.8)], ["boardsZ", bar([x0 - 0.01, -0.05, DOOR.from], [x1 + 0.02, DOOR.bottom, DOOR.to], 0.75)]);
@@ -376,19 +387,20 @@ function wheel(c: Point, r: number, normal: Point, tone = 1): List {
 }
 
 /** Outside the wall by the forge: a wheel and two iron tyres waiting for the smith, as in 2007. */
-function rightWall(): List {
+function wheels(): List {
   const z = -HZ - R;
   const lean = (r: number): { c: Point; n: Point } => ({ c: [0, r * 0.97 + 0.01, z - 0.08 - r * 0.16], n: [0, 0.17, -1] });
   const [a, b, c] = [lean(0.46), lean(0.5), lean(0.36)];
-  return [...under(-1), ...wheel([1.75, a.c[1], a.c[2] - 0.06], 0.46, a.n, 0.95), ["iron", tint(ring([1.02, b.c[1], b.c[2]], 0.5, 0.014, b.n, 2 * Math.PI, 0, 24), 1.1)], ["iron", tint(ring([0.05, c.c[1], c.c[2]], 0.36, 0.014, c.n, 2 * Math.PI, 0, 22), 1.4)]];
+  return [...wheel([1.75, a.c[1], a.c[2] - 0.06], 0.46, a.n, 0.95), ["iron", tint(ring([1.02, b.c[1], b.c[2]], 0.5, 0.014, b.n, 2 * Math.PI, 0, 24), 1.1)], ["iron", tint(ring([0.05, c.c[1], c.c[2]], 0.36, 0.014, c.n, 2 * Math.PI, 0, 22), 1.4)]];
 }
+const rightWall = (): List => [...under(-1), ...wheels()];
 
 // The floor.
 
 /** Stamped earth in one skin, black round the forge and the anvil, paler where it is trodden from the door. */
-function ground(): List {
-  const [x0, x1, z0, z1] = [-IX - 0.05, HX - R + 0.02, -IZ - 0.05, IZ + 0.05];
-  const [nx, nz] = [30, 20];
+function ground(more = 0, anvil: { x: number; z: number } = ANVIL): List {
+  const [x0, x1, z0, z1] = [-IX - 0.05 - more, HX - R + 0.02 + more, -IZ - 0.05, IZ + 0.05];
+  const [nx, nz] = [Math.round((30 * (HX + more)) / HX), 20];
   const points: Point[] = [];
   const col: number[] = [];
   const index: number[] = [];
@@ -396,8 +408,8 @@ function ground(): List {
     for (let j = 0; j <= nz; j++) {
       const [x, z] = [x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz];
       points.push([x, FLOOR + 0.016 * (hash3(i, j, 3) - 0.75), z]);
-      const near = Math.max(0, 1 - Math.hypot(x + 1.2, (z + 0.85) * 0.9) / 2.3);
-      const trodden = Math.max(0, 1 - Math.abs(z) / 1.1) * Math.max(0, Math.min(1, (x + 0.6) / 2.2));
+      const near = Math.max(0, 1 - Math.hypot(x + more + 1.2, (z + 0.85) * 0.9) / 2.3);
+      const trodden = Math.max(0, 1 - Math.abs(z) / 1.1) * Math.max(0, Math.min(1, (x - more + 0.6) / 2.2));
       const t = 0.72 + 0.3 * trodden - 0.4 * near + 0.14 * (hash3(j, i, 8) - 0.5);
       col.push(t * (1 - 0.04 * near), t * (1 - 0.02 * near), t * (1 + 0.1 * near));
       const k = i * (nz + 1) + j;
@@ -414,7 +426,7 @@ function ground(): List {
     for (let i = 0; i < count; i++) {
       const [a, d] = [hash3(i, seed, 1) * 2 * Math.PI, Math.sqrt(hash3(i, seed, 2)) * spread];
       const [x, z] = [c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d];
-      if (Math.abs(x) > IX - 0.1 || Math.abs(z) > IZ - 0.06 || (x < HEARTH.x1 + 0.03 && z < SCREEN.z1)) continue;
+      if (Math.abs(x) > IX + more - 0.1 || Math.abs(z) > IZ - 0.06 || (x + more < HEARTH.x1 + 0.03 && z < SCREEN.z1)) continue;
       const s = size * (0.5 + hash3(i, seed, 3));
       if (surface === "soot") list.push([surface, lump([x, FLOOR + s * 0.25, z], s, 1.2 + 1.4 * hash3(i, seed, 5), i + seed, 0.7)]);
       else {
@@ -423,19 +435,20 @@ function ground(): List {
       }
     }
   };
-  flecks(130, [ANVIL.x, ANVIL.z], 0.85, "iron", 0.018, 3);
-  flecks(46, [-1.05, -1.2], 0.62, "soot", 0.026, 5);
-  flecks(20, [-1.35, -0.7], 0.5, "soot", 0.02, 7);
+  flecks(130, [anvil.x, anvil.z], 0.85, "iron", 0.018, 3);
+  flecks(46, [-1.05 - more, -1.2], 0.62, "soot", 0.026, 5);
+  flecks(20, [-1.35 - more, -0.7], 0.5, "soot", 0.02, 7);
   // Flat stones before the door.
   for (const [i, [x, z, w, d]] of ([[3.3, -0.72, 0.62, 0.7], [3.28, 0.04, 0.55, 0.66], [3.92, -0.4, 0.5, 0.62], [3.9, 0.3, 0.62, 0.5], [4.5, -0.05, 0.46, 0.56], [4.48, -0.75, 0.42, 0.44]] as const).entries())
-    list.push(["granite", blockStone([x, -0.12, z], [x + w, 0.022 + 0.012 * hash3(i, 1, 1), z + d], [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], i * 5.1, 0.12)]);
+    list.push(["granite", blockStone([x + more, -0.12, z], [x + more + w, 0.022 + 0.012 * hash3(i, 1, 1), z + d], [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], i * 5.1, 0.12)]);
   return list;
 }
 
 // The forge.
 
 const RECESS: BrickOpening = { from: -1.55, to: -0.82, bottom: FLOOR, foot: 0.36, crown: 0.52, slim: true };
-function forge(): List {
+/** The forge, its hood up to a `ceiling`. */
+function forge(ceiling: number = CEILING): List {
   const list: List = [];
   const { x0, x1, z0, z1, top: high } = HEARTH;
   const wide = SCREEN.z1;
@@ -468,7 +481,7 @@ function forge(): List {
   // The hood: brick on an iron frame, narrower towards the chimney, black inside.
   const [lx0, lx1, lz0, lz1] = HOOD.low;
   const [hx0, hx1, hz0, hz1] = HOOD.high;
-  const [y0, y1] = [foot + 0.07, CEILING + 0.02];
+  const [y0, y1] = [foot + 0.07, ceiling + 0.02];
   const t = (y: number) => (y - y0) / (y1 - y0);
   const mix = (a: number, b: number) => (y: number) => a + (b - a) * t(y);
   const ringAt = (y: number, inset: number): Point[] => [[mix(lx0, hx0)(y) + inset * 0.6, y, mix(lz1, hz1)(y) - inset], [mix(lx1, hx1)(y) - inset, y, mix(lz1, hz1)(y) - inset], [mix(lx1, hx1)(y) - inset, y, mix(lz0, hz0)(y) + inset], [mix(lx0, hx0)(y) + inset * 0.6, y, mix(lz0, hz0)(y) + inset]];
@@ -724,8 +737,8 @@ function coalBox(): List {
 }
 
 const BARREL = { x: 0.52, z: -1.58, r: 0.25, high: 0.64 } as const;
-/** By the wall across from the bench: a barrel with odd lengths of iron in it, a crate of old horseshoes and a chopping block to sit on. */
-function stores(): List {
+/** A barrel with odd lengths of iron in it. */
+function barrel(): List {
   const { x, z, r, high } = BARREL;
   const list: List = [];
   const staves = new LatheGeometry([[r * 0.86, 0], [r, high * 0.32], [r * 1.02, high * 0.55], [r * 0.9, high], [r * 0.82, high], [r * 0.9, high * 0.6], [r * 0.8, 0.12], [0, 0.12]].map(([a, b]) => new Vector2(a, b)), 16);
@@ -735,6 +748,11 @@ function stores(): List {
     const a = i * 2.4;
     list.push(["iron", tint(rod(at(x + 0.05 * Math.cos(a), FLOOR + 0.14, z + 0.05 * Math.sin(a)), at(x + 0.2 * Math.cos(a), FLOOR + 0.85 + 0.35 * hash3(i, 13, 1), z + 0.17 * Math.sin(a)), 0.008 + 0.006 * hash3(i, 13, 2), 5), 0.8 + 0.9 * hash3(i, 13, 3))]);
   }
+  return list;
+}
+/** By the wall across from the bench: the barrel, a crate of old horseshoes and a chopping block to sit on. */
+function stores(): List {
+  const list = barrel();
   list.push(...crate([1.1, 1.72], [-IZ + 0.05, -1.46], FLOOR, 0.3, 0.88));
   list.push(["iron", tint(box({ min: [1.13, FLOOR + 0.12, -IZ + 0.08], max: [1.69, FLOOR + 0.16, -1.49] }), 0.55)]);
   for (let i = 0; i < 16; i++) list.push(["iron", tint(ring([1.2 + 0.42 * hash3(i, 14, 1), FLOOR + 0.19 + 0.07 * hash3(i, 14, 2), -IZ + 0.14 + 0.24 * hash3(i, 14, 3)], 0.06, 0.011, [hash3(i, 14, 4) - 0.5, 1, hash3(i, 14, 5) - 0.5], 1.5 * Math.PI, i * 1.7, 8), 0.9 + 1.1 * hash3(i, 14, 6))]);
@@ -742,43 +760,49 @@ function stores(): List {
   return list;
 }
 
-/** In the corner behind the bellows: bars of iron on end, and a wheel that waits for its tyre. */
-function corner(): List {
+/** Bars of iron on end in the corner behind the bellows. */
+function bars(): List {
   const list: List = [];
   for (let i = 0; i < 13; i++) {
     const [z, long] = [1.5 + 0.34 * hash3(i, 15, 1), 1.3 + 0.75 * hash3(i, 15, 2)];
     const foot = -IX + 0.2 + 0.24 * hash3(i, 15, 3);
     list.push(["iron", tint(rod(at(foot, FLOOR, z), at(-IX + 0.03 + 0.04 * hash3(i, 15, 5), FLOOR + long, z + 0.1 * (hash3(i, 15, 4) - 0.6)), 0.008 + 0.007 * hash3(i, 15, 6), 5), 0.8 + 0.8 * hash3(i, 15, 7))]);
   }
-  const r = 0.45;
-  return [...list, ...wheel([-1.92, FLOOR + r + 0.01, IZ - 0.17], r, [0, 0.2, -1])];
+  return list;
 }
+/** The same, with a wheel that waits for its tyre. */
+const corner = (): List => [...bars(), ...wheel([-1.92, FLOOR + 0.45 + 0.01, IZ - 0.17], 0.45, [0, 0.2, -1])];
 
 // Over the walls: the ceiling, the rafters' feet, the porch and the chimney.
 
 const BEAMS = [-0.95, 1.15];
-function ceiling(): List {
-  const list: List = BEAMS.map((x) => ["logsZ", tint(rod(at(x, CEILING - 0.11, -HZ), at(x, CEILING - 0.11, HZ), 0.12, 10), 0.75)]);
-  const count = 27;
-  const each = (2 * HX - 0.1) / count;
+const BEAM = { r: 0.12, under: 0.11 } as const;
+const beams = (xs: readonly number[] = BEAMS): List => xs.map((x) => ["logsZ", tint(rod(at(x, CEILING - BEAM.under, -HZ), at(x, CEILING - BEAM.under, HZ), BEAM.r, 10), 0.75)]);
+function boarding(more = 0): List {
+  const list: List = [];
+  const hx = HX + more;
+  const hood = HOOD.high[1] - more;
+  const count = Math.round((27 * hx) / HX);
+  const each = (2 * hx - 0.1) / count;
   // The boards lie along the room's width, black over the forge. Round the hood they stop short.
   for (let i = 0; i < count; i++) {
-    const [a, b] = [-HX + 0.05 + i * each, -HX + 0.05 + (i + 1) * each];
-    const cut = a < HOOD.high[1] + 0.04;
+    const [a, b] = [-hx + 0.05 + i * each, -hx + 0.05 + (i + 1) * each];
+    const cut = a < hood + 0.04;
     const z0 = cut ? HOOD.high[3] + 0.02 : -HZ + 0.06;
-    const dark = 1 - 0.7 * sooted((a + b) / 2, CEILING, cut ? 0 : -0.5);
+    const dark = 1 - 0.7 * sooted((a + b) / 2, CEILING, cut ? 0 : -0.5, more);
     list.push(["planksZ", bar([a + 0.003, CEILING, z0], [b - 0.003, CEILING + 0.028 + 0.004 * hash3(i, 1, 1), HZ - 0.06], 0.8 * dark, 0.14)]);
     if (cut) list.push(["planksZ", bar([a + 0.003, CEILING, -HZ + 0.06], [b - 0.003, CEILING + 0.03, HOOD.high[2] - 0.02], 0.3)]);
   }
-  list.push(["planksZ", tint(box({ min: [HOOD.high[1] + 0.04, CEILING + 0.026, -HZ + 0.08], max: [HX - 0.06, CEILING + 0.034, HZ - 0.08] }), 0.3)], ["planksZ", tint(box({ min: [-HX + 0.06, CEILING + 0.026, HOOD.high[3] + 0.03], max: [HOOD.high[1] + 0.04, CEILING + 0.034, HZ - 0.08] }), 0.3)]);
+  list.push(["planksZ", tint(box({ min: [hood + 0.04, CEILING + 0.026, -HZ + 0.08], max: [hx - 0.06, CEILING + 0.034, HZ - 0.08] }), 0.3)], ["planksZ", tint(box({ min: [-hx + 0.06, CEILING + 0.026, HOOD.high[3] + 0.03], max: [hood + 0.04, CEILING + 0.034, HZ - 0.08] }), 0.3)]);
   return list;
 }
+const ceiling = (): List => [...beams(), ...boarding()];
 
 const STACK = { x0: -1.58, x1: -0.5, z0: -1.78, z1: -0.92, top: 4.42 } as const;
 /** The iron plate over the chimney: how far over its top it lies, and how far past its sides it reaches. */
 const LID = { gap: 0.145, past: 0.17 } as const;
 /** The forge's smoke comes out on all sides under that plate. */
-const SMOKE: SmokeOutlet = { at: [(STACK.x0 + STACK.x1) / 2, STACK.top + LID.gap / 2, (STACK.z0 + STACK.z1) / 2], size: [STACK.x1 - STACK.x0, STACK.z1 - STACK.z0], cover: LID.past };
+export const SMOKE: SmokeOutlet = { at: [(STACK.x0 + STACK.x1) / 2, STACK.top + LID.gap / 2, (STACK.z0 + STACK.z1) / 2], size: [STACK.x1 - STACK.x0, STACK.z1 - STACK.z0], cover: LID.past };
 /** The roof's covering over its underside, about, where the chimney goes through. */
 const COVER = 0.12;
 const slopeAt = (z: number) => EAVE + PITCH * (DEPTH / 2 - Math.abs(z)) + COVER * Math.hypot(1, PITCH);
@@ -816,22 +840,24 @@ function chimney(): List {
 }
 
 /** The rafters' feet under the eaves, and the porch: a beam on the long walls' upper logs, and boards over it. */
-function eaves(): List {
+function eaves(more = 0): List {
   const list: List = [];
   const under = 0.055;
+  const hx = HX + more;
+  const feet = Math.round(8 + (2 * more) / 0.93);
   // Along the sides and the back, each foot runs from the wall out to near the eave.
   const foot = (inner: Vector3, outer: Vector3) => list.push(["boards", tint(rod(inner, outer, 0.05, 7, 0.046), 0.8 + 0.3 * hash3(inner.x, inner.z, 2))]);
   const y = (d: number) => EAVE + PITCH * d - under * Math.hypot(1, PITCH);
-  for (const s of [1, -1]) for (let i = 0; i < 8; i++) { const x = -2.75 + i * 0.93; foot(at(x, y(0.62), s * (DEPTH / 2 - 0.62)), at(x, y(0.07), s * (DEPTH / 2 - 0.07))); }
-  for (let i = 0; i < 4; i++) { const z = -1.4 + i * 0.93; foot(at(-HX - REACH.side + 0.62, y(0.62), z), at(-HX - REACH.side + 0.07, y(0.07), z)); }
-  for (let i = 0; i < 5; i++) { const z = -1.72 + i * 0.86; foot(at(HX + REACH.front - 0.75, y(0.75), z), at(HX + REACH.front - 0.07, y(0.07), z)); }
-  const beam = HX + 0.78;
+  for (const s of [1, -1]) for (let i = 0; i < feet; i++) { const x = -2.75 - more + i * 0.93; foot(at(x, y(0.62), s * (DEPTH / 2 - 0.62)), at(x, y(0.07), s * (DEPTH / 2 - 0.07))); }
+  for (let i = 0; i < 4; i++) { const z = -1.4 + i * 0.93; foot(at(-hx - REACH.side + 0.62, y(0.62), z), at(-hx - REACH.side + 0.07, y(0.07), z)); }
+  for (let i = 0; i < 5; i++) { const z = -1.72 + i * 0.86; foot(at(hx + REACH.front - 0.75, y(0.75), z), at(hx + REACH.front - 0.07, y(0.07), z)); }
+  const beam = hx + 0.78;
   list.push(["logsZ", tint(rod(at(beam, 2.4, -HZ - 0.22), at(beam, 2.4, HZ + 0.22), 0.105, 10), 0.85)]);
   const count = 17;
   const each = (2 * HZ - 0.24) / count;
   for (let i = 0; i < count; i++) {
     const z = -HZ + 0.12 + i * each;
-    list.push(["boardsX", bar([HX + 0.05, 2.507, z + 0.003], [HX + 0.93, 2.53 + 0.004 * hash3(i, 2, 2), z + each - 0.003], 0.8, 0.16)]);
+    list.push(["boardsX", bar([hx + 0.05, 2.507, z + 0.003], [hx + 0.93, 2.53 + 0.004 * hash3(i, 2, 2), z + each - 0.003], 0.8, 0.16)]);
   }
   return list;
 }
@@ -921,3 +947,6 @@ export const smithyLog: WalkIn = {
 
 /** What the fieldstone smithy, ./smithyFieldstone.ts, draws in the same way. */
 export { bricks, crate, facing, hammer, horseshoe, lump, ring, tongs, wedge };
+/** What the tall one, ./smithyLogTall.ts, takes: its measures, and most of what stands in it. */
+export { ANVIL, BARREL, BASE, BEAM, BELLOWS, BENCH, CEILING, COAL, DOOR, EAVE, FLOOR, HEARTH, HOOD, HX, HZ, IX, IZ, LANTERN, LEAF, LOG, PITCH, R, REACH, ROOF, SCREEN, TROUGH, WINDOW };
+export { anvil, backWall, bars, barrel, beams, bellows, bench, boarding, chimney, coalBox, consoles, doorEnds, doorWall, drawings, eaveBoards, eaves, forge, ground, lantern, logs, shelf, solidBox, trough, under, wheels, windowFrame, type List };

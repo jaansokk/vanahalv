@@ -17,6 +17,8 @@ Painted plates that stand far behind the 3D world, one or two per setting of the
 | `far-castle.jpg` | castle |
 | `misty-forest.jpg` | forest, the look slice's clearing and the default |
 | `night-sky.jpg` | the dream, a tall band of night sky |
+| `river-valley.jpg` | forest, for levels only |
+| `reed-shore.jpg` | water, for levels only |
 
 A scene's stage picks its plate from the plates that match it, many to many, with the session's seed and the scene's index ([`src/lib/stages.ts`](../../src/lib/stages.ts)). By hand, `?backdrop=PLATE` in the URL picks the first, and with `?dev`, the HUD's Backdrop menu or `B` (`Shift+B` goes back) picks another. Developer mode's asset gallery shows every plate and variant as painted. [`src/lib/backdrops.ts`](../../src/lib/backdrops.ts) lists the plates and the settings they were painted for.
 
@@ -36,7 +38,7 @@ OPENAI_API_KEY=... INSPO_DIR=/path/to/landscapes ./generate-all.sh [PLATE ...]
 - `plates.tsv` lists each plate, its setting and its reference photos. `prompts/PLATE.txt` holds its prompt.
 - Each plate is generated with two image models, `gpt-image-2.6-flare` and `gpt-image-2.6-sunburst`, at 1536 × 1024, quality `medium`, JPEG. Pick one and copy it here without the model suffix.
 - With reference photos, the script calls the image edits endpoint, and the prompt tells the model to use them for mood, light and depth only. Without any, it calls the generations endpoint.
-- The reference photos are Unsplash photos kept outside this repository. Never commit them. The script scales them into `generation/out/`, which git ignores, along with the raw results.
+- The reference photos are kept outside this repository: Unsplash photos, and photos from Wikimedia Commons for the levels' plates. Never commit them. The script scales them into `generation/out/`, which git ignores, along with the raw results.
 - `usage.json` records each call's token usage.
 - The scripts need macOS, for `sips`.
 

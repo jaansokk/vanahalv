@@ -4,11 +4,13 @@
 // the runtime to show. See ./README.md.
 
 import {
+  InteractionDef,
   LEVEL_FORMAT,
   type ArrivalDef,
   type BookDef,
   type CompanionChange,
   type CompanionState,
+  type FailText,
   type FailureKind,
   type Facts,
   type Id,
@@ -27,6 +29,7 @@ import {
   type Rest,
   type ShapeDef,
   type Spot,
+  type SweepReading,
   type Enactment,
   type Target,
   type TextKey,
@@ -39,6 +42,7 @@ import { inside, waterAt } from "../traversal/terrain";
 import { lightAt } from "./light";
 import { DEFAULT_REACH, checkpointsAt, groundDistance, inArea, type Placed } from "./place";
 import { booksSeen, choose, clearReach, liftable, objectSolids, reachOf, reachPoint, spotFor, worldTerrain, type Safe } from "./reach";
+import { readSweeps, stillSweeps, type Sweeps } from "./sweeps";
 
 /** What a step caused, for the runtime to show. */
 export type LevelEvent =
@@ -53,7 +57,7 @@ export type LevelEvent =
    * A failed attempt: by what, why, how it shows, whether the player has failed it before, and the
    * encounter Elli was in. A `consequence` carries the world to show before the restore.
    */
-  | { kind: "failed"; by: Id; text: TextKey; as: FailureKind; repeat: boolean; encounter: Id | null; shown?: WorldState }
+  | { kind: "failed"; by: Id; text: FailText; as: FailureKind; repeat: boolean; encounter: Id | null; shown?: WorldState }
   | { kind: "restored"; checkpoint: Id }
   | { kind: "ended"; ending: Id }
   /** A companion came back, at `from` if the level says where, or left. */
@@ -84,7 +88,7 @@ export interface Staged {
   book?: Id;
 }
 
-/** Where each companion in the level stands now, which only play knows: where one told to wait waits. */
+/** Where each companion in the level stands now, which only play knows: where one told to wait waits, and what a rule that asks for one is told (`LevelContext.companion`). */
 export type Stands = Readonly<Record<Id, Place>>;
 
 /** The runtime's own prompts, which a module's strings don't hold: picking up, putting down and reading a book. */
@@ -106,6 +110,8 @@ export interface Offer extends Placed {
   name: TextKey | null;
   /** The object it is about, whose own boxes don't hide it: the one taken or put down, or an interaction's target. */
   object?: Id;
+  /** The sweep it is with. Its `place` is then the nearest point of that to Elli, once `offerAt` has asked where she stands. */
+  sweep?: Id;
   /** Whether it gives away or spends what Elli carries, or leaves: see `InteractionDef.consequential`. */
   consequential?: boolean;
 }
@@ -138,10 +144,11 @@ function freeze<T>(value: T): T {
   return value;
 }
 
-/** The context a module's behaviour reads, with Elli at `at`. */
-export function contextOf(state: LevelState, at: Place | null): LevelContext {
+/** The context a module's behaviour reads, with Elli at `at`, for an interaction where the sweeps are now, and where the companions stand, for what may ask for them. */
+export function contextOf(state: LevelState, at: Place | null, sweeps: Readonly<Record<Id, SweepReading>> = {}, stands: Stands = {}): LevelContext {
   const solved = new Set(state.world.solved);
-  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id) });
+  const companion = (id: Id) => ((state.world.companions?.[id]?.doing ?? "away") === "away" ? null : (stands[id] ?? null));
+  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id), sweep: (id: Id) => sweeps[id] ?? null, companion });
 }
 
 /** The world as the module lays it out, before its variations are set up. */
@@ -245,6 +252,12 @@ export function targetPlace(module: LevelModule, world: WorldState, target: Targ
     const a = module.actors?.find((x) => x.id === target.actor);
     return a ? { location: a.location, ...a.at } : null;
   }
+  if ("sweep" in target) {
+    // Where it first lies, halfway along: where it is now, only play knows (./sweeps.ts).
+    const s = module.sweeps?.find((x) => x.id === target.sweep);
+    const way = ((s?.from ?? 0) * Math.PI) / 180;
+    return s ? { location: s.location, x: s.root.x + (Math.sin(way) * s.length) / 2, y: s.floor ?? 0, z: s.root.z + (Math.cos(way) * s.length) / 2 } : null;
+  }
   const place = world.objects[target.object]?.place;
   return place && typeof place === "object" ? place : null;
 }
@@ -263,9 +276,12 @@ const offered = new WeakMap<LevelModule, WeakMap<LevelState, Offer[]>>();
 /**
  * Everything Interact can do now, wherever Elli stands: the level's interactions, then reading a book,
  * taking and putting down. A book asks for both her hands, so it is offered only while they are empty.
- * Putting down has no place here: `offerAt` finds where. Read once per state.
+ * Putting down has no place here: `offerAt` finds where. Read once per state, or, in a level with
+ * sweeps or companions, each time it is asked with where they are now. Without `sweeps` they are taken as
+ * lying still, and without `stands` nobody knows where a companion is.
  */
-export function offers(module: LevelModule, state: LevelState): Offer[] {
+export function offers(module: LevelModule, state: LevelState, sweeps?: Sweeps, stands?: Stands): Offer[] {
+  if ((sweeps && module.sweeps?.length) || (stands && module.companions?.length)) return listOffers(module, state, sweeps, stands);
   let byState = offered.get(module);
   if (!byState) offered.set(module, (byState = new WeakMap()));
   let list = byState.get(state);
@@ -273,15 +289,19 @@ export function offers(module: LevelModule, state: LevelState): Offer[] {
   return list;
 }
 
-function listOffers(module: LevelModule, state: LevelState): Offer[] {
+function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = stillSweeps(module, state), stands?: Stands): Offer[] {
   if (state.world.ending !== null) return [];
-  const ctx = contextOf(state, null);
+  const swept = readSweeps(module, sweeps, null);
+  const ctx = contextOf(state, null, swept, stands);
   const list: Offer[] = [];
   for (const i of module.interactions ?? []) {
     const place = targetPlace(module, state.world, i.target);
+    // Only a sweep that lies still can be reached for.
+    if ("sweep" in i.target && !swept[i.target.sweep]?.resting) continue;
     if (!place || (i.offered && !holds(() => i.offered!(ctx)))) continue;
     const offer: Offer = { id: i.id, kind: "level", prompt: i.prompt, name: null, place, reach: i.reach ?? DEFAULT_REACH };
     if ("object" in i.target) offer.object = i.target.object;
+    if ("sweep" in i.target) offer.sweep = i.target.sweep;
     if (i.consequential === true) offer.consequential = true;
     list.push(offer);
   }
@@ -293,8 +313,9 @@ function listOffers(module: LevelModule, state: LevelState): Offer[] {
     if (!o.carry || carrying !== null || !place || typeof place !== "object" || o.hiddenIn?.includes(state.world.objects[o.id]!.state)) continue;
     list.push({ id: `take:${o.id}`, kind: "take", prompt: TAKE, name: o.name, place, reach: DEFAULT_REACH, object: o.id });
   }
-  if (carrying !== null) {
-    const name = module.objects?.find((o) => o.id === carrying)?.name ?? carrying;
+  const carried = carrying === null ? undefined : module.objects?.find((o) => o.id === carrying);
+  if (carrying !== null && !(carried?.keeps && holds(() => carried.keeps!(ctx)))) {
+    const name = carried?.name ?? carrying;
     list.push({ id: `put:${carrying}`, kind: "put", prompt: PUT, name, place: null, reach: 0, object: carrying });
   }
   return list;
@@ -323,6 +344,40 @@ export interface Stance {
    * pick up, since she would have to let go of it at once.
    */
   swimming?: boolean;
+  /** Where the level's sweeps are now: taken as lying still without it. */
+  sweeps?: Sweeps;
+  /** Where the companions stand now: known of none without it. */
+  stands?: Stands;
+}
+
+/**
+ * The interaction whose prompt stays in sight in `location` as things are (`InteractionDef.waits`),
+ * whether or not a press would do it now, or null.
+ */
+export function waitingIn(module: LevelModule, state: LevelState, location: Id): InteractionDef | null {
+  if (state.world.ending !== null) return null;
+  const waits = (module.interactions ?? []).filter((i) => {
+    const { target } = i;
+    return i.waits === true && "sweep" in target && module.sweeps?.some((s) => s.id === target.sweep && s.location === location);
+  });
+  if (waits.length === 0) return null;
+  const ctx = contextOf(state, null, readSweeps(module, stillSweeps(module, state), null));
+  return waits.find((i) => !i.offered || holds(() => i.offered!(ctx))) ?? null;
+}
+
+/**
+ * The offers with each sweep's at the nearest point of its body to Elli at `at`, and without those for
+ * one about to go: a hand that set out for it now might come too late.
+ */
+export function offersNear(module: LevelModule, state: LevelState, at: Place, sweeps?: Sweeps, stands?: Stands): Offer[] {
+  const list = offers(module, state, sweeps, stands);
+  if (!list.some((o) => o.sweep !== undefined)) return list;
+  const swept = readSweeps(module, sweeps ?? stillSweeps(module, state), at);
+  return list.flatMap((o) => {
+    if (o.sweep === undefined) return [o];
+    const { near, telling } = swept[o.sweep]!;
+    return telling || !near ? [] : [{ ...o, place: { location: near.location, x: near.x, y: near.y, z: near.z } }];
+  });
 }
 
 /**
@@ -333,10 +388,10 @@ export interface Stance {
  * An offer's reach is the grown Elli's, as written: Elli stands as near as her own arm asks
  * (./reach.ts `reachOf`), and, standing, may rise on her toes for it (`TIPTOE`). Swimming, she is
  * offered nothing to pick up, and she reads only standing on the ground. With her hands full beside a
- * book, putting down what she carries says that it is to read.
+ * book, putting down what she carries says that it is to read. What she `keeps` now isn't put down.
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
-  const list = offers(module, state);
+  const list = offersNear(module, state, at, stance.sweeps, stance.stands);
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
@@ -470,11 +525,12 @@ const ignored = (state: LevelState, reason: "not-offered" | "ended"): Step => ({
  * (./reading.ts), which tells `seePage` and `finishBook` as she goes. An offer that isn't open now, as a spent mechanism
  * or a second press, changes nothing. An interaction with a door changes only doors, facts, solved
  * work and what is said: an ending, a save, a failure, a staged moment or a change to anything else is
- * refused. `stands` says where the companions are, for one told to wait there.
+ * refused. `stands` says where the companions are, for one told to wait there and for a rule that asks,
+ * and `sweeps` where the level's sweeps are, taken as lying still without it.
  */
-export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place, stands?: Stands): Step {
+export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place, stands?: Stands, sweeps?: Sweeps): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
-  const offer = offers(module, state).find((o) => o.id === id);
+  const offer = offers(module, state, sweeps, stands).find((o) => o.id === id);
   if (!offer) return ignored(state, "not-offered");
   if (offer.kind === "read") return { state, events: [{ kind: "opened", book: offer.object! }] };
   if (offer.kind !== "level") {
@@ -487,7 +543,7 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
   const def = module.interactions!.find((i) => i.id === id)!;
   let outcome: Outcome;
   try {
-    outcome = def.act(contextOf(state, at));
+    outcome = def.act(contextOf(state, at, module.sweeps?.length ? readSweeps(module, sweeps ?? stillSweeps(module, state), at) : undefined, stands));
   } catch (e) {
     return { state, events: [{ kind: "error", message: `${def.id} failed: ${String(e)}` }] };
   }
@@ -565,11 +621,26 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
 /** The state once the arrival `id` has happened. */
 const withArrival = (state: LevelState, id: Id): LevelState => ({ ...state, world: { ...state.world, arrived: [...(state.world.arrived ?? []), id] } });
 
-/** The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on the ground, or null. */
-export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean): ArrivalDef | null {
+/** What Elli hangs from: the shape, for how many seconds, and whether she keeps to one place on it. */
+export interface HangsFrom {
+  shape: Id;
+  time: number;
+  still: boolean;
+}
+
+/** How long she hangs from a grip before an arrival that names it happens, in seconds, her swing settling meanwhile, unless it says how long. A trial value. */
+export const HANGS_S = 0.8;
+
+/**
+ * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
+ * the ground, `hanging` what she hangs from, or null, and `stands` where the companions are. One that
+ * waits for them is asked again for as long as she is there.
+ */
+export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null, stands?: Stands): ArrivalDef | null {
   if (state.world.ending !== null || !module.arrivals?.length) return null;
-  const ctx = contextOf(state, at);
-  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && (!a.active || holds(() => a.active!(ctx)));
+  const ctx = contextOf(state, at, undefined, stands);
+  const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= (a.hangsFor ?? HANGS_S));
+  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
   return module.arrivals.find(happens) ?? null;
 }
 
@@ -584,7 +655,7 @@ export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place
   if (!def || state.world.arrived?.includes(id)) return { state, events: [] };
   let outcome: Outcome;
   try {
-    outcome = def.act(contextOf(state, at));
+    outcome = def.act(contextOf(state, at, undefined, stands));
   } catch (e) {
     // It counts as happened, or it would throw again at every frame she stands there.
     return { state: freeze(withArrival(state, id)), events: [{ kind: "error", message: `${id} failed: ${String(e)}` }] };
@@ -627,7 +698,7 @@ export function finishBook(module: LevelModule, state: LevelState, id: Id, at: P
   if (!book || state.world.read?.includes(id) || !seenThrough(book, state)) return { state, events: [] };
   let outcome: Outcome;
   try {
-    outcome = book.read?.(contextOf(state, at)) ?? {};
+    outcome = book.read?.(contextOf(state, at, undefined, stands)) ?? {};
   } catch (e) {
     // It counts as read, as an arrival that throws counts as happened.
     return { state: freeze(withRead(state, id)), events: [{ kind: "error", message: `${id} failed once read: ${String(e)}` }] };
@@ -638,11 +709,11 @@ export function finishBook(module: LevelModule, state: LevelState, id: Id, at: P
 }
 
 /** The state once Elli has read the book `id` to its last page in one go and put it back, and any moment its end stages is over: for looking ahead, as ./roomLight.ts does. */
-export function readThrough(module: LevelModule, state: LevelState, id: Id, at: Place): Step {
+export function readThrough(module: LevelModule, state: LevelState, id: Id, at: Place, stands?: Stands): Step {
   const seen = (bookOf(module, id)?.passages ?? []).reduce((now, page) => seePage(module, now, page), state);
-  const step = finishBook(module, seen, id, at);
+  const step = finishBook(module, seen, id, at, stands);
   const staged = step.events.find((e) => e.kind === "staged");
-  return staged ? commitStaged(module, seen, staged.staged) : step;
+  return staged ? commitStaged(module, seen, staged.staged, stands) : step;
 }
 
 /**
@@ -715,11 +786,11 @@ export interface FailureHow {
 }
 
 /**
- * A failed attempt, by the hazard, interaction, arrival or mover `by`: the last checkpoint's world comes back
- * at once, and the attempt is kept, by what failed it and by the encounter Elli was in. Whether it
+ * A failed attempt, by the hazard, interaction, arrival, mover or sweep `by`: the last checkpoint's world comes
+ * back at once, and the attempt is kept, by what failed it and by the encounter Elli was in. Whether it
  * is a repeat, the same failure met before, says how a dead end shows.
  */
-export function failAttempt(state: LevelState, by: Id, text: TextKey, how: FailureHow = {}): Step {
+export function failAttempt(state: LevelState, by: Id, text: FailText, how: FailureHow = {}): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
   const encounter = how.encounter ?? null;
   const before = state.kept.attempts[by] ?? 0;
@@ -728,6 +799,12 @@ export function failAttempt(state: LevelState, by: Id, text: TextKey, how: Failu
   const failed: LevelEvent = { kind: "failed", by, text, as: how.as ?? "slip", repeat: before > 0, encounter, ...(how.shown ? { shown: how.shown } : {}) };
   const next: LevelState = { ...state, world: state.saved, kept };
   return { state: freeze(how.module ? remember(how.module, next) : next), events: [failed, { kind: "restored", checkpoint: state.checkpoint }] };
+}
+
+/** Stages `moment` before the attempt fails: as it ends, the failure `by` caused applies as `failAttempt` would have it. */
+export function failStaged(state: LevelState, by: Id, text: FailText, moment: Id, at: Place, as: FailureKind): Step {
+  if (state.world.ending !== null) return ignored(state, "ended");
+  return { state, events: [{ kind: "staged", staged: { moment, by, at, outcome: { fail: text, as } } }] };
 }
 
 /**
@@ -775,7 +852,7 @@ function bottomOf(s: ShapeDef): number {
 }
 
 /** What Elli's footing means this frame: a failed attempt, or the checkpoint areas she stands in. */
-export type Footing = { kind: "fail"; by: string; text: TextKey; as: FailureKind } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
+export type Footing = { kind: "fail"; by: string; text: FailText; as: FailureKind; stage?: Id } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
 
 /**
  * What Elli's feet at `feet` mean, `inside` holding the checkpoint areas she stood in before: a
@@ -785,7 +862,7 @@ export type Footing = { kind: "fail"; by: string; text: TextKey; as: FailureKind
 export function footing(module: LevelModule, state: LevelState, feet: Place, inside: ReadonlySet<Id>): Footing {
   const y = feet.y ?? 0;
   const hazard = hazardAt(module, state, { x: feet.x, y, z: feet.z });
-  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail, as: isFailureKind(hazard.as) ? hazard.as : "slip" };
+  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail, as: isFailureKind(hazard.as) ? hazard.as : "slip", ...(hazard.stage ? { stage: hazard.stage } : {}) };
   if (state.world.ending === null && y < fallLimit(module)) return { kind: "fail", by: FELL, text: FELL, as: "slip" };
   const here = new Set(checkpointsAt(module, feet));
   return { kind: "safe", entered: [...here].filter((id) => !inside.has(id)), inside: here };

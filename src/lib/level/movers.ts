@@ -4,7 +4,7 @@
 // after a failure, a resume or a new start always has time to act. Pure, so it can be tested.
 
 import { ADULT, body } from "../traversal/body";
-import type { Id, LevelModule, LevelState, MoverDef, Place, Spot, TextKey, WorldState } from "./contract";
+import type { FailText, Id, LevelModule, LevelState, MoverDef, Place, Spot, WorldState } from "./contract";
 import { bodyOf, heights, heldUp, inTheWay, type Part } from "./bodies";
 import { groundDistance } from "./place";
 import { contextOf } from "./state";
@@ -221,7 +221,7 @@ function stepOnce(module: LevelModule, rounds: Rounds, dt: number, world: WorldS
  * is `aloft`, hanging, pulling up or standing on something, a mover whose body, its boxes, ends
  * below her feet is too low to catch her, but for one with eyes, which only has to see her.
  */
-export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true, aloft = false): { by: Id; text: TextKey; harmless?: true } | null {
+export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Place, rounds: Rounds, moving = true, aloft = false): { by: Id; text: FailText; harmless?: true } | null {
   const seconds = rounds.seconds;
   if (seconds < REACTION_S || state.world.ending !== null || !module.movers?.length) return null;
   // The catch reads where Elli stands, so a level can let her hide.
@@ -229,7 +229,7 @@ export function caughtBy(module: LevelModule, state: LevelState, feet: Spot | Pl
   const spots = roundsAt(module, rounds);
   const narrower = ADULT.radius - body.radius;
   // A harmless sighting gives way to a real catch by another mover in the same moment.
-  let seen: { by: Id; text: TextKey; harmless: true } | null = null;
+  let seen: { by: Id; text: FailText; harmless: true } | null = null;
   for (const m of module.movers) {
     const c = m.catches;
     if (!c) continue;

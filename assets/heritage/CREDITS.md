@@ -689,6 +689,53 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 
 **Not for a level set around 1900 or 1875:** The lanterns with a glass suit 1900 and later. For 1900 and 1875 take thatch or plank. All else suits them.
 
+### Tall log smithy with a hatch
+
+`smithy_log_tall`. It is the log smithy above, made longer and higher for play. Its outside follows the smithy of the Sepa farm, from Kasaritsa on the edge of Võru town in Võrumaa, not from Setomaa, and its forge, bellows and anvil the smithy of Mäenurme farm in Tõganitsa village, Setomaa. Roofs that suit it: shingle, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
+
+**Shape references**
+
+- [Mõõga farm's smithy, front, EVM N 326:4](https://www.muis.ee/museaalview/2261305). Mihkel Leetmaa, 1988, Estonian Open Air Museum. Licence: none stated. Taken from it: the hipped roof that comes down over the door's top, the double door between two thick posts, and the round log ends at both corners. The museum files this smithy under the name Mõõga.
+- [Mõõga farm's smithy, right side, EVM N 326:6](https://www.muis.ee/museaalview/2261307). Maker not stated, Estonian Open Air Museum. Licence: none stated. Taken from it: the right wall without a window, and the roof's far end, which slopes too.
+- [Sepa talu sepikoda 2007](https://commons.wikimedia.org/wiki/File:Sepa_talu_sepikoda_2007.jpg). Charlie, 2007, Wikimedia Commons. CC BY 2.0. Taken from it: how far the roof reaches out over the door, the upper logs that step out to carry it, the small gable at the ridge's end, the thick brick chimney with its iron lid and holes, the low stones under the logs, the wall without a window, and the wheel and tyres that lean on it.
+- [Smithy, plan and sections, EVM EJ 118:7](https://www.muis.ee/museaalview/2307060). Jüri Irik, 1995, Estonian Open Air Museum. CC BY-NC 4.0. Taken from it: the room's length and width, the walls' height, the roof's height and slope, the door's width and height, the place of the window, and the two beams. It shows the replacement built in Võru, whose gabled roof is not followed.
+- [Smithy, four sides, EVM EJ 118:8](https://www.muis.ee/museaalview/2307061). Jüri Irik, 1995, Estonian Open Air Museum. Licence: none stated. Taken from it: three upright boards and two iron straps on each leaf, and a window of six panes.
+- [Smithy of Mäenurme farm, Tõganitsa, EVM EJV 1:1](https://www.muis.ee/museaalview/1713343). Karl Tihase, 1957, Estonian Open Air Museum. Public domain. Taken from it: the room's layout: the forge in the far right corner, 1.5 m wide and 0.8 m high, the bellows beside it along the back wall, the anvil on its stump before them, and the coal box by the right wall.
+- [Tallinn Ethnografisches Museum Rocca al Mare 34](https://commons.wikimedia.org/wiki/File:Tallinn_Ethnografisches_Museum_Rocca_al_Mare_34.JPG). Zairon, 2014, Wikimedia Commons. CC BY-SA 4.0. Taken from it: the inside of the Sepa smithy: the workbench and its vice on the left, the shelf on sticks, tongs that hang under the hood's edge, bars of iron on end, a wheel, the barrel and crates, the board ceiling on a beam, and the black floor.
+- [The Sepa farm's forge](https://evm.ee/ekspositsioon/louna-eesti/sepa-talu). Estonian Open Air Museum; maker not stated, undated. Licence: none stated. Taken from it: the brick hearth with its iron edge, the brick hood on an iron frame that narrows upwards, the iron post at its corner, and the bellows on a frame with a stone on top.
+- [Plan of the Võidu farm's smithy, ERM EJ 194:55, Veelikse](https://www.muis.ee/museaalview/643021). A. Lüüs and E. Vaino, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the anvil a step from the hearth with its horn towards the door, the pear shape of the bellows, and the workbench under a window.
+- [Forge of the Võidu farm's smithy, ERM EJ 194:16, Veelikse](https://www.muis.ee/museaalview/642184). A. Lüüs and E. Vaino, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the arched hollow under the hearth, the bellows' posts, and the pole that works them.
+- [Kalmistu smithy, ERM EJ 195:3, Lüganuse parish](https://www.muis.ee/museaalview/643878). Tiiu Pallo, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: the masonry between the fire and the bellows, the open side with an iron post, the bellows' leather nailed in folds, and the anvil's shape.
+- [Smithy of Kalmi Lunte farm, ERM EJ 188:100, Karula parish](https://www.muis.ee/museaalview/657516). Eve Oruvee, 1959, Estonian National Museum. CC BY-NC 4.0. Taken from it: how the hood slopes in on three sides, and the hammer that lies on the anvil.
+
+**Changed**
+
+- The room is 8.7 by 3.9 m, 2.8 m longer than the original's, so that a half circle of 3.5 m round the middle of one long wall is bare floor.
+- Walls, ceiling, beams and roof are 0.3 m higher, by one more course of logs. The door is as high as before.
+- Four beams cross the room instead of two.
+- In the middle of the long wall without a window is a low hatch, 1.3 by 0.8 m, between two uprights.
+- The window and the workbench stand at the right wall by the door. In the original they are on the left.
+- The bellows are a quarter narrower, and the trough a little.
+- The anvil stands by the right wall with its horn towards the forge, further from the fire than a smith would have it.
+- What the original says of its roof, its door leaves, its window and the hollow under its hearth holds here too.
+
+**Copied from other buildings here**
+
+- Nearly everything, from the log smithy.
+- The lantern's shape, from the fieldstone animal shed.
+
+**Guessed**
+
+- The hatch. No smithy that was looked at has one.
+- The chopping block by the hearth.
+- The window wall and the back wall of the old building: the photos show the front and the right side, and the others only behind bushes or not at all. The window's place is the replacement's.
+- The small gable at the roof's far end, which is made like the one in front.
+- The chimney's exact place. The flue bends forward by about 1 m over the ceiling to meet it, which is never seen.
+- The hammers, horseshoes, trough and crates, and where they lie. The trough hewn from a log follows no picture.
+- The lantern.
+
+**Not for a level set around 1900 or 1875:** The iron lid on the chimney and the lantern with a glass suit 1900 and later. The window of six panes, the straight hard-burnt bricks of the hood and chimney, and shingles suit neither 1875 nor most farms of 1900. For those years take plank. Leather bellows, forge, anvil and log walls suit all of them.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
@@ -1072,6 +1119,29 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: a design of the game's own, a plain old book in brown leather over boards, sewn on cords, with a page's lines suggested and nothing written that could be read. It copies no book in a collection, and has no title, cross or ornament.
 
+### Board in a log wall, bored through
+
+`bored-board`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own, for a hole bored in a wall. The logs round the board are the log smithy's.
+
+### Auger standing in a board
+
+`auger-standing`. Pending Kaisa Langer's review.
+
+- oherdi (ERM TM E 460:2), maker not stated, undated. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/188158) · Licence: public domain. Taken from it: What the auger above takes from it, since it is drawn by the same code.
+- Changed: It is longer than the auger above, 0.62 m, and its handle wider, so that it stands in a hole 0.35 m up with its handle at a child's chest.
+- Guessed: That it stands by itself.
+
+### Leaning tree with a long level bough
+
+`hanging-bough`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own, grown in the way the other trees here are: a tree that leans over a bank, with one bough far longer and straighter than a tree would have, for hanging along.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.
@@ -1134,6 +1204,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: One arch of the town's bridge by itself, without its gateways, piers and drawbridge, and much smaller. The walls are the country bridge's field stone. The deck is steeper than either, to clear the arch in a short length, and the near parapet is lower than the far one, so that it hides nobody.
 - Guessed: The stonework overhead inside the arch, the paving, and the wooden board where the parapet is open, with how it comes loose. The measures.
 
+### Fire by the road
+
+`campfire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
+
 ### Horse cart
 
 `horse-cart`. Pending Kaisa Langer's review.
@@ -1191,6 +1268,34 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A small cross for the neck, after large ones on a chapel and on graves, without the roof and carving some of those have. A third larger than such a cross would be, 12 cm.
 - Guessed: That it is worn on a cord, how it is joined, and its measures.
 
+### Culvert of well rings under a road
+
+`road-culvert`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: It was made without a picture, from the measures of a well ring as they are cast: a metre across inside and 10 cm thick. How long each is, how they lie and the stones round the ends are guessed.
+
+### Pair of eyes in the dark
+
+`eyes-in-the-dark`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: A design of our own: the pair of pale eyes that all of its kind have, with nothing round it. They stand at the height of somebody sitting among bushes.
+
+### Trunk a flood has left
+
+`flood-trunk`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own, by what a small stream does in spring: a trunk without its bark, its roots worn short, and sticks and last year's grass left on the side the water came from.
+
+### Hole somebody was struck into
+
+`driven-hole`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: nobody has seen one. Earth bursts up round a driven stake, and this is as wide as a child's shoulders leave it.
+
 ### Farmyard gate with a small door
 
 `farm-gate`. Pending Kaisa Langer's review.
@@ -1201,6 +1306,48 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Trossi talu aida õlgkatuse konstruktsioon, ERM EJ 214:20, Hugo Kajara, 1960. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/680917) · Licence: CC BY-NC 4.0. Taken from it: The door's planks on two long hinges.
 - Changed: A gate by itself, with a wall on both sides instead of one, so that a fence can be joined to either end. The walls are round logs instead of planks. The roof is of long boards in two layers instead of shingles. The small door is a little higher and the cart's opening a little lower than drawn.
 - Guessed: The back: the bar and its hooks, the braces, and how the roof stands on its posts. That the leaves open inwards. The rings and the wooden pull.
+
+### Willow stump sending up rods
+
+`willow-stump`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Four stumps of felled trees
+
+`felled-stumps`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Pile of split logs
+
+`split-logs`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Block for splitting logs, with its chips
+
+`splitting-block`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Axe left standing in wood
+
+`stuck-axe`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Stretch of fireweed in flower
+
+`fireweed`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
 
 ### Fiddle and bow
 
@@ -1280,6 +1427,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The splay is a little wider than in the photograph, so that the legs show from above.
 - Guessed: The measures, taken from the table beside it. The wedges in the tenons.
 
+### Short bench
+
+`short-bench`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Changed: It is the bench above, a little longer and thicker, so that four grown people can sit on it close together.
+- Guessed: The measures.
+
 ### Stool
 
 `plain-stool`. Pending Kaisa Langer's review.
@@ -1358,6 +1513,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Jahipüss, ERM A 688:78, maker not stated, undated. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/499175) · Licence: public domain. Taken from it: The lock with its cock, the trigger's guard, and that it is loaded from the muzzle.
 - Changed: One barrel, and one gun made of the two. The barrel and the small parts of the lock are thicker than life.
 - Guessed: The ramrod and its pipes, and the two bands round the barrel.
+
+### Heap of branches in a stream's bed
+
+`branch-heap`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heap of dead branches that is somebody, its eyes, how it parts, and how it gets up and goes. The boughs are bare, and grown in the way the trees here are.
 
 ### Hell: a burnt farmyard
 
@@ -1447,6 +1609,27 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: One short row of five poles. The meshes are several times too large and the thread too thick, so that the net shows from far off and one still sees through it.
 - Guessed: The stones at the poles' feet and along the lower line, the shape of the floats, and the measures.
 
+### Old willow, its feet in the water
+
+`old-willow`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a willow of the common kind along a lake's shore, leaning out from the bank, late in the year with few leaves left.
+
+### Smithy far off, its door lit
+
+`far-smithy`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: It is the long log smithy of the buildings to walk into, drawn as plainly as something seen from fifty metres off needs, to the same measures: its log walls on stones, its hipped roof with a small gable at the top, its chimney, its doorway full of light between two posts, and its smoke, which goes straight up as on a still evening. The knoll under it is its own, to stand on sloping ground.
+
+### Five pebbles that hop
+
+`five-pebbles`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: they lie loose on ground that is knocked on from below.
+
 ### Manor house
 
 `manor-house`. Pending Kaisa Langer's review.
@@ -1473,6 +1656,41 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Put together from three views of one kitchen, and smaller. The vault covers only the back half, so that the room can be looked into. Fewer pans than there are, and larger.
 - Guessed: The dresser's doors, since the photographs show a museum's furnishing. The door on the right. How the flue goes into the vault.
 
+### Mill dam with a beam over its gate
+
+`mill-dam`. Pending Kaisa Langer's review.
+
+- WMEE-exp2019-(036) Kaugu veski, Ivo Kruusamägi, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:WMEE-exp2019-%28036%29_Kaugu_veski.jpg) · Licence: CC BY-SA 4.0. Taken from it: The row of square posts, no two of a height or a colour, the panel of two or three planks in each bay with a thinner stem up its middle, and the bridge of long logs behind them.
+- Pillilän vesimyllyn ja pärehöylän patolaitteita 1928 (KK2102-133), Toivo Kaukoranta, 1928. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Pillil%C3%A4n_vesimyllyn_ja_p%C3%A4reh%C3%B6yl%C3%A4n_patolaitteita_1928_%28KK2102-133%29.tif) · Licence: CC BY 4.0. Taken from it: The long logs laid along the waterline and held by short stakes.
+- Karmenkynna 2, Zejo, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Karmenkynna_2.jpg) · Licence: CC0. Taken from it: The long pole over a tall post by a small mill's water, to lift its gate with.
+- Changed: Three openings and not seven, its pillars of logs and earth and not of concrete, and all of it lower, for a child.
+- Guessed: The beam: gates lifted by one like a well's sweep are told of at small mills in Sweden and Norway, and no Estonian source for one was found. The narrow gate, the stone tied on it, the fork and the measures.
+
+### Old millstone in the grass
+
+`old-millstone`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: it was made without a picture, as an old upper stone is known to look, dished, furrowed and split.
+
+### Mill pond
+
+`mill-pond`. Pending Kaisa Langer's review.
+
+- WMEE-exp2019-(036) Kaugu veski, Ivo Kruusamägi, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:WMEE-exp2019-%28036%29_Kaugu_veski.jpg) · Licence: CC BY-SA 4.0. Taken from it: The pond widest by the dam, its still brown water, the worn near bank with short grass, and sedge in loose patches near the gates.
+- SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: The low far edge with loose field stones at the waterline, and grass and sedge that run straight into the water.
+- Patshkovka (Patškovka) org ja küla Petseri lähistel, Carl Sarap, 1939. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Patshkovka_%28Pat%C5%A1kovka%29_org_ja_k%C3%BCla_Petseri_l%C3%A4histel.jpg) · Licence: Public domain. Taken from it: The brook that comes to it in bends through grazed turf.
+- Changed: Far smaller than a real mill's pond, for the whole of it to be seen at once.
+- Guessed: That it is someone in disguise: the six stones on its near side, the eyes under its water, and what lies in its mud.
+
+### Old devil, a heap of dead branches
+
+`old-devil`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own. It is a heap of dead branches with moss, roots and earth in it, two pale eyes and a gap like a mouth. It has no body, clothes or horns, and nothing Seto or Orthodox.
+
 ### Great pit
 
 `great-pit`. Pending Kaisa Langer's review.
@@ -1493,6 +1711,48 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
 - Changed: Much smaller than the ponds photographed, with its reeds at the back only, so that they hide nobody.
 - Guessed: That its banks rise and lean in like lips, how they give way, and the way over they leave. No picture shows it. The measures.
+
+### Dark hump with a pair of eyes
+
+`night-devil`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a shape by the road that could be a stump or a haycock, and a pair of pale eyes. The eyes are the only sign of what it is.
+
+### Print of a huge right foot
+
+`giant-footprint`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
+
+### Print of a huge left foot
+
+`giant-footprint-left`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
+
+### Five posts to tie horses to
+
+`hitching-posts`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: five round posts dug in by hand before a smithy, no two of a height nor quite upright, grey and split, and worn round near the top.
+
+### Long fence of poles
+
+`pole-fence`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.
+
+### Stone to sit or kneel on
+
+`stone-seat`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.
 
 ### Robbers' forest house
 
@@ -1534,6 +1794,31 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Two thirds of its size, which is 91 cm by 67 cm and 43 cm high, and more even.
 - Guessed: The two bow handles.
 
+### Scar of sand and sandstone
+
+`sand-scar`. Pending Kaisa Langer's review.
+
+- Makõ sandstone wall in Piusa River Valley Landscape Reserve, Toomas Tsamoot, 2009. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Makõ_sandstone_wall_in_Piusa_River_Valley_Landscape_Reserve_-_panoramio.jpg) · Licence: CC BY 3.0. Taken from it: The level beds of pale, yellow and pink stone, each thickening and thinning by itself, the hard ones standing out, and the upright cracks.
+- Kilátás a Piusa-folyóra, Porbóllett, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kil%C3%A1t%C3%A1s_a_Piusa-foly%C3%B3ra.jpg) · Licence: CC BY-SA 4.0. Taken from it: Bare roots and loose sand at the top edge.
+- Changed: Low and small beside the walls photographed: 3 m at its highest, and 9 m long. It runs out into the slope at one end.
+- Guessed: That a ravine's side shows its beds like this. The loose sand along its foot.
+
+### Broken edge of a stream's bank
+
+`torn-bank`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: sods of uneven length that hang over a sandy bank a metre high, worn through where a road's wheels went, with some fallen into the bed. The bank is to +x, its bed to -x, and its two ends go back into the ground.
+
+### Bench that finds room for six
+
+`seat-for-six`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Kala talu mõtsu pink ja pingi jalg, ERM EJ 14:64, Richard Indreko, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/622206) · Licence: CC BY-NC 4.0. Taken from it: Wood that opens along its grain, for the way it breaks.
+- Changed: Deeper and thicker than the bench photographed, with a batten under the seat at each pair of legs.
+- Guessed: That it is someone in disguise: that it grows, rattles, breaks into planks, that these make a mouth, and how it breaks for good. The measures.
+
 ### Shore of a lake like a sea
 
 `lake-shore`. Pending Kaisa Langer's review.
@@ -1570,6 +1855,39 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - BirdSkull.png, C. William Beebe, 1906. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:BirdSkull.png) · Licence: public domain. Taken from it: A fowl's skull from the side: the great eye, the round braincase, the thin bar of the cheek, the beak and the lower jaw.
 - Changed: Two and a half times as large as life, so that it can be seen. The thin bones are thicker, the nostril is smaller and the beak keeps its horn. A comb is not bone, so there is none.
 - Guessed: That they are clean bone, how they rise and how wide they gape. How wide it is: the drawing shows only its side.
+
+### Sluice with a long beam
+
+`sluice-beam`. Pending Kaisa Langer's review.
+
+- Kooguga kaev Rudolf Tobiase majamuuseumis, vaade kirdest, Ulla Kadakas, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2023-04-21_kooguga_kaev_Rudolf_Tobiase_majamuuseumis,_vaade_kirdest.jpg) · Licence: CC BY-SA 4.0. Taken from it: The well sweep: a long pole that thins towards the end that lifts, pinned in the top of one post.
+- Aegna well.jpg, Mmh, 2006. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Aegna_well.jpg) · Licence: CC BY-SA 3.0. Taken from it: The post that is a tree with its own fork.
+- Changed: Laid nearly level, much lower than a well's sweep, and its heavy end left without a weight, for a child's to be enough.
+- Guessed: That a sluice was ever worked like a well. The gate, its frame and the dam were made without a picture, and so was the rope over the beam's end, which lifts the gate twice as far as the beam rises. The measures.
+
+### Tin lantern with a lit candle
+
+`tin-lantern`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own, after the lantern that hangs in the log smithy. A lantern with a glass suits 1900 and later.
+
+### Tin lantern on a peg in a wall
+
+`wall-lantern`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own, after the lantern that hangs in the log smithy. A lantern with a glass suits 1900 and later.
+
+### Long nail struck into a block
+
+`nail-in-wood`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: That it stands in a block. The nail itself is the long forged nail.
 
 ### Old crooked ash over a lane, in snow
 
@@ -1744,6 +2062,30 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The cellar's vault became bare earth. The house is smaller than a farm's dwelling, its roof has gables and not hips, and its thatch and logs are in better order. The stair has the stones, the width and the steps of the way down under a stone.
 - Guessed: That it looks like the inside of a hill, how high the earth comes and where it stands open, the roots, the shaft of light and the grass under it. The entry behind the door and the lit room past it. No reference shows a world under the ground.
 
+### Storm-felled branches along a valley's foot
+
+`storm-fall`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: boughs, green ones among them, and thin trunks, as a storm leaves them where two slopes meet, and how they give way. They are grown in the way the trees here are.
+
+### Old pine with long low limbs
+
+`bank-pine`. Pending Kaisa Langer's review.
+
+- File:Härma Mäemine müür ehk Keldri müür.JPG, Kadri Niinsalu, 2008. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:H%C3%A4rma_M%C3%A4emine_m%C3%BC%C3%BCr_ehk_Keldri_m%C3%BC%C3%BCr.JPG) · Licence: CC BY-SA 3.0. Taken from it: How pines and spruces stand on a steep side: close together at the top, fewer towards the drop, some leaning out over it and some dead and grey, on ground dark with needles and moss that is bare only in narrow strips.
+- Changed: It stands on earth and not over a wall of sandstone, and leans less than the ones at that edge do.
+- Guessed: That it has kept long low limbs on the side the light comes from. The lowest runs straighter than most would, for hanging along.
+
+### What grows on a steep valley side
+
+`wooded-slope`. Pending Kaisa Langer's review.
+
+- File:Härma Mäemine müür ehk Keldri müür.JPG, Kadri Niinsalu, 2008. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:H%C3%A4rma_M%C3%A4emine_m%C3%BC%C3%BCr_ehk_Keldri_m%C3%BC%C3%BCr.JPG) · Licence: CC BY-SA 3.0. Taken from it: How pines and spruces stand on a steep side: close together at the top, fewer towards the drop, some leaning out over it and some dead and grey, on ground dark with needles and moss that is bare only in narrow strips.
+- File:Hinni canyon - Simmuli, Simmuli küla, Võrumaa.jpg, Lauri, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Hinni_canyon_-_Simmuli,_Simmuli_k%C3%BCla,_V%C3%B5rumaa.jpg) · Licence: public domain. Taken from it: How steep the sides of a narrow ravine are, dark, with ferns and low plants all over them, and thin trees that grow out of the slope and lean over it.
+- Changed: The walls of sandstone are left out, and the ravine is wider. Its trees are spruces, junipers and hazels.
+- Guessed: Where each plant stands, and the roots of the tallest spruce over the way down.
+
 ### Wooden bowl
 
 `wooden-bowl`. Pending Kaisa Langer's review.
@@ -1802,5 +2144,29 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Talvel saab edukalt keldreid paigaldada (the post's first words), Revonia, 2016. Facebook. [Source](https://www.facebook.com/RevoniaOfficial/posts/talvel-saab-edukalt-keldreid-paigaldada-revonia-maakelder-keset-metsa-eesm%C3%A4rk-ol/1618636105106135/) · Licence: none stated. Taken from it: The general idea only: great boulders that hold the bank on both sides of the front.
 - Changed: The front is small for its mound, and the mound is shorter and steeper in its middle than a real one. The steps begin right behind the sill, without a room between, so that they are seen through the door.
 - Guessed: The great flat stone, how it leans on the door and where it is shoved to. The stair, its thirteen steps and how deep it goes: 2.4 m, to a dark end where the level takes over. She can walk up the mound's foot but not over its top, because the stair is under it: its body is taller than it is drawn.
+
+### Small axe with a long handle
+
+`small-axe`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Log set up on a stump, to be split
+
+`log-on-stump`. Pending Kaisa Langer's review.
+
+- Špalek na štípání, Chmee2, 2007. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:%C5%A0palek_na_%C5%A1t%C3%ADp%C3%A1n%C3%AD.jpg) · Licence: CC BY-SA 3.0. Taken from it: By eye only: a log stood on end to be split, against the size of what it stands on, and pieces and chips lying round it in no order.
+- Changed: Lower and thinner than what is photographed, so that a child reaches it.
+- Guessed: That it stands on a stump. How it falls in two, and how the chips fly.
+
+### Woodshed, half open, with its wood stacked
+
+`woodshed`. Pending Kaisa Langer's review.
+
+- Estonian winter firewood, Maasaak, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Estonian_winter_firewood.jpg) · Licence: CC BY-SA 4.0. Taken from it: By eye only: the one slope with its high side in front, the round posts with a brace at the corner, the thin poles that hold the stacks, how the split pieces lie with their ends out, white birch bark on a third of them, and what lies loose before it.
+- Wood shed at Fjällastugan, W.carter, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wood_shed_at_Fj%C3%A4llastugan.jpg) · Licence: CC0. Taken from it: The grey of its walls, and the ground before it, brown with bark and chips.
+- Changed: Lower and shorter than the shed photographed, with walls of thin logs behind and at its ends, and its one half closed with boards.
+- Guessed: That a farm here kept its firewood in such a shed: no text or old picture of one was found. That a shelter's roof rests on a wall of logs behind and on posts under its front eaves, and that its logs are thinner than a house's, is told of Seto farmyards by Ilmari Manninen (1925–1926, pp. 9, 29–30), who doesn't mention firewood there. Its boarded half, the two poles over the roof, the moss and all its measures.
 
 <!-- end of made assets -->

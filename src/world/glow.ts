@@ -90,10 +90,11 @@ export function setGlow(strength: number) {
 export const glowNow = (): number => (glowMaterial.visible ? (glowMaterial.uniforms.strength!.value as number) : 0);
 
 /**
- * Elli's body, for whether she is concealed: her figure, to tell whether it is shown, and points on
- * her in the world, her joints and the top of her head, which her figure writes each frame in a level.
+ * Elli's body in a level. For whether she is concealed: her figure, to tell whether it is shown, and
+ * points on her in the world, her joints and the top of her head, which her figure writes each frame.
+ * And her bones, for a tool that hangs from her hand (./besideHand.ts).
  */
-export const elliBody: { figure: Object3D | null; points: Vector3[] } = { figure: null, points: [] };
+export const elliBody: { figure: Object3D | null; points: Vector3[]; bones: ReadonlyMap<string, Object3D> | null } = { figure: null, points: [], bones: null };
 
 /** Whether `o` is shown: it and everything it hangs from. */
 export function shown(o: Object3D): boolean {
@@ -132,6 +133,8 @@ export function glowWith(group: Object3D) {
     const copy = new Mesh(mesh.geometry, glowMaterial);
     copy.renderOrder = GLOW_ORDER;
     copy.frustumCulled = mesh.frustumCulled;
+    // A mesh that casts for others draws only its own part of its geometry (./castTogether.ts), and so does its glow.
+    copy.onBeforeRender = mesh.onBeforeRender;
     copy.userData = { glow: true };
     mesh.add(copy);
   }

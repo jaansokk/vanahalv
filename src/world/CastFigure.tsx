@@ -8,6 +8,7 @@ import { figureClips } from "../lib/clips";
 import { footingOf, type Carriage } from "../lib/footing";
 import { bankingOf } from "../lib/banking";
 import { bankOf, bendOf, facing, stand, turnsOf, type Heading } from "../lib/turning";
+import { useDetail } from "./detail";
 import { playerState } from "./input";
 import { mutedFor, prepareModel } from "./libraryModel";
 
@@ -29,9 +30,10 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
   const figure = FIGURES.find((f) => f.id === id)!;
   const gltf = useGLTF(libraryUrl(figure.path));
   const turn = useRef<Group>(null);
+  const detail = useDetail();
 
   const { model, mixer, animal } = useMemo(() => {
-    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, mutedFor(kind));
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, detail ? null : mutedFor(kind));
     const size = box.max.y - box.min.y || 1;
     const scale = height / size;
     model.scale.setScalar(scale);
@@ -49,7 +51,7 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
     const crawls = crawl ? mixer.clipAction(crawl).setLoop(LoopRepeat, Infinity).setEffectiveWeight(0).play() : null;
     const how: Carriage = { yaw: 0, bend: 0, look: 0, bank: 0, walks: false };
     return { model, mixer, animal: { turns, carrier, crawls, how, heading: null as Heading | null } };
-  }, [gltf, id, kind, height, figure.gaits]);
+  }, [gltf, id, kind, height, figure.gaits, detail]);
 
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
 

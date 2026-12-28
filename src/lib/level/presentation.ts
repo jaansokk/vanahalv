@@ -72,10 +72,14 @@ const REDUCED: Partial<Record<keyof typeof STEPS, Steps>> = {
   ],
 };
 
-/** How a failure of `kind` shows, the first time or again, and under reduced motion or not. */
-export function failureTimeline(kind: FailureKind, repeat: boolean, reduced: boolean): Timeline {
+/**
+ * How a failure of `kind` shows, the first time or again, and under reduced motion or not. One that a
+ * staged moment has just `played` has shown already what happened, so it goes dark at once.
+ */
+export function failureTimeline(kind: FailureKind, repeat: boolean, reduced: boolean, played = false): Timeline {
   const key = kind === "dead-end" ? (repeat ? "blink" : "dead-end") : kind === "consequence" ? "consequence" : "slip";
-  const steps = (reduced && REDUCED[key]) || STEPS[key];
+  const whole = (reduced && REDUCED[key]) || STEPS[key];
+  const steps = played ? whole.filter(([phase]) => phase !== "show") : whole;
   let at = 0;
   let restoreAt = 0;
   const phases = steps.map(([phase, ms]) => {

@@ -5,6 +5,7 @@
 // serialisable data, so a checkpoint and a save are copies of it. See ./README.md.
 
 import type { View } from "../controls";
+import type { LandscapeDef } from "./landscape/contract";
 
 /** The level format this runtime reads. A module names the format it was written for. */
 export const LEVEL_FORMAT = 1;
@@ -142,7 +143,9 @@ export interface LightDef {
   time?: string;
   /** Or how many times of day later than the playthrough's it is, not past night: 1 for the next. */
   later?: number;
-  /** How much darker it is, from 0 to 0.8, as in shade: 0 by default. */
+  /** How long its time of day takes to come, in seconds: 20 by default, and from 10 to 120 (./daylight.ts). */
+  over?: number;
+  /** How much darker it is, from 0 to 0.8, as in shade: 0 by default. It falls in about a second, however slowly the time of day changes. */
   dim?: number;
   area?: Area;
   active?: (ctx: LevelContext) => boolean;
@@ -282,6 +285,8 @@ export interface ActorDef {
   height?: number;
   /** What a made figure does there, one of its own movements (../made/README.md): `stand` by default. */
   does?: string;
+  /** Whether it has done it before the level starts, as who lies dead there: it is seen as its movement ends, and never in the middle of it. */
+  done?: boolean;
   /** The way it faces, in degrees, 0 to +z and 90 to +x. Without one it turns to face Elli, as someone sitting or lying shouldn't. */
   yaw?: number;
   /**
@@ -304,6 +309,25 @@ export interface ObjectBox extends Box {
  * she does neither with her hands full, whatever she carries (./README.md, Carrying).
  */
 export type Restriction = "climb";
+
+/**
+ * How a tool with a long handle is held, in the tool's own space, in metres: in her right hand alone,
+ * its head low by her side, as Elli carries it, and in both for a blow (./README.md, Carrying).
+ */
+export interface HaftDef {
+  /**
+   * How it comes down: swung over with its edge first, as an axe (`chop`), or driven down point first,
+   * as a spike (`stab`). Swung over by default.
+   */
+  swing?: "chop" | "stab";
+  /** Where her right palm closes round it, for as long as she has it, and where her left joins it for a blow. */
+  grips: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
+  /** The way along it from her hands to the end that strikes, and the side of it that leads, square to that. */
+  along: readonly [x: number, y: number, z: number];
+  edge: readonly [x: number, y: number, z: number];
+  /** The point of it that lands. */
+  lands: readonly [x: number, y: number, z: number];
+}
 
 /**
  * A thing in the level: a model of the asset library or rough boxes, one or the other. A made asset,
@@ -337,12 +361,36 @@ export interface ObjectDef {
    * by default. Her left is its +x.
    */
   hands?: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
+  /** For a tool with a long handle: held by her side in one hand, instead of before her in both. */
+  haft?: HaftDef;
   /** What carrying it rules out, such as `["climb"]` for a full bucket. Nothing by default. */
   prevents?: readonly Restriction[];
+  /** While it holds, she keeps what she carries, and Interact doesn't offer to put it down: as while she waits for the moment to use it. Never, by default. */
+  keeps?: (ctx: LevelContext) => boolean;
   /** The states in which it blocks movement, for boxes. */
   solidIn?: readonly string[];
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
+  /**
+   * Whether its boxes are never drawn, and hide nothing: a wall that isn't seen, there in the states in
+   * `solidIn`, as a way that shuts behind Elli for good. Only for an object without an asset.
+   */
+  undrawn?: boolean;
+  /**
+   * That it gives under Elli's weight: while she hangs from the shape `by`, in each state named here it
+   * shows the one beside it, and goes back as she lets go, as a beam that sinks and swings up again.
+   * Several things can give at once, as a gate and its water. Only shown: what is there for her to stand
+   * on or to solve stays as it was, and an arrival by hanging (`ArrivalDef.hangs`) says what comes of
+   * it. She goes down with `part`, of a made asset, if it names one. Lay the shape on that part as it is
+   * in the state the object has as the level begins.
+   */
+  pulled?: { by: Id; states: Readonly<Record<string, string>>; part?: string };
+  /**
+   * Whether it comes out of a puff of smoke when it goes from a state in `hiddenIn` to one that shows it,
+   * all light at first, and is there whole after `seconds`, 2.6 by default. Otherwise it is there at
+   * once, as it always is where play begins from a save. Only how it is drawn. See ./README.md, Things that appear.
+   */
+  appears?: boolean | { seconds: number };
   /**
    * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
    * object stays whole, its boxes and its model. Kept so that a level that sets it still loads.
@@ -351,8 +399,19 @@ export interface ObjectDef {
   fades?: boolean;
 }
 
-/** What an interaction is with: an actor, an object, or a place. */
-export type Target = { actor: Id } | { object: Id } | { place: Place };
+/**
+ * What an interaction is with: an actor, an object, a place, or a sweep, at the nearest point of its
+ * body to Elli and only while it lies still (`SweepDef`).
+ */
+export type Target = { actor: Id } | { object: Id } | { place: Place } | { sweep: Id };
+
+/**
+ * What an interaction has her whole body do, where a reach wouldn't show it: `strike`, with what she
+ * carries raised over her head in both hands and brought down hard, or with her bare fists; `heave`,
+ * where she takes hold low before her with both hands and pulls until it gives, leaning far back; or `bore`, with both
+ * hands on a crossbar at her chest, turning it and leaning in. See ./README.md, Work.
+ */
+export type GestureKind = "strike" | "heave" | "bore";
 
 /**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
@@ -372,6 +431,25 @@ export interface InteractionDef {
    * over putting down what she carries, by being a step nearer.
    */
   consequential?: boolean;
+  /**
+   * How she does it, with her whole body: a reach by default. What it does takes effect as the blow
+   * lands, as what she heaves at gives, or as the bar comes round the second time. She plays a plain
+   * reach where she doesn't stand on the ground, and for a heave or a bore with her hands full.
+   */
+  gesture?: GestureKind;
+  /**
+   * That it is a jump: she steps up to the target, a spot on the ground, and jumps straight up from it,
+   * to catch hold of what is over it. For a grip whose place is hard to judge from above. Nothing else
+   * comes of it, so `act` returns nothing: an arrival that `hangs` says what holding on does.
+   */
+  jumps?: boolean;
+  /**
+   * For a target that is a sweep: that its prompt stays in sight for as long as Elli is in the sweep's
+   * location and `offered` holds. It is dim while the sweep moves or is out of her reach, and lights up
+   * when a press will do it. For what can be done only for a moment at a time, so that the player knows
+   * what to wait for.
+   */
+  waits?: boolean;
   /** Whether it is offered now. Always, by default. A spent mechanism withdraws its prompt. */
   offered?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */
@@ -388,6 +466,9 @@ export interface InteractionDef {
  */
 export type FailureKind = "slip" | "capture" | "consequence" | "dead-end";
 
+/** Why an attempt failed, as a line to show, or `true` where what the player sees says it all and no line comes. */
+export type FailText = TextKey | true;
+
 /**
  * Where an attempt fails, such as the bottom of a ditch: Elli's feet in `area` and, when `below` is
  * set, lower than it. The runtime shows why, then restores the last checkpoint.
@@ -397,7 +478,9 @@ export interface HazardDef {
   area: Area;
   below?: number;
   /** Why the attempt failed. */
-  fail: TextKey;
+  fail: FailText;
+  /** The moment to stage first, in which the player sees what happens to her, before the failure puts her back. */
+  stage?: Id;
   /** How the failure shows: `slip` by default. */
   as?: FailureKind;
   /** Whether it catches now. Always, by default. */
@@ -461,7 +544,7 @@ export interface MoverDef {
   /** It catches Elli within `reach` metres on the ground: a capture, which fails the attempt. */
   catches?: {
     reach: number;
-    fail: TextKey;
+    fail: FailText;
     /** Whether it catches now. Always, by default. */
     active?: (ctx: LevelContext) => boolean;
     /** Whether it catches her only while she moves, so she can stand still in its sight. */
@@ -474,12 +557,98 @@ export interface MoverDef {
   };
 }
 
+/** How a sweep is held (`SweepDef.held`). */
+export interface HeldDef {
+  /** The way it lies, in degrees as a yaw, between its `from` and its `to`. */
+  angle: number;
+  /** How far from its root it is fixed to the ground, in metres: near its tip by default. Pulled taut, it runs straight from its root to there. */
+  along?: number;
+  /** Whether it is pulled taut now, for as long as this holds. */
+  taut?: boolean;
+  /** How many times it has been pulled so far: each one more pulls it taut for a moment, and lets it go slack again. */
+  pulls?: number;
+  /** Whether it is dead: from when this first holds it goes limp, dries and falls to dust, over about four seconds of play or of a moment. */
+  dead?: boolean;
+}
+
+/**
+ * Something long that lies on the ground from its root to its tip and sweeps over it like the hand of
+ * a clock, as a rope that turns about its post: it lies still at one end of its arc, goes across to
+ * the other, lies still there, and comes back. Its tip lifts just before each pass, as the sign to get
+ * ready. Elli jumps over it: it touches her only where her feet are below its top. It is no body: it
+ * never stops, pushes or is stopped by anything, so a level keeps its arc clear of everything solid.
+ * It moves only while play runs, comes out as it becomes `active` and draws back into its root as it
+ * stops, and touches no one meanwhile. As play restarts at a checkpoint it is in its root through the
+ * reaction window, then comes out at `from` and starts the same rhythm again. Where it is between
+ * checkpoints is never saved. See ./README.md, Sweeps.
+ */
+export interface SweepDef {
+  id: Id;
+  name: TextKey;
+  location: Id;
+  /** The point it comes out of and turns about, as a hole low in a wall. Its `y` is the height of the hole's middle: `SWEEPS.hole` above the `floor` by default. */
+  root: Spot;
+  /** The height of the level ground it lies on: 0 by default. */
+  floor?: number;
+  /** From its root to the end of its tip, in metres, from 1.5 to 6. */
+  length: number;
+  /** How wide it is at its root and at its tip, in metres, from 0.08 to 0.4: `SWEEPS.thick` by default. It is lower than it is wide. */
+  thick?: { root: number; tip: number };
+  /** The two ends of its arc, in degrees as a yaw: 0 faces +z, 90 faces +x. It lies at `from` first. Between 30 and 180 degrees apart. */
+  from: number;
+  to: number;
+  /** How long it takes from one end of its arc to the other, in seconds of play: `SWEEPS.pass`, 2.4, by default. */
+  pass?: number;
+  /** How long it lies still at each end, in seconds of play: `SWEEPS.rest`, 1.8, by default. */
+  rest?: number;
+  /** Its colour, a CSS colour. */
+  colour?: string;
+  /**
+   * Whether it goes like a whip or a snake, in the same rhythm: its tip lags behind its root, waves run
+   * out along it, and it shoots a little past the end of its arc and swings back, so what is solid has to
+   * be clear of that too. While it lies still its end lifts and searches from side to side, about a metre
+   * of it, which touches her as the rest does. Held, its end beyond that slaps about.
+   */
+  whip?: boolean;
+  /** The part of its length that Interact reaches, from how far from its root to how far, in metres: by default all but the half metre by its root, and the end of a `whip`. */
+  reach?: readonly [number, number];
+  /** Whether it is there at all. Always, by default. */
+  active?: (ctx: LevelContext) => boolean;
+  /**
+   * Touching it is a capture, which fails the attempt with this line. Without it, it catches no one. So
+   * near its root that no jump could clear it, it catches no one either (./sweeps.ts `fairFrom`), unless
+   * it catches `close`: then she has to keep out of there while it goes by.
+   */
+  catches?: { fail: FailText; stage?: Id; close?: boolean };
+  /**
+   * How it is held, or null while it isn't. Read from the world, so a save keeps it: held, it lies
+   * still, catches no one, and can be pulled taut. Let go, it draws back into its root.
+   */
+  held?: (ctx: LevelContext) => HeldDef | null;
+}
+
+/** Where a sweep is now, as an interaction reads it (`LevelContext.sweep`). */
+export interface SweepReading {
+  /** How far it has come out of its root, from 0 to 1. */
+  out: number;
+  /** Whether it lies still, all of it out: between two passes, or held. */
+  resting: boolean;
+  /** Whether it is about to go, its tip lifting. */
+  telling: boolean;
+  /** Whether the level holds it. */
+  held: boolean;
+  /** The way it lies or goes now, in degrees as a yaw. */
+  angle: number;
+  /** The point of its body nearest Elli, on the ground under its middle, and how far that is from its root, in metres. Null where nobody stands to be near it, as in `offered`. */
+  near: (Place & { along: number }) | null;
+}
+
 /** What a companion does: goes with Elli, waits at a place, or is away, when nothing of it is in the level. */
 export type CompanionDoing = "following" | "waiting" | "away";
 
 /**
  * A figure that goes with Elli. While it follows, it keeps about a metre behind her or behind the
- * companion before it, at her walk or run, waits when she turns back, and stands off her lane in a
+ * companion before it, at her walk or run or only walking, waits when she turns back, and stands off her lane in a
  * side view and aside from her in an isometric one. It is a body: neither she nor anything else
  * passes through it. The level's outcomes tell it to wait, to follow, to leave and to come back
  * (`Outcome.companions`), and the world records which it does. Where a follower is between
@@ -492,6 +661,12 @@ export interface CompanionDef {
   asset: AssetRef;
   /** Its height in metres, 1.6 by default. A made figure's is its own, which `placePerson` writes (../made/place.ts). */
   height?: number;
+  /**
+   * Whether it only walks: at her walk, and at a brisk walk where it is left behind or in her way, so it
+   * falls behind when she runs. Left far behind, it comes in again from outside the frame, as any does.
+   * A staged moment's `run` has it walk too. By default it runs when she does.
+   */
+  walks?: boolean;
   /** What it does as a playthrough starts: `following` by default. */
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
@@ -500,7 +675,8 @@ export interface CompanionDef {
 
 /**
  * Something that happens once, as Elli reaches a place: her feet in `area`, or with `landed`, her
- * feet on the ground there, as after a jump over a ditch, however she came. The world records that
+ * feet on the ground there, as after a jump over a ditch, however she came, or with `hangs`, as she
+ * hangs over it from what it names. The world records that
  * it happened as its outcome applies, so a checkpoint saved after it, by its own outcome too, never
  * lets it happen again, and a restore from before it does.
  */
@@ -509,6 +685,15 @@ export interface ArrivalDef {
   area: Area;
   /** Whether it waits until she stands on the ground in `area`, rather than passing over it in the air. */
   landed?: boolean;
+  /**
+   * The shape, one with a `grip`, that she must hang from, as to pull a beam down by her weight. It
+   * happens once she has hung there a moment, her swing settling, and holds on in one place with her
+   * feet over `area`: not as she catches it, nor while she moves along. A moment it stages finds her
+   * hanging and leaves her so.
+   */
+  hangs?: Id;
+  /** How long she has to hang there before it happens, in seconds, where a moment (0.8) isn't enough: as long as a pond takes to run out while she holds its gate up. */
+  hangsFor?: number;
   /** Whether it can happen now. Always, by default. Its context's `at` is where she is. */
   active?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */
@@ -521,15 +706,34 @@ export interface LeapDef {
   z: number;
   /** 0.6 m by default. */
   height?: number;
+  /** How far below where it began the leap ends, for one that falls short of the far side: 0 by default. One that can't stand where it ends is gone. */
+  fall?: number;
+}
+
+/**
+ * Where someone sits on a thing: the middle of its front edge where they sit, on top, `y` being how
+ * high that is, and the way they face, out over that edge, in degrees as an object's yaw.
+ */
+export interface SeatDef {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
 }
 
 /**
  * One part of a staged moment, `seconds` long. What it gives each companion begins with it. A walk
- * goes on into the next beats until the companion gets there, or is given something else to do.
+ * goes on into the next beats until the companion gets there, or is given something else to do. What
+ * it has objects show, and what Elli watches, last until a later beat says otherwise or the moment ends.
  */
 export interface BeatDef {
   /** How long it lasts, in seconds, more than 0. The same under reduced motion. */
   seconds: number;
+  /**
+   * How many seconds longer it may last while somebody it has `walk` isn't there yet: it goes on as soon
+   * as they all are. For people who may be near or far as the moment begins, as when Elli has run ahead.
+   */
+  waits?: number;
   /** A line to show as it begins. */
   say?: TextKey;
   /** Who comes in, and where, as out of a doorway: only one that is away, or has vanished. */
@@ -542,13 +746,59 @@ export interface BeatDef {
   leap?: Readonly<Record<Id, LeapDef>>;
   /** Who fades out over the beat's second half, and is gone for the rest of the moment. */
   vanish?: readonly Id[];
+  /**
+   * What each does where it stands, by the name of one of its movements, as `kneel`: a made person
+   * that has it, once it is where it walks, until it walks, leaps or sits down, or is given another.
+   */
+  does?: Readonly<Record<Id, string>>;
+  /** Who goes clear as ice over the beat, from the feet up, and moves no more. It stays so until play goes on, and on under a failure. */
+  clear?: readonly Id[];
+  /**
+   * Who melts over the beat and runs over the ground, as water, to a spot in a water, `y` being how high
+   * its surface is there. The water takes it with rings on it, and it is gone for the rest of the moment.
+   * One that isn't clear yet goes clear first, in the first part of the beat.
+   */
+  melt?: Readonly<Record<Id, Spot>>;
   /** Which way each turns while it stands: towards Elli by default. */
   face?: Readonly<Record<Id, Spot>>;
+  /**
+   * Who sits down, and on what: a made person who can sit, within a metre of where it last walked to,
+   * once it is there. It sits until it walks or leaps again or play goes on, and on under an ending.
+   */
+  sit?: Readonly<Record<Id, SeatDef>>;
+  /**
+   * The state each object shows from here on, wherever it stands. Only shown: what is solid, what
+   * play reads and what is saved change when the moment ends, with its outcome.
+   */
+  objects?: Readonly<Record<Id, { state: string }>>;
+  /**
+   * Elli's own part, any of them. `face`: the spot she turns to from here on, and looks at, `y`
+   * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
+   * the seat she walks to and sits down on, until play goes on, and on under an ending. `clear` and
+   * `melt`: she turns to water as companions do, and is gone until she is put back.
+   *
+   * `haul`: she steps up to a sweep that is held, on its root's side of where it is, takes it in both
+   * hands and leans back on it, and gives it one pull as each beat that says so begins, or, with `hard`,
+   * pulls again and again with all her strength. She lets go in a beat that says null, or as play goes on.
+   * `taken`: that sweep winds round her, lifts her and drags her into its root, over the beats from this
+   * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
+   */
+  elli?: { face?: Spot; sit?: SeatDef; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  /**
+   * How hard the place shakes as the beat begins, from 0 to 1: the picture jolts and settles, unless the
+   * player asks for less motion, and indoors dust falls from the ceiling.
+   */
+  shake?: number;
+  /**
+   * What the picture turns to from here on, so that what happens at its edge is seen: the camera moves
+   * to halfway between Elli and this spot, 5 m at most, and back to her once the moment is over.
+   */
+  camera?: Spot;
 }
 
 /**
  * A book Elli picks up and reads: she opens it, its passages' lines come up over the scene a few words
- * at a time, one passage to a page, and she puts it back where it was. The same book in every level,
+ * at a time, all of them on one page, and she puts it back where it was. The same book in every level,
  * so its object is a `made:book`, which `placeBook` (../made/place.ts) writes together with this.
  * Play is held while she reads, and she can read it again. See ./README.md, Books.
  */
@@ -567,8 +817,8 @@ export interface BookDef {
 }
 
 /**
- * A short staged moment, in which companions act while Elli stands still: she takes no movement and
- * no Interact until it ends. An outcome stages it (`Outcome.stage`) and takes effect whole as it
+ * A short staged moment, in which companions and objects act while Elli stands still: she takes no
+ * movement and no Interact until it ends. An outcome stages it (`Outcome.stage`) and takes effect whole as it
  * ends, so an interruption resumes from before the moment or from after it. A pause and a hidden
  * page freeze it. See ./README.md, Staged moments.
  */
@@ -631,7 +881,7 @@ export type Permission = "text" | "reference";
 
 /**
  * The action that enacts a passage: work solved, an ending reached, or an attempt failed by a hazard,
- * an interaction, an arrival or a mover. Once enacted, a passage is kept in the playthrough's kept part, so a
+ * an interaction, an arrival, a mover or a sweep. Once enacted, a passage is kept in the playthrough's kept part, so a
  * restore leaves it listed and a save brings it back.
  */
 export type Enactment = { solved: Id } | { ending: Id } | { failed: Id };
@@ -820,6 +1070,8 @@ export interface LevelModule {
   shapes?: readonly ShapeDef[];
   /** The buildings some of its shapes belong to, from the catalogue or held for one not built yet. */
   buildings?: readonly BuildingDef[];
+  /** What its country looks like: land drawn over its shapes, plants, water and backdrops. Only drawn, never solid. */
+  landscape?: LandscapeDef;
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];
   interactions?: readonly InteractionDef[];
@@ -830,6 +1082,8 @@ export interface LevelModule {
   encounters?: readonly EncounterDef[];
   /** Things that move by themselves, and may catch Elli. */
   movers?: readonly MoverDef[];
+  /** Things that sweep across the ground from a root, for Elli to jump over. */
+  sweeps?: readonly SweepDef[];
   /** Figures that go with Elli, nearest her first as they set out. */
   companions?: readonly CompanionDef[];
   /** What happens once as Elli reaches or lands in an area. */
@@ -903,7 +1157,7 @@ export interface WorldState {
  * restores for the rest of the playthrough.
  */
 export interface KeptState {
-  /** Failed attempts, by the hazard, interaction, arrival or mover that failed them. */
+  /** Failed attempts, by the hazard, interaction, arrival, mover or sweep that failed them. */
   attempts: Record<Id, number>;
   /** How many times a checkpoint was restored after a failure. */
   restored: number;
@@ -954,6 +1208,18 @@ export interface LevelContext {
   readonly at: Place | null;
   /** Whether the work `id` is solved. */
   solved(id: Id): boolean;
+  /**
+   * Where the sweep `id` is now, for an interaction's `offered` and `act`: so an outcome can keep the
+   * angle it lies at, and set down there what holds it. Null in every other check, and for no such sweep.
+   */
+  sweep(id: Id): SweepReading | null;
+  /**
+   * Where the companion `id` stands now, for an interaction's `offered` and `act`, an arrival's `active`
+   * and `act`, and a book's `read`: so that something can wait until everybody is there, as
+   * `ctx.companion("boy")?.location === "bread-house"`. Null while it is away, for no such companion,
+   * and in every other check, `begin` among them, which are asked without the people at hand.
+   */
+  companion(id: Id): Place | null;
 }
 
 /** What an object becomes: any of its place, its state and its turn. */
@@ -996,7 +1262,7 @@ export interface Outcome {
   /** A checkpoint to save at once the change is made. */
   checkpoint?: Id;
   /** Why the attempt failed. */
-  fail?: TextKey;
+  fail?: FailText;
   /**
    * How the failure shows: `slip` by default. With `consequence`, the outcome's facts and objects
    * show briefly, with why it failed, before the checkpoint comes back, and nothing of them is kept.

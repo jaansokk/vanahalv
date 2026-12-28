@@ -1,7 +1,8 @@
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { findThing, poseOf, statesOf, THINGS } from "./catalogue";
-import { changeOf, during, placing, type Placing } from "./moving";
+import { findThing, layersOf, poseOf, statesOf, THINGS } from "./catalogue";
+import { changeOf, during, openAt, placing, stirred, swarming, type Placing } from "./moving";
+import type { Swarm } from "./contract";
 
 /** How far apart two placings put the corners of a box about the origin, at most. */
 function apart(a: Placing, b: Placing): number {
@@ -83,5 +84,93 @@ describe("a change of state", () => {
     const p = during(changeOf(placing(null), null, pose), 0.4);
     expect(hinge.clone().applyQuaternion(p.turn).add(p.at).distanceTo(hinge)).toBeLessThan(1e-9);
     expect(p.turn.angleTo(new Quaternion())).toBeCloseTo((Math.PI / 2) * 0.4, 6);
+  });
+});
+
+describe("eyes that blink", () => {
+  const every = 4;
+  const shut = Array.from({ length: 6000 }, (_, i) => i / 100).filter((t) => openAt(t, every, 0.3) < 0.5);
+
+  it("are open but for a moment, about as often as they say and never at even times", () => {
+    const blinks = shut.filter((t, i) => i === 0 || t - shut[i - 1]! > 0.02);
+    expect(Math.abs(blinks.length - 60 / every)).toBeLessThanOrEqual(1);
+    expect(shut.length / 6000).toBeLessThan(0.05);
+    const between = blinks.slice(1).map((t, i) => t - blinks[i]!);
+    expect(Math.max(...between) - Math.min(...between)).toBeGreaterThan(1);
+  });
+
+  it("are drawn down where they are, and stay so while the rest of the pair stirs", () => {
+    const pose = { about: [0, 0.8, 0] } as const;
+    const p = stirred(placing(pose), pose, { every: 3, blink: every, on: 0.3 }, shut[2]!);
+    expect(p.scale.y).toBeLessThan(0.5);
+    expect(p.scale.x).toBe(1);
+    // The point between them doesn't move.
+    expect(new Vector3(0, 0.8, 0).multiply(p.scale).applyQuaternion(p.turn).add(p.at).y).toBeCloseTo(0.8);
+  });
+});
+
+describe("a part that stirs", () => {
+  const pose = { at: [1, 0, 0], turn: [0, 0.5, 0], about: [0, 1, 0.2] } as const;
+  const rest = placing(pose);
+
+  it("goes to either side of its place and comes back to it", () => {
+    const stir = { every: 2, at: [0, 0.1, 0] } as const;
+    expect(apart(stirred(rest, pose, stir, 0), rest)).toBeLessThan(1e-9);
+    expect(stirred(rest, pose, stir, 0.5).at.y - rest.at.y).toBeCloseTo(0.1);
+    expect(stirred(rest, pose, stir, 1.5).at.y - rest.at.y).toBeCloseTo(-0.1);
+    expect(apart(stirred(rest, pose, stir, 2), rest)).toBeLessThan(1e-9);
+  });
+
+  it("turns and swells about its pose's own point", () => {
+    const point = (p: Placing) => new Vector3(0, 1, 0.2).multiply(p.scale).applyQuaternion(p.turn).add(p.at);
+    const p = stirred(rest, pose, { every: 1, turn: [0.2, 0, 0.1], swell: 0.05 }, 0.25);
+    expect(point(p).distanceTo(point(rest))).toBeLessThan(1e-9);
+    expect(p.turn.angleTo(rest.turn)).toBeGreaterThan(0.15);
+    expect(p.scale.x).toBeCloseTo(1.05);
+  });
+
+  it("starts further on when it is told to, and gently when it has only begun", () => {
+    const stir = { every: 4, at: [0.2, 0, 0], on: 0.25 } as const;
+    expect(stirred(rest, pose, stir, 0).at.x - rest.at.x).toBeCloseTo(0.2);
+    expect(stirred(rest, pose, stir, 0, 0.5).at.x - rest.at.x).toBeCloseTo(0.1);
+    expect(apart(stirred(rest, pose, stir, 0, 0), rest)).toBeLessThan(1e-9);
+  });
+
+  it("is a part of its asset, moves a little, and never shows what its state hides", () => {
+    for (const t of THINGS.filter((t) => Object.values(statesOf(t)).some((s) => s.stirs))) {
+      const parts = new Set(layersOf(t).map((l) => l.part));
+      for (const [state, { stirs = {} }] of Object.entries(statesOf(t))) {
+        for (const [name, stir] of Object.entries(stirs)) {
+          const says = `${t.id} ${state} ${name}`;
+          expect(parts.has(name), says).toBe(true);
+          expect(stir.every, says).toBeGreaterThan(0.15);
+          const [p, at] = [poseOf(t, state, name), placing(poseOf(t, state, name))];
+          for (let s = 0; s < stir.every; s += stir.every / 8) {
+            const moved = stirred(at, p, stir, s);
+            expect(moved.shown, says).toBe(at.shown);
+            expect(moved.at.distanceTo(at.at), says).toBeLessThan(0.35);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("a swarm of pieces", () => {
+  const swarm: Swarm = { kinds: () => [], count: 2, shownIn: ["out"], at: (i, state, seconds) => ({ at: state === "out" ? [i, seconds, 0] : [0, 0, 0], turn: [0, 0, 0, 1], size: state === "out" ? 1 : 0.5 }) };
+  const inside = swarming(swarm, 1, null, "in", 5, 1);
+
+  it("starts where each piece was, and is where the state has it once that has come", () => {
+    expect(swarming(swarm, 1, inside, "out", 0, 2).at.toArray()).toEqual([0, 0, 0]);
+    expect(swarming(swarm, 1, inside, "out", 1, 2).scale.x).toBeCloseTo(0.75);
+    // It goes on from there, as long as the state lasts.
+    expect(swarming(swarm, 1, inside, "out", 2, 2).at.toArray()).toEqual([1, 2, 0]);
+    expect(swarming(swarm, 1, inside, "out", 7, 2).at.toArray()).toEqual([1, 7, 0]);
+  });
+
+  it("lets each piece come in its own time", () => {
+    const late: Swarm = { ...swarm, comes: (i, _state, u) => (i === 0 ? 1 : Math.max(0, 2 * u - 1)) };
+    expect(swarming(late, 1, inside, "out", 0.9, 2).at.toArray()).toEqual([0, 0, 0]);
+    expect(swarming(late, 0, inside, "out", 0.9, 2).at.toArray()).toEqual([0, 0.9, 0]);
   });
 });

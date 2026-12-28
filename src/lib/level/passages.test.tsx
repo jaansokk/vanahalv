@@ -6,7 +6,7 @@ import { SETO_TAG } from "../language/modes";
 import { Passage } from "../../ui/Passage";
 import type { LevelModule, LevelState, PassageDef, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { experienced, newlyExperienced, passageView, showing } from "./passages";
+import { experienced, newlyExperienced, passageView, showing, staysFor, STAYS, type PassageView } from "./passages";
 import { failAttempt, interact, reach, restoreSave, snapshot, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
@@ -130,14 +130,14 @@ describe("the passages on screen", () => {
     expect(showing(both, [], greeted, newlyExperienced(both, s, greeted))).toEqual(["greeting", "greeting-too"]);
   });
 
-  it("make way for the next step's, and stay through a step that enacts none", () => {
+  it("stay through the next steps, with what those enact after them", () => {
     const s = start();
     const greeted = interact(yard, s, "greet-dog", DOG).state;
     const shown = showing(yard, [], greeted, newlyExperienced(yard, s, greeted));
     const saved = reach(yard, greeted, "lane-start").state;
     expect(showing(yard, shown, saved, newlyExperienced(yard, greeted, saved))).toEqual(["greeting"]);
     const failed = failAttempt(saved, "ditch", "ditch-fail").state;
-    expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["ditch-slip"]);
+    expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["greeting", "ditch-slip"]);
   });
 
   it("stay on the screen when a failure restores a checkpoint from before them", () => {
@@ -151,6 +151,15 @@ describe("the passages on screen", () => {
     expect(showing(quiet, shown, failed, newlyExperienced(quiet, greeted, failed))).toEqual(["greeting"]);
     // A new playthrough has seen none, so the screen lets them go.
     expect(showing(quiet, shown, start(quiet), [])).toEqual([]);
+  });
+});
+
+describe("how long a passage stays by itself", () => {
+  const view = (letters: number) => ({ original: { text: "a".repeat(letters), lang: "vro" }, reading: null }) as unknown as PassageView;
+  it("is about as long as its words take to read, and never too short to notice or long enough to be in the way", () => {
+    expect(staysFor(view(10))).toBe(STAYS.least);
+    expect(staysFor(view(160))).toBeCloseTo(3000 + 160 * 48);
+    expect(staysFor(view(900))).toBe(STAYS.most);
   });
 });
 
@@ -198,7 +207,7 @@ describe("the passage card", () => {
   it("labels an invented placeholder, says who made the reading, and gives the source and credit", () => {
     const html = unescape(renderToStaticMarkup(<Passage view={passageView(passage("greeting"), "et")} mode="et" />));
     expect(html).toContain("Välja mõeldud asendustekst, mitte ühestki muinasjutust.");
-    expect(textOf(html)).toContain("Mudeli tõlge. Veel üle vaatamata.");
+    expect(textOf(html)).toContain("Tõlkis tehisaru. Keegi pole seda veel üle vaadanud.");
     expect(html).toContain("INVENTED 1, no archive");
     expect(html).toContain("Invented for tests");
   });
@@ -207,8 +216,8 @@ describe("the passage card", () => {
     const greeting = passage("greeting");
     const reviewed: PassageDef = { ...greeting, readings: { en: { ...greeting.readings!.en!, review: { status: "reviewed", by: "Invented Reviewer", on: "2026-12-21" } } } };
     const html = renderToStaticMarkup(<Passage view={passageView(reviewed, "en")} mode="en" />);
-    expect(textOf(html)).toContain("A model's reading. Reviewed by Invented Reviewer, 2026-12-21.");
-    expect(textOf(renderToStaticMarkup(<Passage view={passageView(greeting, "en")} mode="en" />))).toContain("A model's reading. Not yet reviewed.");
+    expect(textOf(html)).toContain("Translated by an AI model. Reviewed by Invented Reviewer, 2026-12-21.");
+    expect(textOf(renderToStaticMarkup(<Passage view={passageView(greeting, "en")} mode="en" />))).toContain("Translated by an AI model. Nobody has checked it yet.");
   });
 
   it("marks an English reading shown for a missing Estonian one", () => {

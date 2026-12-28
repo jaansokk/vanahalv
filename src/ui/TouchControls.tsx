@@ -23,11 +23,13 @@ interface TouchControlsProps {
   onInteractEnd?: (pointer?: number) => void;
   /** Whether she reads a book: Jump is away, and Interact makes room for the page and for her. */
   reading?: boolean;
+  /** Whether Interact glows, as once she has gone past a book unread. */
+  glows?: boolean;
   /** Called on any touch of the controls, so the hints can show the touch controls. */
   onUse: () => void;
 }
 
-export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, reading = false, onUse }: TouchControlsProps) {
+export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onInteract, onInteractEnd, reading = false, glows = false, onUse }: TouchControlsProps) {
   const zone = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
@@ -129,6 +131,7 @@ export function TouchControls({ prompt, interactLabel, jumpLabel, lang, onIntera
         tabIndex={-1}
         className="touch-button touch-interact"
         data-ready={prompt !== null}
+        data-glows={glows}
         aria-label={prompt ?? undefined}
         onPointerDown={onInteractDown}
         onPointerUp={onInteractUp}

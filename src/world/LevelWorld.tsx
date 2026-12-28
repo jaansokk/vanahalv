@@ -1,13 +1,14 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
-import { Box3, Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Points } from "three";
+import { Box3, MeshStandardMaterial, Quaternion, Vector3, type Group, type Material, type Mesh, type Object3D, type Points } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { ActorDef, Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import type { ActorDef, Box, FailText, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { roomOfDoor } from "../lib/level/doors";
 import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../lib/level/fading";
 import { heldAt } from "../lib/level/gesture";
+import { landShapes } from "../lib/level/landscape/land";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
 import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
@@ -15,17 +16,21 @@ import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/le
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offers as offersOf, type Offer } from "../lib/level/state";
+import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
+import { sweptBy, type Sweeps } from "../lib/level/sweeps";
 import { movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
 import { madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
+import { Appearing, useAppeared } from "./Appearing";
 import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
+import { layInHand } from "./besideHand";
+import { useDetail } from "./detail";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
@@ -33,6 +38,7 @@ import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
+import { glitters } from "./water";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -102,10 +108,10 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
   }, [ref, key, withShadows]);
 }
 
-/** The library models and figures on show that can hide Elli. Each counts by the boxes around its parts. */
+/** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
 const hiders = new Set<Object3D>();
 
-export function useHider(ref: RefObject<Object3D>, hides: boolean) {
+function useHider(ref: RefObject<Object3D>, hides: boolean) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hides) return;
@@ -118,7 +124,7 @@ export function useHider(ref: RefObject<Object3D>, hides: boolean) {
 
 const part = new Box3();
 
-/** The boxes around the parts of the library models and figures on show, in the world, as they stand now. */
+/** The boxes around the parts of the library models on show, in the world, as they stand now. */
 function hiderSolids(): Solid[] {
   const solids: Solid[] = [];
   for (const object of hiders) {
@@ -241,6 +247,8 @@ interface OcclusionProps {
   world: WorldState;
   /** The movers' rounds, for where they stand. */
   rounds: MutableRefObject<Rounds>;
+  /** Whether a mistake is being shown, as branches closing over her: then what hides her is meant to. */
+  lost: () => boolean;
 }
 
 /**
@@ -251,7 +259,7 @@ interface OcclusionProps {
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
  * hidden at once, and her glow starts afresh.
  */
-export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
+export function Occlusion({ module, location, world, rounds, lost }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
@@ -299,7 +307,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
     const solids = [...occluders(module, shownWorld.current, fades.current, roundsAt(module, rounds.current)), ...hiderSolids()];
     const byBoxes = hiddenBy(solids);
     const sight: Sight = (eye, p) => byBoxes(eye, p) || cover(eye, p);
-    now.current = put || points.length === 0 ? SEEN : stepConcealment(now.current, body, sight, dt);
+    now.current = put || points.length === 0 || lost() ? SEEN : stepConcealment(now.current, body, sight, dt);
     concealment = { now: now.current, body, sight };
     setGlow(glowStrength(now.current));
   });
@@ -313,17 +321,29 @@ const tiltOf = (s: ShapeDef): [number, number, number] => {
   return [rx, 0, rz];
 };
 
+/** Only what shows that a ledge the landscape draws can be caught. */
+function LedgeMarks({ shape }: { shape: ShapeDef }) {
+  return (
+    <group position={[...shape.at]}>
+      <EdgeMarks shape={shape} />
+    </group>
+  );
+}
+
 /** A shape: a block, a slope, or water, whose surface shows the depth below it. */
 function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
-  if (shape.water) {
-    return (
-      <mesh position={[...shape.at]} visible={visible} renderOrder={1}>
-        <boxGeometry args={[...shape.size]} />
-        <meshStandardMaterial color={shape.colour ?? "#3f5a66"} roughness={0.2} transparent opacity={0.55} depthWrite={false} />
-      </mesh>
-    );
-  }
-  return <SolidShape shape={shape} />;
+  return shape.water ? <WaterShape shape={shape} visible={visible} /> : <SolidShape shape={shape} />;
+}
+
+/** A plain box of water, with the sun or the moon on its face (./water.ts). */
+function WaterShape({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
+  const material = useMemo(() => glitters(new MeshStandardMaterial({ color: shape.colour ?? "#3f5a66", roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })), [shape]);
+  useEffect(() => () => material.dispose(), [material]);
+  return (
+    <mesh position={[...shape.at]} visible={visible} renderOrder={1} material={material}>
+      <boxGeometry args={[...shape.size]} />
+    </mesh>
+  );
 }
 
 /**
@@ -373,6 +393,7 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
  */
 export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
   const shapes = module.shapes ?? [];
+  const land = landShapes(module);
   return (
     <>
       <RigidBody type="fixed" colliders={false}>
@@ -380,9 +401,12 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
           <CuboidCollider key={s.id} args={[s.size[0] / 2, s.size[1] / 2, s.size[2] / 2]} position={[...s.at]} rotation={tiltOf(s)} />
         ))}
       </RigidBody>
-      {/* A shape that stands for a part of a building shows that part's own drawing, not its box, and a made place draws its own ground. */}
-      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn).map((s) => (
+      {/* A shape that stands for a part of a building shows that part's own drawing, not its box, a made place draws its own ground, and a landscape its land (./landscape/). */}
+      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn && !land.has(s.id)).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
+      ))}
+      {shapes.filter((s) => land.has(s.id) && s.grip === "ledge").map((s) => (
+        <LedgeMarks key={s.id} shape={s} />
       ))}
       {module.buildings && <LevelBuildings module={module} />}
     </>
@@ -392,23 +416,34 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
 /**
  * What Elli carries, in her hands in front of her, turned with her so its front stays in front of
  * her, and raised or lowered as she holds it (../lib/level/gesture.ts `heldAt`), or tilted up to her as
- * a book she reads (`readAt`). It glows with her
+ * a book she reads (`readAt`). A tool with a handle is in her right hand by her side instead, and
+ * hangs from it (./besideHand.ts). It glows with her
  * while she is concealed, and is drawn after her glow, as she is (./glow.ts).
  */
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   const placed = useRef(false);
+  // Hung from her hand, it is no longer where React put it, so it is taken from there.
+  useEffect(() => {
+    const g = ref.current;
+    return () => void g?.removeFromParent();
+  }, []);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
     glowWith(g);
+    if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) {
+      placed.current = true;
+      return;
+    }
     // Put down, her hands are empty a frame or two before the world draws it where it rests: it
     // stays where her hand left it.
     if (!playerState.held && placed.current) return;
     const p = playerState.position;
     const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
     g.position.set(h.x, h.y, h.z);
-    g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
+    if (playerState.held && playerState.heldTurn) g.quaternion.copy(playerState.heldTurn);
+    else g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
     placed.current = true;
   });
   return <group ref={ref}>{children}</group>;
@@ -425,7 +460,7 @@ function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: st
       </LevelModel>
     );
   }
-  return <ObjectBoxes boxes={boxesIn(def, state)} />;
+  return def.undrawn ? null : <ObjectBoxes boxes={boxesIn(def, state)} />;
 }
 
 /** A leaf of a room's door, which fades once it stands open. */
@@ -439,8 +474,19 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   );
 }
 
-function LevelObject({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
-  if (state.place === "gone" || def.hiddenIn?.includes(state.state)) return null;
+function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean }) {
+  return (
+    <>
+      <ObjectShown def={def} state={state} door={door} />
+      <ObjectSolid def={def} state={stands} />
+    </>
+  );
+}
+
+function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
+  const hidden = state.place === "gone" || def.hiddenIn?.includes(state.state) === true;
+  const due = useAppeared(hidden);
+  if (state.place === "gone" || hidden) return null;
   if (state.place === "carried") {
     return (
       <Carried>
@@ -449,32 +495,38 @@ function LevelObject({ def, state, door }: { def: ObjectDef; state: ObjectState;
     );
   }
   const { x, y = 0, z } = state.place;
-  const rotation: [number, number, number] = [0, state.yaw * DEG, 0];
-  const solid = def.boxes && blocksIn(def, state.state);
+  const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
-    <>
-      <group position={[x, y, z]} rotation={rotation}>
-        {door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />}
-      </group>
-      {solid && (
-        // Keyed by where it stands, so a moved or changed object gets a new body.
-        <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={rotation}>
-          {boxesIn(def, state.state).map((b, i) => (
-            <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
-          ))}
-        </RigidBody>
-      )}
-    </>
+    <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
+      {def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}
+    </group>
   );
 }
 
-/** The level's objects, where `world` puts them: the playthrough's, or for a moment a failure's. */
-export function LevelObjects({ module, world }: { module: LevelModule; world: WorldState }) {
+/** What an object blocks with its boxes, as it stands, shown or not. */
+function ObjectSolid({ def, state }: { def: ObjectDef; state: ObjectState }) {
+  if (typeof state.place !== "object" || !def.boxes || !blocksIn(def, state.state)) return null;
+  const { x, y = 0, z } = state.place;
+  return (
+    // Keyed by where it stands, so a moved or changed object gets a new body.
+    <RigidBody key={`${x},${y},${z},${state.yaw},${state.state}`} type="fixed" colliders={false} position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
+      {boxesIn(def, state.state).map((b, i) => (
+        <CuboidCollider key={i} args={[b.size[0] / 2, b.size[1] / 2, b.size[2] / 2]} position={[...b.at]} />
+      ))}
+    </RigidBody>
+  );
+}
+
+/**
+ * The level's objects, where `world` puts them: the playthrough's, or for a moment a failure's. While
+ * a staged moment only shows them otherwise, `stands` is the world as it is, which says what is solid.
+ */
+export function LevelObjects({ module, world, stands = world }: { module: LevelModule; world: WorldState; stands?: WorldState }) {
   return (
     <>
       {(module.objects ?? []).map((def) => (
         // A thing built in code is never a leaf alone: the house it stands for would go with its door.
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
       ))}
     </>
   );
@@ -593,13 +645,10 @@ export function DeadEndStone({ at }: { at: Spot }) {
 }
 
 /**
- * A figure where it stands, turning to face Elli, which can hide her and shows nothing if it can't be
- * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
+ * A figure where it stands, turning to face Elli, which shows nothing if it can't be loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
  * Elli can't walk through it, model or not.
  */
 function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
-  const ref = useRef<Group>(null);
-  useHider(ref, true);
   const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
   return (
@@ -607,7 +656,7 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
       <RigidBody type="fixed" colliders={false} position={at}>
         <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
       </RigidBody>
-      <group ref={ref} position={at}>
+      <group position={at}>
         <ModelBoundary key={asset} id={asset} fallback={null}>
           <CastFigure id={id} kind={kind} height={height} />
         </ModelBoundary>
@@ -618,8 +667,8 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
 
 /** A made person where it stands: a body as any figure is, or a low one where it lies, doing its movement, and turning to Elli unless the level says which way it faces. */
 function MadeActor({ def, id }: { def: ActorDef; id: string }) {
+  const detail = useDetail();
   const ref = useRef<Group>(null);
-  useHider(ref, true);
   const height = def.height ?? 1.6;
   const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
@@ -643,7 +692,7 @@ function MadeActor({ def, id }: { def: ActorDef; id: string }) {
       </RigidBody>
       <group ref={ref} position={at} rotation={rotation}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
-          <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0 })} />
+          <Person id={id} look={detail ? "own" : "game"} height={height} motion={() => ({ does: def.does ?? "stand", speed: 0, ...(def.done ? { at: 1 } : {}) })} />
         </ModelBoundary>
       </group>
     </>
@@ -697,14 +746,17 @@ interface WatcherProps {
   running: () => boolean;
   /** The movers' rounds, which `MoverClock` steps, for whether one catches her. */
   rounds: MutableRefObject<Rounds>;
+  /** Where the level's sweeps are, which `SweepClock` steps, for whether one touches her and what is offered on it. */
+  sweeps?: MutableRefObject<Sweeps>;
   /** Each frame's seconds, while play runs. */
   onTick: (seconds: number) => void;
   onLocation: (id: Id) => void;
   onReach: (checkpoint: Id) => void;
   /** Elli reached an area where something happens (../lib/level/state.ts `arrivalAt`). It may wait, and is told again until it has happened. */
   onArrive: (arrival: Id, at: Place) => void;
-  /** A failed attempt, by a hazard, a fall out of the level or a mover's catch. */
-  onFail: (by: string, text: TextKey, as: FailureKind) => void;
+  /** A failed attempt, by a hazard, a fall out of the level, a mover's catch or a sweep's touch. */
+  /** `stage`: the moment to play first, before the attempt fails. */
+  onFail: (by: string, text: FailText, as: FailureKind, stage?: Id) => void;
   /** A mover whose catch is harmless saw Elli: its line, at most once in a while. */
   onSeen?: (by: string, text: TextKey) => void;
   /** Elli walked into an encounter. */
@@ -718,6 +770,10 @@ interface WatcherProps {
   standing?: () => boolean;
   /** Whether she has come down and stands, not still rising from a jump, for an arrival that waits for it. */
   landed: () => boolean;
+  /** What she hangs from, for an arrival that names it: taken as nothing without it. */
+  hanging?: () => HangsFrom | null;
+  /** Where the companions stand, for a rule that asks for one: known of none without it. */
+  stands?: () => Stands;
   /** What she put down to read, if she just did (../lib/level/state.ts `Stance`). */
   laid?: () => Id | null;
   /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
@@ -734,10 +790,10 @@ interface WatcherProps {
 
 /**
  * Each frame, counts the seconds of play and tells the level where Elli is: the location that holds
- * her, a hazard, a fall out of the level or a mover that catches her, the checkpoint areas,
+ * her, a hazard, a fall out of the level, a mover or a sweep that catches her, the checkpoint areas,
  * arrivals and encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, sweeps, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, hanging, stands, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -768,7 +824,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     if (!active || !running() || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
     if (f.kind === "fail") {
-      onFail(f.by, f.text, f.as);
+      onFail(f.by, f.text, f.as, f.stage);
       return;
     }
     // Held up, or on her feet, she is out of the reach of what is too low for her. In a jump she isn't.
@@ -779,15 +835,21 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       const now = performance.now();
       if (now - (sawAt.get(caught.by) ?? -Infinity) > SEEN_AGAIN_MS) {
         sawAt.set(caught.by, now);
-        onSeen?.(caught.by, caught.text);
+        if (caught.text !== true) onSeen?.(caught.by, caught.text);
       }
     } else if (caught) {
       onFail(caught.by, caught.text, "capture");
       return;
     }
+    const swept = sweeps && sweptBy(module, state.current, at, sweeps.current);
+    if (swept) {
+      onFail(swept.by, swept.text, "capture", swept.stage);
+      return;
+    }
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
-    const arrival = arrivalAt(module, state.current, at, landed());
+    const people = module.companions?.length ? stands?.() : undefined;
+    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people);
     if (arrival) {
       onArrive(arrival.id, at);
       // It failed the attempt, or a moment is staged.
@@ -801,7 +863,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
     const shownAs = seen ? seen(state.current) : state.current;
-    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false }) : null;
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false, sweeps: sweeps?.current, stands: people }) : null;
     // The same offer can come to say more, as putting something down does by a book.
     if ((offer?.id ?? null) !== offered.current || (offer?.prompt ?? null) !== prompted.current) {
       offered.current = offer?.id ?? null;
@@ -810,28 +872,30 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     // She looks at what Interact would act on. Putting down needs no look. With nothing to act on, she
     // may glance at the nearest thing on offer that she sees, which commits nothing.
-    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place } : offer ? null : glanceAt(module, shownAs, at, withheld);
-    // Keyed by where it is too, so her eyes follow a target that is moved.
-    const lookKey = look ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : null;
+    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place, sweep: offer.sweep } : offer ? null : glanceAt(module, shownAs, at, withheld, sweeps?.current, people);
+    // Keyed by where it is too, so her eyes follow a target that is moved: one on a sweep, as she
+    // moves along it, by tenths of a metre.
+    const lookKey = look ? (look.sweep === undefined ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : `${look.id}@${look.place.x.toFixed(1)},${look.place.z.toFixed(1)}`) : null;
     if (lookKey !== looked.current) {
       looked.current = lookKey;
-      onLook(look && { id: look.id, position: { x: look.place.x, y: (look.place.y ?? 0) + 0.8, z: look.place.z } });
+      // A sweep lies on the ground, and there she looks.
+      onLook(look && { id: look.id, position: { x: look.place.x, y: (look.place.y ?? 0) + (look.sweep === undefined ? 0.8 : 0.1), z: look.place.z } });
     }
   });
   return null;
 }
 
 /** The nearest target on offer within a glance of Elli at `at`, that she sees and play doesn't hold back, or null. */
-function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean): { id: string; place: Place } | null {
+function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean, sweeps?: Sweeps, stands?: Stands): { id: string; place: Place; sweep?: Id } | null {
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
-  let best: { id: string; place: Place } | null = null;
+  let best: { id: string; place: Place; sweep?: Id } | null = null;
   let bestDistance = Infinity;
-  for (const o of offersOf(module, state)) {
+  for (const o of offersNear(module, state, at, sweeps, stands)) {
     if (!o.place || withheld?.(o)) continue;
     const d = groundDistance(o.place, at);
     if (d > LOOK.range || d >= bestDistance || !inSight(terrain, feet, reachPoint(o.place), new Set(o.object ? [o.object] : []))) continue;
-    best = { id: o.id, place: o.place };
+    best = { id: o.id, place: o.place, sweep: o.sweep };
     bestDistance = d;
   }
   return best;

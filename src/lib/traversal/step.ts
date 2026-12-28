@@ -1,7 +1,7 @@
 // How Elli moves through a level's terrain, one frame at a time: walking and running, jumping with a
 // little forgiveness either side of the ground, wading into swimming, diving in the side view,
 // catching a ledge or a branch, hanging, moving along it, pulling up, dropping, and sliding down a
-// slippery slope.
+// slippery slope, which she can jump out of.
 // With her hands full she wades but doesn't swim. Pure: it reads what the physics senses and the
 // player asks, and returns how to drive the body. The physics keeps her out of solid geometry. See
 // ../level/README.md.
@@ -145,6 +145,12 @@ export interface Traverse {
   balked: boolean;
   /** Speed carried from a slide, fading on level ground. */
   carry: Flat;
+  /**
+   * In a jump out of a slide, the speed the slide gave her, which she keeps until she lands or catches
+   * something. What the player holds doesn't change it, so the one question is when to jump, and she
+   * never hops back up the slope.
+   */
+  leap: Flat | null;
 }
 
 export const START: Traverse = {
@@ -158,6 +164,7 @@ export const START: Traverse = {
   dropped: null,
   balked: false,
   carry: { x: 0, z: 0 },
+  leap: null,
 };
 
 /** What the physics tells the movement about Elli this frame. */
@@ -330,7 +337,7 @@ export function climbPath(hold: Catch, u: number): Vec3 {
 export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sense, safe: SafeSpot, dt: number): { state: Traverse; drive: Drive } {
   const held = heldIn(intent);
   const pressed = { jump: held.jump && !s.held.jump, up: held.up && !s.held.up, down: held.down && !s.held.down };
-  const base = { ...s, held, balked: false };
+  const base = { ...s, held, balked: false, leap: null };
   const drive = (d: Partial<Drive>): Drive => ({ velocity: { x: 0, y: null, z: 0 }, gravity: 1, place: null, solid: true, jumped: false, face: null, pose: "stand", canDive: false, canClimb: false, canMove: false, refused: null, tooDeep: false, letsGo: false, ...d });
   const { feet, view } = sense;
 
@@ -419,7 +426,9 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const jumpWait = pressed.jump ? 0 : s.jumpWait + dt;
   const airTime = grounded ? 0 : s.airTime + dt;
   const fade = Math.exp(-dt / CARRY_FADE);
-  const carry = { x: s.carry.x * fade, z: s.carry.z * fade };
+  // A jump out of a slide keeps its speed all the way down, and it fades from there.
+  const leap = grounded && sense.velocity.y <= 0.5 ? null : s.leap;
+  const carry = leap ?? { x: s.carry.x * fade, z: s.carry.z * fade };
 
   if (swimming && water) {
     const scale = intent.source === "keys" ? 1 : Math.min(1, ground.push / 0.7);
@@ -459,7 +468,8 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     };
   }
 
-  // A slippery slope underfoot takes over: a slide down it, steered a little across in the isometric view.
+  // A slippery slope underfoot takes over: a slide down it, steered a little across in the isometric
+  // view. She can jump out of it at any moment, with the speed it has given her.
   if (slope?.slippery && grounded) {
     const along = s.mode.kind === "slide" ? s.mode.speed : Math.max(SLIDE_START, (sense.velocity.x * slope.down.x + sense.velocity.z * slope.down.z) / Math.cos(slope.angle));
     const speed = Math.min(SLIDE_MAX, along + 9.81 * Math.sin(slope.angle) * 0.6 * dt);
@@ -467,6 +477,12 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const steer = view === "side" ? 0 : (ground.dir.x * across.x + ground.dir.z * across.z) * ground.push * paced(SLIDE_STEER);
     const h = speed * Math.cos(slope.angle);
     const v = { x: slope.down.x * h + across.x * steer, z: slope.down.z * h + across.z * steer };
+    if (jumpWait <= JUMP_WAIT) {
+      return {
+        state: { ...base, mode: { kind: "air" }, gait: STILL, airTime: 0, jumped: true, jumpWait: Infinity, dropped: null, carry: v, leap: v, diving: 0 },
+        drive: drive({ velocity: { x: v.x, y: paced(JUMP), z: view === "side" ? 0 : v.z }, jumped: true, face: slope.down }),
+      };
+    }
     return {
       state: { ...base, mode: { kind: "slide", slope: slope.id, speed }, gait: STILL, airTime: 0, jumped: false, jumpWait: Infinity, dropped: null, carry: v, diving: 0 },
       drive: drive({ velocity: { x: v.x, y: -speed * Math.sin(slope.angle) - 0.2, z: view === "side" ? 0 : v.z }, gravity: 0, face: slope.down, pose: "slide" }),
@@ -476,7 +492,8 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const wading = water !== null && feet.y < water.surface - sized(WADE_FROM);
   const g = stepGait(s.gait, intent, ground, sense.pace, dt);
   const speed = g.speed * (wading ? WADE_SHARE : 1);
-  const wish = { x: ground.dir.x * speed + carry.x, z: view === "side" ? 0 : ground.dir.z * speed + carry.z };
+  const own = leap ? 0 : speed;
+  const wish = { x: ground.dir.x * own + carry.x, z: view === "side" ? 0 : ground.dir.z * own + carry.z };
   // Her hands full, she wades but doesn't swim: in the shallows the deep holds her back like a wall,
   // and she turns to it as she presses on. Pressing on is refused once, not every frame she holds
   // the direction, and the controls are told for as long as the deep is just ahead of her.
@@ -493,7 +510,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const face = stopped && ground.push > 0 ? ground.dir : null;
   const landed = grounded && sense.velocity.y <= 0.5;
   const jumped = landed ? false : s.jumped;
-  const common = { ...base, gait: g.gait, airTime, carry, diving: 0, dropped: landed ? null : s.dropped, balked };
+  const common = { ...base, gait: g.gait, airTime, carry, leap, diving: 0, dropped: landed ? null : s.dropped, balked };
 
   // Where something happens as she lands, she stands for a frame before a jump pressed too early goes off.
   if (sense.lands && landed && (s.jumped || s.airTime > 0) && jumpWait <= JUMP_WAIT) {
@@ -509,7 +526,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   }
 
   if (!grounded) {
-    const toward = ground.push > 0 ? ground.dir : sense.facing;
+    const toward = ground.push > 0 && !leap ? ground.dir : sense.facing;
     const hold = findCatch(t, { feet, toward, rising: sense.velocity.y, wet: water !== null }, view, safe, common.dropped);
     // What she carries may rule a climb out: she doesn't catch, and falls back as from a miss.
     if (hold && sense.prevents?.has("climb")) {
@@ -517,7 +534,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     }
     if (hold) {
       return {
-        state: { ...common, mode: hanging(hold, sense), carry: ZERO, jumpWait: Infinity },
+        state: { ...common, mode: hanging(hold, sense), carry: ZERO, leap: null, jumpWait: Infinity },
         drive: drive({ place: hold.hang, gravity: 0, solid: false, face: hold.facing, pose: "hang", canClimb: climbable(t, hold, safe), canMove: sense.laden !== true && runsOn(t, hold, view) }),
       };
     }

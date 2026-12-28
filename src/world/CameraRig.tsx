@@ -17,10 +17,21 @@ const EYES_SEATED = 0.3;
 const CLOSE_FOV = 55;
 
 /**
+ * How far Elli can go in one frame before it is a cut and not a walk, in metres: she has been put somewhere, as when a
+ * saved playthrough opens far into a level. A view that changes round her eases, however far the camera has to go.
+ */
+const CUT = 8;
+/** How fast the picture goes to one side, and back: slower than it follows her. */
+const ASIDE_RATE = 1.6;
+const across = new Vector3();
+const STILL = [0, 0, 0] as const;
+
+/**
  * Eases the camera between the isometric view, the side view and the dream's slow drift. While a
  * move between scenes settles under the veil, it cuts to the new pose instead. In a level, `close`
  * can bring the view close to Elli's eyes, looking the way the play camera looks, and `pose` gives
- * the play camera's pose in place of the view's, as through a turn (../lib/level/turns.ts).
+ * the play camera's pose in place of the view's, as through a turn (../lib/level/turns.ts). There it
+ * also cuts to her from the first frame on, and wherever she is put.
  */
 export function CameraRig({
   mode,
@@ -28,12 +39,21 @@ export function CameraRig({
   settling,
   close,
   pose,
+  aside,
+  jolt,
 }: {
   mode: Mode;
   view: View;
   settling: boolean;
   close?: MutableRefObject<{ weight: number; seat: number }>;
   pose?: (p: Vec3) => { position: Vec3; target: Vec3; fov: number };
+  /**
+   * How far to one side of Elli the picture is to be, along x and z, for what a staged moment shows, and
+   * how far up or down, as so that she stands clear of what is written at its foot.
+   */
+  aside?: () => { x: number; z: number; y?: number };
+  /** How far a shaken place throws the picture off now, along x, y and z, asked once a frame with its seconds, or null while it is still. */
+  jolt?: (dt: number) => readonly [number, number, number] | null;
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const look = useRef(new Vector3(0, 1, 0));
@@ -41,8 +61,13 @@ export function CameraRig({
   const target = useRef(new Vector3());
   const eye = useRef(new Vector3());
   const ahead = useRef(new Vector3());
+  const before = useRef<Vector3 | null>(null);
+  const gone = useRef({ x: 0, y: 0, z: 0 });
+  const thrown = useRef(new Vector3());
 
   useFrame((state, dt) => {
+    // From where it would be if nothing shook.
+    camera.position.sub(thrown.current);
     let fov: number;
     if (mode === "dream") {
       const t = state.clock.elapsedTime;
@@ -66,10 +91,22 @@ export function CameraRig({
         fov += (CLOSE_FOV - fov) * w;
       }
     }
-    const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling);
+    const cut = pose !== undefined && (before.current === null || before.current.distanceTo(playerState.position) > CUT);
+    before.current = (before.current ?? new Vector3()).copy(playerState.position);
+    if (aside) {
+      const to = aside();
+      const slowly = easeStep(dt, ASIDE_RATE, settling || cut);
+      gone.current.x += (to.x - gone.current.x) * slowly;
+      gone.current.z += (to.z - gone.current.z) * slowly;
+      gone.current.y += ((to.y ?? 0) - gone.current.y) * slowly;
+      pos.current.add(across.set(gone.current.x, gone.current.y, gone.current.z));
+      target.current.add(across);
+    }
+    const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling || cut);
     camera.position.lerp(pos.current, k);
     look.current.lerp(target.current, k);
     camera.lookAt(look.current);
+    camera.position.add(thrown.current.set(...(jolt?.(dt) ?? STILL)));
     camera.fov += (fov - camera.fov) * k;
     camera.updateProjectionMatrix();
   });

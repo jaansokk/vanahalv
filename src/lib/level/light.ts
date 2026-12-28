@@ -6,17 +6,19 @@
 import type { Adjustment } from "../atmosphere";
 import { TIMES_OF_DAY, isTimeOfDay, isWeather, type Moment, type TimeOfDay } from "../timeOfDay";
 import type { Id, LevelContext, LevelModule, LevelState, LightDef, Place } from "./contract";
+import { TURN } from "./daylight";
 import { inArea } from "./place";
 
 /** What a light's check reads: the world and Elli's feet. As state.ts gives behaviour, kept here so state.ts can use this file. */
 export function contextAt(state: LevelState, at: Place | null): LevelContext {
   const solved = new Set(state.world.solved);
-  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id) });
+  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id), sweep: () => null, companion: () => null });
 }
 
-/** The light at a moment of play: the time of day and weather, how much darker, and the lights that made it. */
+/** The light at a moment of play: the time of day and weather, how much darker, how long its time of day takes to come, in seconds, and the lights that made it. */
 export interface Lighting extends Moment {
   dim: number;
+  over: number;
   by: Id[];
 }
 
@@ -54,16 +56,18 @@ function holds(l: LightDef, state: LevelState, feet: Place | null): boolean {
 export function lightAt(module: LevelModule, state: LevelState, feet: Place | null): Lighting {
   const own = playthroughMoment(state);
   let time = own.time;
+  let over: number = TURN.seconds;
   let dim = 0;
   const by: Id[] = [];
   for (const l of module.lights ?? []) {
     if (!holds(l, state, feet)) continue;
     if (l.time !== undefined && isTimeOfDay(l.time)) time = l.time;
     else if (l.later !== undefined) time = laterTime(own.time, l.later);
+    if (l.time !== undefined || l.later !== undefined) over = l.over ?? TURN.seconds;
     dim = Math.max(dim, Math.min(MAX_DIM, Math.max(0, l.dim ?? 0)));
     by.push(l.id);
   }
-  return { time, weather: own.weather, dim, by };
+  return { time, weather: own.weather, dim, over, by };
 }
 
 /** The same light, as a key that changes only when the light does. */

@@ -5,8 +5,10 @@
 
 import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
 import type { Refused } from "../traversal/step";
-import type { ObjectDef, ObjectState, WorldState } from "./contract";
+import type { GestureKind, ObjectDef, ObjectState, WorldState } from "./contract";
 import { REACH_HIGH, TIPTOE, tiptoeGain } from "./reach";
+import { besideAt } from "./oneHand";
+import { WORK, type Tool } from "./work";
 
 /**
  * Presses that act once each, however long they are held: a key or a touch acts as it goes down,
@@ -60,10 +62,20 @@ export interface Handover {
 
 /**
  * What her body is doing for Interact: reaching for what she acts on, at `at`, squatting `low` of the
- * way for it, or risen `toes` of the way onto her toes for it, with what changes hands, or hesitating
- * over what she carries, `t` seconds in.
+ * way for it, or risen `toes` of the way onto her toes for it, with what changes hands, working at it
+ * with her whole body (`Work`), or hesitating over what she carries, `t` seconds in.
  */
-export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+
+/** She strikes, heaves or bores at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
+export interface Work {
+  kind: "work";
+  how: GestureKind;
+  at: Vec3;
+  t: number;
+  tool: Tool | null;
+  hands: Handover | null;
+}
 
 /**
  * The movements of Interact, as trial values. Where her hand goes to lies below `hip` above her feet,
@@ -115,12 +127,17 @@ export function reachFor(at: Vec3, feet: Vec3 | null = null, hands: Handover | n
   return toes > 0 ? { kind: "reach", at, t: 0, low, toes, hands } : { kind: "reach", at, t: 0, low, hands };
 }
 
-/** The movement a reach makes: a squat for something low, else a reach. */
-const movementOf = (g: { low: number }) => (g.low > 0 ? MOVE.squat : MOVE.reach);
+/** Work at `at` as a press asks for it, with what changes hands: `tool` is what she strikes with. */
+export function workFor(how: GestureKind, at: Vec3, tool: Tool | null = null, hands: Handover | null = null): Work {
+  return { kind: "work", how, at, t: 0, tool, hands };
+}
 
-/** Whether her hand arrives, so the thing changes hands, within the next `dt` seconds of `g`. */
+/** The movement a gesture for Interact makes: a squat for something low, else a reach, or the work's own. */
+const movementOf = (g: { low: number } | Work) => ("how" in g ? WORK[g.how] : g.low > 0 ? MOVE.squat : MOVE.reach);
+
+/** Whether her hand arrives, so the thing changes hands, or her work takes effect, within the next `dt` seconds of `g`. */
 export function handsMeet(g: Gesture | null, dt: number): boolean {
-  if (g?.kind !== "reach") return false;
+  if (g?.kind !== "reach" && g?.kind !== "work") return false;
   const { contact } = movementOf(g);
   return g.t < contact && g.t + dt >= contact;
 }
@@ -138,6 +155,8 @@ const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => ({ x: a.x + (b.x - a.x) * u,
  * outside such a movement.
  */
 export function handedWeight(g: Gesture | null): number | null {
+  // What her work leaves in her hands comes up with them as she straightens. What it takes from them goes with the blow.
+  if (g?.kind === "work") return g.hands?.way === "take" ? ease((g.t - WORK[g.how].out) / (WORK[g.how].s - WORK[g.how].out)) : null;
   if (g?.kind !== "reach" || !g.hands) return null;
   const { s, contact } = movementOf(g);
   if (g.hands.way === "take") return g.t < contact ? 0 : ease((g.t - contact) / (s - contact));
@@ -152,7 +171,7 @@ export function handedWeight(g: Gesture | null): number | null {
  */
 export function handedAt(g: Gesture | null, hold: Vec3): Vec3 | null {
   const w = handedWeight(g);
-  if (w === null || g?.kind !== "reach" || !g.hands) return null;
+  if (w === null || !g || g.kind === "hesitate" || !g.hands) return null;
   const rest = g.hands.thing;
   if (g.hands.way === "give" || rest.y <= hold.y) return lerp(rest, hold, w);
   // From its rest, 0, to her hold, 1: across over the first part of the way, down over the last.
@@ -197,12 +216,19 @@ export function hesitate(g: Gesture | null, why: Refusal, at: Vec3 | null = null
 export function stepGesture(g: Gesture | null, dt: number): Gesture | null {
   if (!g) return null;
   const t = g.t + dt;
-  return t >= (g.kind === "reach" ? movementOf(g).s : HESITATE_S) ? null : { ...g, t };
+  return t >= (g.kind === "hesitate" ? HESITATE_S : movementOf(g).s) ? null : { ...g, t };
 }
 
-/** Whether presses wait: while she reaches, one press is one action. */
+/** Whether presses wait: while she reaches or works, one press is one action. */
 export function busy(g: Gesture | null): boolean {
-  return g?.kind === "reach";
+  return g?.kind === "reach" || g?.kind === "work";
+}
+
+/** Her work once the player asks her to go on: with its effect over she straightens at once, and before that she carries on. */
+export function hurried(g: Gesture | null): Gesture | null {
+  if (g?.kind !== "work") return g;
+  const { contact, out } = WORK[g.how];
+  return g.t >= contact && g.t < out ? { ...g, t: out } : g;
 }
 
 /** Rises from 0 to 1 over `rise` seconds, holds, and falls back to 0 by `end`. */
@@ -234,6 +260,8 @@ export interface GesturePose {
 
 export function gesturePose(g: Gesture | null): GesturePose {
   if (!g) return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: null };
+  // Her work has a pose of its own (./work.ts). She keeps her eyes on what she works at.
+  if (g.kind === "work") return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" };
   if (g.kind === "reach") {
     const { s, contact } = movementOf(g);
     const k = envelope(g.t, contact, s);
@@ -262,6 +290,8 @@ export interface CarriedThing {
   width: number;
   /** Where her palms go on it, in its own space, where that isn't its sides (./contract.ts `ObjectDef.hands`). */
   hands?: ObjectDef["hands"];
+  /** Held by her side in one hand, by its handle (./oneHand.ts). */
+  haft?: ObjectDef["haft"];
 }
 
 /**
@@ -299,8 +329,11 @@ export function holdOf(thing: CarriedThing | null = null): { height: number; out
  * her, so it is never behind her back. It is the place of the thing's base (`holdOf`). Raised, it goes
  * as high as the grown Elli's hold would for her size, however low she carries it. Only where it is
  * drawn and where her arms and eyes go: what she reaches and where she puts it down are her body's.
+ * What has a handle is by her right side instead, and is drawn in that hand (./oneHand.ts): this is
+ * where its head is, near enough, for her eyes and for whoever would stand there.
  */
 export function heldAt(feet: Vec3, yaw: number, lift: number, thing: CarriedThing | null = null): Vec3 {
+  if (thing?.haft) return besideAt(feet, yaw, lift);
   const hold = holdOf(thing);
   const rise = lift > 0 ? sized(HOLD.lift) + (sized(HOLD.height) - hold.height) : sized(HOLD.lift);
   return { x: feet.x + Math.sin(yaw) * hold.out, y: feet.y + hold.height + rise * lift, z: feet.z + Math.cos(yaw) * hold.out };
@@ -310,10 +343,10 @@ export function heldAt(feet: Vec3, yaw: number, lift: number, thing: CarriedThin
  * Where each hand holds `thing`, its base at `hold` and she facing `yaw`: on its two sides, towards
  * its near side, as low on it as her arms reach from her shoulders, `feet` being where she stands
  * (`CARRY`), or on its handle where it says (`hands`). Null for the grown Elli, whose hands go to her
- * hold as they always have.
+ * hold as they always have, and for what she has in one hand.
  */
 export function gripsAt(hold: Vec3, feet: Vec3, yaw: number, thing: CarriedThing | null): { l: Vec3; r: Vec3 } | null {
-  if (!thing || body.scale >= 1) return null;
+  if (!thing || thing.haft || body.scale >= 1) return null;
   if (thing.hands) {
     const [ahead, across] = [{ x: Math.sin(yaw), z: Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
     const wrist = ([x, y, z]: readonly [number, number, number]): Vec3 => {

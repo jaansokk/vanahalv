@@ -9,29 +9,40 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import type { WebGLRenderer } from "three";
-import { live, presetFor, stepLive, withoutFog } from "./lib/atmosphere";
+import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, type Preset } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
-import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
+import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
-import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, type Handover } from "./lib/level/gesture";
+import { APPROACH_S, approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, STEP_SPEED, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
+import { GLOWS_MS, keepControls, knownControls, PASSED_AFTER_MS } from "./lib/level/firstControls";
+import { joltAt } from "./lib/level/bursts";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
+import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, takes, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { play, settle, stage, type Staging } from "./lib/level/moments";
+import { waterOf } from "./lib/level/melting";
+import { givingWay, sunkBy } from "./lib/level/pulled";
+import { asideFor, heldIn, play, seatIn, settle, shakeIn, shownIn, stage, waterIn, watched, type Staging } from "./lib/level/moments";
+import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
+import { wayToSeat } from "./lib/level/sitting";
+import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
+import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
-import { experienced, newlyExperienced, passageView, showing } from "./lib/level/passages";
+import { createPassageShow } from "./lib/level/passageShow";
+import { experienced, newlyExperienced, pagePhrases, passageView, showing, staysFor } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
-import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, shownOf, stepReading, taken, wordsUp, type PagePlan, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
+import { bookRoom, layoutBook, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
+import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
-import { locationAt } from "./lib/level/place";
+import { groundDistance, locationAt } from "./lib/level/place";
 import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
@@ -42,7 +53,7 @@ import {
   checkpointPlace,
   commitStaged,
   encounterAt,
-  failAttempt,
+  failAttempt, failStaged,
   finishBook,
   hazardAt,
   interact,
@@ -54,42 +65,57 @@ import {
   PUT_TO_READ,
   returnToCheckpoint,
   seePage,
+  waitingIn,
   worldShown,
   type LevelEvent,
   type Offer,
+  type HangsFrom,
   type Staged,
   type Step,
 } from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
 import { bandOf, movementView, shotAt, readingPose, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
+import { WORK_ARM, toolOf, topOf } from "./lib/level/work";
 import type { LookTarget } from "./lib/look";
 import { madeId } from "./lib/made/catalogue";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
-import { body as inPlay, sized } from "./lib/traversal/body";
+import type { TimeOfDay } from "./lib/timeOfDay";
+import { body as inPlay, paced, sized } from "./lib/traversal/body";
+import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { wantsTouch } from "./lib/touch";
 import { BookPage, createWordsUp } from "./ui/BookPage";
+import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
+import { serif } from "./ui/serif";
 import { TouchControls } from "./ui/TouchControls";
 import { Words } from "./ui/Words";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
+import { Landscape } from "./world/landscape/Landscape";
+import { DayClock } from "./world/DayClock";
+import { setDetail, useDetail } from "./world/detail";
+import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
+import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
+import { Meltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
+import { Shaking, type Blow } from "./world/Shaking";
 import { ReadingClock, withBook } from "./world/Reading";
 import { presses } from "./world/touch";
 import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
+import { Opening } from "./world/Opening";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -105,8 +131,8 @@ const touch = wantsTouch({
 /** How long a line stays, and a failure's reason, in milliseconds. */
 const LINE_MS = 4000;
 const FAIL_MS = 2500;
-/** How long a passage just acted out stays, unless closed sooner. */
-const PASSAGE_MS = 20000;
+/** How far above her feet a spot lies that a moment has Elli watch and that gives no height, in metres. */
+const WATCH_HEIGHT = 0.8;
 /** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
 const store = localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
@@ -115,6 +141,9 @@ const fresh = params.has("fresh");
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 /** How long the note that progress isn't being kept stays. */
 const NOTE_MS = 6000;
+/** How low a screen is a phone's held sideways, in px, as in styles.css, and how far the picture goes down there under a quote, in metres. */
+const LOW_SCREEN = 480;
+const QUOTE_LOWERS = -0.75;
 const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
@@ -137,6 +166,7 @@ type Phase =
   | { phase: "play"; module: LevelModule; opened: Opened; validation: LevelValidation; fogSwitch: boolean };
 
 export default function LevelApp({ options }: { options: LevelOptions }) {
+  useEffect(() => setDetail(options.detail === true), [options]);
   const [phase, setPhase] = useState<Phase>({ phase: "loading" });
   useEffect(() => {
     let current = true;
@@ -178,7 +208,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} detailSwitch={options.detail !== null} />;
 }
 
 interface LevelPlayProps {
@@ -190,6 +220,8 @@ interface LevelPlayProps {
   /** Whether this test level shows a switch that clears its fog, and how it starts. */
   fogSwitch: boolean;
   firstFog: boolean;
+  /** Whether to offer the switch for the characters' own detail. */
+  detailSwitch: boolean;
 }
 
 /** A failure being shown: its timeline, the phase it is in, the world on show until Elli is put back, and where she failed. */
@@ -208,7 +240,7 @@ interface Timing {
   controlMs: number;
 }
 
-function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwitch, firstFog }: LevelPlayProps) {
+function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwitch, firstFog, detailSwitch }: LevelPlayProps) {
   const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
@@ -224,18 +256,32 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const guidance = useMemo(() => createGuidance(module), [module]);
   // The movers' rounds since they last restarted, which go on only while play runs.
   const rounds = useRef<Rounds>(restartRounds(module, start.checkpoint));
+  // The level's sweeps, which go on as the movers do, and the one Elli's hand is on its way to, which waits for it.
+  const sweeps = useRef<Sweeps>(restartSweeps(module, start));
+  const gripped = useRef<Id | null>(null);
+  /** The last blow that shook the place in a staged moment, and how long ago in seconds: what the picture jolts by. */
+  const blow = useRef<{ hard: number; ago: number } | null>(null);
+  const [shaken, setShaken] = useState<Blow | null>(null);
+  /** Whether what is applied now is what a staged moment has just played. */
+  const played = useRef(false);
   // Her companions where they stand since play last restarted. A save keeps only who is present and
   // where one waits, and each restart stands exactly those by her.
   const company = useRef<Company>(NO_COMPANY);
   // The moment being staged and the outcome held back until it ends, and for how much longer its line stays.
   const moment = useRef<{ held: Staged; staging: Staging; line: { key: number; left: number } | null } | null>(null);
   const [staged, setStaged] = useState(false);
+  // The world as the moment has its objects show it, while one is staged: only drawn, never kept.
+  const [acted, setActed] = useState<WorldState | null>(null);
+  const actedRef = useRef<WorldState | null>(null);
   // The book Elli reads, from her reaching for it until it is back where it was, and what the screen
   // shows of it. It is play's own: a restore or a reload drops it, and the book lies where it lay.
   const reading = useRef<Reading | null>(null);
   const [page, setPage] = useState<ReadingShown | null>(null);
   const pageRef = useRef<ReadingShown | null>(null);
   const words = useMemo(createWordsUp, []);
+  // The book as it is set on this screen in the player's language, while she has it.
+  const [spread, setSpread] = useState<{ layout: BookLayout; room: BookRoom } | null>(null);
+  const spreadRef = useRef(spread);
   // What she put down to have her hands free for a book, until she opens it or turns to something else.
   const laid = useRef<Id | null>(null);
   // A failure being shown, the close view and Elli's seat it moves, and the timings measured.
@@ -249,14 +295,27 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [location, setLocation] = useState(() => checkpointPlace(module, start.checkpoint).location);
   const locationRef = useRef(location);
   const [offer, setOffer] = useState<Offer | null>(null);
+  // What can be done only at its moment, whose prompt is in sight before that too.
+  const waiting = useMemo(() => waitingIn(module, state, location), [module, state, location]);
   const offerRef = useRef<Offer | null>(null);
   const [line, setLine] = useState<LevelLine | null>(null);
+  // Whether the world is there to be seen. Until then the screen stays dark (./world/Opening.tsx).
+  const [open, setOpen] = useState(false);
+  const onOpen = useCallback(() => setOpen(true), []);
   const lineKey = useRef(0);
   const holdUntil = useRef(0);
   const ended = state.world.ending !== null;
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
-  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false });
+  // The controls, over the first level a new player starts, and whether Act has done something yet.
+  const [known] = useState(() => knownControls(store));
+  const [hasActed, setHasActed] = useState(false);
+  const [translated, setTranslated] = useState(false);
+  // Whether she has just gone past a book unread, the player's first: Act glows for a while.
+  const [passed, setPassed] = useState(false);
+  const byBook = useRef(false);
+  const hasRead = useRef(known.has("translate"));
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false, hangs: null });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
   const glRef = useRef<WebGLRenderer | null>(null);
@@ -276,39 +335,93 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     if (covered.current) covered.current.inert = paused;
   }, [paused]);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
-  // The passages just acted out, by id, shown at the top one after another, each for a while.
-  const [fresh, setFresh] = useState<Id[]>([]);
+  // The passage just acted out that shows now, by id. They show one after another, each for a while.
+  const [fresh, setFresh] = useState<Id | null>(null);
+  const [passages] = useState(() =>
+    createPassageShow(setFresh, (id) => {
+      const passage = (module.passages ?? []).find((p) => p.id === id);
+      return passage ? staysFor(passageView(passage, languageRef.current)) : 0;
+    }),
+  );
+  useEffect(() => () => passages.clear(), [passages]);
 
   // The light: the playthrough's time and weather, changed at the level's story events and
-  // landmarks. It starts as designed for the checkpoint rather than eased in, eases as it changes in
-  // play, and comes back as designed for the checkpoint under a failure's veil, since it is worked
-  // out from the world and where Elli stands.
+  // landmarks. It starts as designed for the checkpoint rather than eased in. In play a shade eases
+  // over about a second, and one time of day turns slowly into the next (./lib/level/daylight.ts). It
+  // comes back as designed for the checkpoint under a failure's veil, since it is worked out from the
+  // world and where Elli stands.
   const [lighting, setLighting] = useState<Lighting>(() => lightAt(module, start, checkpointPlace(module, start.checkpoint)));
   const lightingRef = useRef(lighting);
   // A test level's switch clears the fog. It is part of the page, never of the playthrough.
   const [fog, setFog] = useState(!fogSwitch || firstFog);
-  const preset = useMemo(() => {
-    const p = presetFor({ time: lighting.time, weather: lighting.weather }, shade(lighting.dim));
-    return fog ? p : withoutFog(p);
-  }, [lighting.time, lighting.weather, lighting.dim, fog]);
+  const detail = useDetail();
+  const daylight = useRef<Daylight>(null as unknown as Daylight);
+  daylight.current ??= daylightOf(lighting.time);
+  // The times of day the light has any of now: one, or while it turns, those it goes between.
+  const [times, setTimes] = useState<readonly TimeOfDay[]>([lighting.time]);
+  // The light of a time of day here and now, in this place's air and shade.
+  const presetOf = useMemo(() => {
+    const made = new Map<TimeOfDay, Preset>();
+    return (time: TimeOfDay): Preset => {
+      let p = made.get(time);
+      if (!p) {
+        p = presetFor({ time, weather: lighting.weather }, airOf(module, location, shade(lighting.dim)));
+        if (!fog) p = withoutFog(p);
+        made.set(time, p);
+      }
+      return p;
+    };
+  }, [module, location, lighting.weather, lighting.dim, fog]);
+  const lightNow = useCallback(() => (Object.entries(daylight.current.shares) as [TimeOfDay, number][]).map(([time, share]): LightPart => [presetOf(time), share]), [presetOf]);
+  const dayNow = useCallback(() => daylight.current.shares, []);
   const onFog = useCallback((on: boolean) => {
     setFog(on);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${withFog(window.location.search, on)}${window.location.hash}`);
   }, []);
-  useState(() => stepLive(live, preset, 1));
+  useState(() => stepLiveMixed(live, lightNow(), 1));
   const onLight = useCallback((l: Lighting) => {
     lightingRef.current = l;
     setLighting(l);
+    daylight.current = turnTo(daylight.current, l.time, l.over);
+    setTimes(Object.keys(turning(daylight.current) ? { ...daylight.current.shares, [l.time]: 0 } : daylight.current.shares) as TimeOfDay[]);
   }, []);
+  const onTurned = useCallback(() => setTimes([daylight.current.to]), []);
+  /** The light as designed for `s` at its checkpoint, at once: Elli is put there, so no time of day turns into another before her eyes. */
+  const relight = useCallback(
+    (s: LevelState) => {
+      const l = lightAt(module, s, checkpointPlace(module, s.checkpoint));
+      lightingRef.current = l;
+      setLighting(l);
+      daylight.current = daylightOf(l.time);
+      setTimes([l.time]);
+    },
+    [module],
+  );
   const view = module.locations.find((l) => l.id === location)!.view;
   // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
   const cameraAt = useCallback(
     (p: Vec3) => {
       const pose = shotPose(shotAt(module, locationRef.current, p), p);
-      return reading.current && bookState(reading.current) === "open" ? readingPose(pose) : pose;
+      return reading.current && bookState(reading.current) === "open" ? readingPose(pose, p.y) : pose;
     },
     [module],
   );
+  // On a low screen a quote at the foot would lie over her where she is seen from the side: the picture goes down, and she up it.
+  const quoted = useRef(false);
+  const asideNow = useCallback(() => ({ ...asideFor(module, moment.current?.staging ?? null, playerState.position), y: quoted.current ? QUOTE_LOWERS : 0 }), [module]);
+  // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
+  const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  /** How far a blow that shook the place throws the picture off now: not at all for a player who asks for less motion. */
+  const joltNow = useCallback((dt: number) => {
+    const b = blow.current;
+    if (!b) return null;
+    b.ago += Math.min(dt, 1 / 20);
+    const off = reducedMotion() ? null : joltAt(b.ago, b.hard);
+    if (!off) blow.current = null;
+    return off;
+  }, []);
+  const aboveNow = useCallback(() => aboveOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  const follow = module.landscape ? feetNow : undefined;
   const urls = useMemo(() => levelModelUrls(module), [module]);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
   // then: their doors held shut, whatever the save says. The save itself is unchanged.
@@ -318,25 +431,43 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const seen = useCallback((s: LevelState) => shownState(module, s, closedRef.current), [module]);
   const withheld = useCallback((o: Offer) => closedOff(module, o, closedRef.current), [module]);
   const shownNow = useCallback(() => seen(stateRef.current), [seen]);
-  // What is drawn: the playthrough, or a failure's world for a moment. The rooms' light and what glows
-  // with it follow it, as the objects do, so nothing shines from where a thing isn't.
-  const drawnNow = useCallback(() => (failing.current ? seen({ ...stateRef.current, world: failing.current }) : shownNow()), [seen, shownNow]);
+  // What is drawn: the playthrough, or a failure's world or a staged moment's for a moment. The rooms'
+  // light and what glows with it follow it, as the objects do, so nothing shines from where a thing isn't.
+  const drawnNow = useCallback(() => {
+    const world = failing.current ?? actedRef.current;
+    return world ? seen({ ...stateRef.current, world }) : shownNow();
+  }, [seen, shownNow]);
+  // What she has in her hands: what she carries, unless the moment being staged shows it gone from them.
+  const inHands = useCallback(() => heldIn(module, stateRef.current.world, actedRef.current), [module]);
   // Guidance hears every transition, from the first: a layout effect runs before play begins.
   useLayoutEffect(() => life.subscribe((t, after) => guidance.transition(t, after, shownNow())), [life, guidance, shownNow]);
 
   // What happens when she comes into water too deep to stand in with her hands full: set once the
   // playthrough's steps can be applied, below.
   const letGoNow = useRef<() => void>(() => {});
-  // A page's words and when they come up, worked out once for each page: the original's, whatever the player's language.
-  const plans = useRef(new Map<Id, PagePlan>());
+  /** Sets `book` in the player's language on the screen as it is now, and gives its pages. */
+  const setBook = useCallback(
+    (book: Id): Pages => {
+      const room = bookRoom(window.innerWidth, window.innerHeight);
+      const texts = (bookOf(module, book)?.passages ?? []).flatMap((id) => {
+        const passage = module.passages?.find((p) => p.id === id);
+        return passage ? [{ passage: id, phrases: pagePhrases(passageView(passage, languageRef.current)) }] : [];
+      });
+      const next = { room, layout: layoutBook(texts, room, serif()) };
+      spreadRef.current = next;
+      setSpread(next);
+      return next.layout.leaves.map((leaf) => leaf.passages);
+    },
+    [module],
+  );
+  // A page's words and when they come up, worked out once for each page as it is set: the original's, whatever the player's language.
+  const plans = useRef(new WeakMap<BookLeaf, PagePlan>());
   const planOf = useCallback(
     (r: Reading): PagePlan => {
-      const id = r.pages[r.page]!;
-      let plan = plans.current.get(id);
-      if (!plan) {
-        const passage = module.passages?.find((p) => p.id === id);
-        plans.current.set(id, (plan = planPage(passage?.original ?? "", bookOf(module, r.book)?.pace)));
-      }
+      const leaf = spreadRef.current?.layout.leaves[r.page];
+      if (!leaf) return planPage([]);
+      let plan = plans.current.get(leaf);
+      if (!plan) plans.current.set(leaf, (plan = planPage(leaf.units.flat().flatMap((u) => u.original), bookOf(module, r.book)?.pace)));
       return plan;
     },
     [module],
@@ -351,6 +482,17 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     pageRef.current = next;
     setPage(next);
   }, [planOf, words]);
+  // A screen turned round, or another language, sets the book anew while she reads it.
+  useEffect(() => {
+    const again = () => {
+      if (!reading.current) return;
+      reading.current = setAnew(reading.current, setBook(reading.current.book));
+      showPage();
+    };
+    again();
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [language, setBook, showPage]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
   // ledge is safe to pull up onto, all read from the playthrough as it is.
@@ -374,23 +516,24 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         // What she carries, and what it rules out.
         {
           prevents: () => preventsOf(module, stateRef.current.world),
-          carrying: () => stateRef.current.world.carrying !== null || reading.current?.inHands === true,
+          carrying: () => inHands() !== null || reading.current?.inHands === true,
           letGo: () => letGoNow.current(),
           thing: () => {
             const r = reading.current;
             const book = r?.inHands && module.objects?.find((o) => o.id === r.book);
             if (r && book) return carriedOf(book, bookState(r));
-            const { carrying, objects } = stateRef.current.world;
-            const carried = module.objects?.find((o) => o.id === carrying);
-            return carried ? carriedOf(carried, objects[carried.id]?.state) : null;
+            const id = inHands();
+            const carried = module.objects?.find((o) => o.id === id);
+            return carried ? carriedOf(carried, stateRef.current.world.objects[carried.id]?.state) : null;
           },
         },
         // Somewhere something is to happen as she comes: she lands there before she jumps on.
-        (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true) !== null,
+        (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true, null, standsOf(module, company.current)) !== null,
         // No one passes through anyone, as she goes along what she hangs from either.
         (from, to) => heldUp(elliParts(from), elliParts(to), [...figureParts(module), ...moverParts(module, roundsAt(module, rounds.current)), ...companyParts(module, company.current)]) !== null,
+        (shape, at, seconds) => sunkBy(module, drawnNow().world, shape, at, seconds),
       ),
-    [module, seen],
+    [drawnNow, inHands, module, seen],
   );
 
   const toLocation = useCallback((id: Id) => {
@@ -428,9 +571,41 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     [clearLine, showLine],
   );
 
+  /** Shows what the staged moment has objects show and Elli watch and sit on, in the beat it is in, or, given null, nothing of it any more. Under an ending she stays as it left her. */
+  const showBeat = useCallback(
+    (now: Staging | null) => {
+      actedRef.current = now && shownIn(module, stateRef.current.world, now);
+      setActed(actedRef.current);
+      if (!now && stateRef.current.world.ending !== null) return;
+      const seat = now && seatIn(module, now);
+      if (seat && seat !== traversal.seat) traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
+      traversal.seat = seat;
+      // What she hauls at, held as the world on show has it, and what has caught her: carried off, she stays so until she is put back.
+      const haul = now && haulIn(module, now);
+      const hauled = haul && module.sweeps?.find((s) => s.id === haul.sweep);
+      const lies = hauled && sweeps.current.going[hauled.id];
+      traversal.haul = haul && hauled && lies?.held != null ? { ...haul, ...haulSpot(hauled, lies.held) } : null;
+      const caught = now && takenIn(module, now);
+      const by = caught && module.sweeps?.find((s) => s.id === caught.sweep);
+      if (by && !traversal.taken) traversal.taken = { def: by, now: takes(by, sweeps.current.going[by.id]!, feetNow(), caught.seconds) };
+      else if (!by && !showingRef.current) traversal.taken = null;
+      // In its coils she looks up and out, away from where it takes her.
+      const from = traversal.taken?.now.from;
+      const spot = by && from ? { x: from.x + 2 * (from.x - by.root.x), y: from.y + 2.6, z: from.z + 2 * (from.z - by.root.z) } : now && watched(module, now);
+      traversal.watch = spot && { x: spot.x, y: spot.y ?? feetNow().y + WATCH_HEIGHT, z: spot.z };
+      const hard = now ? shakeIn(module, now) : 0;
+      if (hard > 0) {
+        blow.current = { hard, ago: 0 };
+        const at = feetNow();
+        setShaken((last) => ({ n: (last?.n ?? 0) + 1, hard, at }));
+      }
+    },
+    [module, traversal],
+  );
+
   /**
    * Movers start their rounds again from where checkpoint `id` puts them, and wait through the
-   * reaction window, and whoever the restored world has present stands by Elli at `place`. A moment
+   * reaction window, as sweeps do in their roots unless the world holds them, and whoever the restored world has present stands by Elli at `place`. A moment
    * that was being staged is over, and nothing of it has happened.
    */
   const restartOthers = useCallback(
@@ -439,6 +614,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         if (moment.current.line) clearLine(moment.current.line.key);
         moment.current = null;
         setStaged(false);
+        showBeat(null);
         life.emit({ kind: "release", why: "moment" });
       }
       // A book she was reading is where it lay, and she has read no more of it than she saw.
@@ -450,9 +626,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         life.emit({ kind: "release", why: "reading" });
       }
       rounds.current = restartRounds(module, id);
+      sweeps.current = restartSweeps(module, shownNow());
       company.current = gather(module, shownNow(), place, id, moverParts(module, roundsAt(module, rounds.current)));
     },
-    [clearLine, life, module, showPage, shownNow, traversal],
+    [clearLine, life, module, showBeat, showPage, shownNow, traversal],
   );
 
   /**
@@ -492,7 +669,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const present = useCallback(
     (e: Extract<LevelEvent, { kind: "failed" }>, world: WorldState, after: LevelState) => {
       clearTimers();
-      const timeline = failureTimeline(e.as, e.repeat, reducedMotion());
+      const timeline = failureTimeline(e.as, e.repeat, reducedMotion(), played.current);
       const began = performance.now();
       const p = playerState.position;
       showingRef.current = true;
@@ -542,9 +719,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       const text = first.say.at(-1);
       moment.current = { held, staging: first.staging, line: text === undefined ? null : { key: showLine(text, false), left: LINE_MS } };
       setStaged(true);
+      showBeat(first.staging);
       life.emit({ kind: "hold", why: "moment" });
     },
-    [bodiesNow, life, module, showLine, shownNow, traversal],
+    [bodiesNow, life, module, showBeat, showLine, shownNow, traversal],
   );
 
   /** Takes a step's state and shows what it caused, and any passage it enacted, tells what follows play, and saves. */
@@ -564,11 +742,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         // She let go of what she carried to swim: the line says so, and where it is.
         else if (e.kind === "slipped") say(SLIPPED, false, module.objects?.find((o) => o.id === e.object)?.name ?? e.object);
         else if (e.kind === "failed") {
-          say(e.text, true);
+          if (e.text !== true) say(e.text, true);
           present(e, worldShown(before.world, step), step.state);
         } else if (e.kind === "staged") beginMoment(e.staged);
         else if (e.kind === "restored" && !failure) {
           putAt(e.checkpoint);
+          relight(step.state);
           restartOthers(e.checkpoint, putPlace(e.checkpoint));
           life.emit({ kind: "returned", checkpoint: e.checkpoint, objective: goal });
         } else if (e.kind === "saved") life.emit({ kind: "checkpoint", checkpoint: e.checkpoint, objective: goal });
@@ -579,10 +758,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           window.dispatchEvent(new CustomEvent(LEVEL_END_EVENT, { detail }));
         } else if (e.kind === "error") console.error(`The level ${module.id}: ${e.message}`);
       }
-      setFresh((shown) => showing(module, shown, step.state, enacted));
+      passages.change((waiting) => showing(module, waiting, step.state, enacted));
       persist(step.state);
     },
-    [beginMoment, life, module, persist, present, putAt, putPlace, restartOthers, say, traversal],
+    [beginMoment, life, module, persist, present, putAt, putPlace, relight, restartOthers, say, traversal],
   );
 
   /**
@@ -595,7 +774,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       if (!now) return;
       const next = play(module, shownNow(), company.current, now.staging, dt, bodiesNow());
       company.current = next.company;
+      if (next.staging.beat !== now.staging.beat && !next.over) showBeat(next.staging);
       now.staging = next.staging;
+      traversal.water = waterIn(module, now.staging);
       // Its lines keep the moment's time, so a pause keeps them too.
       const text = next.say.at(-1);
       if (text !== undefined) now.line = { key: showLine(text, false), left: LINE_MS };
@@ -607,12 +788,23 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       moment.current = null;
       if (now.line) clearLine(now.line.key, now.line.left);
       company.current = settle(module, shownNow(), company.current);
+      played.current = true;
       apply(commitStaged(module, stateRef.current, now.held, standsOf(module, company.current)));
+      played.current = false;
       setStaged(false);
+      showBeat(null);
+      // Under a failure the water that took her stays closed over her, until she is put back.
+      if (!showingRef.current) traversal.water = null;
       life.emit({ kind: "release", why: "moment" });
     },
-    [apply, bodiesNow, clearLine, life, module, showLine, shownNow],
+    [apply, bodiesNow, clearLine, life, module, showBeat, showLine, shownNow, traversal],
   );
+
+  /** Everyone whose water runs now, companions and Elli, for what draws it. */
+  const melts = useCallback((): Melts[] => {
+    const all = company.current.walkers.flatMap((w): Melts[] => (w.melt ? [{ id: w.id, from: { x: w.x, y: w.y, z: w.z }, water: waterOf(w.clear, w.melt)! }] : []));
+    return traversal.water?.to ? [...all, { id: "elli", from: feetNow(), water: traversal.water }] : all;
+  }, [traversal]);
 
   /** Takes a step of the reading, and does what it asks: keeps a page seen, puts the book back, and gives Elli back with what the book's end does. */
   const takeReading = useCallback(
@@ -693,7 +885,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     closeView.current.weight = closeUp ? 1 : 0;
   }, [closeUp]);
 
-  // The playthrough begins or resumes, and says so on a resume. Progress that can't be kept is said too.
+  // The playthrough begins or resumes. Progress that can't be kept is said.
   // Once, though development's strict mode runs effects twice.
   const begun = useRef(false);
   useEffect(() => {
@@ -701,7 +893,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     begun.current = true;
     const [x = NaN, z = NaN] = (params.get("start") ?? "").split(",").filter(Boolean).map(Number);
     begin(start, opened.how, Number.isFinite(x) && Number.isFinite(z) ? { location: locationAt(module.locations, { x, z }) ?? locationRef.current, x, z } : null);
-    if (opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
     if (!opened.writable || opened.written?.ok === false) {
       unsavedRef.current = true;
       setUnsaved(true);
@@ -710,6 +901,13 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     // Once, for the playthrough the page opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // It says so on a resume, once there is something to see.
+  useEffect(() => {
+    if (open && opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
+    // Only as the world opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // The note that progress isn't being kept stays a while each time it starts.
   useEffect(() => {
@@ -738,21 +936,24 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const at = feetPlace(module, locationRef.current);
     const feet = { x: at.x, y: at.y ?? 0, z: at.z };
     const facing = facingNow(module, locationRef.current, at);
-    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", laid: laid.current, swimming: mode === "swim" || mode === "dive" });
+    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", laid: laid.current, swimming: mode === "swim" || mode === "dive", sweeps: sweeps.current, stands: standsOf(module, company.current) });
     if (!o?.place) {
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
     }
+    setHasActed(true);
     // The step towards it crosses the world as it stood when she reached, so opening a door never
     // walks her through it: she crosses a sill only by moving.
     const before = worldTerrain(module, seen(stateRef.current).world);
-    const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null;
+    const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null && sweptBy(module, stateRef.current, p, sweeps.current) === null;
     const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
     if (o.kind === "read") {
+      hasRead.current = true;
+      setPassed(false);
       const book = bookOf(module, o.object!);
       // She stops for a book, so only with her feet on the ground.
       if (!book || !standsNow(traversal)) return;
-      reading.current = openBook(book, stateRef.current);
+      reading.current = openBook(book, stateRef.current, setBook(book.object));
       laid.current = null;
       life.emit({ kind: "hold", why: "reading" });
       showPage();
@@ -763,8 +964,18 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       traversal.approach = approach(feet, o.place, stepToward(module, before, feet, o.place, safe, alongX));
       return;
     }
+    // A jump for what is over her: she steps under it and jumps, and holding on does the rest.
+    if (o.kind === "level" && module.interactions?.find((i) => i.id === o.id)?.jumps) {
+      if (!standsNow(traversal)) return;
+      // All the way under it, and up onto what she is to jump from, unless something she must keep out of lies between.
+      const far = groundDistance(feet, o.place);
+      const clear = [0.25, 0.5, 0.75, 1].every((k) => safe({ x: feet.x + (o.place!.x - feet.x) * k, y: feet.y, z: feet.z + (o.place!.z - feet.z) * k }));
+      traversal.approach = { ...approach(feet, o.place, clear ? { x: o.place.x, z: o.place.z } : null), left: APPROACH_S + far / paced(STEP_SPEED) };
+      traversal.leaping = { to: { x: o.place.x, z: o.place.z }, at: -1 };
+      return;
+    }
     const put = o.kind === "put" ? o.place : undefined;
-    const step = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
+    const step = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
     if (step.events.some((e) => e.kind === "ignored" || e.kind === "error")) {
       apply(step);
       return;
@@ -773,17 +984,30 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const world = stateRef.current.world;
     const hands = handover(world, worldShown(world, step), reachPoint(o.place), feet);
     const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
-    traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
+    // With her whole body where the level says so: struck with what she carries, or taken hold of with empty hands.
+    const how = o.kind === "level" ? module.interactions?.find((i) => i.id === o.id)?.gesture : undefined;
+    const carried = module.objects?.find((x) => x.id === world.carrying);
+    const works = how !== undefined && mode === "ground" && (how === "strike" || !carried);
+    if (works) {
+      const target = module.objects?.find((x) => x.id === o.object);
+      const swept = module.sweeps?.find((x) => x.id === o.sweep);
+      const top = target ? topOf(target, world.objects[target.id]!.state) : swept ? gripOf(swept, groundDistance(swept.root, o.place)) : 0;
+      traversal.gesture = workFor(how, { x: o.place.x, y: (o.place.y ?? 0) + top, z: o.place.z }, carried && how === "strike" ? toolOf(carried, world.objects[carried.id]!.state) : null, hands);
+    } else traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
+    gripped.current = o.sweep ?? null;
     traversal.pending = () => {
-      const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current));
+      const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
       if (now.events.some((e) => e.kind === "ignored" || e.kind === "error")) dropReach(traversal);
       if (o.prompt === PUT_TO_READ) laid.current = o.object ?? null;
       apply(now);
     };
     if (mode !== "ground") return;
-    const to = o.kind === "put" ? null : stepToward(module, before, feet, o.place, safe, alongX);
+    // Work she puts her weight to has her come nearer, where there is room.
+    const arm = works ? WORK_ARM[how] : undefined;
+    const nearer = arm === undefined ? null : stepToward(module, before, feet, o.place, safe, alongX, sized(arm));
+    const to = o.kind === "put" ? null : (nearer ?? stepToward(module, before, feet, o.place, safe, alongX));
     traversal.approach = approach(feet, o.place, to);
-  }, [apply, life, module, showPage, takeReading, traversal, seen, withheld]);
+  }, [apply, life, module, setBook, showPage, takeReading, traversal, seen, withheld]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || pausedRef.current) return;
@@ -810,22 +1034,50 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     if (o?.kind !== "read") laid.current = null;
     setOffer(o);
   }, []);
+  // The way to a book was offered, and she has gone on without it.
+  useEffect(() => {
+    if (hasRead.current) return;
+    if (offer?.kind === "read") {
+      byBook.current = true;
+      return;
+    }
+    if (!byBook.current) return;
+    const timer = window.setTimeout(() => {
+      byBook.current = false;
+      if (!hasRead.current) setPassed(true);
+    }, PASSED_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [offer]);
+  useEffect(() => {
+    if (!passed) return;
+    const timer = window.setTimeout(() => setPassed(false), GLOWS_MS);
+    return () => window.clearTimeout(timer);
+  }, [passed]);
+  const onLineTurned = useCallback(() => setTranslated(true), []);
   // Where Elli looks: at what Interact would act on, or a glance at something she sees.
   const [look, setLook] = useState<LookTarget | null>(null);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
-  /** Elli reached an area where something happens. A moment it stages waits until she stands, so it never holds her in the air. */
+  /**
+   * Elli reached an area where something happens. A moment it stages waits until she stands, so it
+   * never holds her in the air, but for one that asks for her to hang there: she goes on hanging.
+   */
   const onArrive = useCallback(
     (id: Id, at: Place) => {
       if (showingRef.current || moment.current) return;
       const step = arrive(module, stateRef.current, id, at, standsOf(module, company.current));
-      if (step.events.some((e) => e.kind === "staged") && !standsNow(traversal)) return;
+      const hangs = module.arrivals?.some((a) => a.id === id && a.hangs !== undefined);
+      if (step.events.some((e) => e.kind === "staged") && !hangs && !standsNow(traversal)) return;
       apply(step);
     },
     [apply, module, traversal],
   );
   const onFail = useCallback(
-    (by: string, text: TextKey, as: FailureKind) => {
-      if (showingRef.current) return;
+    (by: string, text: FailText, as: FailureKind, stage?: Id) => {
+      if (showingRef.current || moment.current) return;
+      if (stage !== undefined) {
+        apply(failStaged(stateRef.current, by, text, stage, feetPlace(module, locationRef.current), as));
+        return;
+      }
       const encounter = encounterAt(module, feetPlace(module, locationRef.current));
       apply(failAttempt(stateRef.current, by, text, { as, encounter, module }));
     },
@@ -889,10 +1141,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     record.current = next.record;
     if (next.written.ok) written.current = next.record;
     setLine(null);
-    setFresh([]);
+    passages.clear();
     setMenu(null);
     stateRef.current = next.state;
     setState(next.state);
+    relight(next.state);
     begin(next.state, "new");
   };
   /** Back to the last checkpoint, chosen from the menu, as when a step can't be won from where Elli stands. */
@@ -1017,6 +1270,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         const waiting = Object.fromEntries(Object.entries(r.going).map(([id, g]) => [id, g.waited]));
         return { restart: r.restart, seconds: r.seconds, spots, eyes, waiting };
       },
+      /** Where each sweep is now, for where Elli stands, and how far from its root it can catch her. */
+      get sweeps() {
+        const now = readSweeps(module, sweeps.current, feetPlace(module, locationRef.current));
+        return { seconds: sweeps.current.seconds, now, going: sweeps.current.going, fair: Object.fromEntries((module.sweeps ?? []).map((s) => [s.id, fairFrom(s)])) };
+      },
       /** The companions where they stand, in file and still to come in, and the moment being staged. */
       get companions() {
         const c = company.current;
@@ -1038,17 +1296,21 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       get light() {
         return lightingRef.current;
       },
+      /** The share each time of day has in the light now: two or three while one turns into another. */
+      get day() {
+        return { ...daylight.current.shares };
+      },
       /** How dense the fog is now, which eases as the light does: 0 once a test level's switch has cleared it. */
       get fog() {
         return live.fogDensity;
       },
       /** The light sources shining now, where Elli stands, with each one's room's index or -1 outside. */
       get sources() {
-        return shiningAt(module, drawnNow(), lightingRef.current.time, feetNow());
+        return shiningAt(module, drawnNow(), dayNow(), feetNow());
       },
       /** Each light source's share of its strength now, by id, as what glows with it shows it. */
       get glows() {
-        return glowShares(module, drawnNow(), lightingRef.current.time);
+        return glowShares(module, drawnNow(), dayNow());
       },
       /** Each room: whether it has existing light, the best light the player could get in it, and why. */
       get rooms() {
@@ -1086,12 +1348,13 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       },
     };
   }, [validation, traversal, module, life, look, guidance, planOf, words]);
-  // What the objects show: the playthrough's world, or a failure's for a moment, with closed rooms' doors held shut.
+  // What the objects show: the playthrough's world, or a failure's or a staged moment's for a moment, with closed rooms' doors held shut.
   // A book she reads is drawn in her hands, though it still lies where it lay for everything else.
-  const resting = heldShut(module, shown?.world ?? state.world, closed);
+  const resting = heldShut(module, shown?.world ?? acted ?? state.world, closed);
   const inHand = page?.inHands ? page.book : null;
   const openNow = page !== null && (page.phase === "opening" || page.phase === "reading");
-  const objectsWorld = useMemo(() => withBook(resting, inHand, openNow), [resting, inHand, openNow]);
+  // What she hangs from may give under her, and what goes with it, for as long as she holds on.
+  const objectsWorld = useMemo(() => givingWay(module, withBook(resting, inHand, openNow), pose.hangs), [module, resting, inHand, openNow, pose.hangs]);
 
   useEffect(() => {
     document.title = `${plain(t(module.title))} · Vanahalv`;
@@ -1100,38 +1363,40 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // What Elli turns to look at: what Interact would act on, or a glance.
   const targets = useMemo<LookTarget[]>(() => (look ? [look] : []), [look]);
   const where = module.locations.find((l) => l.id === location)!;
-  const freshPassage = fresh.length === 0 ? null : ((module.passages ?? []).find((p) => p.id === fresh[0]) ?? null);
-  // Each passage stays a while once it shows, and then makes way for the next.
-  // A passage just acted out waits while a book is read, and shows for as long after.
-  const atBook = page !== null;
-  useEffect(() => {
-    if (!freshPassage || atBook) return;
-    const timer = window.setTimeout(() => setFresh((shown) => (shown[0] === freshPassage.id ? shown.slice(1) : shown)), PASSAGE_MS);
-    return () => window.clearTimeout(timer);
-  }, [freshPassage, atBook]);
-  const pagePassage = page && (module.passages ?? []).find((p) => p.id === page.passage);
-  const pageView = useMemo(() => (pagePassage ? passageView(pagePassage, language) : null), [pagePassage, language]);
+  // A passage just acted out would cover a book, a staged moment or the ending. See passageShow.ts.
+  const putBy = page !== null || staged || state.world.ending !== null;
+  useEffect(() => passages.hold({ putBy, paused }), [passages, putBy, paused]);
+  const freshPassage = putBy || paused ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
+  quoted.current = freshPassage !== null && where.view === "side" && window.innerHeight <= LOW_SCREEN;
+  const pagePassages = page?.passages;
+  const pageViews = useMemo(() => (pagePassages ?? []).flatMap((id) => (module.passages ?? []).filter((p) => p.id === id).map((p) => passageView(p, language))), [pagePassages, module, language]);
   const turns = page && reading.current && readingPrompt(reading.current);
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
-          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} />
+          <DayClock daylight={daylight} settling={shown?.phase === "dark"} onTurned={onTurned} />
+          <AtmosphereDriver mode="scene" view={view} target={lightNow} settling={shown?.phase === "dark"} above={module.landscape ? aboveNow : undefined} />
           <Sky mode="scene" />
-          <Lights />
-          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
+          <Lights follow={follow} />
+          {module.landscape && <LandscapeBackdrop module={module} times={times} day={dayNow} look={lookNow} settling={shown?.phase === "dark"} />}
+          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} day={dayNow} settling={shown?.phase === "dark"} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
+          {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={() => (actedRef.current ? drawnNow() : shownNow())} grip={() => (traversal.pending ? gripped.current : null)} elli={() => ({ hold: traversal.hold, taken: traversal.taken?.now })} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
-            <LevelObjects module={module} world={objectsWorld} />
+            <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
+            <LevelSweeps module={module} sweeps={sweeps} />
+            {shaken && <Shaking key={shaken.n} module={module} blow={shaken} />}
             <LevelCompanions module={module} company={company} />
+            <Meltwater module={module} melts={melts} ground={(x, z, near) => groundBelow(traversal.terrain, x, z, near + 0.5)} />
             <ElliPlayer
               view={view}
               active
@@ -1154,6 +1419,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             active={!ended && !paused && shown === null}
             running={() => running(life.watch)}
             rounds={rounds}
+            sweeps={sweeps}
             onTick={(dt) => life.tick(dt)}
             onLocation={onWalked}
             onReach={onReach}
@@ -1167,6 +1433,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             hands={() => traversal.state.mode.kind !== "hang" && traversal.state.mode.kind !== "climb"}
             standing={() => traversal.state.mode.kind === "ground"}
             landed={() => standsNow(traversal)}
+            hanging={() => hangsNow(traversal)}
+            stands={() => standsOf(module, company.current)}
             swimming={() => traversal.state.mode.kind === "swim" || traversal.state.mode.kind === "dive"}
             onLight={onLight}
             shown={shown?.world ?? null}
@@ -1174,12 +1442,14 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             withheld={withheld}
           />
           <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} company={company} />
-          <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} />
-          <Mist />
+          <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} lost={() => failing.current !== null || moment.current?.held.outcome.fail !== undefined} />
+          {module.landscape && <Landscape module={module} look={lookNow} />}
+          <Mist follow={follow} />
           <Rain />
-          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />
+          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />
           <WorldClock redraw={paused} />
+          <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
@@ -1188,8 +1458,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       <div ref={covered}>
         {touch && !ended && !paused && !shown && (
           <TouchControls
-            prompt={page ? turns && plain(t(turns)) : offer && !staged ? plain(t(offer.prompt, offer.name)) : null}
+            prompt={page ? turns && plain(t(turns)) : offer && open && !staged ? plain(t(offer.prompt, offer.name)) : null}
             reading={page !== null}
+            glows={passed && page === null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
             lang={MODES[language].tag}
@@ -1204,7 +1475,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           language={language}
           title={t(module.title)}
           place={t(where.name)}
-          prompt={page ? turns && t(turns) : offer && !shown && !staged ? t(offer.prompt, offer.name) : null}
+          prompt={page ? turns && t(turns) : !open || shown || staged ? null : offer ? t(offer.prompt, offer.name) : waiting && t(waiting.prompt)}
+          moment={!page && waiting && (offer === null || offer.id === waiting.id) ? (offer ? "now" : "waits") : null}
           reading={page && { full: page.full }}
           input={input}
           hint={(() => {
@@ -1214,13 +1486,28 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           line={line && !page ? { words: t(line.text, line.name ?? null), failed: line.failed, key: line.key } : null}
           note={unsaved ? t("@save-failed") : null}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
-          passage={freshPassage && !page ? passageView(freshPassage, language) : null}
-          onClosePassage={() => setFresh((shown) => shown.slice(1))}
+          sky={where.view === "side"}
+          passage={freshPassage && passageView(freshPassage, language)}
+          onClosePassage={passages.close}
           onAgain={again}
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
+          detail={detailSwitch ? { on: detail, onChange: setDetail } : null}
         />
-        <BookPage shown={page} words={words} view={pageView} plan={reading.current && planOf(reading.current)} pace={page ? bookOf(module, page.book)?.pace : undefined} mode={language} paused={paused} onClose={onCloseBook} />
+        <FirstControls
+          active={open && !ended && !paused && !shown && !staged}
+          known={known}
+          page={page === null ? "none" : page.full && pageViews.some((v) => v.reading) ? "turns" : "plain"}
+          books={(module.books?.length ?? 0) > 0}
+          acted={hasActed}
+          translated={translated}
+          passed={passed}
+          offered={offer !== null}
+          input={input}
+          mode={language}
+          onLearnt={(parts) => void keepControls(store, parts)}
+        />
+        <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} onTurned={onLineTurned} />
       </div>
       {menu && (
         <Menu
@@ -1230,7 +1517,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           fullscreen={canFullscreen ? fullscreen : null}
           language={language}
           onLanguage={chooseLanguage}
-          controls={false}
+          controls={<ControlsCard input={input} mode={language} />}
           readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
           onCheckpoint={ended ? undefined : backToCheckpoint}
           onView={setMenu}
@@ -1277,6 +1564,9 @@ function reachBook(traversal: TraversalSetup, way: "take" | "put", place: Place,
 
 /** Whether Elli has her feet on the ground now, not still rising from a jump. */
 const standsNow = ({ state }: TraversalSetup): boolean => standingNow(state);
+
+/** What Elli hangs from now, for an arrival that names it, or null. */
+const hangsNow = ({ state: { mode } }: TraversalSetup): HangsFrom | null => (mode.kind === "hang" ? { shape: mode.hold.shape, time: mode.time, still: mode.pace === 0 } : null);
 
 /** Keeps the renderer where checks can read what it holds. */
 function GlInfo({ into }: { into: MutableRefObject<WebGLRenderer | null> }) {

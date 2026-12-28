@@ -1,10 +1,15 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import type { Group } from "three";
-import { layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
-import type { MadeThing } from "../../lib/made/contract";
-import { changeOf, during, placing, type Change, type Placing } from "../../lib/made/moving";
-import { materialOf, shades } from "./materials";
+import { Matrix4, Vector3, type Group, type InstancedMesh } from "three";
+import { kindsOf, layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
+import type { MadeThing, Swarm } from "../../lib/made/contract";
+import { changeOf, cranked, during, placing, stirred, swarming, type Change, type Placing } from "../../lib/made/moving";
+import { boredAt } from "../../lib/level/work";
+import { playerState } from "../input";
+import { castTogether, type Casting } from "../castTogether";
+import { SURFACES } from "../../lib/made/surfaces";
+import { materialOf, shaded, shades } from "./materials";
+import { stepWater } from "./water";
 
 // A made thing or place, drawn in its own surfaces: each part a group that goes to where the
 // asset's state has it, over the seconds that state takes, and stays there. What it is made of and
@@ -12,6 +17,24 @@ import { materialOf, shades } from "./materials";
 
 /** How long a change of state takes when its state doesn't say, in seconds. */
 const CHANGE = 0.6;
+
+/** How long a part takes to stir as much as its state says, once it is in it, in seconds. */
+const STIRS_IN = 0.4;
+/** How near a thing's own place is to where she bores for it to be what she turns, in metres. */
+const CRANKED_NEAR = 1.2;
+const place = new Vector3();
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** How each part of each thing casts its shadow, worked out once, and shared as its geometry is. */
+const castings = new Map<string, readonly Casting[]>();
+function castingsOf(thing: MadeThing, part: string, layers: readonly Layer[]): readonly Casting[] {
+  const key = `${thing.id}|${part}`;
+  const hit = castings.get(key);
+  if (hit) return hit;
+  const made = castTogether(layers.map((l) => ({ geometry: l.geometry, material: materialOf(l.surface), casts: shades(l.surface) })));
+  castings.set(key, made);
+  return made;
+}
 
 /** Puts a part's group where `p` says. */
 function put(g: Group, p: Placing): void {
@@ -28,13 +51,24 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   const shownIn = useRef(state);
   const change = useRef<(Change & { seconds: number; takes: number }) | null>(null);
   const flickers = thing.flickers?.includes(part) ?? false;
+  // Whether it stirs in any state: most things don't, and then nothing is asked each frame.
+  const stirs = useMemo(() => Object.values(statesOf(thing)).some((s) => s.stirs?.[part]) && !prefersReducedMotion(), [thing, part]);
+  const been = useRef(0);
+  const water = useMemo(() => layers.some((l) => SURFACES[l.surface].water !== undefined), [layers]);
+  const still = useMemo(() => prefersReducedMotion(), []);
   const start = useMemo(() => placing(poseOf(thing, state, part)), [thing, part]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What she turns with her hands goes with them, on top of where its state has it.
+  const crank = thing.cranked?.part === part ? thing.cranked : null;
+  const lies = useRef(start);
+  const turned = useRef(0);
   useFrame(({ clock }, rawDt) => {
     const g = ref.current;
     if (!g) return;
+    if (water) stepWater(clock.elapsedTime, still);
     if (state !== shownIn.current) {
-      const now = { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
-      const takes = Math.max(0.001, statesOf(thing)[state]?.seconds ?? CHANGE);
+      const now = crank ? lies.current : { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
+      const to = statesOf(thing)[state];
+      const takes = Math.max(0.001, to?.takes?.[part] ?? to?.seconds ?? CHANGE);
       change.current = { ...changeOf(now, poseOf(thing, shownIn.current, part), poseOf(thing, state, part)), seconds: 0, takes };
       shownIn.current = state;
     }
@@ -42,8 +76,23 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
     if (c) {
       c.seconds += Math.min(rawDt, 1 / 20);
       const u = Math.min(1, c.seconds / c.takes);
-      put(g, during(c, ease(u)));
+      lies.current = during(c, ease(u));
+      put(g, lies.current);
       if (u === 1) change.current = null;
+      been.current = 0;
+    } else if (stirs) {
+      const stir = statesOf(thing)[state]?.stirs?.[part];
+      if (stir) {
+        been.current += Math.min(rawDt, 1 / 20);
+        const pose = poseOf(thing, state, part);
+        put(g, stirred(placing(pose), pose, stir, clock.elapsedTime, Math.min(1, been.current / STIRS_IN)));
+      }
+    }
+    if (crank) {
+      const { bores } = playerState;
+      const by = bores && g.parent!.getWorldPosition(place).distanceTo(bores.at as Vector3) < CRANKED_NEAR ? boredAt(bores.t) : 0;
+      if (by !== 0 || turned.current !== 0) put(g, cranked(lies.current, crank, by));
+      turned.current = by;
     }
     if (flickers) {
       const t = clock.elapsedTime;
@@ -51,14 +100,52 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
       g.scale.set(1 + 0.05 * Math.sin(t * 13.3), lift, 1 + 0.05 * Math.sin(t * 11.1 + 2));
     }
   });
+  const casting = castingsOf(thing, part, layers);
   return (
     <group ref={ref} position={start.at} quaternion={start.turn} scale={start.scale} visible={start.shown}>
-      {layers.map((l) => (
-        <mesh key={l.surface} geometry={l.geometry} material={materialOf(l.surface)} castShadow={shades(l.surface)} receiveShadow={shades(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
+      {layers.map((l, i) => (
+        <mesh key={l.surface} {...casting[i]!} material={materialOf(l.surface)} receiveShadow={shaded(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
       ))}
     </group>
   );
 }
+
+/** One kind of the pieces of a thing's swarm: all of them drawn at once, each where it is by now. */
+function Pieces({ thing, swarm, kind, kinds, state, layer }: { thing: MadeThing; swarm: Swarm; kind: number; kinds: number; state: string; layer: Omit<Layer, "part"> }) {
+  const ref = useRef<InstancedMesh>(null);
+  const mine = useMemo(() => Array.from({ length: Math.ceil((swarm.count - kind) / kinds) }, (_, n) => kind + n * kinds), [swarm, kind, kinds]);
+  const now = useRef({ state, seconds: Infinity, from: null as Placing[] | null, drawn: false });
+  const still = useMemo(() => prefersReducedMotion(), []);
+  useFrame((_, rawDt) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const n = now.current;
+    const takes = Math.max(0.001, statesOf(thing)[state]?.seconds ?? CHANGE);
+    // As it is first seen it is long since in its state, except one they never come to rest in.
+    if (n.seconds === Infinity && n.state === state) n.seconds = Math.max(takes, Number.isFinite(swarm.moving?.[state]) ? swarm.moving![state]! : 0);
+    if (n.state !== state) {
+      const [was, took] = [n.state, statesOf(thing)[n.state]?.seconds ?? CHANGE];
+      n.from = mine.map((i, k) => swarming(swarm, i, n.from?.[k] ?? null, was, n.seconds === Infinity ? 0 : n.seconds, took));
+      Object.assign(n, { state, seconds: 0, drawn: false });
+    }
+    const lasts = Math.max(takes, swarm.moving?.[state] ?? 0);
+    const moves = n.seconds < (still ? takes : lasts);
+    mesh.visible = n.seconds < takes ? true : swarm.shownIn.includes(state);
+    if (!mesh.visible || (!moves && n.drawn)) return;
+    n.seconds += Math.min(rawDt, 1 / 20);
+    // Under reduced motion they come to where the state would have them in the end, and stay there.
+    const seconds = still && Number.isFinite(lasts) ? Math.max(n.seconds, lasts) : still ? Math.min(n.seconds, takes) : n.seconds;
+    mine.forEach((i, k) => {
+      const { at, turn, scale } = swarming(swarm, i, n.from?.[k] ?? null, state, seconds, takes);
+      mesh.setMatrixAt(k, placed.compose(at, turn, scale));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    n.drawn = !moves;
+  });
+  // Bounds of its own would be the first place's, and it goes far from there.
+  return <instancedMesh ref={ref} args={[layer.geometry, materialOf(layer.surface), mine.length]} frustumCulled={false} castShadow={shades(layer.surface)} receiveShadow={shaded(layer.surface)} visible={false} />;
+}
+const placed = new Matrix4();
 
 /** A made thing at its own size, its base at the origin, in `state`: one of its own, or the one it starts in for any other. */
 export function Made({ thing, state }: { thing: MadeThing; state?: string }) {
@@ -73,6 +160,7 @@ export function Made({ thing, state }: { thing: MadeThing; state?: string }) {
       {parts.map(([part, layers]) => (
         <Part key={part} thing={thing} part={part} state={now} layers={layers} />
       ))}
+      {thing.swarm && kindsOf(thing).map((l, kind, all) => <Pieces key={kind} thing={thing} swarm={thing.swarm!} kind={kind} kinds={all.length} state={now} layer={l} />)}
     </>
   );
 }

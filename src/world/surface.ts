@@ -41,6 +41,8 @@ export interface SurfaceOptions {
   /** White bark with dark horizontal marks, darker towards the root. */
   birch?: boolean;
   vertexColors?: boolean;
+  /** A made asset's piece that thins out: its tone says how much of it there is, from 0, none, to 1, in ragged patches between, and not how light it is. */
+  fades?: boolean;
   /** Old straw thatch, from a picture of its own that lies as the geometry's `lay` says. `colors[0]` is its colour and `colors[2]` its patches'. It takes the place of the grain, so `scale`, `stretch` and `detail` do nothing. */
   straw?: boolean;
   /** A photo texture set, in world space. `colors[0]` tints it and `colors[2]` tints the accent patches. */
@@ -72,7 +74,7 @@ function load(url: string, color: boolean): Texture {
   return t;
 }
 
-function photoMaps(id: string) {
+export function photoMaps(id: string) {
   return {
     map: load(textureUrl(id, "diff"), true),
     normal: load(textureUrl(id, "nor_gl"), false),
@@ -204,7 +206,10 @@ const COMMON_FRAGMENT = /* glsl */ `
     vec3 r2 = cross(n, dpx);
     float det = dot(dpx, r1) * faceDir;
     vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-    return normalize(abs(det) * n - grad);
+    // Seen exactly edge on there is nothing to work it out from, and a normal of no length is no number at all.
+    vec3 bent = abs(det) * n - grad;
+    float len = length(bent);
+    return len > 1e-12 ? bent / len : n;
   }
 `;
 
@@ -255,7 +260,9 @@ const SURF_COLOR = /* glsl */ `
   #endif
   surf *= mix(0.82, 1.12, fine);
   #endif
-  #ifdef SURF_PIECE
+  #ifdef SURF_FADES
+    diffuseColor.a *= smoothstep(0.2, 0.8, vSurfTone + (0.7 * (mid - 0.5) + 0.4 * (fine - 0.5)) * 4.0 * vSurfTone * (1.0 - vSurfTone));
+  #elif defined(SURF_PIECE)
     surf *= vSurfTone;
   #endif
   diffuseColor.rgb *= surf;
@@ -292,11 +299,11 @@ const SURF_NORMAL = /* glsl */ `
  * dark end of a cellar, furthest from the camera, would be the palest thing in the picture.
  */
 const SURF_FOG = /* glsl */ `
-  #ifdef SURF_PIECE
+  #if defined(SURF_PIECE) && !defined(SURF_FADES)
     vec3 surfClear = gl_FragColor.rgb;
   #endif
   #include <fog_fragment>
-  #ifdef SURF_PIECE
+  #if defined(SURF_PIECE) && !defined(SURF_FADES)
     gl_FragColor.rgb = mix(surfClear, gl_FragColor.rgb, mix(0.4, 1.0, smoothstep(0.05, 0.3, vSurfTone)));
   #endif
 `;
@@ -307,6 +314,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   if (o.space === "piece") defines.SURF_PIECE = "";
   else if (o.space !== "world") defines.SURF_OBJECT = "";
   if (o.birch) defines.SURF_BIRCH = "";
+  if (o.fades) defines.SURF_FADES = "";
   if (o.straw) Object.assign(defines, { SURF_STRAW: "", STRAW_TILE: `vec2(${STRAW_TILE.map((m) => (1 / m).toFixed(4)).join(", ")})` });
   if (o.photo) {
     if (o.space !== "world") throw new Error("Photo textures are sampled in world space");
@@ -413,6 +421,17 @@ export const surfaces = {
       accentScale: 1.1,
       roughness: [0.6, 1],
       photo: { id: "lichen_rock", tile: 1.6, normalScale: 1.3 },
+    }),
+  // The landscape's boulders, of the grey of the made things' fieldstone (../lib/made/surfaces.ts).
+  fieldstone: () =>
+    surfaceMaterial({
+      colors: ["#8d8a81", "#66645d", "#9da487"],
+      scale: 4,
+      space: "world",
+      bump: 0.02,
+      accent: 0.24,
+      accentScale: 1.5,
+      roughness: [0.85, 1],
     }),
   // Forest ground 03, with pine needles, Rob Tuytel, Poly Haven, CC0.
   ground: () =>

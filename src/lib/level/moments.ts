@@ -1,15 +1,17 @@
-// Short staged moments: companions act for a set time while Elli stands still, and then what the
-// moment was staged for takes effect, all of it at once. The clock here is the moment's own: only
+// Short staged moments: companions and objects act for a set time while Elli stands still, and then
+// what the moment was staged for takes effect, all of it at once. The clock here is the moment's own: only
 // play that shows it moves it on, so a pause or a hidden page freezes it, and it lasts as long
 // whatever motion the player asks for. Where it stands is never saved, so an interruption resumes
 // before it or after it. Pure, so it can be tested. See ./README.md, Staged moments.
 
 import type { Vec3 } from "../traversal/body";
 import { BODY, type Part } from "./bodies";
-import { companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
-import type { BeatDef, Id, LevelModule, LevelState, MomentDef, Spot, TextKey } from "./contract";
+import { COMPANIONS, companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
+import type { BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
 import { onHerLane, spotsAround } from "./ground";
+import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
+import { seatAhead } from "./sitting";
 
 /** The bounds of a moment, as trial values in seconds. */
 export const MOMENTS = Object.freeze({
@@ -20,9 +22,11 @@ export const MOMENTS = Object.freeze({
   /** The most of one frame that counts, so on a device that shows fewer frames it lasts as long, and the longest step it is taken on by at once. */
   frame: 0.25,
   step: 1 / 20,
+  /** How far the camera goes from Elli at most, in metres, for a beat's `camera`: she stays in the picture. */
+  aside: 5,
 });
 
-/** How long a moment lasts, in seconds: the same for every player. */
+/** How long a moment lasts, in seconds: the same for every player, but for what its beats wait (`waits`). */
 export const lengthOf = (moment: MomentDef): number => moment.beats.reduce((sum, b) => sum + b.seconds, 0);
 
 /** A moment as it plays: which beat, and how far into it. */
@@ -48,8 +52,9 @@ function landed(module: LevelModule, state: LevelState, company: Company): Walke
   const ground = companyGround(module, state);
   return company.walkers.map((w): Walker => {
     if (!w.leap) return w;
-    const y = ground.foot(w.x, w.z, w.leap.from.y);
-    return { ...w, y: y ?? w.leap.from.y, leap: undefined, vanish: w.vanish ?? (y === null ? { seconds: 0, at: 0 } : undefined) };
+    const down = w.leap.from.y - (w.leap.by.fall ?? 0);
+    const y = ground.foot(w.x, w.z, down);
+    return { ...w, y: y ?? down, leap: undefined, vanish: w.vanish ?? (y === null ? { seconds: 0, at: 0 } : undefined) };
   });
 }
 
@@ -62,6 +67,12 @@ function wayIn(module: LevelModule, state: LevelState, id: Id, spot: Spot, taken
   const home = locationAt(module.locations, spot) ?? module.locations[0]!.id;
   for (const s of spotsAround(ground, at, MOMENTS.nudge)) if (!onHerLane(module, s, home) && freeAt(ground, s, height, taken, BODY.gap)) return { x: s.x, y: s.y, z: s.z };
   return null;
+}
+
+/** A spot far out the way someone on `seat` faces, to turn to on the way there. */
+function outFrom(seat: SeatDef): Spot {
+  const ahead = seatAhead(seat);
+  return { x: seat.x + ahead.x * 100, z: seat.z + ahead.z * 100 };
 }
 
 /** The companions as beat `b` begins, `at` seconds ago: those it brings in, clear of `taken` and of one another, and what it gives each to do. */
@@ -77,14 +88,20 @@ function begin(module: LevelModule, state: LevelState, company: Company, b: Beat
   }
   walkers = walkers.map((w): Walker => {
     // A walk goes on into the next beats until something else is asked of it. A turn lasts its beat.
-    const next: Walker = { ...w, face: b.face?.[w.id] };
-    if (b.walk?.[w.id] || b.leap?.[w.id]) {
+    const goes = b.walk?.[w.id] || b.leap?.[w.id];
+    const sit = b.sit?.[w.id] ?? (goes ? undefined : w.sit);
+    const does = b.does?.[w.id] ?? (goes || b.sit?.[w.id] ? undefined : w.does);
+    const next: Walker = { ...w, sit, does, face: sit ? outFrom(sit) : b.face?.[w.id] };
+    if (b.clear?.includes(w.id) && !w.clear && !w.melt) next.clear = { seconds: b.seconds, at };
+    if (b.melt?.[w.id] && !w.melt) next.melt = { seconds: b.seconds, at, to: b.melt[w.id]!, clears: next.clear === undefined };
+    // Ice goes nowhere.
+    if (goes || next.clear || next.melt) {
       next.walk = undefined;
       next.path = [];
       next.stuck = 0;
     }
     next.leap = b.leap?.[w.id] ? { from: { x: w.x, y: w.y, z: w.z }, by: b.leap[w.id]!, seconds: b.seconds, at } : undefined;
-    if (b.walk?.[w.id]) next.walk = { to: b.walk[w.id]!, run: b.run === true };
+    if (b.walk?.[w.id]) next.walk = { to: b.walk[w.id]!, run: b.run === true, waited: b.waits !== undefined };
     if (b.vanish?.includes(w.id) && !w.vanish) next.vanish = { seconds: b.seconds, at };
     return next;
   });
@@ -123,7 +140,10 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
   at += dt;
   // A beat's last instant is the next one's first.
   while (beat < def.beats.length && at >= def.beats[beat]!.seconds - 1e-9) {
-    at = Math.max(0, at - def.beats[beat]!.seconds);
+    const { seconds, waits = 0, walk = {} } = def.beats[beat]!;
+    if (at < seconds + waits - 1e-9 && c.walkers.some((w) => w.walk && walk[w.id] && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there)) break;
+    // However long it waited, the next one begins now.
+    at = Math.min(dt, Math.max(0, at - seconds));
     beat += 1;
     const next = def.beats[beat];
     if (!next) break;
@@ -133,8 +153,62 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
   return { staging: { moment: staging.moment, beat, at, ran: staging.ran + dt }, company: c, say, over: beat >= def.beats.length };
 }
 
-/** The company as a moment ends: nobody acts any more, and those who vanished are out of the level. */
+/** The beats of `staging`'s moment from its first to the one it is in. */
+const begun = (module: LevelModule, staging: Staging): readonly BeatDef[] => module.moments?.find((m) => m.id === staging.moment)?.beats.slice(0, staging.beat + 1) ?? [];
+
+/**
+ * `world` as it is shown in the moment: each object in the state the last beat to name it gave it, and
+ * all else as it is. The world itself doesn't change, so an interruption finds it as it was.
+ */
+export function shownIn(module: LevelModule, world: WorldState, staging: Staging): WorldState {
+  const objects = { ...world.objects };
+  let changed = false;
+  for (const b of begun(module, staging))
+    for (const [id, { state }] of Object.entries(b.objects ?? {})) {
+      if (!objects[id]) continue;
+      objects[id] = { ...objects[id]!, state };
+      changed = true;
+    }
+  return changed ? { ...world, objects } : world;
+}
+
+/**
+ * What Elli has in her hands: what `world` has her carry, unless the moment being staged, as `shown`
+ * (`shownIn`), has it in a state it is hidden in, as a nail once it is struck home.
+ */
+export function heldIn(module: LevelModule, { carrying }: WorldState, shown: WorldState | null): Id | null {
+  if (carrying === null || !shown) return carrying;
+  const state = shown.objects[carrying]?.state;
+  return state !== undefined && module.objects?.find((o) => o.id === carrying)?.hiddenIn?.includes(state) ? null : carrying;
+}
+
+/** The spot Elli watches in the moment, or null until a beat gives her one. */
+export function watched(module: LevelModule, staging: Staging): Spot | null {
+  return begun(module, staging).reduce<Spot | null>((at, b) => b.elli?.face ?? at, null);
+}
+
+/** How hard the place shakes as the beat the moment is in begins, from 0 to 1. */
+export const shakeIn = (module: LevelModule, staging: Staging): number => begun(module, staging).at(-1)?.shake ?? 0;
+
+/** The seat Elli sits on in the moment, or null until a beat gives her one. */
+export function seatIn(module: LevelModule, staging: Staging): SeatDef | null {
+  return begun(module, staging).reduce<SeatDef | null>((at, b) => b.elli?.sit ?? at, null);
+}
+
+/** How far Elli has turned to water in the moment, or null where no beat has her turn. */
+export const waterIn = (module: LevelModule, staging: Staging): Water | null => elliWater(begun(module, staging), staging.at);
+
+/** How far along x and z the camera has gone from Elli at `her` for what the moment shows, once it is there: halfway, and none where no beat has said yet. */
+export function asideFor(module: LevelModule, staging: Staging | null, her: { x: number; z: number }): { x: number; z: number } {
+  const spot = staging && begun(module, staging).reduce<Spot | null>((at, b) => b.camera ?? at, null);
+  if (!spot) return { x: 0, z: 0 };
+  const [x, z] = [(spot.x - her.x) / 2, (spot.z - her.z) / 2];
+  const share = Math.min(1, MOMENTS.aside / Math.max(Math.hypot(x, z), 1e-6));
+  return { x: x * share, z: z * share };
+}
+
+/** The company as a moment ends: nobody walks any more, those who vanished or ran away as water are out of the level, and the rest stay as they are, sitting or clear as ice, until play goes on. */
 export function settle(module: LevelModule, state: LevelState, company: Company): Company {
-  const walkers = landed(module, state, company).filter((w) => !w.vanish).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
+  const walkers = landed(module, state, company).filter((w) => !w.vanish && !w.melt).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
   return { ...company, walkers, file: company.file.filter((id) => walkers.some((w) => w.id === id)) };
 }

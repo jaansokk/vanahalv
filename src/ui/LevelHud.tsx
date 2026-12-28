@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { MODES, type ModeId } from "../lib/language/modes";
 import type { Words as WordRuns } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
 import type { LevelProblem } from "../lib/level/validate";
 import type { LevelSource } from "../lib/level/registry";
 import { MenuButton } from "./Hud";
-import { useOverlay } from "./overlay";
 import { Passage } from "./Passage";
+import { Quote } from "./Quote";
 import { Ui, Words } from "./Words";
 
 // The level runtime's screens: what shows over a level in play, the list of levels, and why a
@@ -30,6 +30,8 @@ interface LevelHudProps {
   place: WordRuns;
   /** What Interact does here, or null. */
   prompt: WordRuns | null;
+  /** For a prompt that stays in sight until its moment: whether a press does it now. Null for any other. */
+  moment?: "waits" | "now" | null;
   /** The page of a book she reads, with whether all its words are up, or null. */
   reading?: { full: boolean } | null;
   /** The controls the player last used: the prompt names E on the keys. */
@@ -42,6 +44,8 @@ interface LevelHudProps {
   ending: WordRuns | null;
   /** A note about the game itself, as that progress isn't being kept, or null. */
   note?: WordRuns | null;
+  /** Whether she is seen from the side, with the sky over her: the lines go up there, clear of her and of what lies below her. */
+  sky?: boolean;
   /** A passage just acted out, shown until closed or for a while, or null. */
   passage: PassageView | null;
   onClosePassage: () => void;
@@ -49,15 +53,20 @@ interface LevelHudProps {
   onMenu: () => void;
   /** A test level's fog switch, or null in a level without one. */
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
+  /** The switch that draws the characters in their own detail, or null where nobody asked for it. */
+  detail?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, reading = null, input, hint, line, ending, note = null, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
-  const again = useRef<HTMLButtonElement>(null);
+export function LevelHud({ language, title, place, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null, detail = null }: LevelHudProps) {
+  // The ending itself takes the focus, not its button, or a jump still being pressed as it comes would start the level over.
+  // Once, as it comes: its words are new at every render, and taking it again would take it from the button.
+  const end = useRef<HTMLDivElement>(null);
+  const ended = ending !== null;
   useEffect(() => {
-    if (ending !== null) again.current?.focus();
-  }, [ending]);
+    if (ended) end.current?.focus();
+  }, [ended]);
   return (
-    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null}>
+    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky}>
       <div className="hud-top">
         <div className="hud-corner">
           <div className="title">
@@ -68,7 +77,12 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
           </div>
         </div>
         <div className="toggles">
-          {/* For whoever checks a building, so in English only, like the list of levels. */}
+          {/* For whoever checks the figures or a building, so in English only, like the list of levels. */}
+          {detail && (
+            <button type="button" className="fog-switch" role="switch" lang="en" aria-checked={detail.on} onClick={() => detail.onChange(!detail.on)}>
+              Detail {detail.on ? "on" : "off"}
+            </button>
+          )}
           {fog && (
             <button type="button" className="fog-switch" role="switch" lang="en" aria-checked={fog.on} onClick={() => fog.onChange(!fog.on)}>
               Fog {fog.on ? "on" : "off"}
@@ -77,7 +91,7 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
           <MenuButton onMenu={onMenu} language={language} />
         </div>
       </div>
-      {passage && <PassageNote key={passage.id} view={passage} mode={language} onClose={onClosePassage} />}
+      <Quote view={passage} mode={language} onClose={onClosePassage} />
       {/* The live region stays, so a screen reader hears each line; the line in it is new each time. */}
       <p className="level-line" role="status" aria-live="polite" data-failed={line?.failed ?? false}>
         {line && (
@@ -106,55 +120,24 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
         </p>
       )}
       {!reading && prompt !== null && ending === null && (
-        <p className="level-prompt">
+        <p className="level-prompt" data-moment={moment ?? undefined}>
           {input === "keys" && <kbd>E</kbd>} <Words words={prompt} mode={language} />
         </p>
       )}
       {ending !== null && (
-        <div className="level-ending" role="dialog" aria-labelledby="level-ending-title">
+        <div ref={end} tabIndex={-1} className="level-ending" role="dialog" aria-labelledby="level-ending-title">
           <h2 id="level-ending-title">
             <Ui k="@done" mode={language} />
           </h2>
           <p>
             <Words words={ending} mode={language} />
           </p>
-          <button ref={again} type="button" onClick={onAgain}>
+          <button type="button" onClick={onAgain}>
             <Ui k="@again" mode={language} />
           </button>
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * A passage the player has just acted out, at the top of the screen, which play goes on under. It
- * closes with its button, with Esc before the menu opens, or by itself after a while. The menu keeps
- * every passage so far.
- */
-function PassageNote({ view, mode, onClose }: { view: PassageView; mode: ModeId; onClose: () => void }) {
-  useOverlay(onClose);
-  // Whether the screen cuts it short, so it fades at the foot rather than ending abruptly.
-  const box = useRef<HTMLElement>(null);
-  const [clipped, setClipped] = useState(false);
-  useLayoutEffect(() => {
-    const measure = () => setClipped(box.current !== null && box.current.scrollHeight > box.current.clientHeight + 1);
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [view, mode]);
-  return (
-    <aside ref={box} className="level-passage" role="status" data-clipped={clipped}>
-      <div className="level-passage-head">
-        <span>
-          <Ui k="reading.new" mode={mode} />
-        </span>
-        <button type="button" className="level-passage-close" onClick={onClose}>
-          <Ui k="reading.close" mode={mode} />
-        </button>
-      </div>
-      <Passage view={view} mode={mode} />
-    </aside>
   );
 }
 
@@ -175,22 +158,36 @@ export function LevelReadings({ views, mode }: { views: PassageView[]; mode: Mod
   );
 }
 
-/** The levels there are to play, from `?level` alone. */
+const ORIGINS: Record<LevelSource["origin"], string> = { telling: "made from a telling", fixture: "invented fixture", private: "private, on this machine" };
+
+function LevelList({ sources }: { sources: LevelSource[] }) {
+  return (
+    <ul>
+      {sources.map((s) => (
+        <li key={`${s.origin}:${s.file}`}>
+          <a href={`?level=${encodeURIComponent(s.id)}`}>{s.id}</a> <span className="level-origin">{ORIGINS[s.origin]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The levels there are to play, from `?level` alone: those made from tellings first, under a heading of their own. */
 export function LevelIndex({ sources }: { sources: LevelSource[] }) {
+  const tellings = sources.filter((s) => s.origin === "telling");
+  const others = sources.filter((s) => s.origin !== "telling");
   return (
     <main className="level-page">
       <h1>Levels</h1>
-      {sources.length === 0 ? (
-        <p>There are no levels.</p>
-      ) : (
-        <ul>
-          {sources.map((s) => (
-            <li key={`${s.origin}:${s.file}`}>
-              <a href={`?level=${encodeURIComponent(s.id)}`}>{s.id}</a> <span className="level-origin">{s.origin === "private" ? "private, on this machine" : "invented fixture"}</span>
-            </li>
-          ))}
-        </ul>
+      {sources.length === 0 && <p>There are no levels.</p>}
+      {tellings.length > 0 && (
+        <>
+          <h2>Made from tellings</h2>
+          <LevelList sources={tellings} />
+          {others.length > 0 && <h2>To try things out</h2>}
+        </>
       )}
+      {others.length > 0 && <LevelList sources={others} />}
     </main>
   );
 }

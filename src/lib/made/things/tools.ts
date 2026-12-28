@@ -25,10 +25,10 @@ const laid = (g: BufferGeometry): BufferGeometry => put(put(g, [0, 0, 0], [0, 0,
 /** Its handle lies along x, a hand at each end, and its bit points ahead, as somebody would hold it to bore. */
 const AUGER = { handle: 0.3, back: -0.165, tip: 0.285, y: 0.021 };
 
-function auger(): Drawn[] {
-  const { handle, back, tip, y } = AUGER;
-  const long = tip - back;
-  const ahead = (g: BufferGeometry) => put(g, [0, y, back], [0, -QUARTER, 0]);
+/** An auger's pieces. Each is made along y or x and laid with `lay`, which gets the turn that has the handle lie along x and the shank run from it along +z. */
+export function augerOf(handle: number, long: number, lay: (g: BufferGeometry, turn: V3) => BufferGeometry): Drawn[] {
+  const ahead = (g: BufferGeometry) => lay(g, [0, -QUARTER, 0]);
+  const across = (g: BufferGeometry) => lay(g, [0, 0, -QUARTER]);
   const grip = Array.from({ length: 11 }, (_, i) => {
     const t = i / 10;
     const r = 0.0155 + 0.003 * Math.sin(t * Math.PI) - (i === 0 || i === 10 ? 0.004 : 0);
@@ -49,16 +49,17 @@ function auger(): Drawn[] {
     return [long * (0.52 + 0.4 * t), Math.sin(a) * r, Math.cos(a) * r];
   });
   const band = [-1, 1].map((k) => k * 0.017);
-  return settled([
-    { surface: "woodPale", geometry: put(loft(grip, 0.9), [0, y, back], [0, 0, -QUARTER]) },
+  return [
+    { surface: "woodPale", geometry: across(loft(grip, 0.9)) },
     { surface: "ironWorn", geometry: ahead(loft(shank, 0.6)) },
     { surface: "ironWorn", geometry: ahead(bent(twist, (t) => 0.0075 - 0.0012 * t, 7, 96)) },
     // The screw at its tip that draws it into the wood.
     { surface: "ironWorn", geometry: ahead(rod([long * 0.93, 0, 0], [long, 0, 0], 0.0075, 0.0012, 8)) },
     // The shank's end is beaten flat and bent round the handle.
-    { surface: "ironWorn", geometry: put(loft([round(band[0]!, 0.0225, 0.0225, 0, 0, 5), round(band[0]! * 0.4, 0.024, 0.024, 0, 0, 5), round(band[1]! * 0.4, 0.024, 0.024, 0, 0, 5), round(band[1]!, 0.0225, 0.0225, 0, 0, 5)], 0.9), [0, y, back], [0, 0, -QUARTER]) },
-  ]);
+    { surface: "ironWorn", geometry: across(loft([round(band[0]!, 0.0225, 0.0225, 0, 0, 5), round(band[0]! * 0.4, 0.024, 0.024, 0, 0, 5), round(band[1]! * 0.4, 0.024, 0.024, 0, 0, 5), round(band[1]!, 0.0225, 0.0225, 0, 0, 5)], 0.9)) },
+  ];
 }
+const auger = (): Drawn[] => settled(augerOf(AUGER.handle, AUGER.tip - AUGER.back, (g, turn) => put(g, [0, AUGER.y, AUGER.back], turn)));
 
 // The giant's axe.
 

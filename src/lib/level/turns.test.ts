@@ -199,4 +199,14 @@ describe("the camera while she reads a book", () => {
       expect(off[1]).toBeLessThan(0);
     }
   });
+
+  it("has her as low on the screen on a stream's bed or a hill as on level ground", () => {
+    const l = crossing.locations.find((x) => x.view === "side")!;
+    const p = at((l.area.x[0] + l.area.x[1]) / 2, l.lane ?? 0);
+    const seen = (y: number) => {
+      const feet = { ...p, y };
+      return readingPose(shotPose(shotAt(crossing, l.id, feet), feet), y).target.y - y;
+    };
+    for (const y of [-2, 1.5]) expect(seen(y)).toBeCloseTo(seen(0), 9);
+  });
 });

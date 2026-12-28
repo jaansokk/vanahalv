@@ -6,14 +6,16 @@ import { SPEED } from "../locomotion";
 import { paced, type Vec3 } from "../traversal/body";
 import { groundBelow } from "../traversal/terrain";
 import { elliParts, heights, nearest, type Part } from "./bodies";
-import { companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
-import { defineLevel, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
+import { COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
+import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
-import { play, settle, stage, type Staging } from "./moments";
-import { locationAt } from "./place";
+import { play, seatIn, settle, stage, type Staging } from "./moments";
+import { groundDistance, locationAt } from "./place";
 import { worldTerrain } from "./reach";
+import { stepSitting, type Sitting } from "./sitting";
 import { startLevel } from "./state";
 import { bandOf, bandVelocity, shotAt, shotPose } from "./turns";
+import { CELL, walkable, type Stand } from "./walking";
 
 export const WALK = () => paced(SPEED.walk);
 export const RUN = () => paced(SPEED.run);
@@ -69,6 +71,9 @@ export function started(module: LevelModule): LevelState {
   return s.state;
 }
 
+/** Not a slope that is walked up and down: it counts by the box round it, and whoever stands at its foot would be in that. */
+const stands = (s: Part): boolean => !("rx" in s) || (s.rx === 0 && s.rz === 0);
+
 /** Elli in a level with her company, and all that went wrong. */
 export interface Outing {
   module: LevelModule;
@@ -87,8 +92,7 @@ export interface Outing {
   watch?: (o: Outing) => void;
 }
 
-export function outing(module: LevelModule, at: Id = module.start, aspect = 16 / 9): Outing {
-  const state = started(module);
+export function outing(module: LevelModule, at: Id = module.start, aspect = 16 / 9, state = started(module)): Outing {
   const c = module.checkpoints.find((x) => x.id === at)!;
   const place = { location: c.location, ...c.at };
   return { module, state, feet: { x: c.at.x, y: c.at.y ?? 0, z: c.at.z }, company: gather(module, state, place, at), others: [], aspect, wrong: [], t: 0, going: { x: 0, z: 0 } };
@@ -103,7 +107,7 @@ export const cameraOf = (o: Outing) => {
 
 /** One frame with Elli asking to go at (`vx`, `vz`): she is stopped by whoever and whatever is in her way, as the physics stops her. */
 export function frame(o: Outing, vx: number, vz: number, ground = true): void {
-  const solids = worldTerrain(o.module, o.state.world).solids;
+  const solids = worldTerrain(o.module, o.state.world).solids.filter(stands);
   const blocks = (feet: Vec3): boolean => {
     const her = elliParts(feet);
     const now = elliParts(o.feet);
@@ -134,7 +138,7 @@ export function frame(o: Outing, vx: number, vz: number, ground = true): void {
 
 function check(o: Outing, was: ReadonlyMap<Id, Walker>, seen: (at: Vec3, height: number) => boolean) {
   const say = (what: string) => o.wrong.length < 12 && o.wrong.push(`${o.t.toFixed(2)} s: ${what}`);
-  const solids = worldTerrain(o.module, o.state.world).solids;
+  const solids = worldTerrain(o.module, o.state.world).solids.filter(stands);
   const posts = companyParts(o.module, o.company);
   const her = elliParts(o.feet);
   posts.forEach((p, i) => {
@@ -204,6 +208,89 @@ export function wander(o: Outing, seed: number, legs: number, x: readonly [numbe
   return longest;
 }
 
+/** The eight ways over a grid. */
+const KING = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+
+/** The spots of a grid of `stands`, and the shortest ways over it. */
+class Grid {
+  private readonly at = new Map<string, Stand>();
+  constructor(
+    readonly stands: readonly Stand[],
+    private readonly from: Spot,
+  ) {
+    for (const p of stands) this.at.set(this.key(p), p);
+  }
+  private key(p: Spot): string {
+    return `${Math.round((p.x - this.from.x) / CELL)},${Math.round((p.z - this.from.z) / CELL)}`;
+  }
+  nearest(p: Spot): Stand {
+    return this.stands.reduce((a, b) => (groundDistance(b, p) < groundDistance(a, p) ? b : a));
+  }
+  /** Every spot that can be walked to from `start` over spots that `fits`, with the one before it on the way. */
+  flood(start: Stand, fits: (p: Stand) => boolean = () => true): Map<Stand, Stand | null> {
+    const by = new Map<Stand, Stand | null>([[start, null]]);
+    for (const p of by.keys()) {
+      for (const [dx, dz] of KING) {
+        const q = this.at.get(this.key({ x: p.x + dx * CELL, z: p.z + dz * CELL }));
+        if (q && !by.has(q) && fits(q)) by.set(q, p);
+      }
+    }
+    return by;
+  }
+  way(from: Spot, to: Stand): Stand[] {
+    const by = this.flood(to);
+    const way: Stand[] = [];
+    for (let p: Stand | null = this.nearest(from); p; p = by.get(p) ?? null) way.push(p);
+    return way;
+  }
+}
+
+/**
+ * How much further than its place in file one may stand from Elli and be with her, in metres: it sets
+ * off only once she is so far on, and may stand 1.2 m beside the way she came.
+ */
+const WITH_HER = COMPANIONS.slack + 1.2;
+/** How near her there must be room for a grown body for them to come to her there. */
+const ROOM_BY_HER = 0.6;
+/** How long her followers have to come up to her once she stands. */
+const COME_UP = 20;
+
+/**
+ * Has Elli walk and run to `legs` spots in turn within `area`, by the shortest way over all ground
+ * she can stand on, so close by what stands there and through gaps too narrow for a grown body. At
+ * each she waits. Whatever way she took, everyone who follows must come up to her by their own feet,
+ * or as near as a body as wide as theirs can get, unless she stops deep in a passage that only she
+ * fits through. Tells of each one who doesn't.
+ */
+export function strolls(o: Outing, area: Area, seed: number, legs: number): string[] {
+  const grid = new Grid(walkable(o.module, o.state.world, o.feet, area), { ...o.feet });
+  const ground = companyGround(o.module, o.state);
+  const room = new Map(grid.stands.map((p) => [p, ground.room(p.x, p.z, p.y) !== null]));
+  const narrow = grid.stands.filter((p) => !room.get(p));
+  let n = seed * 7919;
+  const draw = () => (n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = 0; i < 5; i++) draw();
+  const stuck: string[] = [];
+  for (let leg = 0; leg < legs; leg++) {
+    // Often to where only she fits, as behind a stone.
+    const among = draw() < 0.4 && narrow.length > 0 ? narrow : grid.stands;
+    const to = among[Math.floor(draw() * among.length)]!;
+    const speed = draw() < 0.5 ? RUN() : WALK();
+    const from = o.feet;
+    for (const p of grid.way(from, to)) goTo(o, p, speed, 0.25);
+    const behind = () => o.company.file.map((id) => walker(o, id)).filter((w, place) => groundDistance(w, o.feet) > (place + 1) * COMPANIONS.apart + WITH_HER);
+    for (let t = 0; t < COME_UP && (t < 1 || behind().length > 0); t++) stand(o, 1);
+    // Well inside a passage that only she fits through, she is alone: they wait where she
+    // went in, and come round once she is out.
+    if (!grid.stands.some((p) => room.get(p) && groundDistance(p, o.feet) < ROOM_BY_HER)) continue;
+    for (const w of behind()) {
+      const nearer = Math.min(...[...grid.flood(grid.nearest(w), (p) => room.get(p)!).keys()].map((p) => groundDistance(p, o.feet)));
+      if (nearer < groundDistance(w, o.feet) - WITH_HER) stuck.push(`seed ${seed}, leg ${leg}, from ${from.x.toFixed(1)}, ${from.z.toFixed(1)} to ${o.feet.x.toFixed(1)}, ${o.feet.z.toFixed(1)}: ${w.id} is left at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`);
+    }
+  }
+  return stuck;
+}
+
 /** Has Elli stand for `seconds`. */
 export function stand(o: Outing, seconds: number): void {
   for (let i = 0; i < Math.round(seconds / DT); i++) frame(o, 0, 0);
@@ -212,16 +299,21 @@ export function stand(o: Outing, seconds: number): void {
 export const walker = (o: Outing, id: Id): Walker => o.company.walkers.find((w) => w.id === id)!;
 export const distances = (o: Outing): number[] => o.company.walkers.map((w) => Math.hypot(w.x - o.feet.x, w.z - o.feet.z)).sort((a, b) => a - b);
 
-/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame. */
+/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame. Elli stands at `at`, or goes to the seat it gives her. */
 export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging) => void) {
   const taken = elliParts({ x: at.x, y: at.y ?? 0, z: at.z });
   const first = stage(m, s, company, id, taken)!;
   let { staging: st, company: c } = first;
   const said = [...first.say];
   let frames = 0;
-  const around = { state: s, elli: { feet: { x: at.x, y: at.y ?? 0, z: at.z }, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true };
+  let feet = { x: at.x, y: at.y ?? 0, z: at.z };
+  let sitting: Sitting | null = null;
   for (;;) {
-    c = stepCompany(m, c, dt, around, true);
+    const sat = stepSitting(sitting, seatIn(m, st), feet, 0, dt);
+    sitting = sat.next;
+    if (sat.velocity) feet = { ...feet, x: feet.x + sat.velocity.x * dt, z: feet.z + sat.velocity.z * dt };
+    if (sat.place) feet = { ...sat.place };
+    c = stepCompany(m, c, dt, { state: s, elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
     const next = play(m, s, c, st, dt, taken);
     ({ staging: st, company: c } = next);
     said.push(...next.say);

@@ -4,7 +4,7 @@
 // tested; ../../world/made/Made.tsx puts it on the part. See ./README.md.
 
 import { Euler, Quaternion, Vector3 } from "three";
-import type { PartPose } from "./contract";
+import type { Cranked, PartPose, PiecePose, Stir, Swarm } from "./contract";
 
 /** Where a part's group is: its place, turn and size, and whether it shows. */
 export interface Placing {
@@ -39,27 +39,77 @@ export interface Change {
   to: Placing;
   /** The part's own point it turns about on the way. */
   pivot: Vector3;
+  /** How far off the straight line that point goes half-way. */
+  arc?: Vector3;
 }
 
 /**
  * The change of a part that is at `now` from the pose `from` to the pose `to`. What comes in is where
  * it will be from the start, and what goes stays where it is until it is gone, so neither crosses the
  * scene: unless the hidden pose says a place, as soup sinks in its bowl. A change begun before the
- * last one is done goes on from where the part has come to.
+ * last one is done goes on from where the part has come to. An arc is for whatever goes from one place to another, shown or coming in.
  */
 export function changeOf(now: Placing, from: PartPose | null, to: PartPose | null): Change {
   const end = placing(to);
   const pivot = pivotOf(to?.about ? to : from);
-  if (!now.shown) return { from: places(from) ? placing(from) : end, to: end, pivot };
+  const arc = to?.arc && { arc: new Vector3(...to.arc) };
+  if (!now.shown) return places(from) ? { from: placing(from), to: end, pivot, ...arc } : { from: end, to: end, pivot };
   if (!end.shown && !places(to)) return { from: now, to: { ...now, shown: false }, pivot };
-  return { from: now, to: end, pivot };
+  return { from: now, to: end, pivot, ...arc };
 }
 
 /** Where the part is `u` of the way through a change, from 0 to 1. It turns about its point as that point goes over, so a lid swings rather than cuts across. */
-export function during({ from, to, pivot }: Change, u: number): Placing {
+export function during({ from, to, pivot, arc }: Change, u: number): Placing {
   if (u >= 1) return to;
   const turn = from.turn.clone().slerp(to.turn, u);
   const scale = from.scale.clone().lerp(to.scale, u);
   const point = pointAt(from, pivot).lerp(pointAt(to, pivot), u);
+  if (arc) point.addScaledVector(arc, 4 * u * (1 - u));
   return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
+}
+
+/** Where a part that is at `now` is once it has been turned by `turned` radians, clockwise as Elli sees it. */
+export function cranked(now: Placing, { about, out }: Cranked, turned: number): Placing {
+  const way = new Vector3(...out).normalize();
+  const turn = new Quaternion().setFromAxisAngle(way, -turned);
+  const middle = new Vector3(...about);
+  const at = middle.clone().sub(middle.clone().applyQuaternion(turn));
+  return { ...now, at: pointAt(now, at), turn: now.turn.clone().multiply(turn) };
+}
+
+/** How long a blink takes, in seconds, and how far down it draws. */
+const BLINK = { seconds: 0.2, to: 0.06 };
+
+/** How open eyes that blink about every `every` seconds are, from 0.06 to 1, `on` of the way on when others start: never at even times, so that they look alive. */
+export function openAt(seconds: number, every: number, on = 0): number {
+  const turns = seconds / every + on;
+  const n = Math.floor(turns);
+  const late = Math.abs(Math.sin(n * 12.9898 + on * 78.233) * 43758.5453) % 1;
+  const into = (turns - n) * every - late * (every - BLINK.seconds);
+  if (into <= 0 || into >= BLINK.seconds) return 1;
+  return Math.max(BLINK.to, Math.abs((2 * into) / BLINK.seconds - 1));
+}
+
+/** Where a part that stirs round `rest`, where `pose` has it, is after `seconds`. `share` of the way in, from 0 to 1, it stirs as much less. */
+export function stirred(rest: Placing, pose: PartPose | null, stir: Stir, seconds: number, share = 1): Placing {
+  const k = Math.sin((seconds / stir.every + (stir.on ?? 0)) * Math.PI * 2) * share;
+  const pivot = pivotOf(pose);
+  const [x, y, z] = stir.turn ?? [0, 0, 0];
+  const turn = new Quaternion().setFromEuler(new Euler(x * k, y * k, z * k)).multiply(rest.turn);
+  const scale = rest.scale.clone().multiplyScalar(1 + (stir.swell ?? 0) * k);
+  if (stir.blink) scale.y *= openAt(seconds, stir.blink, stir.on);
+  const point = pointAt(rest, pivot).add(new Vector3(...(stir.at ?? [0, 0, 0])).multiplyScalar(k));
+  return { at: point.sub(pivot.multiply(scale).applyQuaternion(turn)), turn, scale, shown: rest.shown };
+}
+
+const pieceOf = ({ at, turn, size = 1 }: PiecePose): Placing => ({ at: new Vector3(...at), turn: new Quaternion(...turn), scale: typeof size === "number" ? new Vector3(size, size, size) : new Vector3(...size), shown: true });
+
+/** Where piece `i` of a swarm is, `seconds` into `state`, which it takes `takes` seconds to come into from where it was, `from`. */
+export function swarming(swarm: Swarm, i: number, from: Placing | null, state: string, seconds: number, takes: number): Placing {
+  const to = pieceOf(swarm.at(i, state, seconds));
+  if (!from || seconds >= takes) return to;
+  const u = Math.max(0, seconds / takes);
+  const k = swarm.comes ? swarm.comes(i, state, u) : u * u * (3 - 2 * u);
+  if (k >= 1) return to;
+  return { at: from.at.clone().lerp(to.at, k), turn: from.turn.clone().slerp(to.turn, k), scale: from.scale.clone().lerp(to.scale, k), shown: true };
 }

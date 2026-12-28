@@ -1,9 +1,11 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Color, type Material, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
-import type { LevelModule, LevelState } from "../lib/level/contract";
+import type { Id, LevelModule, LevelState } from "../lib/level/contract";
+import type { Shares } from "../lib/level/daylight";
 import { heldAt } from "../lib/level/gesture";
-import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, type Feet } from "../lib/level/roomLight";
+import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, type Feet, type Shining } from "../lib/level/roomLight";
+import { easeStep } from "../lib/move";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { body } from "../lib/traversal/body";
 import { elliNow, playerState } from "./input";
@@ -35,7 +37,37 @@ function teach(m: Material): void {
 const lit = (m: Material): boolean =>
   "isMeshStandardMaterial" in m || "isMeshLambertMaterial" in m || "isMeshPhongMaterial" in m || "isMeshToonMaterial" in m;
 
+/** How fast a source comes up or goes down. */
+const COMES_UP = 3;
+const near = (v: number, to: number) => (Math.abs(v - to) < 0.005 ? to : v);
+
+/** The sources `was` shining, `step` of the way to those that shine `now`: where they are now, and only their strength eased. */
+function eased(was: ReadonlyMap<Id, Shining>, now: readonly Shining[], step: number): Map<Id, Shining> {
+  const next = new Map(now.map((s) => [s.id, { ...s, strength: near((was.get(s.id)?.strength ?? 0) * (1 - step) + s.strength * step, s.strength) }]));
+  for (const s of was.values()) {
+    const strength = near(s.strength * (1 - step), 0);
+    if (!next.has(s.id) && strength > 0) next.set(s.id, { ...s, strength });
+  }
+  return next;
+}
+
 const taught = new WeakSet<Material>();
+
+/** Marks `copy`, which was given `of`'s `onBeforeCompile`, as knowing what `of` does, so that it isn't taught the rooms' light twice. */
+export function taughtAs(of: Material, copy: Material): void {
+  if (taught.has(of)) taught.add(copy);
+}
+
+/**
+ * Gives `to`, a clone of `from`, what `from` adds to its shader, which cloning leaves out. If that
+ * has the rooms' light already, it isn't taught it again, which wouldn't compile.
+ */
+export function shaderOf(from: Material, to: Material): void {
+  to.onBeforeCompile = from.onBeforeCompile;
+  to.customProgramCacheKey = from.customProgramCacheKey;
+  taughtAs(from, to);
+}
+
 /** A room's existing light, as the sky's light is measured. */
 const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT.existing.level);
 
@@ -52,9 +84,10 @@ export function feetNow(): Feet {
 
 /**
  * The level's rooms and the sources shining now, for every lit material in the scene. Only mounted
- * for a level with rooms or sources. `state` is the playthrough as shown, and `time` the time of day lit.
+ * for a level with rooms or sources. `state` is the playthrough as shown, and `day` the times of day lit, by their shares.
+ * A source that starts or stops shining comes up or goes down in about a second, unless the screen is dark, `settling`.
  */
-export function RoomLight({ module, state, time }: { module: LevelModule; state: () => LevelState; time: TimeOfDay }) {
+export function RoomLight({ module, state, day, settling }: { module: LevelModule; state: () => LevelState; day: () => Shares; settling: boolean }) {
   const scene = useThree((s) => s.scene);
   const rooms = useMemo(() => roomsOf(module), [module]);
 
@@ -73,7 +106,9 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
     };
   }, [rooms]);
 
-  useFrame(() => {
+  // Each source as it shines now, on its way to as it should. As the level opens they are there at once.
+  const shines = useRef<Map<Id, Shining> | null>(null);
+  useFrame((_, dt) => {
     // A material is taught before it is first drawn: models that load later are found here too.
     scene.traverse((o) => {
       const mesh = o as Mesh;
@@ -86,14 +121,21 @@ export function RoomLight({ module, state, time }: { module: LevelModule; state:
       }
     });
     const now = state();
+    const light = day();
     // Worked out again only when the world, what the player knows or the time of day changes.
-    roomsLit(module, now, time).forEach((r, i) => {
-      const room = uniforms.uRoomExisting.value[i];
-      if (room) room.set(r.existing ? existing.r : 0, r.existing ? existing.g : 0, r.existing ? existing.b : 0);
+    const found = (Object.entries(light) as [TimeOfDay, number][]).map(([time, share]) => [roomsLit(module, now, time), share] as const);
+    rooms.slice(0, ROOMS).forEach((_, i) => {
+      const own = found.reduce((sum, [lit, share]) => sum + (lit[i]?.existing ? share : 0), 0);
+      uniforms.uRoomExisting.value[i]!.set(existing.r, existing.g, existing.b).multiplyScalar(own);
     });
     // What glows with a source, as a lamp's pane, glows as it shines: every source, not only those shining here.
-    for (const [id, share] of Object.entries(glowShares(module, now, time))) sourceShares.set(id, share);
-    shine(shiningAt(module, now, time, feetNow()));
+    const step = easeStep(dt, COMES_UP, settling || shines.current === null);
+    for (const [id, share] of Object.entries(glowShares(module, now, light))) {
+      const was = sourceShares.get(id) ?? 0;
+      sourceShares.set(id, near(was + (share - was) * step, share));
+    }
+    shines.current = eased(shines.current ?? new Map(), shiningAt(module, now, light, feetNow()), step);
+    shine([...shines.current.values()]);
   });
   return null;
 }

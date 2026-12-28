@@ -1,0 +1,155 @@
+// Sitting down in a staged moment: Elli comes to stand before the seat from wherever she is, never
+// across it, turns her back to it and sits, and gets up again once it is over. A companion's figure
+// steps to its seat and back, and sits only once it is there and turned.
+import { describe, expect, it } from "vitest";
+import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
+import { gather, stepCompany, type Company } from "./companions";
+import type { LevelModule, Place, SeatDef } from "./contract";
+import { seatIn, stage } from "./moments";
+import { beforeSeat, SIT, stepSeated, stepSitting, UPRIGHT, wayToSeat, type Seated, type Sitting } from "./sitting";
+import type { Vec3 } from "../traversal/body";
+
+const DT = 1 / 60;
+const BENCH = { id: "bench", at: [48, 0.225, -3], size: [2, 0.45, 0.3] } as const;
+/** On the bench, off its middle, facing +z. */
+const SEAT: SeatDef = { x: 47.6, y: 0.45, z: -2.85, yaw: 0 };
+const m = walkLevel({
+  shapes: [BENCH as never],
+  moments: [
+    {
+      id: "all-sit",
+      beats: [
+        { seconds: 0.5, elli: { sit: SEAT } },
+        { seconds: 3.5, walk: { ash: { x: 48.1, z: -2.4 } }, sit: { ash: { ...SEAT, x: 48.1 } } },
+        { seconds: 1, elli: { face: { x: 48, z: 5 } } },
+      ],
+    },
+    { id: "gets-up", beats: [{ seconds: 3, walk: { ash: { x: 48.1, z: -2.4 } }, sit: { ash: { ...SEAT, x: 48.1 } } }, { seconds: 1, walk: { ash: { x: 49, z: 0 } } }] },
+  ],
+});
+const s = started(m);
+
+/** Has Elli sit down from `from`, with nothing to stop her, and tells each place she walks through. */
+function sitFrom(from: Vec3, way = wayToSeat(m, s, from, SEAT, [])) {
+  let [now, feet, yaw, down, seconds]: [Sitting | null, Vec3, number, number, number] = [null, from, Math.PI, 0, 0];
+  const trod: Vec3[] = [];
+  const downs: number[] = [];
+  for (; seconds < 12 && down < 1; seconds += DT) {
+    const step = stepSitting(now, SEAT, feet, yaw, DT, way);
+    now = step.next;
+    if (step.velocity) feet = { x: feet.x + step.velocity.x * DT, y: 0, z: feet.z + step.velocity.z * DT };
+    if (step.place) feet = step.place;
+    if (step.face) yaw += (Math.atan2(step.face.x, step.face.z) - yaw) * 0.1;
+    down = step.down;
+    trod.push(feet);
+    downs.push(down);
+  }
+  return { now, feet, trod, downs, seconds, yaw };
+}
+
+describe("Elli sitting down", () => {
+  it.each([
+    ["from before it", { x: 47.9, y: 0, z: -1.5 }],
+    ["from beside it", { x: 46.4, y: 0, z: -3 }],
+    ["from behind it", { x: 48.1, y: 0, z: -3.6 }],
+  ])("comes to stand before the seat and sits, %s, never over it", (_, from) => {
+    const { feet, trod, downs, seconds, yaw } = sitFrom(from);
+    const spot = beforeSeat(SEAT);
+    expect(Math.hypot(feet.x - spot.x, feet.z - spot.z)).toBeLessThan(1e-6);
+    expect(Math.abs(yaw)).toBeLessThan(0.3);
+    expect(seconds).toBeLessThan(6.5);
+    for (const p of trod) expect(Math.abs(p.x - 48) < 1.1 && Math.abs(p.z + 3) < 0.25, `${p.x} ${p.z}`).toBe(false);
+    trod.reduce((a, b) => (expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.03), b));
+    downs.reduce((a, b) => (expect(b - a).toBeGreaterThanOrEqual(0), expect(b - a).toBeLessThan(0.03), b));
+  });
+
+  it("goes clear of someone in the way, but not a long way about", () => {
+    const from = { x: 47.6, y: 0, z: 0 };
+    const post = (x: number, z: number) => ({ id: "p", x, z, r: 0.3, y0: 0, y1: 1.2 });
+    const near = (way: readonly { x: number; z: number }[], x: number, z: number) => {
+      let least = Infinity;
+      [from, ...way].reduce((a, b) => {
+        for (let u = 0; u <= 1; u += 0.05) least = Math.min(least, Math.hypot(a.x + (b.x - a.x) * u - x, a.z + (b.z - a.z) * u - z));
+        return b;
+      });
+      return least;
+    };
+    expect(near(wayToSeat(m, s, from, SEAT, [post(47.6, -1.2)]), 47.6, -1.2)).toBeGreaterThan(0.45);
+    // A row of them right across the green.
+    const row = Array.from({ length: 30 }, (_, i) => post(40 + i * 0.6, -1.2));
+    expect(wayToSeat(m, s, from, SEAT, row)).toEqual(wayToSeat(m, s, from, SEAT, []));
+  });
+
+  it("sits down from where she is when something keeps her from the seat, and gets up again when it is over", () => {
+    let [now, down, seconds]: [Sitting | null, number, number] = [null, 0, 0];
+    const stuck = { x: 47.6, y: 0, z: -1.8 };
+    for (; seconds < 20 && down < 1; seconds += DT) ({ next: now, down } = stepSitting(now, SEAT, stuck, 0, DT));
+    expect(seconds).toBeLessThan(SIT.walk + SIT.s + 0.1);
+    let last = down;
+    for (seconds = 0; now && seconds < 5; seconds += DT) {
+      const step = stepSitting(now, null, stuck, 0, DT);
+      expect(step.down).toBeLessThanOrEqual(last);
+      // She stays where she stood before it.
+      if (step.place) expect(step.place).toEqual(stuck);
+      ({ next: now, down: last } = step);
+    }
+    expect([now, last]).toEqual([null, 0]);
+    expect(seconds).toBeLessThan(SIT.s + 0.1);
+    expect(stepSitting(null, null, stuck, 0, DT)).toMatchObject({ next: null, velocity: null, place: null, down: 0 });
+  });
+
+  it("is given her seat by a beat, and keeps it through those after it", () => {
+    const at = (beat: number) => seatIn(m, { moment: "all-sit", beat, at: 0, ran: 0 });
+    expect([at(0), at(1), at(2)]).toEqual([SEAT, SEAT, SEAT]);
+    expect(seatIn(m, { moment: "gets-up", beat: 1, at: 0, ran: 0 })).toBeNull();
+  });
+});
+
+describe("a companion sitting down", () => {
+  const here: Place = { location: "green", x: 48, z: 0 };
+  const ash = (c: Company) => c.walkers.find((w) => w.id === "ash")!;
+  const height = FIVE[0]!.height!;
+  const act = (id: string, module: LevelModule = m) => {
+    let seated: Seated = UPRIGHT;
+    const seen: { seated: Seated; x: number; z: number }[] = [];
+    const done = actOut(module, s, gather(module, s, here, "on-green"), id, here, DT, (c) => {
+      const w = ash(c);
+      seated = stepSeated(seated, w, height, 0.45, DT);
+      seen.push({ seated, x: w.x + seated.off.x, z: w.z + seated.off.z });
+    });
+    return { ...done, seated, seen };
+  };
+
+  it("steps back to its seat once it has walked there, and sits on, also after the moment, until play goes on", () => {
+    const { company, seated, seen } = act("all-sit");
+    expect(ash(company).sit).toEqual({ ...SEAT, x: 48.1 });
+    expect(seated.sits).toBe(true);
+    const last = seen.at(-1)!;
+    // Its place is just before the edge, its hips behind it (../figures/moves.ts `sitting`).
+    expect(last.x).toBeCloseTo(48.1);
+    expect(last.z - SEAT.z).toBeGreaterThan(0.05);
+    expect(last.z - SEAT.z).toBeLessThan(0.2);
+    seen.reduce((a, b) => (expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.05), b));
+    // For everyone else it stands before the bench, clear of it.
+    expect(ash(company).z).toBeGreaterThan(-2.55);
+    // Play goes on: it stands up, and is where it stood.
+    const on = stepCompany(m, company, DT, { state: s, elli: { feet: { x: 48, y: 0, z: 0 }, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true });
+    expect(ash(on).sit).toBeUndefined();
+    let up = seated;
+    for (let i = 0; i < 90; i++) up = stepSeated(up, { ...ash(on), sit: undefined }, height, 0.45, DT);
+    expect(up).toBe(UPRIGHT);
+  });
+
+  it("gets up when a later beat has it walk", () => {
+    const { company, seen } = act("gets-up");
+    expect(seen.some((x) => x.seated.sits)).toBe(true);
+    expect(seen.at(-1)!.seated.sits).toBe(false);
+    expect(ash(company).sit).toBeUndefined();
+  });
+
+  it("stands again, with nothing left over, when the level starts again from a checkpoint", () => {
+    act("all-sit");
+    expect(ash(gather(m, s, here, "on-green")).sit).toBeUndefined();
+    expect(ash(stage(m, s, gather(m, s, here, "on-green"), "all-sit")!.company).sit).toBeUndefined();
+  });
+});

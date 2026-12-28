@@ -2,7 +2,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
+import { Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
@@ -10,18 +10,22 @@ import { figureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
 import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
+import { waterOf, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
+import { stepSeated, UPRIGHT, type Seated } from "../lib/level/sitting";
 import { footingOf, type Carriage } from "../lib/footing";
 import { clipMoves, STANDS } from "../lib/moves";
-import { madeId } from "../lib/made/catalogue";
+import { findPerson, madeId } from "../lib/made/catalogue";
 import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay } from "../lib/traversal/body";
 import { bankOf, bendOf, round, type Turns } from "../lib/turning";
+import { useDetail } from "./detail";
 import { elliNow, playerState } from "./input";
+import { Icing } from "./ice";
 import { cameraNow, fade } from "./LevelGuidance";
-import { PUT, useHider } from "./LevelWorld";
+import { PUT } from "./LevelWorld";
 import { mutedFor, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Person } from "./made/Person";
@@ -31,6 +35,7 @@ import { Person } from "./made/Person";
 // without clips of its own swings its limbs as a stand-in for a walk (../lib/stride.ts).
 
 const DEG = Math.PI / 180;
+const UP = new Vector3(0, 1, 0);
 
 interface ClockProps {
   module: LevelModule;
@@ -99,6 +104,11 @@ interface Gait {
   how: Carriage;
   /** Whether it steps round on the spot. */
   turning: boolean;
+  /** How far its figure is from where it stands, on its way to a seat or on it. */
+  seated: Seated;
+  /** What a moment has it do where it stands, and how far it has turned to water. */
+  does: string | null;
+  water: Water | null;
   /** Draws the figure `dt` seconds on, once it is where it goes: its feet stay where they stand on the ground. */
   draw: ((dt: number) => void) | null;
 }
@@ -112,10 +122,12 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, draw: null });
-  useHider(group, true);
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, does: null, water: null, draw: null });
+  const figure = useRef<Group>(null);
   const height = heightIn(module, def.id);
   const made = madeId(def.asset);
+  const detail = useDetail();
+  const seat = made === null ? undefined : findPerson(made)?.moves.sit?.seat;
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
   useFrame((_, rawDt) => {
@@ -132,7 +144,9 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
     }
     if (!w) {
       l.on = false;
-      l.shown = Math.max(0, l.shown - dt / COMPANIONS.appear);
+      // One that has turned to water is gone: nothing of it is left to fade.
+      l.shown = l.water && l.water.clear > 0 ? 0 : Math.max(0, l.shown - dt / COMPANIONS.appear);
+      l.water = null;
       l.went = 0;
     } else {
       const went = Math.hypot(w.x - g.position.x, w.z - g.position.z);
@@ -144,6 +158,8 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       else b.setNextKinematicTranslation(to);
       l.on = true;
       l.shown = w.shown;
+      l.does = w.does && l.speed < 0.1 ? w.does : null;
+      l.water = waterOf(w.clear, w.melt);
       l.went = put ? 0 : went;
       l.speed = put ? 0 : l.speed + (went / dt - l.speed) * (1 - Math.exp(-dt * 12));
       l.leaps += ((w.leap ? 1 : 0) - l.leaps) * (1 - Math.exp(-dt * 12));
@@ -151,6 +167,11 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       const y = put || w.leap ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
       g.position.set(w.x, y, w.z);
       g.rotation.set(0, w.yaw * DEG, 0);
+      if (seat !== undefined && figure.current) {
+        l.seated = stepSeated(put ? UPRIGHT : l.seated, w, height, seat, dt);
+        const { x, y, z } = l.seated.off;
+        figure.current.position.set(x, y, z).applyAxisAngle(UP, -w.yaw * DEG);
+      }
       if (turns) {
         l.how.yaw = w.yaw;
         l.how.look = w.look;
@@ -172,7 +193,9 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       <group ref={group} visible={false}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
-            <Person id={made} look="game" height={height} motion={() => ({ does: "stand", speed: gait.current.speed, leaps: gait.current.leaps, shown: gait.current.shown })} />
+            <group ref={figure}>
+              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : (gait.current.does ?? "stand"), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown })} />
+            </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
           )}
@@ -193,34 +216,54 @@ export function LevelCompanions({ module, company }: { module: LevelModule; comp
   );
 }
 
+/** Gives every mesh of `model` copies of its own materials, each once, and returns them. */
+function ownCopies(model: Object3D): MeshStandardMaterial[] {
+  const copies = new Map<Material, Material>();
+  const copyOf = (m: Material) => copies.get(m) ?? copies.set(m, m.clone()).get(m)!;
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copyOf) : copyOf(mesh.material);
+  });
+  return [...copies.values()] as MeshStandardMaterial[];
+}
+
 /** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. */
 function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait>; turns: Turns | null }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
-  const { model, mixer, material, meshes, moves, carrier } = useMemo(() => {
-    // Its own material, so it fades without the rest of the cast.
-    const material: MeshStandardMaterial = mutedFor(figure.character_kinds[0] ?? "human").clone();
-    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
+  const detail = useDetail();
+  const { model, mixer, materials, meshes, moves, carrier } = useMemo(() => {
+    // Materials of its own, so it fades without the rest of the cast.
+    const muted = detail ? null : mutedFor(figure.character_kinds[0] ?? "human").clone();
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, muted);
+    const materials = muted ? [muted] : ownCopies(model);
     const scale = height / (box.max.y - box.min.y || 1);
     const foot = -box.min.y * scale;
     model.scale.setScalar(scale);
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
-    return { model, mixer, material, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
-  }, [gltf, height, figure, turns]);
+    return { model, mixer, materials, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
+  }, [gltf, height, figure, turns, detail]);
   useEffect(
     () => () => {
       mixer.stopAllAction();
-      material.dispose();
+      for (const m of materials) m.dispose();
     },
-    [mixer, material],
+    [mixer, materials],
   );
   useEffect(() => {
     const l = gait.current;
-    const materials = [material];
+    const icing = new Icing();
     l.draw = (dt) => {
+      if (!l.water || l.shown <= 0.01) icing.step(null, () => null);
       if (l.shown <= 0.01) return;
+      if (l.water) {
+        // It slows as it goes clear, and as ice it stands still.
+        mixer.update(dt * (1 - l.water.clear));
+        icing.step(l.water, () => ({ figure: model, foot: model.parent!.getWorldPosition(new Vector3()), height }));
+        return;
+      }
       fade(materials, l.shown);
       // Half gone, it casts no shadow.
       const casts = l.shown > 0.5;
@@ -231,8 +274,11 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
       if (carrier) carrier.carry(mixer, dt, l.how);
       else mixer.update(dt);
     };
-    return () => void (l.draw = null);
-  }, [gait, material, meshes, mixer, moves, carrier]);
+    return () => {
+      icing.step(null, () => null);
+      l.draw = null;
+    };
+  }, [gait, height, materials, meshes, mixer, model, moves, carrier]);
   return <primitive object={model} />;
 }
 

@@ -1,20 +1,22 @@
-// How Elli reads a book: she takes it, opens it, its lines come up a few words at a time, one passage
-// to a page, each phrase of which the player can turn into its reading, and she closes it and puts it
-// back where it was. Where that stands is play's own, like a
-// staged moment, and never in the playthrough's state: a reload or a restore finds the book where it
-// lies, and the pages already seen kept (./state.ts `seePage`, `finishBook`). Pure, so it can be
-// tested; the runtime steps it each frame and draws it. See ./README.md, Books.
+// How Elli reads a book: she takes it, opens it, and its lines come up a few words at a time, all its
+// passages on one page wherever they fit (./bookLayout.ts), each line or few of which the player can
+// turn into their reading, and she closes it and puts it back where it was. Where that stands is play's
+// own, like a staged moment, and never in the playthrough's state: a reload or a restore finds the book
+// where it lies, and the passages already seen kept (./state.ts `seePage`, `finishBook`). Pure, so it
+// can be tested; the runtime steps it each frame and draws it. See ./README.md, Books.
 
+import { TYPE, linesIn, unitsOf } from "./bookLayout";
 import type { BookDef, Id, LevelState } from "./contract";
 
 /**
  * How words come up, as trial values. `letter` is the seconds a letter gives a reader, so long words
  * take longer, and `least` the least a chunk takes. A pause follows a comma or the like (`clause`) and
- * the end of a sentence (`sentence`). A level's `pace` divides all of these. `rise` is how long a
- * chunk takes to come clear out of its smoke once it begins, at any pace, and `hurry` how long the
- * rest of a page takes once the player asks for it.
+ * the end of a sentence (`sentence`). The last of a page begins `page` seconds in at the latest, and on
+ * a long page all come faster for it, well ahead of whoever reads them. A level's `pace` divides all of
+ * these. `rise` is how long a chunk takes to come clear out of its smoke once it begins, at any pace,
+ * and `hurry` how long the rest of a page takes once the player asks for it.
  */
-export const WORDS = { most: 3, letters: 14, letter: 0.055, least: 0.45, clause: 0.2, sentence: 0.45, rise: 1.3, hurry: 0.35 } as const;
+export const WORDS = { most: 3, letters: 14, letter: 0.055, least: 0.45, clause: 0.2, sentence: 0.45, page: 7, rise: 1.3, hurry: 0.35 } as const;
 
 /** How long she takes to open the book and to close it, how far a direction must be pushed for her to walk away from it, and how far, in radians, from one still held for it to be another. */
 export const BOOK = { open: 0.7, close: 0.45, push: 0.5, turn: 0.65 } as const;
@@ -23,18 +25,12 @@ export const BOOK = { open: 0.7, close: 0.45, push: 0.5, turn: 0.65 } as const;
 export const PACE = { least: 0.5, most: 2 } as const;
 
 /**
- * The most letters, spaces and marks a page's text may have, the original or a reading of it, so that
- * it stands whole above her on a phone held sideways, 667 by 375 (../../styles.css, .book-page). A
- * longer telling takes more pages.
+ * The most letters, spaces and marks a passage in a book may have, in the original or a reading, and
+ * the most lines it may take there, so that each fits a phone held sideways, 667 by 375, by itself with
+ * its letters no smaller than `TYPE.least`. A longer telling takes more passages.
  */
 export const PAGE_MOST = 240;
-
-/**
- * The most lines it may take there, and how many letters fit on one: a verse in short lines needs
- * more room than its letters do.
- */
-export const PAGE_LINES = 8;
-const LINE = 50;
+export const PAGE_LINES = 11;
 
 /** One to three words that come up together, each with the space that follows it, `at` seconds after the page's first. */
 export interface Chunk {
@@ -81,8 +77,8 @@ export function chunksOf(text: string): string[][] {
 
 /**
  * `text` in phrases, each a part of a sentence as far as its comma or its end, or a whole sentence
- * without one. The player turns one at a time from the original to its reading. The phrases joined are
- * the text itself, and each is some whole groups of `chunksOf`.
+ * without one. Each pairs with its own in the reading, and one that fills its lines turns by itself
+ * (`unitsOf` in ./bookLayout.ts). The phrases joined are the text itself.
  */
 export function phrasesOf(text: string): string[] {
   const words = text.match(/\s*\S+\s*/g) ?? [];
@@ -118,26 +114,8 @@ export function pairPhrases(original: string, reading: string | null, cut?: read
   return own.length === its.length ? own.map((o, i) => ({ original: o, reading: its[i]! })) : [{ original, reading }];
 }
 
-/**
- * How many lines a page takes on a phone held sideways, about. A phrase keeps the room of the longer
- * of its two languages, so nothing moves as it turns, and phrases that fit share a line. One that
- * doesn't has its lines to itself, and so has one that ends a line of the original.
- */
-export function linesOf(phrases: readonly Phrase[]): number {
-  let lines = 0;
-  let room = 0;
-  for (const { original, reading } of phrases) {
-    const sides = [original, reading ?? ""].map((s) => s.trim().split("\n").map((line) => line.length));
-    const rows = Math.max(...sides.map((s) => s.reduce((n, long) => n + Math.max(1, Math.ceil(long / LINE)), 0)));
-    const wide = Math.max(...sides.flat()) + 1;
-    if (rows > 1 || wide > room) {
-      lines += rows;
-      room = rows > 1 ? 0 : LINE + 1 - wide;
-    } else room -= wide;
-    if (/\n\s*$/.test(original)) room = 0;
-  }
-  return lines;
-}
+/** How many lines a passage takes in a book, about: where its lines are as long as they may be, as on a phone held sideways. */
+export const linesOf = (phrases: readonly Phrase[]): number => linesIn(unitsOf(phrases, TYPE.line));
 
 /** A page's words and when each group comes up, and when the last has come clear. */
 export interface PagePlan {
@@ -145,36 +123,27 @@ export interface PagePlan {
   seconds: number;
 }
 
-/** When each group of `text`'s words comes up, at `pace`. */
-export function planPage(text: string, pace = 1): PagePlan {
+/** When each group of words comes up, at `pace`, of a page's `lines` one after another. No group goes on over a line's end. */
+export function planPage(lines: readonly string[], pace = 1): PagePlan {
   let at = 0;
   let last = 0;
-  const chunks = chunksOf(text).map((words): Chunk => {
+  const chunks = lines.flatMap(chunksOf).map((words): Chunk => {
     const bare = words.join("").trim();
     const chunk = { words, at };
     last = at;
-    at += (Math.max(WORDS.least, bare.replace(/\s/g, "").length * WORDS.letter) + (SENTENCE_END.test(bare) ? WORDS.sentence : CLAUSE_END.test(bare) ? WORDS.clause : 0)) / pace;
+    at += Math.max(WORDS.least, bare.replace(/\s/g, "").length * WORDS.letter) + (SENTENCE_END.test(bare) ? WORDS.sentence : CLAUSE_END.test(bare) ? WORDS.clause : 0);
     return chunk;
   });
-  return { chunks, seconds: chunks.length === 0 ? 0 : last + WORDS.rise };
+  const faster = pace * Math.max(1, last / WORDS.page);
+  return { chunks: chunks.map((c) => ({ ...c, at: c.at / faster })), seconds: chunks.length === 0 ? 0 : last / faster + WORDS.rise };
 }
 
-/** A phrase turning from one language to the other: when each group of `from` goes into the smoke, and when each of `to` comes out of it. */
-export interface TurnPlan {
-  from: readonly Chunk[];
-  to: readonly Chunk[];
-}
-
-/** How `from` turns into `to` at `pace`: the new words come up as a page's do, and the old go as fast, each as those that take its place come. */
-export function planTurn(from: string, to: string, pace = 1): TurnPlan {
-  const [going, coming] = [planPage(from, pace).chunks, planPage(to, pace).chunks];
-  const [last, long] = [going.at(-1)?.at ?? 0, coming.at(-1)?.at ?? 0];
-  return { from: going.map((c) => ({ ...c, at: last === 0 ? 0 : (c.at / last) * long })), to: coming };
-}
+/** How long after a unit's old words begin to go into the smoke the new begin to come out of it, in seconds: they lie in the same place, and would be read through each other. */
+export const TURN_AFTER = 0.4;
 
 export type Side = "original" | "reading";
 
-/** Which language a phrase shows, which it is turning to, or null at rest, and whether it is on its way back, as when the pointer left before it had turned. */
+/** Which language a unit shows, which it is turning to, or null at rest, and whether it is on its way back, as when the pointer left before it had turned. */
 export interface PhraseTurn {
   face: Side;
   to: Side | null;
@@ -205,10 +174,14 @@ export function comeUp(plan: PagePlan, t: number): number {
  */
 export type ReadingPhase = "taking" | "opening" | "reading" | "closing" | "putting";
 
+/** The passages on each of a book's pages. */
+export type Pages = readonly (readonly Id[])[];
+
 /** A book being read, `t` seconds into its phase. */
 export interface Reading {
   book: Id;
-  pages: readonly Id[];
+  /** One page wherever the book fits the screen. */
+  pages: Pages;
   page: number;
   phase: ReadingPhase;
   t: number;
@@ -230,7 +203,7 @@ export interface Push {
   y: number;
 }
 
-/** What reading does that play acts on: a page came up in full, she puts the book back, or it is back and she is done. */
+/** What reading does that play acts on: a passage came up in full, she puts the book back, or it is back and she is done. */
 export type ReadingEvent = { kind: "seen"; passage: Id } | { kind: "put" } | { kind: "done" };
 
 export interface ReadingStep {
@@ -239,11 +212,25 @@ export interface ReadingStep {
   events: ReadingEvent[];
 }
 
-/** She reaches for `book`: it opens at its first page the player hasn't seen, or at its first page if all have been. */
-export function openBook(book: BookDef, state: LevelState): Reading {
-  const unseen = book.passages.findIndex((id) => !state.kept.passages.includes(id));
-  return { book: book.object, pages: book.passages, page: Math.max(0, unseen), phase: "taking", t: 0, words: 0, inHands: false, full: null, hurried: false, held: null };
+/** She reaches for `book`, set in `pages`: it opens at the first with a passage the player hasn't seen, or at its first if all have been. */
+export function openBook(book: BookDef, state: LevelState, pages: Pages = [book.passages]): Reading {
+  const unseen = pages.findIndex((page) => page.some((id) => !state.kept.passages.includes(id)));
+  return { book: book.object, pages, page: Math.max(0, unseen), phase: "taking", t: 0, words: 0, inHands: false, full: null, hurried: false, held: null };
 }
+
+/**
+ * The book set anew in `pages`, as when a phone is turned round: she reads on where she was. Where that
+ * page now holds other passages, its words come up again.
+ */
+export function setAnew(r: Reading, pages: Pages): Reading {
+  const was = r.pages[r.page]!;
+  const page = Math.max(0, pages.findIndex((p) => p.includes(was[0]!)));
+  const same = pages[page]!.length === was.length && pages[page]!.every((id, i) => id === was[i]);
+  return { ...r, pages, page, ...(same ? {} : { words: 0, full: null, hurried: false }) };
+}
+
+/** The passages on her page, as play hears that they have been seen. */
+const seenNow = (r: Reading): ReadingEvent[] => r.pages[r.page]!.map((passage) => ({ kind: "seen", passage }));
 
 const go = (r: Reading, phase: ReadingPhase): Reading => ({ ...r, phase, t: 0 });
 const unchanged = (reading: Reading): ReadingStep => ({ reading, events: [] });
@@ -265,7 +252,7 @@ export function closeBook(r: Reading): Reading {
  */
 export function pressReading(r: Reading): ReadingStep {
   if (r.phase !== "reading") return unchanged(r);
-  if (r.full === null) return { reading: { ...r, full: r.words, hurried: true }, events: [{ kind: "seen", passage: r.pages[r.page]! }] };
+  if (r.full === null) return { reading: { ...r, full: r.words, hurried: true }, events: seenNow(r) };
   if (r.hurried && r.words - r.full < WORDS.hurry) return unchanged(r);
   if (r.page + 1 < r.pages.length) return unchanged({ ...go(r, "reading"), page: r.page + 1, words: 0, full: null, hurried: false });
   return unchanged(closeBook(r));
@@ -296,7 +283,7 @@ export function stepReading(was: Reading, dt: number, { seconds, push, reaching 
       return unchanged(r.t >= BOOK.open ? go(r, "reading") : r);
     case "reading": {
       const words = r.words + dt;
-      return r.full === null && words >= seconds ? { reading: { ...r, words, full: words }, events: [{ kind: "seen", passage: r.pages[r.page]! }] } : unchanged({ ...r, words });
+      return r.full === null && words >= seconds ? { reading: { ...r, words, full: words }, events: seenNow(r) } : unchanged({ ...r, words });
     }
     case "closing":
       return r.t >= BOOK.close ? { reading: go(r, "putting"), events: [{ kind: "put" }] } : unchanged(r);
@@ -315,7 +302,8 @@ export function readingPrompt(r: Reading): "@page-show" | "@page-turn" | "@book-
 /** What the screen shows of a reading, but for how far its words have come: it changes a few times a page, never each frame. */
 export interface ReadingShown {
   book: Id;
-  passage: Id;
+  /** The passages on the page, the same array for as long as the page is. */
+  passages: readonly Id[];
   /** The page's number, from 1, of how many. */
   page: number;
   pages: number;
@@ -327,7 +315,7 @@ export interface ReadingShown {
 }
 
 /** What `r` shows. */
-export const shownOf = (r: Reading): ReadingShown => ({ book: r.book, passage: r.pages[r.page]!, page: r.page + 1, pages: r.pages.length, phase: r.phase, inHands: r.inHands, hurried: r.hurried, full: r.full !== null });
+export const shownOf = (r: Reading): ReadingShown => ({ book: r.book, passages: r.pages[r.page]!, page: r.page + 1, pages: r.pages.length, phase: r.phase, inHands: r.inHands, hurried: r.hurried, full: r.full !== null });
 
 /**
  * How many of the page's groups of words, planned as `plan`, have come up out of their smoke: none

@@ -4,7 +4,7 @@
 
 import type { Setting } from "../backdrops";
 import type { PersonDesign } from "../figures/person";
-import type { Downhill } from "../level/contract";
+import type { Downhill, HaftDef } from "../level/contract";
 import type { Drawn, V3 } from "./kit";
 
 /** A photograph, drawing, plan or video an asset follows, and what was taken from it. Only what was followed, not what was looked at. */
@@ -37,6 +37,27 @@ export interface PartPose {
   scale?: number | V3;
   /** It isn't there. It goes as the change ends, from where it is, or on the way to a place this pose says. */
   hidden?: boolean;
+  /** How far off the straight line the part goes half-way to this pose, in metres, where it goes over something on its way: straight by default. */
+  arc?: V3;
+}
+
+/**
+ * How a part keeps moving while its asset stays in a state: there and back round the place the state
+ * has it, as a sleeper's breath or a shaken bough. Small, and only to be seen: its body doesn't move.
+ */
+export interface Stir {
+  /** Seconds there and back. */
+  every: number;
+  /** How far it goes to either side, in metres. */
+  at?: V3;
+  /** How far it turns to either side, in radians about x, y and z, about the point its pose turns it about. */
+  turn?: V3;
+  /** How much it swells and shrinks, as a share of its size. */
+  swell?: number;
+  /** How far on it is when the others start, as a share of `every`, so that not all go together. */
+  on?: number;
+  /** Seconds from one blink to the next, about, for a pair of eyes: it is drawn down to a slit for a moment, about the point its pose turns it about. */
+  blink?: number;
 }
 
 /** One of an asset's states, such as `open`: what each part does that differs from how it was built. */
@@ -46,6 +67,36 @@ export interface MadeState {
   parts?: Readonly<Record<string, PartPose>>;
   /** How long the change into it takes, in seconds: 0.6 by default. */
   seconds?: number;
+  /** How long it takes for a part that needs longer or shorter than the rest, in seconds, as a pond fills again long after its gate has dropped. */
+  takes?: Readonly<Record<string, number>>;
+  /** Parts that keep moving in it. They hold still under reduced motion, so the poses alone have to say it. */
+  stirs?: Readonly<Record<string, Stir>>;
+}
+
+/** Where one piece of a swarm is: its middle, its turn as a quaternion, and its size against how it was drawn. */
+export interface PiecePose {
+  at: V3;
+  turn: readonly [x: number, y: number, z: number, w: number];
+  size?: number | V3;
+}
+
+/**
+ * Many pieces that go each their own way, as the planks of something that comes apart: more of them
+ * than there could be parts, since all of a kind are drawn at once. They only show: what they do is no
+ * part of the asset's body.
+ */
+export interface Swarm {
+  /** Its kinds of piece, each drawn about its own middle in one surface. Piece `i` is of kind `i` modulo how many there are. */
+  kinds: () => Drawn[];
+  count: number;
+  /** Where piece `i` is, `seconds` after the asset came into `state`. */
+  at: (i: number, state: string, seconds: number) => PiecePose;
+  /** How far piece `i` has come from where it was to there, with `u` of the state's seconds gone, both from 0 to 1. All at once and eased, by default. */
+  comes?: (i: number, state: string, u: number) => number;
+  /** The states the pieces are seen in. Going to another, they are seen until they have come to where that has them. */
+  shownIn: readonly string[];
+  /** The states they go on moving in, and for how many seconds: `Infinity` for as long as it lasts. Under reduced motion they are where they would come to at once. */
+  moving?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -97,8 +148,24 @@ export interface MadeThing extends MadeAbout {
    * hand on +x. No further from the middle than 0.2 m, since her arms are short.
    */
   hands?: { l: V3; r: V3 };
+  /** For a tool with a long handle, which she carries by her side in one hand and strikes with in both (../level/contract.ts). */
+  haft?: HaftDef;
   /** Parts that flicker, as flames do. */
   flickers?: readonly string[];
+  /** The part that Elli turns as she bores with it (../level/work.ts `boredAt`). */
+  cranked?: Cranked;
+  /** Many small pieces it comes apart into, or is made of. */
+  swarm?: Swarm;
+}
+
+/**
+ * A part Elli turns with her two hands, about the line through `about` along `out`, which points to
+ * her. She turns it once round, so that it then lies as its state has it.
+ */
+export interface Cranked {
+  part: string;
+  about: V3;
+  out: V3;
 }
 
 /** Metres a second, and so on, are the level's to say: a movement here is only what a figure can do. */
@@ -109,6 +176,8 @@ export interface MadeMove {
   loops: boolean;
   /** Where the body is when it ends on the ground, as lying does. Without it the person counts as an upright post. */
   lies?: Lying;
+  /** How high the seat is that it ends on, in metres, as sitting does. */
+  seat?: number;
 }
 
 /** The box round a body on the ground, arms and what fell from the hands left out: from and to across, up and along, in shares of the person's height, from their place and facing +z. */

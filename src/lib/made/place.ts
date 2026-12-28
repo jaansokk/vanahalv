@@ -6,7 +6,7 @@ import type { ActorDef, BookDef, Box, Id, ObjectBox, ObjectDef, ShapeDef, Downhi
 import type { BodyBox, Lying, MadeThing } from "./contract";
 import { findPerson, findThing, statesOf } from "./catalogue";
 
-export interface Placing extends Pick<ObjectDef, "prevents" | "hiddenIn"> {
+export interface Placing extends Pick<ObjectDef, "prevents" | "keeps" | "hiddenIn" | "appears"> {
   id: Id;
   name: TextKey;
   location: Id;
@@ -45,6 +45,7 @@ export function placeMade(id: string, p: Placing): Placed {
       states,
       ...(carry ? { carry } : {}),
       ...(carry && thing.hands ? { hands: thing.hands } : {}),
+      ...(carry && thing.haft ? { haft: thing.haft } : {}),
       solidIn: solidIn ?? (carry ? [] : [...new Set([...states, ...(state ? [state] : [])])]),
     },
     shapes: groundOf(thing, p),
@@ -60,8 +61,10 @@ export interface PlacingBook extends Omit<BookDef, "object"> {
   at: Spot;
   /** Its turn about the vertical in degrees: at 0 its foot is towards -z, where whoever reads it stands. */
   yaw?: number;
-  /** Starts it out of sight, for one that appears during play: an outcome shows it with `{ state: "closed" }`. */
+  /** Starts it out of sight, for one that appears during play: an outcome or a beat shows it with `{ state: "closed" }`. */
   hidden?: boolean;
+  /** How it appears then: in a puff of smoke, by default. False for one that is just there. */
+  appears?: ObjectDef["appears"];
 }
 
 export interface PlacedBook {
@@ -76,8 +79,8 @@ export const UNSEEN = "unseen";
  * A book as a level's own data: the object that draws it, the same in every level, for `objects`, and
  * what Elli reads in it, for `books`. It never stands in her way, on the ground or on a table.
  */
-export function placeBook({ id, name, location, at, yaw, hidden = false, ...book }: PlacingBook): PlacedBook {
-  const { object } = placeMade("book", { id, name, location, at, ...(yaw === undefined ? {} : { yaw }), hiddenIn: [UNSEEN], solidIn: [] });
+export function placeBook({ id, name, location, at, yaw, hidden = false, appears = hidden, ...book }: PlacingBook): PlacedBook {
+  const { object } = placeMade("book", { id, name, location, at, ...(yaw === undefined ? {} : { yaw }), hiddenIn: [UNSEEN], ...(appears ? { appears } : {}), solidIn: [] });
   return { object: hidden ? { ...object, state: UNSEEN } : object, book: { object: id, ...book } };
 }
 

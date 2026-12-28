@@ -12,6 +12,8 @@ export interface Asked {
   does: string;
   /** How fast they go, in metres a second. */
   speed: number;
+  /** They only walk, however fast they go: quicker steps, never a run. */
+  walks?: boolean;
   leaps?: number;
   /** Held at one moment of the movement, from 0 to 1. */
   at?: number;
@@ -83,7 +85,7 @@ export class Performer {
       this.round = (this.round + (dt * (goes ? asked.speed : gait.stride / gait.table.seconds)) / gait.stride) % 1;
       sample(gait.table, asked.at ?? this.round, this.next);
       stick = false;
-    } else if (does === "walk" || does === "run") this.go(dt, goes ? asked.speed : null, does, asked.at);
+    } else if (does === "walk" || does === "run") this.go(dt, goes ? asked.speed : null, does, asked.walks === true, asked.at);
     else {
       const table = tables.get(does)!;
       const t = (does === "stand" ? this.stood : this.seconds) / table.seconds;
@@ -117,14 +119,14 @@ export class Performer {
   }
 
   /** A walk or a run at a speed, or in place at its own when there is none. Both are in step, so one goes over into the other. */
-  private go(dt: number, speed: number | null, does: string, at?: number): void {
+  private go(dt: number, speed: number | null, does: string, walks: boolean, at?: number): void {
     const { stride } = this.tables;
     const [walk, run] = [this.tables.get("walk")!, this.tables.get("run")!];
     const own = { walk: stride.walk / walk.seconds, run: stride.run / run.seconds };
     // A little past the middle to start running and a little before it to stop, so nobody dithers.
     const middle = Math.sqrt(own.walk * own.run);
     if (speed === null) this.runs = does === "run";
-    else this.runs = speed > middle * (this.runs ? 0.92 : 1.08);
+    else this.runs = !walks && speed > middle * (this.runs ? 0.92 : 1.08);
     const to = this.runs ? 1 : 0;
     this.running += Math.max(-dt / 0.3, Math.min(dt / 0.3, to - this.running));
     if (this.seconds === 0 || at !== undefined) this.running = to;

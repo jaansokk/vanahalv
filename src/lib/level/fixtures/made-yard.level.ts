@@ -6,10 +6,12 @@
 // Ground: first a yard seen from above, x -26 to 0 and z -10 to 10. Tools lie along its north side,
 // the furniture and the fires stand in the middle, and the people keep to the south. Its gate in the
 // east leads onto a lane seen from the side, along x at z 0: over the bridge, over the folded forest,
-// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 24, where
-// the large places stand. The bell at its far end ends the level.
+// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 86, where
+// the large places stand, and along its south side what a road leads past that isn't what it seems.
+// The bell at its far end ends the level.
 
-import { defineLevel, placeBook, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef } from "@vanahalv/level";
+import { HANG } from "../../made/things/milldam";
+import { defineLevel, placeBook, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef, type WorldState } from "@vanahalv/level";
 
 const GROUND = "#4c5333";
 const LANE = "#4c5333";
@@ -60,8 +62,17 @@ const YARD: readonly Row[] = [
   ["open-hearth", "the hearth", "lahtine kolle", -21, 1.4],
   ["glowing-coals", "the glowing coals", "hõõguvad söed", -18.8, 1.4],
   ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
+  ["campfire", "the fire by the road", "lõke tee ääres", -12.8, 1.4],
   ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
   ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
+  // A board that is bored through, with the auger in it, and a bench for four.
+  ["bored-board", "the board in the wall", "laud seinas", -9.8, 0.6],
+  ["auger-standing", "the auger in the board", "oherdi laua sees", -9.8, 0.6],
+  ["short-bench", "the short bench", "lühike pink", -6.6, 1.4],
+  // What a smith has about him at night, and a long nail that is stuck fast.
+  ["tin-lantern", "the lantern", "latern", -8.2, 1.4],
+  ["wall-lantern", "the lantern on the board", "latern laual", -2.65, -7.94, 0, { y: 1.3 }],
+  ["nail-in-wood", "the nail that is stuck", "kinni jäänud nael", -4.4, 1.4],
   // Hides, cloth and what is plaited, nearest the people.
   ["raw-hide", "the raw hide", "toornahk", -23.6, 3.4],
   ["man-sack", "the sack", "kott", -21.4, 3.4],
@@ -104,6 +115,7 @@ const GREEN_THINGS: readonly Row[] = [
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
   ["lake-house", "the house by the lake", "maja järve ääres", 214.4, -15, 0, { reach: 5.6 }],
+  ["old-devil", "the heap of branches", "oksahunnik", 224.9, -17, 0, { reach: 2.6 }],
   // Rooms, and what stands by itself, through the middle.
   ["way-down", "the way down", "tee maa alla", 137, 0, 0, { reach: 5.7 }],
   ["great-pit", "the great pit", "suur auk", 150, 0, 0, { reach: 5 }],
@@ -122,8 +134,48 @@ const GREEN_THINGS: readonly Row[] = [
   ["jetty", "the jetty", "paadisild", 207, 17.96],
   ["net-poles", "the drying nets", "võrgud kuivamas", 220, 17],
 ];
+/** What a road leads past, along the green's south side: the devils in disguise, and what goes with them. */
+const ROAD_THINGS: readonly Row[] = [
+  // The mill pond, with its dam where that stands in it, and the stone to reach the dam's beam from.
+  ["mill-pond", "the mill pond", "veskitiik", 140, 35, 0, { reach: 5.4 }],
+  ["mill-dam", "the mill dam", "veskipais", 144.05, 35.5, 0, { reach: 1.6 }],
+  ["road-culvert", "the culvert", "truup", 147.6, 40.7, 0, { reach: 1.4 }],
+  ["old-millstone", "the old millstone", "vana veskikivi", 144.05, 39.55, 24],
+  ["sluice-beam", "the sluice", "lüüs", 150, 51, 0, { reach: 1.2 }],
+  ["seat-for-six", "the bench with room for six", "pink kuuele", 153, 34, 270, { reach: 1.6 }],
+  ["branch-heap", "the heap of branches", "oksahunnik", 163, 35, 0, { reach: 4 }],
+  ["hanging-bough", "the bough to hang from", "rippumise oks", 163, 35],
+  ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
+  ["eyes-in-the-dark", "the eyes in the dark", "silmad pimedas", 172, 38.4, 0, { state: "tells", reach: 1.2 }],
+  ["giant-footprint", "the giant's right footprint", "hiiglase parem jalajälg", 176.4, 33.4],
+  ["giant-footprint-left", "the giant's left footprint", "hiiglase vasak jalajälg", 177.6, 34.6],
+  ["hitching-posts", "the posts", "postid", 181, 38],
+  ["pole-fence", "the long fence", "pikk aed", 184, 42],
+  ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
+  ["five-pebbles", "the pebbles that hop", "hüppavad kivikesed", 185, 34, 0, { reach: 1.2 }],
+  ["old-willow", "the old willow", "vana paju", 191, 34],
+  ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
+  ["torn-bank", "the broken bank", "murtud kallas", 208, 34],
+  ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
+  // Furthest south, a valley's: what grows on its side stands as high as it would there, and the branches lie on the green.
+  ["storm-fall", "the storm-felled branches", "tormimurd", 140, 73, 0, { y: 1.3, reach: 7 }],
+  ["bank-pine", "the pine with a long low limb", "pika madala oksaga mänd", 162, 73],
+  ["wooded-slope", "what grows on a steep slope", "järsu nõlva taimed", 190, 73],
+  // South of those: what stands on felled ground.
+  ["willow-stump", "the willow stump", "pajukänd", 160, 50],
+  ["felled-stumps", "the stumps", "kännud", 164.5, 50],
+  ["split-logs", "the woodpile", "puuriit", 170, 49],
+  ["splitting-block", "the splitting block", "puulõhkumispakk", 174.4, 50.4],
+  ["stuck-axe", "the axe in the block", "kirves pakus", 174.4, 50.4, 25, { y: 0.43 }],
+  ["fireweed", "the fireweed", "põdrakanep", 179.4, 50],
+  ["driven-hole", "the hole in the ground", "auk maas", 184, 50],
+  ["small-axe", "the small axe", "väike kirves", 187, 50.6],
+  ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
+  ["woodshed", "the woodshed", "puukuur", 195, 50.6],
+  ["flood-trunk", "the trunk a flood left", "suurveest jäänud puutüvi", 206, 50],
+];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "mill-pond": [8.6, 6.3], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -162,7 +214,7 @@ const PEOPLE: readonly Person[] = [
 const placed = [
   ...YARD.map((r) => ({ row: r, location: "yard" })),
   ...LANE_THINGS.map((r) => ({ row: r, location: "lane" })),
-  ...GREEN_THINGS.map((r) => ({ row: r, location: "green" })),
+  ...[...GREEN_THINGS, ...ROAD_THINGS].map((r) => ({ row: r, location: "green" })),
 ].map(({ row: [id, , , x, z, yaw = 0, more = {}], location }) => placeMade(id, { id, name: id, location, at: { x, z, ...(more.y ? { y: more.y } : {}) }, yaw, ...(more.state ? { state: more.state } : {}) }));
 
 // The book opens as she reads it, so it needs something to read.
@@ -200,7 +252,7 @@ function goesOn({ id, location, at, carry, solidIn: states = [], state }: Object
   ];
 }
 
-const ROWS = [...YARD, ...LANE_THINGS, ...GREEN_THINGS];
+const ROWS = [...YARD, ...LANE_THINGS, ...GREEN_THINGS, ...ROAD_THINGS];
 const rowOf = (id: string) => ROWS.find((r) => r[0] === id);
 const named = (which: 1 | 2) => Object.fromEntries([...ROWS, ...PEOPLE].map((r) => [r[0], r[which]]));
 const fence = (id: string, x: [number, number], z: [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0] || 0.15, 1, z[1] - z[0] || 0.15], colour: FENCE });
@@ -216,17 +268,26 @@ function groundRound(id: string, [x0, x1]: [number, number], [z0, z1]: [number, 
     return starts.flatMap((a, k) => (ends[k]! > a ? [ground(`${id}-${i}-${k}`, [a, ends[k]!], [from, to], colour)] : []));
   });
 }
-const GREEN_OPEN = GREEN_THINGS.flatMap(([id, , , x, z]) => {
+const GREEN_OPEN = [...GREEN_THINGS, ...ROAD_THINGS].flatMap(([id, , , x, z]) => {
   const dug = DUG[id];
   return dug ? [{ x: [x - dug[0] / 2, x + dug[0] / 2] as [number, number], z: [z - dug[1] / 2, z + dug[1] / 2] as [number, number] }] : [];
 });
+/** The floor below the dam, which lies lower than the grass. */
+const MILL_FLOOR = { x: [144.7, 146], z: [32.78, 36.08] } as const;
+
+const OBJECTS: readonly ObjectDef[] = [...placed.map((p) => p.object), book.object, BELL];
+/** An older save lacks what the yard has got since, and may have what is gone from it. It has each thing the yard has, a new one where the yard starts with it. */
+const withNew = (world: WorldState): WorldState => ({ ...world, objects: Object.fromEntries(OBJECTS.map((o) => [o.id, world.objects[o.id] ?? { place: { location: o.location, ...o.at }, state: o.state ?? "rest", yaw: o.yaw ?? 0 }])) });
 
 export default defineLevel({
   format: 1,
   id: "made-yard",
-  revision: 2,
-  // Revision 2 put the book there: an older save has it where the yard starts with it.
-  restores: [{ from: 1, upgrade: (world) => ({ ...world, objects: { ...world.objects, book: { place: { location: book.object.location, ...book.object.at }, state: book.object.state ?? "closed", yaw: book.object.yaw ?? 0 } } }) }],
+  // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
+  // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
+  // stands on felled ground. Revision 5 put the eyes in the dark there, the trunk a flood left, and a mill
+  // pond and its dam in the place of both ponds, and in the yard two lanterns and the nail that is stuck. Revision 6 put a culvert below the dam.
+  revision: 6,
+  restores: [1, 2, 3, 4, 5].map((from) => ({ from, upgrade: withNew })),
   title: "title",
   languages: ["en", "et"],
   strings: {
@@ -241,6 +302,7 @@ export default defineLevel({
       "ring-bell": "Ring the bell",
       "ending-bell": "The bell rings over the lane. That was everything.",
       "pit-fail": "Elli falls into the pit. Nobody climbs out of it alone.",
+      "heap-fail": "Elli sinks in among the branches.",
       ...named(1),
     },
     // Invented test strings, pending a language review.
@@ -255,6 +317,7 @@ export default defineLevel({
       "ring-bell": "Löö kella",
       "ending-bell": "Kell heliseb üle raja. See oli kõik.",
       "pit-fail": "Elli kukub auku. Üksi sealt välja ei saa.",
+      "heap-fail": "Elli vajub okste vahele.",
       ...named(2),
     },
   },
@@ -262,10 +325,11 @@ export default defineLevel({
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-26, 0], z: [-10, 10] } },
     { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [0, 128], z: [-10, 6] } },
-    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 24] } },
+    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 86] } },
   ],
   sources: [
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
+    { id: "camp-light", object: "campfire", at: { x: -12.8, z: 1.4, y: 0.7 }, colour: "#ff9a4a", strength: 5, reach: 5, states: { cold: 0, stick: 0 } },
     { id: "coals-light", object: "glowing-coals", colour: "#ff7a35", strength: 1.5, reach: 2, states: { dull: 0 } },
     { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0 } },
     { id: "shirt-light", object: "shirt-of-coals", colour: "#ff7a35", strength: 2, reach: 2.5, states: { empty: 0 } },
@@ -284,21 +348,27 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    ...groundRound("green-ground", [128, 228], [-24, 24], GREEN_OPEN, GROUND),
+    ...groundRound("green-ground", [128, 228], [-24, 86], [...GREEN_OPEN, { x: [...MILL_FLOOR.x], z: [...MILL_FLOOR.z] }], GROUND),
+    { id: "mill-floor", at: [145.35, -1.2, 34.43], size: [1.3, 1, 3.3], colour: "#3b3226" },
     // What the steamer floats on, over a bed of its own.
     { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
     { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
+    // The dry stream's bed under the heap of branches, and what Elli can hang from: the bough over it, and the beams of the sluice and of the mill dam.
+    { id: "stream-bed", at: [163, -1.9, 35], size: [4.6, 1, 4], colour: "#5b5344" },
+    { id: "bough-grip", at: [163, 2.3, 35], size: [5.4, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
+    { id: "beam-grip", at: [155.5, 2.3, 51], size: [2, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
+    { id: "mill-beam-grip", at: [144.05, HANG.top - 0.1, 35.5 + (HANG.from + HANG.to) / 2], size: [0.2, 0.2, HANG.to - HANG.from], colour: FENCE, grip: "branch", undrawn: true },
     fence("green-west-north", [128, 128], [-24, -2.2]),
-    fence("green-west-south", [128, 128], [2.2, 24]),
+    fence("green-west-south", [128, 128], [2.2, 86]),
     fence("green-north", [128, 228], [-24, -24]),
-    fence("green-south", [128, 228], [24, 24]),
-    fence("green-east", [228, 228], [-24, 24]),
+    fence("green-south", [128, 228], [86, 86]),
+    fence("green-east", [228, 228], [-24, 86]),
     { id: "bell-post", at: [226.4, 0.65, 0], size: [0.12, 1.3, 0.12], colour: FENCE },
     { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),
   ],
   actors: PEOPLE.map(([id, , , x, z, does, yaw]): ActorDef => ({ id, name: id, ...placePerson(id, does), location: x > 0 ? "green" : "yard", at: { x, z }, ...(yaw === undefined ? {} : { yaw }) })),
-  objects: [...placed.map((p) => p.object), book.object, BELL],
+  objects: OBJECTS,
   books: [book.book],
   interactions: [
     ...placed.flatMap((p) => goesOn(p.object)),
@@ -306,7 +376,10 @@ export default defineLevel({
     { id: "ring-bell", target: { object: "bell" }, prompt: "ring-bell", consequential: true, act: () => ({ end: "bell-rung" }) },
   ],
   // The great pit's sides are sheer, and she catches no edge 3.5 m up.
-  hazards: [{ id: "great-pit-floor", area: { x: [145, 155], z: [-4, 4] }, below: -2, fail: "pit-fail" }],
+  hazards: [
+    { id: "great-pit-floor", area: { x: [145, 155], z: [-4, 4] }, below: -2, fail: "pit-fail" },
+    { id: "in-the-heap", area: { x: [160.7, 165.3], z: [33, 37] }, below: -0.9, fail: "heap-fail" },
+  ],
   checkpoints: [
     { id: "yard-start", location: "yard", at: { x: -14, z: 3.4 } },
     { id: "lane-start", location: "lane", at: { x: 3, z: 0 }, reach: { x: [2, 5], z: [-2, 2] } },

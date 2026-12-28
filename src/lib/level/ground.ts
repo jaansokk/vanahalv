@@ -4,7 +4,7 @@
 // tested. See ./README.md, Companions.
 
 import { body, type Vec3 } from "../traversal/body";
-import { groundBelow, slopeAt, waterAt, type Terrain } from "../traversal/terrain";
+import { bounds, groundBelow, slopeAt, topAt, waterAt, type Terrain } from "../traversal/terrain";
 import { BODY, figureParts, heights, nearest, restingParts, type Part, type Post } from "./bodies";
 import type { Id, LevelModule, LevelState, Spot } from "./contract";
 import { groundDistance, inArea, locationAt } from "./place";
@@ -54,10 +54,12 @@ export interface Ground {
   terrain: Terrain;
   /** The height of the ground a companion can step onto at (x, z) from ground at height `from`, or null where it can't stand. */
   foot(x: number, z: number, from: number): number | null;
-  /** What stands still and is in the way of feet at height `feet`: solids, fixed figures and things put down. */
-  way(feet: number): readonly Part[];
+  /** What stands still and is in the way of feet at height `feet`: solids, fixed figures and things put down. A slope isn't, for it is ground: `foot` says where it is too high. With `slopes` it counts by the box around it, as for one in the air. */
+  way(feet: number, slopes?: boolean): readonly Part[];
   /** The ground at (x, z) where a companion fits, clear of what stands still, or null. */
   room(x: number, z: number, from: number): number | null;
+  /** How far a body standing at (x, z), its feet at `y`, is from the nearest thing in its way: less than 0 where it would be in it. */
+  gap(x: number, z: number, y: number): number;
 }
 
 const grounds = new WeakMap<LevelState, Map<number, Ground>>();
@@ -71,7 +73,8 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
   const terrain = worldTerrain(module, state.world);
   const hazards = hazardsNow(module, state);
   const things = [...figureParts(module), ...restingParts(module, state.world)];
-  const ways = new Map<number, Part[]>();
+  const ways = new Map<string, Part[]>();
+  const banks = terrain.slopes.map(({ solid }) => ({ solid, box: bounds(solid), deep: (2 * solid.half.y) / Math.cos(solid.rx + solid.rz) }));
   const rooms = new Map<number, number | null>();
 
   const foot = (x: number, z: number, from: number): number | null => {
@@ -89,18 +92,34 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     if (water && water.depth > WALKS.wade) return null;
     if (terrain.slopes.length > 0 && slopeAt(terrain, { x, y, z })?.slippery) return null;
     if (hazards.some((h) => (h.below === undefined || y < h.below) && inArea(h.area, { x, z }, WALKS.sole))) return null;
+    if (banks.some((b) => bars(b, x, z, y))) return null;
     return y;
   };
-  const way = (feet: number): readonly Part[] => {
+  /** Whether a slope stands in the way of a body with its feet at (x, y, z), as its side or its high end does: somewhere round the body it is higher than a step. */
+  const bars = ({ solid, box, deep }: (typeof banks)[number], x: number, z: number, y: number): boolean => {
+    const r = BODY.figure;
+    if (x < box.min.x - r || x > box.max.x + r || z < box.min.z - r || z > box.max.z + r || y > box.max.y || y + height < box.min.y) return false;
+    return EIGHT.some(([dx, dz]) => {
+      const share = r / Math.hypot(dx, dz);
+      const top = topAt(solid, x + dx * share, z + dz * share);
+      return top !== null && top > y + WALKS.rise + BODY.ground && top - deep < y + height;
+    });
+  };
+  const way = (feet: number, slopes = false): readonly Part[] => {
     // To the nearest 5 cm, so a slope doesn't list its solids anew at every step.
-    const key = Math.round(feet * 20) / 20;
+    const from = Math.round(feet * 20) / 20;
+    const key = `${from}${slopes}`;
     let parts = ways.get(key);
     if (!parts) {
       // A solid it can step onto is ground, not in its way. Nobody steps onto a figure or a thing put down, however low.
-      parts = [...things.filter((s) => heights(s)[1] > key + BODY.ground), ...terrain.solids.filter((s) => heights(s)[1] > key + WALKS.rise + BODY.ground)];
+      parts = [...things.filter((s) => heights(s)[1] > from + BODY.ground), ...terrain.solids.filter((s) => (slopes || (s.rx === 0 && s.rz === 0)) && heights(s)[1] > from + WALKS.rise + BODY.ground)];
       ways.set(key, parts);
     }
     return parts;
+  };
+  const gap = (x: number, z: number, y: number): number => {
+    const post = [figurePost("@", { x, y, z }, height)];
+    return Math.min(Infinity, ...way(y).map((o) => nearest(post, o)));
   };
   const room = (x: number, z: number, from: number): number | null => {
     // To the centimetre along the ground and the decimetre up, as one number: this is asked thousands of times in a search.
@@ -118,7 +137,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     }
     return y;
   };
-  const ground = { terrain, foot, way, room };
+  const ground = { terrain, foot, way, room, gap };
   byHeight.set(height, ground);
   return ground;
 }
@@ -162,8 +181,8 @@ export function* spotsAround(ground: Ground, from: Vec3, within: number): Genera
         const key = keyOf(x, z);
         if (seen.has(key)) continue;
         if (groundDistance(from, { x, z }) > within) continue;
-        // Where she stands may be nearer something than a companion fits, so its first steps off it are given.
-        const y = ground.room(x, z, at.y) ?? (at.far < 2 * WALKS.grid ? ground.foot(x, z, at.y) : null);
+        // Where she stands may be nearer something than a companion fits, so its first steps off it are given where she fits.
+        const y = ground.room(x, z, at.y) ?? (at.far < 2 * WALKS.grid ? stepOff(ground, x, z, at.y, body.radius - BODY.figure) : null);
         if (y === null) continue;
         seen.add(key);
         if (++looked > 2 * WALKS.most) return;
@@ -174,6 +193,12 @@ export function* spotsAround(ground: Ground, from: Vec3, within: number): Genera
     }
     ring = next;
   }
+}
+
+/** The ground at (x, z) for a first step off somewhere without room, no nearer than `least` to what is in the way. */
+function stepOff(ground: Ground, x: number, z: number, from: number, least: number): number | null {
+  const y = ground.foot(x, z, from);
+  return y !== null && ground.gap(x, z, y) >= least ? y : null;
 }
 
 /** Whether a companion can walk straight from `a` to `b`, `passable` saying where else it may not go. */
@@ -189,6 +214,13 @@ function straight(ground: Ground, a: Vec3, b: Spot, passable: (p: Vec3) => boole
     y = at;
   }
   return true;
+}
+
+/** Whether a companion at `a` could walk straight to about `b`, where Elli stands: no nearer than it would come to her. */
+export function walksStraight(ground: Ground, a: Vec3, b: Vec3): boolean {
+  const d = groundDistance(a, b);
+  const short = Math.max(0, d - 2 * BODY.figure) / (d || 1);
+  return straight(ground, a, { x: a.x + (b.x - a.x) * short, z: a.z + (b.z - a.z) * short }, () => true);
 }
 
 /**
@@ -221,8 +253,8 @@ export function wayRound(ground: Ground, from: Vec3, to: Spot, passable: (p: Vec
       const far = at.far + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * WALKS.grid;
       const key = keyOf(x, z);
       if (far >= (best.get(key) ?? Infinity) - 1e-9) continue;
-      // A body already against something may walk off it.
-      const y = ground.room(x, z, at.y) ?? (at.by === null ? ground.foot(x, z, at.y) : null);
+      // A body already against something may walk off it, or along it, but not into it.
+      const y = ground.room(x, z, at.y) ?? (at.by === null ? stepOff(ground, x, z, at.y, 0) : null);
       if (y === null || !passable({ x, y, z })) continue;
       best.set(key, far);
       put(open, { x, y, z, far, sum: far + guess({ x, z }), by: at });

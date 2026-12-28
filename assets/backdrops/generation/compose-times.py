@@ -22,6 +22,8 @@ SUBJECTS = {
     "lake": "a calm forest lake: still dark water in the lower part, a far shore of spruce and pine with a fringe of reeds mirrored in it, and further treelines behind.",
     "bog-at-dawn": "an open northern raised bog: flat grass and heather running to a low horizon, small crooked pines alone or in pairs, and a distant dark forest edge.",
     "village-edge": "the edge of an old northern village: a misty meadow in front, a few small, plain log houses far away among birches and willows, and a forest line behind.",
+    "river-valley": "a broad wooded river valley: a flat floor of pale sedge with a broken line of alder and willow, one long, even far slope of pine with small bare patches of sandstone, and two more low, level wooded rims behind.",
+    "reed-shore": "the low shore of a very wide lake: calm water, low tongues and islands of reeds with a few rounded bushes, and a straight, level horizon with a very thin, even strip of far woodland.",
     "far-castle": "rolling forested hills and misty meadows, with a small, plain castle far away on a distant hill.",
 }
 

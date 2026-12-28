@@ -25,6 +25,16 @@ body,
   font-family: var(--sans);
 }
 
+/* A level's world, which is dark until all of it is in its place (./world/Opening.tsx). */
+.level-world {
+  opacity: 0;
+}
+
+.level-world[data-open="true"] {
+  opacity: 1;
+  transition: opacity 0.8s ease-out;
+}
+
 canvas {
   display: block;
 }
@@ -1479,6 +1489,17 @@ kbd {
   margin: 0;
 }
 
+/* A level's own, whose keys are drawn as they lie. */
+.menu-level-keys div {
+  grid-template-columns: minmax(0, 11.5em) minmax(0, 1fr);
+  align-items: end;
+  padding: 7px 0;
+}
+
+.menu-level-keys[data-input="touch"] dt {
+  font: italic 15px/1.4 var(--serif);
+}
+
 .menu-note {
   margin: 0 0 18px;
   text-align: center;
@@ -1530,10 +1551,19 @@ kbd {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 
+/* A quote at the foot of the screen says how high it stands there (--foot, set by ./ui/Quote.tsx), and
+   what else is written at the foot moves up over it. */
+.level-line,
+.level-prompt,
+.level-hint,
+.first-controls {
+  transition: bottom 0.5s ease-out;
+}
+
 .level-line {
   position: fixed;
   left: 50%;
-  bottom: 74px;
+  bottom: max(74px, var(--foot, 0px) + 60px);
   transform: translateX(-50%);
   width: max-content;
   max-width: min(520px, calc(100% - 32px));
@@ -1563,11 +1593,40 @@ kbd {
 .level-prompt {
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: max(28px, var(--foot, 0px) + 14px);
   transform: translateX(-50%);
   margin: 0;
   font: 14px/1.4 var(--sans);
   animation: hint-in 0.25s ease-out both;
+}
+
+/* What can be done only at its moment is there before it, dim, and lights up when it comes. */
+.level-prompt[data-moment],
+.level-prompt[data-moment] kbd {
+  transition:
+    color 0.12s ease-out,
+    background-color 0.12s ease-out,
+    border-color 0.12s ease-out,
+    box-shadow 0.12s ease-out;
+}
+
+.level-prompt[data-moment="waits"] {
+  color: rgba(242, 236, 226, 0.5);
+}
+
+.level-prompt[data-moment="waits"] kbd {
+  color: inherit;
+  border-color: rgba(242, 236, 226, 0.2);
+}
+
+.level-prompt[data-moment="now"] {
+  color: #ffe9cc;
+  box-shadow: 0 0 20px 3px rgba(255, 176, 92, 0.55);
+}
+
+.level-prompt[data-moment="now"] kbd {
+  color: #ffe9cc;
+  border-color: var(--ember);
 }
 
 /* The ending stands high, clear of the consequence the level ends on. */
@@ -1585,6 +1644,11 @@ kbd {
   border-radius: 10px;
   backdrop-filter: blur(8px);
   animation: menu-in 0.4s ease-out both;
+}
+
+/* It has the focus only so that keys and screen readers begin there. */
+.level-ending:focus {
+  outline: none;
 }
 
 .level-ending h2 {
@@ -1624,6 +1688,11 @@ kbd {
 
 .level-page h1 {
   font: 24px/1.3 var(--serif);
+}
+
+.level-page h2 {
+  margin-top: 28px;
+  font: 17px/1.3 var(--serif);
 }
 
 .level-page a {
@@ -1737,7 +1806,7 @@ kbd {
 .level-hint {
   position: fixed;
   left: 50%;
-  bottom: 122px;
+  bottom: max(122px, var(--foot, 0px) + 108px);
   transform: translateX(-50%);
   width: max-content;
   max-width: min(520px, calc(100% - 32px));
@@ -1748,6 +1817,71 @@ kbd {
   background: var(--veil);
   border-radius: 999px;
   text-align: center;
+}
+
+/* Seen from the side she stands low in the picture, with what threatens her below and the sky empty
+   above, so the lines are written on the sky. The hint is of the controls, and is at the foot with them. */
+.hud[data-sky="true"] .level-line {
+  bottom: auto;
+  top: 104px;
+}
+
+.hud[data-sky="true"] .level-hint {
+  bottom: calc(34px + var(--foot, 0px));
+}
+
+@media (max-height: 480px) {
+  /* On a phone held sideways, along the top between the title and the menu: the foot is a quote's and
+     what Act does, and Elli stands just above those. */
+  .level-line {
+    bottom: auto;
+    top: 14px;
+    max-width: calc(100% - 340px);
+    font-size: 15px;
+  }
+
+  .level-line span {
+    border-radius: 16px;
+  }
+
+  .level-prompt {
+    bottom: max(62px, var(--foot, 0px) + 12px);
+  }
+
+  /* With the lines on the sky, under Elli's feet and not over her. */
+  .hud[data-sky="true"] .level-prompt {
+    bottom: max(12px, var(--foot, 0px) + 12px);
+  }
+
+  /* At the foot, so that it leaves in sight what the level ends with. */
+  .level-ending {
+    top: auto;
+    bottom: 10px;
+    padding: 10px 20px 12px;
+  }
+
+  .level-ending h2 {
+    margin-bottom: 2px;
+    font-size: 18px;
+  }
+
+  .level-ending p {
+    margin-bottom: 8px;
+    font-size: 15px;
+  }
+
+  .level-hint {
+    bottom: calc(62px + var(--foot, 0px));
+    max-width: calc(100% - 340px);
+  }
+
+  .hud[data-sky="true"] .level-line {
+    top: 56px;
+  }
+
+  .hud[data-sky="true"] .level-hint {
+    bottom: calc(14px + var(--foot, 0px));
+  }
 }
 
 /* A note about the game itself, as that progress isn't being kept on this device, under the title. */
@@ -1980,88 +2114,364 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-/* A passage just acted out, at the top of the screen while play goes on. Taps pass through it to
-   the touch controls, but for its button. */
-.level-passage {
+/* A passage just acted out (./ui/Quote.tsx), at the foot of the screen while play goes on: the original
+   and its reading over a dark that comes from nothing at half the screen's height. Everything passes
+   through it to the game and the touch controls. */
+.level-quote {
   position: fixed;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(460px, calc(100% - 32px));
-  max-height: min(46vh, 420px);
-  overflow: hidden;
-  pointer-events: none;
-  animation: menu-in 0.4s ease-out both;
-}
-
-/* Cut short by the screen: it fades at the foot, so it plainly goes on. */
-.level-passage[data-clipped="true"] {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
-}
-
-.level-passage-head {
+  inset: 50% 0 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-  font: 600 11px/1.3 var(--sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 24px 34px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.3) 35%, rgba(9, 10, 13, 0.68) 70%, rgba(9, 10, 13, 0.86));
+  animation: quote-dark 1.8s ease-out both;
+}
+
+.level-quote[data-leaving="true"] {
+  animation: quote-gone 1.1s ease-in both;
+}
+
+.level-quote-words {
+  max-width: 780px;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 0.8em rgba(9, 10, 13, 0.7), 0 0.05em 0.16em rgba(9, 10, 13, 0.6);
+  animation: quote-in 1.8s cubic-bezier(0.25, 0.1, 0.3, 1) both;
+}
+
+.level-quote[data-leaving="true"] .level-quote-words {
+  animation: quote-out 1.1s ease-in both;
+}
+
+.level-quote p {
+  margin: 0;
+}
+
+/* As the source spells it, with its spaces and line breaks. */
+.level-quote-original {
+  font: 23px/1.36 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  hyphens: manual;
+  font-variant-ligatures: none;
+}
+
+.level-quote .level-quote-reading {
+  margin-top: 8px;
+  font: italic 17px/1.4 var(--serif);
+  color: rgba(242, 236, 226, 0.8);
+}
+
+.level-quote .level-quote-note {
+  margin-top: 6px;
+  font: 12px/1.4 var(--sans);
   color: var(--ink-dim);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 
-.level-passage-close {
-  pointer-events: auto;
-  font: 500 12px/1 var(--sans);
-  letter-spacing: 0.03em;
-  text-transform: none;
-  color: var(--ink);
-  background: var(--veil);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 6px 12px;
-  cursor: pointer;
+@keyframes quote-dark {
+  from {
+    opacity: 0;
+  }
 }
 
-.level-passage-close:focus-visible {
-  outline: 2px solid var(--ember);
-  outline-offset: 2px;
+@keyframes quote-gone {
+  to {
+    opacity: 0;
+  }
 }
 
-/* A short screen, as a phone held sideways: the passage keeps to the left under the place's name,
-   clear of Jump and Act, and fades where it runs out of room. The menu's passages show it whole. */
+@keyframes quote-in {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+  }
+  30% {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes quote-out {
+  to {
+    opacity: 0;
+    filter: blur(12px);
+  }
+}
+
+/* On a phone held sideways, between the stick and the buttons. */
 @media (max-height: 480px) {
-  .level-passage {
-    top: 92px;
-    left: 16px;
-    transform: none;
-    width: min(400px, 52%);
-    max-height: calc(100vh - 92px - 112px);
+  .level-quote {
+    padding-bottom: 12px;
   }
 
-  .level-passage .passage-original {
-    font-size: 15px;
+  .level-quote-words {
+    max-width: min(560px, calc(100% - 260px));
+  }
+
+  .level-quote-original {
+    font-size: 16px;
+    line-height: 1.28;
+  }
+
+  .level-quote .level-quote-reading {
+    margin-top: 3px;
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+}
+
+/* On one held upright, over them, where the dark has to come sooner. */
+@media (max-width: 640px) and (min-height: 481px) {
+  .level-quote {
+    padding-bottom: 222px;
+    background: linear-gradient(to bottom, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.6) 22%, rgba(9, 10, 13, 0.86));
+  }
+
+  .level-quote-original {
+    font-size: 17px;
+  }
+
+  .level-quote .level-quote-reading {
+    margin-top: 5px;
+    font-size: 14px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .level-passage {
+  .level-line,
+  .level-prompt,
+  .level-hint,
+  .first-controls {
+    transition: none;
+  }
+
+  .level-quote-words {
+    animation: none;
+  }
+
+  .level-quote[data-leaving="true"] .level-quote-words {
     animation: none;
   }
 }
 
-/* The dark behind a book's page: from nothing a third of the way up the screen, where Elli stands
-   reading, evenly to its most at the top. It comes and goes slowly, and stays light, so that the scene
-   is still there behind the words. */
+/* The controls over the first level a new player starts (./ui/FirstControls.tsx): a row at the foot of
+   the screen, over the prompt. Each fades in its place once it has been done. */
+.first-controls {
+  position: fixed;
+  left: 50%;
+  bottom: max(84px, var(--foot, 0px) + 64px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 44px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  color: var(--ink);
+  font: 16px/1.3 var(--serif);
+  text-shadow: 0 0 10px rgba(9, 10, 13, 0.9), 0 1px 3px rgba(9, 10, 13, 0.8);
+  opacity: 0;
+  transition:
+    opacity 0.9s ease-out,
+    bottom 0.5s ease-out;
+}
+
+.first-controls[data-on="true"] {
+  opacity: 1;
+  animation: menu-in 1.6s ease-out 0.8s backwards;
+}
+
+/* A line or a hint at the foot takes their place for as long as it is there. */
+.hud:not([data-sky="true"]):has(.level-line span) ~ .first-controls,
+.hud:has(.level-hint) ~ .first-controls {
+  opacity: 0;
+}
+
+.first-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: opacity 0.9s ease-out 0.5s;
+}
+
+.first-control[data-done="true"] {
+  opacity: 0;
+}
+
+/* Act, once Elli has gone past a book unread (.touch-interact too, below). */
+.first-control[data-glows="true"] {
+  color: #ffe2b8;
+}
+
+.first-control[data-glows="true"] kbd {
+  color: #ffe9cc;
+  border-color: var(--ember);
+  animation: act-glows 1.8s ease-in-out infinite;
+}
+
+@keyframes act-glows {
+  from,
+  to {
+    box-shadow: 0 0 4px 0 rgba(255, 176, 92, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 18px 5px rgba(255, 176, 92, 0.75);
+  }
+}
+
+/* The pointer, in place of a key. */
+.key-pointer {
+  fill: var(--veil-strong);
+  stroke: rgba(242, 236, 226, 0.75);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+/* Over a book's page only how to turn a line is there, between its last line and Elli's head. */
+.first-controls[data-page="turns"]:not([data-input="touch"]) {
+  bottom: 25%;
+}
+
+.first-controls[data-page="turns"] .first-control:not([data-part="translate"]) {
+  display: none;
+}
+
+.first-controls[data-page="turns"]:not([data-input="touch"]) .first-control {
+  flex-direction: row;
+}
+
+/* Keys drawn as they lie on the keyboard. */
+.keys {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.keys small {
+  font: 12px/22px var(--sans);
+  color: var(--ink-dim);
+}
+
+.keys kbd,
+.menu-level-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--veil-strong);
+  border-color: rgba(242, 236, 226, 0.34);
+}
+
+.keys .key-wide {
+  min-width: 84px;
+}
+
+.keys-four {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 3px;
+}
+
+.keys-four kbd {
+  padding: 0;
+}
+
+.keys-four kbd:first-child {
+  grid-column: 2;
+}
+
+.keys-four kbd:nth-child(2) {
+  grid-column: 1;
+}
+
+/* By touch, a few words by the stick and the buttons themselves (.touch). */
+.first-controls[data-input="touch"] {
+  inset: 0;
+  transform: none;
+  display: block;
+  font-size: 15px;
+}
+
+.first-controls[data-input="touch"] .first-control {
+  position: absolute;
+  display: block;
+  white-space: normal;
+}
+
+.first-controls[data-input="touch"] [data-part="move"] {
+  left: 156px;
+  bottom: 94px;
+}
+
+.first-controls[data-input="touch"] [data-part="run"] {
+  left: 156px;
+  bottom: 60px;
+}
+
+.first-controls[data-input="touch"] [data-part="jump"] {
+  right: 15px;
+  top: calc(100% - 88px);
+  width: 110px;
+  text-align: center;
+}
+
+/* A quote, or what Act would do, has the foot of the screen between the stick and the buttons. */
+.hud:has(.level-quote, .level-prompt) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"]) {
+  opacity: 0;
+}
+
+.first-controls[data-input="touch"] [data-part="translate"] {
+  left: 50%;
+  bottom: 25%;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
+.touch-interact[data-glows="true"] {
+  opacity: 1;
+  border-color: var(--ember);
+  animation: act-glows 1.8s ease-in-out infinite;
+}
+
+.first-controls[data-input="touch"] [data-part="act"] {
+  right: 104px;
+  bottom: 224px;
+  width: 150px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-controls[data-on="true"],
+  .first-control[data-glows="true"] kbd,
+  .touch-interact[data-glows="true"] {
+    animation: none;
+  }
+
+  .first-control[data-glows="true"] kbd,
+  .touch-interact[data-glows="true"] {
+    box-shadow: 0 0 14px 3px rgba(255, 176, 92, 0.6);
+  }
+}
+
+/* The dark behind a book's page: from nothing at Elli, who stands reading in the lower third, soon as
+   much as its last lines need to be read over snow, and on to its most at the top. It comes and goes
+   slowly, and the scene is still there behind the words. */
 .book-shade {
   position: fixed;
-  inset: 0 0 33%;
+  inset: 0 0 22%;
   z-index: 14;
   pointer-events: none;
-  background: linear-gradient(to top, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.55));
+  background: linear-gradient(to top, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.24) 12%, rgba(9, 10, 13, 0.44) 26%, rgba(9, 10, 13, 0.56) 50%, rgba(9, 10, 13, 0.64));
   opacity: 0;
   transition: opacity 3.5s ease-in-out;
 }
@@ -2070,9 +2480,10 @@ kbd {
   opacity: 1;
 }
 
-/* A page of a book Elli reads (./ui/BookPage.tsx): its words over the scene, midway between the top of
-   the screen and the third of it she stands in. Only its phrases take a touch, so the stick beside and
-   under them still walks her away. */
+/* A book Elli reads (./ui/BookPage.tsx): the whole of it over the scene, midway between the top of the
+   screen and the third of it she stands in. Its room and the size of its letters are worked out with its
+   lines (./lib/level/bookLayout.ts) and written on it. Only its lines take a touch, so the stick beside
+   and under them still walks her away. */
 .book-page {
   position: fixed;
   inset: 0 0 33%;
@@ -2080,18 +2491,8 @@ kbd {
   z-index: 17;
   display: grid;
   align-items: center;
-  padding: 0 max(76px, calc(50% - 440px));
   pointer-events: none;
   color: var(--ink);
-  --words: clamp(22px, 2.3vw, 30px);
-}
-
-.book-page[data-long="true"] {
-  --words: clamp(20px, 2vw, 26px);
-}
-
-.book-page[data-long="very"] {
-  --words: clamp(18px, 1.75vw, 23px);
 }
 
 .book-page[data-phase="closing"] {
@@ -2099,30 +2500,28 @@ kbd {
 }
 
 .book-words {
-  margin: 0;
+  display: grid;
+  justify-items: center;
   text-align: center;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   hyphens: manual;
   font-family: var(--serif);
-  font-size: var(--words);
   font-variant-ligatures: none;
-  line-height: 1.42;
   text-shadow:
-    0 0 0.7em rgba(9, 10, 13, 0.5),
-    0 0.04em 0.12em rgba(9, 10, 13, 0.45);
+    0 0 0.7em rgba(9, 10, 13, 0.6),
+    0 0.04em 0.14em rgba(9, 10, 13, 0.6);
 }
 
-/* A phrase, which is as large as the longer of its languages, one in the other's place. */
-.book-phrase,
+/* What turns: whole lines, with nothing beside them, one language in the other's place. */
+.book-unit,
 .book-both {
-  display: inline-grid;
+  display: grid;
   max-width: 100%;
-  vertical-align: top;
 }
 
-.book-phrase {
-  padding: 0 0.14em;
+.book-unit {
+  padding: 0 0.4em;
   pointer-events: auto;
   cursor: default;
   user-select: none;
@@ -2131,17 +2530,30 @@ kbd {
   -webkit-tap-highlight-color: transparent;
 }
 
-.book-phrase:focus-visible {
+/* A passage's first lines stand a little apart from the passage before. */
+.book-unit[data-apart="true"] {
+  margin-top: var(--gap);
+}
+
+.book-unit:focus-visible {
   outline: 1px solid var(--line);
-  outline-offset: 2px;
+  outline-offset: -1px;
   border-radius: 4px;
 }
 
-/* The shorter language stands in the middle of the longer one's lines. */
 .book-side {
   grid-area: 1 / 1;
   align-self: center;
   min-width: 0;
+}
+
+.book-line {
+  display: block;
+}
+
+/* All the smoke of a line at once is thinner, or it would be a white bar. */
+.book-side[data-turns="true"] {
+  --thick: 0.42;
 }
 
 .book-word {
@@ -2150,8 +2562,8 @@ kbd {
 }
 
 /* A word waits clear of sight in its own place, and comes up out of its smoke: faint and blurred, then
-   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. As a phrase
-   turns, the words of the one language go the same way back while the other's come. */
+   clear. Its smoke gathers from round it into its middle, and is gone as the word is there. As lines
+   turn, the words of the one language go the same way back, all at the same time, and the other's come. */
 .book-ink {
   display: inline-block;
 }
@@ -2173,7 +2585,7 @@ kbd {
 }
 
 /* Every puff is the same size and is stretched over its word, so that a phone draws its picture once. It
-   reaches past its phrase, so it lets the pointer through to the one under it. */
+   reaches past its line, so it lets the pointer through to the one under it. */
 .book-puff {
   position: absolute;
   pointer-events: none;
@@ -2229,10 +2641,10 @@ kbd {
     transform: translate(var(--x), var(--y)) scale(calc(var(--wide) * 0.8), calc(var(--high) * 0.8));
   }
   35% {
-    opacity: 0.8;
+    opacity: calc(0.8 * var(--thick, 1));
   }
   60% {
-    opacity: 0.55;
+    opacity: calc(0.55 * var(--thick, 1));
   }
   to {
     opacity: 0;
@@ -2272,25 +2684,6 @@ kbd {
 
 .level-prompt-key[data-ready="true"] {
   opacity: 0.75;
-}
-
-/* A phone held sideways. */
-@media (max-height: 480px) {
-  .book-page,
-  .book-page[data-long] {
-    --words: 19px;
-  }
-
-  .book-page[data-long="very"] {
-    --words: 16.5px;
-  }
-}
-
-/* A phone held upright. */
-@media (max-width: 640px) and (min-height: 481px) {
-  .book-page {
-    padding: 0 20px;
-  }
 }
 
 /* Without motion, the words only fade in and out: no blur and no smoke. */

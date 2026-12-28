@@ -46,12 +46,18 @@ export const PLATES: readonly Plate[] = [
   { id: "far-castle", label: "Far castle", setting: "castle" },
 ];
 
+/** Plates that only levels stand in front of, by name: the search game's stages never pick them. */
+export const LEVEL_PLATES: readonly Plate[] = [
+  { id: "river-valley", label: "River valley", setting: "forest" },
+  { id: "reed-shore", label: "Reed shore", setting: "water" },
+];
+
 export const DREAM_PLATE = "night-sky";
 
 export const DEFAULT_PLATE = "misty-forest";
 
 export function isPlate(id: string | null): id is string {
-  return PLATES.some((p) => p.id === id);
+  return PLATES.some((p) => p.id === id) || LEVEL_PLATES.some((p) => p.id === id);
 }
 
 /** The first plate painted for a setting, or null where none is. */

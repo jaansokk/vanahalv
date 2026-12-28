@@ -121,6 +121,7 @@ export function targetOpen(module: LevelModule, state: LevelState, step: Guidanc
   const open = offers(module, state).filter((o) => !closedOff(module, o, closed));
   // A book already read stays there to read again, and leads no one on.
   if ("object" in t) return open.some((o) => o.object === t.object && o.kind !== "put" && !(o.kind === "read" && state.world.read?.includes(t.object)));
+  if ("sweep" in t) return open.some((o) => o.sweep === t.sweep);
   const theirs = new Set((module.interactions ?? []).filter((i) => "actor" in i.target && i.target.actor === t.actor).map((i) => i.id));
   return open.some((o) => theirs.has(o.id));
 }

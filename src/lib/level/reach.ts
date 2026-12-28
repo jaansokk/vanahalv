@@ -42,7 +42,7 @@ export function objectSolids(module: LevelModule, world: WorldState, shown = fal
   const solids: Solid[] = [];
   for (const o of module.objects ?? []) {
     const s = world.objects[o.id];
-    if (!s || typeof s.place !== "object" || !o.boxes || (shown ? o.asset !== undefined : !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
+    if (!s || typeof s.place !== "object" || !o.boxes || (shown ? o.asset !== undefined || o.undrawn : !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
     const place = s.place;
     const yaw = s.yaw * DEG;
     const c = Math.cos(yaw);
@@ -252,7 +252,7 @@ function boxesAs(o: ObjectDef, state: string | undefined): readonly ObjectBox[] 
 export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
-    return { height: size, depth: size / 2, width: size / 2 };
+    return { height: size, depth: size / 2, width: size / 2, ...(o.haft ? { haft: o.haft } : {}) };
   }
   let height = 0;
   let depth = 0;
@@ -262,7 +262,7 @@ export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
     depth = Math.max(depth, Math.abs(b.at[2]) + b.size[2] / 2);
     width = Math.max(width, Math.abs(b.at[0]) + b.size[0] / 2);
   }
-  return { height, depth, width, ...(o.hands ? { hands: o.hands } : {}) };
+  return { height, depth, width, ...(o.hands ? { hands: o.hands } : {}), ...(o.haft ? { haft: o.haft } : {}) };
 }
 
 /** Whether `object` is solid, and seen, in `state`: a thing she can't stand in. */
@@ -386,12 +386,12 @@ const STEP_SAMPLE = 0.02;
  * reaches it from where she stands or the step isn't safe: never through anything solid, into water
  * she isn't already in, onto a hazard, over an edge or a step, or out of every location. In a side
  * view she steps along the lane only (`alongX`). The physics still keeps her out of anything solid.
+ * She steps to `arm` from it, her arm's length unless what she does there takes her nearer.
  */
-export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false): Flat | null {
+export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false, arm = sized(ARM)): Flat | null {
   const dx = target.x - feet.x;
   const dz = alongX ? 0 : target.z - feet.z;
   const d = Math.hypot(dx, dz);
-  const arm = sized(ARM);
   if (d <= arm) return null;
   const travel = Math.min(STEP_MAX, d - arm + 0.05);
   const dir = { x: dx / d, z: dz / d };
