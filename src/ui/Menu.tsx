@@ -16,8 +16,8 @@ interface MenuProps {
   /** The language the interface speaks, which the menu lets the player change. */
   language: ModeId;
   onLanguage: (mode: ModeId) => void;
-  /** Whether the menu has the walk's card of controls. True unless a level says otherwise. */
-  controls?: boolean;
+  /** A level's own controls, for the card of controls in place of the walk's. */
+  controls?: ReactNode;
   /** A level's passages so far, for the menu's view of them, or undefined where there are none to have. */
   readings?: ReactNode;
   /** Takes a level back to its last checkpoint, or undefined where there is none to go back to. */
@@ -70,7 +70,7 @@ function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null):
  * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ view, dev, leave, fullscreen, language, onLanguage, controls = true, readings, onCheckpoint, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ view, dev, leave, fullscreen, language, onLanguage, controls, readings, onCheckpoint, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
@@ -126,7 +126,7 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
             <Ui k="menu.title" mode={language} />
           </h2>
           <ul>
-            {menuItems(leave, fullscreen !== null, { controls, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined }).map((item) => (
+            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
                   <Ui k={label(item, leave, fullscreen)} mode={language} />
@@ -141,18 +141,20 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
           <h2 id="menu-title">
             <Ui k="menu.controls" mode={language} />
           </h2>
-          <dl className="menu-keys">
-            {controlsGuide(dev).map((line) => (
-              <div key={line.id}>
-                <dt>
-                  <Keys line={line} mode={language} />
-                </dt>
-                <dd>
-                  <Ui k={`guide.${line.id}`} mode={language} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {controls ?? (
+            <dl className="menu-keys">
+              {controlsGuide(dev).map((line) => (
+                <div key={line.id}>
+                  <dt>
+                    <Keys line={line} mode={language} />
+                  </dt>
+                  <dd>
+                    <Ui k={`guide.${line.id}`} mode={language} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <div className="menu-actions">{backButton()}</div>
         </section>
       )}

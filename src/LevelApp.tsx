@@ -19,6 +19,7 @@ import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Plac
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
+import { keepControls, knowsControls } from "./lib/level/firstControls";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
@@ -77,6 +78,7 @@ import { body as inPlay, sized } from "./lib/traversal/body";
 import { standing as standingNow } from "./lib/traversal/step";
 import { wantsTouch } from "./lib/touch";
 import { BookPage, createWordsUp } from "./ui/BookPage";
+import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
@@ -276,6 +278,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const ended = state.world.ending !== null;
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
+  // The controls, over the first level a new player starts, and whether Act has done something yet.
+  const [teaches, setTeaches] = useState(() => !ended && !knowsControls(store));
+  const [hasActed, setHasActed] = useState(false);
   const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
@@ -824,6 +829,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
     }
+    setHasActed(true);
     // The step towards it crosses the world as it stood when she reached, so opening a door never
     // walks her through it: she crosses a sill only by moving.
     const before = worldTerrain(module, seen(stateRef.current).world);
@@ -1329,6 +1335,18 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
         />
+        {teaches && (
+          <FirstControls
+            active={!ended && !paused && !shown && !staged && page === null}
+            acted={hasActed}
+            input={input}
+            mode={language}
+            onDone={() => {
+              keepControls(store);
+              setTeaches(false);
+            }}
+          />
+        )}
         <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} />
       </div>
       {menu && (
@@ -1339,7 +1357,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           fullscreen={canFullscreen ? fullscreen : null}
           language={language}
           onLanguage={chooseLanguage}
-          controls={false}
+          controls={<ControlsCard input={input} mode={language} />}
           readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
           onCheckpoint={ended ? undefined : backToCheckpoint}
           onView={setMenu}
