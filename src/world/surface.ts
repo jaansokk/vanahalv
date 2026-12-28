@@ -41,6 +41,8 @@ export interface SurfaceOptions {
   /** White bark with dark horizontal marks, darker towards the root. */
   birch?: boolean;
   vertexColors?: boolean;
+  /** A made asset's piece that thins out: its tone says how much of it there is, from 0, none, to 1, in ragged patches between, and not how light it is. */
+  fades?: boolean;
   /** Old straw thatch, from a picture of its own that lies as the geometry's `lay` says. `colors[0]` is its colour and `colors[2]` its patches'. It takes the place of the grain, so `scale`, `stretch` and `detail` do nothing. */
   straw?: boolean;
   /** A photo texture set, in world space. `colors[0]` tints it and `colors[2]` tints the accent patches. */
@@ -255,7 +257,9 @@ const SURF_COLOR = /* glsl */ `
   #endif
   surf *= mix(0.82, 1.12, fine);
   #endif
-  #ifdef SURF_PIECE
+  #ifdef SURF_FADES
+    diffuseColor.a *= smoothstep(0.2, 0.8, vSurfTone + (0.7 * (mid - 0.5) + 0.4 * (fine - 0.5)) * 4.0 * vSurfTone * (1.0 - vSurfTone));
+  #elif defined(SURF_PIECE)
     surf *= vSurfTone;
   #endif
   diffuseColor.rgb *= surf;
@@ -292,11 +296,11 @@ const SURF_NORMAL = /* glsl */ `
  * dark end of a cellar, furthest from the camera, would be the palest thing in the picture.
  */
 const SURF_FOG = /* glsl */ `
-  #ifdef SURF_PIECE
+  #if defined(SURF_PIECE) && !defined(SURF_FADES)
     vec3 surfClear = gl_FragColor.rgb;
   #endif
   #include <fog_fragment>
-  #ifdef SURF_PIECE
+  #if defined(SURF_PIECE) && !defined(SURF_FADES)
     gl_FragColor.rgb = mix(surfClear, gl_FragColor.rgb, mix(0.4, 1.0, smoothstep(0.05, 0.3, vSurfTone)));
   #endif
 `;
@@ -307,6 +311,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   if (o.space === "piece") defines.SURF_PIECE = "";
   else if (o.space !== "world") defines.SURF_OBJECT = "";
   if (o.birch) defines.SURF_BIRCH = "";
+  if (o.fades) defines.SURF_FADES = "";
   if (o.straw) Object.assign(defines, { SURF_STRAW: "", STRAW_TILE: `vec2(${STRAW_TILE.map((m) => (1 / m).toFixed(4)).join(", ")})` });
   if (o.photo) {
     if (o.space !== "world") throw new Error("Photo textures are sampled in world space");

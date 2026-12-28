@@ -62,21 +62,42 @@ function edge(turn: number): V2 {
   return [c * k, s * k];
 }
 
-/** How far its turf goes where it lies in a level's own ground: a little past the stones, unevenly, and out along the outlet. */
+/** How far its firm turf goes where it lies in a level's own ground: past the stones, and out along the outlet. From there on it thins out (`turfOut`). */
 function turfEdge(turn: number): V2 {
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const round = 3.95 + 0.2 * rolls(c * 2.6, 21, s * 2.6) + 0.09 * rolls(c * 8, 5, s * 8);
+  const round = 3.72 + 0.06 * rolls(c * 2.6, 21, s * 2.6);
   // The outlet's two banks, seen from the middle.
   const from = Math.atan2(-HALF, OUTLET.x);
   const along = s < 0 ? ease(0.42, 0.2, Math.abs(turnTo(turn, from))) : 0;
   const k = mix(round, Math.hypot(HALF, OUTLET.x) + 0.12, along);
   return [c * k, s * k];
 }
+/** The turf that thins out into a level's meadow: all there at the firm turf's edge, and gone at an uneven line half a metre to a metre further out. */
+function turfOut(): Drawn {
+  const [ROUND, OUT] = [140, 9];
+  const points: number[] = [];
+  const tones: number[] = [];
+  const faces: number[] = [];
+  for (let j = 0; j <= OUT; j++) for (let i = 0; i < ROUND; i++) {
+    const turn = (i / ROUND) * PI * 2;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const far = 4.42 + 0.36 * rolls(c * 2.1, 31, s * 2.1) + 0.14 * rolls(c * 6, 8, s * 6);
+    const r = mix(3.4, Math.min(far, HALF - 0.12), j / OUT);
+    const [x, z] = [c * r, s * r];
+    // Over the outlet's sides it lies as low as they do.
+    points.push(x, Math.min(0, high(x, z)) + mix(0.026, 0.006, j / OUT), z);
+    tones.push(ease(far, 3.8, r) * (Math.abs(x - OUTLET.x) < OUTLET.half + 0.1 && z < 0 ? 0 : 1));
+    if (j === OUT) continue;
+    const [q, n] = [j * ROUND + i, j * ROUND + ((i + 1) % ROUND)];
+    faces.push(q, n, q + ROUND, n, n + ROUND, q + ROUND);
+  }
+  return { surface: "turfEdge", geometry: skin(points, faces, tones, 41) };
+}
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 /**
  * Its grass, its bed and its outlet. `sunk`, the grass ends a little way out, going down under the ground
- * a level has there, so that where the one gives way to the other is a wandering line and not a square.
+ * a level has there, and thins out over that, so that nothing shows where the one gives way to the other.
  */
 function ground(sunk: boolean): Drawn[] {
   const RINGS = 26;
@@ -92,7 +113,7 @@ function ground(sunk: boolean): Drawn[] {
     const [x, z] = [mix(ex, sx, t) * last, mix(ez, sz, t) * last];
     const y = Math.min(0, high(x, z));
     const roll = sunk
-      ? mix(-0.05, 0.016, ease(0, 0.45, Math.hypot(ex - x, ez - z) + 0.08 * rolls(x * 5, 3, z * 5))) * ease(1, 0.9, t)
+      ? mix(-0.05, 0.016, ease(0, 0.3, Math.hypot(ex - x, ez - z) + 0.08 * rolls(x * 5, 3, z * 5))) * ease(1, 0.9, t)
       : 0.02 * rolls(x * 1.6, 1, z * 1.6) * ease(0, 0.2, t) * ease(1, 0.8, t);
     return [x, v > 0.97 ? Math.min(y, -0.07) : v > 0.93 ? Math.min(y, -0.015) : y + roll, z];
   }, { flip: true });
@@ -102,7 +123,7 @@ function ground(sunk: boolean): Drawn[] {
     return [x, high(x, z) - (v === 0 ? 0.05 : 0), z];
   }, { flip: true });
   return [
-    { surface: "grass", geometry: grass },
+    ...(sunk ? [{ surface: "turf", geometry: grass } satisfies Drawn, turfOut()] : [{ surface: "grass", geometry: grass } satisfies Drawn]),
     { surface: "mud", geometry: toned(bed, 0.85) },
     // The outlet's bare floor and sides.
     { surface: "mud", geometry: sheet(10, 26, (u, v) => {
@@ -142,12 +163,12 @@ function sunken(): Drawn[] {
   return [{ surface: "slick", geometry: g }];
 }
 
-/** The mud once it has dried: plates with dark cracks between them, their edges curling up. None on the way, nor on what lies in it. */
+/** The mud once it has dried: plates a hand wide with dark cracks between them, their edges curling up. None on the way, nor on what lies in it. */
 function plates(): Drawn[] {
   const random = mulberry32(31);
-  const STEP = 0.27;
+  const STEP = 0.125;
   const seeds: V2[] = [];
-  for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) seeds.push([(i + 0.5 * (j % 2) + (random() - 0.5) * 0.7) * STEP, (j + (random() - 0.5) * 0.7) * STEP]);
+  for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) seeds.push([(i + 0.5 * (j % 2) + (random() - 0.5) * 0.7) * STEP, (j + (random() - 0.5) * 0.7) * STEP]);
   const points: number[] = [];
   const faces: number[] = [];
   const tones: number[] = [];
@@ -161,11 +182,11 @@ function plates(): Drawn[] {
     const [sx, sz] = shore(Math.atan2(z / B, x / A));
     if (Math.hypot(x, z) > Math.hypot(sx, sz) * 0.93 || Math.abs(z) < WAY.half + 0.12 || onBack(x, z) || (z < -1.8 && Math.abs(x - OUTLET.x) < 0.7)) return;
     // The cell of what is nearer to this seed than to any other: a square cut by each neighbour's halfway line.
-    let cell: V2[] = [[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]];
+    let cell: V2[] = [[x - 0.2, z - 0.2], [x + 0.2, z - 0.2], [x + 0.2, z + 0.2], [x - 0.2, z + 0.2]];
     for (const [ox, oz] of seeds) {
       const [nx, nz] = [ox - x, oz - z];
       const d2 = nx * nx + nz * nz;
-      if (d2 === 0 || d2 > 0.7) continue;
+      if (d2 === 0 || d2 > 0.16) continue;
       const side = ([px, pz]: V2) => (px - x) * nx + (pz - z) * nz - d2 / 2;
       cell = cell.flatMap((p, i) => {
         const q = cell[(i + 1) % cell.length]!;
@@ -182,9 +203,9 @@ function plates(): Drawn[] {
       points.push(px, high(px, pz) + up, pz);
       tones.push(tone * k);
     };
-    add(x, z, 0.026, 0.94);
+    add(x, z, 0.02, 0.94);
     // Three rings: a shallow dish, its edge curled up, and its side going down into the crack.
-    for (const [k, up, light] of [[0.62, 0.027, 1], [1, 0.038, 1.12], [1.03, -0.03, 0.4]] as const) for (const [px, pz] of cell) add(x + (px - x) * gap * k, z + (pz - z) * gap * k, up, light);
+    for (const [k, up, light] of [[0.62, 0.021, 1], [1, 0.029, 1.12], [1.05, -0.02, 0.4]] as const) for (const [px, pz] of cell) add(x + (px - x) * gap * k, z + (pz - z) * gap * k, up, light);
     const n = cell.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
@@ -274,7 +295,8 @@ function reeds(): Drawn[] {
 }
 
 function pond(sunk: boolean): Drawn[] {
-  const out: Drawn[] = [...ground(sunk), ...road(sunk), ...sunken(), ...plates(), ...lid(1), ...lid(-1), ...reeds(), ...eyes(POND_EYES)];
+  // Its eyes first: a ball's bumps are by how many pieces came before it, and they are the same eyes wherever it lies.
+  const out: Drawn[] = [...eyes(POND_EYES), ...ground(sunk), ...road(sunk), ...sunken(), ...plates(), ...lid(1), ...lid(-1), ...reeds()];
   out.push({ part: "water", surface: "waterPond", geometry: merged([
     sheet(72, 6, (u, v) => {
       const [x, z] = shore(-u * PI * 2, 1.0 - v * 0.9999);
@@ -314,6 +336,19 @@ function pond(sunk: boolean): Drawn[] {
     tufts.push(put(tuft(0.24 + 0.18 * random(), 8, i + 700, 0.7, 0.013), [x, high(x, z), z]));
   }
   out.push({ surface: "grass", geometry: merged(tufts) });
+  if (sunk) {
+    // The meadow's short grass goes on over its turf to the water, thinner between the stones.
+    const short: BufferGeometry[] = [];
+    for (let i = 0; i < 1500; i++) {
+      const [x, z] = [(random() * 2 - 1) * 4.6, (random() * 2 - 1) * 4.6];
+      const r = Math.hypot(x, z);
+      const [sx, sz] = shore(Math.atan2(z / B, x / A), 1.04);
+      if (r < Math.hypot(sx, sz) || r > 4.6 || Math.abs(z) < 0.8 + 0.2 * random() || (z < -2 && Math.abs(x - OUTLET.x) < 0.7)) continue;
+      if (STONES.turns.some((deg) => Math.hypot(x - Math.cos((deg / 180) * PI) * STONES.out, z - Math.sin((deg / 180) * PI) * STONES.out * (B / A) ** 0.5) < 0.4)) continue;
+      short.push(put(tuft(0.08 + 0.1 * random(), 6, i + 900, 0.6, 0.009), [x, Math.min(0, high(x, z)) + 0.01, z]));
+    }
+    out.push({ surface: "turf", geometry: merged(short) });
+  }
   return out;
 }
 

@@ -141,9 +141,18 @@ describe("the same pond, to lie in a level's ground", () => {
     expect(Math.max(...ends("six-pond"))).toBeGreaterThan(0);
     expect(Math.max(...ends("six-pond-sunk"))).toBeLessThan(-0.02);
     // Away from the outlet, whose banks go on to the square's edge in both.
-    const rim = (id: string) => on(id, "grass").filter((p) => Math.abs(Math.max(Math.abs(p.x), Math.abs(p.z)) - 4.9) < 0.04 && Math.abs(p.y) < 0.05 && p.z > -4).length;
-    expect(rim("six-pond")).toBeGreaterThan(100);
-    expect(rim("six-pond-sunk")).toBeLessThan(10);
+    const rim = (id: string, turf: string) => on(id, turf).filter((p) => Math.abs(Math.max(Math.abs(p.x), Math.abs(p.z)) - 4.9) < 0.04 && Math.abs(p.y) < 0.05 && p.z > -4).length;
+    expect(rim("six-pond", "grass")).toBeGreaterThan(100);
+    expect(rim("six-pond-sunk", "turf")).toBeLessThan(10);
+    // What thins out over it has thinned out wholly before that, and lies on the grass.
+    const edge = layersOf(thing("six-pond-sunk")).find((l) => l.surface === "turfEdge")!.geometry;
+    const [at, tone] = [edge.getAttribute("position"), edge.getAttribute("grain")];
+    for (let i = 0; i < at.count; i++) {
+      const out = Math.max(Math.abs(at.getX(i)), Math.abs(at.getZ(i)));
+      expect(out).toBeLessThan(4.85);
+      expect(at.getY(i)).toBeLessThan(0.03);
+      if (Math.hypot(at.getX(i), at.getZ(i)) > 4.75) expect(tone.getW(i)).toBeLessThan(0.05);
+    }
   });
 });
 

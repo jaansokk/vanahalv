@@ -263,6 +263,9 @@ const recipes = {
   sandShore: earth(["#9f8468", "#93785c", "#ab9177"], { scale: 26, bump: 0.005, accent: 0.16, accentScale: 7 }),
   foam: { colors: ["#b9c2c1", "#8fa0a3", "#d3d9d6"], scale: 34, bump: 0.008, accent: 0.24, accentScale: 16, roughness: [0.7, 0.95], bothSides: true },
   grass: earth(["#4d5630", "#424b29", "#625f38"], { scale: 26, bump: 0.03 }),
+  /** Turf as pale as a level's own meadow (../../world/landscape/groundMaterial.ts), for what lies in one, and the edge of it, which thins out into that meadow. */
+  turf: earth(["#7d7743", "#69703b", "#8b7f55"], { scale: 6, bump: 0.02, accent: 0.3, accentScale: 0.5 }),
+  turfEdge: earth(["#7d7743", "#69703b", "#8b7f55"], { scale: 6, bump: 0.02, accent: 0.3, accentScale: 0.5, fades: true }),
   moss: earth(["#4d5a2e", "#333e20", "#707339"], { scale: 14, bump: 0.02 }),
   reed: { colors: ["#8f8456", "#6b6640", "#aba073"], scale: 14, stretch: [1, 0.1, 1], bump: 0.003, roughness: [0.8, 1], bothSides: true },
   hay: { colors: ["#a59257", "#7c6b3c", "#7f8148"], scale: 30, stretch: [1, 0.25, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.5, roughness: [0.9, 1] },

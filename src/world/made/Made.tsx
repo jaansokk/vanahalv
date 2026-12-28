@@ -4,7 +4,7 @@ import type { Group } from "three";
 import { layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
 import type { MadeThing } from "../../lib/made/contract";
 import { changeOf, during, placing, stirred, type Change, type Placing } from "../../lib/made/moving";
-import { materialOf, shades } from "./materials";
+import { materialOf, shaded, shades } from "./materials";
 
 // A made thing or place, drawn in its own surfaces: each part a group that goes to where the
 // asset's state has it, over the seconds that state takes, and stays there. What it is made of and
@@ -69,7 +69,7 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   return (
     <group ref={ref} position={start.at} quaternion={start.turn} scale={start.scale} visible={start.shown}>
       {layers.map((l) => (
-        <mesh key={l.surface} geometry={l.geometry} material={materialOf(l.surface)} castShadow={shades(l.surface)} receiveShadow={shades(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
+        <mesh key={l.surface} geometry={l.geometry} material={materialOf(l.surface)} castShadow={shades(l.surface)} receiveShadow={shaded(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
       ))}
     </group>
   );
