@@ -138,8 +138,8 @@ export const clearingScene: Scene = {
   ],
   // The sun is behind the shed, so its front is in the shade: what the lit road throws back at it shows the bench, and the faces of those on it.
   sources: [
-    { id: "off-the-road", at: { ...from(BENCH, 0.2, 2.1), y: 1.9 }, colour: "#ffc48f", strength: 11, reach: 6 },
-    { id: "on-the-block", at: { x: BLOCK.x + 0.9, y: 1.5, z: BLOCK.z + 1.1 }, colour: "#ffcf9f", strength: 10, reach: 3 },
+    { id: "off-the-road", at: { ...from(BENCH, 0.2, 2.1), y: 1.9 }, colour: "#d8cbe2", strength: 7, reach: 7 },
+    { id: "on-the-block", at: { x: BLOCK.x + 0.9, y: 1.5, z: BLOCK.z + 1.1 }, colour: "#d8cbe2", strength: 6, reach: 3.5 },
   ],
   objects: [
     seat.object,
@@ -256,7 +256,7 @@ export const clearingScene: Scene = {
   ],
   land: {
     // The sun is low behind the spruces, and it is light enough here between the trees to see the bench and the axe by.
-    places: { [PLACE]: { mist: 0.5, fog: 0.6, light: 5 } },
+    places: { [PLACE]: { mist: 0.5, fog: 0.6, light: 9 } },
     ground: [{ shapes: walk.ground, of: "meadow" }],
     bounds: walk.bounds,
     // Grass has come up where the wood was felled. Bushes stand black against this light, so they are few.

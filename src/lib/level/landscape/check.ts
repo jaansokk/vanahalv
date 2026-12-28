@@ -20,11 +20,11 @@ const isSpot = (v: unknown): v is { x: number; z: number; y?: number } => isObj(
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
 
 /** How far a landscape's numbers may go: metres, and shares of the usual. */
-export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], light: [0.5, 6] } as const);
+export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], light: [0.5, 10] } as const);
 const isIn = ([least, most]: readonly [number, number], v: unknown) => isNum(v) && v >= least && v <= most;
 
 /** Checks `landscape` against the level's shapes and its locations' views, telling `add` what is wrong. */
-export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, ShapeDef>, locations: ReadonlyMap<string, { view?: unknown }>, add: Add): void {
+export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, ShapeDef>, locations: ReadonlyMap<string, { view?: unknown; area?: unknown }>, add: Add): void {
   const path = "landscape";
   const bad = (at: string, message: string) => add("bad-landscape", at ? `${path}.${at}` : path, message);
   if (!isObj(landscape)) return bad("", "landscape must be an object.");
@@ -181,4 +181,12 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     for (const key of ["mist", "fog"] as const) if (look[key] !== undefined && !isIn(LIMITS.air, look[key])) bad(`${at}.${key}`, `${key} is a share of the time of day's, from ${LIMITS.air.join(" to ")}.`);
     if (look.light !== undefined && !isIn(LIMITS.light, look.light)) bad(`${at}.light`, `light is a share of the time of day's, from ${LIMITS.light.join(" to ")}.`);
   }
+  // Walked past from the side, another country behind her comes too suddenly. From above none is seen, so it can change there.
+  const behind = (id: string) => ((landscape.places as Obj | undefined)?.[id] as Obj | undefined)?.backdrop;
+  const sides = [...locations].flatMap(([id, l]) => (l.view === "side" && behind(id) !== undefined && isObj(l.area) && isPair(l.area.x) && isPair(l.area.z) ? [{ id, x: l.area.x, z: l.area.z }] : []));
+  const meet = (a: readonly [number, number], b: readonly [number, number]) => a[0] <= b[1] + 0.5 && b[0] <= a[1] + 0.5;
+  sides.forEach((l, i) => {
+    const other = sides.slice(0, i).find((o) => behind(o.id) !== behind(l.id) && meet(o.x, l.x) && meet(o.z, l.z));
+    if (other) bad(`places.${l.id}.backdrop`, `"${l.id}" adjoins "${other.id}", which is seen from the side too: they need the same backdrop.`);
+  });
 }

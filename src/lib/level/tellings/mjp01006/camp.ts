@@ -1,4 +1,4 @@
-// The camp by the road in the evening, and the road on at sunset. The five stop at the fire. Farther on
+// The camp by the road in the evening, and the road on. The five stop at the fire. Farther on
 // three talk in the bushes beside the road: nothing is seen of them but their eyes. A trodden path
 // goes round behind the bushes to a stone with a book on it, near enough to hear them: it is what they
 // say. Read to its end, their eyes shut, and the five get up. Whoever comes before their eyes is seen:
@@ -90,8 +90,8 @@ function seen(id: string, at: Spot, stare: string): MomentDef {
   };
 }
 
-/** A light of the evening sky's own until the sunset comes. It draws in as the three stare. */
-const dusk = (id: string, at: Spot, strength: number): LightSourceDef => ({ id, at, object: "camp-eyes-two", states: { "stares-left": 0.25, "stares-right": 0.25 }, colour: "#c9bde2", strength, reach: 12, active: (ctx) => !ctx.solved("plan-heard") });
+/** A light of the evening sky's own. It draws in as the three stare. */
+const dusk = (id: string, at: Spot, strength: number): LightSourceDef => ({ id, at, object: "camp-eyes-two", states: { "stares-left": 0.25, "stares-right": 0.25 }, colour: "#c9bde2", strength, reach: 12 });
 
 const fire = placeMade("campfire", { id: "camp-fire", name: "camp-fire", location: "camp", at: FIRE, yaw: 30, state: "lit" });
 

@@ -147,7 +147,7 @@ export default defineLevel({
     // From the first brow over the stream to the hill beyond it.
     keepClear: [{ line: [{ x: 26, z: -4 }, { x: 40, z: -50 }], width: 7 }],
     places: {
-      lane: { backdrop: "forest-road", foreground: true },
+      lane: { backdrop: "lake", foreground: true },
       brow: { backdrop: "lake", foreground: true, mist: 0.8 },
       meadow: { fog: 0.8 },
     },

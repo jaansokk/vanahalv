@@ -98,6 +98,9 @@ describe("a landscape that can't be drawn", () => {
     expect(problems({ places: { meadow: { foreground: true } } })).toEqual(["bad-landscape landscape.places.meadow.foreground"]);
     expect(problems({ places: { meadow: { open: true } } })).toEqual(["bad-landscape landscape.places.meadow.open"]);
     expect(problems({ places: { lane: { backdrop: "seaside", fog: 0 } } })).toEqual(["bad-landscape landscape.places.lane.backdrop", "bad-landscape landscape.places.lane.fog"]);
+    // Side views that adjoin show the same country, and one with none beside it is no other country.
+    expect(problems({ places: { lane: { backdrop: "lake" }, brow: { backdrop: "forest-road" } } })).toEqual(["bad-landscape landscape.places.brow.backdrop"]);
+    expect(problems({ places: { lane: { backdrop: "lake" }, brow: {} } })).toEqual([]);
     expect(problems({ places: { attic: {} } })).toEqual(["unknown-reference landscape.places.attic"]);
   });
 });

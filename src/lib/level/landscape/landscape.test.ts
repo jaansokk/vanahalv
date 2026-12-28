@@ -443,7 +443,7 @@ describe("a side view's dark fringe", () => {
 describe("how a place looks", () => {
   it("goes over from the side view's plate to none with the camera's turn", () => {
     const at = (x: number, location: string) => lookOf(road, shotAt(road, location, { x, z: 0 }));
-    expect(at(10, "lane")).toEqual({ plates: { "forest-road": 1 }, fringes: { lane: 1 } });
+    expect(at(10, "lane")).toEqual({ plates: { lake: 1 }, fringes: { lane: 1 } });
     expect(at(50, "brow")).toEqual({ plates: { lake: 1 }, fringes: { brow: 1 } });
     const half = at(75.5, "brow");
     expect(half.plates.lake).toBeCloseTo(0.5);
@@ -458,7 +458,7 @@ describe("how a place looks", () => {
     expect(at(90, "meadow")).toBe(1);
   });
   it("names each plate once, to load them", () => {
-    expect(platesOf(road)).toEqual(["forest-road", "lake"]);
+    expect(platesOf(road)).toEqual(["lake"]);
     expect(platesOf(yard)).toEqual([]);
   });
   it("shows a plate to its foot only where the land falls away before it", () => {
@@ -482,6 +482,6 @@ describe("how a place looks", () => {
     expect([more.hemiIntensity, more.keyIntensity]).toEqual([as.hemiIntensity * 2, as.keyIntensity * 2]);
     expect([more.skyTop, more.fireIntensity, more.fogDensity]).toEqual([as.skyTop, as.fireIntensity, as.fogDensity]);
     const told = (light: number) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { light } } } }).problems.filter((p) => p.path.endsWith(".light"));
-    expect([told(2), told(7)].map((p) => p.length)).toEqual([0, 1]);
+    expect([told(2), told(11)].map((p) => p.length)).toEqual([0, 1]);
   });
 });

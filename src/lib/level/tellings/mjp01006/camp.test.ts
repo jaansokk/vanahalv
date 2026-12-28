@@ -77,10 +77,10 @@ describe("the camp", () => {
     expect(finishBook(level, CAMPED, "camp-book", READING)).toEqual({ state: CAMPED, events: [] });
   });
 
-  it("shuts the eyes and brings the sunset once the plan is heard, and the five get up", () => {
+  it("shuts the eyes once the plan is heard, and the five get up", () => {
     expect(HEARD.world.solved).toContain("plan-heard");
     expect(open(HEARD)).toBe(0);
-    expect(lightAt(level, HEARD, null).time).toBe("sunset");
+    expect(lightAt(level, HEARD, null).time).toBe("evening");
     expect(doing(HEARD)).toEqual(FIVE.map(() => "following"));
     for (const p of [...ROAD, NECK]) expect(seen(HEARD, p)).toBeNull();
     expect(paceAt(level, HEARD, PATH[1]!)).toBeNull();

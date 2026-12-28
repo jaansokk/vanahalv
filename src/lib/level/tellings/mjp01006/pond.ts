@@ -1,4 +1,4 @@
-// The mill pond at sunset. A brook comes in out of the wood and fills it behind an old wooden dam, the
+// The mill pond in the evening. A brook comes in out of the wood and fills it behind an old wooden dam, the
 // road goes by on the near side, and below the dam it fords the brook. Whoever comes to the water as
 // six kneels, goes clear as ice, melts and runs into it. So Elli asks the five to wait by a willow stump,
 // goes on alone, and empties it: its gate is too heavy for her arms, but the long beam that lifts it
@@ -251,7 +251,7 @@ export const pondScene: Scene = {
     { id: "past-the-pond", location: PLACE, at: { x: 88, z: 1.8 } },
   ],
   land: {
-    places: { [PLACE]: { mist: 0.3, fog: 0.35, light: 5 } },
+    places: { [PLACE]: { mist: 0.3, fog: 0.35, light: 9 } },
     ground: [{ shapes: [...walk.ground, ...ford.map((s) => s.id), ...beyond.ground], of: "meadow" }],
     bounds: [...walk.bounds, ...fordBounds.map((s) => s.id), ...beyond.bounds, "over-the-beam"],
     // Along the far side a bush here and there in the grass, and none on the dam or over the water. By the

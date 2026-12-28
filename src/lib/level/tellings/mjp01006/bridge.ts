@@ -156,7 +156,7 @@ export const bridgeScene: Scene = {
     ],
     places: {
       stream: { backdrop: "village-edge", foreground: true, mist: 0.5, light: 3 },
-      road: { backdrop: "forest-road", foreground: true, light: 2.6 },
+      road: { backdrop: "village-edge", foreground: true, light: 2.6 },
     },
   },
   actors: [

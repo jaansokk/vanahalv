@@ -165,8 +165,8 @@ export const forestScene: Scene = {
       undrawn: true,
     },
   ],
-  // Where the wood opens, the last of the sun comes through to the limb, and to whoever jumps for it, until night.
-  sources: [{ id: "valley-last-sun", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#ffb27a", strength: 9, reach: 6.5, active: (ctx) => ctx.world.facts.alone !== true }],
+  // Where the wood opens, the last of the evening sky lies on the limb, and on whoever jumps for it, until night.
+  sources: [{ id: "valley-last-light", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#cfc4e0", strength: 9, reach: 6.5, active: (ctx) => ctx.world.facts.alone !== true }],
   arrivals: [
     // They stay at the edge and look after her, whether she stops there or goes straight over it.
     { id: "valley-over-the-brow", area: { x: [126.4, FOOT.at], z: [-3, 3] }, active: (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === "following", act: () => ({ companions: waiting() }) },
@@ -239,6 +239,6 @@ export const forestScene: Scene = {
       { in: { x: [135, 147], z: [-16, -5] }, density: 60, mix: { "tall-grass": 1 }, size: [0.9, 1.4] },
       { in: [{ x: [130, 146], z: [-10, -3] }], density: 6, mix: { stone: 1 }, size: [0.4, 1] },
     ],
-    places: { [VALLEY]: { backdrop: "river-valley", open: true, fog: 0.5, mist: 0.4, light: 1.9 } },
+    places: { [VALLEY]: { backdrop: "reed-shore", open: true, fog: 0.5, mist: 0.4, light: 6 } },
   },
 };

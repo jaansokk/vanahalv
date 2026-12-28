@@ -22,11 +22,10 @@ export const ROAD = 2.4;
 
 
 /**
- * The light, by story event: evening at the bridge and the camp, sunset from the pond to the valley,
- * night at the lake and the smithy. Two changes in all, each slow (Jaan, 28 December 2026). Of those
- * that hold, the last one's time wins.
+ * The light, by story event: evening from the bridge to the valley, whose light casts no shadows, and
+ * night at the lake and the smithy. One slow change in all (Jaan, 28 December 2026). A sunset comes
+ * before evening in the day's order, so after it a low sun would look like a sunrise.
  */
 export const LIGHTS: readonly LightDef[] = [
-  { id: "low-sun", time: "sunset", active: (ctx) => ctx.solved("plan-heard") },
   { id: "nightfall", time: "night", active: (ctx) => ctx.world.facts.alone === true },
 ];

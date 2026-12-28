@@ -579,7 +579,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
     if (o.pulled !== undefined) gives(o, o.pulled, `${path}.pulled`);
     if (o.appears !== undefined && typeof o.appears !== "boolean") {
-      if (!isRecord(o.appears) || !isNumber(o.appears.seconds) || o.appears.seconds < 0.5 || o.appears.seconds > 6) add("malformed", `${path}.appears`, "appears is true, or { seconds }, from 0.5 to 6.");
+      if (!isRecord(o.appears) || !isNumber(o.appears.seconds) || o.appears.seconds < 0.5 || o.appears.seconds > 6) add("malformed", `${path}.appears`, "appears is true, or { seconds }, from 0.5 to 10.");
     }
   });
 

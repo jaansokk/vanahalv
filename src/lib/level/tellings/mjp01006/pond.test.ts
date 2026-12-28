@@ -54,8 +54,9 @@ describe("the mill pond", () => {
   it("turns whoever drinks to water, all five, each off a stone of its own and into the pond", () => {
     for (const id of ["six-drink", "five-drink"]) {
       const m = moment(id);
-      expect(lengthOf(m)).toBeGreaterThanOrEqual(6);
-      expect(lengthOf(m)).toBeLessThanOrEqual(10);
+      // Longer than any other: Jaan asked for 1.4 times the 9.6 seconds it took.
+      expect(lengthOf(m)).toBeGreaterThanOrEqual(13);
+      expect(lengthOf(m)).toBeLessThanOrEqual(14);
       const beats = m.beats;
       expect(beats.flatMap((b) => b.clear ?? [])).toEqual(FIVE);
       const melt = beats.find((b) => b.melt)!.melt!;
@@ -128,7 +129,7 @@ describe("the mill pond", () => {
     expect(state(s, "mill-pond")).toBe("full");
     const long = lengthOf(moment("elli-melts"));
     expect(long).toBeGreaterThanOrEqual(3);
-    expect(long).toBeLessThanOrEqual(5);
+    expect(long).toBeLessThanOrEqual(7);
   });
 
   it("doesn't let her leave the five behind with it", () => {

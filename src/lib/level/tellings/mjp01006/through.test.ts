@@ -38,9 +38,9 @@ describe("Room for six, from the stream to the bench", () => {
     for (const name of ["pulled-3", "the-end"]) expect(doing(name), name).not.toContain("away");
   });
 
-  it("goes from evening through a sunset to night, in two changes", () => {
+  it("goes from evening to night, in one change", () => {
     const light = ["start", "the-five-have-come", "at-the-fire", "the-plan-is-heard", "the-pond-is-drained", "in-the-clearing", "on-the-brow", "the-five-are-gone", "on-the-shore", "by-the-smithy", "the-end"].map((name) => lightAt(level, at(name), null).time);
-    expect(light).toEqual(["evening", "evening", "evening", "sunset", "sunset", "sunset", "sunset", "sunset", "night", "night", "night"]);
+    expect(light).toEqual(["evening", "evening", "evening", "evening", "evening", "evening", "evening", "evening", "night", "night", "night"]);
   });
 
   it("is resumed at any step with its solved work solved", () => {
