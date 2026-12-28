@@ -36,6 +36,17 @@ const lit = (m: Material): boolean =>
   "isMeshStandardMaterial" in m || "isMeshLambertMaterial" in m || "isMeshPhongMaterial" in m || "isMeshToonMaterial" in m;
 
 const taught = new WeakSet<Material>();
+
+/**
+ * Gives `to`, a clone of `from`, what `from` adds to its shader, which cloning leaves out. If that
+ * has the rooms' light already, it isn't taught it again, which wouldn't compile.
+ */
+export function shaderOf(from: Material, to: Material): void {
+  to.onBeforeCompile = from.onBeforeCompile;
+  to.customProgramCacheKey = from.customProgramCacheKey;
+  if (taught.has(from)) taught.add(to);
+}
+
 /** A room's existing light, as the sky's light is measured. */
 const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT.existing.level);
 

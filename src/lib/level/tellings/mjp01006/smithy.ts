@@ -26,14 +26,14 @@ export const BOOK = { x: -0.95, z: 3.7 } as const;
 /** The middle of the bench, along the front wall, on her left as she comes out of the door, in the light from it. */
 export const REAL_BENCH = { x: -1.8, z: 4.97 } as const;
 
-const smithy = placeBuilding("smithy_log_tall", { id: "smithy", at: at(0, 0), yaw: 0, outside: YARD, rooms: { smithy: { id: ROOM, name: "smithy", view: "iso", distance: 0.72 } }, doors: {} });
+const smithy = placeBuilding("smithy_log_tall", { id: "smithy", at: at(0, 0), yaw: 0, outside: YARD, rooms: { smithy: { id: ROOM, name: "smithy", view: "iso", distance: 0.74 } }, doors: {} });
 
 const board = placeMade("bored-board", { id: "board", name: "board", location: ROOM, at: at(INSIDE, 0, FLOOR), yaw: 90, state: "whole" });
 const auger = placeMade("auger-standing", { id: "auger", name: "auger", location: ROOM, at: at(INSIDE, 0, FLOOR), yaw: 90, state: "standing" });
 /** Somebody has left a light by the thin board, so that it and its auger are what one sees as one comes in. */
 const lantern = placeMade("wall-lantern", { id: "lantern", name: "lantern", location: ROOM, at: at(INSIDE, -0.95, FLOOR + 1.12), yaw: 90, solidIn: [] });
 /** And another on the workbench, on the camera's side, so that the faces of those who come in are seen. */
-const benchLight = placeMade("tin-lantern", { id: "bench-lantern", name: "lantern", location: ROOM, at: at(1.52, 2.66, 0.8), yaw: 40 });
+const benchLight = placeMade("tin-lantern", { id: "bench-lantern", name: "lantern", location: ROOM, at: at(1.62, 3.98, 0.8), yaw: 40 });
 const bench = placeMade("short-bench", { id: "real-bench", name: "real-bench", location: YARD, at: at(REAL_BENCH.x, REAL_BENCH.z) });
 const lamp = placeMade("tin-lantern", { id: "lamp", name: "lantern", location: YARD, at: at(REAL_BENCH.x - 1.02, 5.02), yaw: 20 });
 const answer = placeBook({
@@ -144,18 +144,20 @@ export const smithyScene: Scene = {
     sit: ["Sit down", "Istu"],
     "ending-room": ["Six of them, and room for four. It is a real bench.", "Neid on kuus ja ruumi on neljale. See on päris pink."],
   },
-  locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", distance: 0.82, area: { x: [SEAM.yard, 222], z: [-14, 8] } }, ...smithy.locations],
-  turns: smithy.turns,
+  locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", distance: 0.74, area: { x: [SEAM.yard, 222], z: [-14, 8] } }, ...smithy.locations],
+  // Only before the doorway, not all along under the eaves: the wall stays behind whoever sits on the bench.
+  turns: smithy.turns.map((t) => ({ ...t, area: { ...t.area, x: [SMITHY.x - 0.85, SMITHY.x + 0.85] as const } })),
   sources: [
     // It is night, so nothing comes in at its window and its door, and a room has four at most.
-    ...smithy.sources.filter((s) => s.id !== "smithy-window" && s.id !== "smithy-doorway"),
-    // By the thin board and its auger.
-    { id: "lantern-glow", object: "lantern", at: at(INSIDE + 0.42, -0.72, FLOOR + 1.1), colour: "#ffc07a", strength: 6, reach: 3.4 },
-    { id: "bench-lantern-glow", object: "bench-lantern", at: at(1.2, 2.5, 1.3), colour: "#ffc07a", strength: 8, reach: 5.6 },
+    // The smithy's own lantern hangs over where the book appears.
+    ...smithy.sources.filter((s) => s.id !== "smithy-window" && s.id !== "smithy-doorway").map((s) => (s.id === "smithy-lantern" ? { ...s, strength: 7 } : s)),
+    // By the thin board and its auger, the brightest place on the wall.
+    { id: "lantern-glow", object: "lantern", at: at(INSIDE + 0.42, -0.72, FLOOR + 1.1), colour: "#ffc07a", strength: 10, reach: 3.4 },
+    { id: "bench-lantern-glow", object: "bench-lantern", at: at(1.75, 4.05, 1.9), colour: "#ffc07a", strength: 12, reach: 7.5 },
     // The fire inside, seen from the yard: it lights the ground before the door.
-    { id: "doorway-glow", at: at(0, 5.3, 1.1), colour: "#ff9a50", strength: 9, reach: 6 },
+    { id: "doorway-glow", at: at(0.1, 5.2, 2.2), colour: "#ffa45c", strength: 8, reach: 6 },
     // And the lamp at the end of the bench.
-    { id: "lamp-glow", object: "lamp", at: at(REAL_BENCH.x - 0.7, 6.3, 1.5), colour: "#ffbe78", strength: 10, reach: 5 },
+    { id: "lamp-glow", object: "lamp", at: at(REAL_BENCH.x - 0.75, 6.55, 1.9), colour: "#ffc890", strength: 17, reach: 5 },
   ],
   buildings: smithy.buildings,
   arrivals: [
@@ -314,8 +316,8 @@ export const smithyScene: Scene = {
     {
       id: "sit-down",
       target: { object: "real-bench" },
-      // From anywhere about it: there is nothing else left to do.
-      reach: 2,
+      // From anywhere about it, and from where she goes up to the five: there is nothing else left to do.
+      reach: 3.4,
       prompt: "sit",
       offered: (ctx) => ctx.solved("devil-broken") && ctx.world.carrying === null,
       // A save keeps who stands where, and nobody's seat: whoever comes back finds them all by the bench.

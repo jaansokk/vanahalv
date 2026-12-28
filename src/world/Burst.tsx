@@ -31,6 +31,9 @@ const vertex = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     vSize = mix(aIs.y, aIs.z, sqrt(clamp(vU, 0.0, 1.0)));
+    // Hidden only by what stands well before it, or the ground would cut off the foot of a round one.
+    vec4 nearer = projectionMatrix * (mv + vec4(0.0, 0.0, 0.75 * vSize, 0.0));
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
     // One that hasn't come, or is gone, is nowhere.
     gl_PointSize = (vU < 0.0 || vU > 1.0) ? 0.0 : max(1.5, vSize * uScale / -mv.z);
     if (vU < 0.0 || vU > 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

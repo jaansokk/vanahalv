@@ -467,7 +467,7 @@ function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: Obje
 
 function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
   const hidden = state.place === "gone" || def.hiddenIn?.includes(state.state) === true;
-  const appeared = useAppeared(hidden);
+  const due = useAppeared(hidden);
   if (state.place === "gone" || hidden) return null;
   if (state.place === "carried") {
     return (
@@ -480,7 +480,7 @@ function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState;
   const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
     <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
-      {def.appears ? <Appearing times={appeared} how={def.appears}>{body}</Appearing> : body}
+      {def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}
     </group>
   );
 }
