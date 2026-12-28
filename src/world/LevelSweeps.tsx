@@ -250,7 +250,8 @@ function LevelSweep({ def, sweeps }: { def: SweepDef; sweeps: MutableRefObject<S
     },
     [material],
   );
-  const [crumbs, setCrumbs] = useState<Grain[] | null>(null);
+  // The dust it falls to, counted: it may die again in another playthrough on the same page.
+  const [crumbs, setCrumbs] = useState<{ n: number; grains: Grain[] } | null>(null);
   const geometry = useMemo(() => bodyGeometry(def), [def]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const drawn = useRef<Swing | null>(null);
@@ -260,7 +261,10 @@ function LevelSweep({ def, sweeps }: { def: SweepDef; sweeps: MutableRefObject<S
     // Where play stands still so does it, and it needs no shaping.
     if (!m || !swing || drawn.current === swing) return;
     const { dry, dust } = deathOf(swing);
-    if (dust > 0 && dust < 1 && drawn.current && deathOf(drawn.current).dust === 0) setCrumbs(crumble(spineOf(def, swing, 18), SWEEPS.dies * (SWEEPS.dust[1] - SWEEPS.dust[0])));
+    if (dust > 0 && dust < 1 && drawn.current && deathOf(drawn.current).dust === 0) {
+      const grains = crumble(spineOf(def, swing, 18), SWEEPS.dies * (SWEEPS.dust[1] - SWEEPS.dust[0]));
+      setCrumbs((c) => ({ n: (c?.n ?? 0) + 1, grains }));
+    }
     drawn.current = swing;
     m.visible = swing.out > 0 && dust < 1;
     m.castShadow = dust < 0.4;
@@ -274,7 +278,7 @@ function LevelSweep({ def, sweeps }: { def: SweepDef; sweeps: MutableRefObject<S
   return (
     <>
       <mesh ref={mesh} geometry={geometry} material={material} visible={false} castShadow receiveShadow frustumCulled={false} />
-      {crumbs && <Burst grains={crumbs} />}
+      {crumbs && <Burst key={crumbs.n} grains={crumbs.grains} />}
     </>
   );
 }

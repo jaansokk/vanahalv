@@ -1344,7 +1344,7 @@ describe("companions, arrivals and staged moments", () => {
   it("lets a thing appear, at once or over a few seconds, and refuses what is no time", () => {
     const of = (appears: unknown) => found((m) => (at(m, "objects").appears = appears)).map(([code, path]) => [code, path!.replace(/^objects\[\d+\]/, "")]);
     for (const good of [true, false, { seconds: 2.5 }]) expect(of(good)).toEqual([]);
-    for (const bad of ["slowly", {}, { seconds: 0 }, { seconds: 60 }]) expect(of(bad)).toEqual([["malformed", ".appears"]]);
+    for (const bad of ["slowly", {}, { seconds: 0 }, { seconds: 7 }, { seconds: 60 }]) expect(of(bad)).toEqual([["malformed", ".appears"]]);
   });
 
   it("has Elli and a companion who can sit down on a seat they can get to, and refuses one they can't", () => {
