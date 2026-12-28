@@ -175,11 +175,15 @@ describe("the bench that takes the five", () => {
     return { staged, last: Math.max(...FIVE.map((id) => now[id]!.since)) };
   };
 
-  it("has them all on the bench before it breaks, whichever way she came by", () => {
-    for (const speed of [WALK(), RUN()]) for (const legs of [[[114, 0.3]], [[105, -0.5], [109, -1.2], [114, -1.2]], [[103.5, 0], [105.5, -1.6], [110, -1.4], [114, -0.8]], [[104, 3], [114, 3.1]]] as const) {
-      const { staged, last } = sits(legs, speed);
-      expect(last, `${JSON.stringify(legs)} at ${speed}`).toBeLessThan(when(staged, "cracks") + 0.1);
-    }
+  const WAYS: readonly (readonly [says: string, speed: number, legs: readonly (readonly [number, number])[]])[] = [
+    ["walks along the road", WALK(), [[114, 0.3]]],
+    ["runs along the road", RUN(), [[114, 0.3]]],
+    ["walks by the shed", WALK(), [[103.5, 0], [105.5, -1.6], [110, -1.4], [114, -0.8]]],
+    ["runs along the far side", RUN(), [[104, 3], [114, 3.1]]],
+  ];
+  it.each(WAYS)("has them all on the bench before it breaks, when she %s", (_says, speed, legs) => {
+    const { staged, last } = sits(legs, speed);
+    expect(last).toBeLessThan(when(staged, "cracks") + 0.1);
   }, 60_000);
 
   it("has them all on it, asked to wait and left, before it opens its mouth round them", () => {

@@ -99,8 +99,8 @@ function halfLog(side: 1 | -1): Drawn[] {
   }, { flip: side === -1 });
   const up = (g: BufferGeometry) => put(put(g, [0, 0, 0], [-Math.PI / 2, 0, 0]), [0, LOG.high / 2, 0]);
   return [
-    { surface: "woodPale", geometry: up(toned(wood, (x, y) => 0.92 + 0.1 * Math.sin(Math.hypot(x, y) * 260))) },
-    { surface: "birchTrunk", geometry: bark },
+    { surface: "woodPale", geometry: up(toned(wood, (x, y) => 1.24 + 0.1 * Math.sin(Math.hypot(x, y) * 260))) },
+    { surface: "birchBark", geometry: toned(bark, 1.25) },
   ];
 }
 
@@ -189,7 +189,7 @@ function boards(x0: number, x1: number, high: (x: number) => number, seed: numbe
 /** Firewood stacked with its ends out, from `x0` to `x1`, up to `high(x)`: each piece `long`, its front end at about z 0. */
 function stack(x0: number, x1: number, high: (x: number) => number, long: number): Drawn[] {
   const random = mulberry32(131);
-  const parts = { bark: [] as BufferGeometry[], birchTrunk: [] as BufferGeometry[], woodPale: [] as BufferGeometry[] };
+  const parts = { bark: [] as BufferGeometry[], birchBark: [] as BufferGeometry[], woodPale: [] as BufferGeometry[] };
   const R = 0.082;
   const row = R * 1.62;
   for (let j = 0; j < 14; j++)
@@ -204,14 +204,14 @@ function stack(x0: number, x1: number, high: (x: number) => number, long: number
       const tone = 0.72 + 0.42 * random();
       // Some are birch, white in their bark. The split ones are greyer along their sides than at their ends.
       const birch = random() < 0.36;
-      parts[birch ? "birchTrunk" : kind === 0 ? "bark" : "woodPale"].push(put(toned(cut(line, long), birch ? 0.9 : tone * (kind === 0 ? 1 : 0.6)), at, turn));
+      parts[birch ? "birchBark" : kind === 0 ? "bark" : "woodPale"].push(put(toned(cut(line, long), birch ? 0.9 : tone * (kind === 0 ? 1 : 0.6)), at, turn));
       parts.woodPale.push(put(toned(cut(line.map(([a, b]): V2 => [a * 0.96, b * 0.96]), 0.02), tone * 1.04), [at[0], at[1], at[2] + long / 2 - 0.003], turn));
     }
   // It lies on two poles.
   for (const z of [-long * 0.25, -long * 0.75]) parts.bark.push(rod([x0 - 0.05, 0.045, z], [x1 + 0.08, 0.05, z], 0.05, 0.045, 7, 0.006));
   return [
     { surface: "bark", geometry: merged(parts.bark) },
-    { surface: "birchTrunk", geometry: merged(parts.birchTrunk) },
+    { surface: "birchBark", geometry: merged(parts.birchBark) },
     { surface: "woodPale", geometry: merged(parts.woodPale) },
   ];
 }

@@ -232,7 +232,8 @@ export const clearingScene: Scene = {
     places: { [PLACE]: { mist: 0.5, fog: 0.6, light: 5 } },
     ground: [{ shapes: walk.ground, of: "meadow" }],
     bounds: walk.bounds,
-    borders: [{ along: THICKET, mix: { bush: 3, "tall-grass": 2, stone: 0.3 } }],
+    // Grass has come up where the wood was felled. Bushes stand black against this light, so they are few.
+    borders: [{ along: THICKET, mix: { bush: 1, "tall-grass": 4, stone: 0.4 } }],
     patches: [
       { of: "forest", in: { line: [{ x: 100, z: -17 }, { x: 106, z: -17.5 }, { x: 115, z: -19 }], width: 19 } },
       { of: "forest", in: { line: [{ x: 98, z: 17 }, { x: 114, z: 17 }], width: 17 } },
@@ -253,7 +254,7 @@ export const clearingScene: Scene = {
       { in: { line: [{ x: 106.5, z: -11 }, { x: 114, z: -12.5 }, { x: 121, z: -14 }], width: 8 }, density: 40, mix: { spruce: 7, birch: 1 }, size: [0.8, 1.2] },
       { in: { line: [{ x: 101, z: -19 }, { x: 113, z: -19.5 }], width: 6 }, density: 20, mix: { spruce: 1 } },
       { in: { line: [{ x: 98, z: 15 }, { x: 113, z: 15 }], width: 9 }, density: 7, mix: { spruce: 2, birch: 1 }, size: [0.7, 1] },
-      { in: [{ x: [98, 105], z: [-9.5, -4.4] }, { x: [98, 117], z: [4.4, 11] }, { x: [112.4, 122], z: [-10, -3.6] }], density: 26, mix: { bush: 1 }, size: [0.45, 1] },
+      { in: [{ x: [98, 105], z: [-9.5, -4.4] }, { x: [98, 117], z: [6, 11] }, { x: [112.4, 122], z: [-10, -3.6] }], density: 7, mix: { bush: 1 }, size: [0.45, 0.85] },
       { in: [{ x: [97, 105], z: [-10, -3.8] }, { x: [105, 112.4], z: [-10, -5] }, { x: [97, 117], z: [4, 11] }], density: 260, mix: { "tall-grass": 1 }, size: [0.8, 1.45] },
       { in: [{ x: [112.2, 124], z: [-10, -1.8] }, { x: [113.4, 124], z: [1.6, 9] }], density: 160, mix: { "tall-grass": 1 }, size: [0.6, 1.1] },
       { in: [{ x: [97, 104.6], z: [-11, -3.8] }, { x: [112.4, 122], z: [-11, -3.8] }, { x: [97, 120], z: [4, 11] }], density: 8, mix: { "fallen-wood": 3, stone: 2 }, size: [0.45, 1] },

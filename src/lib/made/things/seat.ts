@@ -28,6 +28,12 @@ const BREAK: readonly V3[] = [[-0.5, 0.03, -0.07], [-0.43, -0.05, 0.1], [-0.33, 
 /** Both halves of the seat are one plank, so they share its grain. */
 const oneGrain = (g: BufferGeometry): BufferGeometry => grained(g.deleteAttribute("grain"), 83);
 
+/** Drawn as the seat's own wood, darker or paler. Every part of it moves by itself, so each surface it has fewer is one thing fewer to draw. */
+const asWood = (d: Drawn): Drawn => {
+  const tone = { woodDark: 0.6, woodPale: 1.6 }[d.surface as string];
+  return tone ? { ...d, surface: "wood", geometry: toned(d.geometry.getAttribute("grain") ? d.geometry : grained(d.geometry), tone) } : d;
+};
+
 /** Half of its seat, the right one or the left, each with the teeth that fit the other's. */
 function half(side: 1 | -1): Drawn[] {
   const ends = [0.2, 0.4, 0.6, 0.8, 0.94, 1].map((k) => (side * k * LONG) / 2);
@@ -54,7 +60,7 @@ function half(side: 1 | -1): Drawn[] {
     });
   }
   // A batten under the seat, which the legs go through.
-  out.push({ surface: "woodDark", geometry: put(hewn(0.1, 0.032, DEEP - 0.05, 0.005, 0.0015), [side * HIP, HIGH - THICK - 0.0155, 0]) });
+  out.push(asWood({ surface: "woodDark", geometry: put(hewn(0.1, 0.032, DEEP - 0.05, 0.005, 0.0015), [side * HIP, HIGH - THICK - 0.0155, 0]) }));
   return out.map((d) => ({ ...d, part: side === 1 ? "right" : "left" }));
 }
 
@@ -67,7 +73,7 @@ function draw(): Drawn[] {
     // Two pieces of leg and two of tenon for the front one, and then as many for the back one.
     const drawn = benchLegs(HIP, HIGH, THICK, DEEP, side);
     const each = drawn.length / 2;
-    return drawn.map((d, i) => ({ ...d, part: `leg-${side === 1 ? "right" : "left"}-${i < each ? "front" : "back"}` }));
+    return drawn.map((d, i) => ({ ...asWood(d), part: `leg-${side === 1 ? "right" : "left"}-${i < each ? "front" : "back"}` }));
   });
   return [...half(1), ...half(-1), ...legs];
 }
