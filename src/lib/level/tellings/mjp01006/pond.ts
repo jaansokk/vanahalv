@@ -27,6 +27,9 @@ const at = (x: number, z: number, y?: number): Spot => ({ x: POND.x + x, z: POND
 
 const pond = placeMade("six-pond-sunk", { id: "six-pond", name: "pond", location: PLACE, at: POND, state: "full" });
 const sluice = placeMade("sluice-beam", { id: "sluice", name: "sluice", location: PLACE, at: { ...GATE, y: 0 }, state: "shut" });
+/** Right under the beam's end, to step up on and jump from. The beam is over it and not over the grass before or behind, which is hard to tell from above. */
+export const BEAM_STONE = { x: GATE.x + 5.55, z: GATE.z } as const;
+const beamStone = placeMade("stone-seat", { id: "beam-stone", name: "beam-stone", location: PLACE, at: BEAM_STONE, yaw: 12, state: "low" });
 
 const stump = placeMade("willow-stump", { id: "willow-stump", name: "willow-stump", location: PLACE, at: STUMP });
 
@@ -98,7 +101,8 @@ export const pondScene: Scene = {
     "pond-takes-elli": ["The water shuts over Elli.", "Vesi sulgub Elli kohal."],
     "pond-they-follow": ["Behind her the five get up. They can't wait any longer.", "Tema selja taga tõusevad viis püsti. Nad ei jaksa enam oodata."],
     "lift-gate": ["Lift the gate", "Tõsta luuk üles"],
-    "gate-too-heavy": ["The gate is too heavy for Elli. Its long beam creaks above a bare patch in the grass.", "Luuk on Elli jaoks liiga raske. Selle pikk hoob kriuksub palja maalapi kohal."],
+    "gate-too-heavy": ["The gate is too heavy for Elli. Its long beam creaks above a flat stone in the grass.", "Luuk on Elli jaoks liiga raske. Selle pikk hoob kriuksub lapiku kivi kohal."],
+    "beam-stone": ["a flat stone", "lapik kivi"],
     "gate-comes-up": ["The beam sinks, and the gate comes up.", "Hoob vajub ja luuk kerkib."],
     "pond-runs-out": ["The pond runs out under the gate.", "Tiik jookseb luugi alt tühjaks."],
     "pond-dries": ["Something large and dark lies in the mud. Its eyes dry up.", "Mudas lebab midagi suurt ja tumedat. Selle silmad kuivavad ära."],
@@ -113,7 +117,7 @@ export const pondScene: Scene = {
     { id: "over-the-beam", at: [GATE.x + 5.4, 3.3, GATE.z], size: [2.6, 1, 0.5] },
     { id: "pond-alder", at: [79.3, 1.5, -4.2], size: [0.3, 3, 0.3] },
   ],
-  objects: [pond.object, sluice.object, stump.object],
+  objects: [pond.object, sluice.object, stump.object, beamStone.object],
   interactions: [
     {
       id: "ask-at-the-pond",
@@ -214,8 +218,8 @@ export const pondScene: Scene = {
       { of: "mud", in: { line: [{ x: 90.5, z: -13.5 }, { x: 94, z: -20 }, { x: 99, z: -36 }], width: 8 } },
       { of: "sand", in: { line: [{ x: 74, z: 0 }, { x: 83.6, z: 0 }], width: 3.6 } },
       { of: "sand", in: { line: [{ x: 92.6, z: 0 }, { x: 99, z: 0 }], width: 3.6 } },
-      // Trodden bare right under the beam's end, by all who ever hung on it: seen from above, it shows where to jump.
-      { of: "sand", in: { line: [{ x: GATE.x + HANG[0] + 0.2, z: GATE.z }, { x: GATE.x + HANG[1] + 0.1, z: GATE.z }], width: 1.15 } },
+      // Trodden bare round the stone, by all who ever hung on the beam.
+      { of: "sand", in: { at: { x: BEAM_STONE.x, z: BEAM_STONE.z }, radius: 1 } },
       // Below the dam it is always wet.
       { of: "mud", in: { line: [{ x: GATE.x, z: -5 }, { x: 87.6, z: -8 }, { x: 90.4, z: -13 }], width: 1.6 } },
     ],
