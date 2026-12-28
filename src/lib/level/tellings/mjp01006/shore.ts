@@ -79,7 +79,9 @@ export const shoreScene: Scene = {
       { line: [{ x: 170, z: -40, y: -3 }, { x: 178, z: -40, y: -1.2 }, { x: 185, z: -40, y: 0.5 }, { x: 202, z: -40, y: 1.2 }], spread: 10 },
     ],
     planting: [
-      { in: [{ x: [158, 168.5], z: [-12, -5] }, { x: [187, 191], z: [-13, -5.5] }], density: 4, mix: { birch: 2, alder: 2, bush: 1 }, size: [0.7, 1.3] },
+      { in: { x: [158, 168.5], z: [-12, -5] }, density: 4, mix: { birch: 2, alder: 2, bush: 1 }, size: [0.7, 1.3] },
+      // Nothing with a crown here: the moon is low behind it, and would lay it across the road as one dark block.
+      { in: { x: [187, 191], z: [-13, -5.5] }, density: 6, mix: { bush: 1 }, size: [0.8, 1.3] },
       { in: [{ x: [SHORE, 170], z: [-7, -1.4] }, { x: [SHORE, 171], z: [1.9, 8] }, { x: [185, 192], z: [-7, -1.4] }, { x: [184, 192], z: [1.9, 8] }], density: 45, mix: { "tall-grass": 1 } },
       { in: [{ x: [168, 190], z: [-6, -2] }, { x: [172, 187], z: [3, 8] }], density: 60, mix: { reeds: 1 }, size: [1, 1.7] },
       { in: { x: [160, 192], z: [-17, -12] }, density: 60, mix: { reeds: 1 }, size: [1.4, 2] },
