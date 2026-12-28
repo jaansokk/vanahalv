@@ -413,6 +413,19 @@ describe("going round and catching up", () => {
     expect(o.wrong).toEqual([]);
   });
 
+  it.each([["just short of its far end", -8.8], ["beyond it", -11]])("don't stand in each other's way at the mouth of a long passage only she fits through, as she stops %s", (_, x) => {
+    // Its first metre and a half has room for one of them, but not for two abreast.
+    const walls = [block("north", [-9, 0], [-3, -0.3]), block("south", [-9, 0], [0.3, 3]), block("in-north", [0, 1.5], [-3, -0.45]), block("in-south", [0, 1.5], [0.45, 3])];
+    const o = outing(walkLevel({ shapes: walls }), "start");
+    goTo(o, { x: 3, z: 0 }, WALK());
+    stand(o, 4);
+    goTo(o, { x, z: 0 }, WALK());
+    expect(o.feet.x).toBeLessThan(x + 0.7);
+    stand(o, 14);
+    expect(distances(o)[4]).toBeLessThan(6.2);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("leaves one that was told to wait however far she goes", () => {
     const o = outing(walkLevel(), "on-lane");
     goTo(o, { x: 18, z: 0 }, RUN());

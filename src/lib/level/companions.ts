@@ -351,6 +351,8 @@ function pointAt(trail: readonly Crumb[], s: number): Vec3 {
 /** How near the way she came one must be to be on it: as far as it walks off her lane, and a little. */
 const ON_TRAIL = WALKS.lane + 0.45;
 const CRUMB = 0.25;
+/** How long a stretch of her way with no room for one that follows has to be for it to go round. */
+const CLOSED = 1;
 /** How much of the way she came is kept, in metres. */
 const TRAIL = 60;
 /** How far she goes in one frame before she has been put somewhere, not walked. */
@@ -814,11 +816,15 @@ class Stepping {
     const speed = (w.hurries ? most : Math.min(pace, most)) * Math.min(1, Math.max(0.25, behind / 0.25));
     // Along the way she came, or from off it straight to its place.
     const [next, near] = this.nextFor(w, goal);
-    if (w.path.length > 0) this.walk(w, next ?? w.path[w.path.length - 1]!, speed, dt);
+    // It sets off round a passage too narrow for it as soon as it knows, and not from its mouth, where
+    // they would all stand in each other's way.
+    const beyond = this.beyond(w, goal);
+    if (beyond && w.path.length === 0) this.plan(w, beyond);
+    if (w.path.length > 0) this.walk(w, beyond ?? next ?? w.path[w.path.length - 1]!, speed, dt);
     else if (next && near) this.walk(w, next, speed, dt);
     // Where she jumped, climbed or swam there is nothing for it to walk on, and where she squeezed
     // through it doesn't fit: it goes round to where the way goes on if there is a way, or stands there.
-    else if (next && !(w.noWay && w.rest > 0 && groundDistance(w.noWay, next) < 1)) this.plan(w, next);
+    else if (next && !this.barred(w, next)) this.plan(w, next);
   }
 
   /** Where she has gone a long way round and come by again, it doesn't walk the round after her but goes straight to its place, `goal` metres along her way. */
@@ -833,27 +839,51 @@ class Stepping {
   /**
    * Where `w` goes next on its way to its place, `goal` metres along the way she came, and whether
    * that is the very next part of the way: the first part of it on from `w` with room for a body, and
-   * from off that way its place, or the last before it with room. Null where there is none, so `w` is
-   * as near as it gets.
+   * from off that way its place. Where its place has no room, as in a passage only she fits through,
+   * it is the next that has on her side of it, so it doesn't wait at the wrong end, or else the last
+   * before it. Null where there is none, so `w` is as near as it gets.
    */
   nextFor(w: Walker, goal: number): [next: Vec3 | null, near: boolean] {
     const first = this.trail[0]!.s;
-    // From crumb to crumb, so the same places are looked at again and again and are known already.
-    const crumb = (s: number) => first + Math.ceil((s - first) / CRUMB - 1e-6) * CRUMB;
-    if (w.arc === w.trod) {
-      const from = Math.min(goal, w.arc + 0.7);
-      for (let s = from; ; s = Math.min(goal, crumb(s + 1e-3))) {
-        const p = this.roomBy(w, pointAt(this.trail, s));
-        // Where it stands already, at the mouth of a passage too narrow for it, is no way on.
-        if (p && (s >= goal || groundDistance(p, w) > COMPANIONS.there)) return [p, s < from + 0.5];
-        if (s >= goal) return [null, false];
-      }
+    // Up to where she stands, as she may have stopped just short of the way out.
+    const last = Math.max(goal, lengthOf(this.trail));
+    const on = w.arc === w.trod;
+    const from = on ? Math.min(goal, w.arc + 0.7) : goal;
+    for (let s = from; s <= last; s = s < goal ? Math.min(goal, this.crumb(s + 1e-3)) : this.crumb(s + 1e-3)) {
+      const p = this.roomBy(w, pointAt(this.trail, s));
+      // Where it stands already, at the mouth of such a passage, is no way on. Nor is where it found no way to.
+      if (p && (s === goal || (groundDistance(p, w) > COMPANIONS.there && (on || !this.barred(w, p))))) return [p, s < from + 0.5];
     }
-    for (let s = goal; ; s = crumb(s - CRUMB)) {
+    if (on) return [null, false];
+    for (let s = goal; ; s = this.crumb(s - CRUMB)) {
       const p = this.roomBy(w, pointAt(this.trail, s));
       if (p) return [p, s > goal - 0.5];
       if (s <= first) return [null, false];
     }
+  }
+
+  /** Where the way she came goes on for `w` after a stretch with no room for it, if it comes to one before its place, `goal`. */
+  beyond(w: Walker, goal: number): Vec3 | null {
+    if (w.arc !== w.trod) return null;
+    const last = lengthOf(this.trail);
+    let open = w.arc;
+    for (let s = this.crumb(w.arc + 1e-3); s <= last && open < goal; s += CRUMB) {
+      const p = this.roomBy(w, pointAt(this.trail, s));
+      if (p && s - open > CLOSED) return p;
+      if (p) open = s;
+    }
+    return null;
+  }
+
+  /** The first crumb at or after `s`. From crumb to crumb, the same places are looked at again and again and are known already. */
+  crumb(s: number): number {
+    const first = this.trail[0]!.s;
+    return first + Math.ceil((s - first) / CRUMB - 1e-6) * CRUMB;
+  }
+
+  /** Whether `w` has just looked for a way to about `p` and found none. */
+  barred(w: Walker, p: Spot): boolean {
+    return w.noWay !== null && w.rest > 0 && groundDistance(w.noWay, p) < 1;
   }
 
   /**

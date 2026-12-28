@@ -250,7 +250,8 @@ const COME_UP = 20;
  * Has Elli walk and run to `legs` spots in turn within `area`, by the shortest way over all ground
  * she can stand on, so close by what stands there and through gaps too narrow for a grown body. At
  * each she waits. Whatever way she took, everyone who follows must come up to her by their own feet,
- * or as near as a body as wide as theirs can get. Tells of each one who doesn't.
+ * or as near as a body as wide as theirs can get, unless she stops deep in a passage that only she
+ * fits through. Tells of each one who doesn't.
  */
 export function strolls(o: Outing, area: Area, seed: number, legs: number): string[] {
   const grid = new Grid(walkable(o.module, o.state.world, o.feet, area), { ...o.feet });
@@ -270,6 +271,8 @@ export function strolls(o: Outing, area: Area, seed: number, legs: number): stri
     for (const p of grid.way(from, to)) goTo(o, p, speed, 0.25);
     const behind = () => o.company.file.map((id) => walker(o, id)).filter((w, place) => groundDistance(w, o.feet) > (place + 1) * COMPANIONS.apart + WITH_HER);
     for (let t = 0; t < COME_UP && (t < 1 || behind().length > 0); t++) stand(o, 1);
+    // Deep in a passage that only she fits through, she is alone: they wait where she went in, and come round once she is out.
+    if (!grid.stands.some((p) => room.get(p) && groundDistance(p, o.feet) < WITH_HER / 2)) continue;
     for (const w of behind()) {
       const nearer = Math.min(...[...grid.flood(grid.nearest(w), (p) => room.get(p)!).keys()].map((p) => groundDistance(p, o.feet)));
       if (nearer < groundDistance(w, o.feet) - WITH_HER) stuck.push(`seed ${seed}, leg ${leg}, from ${from.x.toFixed(1)}, ${from.z.toFixed(1)} to ${o.feet.x.toFixed(1)}, ${o.feet.z.toFixed(1)}: ${w.id} is left at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`);
