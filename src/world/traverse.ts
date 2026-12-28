@@ -5,9 +5,10 @@
 import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
 import { Quaternion, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
-import type { Restriction } from "../lib/level/contract";
+import type { Restriction, SeatDef } from "../lib/level/contract";
 import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
+import { seatedAt, stepSitting, type Sitting } from "../lib/level/sitting";
 import { workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
@@ -89,6 +90,10 @@ export interface TraversalSetup {
   raised: number;
   /** What a staged moment has her watch (../lib/level/moments.ts `watched`), or null: she turns to it on the ground, and looks at it. */
   watch: Vec3 | null;
+  /** What a staged moment has her sit on (../lib/level/moments.ts `seatIn`), or null, the corners she walks round to it, and how far she is with it. */
+  seat: SeatDef | null;
+  way: readonly Flat[];
+  sitting: Sitting | null;
   /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
   push: { x: number; y: number };
   /** Puts her back on her feet, as a restore does. */
@@ -129,6 +134,9 @@ export function createTraversal(
     read: null,
     raised: 0,
     watch: null,
+    seat: null,
+    way: [],
+    sitting: null,
     push: { x: 0, y: 0 },
     reset() {
       setup.state = restart(setup.state);
@@ -138,6 +146,8 @@ export function createTraversal(
       setup.pending = null;
       setup.read = null;
       setup.watch = null;
+      setup.seat = null;
+      setup.sitting = null;
     },
   };
   return setup;
@@ -317,6 +327,11 @@ export function traverseFrame(f: Frame): void {
   const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
   const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
   if (turns) drive = { ...drive, face: aside! };
+  // Or has her sit down: she walks to before the seat, and stays there while she is drawn on it, out of everyone's way.
+  const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way) : null;
+  tr.sitting = sat?.next ?? null;
+  if (sat?.velocity) drive = { ...drive, velocity: { ...sat.velocity, y: drive.velocity.y }, face: sat.face };
+  if (sat?.place) drive = { ...drive, place: sat.place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
   // Something she carries ruled a move out: she hesitates over it, which shows why.
   // Where there is no way up from where she hangs, she looks up at what is over her.
   const over = drive.refused === "room" && state.mode.kind === "hang" ? { ...state.mode.hold.top, y: state.mode.hold.grip + sized(0.6) } : null;
@@ -371,7 +386,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (reads || turns ? 6 : drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || sat?.face ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -425,7 +440,8 @@ export function traverseFrame(f: Frame): void {
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
-    work: pose,
+    work: pose ?? (sat && tr.sitting && sat.down > 0 ? seatedAt(tr.sitting.seat, at.y, sat.down) : null),
+    seat: tr.sitting?.from ? tr.sitting.seat : null,
     look,
   });
 

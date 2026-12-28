@@ -11,6 +11,8 @@ import { DRAPE, legsOf, skirt } from "./drape";
 import { CHILD, type Weight } from "./figure";
 import { gaitClips } from "./gait";
 import { AROUND, CUT, cutGown, type Pattern } from "./gown";
+import { beforeSeat, seatedAt, SIT } from "./level/sitting";
+import type { SeatDef } from "./level/contract";
 import { bindPlace, boneIndex, pointsOn, restOf } from "./limbs";
 import { CLIPS } from "./locomotion";
 import { PAINT } from "./outfit";
@@ -18,6 +20,7 @@ import { applyReshape, reshape, reshapeClips, shapeOf, type Reshape } from "./re
 import { childBody } from "./sculpt";
 import { SLEEVES, sleeves } from "./sleeves";
 import { WELLIES, bootTop, wellies } from "./wellies";
+import { bodyAtWork, handsAtWork } from "./workPose";
 
 // Each test poses her through whole clips and checks every point of her against a garment, which takes seconds.
 vi.setConfig({ testTimeout: 120_000 });
@@ -241,8 +244,8 @@ interface Dressed {
   fitted: AnimationClip[];
   /** The nightgown as it is cut for her. */
   pattern: Pattern;
-  /** Places all she wears for the pose her bones are in. */
-  pose(): void;
+  /** Places all she wears for the pose her bones are in, on a seat if she sits. */
+  pose(seat?: SeatDef): void;
   skirt: BufferGeometry;
   /** The skirt as it lies, open at its hem and at its top. */
   cloth: Gauge;
@@ -271,8 +274,8 @@ function dress(weight: Weight = "fuller", gait: Gait = "hers"): Dressed {
     plan,
     fitted,
     pattern,
-    pose() {
-      cloth.hang();
+    pose(seat) {
+      cloth.hang(seat);
       boots.pose();
       arms.pose();
       for (const worn of [lies, ...shells.map((shell) => shell.lies), ...tubes.map((tube) => tube.lies)]) worn.refresh();
@@ -487,6 +490,92 @@ describe("the nightgown's skirt on the six-year-old", () => {
       expect(n.length()).toBeCloseTo(1, 3);
       expect(n.x * position.getX(i) + n.z * (position.getZ(i) + 0.03)).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("Elli on a bench", () => {
+  const BENCH = { high: 0.45, thick: 0.05, deep: 0.29, half: 0.86 };
+  const seat: SeatDef = { x: 1, y: BENCH.high, z: 2, yaw: 0 };
+  /** How far into the bench's plank `p` is, or 0. */
+  const into = (p: Vector3) => {
+    const behind = seat.z - p.z;
+    if (behind <= 0 || behind >= BENCH.deep || Math.abs(p.x - seat.x) >= BENCH.half) return 0;
+    return Math.max(0, Math.min(BENCH.high - p.y, p.y - (BENCH.high - BENCH.thick), behind));
+  };
+  /** Her and what she wears, `down` of the way onto it. */
+  function sat(she: Dressed, place: Group, down: number): void {
+    const feet = beforeSeat(seat);
+    place.position.set(feet.x, 0, feet.z);
+    const mixer = new AnimationMixer(she.model);
+    mixer.clipAction(she.fitted.find((c) => c.name === CLIPS.idle)!).play();
+    mixer.setTime(0);
+    const bones = new Map(she.mesh.skeleton.bones.map((bone) => [bone.name, bone]));
+    const at = { feet: { ...feet, y: 0 }, ahead: new Vector3(0, 0, 1), across: new Vector3(1, 0, 0) };
+    const p = seatedAt(seat, 0, down);
+    place.updateMatrixWorld(true);
+    bodyAtWork(she.model, bones, p, at);
+    handsAtWork(bones, p, at);
+    place.updateMatrixWorld(true);
+    she.pose(seat);
+  }
+  const seated = (down = 1) => {
+    const she = dress();
+    const place = new Group();
+    place.add(she.model);
+    she.model.scale.setScalar(she.plan.scale);
+    sat(she, place, down);
+    const v = new Vector3();
+    const bone = (name: string) => she.mesh.skeleton.bones.find((b) => b.name === name)!.getWorldPosition(new Vector3());
+    const all = [
+      ...pointsOf(she.mesh, she.mesh.skeleton.bones.map((b) => b.name)).map((i) => she.mesh.localToWorld(she.mesh.getVertexPosition(i, v)).clone()),
+      ...Array.from({ length: she.boots.geometry.getAttribute("position").count }, (_, i) => she.mesh.localToWorld(v.fromBufferAttribute(she.boots.geometry.getAttribute("position") as BufferAttribute, i)).clone()),
+    ];
+    const cloth = Array.from({ length: she.skirt.getAttribute("position").count }, (_, i) => she.mesh.localToWorld(v.fromBufferAttribute(she.skirt.getAttribute("position") as BufferAttribute, i)).clone());
+    return { she, bone, all, cloth };
+  };
+
+  it("has her hips over it, her thighs level, her calves hanging and her back upright", () => {
+    const { bone } = seated();
+    const [hip, knee, foot, neck, hand] = ["thigh_l", "calf_l", "foot_l", "neck_01", "hand_l"].map(bone) as [Vector3, Vector3, Vector3, Vector3, Vector3];
+    expect(hip.z).toBeLessThan(seat.z - 0.08);
+    expect(hip.z).toBeGreaterThan(seat.z - BENCH.deep);
+    expect(hip.y - BENCH.high).toBeGreaterThan(0.03);
+    expect(hip.y - BENCH.high).toBeLessThan(0.09);
+    expect(Math.abs(knee.y - hip.y)).toBeLessThan(0.05);
+    expect(knee.z).toBeGreaterThan(seat.z + 0.05);
+    expect(foot.z).toBeGreaterThan(seat.z + 0.05);
+    expect(foot.y).toBeGreaterThan(0.1);
+    expect(foot.y).toBeLessThan(knee.y - 0.2);
+    expect(Math.abs(neck.z - hip.z)).toBeLessThan(0.08);
+    // Her hands lie over her thighs.
+    expect(hand.y).toBeGreaterThan(knee.y);
+    expect(hand.y - knee.y).toBeLessThan(0.14);
+    expect(hand.z).toBeLessThan(knee.z);
+  });
+
+  it("goes into it nowhere as she sits, nor does her nightgown, which hangs on over its edge", () => {
+    const { all, cloth, she } = seated();
+    const deepest = Math.max(...all.map(into));
+    const sunk = Math.max(...cloth.map(into));
+    console.log(`on the bench: she is ${(deepest * 100).toFixed(1)} cm into it and her nightgown ${(sunk * 100).toFixed(1)} cm`);
+    // She rests on it, not over it, though flesh gives a little on a plank.
+    expect(deepest).toBeLessThan(0.02);
+    const lowest = Math.min(...all.filter((p) => p.z < seat.z - 0.02).map((p) => p.y));
+    console.log(`her lowest behind its edge is ${((lowest - BENCH.high) * 100).toFixed(1)} cm over it`);
+    expect(lowest - BENCH.high).toBeLessThan(0.015);
+    expect(sunk).toBeLessThan(0.005);
+    expect(Math.min(...cloth.filter((p) => p.z < seat.z - 0.01 && p.z > seat.z - BENCH.deep).map((p) => p.y))).toBeGreaterThan(BENCH.high - 0.005);
+    expect(Math.min(...cloth.map((p) => p.y))).toBeLessThan(BENCH.high - 0.1);
+    const out = legsThroughSkirt(she)();
+    expect(Math.max(...out) * she.plan.scale).toBeLessThan(0.02);
+  });
+
+  it("keeps out of it on the way down too, and stands as she did at the beginning", () => {
+    for (const down of [0.25, 0.5, 0.75]) expect(Math.max(...seated(down).all.map(into)), `${down}`).toBeLessThan(0.04);
+    const { bone } = seated(0);
+    expect(bone("foot_l").y).toBeLessThan(0.07);
+    expect(bone("pelvis").y).toBeGreaterThan(0.5);
+    expect(SIT.before).toBeGreaterThan(0.3);
   });
 });
 

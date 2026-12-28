@@ -6,7 +6,7 @@
 // The smithy's middle is at SMITHY. Its room is 3.86 m by 8.66 m, the door in its end at +z, towards
 // the camera, and the forge at -z. Seen from the hole, everything within 3.5 m is bare floor.
 
-import { placeBook, placeBuilding, placeMade, type LevelContext, type MomentDef, type Outcome, type ShapeDef } from "@vanahalv/level";
+import { placeBook, placeBuilding, placeMade, type LevelContext, type MomentDef, type Outcome, type SeatDef, type ShapeDef } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
 import { ROAD, SEAM } from "./way";
@@ -64,7 +64,13 @@ const CORNER = [at(-4.2, 5.1), at(-5.1, 4.4)] as const;
 const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
 
 /** In the morning they go to the bench by the door and stand about its ends, out of the way of who looks at it, with its middle left for Elli. */
-const ABOUT_BENCH = [at(1.9, 5), at(0.9, 5.1), at(4.95, 4.95), at(6.1, 4.9), at(0.2, 6.3)] as const;
+const ABOUT_BENCH = [at(1.9, 5), at(0.9, 5.1), at(6.1, 4.6), at(5.4, 5.2), at(0.2, 6.3)] as const;
+/** There is room for four on it, side by side: Elli, and the three women. The two brothers, who say so, stand. */
+const onBench = (x: number): SeatDef => ({ ...at(3.35 + x, 5.095), y: 0.45, yaw: 0 });
+const ELLIS_SEAT = onBench(-0.23);
+const SEATS = { "middles-wife": onBench(0.25), "elders-wife": onBench(0.68), [LAST]: onBench(-0.65) } as const;
+/** Where they go to sit down: before their places, as near one another as they can stand. */
+const BEFORE_SEATS = { "middles-wife": at(3.8, 5.5), "elders-wife": at(4.5, 5.5), [LAST]: at(2.5, 5.5) } as const;
 
 /**
  * The yard about them: its ground from the seam to x 222, z -14 to 8. A pole fence stands along the road
@@ -362,7 +368,14 @@ export const smithyScene: Scene = {
       ],
     },
     { id: "to-the-bench", beats: [{ seconds: 5.5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { face: at(3.35, 4.95) }, camera: at(3.35, 4.95) }] },
-    { id: "round-the-bench", beats: [{ seconds: 3.4, say: "sit-little-brother", elli: { face: at(3.35, 4.95) }, camera: at(3.35, 4.95) }] },
+    {
+      id: "round-the-bench",
+      beats: [
+        // Wherever the brothers have stepped aside to meanwhile, they come back to where they hide nobody.
+        { seconds: 1.6, say: "sit-little-brother", walk: Object.fromEntries(BROTHERS.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { sit: ELLIS_SEAT }, camera: at(3.35, 4.95) },
+        { seconds: 4.4, walk: BEFORE_SEATS, sit: SEATS },
+      ],
+    },
   ],
   encounters: [
     { id: "bore-the-hole", area: within([-1.9, 1.9], [-4.3, 4.3]) },

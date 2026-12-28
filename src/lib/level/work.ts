@@ -95,6 +95,8 @@ export interface WorkHand {
   wrist: Vec3;
   along: Vec3;
   across: Vec3;
+  /** How far her fingers close round what she holds: all the way by default, and 0 with them straight. */
+  curl?: number;
 }
 
 /**
@@ -113,6 +115,8 @@ export interface WorkPose {
   /** How far her heels and her shoulders are up. */
   heels: number;
   shrug: number;
+  /** Where her ankles go, and how far her toes hang down, in radians, when her feet don't stay where they stand, as sitting (./sitting.ts). */
+  feet?: { l: { at: Vec3; toes: number }; r: { at: Vec3; toes: number } };
   hands: { l: WorkHand; r: WorkHand };
   /** Where what she strikes with is, and how it is turned from the way it stands before her as she carries it. */
   tool: { at: Vec3; turn: Quaternion } | null;

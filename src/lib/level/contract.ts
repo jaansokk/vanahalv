@@ -626,6 +626,17 @@ export interface LeapDef {
 }
 
 /**
+ * Where someone sits on a thing: the middle of its front edge where they sit, on top, `y` being how
+ * high that is, and the way they face, out over that edge, in degrees as an object's yaw.
+ */
+export interface SeatDef {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+/**
  * One part of a staged moment, `seconds` long. What it gives each companion begins with it. A walk
  * goes on into the next beats until the companion gets there, or is given something else to do. What
  * it has objects show, and what Elli watches, last until a later beat says otherwise or the moment ends.
@@ -648,15 +659,21 @@ export interface BeatDef {
   /** Which way each turns while it stands: towards Elli by default. */
   face?: Readonly<Record<Id, Spot>>;
   /**
+   * Who sits down, and on what: a made person who can sit, within a metre of where it last walked to,
+   * once it is there. It sits until it walks or leaps again or play goes on, and on under an ending.
+   */
+  sit?: Readonly<Record<Id, SeatDef>>;
+  /**
    * The state each object shows from here on, wherever it stands. Only shown: what is solid, what
    * play reads and what is saved change when the moment ends, with its outcome.
    */
   objects?: Readonly<Record<Id, { state: string }>>;
   /**
-   * Elli's own part: the spot she turns to from here on, and looks at, `y` being how high it is, 0.8 m
-   * above the ground by default. Hanging, she only looks. Nothing else of hers.
+   * Elli's own part, either or both. `face`: the spot she turns to from here on, and looks at, `y`
+   * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
+   * the seat she walks to and sits down on, until play goes on, and on under an ending. Nothing else of hers.
    */
-  elli?: { face: Spot };
+  elli?: { face?: Spot; sit?: SeatDef };
   /**
    * What the picture turns to from here on, so that what happens at its edge is seen: the camera moves
    * to halfway between Elli and this spot, 5 m at most, and back to her once the moment is over.
