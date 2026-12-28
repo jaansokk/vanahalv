@@ -419,6 +419,17 @@ export const surfaces = {
       roughness: [0.6, 1],
       photo: { id: "lichen_rock", tile: 1.6, normalScale: 1.3 },
     }),
+  // The landscape's boulders, of the grey of the made things' fieldstone (../lib/made/surfaces.ts).
+  fieldstone: () =>
+    surfaceMaterial({
+      colors: ["#8d8a81", "#66645d", "#9da487"],
+      scale: 4,
+      space: "world",
+      bump: 0.02,
+      accent: 0.24,
+      accentScale: 1.5,
+      roughness: [0.85, 1],
+    }),
   // Forest ground 03, with pine needles, Rob Tuytel, Poly Haven, CC0.
   ground: () =>
     surfaceMaterial({
