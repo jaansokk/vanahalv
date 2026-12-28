@@ -372,6 +372,11 @@ export interface ObjectDef {
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
   /**
+   * Whether its boxes are never drawn, and hide nothing: a wall that isn't seen, there in the states in
+   * `solidIn`, as a way that shuts behind Elli for good. Only for an object without an asset.
+   */
+  undrawn?: boolean;
+  /**
    * That it gives under Elli's weight: while she hangs from the shape `by`, in each state named here it
    * shows the one beside it, and goes back as she lets go, as a beam that sinks and swings up again.
    * Several things can give at once, as a gate and its water. Only shown: what is there for her to stand

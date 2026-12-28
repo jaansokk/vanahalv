@@ -138,6 +138,9 @@ const fresh = params.has("fresh");
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 /** How long the note that progress isn't being kept stays. */
 const NOTE_MS = 6000;
+/** How low a screen is a phone's held sideways, in px, as in styles.css, and how far the picture goes down there under a quote, in metres. */
+const LOW_SCREEN = 480;
+const QUOTE_LOWERS = -0.75;
 const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
@@ -375,7 +378,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     },
     [module],
   );
-  const asideNow = useCallback(() => asideFor(module, moment.current?.staging ?? null, playerState.position), [module]);
+  // On a low screen a quote at the foot would lie over her where she is seen from the side: the picture goes down, and she up it.
+  const quoted = useRef(false);
+  const asideNow = useCallback(() => ({ ...asideFor(module, moment.current?.staging ?? null, playerState.position), y: quoted.current ? QUOTE_LOWERS : 0 }), [module]);
   // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
   const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
   /** How far a blow that shook the place throws the picture off now: not at all for a player who asks for less motion. */
@@ -1304,6 +1309,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const putBy = page !== null || staged || state.world.ending !== null;
   useEffect(() => passages.hold({ putBy, paused }), [passages, putBy, paused]);
   const freshPassage = putBy || paused ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
+  quoted.current = freshPassage !== null && where.view === "side" && window.innerHeight <= LOW_SCREEN;
   const pagePassages = page?.passages;
   const pageViews = useMemo(() => (pagePassages ?? []).flatMap((id) => (module.passages ?? []).filter((p) => p.id === id).map((p) => passageView(p, language))), [pagePassages, module, language]);
   const turns = page && reading.current && readingPrompt(reading.current);

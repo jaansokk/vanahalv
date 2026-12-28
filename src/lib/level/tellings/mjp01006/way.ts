@@ -28,5 +28,5 @@ export const ROAD = 2.4;
  */
 export const LIGHTS: readonly LightDef[] = [
   { id: "low-sun", time: "sunset", active: (ctx) => ctx.solved("plan-heard") },
-  { id: "nightfall", time: "night", active: (ctx) => ctx.solved("forest-crossed") },
+  { id: "nightfall", time: "night", active: (ctx) => ctx.world.facts.alone === true },
 ];

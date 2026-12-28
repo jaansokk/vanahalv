@@ -12,7 +12,8 @@ import { gather, gone, type Walker } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { lengthOf } from "../../moments";
 import { applyOutcome, arrivalAt, arrive, failAttempt, footing, hazardAt, objective } from "../../state";
-import { BANK, BOUGH, DOWN, FOOT, SHORE, WAITS } from "./forest";
+import { worldTerrain } from "../../reach";
+import { BANK, BOUGH, DOWN, FOOT, LIP, SHORE, WAITS } from "./forest";
 import { after, begin, offered, resumed } from "./playing";
 import { FIVE } from "./six";
 
@@ -218,16 +219,22 @@ describe("a fall into the branches", () => {
     }
   });
 
-  it("puts her back on the far bank if she walks off it again, the five still gone", () => {
+  it("is none where she lets go over the bank's green edge", () => {
+    for (const x of [LIP.at + 0.2, BANK - 0.3, BANK + 0.2]) {
+      const w = simOn(terrainOf(level), { ...at(x, HANGING - 0.3) }, "side", { x: 1, z: 0 });
+      play(w, keys("KeyS"), seconds(1));
+      expect(hazardAt(level, onTheWay, w.feet), `${x}`).toBeNull();
+      expect(w.s.mode.kind).toBe("ground");
+      expect(doing(comes(onBrow(), at(w.feet.x, w.feet.y), true)), `${x}`).toEqual(all("away"));
+    }
+  });
+
+  it("can't happen to her again once the five are gone: the way back is shut", () => {
     const s = over(onBrow());
-    const w = simOn(terrainOf(level), { ...at(BANK + 0.4, DOWN) }, "side", { x: -1, z: 0 });
-    for (let i = 0; i < 180 && hazardAt(level, s, w.feet) === null; i++) play(w, keys("KeyA"), 1);
-    const fall = footing(level, s, { ...at(w.feet.x, w.feet.y) }, new Set());
-    expect(fall).toMatchObject({ kind: "fail", by: "valley-branches-far", stage: "valley-gives-far" });
-    const back = failAttempt(s, "valley-branches-far", true, { module: level }).state;
-    expect(back.checkpoint).toBe("valley-far-side");
-    expect(back.world.solved).toContain("forest-crossed");
-    expect(doing(back)).toEqual(all("away"));
+    const w = simOn(worldTerrain(level, s.world), { ...at(BANK + 0.4, DOWN) }, "side", { x: -1, z: 0 });
+    play(w, keys("KeyA"), seconds(3));
+    expect(hazardAt(level, s, w.feet)).toBeNull();
+    expect(w.feet.x).toBeGreaterThan(LIP.at);
   });
 });
 

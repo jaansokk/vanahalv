@@ -42,7 +42,7 @@ export function objectSolids(module: LevelModule, world: WorldState, shown = fal
   const solids: Solid[] = [];
   for (const o of module.objects ?? []) {
     const s = world.objects[o.id];
-    if (!s || typeof s.place !== "object" || !o.boxes || (shown ? o.asset !== undefined : !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
+    if (!s || typeof s.place !== "object" || !o.boxes || (shown ? o.asset !== undefined || o.undrawn : !blocksIn(o, s.state)) || o.hiddenIn?.includes(s.state)) continue;
     const place = s.place;
     const yaw = s.yaw * DEG;
     const c = Math.cos(yaw);

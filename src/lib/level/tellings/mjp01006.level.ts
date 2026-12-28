@@ -41,6 +41,6 @@ export default defineLevel({
   companions: COMPANIONS,
   ...lists,
   landscape: { seed: 6, around: "meadow", ...land },
-  facts: { tongue: false, pulls: 0, gathered: false },
+  facts: { alone: false, tongue: false, pulls: 0, gathered: false },
   start: "at-the-start",
 });

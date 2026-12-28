@@ -31,6 +31,8 @@ const PIT = { at: FOOT.at + 1.45, y: -7 } as const;
 /** The far bank, and its height. */
 export const BANK = 141.6;
 export const DOWN = -3.75;
+/** Where its green edge begins, over the branches: whoever lets go over it lands on it. */
+export const LIP = { at: BANK - 0.75, y: DOWN - 0.3 } as const;
 /** The far end of the level bank, and of the climb up from it. */
 const [CLIMB, FLAT] = [146.4, 153] as const;
 /** The heap's middle, and the pine whose low limb runs along the lane. Both are made to fit these places. */
@@ -134,9 +136,10 @@ export const forestScene: Scene = {
     { ...slope("valley-under", BED, FOOT, [BESIDE, WIDE[1]]), slippery: true },
     slope("valley-side-back", FOOT, TOP, [WIDE[0], BESIDE]),
     { ...slope("valley-under-back", PIT, FOOT, [WIDE[0], BESIDE]), slippery: true },
-    level("valley-bed", [BED.at, BANK - 1.6], BED.y, 1, [BESIDE, WIDE[1]]),
-    level("valley-pit", [PIT.at, BANK - 1.6], PIT.y, 1, [WIDE[0], BESIDE]),
-    { ...slope("valley-bank-side", { at: BANK - 1.6, y: BED.y }, { at: BANK, y: DOWN }), slippery: true },
+    level("valley-bed", [BED.at, BANK - 1.95], BED.y, 1, [BESIDE, WIDE[1]]),
+    level("valley-pit", [PIT.at, BANK - 1.95], PIT.y, 1, [WIDE[0], BESIDE]),
+    { ...slope("valley-bank-side", { at: BANK - 1.95, y: BED.y }, LIP), slippery: true },
+    slope("valley-lip", LIP, { at: BANK, y: DOWN }),
     // Down past the bed, so that it stops whoever is in the branches.
     level("valley-far-bank", [BANK, CLIMB], DOWN, 4.2),
     slope("valley-climb", { at: CLIMB, y: DOWN }, { at: FLAT, y: FLATS }),
@@ -147,23 +150,41 @@ export const forestScene: Scene = {
     ...growth.shapes,
     ...pine.shapes,
   ],
-  objects: [heap.object, growth.object, pine.object],
+  objects: [
+    heap.object,
+    growth.object,
+    pine.object,
+    {
+      id: "valley-behind-her",
+      name: "valley-heap",
+      location: VALLEY,
+      at: { x: LIP.at - 0.1, z: 0, y: DOWN },
+      boxes: [{ at: [0, 1.6, 0], size: [0.2, 4.4, 6], colour: EARTH }],
+      state: "open",
+      solidIn: ["shut"],
+      undrawn: true,
+    },
+  ],
   // Where the wood opens, the last of the sun comes through to the limb, and to whoever jumps for it, until night.
-  sources: [{ id: "valley-last-sun", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#ffb27a", strength: 7, reach: 6, active: (ctx) => !ctx.solved("forest-crossed") }],
+  sources: [{ id: "valley-last-sun", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#ffb27a", strength: 9, reach: 6.5, active: (ctx) => ctx.world.facts.alone !== true }],
   arrivals: [
     // They stay at the edge and look after her, whether she stops there or goes straight over it.
     { id: "valley-over-the-brow", area: { x: [126.4, FOOT.at], z: [-3, 3] }, active: (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === "following", act: () => ({ companions: waiting() }) },
     {
       id: "valley-landed",
-      area: { x: [BANK + 0.1, FLAT], z: [-3, 3] },
+      area: { x: [LIP.at + 0.15, FLAT], z: [-3, 3] },
       landed: true,
       act: (): Outcome => ({
         stage: loss.id,
         companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "away" as const }])),
         solve: "forest-crossed",
+        // There is no way back into the branches: nothing is left there for her.
+        objects: { "valley-behind-her": { state: "shut" } },
         checkpoint: "valley-far-side",
       }),
     },
+    // The sun is still there as they jump. It goes down once she goes on alone.
+    { id: "valley-on-alone", area: { x: [BANK + 2.6, SHORE], z: [-3, 3] }, active: (ctx) => ctx.solved("forest-crossed"), act: () => ({ facts: { alone: true } }) },
   ],
   moments: [loss, ...falls.map((f) => f.moment)],
   hazards: falls.map((f) => f.hazard),
@@ -176,7 +197,7 @@ export const forestScene: Scene = {
     ground: [
       { shapes: ["valley-brow", "valley-edge"], of: "forest" },
       { shapes: ["valley-side", "valley-side-back", "valley-under", "valley-under-back", "valley-bed", "valley-pit"], of: "forest" },
-      { shapes: ["valley-bank-side", "valley-far-bank", "valley-climb", "valley-flats"], of: "meadow" },
+      { shapes: ["valley-bank-side", "valley-lip", "valley-far-bank", "valley-climb", "valley-flats"], of: "meadow" },
     ],
     patches: [
       { of: "forest", in: { x: [112, 140.2], z: [-34, 12] } },

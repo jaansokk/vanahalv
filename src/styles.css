@@ -1781,15 +1781,14 @@ kbd {
 }
 
 /* Seen from the side she stands low in the picture, with what threatens her below and the sky empty
-   above, so the lines and the hint are written on the sky. */
+   above, so the lines are written on the sky. The hint is of the controls, and is at the foot with them. */
 .hud[data-sky="true"] .level-line {
   bottom: auto;
   top: 104px;
 }
 
 .hud[data-sky="true"] .level-hint {
-  bottom: auto;
-  top: 152px;
+  bottom: calc(34px + var(--foot, 0px));
 }
 
 @media (max-height: 480px) {
@@ -1842,7 +1841,7 @@ kbd {
   }
 
   .hud[data-sky="true"] .level-hint {
-    top: 100px;
+    bottom: calc(14px + var(--foot, 0px));
   }
 }
 
@@ -2250,7 +2249,8 @@ kbd {
 }
 
 /* A line or a hint at the foot takes their place for as long as it is there. */
-.hud:not([data-sky="true"]):has(.level-line span, .level-hint) ~ .first-controls {
+.hud:not([data-sky="true"]):has(.level-line span) ~ .first-controls,
+.hud:has(.level-hint) ~ .first-controls {
   opacity: 0;
 }
 

@@ -101,7 +101,7 @@ function begin(module: LevelModule, state: LevelState, company: Company, b: Beat
       next.stuck = 0;
     }
     next.leap = b.leap?.[w.id] ? { from: { x: w.x, y: w.y, z: w.z }, by: b.leap[w.id]!, seconds: b.seconds, at } : undefined;
-    if (b.walk?.[w.id]) next.walk = { to: b.walk[w.id]!, run: b.run === true };
+    if (b.walk?.[w.id]) next.walk = { to: b.walk[w.id]!, run: b.run === true, waited: b.waits !== undefined };
     if (b.vanish?.includes(w.id) && !w.vanish) next.vanish = { seconds: b.seconds, at };
     return next;
   });

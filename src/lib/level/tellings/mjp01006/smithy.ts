@@ -157,7 +157,11 @@ export const smithyScene: Scene = {
   sources: [
     // It is night, so nothing comes in at its window and its door, and a room has four at most.
     // The smithy's own lantern hangs over where the book appears.
-    ...smithy.sources.filter((s) => s.id !== "smithy-window" && s.id !== "smithy-doorway").map((s) => (s.id === "smithy-lantern" ? { ...s, strength: 7 } : s)),
+    ...smithy.sources.filter((s) => s.id !== "smithy-window" && s.id !== "smithy-doorway").map((s) => {
+      if (s.id === "smithy-lantern") return { ...s, strength: 7 };
+      // Back in the hearth and higher, so that whoever stands by it isn't lit white.
+      return s.id === "smithy-forge" && s.at ? { ...s, at: { x: s.at.x, y: 1.75, z: s.at.z - 0.55 } } : s;
+    }),
     // By the thin board and its auger, the brightest place on the wall.
     { id: "lantern-glow", object: "lantern", at: at(INSIDE + 0.42, -0.72, FLOOR + 1.1), colour: "#ffc07a", strength: 10, reach: 3.4 },
     { id: "bench-lantern-glow", object: "bench-lantern", at: at(2.04, 3.9, 2.55), colour: "#ffc88c", strength: 20, reach: 12 },
@@ -216,6 +220,8 @@ export const smithyScene: Scene = {
     ...fence,
     ...bounds,
     ...birches,
+    // Close behind its far wall she would be out of sight, under the eaves.
+    { ...bound("behind-the-smithy", [SMITHY.x - 3.1, SMITHY.x - 2.21], [SMITHY.z - 4.7, SMITHY.z + 4.25]), undrawn: true },
     { id: "yard-ground", at: [(SEAM.yard + 222) / 2, -0.5, -3], size: [222 - SEAM.yard, 1, 22], colour: "#4f5140" },
     ...smithy.shapes,
   ],

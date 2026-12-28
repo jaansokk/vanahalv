@@ -333,6 +333,8 @@ function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMaterial 
   const m = foliageMaterial(map, color);
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\nnormal = normalize( normal * faceDirection + ${LEAVES_UP.toFixed(2)} * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );`);
+    // No shine: at a grazing angle to a low light, a whole card of leaves would flash white.
+    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularColor = vec3( 0.0 );\nmaterial.specularF90 = 0.0;");
   };
   m.customProgramCacheKey = () => "leaves";
   return m;

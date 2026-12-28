@@ -574,6 +574,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     strings(o.states, `${path}.states`);
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
+    if (o.undrawn !== undefined && typeof o.undrawn !== "boolean") add("malformed", `${path}.undrawn`, "undrawn is true or false.");
+    if (o.undrawn === true && o.asset !== undefined) add("malformed", `${path}.undrawn`, "Only an object of rough boxes can go undrawn: leave asset out.");
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
     if (o.pulled !== undefined) gives(o, o.pulled, `${path}.pulled`);
     if (o.appears !== undefined && typeof o.appears !== "boolean") {

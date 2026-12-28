@@ -86,6 +86,8 @@ export interface Walker extends Vec3 {
   walk?: {
     to: Spot;
     run: boolean;
+    /** Whether the beat waits for it to get there. */
+    waited?: boolean;
     /** The nearest to it so far, and for how long it has come no nearer: then it goes past the others as if they weren't there (`PASSES`). */
     least?: number;
     late?: number;
@@ -194,9 +196,9 @@ export function figureInFrame(camera: Camera, at: Vec3, height: number): boolean
 }
 
 /**
- * For how long one that walks somewhere in a staged moment lets the others keep it from getting any
- * nearer, in seconds. A moment has only so long, and five round one bench can stand in each other's
- * way for good. Then it goes through them, which hardly shows among so many.
+ * For how long one that a staged moment waits for (`BeatDef.waits`) lets the others keep it from getting
+ * any nearer to where it walks, in seconds. A moment has only so long, and five round one bench can stand
+ * in each other's way for good. Then it goes through them, which hardly shows among so many.
  */
 const PASSES = 0.6;
 const passes = (w: Walker | undefined): boolean => (w?.walk?.late ?? 0) > PASSES;
@@ -999,7 +1001,7 @@ class Stepping {
       const left = groundDistance(w, to);
       const { least = Infinity, late = 0 } = w.walk;
       if (left <= COMPANIONS.there) w.walk = undefined;
-      else if (!passes(w)) {
+      else if (w.walk.waited && !passes(w)) {
         w.walk = left < least - 0.02 ? { ...w.walk, least: left, late: 0 } : { ...w.walk, late: late + dt };
         // Straight on from here, whatever way round them it was looking for.
         if (passes(w)) Object.assign(w, { path: [], noWay: null, stuck: 0, rest: 0 });

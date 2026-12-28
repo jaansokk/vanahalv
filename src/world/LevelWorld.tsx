@@ -459,7 +459,7 @@ function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: st
       </LevelModel>
     );
   }
-  return <ObjectBoxes boxes={boxesIn(def, state)} />;
+  return def.undrawn ? null : <ObjectBoxes boxes={boxesIn(def, state)} />;
 }
 
 /** A leaf of a room's door, which fades once it stands open. */

@@ -47,8 +47,11 @@ export function CameraRig({
   settling: boolean;
   close?: MutableRefObject<{ weight: number; seat: number }>;
   pose?: (p: Vec3) => { position: Vec3; target: Vec3; fov: number };
-  /** How far to one side of Elli the picture is to be, along x and z, for what a staged moment shows. */
-  aside?: () => { x: number; z: number };
+  /**
+   * How far to one side of Elli the picture is to be, along x and z, for what a staged moment shows, and
+   * how far up or down, as so that she stands clear of what is written at its foot.
+   */
+  aside?: () => { x: number; z: number; y?: number };
   /** How far a shaken place throws the picture off now, along x, y and z, asked once a frame with its seconds, or null while it is still. */
   jolt?: (dt: number) => readonly [number, number, number] | null;
 }) {
@@ -59,7 +62,7 @@ export function CameraRig({
   const eye = useRef(new Vector3());
   const ahead = useRef(new Vector3());
   const before = useRef<Vector3 | null>(null);
-  const gone = useRef({ x: 0, z: 0 });
+  const gone = useRef({ x: 0, y: 0, z: 0 });
   const thrown = useRef(new Vector3());
 
   useFrame((state, dt) => {
@@ -95,7 +98,8 @@ export function CameraRig({
       const slowly = easeStep(dt, ASIDE_RATE, settling || cut);
       gone.current.x += (to.x - gone.current.x) * slowly;
       gone.current.z += (to.z - gone.current.z) * slowly;
-      pos.current.add(across.set(gone.current.x, 0, gone.current.z));
+      gone.current.y += ((to.y ?? 0) - gone.current.y) * slowly;
+      pos.current.add(across.set(gone.current.x, gone.current.y, gone.current.z));
       target.current.add(across);
     }
     const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling || cut);
