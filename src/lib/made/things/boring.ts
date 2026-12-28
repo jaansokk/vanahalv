@@ -149,9 +149,8 @@ function boredBoard(): Drawn[] {
     { surface: "ironWorn", part: "bit", geometry: rod(alongIt(-0.01), alongIt(0.1), 0.006, 0.006, 8) },
     ...shavings(random, 46, 0.2).map((geometry): Drawn => ({ surface: "woodPale", part: "shavings", geometry })),
     ...light(),
-    // What is behind the hole when something fills it: the dark, and an eye in it.
+    // What is behind the hole when something fills it: the dark.
     { surface: "dark", part: "behind", geometry: put(cut(circle(HOLE.r + 0.014, 20), 0.004), [0, HOLE.y, BOARD.z - BOARD.thick / 2 - 0.006]) },
-    { surface: "eyePale", part: "eye", geometry: put(ball(HOLE.r * 0.86, [1, 1, 0.5], 0, 3), [0, HOLE.y - 0.004, BOARD.z - 0.02]) },
     ...cracks(random),
   ];
 }
@@ -160,8 +159,8 @@ const GONE: PartPose = { hidden: true };
 const heap = (k: number): PartPose => ({ scale: [0.55 + 0.45 * k, k, 0.55 + 0.45 * k], about: [0, 0, 0.09] });
 const holed = (k: number): PartPose => ({ scale: [k, k, 1], about: [0, HOLE.y, FACE] });
 /** The states before the hole is through show the board in one piece, and those after it the two halves it comes apart in. */
-const blind = (label: string, parts: Record<string, PartPose> = {}): MadeState => ({ label, parts: { left: GONE, right: GONE, mark: GONE, bit: GONE, shavings: GONE, light: GONE, behind: GONE, eye: GONE, cracks: GONE, ...parts } });
-const open = (label: string, seconds: number, parts: Record<string, PartPose> = {}): MadeState => ({ label, seconds, parts: { whole: GONE, mark: GONE, bit: GONE, behind: GONE, eye: GONE, cracks: GONE, ...parts } });
+const blind = (label: string, parts: Record<string, PartPose> = {}): MadeState => ({ label, parts: { left: GONE, right: GONE, mark: GONE, bit: GONE, shavings: GONE, light: GONE, behind: GONE, cracks: GONE, ...parts } });
+const open = (label: string, seconds: number, parts: Record<string, PartPose> = {}): MadeState => ({ label, seconds, parts: { whole: GONE, mark: GONE, bit: GONE, behind: GONE, cracks: GONE, ...parts } });
 /** A half of the board swung from its foot at the outer corner. */
 const apart = (side: 1 | -1, by: number, lean: number): PartPose => ({ at: [side * by, 0, 0.004], turn: [lean, 0, -side * by * 1.4], about: [side * BOARD.half, BOARD.y - BOARD.half, BOARD.z] });
 
@@ -177,7 +176,6 @@ const board: MadeThing = {
     halfway: blind("Halfway", { mark: holed(0.7), bit: {}, shavings: heap(0.7) }),
     through: open("Bored through", 0.25),
     dark: open("Something behind the hole", 0.2, { light: GONE, behind: {} }),
-    eyed: open("An eye at the hole", 0.35, { light: GONE, behind: {}, eye: {} }),
     cracked: open("Cracked", 0.12, { light: GONE, cracks: {}, left: apart(-1, 0.006, 0.02), right: apart(1, 0.006, 0.03) }),
     split: open("Split in two", 0.15, { light: GONE, cracks: GONE, left: apart(-1, 0.045, 0.1), right: apart(1, 0.05, 0.16) }),
     burst: open("Burst", 0.28, {
@@ -189,7 +187,7 @@ const board: MadeThing = {
       round: { at: [0, -0.5, -0.8], hidden: true },
     }),
   },
-  body: [{ at: [0, (HATCH.bottom + HATCH.top) / 2, LOG.z], size: [2 * HATCH.half, HATCH.top - HATCH.bottom, 2 * LOG.r], in: ["whole", "begun", "halfway", "through", "dark", "eyed", "cracked", "split"] }],
+  body: [{ at: [0, (HATCH.bottom + HATCH.top) / 2, LOG.z], size: [2 * HATCH.half, HATCH.top - HATCH.bottom, 2 * LOG.r], in: ["whole", "begun", "halfway", "through", "dark", "cracked", "split"] }],
   references: [],
   changed: "Nothing.",
   guessed: "All of it: a design of our own, for a hole bored in a wall. The logs round the board are the log smithy's.",

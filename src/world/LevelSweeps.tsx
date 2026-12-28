@@ -1,9 +1,11 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RGBAFormat, RepeatWrapping, type Mesh } from "three";
+import { crumble, type Grain } from "../lib/level/bursts";
 import type { Id, LevelModule, LevelState, SweepDef } from "../lib/level/contract";
 import { roll } from "../lib/level/landscape/lines";
-import { SWEEPS, knotAt, stepHeld, stepSweeps, tipLift, type Swing, type Sweeps } from "../lib/level/sweeps";
+import { SWEEPS, deathOf, grappled, knotAt, spineOf, stepHeld, stepSweeps, tipLift, type Grappled, type Swing, type Sweeps } from "../lib/level/sweeps";
+import { Burst } from "./Burst";
 
 // The level's sweeps, drawn: each one long, tapered, wet body, with a groove down its back and a round
 // tip that lifts as the sign that it is about to go. It is shaped each frame on the same spine that
@@ -13,14 +15,14 @@ import { SWEEPS, knotAt, stepHeld, stepSweeps, tipLift, type Swing, type Sweeps 
 /**
  * Each frame that play runs, takes the sweeps on (`stepSweeps`), with the world as play shows it. Placed
  * before everything that reads where they are, as `MoverClock` is. `grip` is the one that Elli's hand is
- * on its way to, which lies still meanwhile.
+ * on its way to, which lies still meanwhile, and `elli` what she and a sweep do to each other in a staged moment.
  */
-export function SweepClock({ module, sweeps, running, staging, state, grip }: { module: LevelModule; sweeps: MutableRefObject<Sweeps>; running: () => boolean; staging: () => boolean; state: () => LevelState; grip: () => Id | null }) {
+export function SweepClock({ module, sweeps, running, staging, state, grip, elli }: { module: LevelModule; sweeps: MutableRefObject<Sweeps>; running: () => boolean; staging: () => boolean; state: () => LevelState; grip: () => Id | null; elli: () => Grappled }) {
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
-    if (running()) sweeps.current = stepSweeps(module, sweeps.current, dt, state(), grip());
-    else if (staging()) sweeps.current = stepHeld(module, sweeps.current, dt, state());
+    if (running()) sweeps.current = grappled(stepSweeps(module, sweeps.current, dt, state(), grip()), elli());
+    else if (staging()) sweeps.current = grappled(stepHeld(module, sweeps.current, dt, state()), elli());
   });
   return null;
 }
@@ -29,7 +31,7 @@ export function SweepClock({ module, sweeps, running, staging, state, grip }: { 
 const LOOK = {
   colour: "#802a31",
   /** Rings along it, closer together towards its tip. */
-  rings: 64,
+  rings: 104,
   /** The points round a ring, in degrees from its right side over its back: close together about the groove. */
   round: [0, 18, 36, 52, 64, 73, 80, 86, 90, 94, 100, 107, 116, 128, 144, 162, 180, 208, 236, 270, 304, 332],
   /** How deep and how wide the groove is, as shares of its height and its width. */
@@ -43,6 +45,8 @@ const LOOK = {
   swell: 0.05,
   /** How big its grain is, in metres. */
   grain: 0.16,
+  /** The colour it dries to once it has died, before it falls to dust. */
+  dry: "#8d8270",
 } as const;
 const COUNT = LOOK.round.length;
 const DEG = Math.PI / 180;
@@ -80,18 +84,45 @@ function grainTexture(): DataTexture {
   return t;
 }
 
-function wetMaterial(): MeshPhysicalMaterial {
+/** How far gone one is that has died, as its material shows it: how dry, and how much of it has fallen to dust, its tip first. */
+interface Gone {
+  uDry: { value: number };
+  uDust: { value: number };
+}
+
+function wetMaterial(def: SweepDef, gone: Gone): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.66, clearcoat: 0.55, clearcoatRoughness: 0.38, bumpMap: grainTexture(), bumpScale: 1.7 });
   // A room's own light is spread only (./roomShaders.ts), so nothing would shine wet in one: a glint
   // from above, as strong as the light that falls on it there.
   m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    Object.assign(shader.uniforms, gone, { uDryColour: { value: new Color(LOOK.dry) }, uAlong: { value: LOOK.grain / def.length } });
+    shader.fragmentShader = `uniform float uDry;
+      uniform float uDust;
+      uniform vec3 uDryColour;
+      uniform float uAlong;
+      float speck(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
+      ${shader.fragmentShader}`
+      .replace(
+        "#include <color_fragment>",
+        /* glsl */ `#include <color_fragment>
+        {
+          // It pales and greys as it dries, and falls to dust in specks and patches, from its tip in.
+          float light = dot( diffuseColor.rgb, vec3( 0.5, 0.4, 0.1 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, uDryColour * ( 0.35 + 3.0 * light ), uDry );
+          if ( uDust > 0.0 ) {
+            float along = vBumpMapUv.x * uAlong;
+            float left = 0.55 * speck( vBumpMapUv * vec2( 17.0, 23.0 ) ) + 0.45 * speck( vBumpMapUv * vec2( 4.0, 5.0 ) );
+            if ( left < uDust * 1.9 - 0.9 * ( 1.0 - along ) ) discard;
+          }
+        }`,
+      )
+      .replace(
       "#include <opaque_fragment>",
       /* glsl */ `{
         vec3 wetFrom = normalize( ( viewMatrix * vec4( 0.2, 1.0, 0.3, 0.0 ) ).xyz );
         vec3 wetNormal = normalize( normal + 2.0 * nonPerturbedNormal );
         float wet = pow( max( dot( wetNormal, normalize( wetFrom + normalize( vViewPosition ) ) ), 0.0 ), 60.0 );
-        outgoingLight += ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.08 ) ) * wet * 0.4;
+        outgoingLight += ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.08 ) ) * wet * 0.4 * ( 1.0 - uDry );
       }
       #include <opaque_fragment>`,
     );
@@ -154,10 +185,13 @@ function shape(g: BufferGeometry, def: SweepDef, swing: Swing, seconds: number):
   const tip = ((def.thick?.tip ?? SWEEPS.thick.tip) * 0.8) / Math.max(long, 0.3);
   const lift = tipLift(def, swing);
   // Out of its hole, which faces the middle of its arc, it bends round to the way it lies.
-  const { inside, bend } = LOOK.hole;
+  const { inside } = LOOK.hole;
+  // Less far out of it once it has Elli in its coils, close by its hole.
+  const bend = LOOK.hole.bend * (1 - 0.75 * (swing.taken?.u ?? 0));
   const faces = ((def.from + def.to) / 2) * DEG;
   const root = knotAt(def, swing, 0);
   const bent = knotAt(def, swing, Math.min(1, bend / long));
+  const hands = swing.hold && Math.hypot(swing.hold.x - def.root.x, swing.hold.z - def.root.z);
   const curve = (u: number, behind: number, there: number, ahead: number) => (1 - u) ** 2 * behind + 2 * u * (1 - u) * there + u * u * ahead;
   const spine = Array.from({ length: rings }, (_, i) => {
     const drawn = shareOf(i) * (long + inside) - inside;
@@ -172,8 +206,8 @@ function shape(g: BufferGeometry, def: SweepDef, swing: Swing, seconds: number):
     // The tip is round: its last part closes in to a point.
     const close = k > 1 - tip ? Math.sqrt(Math.max(0, 1 - ((k - 1 + tip) / tip) ** 2)) : 1;
     const breath = 1 + LOOK.swell * Math.sin(k * def.length * 5 - seconds * 2.4) * (1 - swing.taut);
-    // Where it is held it is pressed in.
-    const pinch = swing.held === null ? 1 : 1 - 0.22 * Math.exp(-(((knot.r - (swing.along ?? def.length)) / 0.07) ** 2));
+    // Where it is held it is pressed in, and where her hands are closed round it.
+    const pinch = (swing.held === null ? 1 : 1 - 0.22 * Math.exp(-(((knot.r - (swing.along ?? def.length)) / 0.07) ** 2))) * (hands === null ? 1 : 1 - 0.4 * swing.hold!.share * Math.exp(-(((knot.r - hands) / 0.12) ** 2)));
     const wide = (knot.wide / 2) * close * breath * pinch;
     const high = (knot.high / 2) * close * (2 - breath) * pinch;
     const raised = lift * LOOK.lift * Math.max(0, (knot.r - long + LOOK.end) / LOOK.end) ** 2;
@@ -205,8 +239,18 @@ function shape(g: BufferGeometry, def: SweepDef, swing: Swing, seconds: number):
   g.computeVertexNormals();
 }
 
-function LevelSweep({ def, sweeps, material }: { def: SweepDef; sweeps: MutableRefObject<Sweeps>; material: MeshPhysicalMaterial }) {
+function LevelSweep({ def, sweeps }: { def: SweepDef; sweeps: MutableRefObject<Sweeps> }) {
   const mesh = useRef<Mesh>(null);
+  const gone = useMemo<Gone>(() => ({ uDry: { value: 0 }, uDust: { value: 0 } }), []);
+  const material = useMemo(() => wetMaterial(def, gone), [def, gone]);
+  useEffect(
+    () => () => {
+      material.bumpMap?.dispose();
+      material.dispose();
+    },
+    [material],
+  );
+  const [crumbs, setCrumbs] = useState<Grain[] | null>(null);
   const geometry = useMemo(() => bodyGeometry(def), [def]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const drawn = useRef<Swing | null>(null);
@@ -215,28 +259,32 @@ function LevelSweep({ def, sweeps, material }: { def: SweepDef; sweeps: MutableR
     const m = mesh.current;
     // Where play stands still so does it, and it needs no shaping.
     if (!m || !swing || drawn.current === swing) return;
+    const { dry, dust } = deathOf(swing);
+    if (dust > 0 && dust < 1 && drawn.current && deathOf(drawn.current).dust === 0) setCrumbs(crumble(spineOf(def, swing, 18), SWEEPS.dies * (SWEEPS.dust[1] - SWEEPS.dust[0])));
     drawn.current = swing;
-    m.visible = swing.out > 0;
+    m.visible = swing.out > 0 && dust < 1;
+    m.castShadow = dust < 0.4;
+    gone.uDry.value = dry;
+    gone.uDust.value = dust;
+    // Never quite none, or its shader would be another one.
+    material.clearcoat = 0.55 * Math.max(0.02, 1 - dry);
     if (m.visible) shape(geometry, def, swing, sweeps.current.seconds);
   });
   // Its box changes each frame, so it is never culled by where it was.
-  return <mesh ref={mesh} geometry={geometry} material={material} visible={false} castShadow receiveShadow frustumCulled={false} />;
+  return (
+    <>
+      <mesh ref={mesh} geometry={geometry} material={material} visible={false} castShadow receiveShadow frustumCulled={false} />
+      {crumbs && <Burst grains={crumbs} />}
+    </>
+  );
 }
 
 /** The level's sweeps where they are now. Drawn only: they are no bodies. */
 export function LevelSweeps({ module, sweeps }: { module: LevelModule; sweeps: MutableRefObject<Sweeps> }) {
-  const material = useMemo(wetMaterial, []);
-  useEffect(
-    () => () => {
-      material.bumpMap?.dispose();
-      material.dispose();
-    },
-    [material],
-  );
   return (
     <>
       {(module.sweeps ?? []).map((def) => (
-        <LevelSweep key={def.id} def={def} sweeps={sweeps} material={material} />
+        <LevelSweep key={def.id} def={def} sweeps={sweeps} />
       ))}
     </>
   );

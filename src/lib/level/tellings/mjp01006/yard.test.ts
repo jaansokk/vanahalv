@@ -1,4 +1,4 @@
-// The yard's posts and its fence are drawn as things, and stop her as plain shapes: each shape stands
+// The yard's fence is drawn as a thing, and stops her as plain shapes: each shape stands
 // in what is drawn for it.
 import { Box3, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
@@ -15,10 +15,10 @@ function drawn(id: string): Vector3[] {
 }
 const solids = (name: string) => level.shapes!.filter((s) => s.id.startsWith(name));
 
-describe("the yard's posts and fence", () => {
-  it.each([["yard-posts", "post-", 5], ["yard-poles", "fence-post-", 10]] as const)("%s stands round each of its solid posts, about as high", (thing, name, count) => {
-    const [points, posts] = [drawn(thing), solids(name)];
-    expect(posts).toHaveLength(count);
+describe("the yard's fence", () => {
+  it("stands round each of its solid posts, about as high", () => {
+    const [points, posts] = [drawn("yard-poles"), solids("fence-post-")];
+    expect(posts).toHaveLength(10);
     for (const { at: [x, y, z], size } of posts) {
       expect(level.shapes!.find((s) => s.at[0] === x && s.at[2] === z)!.undrawn).toBe(true);
       const here = new Box3().setFromPoints(points.filter((p) => Math.hypot(p.x - x, p.z - z) < 0.13));

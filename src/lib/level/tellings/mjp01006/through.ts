@@ -14,7 +14,7 @@ import { comes } from "./coming";
 import { BANK, BOUGH, DOWN } from "./forest";
 import { after, begin, does, offered, reads, sweepsWhen } from "./playing";
 import { BEAM_STONE, STUMP } from "./pond";
-import { BOOK, SMITHY } from "./smithy";
+import { BOOK, REAL_BENCH, SMITHY } from "./smithy";
 
 export interface Step {
   name: string;
@@ -110,9 +110,9 @@ export function through(level: LevelModule): Step[] {
     state = does(level, state, "pull-tongue", inside(near.x - SMITHY.x, near.z - SMITHY.z + 0.4), sweeps);
     step(`pulled-${pull}`);
   }
-  come({ location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 5.2 });
+  come({ location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 6.4 });
   step("the-five-lead-her-out");
-  at = { location: "smithy-yard", x: SMITHY.x + 3.35, z: SMITHY.z + 5.5 };
+  at = { location: "smithy-yard", x: SMITHY.x + REAL_BENCH.x, z: SMITHY.z + 5.5 };
   act("sit-down");
   step("the-end");
   return steps;

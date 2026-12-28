@@ -10,7 +10,7 @@ import { NO_INTENT } from "../traversal/intent";
 import { defineLevel, type LevelModule, type LevelState, type SweepDef, type WorldState } from "./contract";
 import { REACTION_S } from "./movers";
 import { interact, offerAt, offers, startLevel } from "./state";
-import { SWEEPS, fairFrom, gripOf, jumpWindow, knotAt, readSweeps, restartSweeps, spineOf, stepHeld, stepSweeps, stillSweeps, sweptBy, tipLift, type Sweeps } from "./sweeps";
+import { SWEEPS, WHIP, deathOf, fairFrom, grappled, gripOf, jumpWindow, knotAt, readSweeps, restartSweeps, spineOf, stepHeld, stepSweeps, stillSweeps, sweptBy, takes, tipLift, type Sweeps } from "./sweeps";
 import { validateLevel } from "./validate";
 
 const ROPE: SweepDef = {
@@ -319,6 +319,135 @@ describe("a staged moment", () => {
   });
 });
 
+describe("a sweep that is a whip", () => {
+  const lash = yard({ whip: true, rest: 2.4 });
+  const whip = lash.sweeps![0]!;
+  const start = begin(lash);
+  const [REST, PASS] = [2.4, SWEEPS.pass];
+  const after = (seconds: number) => run(lash, restartSweeps(lash, start), OUT + seconds, start);
+  const end = (s: Sweeps) => knotAt(whip, s.going.rope!, 1);
+  /** The way a point of it lies from its root, in degrees. */
+  const wayOf = (p: { x: number; z: number }) => (Math.atan2(p.x, p.z + 2) * 180) / Math.PI;
+
+  it("keeps the rhythm of any other, its tip well behind its root as it goes", () => {
+    const [plain, lashed] = [yard({ rest: 2.4 }), lash];
+    for (const t of [REST - 0.1, REST + PASS / 2, REST + PASS + 0.1, 2 * REST + PASS - 0.1]) {
+      const [a, b] = [plain, lashed].map((m) => readSweeps(m, run(m, restartSweeps(m, start), OUT + t, start), null).rope!);
+      expect(b!.angle).toBeCloseTo(a!.angle, 6);
+    }
+    const going = after(REST + PASS / 2);
+    const near = knotAt(whip, going.going.rope!, 0.15);
+    expect(wayOf(near) - wayOf(end(going))).toBeGreaterThan(12);
+  });
+
+  it("bends to and fro as it goes, and shoots past the end before it lies down", () => {
+    let furthest = 0;
+    let bends = 0;
+    for (let t = REST + 0.6; t < REST + PASS + 0.6; t += 0.05) {
+      const s = after(t);
+      furthest = Math.max(furthest, wayOf(end(s)));
+      const line = spineOf(whip, s.going.rope!);
+      // How often it bends the other way along its length.
+      const turns = line.slice(2).map((p, i) => Math.sign((line[i + 1]!.x - line[i]!.x) * (p.z - line[i + 1]!.z) - (line[i + 1]!.z - line[i]!.z) * (p.x - line[i + 1]!.x)));
+      bends = Math.max(bends, turns.slice(1).filter((v, i) => v !== turns[i]).length);
+    }
+    expect(furthest).toBeGreaterThan(78);
+    expect(furthest).toBeLessThan(75 + WHIP.over + 6);
+    expect(bends).toBeGreaterThanOrEqual(2);
+  });
+
+  it("lies still enough to be struck while its tip searches the air and is never still", () => {
+    const rest = [0.7, 0.9, 1.1, 1.3, 1.5].map((t) => after(REST + PASS + t));
+    const body = rest.map((s) => knotAt(whip, s.going.rope!, 0.5));
+    const tips = rest.map(end);
+    const wide = (ps: readonly { x: number; z: number }[]) => Math.max(...ps.flatMap((p) => ps.map((q) => Math.hypot(p.x - q.x, p.z - q.z))));
+    expect(wide(body)).toBeLessThan(0.05);
+    expect(wide(tips)).toBeGreaterThan(0.15);
+    expect(Math.max(...tips.map((p) => p.y))).toBeGreaterThan(0.2);
+    for (const s of rest) expect(readSweeps(lash, s, null).rope!.resting).toBe(true);
+    // As it comes to rest it still swings, and can't be struck.
+    expect(readSweeps(lash, after(REST + PASS + WHIP.settle / 2), null).rope!.resting).toBe(false);
+    // It rears before it goes.
+    expect(end(after(2 * REST + PASS - 0.1)).y).toBeGreaterThan(0.35);
+  });
+
+  it("is reached only where the level says, or anywhere but at its restless end", () => {
+    const s = after(1);
+    const [tip, root] = [end(s), { x: 0, z: -2 }];
+    expect(readSweeps(lash, s, tip).rope!.near!.along).toBeLessThanOrEqual(whip.length - WHIP.end + 0.01);
+    const some = yard({ whip: true, reach: [1.2, 1.6] });
+    const t = run(some, restartSweeps(some, start), OUT + 1, start);
+    expect(readSweeps(some, t, tip).rope!.near!.along).toBeCloseTo(1.6, 2);
+    expect(readSweeps(some, t, root).rope!.near!.along).toBeCloseTo(1.2, 2);
+  });
+
+  const pegged = withFacts(start, { at: 60 });
+
+  it("slaps about beyond where it is held, and lies still before it, touching no one", () => {
+    let s = restartSweeps(lash, pegged);
+    const tips: { x: number; y: number; z: number }[] = [];
+    const held: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < 240; i++) {
+      s = stepSweeps(lash, s, DT, pegged);
+      tips.push(end(s));
+      held.push(knotAt(whip, s.going.rope!, 2 / whip.length));
+      expect(sweptBy(lash, pegged, { ...end(s), y: 0 }, s)).toBeNull();
+    }
+    const spread = (ps: typeof tips, k: "x" | "y" | "z") => Math.max(...ps.map((p) => p[k])) - Math.min(...ps.map((p) => p[k]));
+    expect(Math.hypot(spread(tips, "x"), spread(tips, "z"))).toBeGreaterThan(0.5);
+    expect(spread(tips, "y")).toBeGreaterThan(0.1);
+    expect(Math.hypot(spread(held, "x"), spread(held, "z"))).toBeLessThan(0.02);
+    // It gets no further away than it is long beyond there.
+    for (const p of tips) expect(Math.hypot(p.x - held[0]!.x, p.z - held[0]!.z)).toBeLessThan(0.82);
+  });
+
+  it("goes limp, dries and falls to dust once it has died, and is gone once the level takes it away", () => {
+    const dying = yard({ whip: true, held: ({ world }) => ({ angle: 60, along: 2, dead: world.facts.dead === true }) });
+    const dead = withFacts(pegged, { dead: true });
+    let s = run(dying, restartSweeps(dying, pegged), 1, pegged);
+    expect(deathOf(s.going.rope!)).toEqual({ limp: 0, dry: 0, dust: 0 });
+    s = run(dying, s, SWEEPS.dies * 0.2, dead);
+    expect(deathOf(s.going.rope!)).toMatchObject({ limp: 1, dust: 0 });
+    const still = knotAt(whip, s.going.rope!, 1);
+    s = run(dying, s, SWEEPS.dies * 0.25, dead);
+    const then = knotAt(whip, s.going.rope!, 1);
+    expect(Math.hypot(then.x - still.x, then.z - still.z)).toBeLessThan(0.02);
+    expect(then.wide).toBeLessThan(still.wide * 0.8);
+    s = run(dying, s, SWEEPS.dies, dead);
+    expect(deathOf(s.going.rope!)).toEqual({ limp: 1, dry: 1, dust: 1 });
+    // A save from after it finds it dead already.
+    expect(restartSweeps(dying, dead).going.rope!.dead).toBe(1);
+    const gone = { ...dying, sweeps: [{ ...dying.sweeps![0]!, active: () => false }] };
+    expect(stepSweeps(gone, s, DT, { ...dead }).going.rope!.out).toBe(0);
+  });
+
+  it("goes to her hands where she has hold of it, and back as she lets go", () => {
+    const s = run(lash, restartSweeps(lash, pegged), 1, pegged);
+    const at = { ...spot(1.4, 40, 0.6), share: 1 };
+    const inHand = grappled(s, { hold: { sweep: "rope", at } });
+    const nearest = Math.min(...spineOf(whip, inHand.going.rope!, 60).map((p) => Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z)));
+    expect(nearest).toBeLessThan(0.07);
+    // Still fixed where it is held.
+    const [a, b] = [s, inHand].map((x) => knotAt(whip, x.going.rope!, 2 / whip.length));
+    expect(Math.hypot(a!.x - b!.x, a!.y - b!.y, a!.z - b!.z)).toBeLessThan(0.03);
+    expect(grappled(inHand, {})).toEqual(s);
+  });
+
+  it("winds round whoever it caught, from the side it touched her on", () => {
+    const s = after(REST + PASS / 2);
+    const feet = spot(2, readSweeps(lash, s, null).rope!.angle + 3);
+    const taken = { ...takes(whip, s.going.rope!, feet, 4), u: 0.42 };
+    expect(taken).toMatchObject({ sweep: "rope", seconds: 4 });
+    const round = spineOf(whip, grappled(s, { taken }).going.rope!, 90);
+    // On every side of her, close to her, and from her shins to her chest.
+    const coils = round.filter((p) => Math.hypot(p.x - feet.x, p.z - feet.z) < body.radius + 0.12);
+    const sides = new Set(coils.map((p) => Math.floor(((Math.atan2(p.x - feet.x, p.z - feet.z) + Math.PI) / (2 * Math.PI)) * 7.999)));
+    expect(sides.size).toBe(8);
+    expect(Math.min(...coils.map((p) => p.y))).toBeLessThan(0.45);
+    expect(Math.max(...coils.map((p) => p.y))).toBeGreaterThan(0.6 * body.height);
+  });
+});
+
 describe("the check of a level's sweeps", () => {
   const found = (module: LevelModule) => validateLevel(module).problems.map((p) => `${p.code} ${p.path}`);
   const wall = { id: "wall", at: [1.5, 0.5, 0.5] as const, size: [0.4, 1, 0.4] as const, colour: "#888", solid: true };
@@ -337,6 +466,16 @@ describe("the check of a level's sweeps", () => {
     expect(found(yard({ location: "barn" }))).toContain("unknown-reference sweeps[0].root.location");
     expect(found(yard({ catches: { fail: "nothing" } }))).toContain("missing-string sweeps[0].catches.fail");
     expect(found({ ...level, interactions: [{ id: "peg", target: { sweep: "chain" }, prompt: "peg", act: () => ({}) }] })).toEqual(["unknown-reference interactions[0].target"]);
+  });
+
+  it("refuses a whip and a reach that are none, and a whip whose bends go through something", () => {
+    expect(found(yard({ whip: "yes" as unknown as boolean }))).toEqual(["malformed sweeps[0].whip"]);
+    for (const reach of [[0.1, 1], [1.5, 1.2], [1, 9], [1]] as unknown as [number, number][]) expect(found(yard({ reach }))).toEqual(["bad-sweep sweeps[0].reach"]);
+    expect(found(yard({ whip: true, reach: [1.2, 1.8] }))).toEqual([]);
+    // Just past the end of its arc, where only a whip comes.
+    const post = { ...wall, id: "post", at: [2.67, 0.5, -1.62] as const, size: [0.12, 1, 0.12] as const };
+    expect(found({ ...level, shapes: [...level.shapes!, post] })).toEqual([]);
+    expect(validateLevel({ ...yard({ whip: true }), shapes: [...level.shapes!, post] }).problems).toEqual([{ code: "bad-sweep", path: "sweeps[0]", message: expect.stringContaining('through "post" as it goes to and fro') }]);
   });
 
   it("refuses one that no jump clears over most of its length, unless it catches no one", () => {
@@ -398,37 +537,56 @@ describe("jumping over a sweep", () => {
     return feet.map((f) => f.y);
   }
 
-  /** The longest run of frames in which she can begin the jump `heights` at `feet` and not be touched, from the rest before a pass to the rest after it, in seconds. */
-  function windowAt(module: LevelModule, feet: { x: number; z: number }, heights: number[], back: boolean): number {
+  /** How it lies in each frame from the last rest before a pass, or the way back, to the end of the rest after it, and which frame the pass begins in. */
+  function passOf(module: LevelModule, back: boolean): { poses: Sweeps[]; begins: number } {
     const sweep = module.sweeps![0]!;
     const [pass, rest] = [sweep.pass ?? SWEEPS.pass, sweep.rest ?? SWEEPS.rest];
-    const frames = Math.round((pass + 0.4) / DT);
-    // Two tenths of a second before the pass to two after it, frame by frame.
-    let s = run(module, restartSweeps(module, state), OUT + (back ? 2 * rest + pass : rest) - 0.2, state);
-    const poses = Array.from({ length: frames }, () => (s = stepSweeps(module, s, DT, state)));
+    // The rest before it, from when it can have settled.
+    const before = rest - (sweep.whip ? WHIP.settle : 0) - 0.02;
+    let s = run(module, restartSweeps(module, state), OUT + (back ? 2 * rest + pass : rest) - before, state);
+    return { poses: Array.from({ length: Math.round((before + pass + rest - 0.02) / DT) }, () => (s = stepSweeps(module, s, DT, state))), begins: Math.round(before / DT) };
+  }
+
+  /**
+   * The longest run of frames in which she can begin the jump `heights` at `feet` and not be touched as it
+   * goes by, in seconds. NaN where it lies against her, or its end finds her, as it rests: there she has to move.
+   */
+  function windowAt(module: LevelModule, { poses, begins }: ReturnType<typeof passOf>, feet: { x: number; z: number }, heights: number[]): number {
+    const sweep = module.sweeps![0]!;
     // How high her feet must be at each frame for it not to touch her: 0 while it isn't under her.
     const caught = (p: Sweeps, y: number) => sweptBy(module, state, { ...feet, y }, p) !== null;
-    const need = poses.map((p) => {
-      if (!caught(p, 0)) return 0;
+    const rests = begins + Math.round(((sweep.pass ?? SWEEPS.pass) + (sweep.whip ? WHIP.settle : 0)) / DT);
+    // It searches slowly, so now and then is enough.
+    if (poses.some((p, i) => (i < begins - 1 || i > rests) && i % 8 === 0 && caught(p, 0))) return NaN;
+    const need = poses.map((p, i) => {
+      if (i < begins - 1 || i > rests || !caught(p, 0)) return 0;
       let [low, high] = [0, 1];
       for (let i = 0; i < 12; i++) caught(p, (low + high) / 2) ? (low = (low + high) / 2) : (high = (low + high) / 2);
       return high;
     });
     const under = need.flatMap((y, i) => (y > 0 ? [i] : []));
     if (under.length === 0) return Infinity;
-    if (need[0]! > 0 || need.at(-1)! > 0) return NaN;
-    let [longest, sofar] = [0, 0];
-    for (let begin = -60; begin < frames; begin++) {
-      sofar = under.every((i) => i >= begin && (heights[i - begin] ?? 0) >= need[i]!) ? sofar + 1 : 0;
-      longest = Math.max(longest, sofar);
-    }
-    return (longest - 1) * DT;
+    // Where it comes back once she could have landed and jumped again, that is another jump.
+    const aloft = heights.findIndex((y, i) => i > 2 && y <= 0);
+    const jumps: number[][] = [];
+    for (const i of under) jumps.length > 0 && i - jumps.at(-1)!.at(-1)! <= aloft ? jumps.at(-1)!.push(i) : jumps.push([i]);
+    const windows = jumps.map((frames) => {
+      let [longest, sofar] = [0, 0];
+      for (let begin = frames[0]! - 60; begin <= frames[0]!; begin++) {
+        sofar = frames.every((i) => i >= begin && (heights[i - begin] ?? 0) >= need[i]!) ? sofar + 1 : 0;
+        longest = Math.max(longest, sofar);
+      }
+      return (longest - 1) * DT;
+    });
+    return Math.min(...windows);
   }
 
   const cases: [string, Partial<SweepDef>][] = [
     ["as thick, as long and as quick as they come by default", {}],
     ["thick and slow", { thick: { root: 0.3, tip: 0.18 }, pass: 2.8 }],
     ["long and quick, over a short arc", { length: 3.6, from: 100, to: -10, pass: 2 }],
+    ["a whip, with its waves, its tip behind and past the end, and its swinging back", { whip: true }],
+    ["a long whip that rests long", { whip: true, length: 3.3, from: 70, to: -70, rest: 2.8 }],
   ];
   it.each(cases)("clears it in a jump begun within a third of a second or more, everywhere it can catch her: %s", (_, rope) => {
     const module = yard(rope);
@@ -437,13 +595,16 @@ describe("jumping over a sweep", () => {
     const fair = fairFrom(sweep);
     // It catches her over most of its length.
     expect(fair).toBeLessThan(sweep.length * SWEEPS.harmless);
+    const passes = [false, true].map((back) => passOf(module, back));
     let tried = 0;
     let least = Infinity;
     for (let r = 0.1; r <= sweep.length + body.radius + 0.1; r += 0.1) {
-      for (const share of [0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.95]) {
+      // A whip goes past both ends of its arc.
+      const past = sweep.whip ? [-0.06, 1.06] : [];
+      for (const share of [0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.95, ...past]) {
         const angle = sweep.from + (sweep.to - sweep.from) * share;
-        for (const back of [false, true]) {
-          const w = windowAt(module, spot(r, angle), heights, back);
+        for (const pass of passes) {
+          const w = windowAt(module, pass, spot(r, angle), heights);
           // Where it lies against her at rest she has to move: no jump lasts that long.
           if (Number.isNaN(w)) continue;
           expect(w, `${r.toFixed(1)} m out, at ${angle.toFixed(0)} degrees`).toBeGreaterThanOrEqual(SWEEPS.window);

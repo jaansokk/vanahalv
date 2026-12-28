@@ -94,11 +94,11 @@ export function squareRing(x: number, a: number, b: number, y = 0, z = 0, corner
 
 // The nail.
 
-const NAIL = 0.3;
+export const NAIL = 0.3;
 const HEAD = 0.034;
 
-/** It lies along x, propped on the edge of its head, with its point on the ground. */
-function nail(): Drawn[] {
+/** The nail along x, its head at -x and its middle at the origin. */
+export function nailAlong(): BufferGeometry[] {
   const shank = Array.from({ length: 15 }, (_, i) => {
     const t = i / 14;
     // Square, near even for its first half and then drawn out to a point, and struck a little bent.
@@ -115,12 +115,13 @@ function nail(): Drawn[] {
     });
   const x = -NAIL / 2;
   const head = loft([rim(x - 0.007, HEAD * 0.42), rim(x - 0.004, HEAD * 0.8), rim(x + 0.001, HEAD), rim(x + 0.006, HEAD * 0.95), rim(x + 0.011, 0.014)], 0.75);
+  return [loft(shank, 0.5), head];
+}
+
+/** It lies along x, propped on the edge of its head, with its point on the ground. */
+function nail(): Drawn[] {
   const tilt = Math.asin(HEAD / NAIL);
-  const lie = (g: BufferGeometry) => put(g, [0, HEAD / 2 + 0.001, 0], [0, 0, -tilt * 0.94]);
-  return settled([
-    { surface: "ironWorn", geometry: lie(loft(shank, 0.5)) },
-    { surface: "ironWorn", geometry: lie(head) },
-  ]);
+  return settled(nailAlong().map((g) => ({ surface: "ironWorn", geometry: put(g, [0, HEAD / 2 + 0.001, 0], [0, 0, -tilt * 0.94]) })));
 }
 
 // The ladle.

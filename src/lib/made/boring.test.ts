@@ -37,11 +37,10 @@ describe("the bored board", () => {
     }
   });
 
-  it("has its hole 0.35 m up in the middle, and an eye there in one state only", () => {
-    const [low, high] = across(points(board, "eyed", "eye"), "y");
+  it("has its hole 0.35 m up in the middle, and light in it in one state only", () => {
+    const [low, high] = across(points(board, "dark", "behind"), "y");
     expect((low + high) / 2).toBeCloseTo(0.35, 1);
     for (const state of Object.keys(statesOf(board))) {
-      if (state !== "eyed") expect(points(board, state, "eye"), state).toHaveLength(0);
       if (state !== "through") expect(points(board, state, "light"), state).toHaveLength(0);
     }
   });

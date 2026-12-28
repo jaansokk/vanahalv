@@ -43,6 +43,10 @@ describe("placeBook", () => {
     const { object } = placeBook({ ...written, hidden: true });
     expect(object.state).toBe(UNSEEN);
     expect(object.hiddenIn).toEqual([UNSEEN]);
+    // Then it comes out of a puff of smoke, unless the level has it otherwise.
+    expect(object.appears).toBe(true);
+    expect(placeBook({ ...written, hidden: true, appears: { seconds: 2 } }).object.appears).toEqual({ seconds: 2 });
+    for (const plain of [placeBook({ ...written, hidden: true, appears: false }), placeBook(written)]) expect(plain.object).not.toHaveProperty("appears");
   });
 });
 

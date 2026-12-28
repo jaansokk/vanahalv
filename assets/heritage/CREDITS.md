@@ -1858,6 +1858,30 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Laid nearly level, much lower than a well's sweep, and its heavy end left without a weight, for a child's to be enough.
 - Guessed: That a sluice was ever worked like a well. The gate, its frame and the dam were made without a picture, and so was the rope over the beam's end, which lifts the gate twice as far as the beam rises. The measures.
 
+### Tin lantern with a lit candle
+
+`tin-lantern`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own, after the lantern that hangs in the log smithy. A lantern with a glass suits 1900 and later.
+
+### Tin lantern on a peg in a wall
+
+`wall-lantern`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: All of it: a design of our own, after the lantern that hangs in the log smithy. A lantern with a glass suits 1900 and later.
+
+### Long nail struck into a block
+
+`nail-in-wood`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: Nothing.
+- Guessed: That it stands in a block. The nail itself is the long forged nail.
+
 ### Old crooked ash over a lane, in snow
 
 `old-ash-snow`. Pending Kaisa Langer's review.

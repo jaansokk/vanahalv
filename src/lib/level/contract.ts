@@ -378,6 +378,12 @@ export interface ObjectDef {
    */
   pulled?: { by: Id; states: Readonly<Record<string, string>>; part?: string };
   /**
+   * Whether it comes out of a puff of smoke when it goes from a state in `hiddenIn` to one that shows it,
+   * all light at first, and is there whole after `seconds`, 2.6 by default. Otherwise it is there at
+   * once, as it always is where play begins from a save. Only how it is drawn. See ./README.md, Things that appear.
+   */
+  appears?: boolean | { seconds: number };
+  /**
    * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
    * object stays whole, its boxes and its model. Kept so that a level that sets it still loads.
    * @deprecated Leave it out.
@@ -540,6 +546,8 @@ export interface HeldDef {
   taut?: boolean;
   /** How many times it has been pulled so far: each one more pulls it taut for a moment, and lets it go slack again. */
   pulls?: number;
+  /** Whether it is dead: from when this first holds it goes limp, dries and falls to dust, over about four seconds of play or of a moment. */
+  dead?: boolean;
 }
 
 /**
@@ -574,6 +582,15 @@ export interface SweepDef {
   rest?: number;
   /** Its colour, a CSS colour. */
   colour?: string;
+  /**
+   * Whether it goes like a whip or a snake, in the same rhythm: its tip lags behind its root, waves run
+   * out along it, and it shoots a little past the end of its arc and swings back, so what is solid has to
+   * be clear of that too. While it lies still its end lifts and searches from side to side, about a metre
+   * of it, which touches her as the rest does. Held, its end beyond that slaps about.
+   */
+  whip?: boolean;
+  /** The part of its length that Interact reaches, from how far from its root to how far, in metres: by default all but the half metre by its root, and the end of a `whip`. */
+  reach?: readonly [number, number];
   /** Whether it is there at all. Always, by default. */
   active?: (ctx: LevelContext) => boolean;
   /**
@@ -725,9 +742,20 @@ export interface BeatDef {
    * Elli's own part, any of them. `face`: the spot she turns to from here on, and looks at, `y`
    * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
    * the seat she walks to and sits down on, until play goes on, and on under an ending. `clear` and
-   * `melt`: she turns to water as companions do, and is gone until she is put back. Nothing else of hers.
+   * `melt`: she turns to water as companions do, and is gone until she is put back.
+   *
+   * `haul`: she steps up to a sweep that is held, on its root's side of where it is, takes it in both
+   * hands and leans back on it, and gives it one pull as each beat that says so begins, or, with `hard`,
+   * pulls again and again with all her strength. She lets go in a beat that says null, or as play goes on.
+   * `taken`: that sweep winds round her, lifts her and drags her into its root, over the beats from this
+   * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
    */
-  elli?: { face?: Spot; sit?: SeatDef; clear?: true; melt?: Spot };
+  elli?: { face?: Spot; sit?: SeatDef; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  /**
+   * How hard the place shakes as the beat begins, from 0 to 1: the picture jolts and settles, unless the
+   * player asks for less motion, and indoors dust falls from the ceiling.
+   */
+  shake?: number;
   /**
    * What the picture turns to from here on, so that what happens at its edge is seen: the camera moves
    * to halfway between Elli and this spot, 5 m at most, and back to her once the moment is over.

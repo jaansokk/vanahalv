@@ -9,7 +9,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, ShapeDef, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { asideFor, countedOf, lengthOf, MOMENTS, play, heldIn, shownIn, stage, watched, type Staging } from "./moments";
+import { asideFor, countedOf, lengthOf, MOMENTS, play, heldIn, shakeIn, shownIn, stage, watched, type Staging } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
@@ -427,6 +427,11 @@ describe("what things and Elli do in a moment", () => {
     const plain = stage(m, s, gather(m, s, here, "on-green"), "nobody-moves")!.staging;
     expect(shownIn(m, s.world, plain)).toBe(s.world);
     expect(watched(m, plain)).toBeNull();
+  });
+
+  it("shakes the place in the beats that say so, and only in those", () => {
+    const shaken = walkLevel({ moments: [{ id: "blows", beats: [{ seconds: 1 }, { seconds: 0.5, shake: 0.6 }, { seconds: 0.5, shake: 1 }, { seconds: 1 }] }] });
+    expect([0, 1, 2, 3].map((beat) => shakeIn(shaken, { moment: "blows", beat, at: 0, ran: 0 }))).toEqual([0, 0.6, 1, 0]);
   });
 
   it("takes what she carries out of her hands once a beat shows it in a state it is hidden in", () => {

@@ -575,6 +575,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     strings(o.hiddenIn, `${path}.hiddenIn`);
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
     if (o.pulled !== undefined) gives(o, o.pulled, `${path}.pulled`);
+    if (o.appears !== undefined && typeof o.appears !== "boolean") {
+      if (!isRecord(o.appears) || !isNumber(o.appears.seconds) || o.appears.seconds < 0.5 || o.appears.seconds > 6) add("malformed", `${path}.appears`, "appears is true, or { seconds }, from 0.5 to 6.");
+    }
   });
 
   // Doors: objects in a room's wall, written shut, each in one room. A doorway never ends, gives or
@@ -634,6 +637,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       }
     }
     if (v.colour !== undefined && typeof v.colour !== "string") add("malformed", `${path}.colour`, "A colour is a CSS colour.");
+    if (v.whip !== undefined && typeof v.whip !== "boolean") add("malformed", `${path}.whip`, "whip is true or false.");
+    if (v.reach !== undefined && !(isPair(v.reach) && v.reach[0] >= SWEEPS.near && v.reach[0] < v.reach[1] && isNumber(v.length) && v.reach[1] <= v.length)) {
+      add("bad-sweep", `${path}.reach`, `reach is [from, to], how far from its root Interact reaches it, from ${SWEEPS.near} to its length, in metres.`);
+    }
     fn(v.active, `${path}.active`, false);
     fn(v.held, `${path}.held`, false);
     if (v.catches === undefined) return;
@@ -826,14 +833,26 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
       if (b.elli !== undefined) {
-        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => !["face", "sit", "clear", "melt"].includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what she sits on and how she turns to water, as { face, sit, clear, melt }.");
+        const parts = ["face", "sit", "clear", "melt", "haul", "taken"];
+        const e = b.elli;
+        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what she sits on, how she turns to water, and what she hauls at or is taken by, as { face, sit, clear, melt, haul, taken }.");
         else {
-          if (b.elli.face !== undefined || Object.keys(b.elli).length === 0) spot(b.elli.face, `${at}.elli.face`);
-          if (b.elli.sit !== undefined) seat(b.elli.sit, `${at}.elli.sit`);
-          if (b.elli.clear !== undefined && b.elli.clear !== true) add("malformed", `${at}.elli.clear`, "clear is true, or left out.");
-          if (b.elli.melt !== undefined) surface(b.elli.melt, `${at}.elli.melt`);
+          if (e.face !== undefined || parts.every((k) => e[k] === undefined)) spot(e.face, `${at}.elli.face`);
+          if (e.sit !== undefined) seat(e.sit, `${at}.elli.sit`);
+          if (e.clear !== undefined && e.clear !== true) add("malformed", `${at}.elli.clear`, "clear is true, or left out.");
+          if (e.melt !== undefined) surface(e.melt, `${at}.elli.melt`);
+          const sweep = (id: unknown, p: string) => {
+            if (typeof id !== "string" || !sweeps.has(id)) add("unknown-reference", p, `There is no sweep ${JSON.stringify(id)}.`);
+          };
+          if (e.taken !== undefined) sweep(e.taken, `${at}.elli.taken`);
+          if (e.haul !== undefined && e.haul !== null) {
+            if (!isRecord(e.haul) || (e.haul.hard !== undefined && typeof e.haul.hard !== "boolean")) add("malformed", `${at}.elli.haul`, "haul is { sweep, hard }, or null to let go.");
+            else sweep(e.haul.sweep, `${at}.elli.haul.sweep`);
+          }
+          if (e.taken !== undefined && (e.haul || e.sit !== undefined)) add("bad-moment", `${at}.elli`, "Taken, she neither hauls nor sits.");
         }
       }
+      if (b.shake !== undefined && !(isNumber(b.shake) && b.shake > 0 && b.shake <= 1)) add("malformed", `${at}.shake`, "shake is how hard the place shakes, above 0 and at most 1.");
       if (b.camera !== undefined) spot(b.camera, `${at}.camera`);
     });
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
@@ -1438,6 +1457,8 @@ function checkMoverWays(module: LevelModule, add: (code: ProblemCode, path: stri
 const SWEEP_LIMITS = { length: [1.5, 6], thick: [0.08, 0.4], pass: [1, 8], rest: [1, 20], arc: [30, 180] } as const;
 /** How far apart, in metres at its tip, the ways a sweep lies are checked. */
 const SWEEP_SAMPLE = 0.06;
+/** How far apart, in seconds of play, the ways a whip lies are. */
+const WHIP_SAMPLE = 0.06;
 
 /** Whether an object has a state in which it blocks nothing, as an auger that has fallen over. */
 function givesWay(o: ObjectDef): boolean {
@@ -1472,13 +1493,16 @@ function checkSweeps(module: LevelModule, state: LevelState, add: (code: Problem
     };
     const arc = def.to - def.from;
     const steps = Math.ceil((Math.abs(arc) * Math.PI * def.length) / 180 / SWEEP_SAMPLE);
-    for (let k = 0; k <= steps; k++) {
-      const lying = { ...still.going[def.id]!, out: 1, slack: 0, taut: 0, held: def.from + (arc * k) / steps };
+    const straight = Array.from({ length: steps + 1 }, (_, k) => ({ ...still.going[def.id]!, out: 1, slack: 0, taut: 0, along: def.length, held: def.from + (arc * k) / steps }));
+    // A whip bends, shoots past both ends of its arc and searches about there, so it is looked at as it goes, there and back.
+    const goes = def.whip ? 2 * ((def.rest ?? SWEEPS.rest) + (def.pass ?? SWEEPS.pass)) : 0;
+    const bending = Array.from({ length: Math.ceil(goes / WHIP_SAMPLE) }, (_, k) => ({ ...still.going[def.id]!, out: 1, leaving: false, held: null, t: k * WHIP_SAMPLE }));
+    for (const lying of [...straight, ...bending]) {
       const body = spineOf(def, lying)
         .filter((p) => p.r >= SWEEPS.near)
         .map((p) => ({ id: def.id, x: p.x, z: p.z, r: p.wide / 2, y0: floor + BODY.ground, y1: Math.max(p.y + p.high / 2, floor + 2 * BODY.ground) }));
       const at = (p: { x: number; z: number }) => `at (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`;
-      for (const o of way) if (!found.has(ownerOf(o.id)) && nearest(body, o) < 0) report(ownerOf(o.id), `sweeps[${i}]`, `"${def.id}" would go through "${ownerOf(o.id)}" as it lies at ${lying.held.toFixed(0)} degrees: its arc must be clear of everything solid`);
+      for (const o of way) if (!found.has(ownerOf(o.id)) && nearest(body, o) < 0) report(ownerOf(o.id), `sweeps[${i}]`, `"${def.id}" would go through "${ownerOf(o.id)}" ${lying.held === null ? "as it goes to and fro" : `as it lies at ${lying.held.toFixed(0)} degrees`}: its arc must be clear of everything solid`);
       for (const p of body) {
         if (!inArea(area, p)) report("@area", `sweeps[${i}]`, `"${def.id}" reaches out of "${def.location}" ${at(p)}`);
         else if (Math.abs(groundBelow(terrain, p.x, p.z, floor + BODY.ground) - floor) > BODY.ground || waterAt(terrain, { x: p.x, y: floor + 0.02, z: p.z })) report("@ground", `sweeps[${i}].floor`, `"${def.id}" would lie on no level, dry ground at height ${floor} ${at(p)}`);
