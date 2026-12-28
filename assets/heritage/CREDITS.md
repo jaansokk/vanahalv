@@ -2012,6 +2012,30 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The cellar's vault became bare earth. The house is smaller than a farm's dwelling, its roof has gables and not hips, and its thatch and logs are in better order. The stair has the stones, the width and the steps of the way down under a stone.
 - Guessed: That it looks like the inside of a hill, how high the earth comes and where it stands open, the roots, the shaft of light and the grass under it. The entry behind the door and the lit room past it. No reference shows a world under the ground.
 
+### Storm-felled branches along a valley's foot
+
+`storm-fall`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: boughs, green ones among them, and thin trunks, as a storm leaves them where two slopes meet, and how they give way. They are grown in the way the trees here are.
+
+### Old pine with long low limbs
+
+`bank-pine`. Pending Kaisa Langer's review.
+
+- File:Härma Mäemine müür ehk Keldri müür.JPG, Kadri Niinsalu, 2008. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:H%C3%A4rma_M%C3%A4emine_m%C3%BC%C3%BCr_ehk_Keldri_m%C3%BC%C3%BCr.JPG) · Licence: CC BY-SA 3.0. Taken from it: How pines and spruces stand on a steep side: close together at the top, fewer towards the drop, some leaning out over it and some dead and grey, on ground dark with needles and moss that is bare only in narrow strips.
+- Changed: It stands on earth and not over a wall of sandstone, and leans less than the ones at that edge do.
+- Guessed: That it has kept long low limbs on the side the light comes from. The lowest runs straighter than most would, for hanging along.
+
+### What grows on a steep valley side
+
+`wooded-slope`. Pending Kaisa Langer's review.
+
+- File:Härma Mäemine müür ehk Keldri müür.JPG, Kadri Niinsalu, 2008. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:H%C3%A4rma_M%C3%A4emine_m%C3%BC%C3%BCr_ehk_Keldri_m%C3%BC%C3%BCr.JPG) · Licence: CC BY-SA 3.0. Taken from it: How pines and spruces stand on a steep side: close together at the top, fewer towards the drop, some leaning out over it and some dead and grey, on ground dark with needles and moss that is bare only in narrow strips.
+- File:Hinni canyon - Simmuli, Simmuli küla, Võrumaa.jpg, Lauri, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Hinni_canyon_-_Simmuli,_Simmuli_k%C3%BCla,_V%C3%B5rumaa.jpg) · Licence: public domain. Taken from it: How steep the sides of a narrow ravine are, dark, with ferns and low plants all over them, and thin trees that grow out of the slope and lean over it.
+- Changed: The walls of sandstone are left out, and the ravine is wider. Its trees are spruces, junipers and hazels.
+- Guessed: Where each plant stands, and the roots of the tallest spruce over the way down.
+
 ### Wooden bowl
 
 `wooden-bowl`. Pending Kaisa Langer's review.

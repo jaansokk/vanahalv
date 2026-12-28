@@ -1,22 +1,27 @@
-// The valley by the level's rules: that the five stay behind whether she asks or not, that a fall is
-// only a slip, and that landing beyond the heap loses them, whatever she did before.
+// The valley by the level's rules: that the five stay on the brow, that a jump out of the slide
+// reaches the pine's limb and a fall into the branches is only a mistake, and that landing on the far
+// bank loses the five, whatever she did before.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import { NO_INTENT } from "../../../traversal/intent";
 import { terrainOf } from "../../../traversal/terrain";
-import { keys, play, seconds, simOn, untilHang } from "../../../traversal/testing";
+import { keys, play, seconds, simOn, type Sim } from "../../../traversal/testing";
+import { HOLLOW, LIMB, ROOTS_AT, SIDE } from "../../../made/things/valley";
 import level from "../mjp01006.level";
-import { applyOutcome, arrivalAt, arrive, failAttempt, hazardAt, objective } from "../../state";
-import { BED, DOWN, FOOTPRINTS } from "./forest";
+import { gather, gone, type Walker } from "../../companions";
+import { actOut } from "../../companionsTesting";
+import { lengthOf } from "../../moments";
+import { applyOutcome, arrivalAt, arrive, failAttempt, footing, hazardAt, objective } from "../../state";
+import { BANK, BOUGH, DOWN, FOOT, SHORE, WAITS } from "./forest";
 import { after, begin, offered, resumed } from "./playing";
 import { FIVE } from "./six";
 
 const at = (x: number, y = 0): Required<Place> => ({ location: "valley", x, y, z: 0 });
-/** Her feet while she hangs from the bough. */
-const HANGING = DOWN + 0.8;
+/** Her feet while she hangs from the limb. */
+const HANGING = BOUGH.top - 1.39;
 const doing = (s: LevelState) => FIVE.map((id) => s.world.companions?.[id]?.doing);
-const heap = (s: LevelState) => s.world.objects["valley-heap"]!.state;
 const all = <T>(value: T) => FIVE.map(() => value);
+const moment = (id: string) => level.moments!.find((m) => m.id === id)!;
 
 // They come out of the clearing with her, all that was there solved.
 const START = (["the-five-come", "plan-heard", "pond-asked", "pond-drained", "bench-asked", "bench-broken"] as const).reduce(
@@ -29,125 +34,220 @@ function comes(s: LevelState, place: Place, standing: boolean): LevelState {
   for (let now = arrivalAt(level, s, place, standing); now; now = arrivalAt(level, s, place, standing)) s = after(level, arrive(level, s, now.id, place));
   return s;
 }
-const asked = () => comes(START, at(128.6), true);
-/** Down the scar to the shelf, where the game is saved as she walks over it. */
-const onShelf = (s: LevelState) => comes(comes(s, at(131, -0.2), true), at(137, DOWN), true);
-const along = (s: LevelState, to: number) => {
-  for (let x = BED - 2.2; x <= to; x += 0.1) s = comes(s, at(x, HANGING), false);
-  return s;
+const onBrow = () => after(level, applyOutcome(level, comes(START, at(128), true), { checkpoint: "valley-on-the-brow" }, null, "before"));
+const over = (s: LevelState) => {
+  for (let x = BOUGH.from + 0.1; x <= BANK + 0.3; x += 0.1) s = comes(s, at(x, HANGING), false);
+  return comes(s, at(BANK + 0.4, DOWN), true);
 };
-const over = (s: LevelState) => comes(along(s, BED + 2.2), at(BED + 2.6, DOWN), true);
 
-describe("the valley", () => {
-  it("has her ask the five to wait, and has them stay on the brow whether she stops there or leaps over its edge", () => {
-    expect(arrivalAt(level, START, at(128.6), true)?.id).toBe("valley-asks");
-    expect(asked().checkpoint).toBe("valley-on-the-brow");
-    for (const s of [onShelf(asked()), onShelf(START)]) {
+describe("the five", () => {
+  it("stay on the brow, whether she stops there or leaps over its edge, and off her way", () => {
+    for (const s of [comes(START, at(128), true), comes(START, at(131, 0.4), false)]) {
       expect(doing(s)).toEqual(all("waiting"));
-      expect(FIVE.every((id) => { const c = s.world.companions![id]!; return c.doing === "waiting" && (c.place?.x ?? 999) < 130.5; })).toBe(true);
+      for (const id of FIVE) {
+        const c = s.world.companions![id]!;
+        expect(c.doing === "waiting" && c.place!.x).toBeLessThan(130.4);
+        expect(c.doing === "waiting" && c.place!.z).toBeLessThan(-0.9);
+      }
       expect(objective(level, s)).toBe("forest-crossed");
     }
   });
 
-  it("says that they let her go first only to one who leapt past where she asks them", () => {
-    expect(arrivalAt(level, START, at(132, -1), true)?.id).toBe("valley-goes-first");
-    expect(arrivalAt(level, asked(), at(132, -1), true)).toBeNull();
-    expect(arrivalAt(level, asked(), at(128.6), true)).toBeNull();
+  it("are lost as she lands on the far bank, and the game is saved there", () => {
+    for (const s of [over(onBrow()), over(START), resumed(level, over(onBrow()))]) {
+      expect(doing(s)).toEqual(all("away"));
+      expect(s.world.solved).toContain("forest-crossed");
+      expect(s.checkpoint).toBe("valley-far-side");
+      expect(objective(level, s)).toBe("bore-the-hole");
+      // It is no mistake: nothing puts her back, and nothing is left to do.
+      expect(s.kept.restored).toBe(0);
+      for (let x = 122; x < SHORE; x += 0.5) expect(offered(level, s, at(x, x < 131 ? 0 : DOWN))).toBeNull();
+    }
   });
 
-  it("has the heap stir, lie still, look up and gape as she goes along the bough", () => {
-    const s = onShelf(asked());
-    expect(heap(s)).toBe("still");
-    expect([BED - 1.4, BED - 0.7, BED - 0.1, BED + 0.9].map((x) => heap(along(s, x)))).toEqual(["stirring", "still", "stirring", "gaping"]);
+  it("are lost only as she lands: not in the air over the bank, and not on the brow", () => {
+    const s = onBrow();
+    expect(arrivalAt(level, s, at(BANK + 0.4, DOWN + 0.6), false)).toBeNull();
+    expect(arrivalAt(level, s, at(129, 0), true)).toBeNull();
   });
 
-  it("puts her back on the shelf from any fall, the heap still again and the five where they were", () => {
-    const saved = onShelf(asked());
-    expect(saved.checkpoint).toBe("valley-on-the-shelf");
-    for (const x of [BED - 2.2, BED - 1.2, BED, BED + 1.2, BED + 2.2]) {
-      const there = along(saved, x);
-      expect(hazardAt(level, there, at(x, HANGING))).toBeNull();
-      const caught = hazardAt(level, there, at(x, DOWN - 0.5));
-      expect(caught?.id).toBe("valley-in-the-heap");
-      const back = failAttempt(there, caught!.id, caught!.fail, { module: level }).state;
-      expect([back.checkpoint, heap(back), objective(level, back)]).toEqual(["valley-on-the-shelf", "still", "forest-crossed"]);
+  it("come down one behind the other at a walk, jump one after another, and sink into the branches short of the limb", () => {
+    const m = moment("valley-they-follow");
+    expect(lengthOf(m)).toBeGreaterThanOrEqual(7);
+    expect(lengthOf(m)).toBeLessThanOrEqual(10);
+    expect(m.beats.some((b) => b.run || b.say)).toBe(false);
+    const s = onBrow();
+    const her = at(BANK + 0.6, DOWN);
+    const left: string[] = [];
+    let before: readonly Walker[] = [];
+    const { company } = actOut(level, s, gather(level, s, her, "valley-far-side"), m.id, her, 1 / 60, (c) => {
+      for (const w of before) if (!left.includes(w.id) && gone(c.walkers.find((o) => o.id === w.id)!)) {
+        left.push(w.id);
+        // Where it was last seen: among the branches, its head no higher than they lie.
+        expect(w.x, w.id).toBeGreaterThan(FOOT.at + 0.5);
+        expect(w.x, w.id).toBeLessThan(BANK - 1);
+        expect(w.y, w.id).toBeLessThan(FOOT.y - 1.5);
+      }
+      before = c.walkers.map((w) => ({ ...w }));
+      // Nobody gets as far as the bank, or up to the limb.
+      for (const w of c.walkers) expect(w.x).toBeLessThan(BANK - 1);
+    });
+    expect(left).toEqual([...FIVE]);
+    expect(company.walkers).toEqual([]);
+  });
+});
+
+/** Elli on the brow, on a device that draws so many frames a second. */
+function goes(fps: number): Sim {
+  const w = simOn(terrainOf(level), { ...at(128) }, "side", { x: 1, z: 0 });
+  w.fps = fps;
+  w.safe = (feet) => hazardAt(level, onTheWay, feet) === null;
+  return w;
+}
+const onTheWay = onBrow();
+const way = (run: boolean, ...more: string[]) => keys("KeyD", ...(run ? ["ShiftLeft"] : []), ...more);
+const fallen = (w: Sim) => hazardAt(level, onTheWay, w.feet) !== null;
+/** How it ends: hanging from the limb, or in the branches. */
+function ends(w: Sim, held = NO_INTENT): "hangs" | "falls" {
+  for (let i = 0; i < 4 * w.fps!; i++) {
+    if (w.s.mode.kind === "hang") return "hangs";
+    if (fallen(w)) return "falls";
+    play(w, held, 1);
+  }
+  throw new Error(`she is still ${w.s.mode.kind} at ${w.feet.x}, ${w.feet.y}`);
+}
+
+describe("the slide and the jump", () => {
+  it("runs down into the branches if she doesn't jump, whatever she holds", () => {
+    for (const held of [NO_INTENT, keys("KeyA"), keys("KeyD", "ShiftLeft"), keys("KeyW")]) {
+      const w = goes(60);
+      while (w.s.mode.kind !== "slide") play(w, way(false), 1);
+      expect(ends(w, held)).toBe("falls");
+    }
+  });
+
+  it("can't be jumped over from the brow without sliding first", () => {
+    for (const run of [false, true]) {
+      const w = goes(60);
+      while (w.feet.x < 130.4) play(w, way(run), 1);
+      play(w, way(run, "Space"), 1);
+      expect(w.s.mode.kind).toBe("air");
+      while (w.s.mode.kind === "air") play(w, way(run), 1);
+      expect(w.s.mode.kind).toBe("slide");
+    }
+  });
+
+  it("reaches the limb from any jump in the last half second and more, on a slow device too", () => {
+    for (const run of [false, true])
+      for (const fps of [60, 30, 20, 10]) {
+        const caught: number[] = [];
+        const tried: number[] = [];
+        const down = goes(fps);
+        for (let i = 1; ; i++) {
+          play(down, way(run), 1);
+          if (fallen(down)) break;
+          if (down.s.mode.kind !== "slide") continue;
+          tried.push(i);
+          // She jumps from here, and slides on for the next try.
+          const w: Sim = { ...down, feet: { ...down.feet }, v: { ...down.v }, drives: [] };
+          play(w, way(run, "Space"), 1);
+          if (ends(w, way(run)) === "hangs") caught.push(i);
+        }
+        const name = `${run ? "running" : "walking"}, ${fps} frames a second`;
+        // Every frame from the first that reaches it until the branches, with no gaps in between.
+        expect(caught, name).toEqual(tried.filter((i) => i >= caught[0]!));
+        expect(caught.length / fps, name).toBeGreaterThanOrEqual(0.7);
+      }
+  });
+
+  it("has the roots across the way where the jump is good, with time after them to press", () => {
+    const roots = FOOT.at + ROOTS_AT;
+    for (const late of [0, 0.15, 0.3, 0.4]) {
+      const w = goes(60);
+      while (w.feet.x < roots) play(w, way(false), 1);
+      play(w, way(false), Math.round(late * 60));
+      expect(w.s.mode.kind).toBe("slide");
+      play(w, way(false, "Space"), 1);
+      expect(ends(w), `${late} s after them`).toBe("hangs");
+    }
+  });
+
+  it("goes on along the limb hand over hand, never up onto it, and ends with a drop to the far bank", () => {
+    const w = goes(60);
+    while (w.feet.x < 134.6) play(w, way(false), 1);
+    play(w, way(false, "Space"), 1);
+    expect(ends(w)).toBe("hangs");
+    play(w, NO_INTENT, seconds(0.3));
+    play(w, keys("KeyW"), seconds(1.5));
+    play(w, keys("Space"), 1);
+    if (w.s.mode.kind !== "hang") throw new Error("she let go");
+    expect(w.feet.y).toBeCloseTo(HANGING, 1);
+    play(w, keys("KeyD"), seconds(16));
+    expect(fallen(w)).toBe(false);
+    if (w.s.mode.kind === "hang") play(w, keys("KeyS"), 2);
+    play(w, NO_INTENT, seconds(1));
+    expect(w.feet.x).toBeGreaterThan(BANK + 0.1);
+    expect(w.feet.y).toBeCloseTo(DOWN, 1);
+  });
+
+  it("can't be done backwards: nobody climbs the slope from its foot", () => {
+    const w = goes(60);
+    w.feet = { x: 134, y: -2.7, z: 0 };
+    play(w, keys("KeyA"), seconds(1));
+    expect(w.feet.x).toBeGreaterThan(134);
+  });
+});
+
+describe("a fall into the branches", () => {
+  it("shows them give way where she fell in and close again, takes three to four seconds, and puts her back on the brow", () => {
+    const s = onBrow();
+    for (const [x, stretch] of [[FOOT.at + 0.4, "near"], [139, "middle"], [BANK - 0.4, "far"]] as const) {
+      expect(hazardAt(level, s, at(x, HANGING))).toBeNull();
+      const here = at(x, FOOT.y - 0.3);
+      const fall = footing(level, s, here, new Set());
+      expect(fall).toMatchObject({ kind: "fail", by: `valley-branches-${stretch}`, stage: `valley-gives-${stretch}`, text: true });
+      const shows = moment(`valley-gives-${stretch}`);
+      expect(shows.beats.map((b) => b.objects?.["valley-heap"]?.state)).toEqual([`${stretch}-gives`, "still"]);
+      // The dark at the end takes about a second more.
+      expect(lengthOf(shows)).toBeGreaterThanOrEqual(2);
+      expect(lengthOf(shows)).toBeLessThanOrEqual(3);
+      const back = failAttempt(s, `valley-branches-${stretch}`, true, { module: level }).state;
+      expect([back.checkpoint, objective(level, back)]).toEqual(["valley-on-the-brow", "forest-crossed"]);
       expect(doing(back)).toEqual(all("waiting"));
-      expect(back.world.solved).toEqual(saved.world.solved);
-      // And she can go on from there as before.
       expect(over(back).world.solved).toContain("forest-crossed");
     }
   });
 
-  it("loses all five as she lands on the far bank, with the prints left and the game saved there", () => {
-    for (const s of [over(onShelf(asked())), over(onShelf(START)), resumed(level, over(onShelf(START)))]) {
-      expect(doing(s)).toEqual(all("away"));
-      expect(heap(s)).toBe("gone");
-      expect(FOOTPRINTS.every((id) => s.world.objects[id]!.state === "rest")).toBe(true);
-      expect(s.world.solved).toContain("forest-crossed");
-      expect(s.checkpoint).toBe("valley-far-side");
-      expect(objective(level, s)).toBe("bore-the-hole");
-      // Nothing is left to do or to fall into on the way back.
-      expect(hazardAt(level, s, at(BED, DOWN - 0.9))).toBeNull();
-      for (let x = 122; x < 160; x += 0.5) expect(offered(level, s, at(x, x < 131.4 ? 0 : DOWN))).toBeNull();
-    }
-  });
-
-  it("happens only as she lands: not in the air over the bank, and not on the near side", () => {
-    const s = along(onShelf(asked()), BED + 2.2);
-    expect(arrivalAt(level, s, at(BED + 2.6, DOWN + 0.6), false)).toBeNull();
-    expect(arrivalAt(level, s, at(138, DOWN), true)).toBeNull();
-    // Nor on top of the bough's end, which reaches out over the bank.
-    expect(arrivalAt(level, s, at(BED + 2.7, DOWN + 2.4), true)).toBeNull();
-  });
-
-  it("shows no print before that", () => {
-    for (const id of FOOTPRINTS) expect(level.objects!.find((o) => o.id === id)!.hiddenIn).toContain(START.world.objects[id]!.state);
+  it("puts her back on the far bank if she walks off it again, the five still gone", () => {
+    const s = over(onBrow());
+    const w = simOn(terrainOf(level), { ...at(BANK + 0.4, DOWN) }, "side", { x: -1, z: 0 });
+    for (let i = 0; i < 180 && hazardAt(level, s, w.feet) === null; i++) play(w, keys("KeyA"), 1);
+    const fall = footing(level, s, { ...at(w.feet.x, w.feet.y) }, new Set());
+    expect(fall).toMatchObject({ kind: "fail", by: "valley-branches-far", stage: "valley-gives-far" });
+    const back = failAttempt(s, "valley-branches-far", true, { module: level }).state;
+    expect(back.checkpoint).toBe("valley-far-side");
+    expect(back.world.solved).toContain("forest-crossed");
+    expect(doing(back)).toEqual(all("away"));
   });
 });
 
-describe("the way over the stream", () => {
-  const terrain = terrainOf(level);
-  const here = (x: number, y: number) => {
-    const w = simOn(terrain, { x, y, z: 0 }, "side", { x: 1, z: 0 });
-    w.safe = (feet) => hazardAt(level, START, feet) === null;
-    return w;
-  };
-  const caught = (w: ReturnType<typeof here>) => w.drives.some((d) => d.place && hazardAt(level, START, d.place) !== null);
-
-  it("is a jump up to the bough, along it, and down on the far bank", () => {
-    const w = here(BED - 2.65, DOWN);
-    play(w, keys("Space", "KeyD"), 1);
-    untilHang(w, keys("KeyD"));
-    expect(w.s.mode.kind).toBe("hang");
-    play(w, keys("KeyD"), seconds(16));
-    if (w.s.mode.kind === "hang") play(w, keys("KeyS"), 2);
-    play(w, NO_INTENT, seconds(1));
-    expect(w.feet.x).toBeGreaterThan(BED + 2.3);
-    expect(w.feet.y).toBeCloseTo(DOWN, 1);
-    expect(caught(w)).toBe(false);
+describe("the valley's things", () => {
+  it("stand where the scene's ground is made for them", () => {
+    const put = (id: string) => level.objects!.find((o) => o.id === id)!.at;
+    const heap = put("valley-heap");
+    expect(heap.x + HOLLOW.foot).toBeCloseTo(FOOT.at, 1);
+    expect(heap.x + HOLLOW.bank).toBeCloseTo(BANK, 1);
+    expect(heap.y! + HOLLOW.high).toBeCloseTo(DOWN, 2);
+    const pine = put("valley-pine");
+    expect([pine.x + LIMB.from, pine.x + LIMB.to, pine.y! + LIMB.top, pine.z + LIMB.z]).toEqual([BOUGH.from, BOUGH.to, BOUGH.top, 0].map((n) => expect.closeTo(n, 2)));
+    const slope = put("valley-slope");
+    expect([slope.x, slope.y]).toEqual([FOOT.at, FOOT.y]);
+    expect(slope.y! + SIDE.brow).toBeCloseTo(-0.3, 2);
   });
 
-  it("keeps her hanging: she can't pull herself up onto the bough, where the heap would rise through her", () => {
-    const w = here(BED - 2.65, DOWN);
-    play(w, keys("Space", "KeyD"), 1);
-    untilHang(w, keys("KeyD"));
-    play(w, keys("KeyW"), seconds(2));
-    play(w, keys("Space"), seconds(1));
-    expect(w.feet.y).toBeLessThan(DOWN + 1.5);
-  });
-
-  it("is too wide to jump without the bough", () => {
-    const w = here(BED - 4, DOWN);
-    w.t = { ...terrain, grips: terrain.grips.filter((g) => g.shape !== "valley-bough") };
-    // Off the very edge, at a run.
-    for (let i = 0; i < seconds(3) && w.feet.y > DOWN - 0.3; i++) play(w, keys("KeyD", ...(w.feet.x > BED - 2.4 ? ["Space"] : [])), 1);
-    expect(w.feet.y).toBeLessThan(DOWN - 0.25);
-    expect(w.feet.x).toBeLessThan(BED + 2.3);
-  });
-
-  it("has a slope down to it that she can't climb again", () => {
-    const w = here(136, DOWN);
-    play(w, keys("KeyA"), seconds(8));
-    expect(w.feet.y).toBeLessThan(DOWN + 1);
+  it("say nothing", () => {
+    for (const m of level.moments!.filter((m) => m.id.startsWith("valley"))) expect(m.beats.some((b) => b.say)).toBe(false);
+    for (const h of level.hazards!.filter((h) => h.id.startsWith("valley"))) expect(h.fail).toBe(true);
+    expect(WAITS).toHaveLength(FIVE.length);
   });
 });

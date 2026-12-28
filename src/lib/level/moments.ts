@@ -51,8 +51,9 @@ function landed(module: LevelModule, state: LevelState, company: Company): Walke
   const ground = companyGround(module, state);
   return company.walkers.map((w): Walker => {
     if (!w.leap) return w;
-    const y = ground.foot(w.x, w.z, w.leap.from.y);
-    return { ...w, y: y ?? w.leap.from.y, leap: undefined, vanish: w.vanish ?? (y === null ? { seconds: 0, at: 0 } : undefined) };
+    const down = w.leap.from.y - (w.leap.by.fall ?? 0);
+    const y = ground.foot(w.x, w.z, down);
+    return { ...w, y: y ?? down, leap: undefined, vanish: w.vanish ?? (y === null ? { seconds: 0, at: 0 } : undefined) };
   });
 }
 

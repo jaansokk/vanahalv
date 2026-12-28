@@ -749,7 +749,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         for (const [id, to] of Object.entries(v)) {
           named(id, `${at}.${key}.${id}`);
           if (key !== "leap") spot(to, `${at}.${key}.${id}`);
-          else if (!isRecord(to) || !isNumber(to.x) || !isNumber(to.z) || (to.height !== undefined && !(isNumber(to.height) && to.height > 0))) add("bad-geometry", `${at}.leap.${id}`, "A leap is how far it goes along x and z, and how high, above 0, if given.");
+          else if (!isRecord(to) || !isNumber(to.x) || !isNumber(to.z) || [to.height, to.fall].some((n) => n !== undefined && !(isNumber(n) && n > 0))) add("bad-geometry", `${at}.leap.${id}`, "A leap is how far it goes along x and z, and how high and how far down, above 0, if given.");
         }
       }
       if (b.sit !== undefined && !isRecord(b.sit)) add("malformed", `${at}.sit`, "sit maps companions to seats.");

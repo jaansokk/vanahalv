@@ -70,6 +70,8 @@ const recipes = {
   bark: { colors: ["#6c6355", "#3c362e", "#7f8567"], scale: 5, stretch: [1, 0.22, 1], bump: 0.05, accent: 0.2, accentScale: 1.2, roughness: [0.9, 1] },
   /** An old ash's bark, and an apple tree's: grey, with lichen. */
   barkGrey: { colors: ["#77726a", "#48443e", "#8b8f78"], scale: 6, stretch: [1, 0.2, 1], bump: 0.03, accent: 0.18, accentScale: 1.4, roughness: [0.9, 1] },
+  /** The thin flaking bark high up an old pine, orange where the sun finds it. */
+  barkPine: { colors: ["#93603f", "#5e3a27", "#a97a55"], scale: 6, stretch: [1, 0.35, 1], bump: 0.03, accent: 0.24, accentScale: 1.6, roughness: [0.85, 1] },
   /** Strips of bast, and shoes and baskets plaited of it. */
   bast: { colors: ["#ad8f5f", "#866a42", "#c5ad80"], scale: 22, stretch: [1, 0.06, 1], bump: 0.003, detail: 0.8, roughness: [0.7, 0.95] },
   /** Lime bast fresh from soaking, in strips: pale, and seen from both sides. */

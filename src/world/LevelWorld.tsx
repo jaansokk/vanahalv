@@ -243,6 +243,8 @@ interface OcclusionProps {
   world: WorldState;
   /** The movers' rounds, for where they stand. */
   rounds: MutableRefObject<Rounds>;
+  /** Whether a mistake is being shown, as branches closing over her: then what hides her is meant to. */
+  lost: () => boolean;
 }
 
 /**
@@ -253,7 +255,7 @@ interface OcclusionProps {
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
  * hidden at once, and her glow starts afresh.
  */
-export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
+export function Occlusion({ module, location, world, rounds, lost }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
@@ -301,7 +303,7 @@ export function Occlusion({ module, location, world, rounds }: OcclusionProps) {
     const solids = [...occluders(module, shownWorld.current, fades.current, roundsAt(module, rounds.current)), ...hiderSolids()];
     const byBoxes = hiddenBy(solids);
     const sight: Sight = (eye, p) => byBoxes(eye, p) || cover(eye, p);
-    now.current = put || points.length === 0 ? SEEN : stepConcealment(now.current, body, sight, dt);
+    now.current = put || points.length === 0 || lost() ? SEEN : stepConcealment(now.current, body, sight, dt);
     concealment = { now: now.current, body, sight };
     setGlow(glowStrength(now.current));
   });

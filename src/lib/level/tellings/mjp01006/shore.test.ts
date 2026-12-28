@@ -7,8 +7,8 @@ import { keys, play, seconds, simOn } from "../../../traversal/testing";
 import level from "../mjp01006.level";
 import { checkpointsAt } from "../../place";
 import { applyOutcome, arrivalAt, arrive, hazardAt, objective, reach } from "../../state";
-import { FLATS, FOOTPRINTS, SHORE } from "./forest";
-import { after, begin, does, offered, reads, resumed } from "./playing";
+import { FLATS, SHORE } from "./forest";
+import { after, begin, offered, reads, resumed } from "./playing";
 import { FIVE } from "./six";
 import { SEAM } from "./way";
 
@@ -18,7 +18,7 @@ const at = (x: number): Required<Place> => ({ location: "shore", x, y: groundBel
 // She comes from the valley alone.
 const START = after(
   level,
-  applyOutcome(level, begin(level, { companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "away" as const }])), objects: Object.fromEntries(FOOTPRINTS.map((id) => [id, { state: "rest" }])) }), { solve: "forest-crossed", checkpoint: "valley-far-side" }, null, "before"),
+  applyOutcome(level, begin(level, { companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "away" as const }])) }), { solve: "forest-crossed", checkpoint: "valley-far-side" }, null, "before"),
 );
 
 /** She walks along the lane from one place to another, and nothing else. */
@@ -34,7 +34,7 @@ function walks(s: LevelState, from: number, to: number): LevelState {
 describe("the lake's shore", () => {
   it("can be passed by, with nothing done", () => {
     const s = walks(START, SHORE, 188);
-    expect(s.world.arrived).toEqual(expect.arrayContaining(["at-the-shore", "shore-knocking"]));
+    expect(s.world.arrived).toEqual(expect.arrayContaining(["at-the-shore"]));
     expect(s.checkpoint).toBe("shore-last");
     expect(s.world.solved).toEqual(START.world.solved);
     expect(objective(level, s)).toBe(objective(level, START));
@@ -54,14 +54,18 @@ describe("the lake's shore", () => {
     expect(offered(level, read, at(178.6))).toBe("read:shore-book");
   });
 
-  it("lets her knock back at the print, once the five are gone, and changes nothing by it", () => {
-    const s = walks(START, SHORE, 175);
-    expect(offered(level, s, at(175))).toBe("shore-knock");
-    expect(does(level, s, "shore-knock", at(175)).world).toEqual(s.world);
-    expect(offered(level, begin(level), at(175))).toBeNull();
-    // Nobody knocks once they are out.
-    const out = after(level, applyOutcome(level, s, { solve: "brothers-out" }, null, "before"));
-    expect(offered(level, out, at(175))).toBeNull();
+  it("is quiet: nothing speaks or knocks, and the book is the only thing to turn to", () => {
+    let s = START;
+    for (let x = SHORE; x <= 188; x += 0.2) {
+      const next = arrivalAt(level, s, at(x), true);
+      if (next) {
+        const step = arrive(level, s, next.id, at(x));
+        expect(step.events.some((e) => e.kind === "said" || e.kind === "staged")).toBe(false);
+        s = after(level, step);
+      }
+      const offer = offered(level, s, at(x));
+      if (offer) expect(offer).toBe("read:shore-book");
+    }
   });
 
   it("doesn't take the place she is put back in from her, when she comes back this way from the smithy", () => {

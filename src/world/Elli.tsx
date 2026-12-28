@@ -38,6 +38,7 @@ import { GROWN_SCALE, applyReshape, reshape, shapeOf } from "../lib/reshape";
 import { bindToSkeleton, bonesByName, clipGroundSpeed } from "../lib/rig";
 import { childBody } from "../lib/sculpt";
 import { sleeves } from "../lib/sleeves";
+import { SLIDE_POSE, bodyOnSlide } from "../lib/slidePose";
 import { ADULT, sized } from "../lib/traversal/body";
 import { WELLIES, bootTop, wellies } from "../lib/wellies";
 import { armsNow, bodyAtWork, handsAtWork } from "../lib/workPose";
@@ -69,6 +70,8 @@ export interface ElliMotion {
   palms?: { l: Palm; r: Palm } | null;
   /** In a level, while she hangs or pulls up: how her hands hold on, and how her body goes with them. */
   grip?: Grip | null;
+  /** In a level, while she slides: how steep the slope is under her, in radians. */
+  slope?: number;
   /** In a level, while she swims: how far the water ahead of her middle is clear of a bank or a wall, in metres. */
   room?: number;
   /** In a level, how far her heels are up as she stands on her toes, in metres. */
@@ -697,6 +700,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   const nearer = useRef(0);
   /** How far she hangs from her shoulders, her head back between her arms, from 0 to 1. */
   const slung = useRef(0);
+  /** How far she is in the pose of a slide, from 0 to 1, how long she has slid, and how steep the slope under her was. */
+  const slid = useRef({ weight: 0, time: 0, slope: 0 });
   /** How long ago she caught what she holds, and how far from her place on it she then was, from where her hips were drawn the frame before. */
   const caught = useRef({ on: false, waited: false, time: 0, hips: null as Vector3 | null, from: new Vector3() });
   /** How she is drawn swinging from her hands (`Grip.swing`), how high above her feet they are, and the way she faces them. */
@@ -763,7 +768,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         for (const u of unposed) u.turn.copy(u.bone.quaternion);
 
         // A stand-in, in a level's traversal only: tip her about her hips, and raise her arms
-        // overhead or out to the sides.
+        // overhead or ahead of her.
         if (m.pose !== undefined) {
           tip.current = damp(tip.current, standInPitch(pose, m.heading, m.room), 8, dt);
           model.rotation.set(rest.rx + tip.current, rest.ry, rest.rz);
@@ -792,7 +797,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         c.time = held === null || fresh ? 0 : c.time + dt;
         /** How far her arms have come up to what she has caught. */
         const reached = ease((c.time + dt) / CATCHING.arms);
-        if (standIn) {
+        if (standIn && standIn !== "slide") {
           model.getWorldQuaternion(bodyQ);
           // Held on an edge, her hands are on it: her arms rise only as far as her hold on it is firm.
           const firm = (standIn === "hang" || standIn === "climb") && m.grip ? m.grip.weight * reached : 1;
@@ -802,8 +807,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
             const arm = armOf(bones, side);
             if (!arm) continue;
             const out = side === "l" ? 1 : -1;
-            if (standIn === "slide") aim.set(out, -0.35, 0.2).applyQuaternion(bodyQ);
-            else if (standIn === "swim" || standIn === "dive") {
+            if (standIn === "swim" || standIn === "dive") {
               aim.set(out * 0.25, 1, 0.15).applyQuaternion(bodyQ);
               if (laid < 1) aim.lerp(handSpot.copy(across).multiplyScalar(out).addScaledVector(UP, -0.25).normalize(), 1 - laid);
             } else aim.set(out * 0.12, 1, 0.15).applyQuaternion(bodyQ).lerp(UP, 0.5);
@@ -913,6 +917,14 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           drawnAt(model, toFace.set(s.facing.x, 0, s.facing.z), nearer.current, raised.current + s.drop);
           swingAbout(model, bones, pivot.set(m.position.x, m.position.y + s.hands, m.position.z), s);
           c.hips = pelvis ? pelvis.getWorldPosition(c.hips ?? new Vector3()) : null;
+        }
+        // Sliding, on her feet, one before the other: into it and out of it over a moment.
+        if (m.pose !== undefined) {
+          const s = slid.current;
+          if (standIn === "slide") Object.assign(s, { slope: m.slope ?? s.slope, time: s.weight === 0 ? 0 : s.time + dt });
+          s.weight = damp(s.weight, standIn === "slide" ? 1 : 0, SLIDE_POSE.ease, dt);
+          if (s.weight < 0.01) s.weight = 0;
+          bodyOnSlide(model, bones, { feet: m.position, ahead, across }, s.slope, s.time, s.weight);
         }
         // In a level: a squat for something low, her hips lowered with her feet kept where they stand
         // and her knees forward, and a lean. A stand-in pose, until clips replace it.

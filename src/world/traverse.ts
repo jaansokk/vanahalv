@@ -231,6 +231,9 @@ function swimRoom(terrain: Terrain, feet: Vec3, yaw: number): number {
   return Math.min(...SWIM_LINES.map((h) => clearAhead(terrain, { x: feet.x, y: feet.y + sized(h), z: feet.z }, dir, sized(SWIM.reach))));
 }
 
+/** How steep the slope `id` is, in radians. */
+const slopeOf = (terrain: Terrain, id: string): number => terrain.slopes.find((s) => s.id === id)?.angle ?? 0;
+
 /** The share of a pull-up by which what is left of her swing has died down. */
 const CLIMB_STILL = 0.4;
 
@@ -436,6 +439,7 @@ export function traverseFrame(f: Frame): void {
     grips: hold ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
     palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave),
+    slope: state.mode.kind === "slide" ? slopeOf(tr.terrain, state.mode.slope) : undefined,
     room: swimming ? swimRoom(tr.terrain, at, a.yaw) : undefined,
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,

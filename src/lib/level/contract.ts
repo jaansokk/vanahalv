@@ -630,6 +630,8 @@ export interface LeapDef {
   z: number;
   /** 0.6 m by default. */
   height?: number;
+  /** How far below where it began the leap ends, for one that falls short of the far side: 0 by default. One that can't stand where it ends is gone. */
+  fall?: number;
 }
 
 /**

@@ -1287,7 +1287,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             withheld={withheld}
           />
           <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} company={company} />
-          <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} />
+          <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} lost={() => failing.current !== null || moment.current?.held.outcome.fail !== undefined} />
           {module.landscape && <Landscape module={module} look={lookNow} />}
           <Mist follow={follow} />
           <Rain />

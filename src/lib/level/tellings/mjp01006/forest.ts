@@ -1,201 +1,223 @@
-// The brow over the valley, and the forest that eats the five. The road comes out of the pines onto a
-// brow, where the five stay behind. Elli slides down a scar of bare sand to a shelf, and goes hand over
-// hand along a bough over the dry stream's bed, which a heap of branches fills. As she lands on the far
-// bank the five come after her, all at once, and the heap closes on them and goes on along the road.
+// The deep valley, and the storm-felled branches that take the five. The road stops at the brow. Elli
+// slides down a wooded slope, and has to jump out of the slide to catch the long limb of a pine that
+// stands on the far bank. She goes along it over the branches heaped at the slope's foot, and drops on
+// the bank. The five come after her one behind the other, and none of them reaches the limb.
 //
-// The brow is at 0, up to x 131. The shelf and the far bank are DOWN, on either side of the bed, whose
-// middle is at BED. From the far bank the road climbs to the flats at FLATS, which run on into the
-// shore's scene. The ravine opens towards -z, into the wide valley.
+// The brow is at 0, up to EDGE. The slope runs down from TOP to FOOT, where the heap begins, and on
+// under it to the valley's BED. The far bank is at BANK, at height DOWN. From there the road climbs to
+// the flats at FLATS, which run on into the shore's scene. The valley opens towards -z.
 
-import { placeMade, ramp, type ArrivalDef, type LevelContext, type ObjectDef, type Outcome, type ShapeDef } from "@vanahalv/level";
+import { placeMade, ramp, type HazardDef, type LevelContext, type MomentDef, type Outcome, type ShapeDef } from "@vanahalv/level";
 import type { Line, Scene } from "./scene";
 import { FIVE } from "./six";
 import { ROAD, SEAM } from "./way";
 
 const VALLEY = "valley";
-export const BED = 142;
-export const DOWN = -3;
 /** The flats between the valley and the lake, and where the shore's scene takes over. */
 export const FLATS = -0.9;
 export const SHORE = 163;
-/** The bed's two banks. */
-const [NEAR, FAR] = [BED - 2.3, BED + 2.3];
-/** The slide's top and foot. */
-const [TOP, FOOT] = [131.4, 134.7];
 
-/** How far to either side of the lane's middle its ground reaches. */
+/** Where the level brow ends, and where the ground gets too steep to stand on. */
+const EDGE = 129.4;
+const TOP = { at: 130.58, y: -0.3 } as const;
+/** The slope's fall for each metre: 36 degrees, as what grows on it is made for. */
+const FALLS = Math.tan((36 * Math.PI) / 180);
+const down = (y: number) => ({ at: TOP.at + (TOP.y - y) / FALLS, y });
+/** The slope's foot, where the branches begin, and the bed they lie in. */
+export const FOOT = down(-4.6);
+const BED = down(-5.9);
+/** Beside her way the bed is deeper, for the branches to close over grown people too. */
+const PIT = { at: FOOT.at + 1.45, y: -7 } as const;
+/** The far bank, and its height. */
+export const BANK = 141.6;
+export const DOWN = -3.75;
+/** The far end of the level bank, and of the climb up from it. */
+const [CLIMB, FLAT] = [146.4, 153] as const;
+/** The heap's middle, and the pine whose low limb runs along the lane. Both are made to fit these places. */
+const HEAP = { x: 138.85, z: 0, y: FOOT.y } as const;
+const PINE = { x: 144.35, z: -1.7, y: DOWN } as const;
+/** The part of the limb Elli can hang from. */
+export const BOUGH = { top: DOWN + 1.65, from: PINE.x - 6.95, to: PINE.x - 1.9 } as const;
+/** The heap's stretches along the lane, each of which gives way by itself. */
+const STRETCHES = ["near", "middle", "far"] as const;
+
+/** How far to either side of the lane's middle its ground reaches, and from where back it is no way to slide: the five walk down there. */
 const WIDE = [-3, 3] as const;
-const EARTH = "#5e5643";
-const level = (id: string, x: readonly [number, number], top: number): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, top - 0.5, 0], size: [x[1] - x[0], 1, WIDE[1] - WIDE[0]], colour: EARTH });
-const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y: number }): ShapeDef => ({ id, ...ramp("x", WIDE, foot, top), colour: EARTH });
+const BESIDE = -0.55;
+const EARTH = "#4f5140";
+const level = (id: string, x: readonly [number, number], top: number, deep = 1, wide: readonly [number, number] = WIDE): ShapeDef => ({
+  id,
+  at: [(x[0] + x[1]) / 2, top - deep / 2, (wide[0] + wide[1]) / 2],
+  size: [x[1] - x[0], deep, wide[1] - wide[0]],
+  colour: EARTH,
+});
+const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y: number }, wide: readonly [number, number] = WIDE): ShapeDef => ({ id, ...ramp("x", wide, foot, top), colour: EARTH });
 
-const heap = placeMade("branch-heap", { id: "valley-heap", name: "valley-heap", location: VALLEY, at: { x: BED, z: 0, y: DOWN }, state: "still", solidIn: [] });
-const scar = placeMade("sand-scar", { id: "valley-sandstone", name: "valley-sandstone", location: VALLEY, at: { x: 133.8, z: -3.3, y: DOWN } });
-const bank = placeMade("torn-bank", { id: "valley-bank", name: "valley-bank", location: VALLEY, at: { x: FAR, z: 0, y: DOWN }, solidIn: [] });
-const tree = placeMade("hanging-bough", { id: "valley-tree", name: "valley-tree", location: VALLEY, at: { x: BED, z: 0, y: DOWN } });
+const heap = placeMade("storm-fall", { id: "valley-heap", name: "valley-heap", location: VALLEY, at: HEAP, state: "still", solidIn: [] });
+const growth = placeMade("wooded-slope", { id: "valley-slope", name: "valley-slope", location: VALLEY, at: { x: FOOT.at, z: 0, y: FOOT.y } });
+const pine = placeMade("bank-pine", { id: "valley-pine", name: "valley-pine", location: VALLEY, at: PINE });
 
-/** A huge foot's print on the road, unseen until the heap has gone by: of its right foot on that side of the lane, and of its left on the other. */
-export const NOT_YET = "not-yet";
-export const footprint = (id: string, location: string, x: number, z: number, y: number, yaw: number): ObjectDef => placeMade(z > 0 ? "giant-footprint" : "giant-footprint-left", { id, name: "valley-footprint", location, at: { x, z, y }, yaw, state: NOT_YET, hiddenIn: [NOT_YET], solidIn: [] }).object;
-/** The prints of both scenes on the flats, by their number. */
-export const FOOTPRINTS = ["valley-print-1", "valley-print-2", "valley-print-3", "shore-print-1", "shore-print-2", "shore-print-3", "shore-print-4", "shore-print-5"] as const;
-
-/** Where each of the five waits on the brow, off her lane. */
-const WAITS = [
-  { x: 129.7, z: -0.95 },
-  { x: 128.5, z: -1.75 },
-  { x: 127.6, z: -0.95 },
-  { x: 129.3, z: -2.3 },
-  { x: 126.6, z: -1.6 },
+/** Where each of the five waits on the brow, off her lane: in the order they come after her, in two rows. */
+export const WAITS = [
+  { x: 130.1, z: -0.95 },
+  { x: 129, z: -1.6 },
+  { x: 127.9, z: -0.95 },
+  { x: 126.8, z: -1.6 },
+  { x: 125.7, z: -0.95 },
 ] as const;
 const waiting = () => Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: VALLEY, ...WAITS[i]! } }]));
-const going = (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === "following";
 
-/** In the moment: where each comes in at the slope's foot, runs to along the bank, and how high and how far it leaps, in two rows, so that each shows over the heap. */
-const LEAPS = [
-  { from: { x: 137.9, z: -0.8 }, to: { x: NEAR - 0.45, z: -0.8 }, height: 0.95, far: 4.2 },
-  { from: { x: 137.4, z: -1.5 }, to: { x: NEAR - 0.95, z: -1.5 }, height: 1.25, far: 3.9 },
-  { from: { x: 136.8, z: -0.8 }, to: { x: NEAR - 1.55, z: -0.8 }, height: 0.8, far: 3.6 },
-  { from: { x: 136.3, z: -1.5 }, to: { x: NEAR - 2.05, z: -1.5 }, height: 1.1, far: 3.4 },
-  { from: { x: 135.7, z: -0.8 }, to: { x: NEAR - 2.6, z: -0.8 }, height: 0.9, far: 3.2 },
+/**
+ * They come down in file at a walk, and each jumps as it gets to the roots: a metre and a bit apart,
+ * they get there one second after another. How far and how high, and all of them under the limb.
+ */
+const FROM = 133.9;
+const FILE_S = 1.02;
+const JUMPS = [
+  { x: 4.7, height: 1.15 },
+  { x: 4.4, height: 1.4 },
+  { x: 5, height: 1 },
+  { x: 4.5, height: 1.3 },
+  { x: 4.7, height: 1.1 },
 ] as const;
-const all = <T>(of: (leap: (typeof LEAPS)[number]) => T) => Object.fromEntries(FIVE.map((id, i) => [id, of(LEAPS[i]!)]));
+const onSlope = (x: number) => Math.min(0, TOP.y - (x - TOP.at) * FALLS);
+const loss: MomentDef = {
+  id: "valley-they-follow",
+  beats: [
+    {
+      seconds: (FROM - WAITS[0].x) / 1.08,
+      walk: Object.fromEntries(FIVE.map((id, i) => [id, { x: FROM + 1, z: WAITS[i]!.z, y: onSlope(FROM + 1) }])),
+      camera: { x: 131, z: 0 },
+      elli: { face: { x: TOP.at, z: 0, y: 1 } },
+    },
+    ...FIVE.map((id, i) => ({
+      seconds: FILE_S,
+      // Down into the pit, where the branches hide it, and it is gone.
+      leap: { [id]: { x: JUMPS[i]!.x, z: 0, height: JUMPS[i]!.height, fall: onSlope(FROM) - PIT.y } },
+      camera: { x: 131, z: 0 },
+      // It gives way under each as the next one jumps.
+      objects: { "valley-heap": { state: i % 2 ? "middle-gives" : "near-gives" } },
+    })),
+    { seconds: 1.3, camera: { x: 131, z: 0 }, objects: { "valley-heap": { state: "still" } }, elli: { face: { ...HEAP, y: HEAP.y + 0.3 } } },
+  ],
+};
 
-/** What the heap does under her as she goes along the bough, from `x` on. */
-const under = (id: string, x: number, state: string, say?: string): ArrivalDef => ({ id, area: { x: [x, FAR], z: [-1, 1] }, act: () => ({ objects: { "valley-heap": { state } }, ...(say ? { say } : {}) }) });
-
-const MIDDLE = { x: BED, z: 0, y: DOWN } as const;
+/**
+ * The branches give way under her, close over her, and it goes dark. Where she fell in is where they
+ * give. They still do once she is over: walking back off the bank would leave her down there for good.
+ */
+const falls = STRETCHES.map((s, i): { moment: MomentDef; hazard: HazardDef } => {
+  const third = (BANK - FOOT.at) / 3;
+  const x = [FOOT.at + third * i, FOOT.at + third * (i + 1)] as const;
+  return {
+    moment: { id: `valley-gives-${s}`, beats: [{ seconds: 1.1, objects: { "valley-heap": { state: `${s}-gives` } } }, { seconds: 1.4, objects: { "valley-heap": { state: "still" } } }] },
+    hazard: { id: `valley-branches-${s}`, area: { x, z: [-3, 3] }, below: FOOT.y - 0.05, stage: `valley-gives-${s}`, fail: true },
+  };
+});
 
 const text: Record<string, Line> = {
   valley: ["Valley", "Org"],
-  "valley-heap": ["a heap of old branches", "vanade okste hunnik"],
-  "valley-sandstone": ["a bank of sandstone", "liivakivist kallas"],
-  "valley-bank": ["the far bank", "teine kallas"],
-  "valley-tree": ["a leaning tree", "viltune puu"],
-  "valley-footprint": ["a huge footprint", "tohutu jalajälg"],
-  "valley-ask": ["“Wait here,” says Elli.", "„Oodake siin,“ ütleb Elli."],
-  "valley-not-far": ["They shake their heads. “It isn't far. We can jump it.”", "Nad raputavad pead. „See pole kaugel. Hüppame üle.“"],
-  "valley-go-first": ["“You go first, little brother. We'll come after.”", "„Mine sina ees, väike vend. Me tuleme järele.“"],
-  "valley-stirs": ["The branches move. There is no wind.", "Oksad liiguvad. Tuult ei ole."],
-  "valley-eyes": ["Two eyes look up from the heap.", "Hunniku seest vaatavad üles kaks silma."],
-  "valley-gapes": ["The whole heap opens under Elli.", "Terve hunnik läheb Elli all lahti."],
-  "valley-slip": ["Elli lands in the branches and scrambles back to the bank.", "Elli kukub okste sisse ja rabeleb tagasi kaldale."],
-  "valley-they-run": ["Behind her all five come running.", "Tema taga tulevad kõik viis joostes."],
-  "valley-inside": ["They are all inside it.", "Nad on kõik selle sees."],
+  "valley-heap": ["storm-felled branches", "tormimurd"],
+  "valley-slope": ["a wooded slope", "metsane nõlv"],
+  "valley-pine": ["an old pine", "vana mänd"],
 };
 
 export const forestScene: Scene = {
   text,
-  locations: [{ id: VALLEY, name: "valley", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.brow, SHORE], z: [-6, WIDE[1]] } }],
+  locations: [{ id: VALLEY, name: "valley", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.brow, SHORE], z: [-6, WIDE[1]] }, distance: 1.25 }],
   turns: [{ id: "valley-turn", from: "clearing", to: VALLEY, area: { x: [118, 126], z: [-3, 3] }, begins: { x: 118.5, z: 0 }, settles: { x: 125.5, z: 0 } }],
   shapes: [
-    level("valley-brow", [SEAM.brow, 129.4], 0),
-    slope("valley-edge", { at: TOP, y: -0.3 }, { at: 129.4, y: 0 }),
-    { ...slope("valley-scar", { at: FOOT, y: DOWN }, { at: TOP, y: -0.3 }), slippery: true },
-    level("valley-shelf", [FOOT, NEAR], DOWN),
-    level("valley-bed", [NEAR, FAR], DOWN - 0.95),
-    level("valley-far-bank", [FAR, 149.4], DOWN),
-    slope("valley-climb", { at: 149.4, y: DOWN }, { at: 158, y: FLATS }),
-    level("valley-flats", [158, SHORE], FLATS),
-    { id: "valley-bough", at: [BED + 0.05, DOWN + 2.3, 0], size: [5.6, 0.2, 0.3], colour: EARTH, grip: "branch", undrawn: true },
-    // It is for hanging from: twigs over it keep her from climbing up on it, where the heap would rise through her.
-    { id: "valley-over-the-bough", at: [BED + 0.05, DOWN + 3.3, 0], size: [5.6, 1, 0.5], undrawn: true },
+    level("valley-brow", [SEAM.brow, EDGE], 0),
+    slope("valley-edge", TOP, { at: EDGE, y: 0 }),
+    // In two lengths: how much room there is to hang beside a slope is read from the box round it.
+    { ...slope("valley-side", FOOT, TOP, [BESIDE, WIDE[1]]), slippery: true },
+    { ...slope("valley-under", BED, FOOT, [BESIDE, WIDE[1]]), slippery: true },
+    slope("valley-side-back", FOOT, TOP, [WIDE[0], BESIDE]),
+    { ...slope("valley-under-back", PIT, FOOT, [WIDE[0], BESIDE]), slippery: true },
+    level("valley-bed", [BED.at, BANK - 1.6], BED.y, 1, [BESIDE, WIDE[1]]),
+    level("valley-pit", [PIT.at, BANK - 1.6], PIT.y, 1, [WIDE[0], BESIDE]),
+    { ...slope("valley-bank-side", { at: BANK - 1.6, y: BED.y }, { at: BANK, y: DOWN }), slippery: true },
+    // Down past the bed, so that it stops whoever is in the branches.
+    level("valley-far-bank", [BANK, CLIMB], DOWN, 4.2),
+    slope("valley-climb", { at: CLIMB, y: DOWN }, { at: FLAT, y: FLATS }),
+    level("valley-flats", [FLAT, SHORE], FLATS),
+    { id: "valley-bough", at: [(BOUGH.from + BOUGH.to) / 2, BOUGH.top - 0.1, 0], size: [BOUGH.to - BOUGH.from, 0.2, 0.3], colour: EARTH, grip: "branch", undrawn: true },
+    // It is for hanging from: its needles over it keep her from climbing up on it.
+    { id: "valley-over-the-bough", at: [(BOUGH.from + BOUGH.to) / 2, BOUGH.top + 0.6, 0], size: [BOUGH.to - BOUGH.from, 1, 0.5], undrawn: true },
+    ...growth.shapes,
+    ...pine.shapes,
   ],
-  objects: [heap.object, tree.object, scar.object, bank.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
+  objects: [heap.object, growth.object, pine.object],
+  // Where the wood opens, the last of the sun comes through to the limb, and to whoever jumps for it, until night.
+  sources: [{ id: "valley-last-sun", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#ffb27a", strength: 7, reach: 6, active: (ctx) => !ctx.solved("forest-crossed") }],
   arrivals: [
-    // She asks them by herself, as she has learnt to, and they won't: what follows is no mistake of the player's.
-    { id: "valley-asks", area: { x: [128, TOP], z: [-3, 3] }, landed: true, active: going, act: () => ({ stage: "valley-they-refuse", companions: waiting(), checkpoint: "valley-on-the-brow" }) },
-    // For whoever leaps over the brow's edge in full run.
-    { id: "valley-goes-first", area: { x: [130.2, FOOT], z: [-3, 3] }, active: going, act: () => ({ say: "valley-go-first", companions: waiting() }) },
-    { id: "valley-down", area: { x: [136.2, 138.4], z: [-3, 3] }, active: (ctx) => !ctx.solved("forest-crossed"), act: () => ({ checkpoint: "valley-on-the-shelf" }) },
-    under("valley-stirs-1", BED - 1.5, "stirring", "valley-stirs"),
-    under("valley-stills", BED - 0.8, "still"),
-    under("valley-stirs-2", BED - 0.2, "stirring", "valley-eyes"),
-    under("valley-opens", BED + 0.8, "gaping", "valley-gapes"),
+    // They stay at the edge and look after her, whether she stops there or goes straight over it.
+    { id: "valley-over-the-brow", area: { x: [126.4, FOOT.at], z: [-3, 3] }, active: (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === "following", act: () => ({ companions: waiting() }) },
     {
       id: "valley-landed",
-      area: { x: [FAR + 0.2, 149.4], z: [-3, 3] },
+      area: { x: [BANK + 0.1, FLAT], z: [-3, 3] },
       landed: true,
-      // On the bank, and not on the bough's end over it.
-      active: (ctx) => ctx.at === null || (ctx.at.y ?? DOWN) < DOWN + 0.8,
       act: (): Outcome => ({
-        stage: "valley-they-leap",
-        objects: { "valley-heap": { state: "gone" }, ...Object.fromEntries(FOOTPRINTS.map((id) => [id, { state: "rest" }])) },
+        stage: loss.id,
         companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "away" as const }])),
         solve: "forest-crossed",
         checkpoint: "valley-far-side",
       }),
     },
   ],
-  moments: [
-    {
-      id: "valley-they-refuse",
-      beats: [
-        { seconds: 2.4, say: "valley-ask", walk: Object.fromEntries(FIVE.map((id, i) => [id, WAITS[i]!])), elli: { face: { x: 127.6, z: -1, y: 1.4 } } },
-        { seconds: 3, say: "valley-not-far" },
-        { seconds: 2.8, say: "valley-go-first", elli: { face: { x: BED, z: 0, y: DOWN } } },
-      ],
-    },
-    {
-      id: "valley-they-leap",
-      beats: [
-        // They leave the brow out of the picture, and come into it down the slope.
-        { seconds: 0.3, vanish: FIVE, elli: { face: { x: NEAR, z: 0, y: DOWN + 1 } } },
-        { seconds: 1.1, say: "valley-they-run", enter: all((l) => ({ ...l.from, y: DOWN })), walk: all((l) => ({ ...l.to, y: DOWN })), run: true, objects: { "valley-heap": { state: "gaping" } } },
-        { seconds: 1.35, leap: all((l) => ({ x: l.far, z: 0, height: l.height })), vanish: FIVE },
-        { seconds: 1.4, objects: { "valley-heap": { state: "shut" } }, elli: { face: { ...MIDDLE, y: DOWN + 0.3 } } },
-        { seconds: 1.9, objects: { "valley-heap": { state: "over" } }, elli: { face: { x: BED + 5, z: 0, y: DOWN + 3 } } },
-        { seconds: 1.6, objects: { "valley-heap": { state: "gone" } }, elli: { face: { x: 158, z: 0, y: -1 } } },
-        { seconds: 2.4, say: "valley-inside" },
-      ],
-    },
-  ],
-  hazards: [{ id: "valley-in-the-heap", area: { x: [NEAR, FAR], z: [-3, 3] }, below: DOWN - 0.25, fail: "valley-slip", active: (ctx) => !ctx.solved("forest-crossed") }],
-  encounters: [{ id: "forest-crossed", area: { x: [FOOT, FAR + 0.2], z: [-3, 3] } }],
+  moments: [loss, ...falls.map((f) => f.moment)],
+  hazards: falls.map((f) => f.hazard),
+  encounters: [{ id: "forest-crossed", area: { x: [TOP.at, BANK + 0.2], z: [-3, 3] } }],
   checkpoints: [
     { id: "valley-on-the-brow", location: VALLEY, at: { x: 128, z: 0 }, reach: { x: [126.5, 129], z: [-3, 3] } },
-    { id: "valley-on-the-shelf", location: VALLEY, at: { x: 137, z: 0, y: DOWN } },
-    { id: "valley-far-side", location: VALLEY, at: { x: BED + 3.6, z: 0, y: DOWN } },
+    { id: "valley-far-side", location: VALLEY, at: { x: BANK + 1.4, z: 0, y: DOWN } },
   ],
   land: {
     ground: [
-      { shapes: ["valley-brow", "valley-edge"], of: "sand" },
-      { shapes: ["valley-scar", "valley-shelf"], of: "sand" },
-      { shapes: ["valley-bed"], of: "stream-bed" },
-      { shapes: ["valley-far-bank", "valley-climb", "valley-flats"], of: "meadow" },
+      { shapes: ["valley-brow", "valley-edge"], of: "forest" },
+      { shapes: ["valley-side", "valley-side-back", "valley-under", "valley-under-back", "valley-bed", "valley-pit"], of: "forest" },
+      { shapes: ["valley-bank-side", "valley-far-bank", "valley-climb", "valley-flats"], of: "meadow" },
     ],
     patches: [
-      { of: "forest", in: { x: [112, 128], z: [-34, -2.2] } },
-      // The scar, wider than the way down it, and the shelf's strewn foot.
-      { of: "sand", in: { line: [{ x: 129, z: -4.5 }, { x: 134, z: -4 }, { x: 137, z: -6 }], width: 6 } },
-      // The dry stream, down into the valley and away under the lane.
-      { of: "stream-bed", in: { line: [{ x: 143, z: 14 }, { x: 142, z: 4 }, { x: 142, z: -4 }, { x: 140, z: -13 }, { x: 134, z: -27 }, { x: 136, z: -46 }], width: 3.4 } },
+      { of: "forest", in: { x: [112, 140.2], z: [-34, 12] } },
+      { of: "forest", in: { x: [141, 156], z: [-34, -5] } },
+      // Bare earth down the way she slides, and a narrower strip beside it.
+      { of: "sand", in: { line: [{ x: 130.7, z: 0.05 }, { x: 131.6, z: -0.1 }, { x: 132.9, z: 0.05 }], width: 0.7 } },
+      { of: "sand", in: { line: [{ x: 133.7, z: 0.15 }, { x: 134.8, z: 0 }, { x: 136, z: 0.1 }], width: 0.6 } },
     ],
     roads: [
-      { line: [{ x: SEAM.brow, z: 0 }, { x: 127, z: 0.1 }, { x: 129.2, z: 0 }], width: ROAD },
-      { line: [{ x: 144.6, z: 0 }, { x: 150, z: 0.3 }, { x: 156, z: -0.2 }, { x: SHORE, z: 0.1 }], width: ROAD },
+      { line: [{ x: SEAM.brow, z: 0 }, { x: 127, z: 0.1 }, { x: 129.8, z: 0 }], width: ROAD },
+      { line: [{ x: BANK + 1.6, z: 0 }, { x: 148, z: 0.2 }, { x: 155, z: -0.2 }, { x: SHORE, z: 0.1 }], width: ROAD },
     ],
     rises: [
       // The wide valley, far below the brow.
       { line: [{ x: 112, z: -84, y: -24 }, { x: 202, z: -84, y: -24 }], spread: 40 },
       { line: [{ x: 112, z: -64, y: -17 }, { x: 202, z: -64, y: -17 }], spread: 20 },
       { line: [{ x: 112, z: -48, y: -11 }, { x: 150, z: -44, y: -12 }, { x: 202, z: -56, y: -9 }], spread: 34 },
-      // The brow's own shoulder, and the ravine's far side, which hides the lake until she is up on the flats.
-      { line: [{ x: 112, z: -17, y: 0.8 }, { x: 122, z: -15, y: 0.7 }, { x: 127, z: -9, y: 0.2 }], spread: 9 },
-      { line: [{ x: 129, z: -7, y: 0.1 }, { x: 134, z: -7, y: -0.1 }, { x: 138.5, z: -7, y: DOWN - 0.1 }], spread: 5 },
-      { line: [{ x: 151, z: -8, y: -2 }, { x: 157, z: -13, y: -0.1 }, { x: 166, z: -14, y: -0.1 }], spread: 9 },
-      { line: [{ x: 142, z: -3, y: DOWN - 1 }, { x: 140, z: -13, y: DOWN - 2.2 }, { x: 134, z: -27, y: -8 }, { x: 136, z: -46, y: -14 }], spread: 10 },
-      { line: [{ x: 142, z: 3, y: DOWN - 1 }, { x: 143, z: 14, y: DOWN - 2 }], spread: 7 },
+      // The brow's own shoulder, and the side it falls away along.
+      { line: [{ x: 112, z: -17, y: 0.6 }, { x: 122, z: -13, y: 0.4 }, { x: 128, z: -8, y: 0 }], spread: 8 },
+      { line: [{ x: 129.5, z: -7, y: -0.1 }, { x: FOOT.at, z: -7.5, y: FOOT.y - 0.3 }], spread: 4 },
+      { line: [{ x: 129, z: -14, y: -2 }, { x: 134, z: -15, y: -6 }], spread: 6 },
+      // The bed, down into the wide valley and out under the lane.
+      { line: [{ x: 139.6, z: -3, y: BED.y + 0.6 }, { x: 139, z: -10, y: BED.y - 0.6 }, { x: 136, z: -26, y: -11 }], spread: 5 },
+      { line: [{ x: 139.8, z: 3, y: BED.y + 0.3 }, { x: 140, z: 14, y: BED.y - 0.8 }], spread: 5 },
+      // The far side, which the wood stands on, and which hides the lake until she is up on the flats.
+      { line: [{ x: 143.5, z: -6, y: DOWN + 0.3 }, { x: 146, z: -10, y: DOWN + 0.6 }, { x: 152, z: -9, y: -1 }, { x: 166, z: -13, y: -0.1 }], spread: 6 },
     ],
     planting: [
-      // None of them far off: by day a far tree is all fog, and would stand pale before the plate.
-      { in: { x: [112, 127.5], z: [-13, -4.5] }, density: 9, mix: { pine: 6, birch: 1, spruce: 1 } },
-      { in: { line: [{ x: 141, z: -8 }, { x: 139, z: -16 }], width: 9 }, density: 8, mix: { alder: 1 }, size: [0.6, 0.9] },
-      { in: { x: [150, 166], z: [-13, -7] }, density: 7, mix: { spruce: 3, birch: 2, pine: 1 } },
-      { in: [{ x: [112, 129], z: [-9, -1.6] }, { x: [144.6, 163], z: [-7, -1.4] }, { x: [120, 163], z: [2, 8] }], density: 45, mix: { "tall-grass": 1 } },
-      { in: [{ x: [144.6, 163], z: [-12, -2.4] }, { x: [114, 128], z: [-10, -3] }], density: 5, mix: { bush: 1 }, size: [0.6, 1] },
-      { in: { line: [{ x: 142, z: -3 }, { x: 140, z: -13 }], width: 5 }, density: 30, mix: { stone: 1 }, size: [0.3, 0.8] },
+      // Back from the brow, so that whoever stands at its edge stands before the sky.
+      { in: { x: [112, 124.5], z: [-13, -4.5] }, density: 9, mix: { pine: 5, spruce: 2, birch: 1 } },
+      { in: { x: [143, 153], z: [-13, -4.2] }, density: 14, mix: { pine: 4, spruce: 5 }, size: [0.95, 1.25] },
+      { in: { x: [153, 168], z: [-13, -6] }, density: 7, mix: { spruce: 3, birch: 2, pine: 1 } },
+      { in: [{ x: [112, 136], z: [-9, -1.6] }, { x: [142, 163], z: [-7, -1.4] }, { x: [120, 135.5], z: [1.6, 7] }, { x: [142, 163], z: [2, 8] }], density: 40, mix: { "tall-grass": 1 } },
+      { in: [{ x: [143, 163], z: [-12, -2.4] }, { x: [114, 126], z: [-10, -3] }, { x: [131, 137], z: [-9, -4] }], density: 7, mix: { bush: 1 }, size: [0.6, 1] },
+      { in: [{ x: [134, 143], z: [-12, -5] }], density: 14, mix: { "fallen-wood": 1 }, size: [0.8, 1.3] },
+      // The ravine behind the heap: wet ground, close grown.
+      { in: { x: [141, 148], z: [-24, -5.6] }, density: 14, mix: { alder: 3, bush: 6, spruce: 2 }, size: [0.55, 0.95] },
+      { in: { x: [134, 142], z: [-16, -5.6] }, density: 14, mix: { bush: 1 }, size: [0.5, 0.9] },
+      { in: { x: [135, 147], z: [-16, -5] }, density: 60, mix: { "tall-grass": 1 }, size: [0.9, 1.4] },
+      { in: [{ x: [130, 146], z: [-10, -3] }], density: 6, mix: { stone: 1 }, size: [0.4, 1] },
     ],
-    places: { [VALLEY]: { backdrop: "river-valley", open: true, fog: 0.5, mist: 0.5, light: 1.6 } },
+    places: { [VALLEY]: { backdrop: "river-valley", open: true, fog: 0.5, mist: 0.4, light: 1.9 } },
   },
 };
