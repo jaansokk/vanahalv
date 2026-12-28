@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RGBAFormat, RepeatWrapping, type Mesh } from "three";
 import type { Id, LevelModule, LevelState, SweepDef } from "../lib/level/contract";
+import { roll } from "../lib/level/landscape/lines";
 import { SWEEPS, knotAt, stepHeld, stepSweeps, tipLift, type Swing, type Sweeps } from "../lib/level/sweeps";
 
 // The level's sweeps, drawn: each one long, tapered, wet body, with a groove down its back and a round
@@ -26,7 +27,7 @@ export function SweepClock({ module, sweeps, running, staging, state, grip }: { 
 
 /** How one is drawn, in metres and shares of its width, as trial values. */
 const LOOK = {
-  colour: "#93343c",
+  colour: "#802a31",
   /** Rings along it, closer together towards its tip. */
   rings: 64,
   /** The points round a ring, in degrees from its right side over its back: close together about the groove. */
@@ -108,7 +109,7 @@ function bodyGeometry(def: SweepDef): BufferGeometry {
   const base = new Color(def.colour ?? LOOK.colour);
   const deep = base.clone().multiplyScalar(0.32);
   const under = base.clone().multiplyScalar(0.5);
-  const pale = base.clone().lerp(new Color("#f0b7ae"), 0.3);
+  const pale = base.clone().lerp(new Color("#c98d80"), 0.3);
   const c = new Color();
   for (let i = 0; i < rings; i++) {
     const k = shareOf(i);
@@ -119,6 +120,8 @@ function bodyGeometry(def: SweepDef): BufferGeometry {
       c.copy(up >= 0 ? pale : under);
       if (up >= 0) c.lerp(base, smooth(Math.abs(Math.abs(across) - 0.45) / 0.5)).lerp(deep, 0.85 * grooveAt(k) * Math.exp(-((across / (LOOK.groove.wide * 1.1)) ** 2)));
       c.lerp(deep, 0.75 * (1 - smooth(k / 0.3)));
+      // Blotched, as a rough hide is: no two hands of it are quite one colour.
+      c.multiplyScalar(0.62 + 0.76 * smooth(0.65 * roll(k * def.length * 7 + across, across * 2.2 + 3.1 + up) + 0.35 * roll(k * def.length * 19, across * 5 - up)));
       colours.set([c.r, c.g, c.b], (i * COUNT + j) * 3);
       // Its bumps go no further round than half, so no seam shows on its back.
       uv.set([(k * def.length) / LOOK.grain, 1 - Math.abs(LOOK.round[j]! - 90) / 90], (i * COUNT + j) * 2);

@@ -34,6 +34,7 @@ Add it to its group's file in `things/`, or start a file whose default export is
 - **A state can stir.** `stirs` keeps named parts moving a little while a state lasts, as a breath or a shaken bough, and none of its boxes. Under reduced motion they hold still, so the poses have to say it by themselves.
 - **A body in boxes.** `body` is what Elli walks into and stands on. Leave out what she passes under or through. A slope, an edge she can catch and water go there too, as a place's ground, and then the place turns by quarters only. Ground that is dug, as a pond's, brings its own square of ground flush with y 0, and a level leaves a hole there. What she carries has one box round it, and her hands hold its sides, or a handle where `hands` says.
 - **Its own surfaces.** A level shows a thing as it is built, not muted as the cast is. A surface that `fades` thins out by its pieces' tone, so that turf at a thing's edge passes into the ground it lies in. Embers and flames glow but light nothing: the level's light `sources` do that ([level contract](../level/README.md)).
+- **Few parts and surfaces.** Each surface of each part is drawn by itself. Its shadow costs one more for the part, not for each surface ([`castTogether.ts`](../../world/castTogether.ts)).
 - **Credits.** List each reference followed, with what was taken from it, then what was changed and what was guessed. Say when a picture's page states no licence. Leave out pictures that were only looked at.
 
 Then bring the credits up to date and run the tests:
