@@ -59,8 +59,9 @@ export interface Plant {
   far: boolean;
 }
 
-/** From how far beyond where anyone walks a plant is drawn simply, in metres. */
+/** From how far beyond where anyone walks a plant is drawn simply, in metres: a tree, and what is as low as grass. */
 export const FAR = 17;
+export const FAR_LOW = 2.5;
 
 /** How many plants a level can ask for: about what a scene can draw. */
 export const MOST_PLANTS = 12000;
@@ -162,7 +163,7 @@ export function plantsOf(module: LevelModule, land: Land): Plant[] {
           if (!among.free(x, z, p.apart * size)) continue;
           among.add(x, z, p.apart * size);
           const lean = isTree(id) ? 0.07 : id === "stone" ? 0.5 : 0.1;
-          out.push({ id, x, y: y - sunk(id, size), z, yaw, size: [size, size, size], lean: [lx * lean, lz * lean], tone, far: land.loose(x, z) > FAR });
+          out.push({ id, x, y: y - sunk(id, size), z, yaw, size: [size, size, size], lean: [lx * lean, lz * lean], tone, far: land.loose(x, z) > (LOW.has(id) ? FAR_LOW : FAR) });
           break;
         }
       }

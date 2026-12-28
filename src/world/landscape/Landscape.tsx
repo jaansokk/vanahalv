@@ -18,6 +18,8 @@ import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 /** How long a stretch of x each group of trees and stones covers, and the side of the square that each group of short grass does, in metres. */
 const PLANTS_PIECE = 60;
 const TUFTS_PIECE = 15;
+/** Tall grass is so thick that what is out of view costs more than the pieces. */
+const GRASS_PIECE = 20;
 
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
@@ -116,7 +118,8 @@ diffuseColor.a = max( diffuseColor.a, glance * smoothstep( 0.0, 0.035, below ) )
   useEffect(() => void (still.current = stillMotion()), []);
   useFrame((state) => {
     // At night the water still holds more light than the ground round it, or it would look like a hole.
-    const sky = uniforms.uSky.value.copy(live.skyHorizon).lerp(live.skyGlow, 0.4);
+    // What it gives back is the sky well over its far shore, not the glow at the foot of it.
+    const sky = uniforms.uSky.value.copy(live.skyHorizon).lerp(live.skyTop, 0.65);
     const light = 0.2126 * sky.r + 0.7152 * sky.g + 0.0722 * sky.b;
     sky.multiplyScalar(Math.max(1, NIGHT_SHEEN / Math.max(light, 1e-4)));
     if (!still.current) uniforms.uWaterTime.value = state.clock.elapsedTime;
@@ -181,7 +184,7 @@ function place(p: Plant, o: Object3D): void {
 function Plants({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
   const meshes = useMemo(() => {
     const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land)];
-    return groups(all, (p) => `${p.id}|${p.far}|${Math.floor(p.x / PLANTS_PIECE)}`).flatMap((here) =>
+    return groups(all, (p) => `${p.id}|${p.far}|${Math.floor(p.x / (p.id === "tall-grass" ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) =>
       plants.parts(here[0]!.id, here[0]!.far).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {
           place(here[i]!, o);

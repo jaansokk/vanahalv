@@ -30,6 +30,8 @@ export const BORDER = Object.freeze({
   /** How high it may stand over the ground she is on, by its foot, and how much higher for each metre out. */
   high: 0.9,
   rise: 0.6,
+  /** How far out its grass is drawn simply. */
+  simple: 1.1,
 } as const);
 
 /** The ground Elli can get to from the level's checkpoints, and how far off it a place is. */
@@ -170,7 +172,7 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
         among.add(x, z, apart);
         const [wide, tall, deep] = [0.82 + 0.36 * random(), 0.9 + 0.12 * random(), 0.82 + 0.36 * random()];
         const full = id === "tall-grass" || id === "reeds";
-        out.push({ id, x, y: land.height(x, z) - sunk(id, grown), z, yaw: random() * Math.PI * 2, size: full ? [grown, grown, grown] : [grown * wide, grown * tall, grown * deep], lean: [(random() - 0.5) * 0.16, (random() - 0.5) * 0.16], tone: random() * 2 - 1, far: false });
+        out.push({ id, x, y: land.height(x, z) - sunk(id, grown), z, yaw: random() * Math.PI * 2, size: full ? [grown, grown, grown] : [grown * wide, grown * tall, grown * deep], lean: [(random() - 0.5) * 0.16, (random() - 0.5) * 0.16], tone: random() * 2 - 1, far: full && away > BORDER.simple });
         return true;
       };
       /** A few tufts by each other. */
@@ -210,12 +212,12 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
             if (away < line - 0.12 || away > line + 0.25) continue;
             // Glades of grass in it.
             const glade = low !== undefined && (roll(x / 1.7 - 9.2, z / 1.7 + 2.2) < 0.36 || tip(x, z));
-            if (glade || kind === low) clump(low ?? kind, x, z, 3);
+            if (glade || kind === low) clump(low ?? kind, x, z, 2);
             else put(kind, x, z, least + (most - least) * how);
           } else {
             if (away < BORDER.face[1] || away > deep || random() > 1.15 - 0.6 * ease(0, deepest, away)) continue;
             const grown = Math.min((least + (most - least) * how) * (1.1 + (BORDER.back - 1.1) * ease(0.4, 1.6, away)), (BORDER.high + BORDER.rise * away - 0.02) / PLANTS.bush.tall);
-            if (low && grass < 0.3) clump(low, x, z, 4);
+            if (low && grass < 0.3) clump(low, x, z, 3);
             else put(kind === low ? "bush" : kind, x, z, grown);
           }
         }
