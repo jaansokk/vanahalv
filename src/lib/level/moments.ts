@@ -9,6 +9,7 @@ import { BODY, type Part } from "./bodies";
 import { companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
 import type { BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
 import { onHerLane, spotsAround } from "./ground";
+import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
 import { seatAhead } from "./sitting";
 
@@ -88,8 +89,12 @@ function begin(module: LevelModule, state: LevelState, company: Company, b: Beat
     // A walk goes on into the next beats until something else is asked of it. A turn lasts its beat.
     const goes = b.walk?.[w.id] || b.leap?.[w.id];
     const sit = b.sit?.[w.id] ?? (goes ? undefined : w.sit);
-    const next: Walker = { ...w, sit, face: sit ? outFrom(sit) : b.face?.[w.id] };
-    if (goes) {
+    const does = b.does?.[w.id] ?? (goes || b.sit?.[w.id] ? undefined : w.does);
+    const next: Walker = { ...w, sit, does, face: sit ? outFrom(sit) : b.face?.[w.id] };
+    if (b.clear?.includes(w.id) && !w.clear && !w.melt) next.clear = { seconds: b.seconds, at };
+    if (b.melt?.[w.id] && !w.melt) next.melt = { seconds: b.seconds, at, to: b.melt[w.id]!, clears: next.clear === undefined };
+    // Ice goes nowhere.
+    if (goes || next.clear || next.melt) {
       next.walk = undefined;
       next.path = [];
       next.stuck = 0;
@@ -183,6 +188,9 @@ export function seatIn(module: LevelModule, staging: Staging): SeatDef | null {
   return begun(module, staging).reduce<SeatDef | null>((at, b) => b.elli?.sit ?? at, null);
 }
 
+/** How far Elli has turned to water in the moment, or null where no beat has her turn. */
+export const waterIn = (module: LevelModule, staging: Staging): Water | null => elliWater(begun(module, staging), staging.at);
+
 /** How far along x and z the camera has gone from Elli at `her` for what the moment shows, once it is there: halfway, and none where no beat has said yet. */
 export function asideFor(module: LevelModule, staging: Staging | null, her: { x: number; z: number }): { x: number; z: number } {
   const spot = staging && begun(module, staging).reduce<Spot | null>((at, b) => b.camera ?? at, null);
@@ -192,8 +200,8 @@ export function asideFor(module: LevelModule, staging: Staging | null, her: { x:
   return { x: x * share, z: z * share };
 }
 
-/** The company as a moment ends: nobody acts any more, those who vanished are out of the level, and those who sit do until play goes on. */
+/** The company as a moment ends: nobody walks any more, those who vanished or ran away as water are out of the level, and the rest stay as they are, sitting or clear as ice, until play goes on. */
 export function settle(module: LevelModule, state: LevelState, company: Company): Company {
-  const walkers = landed(module, state, company).filter((w) => !w.vanish).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
+  const walkers = landed(module, state, company).filter((w) => !w.vanish && !w.melt).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
   return { ...company, walkers, file: company.file.filter((id) => walkers.some((w) => w.id === id)) };
 }

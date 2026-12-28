@@ -1,90 +1,119 @@
-// The pond in the morning. The road goes down into it on one side and comes out on the other, and six
-// flat stones lie round its rim. Whoever comes to it as six is swallowed. So Elli asks the five to
-// wait by a willow stump, walks round it alone, and drains it: its gate is too heavy for her arms,
-// but the long beam that lifts it reaches out over the grass, and her weight on its end is enough.
+// The mill pond at sunset. A brook comes in out of the wood and fills it behind an old wooden dam, the
+// road goes by on the near side, and below the dam it fords the brook. Whoever comes to the water as
+// six kneels, goes clear as ice, melts and runs into it. So Elli asks the five to wait by a willow stump,
+// goes on alone, and empties it: its gate is too heavy for her arms, but the long beam that lifts it
+// reaches out over the grass, and sinks for as long as she hangs from it.
 //
-// The pond's middle is at POND. It brings its own square of solid ground, 9.8 m wide, which the scene's
-// grass covers up to its stones. The sluice stands in its outlet, on the far side from the camera, its
-// beam along the road's way to over the grass beyond.
+// The pond brings the ground it lies in, whose bank goes down under the water, and the dam stands at
+// its east end, the gate at GATE with the beam towards the road (../../../made/things/millpond.ts and
+// milldam.ts). All the rest is the level's own ground, which goes down by the ford.
 
 import { placeMade, type Area, type LevelContext, type ShapeDef, type Spot } from "@vanahalv/level";
+import { BELOW, BROOK_ON, FOOTPRINT, HANG } from "../../../made/things/milldam";
+import { BRINGS, GATE as GATE_AT, RUNS_OUT, STONES, WATER, kneelers, openings, outOf, shoreAt } from "../../../made/things/millpond";
 import type { Scene } from "./scene";
 import { FIVE } from "./six";
 import { stretches } from "./stretch";
 import { ROAD, SEAM } from "./way";
 
-export const POND = { x: 88.2, z: 0 } as const;
+export const POND = { x: 85.7, z: -4.4 } as const;
 const PLACE = "pond";
-/** Half the pond's own square of ground, and half its water, along the road and across. */
-const HALF = 4.9;
-const WATER = { x: 2.85, z: 2.7 } as const;
-/** Where the gate stands, and from where to where along the beam Elli can hang. */
-const GATE = { x: POND.x - 1.55, z: -3.95 } as const;
-const HANG = [4.55, 6.4] as const;
-export const STUMP = { x: 81.3, z: -1.95 } as const;
-
 const at = (x: number, z: number, y?: number): Spot => ({ x: POND.x + x, z: POND.z + z, ...(y === undefined ? {} : { y }) });
+/** Where the gate stands, and the middle of where Elli can hang from its beam. */
+export const GATE = { x: POND.x + GATE_AT.x, z: POND.z + GATE_AT.z } as const;
+const HELD = { x: GATE.x, z: GATE.z + (HANG.from + HANG.to) / 2 } as const;
+export const STUMP = { x: 79.8, z: -2 } as const;
+/** An old millstone right under the beam's end, to step up on and jump from: the beam is over it and not over the grass before or behind, which is hard to tell from above. */
+export const BEAM_STONE = HELD;
 
-const pond = placeMade("six-pond-sunk", { id: "six-pond", name: "pond", location: PLACE, at: POND, state: "full" });
-const sluice = placeMade("sluice-beam", { id: "sluice", name: "sluice", location: PLACE, at: { ...GATE, y: 0 }, state: "shut" });
-/** Right under the beam's end, to step up on and jump from. The beam is over it and not over the grass before or behind, which is hard to tell from above. */
-export const BEAM_STONE = { x: GATE.x + 5.55, z: GATE.z } as const;
-const beamStone = placeMade("stone-seat", { id: "beam-stone", name: "beam-stone", location: PLACE, at: BEAM_STONE, yaw: 12, state: "low" });
-
+const BEAM = "pond-beam";
+const pond = placeMade("mill-pond", { id: "mill-pond", name: "pond", location: PLACE, at: { ...at(0, 0), y: 0 }, state: "full" });
+const dam = placeMade("mill-dam", { id: "sluice", name: "sluice", location: PLACE, at: { ...GATE, y: 0 }, state: "shut" });
+const beamStone = placeMade("old-millstone", { id: "beam-stone", name: "beam-stone", location: PLACE, at: { ...BEAM_STONE, y: 0 }, yaw: 24 });
 const stump = placeMade("willow-stump", { id: "willow-stump", name: "willow-stump", location: PLACE, at: STUMP });
+
+/** The square of ground the pond brings. */
+const OWN: Area = { x: [POND.x + BRINGS.x[0], POND.x + BRINGS.x[1]], z: [POND.z + BRINGS.z[0], POND.z + BRINGS.z[1]] };
+/** From where to where the road goes down to the ford, is level in the brook's bed, and comes up again. */
+const FORD = { from: OWN.x[1], down: OWN.x[1] + 2, up: 94.2, to: 96.2, z: [-2.4, 3.7] } as const;
 
 const walk = stretches(
   "pond",
   [
     [SEAM.pond, 78.4, -5, 5],
-    [78.4, 81.2, -4.8, 4],
-    [81.2, 83.3, -5.6, 4.6],
-    [83.3, 85.4, -6.3, 5.7],
-    [85.4, 88.4, -7.5, 6.3],
-    [88.4, 91.2, -6.7, 6],
-    [91.2, 93.1, -5.9, 5.4],
-    [93.1, 94.8, -5.2, 4.2],
-    [94.8, SEAM.clearing, -5, 5],
+    [78.4, 79.6, -4.6, 4.7],
+    [79.6, OWN.x[0], -4.9, 4.4],
+    [OWN.x[0], 83, -5.9, 4.7],
+    [83, 85.8, -7.2, 5.2],
+    [85.8, 88.6, -7.2, 4.8],
+    [88.6, FORD.from, GATE.z + 0.6, 4.2],
   ],
-  { x: [POND.x - HALF, POND.x + HALF], z: [-HALF, HALF] },
+  OWN,
 );
+const beyond = stretches("pond-east", [[FORD.to, SEAM.clearing, -5, 5]]);
 
-/** The grass round it, within the pond's own solid ground. */
-const turf = ([[-HALF, -3.1, -HALF, HALF], [3.1, HALF, -HALF, HALF], [-3.1, 3.1, 2.9, HALF], [-3.1, -2.28, -HALF, -2.9], [-0.82, 3.1, -HALF, -2.9]] as const).map(([x0, x1, z0, z1], i): ShapeDef => ({
-  id: `pond-turf-${i}`,
-  at: [POND.x + (x0 + x1) / 2, -0.4, (z0 + z1) / 2],
-  size: [x1 - x0, 0.8, z1 - z0],
-}));
-/** Where no ground is drawn over the pond and its outlet: nested, so that they are about as round as it is. */
-const open = ([[-3.1, 3.1, -1.2, 1.2], [-2.8, 2.8, -2, 2], [-2.26, 2.26, -2.65, 2.65], [-1.6, 1.6, -3.05, 3.05], [-2.28, -0.82, -4.86, -2.4]] as const).map(
-  ([x0, x1, z0, z1]): Area => ({ x: [POND.x + x0, POND.x + x1], z: [z0, z1] }),
-);
+/** A slope along the road from height 0 at `high` to the brook's bed at `low`. */
+function slope(id: string, high: number, low: number): ShapeDef {
+  const [run, thick] = [Math.abs(low - high), 0.5];
+  const long = Math.hypot(run, BELOW);
+  const down = Math.sign(low - high);
+  return {
+    id,
+    at: [(high + low) / 2 + (down * BELOW * thick) / 2 / long, BELOW / 2 - (run * thick) / 2 / long, (FORD.z[0] + FORD.z[1]) / 2],
+    size: [long, thick, FORD.z[1] - FORD.z[0]],
+    slope: { down: down > 0 ? "+x" : "-x", degrees: (Math.atan2(-BELOW, run) * 180) / Math.PI },
+  };
+}
+const ford: ShapeDef[] = [
+  slope("ford-down", FORD.from, FORD.down),
+  { id: "ford-bed", at: [(FORD.down + FORD.up) / 2, BELOW - 0.5, (FORD.z[0] + FORD.z[1]) / 2], size: [FORD.up - FORD.down, 1, FORD.z[1] - FORD.z[0]] },
+  slope("ford-up", FORD.to, FORD.up),
+];
+/** Along both sides of it, and across what is wider before and after. */
+const fordBounds = [
+  ...FORD.z.map((z, i) => [FORD.from, FORD.to, z - (i === 0 ? 0.2 : 0), z + (i === 0 ? 0 : 0.2)] as const),
+  ...[FORD.from, FORD.to - 0.2].flatMap((x) => [[x, x + 0.2, -9, FORD.z[0]], [x, x + 0.2, FORD.z[1], 9]] as const),
+].map(([x0, x1, z0, z1], i): ShapeDef => ({ id: `ford-bound-${i}`, at: [(x0 + x1) / 2, 1.4, (z0 + z1) / 2], size: [x1 - x0, 4.6, z1 - z0] }));
 
 const asked = (ctx: LevelContext) => ctx.solved("pond-asked");
 const drained = (ctx: LevelContext) => ctx.solved("pond-drained");
-/** Whether the feet are `share` of the way out from the pond's middle to its shore, or nearer. */
-const inWater = (p: Spot | null, share: number) => p !== null && Math.hypot((p.x - POND.x) / WATER.x, (p.z - POND.z) / WATER.z) < share;
+/** How far her feet are out from the shore, below 0 over the water. */
+const out = (p: Spot | null) => (p === null ? Infinity : outOf(p.x - POND.x, p.z - POND.z));
 
 /** Where the five wait, round the stump and off the road. */
 const WAITS: Readonly<Record<string, Spot>> = {
-  elder: { x: 82.5, z: -2.3 },
-  middle: { x: 80.4, z: -3 },
-  "elders-wife": { x: 81.5, z: -3.4 },
-  "middles-wife": { x: 82.6, z: -3.9 },
-  "youngests-wife": { x: 79.9, z: -2 },
+  elder: { x: 81, z: -1.7 },
+  middle: { x: 80.9, z: -2.7 },
+  "elders-wife": { x: 79.9, z: -3.3 },
+  "middles-wife": { x: 80.8, z: -3.8 },
+  "youngests-wife": { x: 78.8, z: -3.1 },
 };
-/** By the stones, on the side towards the water: whoever comes first goes the furthest round. */
-const STONES: Readonly<Record<string, Spot>> = {
-  elder: at(2.5, -1.45),
-  middle: at(-0.1, 2.85),
-  "elders-wife": at(0.1, -2.85),
-  "middles-wife": at(-2.5, 1.45),
-  "youngests-wife": at(-2.5, -1.45),
-};
-const EYES = at(0.62, -1.2, -0.1);
+/** Which of the flat stones by the water each kneels on: whoever walks first goes the furthest round, so that none has another in the way. The one nearest the dam is left for Elli. */
+const KNEELS: Readonly<Record<string, number>> = { elder: 1, middle: 2, "elders-wife": 3, "middles-wife": 5, "youngests-wife": 4 };
+const each = <T>(of: (id: string) => T): Record<string, T> => Object.fromEntries(FIVE.map((id) => [id, of(id)]));
+const stones = each((id) => at(kneelers[KNEELS[id]!]!.x, kneelers[KNEELS[id]!]!.z));
+/** Where the water takes them in: straight down the bank from each. */
+const into = each((id) => at(...shoreAt(STONES.turns[KNEELS[id]!]!, -0.75), WATER));
+const middle = at(-0.5, 0.2, WATER);
 
-/** The rim shuts over those who drink, as lids shut over an eye. */
-const shut = { fail: "pond-had-room", as: "consequence", objects: { "six-pond": { state: "closing" } } } as const;
+/**
+ * They walk to the water and kneel to it. Those who came first go clear as ice from the feet up while
+ * the others still come, and the ice takes those at the end of their way. Then they melt, all at once, and run down into it, and
+ * it closes over them.
+ */
+const drinking = (walking: number) =>
+  [
+    { seconds: walking, walk: stones, face: each(() => middle), does: each(() => "drink"), elli: { face: middle }, camera: at(-0.6, 0.6) },
+    { seconds: 1, clear: FIVE.slice(0, 3) },
+    { seconds: 1, clear: FIVE.slice(3) },
+    { seconds: 2.2, melt: into },
+    { seconds: 0.7 },
+  ] as const;
+
+const mistake = { fail: true, as: "consequence" } as const;
+
+/** The brook below the dam, and where it comes from, as lines of the level's. */
+const brook = BROOK_ON.map(([x, z]): Spot => ({ x: GATE.x + x, z: GATE.z + z }));
 
 export const pondScene: Scene = {
   text: {
@@ -92,32 +121,28 @@ export const pondScene: Scene = {
     pond: ["the pond", "tiik"],
     sluice: ["the sluice", "lüüs"],
     "willow-stump": ["the willow stump", "pajukänd"],
-    "pond-thirst": ["“Water!” calls the eldest brother. They are all very thirsty.", "„Vesi!“ hüüab vanem vend. Kõigil on suur janu."],
     "ask-to-wait": ["Ask them to wait", "Palu neil oodata"],
-    "pond-they-wait": ["The five wait by the stump.", "Viis jäävad kännu juurde ootama."],
-    "pond-six-stones": ["There are six stones round the water, one for each of them.", "Vee ääres on kuus kivi, igaühele üks."],
-    "pond-had-room": ["The pond had room for all six.", "Tiigis oli ruumi kõigile kuuele."],
-    "pond-eyes": ["Two eyes open under the water. They look past Elli, at the others.", "Vee all avanevad kaks silma. Need vaatavad Ellist mööda, teiste poole."],
-    "pond-takes-elli": ["The water shuts over Elli.", "Vesi sulgub Elli kohal."],
-    "pond-they-follow": ["Behind her the five get up. They can't wait any longer.", "Tema selja taga tõusevad viis püsti. Nad ei jaksa enam oodata."],
     "lift-gate": ["Lift the gate", "Tõsta luuk üles"],
-    "gate-too-heavy": ["The gate is too heavy for Elli. Its long beam creaks above a flat stone in the grass.", "Luuk on Elli jaoks liiga raske. Selle pikk hoob kriuksub lapiku kivi kohal."],
-    "beam-stone": ["a flat stone", "lapik kivi"],
-    "gate-comes-up": ["The beam sinks, and the gate comes up.", "Hoob vajub ja luuk kerkib."],
-    "pond-runs-out": ["The pond runs out under the gate.", "Tiik jookseb luugi alt tühjaks."],
-    "pond-dries": ["Something large and dark lies in the mud. Its eyes dry up.", "Mudas lebab midagi suurt ja tumedat. Selle silmad kuivavad ära."],
+    "beam-stone": ["an old millstone", "vana veskikivi"],
   },
   locations: [{ id: PLACE, name: "by-the-pond", kind: "exterior", view: "iso", area: { x: [SEAM.pond, SEAM.clearing], z: [-9, 9] } }],
   shapes: [
     ...walk.shapes,
     ...pond.shapes,
-    ...turf,
+    ...ford,
+    ...fordBounds,
+    ...beyond.shapes,
     // What Elli hangs from, where the beam is worn, and what keeps her from climbing up on it.
-    { id: "pond-beam", at: [GATE.x + (HANG[0] + HANG[1]) / 2, 2.285, GATE.z], size: [HANG[1] - HANG[0], 0.23, 0.23], grip: "branch", undrawn: true },
-    { id: "over-the-beam", at: [GATE.x + 5.4, 3.3, GATE.z], size: [2.6, 1, 0.5] },
-    { id: "pond-alder", at: [79.3, 1.5, -4.2], size: [0.3, 3, 0.3] },
+    { id: BEAM, at: [HELD.x, HANG.top - 0.1, HELD.z], size: [0.2, 0.2, HANG.to - HANG.from], grip: "branch", undrawn: true },
+    { id: "over-the-beam", at: [HELD.x, 3.35, HELD.z - 0.2], size: [0.5, 1, 1.7] },
   ],
-  objects: [pond.object, sluice.object, stump.object, beamStone.object],
+  objects: [
+    // While she hangs there the gate is up and the pond runs out, and fills again if she lets go.
+    { ...pond.object, pulled: { by: BEAM, states: { full: "draining", watching: "draining" } } },
+    { ...dam.object, pulled: { by: BEAM, states: { shut: "lifted", jammed: "lifted" }, part: "beam" } },
+    stump.object,
+    beamStone.object,
+  ],
   interactions: [
     {
       id: "ask-at-the-pond",
@@ -126,45 +151,49 @@ export const pondScene: Scene = {
       prompt: "ask-to-wait",
       offered: (ctx) => ctx.world.carrying === null && !asked(ctx),
       act: () => ({
-        say: "pond-they-wait",
         companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "waiting" as const, place: { location: PLACE, ...WAITS[id]! } }])),
         solve: "pond-asked",
         checkpoint: "by-the-stump",
       }),
     },
     {
+      // She gets it up by a finger's breadth, and the beam over the grass dips and swings back.
       id: "lift-the-gate",
-      target: { object: "sluice" },
-      reach: 1.8,
+      // Her hands go to its near edge, from the bank: within the bound that keeps her out of the water there.
+      target: { place: { location: PLACE, x: GATE.x + 0.13, y: 0.42, z: GATE.z + 0.46 } },
+      reach: 1.6,
       prompt: "lift-gate",
       gesture: "heave",
       offered: (ctx) => ctx.world.carrying === null && asked(ctx) && !drained(ctx),
-      act: () => ({ say: "gate-too-heavy" }),
+      act: () => ({ stage: "gate-tried" }),
     },
   ],
-  // It keeps those who run to the stones out of the water. Elli never comes this far with the five behind her.
-  hazards: [{ id: "pond-water", area: { x: [POND.x - 2.1, POND.x + 2.1], z: [-2.1, 2.1] }, fail: "pond-takes-elli", active: (ctx) => !asked(ctx) }],
   arrivals: [
-    { id: "pond-in-sight", area: { x: [77, 80], z: [-6, 6] }, act: () => ({ say: "pond-thirst" }) },
-    { id: "six-at-the-pond", area: { x: [84.1, SEAM.clearing], z: [-9, 9] }, active: (ctx) => !asked(ctx), act: () => ({ stage: "six-drink", ...shut }) },
-    { id: "eyes-open", area: { x: [83.7, 92.7], z: [-HALF, HALF] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ say: "pond-eyes", objects: { "six-pond": { state: "watching" } } }) },
+    {
+      id: "six-at-the-pond",
+      area: { x: [80, SEAM.clearing], z: [-9, 9] },
+      active: (ctx) => !asked(ctx) && ctx.at !== null && (ctx.at.x > 85 || out(ctx.at) < 1),
+      act: () => ({ stage: "six-drink", ...mistake }),
+    },
+    { id: "eyes-open", area: { x: [82.6, FORD.from], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ objects: { "mill-pond": { state: "watching" } } }) },
     {
       id: "into-the-water",
-      area: { x: [POND.x - WATER.x, POND.x + WATER.x], z: [-WATER.z, WATER.z] },
+      area: OWN,
       landed: true,
-      active: (ctx) => !drained(ctx) && inWater(ctx.at, 0.9),
-      act: () => ({ ...shut, fail: "pond-takes-elli" }),
+      active: (ctx) => !drained(ctx) && out(ctx.at) < -0.3,
+      act: () => ({ stage: "elli-melts", ...mistake }),
     },
     // Alone she could go on. The five are too thirsty to be left with it there.
-    { id: "on-without-them", area: { x: [95.2, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...shut }) },
+    { id: "on-without-them", area: { x: [FORD.from + 0.3, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
     {
       id: "beam-pulled",
-      hangs: "pond-beam",
-      area: { x: [GATE.x + HANG[0] - 0.5, GATE.x + HANG[1] + 0.5], z: [GATE.z - 0.8, GATE.z + 0.8] },
+      hangs: BEAM,
+      hangsFor: RUNS_OUT,
+      area: { x: [HELD.x - 0.8, HELD.x + 0.8], z: [HELD.z - 1, HELD.z + 1] },
       active: (ctx) => asked(ctx) && !drained(ctx),
       act: () => ({
-        stage: "pond-drains",
-        objects: { sluice: { state: "lifted" }, "six-pond": { state: "dry" } },
+        stage: "pond-dries",
+        objects: { sluice: { state: "jammed" }, "mill-pond": { state: "dry" } },
         companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "following" as const }])),
         solve: "pond-drained",
         checkpoint: "past-the-pond",
@@ -172,89 +201,79 @@ export const pondScene: Scene = {
     },
   ],
   moments: [
+    { id: "six-drink", beats: drinking(4.7) },
+    { id: "five-drink", beats: drinking(4.7) },
     {
-      id: "six-drink",
+      id: "elli-melts",
       beats: [
-        { seconds: 3, run: true, say: "pond-six-stones", walk: STONES, elli: { face: at(0, 0, 0) }, camera: at(0, 0) },
-        { seconds: 0.6, objects: { "six-pond": { state: "closing" } }, vanish: FIVE },
+        { seconds: 1.5, elli: { face: middle, clear: true }, camera: middle },
+        { seconds: 1.9, elli: { melt: middle } },
+        { seconds: 1.2 },
       ],
     },
     {
-      id: "five-drink",
+      id: "gate-tried",
       beats: [
-        { seconds: 1.4, say: "pond-they-follow", elli: { face: { ...STUMP, y: 1 } } },
-        { seconds: 3.2, run: true, walk: STONES, elli: { face: at(0, 0, 0) }, camera: at(0, 0) },
-        { seconds: 0.6, objects: { "six-pond": { state: "closing" } }, vanish: FIVE },
+        { seconds: 1.1, objects: { sluice: { state: "tried" } }, elli: { face: { x: GATE.x, z: GATE.z, y: 0.6 } }, camera: { x: GATE.x, z: GATE.z + 1.6 } },
+        { seconds: 1.9, objects: { sluice: { state: "shut" } }, elli: { face: { ...HELD, y: HANG.top } } },
       ],
     },
     {
-      id: "pond-drains",
+      id: "pond-dries",
       beats: [
-        { seconds: 1.4, say: "gate-comes-up", objects: { sluice: { state: "lifted" } }, elli: { face: { ...GATE, y: 0.5 } } },
-        { seconds: 2.2, say: "pond-runs-out", objects: { "six-pond": { state: "draining" } }, elli: { face: at(-0.8, -2, -0.2) }, camera: at(0, 0) },
-        { seconds: 2.8, say: "pond-dries", objects: { "six-pond": { state: "dry" } }, elli: { face: EYES } },
+        { seconds: 1.2, objects: { sluice: { state: "jammed" } }, elli: { face: at(0.8, -0.4, -0.3) }, camera: at(0.4, 0.4) },
+        { seconds: 3, objects: { "mill-pond": { state: "dry" } } },
       ],
     },
   ],
   encounters: [
-    { id: "pond-asked", area: { x: [78, 84.1], z: [-9, 9] } },
-    { id: "pond-drained", area: { x: [84.1, 94], z: [-9, 9] } },
+    { id: "pond-asked", area: { x: [78, 85], z: [-9, 9] } },
+    { id: "pond-drained", area: { x: [85, 94], z: [-9, 9] } },
   ],
   checkpoints: [
     { id: "to-the-pond", location: PLACE, at: { x: 78.2, z: 0.2 }, reach: { x: [77.4, 79.2], z: [-6, 6] } },
-    { id: "by-the-stump", location: PLACE, at: { x: 82.6, z: 0.4 } },
-    { id: "past-the-pond", location: PLACE, at: { x: 95.2, z: 0 } },
+    { id: "by-the-stump", location: PLACE, at: { x: 82.2, z: 0.9 } },
+    { id: "past-the-pond", location: PLACE, at: { x: 88, z: 1.8 } },
   ],
   land: {
-    // A thinner mist than a morning has, so that the stone under the beam shows from the gate.
-    places: { [PLACE]: { mist: 0.4, fog: 0.6, light: 1.4 } },
-    ground: [{ shapes: [...walk.ground, ...turf.map((s) => s.id)], of: "meadow" }],
-    bounds: [...walk.bounds, "over-the-beam"],
-    borders: [{ along: walk.bounds }],
-    gaps: open,
+    places: { [PLACE]: { mist: 0.3, fog: 0.35, light: 5 } },
+    ground: [{ shapes: [...walk.ground, ...ford.map((s) => s.id), ...beyond.ground], of: "meadow" }],
+    bounds: [...walk.bounds, ...fordBounds.map((s) => s.id), ...beyond.bounds, "over-the-beam"],
+    // Bushes along the sides of the grass, and none on the dam or over the water.
+    borders: [{ along: [...walk.shapes, ...beyond.shapes].filter((s) => walk.bounds.includes(s.id) || beyond.bounds.includes(s.id)).filter((s) => s.at[0] < OWN.x[0] || s.at[2] > 0 || s.at[0] > FORD.to).map((s) => s.id), mix: { "tall-grass": 6, bush: 1 } }],
+    gaps: [
+      ...openings().map((o): Area => ({ x: [POND.x + o.x[0], POND.x + o.x[1]], z: [POND.z + o.z[0], POND.z + o.z[1]] })),
+      { x: [GATE.x + FOOTPRINT.x[0], GATE.x + FOOTPRINT.x[1]], z: [GATE.z + FOOTPRINT.z[0], GATE.z + FOOTPRINT.z[1]] },
+    ],
     patches: [
-      { of: "forest", in: { line: [{ x: 73, z: -18 }, { x: 81, z: -18 }, { x: 86, z: -36 }], width: 17 } },
-      { of: "forest", in: { line: [{ x: 101.5, z: -14 }, { x: 109, z: -36 }], width: 12 } },
-      { of: "forest", in: { line: [{ x: 76, z: 18 }, { x: 96, z: 18 }], width: 17 } },
-      // The wet ground, where sedge grows and no meadow.
-      { of: "mud", in: { line: [{ x: 90.5, z: -13.5 }, { x: 94, z: -20 }, { x: 99, z: -36 }], width: 8 } },
-      { of: "sand", in: { line: [{ x: 74, z: 0 }, { x: 83.6, z: 0 }], width: 3.6 } },
-      { of: "sand", in: { line: [{ x: 92.6, z: 0 }, { x: 99, z: 0 }], width: 3.6 } },
+      { of: "forest", in: { line: [{ x: 72, z: 16 }, { x: 100, z: 17 }], width: 16 } },
+      { of: "forest", in: { line: [{ x: 90, z: -17 }, { x: 108, z: -17 }], width: 15 } },
+      // Wet by the water and along the brook, and washed stones where it runs.
+      { of: "mud", in: { line: [{ x: 77, z: -17.5 }, { x: 77.8, z: -13.8 }, { x: 80.2, z: -10.4 }, { x: 83, z: -7 }], width: 1.9 } },
+      { of: "stream-bed", in: { line: brook, width: 2 } },
       // Trodden bare round the stone, by all who ever hung on the beam.
       { of: "sand", in: { at: { x: BEAM_STONE.x, z: BEAM_STONE.z }, radius: 1 } },
-      // Below the dam it is always wet.
-      { of: "mud", in: { line: [{ x: GATE.x, z: -5 }, { x: 87.6, z: -8 }, { x: 90.4, z: -13 }], width: 1.6 } },
     ],
-    // As wide as the track over the pond's own ground where the two meet.
-    roads: [
-      { line: [{ x: SEAM.pond, z: 0 }, { x: 80, z: 0.15 }, { x: 81.6, z: 0 }], width: ROAD },
-      { line: [{ x: 81.4, z: 0 }, { x: 85, z: 0 }], width: 1.5, ruts: true },
-      { line: [{ x: 91.4, z: 0 }, { x: 94.4, z: 0 }], width: 1.5, ruts: true },
-      { line: [{ x: 94.2, z: 0 }, { x: SEAM.clearing, z: 0 }], width: ROAD },
-    ],
+    roads: [{ line: [{ x: SEAM.pond, z: 0 }, { x: 80, z: 0.3 }, { x: 84.4, z: 1.6 }, { x: 88.4, z: 2.1 }, { x: 91.4, z: 1.9 }, { x: 94.4, z: 0.9 }, { x: 96.2, z: 0.1 }, { x: SEAM.clearing, z: 0 }], width: ROAD, ruts: true }],
     rises: [
-      // The fold the pond lies in: a bank on either side, and the wet ground going down between them,
-      // the way the sun comes up, so that nothing tall stands between it and the water.
-      { line: [{ x: 76, z: -13, y: 1.2 }, { x: 81.5, z: -13.5, y: 1.9 }, { x: 85, z: -22, y: 1.9 }, { x: 88, z: -34, y: 1.5 }], spread: 6 },
-      { line: [{ x: 98.5, z: -11.5, y: 1.9 }, { x: 102, z: -20, y: 2.1 }, { x: 107, z: -34, y: 1.6 }], spread: 5.5 },
-      { line: [{ x: 88, z: -9.6, y: -0.5 }, { x: 90.6, z: -14, y: -1.1 }, { x: 98, z: -34, y: -1.6 }], spread: 4 },
+      // The brook's own small valley, in from the wood and on below the dam, and the banks round the rest.
+      { line: [{ x: 97, z: -13, y: 1.6 }, { x: 104, z: -24, y: 2 }], spread: 7 },
+      { line: [{ x: 70, z: -7.5, y: 1 }, { x: 75, z: -8.5, y: 0.9 }], spread: 4 },
+      { line: brook.map((s, i) => ({ ...s, y: BELOW - 0.02 - (i > 6 ? 0.03 * (i - 6) : 0) })), spread: 1.7 },
     ],
-    water: [{ in: { x: [87, 91.6], z: [-14.6, -9.8] }, y: -0.55 }, { in: { x: [89.6, 95.4], z: [-22, -15.2] }, y: -0.95 }],
-    // None of it further out than the picture reaches, or the sun has to pass.
+    keepClear: [{ at: { x: POND.x, z: POND.z }, radius: 4.6 }],
+    // Low towards the sun, up the brook's valley, so that it reaches the water.
     planting: [
-      // The wood on either side, thick where it comes up to the road, and spruces behind it.
-      { in: [{ line: [{ x: 74, z: -9.5 }, { x: 80, z: -10.5 }, { x: 83, z: -21 }], width: 8.5 }, { line: [{ x: 98, z: -7.6 }, { x: 101.5, z: -14 }, { x: 104, z: -21 }], width: 7 }], density: 34, mix: { birch: 4, alder: 4, spruce: 2 }, size: [0.7, 1.1] },
-      { in: { line: [{ x: 71, z: -18 }, { x: 79, z: -19 }, { x: 84, z: -22 }], width: 7 }, density: 14, mix: { spruce: 5, birch: 2 } },
-      { in: [{ x: [67, 82], z: [7, 17] }, { x: [95, 107], z: [7, 17] }], density: 5, mix: { birch: 2, alder: 2 }, size: [0.7, 1] },
-      // Willow bushes down the wet strip and along the edge of the grass.
-      { in: { line: [{ x: 88, z: -9.4 }, { x: 90.6, z: -14 }, { x: 95, z: -25 }], width: 10 }, density: 22, mix: { bush: 1 }, size: [0.7, 1.3] },
-      { in: [{ x: [73, 85.4], z: [-9, -3.4] }, { x: [90.6, 101], z: [-9, -3.4] }, { x: [73, 101], z: [3, 11] }], density: 34, mix: { bush: 1 }, size: [0.55, 1.15] },
-      { in: [{ x: [73, 86], z: [-9.5, -3.2] }, { x: [90, 101], z: [-9.5, -3.2] }, { x: [73, 101], z: [2.8, 10] }], density: 260, mix: { "tall-grass": 1 }, size: [0.7, 1.3] },
-      // Sedge, and reeds where the water stands.
-      { in: { line: [{ x: 86, z: -8.6 }, { x: 91, z: -12 }, { x: 95, z: -22 }], width: 8 }, density: 260, mix: { "tall-grass": 1 }, size: [0.9, 1.5] },
-      { in: [{ x: [85.6, 92.6], z: [-15.6, -8.6] }, { x: [88.6, 96.4], z: [-23, -14.6] }], density: 260, mix: { reeds: 1 } },
-      { in: [{ x: [72, 86], z: [-12, -3] }, { x: [90, 104], z: [-12, -3] }, { x: [74, 100], z: [3, 10] }], density: 5, mix: { stone: 3, "fallen-wood": 1 }, size: [0.4, 0.9] },
+      { in: { line: [{ x: 86, z: -13.5 }, { x: 94, z: -13 }, { x: 101, z: -11 }], width: 8 }, density: 30, mix: { alder: 4, birch: 4, spruce: 2 }, size: [0.7, 1.1] },
+      { in: { line: [{ x: 84, z: -21 }, { x: 103, z: -20 }], width: 8 }, density: 14, mix: { spruce: 5, birch: 2 } },
+      { in: { line: [{ x: 66, z: -6 }, { x: 74.5, z: -8 }], width: 5 }, density: 26, mix: { birch: 3, alder: 3, spruce: 1 }, size: [0.7, 1] },
+      { in: [{ x: [67, 82], z: [7.5, 17] }, { x: [96, 107], z: [7.5, 17] }], density: 5, mix: { birch: 2, alder: 2 }, size: [0.7, 1] },
+      // A few grey alders on the far bank, the way they come up on every dam.
+      { in: [{ at: { x: 86.4, z: -9 }, radius: 1.1 }, { at: { x: 91.6, z: -9.6 }, radius: 1.3 }], density: 60, mix: { alder: 1 }, size: [0.55, 0.8] },
+      { in: [{ x: [73, 80], z: [-12, -5] }, { x: [82, 98], z: [-12, -8.4] }, { x: [96, 103], z: [6, 11] }], density: 18, mix: { bush: 1 }, size: [0.5, 1.1] },
+      { in: [{ x: [70, 101], z: [-16, -7.6] }, { x: [73, 101], z: [3.6, 10] }, { x: [73, 81], z: [-9.5, -3.2] }, { x: [94, 101], z: [-9.5, -2.6] }], density: 240, mix: { "tall-grass": 1 }, size: [0.7, 1.3] },
+      { in: { line: brook.slice(2), width: 3.4 }, density: 160, mix: { "tall-grass": 1 }, size: [0.6, 1.1] },
+      { in: [{ x: [72, 81], z: [-12, -4] }, { x: [74, 100], z: [4, 10] }], density: 5, mix: { stone: 3, "fallen-wood": 1 }, size: [0.4, 0.9] },
     ],
-    standing: [{ shapes: ["pond-alder"], of: "alder", size: 1 }],
   },
 };

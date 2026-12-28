@@ -12,7 +12,9 @@ import { makePerson, type Made } from "../../lib/figures/person";
 import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
 import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
+import type { Water } from "../../lib/level/melting";
 import type { Look } from "../GalleryPane";
+import { Icing } from "../ice";
 import { MUTED } from "../libraryModel";
 import { materialOf } from "./materials";
 
@@ -32,6 +34,8 @@ export interface PersonMotion {
   leaps?: number;
   /** How much of it shows as it fades in or out, from 0 to 1. All of it by default. */
   shown?: number;
+  /** How far it has turned to water, or null: as it goes clear it slows, and as ice it stands still. */
+  water?: Water | null;
   /** Holds it at one moment of the movement, from 0 to 1, for a still. */
   at?: number;
 }
@@ -128,24 +132,32 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
   // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
   const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);
   const fading = useRef<MeshStandardMaterial | null>(null);
+  const icing = useMemo(() => new Icing(), []);
   useEffect(() => {
     copy.mesh.material = material;
     return () => {
+      icing.step(null, () => null);
       fading.current?.dispose();
       fading.current = null;
     };
-  }, [copy, material]);
+  }, [copy, icing, material]);
 
   useFrame((_, rawDt) => {
     const now = ask.current();
     const shown = now.shown ?? 1;
     const { mesh } = copy;
+    const water = now.water ?? null;
     mesh.visible = shown > 0.01;
+    if (!water || !mesh.visible) icing.step(null, () => null);
     if (!mesh.visible) return;
     const was = copy.performer.doing;
-    copy.step(Math.min(rawDt, 1 / 20), now);
+    copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now);
     // Measured again for a new movement, by whatever asks for its bounds.
     if (was !== copy.performer.doing) mesh.boundingBox = null as unknown as Box3;
+    if (water) {
+      icing.step(water, () => ({ figure: mesh, foot: mesh.getWorldPosition(new Vector3()), height }));
+      return;
+    }
     if (!Array.isArray(material)) {
       if (shown < 1) {
         fading.current ??= Object.assign(material.clone(), { transparent: true });

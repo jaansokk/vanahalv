@@ -10,6 +10,7 @@ import { figureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
 import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
+import { waterOf, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import { stepSeated, UPRIGHT, type Seated } from "../lib/level/sitting";
@@ -21,6 +22,7 @@ import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay } from "../lib/traversal/body";
 import { bankOf, bendOf, round, type Turns } from "../lib/turning";
 import { elliNow, playerState } from "./input";
+import { Icing } from "./ice";
 import { cameraNow, fade } from "./LevelGuidance";
 import { PUT, useHider } from "./LevelWorld";
 import { mutedFor, prepareModel } from "./libraryModel";
@@ -103,6 +105,9 @@ interface Gait {
   turning: boolean;
   /** How far its figure is from where it stands, on its way to a seat or on it. */
   seated: Seated;
+  /** What a moment has it do where it stands, and how far it has turned to water. */
+  does: string | null;
+  water: Water | null;
   /** Draws the figure `dt` seconds on, once it is where it goes: its feet stay where they stand on the ground. */
   draw: ((dt: number) => void) | null;
 }
@@ -116,7 +121,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, draw: null });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, does: null, water: null, draw: null });
   const figure = useRef<Group>(null);
   useHider(group, true);
   const height = heightIn(module, def.id);
@@ -138,7 +143,9 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
     }
     if (!w) {
       l.on = false;
-      l.shown = Math.max(0, l.shown - dt / COMPANIONS.appear);
+      // One that has turned to water is gone: nothing of it is left to fade.
+      l.shown = l.water && l.water.clear > 0 ? 0 : Math.max(0, l.shown - dt / COMPANIONS.appear);
+      l.water = null;
       l.went = 0;
     } else {
       const went = Math.hypot(w.x - g.position.x, w.z - g.position.z);
@@ -150,6 +157,8 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       else b.setNextKinematicTranslation(to);
       l.on = true;
       l.shown = w.shown;
+      l.does = w.does && l.speed < 0.1 ? w.does : null;
+      l.water = waterOf(w.clear, w.melt);
       l.went = put ? 0 : went;
       l.speed = put ? 0 : l.speed + (went / dt - l.speed) * (1 - Math.exp(-dt * 12));
       l.leaps += ((w.leap ? 1 : 0) - l.leaps) * (1 - Math.exp(-dt * 12));
@@ -184,7 +193,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look="game" height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : "stand", speed: Math.max(gait.current.speed, gait.current.seated.speed), leaps: gait.current.leaps, shown: gait.current.shown })} />
+              <Person id={made} look="game" height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : (gait.current.does ?? "stand"), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), leaps: gait.current.leaps, shown: gait.current.shown })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
@@ -232,8 +241,16 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
   useEffect(() => {
     const l = gait.current;
     const materials = [material];
+    const icing = new Icing();
     l.draw = (dt) => {
+      if (!l.water || l.shown <= 0.01) icing.step(null, () => null);
       if (l.shown <= 0.01) return;
+      if (l.water) {
+        // It slows as it goes clear, and as ice it stands still.
+        mixer.update(dt * (1 - l.water.clear));
+        icing.step(l.water, () => ({ figure: model, foot: model.parent!.getWorldPosition(new Vector3()), height }));
+        return;
+      }
       fade(materials, l.shown);
       // Half gone, it casts no shadow.
       const casts = l.shown > 0.5;
@@ -244,8 +261,11 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
       if (carrier) carrier.carry(mixer, dt, l.how);
       else mixer.update(dt);
     };
-    return () => void (l.draw = null);
-  }, [gait, material, meshes, mixer, moves, carrier]);
+    return () => {
+      icing.step(null, () => null);
+      l.draw = null;
+    };
+  }, [gait, height, material, meshes, mixer, model, moves, carrier]);
   return <primitive object={model} />;
 }
 

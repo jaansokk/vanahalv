@@ -349,6 +349,14 @@ export interface ObjectDef {
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
   /**
+   * That it gives under Elli's weight: while she hangs from the shape `by`, in each state named here it
+   * shows the one beside it, and goes back as she lets go, as a beam that sinks and swings up again.
+   * Several things can give at once, as a gate and its water. Only shown: what is there for her to stand
+   * on or to solve stays as it was, and an arrival by hanging (`ArrivalDef.hangs`) says what comes of
+   * it. She goes down with `part`, of a made asset, if it names one.
+   */
+  pulled?: { by: Id; states: Readonly<Record<string, string>>; part?: string };
+  /**
    * Accepted, and has no effect: nothing fades for standing between the camera and Elli, so every
    * object stays whole, its boxes and its model. Kept so that a level that sets it still loads.
    * @deprecated Leave it out.
@@ -618,6 +626,8 @@ export interface ArrivalDef {
    * hanging and leaves her so.
    */
   hangs?: Id;
+  /** How long she has to hang there before it happens, in seconds, where a moment (0.8) isn't enough: as long as a pond takes to run out while she holds its gate up. */
+  hangsFor?: number;
   /** Whether it can happen now. Always, by default. Its context's `at` is where she is. */
   active?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */
@@ -663,6 +673,19 @@ export interface BeatDef {
   leap?: Readonly<Record<Id, LeapDef>>;
   /** Who fades out over the beat's second half, and is gone for the rest of the moment. */
   vanish?: readonly Id[];
+  /**
+   * What each does where it stands, by the name of one of its movements, as `kneel`: a made person
+   * that has it, once it is where it walks, until it walks, leaps or sits down, or is given another.
+   */
+  does?: Readonly<Record<Id, string>>;
+  /** Who goes clear as ice over the beat, from the feet up, and moves no more. It stays so until play goes on, and on under a failure. */
+  clear?: readonly Id[];
+  /**
+   * Who melts over the beat and runs over the ground, as water, to a spot in a water, `y` being how high
+   * its surface is there. The water takes it with rings on it, and it is gone for the rest of the moment.
+   * One that isn't clear yet goes clear first, in the first part of the beat.
+   */
+  melt?: Readonly<Record<Id, Spot>>;
   /** Which way each turns while it stands: towards Elli by default. */
   face?: Readonly<Record<Id, Spot>>;
   /**
@@ -676,11 +699,12 @@ export interface BeatDef {
    */
   objects?: Readonly<Record<Id, { state: string }>>;
   /**
-   * Elli's own part, either or both. `face`: the spot she turns to from here on, and looks at, `y`
+   * Elli's own part, any of them. `face`: the spot she turns to from here on, and looks at, `y`
    * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
-   * the seat she walks to and sits down on, until play goes on, and on under an ending. Nothing else of hers.
+   * the seat she walks to and sits down on, until play goes on, and on under an ending. `clear` and
+   * `melt`: she turns to water as companions do, and is gone until she is put back. Nothing else of hers.
    */
-  elli?: { face?: Spot; sit?: SeatDef };
+  elli?: { face?: Spot; sit?: SeatDef; clear?: true; melt?: Spot };
   /**
    * What the picture turns to from here on, so that what happens at its edge is seen: the camera moves
    * to halfway between Elli and this spot, 5 m at most, and back to her once the moment is over.

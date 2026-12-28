@@ -2,12 +2,13 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
 import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
+import { Icing } from "./ice";
 import { traverseFrame, type TraversalSetup } from "./traverse";
 
 /** The grown Elli's take-off speed, `paced` for Elli's body. */
@@ -65,6 +66,8 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
   const anim = useRef({ yaw: START_YAW, jumpHeld: false, airTime: 0, speed: 0 });
   const feet = useRef({ x: 0, y: 0, z: 0 });
   const seated = useRef(0);
+  const icing = useMemo(() => new Icing(), []);
+  useEffect(() => () => icing.step(null, () => null), [icing]);
 
   useEffect(() => {
     const b = body.current;
@@ -100,9 +103,11 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
     if (traversal) {
       const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
       traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, still: held?.() === true, view, world, rapier, dt });
+      // A staged moment has her turn to water: she stands as she is, and there is less and less of her.
+      icing.step(traversal.water, () => turn.current && { figure: turn.current, foot: { ...feet.current }, height: inPlay.height });
       if (seat && turn.current) {
         seated.current += ((seat.current.seat ?? 0) - seated.current) * (1 - Math.exp(-dt * 8));
-        turn.current.position.y = -center - sized(SEAT_DROP) * seated.current;
+        turn.current.position.y = -center - traversal.sunk - sized(SEAT_DROP) * seated.current;
       }
       if (debug && elli.current) {
         elliDebug.clip = elli.current.clip;

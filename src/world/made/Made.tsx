@@ -5,7 +5,9 @@ import { layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/ma
 import type { MadeThing } from "../../lib/made/contract";
 import { changeOf, during, placing, stirred, type Change, type Placing } from "../../lib/made/moving";
 import { castTogether, type Casting } from "../castTogether";
+import { SURFACES } from "../../lib/made/surfaces";
 import { materialOf, shaded, shades } from "./materials";
+import { stepWater } from "./water";
 
 // A made thing or place, drawn in its own surfaces: each part a group that goes to where the
 // asset's state has it, over the seconds that state takes, and stays there. What it is made of and
@@ -47,13 +49,17 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   // Whether it stirs in any state: most things don't, and then nothing is asked each frame.
   const stirs = useMemo(() => Object.values(statesOf(thing)).some((s) => s.stirs?.[part]) && !prefersReducedMotion(), [thing, part]);
   const been = useRef(0);
+  const water = useMemo(() => layers.some((l) => SURFACES[l.surface].water !== undefined), [layers]);
+  const still = useMemo(() => prefersReducedMotion(), []);
   const start = useMemo(() => placing(poseOf(thing, state, part)), [thing, part]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ clock }, rawDt) => {
     const g = ref.current;
     if (!g) return;
+    if (water) stepWater(clock.elapsedTime, still);
     if (state !== shownIn.current) {
       const now = { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
-      const takes = Math.max(0.001, statesOf(thing)[state]?.seconds ?? CHANGE);
+      const to = statesOf(thing)[state];
+      const takes = Math.max(0.001, to?.takes?.[part] ?? to?.seconds ?? CHANGE);
       change.current = { ...changeOf(now, poseOf(thing, shownIn.current, part), poseOf(thing, state, part)), seconds: 0, takes };
       shownIn.current = state;
     }

@@ -65,6 +65,8 @@ export interface MadeState {
   parts?: Readonly<Record<string, PartPose>>;
   /** How long the change into it takes, in seconds: 0.6 by default. */
   seconds?: number;
+  /** How long it takes for a part that needs longer or shorter than the rest, in seconds, as a pond fills again long after its gate has dropped. */
+  takes?: Readonly<Record<string, number>>;
   /** Parts that keep moving in it. They hold still under reduced motion, so the poses alone have to say it. */
   stirs?: Readonly<Record<string, Stir>>;
 }

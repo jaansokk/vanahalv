@@ -118,6 +118,14 @@ const climbs = (t: number): Key => ({ ...CLIMBING[0]!, t });
 /** The axe in the wood before him, its haft level and straight ahead and its edge down, his back bent over it. */
 const axeDown = (t: number, ease?: Key["ease"]): Key => ({ t, ease, hips: [0, 0.84, -0.1], lean: [32, 0, 0], back: [24, 0, 0], head: [-6, 0, 0], haft: { at: [0, 0.77, 0.7], along: [0, -0.2, 1], apart: 0.2, elbow: [0.8, -0.3, -0.6] }, feet: { at: [0.2, 0, 0.04], out: 16 } });
 
+/** On their knees at a water's edge, bowed over it `low` far, from 0 to 1, the hands cupped `up` of the way from the water to the mouth. */
+const drinks = (t: number, low: number, up: number): Key => {
+  const cupped: Hold = { at: [-0.2 - 0.04 * up, 0.06 + 0.72 * up - 0.02 * low, 0.86 - 0.3 * up], from: "place", elbow: [0.7, -0.5 - 0.5 * up, -0.3], palm: [-0.35, 1, 0.1 - 0.6 * up], along: [-0.3, 0.1 + 0.4 * up, 1], grip: 0.35 };
+  return { t, hips: [0, 0.46, 0.02 - 0.02 * low], lean: [18 + 34 * low, 0, 0], back: [16 + 24 * low, 0, 0], head: [16 - 22 * low, 0, 0], both: cupped, feet: { at: [0.01, -0.012, -0.5 - 0.02 * low], down: 166, out: 0, knee: [0.1, -1, 0.35] } };
+};
+/** Kneels down to a water before them and drinks out of their hands, again and again. */
+const DRINK: Move = { label: "Kneel and drink", loops: true, seconds: 3.4, enter: 1.1, keys: [drinks(0, 1, 0), drinks(0.2, 1, 0), drinks(0.45, 0.35, 1), drinks(0.68, 0.3, 1), drinks(1, 1, 0)] };
+
 /** A man's movements. */
 export const MAN: Readonly<Record<string, Move>> = {
   sit: sitting({ both: { at: [0, 0.23, -0.24], from: "knee", elbow: [1, 0.1, -0.6], palm: [0, -1, 0], along: [-0.35, -0.35, 1], grip: 0.25 } }, 0.1),
@@ -150,6 +158,7 @@ export const MAN: Readonly<Record<string, Move>> = {
       { ...STAND, t: 1 },
     ],
   },
+  drink: DRINK,
   climb: { label: "Climb", loops: true, seconds: 1.7, keys: [climbs(0), mirrored(climbs(0.5)), climbs(1)] },
   carry: {
     label: "Carry",
@@ -233,6 +242,7 @@ const guards = (t: number, look: number): Key => ({ t, hips: [0, 0.965, 0], lean
 
 /** A woman's movements. */
 export const WOMAN: Readonly<Record<string, Move>> = {
+  drink: DRINK,
   pray: { label: "Pray", loops: true, seconds: 4.4, enter: 0.9, keys: [kneeling(0, 0), kneeling(0.5, 9), kneeling(1, 0)] },
   sit: sitting({ both: { at: [-0.2, 0.37, -0.42], from: "knee", elbow: [1, 0, -0.6], palm: [0, -1, 0], along: [-0.9, -0.1, 0.55], grip: 0.3 } }, 0),
   carry: {
