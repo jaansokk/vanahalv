@@ -7,8 +7,7 @@
 // under it to the valley's BED. The far bank is at BANK, at height DOWN. From there the road climbs to
 // the flats at FLATS, which run on into the shore's scene. The valley opens towards -z.
 
-import { placeMade, ramp, type HazardDef, type LevelContext, type MomentDef, type Outcome, type ShapeDef } from "@vanahalv/level";
-import type { Line, Scene } from "./scene";
+import { flat, placeMade, slope, type HazardDef, type LevelContext, type Line, type MomentDef, type Outcome, type Scene } from "@vanahalv/level";
 import { FIVE } from "./six";
 import { ROAD, SEAM } from "./way";
 
@@ -46,15 +45,6 @@ const STRETCHES = ["near", "middle", "far"] as const;
 /** How far to either side of the lane's middle its ground reaches, and from where back it is no way to slide: the five walk down there. */
 const WIDE = [-3, 3] as const;
 const BESIDE = -0.55;
-const EARTH = "#4f5140";
-const level = (id: string, x: readonly [number, number], top: number, deep = 1, wide: readonly [number, number] = WIDE): ShapeDef => ({
-  id,
-  at: [(x[0] + x[1]) / 2, top - deep / 2, (wide[0] + wide[1]) / 2],
-  size: [x[1] - x[0], deep, wide[1] - wide[0]],
-  colour: EARTH,
-});
-const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y: number }, wide: readonly [number, number] = WIDE): ShapeDef => ({ id, ...ramp("x", wide, foot, top), colour: EARTH });
-
 const heap = placeMade("storm-fall", { id: "valley-heap", name: "valley-heap", location: VALLEY, at: HEAP, state: "still", solidIn: [] });
 const growth = placeMade("wooded-slope", { id: "valley-slope", name: "valley-slope", location: VALLEY, at: { x: FOOT.at, z: 0, y: FOOT.y } });
 const pine = placeMade("bank-pine", { id: "valley-pine", name: "valley-pine", location: VALLEY, at: PINE });
@@ -126,25 +116,26 @@ const text: Record<string, Line> = {
 
 export const forestScene: Scene = {
   text,
+  facts: { alone: false },
   locations: [{ id: VALLEY, name: "valley", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.brow, SHORE], z: [-6, WIDE[1]] }, distance: 1.25 }],
   turns: [{ id: "valley-turn", from: "clearing", to: VALLEY, area: { x: [118, 126], z: [-3, 3] }, begins: { x: 118.5, z: 0 }, settles: { x: 125.5, z: 0 } }],
   shapes: [
-    level("valley-brow", [SEAM.brow, EDGE], 0),
-    slope("valley-edge", TOP, { at: EDGE, y: 0 }),
+    flat("valley-brow", [SEAM.brow, EDGE], WIDE),
+    slope("valley-edge", WIDE, TOP, { at: EDGE, y: 0 }),
     // In two lengths: how much room there is to hang beside a slope is read from the box round it.
-    { ...slope("valley-side", FOOT, TOP, [BESIDE, WIDE[1]]), slippery: true },
-    { ...slope("valley-under", BED, FOOT, [BESIDE, WIDE[1]]), slippery: true },
-    slope("valley-side-back", FOOT, TOP, [WIDE[0], BESIDE]),
-    { ...slope("valley-under-back", PIT, FOOT, [WIDE[0], BESIDE]), slippery: true },
-    level("valley-bed", [BED.at, BANK - 1.95], BED.y, 1, [BESIDE, WIDE[1]]),
-    level("valley-pit", [PIT.at, BANK - 1.95], PIT.y, 1, [WIDE[0], BESIDE]),
-    { ...slope("valley-bank-side", { at: BANK - 1.95, y: BED.y }, LIP), slippery: true },
-    slope("valley-lip", LIP, { at: BANK, y: DOWN }),
+    { ...slope("valley-side", [BESIDE, WIDE[1]], FOOT, TOP), slippery: true },
+    { ...slope("valley-under", [BESIDE, WIDE[1]], BED, FOOT), slippery: true },
+    slope("valley-side-back", [WIDE[0], BESIDE], FOOT, TOP),
+    { ...slope("valley-under-back", [WIDE[0], BESIDE], PIT, FOOT), slippery: true },
+    flat("valley-bed", [BED.at, BANK - 1.95], [BESIDE, WIDE[1]], BED.y),
+    flat("valley-pit", [PIT.at, BANK - 1.95], [WIDE[0], BESIDE], PIT.y),
+    { ...slope("valley-bank-side", WIDE, { at: BANK - 1.95, y: BED.y }, LIP), slippery: true },
+    slope("valley-lip", WIDE, LIP, { at: BANK, y: DOWN }),
     // Down past the bed, so that it stops whoever is in the branches.
-    level("valley-far-bank", [BANK, CLIMB], DOWN, 4.2),
-    slope("valley-climb", { at: CLIMB, y: DOWN }, { at: FLAT, y: FLATS }),
-    level("valley-flats", [FLAT, SHORE], FLATS),
-    { id: "valley-bough", at: [(BOUGH.from + BOUGH.to) / 2, BOUGH.top - 0.1, 0], size: [BOUGH.to - BOUGH.from, 0.2, 0.3], colour: EARTH, grip: "branch", undrawn: true },
+    flat("valley-far-bank", [BANK, CLIMB], WIDE, DOWN, 4.2),
+    slope("valley-climb", WIDE, { at: CLIMB, y: DOWN }, { at: FLAT, y: FLATS }),
+    flat("valley-flats", [FLAT, SHORE], WIDE, FLATS),
+    { id: "valley-bough", at: [(BOUGH.from + BOUGH.to) / 2, BOUGH.top - 0.1, 0], size: [BOUGH.to - BOUGH.from, 0.2, 0.3], colour: "#4f5140", grip: "branch", undrawn: true },
     // It is for hanging from: its needles over it keep her from climbing up on it.
     { id: "valley-over-the-bough", at: [(BOUGH.from + BOUGH.to) / 2, BOUGH.top + 0.6, 0], size: [BOUGH.to - BOUGH.from, 1, 0.5], undrawn: true },
     ...growth.shapes,
@@ -159,7 +150,7 @@ export const forestScene: Scene = {
       name: "valley-heap",
       location: VALLEY,
       at: { x: LIP.at - 0.1, z: 0, y: DOWN },
-      boxes: [{ at: [0, 1.6, 0], size: [0.2, 4.4, 6], colour: EARTH }],
+      boxes: [{ at: [0, 1.6, 0], size: [0.2, 4.4, 6], colour: "#4f5140" }],
       state: "open",
       solidIn: ["shut"],
       undrawn: true,

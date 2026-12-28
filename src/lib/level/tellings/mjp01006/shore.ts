@@ -6,18 +6,14 @@
 // The flats go on from the valley's at FLATS, down to the SAND, from x 171 to 181, and up to the yard's 0
 // by x 187. The lake lies behind the lane, from z -2.6 on, and again before it, with reeds in both.
 
-import { placeBook, placeMade, ramp, type ActorDef, type ShapeDef } from "@vanahalv/level";
+import { flat, placeBook, placeMade, slope, type ActorDef, type Scene } from "@vanahalv/level";
 import { FLATS, SHORE } from "./forest";
-import type { Scene } from "./scene";
 import { ROAD, SEAM } from "./way";
 
 const PLACE = "shore";
 const SAND = -1.1;
 const LAKE = -1.24;
 const WIDE = [-3, 3] as const;
-const EARTH = "#5e5643";
-const level = (id: string, x: readonly [number, number], top: number): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, top - 0.5, 0], size: [x[1] - x[0], 1, WIDE[1] - WIDE[0]], colour: EARTH });
-const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y: number }): ShapeDef => ({ id, ...ramp("x", WIDE, foot, top), colour: EARTH });
 
 const stone = placeMade("stone-seat", { id: "shore-stone", name: "shore-stone", location: PLACE, at: { x: 178.6, z: -0.74, y: SAND }, yaw: 8, state: "seat" });
 const book = placeBook({ id: "shore-book", name: "book", location: PLACE, at: { x: 178.6, z: -0.66, y: SAND + 0.43 }, yaw: 174, passages: ["into-a-lake", "the-ruffe"] });
@@ -38,11 +34,11 @@ export const shoreScene: Scene = {
   locations: [{ id: PLACE, name: "shore", kind: "exterior", view: "side", lane: 0, area: { x: [SHORE, SEAM.yard], z: [-54, 3] } }],
   turns: [{ id: "shore-turn", from: PLACE, to: "smithy-yard", area: { x: [188, 196], z: [-3, 3] }, begins: { x: 188.5, z: 0 }, settles: { x: 195.5, z: 0 } }],
   shapes: [
-    level("shore-flats", [SHORE, 167], FLATS),
-    slope("shore-down", { at: 171, y: SAND }, { at: 167, y: FLATS }),
-    level("shore-sand", [171, 181], SAND),
-    slope("shore-up", { at: 181, y: SAND }, { at: 187, y: 0 }),
-    level("shore-end", [187, SEAM.yard], 0),
+    flat("shore-flats", [SHORE, 167], WIDE, FLATS),
+    slope("shore-down", WIDE, { at: 171, y: SAND }, { at: 167, y: FLATS }),
+    flat("shore-sand", [171, 181], WIDE, SAND),
+    slope("shore-up", WIDE, { at: 181, y: SAND }, { at: 187, y: 0 }),
+    flat("shore-end", [187, SEAM.yard], WIDE),
   ],
   // Warm on the pages in all this blue: its stone is one of many here.
   sources: [{ id: "shore-book-glow", at: { x: 178.6, z: -0.35, y: SAND + 0.95 }, colour: "#ffc98a", strength: 9, reach: 2.6 }],

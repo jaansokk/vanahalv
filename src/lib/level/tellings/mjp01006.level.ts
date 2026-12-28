@@ -1,14 +1,13 @@
 // Room for six, the first level made from a telling (ERA II 174, 160/4 (18), 1937). Its scenes are in
 // ./mjp01006, one file each, and this joins them. Pending an expert's review of the reading.
 
-import { defineLevel } from "@vanahalv/level";
+import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
 import { bridgeScene, START } from "./mjp01006/bridge";
 import { campScene } from "./mjp01006/camp";
 import { clearingScene } from "./mjp01006/clearing";
 import { forestScene } from "./mjp01006/forest";
 import { PASSAGES } from "./mjp01006/passages";
 import { CULVERT, pondScene } from "./mjp01006/pond";
-import { join, type Scene } from "./mjp01006/scene";
 import { shoreScene } from "./mjp01006/shore";
 import { COMPANIONS, NAMES } from "./mjp01006/six";
 import { smithyScene } from "./mjp01006/smithy";
@@ -26,7 +25,7 @@ const common: Scene = {
   checkpoints: [{ id: "at-the-start", location: "stream", at: START }],
 };
 
-const { strings, land, ...lists } = join([common, bridgeScene, campScene, pondScene, clearingScene, forestScene, shoreScene, smithyScene]);
+const { strings, land, ...lists } = joinScenes([common, bridgeScene, campScene, pondScene, clearingScene, forestScene, shoreScene, smithyScene]);
 
 export default defineLevel({
   format: 1,
@@ -43,6 +42,5 @@ export default defineLevel({
   companions: COMPANIONS,
   ...lists,
   landscape: { seed: 6, around: "meadow", ...land },
-  facts: { alone: false, tongue: false, pulls: 0, gathered: false },
   start: "at-the-start",
 });

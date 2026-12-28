@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
 import { START as AT, STONE, TRUNK } from "./bridge";
-import { arrivalAt, arrive, lightAt } from "../..";
+import { arrivalAt, lightAt } from "../..";
 import { companyGround, heightIn, NO_COMPANY } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { WALKS } from "../../ground";
 import { groundBelow } from "../../../traversal/terrain";
 import { worldTerrain } from "../../reach";
-import { after, begin, offered, reads, resumed } from "./playing";
+import { begin, goes, offered, reads, resumed } from "../../playTesting";
 import { FIVE } from "./six";
 
 const BY_THE_STONE: Place = { location: "stream", x: STONE.x, y: -2, z: 0 };
@@ -18,10 +18,7 @@ const TOP: Place = { location: "stream", x: 21, y: 0, z: 0 };
 const START = begin(level);
 const doing = (s: LevelState) => FIVE.map((id) => s.world.companions?.[id]?.doing);
 /** Elli's feet come to `at`: what arrives there does. */
-const comes = (s: LevelState, at: Place): LevelState => {
-  const a = arrivalAt(level, s, at, true);
-  return a ? comes(after(level, arrive(level, s, a.id, at)), at) : s;
-};
+const comes = (s: LevelState, at: Place) => goes(level, s, at);
 
 describe("under the bridge", () => {
   it("starts with her alone, standing in the dry bed", () => {

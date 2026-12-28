@@ -16,8 +16,7 @@ import { lengthOf, play as playOn, stage } from "../../moments";
 import { givingWay, sunkBy } from "../../pulled";
 import { worldTerrain } from "../../reach";
 import { arrivalAt, objective } from "../../state";
-import { caught, comes, goes } from "./coming";
-import { begin, does, offered, resumed } from "./playing";
+import { begin, caught, comes, does, goes, offered, resumed } from "../../playTesting";
 import { BEAM_STONE, GATE, PIPE, POND, STUMP, pondScene } from "./pond";
 import { FIVE } from "./six";
 import { SEAM } from "./way";
@@ -33,7 +32,7 @@ const START = begin(level, { solve: "the-five-come" }, { solve: "plan-heard", co
 const doing = (s: LevelState) => FIVE.map((id) => s.world.companions?.[id]?.doing);
 const state = (s: LevelState, id: string) => s.world.objects[id]!.state;
 const asked = () => does(level, START, "ask-at-the-pond", BY_THE_STUMP);
-const drained = () => comes(level, asked(), { ...UNDER_THE_BEAM, y: 1 }, "pond-beam").state;
+const drained = () => comes(level, asked(), { ...UNDER_THE_BEAM, y: 1 }, { hangs: "pond-beam" }).state;
 const moment = (id: string) => pondScene.moments!.find((m) => m.id === id)!;
 
 describe("the mill pond", () => {
@@ -220,7 +219,7 @@ describe("the mill pond", () => {
   });
 
   it("runs dry once she has held on: the five come, and nothing here takes anyone again", () => {
-    const { state: s, happened } = comes(level, asked(), { ...UNDER_THE_BEAM, y: 1 }, "pond-beam");
+    const { state: s, happened } = comes(level, asked(), { ...UNDER_THE_BEAM, y: 1 }, { hangs: "pond-beam" });
     expect(happened.at(-1)).toBe("beam-pulled");
     expect([state(s, "sluice"), state(s, "mill-pond")]).toEqual(["jammed", "dry"]);
     expect(s.checkpoint).toBe("past-the-pond");
@@ -231,7 +230,7 @@ describe("the mill pond", () => {
   });
 
   it("can't be drained before the five are asked to wait", () => {
-    expect(comes(level, START, { ...UNDER_THE_BEAM, y: 1 }, "pond-beam").happened).not.toContain("beam-pulled");
+    expect(comes(level, START, { ...UNDER_THE_BEAM, y: 1 }, { hangs: "pond-beam" }).happened).not.toContain("beam-pulled");
   });
 
   it("has no line in it: nothing told, nothing said", () => {

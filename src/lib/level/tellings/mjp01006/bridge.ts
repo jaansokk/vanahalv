@@ -8,12 +8,10 @@
 // from its end a path goes down the bank to the stone. The road goes over a low heave at x 28 to 39 and
 // on to the turn at the camp (./camp.ts).
 
-import { placeBook, placeMade, placePerson, ramp, type MomentDef, type Outcome, type ShapeDef, type Spot } from "@vanahalv/level";
-import type { Scene } from "./scene";
+import { bound, flat, placeBook, placeMade, placePerson, slope, type MomentDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
 import { ROAD } from "./way";
 
-const EARTH = "#5e5643";
 /** The dry bed, below the road. */
 const BED = -2;
 /** Where she stands as the level starts, two steps from the trunk. */
@@ -23,14 +21,6 @@ export const TRUNK = { x: 7.1, z: 0, y: BED } as const;
 /** The bridge's middle. Its deck comes down to the road's height 3.55 m to either side. */
 const BRIDGE = { x: 8.6, z: -6, y: BED } as const;
 const FOOT = 3.55;
-
-const flat = (id: string, x: readonly [number, number], z: readonly [number, number], top = 0): ShapeDef => ({
-  id,
-  at: [(x[0] + x[1]) / 2, top - 0.5, (z[0] + z[1]) / 2],
-  size: [x[1] - x[0], 1, z[1] - z[0]],
-  colour: EARTH,
-});
-const bound = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 1, (z[0] + z[1]) / 2], size: [x[1] - x[0], 6, z[1] - z[0]], colour: EARTH });
 
 /**
  * Field stones set in the bank, clear of the bridge's rail, for the five to come down by: [x, wide, deep].
@@ -97,22 +87,49 @@ export const bridgeScene: Scene = {
     flat("stream-bed", [0.4, 13], [-2.7, 3.5], BED),
     flat("stream-bed-arch", [BRIDGE.x - 2.4, BRIDGE.x + 2.4], [-9, -2.7], BED),
     // The way up out of it, the steps down the bank from the bridge's end, and the road over the bridge.
-    { id: "stream-path", ...ramp("x", [-2.4, 3], { at: 13, y: BED }, { at: 18.6, y: 0 }), colour: EARTH },
+    slope("stream-path", [-2.4, 3], { at: 13, y: BED }, { at: 18.6, y: 0 }),
     ...BANK,
     flat("stream-road-west", [-8, BRIDGE.x - FOOT], [-8, -4.2]),
     flat("stream-road-east", [BRIDGE.x + FOOT, 24], [-8, -4.2]),
     flat("stream-road-corner", [18.6, 28], [-4.2, 3]),
-    { id: "road-rise", ...ramp("x", [-2.6, 3], { at: 28, y: 0 }, { at: 32, y: 0.6 }), colour: EARTH },
+    slope("road-rise", [-2.6, 3], { at: 28, y: 0 }, { at: 32, y: 0.6 }),
     flat("road-heave", [32, 34.5], [-2.6, 3], 0.6),
-    { id: "road-fall", ...ramp("x", [-2.6, 3], { at: 39, y: 0 }, { at: 34.5, y: 0.6 }), colour: EARTH },
+    slope("road-fall", [-2.6, 3], { at: 39, y: 0 }, { at: 34.5, y: 0.6 }),
     flat("road-end", [39, 47], [-2.6, 2.6]),
-    bound("stream-west-end", [0.4, 0.6], [-2.7, 3.5]),
+    bound("stream-west-end", [0.4, 0.6], [-2.7, 3.5], [BED, 4]),
     ...bridge.shapes,
     ...stone.shapes,
     { id: "stream-alder", at: [20.6, 1.5, -7.2], size: [0.34, 3, 0.34], colour: "#4d463c" },
     { id: "stream-boulder", at: [2.4, BED + 0.3, 1.9], size: [1, 0.6, 0.8], colour: "#8d8a7f" },
     { id: "road-pine", at: [30.6, 1.6, -2.3], size: [0.3, 3, 0.3], colour: "#5d5044" },
     { id: "road-pine-last", at: [38.2, 1.5, -2.2], size: [0.3, 3, 0.3], colour: "#5d5044" },
+  ],
+  actors: [
+    { id: "devil-three", name: "devil-three", ...placePerson("devil-three", "fall"), done: true, location: "stream", at: { x: 1.9, z: -2, y: BED - 0.12 }, yaw: 270 },
+    { id: "devil-six", name: "devil-six", ...placePerson("devil-six", "fall"), done: true, location: "stream", at: { x: 7.7, z: -6.6, y: BED }, yaw: 168 },
+    { id: "devil-twelve", name: "devil-twelve", ...placePerson("devil-twelve", "fall"), done: true, location: "stream", at: { x: 9.8, z: -7, y: BED }, yaw: 196 },
+  ],
+  objects: [bridge.object, stone.object, book.object, trunk.object],
+  books: [book.book],
+  arrivals: [
+    // With the book unread, they come as she reaches the road.
+    { id: "stream-up", area: { x: [20.4, 24], z: [-2, 2] }, active: (ctx) => !ctx.solved("the-five-come"), act: () => ({ stage: "stream-they-catch-up", ...joined, checkpoint: "stream-on-the-road" }) },
+  ],
+  moments: [
+    // Over the bridge from the town's side, and down the bank to her.
+    {
+      id: "stream-they-come",
+      beats: [
+        { seconds: 6, enter: each(FROM_TOWN), walk: each(OVER), elli: { face: { x: 9.6, z: -6, y: 1.6 } } },
+        { seconds: 3.8, walk: each(DOWN), elli: { face: { x: 14.2, z: -3, y: 0 } } },
+      ],
+    } satisfies MomentDef,
+    { id: "stream-they-catch-up", beats: [{ seconds: 9.4, enter: each(BEHIND), walk: each(CATCH_UP), elli: { face: { x: 14, z: -5.6, y: 1.2 } } }] } satisfies MomentDef,
+  ],
+  encounters: [{ id: "the-five-come", area: { x: [0.6, 24], z: [-2, 2] } }],
+  checkpoints: [
+    { id: "stream-by-the-stone", location: "stream", at: { x: 11, z: 0, y: BED } },
+    { id: "stream-on-the-road", location: "stream", at: { x: 22, z: 0 } },
   ],
   land: {
     ground: [
@@ -162,31 +179,4 @@ export const bridgeScene: Scene = {
       road: { backdrop: "village-edge", foreground: true, light: 2.6 },
     },
   },
-  actors: [
-    { id: "devil-three", name: "devil-three", ...placePerson("devil-three", "fall"), done: true, location: "stream", at: { x: 1.9, z: -2, y: BED - 0.12 }, yaw: 270 },
-    { id: "devil-six", name: "devil-six", ...placePerson("devil-six", "fall"), done: true, location: "stream", at: { x: 7.7, z: -6.6, y: BED }, yaw: 168 },
-    { id: "devil-twelve", name: "devil-twelve", ...placePerson("devil-twelve", "fall"), done: true, location: "stream", at: { x: 9.8, z: -7, y: BED }, yaw: 196 },
-  ],
-  objects: [bridge.object, stone.object, book.object, trunk.object],
-  books: [book.book],
-  arrivals: [
-    // With the book unread, they come as she reaches the road.
-    { id: "stream-up", area: { x: [20.4, 24], z: [-2, 2] }, active: (ctx) => !ctx.solved("the-five-come"), act: () => ({ stage: "stream-they-catch-up", ...joined, checkpoint: "stream-on-the-road" }) },
-  ],
-  moments: [
-    // Over the bridge from the town's side, and down the bank to her.
-    {
-      id: "stream-they-come",
-      beats: [
-        { seconds: 6, enter: each(FROM_TOWN), walk: each(OVER), elli: { face: { x: 9.6, z: -6, y: 1.6 } } },
-        { seconds: 3.8, walk: each(DOWN), elli: { face: { x: 14.2, z: -3, y: 0 } } },
-      ],
-    } satisfies MomentDef,
-    { id: "stream-they-catch-up", beats: [{ seconds: 9.4, enter: each(BEHIND), walk: each(CATCH_UP), elli: { face: { x: 14, z: -5.6, y: 1.2 } } }] } satisfies MomentDef,
-  ],
-  encounters: [{ id: "the-five-come", area: { x: [0.6, 24], z: [-2, 2] } }],
-  checkpoints: [
-    { id: "stream-by-the-stone", location: "stream", at: { x: 11, z: 0, y: BED } },
-    { id: "stream-on-the-road", location: "stream", at: { x: 22, z: 0 } },
-  ],
 };

@@ -4,6 +4,8 @@
 export * from "./contract";
 export * from "./landscape/contract";
 export { ramp } from "../walkIn/building";
+export { joinScenes, type Joined, type Line, type Scene } from "./scenes";
+export { bound, flat, slope, stretches, type Stretches } from "./laying";
 export { hidesFrom, openDoors, without, writeOut, type BuildingUse, type PlacedBuilding, type RoomUse } from "./building";
 export { inBuilding, placeBuilding } from "./placeBuilding";
 export { SETO_TAG } from "../language/modes";

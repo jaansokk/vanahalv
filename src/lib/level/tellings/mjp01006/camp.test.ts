@@ -4,14 +4,14 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
-import { arrivalAt, arrive, finishBook, hazardAt, lightAt, paceAt } from "../..";
+import { finishBook, hazardAt, lightAt, paceAt } from "../..";
 import { failAttempt } from "../../state";
 import { worldTerrain } from "../../reach";
 import { groundBelow } from "../../../traversal/terrain";
 import { NO_COMPANY, companyGround } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { STONE } from "./camp";
-import { after, begin, offered, reads, resumed } from "./playing";
+import { begin, goes, offered, reads, resumed } from "../../playTesting";
 import { FIVE } from "./six";
 import { SEAM } from "./way";
 
@@ -22,10 +22,7 @@ const PATH = [at(55.4, -6.4), at(57.4, -6.4), at(59.4, -6), READING];
 const NECK = at(62, -2.2);
 const ROAD = [58, 60, 62, 65].map((x) => at(x, 0));
 
-const comes = (s: LevelState, to: Place): LevelState => {
-  const a = arrivalAt(level, s, to, true);
-  return a ? comes(after(level, arrive(level, s, a.id, to)), to) : s;
-};
+const comes = (s: LevelState, to: Place) => goes(level, s, to);
 const doing = (s: LevelState) => FIVE.map((id) => s.world.companions?.[id]?.doing);
 const seen = (s: LevelState, p: Place) => hazardAt(level, s, { x: p.x, y: 0, z: p.z })?.id ?? null;
 /** How many pairs of eyes are open. */
