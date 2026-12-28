@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { MODES, type ModeId } from "../lib/language/modes";
 import type { Words as WordRuns } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
 import type { LevelProblem } from "../lib/level/validate";
 import type { LevelSource } from "../lib/level/registry";
 import { MenuButton } from "./Hud";
-import { useOverlay } from "./overlay";
 import { Passage } from "./Passage";
+import { Quote } from "./Quote";
 import { Ui, Words } from "./Words";
 
 // The level runtime's screens: what shows over a level in play, the list of levels, and why a
@@ -62,7 +62,7 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
     if (ended) end.current?.focus();
   }, [ended]);
   return (
-    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky} data-passage={passage !== null}>
+    <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky}>
       <div className="hud-top">
         <div className="hud-corner">
           <div className="title">
@@ -82,7 +82,7 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
           <MenuButton onMenu={onMenu} language={language} />
         </div>
       </div>
-      {passage && <PassageNote key={passage.id} view={passage} mode={language} onClose={onClosePassage} />}
+      <Quote view={passage} mode={language} onClose={onClosePassage} />
       {/* The live region stays, so a screen reader hears each line; the line in it is new each time. */}
       <p className="level-line" role="status" aria-live="polite" data-failed={line?.failed ?? false}>
         {line && (
@@ -129,37 +129,6 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * A passage the player has just acted out, at the side of the screen, which play goes on beside. It
- * closes with its button, with Esc before the menu opens, or by itself after a while. The menu keeps
- * every passage so far.
- */
-function PassageNote({ view, mode, onClose }: { view: PassageView; mode: ModeId; onClose: () => void }) {
-  useOverlay(onClose);
-  // Whether the screen cuts it short, so it fades at the foot rather than ending abruptly.
-  const box = useRef<HTMLElement>(null);
-  const [clipped, setClipped] = useState(false);
-  useLayoutEffect(() => {
-    const measure = () => setClipped(box.current !== null && box.current.scrollHeight > box.current.clientHeight + 1);
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [view, mode]);
-  return (
-    <aside ref={box} className="level-passage" role="status" data-clipped={clipped}>
-      <div className="level-passage-head">
-        <span>
-          <Ui k="reading.new" mode={mode} />
-        </span>
-        <button type="button" className="level-passage-close" onClick={onClose}>
-          <Ui k="reading.close" mode={mode} />
-        </button>
-      </div>
-      <Passage view={view} mode={mode} />
-    </aside>
   );
 }
 

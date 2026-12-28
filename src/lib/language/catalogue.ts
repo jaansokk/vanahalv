@@ -110,7 +110,6 @@ const EN: Copy = {
     "reading.unavailable": "The text of this passage isn't shown here: its permission covers the reference only.",
     "reading.source": "Source",
     "reading.credit": "Credit",
-    "reading.close": "Close",
   },
 };
 
@@ -199,7 +198,6 @@ const ET: Copy = {
     "reading.unavailable": "Selle katkendi teksti siin ei näidata: luba hõlmab ainult viidet.",
     "reading.source": "Allikas",
     "reading.credit": "Autorid",
-    "reading.close": "Sulge",
   },
 };
 
