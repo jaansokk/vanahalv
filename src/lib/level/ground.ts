@@ -58,6 +58,8 @@ export interface Ground {
   way(feet: number, slopes?: boolean): readonly Part[];
   /** The ground at (x, z) where a companion fits, clear of what stands still, or null. */
   room(x: number, z: number, from: number): number | null;
+  /** How far a body standing at (x, z), its feet at `y`, is from the nearest thing in its way: less than 0 where it would be in it. */
+  gap(x: number, z: number, y: number): number;
 }
 
 const grounds = new WeakMap<LevelState, Map<number, Ground>>();
@@ -115,6 +117,10 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     }
     return parts;
   };
+  const gap = (x: number, z: number, y: number): number => {
+    const post = [figurePost("@", { x, y, z }, height)];
+    return Math.min(Infinity, ...way(y).map((o) => nearest(post, o)));
+  };
   const room = (x: number, z: number, from: number): number | null => {
     // To the centimetre along the ground and the decimetre up, as one number: this is asked thousands of times in a search.
     const key = ((Math.round(x * 100) + 0x20000) * 0x40000 + Math.round(z * 100) + 0x20000) * 0x400 + Math.round(from * 10) + 0x200;
@@ -131,7 +137,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     }
     return y;
   };
-  const ground = { terrain, foot, way, room };
+  const ground = { terrain, foot, way, room, gap };
   byHeight.set(height, ground);
   return ground;
 }
@@ -175,8 +181,8 @@ export function* spotsAround(ground: Ground, from: Vec3, within: number): Genera
         const key = keyOf(x, z);
         if (seen.has(key)) continue;
         if (groundDistance(from, { x, z }) > within) continue;
-        // Where she stands may be nearer something than a companion fits, so its first steps off it are given.
-        const y = ground.room(x, z, at.y) ?? (at.far < 2 * WALKS.grid ? ground.foot(x, z, at.y) : null);
+        // Where she stands may be nearer something than a companion fits, so its first steps off it are given where she fits.
+        const y = ground.room(x, z, at.y) ?? (at.far < 2 * WALKS.grid ? stepOff(ground, x, z, at.y, body.radius - BODY.figure) : null);
         if (y === null) continue;
         seen.add(key);
         if (++looked > 2 * WALKS.most) return;
@@ -187,6 +193,12 @@ export function* spotsAround(ground: Ground, from: Vec3, within: number): Genera
     }
     ring = next;
   }
+}
+
+/** The ground at (x, z) for a first step off somewhere without room, no nearer than `least` to what is in the way. */
+function stepOff(ground: Ground, x: number, z: number, from: number, least: number): number | null {
+  const y = ground.foot(x, z, from);
+  return y !== null && ground.gap(x, z, y) >= least ? y : null;
 }
 
 /** Whether a companion can walk straight from `a` to `b`, `passable` saying where else it may not go. */
@@ -202,6 +214,13 @@ function straight(ground: Ground, a: Vec3, b: Spot, passable: (p: Vec3) => boole
     y = at;
   }
   return true;
+}
+
+/** Whether a companion at `a` could walk straight to about `b`, where Elli stands: no nearer than it would come to her. */
+export function walksStraight(ground: Ground, a: Vec3, b: Vec3): boolean {
+  const d = groundDistance(a, b);
+  const short = Math.max(0, d - 2 * BODY.figure) / (d || 1);
+  return straight(ground, a, { x: a.x + (b.x - a.x) * short, z: a.z + (b.z - a.z) * short }, () => true);
 }
 
 /**
@@ -234,8 +253,8 @@ export function wayRound(ground: Ground, from: Vec3, to: Spot, passable: (p: Vec
       const far = at.far + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) * WALKS.grid;
       const key = keyOf(x, z);
       if (far >= (best.get(key) ?? Infinity) - 1e-9) continue;
-      // A body already against something may walk off it.
-      const y = ground.room(x, z, at.y) ?? (at.by === null ? ground.foot(x, z, at.y) : null);
+      // A body already against something may walk off it, or along it, but not into it.
+      const y = ground.room(x, z, at.y) ?? (at.by === null ? stepOff(ground, x, z, at.y, 0) : null);
       if (y === null || !passable({ x, y, z })) continue;
       best.set(key, far);
       put(open, { x, y, z, far, sum: far + guess({ x, z }), by: at });

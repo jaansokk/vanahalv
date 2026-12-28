@@ -398,6 +398,21 @@ describe("going round and catching up", () => {
     });
   }
 
+  it("goes round by itself to where she squeezed through and it doesn't fit, one after another", () => {
+    // A wall across the yard, open at its south end, with a gap at its north end that only she fits through.
+    const o = outing(walkLevel({ shapes: [block("wall", [-6, -5.6], [-6, 5.5]), block("post", [-6, -5.6], [-8, -6.5])] }), "start");
+    goTo(o, { x: 0, z: 6.6 }, WALK());
+    goTo(o, { x: -8, z: 6.6 }, WALK());
+    goTo(o, { x: -8, z: -6.25 }, WALK());
+    stand(o, 3);
+    goTo(o, { x: -3, z: -6.25 }, WALK());
+    expect(o.feet.x).toBeGreaterThan(-3.2);
+    stand(o, 14);
+    expect(distances(o)[4]).toBeLessThan(6.2);
+    expect(o.company.walkers.every((w) => w.x > -5.3)).toBe(true);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("leaves one that was told to wait however far she goes", () => {
     const o = outing(walkLevel(), "on-lane");
     goTo(o, { x: 18, z: 0 }, RUN());
@@ -412,6 +427,75 @@ describe("going round and catching up", () => {
     tell(o, { companions: Object.fromEntries(FIVE.map((c) => [c.id, { doing: "following" as const }])) });
     stand(o, 9);
     expect(distances(o)[4]).toBeLessThan(5.6);
+    expect(o.wrong).toEqual([]);
+  });
+});
+
+describe("companions that only walk", () => {
+  const WALKERS = { companions: FIVE.map((c) => ({ ...c, walks: true })) };
+
+  it("never go faster than a brisk walk, however she runs, turns and pushes through them", () => {
+    for (const at of ["on-lane", "start"]) {
+      const o = outing(walkLevel(WALKERS), at);
+      let fastest = 0;
+      o.watch = (x) => (fastest = Math.max(fastest, ...x.company.walkers.map((w) => w.speed)));
+      wander(o, 5, 8, at === "start" ? [-13, -1] : [16, 34], at === "start" ? [-7, 7] : [0, 0]);
+      expect(fastest).toBeGreaterThan(COMPANIONS.brisk * 0.95);
+      expect(fastest).toBeLessThanOrEqual(COMPANIONS.brisk * 1.1);
+      expect(o.wrong).toEqual([]);
+    }
+  });
+
+  it("walk at her pace when she walks, and fall behind when she runs", () => {
+    const o = outing(walkLevel(WALKERS), "on-lane");
+    goTo(o, { x: 22, z: 0 }, WALK());
+    for (const w of o.company.walkers) expect(w.speed).toBeCloseTo(WALK(), 1);
+    goTo(o, { x: 34, z: 0 }, RUN());
+    for (const w of o.company.walkers) expect(w.speed).toBeCloseTo(COMPANIONS.brisk, 1);
+    expect(distances(o)[0]).toBeGreaterThan(3);
+    // Once she stops they come up to her by their own feet.
+    stand(o, 6);
+    expect(distances(o)[4]).toBeLessThan(5.6);
+    expect(o.wrong).toEqual([]);
+  });
+
+  for (const [screen, aspect] of [
+    ["a widescreen", 16 / 9],
+    ["an upright phone", 9 / 16],
+  ] as const) {
+    it(`come in again from outside the frame of ${screen} after a long run, never seen to be put there`, () => {
+      const o = outing(walkLevel(WALKERS), "on-lane", aspect);
+      const shows = (x: Outing, w: { id: Id; x: number; y: number; z: number }) => figureInFrame(cameraOf(x), w, FIVE.find((c) => c.id === w.id)!.height!);
+      let last = new Map<Id, { x: number; y: number; z: number }>();
+      let put = 0;
+      o.watch = (x) => {
+        for (const w of x.company.walkers) {
+          const was = last.get(w.id);
+          if (!was || Math.hypot(w.x - was.x, w.z - was.z) < 0.5) continue;
+          put += 1;
+          expect(shows(x, w)).toBe(false);
+        }
+        last = new Map(x.company.walkers.map((w) => [w.id, { x: w.x, y: w.y, z: w.z }]));
+      };
+      goTo(o, { x: 58, z: 0 }, RUN());
+      stand(o, 10);
+      expect(put).toBeGreaterThan(0);
+      expect(distances(o)[4]).toBeLessThan(5.6);
+      expect(o.wrong).toEqual([]);
+    });
+  }
+
+  it("come when they are told to and go to where they are to wait, walking", () => {
+    const o = outing(walkLevel(WALKERS), "on-lane");
+    tell(o, { companions: { ash: { doing: "away" }, birch: { doing: "waiting", place: { location: "lane", x: 24, z: -1 } } } });
+    stand(o, 2);
+    let fastest = 0;
+    o.watch = (x) => (fastest = Math.max(fastest, ...x.company.walkers.map((w) => w.speed)));
+    tell(o, { companions: { ash: { doing: "following", from: { location: "lane", x: 8, z: -1 } } } });
+    stand(o, 14);
+    expect(from(o, "birch", { x: 24, z: -1 })).toBeLessThan(0.15);
+    expect(distances(o)[3]).toBeLessThan(5);
+    expect(fastest).toBeLessThanOrEqual(COMPANIONS.brisk * 1.02);
     expect(o.wrong).toEqual([]);
   });
 });

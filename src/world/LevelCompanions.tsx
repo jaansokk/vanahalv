@@ -22,7 +22,7 @@ import { body as inPlay } from "../lib/traversal/body";
 import { bankOf, bendOf, round, type Turns } from "../lib/turning";
 import { elliNow, playerState } from "./input";
 import { cameraNow, fade } from "./LevelGuidance";
-import { PUT, useHider } from "./LevelWorld";
+import { PUT } from "./LevelWorld";
 import { mutedFor, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Person } from "./made/Person";
@@ -118,7 +118,6 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const solid = useRef(true);
   const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, draw: null });
   const figure = useRef<Group>(null);
-  useHider(group, true);
   const height = heightIn(module, def.id);
   const made = madeId(def.asset);
   const seat = made === null ? undefined : findPerson(made)?.moves.sit?.seat;
@@ -184,7 +183,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look="game" height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : "stand", speed: Math.max(gait.current.speed, gait.current.seated.speed), leaps: gait.current.leaps, shown: gait.current.shown })} />
+              <Person id={made} look="game" height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : "stand", speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />

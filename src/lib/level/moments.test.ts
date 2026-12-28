@@ -4,6 +4,8 @@
 // as long as its beats, whatever its walks do, and its companions act without passing through Elli,
 // one another or anything solid.
 import { describe, expect, it } from "vitest";
+import { SPEED } from "../locomotion";
+import { paced } from "../traversal/body";
 import { companyParts, gather, join, standsOf, stepCompany, type Walker } from "./companions";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
@@ -229,6 +231,23 @@ describe("a staged moment", () => {
     expect(highest).toBeLessThanOrEqual(0.2 + 1e-6);
     expect(company.walkers[0]!.y).toBe(0);
     expect(company.walkers[0]!.x).toBeCloseTo(17, 1);
+  });
+
+  it("has one that only walks walk in a beat that runs, and keep walking into the next until it is there", () => {
+    const beats = [{ seconds: 1, enter: { ash: { x: 41, z: -4 } }, walk: { ash: { x: 45, z: -4 } }, run: true }, { seconds: 3.5 }];
+    const here: Place = { location: "green", x: 48, z: 0 };
+    const come = (walks: boolean) => {
+      const m = walkLevel({ companions: FIVE.map((c) => ({ ...c, walks })), moments: [{ id: "come", beats }] });
+      const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+      let fastest = 0;
+      const { company, seconds } = actOut(m, s, gather(m, s, here, "on-green"), "come", here, 1 / 60, (c) => (fastest = Math.max(fastest, c.walkers[0]!.speed)));
+      return { fastest, seconds, x: company.walkers[0]!.x };
+    };
+    expect(come(false).fastest).toBeCloseTo(paced(SPEED.run), 1);
+    const walked = come(true);
+    expect(walked.fastest).toBeCloseTo(paced(SPEED.walk), 1);
+    expect(walked.x).toBeGreaterThan(44.8);
+    expect(walked.seconds).toBeCloseTo(come(false).seconds, 1);
   });
 
   it("keeps where one it brought in stands, for one then told to wait there", () => {
