@@ -9,7 +9,7 @@ import type { Restriction, SeatDef } from "../lib/level/contract";
 import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
 import { seatedAt, stepSitting, type Sitting } from "../lib/level/sitting";
-import { workAt, type WorkPose } from "../lib/level/work";
+import { haftTool, workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
 import { handsOn, type SafeSpot } from "../lib/traversal/catch";
@@ -412,7 +412,9 @@ export function traverseFrame(f: Frame): void {
   // What she strikes with goes with her hands: up from her hold, down as it lands, and back.
   const work = tr.gesture?.kind === "work" && state.mode.kind === "ground" ? tr.gesture : null;
   const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool }, work.t);
-  const swung = pose?.tool && carrying && work?.hands?.way !== "take" ? pose : null;
+  // A tool with a handle lies in her right hand all the while, wherever that goes, a blow included.
+  const beside = thing?.haft ? haftTool(thing.haft) : null;
+  const swung = pose?.tool && carrying && !beside && work?.hands?.way !== "take" ? pose : null;
   const hold = carrying ? (swung ? swungAt(base, swung, at, a.yaw) : (handedAt(tr.gesture, base) ?? base)) : null;
   playerState.held = hold;
   playerState.heldTurn = swung ? swungTurn(a.yaw, swung) : null;
@@ -421,6 +423,7 @@ export function traverseFrame(f: Frame): void {
   const restYaw = tr.gesture && tr.gesture.kind !== "hesitate" ? tr.gesture.hands?.yaw : undefined;
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
+  playerState.beside = beside && { tool: beside, handing: handed === null ? null : { weight: handed, at: (held) => handedAt(g, held) ?? held, yaw: restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : restYaw } };
   const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : watches ? tr.watch : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   f.elli?.update(dt, {
@@ -432,7 +435,8 @@ export function traverseFrame(f: Frame): void {
     position: f.feet,
     pose: drive.pose,
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
-    hold,
+    hold: beside ? null : hold,
+    beside: beside && state.mode.kind !== "hang" && state.mode.kind !== "climb" ? { lift: tr.lift } : null,
     grips: hold ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
     palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave),

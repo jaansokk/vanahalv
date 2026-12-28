@@ -539,6 +539,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!isRecord(o.hands) || !at(o.hands.l) || !at(o.hands.r)) add("bad-geometry", `${path}.hands`, "hands gives two places on the thing, l and r, each as [x, y, z].");
       else if (o.carry !== true) add("malformed", `${path}.hands`, "Only something Elli can carry has places for her hands: give it carry: true, or leave hands out.");
     }
+    if (o.haft !== undefined) {
+      const at = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every(isNumber);
+      const { haft } = o;
+      if (!isRecord(haft) || !isRecord(haft.grips) || ![haft.grips.l, haft.grips.r, haft.along, haft.edge, haft.lands].every(at)) add("bad-geometry", `${path}.haft`, "haft gives grips, with l and r, along, edge and lands, each as [x, y, z].");
+      else {
+        const [a, e] = [haft.along as number[], haft.edge as number[]];
+        const [long, wide] = [Math.hypot(...a), Math.hypot(...e)];
+        if (long < 1e-3 || wide < 1e-3 || Math.abs(a.reduce((sum, v, k) => sum + v * e[k]!, 0)) > 0.02 * long * wide) add("bad-geometry", `${path}.haft`, "along and edge are two ways square to each other: along the handle to the end that strikes, and the side of it that leads.");
+        if (haft.swing !== undefined && haft.swing !== "chop" && haft.swing !== "stab") add("malformed", `${path}.haft.swing`, 'A tool is swung as "chop" or "stab".');
+      }
+      if (o.carry !== true) add("malformed", `${path}.haft`, "Only something Elli can carry is held by its handle: give it carry: true, or leave haft out.");
+      if (o.hands !== undefined) add("malformed", `${path}.haft`, "She holds it by her side in one hand, or before her in both: give haft or hands, not both.");
+    }
     if (o.prevents !== undefined) {
       if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out, and only "climb" can be: she never swims or dives with her hands full, so nothing needs to rule those out.');
       else if (o.carry !== true) add("malformed", `${path}.prevents`, "Only something Elli can carry rules a movement out: give it carry: true, or leave prevents out.");

@@ -309,6 +309,25 @@ export interface ObjectBox extends Box {
 export type Restriction = "climb";
 
 /**
+ * How a tool with a long handle is held, in the tool's own space, in metres: in her right hand alone,
+ * its head low by her side, as Elli carries it, and in both for a blow (./README.md, Carrying).
+ */
+export interface HaftDef {
+  /**
+   * How it comes down: swung over with its edge first, as an axe (`chop`), or driven down point first,
+   * as a spike (`stab`). Swung over by default.
+   */
+  swing?: "chop" | "stab";
+  /** Where her right palm closes round it, for as long as she has it, and where her left joins it for a blow. */
+  grips: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
+  /** The way along it from her hands to the end that strikes, and the side of it that leads, square to that. */
+  along: readonly [x: number, y: number, z: number];
+  edge: readonly [x: number, y: number, z: number];
+  /** The point of it that lands. */
+  lands: readonly [x: number, y: number, z: number];
+}
+
+/**
  * A thing in the level: a model of the asset library or rough boxes, one or the other. A made asset,
  * `made:ID`, has both: it draws itself, by its state, and its boxes are its body. `placeMade`
  * (../made/place.ts) writes one.
@@ -340,6 +359,8 @@ export interface ObjectDef {
    * by default. Her left is its +x.
    */
   hands?: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
+  /** For a tool with a long handle: held by her side in one hand, instead of before her in both. */
+  haft?: HaftDef;
   /** What carrying it rules out, such as `["climb"]` for a full bucket. Nothing by default. */
   prevents?: readonly Restriction[];
   /** While it holds, she keeps what she carries, and Interact doesn't offer to put it down: as while she waits for the moment to use it. Never, by default. */

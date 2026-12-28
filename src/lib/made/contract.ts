@@ -4,7 +4,7 @@
 
 import type { Setting } from "../backdrops";
 import type { PersonDesign } from "../figures/person";
-import type { Downhill } from "../level/contract";
+import type { Downhill, HaftDef } from "../level/contract";
 import type { Drawn, V3 } from "./kit";
 
 /** A photograph, drawing, plan or video an asset follows, and what was taken from it. Only what was followed, not what was looked at. */
@@ -118,6 +118,8 @@ export interface MadeThing extends MadeAbout {
    * hand on +x. No further from the middle than 0.2 m, since her arms are short.
    */
   hands?: { l: V3; r: V3 };
+  /** For a tool with a long handle, which she carries by her side in one hand and strikes with in both (../level/contract.ts). */
+  haft?: HaftDef;
   /** Parts that flicker, as flames do. */
   flickers?: readonly string[];
 }

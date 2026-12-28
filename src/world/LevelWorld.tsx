@@ -28,6 +28,7 @@ import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
+import { layInHand } from "./besideHand";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
@@ -407,16 +408,26 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
 /**
  * What Elli carries, in her hands in front of her, turned with her so its front stays in front of
  * her, and raised or lowered as she holds it (../lib/level/gesture.ts `heldAt`), or tilted up to her as
- * a book she reads (`readAt`). It glows with her
+ * a book she reads (`readAt`). A tool with a handle is in her right hand by her side instead, and
+ * hangs from it (./besideHand.ts). It glows with her
  * while she is concealed, and is drawn after her glow, as she is (./glow.ts).
  */
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   const placed = useRef(false);
+  // Hung from her hand, it is no longer where React put it, so it is taken from there.
+  useEffect(() => {
+    const g = ref.current;
+    return () => void g?.removeFromParent();
+  }, []);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
     glowWith(g);
+    if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) {
+      placed.current = true;
+      return;
+    }
     // Put down, her hands are empty a frame or two before the world draws it where it rests: it
     // stays where her hand left it.
     if (!playerState.held && placed.current) return;

@@ -252,7 +252,7 @@ function boxesAs(o: ObjectDef, state: string | undefined): readonly ObjectBox[] 
 export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
   if (!o.boxes) {
     const size = o.size ?? 0.4;
-    return { height: size, depth: size / 2, width: size / 2 };
+    return { height: size, depth: size / 2, width: size / 2, ...(o.haft ? { haft: o.haft } : {}) };
   }
   let height = 0;
   let depth = 0;
@@ -262,7 +262,7 @@ export function carriedOf(o: ObjectDef, state?: string): CarriedThing {
     depth = Math.max(depth, Math.abs(b.at[2]) + b.size[2] / 2);
     width = Math.max(width, Math.abs(b.at[0]) + b.size[0] / 2);
   }
-  return { height, depth, width, ...(o.hands ? { hands: o.hands } : {}) };
+  return { height, depth, width, ...(o.hands ? { hands: o.hands } : {}), ...(o.haft ? { haft: o.haft } : {}) };
 }
 
 /** Whether `object` is solid, and seen, in `state`: a thing she can't stand in. */
