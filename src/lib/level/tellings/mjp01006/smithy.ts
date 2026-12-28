@@ -140,6 +140,7 @@ export const smithyScene: Scene = {
     footprint: ["a footprint", "jalajälg"],
     "real-bench": ["the bench", "pink"],
     bore: ["Turn the auger", "Keera oherdit"],
+    "forest-asleep": ["The forest has sat down against the smithy. Its eyes are shut, and its belly moves.", "Mets on istunud sepikoja najale. Silmad on tal kinni ja kõht liigub."],
     "auger-stands": ["An auger stands against the wall, where one board is thin.", "Seina ääres, kus üks laud on õhuke, seisab oherdi."],
     "shavings-fall": ["Shavings fall. The board is nearly through.", "Laastud langevad. Laud on peaaegu läbi."],
     "hole-through": ["The auger goes through. Pale light falls in from outside.", "Oherdi läheb läbi. Väljast langeb sisse kahvatut valgust."],
@@ -181,6 +182,8 @@ export const smithyScene: Scene = {
   buildings: smithy.buildings,
   arrivals: [
     { id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) },
+    // Where the footprints end, behind the smithy, for whoever follows them there.
+    { id: "finds-the-forest", area: { x: [202.4, 208], z: [-9.5, -3.2] }, active: ({ at, world }) => at?.location === YARD && world.objects["old-devil"]?.state === "asleep", act: () => ({ say: "forest-asleep" }) },
     { id: "sees-the-auger", area: within([-2.1, 2.1], [-4.4, 4]), active: ({ world }) => world.objects.auger?.state === "standing", act: () => ({ say: "auger-stands" }) },
     // With the nail in her hands: where and when, and the player finds what for.
     { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ say: "tongue-rests" }) },
