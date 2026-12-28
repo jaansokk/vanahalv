@@ -80,7 +80,7 @@ export const campScene: Scene = {
     "camp-fire": ["the fire", "lõke"],
     "dark-hump": ["a dark hump", "tume küür"],
     "camp-stone": ["a stone", "kivi"],
-    "camp-rest": ["The five stay by the fire. Farther on, somebody is talking in the dark.", "Viis jäävad lõkke äärde. Eespool räägib keegi pimedas."],
+    "camp-rest": ["The two elder brothers and the three wives stay by the fire. Farther on, somebody is talking in the dark.", "Kaks vanemat venda ja kolm naist jäävad tule äärde. Kaugemal räägib keegi pimedas."],
     "camp-eyes": ["Three pairs of eyes, close together, in the middle of the road.", "Kolm paari silmi, lähestikku, keset teed."],
     "camp-near": ["The voices are nearer here.", "Siin on hääled lähemal."],
     "camp-seen": ["All the eyes turn to Elli.", "Kõik silmad pöörduvad Elli poole."],
