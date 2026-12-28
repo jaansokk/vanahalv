@@ -219,8 +219,9 @@ export const pondScene: Scene = {
       act: () => ({ stage: "elli-melts", ...mistake }),
     },
     // Alone she could go on. The five are too thirsty to be left with it there. Not before she is over
-    // the brook: whoever looks round the dam from there isn't leaving them.
-    { id: "on-without-them", area: { x: [OVER.to - 0.6, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
+    // the brook: whoever looks round the dam from there isn't leaving them. It waits until she stands,
+    // so it reaches further into the clearing than she can jump.
+    { id: "on-without-them", area: { x: [OVER.to - 0.6, SEAM.clearing + 5], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
     {
       id: "beam-pulled",
       hangs: BEAM,

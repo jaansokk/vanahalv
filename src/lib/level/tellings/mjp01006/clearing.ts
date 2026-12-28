@@ -223,6 +223,8 @@ export const clearingScene: Scene = {
     },
   ],
   arrivals: [
+    // Saved only with the pond behind them, or she would come back to it here from the wrong side.
+    { id: "past-the-dry-pond", area: { x: [98.8, 100.4], z: [-6, 6] }, active: (ctx) => ctx.solved("pond-drained"), act: () => ({ checkpoint: "to-the-clearing" }) },
     // The five are behind her, so they are before it once she is past it. Close by the shed that is further on: she must be clear of its mouth.
     { id: "six-at-the-bench", area: { x: [111.6, SEAM.brow], z: [-0.6, 1.4] }, active: (ctx) => !asked(ctx) && !broken(ctx), act: () => takesThem("six-sit") },
     { id: "six-across-the-road", area: { x: [111.6, SEAM.brow], z: [1.4, 9] }, active: (ctx) => !asked(ctx) && !broken(ctx), act: () => takesThem("six-come-and-sit") },
@@ -249,7 +251,7 @@ export const clearingScene: Scene = {
     { id: "bench-broken", area: { x: [107, 116.4], z: [-9, 9] } },
   ],
   checkpoints: [
-    { id: "to-the-clearing", location: PLACE, at: { x: 99.6, z: 0 }, reach: { x: [98.8, 100.4], z: [-6, 6] } },
+    { id: "to-the-clearing", location: PLACE, at: { x: 99.6, z: 0 } },
     { id: "by-the-stumps", location: PLACE, at: { x: 106.2, z: 1.2 } },
     { id: "by-the-bench", location: PLACE, at: { x: 109.6, z: 0.4 } },
     { id: "past-the-bench", location: PLACE, at: { x: 112.4, z: 0 } },

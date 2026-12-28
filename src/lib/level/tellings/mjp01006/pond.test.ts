@@ -142,6 +142,34 @@ describe("the mill pond", () => {
     expect(doing(s)).toEqual(FIVE.map(() => "waiting"));
   });
 
+  it("doesn't let her jump past it either, wherever she takes off, nor save beyond it", () => {
+    const s = asked();
+    const terrain = worldTerrain(level, s.world);
+    const runs = keys("KeyD", "KeyS", "ShiftLeft");
+    let furthest = 0;
+    for (let from = 91.6; from < 95; from += 0.1) {
+      const w = simOn(terrain, { x: from, y: groundBelow(terrain, from, 0.4, 1), z: 0.4 }, "iso", { x: 1, z: 0 });
+      play(w, runs, 24);
+      const off = w.feet.x;
+      play(w, keys("KeyD", "KeyS", "ShiftLeft", "Space"), 6);
+      for (let i = 0; i < 120 && w.s.mode.kind !== "ground"; i++) play(w, runs, 1);
+      furthest = Math.max(furthest, w.feet.x - off);
+      const at: Place = { location: w.feet.x > SEAM.clearing ? "clearing" : "pond", ...w.feet };
+      if (w.feet.x < 95.6) continue;
+      expect(arrivalAt(level, s, at, true)?.id, `off at ${off.toFixed(1)}, down at ${w.feet.x.toFixed(1)}`).toBe("on-without-them");
+    }
+    // She does jump as far as that, and further than the strip was deep before.
+    expect(furthest).toBeGreaterThan(2.5);
+    for (const x of [97.6, 99.6, 101]) {
+      const { state: after, happened } = comes(level, s, { location: "clearing", x, z: 0.4 });
+      expect(happened).toEqual(["on-without-them"]);
+      expect(after.checkpoint).toBe("by-the-stump");
+    }
+    // With the pond dry she comes by freely, and it saves there.
+    const { state: free } = comes(level, drained(), { location: "clearing", x: 99.6, z: 0.4 });
+    expect([free.checkpoint, free.kept.restored]).toEqual(["to-the-clearing", 0]);
+  });
+
   it("has a gate too heavy for her hands, that shows what lifts it, before and after", () => {
     expect(offered(level, START, BY_THE_GATE)).toBeNull();
     const s = does(level, asked(), "lift-the-gate", BY_THE_GATE);
