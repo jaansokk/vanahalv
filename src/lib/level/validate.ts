@@ -511,6 +511,18 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (a.done !== undefined && (typeof a.done !== "boolean" || a.does === undefined)) add("malformed", `${path}.done`, "done is true or false, for a figure that does something.");
   });
 
+  /** A thing that gives as she hangs from a shape: a grip, and states it has. */
+  const gives = (o: Record<string, unknown>, v: unknown, path: string) => {
+    if (!isRecord(v) || !isRecord(v.states) || Object.keys(v.states).length === 0) return add("malformed", path, "pulled is { by, states, part? }: a shape she hangs from, and for each state the one to show meanwhile.");
+    const shape = (Array.isArray(m.shapes) ? (m.shapes as unknown[]) : []).find((s) => isRecord(s) && s.id === v.by);
+    if (!isRecord(shape)) add("unknown-reference", `${path}.by`, `There is no shape ${JSON.stringify(v.by)} to hang from.`);
+    else if (shape.grip === undefined) add("bad-terrain", `${path}.by`, `Elli can't hang from ${JSON.stringify(v.by)}: give the shape a grip.`);
+    const known = Array.isArray(o.states) ? (o.states as unknown[]) : null;
+    if (!known || !isMade(o.asset)) return add("malformed", path, "Only a made asset has states of its own to show: write it with placeMade.");
+    for (const s of Object.entries(v.states).flat()) if (!known.includes(s)) add("unknown-reference", `${path}.states`, `${JSON.stringify(s)} isn't one of its states: ${known.join(", ")}.`);
+    if (v.part !== undefined && typeof v.part !== "string") add("malformed", `${path}.part`, "A part is a name.");
+  };
+
   const objects = new Set<string>();
   list("objects", false).forEach((o, i) => {
     const path = `objects[${i}]`;
@@ -562,6 +574,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
+    if (o.pulled !== undefined) gives(o, o.pulled, `${path}.pulled`);
   });
 
   // Doors: objects in a room's wall, written shut, each in one room. A doorway never ends, gives or
@@ -686,12 +699,16 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   const companions = new Set<string>();
   /** Those who can sit down, and on how high a seat. */
   const sitters = new Map<string, number>();
+  /** What each made person can do, by the names of their movements. */
+  const movements = new Map<string, ReadonlySet<string>>();
   list("companions", false).forEach((c, i) => {
     const path = `companions[${i}]`;
     if (!isRecord(c)) return add("malformed", path, "A companion must be an object.");
-    const high = isMade(c.asset) ? catalog.made?.get(c.asset.slice(5))?.seat : undefined;
+    const person = isMade(c.asset) ? catalog.made?.get(c.asset.slice(5)) : undefined;
+    const high = person?.seat;
     if (claim(c.id, `${path}.id`)) {
       companions.add(c.id);
+      movements.set(c.id, new Set(person?.moves));
       if (high !== undefined) sitters.set(c.id, high);
     }
     text(c.name, `${path}.name`);
@@ -723,6 +740,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     claim(a.id, `${path}.id`);
     if (a.landed !== undefined && typeof a.landed !== "boolean") add("malformed", `${path}.landed`, "landed is true or false.");
     if (a.hangs !== undefined) hangsFrom(a, path);
+    if (a.hangsFor !== undefined) {
+      if (a.hangs === undefined) add("malformed", `${path}.hangsFor`, "Only an arrival by hanging takes a time to hang: give it hangs, or leave hangsFor out.");
+      else if (!(isNumber(a.hangsFor) && a.hangsFor > 0 && a.hangsFor <= MOMENTS.longest)) add("bad-geometry", `${path}.hangsFor`, `She hangs above 0 and at most ${MOMENTS.longest} seconds.`);
+    }
     fn(a.active, `${path}.active`, false);
     fn(a.act, `${path}.act`, true);
     if (!area(a.area, `${path}.area`)) return;
@@ -733,6 +754,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   /** Where someone sits in a beat. */
   const seat = (v: unknown, path: string) => {
     if (!isRecord(v) || ![v.x, v.y, v.z, v.yaw].every(isNumber)) add("bad-geometry", path, "A seat is the middle of its front edge, x and z, how high it is, y, and the way someone on it faces, yaw, in degrees.");
+  };
+
+  /** Where someone's water runs to in a beat: a spot in a water, with how high its surface is. */
+  const surface = (v: unknown, path: string) => {
+    if (spot(v, path) && !isNumber((v as { y?: unknown }).y)) add("bad-geometry", path, "Water runs to a spot in a water: give y, how high its surface is there.");
   };
 
   // Staged moments: beats that each last a while, and all together not too long, for companions the level has.
@@ -776,6 +802,20 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         if (!Array.isArray(b.vanish)) add("malformed", `${at}.vanish`, "vanish lists companions.");
         else b.vanish.forEach((id, k) => named(id, `${at}.vanish[${k}]`));
       }
+      if (b.does !== undefined && !isRecord(b.does)) add("malformed", `${at}.does`, "does maps companions to the names of their movements.");
+      for (const [id, does] of isRecord(b.does) ? Object.entries(b.does) : []) {
+        named(id, `${at}.does.${id}`);
+        if (companions.has(id) && !(typeof does === "string" && movements.get(id)?.has(does))) add("bad-moment", `${at}.does.${id}`, `"${id}" has no movement ${JSON.stringify(does)}: only a made person has movements, by name.`);
+      }
+      if (b.clear !== undefined) {
+        if (!Array.isArray(b.clear)) add("malformed", `${at}.clear`, "clear lists companions.");
+        else b.clear.forEach((id, k) => named(id, `${at}.clear[${k}]`));
+      }
+      if (b.melt !== undefined && !isRecord(b.melt)) add("malformed", `${at}.melt`, "melt maps companions to the spots their water runs to.");
+      for (const [id, to] of isRecord(b.melt) ? Object.entries(b.melt) : []) {
+        named(id, `${at}.melt.${id}`);
+        surface(to, `${at}.melt.${id}`);
+      }
       if (b.objects !== undefined) {
         if (!isRecord(b.objects)) add("malformed", `${at}.objects`, "objects maps objects to the state each shows.");
         else {
@@ -786,10 +826,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
       if (b.elli !== undefined) {
-        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => k !== "face" && k !== "sit")) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks and what she sits on, as { face, sit }.");
+        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => !["face", "sit", "clear", "melt"].includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what she sits on and how she turns to water, as { face, sit, clear, melt }.");
         else {
-          if (b.elli.face !== undefined || b.elli.sit === undefined) spot(b.elli.face, `${at}.elli.face`);
+          if (b.elli.face !== undefined || Object.keys(b.elli).length === 0) spot(b.elli.face, `${at}.elli.face`);
           if (b.elli.sit !== undefined) seat(b.elli.sit, `${at}.elli.sit`);
+          if (b.elli.clear !== undefined && b.elli.clear !== true) add("malformed", `${at}.elli.clear`, "clear is true, or left out.");
+          if (b.elli.melt !== undefined) surface(b.elli.melt, `${at}.elli.melt`);
         }
       }
       if (b.camera !== undefined) spot(b.camera, `${at}.camera`);

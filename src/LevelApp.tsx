@@ -25,7 +25,9 @@ import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./li
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { asideFor, heldIn, play, seatIn, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { waterOf } from "./lib/level/melting";
+import { givingWay, sunkBy } from "./lib/level/pulled";
+import { asideFor, heldIn, play, seatIn, settle, shownIn, stage, waterIn, watched, type Staging } from "./lib/level/moments";
 import { wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -75,6 +77,7 @@ import type { LookTarget } from "./lib/look";
 import { madeId } from "./lib/made/catalogue";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { body as inPlay, sized } from "./lib/traversal/body";
+import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { wantsTouch } from "./lib/touch";
 import { BookPage, createWordsUp } from "./ui/BookPage";
@@ -96,6 +99,7 @@ import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
+import { Meltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
@@ -281,7 +285,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // The controls, over the first level a new player starts, and whether Act has done something yet.
   const [teaches, setTeaches] = useState(() => !ended && !knowsControls(store));
   const [hasActed, setHasActed] = useState(false);
-  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false });
+  const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false, hangs: null });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
   const glRef = useRef<WebGLRenderer | null>(null);
@@ -455,8 +459,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true) !== null,
         // No one passes through anyone, as she goes along what she hangs from either.
         (from, to) => heldUp(elliParts(from), elliParts(to), [...figureParts(module), ...moverParts(module, roundsAt(module, rounds.current)), ...companyParts(module, company.current)]) !== null,
+        (shape, at, seconds) => sunkBy(module, drawnNow().world, shape, at, seconds),
       ),
-    [inHands, module, seen],
+    [drawnNow, inHands, module, seen],
   );
 
   const toLocation = useCallback((id: Id) => {
@@ -681,6 +686,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       company.current = next.company;
       if (next.staging.beat !== now.staging.beat && !next.over) showBeat(next.staging);
       now.staging = next.staging;
+      traversal.water = waterIn(module, now.staging);
       // Its lines keep the moment's time, so a pause keeps them too.
       const text = next.say.at(-1);
       if (text !== undefined) now.line = { key: showLine(text, false), left: LINE_MS };
@@ -695,10 +701,18 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       apply(commitStaged(module, stateRef.current, now.held, standsOf(module, company.current)));
       setStaged(false);
       showBeat(null);
+      // Under a failure the water that took her stays closed over her, until she is put back.
+      if (!showingRef.current) traversal.water = null;
       life.emit({ kind: "release", why: "moment" });
     },
-    [apply, bodiesNow, clearLine, life, module, showBeat, showLine, shownNow],
+    [apply, bodiesNow, clearLine, life, module, showBeat, showLine, shownNow, traversal],
   );
+
+  /** Everyone whose water runs now, companions and Elli, for what draws it. */
+  const melts = useCallback((): Melts[] => {
+    const all = company.current.walkers.flatMap((w): Melts[] => (w.melt ? [{ id: w.id, from: { x: w.x, y: w.y, z: w.z }, water: waterOf(w.clear, w.melt)! }] : []));
+    return traversal.water?.to ? [...all, { id: "elli", from: feetNow(), water: traversal.water }] : all;
+  }, [traversal]);
 
   /** Takes a step of the reading, and does what it asks: keeps a page seen, puts the book back, and gives Elli back with what the book's end does. */
   const takeReading = useCallback(
@@ -1204,7 +1218,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const resting = heldShut(module, shown?.world ?? acted ?? state.world, closed);
   const inHand = page?.inHands ? page.book : null;
   const openNow = page !== null && (page.phase === "opening" || page.phase === "reading");
-  const objectsWorld = useMemo(() => withBook(resting, inHand, openNow), [resting, inHand, openNow]);
+  // What she hangs from may give under her, and what goes with it, for as long as she holds on.
+  const objectsWorld = useMemo(() => givingWay(module, withBook(resting, inHand, openNow), pose.hangs), [module, resting, inHand, openNow, pose.hangs]);
 
   useEffect(() => {
     document.title = `${plain(t(module.title))} · Vanahalv`;
@@ -1243,6 +1258,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             <LevelMovers module={module} rounds={rounds} />
             <LevelSweeps module={module} sweeps={sweeps} />
             <LevelCompanions module={module} company={company} />
+            <Meltwater module={module} melts={melts} ground={(x, z, near) => groundBelow(traversal.terrain, x, z, near + 0.5)} />
             <ElliPlayer
               view={view}
               active

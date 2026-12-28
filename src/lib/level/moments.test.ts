@@ -274,6 +274,25 @@ describe("a staged moment", () => {
     }
   });
 
+  it("turns one to water where it stands, clear first and then away, and has it gone from the level once it is over", () => {
+    const pool = { x: 45, y: -0.1, z: -5 };
+    const m = walkLevel({ moments: [{ id: "drink", beats: [{ seconds: 0.4, walk: { ash: { x: 50, z: 3 }, birch: { x: 50, z: -3 } } }, { seconds: 1, clear: ["ash"] }, { seconds: 1, melt: { ash: pool, elm: pool } }, { seconds: 0.5 }] }] });
+    const s = started(m);
+    const here: Place = { location: "green", x: 48, z: 0 };
+    let stood: { x: number; z: number } | null = null;
+    const seen = new Set<string>();
+    const { company, seconds } = actOut(m, s, gather(m, s, here, "on-green"), "drink", here, 1 / 60, (c) => {
+      const w = c.walkers.find((x) => x.id === "ash")!;
+      if (w.clear && !stood) stood = { x: w.x, z: w.z };
+      // Ice goes nowhere, nor does what melts.
+      if (stood) expect([w.x, w.z]).toEqual([stood.x, stood.z]);
+      for (const x of c.walkers) if (x.melt) seen.add(`${x.id} ${x.melt.clears ? "clears first" : "is clear"}`);
+    });
+    expect([...seen].sort()).toEqual(["ash is clear", "elm clears first"]);
+    expect(seconds).toBeCloseTo(2.9, 1);
+    expect(company.walkers.map((w) => w.id).sort()).toEqual(ALL.filter((id) => id !== "ash" && id !== "elm").sort());
+  });
+
   it("has one leap and vanish in the beat it comes in", () => {
     const m = walkLevel({ moments: [{ id: "through", beats: [{ seconds: 1, enter: { ash: { x: 44, z: -4 } }, leap: { ash: { x: 2, z: 0 } }, vanish: ["ash"] }, { seconds: 0.2 }] }] });
     const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
@@ -460,6 +479,12 @@ describe("an arrival by hanging", () => {
     expect(arrivalAt(m, s, { ...under, y: 0 }, true)).toBeNull();
     // Nearer the bough's other end, she hangs from it but not over the area.
     expect(arrivalAt(m, s, { ...under, x: 49.2 }, false, { shape: "bough", time: 3, still: true })).toBeNull();
+  });
+
+  it("happens after as long as it says, where a moment isn't enough", () => {
+    const long = walkLevel({ ...m, arrivals: [{ ...m.arrivals![0]!, hangsFor: 4 }] });
+    const after = (time: number) => arrivalAt(long, started(long), under, false, { shape: "bough", time, still: true })?.id ?? null;
+    expect([after(HANGS_S), after(3.9), after(4)]).toEqual([null, null, "pulls-it-down"]);
   });
 
   it("stages its moment as any does, and happens once", () => {

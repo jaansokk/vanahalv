@@ -5,9 +5,11 @@
 import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
 import { Quaternion, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
-import type { Restriction, SeatDef } from "../lib/level/contract";
+import type { Id, Restriction, SeatDef } from "../lib/level/contract";
 import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { TIPTOE } from "../lib/level/reach";
+import type { Water } from "../lib/level/melting";
+import { sunkFalling } from "../lib/level/pulled";
 import { seatedAt, stepSitting, type Sitting } from "../lib/level/sitting";
 import { haftTool, workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
@@ -33,6 +35,8 @@ export interface PoseNote {
   canClimb: boolean;
   tooDeep: boolean;
   canMove: boolean;
+  /** The shape she hangs from, or null. */
+  hangs: Id | null;
 }
 
 /** What Elli's hands hold, for a level's traversal: what it rules out, and whether there is anything. */
@@ -70,6 +74,12 @@ export interface TraversalSetup {
   lands?: (feet: Vec3) => boolean;
   /** Whether another character is in the way of her body, her feet going from one place to the next, for moving along what she hangs from. */
   blocked?: (from: Vec3, to: Vec3) => boolean;
+  /** How far down what she hangs from has gone under her at a point of it, so many seconds after she caught it (../lib/level/pulled.ts), in metres. */
+  sinks?: (shape: Id, at: Vec3, seconds: number) => number;
+  /** How far under where she is she is drawn: as far as what she hangs from has sunk, and less and less as she falls from it. */
+  sunk: number;
+  /** As she let go of something that had sunk: how far, and how high she was above the ground. */
+  letGoAt: { sunk: number; up: number } | null;
   /** The movement's state now. */
   state: Traverse;
   /** A direction held across a change of view, which carries on until it changes. */
@@ -92,6 +102,8 @@ export interface TraversalSetup {
   watch: Vec3 | null;
   /** What a staged moment has her sit on (../lib/level/moments.ts `seatIn`), or null, the corners she walks round to it, and how far she is with it. */
   seat: SeatDef | null;
+  /** How far a staged moment has turned her to water (../lib/level/moments.ts `waterIn`), or null. She stays so under a failure, until she is put back. */
+  water: Water | null;
   way: readonly Flat[];
   sitting: Sitting | null;
   /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
@@ -110,6 +122,7 @@ export function createTraversal(
   hands?: Hands,
   lands?: TraversalSetup["lands"],
   blocked?: TraversalSetup["blocked"],
+  sinks?: TraversalSetup["sinks"],
 ): TraversalSetup {
   const terrainNow = typeof terrain === "function" ? terrain : () => terrain;
   const setup: TraversalSetup = {
@@ -125,6 +138,9 @@ export function createTraversal(
     hands,
     lands,
     blocked,
+    sinks,
+    sunk: 0,
+    letGoAt: null,
     state: START,
     held: null,
     approach: null,
@@ -135,6 +151,7 @@ export function createTraversal(
     raised: 0,
     watch: null,
     seat: null,
+    water: null,
     way: [],
     sitting: null,
     push: { x: 0, y: 0 },
@@ -147,6 +164,9 @@ export function createTraversal(
       setup.read = null;
       setup.watch = null;
       setup.seat = null;
+      setup.water = null;
+      setup.sunk = 0;
+      setup.letGoAt = null;
       setup.sitting = null;
     },
   };
@@ -240,9 +260,12 @@ const CLIMB_STILL = 0.4;
 /**
  * Where her hands are on what she hangs from or pulls up over, how firmly, as they let go when she
  * steps in over the top, and how her body goes with them: how her weight shifts as she moves along,
- * how she swings, and how far she heaves (`heave`, 0 to 1) at a hold there is no way up from.
+ * how she swings, and how far she heaves (`heave`, 0 to 1) at a hold there is no way up from. Under her
+ * weight it may have `sunk`, in metres.
  */
-function gripOf(state: Traverse, terrain: Terrain, view: View, heave: number): Grip | null {
+const lower = (p: Vec3, sunk: number): Vec3 => (sunk === 0 ? p : { ...p, y: p.y - sunk });
+
+function gripOf(state: Traverse, terrain: Terrain, view: View, heave: number, sunk: number): Grip | null {
   const mode = state.mode;
   if (mode.kind !== "hang" && mode.kind !== "climb") return null;
   const { hold } = mode;
@@ -253,12 +276,12 @@ function gripOf(state: Traverse, terrain: Terrain, view: View, heave: number): G
   const left = Math.max(0, 1 - u / CLIMB_STILL);
   const sway = swayAlong(gone, stir);
   return {
-    at: handsOn(hold),
+    at: lower(handsOn(hold), sunk),
     deep: hold.deep ?? Infinity,
     face: hold.kind === "ledge",
     weight,
     facing: hold.facing,
-    point: (offset) => pointAlong(terrain, hold, offset, view),
+    point: (offset) => lower(pointAlong(terrain, hold, offset, view), sunk),
     hands: handsAlong(gone, stir),
     along: sway.along,
     swing: { ahead: ahead.at * left, side: (side.at + sway.lean) * left, legsAhead: legsAhead.at * left, legsSide: (legsSide.at + sway.legs) * left, drop: drop.at * left, fold: fold.at * left },
@@ -379,6 +402,17 @@ export function traverseFrame(f: Frame): void {
     const vz = held !== null ? 0 : bandVelocity(band, t.z, drive.velocity.z, dt);
     b.setLinvel({ x: drive.velocity.x, y: drive.velocity.y ?? v.y, z: vz }, true);
   }
+  // What she hangs from gives under her, and she goes down with it: she is drawn as much lower, and as
+  // she lets go falls from there. Where she is for the rules stays where she caught it.
+  if (state.mode.kind === "hang") {
+    tr.sunk = tr.sinks?.(state.mode.hold.shape, handsOn(state.mode.hold), state.mode.time) ?? 0;
+    tr.letGoAt = null;
+  } else if (tr.sunk > 0) {
+    const up = at.y - groundBelow(tr.terrain, at.x, at.z, at.y + 0.05);
+    tr.letGoAt ??= { sunk: tr.sunk, up: Math.max(up, 0.01) };
+    tr.sunk = Number.isFinite(up) && !sense.grounded && up > 0.02 ? sunkFalling(tr.letGoAt.sunk, tr.letGoAt.up, up) : 0;
+  }
+  if (f.turn) f.turn.position.y = -center - tr.sunk;
   playerState.position.set(at.x, at.y + center, at.z);
   playerState.going = { x: drive.velocity.x, z: held !== null ? 0 : drive.velocity.z };
 
@@ -429,20 +463,21 @@ export function traverseFrame(f: Frame): void {
   playerState.beside = beside && { tool: beside, handing: handed === null ? null : { weight: handed, at: (held) => handedAt(g, held) ?? held, yaw: restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : restYaw } };
   const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : watches ? tr.watch : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
-  f.elli?.update(dt, {
+  // As she goes clear she slows, and as ice she stands still.
+  f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
     grounded: sense.grounded,
     jumped: drive.jumped,
     airTime: state.airTime,
     facingYaw: a.yaw,
-    position: f.feet,
+    position: lower(f.feet, tr.sunk),
     pose: drive.pose,
     heading: Math.atan2(vy, Math.hypot(drive.velocity.x, drive.velocity.z)),
     hold: beside ? null : hold,
     beside: beside && state.mode.kind !== "hang" && state.mode.kind !== "climb" ? { lift: tr.lift } : null,
     grips: hold ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
     palms: book && hold === base ? book.palms : null,
-    grip: gripOf(state, tr.terrain, view, gesture.heave),
+    grip: gripOf(state, tr.terrain, view, gesture.heave, tr.sunk),
     slope: state.mode.kind === "slide" ? slopeOf(tr.terrain, state.mode.slope) : undefined,
     room: swimming ? swimRoom(tr.terrain, at, a.yaw) : undefined,
     toes: sized(TIPTOE.heels) * gesture.toes,
@@ -470,8 +505,9 @@ export function traverseFrame(f: Frame): void {
 
   // What the page shows: the controls' hint, and the tint under water.
   const depth = water ? Math.max(0, water.surface - (at.y + sized(HEAD))) : 0;
-  const note = `${drive.pose}:${drive.canDive}:${drive.canClimb}:${drive.tooDeep}:${drive.canMove}`;
-  if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive, canClimb: drive.canClimb, tooDeep: drive.tooDeep, canMove: drive.canMove });
+  const hangs = state.mode.kind === "hang" ? state.mode.hold.shape : null;
+  const note = `${drive.pose}:${drive.canDive}:${drive.canClimb}:${drive.tooDeep}:${drive.canMove}:${hangs ?? ""}`;
+  if (note !== was.note) tr.onPose({ pose: drive.pose, canDive: drive.canDive, canClimb: drive.canClimb, tooDeep: drive.tooDeep, canMove: drive.canMove, hangs });
   const deeper = Math.abs(depth - was.depth) > 0.02 || (depth === 0) !== (was.depth === 0);
   if (deeper) tr.onSubmerged(depth);
   last.set(tr, { solid: drive.solid, note, depth: deeper ? depth : was.depth, lane: held });

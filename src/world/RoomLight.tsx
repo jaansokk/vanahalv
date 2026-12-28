@@ -36,6 +36,10 @@ const lit = (m: Material): boolean =>
   "isMeshStandardMaterial" in m || "isMeshLambertMaterial" in m || "isMeshPhongMaterial" in m || "isMeshToonMaterial" in m;
 
 const taught = new WeakSet<Material>();
+/** Marks `copy`, which was given `of`'s `onBeforeCompile`, as knowing what `of` does, so that it isn't taught the rooms' light twice. */
+export function taughtAs(of: Material, copy: Material): void {
+  if (taught.has(of)) taught.add(copy);
+}
 /** A room's existing light, as the sky's light is measured. */
 const existing = new Color(ROOM_LIGHT.existing.colour).multiplyScalar(ROOM_LIGHT.existing.level);
 

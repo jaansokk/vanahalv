@@ -608,7 +608,7 @@ export interface HangsFrom {
   still: boolean;
 }
 
-/** How long she hangs from a grip before an arrival that names it happens, in seconds, her swing settling meanwhile. A trial value. */
+/** How long she hangs from a grip before an arrival that names it happens, in seconds, her swing settling meanwhile, unless it says how long. A trial value. */
 export const HANGS_S = 0.8;
 
 /**
@@ -618,7 +618,7 @@ export const HANGS_S = 0.8;
 export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null): ArrivalDef | null {
   if (state.world.ending !== null || !module.arrivals?.length) return null;
   const ctx = contextOf(state, at);
-  const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= HANGS_S);
+  const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= (a.hangsFor ?? HANGS_S));
   const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
   return module.arrivals.find(happens) ?? null;
 }

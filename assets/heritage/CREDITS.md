@@ -1649,6 +1649,33 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Put together from three views of one kitchen, and smaller. The vault covers only the back half, so that the room can be looked into. Fewer pans than there are, and larger.
 - Guessed: The dresser's doors, since the photographs show a museum's furnishing. The door on the right. How the flue goes into the vault.
 
+### Mill dam with a beam over its gate
+
+`mill-dam`. Pending Kaisa Langer's review.
+
+- WMEE-exp2019-(036) Kaugu veski, Ivo Kruusamägi, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:WMEE-exp2019-%28036%29_Kaugu_veski.jpg) · Licence: CC BY-SA 4.0. Taken from it: The row of square posts, no two of a height or a colour, the panel of two or three planks in each bay with a thinner stem up its middle, and the bridge of long logs behind them.
+- Pillilän vesimyllyn ja pärehöylän patolaitteita 1928 (KK2102-133), Toivo Kaukoranta, 1928. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Pillil%C3%A4n_vesimyllyn_ja_p%C3%A4reh%C3%B6yl%C3%A4n_patolaitteita_1928_%28KK2102-133%29.tif) · Licence: CC BY 4.0. Taken from it: The long logs laid along the waterline and held by short stakes.
+- Karmenkynna 2, Zejo, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Karmenkynna_2.jpg) · Licence: CC0. Taken from it: The long pole over a tall post by a small mill's water, to lift its gate with.
+- Changed: Three openings and not seven, its pillars of logs and earth and not of concrete, and all of it lower, for a child.
+- Guessed: The beam: gates lifted by one like a well's sweep are told of at small mills in Sweden and Norway, and no Estonian source for one was found. The narrow gate, the stone tied on it, the fork and the measures.
+
+### Old millstone in the grass
+
+`old-millstone`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: it was made without a picture, as an old upper stone is known to look, dished, furrowed and split.
+
+### Mill pond
+
+`mill-pond`. Pending Kaisa Langer's review.
+
+- WMEE-exp2019-(036) Kaugu veski, Ivo Kruusamägi, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:WMEE-exp2019-%28036%29_Kaugu_veski.jpg) · Licence: CC BY-SA 4.0. Taken from it: The pond widest by the dam, its still brown water, the worn near bank with short grass, and sedge in loose patches near the gates.
+- SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: The low far edge with loose field stones at the waterline, and grass and sedge that run straight into the water.
+- Patshkovka (Patškovka) org ja küla Petseri lähistel, Carl Sarap, 1939. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Patshkovka_%28Pat%C5%A1kovka%29_org_ja_k%C3%BCla_Petseri_l%C3%A4histel.jpg) · Licence: Public domain. Taken from it: The brook that comes to it in bends through grazed turf.
+- Changed: Far smaller than a real mill's pond, for the whole of it to be seen at once.
+- Guessed: That it is someone in disguise: the six stones on its near side, the eyes under its water, and what lies in its mud.
+
 ### Old devil, a heap of dead branches
 
 `old-devil`. Pending Kaisa Langer's review.
@@ -1795,28 +1822,6 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Fotopostkaart. Aurulaev "Taara" Peipsi järvel, MM F 557/33, Brachmann, as written on the picture, 1913–1935. Estonian Maritime Museum. [Source](https://www.muis.ee/museaalview/139654) · Licence: none stated. Taken from it: The risen sea: row behind row, white and torn where a wave breaks, with dark water between.
 - Changed: Everything is closer together than on the lake: the sand is four metres wide and the water six, and it ends in a straight line for a level's mist to close. The water comes level with the ground round the place at both ends and far out. Reed, grass and boulders lie close to each other that the pictures show on different shores.
 - Guessed: The sea that rises: how high it comes, and that it stops at the grass. The line of washed-up reed. In play she wades up to her waist and no further. The risen water is a wall to her, not water to swim in, since a level's water is the same in every state.
-
-### Pond with six stones round it
-
-`six-pond`. Pending Kaisa Langer's review.
-
-- SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: Dark still water just under a low bank, with field stones lying along the far side.
-- Sika küla 2023, Minnekon, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Sika_k%C3%BCla_2023.jpg) · Licence: CC BY-SA 4.0. Taken from it: A small village pond's shape, with grass right down to the water.
-- Juba küla, Võrumaa - panoramio, urmasr, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Juba_k%C3%BCla,_V%C3%B5rumaa_-_panoramio.jpg) · Licence: CC BY 3.0. Taken from it: A pond nearly empty: steep dark mud under the turf, and the last water low in the middle.
-- Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
-- Changed: Much smaller than the ponds photographed and nearly round, with its reeds at the back only, so that they hide nobody.
-- Guessed: That it is someone in disguise: the six stones round its rim, the eyes under its water, its banks that shut over it like lids, and what lies in its mud. The way across its bed, the outlet, and the measures.
-
-### Pond with six stones, to lie in a level's ground
-
-`six-pond-sunk`. Pending Kaisa Langer's review.
-
-- SUK127 147, Armas Otto Väisänen, 1912. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_147.jpg) · Licence: CC BY-SA 4.0. Taken from it: Dark still water just under a low bank, with field stones lying along the far side.
-- Sika küla 2023, Minnekon, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Sika_k%C3%BCla_2023.jpg) · Licence: CC BY-SA 4.0. Taken from it: A small village pond's shape, with grass right down to the water.
-- Juba küla, Võrumaa - panoramio, urmasr, 2011. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Juba_k%C3%BCla,_V%C3%B5rumaa_-_panoramio.jpg) · Licence: CC BY 3.0. Taken from it: A pond nearly empty: steep dark mud under the turf, and the last water low in the middle.
-- Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
-- Changed: Much smaller than the ponds photographed and nearly round, with its reeds at the back only, so that they hide nobody.
-- Guessed: That it is someone in disguise: the six stones round its rim, the eyes under its water, its banks that shut over it like lids, and what lies in its mud. The way across its bed, the outlet, and the measures.
 
 ### Horse's skull
 

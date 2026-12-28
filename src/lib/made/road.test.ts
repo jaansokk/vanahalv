@@ -1,5 +1,5 @@
-// What a road leads past that isn't what it seems (./things/roadside.ts, sixpond.ts, sluice.ts,
-// heap.ts, bough.ts): the measures a level counts on, and that a pair of eyes is all that gives them away.
+// What a road leads past that isn't what it seems (./things/roadside.ts, sluice.ts, seat.ts,
+// heap.ts, bough.ts, and millpond.ts, whose measures are in ./mill.test.ts): the measures a level counts on, and that a pair of eyes is all that gives them away.
 import { Box3, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { BodyBox } from "./contract";
@@ -62,7 +62,7 @@ describe("the pair of eyes", () => {
   it.each([
     ["night-devil", ["awake"]],
     ["eyes-in-the-dark", ["tells", "to-the-left", "to-the-right", "stares-left", "stares-right", "stares"]],
-    ["six-pond", ["watching", "closing", "draining"]],
+    ["mill-pond", ["watching", "draining"]],
     ["branch-heap", ["stirring", "gaping", "over"]],
   ])("shows in %s only while that watches", (id, open) => {
     const shown = Object.keys(statesOf(thing(id))).filter((s) => !poseOf(thing(id), s, EYES)?.hidden);
@@ -79,96 +79,6 @@ describe("the eyes in the dark", () => {
     const size = boxOf(points("eyes-in-the-dark", "stares", EYES)).getSize(new Vector3());
     expect(size.x).toBeLessThan(0.6);
     expect(size.y).toBeLessThan(0.25);
-  });
-});
-
-describe("the pond with six stones", () => {
-  const pond = thing("six-pond");
-
-  it("has the same firm way across in every state, wide and level enough for whoever follows", () => {
-    for (const s of Object.keys(statesOf(pond))) expect(bodyIn(pond, s), s).toEqual(pond.body);
-    const way = pond.body.filter((b) => b.at[2] === 0 && b.size[2] < 1.6);
-    for (const b of way) expect(b.size[2]).toBeGreaterThanOrEqual(1.3);
-    // From bank to bank along x, by its flat boxes and its two slopes, with no step.
-    const flat = way.filter((b) => !b.slope).map(solid).sort((a, b) => a.min.x - b.min.x);
-    expect(flat.map((b) => Math.round(b.max.y * 1000))).toEqual([0, -300, 0]);
-    const slopes = way.filter((b) => b.slope);
-    expect(slopes).toHaveLength(2);
-    for (const b of slopes) {
-      expect(b.slope!.degrees).toBeLessThan(15);
-      expect(Math.sin((b.slope!.degrees * Math.PI) / 180) * b.size[0]).toBeCloseTo(0.3, 2);
-    }
-  });
-
-  it("traps nobody who strays from the way: she walks out of its bed without a jump", () => {
-    const flat = pond.body.filter((b) => !b.slope).map(solid);
-    const high = (x: number, z: number) => Math.max(...flat.filter((b) => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z).map((b) => b.max.y));
-    for (let turn = 0; turn < 360; turn += 5) {
-      const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
-      // Along the way itself, its slopes are what she walks on.
-      if (Math.abs(s) < 0.4) continue;
-      let last = high(c * 1.2, s * 1.2);
-      for (let r = 1.2; r < 3.1; r += 0.05) {
-        const here = high(c * r, s * r);
-        // The highest sill she walks up.
-        expect(here - last, `${turn} degrees, ${r.toFixed(2)} m out`).toBeLessThanOrEqual(0.15);
-        last = here;
-      }
-    }
-  });
-
-  it("lets anybody walk to its rim and step in: nothing solid stands above the grass", () => {
-    for (const b of pond.body) expect(solid(b).max.y).toBeLessThanOrEqual(0.02);
-  });
-
-  it("hides its bed until it is drained, and what lies in it lies below the grass", () => {
-    const water = boxOf(points("six-pond", "full", "water"));
-    expect(water.max.y).toBeLessThan(-0.05);
-    expect(boxOf(points("six-pond", "draining", "water")).max.y).toBeLessThan(-0.6);
-  });
-
-  it("has its lids under the ground until they shut over it", () => {
-    for (const part of ["lid-near", "lid-far"]) {
-      expect(poseOf(pond, "full", part)?.hidden).toBe(true);
-      expect(boxOf(points("six-pond", "full", part)).max.y).toBeLessThan(0.05);
-      expect(boxOf(points("six-pond", "closing", part)).max.y).toBeGreaterThan(1.6);
-    }
-  });
-});
-
-describe("the same pond, to lie in a level's ground", () => {
-  const [pond, sunk] = [thing("six-pond"), thing("six-pond-sunk")];
-
-  it("is the pond itself, by its body and its states", () => {
-    expect(sunk.body).toEqual(pond.body);
-    expect(sunk.states).toEqual(pond.states);
-    for (const part of ["water", "eyes", "cracks"]) expect(points("six-pond-sunk", "full", part)).toEqual(points("six-pond", "full", part));
-  });
-
-  it("has its turf and its road's ends under the ground round it, so that no edge of a square shows", () => {
-    const on = (id: string, surface: string) => {
-      const p = layersOf(thing(id)).find((l) => l.part === "body" && l.surface === surface)!.geometry.getAttribute("position");
-      return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i));
-    };
-    const ends = (id: string) => on(id, "earthSandy").filter((p) => Math.abs(p.x) > 4.7).map((p) => p.y);
-    expect(Math.max(...ends("six-pond"))).toBeGreaterThan(0);
-    expect(Math.max(...ends("six-pond-sunk"))).toBeLessThan(-0.02);
-    // Away from the outlet, whose banks go on to the square's edge in both.
-    const rim = (id: string, turf: string) => on(id, turf).filter((p) => Math.abs(Math.max(Math.abs(p.x), Math.abs(p.z)) - 4.9) < 0.04 && Math.abs(p.y) < 0.05 && p.z > -4).length;
-    expect(rim("six-pond", "grass")).toBeGreaterThan(100);
-    expect(rim("six-pond-sunk", "turf")).toBeLessThan(10);
-    // Where the level's own road comes up to it, the turf keeps under that.
-    for (const p of on("six-pond-sunk", "turf")) if (Math.abs(p.z) < 0.45 && Math.abs(p.x) > 3.2) expect(p.y).toBeLessThan(-0.02);
-    // What thins out over it has thinned out wholly before that, and lies on the grass.
-    const edge = layersOf(thing("six-pond-sunk")).find((l) => l.surface === "turfEdge")!.geometry;
-    const [at, tone] = [edge.getAttribute("position"), edge.getAttribute("grain")];
-    for (let i = 0; i < at.count; i++) {
-      const out = Math.max(Math.abs(at.getX(i)), Math.abs(at.getZ(i)));
-      expect(out).toBeLessThan(4.85);
-      expect(at.getY(i)).toBeLessThan(0.03);
-      if (Math.abs(at.getZ(i)) < 0.45 && Math.abs(at.getX(i)) > 3.2) expect(tone.getW(i)).toBeLessThan(0.05);
-      if (Math.hypot(at.getX(i), at.getZ(i)) > 4.75) expect(tone.getW(i)).toBeLessThan(0.05);
-    }
   });
 });
 

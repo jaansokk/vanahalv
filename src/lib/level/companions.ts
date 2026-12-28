@@ -13,6 +13,7 @@ import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies
 import type { CompanionDef, Id, LeapDef, LevelModule, LevelState, Place, SeatDef, Spot } from "./contract";
 import { figurePost, groundOf, laneAt, laneRoom, onHerLane, spotsAround, WALKS, wayRound, type Ground } from "./ground";
 import { inFrame, type Camera } from "./guidance";
+import type { Clearing, Melting } from "./melting";
 import { groundDistance, locationAt } from "./place";
 import type { LevelEvent, Stands } from "./state";
 
@@ -83,6 +84,11 @@ export interface Walker extends Vec3 {
   walk?: { to: Spot; run: boolean };
   leap?: { from: Vec3; by: LeapDef; seconds: number; at: number };
   vanish?: { seconds: number; at: number };
+  /** One of its movements that it does where it stands. Under a failure and an ending too. */
+  does?: string;
+  /** How far it has turned to water (./melting.ts). Under a failure too. */
+  clear?: Clearing;
+  melt?: Melting;
   face?: Spot;
   /** What it sits on once it has walked where it goes. Only its figure sits: it stands there for everything else. Under an ending too. */
   sit?: SeatDef;
@@ -176,8 +182,8 @@ export function figureInFrame(camera: Camera, at: Vec3, height: number): boolean
   return false;
 }
 
-/** Whether one has vanished in a staged moment, when nothing of it is left in the level. Its clock, summed over frames, may come a hair short of its end. */
-export const gone = (w: Walker): boolean => w.vanish !== undefined && w.vanish.at >= w.vanish.seconds - 1e-6;
+/** Whether one has vanished or run away as water in a staged moment, when nothing of it is left in the level. Its clock, summed over frames, may come a hair short of its end. */
+export const gone = (w: Walker): boolean => [w.vanish, w.melt].some((x) => x !== undefined && x.at >= x.seconds - 1e-6);
 
 /** Whether a figure `height` tall can be put at `p` now: nothing that stands still is there, as a door shut since, and none of `taken` is nearer than `gap`. */
 export function freeAt(ground: Ground, p: Vec3, height: number, taken: readonly Part[], gap = 0): boolean {
@@ -436,7 +442,7 @@ class Stepping {
     readonly dt: number,
   ) {
     // With clocks of their own, so the company it steps from stays as it is.
-    this.walkers = company.walkers.map((w) => ({ ...w, leap: w.leap && { ...w.leap }, vanish: w.vanish && { ...w.vanish } }));
+    this.walkers = company.walkers.map((w) => ({ ...w, leap: w.leap && { ...w.leap }, vanish: w.vanish && { ...w.vanish }, clear: w.clear && { ...w.clear }, melt: w.melt && { ...w.melt } }));
     this.ground = companyGround(module, around.state);
     this.feet = around.elli.feet;
     this.elli = elliParts(this.feet, around.elli.held);
@@ -863,11 +869,19 @@ class Stepping {
       // Over the second half, so it is seen to act first.
       w.shown = v.seconds > 0 ? Math.min(1, Math.max(0, 2 * (1 - v.at / v.seconds))) : 0;
     }
+    if (w.clear) w.clear.at = Math.min(w.clear.seconds, w.clear.at + dt);
+    // On past its end, for the rings on the water that took it.
+    if (w.melt) w.melt.at += dt;
   }
 
   /** Turns each the way it went, or while it stands towards Elli, and measures how fast it went. An animal steps round, or goes round an arc. */
   face(dt: number): void {
     for (const w of this.walkers) {
+      // Ice doesn't look round.
+      if (w.clear || w.melt) {
+        w.speed = 0;
+        continue;
+      }
       const was = this.from.get(w.id)!;
       const went = groundDistance(was, w) / dt;
       w.speed += (went - w.speed) * (1 - Math.exp(-dt * 12));
@@ -886,13 +900,13 @@ class Stepping {
   }
 }
 
-/** The world's word on who is present and what each does, taken up by those in the level. Nobody sits any more. */
+/** The world's word on who is present and what each does, taken up by those in the level. Nobody sits any more, or does anything else a moment had it do. */
 function reconcile(module: LevelModule, company: Company, state: LevelState): Company {
   const world = state.world.companions ?? {};
   const present = (id: Id) => world[id] !== undefined && world[id]!.doing !== "away";
   const walkers = company.walkers
     .filter((w) => present(w.id) && !gone(w))
-    .map((w) => (w.sit ? { ...w, sit: undefined } : w))
+    .map((w) => (w.sit || w.does || w.clear ? { ...w, sit: undefined, does: undefined, clear: undefined } : w))
     .map((w): Walker => {
       const s = world[w.id]!;
       const doing = s.doing === "waiting" ? "waiting" : "following";

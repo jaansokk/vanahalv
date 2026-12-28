@@ -13,7 +13,7 @@ import { BENCH, BLOCK, STUMPS } from "./clearing";
 import { comes } from "./coming";
 import { BANK, BOUGH, DOWN } from "./forest";
 import { after, begin, does, offered, reads, sweepsWhen } from "./playing";
-import { STUMP } from "./pond";
+import { BEAM_STONE, STUMP } from "./pond";
 import { BOOK, SMITHY } from "./smithy";
 
 export interface Step {
@@ -68,10 +68,10 @@ export function through(level: LevelModule): Step[] {
   walks([62, -5.5], [62, 0], [STUMP.x, STUMP.z + 1.4]);
   step("by-the-pond");
   act("ask-at-the-pond");
-  walks([84.4, -3.4], [85.2, -5.6], [88.6, -5.6], [92.1, -4]);
+  walks([84.4, 1.6], [88.4, 1.8], [BEAM_STONE.x, BEAM_STONE.z]);
   come({ ...at, y: 1 }, "pond-beam");
   step("the-pond-is-drained");
-  walks([93, 0], [STUMPS.x, STUMPS.z + 1.2]);
+  walks([90.2, 1.9], [93.4, 1.3], [96.2, 0.1], [STUMPS.x, STUMPS.z + 1.2]);
   act("ask-in-the-clearing");
   step("in-the-clearing");
   walks([BLOCK.x + 0.2, BLOCK.z + 0.9]);
