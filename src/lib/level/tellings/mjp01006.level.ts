@@ -31,7 +31,8 @@ const { strings, land, ...lists } = join([common, bridgeScene, campScene, pondSc
 export default defineLevel({
   format: 1,
   id: "mjp01006",
-  revision: 1,
+  // Revision 2 is the second build: every scene was laid out afresh, so a save from the first is set aside.
+  revision: 2,
   title: "title",
   languages: ["en", "et"],
   strings,
