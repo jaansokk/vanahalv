@@ -88,6 +88,8 @@ export const bridgeScene: Scene = {
     { id: "stream", name: "stream", kind: "exterior", view: "side", area: { x: [0, 24], z: [-9, 4] } },
     { id: "road", name: "road", kind: "exterior", view: "side", area: { x: [24, 44], z: [-6, 4] } },
   ],
+  // What is left of the day, on this side of the bridge and the road: without it the bed and what lies in it are grey on grey.
+  sources: ([[4.6, 0.9], [10.2, 0.9], [16.4, 2], [23, 3], [31, 3.4], [39.5, 3]] as const).map(([x, y], i) => ({ id: `stream-dusk-${i + 1}`, at: { x, z: 3.2, y }, colour: "#cfc2de", strength: 17, reach: 11, active: (ctx) => !ctx.solved("plan-heard") })),
   shapes: [
     flat("stream-bed", [0.4, 13], [-2.7, 3.5], BED),
     flat("stream-bed-arch", [BRIDGE.x - 2.4, BRIDGE.x + 2.4], [-9, -2.7], BED),
@@ -104,7 +106,7 @@ export const bridgeScene: Scene = {
     bound("stream-west-end", [0.4, 0.6], [-2.7, 3.5]),
     ...bridge.shapes,
     ...stone.shapes,
-    { id: "stream-alder", at: [17.6, -0.4, -3.4], size: [0.34, 3, 0.34], colour: "#4d463c" },
+    { id: "stream-alder", at: [20.6, 1.5, -7.2], size: [0.34, 3, 0.34], colour: "#4d463c" },
     { id: "stream-boulder", at: [2.4, BED + 0.3, 1.9], size: [1, 0.6, 0.8], colour: "#8d8a7f" },
     { id: "road-pine", at: [30.6, 1.6, -2.3], size: [0.3, 3, 0.3], colour: "#5d5044" },
     { id: "road-pine-last", at: [38.2, 1.5, -2.2], size: [0.3, 3, 0.3], colour: "#5d5044" },
@@ -144,7 +146,6 @@ export const bridgeScene: Scene = {
       { in: [{ x: [-60, 4], z: [-50, -16] }, { x: [15, 30], z: [-46, -14] }], density: 1.4, mix: { birch: 3, pine: 1, bush: 2 } },
       // The road: two uneven walls of bushes, with pines over them.
       { in: { x: [25, 45], z: [-5.4, -2.9] }, density: 85, mix: { bush: 1 }, size: [0.7, 1.7] },
-      { in: { x: [26, 45], z: [4, 8] }, density: 12, mix: { bush: 1 }, size: [0.4, 0.8] },
       { in: { x: [23, 46], z: [-20, -5] }, density: 7, mix: { pine: 4, birch: 2, bush: 3 } },
       { in: [{ x: [24, 44], z: [-6, -1.4] }, { x: [24, 44], z: [2, 9] }], density: 110, mix: { "tall-grass": 1 } },
     ],

@@ -137,6 +137,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["branch-heap", "the heap of branches", "oksahunnik", 163, 35, 0, { reach: 4 }],
   ["hanging-bough", "the bough to hang from", "rippumise oks", 163, 35],
   ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
+  ["eyes-in-the-dark", "the eyes in the dark", "silmad pimedas", 172, 38.4, 0, { state: "tells", reach: 1.2 }],
   ["giant-footprint", "the giant's right footprint", "hiiglase parem jalajälg", 176.4, 33.4],
   ["giant-footprint-left", "the giant's left footprint", "hiiglase vasak jalajälg", 177.6, 34.6],
   ["hitching-posts", "the posts", "postid", 181, 38],
@@ -156,6 +157,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["stuck-axe", "the axe in the block", "kirves pakus", 174.4, 50.4, 25, { y: 0.43 }],
   ["fireweed", "the fireweed", "põdrakanep", 179.4, 50],
   ["driven-hole", "the hole in the ground", "auk maas", 184, 50],
+  ["flood-trunk", "the trunk a flood left", "suurveest jäänud puutüvi", 206, 50],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
 const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
@@ -265,9 +267,9 @@ export default defineLevel({
   id: "made-yard",
   // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
   // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
-  // stands on felled ground.
-  revision: 4,
-  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }],
+  // stands on felled ground. Revision 5 put the eyes in the dark there, and the trunk a flood left.
+  revision: 5,
+  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }, { from: 4, upgrade: withNew }],
   title: "title",
   languages: ["en", "et"],
   strings: {
