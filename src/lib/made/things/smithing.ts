@@ -82,7 +82,7 @@ const nailInWood: MadeThing = {
   states: {
     stuck: { label: "Fast in the wood" },
     // Bent to the other side, as somebody has pulled at it: it gives that much, and no more.
-    leant: { label: "Pulled at", seconds: 0.35, parts: { nail: { turn: [-0.16, 0, -0.34] } } },
+    leant: { label: "Pulled at", seconds: 0.3, parts: { nail: { turn: [-0.26, 0, -0.62] } } },
   },
   body: [{ at: [0, (NAIL - STUCK.deep) / 2, 0], size: [0.07, NAIL - STUCK.deep, 0.07] }],
   references: [],

@@ -83,7 +83,13 @@ export interface Walker extends Vec3 {
   /** Where it was going when it found no way there: it stands until it is to go somewhere else, or has stood a while. */
   noWay: Spot | null;
   /** What a staged moment has it do (./moments.ts). */
-  walk?: { to: Spot; run: boolean };
+  walk?: {
+    to: Spot;
+    run: boolean;
+    /** The nearest to it so far, and for how long it has come no nearer: then it goes past the others as if they weren't there (`PASSES`). */
+    least?: number;
+    late?: number;
+  };
   leap?: { from: Vec3; by: LeapDef; seconds: number; at: number };
   vanish?: { seconds: number; at: number };
   /** One of its movements that it does where it stands. Under a failure and an ending too. */
@@ -186,6 +192,14 @@ export function figureInFrame(camera: Camera, at: Vec3, height: number): boolean
   }
   return false;
 }
+
+/**
+ * For how long one that walks somewhere in a staged moment lets the others keep it from getting any
+ * nearer, in seconds. A moment has only so long, and five round one bench can stand in each other's
+ * way for good. Then it goes through them, which hardly shows among so many.
+ */
+const PASSES = 0.6;
+const passes = (w: Walker | undefined): boolean => (w?.walk?.late ?? 0) > PASSES;
 
 /** Whether one has vanished or run away as water in a staged moment, when nothing of it is left in the level. Its clock, summed over frames, may come a hair short of its end. */
 export const gone = (w: Walker): boolean => [w.vanish, w.melt].some((x) => x !== undefined && x.at >= x.seconds - 1e-6);
@@ -502,7 +516,8 @@ class Stepping {
 
   /** Everyone but `id`: Elli, the movers and the other companions. */
   bodies(id: Id): Part[] {
-    return [...this.elli, ...this.around.others, ...this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.post(o))];
+    const past = passes(this.walkers.find((w) => w.id === id));
+    return [...this.elli, ...this.around.others, ...(past ? [] : this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.post(o)))];
   }
 
   location(): Id {
@@ -629,7 +644,7 @@ class Stepping {
     this.planned = true;
     w.rest = COMPANIONS.rest;
     w.stuck = 0;
-    const others = this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.post(o));
+    const others = passes(w) ? [] : this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.post(o));
     const round = (still: readonly Post[]) => wayRound(this.ground, w, goal, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap));
     // Round the others too if it can. Where they stand in the only way it goes through them, and they
     // make room as it comes, or a few who each wait for the next to move would stand there for good.
@@ -978,8 +993,17 @@ class Stepping {
       // As far as nothing stops it: under a roof on below it, and against a wall or another only up and down.
       const to = [next, ...(under === null || under <= w.y ? [{ ...next, y: w.y }] : []), { ...next, x: w.x, z: w.z }].find(goes);
       if (to) ({ x: w.x, y: w.y, z: w.z } = to);
-    } else if (w.walk && this.walk(w, w.walk.to, w.walk.run && !onlyWalks(this.module, w.id) ? paced(SPEED.run) : paced(SPEED.walk), dt)) {
-      if (groundDistance(w, w.walk.to) <= COMPANIONS.there) w.walk = undefined;
+    } else if (w.walk) {
+      const to = w.walk.to;
+      this.walk(w, to, w.walk.run && !onlyWalks(this.module, w.id) ? paced(SPEED.run) : paced(SPEED.walk), dt);
+      const left = groundDistance(w, to);
+      const { least = Infinity, late = 0 } = w.walk;
+      if (left <= COMPANIONS.there) w.walk = undefined;
+      else if (!passes(w)) {
+        w.walk = left < least - 0.02 ? { ...w.walk, least: left, late: 0 } : { ...w.walk, late: late + dt };
+        // Straight on from here, whatever way round them it was looking for.
+        if (passes(w)) Object.assign(w, { path: [], noWay: null, stuck: 0, rest: 0 });
+      }
     }
     if (w.vanish) {
       const v = w.vanish;

@@ -1392,6 +1392,11 @@ describe("companions, arrivals and staged moments", () => {
   });
 
   it("lets an interaction say how she does it, by the ways there are", () => {
+    // A jump for what is over her is from a spot on the ground, and nothing her hands do there.
+    const jumps = (over: object) => found((m) => Object.assign(at(m, "interactions"), { target: { place: { location: at(m, "locations").id, x: 0, z: 0 } }, gesture: undefined, jumps: true }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(jumps({})).toEqual([]);
+    expect(jumps({ gesture: "heave" })).toContain("malformed interactions[0].jumps");
+    expect(jumps({ target: { object: "any" } })).toContain("malformed interactions[0].jumps");
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
     for (const gesture of [undefined, "strike", "heave", "bore"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);

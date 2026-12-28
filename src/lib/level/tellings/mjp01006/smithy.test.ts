@@ -202,14 +202,13 @@ describe("the smithy", () => {
     // She doesn't sit down before it is over.
     expect(offered(level, s, BENCH)).toBeNull();
     s = pull(s);
-    expect(state(s, "board")).toBe("through");
+    expect(state(s, "board")).toBe("split");
     expect(tongueOut(s)).toBe(false);
     expect(objective(level, s)).not.toBe("devil-broken");
     // Out in the yard the five stand by the bench, and leave room before it.
-    // Not even at the bench, while some of them may still be inside.
+    // Wherever she comes out of the doorway to, she can sit down from there on, and nothing holds her.
     expect(offered(level, s, BENCH)).toBeNull();
-    expect(comes(level, s, { location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 5.2 }).happened).toEqual([]);
-    for (const at of [{ ...BENCH, z: BENCH.z + 1 }, BENCH]) expect(comes(level, s, at).happened).toHaveLength(1);
+    for (const at of [{ location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 5.2 }, { ...BENCH, z: BENCH.z + 1 }, BENCH]) expect(comes(level, s, at).happened).toEqual(["out-of-the-smithy"]);
     s = comes(level, s, { location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 6.4 }).state;
     expect(s.checkpoint).toBe("before-the-bench");
     const five = FIVE.map((id) => s.world.companions![id]!.place!);
@@ -227,6 +226,17 @@ describe("the smithy", () => {
     for (const her of [BENCH, { ...BENCH, x: BENCH.x - 0.6, z: BENCH.z + 0.9 }, { ...BENCH, x: BENCH.x + 1.2 }]) {
       const { walkers } = actOut(level, before, gather(level, before, her, "before-the-bench"), "round-the-bench", her).company;
       for (const w of walkers) if (w.sit) expect(Math.hypot(w.x - w.sit.x, w.z - w.sit.z), w.id).toBeLessThan(0.85);
+    }
+    // However they stand about as she does, and in each other's way: at the end nobody is left standing before it.
+    const starts = gather(level, before, BENCH, "before-the-bench");
+    const about = [[-1.9, 5.7], [-0.4, 5.6], [-1.2, 5.2], [-1.5, 6.1], [-0.8, 6.3]] as const;
+    for (let turn = 0; turn < 5; turn++) {
+      const jam = { ...starts, walkers: starts.walkers.map((w, i) => ({ ...w, x: SMITHY.x + about[(i + turn) % 5]![0], z: SMITHY.z + about[(i + turn) % 5]![1] })) };
+      const { walkers } = actOut(level, before, jam, "round-the-bench", { ...BENCH, x: BENCH.x - 1.4, z: BENCH.z + 0.8 }).company;
+      for (const w of walkers) {
+        expect(w.walk, `${w.id} ${turn}`).toBeUndefined();
+        if (w.sit) expect(Math.hypot(w.x - w.sit.x, w.z - w.sit.z), `${w.id} ${turn}`).toBeLessThan(1.1);
+      }
     }
     // Four of the six sit, side by side on the bench with Elli between them, and the brothers stand.
     const at: Place = { ...BENCH, z: BENCH.z + 0.3 };
@@ -268,9 +278,9 @@ describe("the smithy", () => {
       }
     }
     expect(Math.hypot(at.x - OUT.x, at.z - OUT.z)).toBeLessThan(0.05);
-    company = actOut(level, s, company, "they-gather", at).company;
-    for (const w of company.walkers) expect(w.z - SMITHY.z, w.id).toBeGreaterThan(4.7);
+    // She sits down at once, whoever is still on the way.
     company = actOut(level, s, company, "round-the-bench", at).company;
+    for (const w of company.walkers) expect(w.z - SMITHY.z, w.id).toBeGreaterThan(4.7);
     for (const w of company.walkers) {
       const to = w.sit ?? s.world.companions![w.id]!.place!;
       expect(Math.hypot(w.x - to.x, w.z - to.z), w.id).toBeLessThan(1.8);

@@ -648,6 +648,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!isRecord(v.catches)) return add("malformed", `${path}.catches`, "catches is { fail }.");
     failText(v.catches.fail, `${path}.catches.fail`);
     momentNamed(v.catches.stage, `${path}.catches.stage`);
+    if (v.catches.close !== undefined && typeof v.catches.close !== "boolean") add("malformed", `${path}.catches.close`, "close is true or false.");
     if (problems.length > before) return;
     // Near its root no jump clears it, so there it catches no one. That must be the lesser part of it.
     const def = v as unknown as SweepDef;

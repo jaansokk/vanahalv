@@ -644,7 +644,8 @@ function stepOne(def: SweepDef, was: Swing, dt: number, { here, held }: Said, se
 
 /**
  * The sweep that touches Elli with her feet at `feet`, which is a capture, or null: never one that is
- * coming out, drawing back or held, nor nearer its root than `fairFrom`, nor once the level has ended.
+ * coming out, drawing back or held, nor nearer its root than `fairFrom` unless it catches `close` by it,
+ * nor once the level has ended.
  */
 export function sweptBy(module: LevelModule, state: LevelState, feet: Spot, sweeps: Sweeps): { by: Id; text: FailText; stage?: Id } | null {
   if (state.world.ending !== null || !module.sweeps?.length) return null;
@@ -654,7 +655,7 @@ export function sweptBy(module: LevelModule, state: LevelState, feet: Spot, swee
     const now = says[def.id]!;
     if (!def.catches || !swing || swing.out < 1 || swing.leaving || swing.held !== null || !now.here || now.held) continue;
     const from = groundDistance(def.root, feet);
-    if (from > def.length + body.radius || from < fairFrom(def)) continue;
+    if (from > def.length + body.radius || (!def.catches.close && from < fairFrom(def))) continue;
     if (touches(def, swing, feet)) return { by: def.id, text: def.catches.fail, ...(def.catches.stage ? { stage: def.catches.stage } : {}) };
   }
   return null;

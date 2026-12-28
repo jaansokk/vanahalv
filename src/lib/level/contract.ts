@@ -603,9 +603,10 @@ export interface SweepDef {
   active?: (ctx: LevelContext) => boolean;
   /**
    * Touching it is a capture, which fails the attempt with this line. Without it, it catches no one. So
-   * near its root that no jump could clear it, it catches no one either (./sweeps.ts `fairFrom`).
+   * near its root that no jump could clear it, it catches no one either (./sweeps.ts `fairFrom`), unless
+   * it catches `close`: then she has to keep out of there while it goes by.
    */
-  catches?: { fail: FailText; stage?: Id };
+  catches?: { fail: FailText; stage?: Id; close?: boolean };
   /**
    * How it is held, or null while it isn't. Read from the world, so a save keeps it: held, it lies
    * still, catches no one, and can be pulled taut. Let go, it draws back into its root.

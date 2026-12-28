@@ -6,7 +6,7 @@
 // The smithy's middle is at SMITHY. Its room is 3.86 m by 8.66 m, the door in its end at +z, towards
 // the camera, and the forge at -z. Seen from the hole, everything within 3.5 m is bare floor.
 
-import { placeBook, placeBuilding, placeMade, type ArrivalDef, type LevelContext, type Outcome, type SeatDef, type ShapeDef } from "@vanahalv/level";
+import { placeBook, placeBuilding, placeMade, type LevelContext, type Outcome, type SeatDef, type ShapeDef } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
 import { ROAD, SEAM } from "./way";
@@ -146,7 +146,7 @@ export const smithyScene: Scene = {
     fence: ["the fence", "aed"],
     "real-bench": ["the bench", "pink"],
     bore: ["Turn the auger", "Keera oherdit"],
-    "take-nail": ["Pick up the long nail", "Võta pikk nael"],
+    "try-nail": ["Pull at the long nail", "Tiri pikka naela"],
     pull: ["Pull the tongue", "Tõmba keelt"],
     sit: ["Sit down", "Istu"],
     "ending-room": ["Six of them, and room for four. It is a real bench.", "Neid on kuus ja ruumi on neljale. See on päris pink."],
@@ -171,20 +171,13 @@ export const smithyScene: Scene = {
     { id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) },
     // With the nail in her hands: caught after this, she still has it.
     { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ checkpoint: "by-the-book" }) },
-    // As she is out and clear of the doorway, or goes along the wall to the bench: whoever is still inside
-    // comes out after her, and they gather there. She sits down only then, or the level could end with
-    // some of them still in the smithy.
-    ...[
-      { id: "out-of-the-smithy", area: { x: [SEAM.yard + 4, 221], z: [SMITHY.z + 6.2, 6.8] } as const },
-      { id: "up-to-the-bench", area: { x: [SEAM.yard + 4, SMITHY.x - 0.9], z: [SMITHY.z + 4.9, 6.8] } as const },
-    ].map(
-      ({ id, area }): ArrivalDef => ({
-        id,
-        area,
-        active: (ctx) => ctx.solved("devil-broken") && ctx.world.facts.gathered !== true,
-        act: () => ({ stage: "they-gather", facts: { gathered: true }, companions: byTheBench, checkpoint: "before-the-bench" }),
-      }),
-    ),
+    // As soon as she is out she can sit down. Whoever is still on the way there then comes before the others sit.
+    {
+      id: "out-of-the-smithy",
+      area: { x: [SEAM.yard + 4, 221], z: [SMITHY.z + 4.9, 6.8] },
+      active: (ctx) => ctx.solved("devil-broken") && ctx.world.facts.gathered !== true,
+      act: () => ({ facts: { gathered: true }, companions: byTheBench, checkpoint: "before-the-bench" }),
+    },
   ],
   land: {
     ground: [{ shapes: ["yard-ground"], of: "meadow" }],
@@ -259,11 +252,12 @@ export const smithyScene: Scene = {
       // Far enough out that there is room for her to pull at it between the nail and the wall.
       reach: [1.5, 2.2],
       active: ({ world }) => world.facts.tongue === true && pulls({ world }) < 4,
-      catches: { fail: true, stage: "in-its-coils" },
-      // It has died once the light comes back at the hole, which it does in the last pull's moment.
+      // By its root too: it goes through nobody who stands there.
+      catches: { fail: true, stage: "in-its-coils", close: true },
+      // It has died once the board has split, which it does in the last pull's moment.
       held: (ctx) => {
         const n = nailed(ctx);
-        return n && { ...n, dead: ctx.world.objects.board?.state === "through" };
+        return n && { ...n, dead: ctx.world.objects.board?.state === "split" };
       },
     },
   ],
@@ -289,7 +283,7 @@ export const smithyScene: Scene = {
       // It can be tried from the first, so that she knows it is for something. It gives a little, and stays.
       id: "try-the-nail",
       target: { object: "nail-in-block" },
-      prompt: "take-nail",
+      prompt: "try-nail",
       offered: ({ world }) => world.carrying === null && world.facts.tongue !== true,
       act: ({ world }) => ({ objects: { "nail-in-block": { state: world.objects["nail-in-block"]?.state === "leant" ? "stuck" : "leant" } } }),
     },
@@ -297,7 +291,7 @@ export const smithyScene: Scene = {
       id: "strike-tongue",
       target: { sweep: "tongue" },
       // A step further than her arm, so that she needn't stand where it catches her, or put the nail down by mistake.
-      reach: 1.6,
+      reach: 2,
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx),
@@ -321,7 +315,7 @@ export const smithyScene: Scene = {
       offered: (ctx) => nailed(ctx) !== null && ctx.world.carrying === null && !ctx.solved("devil-broken"),
       act: (ctx): Outcome => {
         const out = OUT[pulls(ctx)];
-        if (!out) return { stage: "it-falls-to-dust", facts: { pulls: 4 }, objects: { board: { state: "through" } }, companions: byTheBench, solve: "devil-broken", checkpoint: "tongue-is-nailed" };
+        if (!out) return { stage: "it-falls-to-dust", facts: { pulls: 4 }, objects: { board: { state: "split" } }, companions: byTheBench, solve: "devil-broken", checkpoint: "tongue-is-nailed" };
         const { who, moment, solve } = out;
         const side = sideOf(ctx);
         const there = waiting(ROOM, IN_THERE[side]);
@@ -376,31 +370,23 @@ export const smithyScene: Scene = {
       })),
     ),
     {
-      // With all her strength, and three blows from outside. Then it goes limp, and the light comes back at the hole.
+      // With all her strength, and whoever is outside goes three times against the wall: the board cracks, and splits. Then it goes limp.
       id: "it-falls-to-dust",
       beats: [
-        { seconds: 1.8, elli: { haul: { sweep: "tongue", hard: true } } },
-        { seconds: 1, shake: 0.8 },
-        { seconds: 0.9, shake: 0.9 },
-        { seconds: 1.1, shake: 1 },
-        { seconds: 2.3, objects: { board: { state: "through" } }, elli: { haul: null, face: HATCH } },
+        { seconds: 1.8, elli: { haul: { sweep: "tongue", hard: true } }, camera: HATCH },
+        { seconds: 1, shake: 0.8, camera: HATCH },
+        { seconds: 0.9, shake: 0.9, objects: { board: { state: "cracked" } }, camera: HATCH },
+        { seconds: 1.1, shake: 1, objects: { board: { state: "split" } }, camera: HATCH },
+        { seconds: 2.3, elli: { haul: null, face: HATCH }, camera: HATCH },
         // They go out, and the picture goes after them.
         { seconds: 1.9, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(0, 4.6, 1.3) }, camera: at(0, 3.8) },
-      ],
-    },
-    {
-      id: "they-gather",
-      beats: [
-        { seconds: 5.2, waits: 2, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(-3.2, 5.6, 1.2) }, camera: at(REAL_BENCH.x - 0.6, REAL_BENCH.z + 0.6) },
-        // They look at her, and she at the bench.
-        { seconds: 1.6, face: Object.fromEntries(FIVE.map((id) => [id, at(REAL_BENCH.x + 0.6, 6.2)])), elli: { face: at(REAL_BENCH.x, REAL_BENCH.z, 0.5) } },
       ],
     },
     {
       id: "round-the-bench",
       beats: [
         // Wherever the brothers have stepped aside to meanwhile, they come back to where they hide nobody.
-        { seconds: 2.4, waits: 2.5, walk: { ...BEFORE_SEATS, ...spotsOf(BROTHERS, ABOUT_BENCH) }, elli: { sit: ELLIS_SEAT }, camera: at(REAL_BENCH.x, REAL_BENCH.z) },
+        { seconds: 2.4, waits: 6, walk: { ...BEFORE_SEATS, ...spotsOf(BROTHERS, ABOUT_BENCH) }, elli: { sit: ELLIS_SEAT }, camera: at(REAL_BENCH.x, REAL_BENCH.z) },
         { seconds: 6, sit: SEATS },
       ],
     },

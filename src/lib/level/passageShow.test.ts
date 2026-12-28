@@ -1,6 +1,6 @@
 // When a passage just acted out shows, and what becomes of it when something takes its place.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPassageShow, PASSAGE_AFTER_MS, PASSAGE_LEAST_MS } from "./passageShow";
+import { createPassageShow, PASSAGE_AFTER_MS, PASSAGE_LEAST_MS, PASSAGE_SEEN_MS } from "./passageShow";
 
 const STAYS = 12000;
 function show() {
@@ -65,6 +65,19 @@ describe("a passage just acted out", () => {
     expect(s.shown()).toBe("b");
     go(PASSAGE_LEAST_MS);
     expect(s.shown()).toBe("c");
+  });
+
+  it("isn't shown again once a moment has cut it short, if it was there long enough to be taken in", () => {
+    for (const [seen, after] of [[PASSAGE_SEEN_MS - 100, "a"], [PASSAGE_SEEN_MS + 100, "b"]] as const) {
+      const s = show();
+      s.add("a");
+      go(PASSAGE_AFTER_MS + seen);
+      s.hold({ putBy: true, paused: false });
+      s.add("b");
+      s.hold(FREE);
+      go(PASSAGE_AFTER_MS);
+      expect(s.shown(), `${seen}`).toBe(after);
+    }
   });
 
   it("gives way where another comes first, whose moment is seen first too", () => {

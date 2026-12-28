@@ -185,6 +185,9 @@ describe("what touches Elli", () => {
     const fair = fairFrom(def);
     expect(sweptBy(level, state, spot(fair - 0.02, -75), resting)).toBeNull();
     expect(sweptBy(level, state, spot(fair + 0.02, -75), resting)).not.toBeNull();
+    // Unless the level says it catches there too.
+    const close = yard({ catches: { fail: true, close: true } });
+    for (const r of [0.4, fair - 0.02, fair + 0.02]) expect(sweptBy(close, state, spot(r, -75), resting), `${r}`).not.toBeNull();
   });
 
   it("is nothing while it comes out, once it is held, once the level has ended, or without a catch", () => {

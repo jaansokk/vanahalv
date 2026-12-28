@@ -4,8 +4,10 @@ import type { Id } from "./contract";
 
 /** How long play goes on by itself before the passage of what just happened shows, so that it is seen first, in milliseconds. */
 export const PASSAGE_AFTER_MS = 2500;
-/** How long a passage stays at least with the next one waiting, and after which it doesn't come back once put by. */
+/** How long a passage stays at least with the next one waiting. */
 export const PASSAGE_LEAST_MS = 6000;
+/** How long one has shown for it not to come back once put by: it would seem to be said twice. The menu keeps it. */
+export const PASSAGE_SEEN_MS = 2500;
 
 export interface PassageShow {
   /** What a step does to those waiting, the one shown first among them. */
@@ -73,7 +75,7 @@ export function createPassageShow(on: (shown: Id | null) => void, stays: (id: Id
     hold(by) {
       if (by.putBy === held.putBy && by.paused === held.paused) return;
       halt();
-      if (by.putBy && !held.putBy && waiting.length > 0 && seen >= PASSAGE_LEAST_MS) drop();
+      if (by.putBy && !held.putBy && waiting.length > 0 && seen >= PASSAGE_SEEN_MS) drop();
       held = by;
       go(false);
     },
