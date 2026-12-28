@@ -19,6 +19,7 @@ import { COVERINGS, type Covering, type Drawing } from "../lib/walkIn/coverings"
 import { box, merged, polygons, rod } from "../lib/walkIn/shapes";
 import { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "../lib/walkIn/surfaces";
 import { BoxesMesh } from "./BoxesMesh";
+import { castTogether } from "./castTogether";
 import { ChimneySmoke } from "./ChimneySmoke";
 import { useDispose } from "./dispose";
 import { rock } from "./geometry";
@@ -148,15 +149,20 @@ function materialOf(spec: SurfaceSpec): MeshStandardMaterial {
 /** Each geometry in its surface. What is dark or glows casts no shadow. */
 function Surfaces({ parts }: { parts: Parts }) {
   // Materials of its own for each part, since a part fades by its materials.
-  const shown = useMemo(() => SURFACE_NAMES.flatMap((name) => (parts[name] ? [{ name, geometry: parts[name], material: materialOf(SURFACES[name]) }] : [])), [parts]);
-  useDispose(useMemo(() => shown.flatMap((s) => [s.geometry, s.material]), [shown]));
+  const shown = useMemo(() => {
+    const pieces = SURFACE_NAMES.flatMap((name) => {
+      const spec: SurfaceSpec = SURFACES[name];
+      return parts[name] ? [{ name, geometry: parts[name], material: materialOf(spec), casts: name !== "dark" && !(spec.kind === "plain" && spec.glow) }] : [];
+    });
+    const casting = castTogether(pieces);
+    return pieces.map((p, i) => ({ ...p, casting: casting[i]! }));
+  }, [parts]);
+  useDispose(useMemo(() => [...new Set(shown.flatMap((s) => [s.geometry, s.casting.geometry, s.material]))], [shown]));
   return (
     <>
-      {shown.map(({ name, geometry, material }) => {
-        const spec: SurfaceSpec = SURFACES[name];
-        const lit = name !== "dark" && !(spec.kind === "plain" && spec.glow);
-        return <mesh key={name} geometry={geometry} material={material} castShadow={lit} receiveShadow={lit} />;
-      })}
+      {shown.map(({ name, casts, casting, material }) => (
+        <mesh key={name} {...casting} material={material} receiveShadow={casts} />
+      ))}
     </>
   );
 }

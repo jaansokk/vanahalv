@@ -1,4 +1,4 @@
-import { AnimationMixer, Box3, MeshStandardMaterial, type AnimationClip, type Material, type Mesh, type Object3D } from "three";
+import { AnimationMixer, Box3, MeshStandardMaterial, Sphere, type AnimationClip, type Material, type Mesh, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { MutedTone } from "../lib/casting";
 import { relaxArms, repairSkinWeights } from "../lib/pose";
@@ -34,6 +34,19 @@ export function idleClip(clips: readonly AnimationClip[]): AnimationClip | undef
   return plain.find((c) => /\|idle$/i.test(c.name) || /^idle$/i.test(c.name)) ?? plain[0] ?? clips.find((c) => /(\||_)(swim|flying)$/i.test(c.name));
 }
 
+/** How much room a model is given round its standing size for what its clips do, before it counts as out of view. */
+const ROOM = 2;
+
+/** Leaves every mesh of a model out of the picture only when all of it is well out of view: a skinned mesh's own bounds stay where it was modelled. */
+export function boundWhole(model: Object3D, box: Box3): void {
+  const whole = box.getBoundingSphere(new Sphere());
+  whole.radius *= ROOM;
+  model.traverse((o) => {
+    const mesh = o as Mesh & { boundingSphere?: Sphere };
+    if (mesh.isMesh) mesh.boundingSphere = whole.clone().applyMatrix4(mesh.matrixWorld.clone().invert());
+  });
+}
+
 export interface PreparedModel {
   model: Object3D;
   /** Plays the figure's idle clip, if it has one. */
@@ -56,7 +69,6 @@ export function prepareModel(scene: Object3D, animations: readonly AnimationClip
       if (weights && "setXYZW" in weights) repairSkinWeights(weights);
       if (material) mesh.material = material;
       mesh.castShadow = true;
-      mesh.frustumCulled = false;
     }
   });
   const clip = idleClip(animations);
@@ -65,6 +77,7 @@ export function prepareModel(scene: Object3D, animations: readonly AnimationClip
   // or a fresh clone measures as if lying down.
   model.updateMatrixWorld(true);
   const box = new Box3().setFromObject(model);
+  boundWhole(model, box);
   const mixer = new AnimationMixer(model);
   if (clip) mixer.clipAction(clip).play();
   return { model, mixer, box };

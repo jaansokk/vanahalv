@@ -4,6 +4,7 @@ import type { Group } from "three";
 import { layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
 import type { MadeThing } from "../../lib/made/contract";
 import { changeOf, during, placing, stirred, type Change, type Placing } from "../../lib/made/moving";
+import { castTogether, type Casting } from "../castTogether";
 import { materialOf, shaded, shades } from "./materials";
 
 // A made thing or place, drawn in its own surfaces: each part a group that goes to where the
@@ -16,6 +17,17 @@ const CHANGE = 0.6;
 /** How long a part takes to stir as much as its state says, once it is in it, in seconds. */
 const STIRS_IN = 0.4;
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+/** How each part of each thing casts its shadow, worked out once, and shared as its geometry is. */
+const castings = new Map<string, readonly Casting[]>();
+function castingsOf(thing: MadeThing, part: string, layers: readonly Layer[]): readonly Casting[] {
+  const key = `${thing.id}|${part}`;
+  const hit = castings.get(key);
+  if (hit) return hit;
+  const made = castTogether(layers.map((l) => ({ geometry: l.geometry, material: materialOf(l.surface), casts: shades(l.surface) })));
+  castings.set(key, made);
+  return made;
+}
 
 /** Puts a part's group where `p` says. */
 function put(g: Group, p: Placing): void {
@@ -66,10 +78,11 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
       g.scale.set(1 + 0.05 * Math.sin(t * 13.3), lift, 1 + 0.05 * Math.sin(t * 11.1 + 2));
     }
   });
+  const casting = castingsOf(thing, part, layers);
   return (
     <group ref={ref} position={start.at} quaternion={start.turn} scale={start.scale} visible={start.shown}>
-      {layers.map((l) => (
-        <mesh key={l.surface} geometry={l.geometry} material={materialOf(l.surface)} castShadow={shades(l.surface)} receiveShadow={shaded(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
+      {layers.map((l, i) => (
+        <mesh key={l.surface} {...casting[i]!} material={materialOf(l.surface)} receiveShadow={shaded(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
       ))}
     </group>
   );
