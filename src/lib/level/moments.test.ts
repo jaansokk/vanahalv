@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { companyParts, gather, join, standsOf, stepCompany, type Walker } from "./companions";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
-import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
+import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, ShapeDef, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
 import { asideFor, countedOf, lengthOf, MOMENTS, play, heldIn, shownIn, stage, watched, type Staging } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
@@ -229,6 +229,27 @@ describe("a staged moment", () => {
     expect(highest).toBeLessThanOrEqual(0.2 + 1e-6);
     expect(company.walkers[0]!.y).toBe(0);
     expect(company.walkers[0]!.x).toBeCloseTo(17, 1);
+  });
+
+  it("has one come down below where it began, and be gone where nobody can stand", () => {
+    const leapFrom = (extra: Partial<LevelModule>, fall: number) => {
+      const m = walkLevel({ ...extra, moments: [{ id: "down", beats: [{ seconds: 1, leap: { ash: { x: 2, z: 0, height: 0.5, fall } } }, { seconds: 0.5 }] }] });
+      const s = applyOutcome(m, started(m), { companions: { ...everyone("away"), ash: { doing: "waiting", place: { location: "lane", x: 16, z: -0.75, y: 0.3 } } } }, null, "word").state;
+      const heights: number[] = [];
+      const { company } = actOut(m, s, gather(m, s, on(18), "on-lane"), "down", on(20), 1 / 60, (c, st) => { if (st.beat === 0 && c.walkers[0]) heights.push(c.walkers[0].y); });
+      return { heights, company };
+    };
+    const step: ShapeDef = { id: "step", at: [15.5, 0.15, -0.75], size: [2, 0.3, 1.5] };
+    const { heights, company } = leapFrom({ shapes: [step] }, 0.3);
+    expect(heights[0]).toBeCloseTo(0.3, 1);
+    expect(Math.max(...heights)).toBeGreaterThan(0.6);
+    expect(heights.at(-1)).toBeLessThan(0.1);
+    expect(company.walkers[0]).toMatchObject({ x: expect.closeTo(18, 1), y: 0 });
+    // The ground holds it up, however far down it is told to go.
+    expect(Math.min(...leapFrom({ shapes: [step] }, 2).heights)).toBeGreaterThanOrEqual(0);
+    // In a hazard nobody can stand: it is gone as it comes down.
+    const over: Partial<LevelModule> = { shapes: [step], hazards: [{ id: "mire", area: { x: [17.4, 19], z: [-3, 3] }, below: 0.1, fail: "t" }] };
+    expect(leapFrom(over, 0.6).company.walkers.filter((w) => w.id === "ash" && !w.vanish)).toEqual([]);
   });
 
   it("keeps where one it brought in stands, for one then told to wait there", () => {
