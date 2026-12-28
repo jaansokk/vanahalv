@@ -6,7 +6,9 @@ import type { BodyBox } from "./contract";
 import { bodyIn, findThing, layersOf, poseOf, statesOf } from "./catalogue";
 import { EYES, eyes, shutEyes } from "./eyes";
 import { during, changeOf, placing } from "./moving";
+import { smithyLogTall } from "../walkIn/smithyLogTall";
 import { BOUGH } from "./things/bough";
+import { DOORWAY, HUT } from "./things/lakeside";
 
 const thing = (id: string) => findThing(id)!;
 /** A part's points as a state has them. */
@@ -211,6 +213,37 @@ describe("the bench for six", () => {
     expect(b!.min.x - a!.max.x).toBeGreaterThanOrEqual(1.3);
     // And nothing of what is drawn lies in the way.
     for (const part of ["left", "right", "leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]) for (const p of points("seat-for-six", "split", part)) expect(Math.abs(p.x)).toBeGreaterThan(0.65);
+  });
+});
+
+describe("the smithy far off", () => {
+  const hut = (surface: string) => {
+    const p = layersOf(thing("far-smithy")).find((l) => l.surface === surface)!.geometry.getAttribute("position");
+    return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i));
+  };
+
+  it("has the measures of the smithy she comes to: its walls, its roof with hipped ends, and its door", () => {
+    const door = smithyLogTall.doorways[0]!.panel;
+    const roof = smithyLogTall.roof!;
+    const half = roof.depth / 2;
+    const own = boxOf(hut("shingle"));
+    expect(own.max.x).toBeCloseTo(half, 1);
+    expect(own.max.z - own.min.z).toBeCloseTo(roof.length, 1);
+    expect(own.max.z).toBeCloseTo(roof.cx + roof.length / 2 - door.at, 1);
+    expect(HUT.eave).toBeCloseTo(roof.eave, 1);
+    expect(HUT.ridge).toBeCloseTo(roof.ridge, 1);
+    // Hipped: over the door its ridge begins well behind its eave, over a gable as wide as there.
+    expect(HUT.gable.half).toBeCloseTo(half * roof.gablet, 1);
+    expect(HUT.front - HUT.gable.front).toBeCloseTo(half * (1 - roof.gablet), 1);
+    expect([2 * DOORWAY.half, DOORWAY.high]).toEqual([door.to - door.from, door.top]);
+  });
+
+  it("stands with its whole foot on its knoll, which goes down to the land from there", () => {
+    const ground = hut("grass");
+    const under = ground.filter((p) => Math.abs(p.x) < HUT.half + 0.4 && p.z < 0.4 && p.z > -HUT.long - 0.4);
+    expect(under.length).toBeGreaterThan(100);
+    for (const p of under) expect(Math.abs(p.y)).toBeLessThan(0.15);
+    expect(boxOf(ground).min.y).toBeLessThan(-2);
   });
 });
 
