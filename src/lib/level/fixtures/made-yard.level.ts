@@ -139,6 +139,7 @@ const ROAD_THINGS: readonly Row[] = [
   // The mill pond, with its dam where that stands in it, and the stone to reach the dam's beam from.
   ["mill-pond", "the mill pond", "veskitiik", 140, 35, 0, { reach: 5.4 }],
   ["mill-dam", "the mill dam", "veskipais", 144.05, 35.5, 0, { reach: 1.6 }],
+  ["road-culvert", "the culvert", "truup", 147.6, 40.7, 0, { reach: 1.4 }],
   ["old-millstone", "the old millstone", "vana veskikivi", 144.05, 39.55, 24],
   ["sluice-beam", "the sluice", "lüüs", 150, 51, 0, { reach: 1.2 }],
   ["seat-for-six", "the bench with room for six", "pink kuuele", 153, 34, 270, { reach: 1.6 }],
@@ -284,9 +285,9 @@ export default defineLevel({
   // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
   // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
   // stands on felled ground. Revision 5 put the eyes in the dark there, the trunk a flood left, and a mill
-  // pond and its dam in the place of both ponds, and in the yard two lanterns and the nail that is stuck.
-  revision: 5,
-  restores: [1, 2, 3, 4].map((from) => ({ from, upgrade: withNew })),
+  // pond and its dam in the place of both ponds, and in the yard two lanterns and the nail that is stuck. Revision 6 put a culvert below the dam.
+  revision: 6,
+  restores: [1, 2, 3, 4, 5].map((from) => ({ from, upgrade: withNew })),
   title: "title",
   languages: ["en", "et"],
   strings: {
