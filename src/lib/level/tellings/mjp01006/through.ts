@@ -71,16 +71,16 @@ export function through(level: LevelModule): Step[] {
   walks([84.4, -3.4], [85.2, -5.6], [88.6, -5.6], [92.1, -4]);
   come({ ...at, y: 1 }, "pond-beam");
   step("the-pond-is-drained");
-  walks([93, 0], [STUMPS.x, STUMPS.z + 1.6]);
+  walks([93, 0], [STUMPS.x, STUMPS.z + 1.2]);
   act("ask-in-the-clearing");
   step("in-the-clearing");
-  walks([111.4, 0.3], [BLOCK.x + 0.2, BLOCK.z + 0.9]);
+  walks([BLOCK.x + 0.2, BLOCK.z + 0.9]);
   act("take-the-axe");
-  walks([BENCH.x - 1, 0.1]);
+  walks([BENCH.x - 1, 0.3], [BENCH.x, BENCH.z + 0.75]);
   act("strike-the-bench");
   act("strike-it-again");
   step("the-bench-is-broken");
-  walks([118, 0], [128.6, 0]);
+  walks([112, 0], [118, 0], [128.6, 0]);
   step("on-the-brow");
   // She jumps where the roots are, and hangs from the pine's limb.
   walks([134.6, 0]);

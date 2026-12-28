@@ -7,6 +7,7 @@ import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
 import type { Refused } from "../traversal/step";
 import type { GestureKind, ObjectDef, ObjectState, WorldState } from "./contract";
 import { REACH_HIGH, TIPTOE, tiptoeGain } from "./reach";
+import { besideAt } from "./oneHand";
 import { WORK, type Tool } from "./work";
 
 /**
@@ -289,6 +290,8 @@ export interface CarriedThing {
   width: number;
   /** Where her palms go on it, in its own space, where that isn't its sides (./contract.ts `ObjectDef.hands`). */
   hands?: ObjectDef["hands"];
+  /** Held by her side in one hand, by its handle (./oneHand.ts). */
+  haft?: ObjectDef["haft"];
 }
 
 /**
@@ -326,8 +329,11 @@ export function holdOf(thing: CarriedThing | null = null): { height: number; out
  * her, so it is never behind her back. It is the place of the thing's base (`holdOf`). Raised, it goes
  * as high as the grown Elli's hold would for her size, however low she carries it. Only where it is
  * drawn and where her arms and eyes go: what she reaches and where she puts it down are her body's.
+ * What has a handle is by her right side instead, and is drawn in that hand (./oneHand.ts): this is
+ * where its head is, near enough, for her eyes and for whoever would stand there.
  */
 export function heldAt(feet: Vec3, yaw: number, lift: number, thing: CarriedThing | null = null): Vec3 {
+  if (thing?.haft) return besideAt(feet, yaw, lift);
   const hold = holdOf(thing);
   const rise = lift > 0 ? sized(HOLD.lift) + (sized(HOLD.height) - hold.height) : sized(HOLD.lift);
   return { x: feet.x + Math.sin(yaw) * hold.out, y: feet.y + hold.height + rise * lift, z: feet.z + Math.cos(yaw) * hold.out };
@@ -337,10 +343,10 @@ export function heldAt(feet: Vec3, yaw: number, lift: number, thing: CarriedThin
  * Where each hand holds `thing`, its base at `hold` and she facing `yaw`: on its two sides, towards
  * its near side, as low on it as her arms reach from her shoulders, `feet` being where she stands
  * (`CARRY`), or on its handle where it says (`hands`). Null for the grown Elli, whose hands go to her
- * hold as they always have.
+ * hold as they always have, and for what she has in one hand.
  */
 export function gripsAt(hold: Vec3, feet: Vec3, yaw: number, thing: CarriedThing | null): { l: Vec3; r: Vec3 } | null {
-  if (!thing || body.scale >= 1) return null;
+  if (!thing || thing.haft || body.scale >= 1) return null;
   if (thing.hands) {
     const [ahead, across] = [{ x: Math.sin(yaw), z: Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
     const wrist = ([x, y, z]: readonly [number, number, number]): Vec3 => {

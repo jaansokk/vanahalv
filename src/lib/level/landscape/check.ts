@@ -20,7 +20,7 @@ const isSpot = (v: unknown): v is { x: number; z: number; y?: number } => isObj(
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
 
 /** How far a landscape's numbers may go: metres, and shares of the usual. */
-export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], light: [0.5, 3] } as const);
+export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], light: [0.5, 6] } as const);
 const isIn = ([least, most]: readonly [number, number], v: unknown) => isNum(v) && v >= least && v <= most;
 
 /** Checks `landscape` against the level's shapes and its locations' views, telling `add` what is wrong. */

@@ -169,6 +169,17 @@ describe("assets built in code", () => {
     expect(messages((m) => (m.actors = [{ ...miller, height: undefined }]))).toEqual(["actors[0].height: A made figure has a height of its own: write it with placePerson."]);
   });
 
+  it("say where a handle is with places on it and two ways square to each other, on something she carries and not both ways at once", () => {
+    const haft = { grips: { l: [-0.2, 0, 0], r: [0, 0, 0] }, along: [1, 0, 0], edge: [0, 0, 1], lands: [0.25, 0, 0.1] };
+    expect(messages((m) => Object.assign(pail(m), { haft }))).toEqual([]);
+    expect(messages((m) => Object.assign(pail(m), { haft: { ...haft, swing: "stab" } }))).toEqual([]);
+    expect(messages((m) => Object.assign(pail(m), { haft: { ...haft, lands: [1, 0] } }))).toEqual(["objects[0].haft: haft gives grips, with l and r, along, edge and lands, each as [x, y, z]."]);
+    expect(messages((m) => Object.assign(pail(m), { haft: { ...haft, edge: [1, 0, 1] } }))).toEqual(["objects[0].haft: along and edge are two ways square to each other: along the handle to the end that strikes, and the side of it that leads."]);
+    expect(messages((m) => Object.assign(pail(m), { haft: { ...haft, swing: "throw" } }))).toEqual(['objects[0].haft.swing: A tool is swung as "chop" or "stab".']);
+    expect(messages((m) => Object.assign(pail(m), { haft, carry: undefined }))).toEqual(["objects[0].haft: Only something Elli can carry is held by its handle: give it carry: true, or leave haft out."]);
+    expect(messages((m) => Object.assign(pail(m), { haft, hands: haft.grips }))).toEqual(["objects[0].haft: She holds it by her side in one hand, or before her in both: give haft or hands, not both."]);
+  });
+
   it("say where her hands go only on something she can carry", () => {
     const hands = { l: [0.1, 0, 0], r: [-0.1, 0, 0] };
     expect(messages((m) => Object.assign(pail(m), { hands }))).toEqual([]);

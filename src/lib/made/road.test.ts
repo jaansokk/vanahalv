@@ -1,4 +1,4 @@
-// What a road leads past that isn't what it seems (./things/roadside.ts, sixpond.ts, sluice.ts, seat.ts,
+// What a road leads past that isn't what it seems (./things/roadside.ts, sixpond.ts, sluice.ts,
 // heap.ts, bough.ts): the measures a level counts on, and that a pair of eyes is all that gives them away.
 import { Box3, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
@@ -62,7 +62,6 @@ describe("the pair of eyes", () => {
   it.each([
     ["night-devil", ["awake"]],
     ["six-pond", ["watching", "closing", "draining"]],
-    ["seat-for-six", ["reared"]],
     ["branch-heap", ["stirring", "gaping", "over"]],
   ])("shows in %s only while that watches", (id, open) => {
     const shown = Object.keys(statesOf(thing(id))).filter((s) => !poseOf(thing(id), s, EYES)?.hidden);
@@ -181,42 +180,6 @@ describe("the sluice", () => {
   it("leaves room to hang there: nothing solid 0.42 m beside it or 1.45 m under it", () => {
     const room = new Box3(new Vector3(4.5, 2.4 - 0.2 - 1.45, -0.15 - 0.42), new Vector3(6.5, 2.2, 0.15 + 0.42));
     for (const s of ["shut", "lifted"]) for (const b of bodyIn(thing("sluice-beam"), s)) expect(solid(b).intersectsBox(room)).toBe(false);
-  });
-});
-
-describe("the bench for six", () => {
-  const seat = thing("seat-for-six");
-  const long = (s: string) => boxOf([...points("seat-for-six", s, "left"), ...points("seat-for-six", s, "right")]).getSize(new Vector3()).x;
-
-  it("grows by one more seat than its five", () => {
-    expect(long("six") / long("five")).toBeCloseTo(6 / 5, 2);
-    expect(statesOf(seat).six!.seconds).toBe(1.2);
-  });
-
-  it("stands on its feet as it grows and as it rears", () => {
-    for (const [s, legs] of [["five", ["leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]], ["six", ["leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]], ["reared", ["leg-left-front", "leg-left-back"]]] as const) {
-      for (const leg of legs) expect(Math.abs(boxOf(points("seat-for-six", s, leg)).min.y), `${s} ${leg}`).toBeLessThan(0.04);
-    }
-  });
-
-  it("holds together while it rears: its legs and its eyes go with the seat", () => {
-    // The middle of the seat over a leg, and that leg's top, half-way up.
-    const midway = (part: string, p: Vector3) => {
-      const [a, b] = [poseOf(seat, "six", part), poseOf(seat, "reared", part)];
-      const { at, turn, scale } = during(changeOf(placing(a), a, b), 0.5);
-      return p.clone().multiply(scale).applyQuaternion(turn).add(at);
-    };
-    const hip = midway("right", new Vector3(0.775, 0.39, 0));
-    for (const leg of ["leg-right-front", "leg-right-back"]) expect(midway(leg, new Vector3(0.775, 0.39, 0)).distanceTo(hip), leg).toBeLessThan(0.09);
-    const under = midway("right", new Vector3(0.62 / 1.2, 0.39, 0));
-    expect(midway(EYES, new Vector3(0.62, 0.388, 0)).distanceTo(under)).toBeLessThan(0.05);
-  });
-
-  it("leaves a way at least 1.3 m wide between its halves once it is split", () => {
-    const [a, b] = bodyIn(seat, "split").map(solid).sort((p, q) => p.min.x - q.min.x);
-    expect(b!.min.x - a!.max.x).toBeGreaterThanOrEqual(1.3);
-    // And nothing of what is drawn lies in the way.
-    for (const part of ["left", "right", "leg-left-front", "leg-left-back", "leg-right-front", "leg-right-back"]) for (const p of points("seat-for-six", "split", part)) expect(Math.abs(p.x)).toBeGreaterThan(0.65);
   });
 });
 

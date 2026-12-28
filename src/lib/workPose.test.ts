@@ -7,10 +7,12 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CHILD } from "./figure";
 import { gaitClips, poser, rigOf, type Rig } from "./gait";
+import { besideHand, inHand } from "./level/oneHand";
 import { WORK, shouldersAt, toolOf, workAt, type Task, type WorkPose } from "./level/work";
 import { CLIPS } from "./locomotion";
+import { placeMade } from "./made/place";
 import { reshape, shapeOf } from "./reshape";
-import { bodyAtWork, handsAtWork } from "./workPose";
+import { bodyAtWork, handNow, handRound, handsAtWork } from "./workPose";
 
 const asset = (name: string) => new URL(`../../assets/elli/${name}`, import.meta.url);
 function load(name: string): Promise<{ scene: Group; animations: AnimationClip[] }> {
@@ -22,10 +24,13 @@ function load(name: string): Promise<{ scene: Group; animations: AnimationClip[]
 const thing = { id: "tool", name: "tool", location: "yard", at: { x: 0, z: 0 } } as const;
 const axe = toolOf({ ...thing, asset: "library:item_axe_hand", size: 0.45 });
 const nail = toolOf({ ...thing, asset: "made:long-nail" });
+const longAxe = toolOf(placeMade("small-axe", { ...thing }).object);
 const TASKS: Readonly<Record<string, Task>> = {
   "an axe on a bench": { how: "strike", ahead: 0.44, height: 0.45, tool: axe },
   "an axe on a bench she stands against": { how: "strike", ahead: 0.3, height: 0.45, tool: axe },
   "an axe on a block on the ground": { how: "strike", ahead: 0.44, height: 0.15, tool: axe },
+  "a long-handled axe on a bench": { how: "strike", ahead: 0.44, height: 0.45, tool: longAxe },
+  "a long-handled axe on a log on a stump": { how: "strike", ahead: 0.44, height: 0.55, tool: longAxe },
   "a nail in the floor": { how: "strike", ahead: 0.44, height: 0.05, tool: nail },
   "a nail in something thicker": { how: "strike", ahead: 0.36, height: 0.16, tool: nail },
   "bare fists on a lid": { how: "strike", ahead: 0.44, height: 0.55, tool: null },
@@ -141,6 +146,57 @@ describe.each(Object.entries(TASKS))("%s", (_, task) => {
     for (const t of [0, WORK[task.how].s]) {
       pose(task, t);
       ["pelvis", "Head", "hand_l", "hand_r"].map(at).forEach((p, i) => expect(p.distanceTo(stood[i]!)).toBeLessThan(1e-3));
+    }
+  });
+});
+
+describe("a tool by her side in one hand", () => {
+  const FINGERS = ["index", "middle", "ring", "pinky"] as const;
+  /** Her as she stands, her arm `swing` radians ahead with the axe in it, and where the axe lies in her hand. */
+  function holds(swing: number, lift = 0) {
+    rig.model.position.set(0, 0, 0);
+    stand(0);
+    parent.updateMatrixWorld(true);
+    const hand = besideHand(at("upperarm_r"), swing, lift);
+    handRound(rig.bones, hand, FOOTING);
+    parent.updateMatrixWorld(true);
+    const now = handNow(rig.bones)!;
+    const { at: base, turn } = inHand(longAxe, now);
+    const point = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z).applyQuaternion(turn).add(new Vector3(base.x, base.y, base.z));
+    return { hand, now, handle: [point(longAxe.grips.l), point({ ...longAxe.lands, z: 0 })] as const, head: point(longAxe.lands) };
+  }
+
+  it("is where the rules have her hand, within her arm's reach", () => {
+    for (const swing of [-1, 0, 1]) {
+      const { hand, now } = holds(swing);
+      for (const k of ["wrist", "along", "across"] as const) expect(new Vector3(now[k].x, now[k].y, now[k].z).distanceTo(new Vector3(hand[k].x, hand[k].y, hand[k].z)), k).toBeLessThan(0.03);
+    }
+  });
+
+  it("has her fingers closed round the handle, on all sides of it", () => {
+    const { handle } = holds(0);
+    const [a, b] = handle;
+    const line = b.clone().sub(a).normalize();
+    // Which way out from the handle's middle each joint of a finger is.
+    const round = (bone: string) => {
+      const p = at(bone).sub(a);
+      return p.addScaledVector(line, -p.dot(line));
+    };
+    for (const finger of FINGERS) {
+      const joints = [1, 2, 3].map((i) => round(`${finger}_0${i}_r`));
+      const tip = round(`${finger}_04_leaf_r`);
+      for (const j of [...joints, tip]) expect(j.length(), finger).toBeLessThan(0.055);
+      // The knuckle and the fingertip are on two sides of it.
+      expect(joints[0]!.angleTo(joints[2]!), finger).toBeGreaterThan(1.6);
+    }
+  });
+
+  it("keeps the axe clear of her legs and of the ground as her arm swings", () => {
+    for (const swing of [-1, -0.5, 0, 0.5, 1]) {
+      const { handle, head } = holds(swing);
+      expect(head.y).toBeGreaterThan(0.06);
+      for (const side of SIDES)
+        for (let u = 0; u <= 1; u += 0.1) expect(off(handle[0].clone().lerp(handle[1], u), at(`thigh_${side}`), at(`foot_${side}`))).toBeGreaterThan(0.07);
     }
   });
 });

@@ -1,7 +1,8 @@
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { findThing, layersOf, poseOf, statesOf, THINGS } from "./catalogue";
-import { changeOf, during, placing, stirred, type Placing } from "./moving";
+import { changeOf, during, placing, stirred, swarming, type Placing } from "./moving";
+import type { Swarm } from "./contract";
 
 /** How far apart two placings put the corners of a box about the origin, at most. */
 function apart(a: Placing, b: Placing): number {
@@ -130,5 +131,24 @@ describe("a part that stirs", () => {
         }
       }
     }
+  });
+});
+
+describe("a swarm of pieces", () => {
+  const swarm: Swarm = { kinds: () => [], count: 2, shownIn: ["out"], at: (i, state, seconds) => ({ at: state === "out" ? [i, seconds, 0] : [0, 0, 0], turn: [0, 0, 0, 1], size: state === "out" ? 1 : 0.5 }) };
+  const inside = swarming(swarm, 1, null, "in", 5, 1);
+
+  it("starts where each piece was, and is where the state has it once that has come", () => {
+    expect(swarming(swarm, 1, inside, "out", 0, 2).at.toArray()).toEqual([0, 0, 0]);
+    expect(swarming(swarm, 1, inside, "out", 1, 2).scale.x).toBeCloseTo(0.75);
+    // It goes on from there, as long as the state lasts.
+    expect(swarming(swarm, 1, inside, "out", 2, 2).at.toArray()).toEqual([1, 2, 0]);
+    expect(swarming(swarm, 1, inside, "out", 7, 2).at.toArray()).toEqual([1, 7, 0]);
+  });
+
+  it("lets each piece come in its own time", () => {
+    const late: Swarm = { ...swarm, comes: (i, _state, u) => (i === 0 ? 1 : Math.max(0, 2 * u - 1)) };
+    expect(swarming(late, 1, inside, "out", 0.9, 2).at.toArray()).toEqual([0, 0, 0]);
+    expect(swarming(late, 0, inside, "out", 0.9, 2).at.toArray()).toEqual([0, 0.9, 0]);
   });
 });

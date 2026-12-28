@@ -4,7 +4,7 @@
 
 import type { Setting } from "../backdrops";
 import type { PersonDesign } from "../figures/person";
-import type { Downhill } from "../level/contract";
+import type { Downhill, HaftDef } from "../level/contract";
 import type { Drawn, V3 } from "./kit";
 
 /** A photograph, drawing, plan or video an asset follows, and what was taken from it. Only what was followed, not what was looked at. */
@@ -69,6 +69,32 @@ export interface MadeState {
   stirs?: Readonly<Record<string, Stir>>;
 }
 
+/** Where one piece of a swarm is: its middle, its turn as a quaternion, and its size against how it was drawn. */
+export interface PiecePose {
+  at: V3;
+  turn: readonly [x: number, y: number, z: number, w: number];
+  size?: number | V3;
+}
+
+/**
+ * Many pieces that go each their own way, as the planks of something that comes apart: more of them
+ * than there could be parts, since all of a kind are drawn at once. They only show: what they do is no
+ * part of the asset's body.
+ */
+export interface Swarm {
+  /** Its kinds of piece, each drawn about its own middle in one surface. Piece `i` is of kind `i` modulo how many there are. */
+  kinds: () => Drawn[];
+  count: number;
+  /** Where piece `i` is, `seconds` after the asset came into `state`. */
+  at: (i: number, state: string, seconds: number) => PiecePose;
+  /** How far piece `i` has come from where it was to there, with `u` of the state's seconds gone, both from 0 to 1. All at once and eased, by default. */
+  comes?: (i: number, state: string, u: number) => number;
+  /** The states the pieces are seen in. Going to another, they are seen until they have come to where that has them. */
+  shownIn: readonly string[];
+  /** The states they go on moving in, and for how many seconds: `Infinity` for as long as it lasts. Under reduced motion they are where they would come to at once. */
+  moving?: Readonly<Record<string, number>>;
+}
+
 /**
  * A box of the asset's body, which Elli can't pass: its middle and size, in the asset's own space.
  * Rough is right: it is what she walks into and stands on, not what is drawn.
@@ -118,8 +144,12 @@ export interface MadeThing extends MadeAbout {
    * hand on +x. No further from the middle than 0.2 m, since her arms are short.
    */
   hands?: { l: V3; r: V3 };
+  /** For a tool with a long handle, which she carries by her side in one hand and strikes with in both (../level/contract.ts). */
+  haft?: HaftDef;
   /** Parts that flicker, as flames do. */
   flickers?: readonly string[];
+  /** Many small pieces it comes apart into, or is made of. */
+  swarm?: Swarm;
 }
 
 /** Metres a second, and so on, are the level's to say: a movement here is only what a figure can do. */

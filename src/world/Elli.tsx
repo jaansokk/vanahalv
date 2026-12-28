@@ -24,6 +24,7 @@ import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import type { Palm } from "../lib/level/gesture";
 import type { SeatDef } from "../lib/level/contract";
+import { BESIDE, besideHand } from "../lib/level/oneHand";
 import type { WorkPose } from "../lib/level/work";
 import { legsOf, skirt as hungSkirt } from "../lib/drape";
 import { figureOf, type FigureId, type Weight } from "../lib/figure";
@@ -41,7 +42,7 @@ import { sleeves } from "../lib/sleeves";
 import { SLIDE_POSE, bodyOnSlide } from "../lib/slidePose";
 import { ADULT, sized } from "../lib/traversal/body";
 import { WELLIES, bootTop, wellies } from "../lib/wellies";
-import { armsNow, bodyAtWork, handsAtWork } from "../lib/workPose";
+import { armsNow, bodyAtWork, handRound, handsAtWork } from "../lib/workPose";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
 
 /** What the player controller tells the figure each frame. */
@@ -66,6 +67,8 @@ export interface ElliMotion {
   hold?: Vec3 | null;
   /** In a level, where each hand holds what she carries, on its sides, where that isn't her hold itself: for a body smaller than the grown Elli's, as hers is. */
   grips?: { l: Vec3; r: Vec3 } | null;
+  /** In a level, a tool she carries by her side in her right hand, and how far she lifts it as she hesitates over it (../lib/level/oneHand.ts): it goes with that hand, wherever this puts it. */
+  beside?: { lift: number } | null;
   /** In a level, how her hands lie under a book she holds open at `grips`. */
   palms?: { l: Palm; r: Palm } | null;
   /** In a level, while she hangs or pulls up: how her hands hold on, and how her body goes with them. */
@@ -137,6 +140,8 @@ export interface ElliHandle {
   /** For the debug readout. */
   readonly clip: ClipName;
   readonly target: string | null;
+  /** Her bones by their names, for what hangs from one. */
+  readonly bones: ReadonlyMap<string, Object3D>;
 }
 
 interface ElliProps {
@@ -365,6 +370,8 @@ const LET_GO = 5;
 const FINGERS = ["index", "middle", "ring", "pinky"] as const;
 /** How far her legs hang straight down from a ledge, of the way from the borrowed clip's bent knees. A trial value. */
 const HANG_LEGS = 0.85;
+/** How fast her arm follows its swing with a tool in her hand, each second: heavy, it comes a little after. A trial value. */
+const BESIDE_EASE = 9;
 /**
  * How much of a swing away from what she holds her arms make, and not the rest of her about her
  * shoulders. Swinging in under it is all about her shoulders: her arms are over its edge, which stops
@@ -651,11 +658,13 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       return copy;
     });
     elliBody.figure = model;
+    elliBody.bones = bones;
     return () => {
       for (const copy of copies) copy.removeFromParent();
       for (const mesh of meshes) mesh.renderOrder = 0;
       if (elliBody.figure === model) {
         elliBody.figure = null;
+        elliBody.bones = null;
         elliBody.points = [];
       }
     };
@@ -703,6 +712,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
   /** How far she is in the pose of a slide, from 0 to 1, how long she has slid, and how steep the slope under her was. */
   const slid = useRef({ weight: 0, time: 0, slope: 0 });
   /** How long ago she caught what she holds, and how far from her place on it she then was, from where her hips were drawn the frame before. */
+  const besides = useRef<number | null>(null);
   const caught = useRef({ on: false, waited: false, time: 0, hips: null as Vector3 | null, from: new Vector3() });
   /** How she is drawn swinging from her hands (`Grip.swing`), how high above her feet they are, and the way she faces them. */
   const swung = useRef({ ahead: 0, side: 0, legsAhead: 0, legsSide: 0, drop: 0, fold: 0, hands: 0, facing: { x: 0, z: 1 } });
@@ -730,6 +740,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
       get target() {
         return look.current.weight > 0.05 ? look.current.id : null;
       },
+      bones,
       update(dt, m) {
         const pose = m.pose ?? "stand";
         const standIn = pose === "stand" || pose === "wade" ? null : pose;
@@ -968,6 +979,22 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         // In a level: both hands hold what she carries where it is, and her right hand reaches
         // towards what she acts on. Stand-in poses, until clips replace them. Her hands
         // hold its sides, her elbows out and back.
+        if (m.beside && !standIn) {
+          // By her side in one hand: her arm hangs and swings a little of what the clip has it swing,
+          // and she leans against the weight. She keeps it so in the air as well.
+          const arm = armOf(bones, "r");
+          const back = bones.get("spine_02");
+          if (back) leanBone(back, ahead, -BESIDE.lean);
+          if (arm) {
+            arm.upper.getWorldPosition(shoulder);
+            arm.hand.getWorldPosition(toward).sub(shoulder);
+            const goes = m.grounded ? Math.atan2(toward.dot(ahead), Math.max(1e-3, -toward.y)) : 0;
+            besides.current = besides.current === null ? goes : damp(besides.current, goes, BESIDE_EASE, dt);
+            const from = shoulder.sub(handSpot.set(m.position.x, m.position.y, m.position.z));
+            const at = { x: from.dot(across), y: from.y, z: from.dot(ahead) };
+            handRound(bones, besideHand(at, besides.current, m.beside.lift), { feet: m.position, ahead, across });
+          }
+        } else besides.current = null;
         if (m.hold && !standIn) {
           if (m.grips) {
             const { grips, palms } = m;

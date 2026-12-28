@@ -440,6 +440,6 @@ describe("how a place looks", () => {
     expect([more.hemiIntensity, more.keyIntensity]).toEqual([as.hemiIntensity * 2, as.keyIntensity * 2]);
     expect([more.skyTop, more.fireIntensity, more.fogDensity]).toEqual([as.skyTop, as.fireIntensity, as.fogDensity]);
     const told = (light: number) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { light } } } }).problems.filter((p) => p.path.endsWith(".light"));
-    expect([told(2), told(4)].map((p) => p.length)).toEqual([0, 1]);
+    expect([told(2), told(7)].map((p) => p.length)).toEqual([0, 1]);
   });
 });

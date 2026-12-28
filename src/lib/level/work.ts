@@ -6,7 +6,7 @@
 
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { sized, type Vec3 } from "../traversal/body";
-import type { GestureKind, ObjectDef } from "./contract";
+import type { GestureKind, HaftDef, ObjectDef } from "./contract";
 import { boxesIn, carriedOf } from "./reach";
 
 /** What she strikes with, in its own space as it is drawn, in metres: its base's middle at the origin. */
@@ -45,8 +45,18 @@ const NAIL: Tool = {
   lands: vec(0.15, 0, 0),
 };
 
-/** What `o`, as it is in `state`, is to strike with: a tool the game knows the handle of, or a thing held by its two sides. */
+const at = ([x, y, z]: readonly [number, number, number]): Vec3 => ({ x, y, z });
+const unit = (v: readonly [number, number, number]): Vec3 => {
+  const long = Math.hypot(...v);
+  return { x: v[0] / long, y: v[1] / long, z: v[2] / long };
+};
+
+/** A tool that says where its handle is (./contract.ts `HaftDef`). */
+export const haftTool = ({ swing = "chop", grips, along, edge, lands }: HaftDef): Tool => ({ swing, grips: { l: at(grips.l), r: at(grips.r) }, along: unit(along), edge: unit(edge), lands: at(lands) });
+
+/** What `o`, as it is in `state`, is to strike with: one that says where its handle is, a tool the game knows the handle of, or a thing held by its two sides. */
 export function toolOf(o: ObjectDef, state?: string): Tool {
+  if (o.haft) return haftTool(o.haft);
   if (o.asset === "library:item_axe_hand") return axe(o.size ?? 0.4);
   if (o.asset === "made:long-nail") return NAIL;
   const { height, width } = carriedOf(o, state);
@@ -132,7 +142,7 @@ const FRAME = { hips: [-0.074, 0.795], back: [0.02, 0.124], shoulders: [-0.036, 
 /** The part of a lean that is at her hips; the rest is in her back. */
 export const LEAN_HIPS = 0.4;
 /** How far her palm's middle is from her wrist, and how far to its side of a handle a wrist is, the grown Elli's, `sized`. */
-const PALM = { out: 0.072, side: 0.026 } as const;
+export const PALM = { out: 0.072, side: 0.026 } as const;
 
 /** [ahead, up] turned `by` radians ahead. */
 const tipped = ([z, y]: readonly [number, number], by: number): [number, number] => [z * Math.cos(by) + y * Math.sin(by), y * Math.cos(by) - z * Math.sin(by)];
@@ -221,7 +231,7 @@ const FISTS = { apart: 0.05, under: 0.05 } as const;
 
 const three = (v: Vec3) => new Vector3(v.x, v.y, v.z);
 /** The turn that takes the tool's own `along` and `edge` to these. */
-function turnTo(tool: Tool, along: Vec3, edge: Vec3): Quaternion {
+export function turnTo(tool: Pick<Tool, "along" | "edge">, along: Vec3, edge: Vec3): Quaternion {
   const basis = (a: Vector3, e: Vector3) => new Matrix4().makeBasis(a, e, new Vector3().crossVectors(a, e));
   const own = basis(three(tool.along), three(tool.edge));
   return new Quaternion().setFromRotationMatrix(basis(three(along), three(edge)).multiply(own.transpose()));

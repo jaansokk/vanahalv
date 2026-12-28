@@ -21,7 +21,7 @@ interface Stump {
 }
 
 /** A stump: its bark, and the wood of its top, pale, with its rings. */
-function stump({ at, r, high, seed, foot = 0.5, ridges = 15 }: Stump): Drawn[] {
+export function stump({ at, r, high, seed, foot = 0.5, ridges = 15 }: Stump): Drawn[] {
   const roots = 4 + (seed % 3);
   const out = (t: number, a: number) => r * (1 + foot * (1 - t) ** 3.4 * (0.45 + 0.55 * Math.cos(a * roots + seed)) + 0.05 * rolls(Math.cos(a) * 1.6, seed, Math.sin(a) * 1.6));
   const bark = (t: number, a: number) => ridged(a, t * high * 2.4, ridges, seed);
@@ -40,7 +40,7 @@ function stump({ at, r, high, seed, foot = 0.5, ridges = 15 }: Stump): Drawn[] {
 }
 
 /** Chips strewn round a place, most of them near it. */
-function chips(count: number, at: V2, out: number, random: Random): BufferGeometry {
+export function chips(count: number, at: V2, out: number, random: Random): BufferGeometry {
   return merged(Array.from({ length: count }, () => {
     const [a, k] = [random() * PI * 2, out * (0.25 + 0.75 * random() ** 1.5)];
     const long = 0.05 + 0.09 * random();
@@ -84,7 +84,7 @@ function felled(): Drawn[] {
 }
 
 /** A piece of a split log as its end shows it: round, a half or a quarter. */
-function piece(r: number, kind: number): V2[] {
+export function piece(r: number, kind: number): V2[] {
   if (kind === 0) return circle(r * 0.86, 11);
   const turn = kind === 1 ? PI : PI / 2;
   const k = kind === 1 ? 1.12 : 1.5;

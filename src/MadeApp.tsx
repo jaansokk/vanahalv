@@ -16,9 +16,11 @@ import { FOV, ISO_OFFSET, SIDE_OFFSET } from "./lib/controls";
 import { fitDistance } from "./lib/gallery";
 import { carriedOf } from "./lib/level/reach";
 import { gripsAt, heldAt } from "./lib/level/gesture";
+import { haftTool } from "./lib/level/work";
 import { dugOf, findPerson, findThing } from "./lib/made/catalogue";
 import { placeMade } from "./lib/made/place";
 import { readReview, type Review, type ReviewView } from "./lib/made/review";
+import { layInHand } from "./world/besideHand";
 import { Effects } from "./world/Effects";
 import { Elli, type ElliHandle } from "./world/Elli";
 import { Floor, type Dug } from "./world/made/Floor";
@@ -95,10 +97,14 @@ function ElliThere({ id, holds, x, state }: { id: string; holds: boolean; x: num
     const carried = carriedOf(object, state ?? object.state);
     const feet = { x, y: 0, z: 0 };
     const hold = heldAt(feet, 0, 0, carried);
-    return { hold, grips: gripsAt(hold, feet, 0, carried) };
+    return { hold, grips: gripsAt(hold, feet, 0, carried), tool: carried.haft ? haftTool(carried.haft) : null };
   }, [holds, thing, id, x, state]);
+  const inHer = useRef<Group>(null);
   useFrame((_, dt) => {
-    elli.current?.update(Math.min(dt, 1 / 20), { speed: 0, grounded: true, jumped: false, airTime: 0, facingYaw: 0, position: { x, y: 0, z: 0 }, ...(held ? { hold: held.hold, grips: held.grips } : {}) });
+    const e = elli.current;
+    const how = !held ? {} : held.tool ? { beside: { lift: 0 } } : { hold: held.hold, grips: held.grips };
+    e?.update(Math.min(dt, 1 / 20), { speed: 0, grounded: true, jumped: false, airTime: 0, facingYaw: 0, position: { x, y: 0, z: 0 }, ...how });
+    if (e && held?.tool && inHer.current) layInHand(inHer.current, e.bones, held.tool, null);
   });
   return (
     <>
@@ -106,7 +112,7 @@ function ElliThere({ id, holds, x, state }: { id: string; holds: boolean; x: num
         <Elli ref={elli} targets={[]} />
       </group>
       {held && thing && (
-        <group position={[held.hold.x, held.hold.y, held.hold.z]}>
+        <group ref={inHer} position={[held.hold.x, held.hold.y, held.hold.z]}>
           <Made thing={thing} state={state ?? undefined} />
         </group>
       )}

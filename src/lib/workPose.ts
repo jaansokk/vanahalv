@@ -124,6 +124,25 @@ function grip(bones: Bones, side: "l" | "r", to: WorkHand, at: Footing): void {
   }
 }
 
+/** Her right hand closed round a handle, as `to` has it, she standing at `at`: a tool she carries by her side (./level/oneHand.ts). */
+export function handRound(bones: Bones, to: WorkHand, at: Footing): void {
+  grip(bones, "r", to, at);
+}
+
+/**
+ * Her right hand as her bones have it now, in the world: a tool lies in it (./level/oneHand.ts
+ * `inHand`) however her arm and her back have moved it. Null where the rig lacks a joint of it.
+ */
+export function handNow(bones: Bones): WorkHand | null {
+  const [hand, middle, first, last] = ["hand_r", "middle_01_r", "index_01_r", "pinky_01_r"].map((b) => bones.get(b));
+  if (!hand || !middle || !first || !last) return null;
+  const wrist = hand.getWorldPosition(new Vector3());
+  const out = middle.getWorldPosition(new Vector3()).sub(wrist).normalize();
+  const knuckles = last.getWorldPosition(new Vector3()).sub(first.getWorldPosition(place));
+  const across = knuckles.addScaledVector(out, -knuckles.dot(out)).normalize();
+  return { wrist, along: out, across };
+}
+
 const ARM = /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb).*_[lr]$/;
 
 /** Each joint of her arms and her hands as it is turned now. */
