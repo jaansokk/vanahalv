@@ -19,7 +19,7 @@ import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Plac
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { APPROACH_S, approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, STEP_SPEED, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
-import { keepControls, knowsControls } from "./lib/level/firstControls";
+import { GLOWS_MS, keepControls, knownControls, PASSED_AFTER_MS } from "./lib/level/firstControls";
 import { joltAt } from "./lib/level/bursts";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
@@ -305,8 +305,13 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // The controls the player last used, so the hints name them.
   const [input, setInput] = useState<"keys" | "touch">(touch ? "touch" : "keys");
   // The controls, over the first level a new player starts, and whether Act has done something yet.
-  const [teaches, setTeaches] = useState(() => !ended && !knowsControls(store));
+  const [known] = useState(() => knownControls(store));
   const [hasActed, setHasActed] = useState(false);
+  const [translated, setTranslated] = useState(false);
+  // Whether she has just gone past a book unread, the player's first: Act glows for a while.
+  const [passed, setPassed] = useState(false);
+  const byBook = useRef(false);
+  const hasRead = useRef(known.has("translate"));
   const [pose, setPose] = useState<PoseNote>({ pose: "stand", canDive: false, canClimb: false, tooDeep: false, canMove: false, hangs: null });
   const underwater = useRef<HTMLDivElement>(null);
   // The renderer, for checks of what play keeps in memory.
@@ -928,6 +933,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const safe = (p: { x: number; y: number; z: number }) => hazardAt(module, stateRef.current, p) === null && sweptBy(module, stateRef.current, p, sweeps.current) === null;
     const alongX = movementView(shotAt(module, locationRef.current, feet)) === "side";
     if (o.kind === "read") {
+      hasRead.current = true;
+      setPassed(false);
       const book = bookOf(module, o.object!);
       // She stops for a book, so only with her feet on the ground.
       if (!book || !standsNow(traversal)) return;
@@ -1012,6 +1019,26 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     if (o?.kind !== "read") laid.current = null;
     setOffer(o);
   }, []);
+  // The way to a book was offered, and she has gone on without it.
+  useEffect(() => {
+    if (hasRead.current) return;
+    if (offer?.kind === "read") {
+      byBook.current = true;
+      return;
+    }
+    if (!byBook.current) return;
+    const timer = window.setTimeout(() => {
+      byBook.current = false;
+      if (!hasRead.current) setPassed(true);
+    }, PASSED_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [offer]);
+  useEffect(() => {
+    if (!passed) return;
+    const timer = window.setTimeout(() => setPassed(false), GLOWS_MS);
+    return () => window.clearTimeout(timer);
+  }, [passed]);
+  const onLineTurned = useCallback(() => setTranslated(true), []);
   // Where Elli looks: at what Interact would act on, or a glance at something she sees.
   const [look, setLook] = useState<LookTarget | null>(null);
   const onReach = useCallback((id: Id) => apply(reach(module, stateRef.current, id)), [apply, module]);
@@ -1416,6 +1443,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           <TouchControls
             prompt={page ? turns && plain(t(turns)) : offer && open && !staged ? plain(t(offer.prompt, offer.name)) : null}
             reading={page !== null}
+            glows={passed && page === null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
             lang={MODES[language].tag}
@@ -1448,19 +1476,19 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
           detail={detailSwitch ? { on: detail, onChange: setDetail } : null}
         />
-        {teaches && (
-          <FirstControls
-            active={open && !ended && !paused && !shown && !staged && page === null}
-            acted={hasActed}
-            input={input}
-            mode={language}
-            onDone={() => {
-              keepControls(store);
-              setTeaches(false);
-            }}
-          />
-        )}
-        <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} />
+        <FirstControls
+          active={open && !ended && !paused && !shown && !staged}
+          known={known}
+          page={page === null ? "none" : page.full && pageViews.some((v) => v.reading) ? "turns" : "plain"}
+          books={(module.books?.length ?? 0) > 0}
+          acted={hasActed}
+          translated={translated}
+          passed={passed}
+          input={input}
+          mode={language}
+          onLearnt={(parts) => void keepControls(store, parts)}
+        />
+        <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} onTurned={onLineTurned} />
       </div>
       {menu && (
         <Menu

@@ -7,20 +7,37 @@ import { ControlsCard, FirstControls } from "./FirstControls";
 // The keys are the browser's, and there is none here.
 vi.mock("../world/input", () => ({ elliTakes: () => false }));
 
-const over = (input: "keys" | "touch", mode: ModeId = "en", active = true) => renderToStaticMarkup(<FirstControls active={active} acted={false} input={input} mode={mode} onDone={() => {}} />);
+type Props = Parameters<typeof FirstControls>[0];
+const over = (input: "keys" | "touch", mode: ModeId = "en", active = true, more: Partial<Props> = {}) =>
+  renderToStaticMarkup(<FirstControls active={active} known={new Set()} page="none" books acted={false} translated={false} passed={false} input={input} mode={mode} onLearnt={() => {}} {...more} />);
+/** The parts in sight. */
+const seen = (html: string) => [...html.matchAll(/data-part="(\w+)" data-done="false"/g)].map((m) => m[1]);
 const card = (input: "keys" | "touch", mode: ModeId = "en") => renderToStaticMarkup(<ControlsCard input={input} mode={mode} />);
 const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("the first controls", () => {
-  it("name moving, running, jumping and acting with their keys", () => {
-    expect(words(over("keys"))).toBe("W A S D or ↑ ← ↓ → Move hold Shift Run Space Jump E Act");
-    expect(words(over("keys", "et"))).toMatch(/Liigu.*Jookse.*Hüppa.*Tee/);
+  it("name moving, running, jumping, acting and turning a line with their keys", () => {
+    expect(words(over("keys"))).toBe("W A S D or ↑ ← ↓ → Move hold Shift Run Space Jump E Act Hover to translate");
+    expect(words(over("keys", "et"))).toMatch(/Liigu.*Jookse.*Hüppa.*Tee.*tõlkida/);
+    expect(words(over("keys", "en", true, { books: false }))).toBe("W A S D or ↑ ← ↓ → Move hold Shift Run Space Jump E Act");
+  });
+
+  it("say over a page how to turn its lines, and nothing else", () => {
+    for (const input of ["keys", "touch"] as const) expect(seen(over(input, "en", true, { page: "turns" }))).toEqual(["translate"]);
+    expect(words(over("touch", "en", true, { page: "turns" }))).toMatch(/Tap a line to translate it/);
+  });
+
+  it("glow at Act once she has gone past a book", () => {
+    expect(over("keys")).not.toContain('data-glows="true"');
+    const html = over("keys", "en", true, { passed: true, known: new Set(["move", "run", "jump", "act"] as const) });
+    expect(seen(html)).toEqual(["act"]);
+    expect(html).toMatch(/data-part="act"[^>]*data-glows="true"/);
   });
 
   it("say by touch what the stick and the buttons do, and name no key", () => {
     const html = over("touch");
     expect(html).not.toContain("<kbd");
-    expect([...html.matchAll(/data-part="(\w+)"/g)].map((m) => m[1])).toEqual(["move", "run", "jump", "act"]);
+    expect(seen(html)).toEqual(["move", "run", "jump", "act"]);
     for (const mode of ["en", "et"] as const) expect(over("touch", mode)).not.toMatch(/>EN</);
   });
 
@@ -31,9 +48,9 @@ describe("the first controls", () => {
 
   it("are all in the menu, for the keys and for touch, in each language", () => {
     for (const mode of ["en", "et"] as const) {
-      expect(card("keys", mode).match(/<dt>/g)).toHaveLength(5);
-      expect(card("touch", mode).match(/<dt>/g)).toHaveLength(4);
-      for (const input of ["keys", "touch"] as const) expect(card(input, mode)).not.toMatch(/@|guide\.|>EN</);
+      expect(card("keys", mode).match(/<dt>/g)).toHaveLength(6);
+      expect(card("touch", mode).match(/<dt>/g)).toHaveLength(5);
+      for (const input of ["keys", "touch"] as const) expect(card(input, mode)).not.toMatch(/@|guide\.|key\.|touch\.|>EN</);
     }
   });
 });

@@ -2269,11 +2269,54 @@ kbd {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   transition: opacity 0.9s ease-out 0.5s;
 }
 
 .first-control[data-done="true"] {
   opacity: 0;
+}
+
+/* Act, once Elli has gone past a book unread (.touch-interact too, below). */
+.first-control[data-glows="true"] {
+  color: #ffe2b8;
+}
+
+.first-control[data-glows="true"] kbd {
+  color: #ffe9cc;
+  border-color: var(--ember);
+  animation: act-glows 1.8s ease-in-out infinite;
+}
+
+@keyframes act-glows {
+  from,
+  to {
+    box-shadow: 0 0 4px 0 rgba(255, 176, 92, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 18px 5px rgba(255, 176, 92, 0.75);
+  }
+}
+
+/* The pointer, in place of a key. */
+.key-pointer {
+  fill: var(--veil-strong);
+  stroke: rgba(242, 236, 226, 0.75);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+/* Over a book's page only how to turn a line is there, between its last line and Elli's head. */
+.first-controls[data-page="turns"]:not([data-input="touch"]) {
+  bottom: 25%;
+}
+
+.first-controls[data-page="turns"] .first-control:not([data-part="translate"]) {
+  display: none;
+}
+
+.first-controls[data-page="turns"]:not([data-input="touch"]) .first-control {
+  flex-direction: row;
 }
 
 /* Keys drawn as they lie on the keyboard. */
@@ -2332,6 +2375,7 @@ kbd {
 .first-controls[data-input="touch"] .first-control {
   position: absolute;
   display: block;
+  white-space: normal;
 }
 
 .first-controls[data-input="touch"] [data-part="move"] {
@@ -2356,6 +2400,19 @@ kbd {
   opacity: 0;
 }
 
+.first-controls[data-input="touch"] [data-part="translate"] {
+  left: 50%;
+  bottom: 25%;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
+.touch-interact[data-glows="true"] {
+  opacity: 1;
+  border-color: var(--ember);
+  animation: act-glows 1.8s ease-in-out infinite;
+}
+
 .first-controls[data-input="touch"] [data-part="act"] {
   right: 104px;
   bottom: 224px;
@@ -2364,8 +2421,15 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .first-controls[data-on="true"] {
+  .first-controls[data-on="true"],
+  .first-control[data-glows="true"] kbd,
+  .touch-interact[data-glows="true"] {
     animation: none;
+  }
+
+  .first-control[data-glows="true"] kbd,
+  .touch-interact[data-glows="true"] {
+    box-shadow: 0 0 14px 3px rgba(255, 176, 92, 0.6);
   }
 }
 

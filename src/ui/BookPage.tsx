@@ -12,7 +12,8 @@ import { Ui } from "./Words";
 // the screen (../lib/level/bookLayout.ts). The original's words come up one to three at a time, as if
 // out of smoke, and nothing else is written there. A line, or the few lines of one sentence, turns into
 // its reading in the player's language while the pointer is over it, all its words at the same time and
-// through the same smoke, and back once the pointer has left. A tap turns one on a phone, and Tab moves
+// through the same smoke. Once the pointer has left the original comes back without any: it only blurs
+// and clears, fading in as the reading fades out. A tap turns one on a phone, and Tab moves
 // from one to the next on the keys. Until the player has turned one, each page once it is up turns its
 // lines by itself, one after another and each back, since nothing written says that it can be done. Who
 // made the reading, its review, its source and its credit are with the passage in the menu
@@ -68,9 +69,11 @@ interface BookPageProps {
   paused: boolean;
   /** Closes the book, as Esc does. */
   onClose: () => void;
+  /** The player has turned a line. */
+  onTurned?: () => void;
 }
 
-export function BookPage({ shown, words, views, layout, room, plan, mode, paused, onClose }: BookPageProps) {
+export function BookPage({ shown, words, views, layout, room, plan, mode, paused, onClose, onTurned }: BookPageProps) {
   const leaf = (shown && layout?.leaves[shown.page - 1]) ?? null;
   const open = shown !== null && leaf !== null && room !== null && plan !== null && (shown.phase === "reading" || shown.phase === "opening" || shown.phase === "closing");
   const heard = open && shown.phase === "reading" ? views.flatMap((view) => pageHeard(view) ?? []) : [];
@@ -93,7 +96,7 @@ export function BookPage({ shown, words, views, layout, room, plan, mode, paused
       </p>
       {/* It darkens from when she reaches for the book until she shuts it, slower than either takes. */}
       <Shade on={shown !== null && shown.phase !== "closing" && shown.phase !== "putting"} paused={paused} />
-      {open && <Page key={shown.page} shown={shown} words={words} leaf={leaf} layout={layout!} room={room} views={views} plan={plan} mode={mode} paused={paused} onClose={onClose} />}
+      {open && <Page key={shown.page} shown={shown} words={words} leaf={leaf} layout={layout!} room={room} views={views} plan={plan} mode={mode} paused={paused} onClose={onClose} onTurned={onTurned} />}
     </>
   );
 }
@@ -107,6 +110,18 @@ function Shade({ on, paused }: { on: boolean; paused: boolean }) {
 
 /** What moves in `box`, its words' and their smoke's own animations included. */
 const moving = (box: Element | null): Animation[] => box?.getAnimations?.({ subtree: true }) ?? [];
+
+/** Whether `a` moves a puff of smoke, and not a word. */
+const isSmoke = (a: Animation): boolean => (a.effect as KeyframeEffect | null)?.target?.classList.contains("book-puff") === true;
+
+/** Lets the puff that `a` moves go from sight where it is. */
+function thinOut(a: Animation): void {
+  const puff = (a.effect as KeyframeEffect).target!;
+  const { opacity, transform } = getComputedStyle(puff);
+  a.cancel();
+  (puff as HTMLElement).style.animation = "none";
+  puff.animate([{ opacity, transform }, { opacity: 0, transform }], { duration: 250, easing: "ease-out" });
+}
 
 /** Holds what moves in `box` while play is paused: a transition, or an animation once turned back, doesn't listen to the style that pauses the rest. */
 function usePaused(box: React.RefObject<Element>, paused: boolean) {
@@ -131,15 +146,16 @@ interface PageProps {
   mode: ModeId;
   paused: boolean;
   onClose: () => void;
+  onTurned?: () => void;
 }
 
-function Page({ shown, words, leaf, layout, room, views, plan, mode, paused, onClose }: PageProps) {
+function Page({ shown, words, leaf, layout, room, views, plan, mode, paused, onClose, onTurned }: PageProps) {
   useOverlay(onClose);
   const set = { padding: `${room.top}px ${room.side}px ${room.foot}px`, fontSize: `${layout.size}px`, lineHeight: layout.lead, "--gap": `${layout.gap}em` };
   return (
     <section className="book-page" data-phase={shown.phase} data-paused={paused} style={set as React.CSSProperties} aria-label={uiPlain(mode, "reading.book")}>
       {/* Set in other words, it starts afresh. */}
-      <Lines key={views.map((v) => `${v.id}:${v.reading?.lang}`).join()} leaf={leaf} views={views} plan={plan} words={words} hurried={shown.hurried} full={shown.full} paused={paused} />
+      <Lines key={views.map((v) => `${v.id}:${v.reading?.lang}`).join()} leaf={leaf} views={views} plan={plan} words={words} hurried={shown.hurried} full={shown.full} paused={paused} onTurned={onTurned} />
     </section>
   );
 }
@@ -215,6 +231,7 @@ interface LinesProps {
   hurried: boolean;
   full: boolean;
   paused: boolean;
+  onTurned?: () => void;
 }
 
 /**
@@ -256,7 +273,7 @@ function placed(leaf: BookLeaf, views: readonly PassageView[]): Placed[] {
 }
 
 /** A page's lines: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one unit at a time. */
-function Lines({ leaf, views, plan, words, hurried, full, paused }: LinesProps) {
+function Lines({ leaf, views, plan, words, hurried, full, paused, onTurned }: LinesProps) {
   const up = useSyncExternalStore(words.subscribe, words.get, words.get);
   const page = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState<number | null>(null);
@@ -296,6 +313,7 @@ function Lines({ leaf, views, plan, words, hurried, full, paused }: LinesProps) 
     const own = !shows.current;
     shows.current = false;
     knows.how = true;
+    onTurned?.();
     setOn((was) => (tap && own && was === i ? null : i));
   };
   // How long ago each group began to come up tells which still have their smoke.
@@ -385,10 +403,15 @@ function Turning({ original, reading, langs, want, paused, children }: TurningPr
       return;
     }
     const all = moving(box.current);
-    if (turn.back !== back.current) for (const a of all) a.reverse();
+    const [smoke, ink] = [all.filter(isSmoke), all.filter((a) => !isSmoke(a))];
+    if (turn.back !== back.current) {
+      for (const a of ink) a.reverse();
+      // Only the reading comes out of smoke. On the way back what there is of it thins out where it is.
+      if (turn.back) smoke.forEach(thinOut);
+    }
     back.current = turn.back;
     let here = true;
-    Promise.all(all.map((a) => a.finished)).then(
+    Promise.all(ink.map((a) => a.finished)).then(
       () => here && setTurn(turned),
       () => {},
     );
@@ -407,7 +430,7 @@ function Turning({ original, reading, langs, want, paused, children }: TurningPr
           : lines.map((line, k) => (
               <span key={k} className="book-line">
                 {chunksOf(line).map((words, n) => (
-                  <Group key={n} words={words} n={n + k} up={up} at={up === "smoke" ? TURN_AFTER : 0} smoky={up === "smoke"} />
+                  <Group key={n} words={words} n={n + k} up={up} at={up === "smoke" ? TURN_AFTER : 0} smoky={up === "smoke" && which === "reading"} />
                 ))}
               </span>
             ))}
