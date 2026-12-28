@@ -241,8 +241,13 @@ class Grid {
   }
 }
 
-/** How much further than its place in file one may stand from Elli and be with her, in metres: round a corner, or beside another. */
-const WITH_HER = 1.2;
+/**
+ * How much further than its place in file one may stand from Elli and be with her, in metres: it sets
+ * off only once she is so far on, and may stand 1.2 m beside the way she came.
+ */
+const WITH_HER = COMPANIONS.slack + 1.2;
+/** How near her there must be room for a grown body for them to come to her there. */
+const ROOM_BY_HER = 0.6;
 /** How long her followers have to come up to her once she stands. */
 const COME_UP = 20;
 
@@ -273,7 +278,7 @@ export function strolls(o: Outing, area: Area, seed: number, legs: number): stri
     for (let t = 0; t < COME_UP && (t < 1 || behind().length > 0); t++) stand(o, 1);
     // Well inside a passage that only she fits through, she is alone: they wait where she
     // went in, and come round once she is out.
-    if (!grid.stands.some((p) => room.get(p) && groundDistance(p, o.feet) < WITH_HER / 2)) continue;
+    if (!grid.stands.some((p) => room.get(p) && groundDistance(p, o.feet) < ROOM_BY_HER)) continue;
     for (const w of behind()) {
       const nearer = Math.min(...[...grid.flood(grid.nearest(w), (p) => room.get(p)!).keys()].map((p) => groundDistance(p, o.feet)));
       if (nearer < groundDistance(w, o.feet) - WITH_HER) stuck.push(`seed ${seed}, leg ${leg}, from ${from.x.toFixed(1)}, ${from.z.toFixed(1)} to ${o.feet.x.toFixed(1)}, ${o.feet.z.toFixed(1)}: ${w.id} is left at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`);
