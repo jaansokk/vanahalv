@@ -5,7 +5,7 @@
 // ../README.md, Landscape.
 
 import { mulberry32 } from "../../random";
-import type { Area, LevelModule } from "../contract";
+import type { Area, LevelModule, ObjectDef } from "../contract";
 import { shotAt, shotPose } from "../turns";
 import type { PlantId } from "./contract";
 import { landShapes, LAND, outside, type Land } from "./land";
@@ -109,6 +109,13 @@ export function reachedOf(module: LevelModule, land: Land): Reached {
   };
 }
 
+/** Where an object is seen: its middle, and each of the pieces of one that stands about in several, as a few stumps. */
+export function spotsOf(o: ObjectDef): { x: number; z: number; location: string }[] {
+  const [c, s] = [Math.cos(((o.yaw ?? 0) * Math.PI) / 180), Math.sin(((o.yaw ?? 0) * Math.PI) / 180)];
+  const apart = (o.boxes ?? []).filter((b) => b.at[1] + b.size[1] / 2 > 0.25 && Math.max(b.size[0], b.size[2]) < 1.2);
+  return [[0, 0] as const, ...apart.map((b) => [b.at[0] * c + b.at[2] * s, b.at[2] * c - b.at[0] * s] as const)].map(([x, z]) => ({ x: o.at.x + x, z: o.at.z + z, location: o.location }));
+}
+
 /** What grows along the walls the level's `borders` name, on the side away from where anyone walks. */
 export function bordersOf(module: LevelModule, land: Land): Plant[] {
   const out: Plant[] = [];
@@ -116,7 +123,7 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
   const reached = reachedOf(module, land);
   const [bushes, grass] = [nearby(1.6), nearby(1)];
   const walls = [...(module.buildings ?? []).map((b) => b.area), ...(land.def.gaps ?? [])];
-  const things = [...(module.actors ?? []), ...(module.objects ?? [])].map((t) => ({ x: t.at.x, z: t.at.z, location: t.location }));
+  const things = [...(module.actors ?? []).map((t) => ({ x: t.at.x, z: t.at.z, location: t.location })), ...(module.objects ?? []).flatMap(spotsOf)];
   // Whatever stands there already, as a boulder, stops her as plainly, and nothing grows out of it.
   const held = new Set(land.def.bounds ?? []);
   const boxOf = (s: { at: readonly number[]; size: readonly number[] }): Area => ({ x: [s.at[0]! - s.size[0]! / 2, s.at[0]! + s.size[0]! / 2], z: [s.at[2]! - s.size[2]! / 2, s.at[2]! + s.size[2]! / 2] });

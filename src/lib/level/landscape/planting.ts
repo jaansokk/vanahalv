@@ -61,7 +61,7 @@ export interface Plant {
 
 /** From how far beyond where anyone walks a plant is drawn simply, in metres: a tree, and what is as low as grass. */
 export const FAR = 17;
-export const FAR_LOW = 2.5;
+export const FAR_LOW = 2;
 
 /** How many plants a level can ask for: about what a scene can draw. */
 export const MOST_PLANTS = 12000;

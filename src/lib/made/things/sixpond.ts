@@ -341,13 +341,13 @@ function pond(sunk: boolean): Drawn[] {
   if (sunk) {
     // The meadow's short grass goes on over its turf to the water, thinner between the stones.
     const short: BufferGeometry[] = [];
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 1150; i++) {
       const [x, z] = [(random() * 2 - 1) * 4.6, (random() * 2 - 1) * 4.6];
       const r = Math.hypot(x, z);
       const [sx, sz] = shore(Math.atan2(z / B, x / A), 1.04);
       if (r < Math.hypot(sx, sz) || r > 4.6 || Math.abs(z) < 0.8 + 0.2 * random() || (z < -2 && Math.abs(x - OUTLET.x) < 0.7)) continue;
       if (STONES.turns.some((deg) => Math.hypot(x - Math.cos((deg / 180) * PI) * STONES.out, z - Math.sin((deg / 180) * PI) * STONES.out * (B / A) ** 0.5) < 0.4)) continue;
-      short.push(put(tuft(0.08 + 0.1 * random(), 6, i + 900, 0.6, 0.009), [x, Math.min(0, high(x, z)) + 0.01, z]));
+      short.push(put(tuft(0.08 + 0.1 * random(), 5, i + 900, 0.6, 0.009), [x, Math.min(0, high(x, z)) + 0.01, z]));
     }
     out.push({ surface: "turf", geometry: merged(short) });
   }

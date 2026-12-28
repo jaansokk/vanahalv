@@ -16,7 +16,7 @@ import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
-import { bordersOf, reachedOf } from "./borders";
+import { bordersOf, reachedOf, spotsOf } from "./borders";
 import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
@@ -302,6 +302,15 @@ describe("what is planted", () => {
       const near = bordersOf(found, hers).filter((p) => Math.hypot(p.x - at.x, p.z - at.z) < 4);
       expect(near.length).toBeGreaterThan(5);
       for (const p of near) expect(hides(eye, { x: at.x, y: y + 0.3, z: at.z }, p, PLANTS[p.id].spread * p.size[0] * 0.5, PLANTS[p.id].shoulder * p.size[1]), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false);
+    });
+
+    it("counts each piece of a thing that stands about in several, turned as it is", () => {
+      const stumps = { id: "stumps", name: "stumps", location: "road", at: { x: 10, z: 2 }, yaw: 90, boxes: [{ at: [1, 0.2, 0], size: [0.4, 0.4, 0.4], colour: "#555555" }, { at: [0, 0.05, 1], size: [0.4, 0.1, 0.4], colour: "#555555" }, { at: [0, 1, 0], size: [6, 2, 0.2], colour: "#555555" }] } as const;
+      const spots = spotsOf(stumps);
+      expect(spots).toHaveLength(2);
+      expect(spots[0]).toMatchObject({ x: 10, z: 2 });
+      expect(spots[1]!.x).toBeCloseTo(10);
+      expect(spots[1]!.z).toBeCloseTo(1);
     });
 
     it("never hides her head, however close she stands to it", () => {

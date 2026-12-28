@@ -552,7 +552,7 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 
 **What validation says.** `bad-landscape` for a kind, plant or plate there isn't, a stretch, line or number that makes no sense, a shape drawn two ways, ground that isn't solid, a bound that can be climbed, too many plants, and a backdrop or a foreground in a location seen from above. A name of no shape or location is an `unknown-reference`.
 
-**Limits.** All its values are trials. There is one plant of each kind, turned, sized and shaded differently. Trees further than 17 m from play are simpler and cast no shadow, and tall grass and reeds are simpler from 2.5 m. Water doesn't flow and mirrors only the sky's colour, well above the horizon's glow. Land over a ledge's own side is a steep bank, not an overhang, and the land has no caves. A turn's area has to be flat enough to walk, as before.
+**Limits.** All its values are trials. There is one plant of each kind, turned, sized and shaded differently. Trees further than 17 m from play are simpler and cast no shadow, and tall grass and reeds are simpler from 2 m. Water doesn't flow and mirrors only the sky's colour, well above the horizon's glow. Land over a ledge's own side is a steep bank, not an overhang, and the land has no caves. A turn's area has to be flat enough to walk, as before.
 
 ## Buildings in levels
 
