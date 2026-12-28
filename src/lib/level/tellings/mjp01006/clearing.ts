@@ -127,7 +127,10 @@ export const clearingScene: Scene = {
     { id: "felled-trunk-2", at: [100.9, 0.2, -4.6], size: [0.4, 0.4, 3.4] },
   ],
   // The sun is behind the shed, so its front is in the shade: what the lit road throws back at it shows the bench, and the faces of those on it.
-  sources: [{ id: "off-the-road", at: { ...from(BENCH, 0, 2.6), y: 1.9 }, colour: "#ffc48f", strength: 9, reach: 6.5 }],
+  sources: [
+    { id: "off-the-road", at: { ...from(BENCH, 0, 2.6), y: 1.9 }, colour: "#ffc48f", strength: 9, reach: 6.5 },
+    { id: "on-the-block", at: { x: BLOCK.x + 0.9, y: 1.5, z: BLOCK.z + 1.1 }, colour: "#ffcf9f", strength: 10, reach: 3 },
+  ],
   objects: [
     seat.object,
     still("woodshed", "woodshed", "woodshed", SHED.x, SHED.z, SHED.yaw),

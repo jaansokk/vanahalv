@@ -42,13 +42,13 @@ function axe(): Drawn[] {
     { surface: "ironWorn", geometry: lay(iron) },
     { surface: "ironBright", geometry: lay(ground) },
     // Pale from hands, so that it is seen against bark and earth.
-    { surface: "woodPale", geometry: toned(bent(HAFT, (t) => 0.0145 + 0.0035 * Math.max(0, 1 - t * 7) + 0.0012 * Math.sin(t * 9), 10, 26), (x) => (x < 0.12 ? 0.92 : 1.02)) },
+    { surface: "woodPale", geometry: toned(bent(HAFT, (t) => 0.0145 + 0.0035 * Math.max(0, 1 - t * 7) + 0.0012 * Math.sin(t * 9), 10, 26), (x) => (x < 0.12 ? 1.3 : 1.55)) },
   ];
 }
 
 /** How it stands in a block: its edge down in the wood, `sunk` metres deep, and its handle up and out at `DEG` degrees, along -x. */
 const STANDS = (() => {
-  const [a, sunk] = [(34 * Math.PI) / 180, 0.03];
+  const [a, sunk] = [(50 * Math.PI) / 180, 0.03];
   const [c, n] = [Math.cos(a), Math.sin(a)];
   const m = new Matrix4().makeBasis(new Vector3(c, -n, 0), new Vector3(0, 0, 1), new Vector3(-n, -c, 0));
   const turn = new Euler().setFromRotationMatrix(m);
@@ -68,7 +68,7 @@ const theAxe: MadeThing = {
   },
   body: [
     { at: [0, 0.03, 0.02], size: [0.66, 0.06, 0.2], in: ["rest"] },
-    { at: [-0.22, 0.24, 0], size: [0.52, 0.42, 0.06], in: ["stuck"] },
+    { at: [-0.16, 0.25, 0], size: [0.42, 0.5, 0.06], in: ["stuck"] },
   ],
   carry: true,
   haft: { grips: { l: [-0.165, 0.019, 0], r: [-0.03, 0.019, 0] }, along: [1, 0, 0], edge: [0, 0, 1], lands: [AXE.eye - 0.01, 0.019, AXE.edge - 0.02] },
