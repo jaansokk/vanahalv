@@ -246,6 +246,34 @@ describe("the huge footprints", () => {
   });
 });
 
+describe("the scar's turf", () => {
+  const points = (surface: string) => layersOf(thing("sand-scar")).filter((l) => l.surface === surface).flatMap((l) => {
+    const p = l.geometry.getAttribute("position");
+    return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i));
+  });
+
+  it("is a hand thick and torn along its hem, and goes down into the ground at both ends", () => {
+    const sod = points("earthDark");
+    const thick = new Map<number, [number, number]>();
+    for (const p of sod) {
+      const x = Math.round(p.x * 40);
+      const [a, b] = thick.get(x) ?? [Infinity, -Infinity];
+      thick.set(x, [Math.min(a, p.y), Math.max(b, p.y)]);
+    }
+    const all = [...thick].sort(([a], [b]) => a - b).map(([, [a, b]]) => b - a);
+    expect(Math.max(...all)).toBeLessThan(0.34);
+    expect(all.at(0)).toBeLessThan(0.02);
+    expect(all.at(-1)).toBeLessThan(0.02);
+    // Torn: it steps up and down all along.
+    const middle = all.slice(Math.round(all.length * 0.3), Math.round(all.length * 0.7));
+    expect(Math.max(...middle) - Math.min(...middle)).toBeGreaterThan(0.08);
+    const turf = points("turf");
+    const top = Math.max(...turf.map((p) => p.y));
+    expect(Math.max(...turf.filter((p) => p.x < -4.55).map((p) => p.y))).toBeLessThan(top - 0.6);
+    expect(Math.max(...turf.filter((p) => p.x > 4.35).map((p) => p.y))).toBeLessThan(-0.3);
+  });
+});
+
 describe("the smithy far off", () => {
   const hut = (surface: string) => {
     const p = layersOf(thing("far-smithy")).find((l) => l.surface === surface)!.geometry.getAttribute("position");

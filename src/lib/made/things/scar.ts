@@ -6,14 +6,15 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
 import type { MadeThing } from "../contract";
 import { grown } from "../growing";
-import { bent, merged, own, type Drawn, type V3 } from "../kit";
+import { bent, merged, own, put, type Drawn, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
+import { tuft } from "./folded";
 import { commons, ease, rolls } from "./shore";
 
-/** How far it goes to either side, and how high its edge stands, above the foot of the way down. */
+/** How far it goes to either side, and how high its edge stands, above the foot of the way down. At both ends it goes down into the ground. */
 const [FROM, TO] = [-4.6, 4.4];
 const BOTTOM = -0.4;
-const edge = (x: number) => 3.12 + 0.1 * rolls(x * 0.7, 2, 5) - 3.7 * ease(-0.4, 4.6, x) - 0.35 * ease(0.2, 0.9, x) * ease(2, 1.2, x);
+const edge = (x: number) => 3.12 + 0.1 * rolls(x * 0.7, 2, 5) - 3.7 * ease(-0.4, 4.6, x) - 0.35 * ease(0.2, 0.9, x) * ease(2, 1.2, x) - 0.75 * ease(FROM + 1.5, FROM, x) ** 1.5;
 
 /** The beds, from below: each one's top, and how far it stands out. */
 const BEDS: readonly { surface: SurfaceId; top: number; out: number }[] = [
@@ -65,13 +66,24 @@ function scar(): Drawn[] {
       stained,
     ),
   }));
-  // The turf, which hangs over the edge a little and goes back into the slope.
-  const lip = (x: number) => 0.13 + 0.09 * rolls(x * 1.6, 4, 4) + 0.05 * rolls(x * 5, 4, 4);
-  const back = [[-0.04, -0.16, 1], [0, -0.05, 1], [0.05, 0.04, 0.75], [0.06, 0.1, 0], [0, 0.12, -0.8], [0, 0, -1.9]] as const;
-  out.push({ surface: "grass", geometry: rows(back.map(([, up, far]) => xs.map((x): V3 => {
-    const z = face(x, edge(x)) + (far > 0 ? lip(x) * far : far);
-    return [x, edge(x) + up + (far <= 0 ? 0.05 * rolls(x * 2, 3, far * 3) : 0.03 * rolls(x * 6, 3, 2)), z];
-  })), (p) => 0.95 + 0.25 * rolls(p[0] * 2, p[1], p[2] * 2)) });
+  // The turf over it: a hand thick, torn along its hem, and gone at both ends. It hangs over the edge
+  // where the sand has fallen from under it, and goes back into the slope.
+  const all = (x: number) => ease(FROM + 0.2, FROM + 1.5, x) * ease(TO - 0.5, TO - 2, x);
+  const over = (x: number) => 0.02 + (0.09 + 0.11 * rolls(x * 1.6, 4, 4) + 0.05 * rolls(x * 5, 4, 4)) * all(x);
+  const hem = (x: number) => (0.035 + 0.055 * Math.max(0, rolls(x * 2.3, 9, 2)) + 0.075 * Math.max(0, rolls(x * 13, 2, 7)) ** 1.5 + 0.03 * rolls(x * 31, 5, 1)) * all(x);
+  const fine = Array.from({ length: 361 }, (_, i) => FROM + ((TO - FROM) * i) / 360);
+  const high = (x: number, back: number) => edge(x) + 0.015 + (0.05 * rolls(x * 2, 3, back * 3) - 0.06) * ease(0, 0.7, back) - 0.1 * ease(0.7, 1.9, back);
+  out.push({ surface: "earthDark", geometry: rows([0.5, 1].map((v) => fine.map((x): V3 => [x, edge(x) + 0.01 - hem(x) * (1 - v) * 2, face(x, edge(x)) + over(x) * (v === 1 ? 1 : 0.8)])), (p) => 0.7 + 0.3 * rolls(p[0] * 7, p[1] * 4, 2)) });
+  out.push({ surface: "turf", geometry: rows([-1, 0, 0.12, 0.4, 0.9, 1.9].map((back) => xs.map((x): V3 => (back < 0 ? [x, edge(x) - 0.01, face(x, edge(x)) + over(x) + 0.012] : [x, high(x, back), face(x, edge(x)) + over(x) - back - 0.02]))), (p) => 0.95 + 0.25 * rolls(p[0] * 2, p[1], p[2] * 2)) });
+  // Its grass stands along the edge, and falls over it.
+  const grass: BufferGeometry[] = [];
+  for (let i = 0; i < 150; i++) {
+    const x = FROM + 0.4 + (TO - FROM - 0.8) * random();
+    const back = 0.5 * random() ** 2;
+    const falls = back < 0.05 && random() < 0.7;
+    grass.push(put(tuft((falls ? 0.12 : 0.09) + 0.12 * random(), 6, i + 1700, 0.7, 0.011), [x, high(x, back) - 0.01, face(x, edge(x)) + over(x) - back], falls ? [1.3 + 0.6 * random(), 0, 0] : [0.35 * random(), 0, 0]));
+  }
+  out.push({ surface: "turf", geometry: merged(grass) });
   // Roots of the pines above, bare where the sand has gone from under them.
   const roots = Array.from({ length: 13 }, (_, i) => {
     const x = FROM + 1 + 0.42 * i + 0.3 * (random() - 0.5);
