@@ -424,6 +424,78 @@ describe("slopes", () => {
     expect(lane.feet.z).toBe(0);
   });
 
+  describe("jumping out of a slide", () => {
+    // A slope 14 m long, and a branch over its foot, as over a ditch.
+    const LONG: ShapeDef = { id: "long", at: [6, 3, 0], size: [16, 0.4, 4], slope: { down: "+x", degrees: 35 }, slippery: true };
+    const start = { x: 0, y: topAt(terrainOf(levelWith([LONG])).solids[0]!, 0, 0)!, z: 0 };
+    const onLong = (shapes: ShapeDef[] = []) => sim([LONG, ...shapes], start, "side");
+
+    it("takes off with the speed of the slide and keeps it until she lands, whatever is held", () => {
+      const jump = (held: string[]) => {
+        const w = play(onLong(), NO_INTENT, seconds(0.8));
+        expect(w.s.mode.kind).toBe("slide");
+        const speed = last(w).velocity.x;
+        play(w, keys("Space", ...held), 1);
+        expect(last(w)).toMatchObject({ jumped: true, pose: "stand", velocity: { y: JUMP } });
+        expect(last(w).velocity.x).toBeCloseTo(speed, 0);
+        const kept = last(w).velocity.x;
+        play(w, keys(...held), seconds(0.5));
+        expect(w.s.mode.kind).toBe("air");
+        expect(last(w).velocity.x).toBeCloseTo(kept, 6);
+        return w.feet.x;
+      };
+      expect(jump(["KeyA"])).toBeCloseTo(jump([]), 6);
+      expect(jump(["KeyD", "ShiftLeft"])).toBeCloseTo(jump([]), 6);
+    });
+
+    it("goes on sliding as fast where she comes down on the slope again, and never up it", () => {
+      const w = play(onLong(), NO_INTENT, seconds(0.8));
+      let far = w.feet.x;
+      // Jumping again and again with back held down.
+      play(w, (i) => {
+        expect(w.feet.x).toBeGreaterThanOrEqual(far);
+        far = w.feet.x;
+        return keys("KeyA", ...(i % 20 < 10 ? ["Space"] : []));
+      }, seconds(1));
+      expect(w.drives.filter((d) => d.jumped).length).toBeGreaterThan(0);
+      expect(far).toBeGreaterThan(start.x + 4);
+    });
+
+    it("jumps once for a held key, and takes a press a moment before she comes down on the slope again", () => {
+      const w = play(onLong(), keys("Space"), seconds(0.8));
+      expect(w.drives.filter((d) => d.jumped).length).toBe(1);
+      expect(w.s.mode.kind).toBe("air");
+      play(w, NO_INTENT, 1);
+      while (w.s.mode.kind === "air" && w.feet.y - topAt(w.t.solids[0]!, w.feet.x, 0)! > 0.35) play(w, NO_INTENT, 1);
+      play(w, keys("Space"), 1);
+      expect(w.s.mode.kind).toBe("air");
+      play(w, NO_INTENT, 8);
+      expect(w.drives.filter((d) => d.jumped).length).toBe(2);
+    });
+
+    it("catches a branch over the foot of the slope for a jump within half a second and more, on a slow device too", () => {
+      // The slope ends at about x 12.4. The branch reaches out from a stride beyond, 3.6 m over its foot:
+      // as high above it as a jump lifts her hands, near enough.
+      const foot = topAt(terrainOf(levelWith([LONG])).solids[0]!, 12.4, 0)!;
+      const branch: ShapeDef = { id: "bough", at: [18, foot + 3.6, 0], size: [8, 0.2, 0.6], grip: "branch" };
+      for (const fps of [60, 30, 15, 10]) {
+        const caught: number[] = [];
+        for (let i = 1; i < 6 * fps; i++) {
+          const w = onLong([branch]);
+          w.fps = fps;
+          play(w, NO_INTENT, i);
+          if (w.s.mode.kind !== "slide") break;
+          play(w, keys("Space"), 1);
+          for (let k = 0; k < 2 * fps && w.s.mode.kind === "air"; k++) play(w, NO_INTENT, 1);
+          if (w.s.mode.kind === "hang") caught.push(i);
+        }
+        // Every jump from the first that reaches it on, with no gaps in between.
+        expect(caught.length, `${fps} frames a second`).toBe(caught.at(-1)! - caught[0]! + 1);
+        expect(caught.length / fps, `${fps} frames a second`).toBeGreaterThanOrEqual(0.5);
+      }
+    });
+  });
+
   it("comes down onto a plain slope after jumping on it, and doesn't hang above it", () => {
     const gentle: ShapeDef = { ...RAMP, slope: { down: "+x", degrees: 20 } };
     const w = sim([FLOOR, gentle], { x: 4, y: onRamp(gentle, 4), z: 0 }, "side");
