@@ -573,7 +573,8 @@ const toward = (from: number, to: number, by: number) => (Math.abs(to - from) <=
 /**
  * The sweeps `dt` seconds of play on, with the world as `state` has it. `grip` is one that Elli's
  * hand is on its way to: it lies still until her hand has come, so a press on one that rests always
- * lands.
+ * lands. The end of a whip still stirs a little, and may catch her first if she stands close to it,
+ * which is meant: striking one is no safe thing.
  */
 export function stepSweeps(module: LevelModule, sweeps: Sweeps, dt: number, state: LevelState, grip: Id | null = null): Sweeps {
   const says = sayings(module, state);
