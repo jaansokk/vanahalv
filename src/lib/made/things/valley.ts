@@ -442,7 +442,7 @@ function slope(): Drawn[] {
   ]);
 
   // Junipers, on the brow and down the slope, and hazels where it is wetter.
-  for (const [x, z, tall] of [[-7.0, -2.5, 1.5], [-6.55, -2.95, 1.1], [-5.1, -2.35, 1.25], [-4.7, -2.75, 0.9], [-3.4, -4.0, 1.35], [-5.6, 2.6, 0.55], [-3.6, 3.0, 0.6], [-1.3, 2.9, 0.5]] as const) cores.push(...juniper(needles, random, on(x, z), tall));
+  for (const [x, z, tall] of [[-7.0, -2.5, 1.5], [-6.55, -2.95, 1.1], [-5.1, -2.35, 1.25], [-4.7, -2.75, 0.9], [-3.4, -4.0, 1.35], [-5.6, 2.6, 0.55], [-3.6, 3.0, 0.6], [-1.3, 2.9, 0.5], [-6.6, 5.6, 0.8], [-6.1, 6.1, 0.55], [-3.0, 5.4, 0.7], [-0.6, 6.4, 0.75], [-1.0, 5.9, 0.5]] as const) cores.push(...juniper(needles, random, on(x, z), tall));
   const rods: Branch[] = [];
   for (const [x, z, tall, n] of [[-3.75, -2.7, 1.5, 7], [-0.35, -3.4, 0.8, 7], [-5.9, -3.6, 1.7, 8], [-1.3, -4.3, 0.9, 7], [-4.6, 3.3, 0.55, 5], [-2.4, 2.8, 0.45, 5]] as const) rods.push(...hazel(leaves, random, on(x, z), tall, n));
   bark.push(...rods.map((b, i) => wooden(b, 600 + i, 4, 5)));
@@ -456,6 +456,13 @@ function slope(): Drawn[] {
     else bilberry(leaves, random, at, size);
   }
   for (let i = 0; i < 260; i++) grass(leaves, random, on(mix(-6.6, 0.1, random()), i % 5 < 3 ? 0.8 + 3.4 * random() ** 1.2 : -(0.8 + 3 * random()), 0.02), 0.16 + 0.2 * random());
+  // Nearer the camera, where the slope fills the picture's corner.
+  for (let i = 0; i < 420; i++) {
+    const at = on(mix(-9.5, 1.2, random()), mix(3.4, 9.6, random() ** 1.25), 0.02);
+    if (i % 7 === 0) bilberry(leaves, random, at, 0.22 + 0.2 * random());
+    else if (i % 6 === 0) fern(leaves, random, at, 0.4 + 0.25 * random());
+    else grass(leaves, random, at, 0.18 + 0.22 * random());
+  }
   // And back over the brow, thicker on both sides of the road.
   for (let i = 0; i < 260; i++) {
     const back = random() ** 1.3;
@@ -473,9 +480,9 @@ function slope(): Drawn[] {
   ];
   // Moss, over the roots, the tree's foot and the stones that show, in cushions sunk in the ground.
   const moss = (at: V3, size: V3) => out.push({ surface: "moss", geometry: put(ball(1, size, 0.35, 2, 2.4), at, [0, 0, -0.6]) });
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 58; i++) {
     const x = mix(-7.2, 0.2, random());
-    const z = i % 3 === 0 ? 0.75 + 2.2 * random() : -(0.75 + 3.4 * random());
+    const z = i % 3 === 0 ? 0.75 + 2.2 * random() : i % 3 === 1 ? 3 + 5.5 * random() : -(0.75 + 3.4 * random());
     const r = 0.16 + 0.26 * random();
     moss(on(x, z, r * 0.1), [r * 1.5, r * (Math.abs(z) < 1.9 ? 0.16 : 0.32), r]);
   }
