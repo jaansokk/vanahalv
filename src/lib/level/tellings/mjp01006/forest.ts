@@ -148,8 +148,8 @@ export const forestScene: Scene = {
     ...pine.shapes,
   ],
   objects: [heap.object, growth.object, pine.object],
-  // Where the wood opens, the last of the sun comes through to the limb, and to whoever jumps for it.
-  sources: [{ id: "valley-last-sun", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#ffb27a", strength: 7, reach: 6 }],
+  // Where the wood opens, the last of the sun comes through to the limb, and to whoever jumps for it, until night.
+  sources: [{ id: "valley-last-sun", at: { x: 137.6, z: 1.4, y: -0.4 }, colour: "#ffb27a", strength: 7, reach: 6, active: (ctx) => !ctx.solved("forest-crossed") }],
   arrivals: [
     // They stay at the edge and look after her, whether she stops there or goes straight over it.
     { id: "valley-over-the-brow", area: { x: [126.4, FOOT.at], z: [-3, 3] }, active: (ctx: LevelContext) => ctx.world.companions?.[FIVE[0]]?.doing === "following", act: () => ({ companions: waiting() }) },

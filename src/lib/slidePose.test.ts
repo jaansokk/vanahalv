@@ -80,7 +80,8 @@ describe.each([25, 37, 50])("sliding down %i degrees", (degrees) => {
       expect(Math.abs(at("hand_l").y - neck.y)).toBeLessThan(0.25);
       expect(at("hand_r").z).toBeLessThan(hips.z - 0.15);
       expect(off(at("hand_r"), angle)).toBeLessThan(0.28);
-      for (const [name, bone] of rig.bones) expect(off(bone.getWorldPosition(new Vector3()), angle), name).toBeGreaterThan(-0.005);
+      // The root is where she stands, level, and nothing of her hangs on it.
+      for (const [name, bone] of rig.bones) if (name !== "root") expect(off(bone.getWorldPosition(new Vector3()), angle), name).toBeGreaterThan(-0.005);
       // Her head is over her hips, and neither behind her feet nor before them.
       expect(neck.y - hips.y).toBeGreaterThan(0.2);
       expect(hips.z).toBeGreaterThan(at("foot_r").z - 0.15);

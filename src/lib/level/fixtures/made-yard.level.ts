@@ -6,7 +6,7 @@
 // Ground: first a yard seen from above, x -26 to 0 and z -10 to 10. Tools lie along its north side,
 // the furniture and the fires stand in the middle, and the people keep to the south. Its gate in the
 // east leads onto a lane seen from the side, along x at z 0: over the bridge, over the folded forest,
-// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 46, where
+// past the pond and under the trees, to a green seen from above, x 128 to 228 and z -24 to 86, where
 // the large places stand, and along its south side what a road leads past that isn't what it seems.
 // The bell at its far end ends the level.
 
@@ -147,6 +147,10 @@ const ROAD_THINGS: readonly Row[] = [
   ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
   ["torn-bank", "the broken bank", "murtud kallas", 208, 34],
   ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
+  // Furthest south, a valley's: what grows on its side stands as high as it would there, and the branches lie on the green.
+  ["storm-fall", "the storm-felled branches", "tormimurd", 140, 73, 0, { y: 1.3, reach: 7 }],
+  ["bank-pine", "the pine with a long low limb", "pika madala oksaga mänd", 162, 73],
+  ["wooded-slope", "what grows on a steep slope", "järsu nõlva taimed", 190, 73],
   // South of those: the same pond where the ground round it is the level's own, and what stands on felled ground.
   ["six-pond-sunk", "the round pond in the grass", "ümmargune tiik rohu sees", 150, 51, 0, { reach: 5.4 }],
   ["willow-stump", "the willow stump", "pajukänd", 160, 50],
@@ -305,7 +309,7 @@ export default defineLevel({
   locations: [
     { id: "yard", name: "yard", kind: "exterior", view: "iso", area: { x: [-26, 0], z: [-10, 10] } },
     { id: "lane", name: "lane", kind: "exterior", view: "side", area: { x: [0, 128], z: [-10, 6] } },
-    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 62] } },
+    { id: "green", name: "green", kind: "exterior", view: "iso", area: { x: [128, 228], z: [-24, 86] } },
   ],
   sources: [
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
@@ -328,7 +332,7 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    ...groundRound("green-ground", [128, 228], [-24, 62], GREEN_OPEN, GROUND),
+    ...groundRound("green-ground", [128, 228], [-24, 86], GREEN_OPEN, GROUND),
     // What the steamer floats on, over a bed of its own.
     { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
     { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
@@ -337,10 +341,10 @@ export default defineLevel({
     { id: "bough-grip", at: [163, 2.3, 35], size: [5.4, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
     { id: "beam-grip", at: [143.95, 2.3, 31.05], size: [2, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
     fence("green-west-north", [128, 128], [-24, -2.2]),
-    fence("green-west-south", [128, 128], [2.2, 62]),
+    fence("green-west-south", [128, 128], [2.2, 86]),
     fence("green-north", [128, 228], [-24, -24]),
-    fence("green-south", [128, 228], [62, 62]),
-    fence("green-east", [228, 228], [-24, 62]),
+    fence("green-south", [128, 228], [86, 86]),
+    fence("green-east", [228, 228], [-24, 86]),
     { id: "bell-post", at: [226.4, 0.65, 0], size: [0.12, 1.3, 0.12], colour: FENCE },
     { id: "bell-arm", at: [226.2, 1.2, 0], size: [0.5, 0.06, 0.06], colour: FENCE, solid: false },
     ...placed.flatMap((p) => p.shapes),

@@ -442,9 +442,9 @@ function slope(): Drawn[] {
   ]);
 
   // Junipers, on the brow and down the slope, and hazels where it is wetter.
-  for (const [x, z, tall] of [[-7.0, -2.5, 1.5], [-6.55, -2.95, 1.1], [-5.1, -2.35, 1.25], [-4.7, -2.75, 0.9], [-3.4, -4.0, 1.35], [-5.6, 2.6, 0.55], [-3.6, 3.0, 0.6], [-1.3, 2.9, 0.5], [-6.6, 5.6, 0.8], [-6.1, 6.1, 0.55], [-3.0, 5.4, 0.7], [-0.6, 6.4, 0.75], [-1.0, 5.9, 0.5]] as const) cores.push(...juniper(needles, random, on(x, z), tall));
+  for (const [x, z, tall] of [[-5.4, -2.7, 1.0], [-5.05, -3.05, 0.7], [-4.2, -2.6, 0.75], [-3.4, -4.0, 1.35], [-5.6, 2.6, 0.55], [-3.6, 3.0, 0.6], [-1.3, 2.9, 0.5], [-6.6, 5.6, 0.8], [-6.1, 6.1, 0.55], [-3.0, 5.4, 0.7], [-0.6, 6.4, 0.75], [-1.0, 5.9, 0.5]] as const) cores.push(...juniper(needles, random, on(x, z), tall));
   const rods: Branch[] = [];
-  for (const [x, z, tall, n] of [[-3.75, -2.7, 1.5, 7], [-0.35, -3.4, 0.8, 7], [-5.9, -3.6, 1.7, 8], [-1.3, -4.3, 0.9, 7], [-4.6, 3.3, 0.55, 5], [-2.4, 2.8, 0.45, 5]] as const) rods.push(...hazel(leaves, random, on(x, z), tall, n));
+  for (const [x, z, tall, n] of [[-3.75, -2.9, 1.1, 7], [-0.35, -3.4, 0.8, 7], [-5.9, -3.6, 1.7, 8], [-1.3, -4.3, 0.9, 7], [-4.6, 3.3, 0.55, 5], [-2.4, 2.8, 0.45, 5]] as const) rods.push(...hazel(leaves, random, on(x, z), tall, n));
   bark.push(...rods.map((b, i) => wooden(b, 600 + i, 4, 5)));
 
   // Ferns, bilberry and grass along both sides of the way, close enough to brush her.
