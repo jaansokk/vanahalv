@@ -130,14 +130,14 @@ describe("the passages on screen", () => {
     expect(showing(both, [], greeted, newlyExperienced(both, s, greeted))).toEqual(["greeting", "greeting-too"]);
   });
 
-  it("make way for the next step's, and stay through a step that enacts none", () => {
+  it("stay through the next steps, with what those enact after them", () => {
     const s = start();
     const greeted = interact(yard, s, "greet-dog", DOG).state;
     const shown = showing(yard, [], greeted, newlyExperienced(yard, s, greeted));
     const saved = reach(yard, greeted, "lane-start").state;
     expect(showing(yard, shown, saved, newlyExperienced(yard, greeted, saved))).toEqual(["greeting"]);
     const failed = failAttempt(saved, "ditch", "ditch-fail").state;
-    expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["ditch-slip"]);
+    expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["greeting", "ditch-slip"]);
   });
 
   it("stay on the screen when a failure restores a checkpoint from before them", () => {

@@ -267,6 +267,11 @@ describe("what is planted", () => {
       }
     });
 
+    it("grows only what its mix names", () => {
+      const grass: LevelModule = { ...road, landscape: { ...road.landscape!, borders: [{ along: walls, mix: { "tall-grass": 1 } }] } };
+      expect(new Set(bordersOf(grass, landOf(grass)!).map((p) => p.id))).toEqual(new Set(["tall-grass"]));
+    });
+
     it("never grows where she can get to, nor leaves a gap in it that she could walk into", () => {
       const reached = reachedOf(level, landOf(level)!);
       for (const c of level.checkpoints) expect(reached.away(c.at.x, c.at.z), c.id).toBe(0);

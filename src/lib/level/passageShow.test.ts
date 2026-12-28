@@ -49,7 +49,25 @@ describe("a passage just acted out", () => {
     expect(s.shown()).toBeNull();
   });
 
-  it("gives way to one newly acted out, whose moment is seen first too", () => {
+  it("comes when it would have, though more is acted out before it does, and each of those after it", () => {
+    const s = show();
+    s.add("a");
+    go(2000);
+    s.add("b");
+    go(PASSAGE_AFTER_MS - 2000);
+    expect(s.shown()).toBe("a");
+    s.hold({ putBy: true, paused: false });
+    s.add("c");
+    s.hold(FREE);
+    go(PASSAGE_AFTER_MS);
+    expect(s.shown()).toBe("a");
+    go(PASSAGE_LEAST_MS);
+    expect(s.shown()).toBe("b");
+    go(PASSAGE_LEAST_MS);
+    expect(s.shown()).toBe("c");
+  });
+
+  it("gives way where another comes first, whose moment is seen first too", () => {
     const s = show();
     s.add("a");
     go(PASSAGE_AFTER_MS + 1000);

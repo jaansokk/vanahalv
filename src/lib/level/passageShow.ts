@@ -62,11 +62,13 @@ export function createPassageShow(on: (shown: Id | null) => void, stays: (id: Id
     change(by) {
       const then = by(waiting);
       if (then.length === waiting.length && then.every((id, i) => id === waiting[i])) return;
-      const stays = since !== null && then[0] === waiting[0];
-      halt();
-      if (then[0] !== waiting[0]) seen = 0;
+      const first = then[0] === waiting[0];
       waiting = then;
-      go(stays);
+      // One whose time hasn't come yet comes when it would have.
+      if (first && since === null) return;
+      halt();
+      if (!first) seen = 0;
+      go(first);
     },
     hold(by) {
       if (by.putBy === held.putBy && by.paused === held.paused) return;

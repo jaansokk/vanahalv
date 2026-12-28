@@ -132,6 +132,8 @@ export function glowWith(group: Object3D) {
     const copy = new Mesh(mesh.geometry, glowMaterial);
     copy.renderOrder = GLOW_ORDER;
     copy.frustumCulled = mesh.frustumCulled;
+    // A mesh that casts for others draws only its own part of its geometry (./castTogether.ts), and so does its glow.
+    copy.onBeforeRender = mesh.onBeforeRender;
     copy.userData = { glow: true };
     mesh.add(copy);
   }

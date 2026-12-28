@@ -224,7 +224,8 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
           } else {
             if (away < BORDER.face[1] || away > deep || random() > 1.15 - 0.6 * ease(0, deepest, away)) continue;
             const grown = Math.min((least + (most - least) * how) * (1.1 + (BORDER.back - 1.1) * ease(0.4, 1.6, away)), (BORDER.high + BORDER.rise * away - 0.02) / PLANTS.bush.tall);
-            if (low && grass < 0.3) clump(low, x, z, 3);
+            // Grass and reeds grow among bushes here, and by themselves only where the mix has no bush.
+            if (low && (grass < 0.3 || (kind === low && !shares.some(([id]) => id === "bush")))) clump(low, x, z, 3);
             else put(kind === low ? "bush" : kind, x, z, grown);
           }
         }

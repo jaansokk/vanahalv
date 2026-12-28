@@ -27,14 +27,14 @@ export function newlyExperienced(module: LevelModule, before: LevelState, after:
 
 /**
  * The passages on screen after a step, by id, the first showing now and the rest after it. Those the
- * step enacted, in the level's order, take the place of any shown before. Otherwise the ones shown
- * stay while the playthrough still has them: a restore keeps every passage seen, and only a new
- * playthrough starts without them.
+ * step enacted come after them, in the level's order, so that a player who goes on fast misses none.
+ * The ones shown stay while the playthrough still has them: a restore keeps every passage seen, and
+ * only a new playthrough starts without them.
  */
 export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[]): string[] {
-  if (enacted.length > 0) return enacted.map((p) => p.id);
   const kept = new Set(experienced(module, state).map((p) => p.id));
-  return shown.filter((id) => kept.has(id));
+  const stay = shown.filter((id) => kept.has(id));
+  return [...stay, ...enacted.map((p) => p.id).filter((id) => !stay.includes(id))];
 }
 
 /** The least and the most time a passage stays by itself, in ms. */

@@ -1,6 +1,7 @@
-import { BoxGeometry, DoubleSide, MeshStandardMaterial, SphereGeometry, type Camera, type Scene, type WebGLRenderer } from "three";
+import { BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, SphereGeometry, type Camera, type Scene, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import { castTogether, type Casting } from "./castTogether";
+import { glowWith } from "./glow";
 
 const plain = new MeshStandardMaterial();
 const [box, ball] = [new BoxGeometry(1, 1, 1), new SphereGeometry(0.5, 8, 6).translate(3, 0, 0)];
@@ -21,6 +22,15 @@ describe("casting together", () => {
     expect(drawn(first!, "picture")).toBe(box.index!.count);
     // Its extent is everyone's, so that its shadow isn't left out while the rest of them is in view.
     expect(first!.geometry.boundingSphere!.radius).toBeGreaterThan(1.5);
+  });
+
+  it("glows each piece only as itself too, as she carries it out of sight", () => {
+    const [first] = castTogether([{ geometry: box, material: plain, casts: true }, { geometry: ball, material: plain, casts: true }]);
+    const mesh = Object.assign(new Mesh(first!.geometry, plain), { onBeforeRender: first!.onBeforeRender });
+    glowWith(new Group().add(mesh));
+    const glow = mesh.children[0] as Mesh;
+    expect(drawn(first!, "shadow")).toBeGreaterThan(box.index!.count);
+    expect(drawn({ geometry: glow.geometry, castShadow: false, onBeforeRender: glow.onBeforeRender }, "picture")).toBe(box.index!.count);
   });
 
   it("leaves alone what casts nothing, what stands alone, and what is seen from other sides or holds other data", () => {
