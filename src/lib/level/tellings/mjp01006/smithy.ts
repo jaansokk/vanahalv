@@ -73,17 +73,18 @@ type Side = keyof typeof IN_THERE;
 /**
  * Then they go out to the bench by the door, by themselves, and stand together at its far end, their
  * faces to her as she comes out, with all of it left free in the light before them: out of the way
- * from the door, and out of the sight of whoever looks at it.
+ * from the door, and out of the sight of whoever looks at it. Whoever is nearest the door as they set
+ * out has the farthest place, so nobody has to get past one who stands already.
  */
-const ABOUT_BENCH = [at(-4.05, 5.0), at(-4.2, 5.85), at(-3.35, 5.2), at(-3.55, 6.45), at(-2.95, 5.95)] as const;
+const ABOUT_BENCH = [at(-3.0, 6.45), at(-3.9, 6.45), at(-3.35, 5.5), at(-4.2, 5.55), at(-4.9, 6.1)] as const;
 const waiting = (location: string, spots: readonly { x: number; z: number }[]) => Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location, ...spots[i]! } }]));
 const byTheBench = waiting(YARD, ABOUT_BENCH);
 /** There is room for four on it, side by side: Elli, and the three women. The two brothers stand. */
 const onBench = (x: number): SeatDef => ({ ...at(REAL_BENCH.x + x, REAL_BENCH.z + 0.145), y: 0.45, yaw: 0 });
 const ELLIS_SEAT = onBench(0.23);
-const SEATS = { "middles-wife": onBench(-0.25), "elders-wife": onBench(-0.68), [LAST]: onBench(0.65) } as const;
+const SEATS = { "middles-wife": onBench(-0.25), "elders-wife": onBench(0.65), [LAST]: onBench(-0.68) } as const;
 /** Where they go to sit down: before their places, as near one another as they can stand. */
-const BEFORE_SEATS = { "middles-wife": at(REAL_BENCH.x - 0.45, 5.62), "elders-wife": at(REAL_BENCH.x - 1.15, 5.52), [LAST]: at(REAL_BENCH.x + 0.85, 5.52) } as const;
+const BEFORE_SEATS = { "middles-wife": at(REAL_BENCH.x - 0.45, 5.62), "elders-wife": at(REAL_BENCH.x + 0.85, 5.52), [LAST]: at(REAL_BENCH.x - 1.15, 5.52) } as const;
 
 /**
  * The yard about them: its ground from the seam to x 222, z -14 to 8. A pole fence stands along the road
@@ -375,16 +376,16 @@ export const smithyScene: Scene = {
         { seconds: 1, shake: 0.8 },
         { seconds: 0.9, shake: 0.9 },
         { seconds: 1.1, shake: 1 },
-        { seconds: 2.6, objects: { board: { state: "through" } }, elli: { haul: null, face: HATCH } },
+        { seconds: 2.3, objects: { board: { state: "through" } }, elli: { haul: null, face: HATCH } },
         // They go out, and the picture goes after them.
-        { seconds: 2.4, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(0, 4.6, 1.3) }, camera: at(0, 3.8) },
+        { seconds: 1.9, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(0, 4.6, 1.3) }, camera: at(0, 3.8) },
       ],
     },
     {
       id: "round-the-bench",
       beats: [
         // Wherever the brothers have stepped aside to meanwhile, they come back to where they hide nobody.
-        { seconds: 1.8, walk: { ...BEFORE_SEATS, ...spotsOf(BROTHERS, ABOUT_BENCH) }, elli: { sit: ELLIS_SEAT }, camera: at(REAL_BENCH.x, REAL_BENCH.z) },
+        { seconds: 2.4, walk: { ...BEFORE_SEATS, ...spotsOf(BROTHERS, ABOUT_BENCH) }, elli: { sit: ELLIS_SEAT }, camera: at(REAL_BENCH.x, REAL_BENCH.z) },
         { seconds: 6, sit: SEATS },
       ],
     },
