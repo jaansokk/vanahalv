@@ -27,6 +27,11 @@ export interface ConcealmentTrial {
    * sway of her idle pose at an edge never flickers the glow.
    */
   leave: number;
+  /**
+   * How many of her points may show before she counts as seen again: a foot below a bush is as good
+   * as nothing of her, and doesn't end the glow. All must be hidden for it to start.
+   */
+  spare: number;
   /** How long she must stay concealed before the glow starts, in seconds, so passing a post doesn't flash it. */
   dwellIn: number;
   /** How long a part of her must show before the glow goes, in seconds. */
@@ -44,8 +49,9 @@ export interface ConcealmentTrial {
 export const CONCEALMENT: ConcealmentTrial = {
   enter: 0.05,
   leave: 0,
-  dwellIn: 0.25,
-  dwellOut: 0.1,
+  spare: 1,
+  dwellIn: 0.4,
+  dwellOut: 0.15,
   fadeIn: 0.5,
   fadeOut: 0.3,
   colour: "#cfe6ff",
@@ -111,9 +117,11 @@ function shapesOf(module: LevelModule): ShapeSolid[] {
  * What can hide Elli from the camera in `world`, the world on show, with the fades as `fades` has
  * them: every shape but water and every box of an object on show, solid or not, unless it is faded,
  * even a little; none of what she carries; and each mover's boxes where it
- * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The library models and figures on show are
- * the runtime's to add, by the boxes around their parts, and so are the made assets, by what they
- * draw (../made/cover.ts `madeCover`).
+ * stands on its rounds (`movers`, ./movers.ts `roundsAt`). The library models on show are the
+ * runtime's to add, by the boxes around their parts, and so are the made assets, by what they draw
+ * (../made/cover.ts `madeCover`). The people and animals who stand or walk with her, the level's
+ * figures and companions, hide nothing: she sits and stands among them, and a box around one is much
+ * wider than what is seen of it.
  */
 export function occluders(module: LevelModule, world: WorldState, fades: Fades, movers?: Readonly<Record<Id, MoverSpot>>): Solid[] {
   const shapes = shapesOf(module)
@@ -164,13 +172,14 @@ function around(eye: Vec3, p: Vec3, margin: number): Vec3[] {
 }
 
 /**
- * Whether every point of `body` is hidden by `sight`, with the points `margin` around each across
- * the line of sight. With no points, as while she isn't shown, she isn't hidden.
+ * Whether every point of `body` but at most `spare` is hidden by `sight`, with the points `margin`
+ * around each across the line of sight. With no points, as while she isn't shown, she isn't hidden.
  */
-export function bodyHidden(body: Body, sight: Sight, margin: number): boolean {
+export function bodyHidden(body: Body, sight: Sight, margin: number, spare = 0): boolean {
   if (body.points.length === 0) return false;
+  let showing = 0;
   for (const p of body.points) {
-    for (const q of around(body.eye, p, margin)) if (!sight(body.eye, q)) return false;
+    if (around(body.eye, p, margin).some((q) => !sight(body.eye, q)) && ++showing > spare) return false;
   }
   return true;
 }
@@ -189,12 +198,12 @@ const clamp01 = (u: number) => Math.min(1, Math.max(0, u));
 
 /**
  * Concealment `dt` seconds on. Seen, she counts as concealed once every point of her, with `enter`
- * around it, has stayed hidden for `dwellIn`. Concealed, she counts as seen once any point, with
- * `leave` around it, has shown for `dwellOut`. Between the two margins nothing changes, so she never
- * flickers at an edge. Her glow fades in while she is concealed and out while she is seen.
+ * around it, has stayed hidden for `dwellIn`. Concealed, she counts as seen once more than `spare` of
+ * them, with `leave` around each, have shown for `dwellOut`. Between the two nothing changes, so she
+ * never flickers at an edge. Her glow fades in while she is concealed and out while she is seen.
  */
 export function stepConcealment(c: Concealment, body: Body, sight: Sight, dt: number, trial: ConcealmentTrial = CONCEALMENT): Concealment {
-  const turning = c.concealed ? !bodyHidden(body, sight, trial.leave) : bodyHidden(body, sight, trial.enter);
+  const turning = c.concealed ? !bodyHidden(body, sight, trial.leave, trial.spare) : bodyHidden(body, sight, trial.enter);
   const held = turning ? c.held + dt : 0;
   const flips = turning && held >= (c.concealed ? trial.dwellOut : trial.dwellIn);
   const concealed = flips ? !c.concealed : c.concealed;

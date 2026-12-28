@@ -105,10 +105,10 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
   }, [ref, key, withShadows]);
 }
 
-/** The library models and figures on show that can hide Elli. Each counts by the boxes around its parts. */
+/** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
 const hiders = new Set<Object3D>();
 
-export function useHider(ref: RefObject<Object3D>, hides: boolean) {
+function useHider(ref: RefObject<Object3D>, hides: boolean) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hides) return;
@@ -121,7 +121,7 @@ export function useHider(ref: RefObject<Object3D>, hides: boolean) {
 
 const part = new Box3();
 
-/** The boxes around the parts of the library models and figures on show, in the world, as they stand now. */
+/** The boxes around the parts of the library models on show, in the world, as they stand now. */
 function hiderSolids(): Solid[] {
   const solids: Solid[] = [];
   for (const object of hiders) {
@@ -628,13 +628,10 @@ export function DeadEndStone({ at }: { at: Spot }) {
 }
 
 /**
- * A figure where it stands, turning to face Elli, which can hide her and shows nothing if it can't be
- * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
+ * A figure where it stands, turning to face Elli, which shows nothing if it can't be loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
  * Elli can't walk through it, model or not.
  */
 function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
-  const ref = useRef<Group>(null);
-  useHider(ref, true);
   const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
   return (
@@ -642,7 +639,7 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
       <RigidBody type="fixed" colliders={false} position={at}>
         <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
       </RigidBody>
-      <group ref={ref} position={at}>
+      <group position={at}>
         <ModelBoundary key={asset} id={asset} fallback={null}>
           <CastFigure id={id} kind={kind} height={height} />
         </ModelBoundary>
@@ -654,7 +651,6 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
 /** A made person where it stands: a body as any figure is, or a low one where it lies, doing its movement, and turning to Elli unless the level says which way it faces. */
 function MadeActor({ def, id }: { def: ActorDef; id: string }) {
   const ref = useRef<Group>(null);
-  useHider(ref, true);
   const height = def.height ?? 1.6;
   const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
