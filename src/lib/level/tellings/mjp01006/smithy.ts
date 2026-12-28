@@ -145,12 +145,12 @@ export const smithyScene: Scene = {
     "auger-stands": ["An auger stands against the wall, where one board is thin.", "Seina ääres, kus üks laud on õhuke, seisab oherdi."],
     "shavings-fall": ["Shavings fall. The board is nearly through.", "Laastud langevad. Laud on peaaegu läbi."],
     "hole-through": ["The auger goes through. Pale light falls in from outside.", "Oherdi läheb läbi. Väljast langeb sisse kahvatut valgust."],
-    "eye-at-hole": ["The light goes out. There is an eye at the hole.", "Valgus kaob. Augu taga on silm."],
+    "eye-at-hole": ["The light in the hole goes out. There is an eye behind it.", "Valgus augus kaob. Selle taga on silm."],
     "what-are-you-doing": ["“What are you doing?” somebody asks over the wall.", "„Mis sa teed?“ küsib keegi üle seina."],
     "book-falls": ["The whole smithy shakes, and a book falls by the door.", "Kogu sepikoda väriseb ja ukse juurde kukub raamat."],
     "tongue-comes": ["Something long and wet comes in through the hole.", "Midagi pikka ja märga tuleb august sisse."],
     "tongue-catches": ["The tongue curls round Elli's feet.", "Keel keerdub ümber Elli jalgade."],
-    "tongue-rests": ["A long nail. At each side of the room the tongue lies still for a moment.", "Pikk nael. Toa kummaski servas püsib keel hetke paigal."],
+    "tongue-rests": ["A long nail. When the tongue lies still at the side of the room, Elli can strike it from a step away.", "Pikk nael. Kui keel toa servas paigal püsib, saab Elli seda sammu kauguselt lüüa."],
     "tongue-is-fast": ["The nail goes through the tongue and into the floor. Now Elli can pull.", "Nael läheb läbi keele põrandasse. Nüüd saab Elli tõmmata."],
     pull: ["Pull the tongue", "Tõmba keelt"],
     "wall-hits": ["Outside, something huge is dragged against the wall.", "Väljas lohiseb miski tohutu vastu seina."],
@@ -186,8 +186,8 @@ export const smithyScene: Scene = {
     // Where the footprints end, behind the smithy, for whoever follows them there.
     { id: "finds-the-forest", area: { x: [202.4, 208], z: [-9.5, -3.2] }, active: ({ at, world }) => at?.location === YARD && world.objects["old-devil"]?.state === "asleep", act: () => ({ say: "forest-asleep" }) },
     { id: "sees-the-auger", area: within([-2.1, 2.1], [-4.4, 4]), active: ({ world }) => world.objects.auger?.state === "standing", act: () => ({ say: "auger-stands" }) },
-    // With the nail in her hands: where and when, and the player finds what for.
-    { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ say: "tongue-rests" }) },
+    // With the nail in her hands: where and when, and the player finds what for. Caught after this, she still has it.
+    { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ say: "tongue-rests", checkpoint: "by-the-book" }) },
     // As she comes out into the morning.
     {
       id: "out-of-the-smithy",
@@ -217,7 +217,7 @@ export const smithyScene: Scene = {
       { line: [{ x: 196, z: -44, y: 6 }, { x: 214, z: -50, y: 8 }, { x: 236, z: -46, y: 6.5 }], spread: 20 },
       { line: [{ x: 250, z: -20, y: 3 }, { x: 258, z: 6, y: 2.4 }], spread: 16 },
     ],
-    places: { [YARD]: { light: 2 }, [ROOM]: { light: 2 } },
+    places: { [YARD]: { light: 2.6 }, [ROOM]: { light: 2 } },
     planting: [
       { in: { x: [196, 236], z: [-48, -17] }, density: 6, mix: { spruce: 3, pine: 3, birch: 2, alder: 1 } },
       { in: { x: [194, 226], z: [-19, -12.6] }, density: 16, mix: { alder: 3, bush: 5, birch: 1 } },

@@ -1799,8 +1799,13 @@ kbd {
   }
 
   /* Over a line of two rows. */
-  .hud:has(.level-line span) .level-prompt {
+  .hud:not([data-sky="true"]):has(.level-line span) .level-prompt {
     bottom: 80px;
+  }
+
+  /* With the lines on the sky, under Elli's feet and not over her. */
+  .hud[data-sky="true"] .level-prompt {
+    bottom: 12px;
   }
 
   .hud:not([data-sky="true"]):has(.level-line span) .level-hint {

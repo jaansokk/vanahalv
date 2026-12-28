@@ -84,15 +84,16 @@ describe("the smithy", () => {
     expect(Math.hypot(BESIDE.x - root.x, BESIDE.z - root.z)).toBeGreaterThan(fairFrom(level.sweeps![0]!));
   });
 
-  it("puts her back by the book when the tongue catches her, with the hole and the answer still there", () => {
-    const armed = does(level, answered(), "take:nail", BLOCK);
+  it("puts her back by the book when the tongue catches her, with the hole, the answer and the nail she took", () => {
+    const { state: armed, happened } = comes(level, does(level, answered(), "take:nail", BLOCK), BLOCK);
+    expect(happened).toContain("the-tongue-rests");
     const step = failAttempt(armed, "tongue", "tongue-catches", { as: "capture", encounter: "tongue-nailed", module: level });
     const s = step.state;
     expect(s.world.solved).toEqual(expect.arrayContaining(["bore-the-hole", "read-the-answer"]));
     expect(tongueOut(s)).toBe(true);
-    // The nail is back on its block, not lost with her.
-    expect(s.world.carrying).toBeNull();
-    expect(offered(level, s, BLOCK)).toBe("take:nail");
+    // Not back on its block without a word: she still has it, and can strike.
+    expect(s.world.carrying).toBe("nail");
+    expect(offered(level, s, BESIDE, resting(s))).toBe("strike-tongue");
   });
 
   it("lets her strike only with the nail in her hand", () => {

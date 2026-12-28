@@ -143,7 +143,7 @@ export const campScene: Scene = {
       { shapes: ["camp-trunk"], of: "fallen-wood" },
       { shapes: BUSHES.map((s) => s.id), of: "bush" },
     ],
-    places: { camp: { fog: 0.8, light: 2 } },
+    places: { camp: { fog: 0.8, light: 2.6 } },
   },
   objects: [
     fire.object,

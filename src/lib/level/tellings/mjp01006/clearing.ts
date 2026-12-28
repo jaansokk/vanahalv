@@ -26,7 +26,8 @@ const still = (thing: string, id: string, name: string, x: number, z: number, ya
 
 const walk = stretches("clearing", [
   [SEAM.clearing, 99.4, -5, 5],
-  [99.4, 102.2, -5.9, 4.6],
+  // Not as far as the trunk that lies there: behind it and its bush she would be out of sight.
+  [99.4, 102.2, -3.4, 4.6],
   [102.2, 106.4, -5.4, 5.3],
   [106.4, 111.2, -5.4, 5.9],
   [111.2, 113.5, -4, 4.7],

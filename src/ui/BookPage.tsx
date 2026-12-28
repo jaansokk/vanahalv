@@ -200,7 +200,7 @@ interface PhrasesProps {
  * long each stays turned once its reading has come, and for each of its letters, and how long after it
  * the next one turns, in ms.
  */
-export const SHOWS_HOW = Object.freeze({ after: 1400, stays: 1500, letter: 40, between: 1300 });
+export const SHOWS_HOW = Object.freeze({ after: 900, stays: 1500, letter: 40, between: 700 });
 /** How long the last of a reading's words take to come out of their smoke, in ms (../styles.css, `book-ink`). */
 const COMES = 1050;
 /** Whether the player has turned a phrase since the game was opened, and needs no showing. */
