@@ -206,7 +206,10 @@ const COMMON_FRAGMENT = /* glsl */ `
     vec3 r2 = cross(n, dpx);
     float det = dot(dpx, r1) * faceDir;
     vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-    return normalize(abs(det) * n - grad);
+    // Seen exactly edge on there is nothing to work it out from, and a normal of no length is no number at all.
+    vec3 bent = abs(det) * n - grad;
+    float len = length(bent);
+    return len > 1e-12 ? bent / len : n;
   }
 `;
 

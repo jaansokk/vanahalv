@@ -9,11 +9,24 @@ import {
   Vignette,
 } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode, type BloomEffect, type BrightnessContrastEffect, type HueSaturationEffect } from "postprocessing";
-import { useRef, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import { live, type Preset } from "../lib/atmosphere";
+import { HIGHLIGHT } from "./highlights";
 
 /** The effect wrappers type their refs as the effect's class rather than its instance. */
 const asEffectRef = <T,>(ref: RefObject<T>) => ref as unknown as RefObject<never>;
+
+/**
+ * Has the bloom take only sound numbers from the frame. Lit materials give no others (./highlights.ts),
+ * but the bloom would spread a single bad one, from whatever drew it, over half the picture.
+ */
+function soundBloom(bloom: BloomEffect | null): void {
+  const m = bloom?.luminanceMaterial;
+  if (!m || m.fragmentShader.includes("soundLight")) return;
+  // three's `common`, which it includes, has the function.
+  m.fragmentShader = m.fragmentShader.replace("float l=luminance(texel.rgb);", `texel.rgb=soundLight(texel.rgb,${HIGHLIGHT.frame.toFixed(1)});float l=luminance(texel.rgb);`);
+  m.needsUpdate = true;
+}
 
 /**
  * Bloom for fire and moon, filmic tone mapping, a light grade, vignette and grain. The bloom and
@@ -21,10 +34,14 @@ const asEffectRef = <T,>(ref: RefObject<T>) => ref as unknown as RefObject<never
  * asset gallery. They are set on the effects each frame: changing their props would rebuild them.
  */
 export function Effects({ preset }: { preset?: Preset }) {
-  const bloom = useRef<BloomEffect>(null);
+  const bloom = useRef<BloomEffect | null>(null);
   const hue = useRef<HueSaturationEffect>(null);
   const grade = useRef<BrightnessContrastEffect>(null);
   const start = useRef(preset ?? { bloom: live.bloom, saturation: live.saturation, contrast: live.contrast }).current;
+  const onBloom = useCallback((b: BloomEffect | null) => {
+    bloom.current = b;
+    soundBloom(b);
+  }, []);
   useFrame(() => {
     const p = preset ?? live;
     if (bloom.current) bloom.current.intensity = p.bloom;
@@ -33,7 +50,7 @@ export function Effects({ preset }: { preset?: Preset }) {
   });
   return (
     <EffectComposer multisampling={4}>
-      <Bloom ref={asEffectRef(bloom)} mipmapBlur intensity={start.bloom} luminanceThreshold={0.85} luminanceSmoothing={0.25} radius={0.75} />
+      <Bloom ref={onBloom as unknown as RefObject<never>} mipmapBlur intensity={start.bloom} luminanceThreshold={0.85} luminanceSmoothing={0.25} radius={0.75} />
       <ToneMapping mode={ToneMappingMode.AGX} />
       <HueSaturation ref={asEffectRef(hue)} saturation={start.saturation} />
       <BrightnessContrast ref={asEffectRef(grade)} contrast={start.contrast} />

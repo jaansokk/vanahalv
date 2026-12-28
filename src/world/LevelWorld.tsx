@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
-import { Box3, Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Points } from "three";
+import { Box3, MeshStandardMaterial, Quaternion, Vector3, type Group, type Material, type Mesh, type Object3D, type Points } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { ActorDef, Box, FailText, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
@@ -35,6 +35,7 @@ import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
+import { glitters, ripple } from "./water";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -326,15 +327,19 @@ function LedgeMarks({ shape }: { shape: ShapeDef }) {
 
 /** A shape: a block, a slope, or water, whose surface shows the depth below it. */
 function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
-  if (shape.water) {
-    return (
-      <mesh position={[...shape.at]} visible={visible} renderOrder={1}>
-        <boxGeometry args={[...shape.size]} />
-        <meshStandardMaterial color={shape.colour ?? "#3f5a66"} roughness={0.2} transparent opacity={0.55} depthWrite={false} />
-      </mesh>
-    );
-  }
-  return <SolidShape shape={shape} />;
+  return shape.water ? <WaterShape shape={shape} visible={visible} /> : <SolidShape shape={shape} />;
+}
+
+/** A plain box of water, with the sun or the moon on its face (./water.ts). */
+function WaterShape({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
+  const material = useMemo(() => glitters(new MeshStandardMaterial({ color: shape.colour ?? "#3f5a66", roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })), [shape]);
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame((state) => ripple(state.clock.elapsedTime));
+  return (
+    <mesh position={[...shape.at]} visible={visible} renderOrder={1} material={material}>
+      <boxGeometry args={[...shape.size]} />
+    </mesh>
+  );
 }
 
 /**
