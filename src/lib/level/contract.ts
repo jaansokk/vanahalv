@@ -1213,6 +1213,13 @@ export interface LevelContext {
    * angle it lies at, and set down there what holds it. Null in every other check, and for no such sweep.
    */
   sweep(id: Id): SweepReading | null;
+  /**
+   * Where the companion `id` stands now, for an interaction's `offered` and `act`, an arrival's `active`
+   * and `act`, and a book's `read`: so that something can wait until everybody is there, as
+   * `ctx.companion("boy")?.location === "bread-house"`. Null while it is away, for no such companion,
+   * and in every other check, `begin` among them, which are asked without the people at hand.
+   */
+  companion(id: Id): Place | null;
 }
 
 /** What an object becomes: any of its place, its state and its turn. */

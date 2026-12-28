@@ -140,7 +140,7 @@ function sayings(module: LevelModule, state: LevelState): Record<Id, Said> {
   let all = byModule.get(module);
   if (all) return all;
   const solved = new Set(state.world.solved);
-  const ctx: LevelContext = Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at: null, solved: (id: Id) => solved.has(id), sweep: () => null });
+  const ctx: LevelContext = Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at: null, solved: (id: Id) => solved.has(id), sweep: () => null, companion: () => null });
   const ask = <T>(check: () => T, otherwise: T): T => {
     try {
       return check();

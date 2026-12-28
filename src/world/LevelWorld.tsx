@@ -16,7 +16,7 @@ import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/le
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer } from "../lib/level/state";
+import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
 import { sweptBy, type Sweeps } from "../lib/level/sweeps";
 import { movementView, shotAt } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
@@ -772,6 +772,8 @@ interface WatcherProps {
   landed: () => boolean;
   /** What she hangs from, for an arrival that names it: taken as nothing without it. */
   hanging?: () => HangsFrom | null;
+  /** Where the companions stand, for a rule that asks for one: known of none without it. */
+  stands?: () => Stands;
   /** What she put down to read, if she just did (../lib/level/state.ts `Stance`). */
   laid?: () => Id | null;
   /** Whether she swims or dives, when nothing is offered to pick up (../lib/level/state.ts `Stance`): taken as not without it. */
@@ -791,7 +793,7 @@ interface WatcherProps {
  * her, a hazard, a fall out of the level, a mover or a sweep that catches her, the checkpoint areas,
  * arrivals and encounters she walks into, and the offer in her reach.
  */
-export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, sweeps, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, hanging, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
+export function LevelWatcher({ module, state, location, holdUntil, active, running, rounds, sweeps, onTick, onLocation, onReach, onArrive, onFail, onSeen, onEnter, onOffer, onLook, hands, standing, landed, hanging, stands, laid, swimming, onLight, shown = null, seen, withheld }: WatcherProps) {
   const inside = useRef<ReadonlySet<Id>>(new Set());
   const last = useRef<Place | null>(null);
   const offered = useRef<string | null>(null);
@@ -846,7 +848,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
-    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.());
+    const people = module.companions?.length ? stands?.() : undefined;
+    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people);
     if (arrival) {
       onArrive(arrival.id, at);
       // It failed the attempt, or a moment is staged.
@@ -860,7 +863,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     // What Interact would act on, from the state as it is, where she stands and the way she faces:
     // the same question a press asks, so the prompt and the action agree.
     const shownAs = seen ? seen(state.current) : state.current;
-    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false, sweeps: sweeps?.current }) : null;
+    const offer = hands() ? offerAt(module, shownAs, at, { facing: facingNow(module, here, at), current: offered.current, withheld, standing: standing?.() ?? true, laid: laid?.() ?? null, swimming: swimming?.() ?? false, sweeps: sweeps?.current, stands: people }) : null;
     // The same offer can come to say more, as putting something down does by a book.
     if ((offer?.id ?? null) !== offered.current || (offer?.prompt ?? null) !== prompted.current) {
       offered.current = offer?.id ?? null;
@@ -869,7 +872,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     // She looks at what Interact would act on. Putting down needs no look. With nothing to act on, she
     // may glance at the nearest thing on offer that she sees, which commits nothing.
-    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place, sweep: offer.sweep } : offer ? null : glanceAt(module, shownAs, at, withheld, sweeps?.current);
+    const look = offer?.kind === "put" ? null : offer?.place ? { id: offer.id, place: offer.place, sweep: offer.sweep } : offer ? null : glanceAt(module, shownAs, at, withheld, sweeps?.current, people);
     // Keyed by where it is too, so her eyes follow a target that is moved: one on a sweep, as she
     // moves along it, by tenths of a metre.
     const lookKey = look ? (look.sweep === undefined ? `${look.id}@${look.place.x},${look.place.y ?? 0},${look.place.z}` : `${look.id}@${look.place.x.toFixed(1)},${look.place.z.toFixed(1)}`) : null;
@@ -883,12 +886,12 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
 }
 
 /** The nearest target on offer within a glance of Elli at `at`, that she sees and play doesn't hold back, or null. */
-function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean, sweeps?: Sweeps): { id: string; place: Place; sweep?: Id } | null {
+function glanceAt(module: LevelModule, state: LevelState, at: Place, withheld?: (offer: Offer) => boolean, sweeps?: Sweeps, stands?: Stands): { id: string; place: Place; sweep?: Id } | null {
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   let best: { id: string; place: Place; sweep?: Id } | null = null;
   let bestDistance = Infinity;
-  for (const o of offersNear(module, state, at, sweeps)) {
+  for (const o of offersNear(module, state, at, sweeps, stands)) {
     if (!o.place || withheld?.(o)) continue;
     const d = groundDistance(o.place, at);
     if (d > LOOK.range || d >= bestDistance || !inSight(terrain, feet, reachPoint(o.place), new Set(o.object ? [o.object] : []))) continue;
