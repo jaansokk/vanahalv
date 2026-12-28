@@ -18,7 +18,7 @@ import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { bordersOf, reachedOf, spotsOf } from "./borders";
-import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { fringeOf, isTree, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
@@ -360,6 +360,48 @@ describe("what is planted", () => {
     }
     expect(onRuts / count).toBeLessThan(0.01);
     expect(tuftsOf({ ...road, landscape: { ...road.landscape!, grass: 0 } }, { ...land, def: { ...land.def, grass: 0 } } as Land).count).toBe(0);
+  });
+});
+
+describe("a road's dress", () => {
+  const { data, count } = tuftsOf(road, land);
+  const tufts = Array.from({ length: count }, (_, i) => ({ x: data[i * TUFT]!, z: data[i * TUFT + 2]!, size: data[i * TUFT + 3]! })).map((t) => ({ ...t, way: land.way(t.x, t.z) }));
+
+  it("grows grass between its ruts in stretches, and is worn bare in others", () => {
+    const grown = Array.from({ length: 200 }, (_, i) => land.way(-10 + i * 0.3, 0)!.grown);
+    expect(grown.filter((g) => g > 0.8).length).toBeGreaterThan(30);
+    expect(grown.filter((g) => g < 0.1).length).toBeGreaterThan(30);
+    // A footpath has nothing to stand between.
+    expect(land.way(94, 6)!.grown).toBe(0);
+    const between = tufts.filter((t) => t.way && t.way.ruts > 0.9 && Math.abs(t.way.side) < 0.45);
+    expect(between.length).toBeGreaterThan(200);
+    for (const t of between) expect(t.way!.grown, `${t.x}, ${t.z}`).toBeGreaterThan(0);
+    // Of every height, none like the next.
+    const sizes = between.map((t) => t.size).sort((a, b) => a - b);
+    expect(sizes[Math.floor(sizes.length * 0.9)]! / sizes[Math.floor(sizes.length * 0.1)]!).toBeGreaterThan(1.8);
+  });
+
+  it("lets the verge in over its edges, and keeps no straight one", () => {
+    expect(tufts.filter((t) => t.way && t.way.half > 1 && Math.abs(t.way.side) > 0.95 && Math.abs(t.way.side) < 1.2).length).toBeGreaterThan(60);
+    const ROAD = LAND_KINDS.indexOf("road");
+    const edges = Array.from({ length: 60 }, (_, i) => {
+      for (let z = 2.4; z > 0; z -= 0.02) if (land.kinds(4 + i * 0.4, z)[ROAD]! > 0.5) return z;
+      return 0;
+    });
+    expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(0.25);
+  });
+
+  it("has a few small stones, half sunk, by its edges", () => {
+    const stones = roadStonesOf(land);
+    expect(stones.length).toBeGreaterThan(20);
+    expect(stones.length).toBeLessThan(300);
+    for (const s of stones) {
+      expect(s.size[0]).toBeLessThan(0.12);
+      const way = land.way(s.x, s.z)!;
+      expect(Math.abs(way.side)).toBeLessThan(way.half * 1.4);
+      expect(land.water(s.x, s.z)).toBeNull();
+    }
+    expect(roadStonesOf(land)).toEqual(stones);
   });
 });
 

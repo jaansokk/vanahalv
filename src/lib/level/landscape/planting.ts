@@ -9,7 +9,7 @@ import { mulberry32 } from "../../random";
 import type { Area, LevelModule } from "../contract";
 import { LAND_KINDS, type PlantId } from "./contract";
 import { landOf, landShapes, outside, type Land } from "./land";
-import { ease, roll, stretch } from "./lines";
+import { ease, roll, smoothLine, stretch } from "./lines";
 import { shotAt, shotPose } from "../turns";
 
 /** What a plant takes up at its usual size, in metres. */
@@ -238,7 +238,51 @@ const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.
 /** The side of the square each tuft has, on Elli's ground, in metres. */
 const TUFT_CELL = 0.38;
 
-/** The short grass of the land's meadows, thinning out away from Elli's ground, and none of it so high that it hides her feet. */
+/** How many tufts stand to a metre of a road: between its ruts, and along each of its edges. Those between them thin out where it is worn. */
+const BY_ROADS = { between: 13, edge: 7 };
+
+/** A place by a road: `side` from its middle, below 0 on its left, as `Way` has it. */
+interface ByRoad {
+  x: number;
+  z: number;
+  side: number;
+  half: number;
+  ruts: boolean;
+}
+
+/** Places along the land's roads, `count` to a metre of each, as far to the side as `side` says. */
+function* alongRoads(land: Land, random: () => number, count: number, side: (half: number, ruts: boolean) => number): Generator<ByRoad> {
+  for (const r of land.def.roads ?? []) {
+    const [half, ruts] = [r.width / 2, r.ruts ?? r.width >= 1.8];
+    const points = smoothLine(r.line);
+    let due = 0;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [a, b] = [points[i]!, points[i + 1]!];
+      const long = Math.hypot(b.x - a.x, b.z - a.z);
+      for (due += long * count; due >= 1; due--) {
+        const [t, off] = [random(), side(half, ruts)];
+        yield { x: a.x + (b.x - a.x) * t - ((b.z - a.z) / (long || 1)) * off, z: a.z + (b.z - a.z) * t + ((b.x - a.x) / (long || 1)) * off, side: off, half, ruts };
+      }
+    }
+  }
+}
+
+/** The few small stones along a road's edges and here and there between its ruts, where wheels have thrown them, half sunk. */
+export function roadStonesOf(land: Land): Plant[] {
+  const random = mulberry32(land.seed * 911 + 13);
+  const out: Plant[] = [];
+  const by = (half: number, ruts: boolean) => (ruts && random() < 0.2 ? 0.7 * (random() - 0.5) * half : (random() < 0.5 ? -1 : 1) * half * (0.78 + 0.5 * random()));
+  for (const { x, z, half } of alongRoads(land, random, 1.1, by)) {
+    const [size, yaw, tone, lx, lz] = [0.035 + 0.075 * random() ** 2.2, random() * 6.28, random() * 2 - 1, random() - 0.5, random() - 0.5];
+    // Further off they are too small to see. By a footpath there are fewer.
+    if (land.loose(x, z) > 9 || random() > half * 1.4 || roll(x / 1.7 + 3, z / 1.7) < 0.45) continue;
+    if (land.gap(x, z) || land.water(x, z) !== null || land.def.gaps?.some((g) => outside(g, x, z) < 0.2)) continue;
+    out.push({ id: "stone", x, y: land.height(x, z) - 0.3 * size, z, yaw, size: [size, size * 0.75, size * (0.8 + 0.4 * random())], lean: [lx * 0.5, lz * 0.5], tone, far: true });
+  }
+  return out;
+}
+
+/** The short grass of the land's meadows and along its roads, thinning out away from Elli's ground, and none of it so high that it hides her feet. */
 export function tuftsOf(module: LevelModule, land: Land): Tufts {
   const by = land.def.grass ?? 1;
   const data: number[] = [];
@@ -253,6 +297,15 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
   const close = module.locations.filter((l) => l.view === "side").map((l) => ({ x: l.area.x, z: l.lane ?? 0 }));
   const before = (x: number, z: number) => close.some((l) => x > l.x[0] - 9 && x < l.x[1] + 9 && z > l.z + 3 && z < l.z + 10.5);
   const [x0, x1, z0, z1] = [play.x[0] - 24, play.x[1] + 24, play.z[0] - 30, play.z[1] + 9];
+  /** Stands one there, unless something else does or it would hide her feet. */
+  const stand = (x: number, z: number, off: number, want: number, yaw: number, tone: number) => {
+    if (land.gap(x, z) || land.water(x, z) !== null) return;
+    if (floors.some((f) => outside(f, x, z) === 0)) return;
+    if (blocks.some((s) => Math.abs(x - s.at[0]) < s.size[0] / 2 + 0.03 && Math.abs(z - s.at[2]) < s.size[2] / 2 + 0.03)) return;
+    const y = land.height(x, z);
+    const size = Math.min(off > 0 ? 1.5 : 0.8, (land.line(x, z) - y + 0.12) / 0.24, want);
+    if (size >= 0.25) data.push(x, y - 0.01, z, size, yaw, tone);
+  };
   for (let z = z0; z < z1; z += cell) {
     for (let n = 0, x = x0; x < x1; before(x, z) && n === 0 ? n++ : ((n = 0), (x += cell))) {
       const [a, b, c, d, e] = [random(), random(), random(), random(), random()];
@@ -264,19 +317,33 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
       const kinds = land.kinds(px, pz);
       let grows = 0;
       for (let k = 0; k < kinds.length; k++) grows += kinds[k]! * GROWS[k]!;
-      const road = land.way(px, pz);
-      // The strip between a road's ruts.
-      if (road && road.ruts > 0) grows = Math.max(grows, 0.75 * road.ruts * ease(0.24, 0.1, Math.abs(road.side) / (road.half * 2)));
       if (d > grows * (0.45 + 0.9 * roll(px / 2.3, pz / 2.3))) continue;
-      if (land.gap(px, pz) || land.water(px, pz) !== null) continue;
-      if (floors.some((f) => outside(f, px, pz) === 0)) continue;
-      if (blocks.some((s) => Math.abs(px - s.at[0]) < s.size[0] / 2 + 0.03 && Math.abs(pz - s.at[2]) < s.size[2] / 2 + 0.03)) continue;
-      const y = land.height(px, pz);
-      const most = Math.min(off > 0 ? 1.5 : 0.8, (land.line(px, pz) - y + 0.12) / 0.24);
-      const size = Math.min(most, (0.6 + 0.9 * e) * (1 + 0.5 * (1 - share)) * (road && Math.abs(road.side) < road.half ? 0.6 : 1));
-      if (size < 0.25) continue;
-      data.push(px, y - 0.01, pz, size, a * 40, b * 2 - 1);
+      const road = land.way(px, pz);
+      stand(px, pz, off, (0.6 + 0.9 * e) * (1 + 0.5 * (1 - share)) * (road && Math.abs(road.side) < road.half ? 0.6 : 1), a * 40, b * 2 - 1);
     }
+  }
+  const dice = mulberry32(land.seed * 389 + 29);
+  // Between a road's ruts: in clumps of every height, and none where it is worn away.
+  for (const p of alongRoads(land, dice, BY_ROADS.between * by, (half) => (dice() + dice() - 1) * half * 0.42)) {
+    const [a, b, c] = [dice(), dice(), dice()];
+    const off = land.loose(p.x, p.z);
+    if (!p.ruts || off > 14) continue;
+    const grown = land.way(p.x, p.z)?.grown ?? 0;
+    if (a > grown * (0.35 + 0.9 * roll(p.x / 0.55, p.z / 0.55))) continue;
+    stand(p.x, p.z, off, (0.28 + 0.6 * grown * roll(p.x / 1.3 + 5, p.z / 1.3)) * (0.65 + 0.8 * b), c * 40, c * 2 - 1);
+  }
+  // And along its edges, coming in over them here and there.
+  for (const p of alongRoads(land, dice, 2 * BY_ROADS.edge * by, (half) => (dice() < 0.5 ? -1 : 1) * (half + (dice() - 0.36) * Math.min(1, half) * 0.95))) {
+    const [a, b, c] = [dice(), dice(), dice()];
+    const off = land.loose(p.x, p.z);
+    if (off > 14) continue;
+    const way = land.way(p.x, p.z);
+    const out = way ? Math.abs(way.side) - way.half : 0;
+    if (a > ease(-0.4, 0.15, out + 0.5 * (roll(p.x / 1.5 + 21, p.z / 1.5) - 0.5)) * (0.15 + 1.1 * roll(p.x / 1.9, p.z / 1.9 + 13))) continue;
+    // Stones, sand and mud don't turn green because a road runs by.
+    const kinds = land.kinds(p.x, p.z);
+    if (b < kinds[LAND_KINDS.indexOf("stream-bed")]! + kinds[LAND_KINDS.indexOf("mud")]! + kinds[LAND_KINDS.indexOf("cinders")]!) continue;
+    stand(p.x, p.z, off, (0.45 + 0.75 * b) * (out < 0 ? 0.75 : 1), c * 40, c * 2 - 1);
   }
   return { data: new Float32Array(data), count: data.length / TUFT };
 }

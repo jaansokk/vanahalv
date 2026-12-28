@@ -76,11 +76,12 @@ const holds = (t: Top, x: number, z: number) => x >= t.x0 - 1e-6 && x <= t.x1 + 
 /** Rolls from -1 to 1, `wide` metres to a roll, with half as large ones over them. */
 const rolls = (x: number, z: number, wide: number) => (roll(x / wide + 31.7, z / wide - 12.3) * 0.67 + roll((x * 2.1) / wide - 7.1, (z * 2.1) / wide + 45.9) * 0.33 - 0.5) * 2;
 
-/** Where a road runs by a point: how far from its middle, half its width, and how deep its ruts are, from 0 to 1. */
+/** Where a road runs by a point: how far from its middle, half its width, how deep its ruts are, from 0 to 1, and how much grows between them there, from 0, worn away, to 1. */
 export interface Way {
   side: number;
   half: number;
   ruts: number;
+  grown: number;
 }
 
 /** What the drawing of the land asks. */
@@ -317,7 +318,9 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     const stones = 1 - 0.7 * out[STONES]!;
     for (const r of roads) {
       const near = r.at.near(x, z);
-      if (near) turn(out, r.kind, ease(-0.3, 0.3, r.half - near.away + 0.22 * rolls(x, z, 1.1)) * stones);
+      // Its edge frays, the more the wider it is: what grows beside it comes in over it, and a footpath stays whole.
+      const fray = Math.min(1, r.half / 0.6);
+      if (near) turn(out, r.kind, ease(-0.35, 0.5 * fray, r.half - near.away + 0.3 * fray * rolls(x, z, 1.1)) * stones);
     }
     return out;
   };
@@ -332,7 +335,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
       const out = near.away - r.half;
       if (out < least) {
         [least, which] = [out, i];
-        best = { side: near.side, half: r.half, ruts: r.ruts };
+        best = { side: near.side, half: r.half, ruts: r.ruts, grown: 0 };
       }
       return out;
     });
@@ -342,6 +345,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     const second = roads.reduce((d, r, i) => (i === which || r.ruts === 0 || leadsOn[which]![i] ? d : Math.min(d, outs[i]!)), Infinity);
     if (second < 1) best.ruts *= ease(0, 1, second);
     if (best.ruts > 0 && least < 1) best.ruts *= 1 - bare(x, z)[STONES]!;
+    if (best.ruts > 0) best.grown = best.ruts * ease(0.36, 0.64, 0.62 * roll(x / 3.1 + 11, z / 3.1) + 0.38 * roll(x / 1.1, z / 1.1 + 7));
     return best;
   };
 

@@ -30,7 +30,7 @@ export interface LandPiece {
   /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the last three with how wet it is. */
   kindsA: Uint8Array;
   kindsB: Uint8Array;
-  /** The road at each point: how far from its middle, half its width, and how deep its ruts are. */
+  /** The road at each point: how far from its middle, half its width, how deep its ruts are, and how much grows between them. */
   way: Float32Array;
   indices: Uint32Array;
 }
@@ -91,7 +91,7 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPi
   const normals = new Float32Array(total * 3);
   const kindsA = new Uint8Array(total * 4);
   const kindsB = new Uint8Array(total * 4);
-  const way = new Float32Array(total * 3);
+  const way = new Float32Array(total * 4);
   const heights = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) heights[i + w * j] = land.height(xs[i]!, zs[j]!);
   const put = (at: number, from: number, i: number, j: number, down: number) => {
@@ -119,7 +119,7 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPi
       for (let n = 4; n < 7; n++) kindsB[at * 4 + n - 4] = Math.round(k[n]! * 255);
       kindsB[at * 4 + 3] = Math.round(damp(land, x, z, heights[at]!) * 255);
       const road = land.way(x, z);
-      way.set(road ? [road.side, road.half, road.ruts] : [NO_ROAD, 1, 0], at * 3);
+      way.set(road ? [road.side, road.half, road.ruts, road.grown] : [NO_ROAD, 1, 0, 0], at * 4);
     }
   }
   const indices: number[] = [];
@@ -142,7 +142,7 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPi
       put(at, from, i, j, MESH.skirt);
       kindsA.copyWithin(at * 4, from * 4, from * 4 + 4);
       kindsB.copyWithin(at * 4, from * 4, from * 4 + 4);
-      way.copyWithin(at * 3, from * 3, from * 3 + 3);
+      way.copyWithin(at * 4, from * 4, from * 4 + 4);
       if (j + 1 === h || !open(Math.min(i, w - 2), j)) continue;
       if (end === 0) indices.push(from, at, at + 1, from, at + 1, from + w);
       else indices.push(from, at + 1, at, from, from + w, at + 1);
