@@ -193,8 +193,15 @@ function orbit(lens: Lens) {
 /** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */
 export const BOOK_VIEW = { near: 0.72, down: 0.22 } as const;
 
-/** `pose` for reading a book: nearer along the same sightline, and raised, so that what it looked at lies lower on the screen at the same angle. */
-export function readingPose({ position, target, fov }: Pose): Pose {
+/** How much of Elli's height over the level's ground the camera follows: only partly, so that the frame stays calm as she jumps. */
+const FOLLOWS = 0.4;
+
+/**
+ * `pose` for reading a book with her feet at height `y`: nearer along the same sightline, and raised, so
+ * that what it looked at lies lower on the screen at the same angle. She stands still, so the camera
+ * goes all the way to her height, or in a stream's bed she would lie under the picture's edge.
+ */
+export function readingPose({ position, target, fov }: Pose, y = 0): Pose {
   const from = { x: position.x - target.x, y: position.y - target.y, z: position.z - target.z };
   const flat = Math.hypot(from.x, from.z);
   const distance = Math.hypot(flat, from.y) * BOOK_VIEW.near;
@@ -202,7 +209,7 @@ export function readingPose({ position, target, fov }: Pose): Pose {
   // Along the picture's own upright, which leans away from the camera as it looks down.
   const up = 2 * distance * Math.tan((fov * Math.PI) / 360) * BOOK_VIEW.down;
   const lean = flat === 0 ? { x: 0, z: 0 } : { x: (-from.x / flat) * Math.sin(pitch), z: (-from.z / flat) * Math.sin(pitch) };
-  const at = { x: target.x + lean.x * up, y: target.y + Math.cos(pitch) * up, z: target.z + lean.z * up };
+  const at = { x: target.x + lean.x * up, y: target.y + (1 - FOLLOWS) * y + Math.cos(pitch) * up, z: target.z + lean.z * up };
   return { position: { x: at.x + from.x * BOOK_VIEW.near, y: at.y + from.y * BOOK_VIEW.near, z: at.z + from.z * BOOK_VIEW.near }, target: at, fov };
 }
 
@@ -220,8 +227,7 @@ export function shotPose(shot: Shot, p: Vec3): Pose {
   const yaw = mix(a.yaw, b.yaw);
   const pitch = mix(a.pitch, b.pitch);
   const distance = mix(a.distance, b.distance);
-  // Follow jumps only partly, so the frame stays calm.
-  const y = p.y * 0.4;
+  const y = p.y * FOLLOWS;
   const zOf = (lens: Lens) => (lens.view === "side" ? lens.lane : p.z);
   const z = mix(zOf(shot.from), zOf(shot.to));
   const flat = distance * Math.cos(pitch);

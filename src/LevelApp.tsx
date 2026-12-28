@@ -327,7 +327,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const cameraAt = useCallback(
     (p: Vec3) => {
       const pose = shotPose(shotAt(module, locationRef.current, p), p);
-      return reading.current && bookState(reading.current) === "open" ? readingPose(pose) : pose;
+      return reading.current && bookState(reading.current) === "open" ? readingPose(pose, p.y) : pose;
     },
     [module],
   );

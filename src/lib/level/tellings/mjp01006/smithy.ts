@@ -71,6 +71,7 @@ const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
  * out of her way as she comes out of the door, and out of the sight of whoever looks at it.
  */
 const ABOUT_BENCH = [at(4.95, 4.95), at(5.65, 4.95), at(6.5, 5.4), at(5.9, 5.9), at(1.9, 5)] as const;
+const byTheBench = () => Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: YARD, ...ABOUT_BENCH[i]! } }]));
 /** There is room for four on it, side by side: Elli, and the three women. The two brothers, who say so, stand. */
 const onBench = (x: number): SeatDef => ({ ...at(3.35 + x, 5.095), y: 0.45, yaw: 0 });
 const ELLIS_SEAT = onBench(-0.23);
@@ -192,7 +193,7 @@ export const smithyScene: Scene = {
       id: "out-of-the-smithy",
       area: { x: [SEAM.yard + 4, 221], z: [SMITHY.z + 4.55, 6.8] },
       active: (ctx) => ctx.solved("devil-broken") && ctx.at?.location === YARD,
-      act: () => ({ stage: "to-the-bench", companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: YARD, ...ABOUT_BENCH[i]! } }])), checkpoint: "before-the-bench" }),
+      act: () => ({ stage: "to-the-bench", companions: byTheBench(), checkpoint: "before-the-bench" }),
     },
   ],
   land: {
@@ -358,7 +359,8 @@ export const smithyScene: Scene = {
       reach: 2,
       prompt: "sit",
       offered: (ctx) => ctx.solved("devil-broken") && ctx.world.carrying === null,
-      act: () => ({ stage: "round-the-bench", end: "room-for-six" }),
+      // A save keeps who stands where, and nobody's seat: whoever comes back finds them all by the bench.
+      act: () => ({ stage: "round-the-bench", end: "room-for-six", checkpoint: "at-the-bench", companions: byTheBench() }),
     },
   ],
   moments: [
@@ -409,6 +411,7 @@ export const smithyScene: Scene = {
     { id: "by-the-smithy", location: YARD, at: { x: 199.5, z: 0 } },
     { id: "by-the-book", location: ROOM, at: at(0.85, 3.1, FLOOR) },
     { id: "before-the-bench", location: YARD, at: at(0.4, 7) },
+    { id: "at-the-bench", location: YARD, at: at(3.15, 5.75) },
     { id: "tongue-is-nailed", location: ROOM, at: at(0.9, 0.4, FLOOR) },
   ],
   endings: [{ id: "room-for-six", text: "ending-room" }],
