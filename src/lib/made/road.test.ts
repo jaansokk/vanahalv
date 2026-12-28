@@ -274,6 +274,35 @@ describe("the scar's turf", () => {
   });
 });
 
+describe("the fire by the road", () => {
+  const of = (surface: string) => layersOf(thing("campfire")).filter((l) => l.surface === surface);
+  const hidden = (state: string) => new Set(layersOf(thing("campfire")).map((l) => l.part).filter((part) => poseOf(thing("campfire"), state, part)?.hidden));
+
+  it("is a few loose stones about 0.7 m across, none higher than a hand", () => {
+    const stones = new Box3().setFromPoints(points("campfire", "lit", "body").filter((p) => Math.hypot(p.x, p.z) < 0.43));
+    const size = stones.getSize(new Vector3());
+    for (const across of [size.x, size.z]) expect(Math.abs(across - 0.75)).toBeLessThan(0.15);
+    expect(new Box3().setFromBufferAttribute(of("fieldstone")[0]!.geometry.getAttribute("position") as never).max.y).toBeLessThan(0.16);
+  });
+
+  it("has the hearth's states: cold with its burnt ends, a stick laid across, and lit", () => {
+    expect(Object.keys(statesOf(thing("campfire")))).toEqual(["cold", "stick", "lit"]);
+    expect(hidden("cold")).toEqual(new Set(["stick", "wood", "hot", "flames"]));
+    expect(hidden("stick")).toEqual(new Set(["wood", "hot", "flames"]));
+    expect(hidden("lit")).toEqual(new Set(["ends", "stick"]));
+  });
+});
+
+describe("the willow by the lake", () => {
+  it("goes into the ground on every side of its trunk, with its roots", () => {
+    const low = points("old-willow", "still", "body").filter((p) => p.y < -0.05);
+    for (let k = 0; k < 8; k++) {
+      const way = new Vector3(Math.cos((k * Math.PI) / 4), 0, Math.sin((k * Math.PI) / 4));
+      expect(low.some((p) => new Vector3(p.x - 0.28, 0, p.z).dot(way) > 0.6), `side ${k}`).toBe(true);
+    }
+  });
+});
+
 describe("the smithy far off", () => {
   const hut = (surface: string) => {
     const p = layersOf(thing("far-smithy")).find((l) => l.surface === surface)!.geometry.getAttribute("position");

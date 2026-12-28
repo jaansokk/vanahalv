@@ -271,6 +271,8 @@ const recipes = {
   hay: { colors: ["#a59257", "#7c6b3c", "#7f8148"], scale: 30, stretch: [1, 0.25, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.5, roughness: [0.9, 1] },
   /** The shade in a hollow pressed into any ground, which shows through it, and the earth pushed up about it. */
   printShade: earth(["#14100c", "#100d0a", "#1a1510"], { scale: 9, bump: 0, accent: 0.1, fades: true, clear: 0.34 }),
+  /** Ground a fire has burnt black, passing into what it was round the fire. */
+  scorched: earth(["#1b1714", "#120f0d", "#2a231d"], { scale: 12, bump: 0.006, accent: 0.16, fades: true, clear: 0.08 }),
   printRim: earth(["#a3906f", "#927f60", "#b39f7d"], { scale: 14, bump: 0.012, accent: 0.14, accentScale: 4, fades: true, clear: 0.12 }),
   /** Something shaggy by the road at night: old grass, moss and roots, nearly black. */
   shagDark: { colors: ["#35312a", "#211e1a", "#464033"], scale: 30, stretch: [1, 0.2, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.8, roughness: [0.92, 1] },

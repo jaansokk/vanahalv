@@ -26,7 +26,7 @@ export function SweepClock({ module, sweeps, running, staging, state, grip }: { 
 
 /** How one is drawn, in metres and shares of its width, as trial values. */
 const LOOK = {
-  colour: "#bd4650",
+  colour: "#93343c",
   /** Rings along it, closer together towards its tip. */
   rings: 64,
   /** The points round a ring, in degrees from its right side over its back: close together about the groove. */
@@ -80,7 +80,7 @@ function grainTexture(): DataTexture {
 }
 
 function wetMaterial(): MeshPhysicalMaterial {
-  const m = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 0.9, clearcoatRoughness: 0.28, bumpMap: grainTexture(), bumpScale: 0.8 });
+  const m = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.66, clearcoat: 0.55, clearcoatRoughness: 0.38, bumpMap: grainTexture(), bumpScale: 1.7 });
   // A room's own light is spread only (./roomShaders.ts), so nothing would shine wet in one: a glint
   // from above, as strong as the light that falls on it there.
   m.onBeforeCompile = (shader) => {

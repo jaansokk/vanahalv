@@ -6,14 +6,14 @@ import { mulberry32 } from "../../random";
 import type { MadeThing } from "../contract";
 import { along, branch, clamp, grown, Leaves, mix, rolls, sprout, toned, wooden, type Branch } from "../growing";
 import { ball, box, merged, own, put, sheet, type Drawn, type V3 } from "../kit";
-import { trunk, type Root } from "./trees";
+import { rootsOf, trunk, type Root } from "./trees";
 
 const PI = Math.PI;
 
 // ---- The willow. ----
 
 /** It leans to -x, over the water, and its trunk ends where three limbs leave it. */
-const WILLOW_LINE: V3[] = [[0.35, -0.7, 0], [0.28, 0, 0.02], [0.1, 0.6, 0.05], [-0.2, 1.2, 0], [-0.55, 1.75, -0.05], [-0.85, 2.15, 0]];
+const WILLOW_LINE: V3[] = [[0.42, -0.7, 0], [0.28, 0, 0.02], [0.1, 0.6, 0.05], [-0.2, 1.2, 0], [-0.55, 1.75, -0.05], [-0.85, 2.15, 0]];
 const WILLOW_ROOTS: readonly Root[] = [[0.3, 1.2, 0.12], [1.5, 0.9, 0.09], [2.7, 1.1, 0.1], [4.0, 1.0, 0.1], [5.2, 1.1, 0.11]];
 const LIMBS: readonly (readonly [from: number, way: V3, long: number, thick: number])[] = [
   [0.97, [-0.85, 0.75, 0.1], 3.1, 0.19],
@@ -33,6 +33,7 @@ function willow(): Drawn[] {
   const whips = [...boughs, ...twigs].filter((_, i) => i % 4 !== 3).flatMap((b) => sprout(b, random, { count: 4, from: 0.45, angle: [0.3, 0.8], long: 0.6, thick: 0.4, tip: 0.0045, crook: 0.08, lift: -0.55, steps: 4, up: 0.2 }));
   const out: Drawn[] = [
     { surface: "barkGrey", geometry: trunk(WILLOW_LINE, (t) => mix(0.4, 0.25, t), long, WILLOW_ROOTS, { sides: 44, steps: 26, ridges: 17, deep: 0.16, seed: 31, spread: 0.6, high: 0.3 }) },
+    ...rootsOf([0.28, 0, 0.02], WILLOW_ROOTS, random, 0.3).map((b, i): Drawn => ({ surface: "barkGrey", geometry: wooden(b, 20 + i, 8, 8) })),
     ...limbs.map((b, i): Drawn => ({ surface: "barkGrey", geometry: wooden(b, 40 + i, 12, 10) })),
     ...boughs.map((b, i): Drawn => ({ surface: "barkGrey", geometry: wooden(b, 60 + i, 5) })),
     ...twigs.map((b, i): Drawn => ({ surface: "barkGrey", geometry: wooden(b, 90 + i, 3) })),
@@ -48,6 +49,13 @@ function willow(): Drawn[] {
       const off: V3 = [way[0] * 0.8 + Math.cos(a) * 0.6, way[1] * 0.8 - 0.35, way[2] * 0.8 + Math.sin(a) * 0.6];
       leaves.leaf(p, off, [Math.cos(a + 1), 0.6, Math.sin(a + 1)], 0.13 + 0.07 * random(), 0.026, 0.75 + 0.4 * random());
     }
+  }
+  // It stands on a hummock held together by its roots, so that it rises from land and not out of the water, with sedge on it.
+  out.push({ surface: "earthDark", geometry: put(ball(1, [1.35, 0.34, 0.85], 0.3, 4, 2.2), [0.32, -0.14, 0.05]) });
+  for (let i = 0; i < 26; i++) {
+    const [a, far] = [random() * PI * 2, 0.7 + 0.32 * random()];
+    const at: V3 = [0.32 + Math.cos(a) * 1.3 * far, 0.02 + 0.1 * (1 - far), 0.05 + Math.sin(a) * 0.82 * far];
+    for (let k = 0; k < 6; k++) leaves.leaf(at, [Math.cos(a) * 0.5 + (random() - 0.5) * 0.8, 1.2, Math.sin(a) * 0.5 + (random() - 0.5) * 0.8], [Math.cos(a), 0.4, Math.sin(a)], 0.24 + 0.3 * random(), 0.016, 0.6 + 0.35 * random());
   }
   out.push({ surface: "leaves", geometry: leaves.geometry(12) });
   return out;
@@ -220,7 +228,7 @@ const pebbles: MadeThing = {
   name: "Five pebbles that hop",
   category: "prop",
   settings: ["road", "water", "field"],
-  draw: () => PEBBLES.map(([x, z, r], i) => ({ surface: "chalk", geometry: put(ball(r, [1.2, 0.8, 1], 0.12, 1), [x, r * 0.55, z], [0, i, 0]), part: `pebble-${i + 1}` })),
+  draw: () => PEBBLES.map(([x, z, r], i) => ({ surface: i % 2 ? "fieldstone" : "fieldstoneRed", geometry: put(ball(r, [1.2, 0.8, 1], 0.12, 2), [x, r * 0.55, z], [0, i, 0]), part: `pebble-${i + 1}` })),
   states: {
     hopping: { label: "Hopping", stirs: Object.fromEntries(PEBBLES.map(([, , r], i) => [`pebble-${i + 1}`, { every: 1.3, at: [0, 0.055 + r * 0.5, 0], turn: [0.15, 0, 0.2], on: i * 0.09 }])) },
     still: { label: "Still" },

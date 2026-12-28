@@ -1204,6 +1204,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: One arch of the town's bridge by itself, without its gateways, piers and drawbridge, and much smaller. The walls are the country bridge's field stone. The deck is steeper than either, to clear the arch in a short length, and the near parapet is lower than the far one, so that it hides nobody.
 - Guessed: The stonework overhead inside the arch, the paving, and the wooden board where the parapet is open, with how it comes loose. The measures.
 
+### Fire by the road
+
+`campfire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
+
 ### Horse cart
 
 `horse-cart`. Pending Kaisa Langer's review.
@@ -1670,6 +1677,20 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - No reference: a design of our own.
 - Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
+
+### Five posts to tie horses to
+
+`hitching-posts`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: five round posts dug in by hand before a smithy, no two of a height nor quite upright, grey and split, and worn round near the top.
+
+### Long fence of poles
+
+`pole-fence`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.
 
 ### Stone to sit or kneel on
 

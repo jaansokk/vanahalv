@@ -68,7 +68,7 @@ const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
  */
 const FENCE = { z: 7, from: 197, to: 220.6 } as const;
 const PANES = 9;
-const pole = (id: string, at: readonly [number, number, number], size: readonly [number, number, number]): ShapeDef => ({ id, at, size, colour: "#77695a" });
+const pole = (id: string, at: readonly [number, number, number], size: readonly [number, number, number]): ShapeDef => ({ id, at, size, colour: "#77695a", undrawn: true });
 const fence: ShapeDef[] = Array.from({ length: PANES + 1 }, (_, i) => {
   const step = (FENCE.to - FENCE.from) / PANES;
   const x = FENCE.from + step * i;
@@ -92,6 +92,9 @@ const bounds = [
 const cart = placeMade("horse-cart", { id: "cart", name: "cart", location: YARD, at: { x: 218.9, z: 0.1 }, yaw: 72 });
 /** It came along the road and sat down behind the smithy. */
 const prints = ([[196.8, -0.5, 104], [199.6, -2.6, 122], [202.6, -4.3, 112]] as const).map(([x, z, yaw], i) => placeMade(i % 2 ? "giant-footprint-left" : "giant-footprint", { id: `yard-print-${i + 1}`, name: "footprint", location: YARD, at: { x, z }, yaw }));
+/** What the fence and the five posts are drawn as: the shapes stand in them, and stop her. */
+const poles = placeMade("pole-fence", { id: "yard-poles", name: "fence", location: YARD, at: { x: (FENCE.from + FENCE.to) / 2, z: FENCE.z }, solidIn: [] });
+const posts = placeMade("hitching-posts", { id: "yard-posts", name: "posts", location: YARD, at: at(0, 8.6), solidIn: [] });
 const birches: ShapeDef[] = ([[198.6, -9.4, 1.1], [217.8, -9.8, 1.25], [203.4, -10.8, 0.9]] as const).map(([x, z], i) => ({ id: `yard-birch-${i + 1}`, at: [x, 1.4, z], size: [0.26, 2.8, 0.26], colour: "#b9b4a6" }));
 
 const nailed = (ctx: LevelContext) => (ctx.world.facts.nailed ?? null) as { angle: number; along: number } | null;
@@ -114,6 +117,8 @@ export const smithyScene: Scene = {
     nail: ["the long nail", "pikk nael"],
     tongue: ["the tongue", "keel"],
     cart: ["a cart", "vanker"],
+    posts: ["the posts", "postid"],
+    fence: ["the fence", "aed"],
     footprint: ["a footprint", "jalajälg"],
     "real-bench": ["the bench", "pink"],
     bore: ["Turn the auger", "Keera oherdit"],
@@ -186,12 +191,14 @@ export const smithyScene: Scene = {
     ...birches,
     { id: "yard-ground", at: [(SEAM.yard + 222) / 2, -0.5, -3], size: [222 - SEAM.yard, 1, 22], colour: "#4f5140" },
     ...smithy.shapes,
-    ...POSTS.map(({ x, z }, i) => ({ id: `post-${i + 1}`, at: [SMITHY.x + x, 0.62, SMITHY.z + z] as const, size: [0.17, 1.24, 0.17] as const, colour: "#6b5a45" })),
+    ...POSTS.map(({ x, z }, i) => ({ id: `post-${i + 1}`, at: [SMITHY.x + x, 0.62, SMITHY.z + z] as const, size: [0.17, 1.24, 0.17] as const, colour: "#6b5a45", undrawn: true })),
   ],
   objects: [
     ...smithy.objects,
     cart.object,
     ...prints.map((p) => p.object),
+    poles.object,
+    posts.object,
     board.object,
     auger.object,
     devil.object,
