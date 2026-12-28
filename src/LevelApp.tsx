@@ -116,6 +116,8 @@ const FAIL_MS = 2500;
 const WATCH_HEIGHT = 0.8;
 /** How long a passage just acted out stays at least with the next one waiting. */
 const PASSAGE_LEAST_MS = 6000;
+/** How long play goes on by itself before the passage of what just happened shows, so that it is seen first. */
+const PASSAGE_AFTER_MS = 2500;
 /** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
 const store = localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
@@ -1168,9 +1170,19 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // which it would cover, and shows again after, unless it had its time already. With the next one waiting it makes way sooner, so that they keep up with play.
   const putBy = page !== null || staged || state.world.ending !== null;
   const waiting = fresh.length > 1;
+  const due = freshPassage !== null && !putBy;
+  const [showsPassage, setShowsPassage] = useState(false);
+  useEffect(() => {
+    if (!due) return;
+    const timer = window.setTimeout(() => setShowsPassage(true), PASSAGE_AFTER_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setShowsPassage(false);
+    };
+  }, [due]);
   const seenFor = useRef({ id: "", ms: 0 });
   useEffect(() => {
-    if (!freshPassage || putBy) return;
+    if (!freshPassage || !showsPassage) return;
     if (seenFor.current.id !== freshPassage.id) seenFor.current = { id: freshPassage.id, ms: 0 };
     const seen = seenFor.current;
     const from = performance.now();
@@ -1179,7 +1191,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       window.clearTimeout(timer);
       seen.ms += performance.now() - from;
     };
-  }, [freshPassage, putBy, waiting, language]);
+  }, [freshPassage, showsPassage, waiting, language]);
   useEffect(() => {
     if (putBy) setFresh((shown) => (shown[0] !== undefined && shown[0] === seenFor.current.id && seenFor.current.ms >= PASSAGE_LEAST_MS ? shown.slice(1) : shown));
   }, [putBy]);
@@ -1295,7 +1307,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           note={unsaved ? t("@save-failed") : null}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
           sky={where.view === "side"}
-          passage={freshPassage && !putBy ? passageView(freshPassage, language) : null}
+          passage={freshPassage && due && showsPassage ? passageView(freshPassage, language) : null}
           onClosePassage={() => setFresh((shown) => shown.slice(1))}
           onAgain={again}
           onMenu={() => setMenu("list")}

@@ -207,7 +207,7 @@ describe("the passage card", () => {
   it("labels an invented placeholder, says who made the reading, and gives the source and credit", () => {
     const html = unescape(renderToStaticMarkup(<Passage view={passageView(passage("greeting"), "et")} mode="et" />));
     expect(html).toContain("Välja mõeldud asendustekst, mitte ühestki muinasjutust.");
-    expect(textOf(html)).toContain("Mudeli tõlge. Veel üle vaatamata.");
+    expect(textOf(html)).toContain("Tõlkis tehisaru. Keegi pole seda veel üle vaadanud.");
     expect(html).toContain("INVENTED 1, no archive");
     expect(html).toContain("Invented for tests");
   });
@@ -216,8 +216,8 @@ describe("the passage card", () => {
     const greeting = passage("greeting");
     const reviewed: PassageDef = { ...greeting, readings: { en: { ...greeting.readings!.en!, review: { status: "reviewed", by: "Invented Reviewer", on: "2026-12-21" } } } };
     const html = renderToStaticMarkup(<Passage view={passageView(reviewed, "en")} mode="en" />);
-    expect(textOf(html)).toContain("A model's reading. Reviewed by Invented Reviewer, 2026-12-21.");
-    expect(textOf(renderToStaticMarkup(<Passage view={passageView(greeting, "en")} mode="en" />))).toContain("A model's reading. Not yet reviewed.");
+    expect(textOf(html)).toContain("Translated by an AI model. Reviewed by Invented Reviewer, 2026-12-21.");
+    expect(textOf(renderToStaticMarkup(<Passage view={passageView(greeting, "en")} mode="en" />))).toContain("Translated by an AI model. Nobody has checked it yet.");
   });
 
   it("marks an English reading shown for a missing Estonian one", () => {

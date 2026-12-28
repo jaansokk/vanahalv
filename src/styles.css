@@ -1778,12 +1778,41 @@ kbd {
 }
 
 @media (max-height: 480px) {
+  /* On a phone held sideways, at the very foot between the stick and the buttons: what Elli comes to lies just above. */
+  .level-line {
+    bottom: 12px;
+    max-width: calc(100% - 340px);
+    font-size: 15px;
+  }
+
+  .level-line span {
+    border-radius: 16px;
+  }
+
+  .level-prompt {
+    bottom: 62px;
+  }
+
+  .level-hint {
+    bottom: 62px;
+    max-width: calc(100% - 340px);
+  }
+
   .hud[data-sky="true"] .level-line {
     top: 56px;
   }
 
   .hud[data-sky="true"] .level-hint {
     top: 100px;
+  }
+
+  /* Under the passage, which lies along the top. */
+  .hud[data-sky="true"][data-passage="true"] :is(.level-line, .level-hint) {
+    left: 50%;
+    right: auto;
+    top: 160px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 340px);
   }
 }
 
@@ -2068,16 +2097,39 @@ kbd {
   outline-offset: 2px;
 }
 
-/* A short screen, as a phone held sideways: the passage keeps clear of the stick, and fades where it runs out of room. The menu's passages show it whole. */
+/* A short screen, as a phone held sideways: the passage lies along the top, the original on the left and its reading beside it, clear of Elli, the stick and the buttons. The menu's passages show its source and credit. */
 @media (max-height: 480px) {
   .level-passage {
-    left: 16px;
-    width: min(320px, 44%);
-    max-height: calc(100vh - 92px - 112px);
+    top: 8px;
+    left: 156px;
+    width: min(520px, calc(100% - 156px - 60px));
+    max-height: 148px;
   }
 
-  .level-passage .passage-original {
-    font-size: 15px;
+  .level-passage .passage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 16px;
+    padding: 8px 14px;
+  }
+
+  .level-passage .passage p {
+    margin: 0;
+  }
+
+  .level-passage .passage-original,
+  .level-passage .passage-reading {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .level-passage :is(.passage-note, .passage-invented, .passage-unavailable) {
+    grid-column: 1 / -1;
+    font-size: 11px;
+  }
+
+  .level-passage .passage-meta {
+    display: none;
   }
 }
 

@@ -11,7 +11,8 @@ import { Ui } from "./Words";
 // if out of smoke, and nothing else is written there. A phrase, as far as a comma or its sentence's
 // end, turns into its reading in the player's language while the pointer is over it, through the same
 // smoke at the same pace, and back once the pointer has left. A tap turns one on a phone, and Tab moves
-// from one to the next on the keys. Who made the reading, its review, its source and its credit are
+// from one to the next on the keys. Until the player has turned one, each page once it is up turns its
+// first phrase by itself and back, since nothing written says that it can be done. Who made the reading, its review, its source and its credit are
 // with the passage in the menu (./Passage.tsx).
 //
 // Each phrase keeps the room of both its languages from the start, so nothing moves as words come and
@@ -194,6 +195,11 @@ interface PhrasesProps {
   paused: boolean;
 }
 
+/** When a page turns its first phrase by itself, after its last words are up, and for how long, in ms, to show that a phrase can be turned. */
+export const SHOWS_HOW = Object.freeze({ after: 1400, stays: 5200 });
+/** Whether the player has turned a phrase since the game was opened, and needs no showing. */
+const knows = { how: false };
+
 /** A page's phrases: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one phrase at a time. */
 function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: PhrasesProps) {
   const up = useSyncExternalStore(words.subscribe, words.get, words.get);
@@ -215,6 +221,31 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
     });
   }, [phrases]);
   const off = (i: number) => setOn((was) => (was === i ? null : was));
+  // Turned by itself, to show how, until the player turns one.
+  const shows = useRef(false);
+  const first = phrases.findIndex((p) => p.reading !== null);
+  useEffect(() => {
+    if (!full || paused || knows.how || first < 0) return;
+    const start = window.setTimeout(() => {
+      shows.current = true;
+      setOn((was) => was ?? first);
+    }, SHOWS_HOW.after);
+    const stop = window.setTimeout(() => {
+      if (shows.current) off(first);
+      shows.current = false;
+    }, SHOWS_HOW.after + SHOWS_HOW.stays);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(stop);
+    };
+  }, [full, paused, first]);
+  /** The player's own turn: of phrase `i`, or of one back again by a second tap. */
+  const turns = (i: number, tap = false) => {
+    const own = !shows.current;
+    shows.current = false;
+    knows.how = true;
+    setOn((was) => (tap && own && was === i ? null : i));
+  };
   return (
     <p ref={page} className="book-words">
       {phrases.map((phrase, i) => {
@@ -243,12 +274,12 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
                 aria-label={reading.trim()}
                 lang={view.reading!.lang}
                 // A pointer that moves over it, not one at rest where the words come up.
-                onPointerMove={(e) => e.pointerType !== "touch" && setOn(i)}
+                onPointerMove={(e) => e.pointerType !== "touch" && turns(i)}
                 onPointerLeave={(e) => e.pointerType !== "touch" && off(i)}
-                onPointerUp={(e) => e.pointerType === "touch" && setOn((was) => (was === i ? null : i))}
+                onPointerUp={(e) => e.pointerType === "touch" && turns(i, true)}
                 // Only the keys move the focus here, so a click leaves nothing turned.
                 onMouseDown={(e) => e.preventDefault()}
-                onFocus={() => setOn(i)}
+                onFocus={() => turns(i)}
                 onBlur={() => off(i)}
               >
                 <Turning original={phrase.original} reading={reading} langs={{ original: view.original!.lang, reading: view.reading!.lang }} want={on === i && ready ? "reading" : "original"} pace={pace} paused={paused}>
