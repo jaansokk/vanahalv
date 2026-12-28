@@ -68,6 +68,10 @@ const YARD: readonly Row[] = [
   ["bored-board", "the board in the wall", "laud seinas", -9.8, 0.6],
   ["auger-standing", "the auger in the board", "oherdi laua sees", -9.8, 0.6],
   ["short-bench", "the short bench", "lühike pink", -6.6, 1.4],
+  // What a smith has about him at night, and a long nail that is stuck fast.
+  ["tin-lantern", "the lantern", "latern", -8.2, 1.4],
+  ["wall-lantern", "the lantern on the board", "latern laual", -2.65, -7.94, 0, { y: 1.3 }],
+  ["nail-in-wood", "the nail that is stuck", "kinni jäänud nael", -4.4, 1.4],
   // Hides, cloth and what is plaited, nearest the people.
   ["raw-hide", "the raw hide", "toornahk", -23.6, 3.4],
   ["man-sack", "the sack", "kott", -21.4, 3.4],
@@ -265,9 +269,9 @@ export default defineLevel({
   id: "made-yard",
   // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
   // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
-  // stands on felled ground.
-  revision: 4,
-  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }],
+  // stands on felled ground, and revision 5 the two lanterns and the nail that is stuck.
+  revision: 5,
+  restores: [1, 2, 3, 4].map((from) => ({ from, upgrade: withNew })),
   title: "title",
   languages: ["en", "et"],
   strings: {

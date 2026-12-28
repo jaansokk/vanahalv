@@ -38,7 +38,7 @@ const PEG = { out: 0.15, high: LAMP.cap + 0.046 } as const;
 const LANTERN_NOTES = {
   references: [],
   changed: "Nothing.",
-  guessed: "All of it: a design of our own, after the lantern in the log smithy, which this level's smithy has too. A lantern with a glass suits 1900 and later.",
+  guessed: "All of it: a design of our own, after the lantern that hangs in the log smithy. A lantern with a glass suits 1900 and later.",
 } as const;
 
 const standing: MadeThing = {
@@ -61,7 +61,7 @@ const hanging: MadeThing = {
     ...lantern().map((d) => ({ ...d, geometry: put(d.geometry, [0, 0, PEG.out]) })),
     { surface: "woodDark", geometry: rod([0.004, PEG.high - 0.026, -0.05], [-0.003, PEG.high + 0.02, PEG.out + 0.05], 0.014, 0.011, 8, 0.002) },
   ],
-  body: [{ at: [0, 0.15, PEG.out], size: [0.14, 0.3, 0.14] }],
+  body: [{ at: [0, 0.15, 0.11], size: [0.14, 0.3, 0.22] }],
   ...LANTERN_NOTES,
 };
 
