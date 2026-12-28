@@ -26,13 +26,15 @@ interface FirstControlsProps {
   acted: boolean;
   translated: boolean;
   passed: boolean;
+  /** Whether Act would do something where she stands. */
+  offered: boolean;
   input: Input;
   mode: ModeId;
   /** The player has learnt these, or has been shown them long enough. */
   onLearnt: (parts: readonly ControlPart[]) => void;
 }
 
-export function FirstControls({ active, known, page, books, acted, translated, passed, input, mode, onLearnt }: FirstControlsProps) {
+export function FirstControls({ active, known, page, books, acted, translated, passed, offered, input, mode, onLearnt }: FirstControlsProps) {
   const [done, setDone] = useState(known);
   const [late, setLate] = useState(false);
   const spent = useRef(0);
@@ -108,7 +110,8 @@ export function FirstControls({ active, known, page, books, acted, translated, p
             </>
           ) : (
             <span>
-              <Ui k={`@${part}-touch`} mode={mode} />
+              {/* A button that glows asks for a tap, which does nothing until she is back at the book. */}
+              <Ui k={part === "act" && passed && !offered ? "@act-touch-passed" : `@${part}-touch`} mode={mode} />
             </span>
           )}
         </li>

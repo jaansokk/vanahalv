@@ -9,7 +9,7 @@ vi.mock("../world/input", () => ({ elliTakes: () => false }));
 
 type Props = Parameters<typeof FirstControls>[0];
 const over = (input: "keys" | "touch", mode: ModeId = "en", active = true, more: Partial<Props> = {}) =>
-  renderToStaticMarkup(<FirstControls active={active} known={new Set()} page="none" books acted={false} translated={false} passed={false} input={input} mode={mode} onLearnt={() => {}} {...more} />);
+  renderToStaticMarkup(<FirstControls active={active} known={new Set()} page="none" books acted={false} translated={false} passed={false} offered={false} input={input} mode={mode} onLearnt={() => {}} {...more} />);
 /** The parts in sight. */
 const seen = (html: string) => [...html.matchAll(/data-part="(\w+)" data-done="false"/g)].map((m) => m[1]);
 const card = (input: "keys" | "touch", mode: ModeId = "en") => renderToStaticMarkup(<ControlsCard input={input} mode={mode} />);
@@ -32,6 +32,17 @@ describe("the first controls", () => {
     const html = over("keys", "en", true, { passed: true, known: new Set(["move", "run", "jump", "act"] as const) });
     expect(seen(html)).toEqual(["act"]);
     expect(html).toMatch(/data-part="act"[^>]*data-glows="true"/);
+  });
+
+  it("send her back to the book by touch, where a tap on the glowing button does nothing yet", () => {
+    const passed = { passed: true, known: new Set(["move", "run", "jump", "act"] as const) };
+    expect(words(over("touch", "en", true, passed))).toMatch(/Go back to read the book/);
+    expect(words(over("touch", "et", true, passed))).toMatch(/Mine tagasi ja loe raamatut/);
+    // Back beside it, or by anything else, the button does what it says.
+    const by = words(over("touch", "en", true, { ...passed, offered: true }));
+    expect(by).toMatch(/When it lights up/);
+    expect(by).not.toMatch(/Go back/);
+    expect(words(over("keys", "en", true, passed))).not.toMatch(/Go back/);
   });
 
   it("say by touch what the stick and the buttons do, and name no key", () => {

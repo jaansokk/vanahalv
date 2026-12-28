@@ -383,6 +383,17 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     setTimes(Object.keys(turning(daylight.current) ? { ...daylight.current.shares, [l.time]: 0 } : daylight.current.shares) as TimeOfDay[]);
   }, []);
   const onTurned = useCallback(() => setTimes([daylight.current.to]), []);
+  /** The light as designed for `s` at its checkpoint, at once: Elli is put there, so no time of day turns into another before her eyes. */
+  const relight = useCallback(
+    (s: LevelState) => {
+      const l = lightAt(module, s, checkpointPlace(module, s.checkpoint));
+      lightingRef.current = l;
+      setLighting(l);
+      daylight.current = daylightOf(l.time);
+      setTimes([l.time]);
+    },
+    [module],
+  );
   const view = module.locations.find((l) => l.id === location)!.view;
   // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
   const cameraAt = useCallback(
@@ -733,6 +744,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         } else if (e.kind === "staged") beginMoment(e.staged);
         else if (e.kind === "restored" && !failure) {
           putAt(e.checkpoint);
+          relight(step.state);
           restartOthers(e.checkpoint, putPlace(e.checkpoint));
           life.emit({ kind: "returned", checkpoint: e.checkpoint, objective: goal });
         } else if (e.kind === "saved") life.emit({ kind: "checkpoint", checkpoint: e.checkpoint, objective: goal });
@@ -746,7 +758,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       passages.change((waiting) => showing(module, waiting, step.state, enacted));
       persist(step.state);
     },
-    [beginMoment, life, module, persist, present, putAt, putPlace, restartOthers, say, traversal],
+    [beginMoment, life, module, persist, present, putAt, putPlace, relight, restartOthers, say, traversal],
   );
 
   /**
@@ -1130,6 +1142,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     setMenu(null);
     stateRef.current = next.state;
     setState(next.state);
+    relight(next.state);
     begin(next.state, "new");
   };
   /** Back to the last checkpoint, chosen from the menu, as when a step can't be won from where Elli stands. */
@@ -1484,6 +1497,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           acted={hasActed}
           translated={translated}
           passed={passed}
+          offered={offer !== null}
           input={input}
           mode={language}
           onLearnt={(parts) => void keepControls(store, parts)}

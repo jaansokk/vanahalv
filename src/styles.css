@@ -2418,6 +2418,7 @@ kbd {
   bottom: 224px;
   width: 150px;
   text-align: center;
+  text-wrap: balance;
 }
 
 @media (prefers-reduced-motion: reduce) {
