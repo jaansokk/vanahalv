@@ -20,7 +20,7 @@ describe("the glitter on open water", () => {
 
   it("is put after the lights, in place of three's own highlight", () => {
     for (const anchor of ["#include <common>", "#include <project_vertex>"]) expect(vertexShader.split(anchor)).toHaveLength(2);
-    for (const anchor of ["#include <common>", "#include <lights_fragment_end>"]) expect(fragmentShader.split(anchor)).toHaveLength(2);
+    for (const anchor of ["#include <common>", "#include <clipping_planes_fragment>", "#include <lights_fragment_end>"]) expect(fragmentShader.split(anchor)).toHaveLength(2);
     const taught = glitterShaders(vertexShader, fragmentShader);
     expect(taught.vertexShader).toContain("vGlitter = ( modelMatrix");
     expect(taught.fragmentShader.indexOf("reflectedLight.directSpecular = vec3( 0.0 );")).toBeGreaterThan(taught.fragmentShader.indexOf("#include <lights_fragment_end>"));
@@ -50,7 +50,10 @@ describe("the glitter on open water", () => {
   it("gives back the sky where it is asked to, by what the path is drawn with", () => {
     expect(fragmentShader.split("#include <emissivemap_fragment>")).toHaveLength(2);
     const taught = glitterShaders(vertexShader, fragmentShader, 1).fragmentShader;
-    expect(taught.indexOf("vec2 gSlope(")).toBeLessThan(taught.indexOf("float gGlance("));
+    expect(taught.indexOf("vec2 gHere;")).toBeLessThan(taught.indexOf("float gGlance("));
+    // The ripples cost the most, so they are worked out once, before anything drawn with them.
+    expect(taught.split("gSlope( vGlitter.xz )")).toHaveLength(2);
+    expect(taught.indexOf("gHere = gSlope(")).toBeLessThan(taught.indexOf("#include <map_fragment>"));
     expect(taught.indexOf("totalEmissiveRadiance += 1.0000 * uGlitterSky")).toBeGreaterThan(taught.indexOf("#include <normal_fragment_maps>"));
     expect(glitters(new MeshStandardMaterial(), 1).customProgramCacheKey()).not.toBe(glitters(new MeshStandardMaterial()).customProgramCacheKey());
   });

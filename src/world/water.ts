@@ -53,6 +53,8 @@ export const GLITTER_COMMON = /* glsl */ `
 varying vec3 vGlitter;
 uniform float uGlitterTime;
 uniform float uGlitterClear;
+// How steep the water is here, worked out once for all that is drawn with it.
+vec2 gHere;
 float gHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float gNoise( vec2 p ) {
   vec2 i = floor( p );
@@ -78,11 +80,15 @@ vec2 gSlope( vec2 p ) {
 }
 `;
 
-/** How far along the water at p the eye looks, from 0, from above, to 1, over ripples; for a material that gives back the sky. */
+const HERE = /* glsl */ `
+gHere = gSlope( vGlitter.xz );
+`;
+
+/** How far along the water the eye looks here, from 0, from above, to 1, over ripples; for a material that gives back the sky. */
 const SKY_COMMON = /* glsl */ `
 uniform vec3 uGlitterSky;
-float gGlance( vec2 p, vec3 toEye ) {
-  vec2 tip = gSlope( p ) * ${f(SKY.slope)};
+float gGlance( vec3 toEye ) {
+  vec2 tip = gHere * ${f(SKY.slope)};
   vec3 over = normalize( ( viewMatrix * vec4( - tip.x, 1.0, - tip.y, 0.0 ) ).xyz );
   return pow( 1.0 - clamp( dot( over, normalize( toEye ) ), 0.0, 1.0 ), 2.4 );
 }
@@ -90,7 +96,7 @@ float gGlance( vec2 p, vec3 toEye ) {
 
 /** After `emissivemap_fragment`: the sky, on the water's face and not on what falls or stands on edge. */
 const skyLight = (share: number) => /* glsl */ `
-if ( inverseTransformDirection( normal, viewMatrix ).y > 0.9 ) totalEmissiveRadiance += ${f(share)} * uGlitterSky * ( ${f(SKY.above)} + ${f(SKY.along)} * gGlance( vGlitter.xz, vViewPosition ) );
+if ( inverseTransformDirection( normal, viewMatrix ).y > 0.9 ) totalEmissiveRadiance += ${f(share)} * uGlitterSky * ( ${f(SKY.above)} + ${f(SKY.along)} * gGlance( vViewPosition ) );
 `;
 
 /** For the fragment shader, after `lights_fragment_end`: the path, in place of three's own highlight. */
@@ -101,14 +107,13 @@ reflectedLight.directSpecular = vec3( 0.0 );
   vec3 toLight = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix );
   vec3 half_ = toLight + normalize( cameraPosition - vGlitter );
   vec3 up = inverseTransformDirection( normal, viewMatrix );
-  vec2 slopes = gSlope( vGlitter.xz );
   // Only on the water's face, not on the sides of a box of it, and only of a light that is up.
   if ( up.y > 0.9 && toLight.y > 0.0 && half_.y > 0.0 ) {
     // The slope the water must have here to mirror the light into the eye.
     vec2 needs = - half_.xz / half_.y;
     float slope = ${f(GLITTER.slope)};
     float path = exp( - dot( needs, needs ) / ( 2.0 * slope * slope ) );
-    vec2 off = needs - slopes * slope * 2.4;
+    vec2 off = needs - gHere * slope * 2.4;
     float facet = slope * ${f(GLITTER.facet)};
     float points = exp( - dot( off, off ) / ( 2.0 * facet * facet ) ) * smoothstep( 0.02, 0.35, path );
     vec3 shines = directionalLights[ 0 ].color;
@@ -149,7 +154,7 @@ export function glitterShaders(vertexShader: string, fragmentShader: string, sky
   const gives = sky > 0 ? fragmentShader.replace("#include <common>", `#include <common>\n${SKY_COMMON}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${skyLight(sky)}`) : fragmentShader;
   return {
     vertexShader: vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlitter;").replace("#include <project_vertex>", `#include <project_vertex>\n${GLITTER_VERTEX}`),
-    fragmentShader: gives.replace("#include <common>", `#include <common>\n${GLITTER_COMMON}`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${GLITTER_LIGHT}`),
+    fragmentShader: gives.replace("#include <common>", `#include <common>\n${GLITTER_COMMON}`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${HERE}`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${GLITTER_LIGHT}`),
   };
 }
 

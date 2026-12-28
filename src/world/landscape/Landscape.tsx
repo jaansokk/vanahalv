@@ -75,7 +75,7 @@ diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( 0.45, 0.93, smoothstep( 
         .replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-diffuseColor.a = max( diffuseColor.a, gGlance( vGlitter.xz, vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
+diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
         );
     };
     m.customProgramCacheKey = () => "land-water";
