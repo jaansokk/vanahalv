@@ -185,9 +185,9 @@ export const pondScene: Scene = {
       active: (ctx) => !drained(ctx) && out(ctx.at) < -0.3,
       act: () => ({ stage: "elli-melts", ...mistake }),
     },
-    // Alone she could go on. The five are too thirsty to be left with it there. Not before she is well
-    // down in the ford: the stone under the beam is near, and it is easy to walk past.
-    { id: "on-without-them", area: { x: [FORD.down - 0.5, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
+    // Alone she could go on. The five are too thirsty to be left with it there. Not before she is in
+    // the brook: the stone under the beam is near, and it is easy to walk past.
+    { id: "on-without-them", area: { x: [FORD.down + 0.5, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
     {
       id: "beam-pulled",
       hangs: BEAM,
@@ -242,11 +242,11 @@ export const pondScene: Scene = {
     places: { [PLACE]: { mist: 0.3, fog: 0.35, light: 5 } },
     ground: [{ shapes: [...walk.ground, ...ford.map((s) => s.id), ...beyond.ground], of: "meadow" }],
     bounds: [...walk.bounds, ...fordBounds.map((s) => s.id), ...beyond.bounds, "over-the-beam"],
-    // Along the far side a bush here and there in the grass, and none on the dam or over the water. On the
-    // near side only grass: with the sun behind it a bush there is a black shape before all the rest.
+    // Along the far side a bush here and there in the grass, and none on the dam or over the water. By the
+    // water where they kneel, and on the near side, only grass: with the sun behind it a bush there is a black shape before all the rest.
     borders: [
-      { along: edges.filter((s) => s.at[2] < 0 && (s.at[0] < OWN.x[0] || s.at[0] > FORD.to)).map((s) => s.id), mix: { "tall-grass": 6, bush: 1 } },
-      { along: edges.filter((s) => s.at[2] >= 0).map((s) => s.id), mix: { "tall-grass": 1 } },
+      { along: edges.filter((s) => s.at[2] < 0 && (s.at[0] < 79.5 || s.at[0] > FORD.to)).map((s) => s.id), mix: { "tall-grass": 6, bush: 1 } },
+      { along: edges.filter((s) => s.at[2] >= 0 || (s.at[0] > 79.5 && s.at[0] < OWN.x[0])).map((s) => s.id), mix: { "tall-grass": 1 } },
     ],
     gaps: [
       ...openings().map((o): Area => ({ x: [POND.x + o.x[0], POND.x + o.x[1]], z: [POND.z + o.z[0], POND.z + o.z[1]] })),
@@ -274,13 +274,13 @@ export const pondScene: Scene = {
       { in: { line: [{ x: 86, z: -13.5 }, { x: 94, z: -13 }, { x: 101, z: -11 }], width: 8 }, density: 30, mix: { alder: 4, birch: 4, spruce: 2 }, size: [0.7, 1.1] },
       { in: { line: [{ x: 84, z: -21 }, { x: 103, z: -20 }], width: 8 }, density: 14, mix: { spruce: 5, birch: 2 } },
       { in: { line: [{ x: 66, z: -6 }, { x: 74.5, z: -8 }], width: 5 }, density: 26, mix: { birch: 3, alder: 3, spruce: 1 }, size: [0.7, 1] },
-      { in: [{ x: [67, 82], z: [7.5, 17] }, { x: [96, 107], z: [7.5, 17] }], density: 5, mix: { birch: 2, alder: 2 }, size: [0.7, 1] },
+      { in: [{ x: [67, 76], z: [11, 17] }, { x: [98, 107], z: [9, 17] }], density: 5, mix: { birch: 2, alder: 2 }, size: [0.7, 1] },
       // A few grey alders on the far bank, the way they come up on every dam.
       { in: [{ at: { x: 86.4, z: -9 }, radius: 1.1 }, { at: { x: 91.6, z: -9.6 }, radius: 1.3 }], density: 60, mix: { alder: 1 }, size: [0.55, 0.8] },
       { in: [{ x: [73, 80], z: [-12, -5] }, { x: [82, 98], z: [-12, -8.4] }], density: 18, mix: { bush: 1 }, size: [0.5, 1.1] },
       { in: [{ x: [70, 101], z: [-16, -7.6] }, { x: [73, 101], z: [3.6, 10] }, { x: [73, 81], z: [-9.5, -3.2] }, { x: [94, 101], z: [-9.5, -2.6] }], density: 240, mix: { "tall-grass": 1 }, size: [0.7, 1.3] },
       { in: { line: brook.slice(2), width: 3.4 }, density: 160, mix: { "tall-grass": 1 }, size: [0.6, 1.1] },
-      { in: [{ x: [72, 81], z: [-12, -4] }, { x: [74, 100], z: [4, 10] }], density: 5, mix: { stone: 3, "fallen-wood": 1 }, size: [0.4, 0.9] },
+      { in: [{ x: [72, 81], z: [-12, -4] }, { x: [74, 100], z: [4, 10] }], density: 2.4, mix: { stone: 3, "fallen-wood": 1 }, size: [0.35, 0.75] },
     ],
   },
 };

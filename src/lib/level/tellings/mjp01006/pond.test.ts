@@ -77,7 +77,7 @@ describe("the mill pond", () => {
     const ways: readonly [string, LevelState, readonly Place[]][] = [
       ["six-drink", START, [on(78.5, 0), on(81.7, -2.3)]],
       ["six-drink", START, [on(78.5, 0), on(82, 0.9), on(84, 0.9)]],
-      ["five-drink", asked(), [on(82.2, 0.9), ...ROAD, on(91.4, 1.9), on(92, 1.8)]],
+      ["five-drink", asked(), [on(82.2, 0.9), ...ROAD, on(91.4, 1.9), on(93, 1.4)]],
     ];
     const late: string[] = [];
     for (const [id, s, way] of ways) {
@@ -132,9 +132,9 @@ describe("the mill pond", () => {
   });
 
   it("doesn't let her leave the five behind with it", () => {
-    // A step or two past the stone she can still turn back.
-    expect(caught(level, asked(), on(91.2, 1.8))).toBe(false);
-    const { state: s, happened } = comes(level, asked(), on(92.2, 1.7));
+    // Down to the brook she can still turn back.
+    expect(caught(level, asked(), on(92.4, 1.7))).toBe(false);
+    const { state: s, happened } = comes(level, asked(), on(93.1, 1.4));
     expect(happened).toEqual(["on-without-them"]);
     expect(s.checkpoint).toBe("by-the-stump");
     expect(doing(s)).toEqual(FIVE.map(() => "waiting"));

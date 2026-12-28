@@ -124,6 +124,13 @@ const ICE_LIGHT = /* glsl */ `
 }
 `;
 
+/** The low sun on it glints, and never burns a hole in the picture. */
+const ICE_SUN = /* glsl */ `
+#include <lights_fragment_end>
+reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.55 ) );
+reflectedLight.directDiffuse = min( reflectedLight.directDiffuse * 0.5, vec3( 0.4 ) );
+`;
+
 const DEPTH = /* glsl */ `
 #include <clipping_planes_fragment>
 // Ice lets most of the light by: its shadow is thin, and goes as it sinks.
@@ -157,7 +164,7 @@ function ownAbove(material: Material, uniforms: Uniforms): Material {
 /** The ice below it. */
 function iceBelow(uniforms: Uniforms): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({ color: "#eef7f8", roughness: 0.08, metalness: 0, transmission: 1, ior: 1.16, thickness: 0.22, attenuationColor: new Color("#8fc3cc"), attenuationDistance: 0.55 });
-  teach(m, uniforms, "ice", true, (text) => text.replace("#include <color_fragment>", ICE_COLOUR).replace("#include <emissivemap_fragment>", ICE_LIGHT));
+  teach(m, uniforms, "ice", true, (text) => text.replace("#include <color_fragment>", ICE_COLOUR).replace("#include <emissivemap_fragment>", ICE_LIGHT).replace("#include <lights_fragment_end>", ICE_SUN));
   return m;
 }
 
