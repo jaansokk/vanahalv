@@ -2335,9 +2335,9 @@ kbd {
 }
 
 .first-controls[data-input="touch"] [data-part="jump"] {
-  right: 20px;
-  bottom: 66px;
-  width: 100px;
+  right: 15px;
+  top: calc(100% - 88px);
+  width: 110px;
   text-align: center;
 }
 

@@ -175,4 +175,4 @@ export function ControlsCard({ input, mode }: { input: Input; mode: ModeId }) {
 }
 
 /** What each part is done with by touch. */
-const TOUCHES: Readonly<Record<ControlPart, string>> = { move: "touch.stick", run: "touch.stick-far", jump: "@jump", act: "@interact" };
+const TOUCHES: Readonly<Record<ControlPart, string>> = { move: "touch.stick", run: "touch.stick-far", jump: "touch.jump", act: "touch.act" };
