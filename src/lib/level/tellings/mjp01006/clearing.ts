@@ -79,13 +79,16 @@ const BEFORE: Readonly<Record<Id, Spot>> = Object.fromEntries(PLACES.map((id, i)
 const MIDDLE = { ...BENCH, y: 0.8 } as const;
 const shows = (state: string) => ({ seat: { state } });
 
+/** How much longer the bench waits for those who are still on their way, as when Elli has run on ahead. */
+const LINGERS = 3.5;
+
 /**
  * They sit down, and the bench has room for them all. It rattles, harder and harder, and breaks into
  * planks, which go round them, draw together into two rows of teeth, and shut on them. They have
  * `come` seconds to walk there, and those furthest off the `rattles` seconds that it rattles too.
  */
 const sixSit = (come: number, rattles: number): MomentDef["beats"] => [
-  { seconds: come, walk: BEFORE, sit: SEATS, objects: shows("long"), elli: { face: MIDDLE }, camera: BENCH },
+  { seconds: come, waits: LINGERS, walk: BEFORE, sit: SEATS, objects: shows("long"), elli: { face: MIDDLE }, camera: BENCH },
   { seconds: rattles / 2, objects: shows("rattles") },
   { seconds: rattles / 2, objects: shows("shakes") },
   { seconds: 0.3, objects: shows("cracks") },

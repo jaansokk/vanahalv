@@ -17,6 +17,8 @@ export interface SurfaceRecipe extends Omit<SurfaceOptions, "space"> {
   bothSides?: boolean;
   /** It is water that moves: how fast it runs along x of each piece's grain, in metres a second, how much its ripples tip it, and how much of it is broken to white, from 0 to 1. It gives back the sky. */
   water?: { runs: number; chop: number; broken?: number };
+  /** Open water, on which the low sun or the moon lies as a path of glitter, and how much of the sky it gives back, up to 1, a lake's (../../world/water.ts). */
+  open?: number;
 }
 
 const wood = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 7, stretch: [1, 0.09, 1], bump: 0.005, accent: 0.1, accentScale: 2, detail: 0.7, roughness: [0.8, 1], ...more });
@@ -303,15 +305,15 @@ const recipes = {
   snowTrodden: { colors: ["#bac7d5", "#a9b8c8", "#c8d3dd"], scale: 5, bump: 0.012, accent: 0.2, accentScale: 2.4, detail: 0.9, roughness: [0.7, 0.9] },
   /** Hoar frost on hanging twigs, thin enough to be seen from both sides. */
   frost: { colors: ["#cdd7e0", "#a5b4c4", "#e8edf1"], scale: 7, bump: 0.01, accent: 0.2, accentScale: 3, detail: 0.8, roughness: [0.8, 1], bothSides: true },
-  water: { colors: ["#33505a", "#223a44", "#567680"], scale: 1.6, bump: 0.012, accent: 0.1, accentScale: 0.8, detail: 0.4, roughness: [0.08, 0.25], clear: 0.22 },
+  water: { colors: ["#33505a", "#223a44", "#567680"], scale: 1.6, bump: 0.012, accent: 0.1, accentScale: 0.8, detail: 0.4, roughness: [0.08, 0.25], clear: 0.22, open: 0.5 },
   /** Water with no bottom to it, black. */
-  waterBlack: { colors: ["#0d0f10", "#08090a", "#15181a"], scale: 1.1, bump: 0.003, accent: 0, accentScale: 0.6, detail: 0.2, roughness: [0.2, 0.32] },
+  waterBlack: { colors: ["#0d0f10", "#08090a", "#15181a"], scale: 1.1, bump: 0.003, accent: 0, accentScale: 0.6, detail: 0.2, roughness: [0.2, 0.32], open: 0.3 },
   /** A small pond's water, brown and nearly black. */
-  waterPond: { colors: ["#1b2020", "#111514", "#2b322e"], scale: 1.1, bump: 0.006, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.34, 0.5] },
+  waterPond: { colors: ["#1b2020", "#111514", "#2b322e"], scale: 1.1, bump: 0.006, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.34, 0.5], open: 0.5 },
   /** A wide lake's water, brown grey, its ripples lying along the waves, x. */
-  waterLake: { colors: ["#35474b", "#2a3a3e", "#435659"], scale: 5, stretch: [0.3, 1, 1], bump: 0.014, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.36, 0.56], clear: 0.16 },
+  waterLake: { colors: ["#35474b", "#2a3a3e", "#435659"], scale: 5, stretch: [0.3, 1, 1], bump: 0.014, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.36, 0.56], clear: 0.16, open: 0.5 },
   /** A forest river's: clear, but brown from the bogs it comes from, its ripples along the current, x. */
-  waterRiver: { colors: ["#34332b", "#282922", "#444238"], scale: 6, stretch: [0.22, 1, 1], bump: 0.012, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.34, 0.54], clear: 0.14 },
+  waterRiver: { colors: ["#34332b", "#282922", "#444238"], scale: 6, stretch: [0.22, 1, 1], bump: 0.012, accent: 0.12, accentScale: 1.4, detail: 0.5, roughness: [0.34, 0.54], clear: 0.14, open: 0.5 },
   /** A mill pond's: brown and nearly black, but for the sky on it, and hardly moving. */
   waterMill: { colors: ["#1b241f", "#131a15", "#28322b"], scale: 1.9, stretch: [1, 1, 1.5], bump: 0, accent: 0.1, accentScale: 0.6, detail: 0.3, roughness: [0.2, 0.3], water: { runs: 0.04, chop: 0.16 } },
   /** A brook over its stones, seen through, gone at its edges as its tone says, and the same after a gate has been opened on it. */
@@ -320,7 +322,7 @@ const recipes = {
   /** Water that falls or is driven out white: a thin veil over a dam's planks, and what comes from under its gate. */
   waterVeil: { colors: ["#8b9b9a", "#6d7d7d", "#a9b5b3"], scale: 9, stretch: [0.13, 1, 1.4], bump: 0.01, accent: 0.1, accentScale: 3, detail: 0.8, roughness: [0.2, 0.45], fades: true, clear: 0.34, bothSides: true, water: { runs: 1.5, chop: 0.3, broken: 0.45 } },
   waterWhite: { colors: ["#93a19f", "#74827f", "#b6c0bc"], scale: 9, stretch: [0.2, 1, 1], bump: 0.03, accent: 0.14, accentScale: 5, detail: 1, roughness: [0.4, 0.8], fades: true, clear: 0.06, bothSides: true, water: { runs: 2.6, chop: 0.5, broken: 0.95 } },
-  waterDeep: { colors: ["#1c2f38", "#122028", "#2f4a55"], scale: 1.2, bump: 0.012, accent: 0.1, accentScale: 0.6, detail: 0.4, roughness: [0.08, 0.25] },
+  waterDeep: { colors: ["#1c2f38", "#122028", "#2f4a55"], scale: 1.2, bump: 0.012, accent: 0.1, accentScale: 0.6, detail: 0.4, roughness: [0.08, 0.25], open: 0.5 },
 
   glass: { colors: ["#7f8f8f", "#647474", "#a9b8b4"], scale: 2, bump: 0, detail: 0, roughness: [0.1, 0.25], clear: 0.5 },
   /** A window's pane by day, with a dark room behind it, and by night, with a candle in that room. */

@@ -143,7 +143,9 @@ export interface LightDef {
   time?: string;
   /** Or how many times of day later than the playthrough's it is, not past night: 1 for the next. */
   later?: number;
-  /** How much darker it is, from 0 to 0.8, as in shade: 0 by default. */
+  /** How long its time of day takes to come, in seconds: 20 by default, and from 10 to 120 (./daylight.ts). */
+  over?: number;
+  /** How much darker it is, from 0 to 0.8, as in shade: 0 by default. It falls in about a second, however slowly the time of day changes. */
   dim?: number;
   area?: Area;
   active?: (ctx: LevelContext) => boolean;
@@ -626,7 +628,7 @@ export type CompanionDoing = "following" | "waiting" | "away";
 
 /**
  * A figure that goes with Elli. While it follows, it keeps about a metre behind her or behind the
- * companion before it, at her walk or run, waits when she turns back, and stands off her lane in a
+ * companion before it, at her walk or run or only walking, waits when she turns back, and stands off her lane in a
  * side view and aside from her in an isometric one. It is a body: neither she nor anything else
  * passes through it. The level's outcomes tell it to wait, to follow, to leave and to come back
  * (`Outcome.companions`), and the world records which it does. Where a follower is between
@@ -639,6 +641,12 @@ export interface CompanionDef {
   asset: AssetRef;
   /** Its height in metres, 1.6 by default. A made figure's is its own, which `placePerson` writes (../made/place.ts). */
   height?: number;
+  /**
+   * Whether it only walks: at her walk, and at a brisk walk where it is left behind or in her way, so it
+   * falls behind when she runs. Left far behind, it comes in again from outside the frame, as any does.
+   * A staged moment's `run` has it walk too. By default it runs when she does.
+   */
+  walks?: boolean;
   /** What it does as a playthrough starts: `following` by default. */
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
@@ -701,6 +709,11 @@ export interface SeatDef {
 export interface BeatDef {
   /** How long it lasts, in seconds, more than 0. The same under reduced motion. */
   seconds: number;
+  /**
+   * How many seconds longer it may last while somebody it has `walk` isn't there yet: it goes on as soon
+   * as they all are. For people who may be near or far as the moment begins, as when Elli has run ahead.
+   */
+  waits?: number;
   /** A line to show as it begins. */
   say?: TextKey;
   /** Who comes in, and where, as out of a doorway: only one that is away, or has vanished. */

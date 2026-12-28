@@ -30,6 +30,8 @@ export interface PersonMotion {
   does: string;
   /** How fast it goes, in metres a second. */
   speed: number;
+  /** It only walks, however fast it goes. */
+  walks?: boolean;
   /** How far it is into a leap's pose, from 0 to 1. */
   leaps?: number;
   /** How much of it shows as it fades in or out, from 0 to 1. All of it by default. */

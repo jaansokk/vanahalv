@@ -7,6 +7,7 @@
 import type { TimeOfDay } from "../timeOfDay";
 import type { Vec3 } from "../traversal/body";
 import type { Id, KeptState, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
+import { mixed, type Shares } from "./daylight";
 import { contextAt } from "./light";
 import { commitStaged, interact, offers, readThrough } from "./state";
 
@@ -134,7 +135,7 @@ function glowMiddle(def: ObjectDef, id: Id): readonly [number, number, number] |
  * A source's share of its strength in `state` now, from 0 to 1: its window's share by the time of
  * day, its object's state's, and none while its object is hidden or gone or its check doesn't hold.
  */
-export function shareOf(s: LightSourceDef, module: LevelModule, state: LevelState, time: TimeOfDay): number {
+export function shareOf(s: LightSourceDef, module: LevelModule, state: LevelState, time: TimeOfDay | Shares): number {
   if (s.active) {
     try {
       if (s.active(contextAt(state, null)) !== true) return 0;
@@ -142,7 +143,7 @@ export function shareOf(s: LightSourceDef, module: LevelModule, state: LevelStat
       return 0;
     }
   }
-  let share = s.window ? WINDOW_LIGHT[time] : 1;
+  let share = s.window ? mixed(time, (t) => WINDOW_LIGHT[t]) : 1;
   if (s.object !== undefined) {
     const def = module.objects?.find((o) => o.id === s.object);
     const o = state.world.objects[s.object];
@@ -195,7 +196,7 @@ const strengthOf = (s: LightSourceDef, share: number) => Math.min(ROOM_LIGHT.str
  * the nearest to her go first. A source that is out, as a fire at a share of 0, a window at night or
  * one whose check doesn't hold, isn't among them. `state` is the playthrough as shown.
  */
-export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDay, feet: Feet | null): Shining[] {
+export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDay | Shares, feet: Feet | null): Shining[] {
   const rooms = roomsOf(module);
   const all: Shining[] = [];
   for (const s of module.sources ?? []) {
@@ -217,7 +218,7 @@ export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDa
  * Each source's share of its strength now, by id, from 0 to 1, for what glows with it (`Box.glowsWith`):
  * every source, whether or not it is among those that shine.
  */
-export function glowShares(module: LevelModule, state: LevelState, time: TimeOfDay): Record<Id, number> {
+export function glowShares(module: LevelModule, state: LevelState, time: TimeOfDay | Shares): Record<Id, number> {
   const shares: Record<Id, number> = {};
   for (const s of module.sources ?? []) shares[s.id] = shareOf(s, module, state, time);
   return shares;

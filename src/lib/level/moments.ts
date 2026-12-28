@@ -6,7 +6,7 @@
 
 import type { Vec3 } from "../traversal/body";
 import { BODY, type Part } from "./bodies";
-import { companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
+import { COMPANIONS, companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
 import type { BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
 import { onHerLane, spotsAround } from "./ground";
 import { elliWater, type Water } from "./melting";
@@ -26,7 +26,7 @@ export const MOMENTS = Object.freeze({
   aside: 5,
 });
 
-/** How long a moment lasts, in seconds: the same for every player. */
+/** How long a moment lasts, in seconds: the same for every player, but for what its beats wait (`waits`). */
 export const lengthOf = (moment: MomentDef): number => moment.beats.reduce((sum, b) => sum + b.seconds, 0);
 
 /** A moment as it plays: which beat, and how far into it. */
@@ -140,7 +140,10 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
   at += dt;
   // A beat's last instant is the next one's first.
   while (beat < def.beats.length && at >= def.beats[beat]!.seconds - 1e-9) {
-    at = Math.max(0, at - def.beats[beat]!.seconds);
+    const { seconds, waits = 0, walk = {} } = def.beats[beat]!;
+    if (at < seconds + waits - 1e-9 && c.walkers.some((w) => w.walk && walk[w.id] && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there)) break;
+    // However long it waited, the next one begins now.
+    at = Math.min(dt, Math.max(0, at - seconds));
     beat += 1;
     const next = def.beats[beat];
     if (!next) break;

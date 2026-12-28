@@ -48,6 +48,8 @@ const fragment = /* glsl */ `
   uniform float uShift;
   uniform float uTopFade;
   uniform float uOpacity;
+  uniform float uPart;
+  uniform float uOver;
   uniform vec3 uTint;
   uniform vec3 uFog;
   uniform float uHaze;
@@ -69,6 +71,9 @@ const fragment = /* glsl */ `
     float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
     float top = mix(1.0, 1.0 - smoothstep(0.45, 0.95, vUv.y), uTopFade);
     float a = edge * top * uOpacity;
+    // One of several pictures of the same plate, each with its part of it, drawn over one another: it
+    // counts on what those over it will cover, so that they always cover as much as one does.
+    a = a * uPart / max(1e-4, 1.0 - a * uOver);
     if (a < 0.002) discard;
     gl_FragColor = vec4(c, a);
   }
@@ -98,6 +103,13 @@ interface BandProps {
   onLoaded?: (url: string) => void;
   /** How much of it shows, from 0 to 1, where the camera turns between two places: all of it by default. */
   share?: () => number;
+  /**
+   * Where the plate has several pictures up at once, as while one time of day turns into another: this
+   * one's part of it now, and that of all those drawn over it. All of it, with nothing over it, by default.
+   */
+  part?: (loaded: boolean) => readonly [own: number, over: number];
+  /** Which of them it is, counted down from the last, drawn over all the others: -1, -2 and so on. */
+  order?: number;
   /** How far the picture has moved along behind the camera, in metres, for a band that goes with the camera all the way: 0 by default. */
   shift?: () => number;
   /** What a level has before it: land that rises, so that it comes out of the fog only over that, or land that falls away, so that only its foot is fog. */
@@ -108,7 +120,7 @@ interface BandProps {
 const PAINTED_TINT = 0.35;
 const white = new Color("#ffffff");
 
-export function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed, onLoaded, share, shift, low }: BandProps) {
+export function Band({ url, painted, height, bottom, topFade, show, keep, settling, onGone, onFailed, onLoaded, share, part, order = 0, shift, low }: BandProps) {
   const mesh = useRef<Mesh>(null);
   const loaded = useRef(false);
   const gone = useRef(false);
@@ -145,6 +157,8 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
         uOpen: { value: low === "open" ? 1 : 0 },
         uTopFade: { value: topFade ? 1 : 0 },
         uOpacity: { value: 0 },
+        uPart: { value: 1 },
+        uOver: { value: 0 },
         uTint: { value: new Color() },
         uFog: { value: new Color() },
         uHaze: { value: 0.4 },
@@ -174,6 +188,7 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
     const u = material.uniforms;
     // A band shows once its image has loaded, so it never shows blank.
     const target = show && loaded.current ? (share ? share() : 1) : 0;
+    if (part) [u.uPart!.value, u.uOver!.value] = part(loaded.current);
     if (shift) u.uShift!.value = (shift() * u.uRepeat!.value) / (RADIUS * ARC);
     u.uOpacity!.value += (target - u.uOpacity!.value) * easeStep(dt, 1.4, settling);
     const tint = u.uTint!.value as Color;
@@ -181,7 +196,7 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
     if (painted) tint.lerpColors(white, live.backdropTint, PAINTED_TINT);
     (u.uFog!.value as Color).copy(live.fogColor);
     u.uHaze!.value = live.backdropHaze;
-    const visible = u.uOpacity!.value > 0.002;
+    const visible = u.uOpacity!.value * u.uPart!.value > 0.002;
     if (mesh.current) mesh.current.visible = visible;
     // A band that is neither shown nor kept, as one of a time of day gone by, goes once it has faded
     // out, so its image is freed.
@@ -192,7 +207,7 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
     if (show || keep) gone.current = false;
   });
 
-  return <mesh ref={mesh} geometry={geometry} material={material} renderOrder={0} frustumCulled={false} />;
+  return <mesh ref={mesh} geometry={geometry} material={material} renderOrder={order * 1e-3} frustumCulled={false} />;
 }
 
 interface Shown {

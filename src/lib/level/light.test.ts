@@ -21,11 +21,19 @@ const open = (s: LevelState) => interact(crossing, s, "open-sluice", SLUICE).sta
 
 describe("the light", () => {
   it("is the playthrough's time and weather to begin with", () => {
-    expect(lightAt(crossing, start(), YARD)).toEqual({ time: "daytime", weather: "fog", dim: 0, by: [] });
+    expect(lightAt(crossing, start(), YARD)).toEqual({ time: "daytime", weather: "fog", dim: 0, over: 20, by: [] });
   });
 
   it("changes at a story event, a time of day later, and keeps the weather", () => {
-    expect(lightAt(crossing, open(start()), YARD)).toEqual({ time: "sunset", weather: "fog", dim: 0, by: ["water-turned"] });
+    expect(lightAt(crossing, open(start()), YARD)).toEqual({ time: "sunset", weather: "fog", dim: 0, over: 20, by: ["water-turned"] });
+  });
+
+  it("comes as slowly as the light that brings its time of day says", () => {
+    const slow = { ...crossing, lights: crossing.lights!.map((l) => (l.id === "water-turned" ? { ...l, over: 45 } : l)) };
+    expect(lightAt(slow, open(start()), YARD).over).toBe(45);
+    // A shade has no say in it.
+    expect(lightAt(slow, open(start()), UNDER_ALDER)).toMatchObject({ dim: 0.35, over: 45 });
+    expect(lightAt(slow, start(), YARD).over).toBe(20);
   });
 
   it("changes at a landmark while Elli stands by it, and back once she walks on", () => {

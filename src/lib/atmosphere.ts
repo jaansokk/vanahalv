@@ -4,7 +4,7 @@ import type { Moment, TimeOfDay } from "./timeOfDay";
 // The light and air: one preset for the dream, and one for a scene at each time of day, which rain
 // can fall through and a stage can adjust. The live atmosphere eases towards the screen's preset.
 
-const COLOR_KEYS = [
+export const COLOR_KEYS = [
   "skyTop",
   "skyHorizon",
   "skyGlow",
@@ -17,7 +17,7 @@ const COLOR_KEYS = [
   "backdropTint",
 ] as const;
 
-const NUMBER_KEYS = [
+export const NUMBER_KEYS = [
   "fogDensity",
   "hemiIntensity",
   "keyIntensity",
@@ -417,6 +417,26 @@ export function stepLive(live: LiveAtmosphere, target: Preset, t: number): void 
   for (const k of COLOR_KEYS) live[k].lerp(scratch.set(target[k]), t);
   for (const k of NUMBER_KEYS) live[k] += (target[k] - live[k]) * t;
   live.keyPosition.lerp(scratchV.set(...target.keyPosition), t);
+}
+
+/** A preset and its share of the light, from 0 to 1. */
+export type Part = readonly [preset: Preset, share: number];
+
+const sum = new Color();
+const sumV = new Vector3();
+
+/** Ease the live atmosphere towards several presets at once, by their shares, which make 1 together: the light on its way from one time of day to another. */
+export function stepLiveMixed(live: LiveAtmosphere, parts: readonly Part[], t: number): void {
+  if (parts.length === 1) return stepLive(live, parts[0]![0], t);
+  for (const k of COLOR_KEYS) {
+    sum.setRGB(0, 0, 0);
+    for (const [p, share] of parts) sum.add(scratch.set(p[k]).multiplyScalar(share));
+    live[k].lerp(sum, t);
+  }
+  for (const k of NUMBER_KEYS) live[k] += (parts.reduce((s, [p, share]) => s + p[k] * share, 0) - live[k]) * t;
+  sumV.set(0, 0, 0);
+  for (const [p, share] of parts) sumV.addScaledVector(scratchV.set(...p.keyPosition), share);
+  live.keyPosition.lerp(sumV, t);
 }
 
 /** Shared by every component that reads the atmosphere each frame. */

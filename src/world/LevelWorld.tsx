@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
-import { Box3, Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Points } from "three";
+import { Box3, MeshStandardMaterial, Quaternion, Vector3, type Group, type Material, type Mesh, type Object3D, type Points } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { ActorDef, Box, FailText, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
@@ -37,6 +37,7 @@ import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
+import { glitters } from "./water";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -106,10 +107,10 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
   }, [ref, key, withShadows]);
 }
 
-/** The library models and figures on show that can hide Elli. Each counts by the boxes around its parts. */
+/** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
 const hiders = new Set<Object3D>();
 
-export function useHider(ref: RefObject<Object3D>, hides: boolean) {
+function useHider(ref: RefObject<Object3D>, hides: boolean) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hides) return;
@@ -122,7 +123,7 @@ export function useHider(ref: RefObject<Object3D>, hides: boolean) {
 
 const part = new Box3();
 
-/** The boxes around the parts of the library models and figures on show, in the world, as they stand now. */
+/** The boxes around the parts of the library models on show, in the world, as they stand now. */
 function hiderSolids(): Solid[] {
   const solids: Solid[] = [];
   for (const object of hiders) {
@@ -330,15 +331,18 @@ function LedgeMarks({ shape }: { shape: ShapeDef }) {
 
 /** A shape: a block, a slope, or water, whose surface shows the depth below it. */
 function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
-  if (shape.water) {
-    return (
-      <mesh position={[...shape.at]} visible={visible} renderOrder={1}>
-        <boxGeometry args={[...shape.size]} />
-        <meshStandardMaterial color={shape.colour ?? "#3f5a66"} roughness={0.2} transparent opacity={0.55} depthWrite={false} />
-      </mesh>
-    );
-  }
-  return <SolidShape shape={shape} />;
+  return shape.water ? <WaterShape shape={shape} visible={visible} /> : <SolidShape shape={shape} />;
+}
+
+/** A plain box of water, with the sun or the moon on its face (./water.ts). */
+function WaterShape({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
+  const material = useMemo(() => glitters(new MeshStandardMaterial({ color: shape.colour ?? "#3f5a66", roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })), [shape]);
+  useEffect(() => () => material.dispose(), [material]);
+  return (
+    <mesh position={[...shape.at]} visible={visible} renderOrder={1} material={material}>
+      <boxGeometry args={[...shape.size]} />
+    </mesh>
+  );
 }
 
 /**
@@ -640,13 +644,10 @@ export function DeadEndStone({ at }: { at: Spot }) {
 }
 
 /**
- * A figure where it stands, turning to face Elli, which can hide her and shows nothing if it can't be
- * loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
+ * A figure where it stands, turning to face Elli, which shows nothing if it can't be loaded. It is a body, a rounded post as tall as it is (../lib/level/bodies.ts `figureRadius`), so
  * Elli can't walk through it, model or not.
  */
 function LevelActor({ at, asset, id, kind, height }: { at: [number, number, number]; asset: string; id: string; kind: string; height: number }) {
-  const ref = useRef<Group>(null);
-  useHider(ref, true);
   const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);
   return (
@@ -654,7 +655,7 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
       <RigidBody type="fixed" colliders={false} position={at}>
         <CapsuleCollider args={[half, r]} position={[0, half + r, 0]} />
       </RigidBody>
-      <group ref={ref} position={at}>
+      <group position={at}>
         <ModelBoundary key={asset} id={asset} fallback={null}>
           <CastFigure id={id} kind={kind} height={height} />
         </ModelBoundary>
@@ -666,7 +667,6 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
 /** A made person where it stands: a body as any figure is, or a low one where it lies, doing its movement, and turning to Elli unless the level says which way it faces. */
 function MadeActor({ def, id }: { def: ActorDef; id: string }) {
   const ref = useRef<Group>(null);
-  useHider(ref, true);
   const height = def.height ?? 1.6;
   const r = figureRadius(height);
   const half = Math.max(0.01, height / 2 - r);

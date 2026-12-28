@@ -11,10 +11,10 @@ import { measured } from "./body";
 import { BONES, boneNumber, frameFor, rigFor, sourceOf, type Source } from "./frame";
 import type { HangFrom } from "./hang";
 import { takeUp } from "./held";
-import { Performer } from "./performer";
+import { Performer, poseAt } from "./performer";
 import { makePerson, type Made } from "./person";
 import { IN_HAND } from "./posture";
-import { HELD, LIFTED_CLOTH, POSE, TRAILING, pose } from "./tables";
+import { HELD, LIFTED_CLOTH, POSE, TRAILING, pose, sample } from "./tables";
 
 const read = (name: string) => {
   const bytes = readFileSync(new URL(`../../../assets/elli/${name}`, import.meta.url));
@@ -26,6 +26,8 @@ beforeAll(async () => {
   source = sourceOf((await read("elli-body.glb")).scene);
   clips = (await read("elli-clips.glb")).animations;
 });
+
+const pace = new Float32Array(POSE);
 
 /** A person standing in a test: its movements, its bones and where the points of its mesh are. */
 function standing(figure: MadeFigure, person: Made = makePerson(figure.design, clips, source)) {
@@ -198,16 +200,26 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
   });
 
   it("goes forward as fast as its feet go back", () => {
-    for (const speed of [0.8, 1.3, 2.6]) {
+    // And who only walks still walks at 1.8, as one that hurries after Elli does: one foot is always down.
+    for (const [speed, walks] of [[0.8], [1.3], [2.6], [1.8, true]] as const) {
       const { performer, person } = standing(figure, made.person);
       const rig = rigFor(person.design.build, source);
-      performer.step(0, { does: "stand", speed });
+      performer.step(0, { does: "stand", speed, walks });
       const dt = 1 / 60;
       let gone = 0;
       let slid = 0;
       const last = new Map<string, Vector3>();
       for (let i = 0; i < 240; i++) {
-        performer.step(dt, { does: "stand", speed });
+        performer.step(dt, { does: "stand", speed, walks });
+        if (walks && i % 10 === 0) {
+          // The pose it has is one of its walk's.
+          const table = person.tables.get("walk")!;
+          const near = Array.from({ length: 240 }, (_, k) => {
+            sample(table, k / 240, pace);
+            return Math.max(...["thigh_l", "calf_l", "thigh_r", "calf_r"].map((n) => Math.abs(1 - Math.abs([0, 1, 2, 3].reduce((sum, c) => sum + pace[poseAt(n) + c]! * performer.pose[poseAt(n) + c]!, 0)))));
+          });
+          expect(Math.min(...near)).toBeLessThan(2e-3);
+        }
         pose(rig, performer.pose);
         const now = ["ball_l", "ball_r"].map((n) => [n, rig.bones.get(n)!.getWorldPosition(new Vector3())] as const);
         const [name, planted] = now.reduce((a, b) => (a[1].y < b[1].y ? a : b));

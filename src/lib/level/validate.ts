@@ -13,6 +13,7 @@ import { swimsAt } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { companyGround, placesBeside } from "./companions";
+import { TURN } from "./daylight";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { wallHiddenFrom } from "./fading";
 import { laneAt, onHerLane } from "./ground";
@@ -722,6 +723,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     library(c.asset, `${path}.asset`, true);
     if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
     if (c.height === undefined && isMade(c.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
+    if (c.walks !== undefined && typeof c.walks !== "boolean") add("malformed", `${path}.walks`, "walks is true for a companion that only walks.");
     if (c.starts !== undefined && c.starts !== "following" && c.starts !== "waiting" && c.starts !== "away") add("bad-companion", `${path}.starts`, 'A companion starts "following", "waiting" or "away".');
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
@@ -780,6 +782,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!isRecord(b)) return add("malformed", at, "A beat must be an object.");
       if (!(isNumber(b.seconds) && b.seconds > 0)) add("bad-moment", `${at}.seconds`, "A beat lasts a number of seconds, more than 0, or the moment could never finish.");
       else sum += b.seconds;
+      if (b.waits !== undefined) {
+        if (!(isNumber(b.waits) && b.waits > 0)) add("malformed", `${at}.waits`, "waits is how many seconds longer a beat may last, more than 0.");
+        else sum += b.waits;
+        if (b.walk === undefined) add("bad-moment", `${at}.waits`, "A beat waits for those it has walk: give it walk, or leave waits out.");
+      }
       if (b.say !== undefined) text(b.say, `${at}.say`);
       if (b.run !== undefined && typeof b.run !== "boolean") add("malformed", `${at}.run`, "run is true or false.");
       const named = (id: unknown, where: string) => {
@@ -919,6 +926,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (l.time !== undefined && !isTimeOfDay(l.time)) add("malformed", `${path}.time`, `${JSON.stringify(l.time)} isn't a time of day the runtime can show.`);
     if (l.later !== undefined && !(typeof l.later === "number" && Number.isInteger(l.later) && l.later >= 1)) add("malformed", `${path}.later`, "later is a whole number of times of day, from 1.");
     if (l.time !== undefined && l.later !== undefined) add("malformed", `${path}.later`, "A light brings a time of day or a later one, not both.");
+    if (l.over !== undefined && !(isNumber(l.over) && l.over >= TURN.least && l.over <= TURN.most)) add("malformed", `${path}.over`, `over is how long a time of day takes to come, from ${TURN.least} to ${TURN.most} seconds.`);
+    if (l.over !== undefined && l.time === undefined && l.later === undefined) add("malformed", `${path}.over`, "over is for a light that brings a time of day, with time or later.");
     if (l.dim !== undefined && !(isNumber(l.dim) && l.dim >= 0 && l.dim <= MAX_DIM)) add("malformed", `${path}.dim`, `dim is from 0 to ${MAX_DIM}.`);
     fn(l.active, `${path}.active`, false);
     if (l.area === undefined && l.active === undefined) add("malformed", path, "A light changes at an event, with active, or at a landmark, with area.");

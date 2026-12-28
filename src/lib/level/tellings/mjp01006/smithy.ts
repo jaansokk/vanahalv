@@ -391,7 +391,7 @@ export const smithyScene: Scene = {
     {
       id: "they-gather",
       beats: [
-        { seconds: 5.2, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(-3.2, 5.6, 1.2) }, camera: at(REAL_BENCH.x - 0.6, REAL_BENCH.z + 0.6) },
+        { seconds: 5.2, waits: 2, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(-3.2, 5.6, 1.2) }, camera: at(REAL_BENCH.x - 0.6, REAL_BENCH.z + 0.6) },
         // They look at her, and she at the bench.
         { seconds: 1.6, face: Object.fromEntries(FIVE.map((id) => [id, at(REAL_BENCH.x + 0.6, 6.2)])), elli: { face: at(REAL_BENCH.x, REAL_BENCH.z, 0.5) } },
       ],
@@ -400,7 +400,7 @@ export const smithyScene: Scene = {
       id: "round-the-bench",
       beats: [
         // Wherever the brothers have stepped aside to meanwhile, they come back to where they hide nobody.
-        { seconds: 2.4, walk: { ...BEFORE_SEATS, ...spotsOf(BROTHERS, ABOUT_BENCH) }, elli: { sit: ELLIS_SEAT }, camera: at(REAL_BENCH.x, REAL_BENCH.z) },
+        { seconds: 2.4, waits: 2.5, walk: { ...BEFORE_SEATS, ...spotsOf(BROTHERS, ABOUT_BENCH) }, elli: { sit: ELLIS_SEAT }, camera: at(REAL_BENCH.x, REAL_BENCH.z) },
         { seconds: 6, sit: SEATS },
       ],
     },

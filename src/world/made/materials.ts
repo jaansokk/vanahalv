@@ -2,6 +2,7 @@ import { Color, DoubleSide, type MeshStandardMaterial } from "three";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
 import { surfaceMaterial } from "../surface";
 import { teachWater } from "./water";
+import { glitters } from "../water";
 
 // The materials of the made assets: one for each surface (../../lib/made/surfaces.ts), made when it
 // is first drawn and then shared by everything of that surface.
@@ -21,7 +22,7 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
   const key = `${id}${worn ? "|worn" : ""}${scale === 1 ? "" : `|${scale}`}`;
   const hit = made.get(key);
   if (hit) return hit;
-  const { metal = 0, glow, clear = 0, bothSides = false, water, ...grain } = SURFACES[id];
+  const { metal = 0, glow, clear = 0, bothSides = false, open = 0, water, ...grain } = SURFACES[id];
   const m = surfaceMaterial({ ...grain, bump: (grain.bump ?? 0) * scale, colors: worn ? evened(grain.colors) : grain.colors, space: "piece" });
   m.name = id;
   m.metalness = metal;
@@ -49,6 +50,7 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
     m.customProgramCacheKey = () => "surface|glow";
   }
   if (water) teachWater(m, water);
+  if (open > 0) glitters(m, open);
   made.set(key, m);
   return m;
 }

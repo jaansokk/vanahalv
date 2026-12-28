@@ -1,13 +1,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D, type Group, type Material } from "three";
-import { live } from "../../lib/atmosphere";
 import type { LevelModule } from "../../lib/level/contract";
 import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
 import { fringeOf, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
+import { glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 
@@ -52,53 +52,34 @@ function LandMesh({ land }: { land: Land }) {
 
 /** Water's own shade, as the stages' water is mixed towards (../StageScenery.tsx). */
 const WATER_SHADE = new Color("#1d2b30");
-/** The least light the sky on the water has. */
-const NIGHT_SHEEN = 0.14;
 
 /**
- * Still water, clear at its edge and dark where it is deep. It gives back the sky the more, the lower
- * the camera looks over it, so from above it is dark and from the side pale.
+ * Still water, clear at its edge and dark where it is deep. It gives back the sky, and the sun or the
+ * moon lies on it as a path of glitter (../water.ts).
  */
 function LandWater({ land }: { land: Land }) {
-  const { material, uniforms } = useMemo(() => {
-    const uniforms = { uSky: { value: new Color() }, uWaterTime: { value: 0 } };
+  const material = useMemo(() => {
     const m = new MeshStandardMaterial({ color: WATER_SHADE, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;\nvarying vec2 vOver;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;\nvOver = transformed.xz;");
+        .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;");
       shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-varying float vDepthBelow;
-varying vec2 vOver;
-uniform vec3 uSky;
-uniform float uWaterTime;
-float wHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-float wNoise( vec2 p ) { vec2 i = floor( p ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( wHash( i ), wHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wHash( i + vec2( 0.0, 1.0 ) ), wHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }`,
-        )
+        .replace("#include <common>", "#include <common>\nvarying float vDepthBelow;")
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
-float below = vDepthBelow + 0.05 * ( wNoise( vOver * 2.3 ) - 0.5 );
+float below = vDepthBelow + 0.05 * ( gNoise( vGlitter.xz * 2.3 ) - 0.5 );
 diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( 0.45, 0.93, smoothstep( 0.03, 0.55, below ) );`,
         )
         .replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-vec2 ripple = vOver * vec2( 1.3, 2.6 ) + vec2( uWaterTime * 0.12, uWaterTime * 0.05 );
-vec2 tip = vec2( wNoise( ripple + 0.2 ) - wNoise( ripple - 0.2 ), wNoise( ripple.yx + 5.2 ) - wNoise( ripple.yx + 4.8 ) );
-vec3 over = normalize( ( viewMatrix * vec4( tip.x * 0.12, 1.0, tip.y * 0.12, 0.0 ) ).xyz );
-float glance = pow( 1.0 - clamp( dot( over, normalize( vViewPosition ) ), 0.0, 1.0 ), 2.4 );
-totalEmissiveRadiance += uSky * ( 0.06 + 0.8 * glance );
-diffuseColor.a = max( diffuseColor.a, glance * smoothstep( 0.0, 0.035, below ) );`,
+diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
         );
     };
     m.customProgramCacheKey = () => "land-water";
-    return { material: m, uniforms };
+    return glitters(m, 1);
   }, []);
   const geometries = useMemo(
     () =>
@@ -114,16 +95,6 @@ diffuseColor.a = max( diffuseColor.a, glance * smoothstep( 0.0, 0.035, below ) )
   );
   useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
   useEffect(() => () => material.dispose(), [material]);
-  const still = useRef(false);
-  useEffect(() => void (still.current = stillMotion()), []);
-  useFrame((state) => {
-    // At night the water still holds more light than the ground round it, or it would look like a hole.
-    // What it gives back is the sky well over its far shore, not the glow at the foot of it.
-    const sky = uniforms.uSky.value.copy(live.skyHorizon).lerp(live.skyTop, 0.65);
-    const light = 0.2126 * sky.r + 0.7152 * sky.g + 0.0722 * sky.b;
-    sky.multiplyScalar(Math.max(1, NIGHT_SHEEN / Math.max(light, 1e-4)));
-    if (!still.current) uniforms.uWaterTime.value = state.clock.elapsedTime;
-  });
   return (
     <>
       {geometries.map((g, i) => (

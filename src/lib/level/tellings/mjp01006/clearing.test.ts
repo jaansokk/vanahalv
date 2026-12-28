@@ -33,11 +33,7 @@ const struck = () => does(level, armed(asked()), "strike-the-bench", BEFORE_IT);
 const broken = () => does(level, struck(), "strike-it-again", BEFORE_IT);
 
 const moment = (id: string): MomentDef => level.moments!.find((m) => m.id === id)!;
-/** When the bench is first in state `to` in a moment, in seconds. */
-const when = (id: string, to: string) => {
-  const beats = moment(id).beats;
-  return beats.slice(0, beats.findIndex((b) => b.objects?.seat?.state === to)).reduce((sum, b) => sum + b.seconds, 0);
-};
+/** How long a moment lasts with everyone near, in seconds. */
 const lasts = (id: string) => moment(id).beats.reduce((sum, b) => sum + b.seconds, 0);
 
 describe("the clearing", () => {
@@ -161,10 +157,14 @@ describe("the bench that takes the five", () => {
     if (!staged) throw new Error(`nothing happened by ${o.feet.x}, ${o.feet.z}`);
     const now = Object.fromEntries(FIVE.map((id) => [id, { seated: UPRIGHT, since: Infinity }]));
     let t = 0;
-    actOut(level, o.state, o.company, staged, { location: "clearing", ...o.feet }, DT, (c) => {
+    // When the bench first came to show each of its states: it waits for those still on their way.
+    const showed: Record<string, number> = {};
+    const { beats } = moment(staged);
+    const { seconds } = actOut(level, o.state, o.company, staged, { location: "clearing", ...o.feet }, DT, (c, st) => {
       t += DT;
+      showed[beats[Math.min(st.beat, beats.length - 1)]!.objects!.seat!.state] ??= t;
       // Until they are gone.
-      if (t > when(staged!, "shuts")) return;
+      if (showed.shuts !== undefined) return;
       for (const w of c.walkers) {
         const one = now[w.id]!;
         one.seated = stepSeated(one.seated, w, heights[w.id]!, 0.45, DT);
@@ -172,7 +172,7 @@ describe("the bench that takes the five", () => {
         else if (one.since === Infinity) one.since = t;
       }
     });
-    return { staged, last: Math.max(...FIVE.map((id) => now[id]!.since)) };
+    return { staged, seconds, last: Math.max(...FIVE.map((id) => now[id]!.since)), when: (s: string) => showed[s]! };
   };
 
   const WAYS: readonly (readonly [says: string, speed: number, legs: readonly (readonly [number, number])[]])[] = [
@@ -182,17 +182,18 @@ describe("the bench that takes the five", () => {
     ["runs along the far side", RUN(), [[104, 3], [114, 3.1]]],
   ];
   it.each(WAYS)("has them all on the bench before it breaks, when she %s", (_says, speed, legs) => {
-    const { staged, last } = sits(legs, speed);
-    expect(last).toBeLessThan(when(staged, "cracks") + 0.1);
+    const { last, when } = sits(legs, speed);
+    expect(last).toBeLessThan(when("cracks") + 0.1);
   }, 60_000);
 
   it("has them all on it, asked to wait and left, before it opens its mouth round them", () => {
     const by = [[108, 0.5], [116, 0]] as const;
     const left = sits(by, WALK(), true, 8);
     expect(left.staged).toBe("six-come-and-sit");
-    expect(left.last).toBeLessThan(when("six-come-and-sit", "cracks"));
+    expect(left.last).toBeLessThan(left.when("cracks"));
     // Even if she runs straight on once she has asked them.
-    expect(sits(by, RUN(), true).last).toBeLessThan(when("six-come-and-sit", "gapes") + 0.3);
+    const ran = sits(by, RUN(), true);
+    expect(ran.last).toBeLessThan(ran.when("gapes") + 0.3);
   }, 60_000);
 
   it("is one moment of some ten seconds, and with Elli alone of four", () => {

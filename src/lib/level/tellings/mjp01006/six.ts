@@ -11,7 +11,8 @@ export const FIVE = [...BROTHERS, ...WIVES, LAST] as const;
 
 const one = (id: string, person: string): CompanionDef => {
   const { asset, height } = placePerson(person);
-  return { id, name: id, asset: asset!, height, starts: "away" };
+  // Grown people going home: they never run, not even after a brother who does.
+  return { id, name: id, asset: asset!, height, walks: true, starts: "away" };
 };
 
 export const COMPANIONS: readonly CompanionDef[] = [one("elder", "man-stout"), one("middle", "man-plain"), one("elders-wife", "woman-tall"), one("middles-wife", "woman-plain"), one(LAST, "woman-young")];

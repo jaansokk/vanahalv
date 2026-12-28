@@ -4,6 +4,8 @@
 // as long as its beats, whatever its walks do, and its companions act without passing through Elli,
 // one another or anything solid.
 import { describe, expect, it } from "vitest";
+import { SPEED } from "../locomotion";
+import { paced } from "../traversal/body";
 import { companyParts, gather, join, standsOf, stepCompany, type Walker } from "./companions";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
@@ -250,6 +252,41 @@ describe("a staged moment", () => {
     // In a hazard nobody can stand: it is gone as it comes down.
     const over: Partial<LevelModule> = { shapes: [step], hazards: [{ id: "mire", area: { x: [17.4, 19], z: [-3, 3] }, below: 0.1, fail: "t" }] };
     expect(leapFrom(over, 0.6).company.walkers.filter((w) => w.id === "ash" && !w.vanish)).toEqual([]);
+  });
+
+  it("waits in a beat for those it has walk, as long as it says and no longer, and not for one who is there", () => {
+    const here: Place = { location: "green", x: 48, z: 0 };
+    const lasts = (from: number, waits?: number) => {
+      const beats = [{ seconds: 0.5, enter: { ash: { x: from, z: -4 } }, walk: { ash: { x: 45, z: -4 } }, waits }, { seconds: 0.5 }];
+      const m = walkLevel({ companions: FIVE.map((c) => ({ ...c, walks: true })), moments: [{ id: "come", beats }] });
+      const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+      const { company, seconds } = actOut(m, s, gather(m, s, here, "on-green"), "come", here);
+      return { seconds, x: company.walkers[0]!.x };
+    };
+    expect(lasts(41).seconds).toBeCloseTo(1, 1);
+    const waited = lasts(41, 5);
+    expect(waited.x).toBeCloseTo(45, 0);
+    expect(waited.seconds).toBeGreaterThan(2.5);
+    expect(waited.seconds).toBeLessThan(4.5);
+    expect(lasts(41, 1).seconds).toBeCloseTo(2, 1);
+    expect(lasts(45, 5).seconds).toBeCloseTo(1, 1);
+  });
+
+  it("has one that only walks walk in a beat that runs, and keep walking into the next until it is there", () => {
+    const beats = [{ seconds: 1, enter: { ash: { x: 41, z: -4 } }, walk: { ash: { x: 45, z: -4 } }, run: true }, { seconds: 3.5 }];
+    const here: Place = { location: "green", x: 48, z: 0 };
+    const come = (walks: boolean) => {
+      const m = walkLevel({ companions: FIVE.map((c) => ({ ...c, walks })), moments: [{ id: "come", beats }] });
+      const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+      let fastest = 0;
+      const { company, seconds } = actOut(m, s, gather(m, s, here, "on-green"), "come", here, 1 / 60, (c) => (fastest = Math.max(fastest, c.walkers[0]!.speed)));
+      return { fastest, seconds, x: company.walkers[0]!.x };
+    };
+    expect(come(false).fastest).toBeCloseTo(paced(SPEED.run), 1);
+    const walked = come(true);
+    expect(walked.fastest).toBeCloseTo(paced(SPEED.walk), 1);
+    expect(walked.x).toBeGreaterThan(44.8);
+    expect(walked.seconds).toBeCloseTo(come(false).seconds, 1);
   });
 
   it("keeps where one it brought in stands, for one then told to wait there", () => {

@@ -111,7 +111,7 @@ describe("her glow", () => {
   const wall = hiddenBy([block(-5, 0, 1, 5, 2.6, 1.3)]);
   const at = (x: number): Body => ({ eye: { x, y: side.y, z: side.z }, points: standing({ x, y: 0, z: 0 }) });
 
-  it("fades in once she has stayed concealed a moment, and out as soon as any part of her shows", () => {
+  it("fades in once she has stayed concealed a moment, and out as soon as she shows", () => {
     const hidden = run(SEEN, 60, () => at(0), wall);
     const starts = hidden.findIndex((c) => c.concealed);
     expect(starts / 60).toBeCloseTo(CONCEALMENT.dwellIn, 1);
@@ -126,8 +126,22 @@ describe("her glow", () => {
   });
 
   it("never shows while she is only partly concealed", () => {
-    const low = hiddenBy([block(-5, 0, 1, 5, 1.2, 1.3)]);
-    expect(run(SEEN, 180, () => at(0), low).every((c) => c.glow === 0)).toBe(true);
+    // Behind a low wall, a slab over her head and one leg, and all but her feet.
+    for (const [y0, y1, x1] of [[0, 1.2, 5], [0, 2.6, 0.05], [0.3, 2.6, 5]] as const) {
+      const part = hiddenBy([block(-5, y0, 1, x1, y1, 1.3)]);
+      expect(run(SEEN, 180, () => at(0), part).every((c) => c.glow === 0), `${y0} to ${y1}`).toBe(true);
+    }
+  });
+
+  it("stays while no more than a foot of her shows, and doesn't come for all but a foot", () => {
+    // A bush of many leaves, with a gap that one foot shows through.
+    const but = (shows: (p: Vec3) => boolean): Sight => (_, p) => !shows(p);
+    const foot = but((p) => p.y < 0.2 && p.x > 0);
+    const feet = but((p) => p.y < 0.2);
+    expect(run(SEEN, 180, () => at(0), foot).every((c) => c.glow === 0)).toBe(true);
+    const hidden: Concealment = { concealed: true, held: 0, glow: 1 };
+    expect(run(hidden, 180, () => at(0), foot).every((c) => c.concealed)).toBe(true);
+    expect(run(hidden, 180, () => at(0), feet).at(-1)!.glow).toBe(0);
   });
 
   it("doesn't come for passing a post, nor flicker at an edge, along a wall or along a fence with gaps", () => {
