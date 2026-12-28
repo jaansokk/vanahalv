@@ -426,6 +426,17 @@ describe("going round and catching up", () => {
     expect(o.wrong).toEqual([]);
   });
 
+  it.each([["a wide", 16 / 9], ["a phone's", 0.5]])("aren't put back along her way while they go round, out of %s frame", (_, aspect) => {
+    const walls = [block("north", [-9, 0], [-3, -0.3]), block("south", [-9, 0], [0.3, 3]), block("in-north", [0, 4], [-3, -0.45]), block("in-south", [0, 4], [0.45, 3])];
+    const o = outing(walkLevel({ shapes: walls }), "start", aspect);
+    goTo(o, { x: 5, z: 0 }, WALK());
+    stand(o, 4);
+    goTo(o, { x: -13.2, z: 0 }, RUN());
+    stand(o, 14);
+    expect(distances(o)[4]).toBeLessThan(6.2);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("leaves one that was told to wait however far she goes", () => {
     const o = outing(walkLevel(), "on-lane");
     goTo(o, { x: 18, z: 0 }, RUN());

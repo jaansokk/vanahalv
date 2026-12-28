@@ -901,8 +901,8 @@ class Stepping {
     if (y !== null) return { x: b.x, y, z: b.z };
     for (const far of [0.15, 0.3, 0.45, 0.6]) {
       let best: Vec3 | null = null;
-      for (let i = 0; i < 8; i++) {
-        const at = room(b.x + far * Math.sin((i * Math.PI) / 4), b.z + far * Math.cos((i * Math.PI) / 4));
+      for (let i = 0; i < 16; i++) {
+        const at = room(b.x + far * Math.sin((i * Math.PI) / 8), b.z + far * Math.cos((i * Math.PI) / 8));
         // On the side it comes from.
         if (at && (!best || groundDistance(at, w) < groundDistance(best, w))) best = at;
       }
@@ -921,6 +921,8 @@ class Stepping {
     w.lost -= 1;
     const at = this.outOfSight(w.id);
     if (!at || groundDistance(at, this.feet) >= groundDistance(w, this.feet)) return;
+    // Never back along her way, however near her that is as the crow flies: it may be on its way round something there.
+    if (at.s !== undefined && at.s <= w.trod) return;
     this.put(w, at);
   }
 

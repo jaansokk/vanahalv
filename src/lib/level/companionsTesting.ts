@@ -271,7 +271,8 @@ export function strolls(o: Outing, area: Area, seed: number, legs: number): stri
     for (const p of grid.way(from, to)) goTo(o, p, speed, 0.25);
     const behind = () => o.company.file.map((id) => walker(o, id)).filter((w, place) => groundDistance(w, o.feet) > (place + 1) * COMPANIONS.apart + WITH_HER);
     for (let t = 0; t < COME_UP && (t < 1 || behind().length > 0); t++) stand(o, 1);
-    // Deep in a passage that only she fits through, she is alone: they wait where she went in, and come round once she is out.
+    // Well inside a passage that only she fits through, she is alone: they wait where she
+    // went in, and come round once she is out.
     if (!grid.stands.some((p) => room.get(p) && groundDistance(p, o.feet) < WITH_HER / 2)) continue;
     for (const w of behind()) {
       const nearer = Math.min(...[...grid.flood(grid.nearest(w), (p) => room.get(p)!).keys()].map((p) => groundDistance(p, o.feet)));
