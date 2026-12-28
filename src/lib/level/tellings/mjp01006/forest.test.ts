@@ -8,7 +8,7 @@ import { keys, play, seconds, simOn, untilHang } from "../../../traversal/testin
 import level from "../mjp01006.level";
 import { applyOutcome, arrivalAt, arrive, failAttempt, hazardAt, objective } from "../../state";
 import { BED, DOWN, FOOTPRINTS } from "./forest";
-import { after, begin, does, offered, resumed } from "./playing";
+import { after, begin, offered, resumed } from "./playing";
 import { FIVE } from "./six";
 
 const at = (x: number, y = 0): Required<Place> => ({ location: "valley", x, y, z: 0 });
@@ -29,7 +29,7 @@ function comes(s: LevelState, place: Place, standing: boolean): LevelState {
   for (let now = arrivalAt(level, s, place, standing); now; now = arrivalAt(level, s, place, standing)) s = after(level, arrive(level, s, now.id, place));
   return s;
 }
-const asked = () => does(level, START, "valley-ask", at(128.6));
+const asked = () => comes(START, at(128.6), true);
 /** Down the scar to the shelf, where the game is saved as she walks over it. */
 const onShelf = (s: LevelState) => comes(comes(s, at(131, -0.2), true), at(137, DOWN), true);
 const along = (s: LevelState, to: number) => {
@@ -39,8 +39,9 @@ const along = (s: LevelState, to: number) => {
 const over = (s: LevelState) => comes(along(s, BED + 2.2), at(BED + 2.6, DOWN), true);
 
 describe("the valley", () => {
-  it("has the five stay on the brow whether she asks them to wait or goes on", () => {
-    expect(offered(level, START, at(128.6))).toBe("valley-ask");
+  it("has her ask the five to wait, and has them stay on the brow whether she stops there or leaps over its edge", () => {
+    expect(arrivalAt(level, START, at(128.6), true)?.id).toBe("valley-asks");
+    expect(asked().checkpoint).toBe("valley-on-the-brow");
     for (const s of [onShelf(asked()), onShelf(START)]) {
       expect(doing(s)).toEqual(all("waiting"));
       expect(FIVE.every((id) => { const c = s.world.companions![id]!; return c.doing === "waiting" && (c.place?.x ?? 999) < 130.5; })).toBe(true);
@@ -48,10 +49,10 @@ describe("the valley", () => {
     }
   });
 
-  it("says that they let her go first only to one who didn't ask", () => {
-    expect(arrivalAt(level, START, at(131, -0.2), true)?.id).toBe("valley-goes-first");
-    expect(arrivalAt(level, asked(), at(131, -0.2), true)).toBeNull();
-    expect(offered(level, asked(), at(128.6))).toBeNull();
+  it("says that they let her go first only to one who leapt past where she asks them", () => {
+    expect(arrivalAt(level, START, at(132, -1), true)?.id).toBe("valley-goes-first");
+    expect(arrivalAt(level, asked(), at(132, -1), true)).toBeNull();
+    expect(arrivalAt(level, asked(), at(128.6), true)).toBeNull();
   });
 
   it("has the heap stir, lie still, look up and gape as she goes along the bough", () => {

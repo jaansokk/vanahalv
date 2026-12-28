@@ -31,8 +31,8 @@ export const LIGHTS: readonly LightDef[] = [
   { id: "dusk", time: "evening", active: (ctx) => ctx.solved("the-five-come") },
   { id: "camp-night", time: "night", active: (ctx) => reached(ctx, "at-the-camp") },
   { id: "first-morning", time: "sunrise", active: (ctx) => ctx.solved("plan-heard") },
-  { id: "noon", time: "daytime", active: (ctx) => ctx.solved("pond-drained") },
-  { id: "second-sunset", time: "sunset", active: (ctx) => reached(ctx, "valley-over-the-brow") },
+  // They have walked all day when they come to the clearing, and its low sun lasts over the valley.
+  { id: "second-sunset", time: "sunset", active: (ctx) => reached(ctx, "into-the-clearing") },
   // The sun goes down as the five are lost: no mistake does that.
   { id: "second-dusk", time: "evening", active: (ctx) => ctx.solved("forest-crossed") },
   { id: "smithy-night", time: "night", active: (ctx) => reached(ctx, "at-the-smithy") },

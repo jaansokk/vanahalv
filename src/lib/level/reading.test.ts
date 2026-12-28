@@ -132,7 +132,8 @@ describe("a page's phrases", () => {
     expect(turn.to).toEqual(planPage(to, 1.4).chunks);
     expect(turn.from.map((c) => c.words)).toEqual(chunksOf(from));
     expect(turn.from[0]!.at).toBe(0);
-    expect(turn.from.at(-1)!.at).toBeCloseTo(turn.to.at(-1)!.at);
+    // The old are out of the way before the new have come as far.
+    expect(turn.from.at(-1)!.at).toBeCloseTo(turn.to.at(-1)!.at / 2);
     expect(planTurn("Üks.", "One.").from[0]!.at).toBe(0);
   });
 

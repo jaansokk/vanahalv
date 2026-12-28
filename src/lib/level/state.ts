@@ -309,8 +309,9 @@ function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = sti
     if (!o.carry || carrying !== null || !place || typeof place !== "object" || o.hiddenIn?.includes(state.world.objects[o.id]!.state)) continue;
     list.push({ id: `take:${o.id}`, kind: "take", prompt: TAKE, name: o.name, place, reach: DEFAULT_REACH, object: o.id });
   }
-  if (carrying !== null) {
-    const name = module.objects?.find((o) => o.id === carrying)?.name ?? carrying;
+  const carried = carrying === null ? undefined : module.objects?.find((o) => o.id === carrying);
+  if (carrying !== null && !(carried?.keeps && holds(() => carried.keeps!(ctx)))) {
+    const name = carried?.name ?? carrying;
     list.push({ id: `put:${carrying}`, kind: "put", prompt: PUT, name, place: null, reach: 0, object: carrying });
   }
   return list;
@@ -366,7 +367,7 @@ export function offersNear(module: LevelModule, state: LevelState, at: Place, sw
  * An offer's reach is the grown Elli's, as written: Elli stands as near as her own arm asks
  * (./reach.ts `reachOf`), and, standing, may rise on her toes for it (`TIPTOE`). Swimming, she is
  * offered nothing to pick up, and she reads only standing on the ground. With her hands full beside a
- * book, putting down what she carries says that it is to read.
+ * book, putting down what she carries says that it is to read. What she `keeps` now isn't put down.
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offersNear(module, state, at, stance.sweeps);

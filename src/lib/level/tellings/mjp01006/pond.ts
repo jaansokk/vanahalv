@@ -122,7 +122,7 @@ export const pondScene: Scene = {
     {
       id: "ask-at-the-pond",
       target: { object: "willow-stump" },
-      reach: 2.6,
+      reach: 3.6,
       prompt: "ask-to-wait",
       offered: (ctx) => ctx.world.carrying === null && !asked(ctx),
       act: () => ({
@@ -206,6 +206,8 @@ export const pondScene: Scene = {
     { id: "past-the-pond", location: PLACE, at: { x: 95.2, z: 0 } },
   ],
   land: {
+    // A thinner mist than a morning has, so that the stone under the beam shows from the gate.
+    places: { [PLACE]: { mist: 0.4, fog: 0.6, light: 1.4 } },
     ground: [{ shapes: [...walk.ground, ...turf.map((s) => s.id)], of: "meadow" }],
     bounds: [...walk.bounds, "over-the-beam"],
     borders: [{ along: walk.bounds }],

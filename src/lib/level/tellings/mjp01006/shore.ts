@@ -63,6 +63,8 @@ export const shoreScene: Scene = {
     slope("shore-up", { at: 181, y: SAND }, { at: 187, y: 0 }),
     level("shore-end", [187, SEAM.yard], 0),
   ],
+  // The last of the evening on the pages: its stone is one of many here.
+  sources: [{ id: "shore-book-glow", at: { x: 178.6, z: -0.3, y: SAND + 1.1 }, colour: "#d9c7ff", strength: 5, reach: 2.4 }],
   objects: [...FOOTPRINTS.filter((id) => id.startsWith("shore")).map((id, i) => footprint(id, PLACE, TROD[i]!.x, TROD[i]!.z, TROD[i]!.y, TROD[i]!.yaw)), stone.object, book.object, spruce.object, willow.object, pebbles.object, smithy.object],
   books: [book.book],
   actors: [ruffe],
@@ -71,7 +73,7 @@ export const shoreScene: Scene = {
       id: "shore-knock",
       target: { place: { location: PLACE, x: KNOCKS.x, z: KNOCKS.z, y: SAND } },
       prompt: "shore-knock",
-      reach: 0.9,
+      reach: 1.9,
       // For as long as they are in there.
       offered: (ctx) => ctx.solved("forest-crossed") && !ctx.solved("brothers-out"),
       act: () => ({ say: "shore-five-knocks" }),

@@ -839,6 +839,8 @@ describe("carrying and what it rules out", () => {
     expect(problem(validateLevel(level((m) => (object(m).prevents = ["swim"]))), "malformed")?.path).toBe("objects[0].prevents");
     // A dive needs no ruling out, and can't be: she never swims with her hands full.
     expect(problem(validateLevel(level((m) => (object(m).prevents = ["dive"]))), "malformed")).toMatchObject({ path: "objects[0].prevents", message: expect.stringContaining('only "climb" can be') });
+    expect(problem(validateLevel(level((m) => (object(m).keeps = true))), "malformed")?.path).toBe("objects[0].keeps");
+    expect(problem(validateLevel(level((m) => Object.assign(object(m), { carry: false, keeps: () => true }))), "malformed")?.path).toBe("objects[0].keeps");
     const fixed = validateLevel(level((m) => Object.assign(object(m), { carry: false, prevents: ["climb"] })));
     expect(problem(fixed, "malformed")).toMatchObject({ path: "objects[0].prevents", message: expect.stringContaining("Only something Elli can carry") });
     expect(problem(validateLevel(level((m) => ((m.interactions as Record<string, unknown>[])[0]!.consequential = "yes"))), "malformed")?.path).toBe("interactions[0].consequential");

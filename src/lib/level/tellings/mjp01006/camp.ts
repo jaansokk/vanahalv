@@ -4,7 +4,7 @@
 // to its end, their eyes shut, the road is empty, and it is morning.
 //
 // Seen from above from x 46.5 on. The road runs along z 0. The clearing is x 48 to 55.8 behind it, the
-// path x 55.8 to 59 at z -6.4, and the hollow with the stone x 59 to 62.7, near enough to the devils that
+// path x 55.8 to 59 at z -6.4, and the hollow with the stone x 59 to 63.6, near enough to the devils that
 // they are in the picture as she reads. A neck through the bushes opens it to the road behind them.
 
 import { placeBook, placeMade, type MomentDef, type Outcome, type ShapeDef } from "@vanahalv/level";
@@ -29,12 +29,12 @@ const BOUNDS: readonly ShapeDef[] = [
   bound("camp-west", [47.8, 48], [-8.6, -2.6]),
   bound("camp-north", [47.8, 56], [-8.6, -8.4]),
   bound("camp-north-step", [55.8, 56], [-8.4, -7.2]),
-  bound("camp-path-north", [56, 62.9], [-7.4, -7.2]),
+  bound("camp-path-north", [56, 63.8], [-7.4, -7.2]),
   // The bushes between the path and the road.
   bound("camp-hedge", [55.8, 59], [-5.6, -VERGE]),
   bound("camp-hedge-hollow", [59, 61.2], [-4.8, -VERGE]),
-  bound("camp-hollow-east", [62.7, 62.9], [-7.2, -VERGE]),
-  bound("camp-north-road", [62.7, SEAM.pond], [-VERGE - 0.2, -VERGE]),
+  bound("camp-hollow-east", [63.6, 63.8], [-7.2, -VERGE]),
+  bound("camp-north-road", [63.6, SEAM.pond], [-VERGE - 0.2, -VERGE]),
   bound("camp-seam-north", [75.8, 76], [-9, -VERGE]),
   bound("camp-seam-south", [75.8, 76], [VERGE, 9]),
 ];
@@ -98,9 +98,10 @@ export const campScene: Scene = {
   shapes: [
     flat("camp-road", [47, SEAM.pond], [-VERGE, VERGE]),
     flat("camp-clearing", [48, 55.8], [-8.4, -VERGE]),
+    flat("camp-corner", [47, 48], [-2.8, -VERGE]),
     flat("camp-path", [55.8, 59], [-7.2, -5.6]),
-    flat("camp-hollow", [59, 62.7], [-7.2, -4.8]),
-    flat("camp-neck", [61.2, 62.7], [-4.8, -VERGE]),
+    flat("camp-hollow", [59, 63.6], [-7.2, -4.8]),
+    flat("camp-neck", [61.2, 63.6], [-4.8, -VERGE]),
     ...BOUNDS,
     ...BUSHES,
     ...stone.shapes,
@@ -109,7 +110,7 @@ export const campScene: Scene = {
     { id: "camp-birch", at: [50.3, 1.5, -7.1], size: [0.56, 3, 0.56], colour: "#8d8a7f" },
   ],
   land: {
-    ground: [{ shapes: ["camp-road", "camp-clearing", "camp-path", "camp-hollow", "camp-neck"], of: "meadow" }],
+    ground: [{ shapes: ["camp-road", "camp-clearing", "camp-corner", "camp-path", "camp-hollow", "camp-neck"], of: "meadow" }],
     patches: [
       { of: "sand", in: { line: [{ x: 50.6, z: -2.2 }, { x: 52.2, z: -4 }, { x: 53.4, z: -4.3 }], width: 2.6 } },
       { of: "sand", in: { line: [{ x: 51.6, z: -5.1 }, { x: 52.8, z: -3 }, { x: 54.9, z: -2.4 }], width: 1.5 } },
@@ -151,7 +152,7 @@ export const campScene: Scene = {
     book.object,
   ],
   books: [book.book],
-  paces: [{ id: "camp-creep", area: { x: [55.8, 62.7], z: [-7.2, -3.4] }, pace: "stealth", active: (ctx) => !ctx.solved("plan-heard") }],
+  paces: [{ id: "camp-creep", area: { x: [55.8, 63.6], z: [-7.2, -3.4] }, pace: "stealth", active: (ctx) => !ctx.solved("plan-heard") }],
   hazards: [{ id: "camp-watched", area: { x: [57.4, 66], z: [-3.4, VERGE] }, fail: "camp-seen", as: "capture", active: (ctx) => !ctx.solved("plan-heard") }],
   arrivals: [
     { id: "at-the-camp", area: { x: [42.6, 47], z: [-2.6, 2.6] }, act: () => ({ checkpoint: "camp-by-the-road" }) },
@@ -160,7 +161,7 @@ export const campScene: Scene = {
       area: { x: [50.8, 55.8], z: [-8.4, VERGE] },
       act: () => ({ stage: "camp-reached-fire", companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: "camp", x: ROUND[i]![0], z: ROUND[i]![1] } }])), checkpoint: "camp-by-the-fire" }),
     },
-    { id: "camp-voices", area: { x: [57, 62.7], z: [-7.2, -4.8] }, active: (ctx) => !ctx.solved("plan-heard"), act: () => ({ say: "camp-near" }) },
+    { id: "camp-voices", area: { x: [57, 63.6], z: [-7.2, -4.8] }, active: (ctx) => !ctx.solved("plan-heard"), act: () => ({ say: "camp-near" }) },
   ],
   moments: [
     {

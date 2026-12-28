@@ -535,6 +535,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!Array.isArray(o.prevents) || !o.prevents.every((r) => r === "climb")) add("malformed", `${path}.prevents`, 'prevents lists what carrying it rules out, and only "climb" can be: she never swims or dives with her hands full, so nothing needs to rule those out.');
       else if (o.carry !== true) add("malformed", `${path}.prevents`, "Only something Elli can carry rules a movement out: give it carry: true, or leave prevents out.");
     }
+    fn(o.keeps, `${path}.keeps`, false);
+    if (o.keeps !== undefined && o.carry !== true) add("malformed", `${path}.keeps`, "Only something Elli can carry is kept in her hands: give it carry: true, or leave keeps out.");
     strings(o.states, `${path}.states`);
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);

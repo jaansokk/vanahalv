@@ -80,9 +80,7 @@ export function through(level: LevelModule): Step[] {
   act("strike-the-bench");
   act("strike-it-again");
   step("the-bench-is-broken");
-  walks([118, 0], [128.6, 0]);
-  act("valley-ask");
-  walks([137, 0]);
+  walks([118, 0], [128.6, 0], [137, 0]);
   step("on-the-shelf");
   for (let x = BED - 2.2; x <= BED + 2.2; x += 0.2) come({ location: "valley", x, y: DOWN + 0.8, z: 0 }, "valley-bough");
   come({ location: "valley", x: BED + 2.7, y: DOWN, z: 0 });

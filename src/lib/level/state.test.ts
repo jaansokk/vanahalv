@@ -1,7 +1,7 @@
 // The playthrough's state and steps, on a small invented test level with a mechanic of its own: a
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
-import type { LevelModule, LevelState, Place } from "./contract";
+import type { LevelContext, LevelModule, LevelState, Place } from "./contract";
 import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Step } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
@@ -129,6 +129,15 @@ describe("what Interact offers", () => {
     expect(state.world.carrying).toBe("cup");
     expect(state.world.objects.cup!.place).toBe("carried");
     expect(ids(state)).toEqual(["pull", "pour", "put:cup"]);
+  });
+
+  it("doesn't offer to put down what she keeps for now", () => {
+    const kept = { ...level, objects: level.objects!.map((o) => (o.id === "cup" ? { ...o, keeps: (ctx: LevelContext) => !ctx.world.facts.poured } : o)) };
+    const { state } = play(start(), ["take:cup", ROOM]);
+    const put = (s: LevelState) => offers(kept, s).some((o) => o.kind === "put");
+    expect(put(state)).toBe(false);
+    expect(offerAt(kept, state, { location: "porch", x: 9, z: 0 })?.id).not.toBe("put:cup");
+    expect(put({ ...state, world: { ...state.world, facts: { ...state.world.facts, poured: true } } })).toBe(true);
   });
 
   it("puts a carried object down where Elli stands, to be picked up again", () => {

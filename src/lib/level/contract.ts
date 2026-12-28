@@ -342,6 +342,8 @@ export interface ObjectDef {
   hands?: { l: readonly [x: number, y: number, z: number]; r: readonly [x: number, y: number, z: number] };
   /** What carrying it rules out, such as `["climb"]` for a full bucket. Nothing by default. */
   prevents?: readonly Restriction[];
+  /** While it holds, she keeps what she carries, and Interact doesn't offer to put it down: as while she waits for the moment to use it. Never, by default. */
+  keeps?: (ctx: LevelContext) => boolean;
   /** The states in which it blocks movement, for boxes. */
   solidIn?: readonly string[];
   /** The states in which it isn't shown. */

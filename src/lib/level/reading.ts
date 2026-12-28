@@ -165,11 +165,14 @@ export interface TurnPlan {
   to: readonly Chunk[];
 }
 
-/** How `from` turns into `to` at `pace`: the new words come up as a page's do, and the old go as fast, each as those that take its place come. */
+/** How much sooner a phrase's old words go than those that take their place come, as a share: they lie in the same place, and would be read through each other. */
+const AHEAD = 0.5;
+
+/** How `from` turns into `to` at `pace`: the new words come up as a page's do, and the old go ahead of them. */
 export function planTurn(from: string, to: string, pace = 1): TurnPlan {
   const [going, coming] = [planPage(from, pace).chunks, planPage(to, pace).chunks];
   const [last, long] = [going.at(-1)?.at ?? 0, coming.at(-1)?.at ?? 0];
-  return { from: going.map((c) => ({ ...c, at: last === 0 ? 0 : (c.at / last) * long })), to: coming };
+  return { from: going.map((c) => ({ ...c, at: last === 0 ? 0 : (c.at / last) * long * AHEAD })), to: coming };
 }
 
 export type Side = "original" | "reading";

@@ -195,8 +195,14 @@ interface PhrasesProps {
   paused: boolean;
 }
 
-/** When a page begins to turn its phrases by itself, one after another, after its last words are up, how long each stays turned, and how long after it the next one turns, in ms. */
-export const SHOWS_HOW = Object.freeze({ after: 1400, stays: 4200, between: 1300 });
+/**
+ * When a page begins to turn its phrases by itself, one after another, after its last words are up, how
+ * long each stays turned once its reading has come, and for each of its letters, and how long after it
+ * the next one turns, in ms.
+ */
+export const SHOWS_HOW = Object.freeze({ after: 1400, stays: 1500, letter: 40, between: 1300 });
+/** How long the last of a reading's words take to come out of their smoke, in ms (../styles.css, `book-ink`). */
+const COMES = 1050;
 /** Whether the player has turned a phrase since the game was opened, and needs no showing. */
 const knows = { how: false };
 
@@ -226,6 +232,7 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
   const showing = useRef(0);
   useEffect(() => {
     if (!full || paused || knows.how) return;
+    const stays = ({ original, reading }: Phrase) => 1000 * (planTurn(original, reading!, pace).to.at(-1)?.at ?? 0) + COMES + SHOWS_HOW.stays + SHOWS_HOW.letter * reading!.trim().length;
     let timer = 0;
     const show = () => {
       const i = phrases.findIndex((p, n) => n >= showing.current && p.reading !== null);
@@ -239,11 +246,11 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
         showing.current = i + 1;
         off(i);
         timer = window.setTimeout(show, SHOWS_HOW.between);
-      }, SHOWS_HOW.stays);
+      }, stays(phrases[i]!));
     };
     timer = window.setTimeout(show, SHOWS_HOW.after);
     return () => window.clearTimeout(timer);
-  }, [full, paused, phrases]);
+  }, [full, paused, phrases, pace]);
   /** The player's own turn: of phrase `i`, or of one back again by a second tap. */
   const turns = (i: number, tap = false) => {
     const own = !shows.current;

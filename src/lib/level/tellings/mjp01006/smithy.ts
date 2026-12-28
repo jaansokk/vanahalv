@@ -21,6 +21,8 @@ const [INSIDE, OUTSIDE] = [-1.93, -2.21];
 const at = (x: number, z: number, y?: number) => ({ x: SMITHY.x + x, z: SMITHY.z + z, ...(y === undefined ? {} : { y }) });
 const within = (x: readonly [number, number], z: readonly [number, number]) => ({ x: [SMITHY.x + x[0], SMITHY.x + x[1]] as const, z: [SMITHY.z + z[0], SMITHY.z + z[1]] as const });
 const HATCH = at(INSIDE, 0, 0.6);
+/** The Old Devil, behind the wall. */
+const BEHIND = at(OUTSIDE - 1.4, 0);
 /** Where the book falls: by the door, out of the tongue's way, so that nobody reads it by mistake while the tongue is to be struck or pulled. */
 export const BOOK = { x: -0.3, z: 3.95 } as const;
 
@@ -50,7 +52,8 @@ const answer = placeBook({
 /** On the chopping block by the hearth. It can't be taken before there is a use for it. */
 const NAIL = { location: ROOM, at: at(1.5, -2.27, 0.52), yaw: 20 } as const;
 const nailInBlock = placeMade("long-nail", { id: "nail-in-block", name: "nail", ...NAIL, carry: false, solidIn: [], hiddenIn: ["taken"] });
-const nail = placeMade("long-nail", { id: "nail", name: "nail", ...NAIL, state: "unseen", hiddenIn: ["unseen"] });
+/** Once the tongue is in, she waits with it for the tongue to lie still. */
+const nail = placeMade("long-nail", { id: "nail", name: "nail", ...NAIL, state: "unseen", hiddenIn: ["unseen"], keeps: ({ world }) => world.facts.tongue === true && !world.facts.nailed });
 
 /** Where the five stand when they are out: a post each, in the yard before the door. */
 const POSTS = FIVE.map((id, i) => ({ id, x: -3 + 1.5 * i, z: 8.6 }));
@@ -63,8 +66,11 @@ const CORNER = [at(-4.2, 5.1), at(-5.1, 4.4)] as const;
 /** They stop in the light of the doorway first, where they are seen from inside, and then go to their posts. */
 const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
 
-/** In the morning they go to the bench by the door and stand about its ends, out of the way of who looks at it, with its middle left for Elli. */
-const ABOUT_BENCH = [at(1.9, 5), at(0.9, 5.1), at(6.1, 4.6), at(5.4, 5.2), at(0.2, 6.3)] as const;
+/**
+ * In the morning they go to the bench by the door and stand at its ends, with its middle left for Elli:
+ * out of her way as she comes out of the door, and out of the sight of whoever looks at it.
+ */
+const ABOUT_BENCH = [at(4.95, 4.95), at(5.65, 4.95), at(6.5, 5.4), at(5.9, 5.9), at(1.9, 5)] as const;
 /** There is room for four on it, side by side: Elli, and the three women. The two brothers, who say so, stand. */
 const onBench = (x: number): SeatDef => ({ ...at(3.35 + x, 5.095), y: 0.45, yaw: 0 });
 const ELLIS_SEAT = onBench(-0.23);
@@ -92,15 +98,16 @@ const fence: ShapeDef[] = Array.from({ length: PANES + 1 }, (_, i) => {
 }).flat();
 const bound = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 1.5, (z[0] + z[1]) / 2], size: [x[1] - x[0], 3, z[1] - z[0]], colour: "#4f5140" });
 const bounds = [
-  bound("yard-hedge-left", [SEAM.yard, 196.4], [-3.9, -3.5]),
-  bound("yard-hedge-right", [SEAM.yard, 196.4], [3.5, 3.9]),
-  bound("yard-west-far", [196, 196.4], [-14, -3.5]),
-  bound("yard-west-near", [196, 196.4], [3.5, 8]),
+  // No wider than the shore it opens from, for one who comes back.
+  bound("yard-hedge-left", [SEAM.yard, 196.4], [-3.4, -3]),
+  bound("yard-hedge-right", [SEAM.yard, 196.4], [3, 3.4]),
+  bound("yard-west-far", [196, 196.4], [-14, -3]),
+  bound("yard-west-near", [196, 196.4], [3, 8]),
   bound("yard-wood", [196, 222], [-13, -12.6]),
   bound("yard-east", [221, 221.4], [-14, 8]),
   bound("yard-fence", [196, 222], [6.8, 7.2]),
 ];
-const cart = placeMade("horse-cart", { id: "cart", name: "cart", location: YARD, at: { x: 218.9, z: 0.1 }, yaw: 72 });
+const cart = placeMade("horse-cart", { id: "cart", name: "cart", location: YARD, at: { x: 220, z: 0.2 }, yaw: 72 });
 /** It came along the road and sat down behind the smithy. */
 const prints = ([[196.8, -0.5, 104], [199.6, -2.6, 122], [202.6, -4.3, 112]] as const).map(([x, z, yaw], i) => placeMade(i % 2 ? "giant-footprint-left" : "giant-footprint", { id: `yard-print-${i + 1}`, name: "footprint", location: YARD, at: { x, z }, yaw }));
 /** What the fence and the five posts are drawn as: the shapes stand in them, and stop her. */
@@ -142,7 +149,7 @@ export const smithyScene: Scene = {
     "tongue-comes": ["Something long and wet comes in through the hole.", "Midagi pikka ja märga tuleb august sisse."],
     "tongue-catches": ["The tongue curls round Elli's feet.", "Keel keerdub ümber Elli jalgade."],
     "tongue-rests": ["A long nail. At each side of the room the tongue lies still for a moment.", "Pikk nael. Toa kummaski servas püsib keel hetke paigal."],
-    "tongue-is-fast": ["The nail goes through the tongue and into the floor. It can't get away.", "Nael läheb läbi keele põrandasse. Keel ei pääse enam lahti."],
+    "tongue-is-fast": ["The nail goes through the tongue and into the floor. Now Elli can pull.", "Nael läheb läbi keele põrandasse. Nüüd saab Elli tõmmata."],
     pull: ["Pull the tongue", "Tõmba keelt"],
     "wall-hits": ["Outside, something huge is dragged against the wall.", "Väljas lohiseb miski tohutu vastu seina."],
     "ask-brothers": ["“First let my elder brothers out!” says Elli.", "„Lase enne mu vanemad vennad välja!“ ütleb Elli."],
@@ -151,7 +158,7 @@ export const smithyScene: Scene = {
     "wives-come": ["Two of the women come after them.", "Nende järel tulevad kaks naist."],
     "ask-last": ["“There were five!”", "„Neid oli viis!“"],
     "last-comes": ["The third wife is the last one out.", "Viimasena tuleb välja kolmas naine."],
-    "wall-bursts": ["Elli pulls with all her strength, and the wall bursts.", "Elli tõmbab kogu jõust ja sein puruneb."],
+    "wall-bursts": ["Elli pulls with all her strength, and the wall breaks open.", "Elli tõmbab kogu jõust ja sein läheb lahti."],
     "only-branches": ["Behind it there is nothing but broken branches and the morning.", "Selle taga on ainult murdunud oksad ja hommik."],
     sit: ["Sit down", "Istu"],
     "not-alone": ["It is a real bench, with room for four. Elli won't sit down without the five.", "See on päris pink, ruumi neljale. Ilma nende viieta Elli ei istu."],
@@ -316,6 +323,8 @@ export const smithyScene: Scene = {
     {
       id: "pull-tongue",
       target: { sweep: "tongue" },
+      // From wherever she struck it.
+      reach: 1.6,
       prompt: "pull",
       gesture: "heave",
       offered: (ctx) => nailed(ctx) !== null && ctx.world.carrying === null && !ctx.solved("devil-broken"),
@@ -362,16 +371,16 @@ export const smithyScene: Scene = {
     ...OUT.map(({ who, asks, come, board: state }): MomentDef => ({
       id: come,
       beats: [
-        { seconds: 1.1, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state } } },
-        { seconds: 2, say: asks, objects: { "old-devil": { state: "straining" } }, elli: { face: HATCH } },
+        { seconds: 1.3, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state } }, camera: BEHIND },
+        { seconds: 2.2, say: asks, objects: { "old-devil": { state: "straining" } }, elli: { face: HATCH }, camera: BEHIND },
         { seconds: 4.2, say: come, enter: Object.fromEntries(who.map((id, i) => [id, CORNER[i]!])), walk: Object.fromEntries(who.map((id, i) => [id, LIT[i]!])), elli: { face: at(-0.7, 5.6, 1.2) }, camera: at(-3, 7.4) },
       ],
     })),
     {
       id: "devil-breaks",
       beats: [
-        { seconds: 1, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state: "split" } } },
-        { seconds: 1.6, say: "wall-bursts", objects: { "old-devil": { state: "broken" }, board: { state: "burst" }, "driven-nail": { state: "away" } }, elli: { face: HATCH } },
+        { seconds: 1.3, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state: "split" } }, camera: BEHIND },
+        { seconds: 3, say: "wall-bursts", objects: { "old-devil": { state: "broken" }, board: { state: "burst" }, "driven-nail": { state: "away" } }, elli: { face: HATCH }, camera: BEHIND },
       ],
     },
     { id: "to-the-bench", beats: [{ seconds: 5.5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { face: at(3.35, 4.95) }, camera: at(3.35, 4.95) }] },
@@ -380,7 +389,7 @@ export const smithyScene: Scene = {
       beats: [
         // Wherever the brothers have stepped aside to meanwhile, they come back to where they hide nobody.
         { seconds: 1.6, say: "sit-little-brother", walk: Object.fromEntries(BROTHERS.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { sit: ELLIS_SEAT }, camera: at(3.35, 4.95) },
-        { seconds: 4.4, walk: BEFORE_SEATS, sit: SEATS },
+        { seconds: 6, walk: BEFORE_SEATS, sit: SEATS },
       ],
     },
   ],

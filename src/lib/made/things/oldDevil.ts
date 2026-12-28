@@ -274,7 +274,7 @@ const states: Record<string, MadeState> = {
   },
   broken: {
     label: "Fallen to dead branches",
-    seconds: 0.8,
+    seconds: 1.5,
     parts: posed({
       flank: { at: [0, 0.04, 0], scale: [1.12, 0.3, 1.15] },
       low: { at: [0, 0.3, 0], scale: [1.08, 0.55, 1.06] },
@@ -282,11 +282,13 @@ const states: Record<string, MadeState> = {
       head: { at: [1, 0.36, 0], turn: [0, -0.4, -0.07], scale: [0.95, 0.5, 1] },
       eyes: "gone",
       dead: true,
-      // Flat on the ground and pressed flatter, each out to its own side, and none as far as the wall.
+      // Two stay hanging on the top of the wall. The others lie flat on the ground, thrown out behind it to
+      // either side, so far back that they are seen over the wall, and none as far as the wall.
       bough: (i, x) => {
         const out = x > 0 ? 1 : -1;
+        if (i === 1 || i === 6) return { at: [x * 1.05, 2.42, 0.62], turn: [0.24, 0.3 * out, -0.24 * out], scale: [1, 0.9, 1] };
         const back = i % 2 ? 1 : -1;
-        return { at: [x * 0.62, 0.16 + 0.04 * (i % 3), back * 0.4 - 0.2], turn: [0.04 * odd(i), out * (1.62 + 0.24 * odd(i, 3)), -back * out * 1.42], scale: [0.45, 1, 1] };
+        return { at: [x * 0.8, 0.16 + 0.04 * (i % 3), back * 0.7 - 1.9], turn: [0.04 * odd(i), out * (1.62 + 0.24 * odd(i, 3)), -back * out * 1.42], scale: [0.45, 1, 1] };
       },
     }),
   },

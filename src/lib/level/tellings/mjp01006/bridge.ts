@@ -153,6 +153,8 @@ export const bridgeScene: Scene = {
   books: [book.book],
   arrivals: [
     { id: "stream-in-the-hole", area: { x: [PIT.x - PIT_HALF, PIT.x + PIT_HALF], z: [-1, 1] }, act: () => ({ say: "stream-in-the-hole" }) },
+    // And again as she walks into its side, for whoever missed it as the level opened.
+    { id: "stream-at-its-side", area: { x: [PIT.x + 0.14, PIT.x + PIT_HALF], z: [-1, 1] }, landed: true, active: ({ at }) => (at?.y ?? 0) < BED - 0.2, act: () => ({ say: "stream-in-the-hole" }) },
     { id: "stream-out", area: { x: [PIT.x + PIT_HALF, 8], z: [-1, 1] }, landed: true, act: () => ({ say: "stream-hole" }) },
     // With the book unread, they come as she reaches the road.
     { id: "stream-up", area: { x: [20.4, 24], z: [-2, 2] }, active: (ctx) => !ctx.solved("the-five-come"), act: () => ({ stage: "stream-they-catch-up", ...joined, checkpoint: "stream-on-the-road" }) },

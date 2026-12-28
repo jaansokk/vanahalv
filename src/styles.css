@@ -1803,6 +1803,10 @@ kbd {
     bottom: 80px;
   }
 
+  .hud:not([data-sky="true"]):has(.level-line span) .level-hint {
+    bottom: 84px;
+  }
+
   /* At the foot, so that it leaves in sight what the level ends with. */
   .level-ending {
     top: auto;

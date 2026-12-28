@@ -1,10 +1,10 @@
-// The clearing at noon: stumps, a woodpile, and the only way on a gap between the roots of a fallen
+// The clearing late in the day: stumps, a woodpile, and the only way on a gap between the roots of a fallen
 // spruce and a rock, with a bench standing in it. Whoever comes to it as six sits down and is shut in.
 // So Elli asks the five to wait among the stumps and looks at it alone. There is room on it for five,
 // and when she looks again, for six. The axe is in the block by the woodpile: she strikes the bench
-// twice, and it falls in two.
+// twice, and it falls in two. If she hasn't got the axe yet, she looks round at it.
 
-import { placeMade, type LevelContext, type Outcome, type Spot } from "@vanahalv/level";
+import { placeMade, type LevelContext, type MomentDef, type Outcome, type Spot } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { FIVE } from "./six";
 import { stretches } from "./stretch";
@@ -32,7 +32,9 @@ const walk = stretches("clearing", [
   [111.2, 113.5, -4, 4.7],
   [113.5, 115.7, -GAP, GAP],
   [115.7, 117.4, -3.6, 3.4],
-  [117.4, SEAM.brow, -5, 5],
+  [117.4, 119.4, -4.6, 4.6],
+  // No wider than the valley's brow, which it runs into.
+  [119.4, SEAM.brow, -2.8, 2.8],
 ]);
 
 /** Where a thicket stops her: all along but at the bench, where the roots and the boulders do, and nothing may hide it. */
@@ -61,6 +63,12 @@ const BEFORE: Readonly<Record<string, Spot>> = {
 };
 const SEAT = { ...BENCH, y: 0.45 } as const;
 
+/** She looks at it, and again. */
+const GROWS: MomentDef["beats"] = [
+  { seconds: 2.2, say: "bench-for-five", elli: { face: SEAT }, camera: SEAT },
+  { seconds: 2.4, say: "bench-for-six", objects: { seat: { state: "six" } }, elli: { face: SEAT }, camera: SEAT },
+];
+
 /** It shuts like a book on whoever sits. */
 const shut = { as: "consequence", objects: { seat: { state: "folded" } } } as const;
 
@@ -74,13 +82,14 @@ export const clearingScene: Scene = {
     block: ["the splitting block", "puulõhkumispakk"],
     fireweed: ["fireweed", "põdrakanep"],
     "fallen-spruce": ["the fallen spruce", "mahalangenud kuusk"],
-    "clearing-tired": ["They have walked all morning, and they are very tired.", "Nad on terve hommiku kõndinud ja on väga väsinud."],
+    "clearing-tired": ["They have walked all day, and they are very tired.", "Nad on terve päeva kõndinud ja on väga väsinud."],
     "clearing-they-wait": ["The five wait among the stumps.", "Viis jäävad kändude juurde ootama."],
     "bench-ahead": ["A bench! They all want to sit down.", "Pink! Kõik tahavad istuda."],
     "bench-had-room": ["The bench had room for all six.", "Pingil oli ruumi kõigile kuuele."],
     "bench-for-five": ["There is room for five on the bench.", "Pingil on ruumi viiele."],
     "bench-for-six": ["Elli looks again. There is room for six.", "Elli vaatab uuesti. Ruumi on kuuele."],
     "bench-takes-elli": ["The bench snaps shut on Elli.", "Pink lööb Elli ümber kinni."],
+    "axe-by-the-logs": ["An axe stands in the block by the woodpile.", "Puuriida kõrval on paku sees kirves."],
     "take-axe": ["Pick up the axe", "Võta kirves"],
     "bench-rears": ["The bench rears up. It has eyes!", "Pink tõuseb püsti. Tal on silmad!"],
     "bench-falls": ["The bench falls in two. It is only old wood.", "Pink kukub pooleks. See on ainult vana puu."],
@@ -113,7 +122,8 @@ export const clearingScene: Scene = {
     {
       id: "ask-in-the-clearing",
       target: { object: "stumps" },
-      reach: 2.6,
+      // From anywhere along the road past them: they follow her, and she needn't stop among the stumps.
+      reach: 3.6,
       prompt: "ask-to-wait",
       offered: (ctx) => !asked(ctx),
       act: () => ({
@@ -172,7 +182,7 @@ export const clearingScene: Scene = {
       id: "bench-seen",
       area: { x: [110.6, 113.9], z: [-6, 6] },
       active: (ctx) => asked(ctx) && seatIs(ctx, "five"),
-      act: () => ({ stage: "bench-grows", objects: { seat: { state: "six" } }, checkpoint: "by-the-bench" }),
+      act: ({ world }) => ({ stage: world.carrying === "axe" ? "bench-grows" : "bench-grows-axe", objects: { seat: { state: "six" } }, checkpoint: "by-the-bench" }),
     },
     // Whoever climbs over it or slips past it is on it all the same.
     { id: "over-the-bench", area: { x: [BENCH.x - 0.25, 116.4], z: [-GAP, GAP] }, active: (ctx) => asked(ctx) && !broken(ctx), act: () => ({ ...shut, fail: "bench-takes-elli" }) },
@@ -185,13 +195,8 @@ export const clearingScene: Scene = {
         { seconds: 0.6, objects: { seat: { state: "folded" } }, vanish: FIVE },
       ],
     },
-    {
-      id: "bench-grows",
-      beats: [
-        { seconds: 2.2, say: "bench-for-five", elli: { face: SEAT }, camera: SEAT },
-        { seconds: 2.4, say: "bench-for-six", objects: { seat: { state: "six" } }, elli: { face: SEAT } },
-      ],
-    },
+    { id: "bench-grows", beats: GROWS },
+    { id: "bench-grows-axe", beats: [...GROWS, { seconds: 2.6, say: "axe-by-the-logs", elli: { face: { ...BLOCK, y: 0.6 } }, camera: BLOCK }] },
     { id: "bench-breaks", beats: [{ seconds: 1.8, say: "bench-falls", objects: { seat: { state: "split" }, axe: { state: "unseen" }, "axe-in-bench": { state: "left" } }, elli: { face: SEAT }, camera: SEAT }] },
   ],
   encounters: [
@@ -205,8 +210,8 @@ export const clearingScene: Scene = {
     { id: "past-the-bench", location: PLACE, at: { x: 117.2, z: 0 } },
   ],
   land: {
-    // The sun is high, and there is as little mist as a day may have.
-    places: { [PLACE]: { mist: 0.4, fog: 0.25 } },
+    // The sun is low behind the spruces, and it is light enough here between the trees to see the bench and the axe by.
+    places: { [PLACE]: { mist: 0.5, fog: 0.6, light: 3 } },
     ground: [{ shapes: walk.ground, of: "meadow" }],
     bounds: walk.bounds,
     borders: [{ along: THICKET, mix: { bush: 3, "tall-grass": 2, stone: 0.3 } }],

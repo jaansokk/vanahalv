@@ -73,7 +73,7 @@ const text: Record<string, Line> = {
   "valley-bank": ["the far bank", "teine kallas"],
   "valley-tree": ["a leaning tree", "viltune puu"],
   "valley-footprint": ["a huge footprint", "tohutu jalajälg"],
-  "valley-ask": ["Ask them to wait", "Palu neil oodata"],
+  "valley-ask": ["“Wait here,” says Elli.", "„Oodake siin,“ ütleb Elli."],
   "valley-not-far": ["They shake their heads. “It isn't far. We can jump it.”", "Nad raputavad pead. „See pole kaugel. Hüppame üle.“"],
   "valley-go-first": ["“You go first, little brother. We'll come after.”", "„Mine sina ees, väike vend. Me tuleme järele.“"],
   "valley-stirs": ["The branches move. There is no wind.", "Oksad liiguvad. Tuult ei ole."],
@@ -102,19 +102,10 @@ export const forestScene: Scene = {
     { id: "valley-over-the-bough", at: [BED + 0.05, DOWN + 3.3, 0], size: [5.6, 1, 0.5], undrawn: true },
   ],
   objects: [heap.object, tree.object, scar.object, bank.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
-  interactions: [
-    {
-      id: "valley-ask",
-      target: { place: { location: VALLEY, x: 129, z: -0.9, y: 0.9 } },
-      prompt: "valley-ask",
-      reach: 2.2,
-      offered: going,
-      act: () => ({ say: "valley-not-far", companions: waiting(), checkpoint: "valley-on-the-brow" }),
-    },
-  ],
   arrivals: [
-    // The afternoon has gone by: the light turns as the valley opens before her (./way.ts).
-    { id: "valley-over-the-brow", area: { x: [119.5, 128], z: [-3, 3] }, act: () => ({}) },
+    // She asks them by herself, as she has learnt to, and they won't: what follows is no mistake of the player's.
+    { id: "valley-asks", area: { x: [128, TOP], z: [-3, 3] }, landed: true, active: going, act: () => ({ stage: "valley-they-refuse", companions: waiting(), checkpoint: "valley-on-the-brow" }) },
+    // For whoever leaps over the brow's edge in full run.
     { id: "valley-goes-first", area: { x: [130.2, FOOT], z: [-3, 3] }, active: going, act: () => ({ say: "valley-go-first", companions: waiting() }) },
     { id: "valley-down", area: { x: [136.2, 138.4], z: [-3, 3] }, active: (ctx) => !ctx.solved("forest-crossed"), act: () => ({ checkpoint: "valley-on-the-shelf" }) },
     under("valley-stirs-1", BED - 1.5, "stirring", "valley-stirs"),
@@ -137,6 +128,14 @@ export const forestScene: Scene = {
     },
   ],
   moments: [
+    {
+      id: "valley-they-refuse",
+      beats: [
+        { seconds: 2.4, say: "valley-ask", walk: Object.fromEntries(FIVE.map((id, i) => [id, WAITS[i]!])), elli: { face: { x: 127.6, z: -1, y: 1.4 } } },
+        { seconds: 3, say: "valley-not-far" },
+        { seconds: 2.8, say: "valley-go-first", elli: { face: { x: BED, z: 0, y: DOWN } } },
+      ],
+    },
     {
       id: "valley-they-leap",
       beats: [
