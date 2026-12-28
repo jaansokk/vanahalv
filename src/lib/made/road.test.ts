@@ -9,6 +9,7 @@ import { during, changeOf, placing } from "./moving";
 import { smithyLogTall } from "../walkIn/smithyLogTall";
 import { BOUGH } from "./things/bough";
 import { DOORWAY, HUT } from "./things/lakeside";
+import { BANK } from "./things/scar";
 
 const thing = (id: string) => findThing(id)!;
 /** A part's points as a state has them. */
@@ -146,6 +147,8 @@ describe("the same pond, to lie in a level's ground", () => {
     const rim = (id: string, turf: string) => on(id, turf).filter((p) => Math.abs(Math.max(Math.abs(p.x), Math.abs(p.z)) - 4.9) < 0.04 && Math.abs(p.y) < 0.05 && p.z > -4).length;
     expect(rim("six-pond", "grass")).toBeGreaterThan(100);
     expect(rim("six-pond-sunk", "turf")).toBeLessThan(10);
+    // Where the level's own road comes up to it, the turf keeps under that.
+    for (const p of on("six-pond-sunk", "turf")) if (Math.abs(p.z) < 0.45 && Math.abs(p.x) > 3.2) expect(p.y).toBeLessThan(-0.02);
     // What thins out over it has thinned out wholly before that, and lies on the grass.
     const edge = layersOf(thing("six-pond-sunk")).find((l) => l.surface === "turfEdge")!.geometry;
     const [at, tone] = [edge.getAttribute("position"), edge.getAttribute("grain")];
@@ -153,6 +156,7 @@ describe("the same pond, to lie in a level's ground", () => {
       const out = Math.max(Math.abs(at.getX(i)), Math.abs(at.getZ(i)));
       expect(out).toBeLessThan(4.85);
       expect(at.getY(i)).toBeLessThan(0.03);
+      if (Math.abs(at.getZ(i)) < 0.45 && Math.abs(at.getX(i)) > 3.2) expect(tone.getW(i)).toBeLessThan(0.05);
       if (Math.hypot(at.getX(i), at.getZ(i)) > 4.75) expect(tone.getW(i)).toBeLessThan(0.05);
     }
   });
@@ -271,6 +275,24 @@ describe("the scar's turf", () => {
     const top = Math.max(...turf.map((p) => p.y));
     expect(Math.max(...turf.filter((p) => p.x < -4.55).map((p) => p.y))).toBeLessThan(top - 0.6);
     expect(Math.max(...turf.filter((p) => p.x > 4.35).map((p) => p.y))).toBeLessThan(-0.3);
+  });
+});
+
+describe("the broken edge of a bank", () => {
+  it("hangs over the bed by sods of uneven length, a hand or two, and is worn through where the wheels went", () => {
+    const out = (from: number, to: number) => Math.max(...points("torn-bank", "still", "body").filter((p) => p.z > from && p.z < to && p.y > -0.03).map((p) => -p.x));
+    const sods = [out(-1.4, -1.1), out(-0.3, 0.2), out(1.1, 1.4)];
+    for (const sod of sods) {
+      expect(sod).toBeGreaterThan(0.1);
+      expect(sod).toBeLessThan(BANK.out + 0.16);
+    }
+    for (const rut of [out(-0.77, -0.72), out(0.62, 0.68)]) expect(rut).toBeLessThan(0.14);
+  });
+
+  it("reaches down to a bed 0.95 m under it, and goes into the ground at both ends", () => {
+    const all = points("torn-bank", "still", "body");
+    expect(Math.min(...all.map((p) => p.y))).toBeLessThan(-BANK.high);
+    for (const end of [-1, 1]) for (const p of all.filter((q) => q.z * end > BANK.half - 0.02)) expect(p.y).toBeLessThan(-0.05);
   });
 });
 

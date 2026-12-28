@@ -72,6 +72,8 @@ function turfEdge(turn: number): V2 {
   const k = mix(round, Math.hypot(HALF, OUTLET.x) + 0.12, along);
   return [c * k, s * k];
 }
+/** Whether the level's own road runs there, up to the pond, which its turf leaves open. */
+const trodden = (x: number, z: number) => ease(0.86, 0.6, Math.abs(z) + 0.12 * rolls(x * 2.4, 5, z * 2.4)) * ease(2.75, 3.05, Math.abs(x));
 /** The turf that thins out into a level's meadow: all there at the firm turf's edge, and gone at an uneven line half a metre to a metre further out. */
 function turfOut(): Drawn {
   const [ROUND, OUT] = [140, 9];
@@ -86,7 +88,7 @@ function turfOut(): Drawn {
     const [x, z] = [c * r, s * r];
     // Over the outlet's sides it lies as low as they do.
     points.push(x, Math.min(0, high(x, z)) + mix(0.026, 0.006, j / OUT), z);
-    tones.push(ease(far, 3.8, r) * (Math.abs(x - OUTLET.x) < OUTLET.half + 0.1 && z < 0 ? 0 : 1));
+    tones.push(ease(far, 3.8, r) * (Math.abs(x - OUTLET.x) < OUTLET.half + 0.1 && z < 0 ? 0 : 1) * (1 - trodden(x, z)));
     if (j === OUT) continue;
     const [q, n] = [j * ROUND + i, j * ROUND + ((i + 1) % ROUND)];
     faces.push(q, n, q + ROUND, n, n + ROUND, q + ROUND);
@@ -113,7 +115,7 @@ function ground(sunk: boolean): Drawn[] {
     const [x, z] = [mix(ex, sx, t) * last, mix(ez, sz, t) * last];
     const y = Math.min(0, high(x, z));
     const roll = sunk
-      ? mix(-0.05, 0.016, ease(0, 0.3, Math.hypot(ex - x, ez - z) + 0.08 * rolls(x * 5, 3, z * 5))) * ease(1, 0.9, t)
+      ? mix(-0.05, 0.016, ease(0, 0.3, Math.hypot(ex - x, ez - z) + 0.08 * rolls(x * 5, 3, z * 5))) * ease(1, 0.9, t) - 0.07 * trodden(x, z)
       : 0.02 * rolls(x * 1.6, 1, z * 1.6) * ease(0, 0.2, t) * ease(1, 0.8, t);
     return [x, v > 0.97 ? Math.min(y, -0.07) : v > 0.93 ? Math.min(y, -0.015) : y + roll, z];
   }, { flip: true });
@@ -144,8 +146,8 @@ function road(sunk: boolean): Drawn[] {
     const rim = Math.min(v, 1 - v);
     // Two ruts in it, shallow enough to walk over.
     const ruts = 0.012 * Math.exp(-(((Math.abs(z) - 0.38) / 0.09) ** 2));
-    // Both its ends go under the level's own road.
-    const down = sunk ? 0.08 * ease(3.7, 4.5, Math.abs(x) + 0.25 * rolls(x * 3, 8, z * 3)) : 0;
+    // Both its ends go under the level's own road, which comes up to the pond.
+    const down = sunk ? 0.08 * ease(3.15, 4.1, Math.abs(x) + 0.25 * rolls(x * 3, 8, z * 3)) : 0;
     return [x, Math.min(high(x, z), wayHigh(x) + 0.01) - 0.02 + 0.046 * ease(0, 0.16, rim) - ruts - down + 0.006 * rolls(x * 7, 4, z * 7), z];
   }) }];
 }

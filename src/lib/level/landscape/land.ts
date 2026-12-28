@@ -20,6 +20,8 @@ export const LAND = Object.freeze({
   bank: 0.19,
   /** The lowest step that has a side. */
   step: 0.02,
+  /** Where nobody stands, a bank: the lowest step that is one, how far its edge wanders to either side, and how much further out its foot lies. */
+  slump: { from: 0.4, wander: 0.8, foot: 0.75 },
   /** How far to either side of a lane others walk, and the land stays true. */
   lane: 1.3,
   /** How far beyond where she can be there is land: to either side, behind, and towards the camera. */
@@ -153,6 +155,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const firm = firmOf(module, tops);
   const patches = (def.patches ?? []).map((p) => ({ kind: kindIndex(p.of), at: stretch(p.in) }));
   const roads = (def.roads ?? []).map((r) => ({ kind: kindIndex(r.of ?? "road"), half: r.width / 2, ruts: (r.ruts ?? r.width >= 1.8) ? 1 : 0, at: track(r.line, r.width / 2 + 3) }));
+  const leadsOn = roads.map((a) => roads.map((b) => runsOn(a.at.points, b.at.points) || runsOn(b.at.points, a.at.points)));
   const rises = (def.rises ?? []).map((r) => ({ spread: r.spread, at: track(r.line, r.spread * 1.15) }));
   const waters = (def.water ?? []).flatMap((w) => {
     const shore = kindIndex(w.shore ?? "mud");
@@ -178,6 +181,31 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const lines = sightlines(module, extent, walked);
   const fores = foresOf(module, walked);
 
+  /** The land `y` at a place on the tops `w` high, near a bank beside it: broken down here and slid out there, more so away from where anyone stands. */
+  const slumped = (x: number, z: number, w: number, y: number, off: number): number => {
+    const { from, wander, foot } = LAND.slump;
+    let out = y;
+    for (const t of tops) {
+      // Just within the other top, so that an edge has it to one side of it.
+      const px = Math.min(t.x1 - 0.02, Math.max(t.x0 + 0.02, x));
+      const pz = Math.min(t.z1 - 0.02, Math.max(t.z0 + 0.02, z));
+      const d = Math.hypot(x - px, z - pz) - 0.02;
+      if (d > wander + LAND.bank + foot) continue;
+      const there = topY(t, px, pz);
+      const rise = there - w;
+      if (Math.abs(rise) < from || walked(px, pz)! - there > 0.02) continue;
+      // At its ends it runs into the land beyond, which knows nothing of it.
+      const ends = Math.abs(x - px) > Math.abs(z - pz) ? Math.min(pz - t.z0, t.z1 - pz) : Math.min(px - t.x0, t.x1 - px);
+      const torn = ease(0, 0.9, off) * ease(0, 0.5, ends);
+      const past = (rise > 0 ? d : -d) - torn * wander * rolls(px, pz, 1.6);
+      const reach = LAND.bank + torn * foot * (0.35 + 0.65 * roll(px / 1.1 + 5.3, pz / 1.1));
+      const share = past <= 0 ? 1 : Math.max(0, 1 - past / reach) ** (0.8 + 0.8 * roll(x * 1.7 + 9, z * 1.7));
+      const bank = Math.min(w, there) + Math.abs(rise) * share;
+      out = rise > 0 ? Math.max(out, bank) : Math.min(out, bank);
+    }
+    return out;
+  };
+
   const height = (x: number, z: number): number => {
     const w = walked(x, z);
     const off = loose(x, z);
@@ -197,6 +225,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
         if (rise < LAND.step) continue;
         y = Math.max(y, w + rise * Math.min(1, (1 - d / reach) ** (0.7 + 0.9 * roll(x * 1.7 + 9, z * 1.7))));
       }
+      if (off > 0) y = slumped(x, z, w, y, off);
       y += (0.011 * rolls(x, z, 1.3) - 0.009 + 0.03 * rolls(x, z, 1.7) * ease(0, 1, off)) * even;
       if (off === 0) return y;
     } else {
@@ -254,8 +283,11 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const bare = (px: number, pz: number): Float32Array => {
     const out = new Float32Array(LAND_KINDS.length);
     // As it is a little way off, one way here and another there, so that no kind ends along a box's straight edge.
-    const [x, z] = [px + 1.1 * rolls(px, pz, 2.6), pz + 1.1 * rolls(px + 40, pz - 17, 2.6)];
-    const w = walked(x, z);
+    let [x, z] = [px + 1.1 * rolls(px, pz, 2.6), pz + 1.1 * rolls(px + 40, pz - 17, 2.6)];
+    let w = walked(x, z);
+    // But not from over a bank's edge: what lies in a bed doesn't lie on its banks.
+    const own = walked(px, pz);
+    if (w !== null && own !== null && Math.abs(w - own) >= LAND.slump.from) [x, z, w] = [px, pz, own];
     let nearest = Infinity;
     for (const t of tops) {
       const [ex, ez] = [Math.min(t.x1, Math.max(t.x0, x)), Math.min(t.z1, Math.max(t.z0, z))];
@@ -293,22 +325,23 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const way = (x: number, z: number): Way | null => {
     let best: Way | null = null;
     let least = Infinity;
-    let second = Infinity;
-    for (const r of roads) {
+    let which = -1;
+    const outs = roads.map((r, i) => {
       const near = r.at.near(x, z);
-      if (!near) continue;
+      if (!near) return Infinity;
       const out = near.away - r.half;
-      if (out >= least) {
-        second = Math.min(second, out);
-        continue;
+      if (out < least) {
+        [least, which] = [out, i];
+        best = { side: near.side, half: r.half, ruts: r.ruts };
       }
-      second = least;
-      least = out;
-      best = { side: near.side, half: r.half, ruts: r.ruts };
-    }
-    // Where two roads meet, neither's ruts run on through the other.
-    if (best && second < 1) best.ruts *= ease(0, 1, second);
-    if (best && best.ruts > 0 && least < 1) best.ruts *= 1 - bare(x, z)[STONES]!;
+      return out;
+    });
+    if (!best) return null;
+    best = best as Way;
+    // Where two roads cross, neither's ruts run on through the other. But they do into one that takes the road further, and past a footpath.
+    const second = roads.reduce((d, r, i) => (i === which || r.ruts === 0 || leadsOn[which]![i] ? d : Math.min(d, outs[i]!)), Infinity);
+    if (second < 1) best.ruts *= ease(0, 1, second);
+    if (best.ruts > 0 && least < 1) best.ruts *= 1 - bare(x, z)[STONES]!;
     return best;
   };
 
@@ -327,11 +360,20 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     line: lines.line,
     water,
     gap,
-    breaks: breaksOf(tops, gaps),
+    breaks: breaksOf(tops, gaps, walked),
   };
 }
 
 const STONES = kindIndex("stream-bed");
+
+/** Whether the line `b` starts about where `a` ends, and goes on the same way. */
+function runsOn(a: readonly { x: number; z: number }[], b: readonly { x: number; z: number }[]): boolean {
+  if (a === b || a.length < 2 || b.length < 2) return false;
+  const [p, q, r, s] = [a[a.length - 2]!, a[a.length - 1]!, b[0]!, b[1]!];
+  if (Math.hypot(r.x - q.x, r.z - q.z) > 0.6) return false;
+  const [ax, az, bx, bz] = [q.x - p.x, q.z - p.z, s.x - r.x, s.z - r.z];
+  return ax * bx + az * bz > 0.8 * Math.hypot(ax, az) * Math.hypot(bx, bz);
+}
 
 /** How high a side view's camera stands over each half metre of its lane, from `from` to `to`. */
 interface Fore {
@@ -406,22 +448,36 @@ function turn(shares: Float32Array, kind: number, by: number): void {
  * tops that cross, as a slope running out into level ground, the line they cross on. So the surface
  * is the tops themselves there, however coarse it is elsewhere.
  */
-function breaksOf(tops: readonly Top[], gaps: readonly Area[]): { x: Break[]; z: Break[] } {
+function breaksOf(tops: readonly Top[], gaps: readonly Area[], walked: (x: number, z: number) => number | null): { x: Break[]; z: Break[] } {
   const out: { x: Break[]; z: Break[] } = { x: [], z: [] };
   const pad = LAND.bank;
   for (const t of tops) {
     const [mx, mz] = [(t.x0 + t.x1) / 2, (t.z0 + t.z1) / 2];
     /** Whether the ground across this edge lies lower or higher than the edge. */
-    const steps = (x: number, z: number, edge: number) => tops.some((o) => o !== t && holds(o, x, z) && Math.abs(topY(o, x, z) - edge) > LAND.step);
+    const steps = (x: number, z: number, edge: number, least: number = LAND.step) => tops.some((o) => o !== t && holds(o, x, z) && Math.abs(topY(o, x, z) - edge) > least);
+    // A bank's edge wanders, so it takes points in and out from it and along it.
+    const { from: high, wander, foot } = LAND.slump;
+    const [least, most] = [-wander, wander + foot];
+    const across = [0.3, 0.55, 0.8, 1.05].map((u) => u * most);
+    const every = (from: number, to: number): number[] => {
+      const count = Math.ceil((to - from) / 0.35);
+      return Array.from({ length: Math.max(0, count - 1) }, (_, i) => from + ((to - from) * (i + 1)) / count);
+    };
     for (const [at, way] of [[t.x0, -1], [t.x1, 1]] as const) {
       out.x.push({ at, from: t.z0 - 1, to: t.z1 + 1 });
       if ([0.02, 0.25, 0.5, 0.75, 0.98].some((u) => steps(at + way * 0.05, t.z0 + (t.z1 - t.z0) * u, topY(t, at, mz))))
         for (const d of [pad / 2, pad]) out.x.push({ at: at + way * d, from: t.z0 - 1, to: t.z1 + 1 });
+      if (steps(at + way * 0.05, mz, topY(t, at, mz), high) && topY(t, at, mz) > (walked(at + way * 0.05, mz) ?? Infinity)) {
+        for (const d of [least, least / 2, ...across]) out.x.push({ at: at + way * d, from: t.z0 - 1, to: t.z1 + 1 });
+        for (const z of every(t.z0, t.z1)) out.z.push({ at: z, from: at - most, to: at + most });
+      }
     }
     for (const [at, way] of [[t.z0, -1], [t.z1, 1]] as const) {
       out.z.push({ at, from: t.x0 - 1, to: t.x1 + 1 });
       if ([0.02, 0.25, 0.5, 0.75, 0.98].some((u) => steps(t.x0 + (t.x1 - t.x0) * u, at + way * 0.05, topY(t, mx, at))))
         for (const d of [pad / 2, pad]) out.z.push({ at: at + way * d, from: t.x0 - 1, to: t.x1 + 1 });
+      if (steps(mx, at + way * 0.05, topY(t, mx, at), high) && topY(t, mx, at) > (walked(mx, at + way * 0.05) ?? Infinity))
+        for (const d of [least, least / 2, ...across]) out.z.push({ at: at + way * d, from: t.x0 - 1, to: t.x1 + 1 });
     }
     for (const o of tops) {
       if (o === t || o.x0 > t.x1 || o.x1 < t.x0 || o.z0 > t.z1 || o.z1 < t.z0) continue;

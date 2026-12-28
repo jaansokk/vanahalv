@@ -1748,6 +1748,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Low and small beside the walls photographed: 3 m at its highest, and 9 m long. It runs out into the slope at one end.
 - Guessed: That a ravine's side shows its beds like this. The loose sand along its foot.
 
+### Broken edge of a stream's bank
+
+`torn-bank`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: sods of uneven length that hang over a sandy bank a metre high, worn through where a road's wheels went, with some fallen into the bed. The bank is to +x, its bed to -x, and its two ends go back into the ground.
+
 ### Bench that finds room for six
 
 `seat-for-six`. Pending Kaisa Langer's review.

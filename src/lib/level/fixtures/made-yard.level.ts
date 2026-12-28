@@ -145,6 +145,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["five-pebbles", "the pebbles that hop", "hüppavad kivikesed", 185, 34, 0, { reach: 1.2 }],
   ["old-willow", "the old willow", "vana paju", 191, 34],
   ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
+  ["torn-bank", "the broken bank", "murtud kallas", 208, 34],
   ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
   // South of those: the same pond where the ground round it is the level's own, and what stands on felled ground.
   ["six-pond-sunk", "the round pond in the grass", "ümmargune tiik rohu sees", 150, 51, 0, { reach: 5.4 }],

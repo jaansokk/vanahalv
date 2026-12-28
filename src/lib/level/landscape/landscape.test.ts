@@ -151,6 +151,56 @@ describe("the land", () => {
   });
 });
 
+describe("a bank and a road on an invented heath", () => {
+  /** A bed a metre down to -x of 0, a bank beyond it, and a lane along their middle. */
+  const heath = (roads: NonNullable<LevelModule["landscape"]>["roads"] = []): LevelModule => ({
+    ...road,
+    locations: [{ id: "heath", name: "heath", kind: "exterior", view: "side", lane: 0, area: { x: [-12, 12], z: [-7, 7] } }],
+    buildings: [],
+    turns: [],
+    actors: [],
+    objects: [],
+    shapes: [
+      { id: "bed", at: [-6, -1.5, 0], size: [12, 1, 14], colour: "#555555" },
+      { id: "bank", at: [6, -0.5, 0], size: [12, 1, 14], colour: "#555555" },
+    ],
+    landscape: { ground: [{ shapes: ["bed"], of: "stream-bed" }, { shapes: ["bank"], of: "meadow" }], roads },
+  });
+
+  it("lets a bank's edge wander and slide out where nobody stands, and keeps it by her lane", () => {
+    const here = landOf(heath())!;
+    /** Where the side of the bank is half-way down, at a place along it. */
+    const edgeAt = (z: number) => {
+      for (let x = 1.2; x > -2; x -= 0.02) if (here.height(x, z) < -0.5) return x;
+      return NaN;
+    };
+    const free = Array.from({ length: 17 }, (_, i) => edgeAt(-6 + i * 0.2));
+    expect(Math.max(...free) - Math.min(...free)).toBeGreaterThan(0.35);
+    for (const x of free) expect(Math.abs(x)).toBeLessThan(1.1);
+    for (let z = -LAND.lane + 0.05; z < LAND.lane; z += 0.1) {
+      expect(edgeAt(z)).toBeGreaterThan(-LAND.bank);
+      expect(edgeAt(z)).toBeLessThanOrEqual(0);
+      expect(Math.abs(here.height(0.05, z))).toBeLessThan(LAND.true);
+      expect(Math.abs(here.height(-LAND.bank - 0.02, z) + 1)).toBeLessThan(LAND.true);
+    }
+  });
+
+  it("keeps the bed's stones off its bank", () => {
+    const here = landOf(heath())!;
+    for (let x = 0.1; x < 2; x += 0.2) for (let z = -5; z <= 5; z += 0.5) expect(here.kinds(x, z)[LAND_KINDS.indexOf("stream-bed")]).toBeLessThan(0.01);
+  });
+
+  it("runs one road's ruts on into the next, and past a footpath, but not through a road that crosses", () => {
+    const ruts = (more: NonNullable<LevelModule["landscape"]>["roads"] & object) => {
+      const here = landOf(heath([{ line: [{ x: 1, z: 0 }, { x: 6, z: 0 }], width: 2.4 }, ...more]))!;
+      return Array.from({ length: 21 }, (_, i) => here.way(4 + i * 0.2, 0)?.ruts ?? 0);
+    };
+    expect(Math.min(...ruts([{ line: [{ x: 6, z: 0 }, { x: 11, z: 0.2 }], width: 2.4 }]))).toBe(1);
+    expect(Math.min(...ruts([{ line: [{ x: 6, z: 0 }, { x: 11, z: 0 }], width: 2.4 }, { line: [{ x: 7, z: 0 }, { x: 7, z: 5 }], width: 0.8 }]))).toBe(1);
+    expect(Math.min(...ruts([{ line: [{ x: 5, z: -5 }, { x: 5, z: 5 }], width: 2.4 }]))).toBeLessThan(0.05);
+  });
+});
+
 describe("what is planted", () => {
   it("is the same on every load, and other with another seed", () => {
     expect(plantsOf(road, land)).toEqual(plants);
