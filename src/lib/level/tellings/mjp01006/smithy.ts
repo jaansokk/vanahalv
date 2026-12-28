@@ -126,7 +126,7 @@ export const smithyScene: Scene = {
     "hole-through": ["The auger goes through. Pale light falls in from outside.", "Oherdi läheb läbi. Väljast langeb sisse kahvatut valgust."],
     "eye-at-hole": ["The light goes out. There is an eye at the hole.", "Valgus kaob. Augu taga on silm."],
     "what-are-you-doing": ["“What are you doing?” somebody asks over the wall.", "„Mis sa teed?“ küsib keegi üle seina."],
-    "book-falls": ["The whole smithy shakes, and a book falls to the floor.", "Kogu sepikoda väriseb ja põrandale kukub raamat."],
+    "book-falls": ["The whole smithy shakes, and a book falls by the door.", "Kogu sepikoda väriseb ja ukse juurde kukub raamat."],
     "tongue-comes": ["Something long and wet comes in through the hole.", "Midagi pikka ja märga tuleb august sisse."],
     "tongue-catches": ["The tongue curls round Elli's feet.", "Keel keerdub ümber Elli jalgade."],
     "tongue-rests": ["A long nail. At each side of the room the tongue lies still for a moment.", "Pikk nael. Toa kummaski servas püsib keel hetke paigal."],
@@ -150,11 +150,14 @@ export const smithyScene: Scene = {
   locations: [{ id: YARD, name: "smithy-yard", kind: "exterior", view: "iso", area: { x: [SEAM.yard, 222], z: [-14, 8] } }, ...smithy.locations],
   turns: smithy.turns,
   sources: [
-    ...smithy.sources,
+    // It is night in here until the wall bursts, so the window's daylight gives way to the light on the book: a room has four at most.
+    ...smithy.sources.filter((s) => s.id !== "smithy-window"),
     // The fire inside, seen from the yard: it lights the ground before the door as far as the posts.
     { id: "doorway-glow", at: at(0, 5.1, 1.1), colour: "#ff9a50", strength: 7, reach: 7 },
     // And through its window, on the bench by the corner, so that she has seen it before she needs it.
     { id: "window-glow", at: at(2.9, 4.6, 1.5), colour: "#ffb070", strength: 5, reach: 4 },
+    // On the book once it has fallen: it is dark, and so is the floor by the door.
+    { id: "book-glow", object: "answer", at: at(BOOK.x + 0.1, BOOK.z - 0.2, 1.2), colour: "#ffb070", strength: 6, reach: 2.6 },
   ],
   buildings: smithy.buildings,
   arrivals: [

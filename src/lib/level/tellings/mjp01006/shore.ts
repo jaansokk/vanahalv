@@ -114,6 +114,6 @@ export const shoreScene: Scene = {
       { in: { x: [160, 192], z: [-17, -12] }, density: 60, mix: { reeds: 1 }, size: [1.4, 2] },
       { in: { x: [171, 184], z: [-3.4, -1.9] }, density: 9, mix: { stone: 1 }, size: [0.4, 1] },
     ],
-    places: { [PLACE]: { backdrop: "reed-shore", open: true, fog: 0.6, foreground: true } },
+    places: { [PLACE]: { backdrop: "reed-shore", open: true, fog: 0.6, foreground: true, light: 1.5 } },
   },
 };

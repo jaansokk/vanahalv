@@ -27,6 +27,7 @@ const vertex = /* glsl */ `
   varying float vEdge;
   varying vec3 vSeen;
   varying vec3 vHer;
+  varying float vUp;
   void main() {
     vUv = uv;
     vSeed = aSeed;
@@ -45,7 +46,10 @@ const vertex = /* glsl */ `
     c.y += sin(uTime * 0.11 + aSeed * 6.0) * 0.15;
     // Seen from the side, mist is a billboard facing the camera, wide and low.
     vec4 billboard = modelViewMatrix * vec4(c, 1.0);
-    billboard.xy += position.xy * aScale * vec2(1.0, 0.42);
+    vec2 spread = position.xy * aScale * vec2(1.0, 0.42);
+    billboard.xy += spread;
+    // How high over the ground she stands on, along the world's up as the camera sees it.
+    vUp = c.y - uAround.y + dot(vec3(spread, 0.0), viewMatrix[1].xyz);
     // Seen from above, it lies flat over the ground, so it doesn't fill the frame. The plane's y runs
     // to -z, so its front face turns up to the camera rather than down, where it would be culled.
     // In a level it lies over what grows low there, or each bush would cut a hole with sharp edges in it.
@@ -70,7 +74,9 @@ const fragment = /* glsl */ `
   varying float vEdge;
   varying vec3 vSeen;
   varying vec3 vHer;
+  varying float vUp;
   uniform float uFollows;
+  uniform float uFlat;
   void main() {
     vec2 p = vUv - 0.5;
     float r = length(p * vec2(1.0, 1.6)) * 2.0;
@@ -83,6 +89,8 @@ const fragment = /* glsl */ `
       // Thinner where it lies before her, so that a pale coat still shows in pale mist.
       float off = distance(vSeen.xy / vSeen.z, vHer.xy / vHer.z) * -vHer.z;
       a *= mix(1.0, mix(0.25, 1.0, smoothstep(0.5, 2.6, off)), smoothstep(-0.5, 1.0, vSeen.z - vHer.z));
+      // A standing sheet thins out towards the ground, or it would end in a hard line where it goes into it.
+      a *= mix(smoothstep(0.1, 1.3, vUp), 1.0, uFlat);
     }
     if (a < 0.002) discard;
     gl_FragColor = vec4(uColor, a);
