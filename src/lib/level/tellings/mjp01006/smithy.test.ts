@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
+import { SPEED } from "../../../locomotion";
+import { paced } from "../../../traversal/body";
 import { gather, stepCompany } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { haulSpot } from "../../grapple";
@@ -204,7 +206,11 @@ describe("the smithy", () => {
     expect(tongueOut(s)).toBe(false);
     expect(objective(level, s)).not.toBe("devil-broken");
     // Out in the yard the five stand by the bench, and leave room before it.
-    s = comes(level, s, { location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 5.2 }).state;
+    // Not even at the bench, while some of them may still be inside.
+    expect(offered(level, s, BENCH)).toBeNull();
+    expect(comes(level, s, { location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 5.2 }).happened).toEqual([]);
+    for (const at of [{ ...BENCH, z: BENCH.z + 1 }, BENCH]) expect(comes(level, s, at).happened).toHaveLength(1);
+    s = comes(level, s, { location: "smithy-yard", x: SMITHY.x, z: SMITHY.z + 6.4 }).state;
     expect(s.checkpoint).toBe("before-the-bench");
     const five = FIVE.map((id) => s.world.companions![id]!.place!);
     for (const p of five) expect(Math.hypot(p.x - BENCH.x, p.z - SMITHY.z - REAL_BENCH.z)).toBeLessThan(3.5);
@@ -236,19 +242,38 @@ describe("the smithy", () => {
     expect(Math.max(...along.map(Math.abs))).toBeLessThan(0.7);
   });
 
-  it.each(SIDES)("walks the five from the room to the bench without anybody stuck in the door, from the %s", (side) => {
+  const OUT = { x: SMITHY.x, z: SMITHY.z + 6.4 };
+  it.each(SIDES.flatMap((side) => [[side, "runs ahead of them", SPEED.run, 0], [side, "walks", SPEED.walk, 0], [side, "stands in the doorway", SPEED.walk, 6]] as const))("has all five out and by the bench, from the %s, though Elli %s", (side, _how, pace, stands) => {
     let s = nailed(side);
     for (let i = 0; i < 3; i++) s = pull(s);
-    const at = inside(-0.5, 0);
-    const done = pull(s);
-    const { company } = actOut(level, s, gather(level, s, at, "tongue-is-nailed"), "it-falls-to-dust", at);
-    // They are on their way as play goes on, and are all there some seconds after.
-    const around = { state: done, elli: { feet: { x: at.x, y: 0.06, z: at.z }, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true };
-    let c = company;
-    for (let i = 0; i < 60 * 14; i++) c = stepCompany(level, c, 1 / 60, around);
-    for (const w of c.walkers) {
-      const to = done.world.companions![w.id]!.place!;
-      expect(Math.hypot(w.x - to.x, w.z - to.z), w.id).toBeLessThan(0.4);
+    const { stand } = haulSpot(TONGUE, (s.world.facts.nailed as { angle: number }).angle);
+    let at: Place = { location: "smithy-room", y: 0.06, ...stand };
+    let company = actOut(level, s, gather(level, s, at, "tongue-is-nailed"), "it-falls-to-dust", at).company;
+    s = pull(s);
+    // She goes out by the door, and up against none of them.
+    const speed = paced(pace) / 60;
+    let waits = 0;
+    for (const to of [{ x: OUT.x, z: SMITHY.z + 4.2 }, { x: OUT.x, z: SMITHY.z + 4.9 }, OUT]) {
+      for (let i = 0; i < 60 * 30; i++) {
+        const [dx, dz] = [to.x - at.x, to.z - at.z];
+        const d = Math.hypot(dx, dz);
+        if (d < 0.02 && (to.z !== SMITHY.z + 4.9 || (waits += 1 / 60) > stands)) break;
+        const k = d < 0.02 ? 0 : Math.min(1, speed / d);
+        const next = { x: at.x + dx * k, z: at.z + dz * k };
+        const free = company.walkers.every((w) => Math.hypot(w.x - next.x, w.z - next.z) > 0.42 || Math.hypot(w.x - next.x, w.z - next.z) > Math.hypot(w.x - at.x, w.z - at.z));
+        const going = free ? { x: dx * k * 60, z: dz * k * 60 } : { x: 0, z: 0 };
+        if (free) at = { location: next.z < SMITHY.z + 4.55 ? "smithy-room" : "smithy-yard", ...next, y: next.z < SMITHY.z + 4.55 ? 0.06 : 0 };
+        const feet = { x: at.x, y: at.y ?? 0, z: at.z };
+        company = stepCompany(level, company, 1 / 60, { state: s, elli: { feet, going, held: null, ground: true }, others: [], seen: () => true });
+      }
+    }
+    expect(Math.hypot(at.x - OUT.x, at.z - OUT.z)).toBeLessThan(0.05);
+    company = actOut(level, s, company, "they-gather", at).company;
+    for (const w of company.walkers) expect(w.z - SMITHY.z, w.id).toBeGreaterThan(4.7);
+    company = actOut(level, s, company, "round-the-bench", at).company;
+    for (const w of company.walkers) {
+      const to = w.sit ?? s.world.companions![w.id]!.place!;
+      expect(Math.hypot(w.x - to.x, w.z - to.z), w.id).toBeLessThan(1.8);
     }
   });
 });

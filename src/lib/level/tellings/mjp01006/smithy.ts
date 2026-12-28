@@ -6,7 +6,7 @@
 // The smithy's middle is at SMITHY. Its room is 3.86 m by 8.66 m, the door in its end at +z, towards
 // the camera, and the forge at -z. Seen from the hole, everything within 3.5 m is bare floor.
 
-import { placeBook, placeBuilding, placeMade, type LevelContext, type Outcome, type SeatDef, type ShapeDef } from "@vanahalv/level";
+import { placeBook, placeBuilding, placeMade, type ArrivalDef, type LevelContext, type Outcome, type SeatDef, type ShapeDef } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
 import { ROAD, SEAM } from "./way";
@@ -164,20 +164,27 @@ export const smithyScene: Scene = {
     // The fire inside, seen from the yard: it lights the ground before the door.
     { id: "doorway-glow", at: at(0.1, 5.2, 2.2), colour: "#ffa45c", strength: 8, reach: 6 },
     // And the lamp at the end of the bench.
-    { id: "lamp-glow", object: "lamp", at: at(REAL_BENCH.x - 0.75, 6.55, 1.9), colour: "#ffc890", strength: 17, reach: 5 },
+    { id: "lamp-glow", object: "lamp", at: at(REAL_BENCH.x - 0.35, 7.0, 1.7), colour: "#ffc890", strength: 20, reach: 6 },
   ],
   buildings: smithy.buildings,
   arrivals: [
     { id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) },
     // With the nail in her hands: caught after this, she still has it.
     { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ checkpoint: "by-the-book" }) },
-    // As she comes out after them.
-    {
-      id: "out-of-the-smithy",
-      area: { x: [SEAM.yard + 4, 221], z: [SMITHY.z + 4.55, 6.8] },
-      active: (ctx) => ctx.solved("devil-broken") && ctx.at?.location === YARD,
-      act: () => ({ checkpoint: "before-the-bench" }),
-    },
+    // As she is out and clear of the doorway, or goes along the wall to the bench: whoever is still inside
+    // comes out after her, and they gather there. She sits down only then, or the level could end with
+    // some of them still in the smithy.
+    ...[
+      { id: "out-of-the-smithy", area: { x: [SEAM.yard + 4, 221], z: [SMITHY.z + 6.2, 6.8] } as const },
+      { id: "up-to-the-bench", area: { x: [SEAM.yard + 4, SMITHY.x - 0.9], z: [SMITHY.z + 4.9, 6.8] } as const },
+    ].map(
+      ({ id, area }): ArrivalDef => ({
+        id,
+        area,
+        active: (ctx) => ctx.solved("devil-broken") && ctx.world.facts.gathered !== true,
+        act: () => ({ stage: "they-gather", facts: { gathered: true }, companions: byTheBench, checkpoint: "before-the-bench" }),
+      }),
+    ),
   ],
   land: {
     ground: [{ shapes: ["yard-ground"], of: "meadow" }],
@@ -327,7 +334,7 @@ export const smithyScene: Scene = {
       // From anywhere about it, and from where she goes up to the five: there is nothing else left to do.
       reach: 3.4,
       prompt: "sit",
-      offered: (ctx) => ctx.solved("devil-broken") && ctx.world.carrying === null,
+      offered: ({ world }) => world.facts.gathered === true && world.carrying === null,
       // A save keeps who stands where, and nobody's seat: whoever comes back finds them all by the bench.
       act: () => ({ stage: "round-the-bench", end: "room-for-six", checkpoint: "at-the-bench", companions: byTheBench }),
     },
@@ -379,6 +386,14 @@ export const smithyScene: Scene = {
         { seconds: 2.3, objects: { board: { state: "through" } }, elli: { haul: null, face: HATCH } },
         // They go out, and the picture goes after them.
         { seconds: 1.9, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(0, 4.6, 1.3) }, camera: at(0, 3.8) },
+      ],
+    },
+    {
+      id: "they-gather",
+      beats: [
+        { seconds: 5.2, walk: spotsOf(FIVE, ABOUT_BENCH), elli: { face: at(-3.2, 5.6, 1.2) }, camera: at(REAL_BENCH.x - 0.6, REAL_BENCH.z + 0.6) },
+        // They look at her, and she at the bench.
+        { seconds: 1.6, face: Object.fromEntries(FIVE.map((id) => [id, at(REAL_BENCH.x + 0.6, 6.2)])), elli: { face: at(REAL_BENCH.x, REAL_BENCH.z, 0.5) } },
       ],
     },
     {
