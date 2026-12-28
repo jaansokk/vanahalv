@@ -788,12 +788,19 @@ describe("lights and the local time", () => {
         m.lights = [
           { id: "dusk", later: 1, active: () => false },
           { id: "shade", area: { x: [0, 2], z: [0, 2] }, dim: 0.4 },
-          { id: "night-falls", time: "night", area: { x: [2, 4], z: [2, 4] }, active: () => true },
+          { id: "night-falls", time: "night", over: 45, area: { x: [2, 4], z: [2, 4] }, active: () => true },
         ];
         (m.variations as Record<string, unknown>[])[0]!.localTime = true;
       }),
     );
     expect(v.problems).toEqual([]);
+  });
+
+  it("refuses a time of day that comes in less than 10 seconds, or a pace for a shade alone", () => {
+    const over = (light: Record<string, unknown>) => validateLevel(level((m) => (m.lights = [{ id: "dusk", active: () => false, ...light }]))).problems.map((p) => [p.code, p.path]);
+    expect(over({ later: 1, over: 10 })).toEqual([]);
+    for (const seconds of [9.9, 121, "20", NaN]) expect(over({ later: 1, over: seconds })).toEqual([["malformed", "lights[0].over"]]);
+    expect(over({ dim: 0.3, over: 20 })).toEqual([["malformed", "lights[0].over"]]);
   });
 
   it("refuses a light with no event or landmark, an unknown or doubled time, or too deep a shade", () => {
@@ -1181,6 +1188,8 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (at(m, "companions").starts = "asleep"))).toContainEqual(["bad-companion", "companions[0].starts"]);
     expect(found((m) => (at(m, "companions").starts = "waiting"))).toContainEqual(["bad-companion", "companions[0].waits"]);
     expect(found((m) => (at(m, "companions").id = "pail"))).toContainEqual(["duplicate-id", "companions[0].id"]);
+    expect(found((m) => (at(m, "companions").walks = "always"))).toEqual([["malformed", "companions[0].walks"]]);
+    expect(found((m) => (at(m, "companions").walks = true))).toEqual([]);
   });
 
   it("refuses a checkpoint without room beside it for everyone", () => {

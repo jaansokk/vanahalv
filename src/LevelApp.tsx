@@ -9,7 +9,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import type { WebGLRenderer } from "three";
-import { live, presetFor, stepLive, withoutFog } from "./lib/atmosphere";
+import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, type Preset } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
@@ -27,6 +27,7 @@ import { createLifecycle, readingNow, running, staging } from "./lib/level/lifec
 import { asideFor, heldIn, play, seatIn, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
 import { wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
+import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
@@ -72,6 +73,7 @@ import { WORK_ARM, toolOf, topOf } from "./lib/level/work";
 import type { LookTarget } from "./lib/look";
 import { madeId } from "./lib/made/catalogue";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
+import type { TimeOfDay } from "./lib/timeOfDay";
 import { body as inPlay, sized } from "./lib/traversal/body";
 import { standing as standingNow } from "./lib/traversal/step";
 import { wantsTouch } from "./lib/touch";
@@ -86,6 +88,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Landscape } from "./world/landscape/Landscape";
+import { DayClock } from "./world/DayClock";
 import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
@@ -302,26 +305,45 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   useEffect(() => () => passages.clear(), [passages]);
 
   // The light: the playthrough's time and weather, changed at the level's story events and
-  // landmarks. It starts as designed for the checkpoint rather than eased in, eases as it changes in
-  // play, and comes back as designed for the checkpoint under a failure's veil, since it is worked
-  // out from the world and where Elli stands.
+  // landmarks. It starts as designed for the checkpoint rather than eased in. In play a shade eases
+  // over about a second, and one time of day turns slowly into the next (./lib/level/daylight.ts). It
+  // comes back as designed for the checkpoint under a failure's veil, since it is worked out from the
+  // world and where Elli stands.
   const [lighting, setLighting] = useState<Lighting>(() => lightAt(module, start, checkpointPlace(module, start.checkpoint)));
   const lightingRef = useRef(lighting);
   // A test level's switch clears the fog. It is part of the page, never of the playthrough.
   const [fog, setFog] = useState(!fogSwitch || firstFog);
-  const preset = useMemo(() => {
-    const p = presetFor({ time: lighting.time, weather: lighting.weather }, airOf(module, location, shade(lighting.dim)));
-    return fog ? p : withoutFog(p);
-  }, [module, location, lighting.time, lighting.weather, lighting.dim, fog]);
+  const daylight = useRef<Daylight>(null as unknown as Daylight);
+  daylight.current ??= daylightOf(lighting.time);
+  // The times of day the light has any of now: one, or while it turns, those it goes between.
+  const [times, setTimes] = useState<readonly TimeOfDay[]>([lighting.time]);
+  // The light of a time of day here and now, in this place's air and shade.
+  const presetOf = useMemo(() => {
+    const made = new Map<TimeOfDay, Preset>();
+    return (time: TimeOfDay): Preset => {
+      let p = made.get(time);
+      if (!p) {
+        p = presetFor({ time, weather: lighting.weather }, airOf(module, location, shade(lighting.dim)));
+        if (!fog) p = withoutFog(p);
+        made.set(time, p);
+      }
+      return p;
+    };
+  }, [module, location, lighting.weather, lighting.dim, fog]);
+  const lightNow = useCallback(() => (Object.entries(daylight.current.shares) as [TimeOfDay, number][]).map(([time, share]): LightPart => [presetOf(time), share]), [presetOf]);
+  const dayNow = useCallback(() => daylight.current.shares, []);
   const onFog = useCallback((on: boolean) => {
     setFog(on);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${withFog(window.location.search, on)}${window.location.hash}`);
   }, []);
-  useState(() => stepLive(live, preset, 1));
+  useState(() => stepLiveMixed(live, lightNow(), 1));
   const onLight = useCallback((l: Lighting) => {
     lightingRef.current = l;
     setLighting(l);
+    daylight.current = turnTo(daylight.current, l.time, l.over);
+    setTimes(Object.keys(turning(daylight.current) ? { ...daylight.current.shares, [l.time]: 0 } : daylight.current.shares) as TimeOfDay[]);
   }, []);
+  const onTurned = useCallback(() => setTimes([daylight.current.to]), []);
   const view = module.locations.find((l) => l.id === location)!.view;
   // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
   const cameraAt = useCallback(
@@ -1116,17 +1138,21 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       get light() {
         return lightingRef.current;
       },
+      /** The share each time of day has in the light now: two or three while one turns into another. */
+      get day() {
+        return { ...daylight.current.shares };
+      },
       /** How dense the fog is now, which eases as the light does: 0 once a test level's switch has cleared it. */
       get fog() {
         return live.fogDensity;
       },
       /** The light sources shining now, where Elli stands, with each one's room's index or -1 outside. */
       get sources() {
-        return shiningAt(module, drawnNow(), lightingRef.current.time, feetNow());
+        return shiningAt(module, drawnNow(), dayNow(), feetNow());
       },
       /** Each light source's share of its strength now, by id, as what glows with it shows it. */
       get glows() {
-        return glowShares(module, drawnNow(), lightingRef.current.time);
+        return glowShares(module, drawnNow(), dayNow());
       },
       /** Each room: whether it has existing light, the best light the player could get in it, and why. */
       get rooms() {
@@ -1192,11 +1218,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
-          <AtmosphereDriver mode="scene" view={view} target={preset} settling={shown?.phase === "dark"} above={module.landscape ? aboveNow : undefined} />
+          <DayClock daylight={daylight} settling={shown?.phase === "dark"} onTurned={onTurned} />
+          <AtmosphereDriver mode="scene" view={view} target={lightNow} settling={shown?.phase === "dark"} above={module.landscape ? aboveNow : undefined} />
           <Sky mode="scene" />
           <Lights follow={follow} />
-          {module.landscape && <LandscapeBackdrop module={module} time={lighting.time} look={lookNow} settling={shown?.phase === "dark"} />}
-          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
+          {module.landscape && <LandscapeBackdrop module={module} times={times} day={dayNow} look={lookNow} settling={shown?.phase === "dark"} />}
+          {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} day={dayNow} settling={shown?.phase === "dark"} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
           {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={shownNow} grip={() => (traversal.pending ? gripped.current : null)} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />

@@ -14,20 +14,21 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
-import { ISO_FOG, live, stepLive, type Preset } from "../lib/atmosphere";
+import { ISO_FOG, live, stepLiveMixed, type Part, type Preset } from "../lib/atmosphere";
 import type { Mode, View } from "../lib/controls";
 import { easeStep } from "../lib/move";
 
 /**
  * Eases the shared atmosphere towards the screen's preset, `target`, and applies fog. The dream has
- * its own night; a scene's preset follows the time of day and its weather. `above` tells how far the
+ * its own night; a scene's preset follows the time of day and its weather. In a level it may be
+ * several at once, by their shares, as one time of day turns into another. `above` tells how far the
  * camera has turned to look down, from 0 to 1, where it turns as Elli walks: by the view by default.
  */
-export function AtmosphereDriver({ mode, view, target, settling, above }: { mode: Mode; view: View; target: Preset; settling: boolean; above?: () => number }) {
+export function AtmosphereDriver({ mode, view, target, settling, above }: { mode: Mode; view: View; target: Preset | (() => readonly Part[]); settling: boolean; above?: () => number }) {
   const scene = useThree((s) => s.scene);
   const viewFog = useRef(1);
   useFrame((_, dt) => {
-    stepLive(live, target, easeStep(dt, 1.4, settling));
+    stepLiveMixed(live, typeof target === "function" ? target() : [[target, 1]], easeStep(dt, 1.4, settling));
     // The isometric camera sits further from the ground, so it gets thinner fog.
     const thinned = mode !== "scene" ? 1 : above ? 1 + (ISO_FOG - 1) * above() : view === "iso" ? ISO_FOG : 1;
     viewFog.current += (thinned - viewFog.current) * easeStep(dt, 2, settling);
