@@ -65,6 +65,7 @@ export const bridgeScene: Scene = {
     "devil-twelve": ["a dead devil with twelve heads", "surnud kaheteistkümne peaga vanahalb"],
     "stream-in-the-hole": ["Elli stands in a hole up to her knees. The way out is a jump.", "Elli seisab põlvini augus. Välja saab hüpates."],
     "stream-hole": ["The hole is just Elli's size.", "Auk on täpselt Elli suurune."],
+    "stream-five": ["Two elder brothers and three wives come over the bridge.", "Üle silla tulevad kaks vanemat venda ja kolm naist."],
     "stream-found": ["“Look how small his hole is!” says the eldest brother.", "„Vaata, kui väike tema auk on!“ ütleb vanem vend."],
     "stream-come-on": ["“Come on, little brother.”", "„Tule, väikevend.“"],
   },
@@ -161,7 +162,7 @@ export const bridgeScene: Scene = {
     {
       id: "stream-they-come",
       beats: [
-        ...FILE.map((id, i) => ({ seconds: 0.9, run: true, enter: { [id]: { x: 1.4, z: -5.6 - 0.8 * (i % 2) } }, walk: { [id]: ON_THE_BRIDGE[i]! }, ...(i === 0 ? { elli: { face: { x: 8.6, z: -6, y: 1.6 } } } : {}) })),
+        ...FILE.map((id, i) => ({ seconds: 0.9, run: true, enter: { [id]: { x: 1.4, z: -5.6 - 0.8 * (i % 2) } }, walk: { [id]: ON_THE_BRIDGE[i]! }, ...(i === 0 ? { say: "stream-five", elli: { face: { x: 8.6, z: -6, y: 1.6 } } } : {}) })),
         { seconds: 2.2 },
         { seconds: 2.6, say: "stream-found" },
         { seconds: 2.4, say: "stream-come-on" },
@@ -170,7 +171,7 @@ export const bridgeScene: Scene = {
     {
       id: "stream-they-catch-up",
       beats: [
-        ...FILE.map((id, i) => ({ seconds: 0.7, run: true, enter: { [id]: { x: 10.2, z: -6, y: BED + 3.05 } }, walk: { [id]: CATCH_UP[i]! }, ...(i === 0 ? { elli: { face: { x: 15, z: -5, y: 1.2 } } } : {}) })),
+        ...FILE.map((id, i) => ({ seconds: 0.7, run: true, enter: { [id]: { x: 10.2, z: -6, y: BED + 3.05 } }, walk: { [id]: CATCH_UP[i]! }, ...(i === 0 ? { say: "stream-five", elli: { face: { x: 15, z: -5, y: 1.2 } } } : {}) })),
         { seconds: 2.2, say: "stream-found" },
         { seconds: 2.2, say: "stream-come-on" },
       ],

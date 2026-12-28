@@ -52,7 +52,7 @@ export const shoreScene: Scene = {
     "shore-nobody": ["The lake is still. There is nobody here.", "Järv on vaikne. Siin ei ole kedagi."],
     "shore-knocking": ["There is a faint knocking in the footprint.", "Jalajälje seest kostab tasast koputamist."],
     "shore-knock": ["Knock back", "Koputa vastu"],
-    "shore-five-knocks": ["Five knocks come back.", "Vastu tuleb viis koputust."],
+    "shore-five-knocks": ["Five knocks come back. The footprints go on along the shore.", "Vastu tuleb viis koputust. Jäljed lähevad mööda kallast edasi."],
   },
   locations: [{ id: PLACE, name: "shore", kind: "exterior", view: "side", lane: 0, area: { x: [SHORE, SEAM.yard], z: [-54, 3] } }],
   turns: [{ id: "shore-turn", from: PLACE, to: "smithy-yard", area: { x: [188, 196], z: [-3, 3] }, begins: { x: 188.5, z: 0 }, settles: { x: 195.5, z: 0 } }],
