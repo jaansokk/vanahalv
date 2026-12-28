@@ -11,8 +11,7 @@ import { haulSpot } from "../../grapple";
 import { lengthOf, seatIn } from "../../moments";
 import { failStaged, objective, offerAt, waitingIn } from "../../state";
 import { fairFrom, readSweeps, restartSweeps, stepSweeps, sweptBy, type Sweeps } from "../../sweeps";
-import { comes } from "./coming";
-import { begin, does, offered, reads, resumed, sweepsWhen } from "./playing";
+import { begin, comes, does, offered, reads, resumed, sweepsWhen } from "../../playTesting";
 import { BROTHERS, FIVE } from "./six";
 import { BOOK as BOOK_AT, REAL_BENCH, SMITHY, smithyScene } from "./smithy";
 

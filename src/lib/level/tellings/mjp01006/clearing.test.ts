@@ -12,8 +12,7 @@ import { worldTerrain } from "../../reach";
 import { stepSeated, UPRIGHT } from "../../sitting";
 import { interact, letGo } from "../../state";
 import { BENCH, BLOCK, LOGS, STUMPS } from "./clearing";
-import { caught, comes } from "./coming";
-import { begin, does, offered, resumed } from "./playing";
+import { begin, caught, comes, does, offered, resumed } from "../../playTesting";
 import { COMPANIONS, FIVE } from "./six";
 import { ROAD } from "./way";
 

@@ -88,7 +88,7 @@ export interface Staged {
   book?: Id;
 }
 
-/** Where each companion in the level stands now, which only play knows: where one told to wait waits. */
+/** Where each companion in the level stands now, which only play knows: where one told to wait waits, and what a rule that asks for one is told (`LevelContext.companion`). */
 export type Stands = Readonly<Record<Id, Place>>;
 
 /** The runtime's own prompts, which a module's strings don't hold: picking up, putting down and reading a book. */
@@ -144,10 +144,11 @@ function freeze<T>(value: T): T {
   return value;
 }
 
-/** The context a module's behaviour reads, with Elli at `at`, and for an interaction where the sweeps are now. */
-export function contextOf(state: LevelState, at: Place | null, sweeps: Readonly<Record<Id, SweepReading>> = {}): LevelContext {
+/** The context a module's behaviour reads, with Elli at `at`, for an interaction where the sweeps are now, and where the companions stand, for what may ask for them. */
+export function contextOf(state: LevelState, at: Place | null, sweeps: Readonly<Record<Id, SweepReading>> = {}, stands: Stands = {}): LevelContext {
   const solved = new Set(state.world.solved);
-  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id), sweep: (id: Id) => sweeps[id] ?? null });
+  const companion = (id: Id) => ((state.world.companions?.[id]?.doing ?? "away") === "away" ? null : (stands[id] ?? null));
+  return Object.freeze({ world: state.world, kept: state.kept, variation: state.variation, at, solved: (id: Id) => solved.has(id), sweep: (id: Id) => sweeps[id] ?? null, companion });
 }
 
 /** The world as the module lays it out, before its variations are set up. */
@@ -276,10 +277,11 @@ const offered = new WeakMap<LevelModule, WeakMap<LevelState, Offer[]>>();
  * Everything Interact can do now, wherever Elli stands: the level's interactions, then reading a book,
  * taking and putting down. A book asks for both her hands, so it is offered only while they are empty.
  * Putting down has no place here: `offerAt` finds where. Read once per state, or, in a level with
- * sweeps, each time it is asked with where they are now. Without `sweeps` they are taken as lying still.
+ * sweeps or companions, each time it is asked with where they are now. Without `sweeps` they are taken as
+ * lying still, and without `stands` nobody knows where a companion is.
  */
-export function offers(module: LevelModule, state: LevelState, sweeps?: Sweeps): Offer[] {
-  if (sweeps && module.sweeps?.length) return listOffers(module, state, sweeps);
+export function offers(module: LevelModule, state: LevelState, sweeps?: Sweeps, stands?: Stands): Offer[] {
+  if ((sweeps && module.sweeps?.length) || (stands && module.companions?.length)) return listOffers(module, state, sweeps, stands);
   let byState = offered.get(module);
   if (!byState) offered.set(module, (byState = new WeakMap()));
   let list = byState.get(state);
@@ -287,10 +289,10 @@ export function offers(module: LevelModule, state: LevelState, sweeps?: Sweeps):
   return list;
 }
 
-function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = stillSweeps(module, state)): Offer[] {
+function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = stillSweeps(module, state), stands?: Stands): Offer[] {
   if (state.world.ending !== null) return [];
   const swept = readSweeps(module, sweeps, null);
-  const ctx = contextOf(state, null, swept);
+  const ctx = contextOf(state, null, swept, stands);
   const list: Offer[] = [];
   for (const i of module.interactions ?? []) {
     const place = targetPlace(module, state.world, i.target);
@@ -344,6 +346,8 @@ export interface Stance {
   swimming?: boolean;
   /** Where the level's sweeps are now: taken as lying still without it. */
   sweeps?: Sweeps;
+  /** Where the companions stand now: known of none without it. */
+  stands?: Stands;
 }
 
 /**
@@ -365,8 +369,8 @@ export function waitingIn(module: LevelModule, state: LevelState, location: Id):
  * The offers with each sweep's at the nearest point of its body to Elli at `at`, and without those for
  * one about to go: a hand that set out for it now might come too late.
  */
-export function offersNear(module: LevelModule, state: LevelState, at: Place, sweeps?: Sweeps): Offer[] {
-  const list = offers(module, state, sweeps);
+export function offersNear(module: LevelModule, state: LevelState, at: Place, sweeps?: Sweeps, stands?: Stands): Offer[] {
+  const list = offers(module, state, sweeps, stands);
   if (!list.some((o) => o.sweep !== undefined)) return list;
   const swept = readSweeps(module, sweeps ?? stillSweeps(module, state), at);
   return list.flatMap((o) => {
@@ -387,7 +391,7 @@ export function offersNear(module: LevelModule, state: LevelState, at: Place, sw
  * book, putting down what she carries says that it is to read. What she `keeps` now isn't put down.
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
-  const list = offersNear(module, state, at, stance.sweeps);
+  const list = offersNear(module, state, at, stance.sweeps, stance.stands);
   const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
@@ -521,12 +525,12 @@ const ignored = (state: LevelState, reason: "not-offered" | "ended"): Step => ({
  * (./reading.ts), which tells `seePage` and `finishBook` as she goes. An offer that isn't open now, as a spent mechanism
  * or a second press, changes nothing. An interaction with a door changes only doors, facts, solved
  * work and what is said: an ending, a save, a failure, a staged moment or a change to anything else is
- * refused. `stands` says where the companions are, for one told to wait there, and `sweeps` where the
- * level's sweeps are, taken as lying still without it.
+ * refused. `stands` says where the companions are, for one told to wait there and for a rule that asks,
+ * and `sweeps` where the level's sweeps are, taken as lying still without it.
  */
 export function interact(module: LevelModule, state: LevelState, id: string, at: Place, put?: Place, stands?: Stands, sweeps?: Sweeps): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
-  const offer = offers(module, state, sweeps).find((o) => o.id === id);
+  const offer = offers(module, state, sweeps, stands).find((o) => o.id === id);
   if (!offer) return ignored(state, "not-offered");
   if (offer.kind === "read") return { state, events: [{ kind: "opened", book: offer.object! }] };
   if (offer.kind !== "level") {
@@ -539,7 +543,7 @@ export function interact(module: LevelModule, state: LevelState, id: string, at:
   const def = module.interactions!.find((i) => i.id === id)!;
   let outcome: Outcome;
   try {
-    outcome = def.act(contextOf(state, at, module.sweeps?.length ? readSweeps(module, sweeps ?? stillSweeps(module, state), at) : undefined));
+    outcome = def.act(contextOf(state, at, module.sweeps?.length ? readSweeps(module, sweeps ?? stillSweeps(module, state), at) : undefined, stands));
   } catch (e) {
     return { state, events: [{ kind: "error", message: `${def.id} failed: ${String(e)}` }] };
   }
@@ -629,11 +633,12 @@ export const HANGS_S = 0.8;
 
 /**
  * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
- * the ground and `hanging` what she hangs from, or null.
+ * the ground, `hanging` what she hangs from, or null, and `stands` where the companions are. One that
+ * waits for them is asked again for as long as she is there.
  */
-export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null): ArrivalDef | null {
+export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null, stands?: Stands): ArrivalDef | null {
   if (state.world.ending !== null || !module.arrivals?.length) return null;
-  const ctx = contextOf(state, at);
+  const ctx = contextOf(state, at, undefined, stands);
   const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= (a.hangsFor ?? HANGS_S));
   const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
   return module.arrivals.find(happens) ?? null;
@@ -650,7 +655,7 @@ export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place
   if (!def || state.world.arrived?.includes(id)) return { state, events: [] };
   let outcome: Outcome;
   try {
-    outcome = def.act(contextOf(state, at));
+    outcome = def.act(contextOf(state, at, undefined, stands));
   } catch (e) {
     // It counts as happened, or it would throw again at every frame she stands there.
     return { state: freeze(withArrival(state, id)), events: [{ kind: "error", message: `${id} failed: ${String(e)}` }] };
@@ -693,7 +698,7 @@ export function finishBook(module: LevelModule, state: LevelState, id: Id, at: P
   if (!book || state.world.read?.includes(id) || !seenThrough(book, state)) return { state, events: [] };
   let outcome: Outcome;
   try {
-    outcome = book.read?.(contextOf(state, at)) ?? {};
+    outcome = book.read?.(contextOf(state, at, undefined, stands)) ?? {};
   } catch (e) {
     // It counts as read, as an arrival that throws counts as happened.
     return { state: freeze(withRead(state, id)), events: [{ kind: "error", message: `${id} failed once read: ${String(e)}` }] };
@@ -704,11 +709,11 @@ export function finishBook(module: LevelModule, state: LevelState, id: Id, at: P
 }
 
 /** The state once Elli has read the book `id` to its last page in one go and put it back, and any moment its end stages is over: for looking ahead, as ./roomLight.ts does. */
-export function readThrough(module: LevelModule, state: LevelState, id: Id, at: Place): Step {
+export function readThrough(module: LevelModule, state: LevelState, id: Id, at: Place, stands?: Stands): Step {
   const seen = (bookOf(module, id)?.passages ?? []).reduce((now, page) => seePage(module, now, page), state);
-  const step = finishBook(module, seen, id, at);
+  const step = finishBook(module, seen, id, at, stands);
   const staged = step.events.find((e) => e.kind === "staged");
-  return staged ? commitStaged(module, seen, staged.staged) : step;
+  return staged ? commitStaged(module, seen, staged.staged, stands) : step;
 }
 
 /**

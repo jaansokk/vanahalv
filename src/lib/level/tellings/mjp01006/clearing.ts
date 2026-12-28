@@ -6,10 +6,8 @@
 // Should she walk on with it whole, they get up after her and go to it. The logs on the stumps are
 // there to try the axe on, and nothing more.
 
-import { placeMade, type Id, type LevelContext, type MomentDef, type Outcome, type SeatDef, type Spot } from "@vanahalv/level";
-import type { Scene } from "./scene";
+import { placeMade, stretches, type Id, type LevelContext, type MomentDef, type Outcome, type Scene, type SeatDef, type Spot } from "@vanahalv/level";
 import { FIVE } from "./six";
-import { stretches } from "./stretch";
 import { ROAD, SEAM } from "./way";
 
 const PLACE = "clearing";

@@ -8,13 +8,11 @@
 // its east end, the gate at GATE with the beam towards the road (../../../made/things/millpond.ts and
 // milldam.ts). All the rest is the level's own ground, which rises a little over the pipe (culvert.ts).
 
-import { placeMade, type Area, type LevelContext, type ShapeDef, type Spot } from "@vanahalv/level";
+import { placeMade, stretches, type Area, type LevelContext, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { BED, CULVERT as RINGS, MOUTH } from "../../../made/things/culvert";
 import { BELOW, BROOK_ON, CROSSING, FOOTPRINT, HANG, downstream } from "../../../made/things/milldam";
 import { BRINGS, GATE as GATE_AT, RUNS_OUT, STONES, WATER, kneelers, openings, outOf, shoreAt } from "../../../made/things/millpond";
-import type { Scene } from "./scene";
 import { FIVE } from "./six";
-import { stretches } from "./stretch";
 import { ROAD, SEAM } from "./way";
 
 export const POND = { x: 85.7, z: -4.4 } as const;

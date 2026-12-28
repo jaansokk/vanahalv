@@ -1,8 +1,7 @@
 // The five who go with Elli. She is the youngest brother; the last of the three women is his wife,
 // and she is one of the group and nothing more to a six-year-old.
 
-import { placePerson, type CompanionDef } from "@vanahalv/level";
-import type { Line } from "./scene";
+import { placePerson, type CompanionDef, type Line } from "@vanahalv/level";
 
 export const BROTHERS = ["elder", "middle"] as const;
 export const WIVES = ["elders-wife", "middles-wife"] as const;

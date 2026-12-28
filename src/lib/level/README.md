@@ -282,6 +282,14 @@ It walks round what stands in its way, over level, dry, safe ground with room fo
 
 **Only walking.** With `walks: true` a companion never runs. It keeps her pace while she walks, and walks briskly, at 1.8 m/s (`COMPANIONS.brisk`), to catch up or to make way. When she runs it falls behind, and after a long run comes in again from outside the frame, as any does. In a staged moment it walks where the beat has it `run`, at 1.08 m/s, so give the beat the time. Use it for grown people, whose run at a child's heels looks odd.
 
+**Waiting until everybody is there.** `ctx.companion("boy")` is the place where he stands now, with its `location`, or null while he is away. An interaction's `offered` and `act`, an arrival's `active` and `act`, and a book's `read` can ask it:
+
+```ts
+{ id: "both-inside", area: HOUSE, active: (ctx) => ctx.companion("boy")?.location === "bread-house", act: () => ({ stage: "she-takes-him" }) }
+```
+
+An arrival is asked again for as long as Elli is in its area, so it happens as he comes in, and she needn't move. He follows about 1 m behind her: at a doorway she has to come that much farther in before he is inside too, so leave room for it. Every other check gets null, those of hazards, lights, guidance and doors among them, so don't make a guidance step's target an interaction that waits for a companion.
+
 **Never in her way.** A companion is a body, a post 0.3 m in radius and as tall as it is, so it passes through no one and nothing, and no one through it.
 
 - In a side view it keeps 0.75 m to a side of her lane, behind it where there is ground there, so she can turn back past the whole file. It crosses the lane only where she isn't coming. By the owner's decision it is off her lane, not aside for her: her lane is hers.
@@ -845,13 +853,20 @@ The folder holds only such levels, and `fixtures/` none, so the test that fixtur
 | File | What it holds |
 | --- | --- |
 | `way.ts` | What the scenes share: the seams, where one hands Elli over to the next at a fixed height on flat, clear ground, and the light, by story event |
-| `scene.ts` | What a scene is, lists of the level's own parts and its share of the landscape, and `join`. Every line stands in it in both languages, each key once in the whole level |
 | `six.ts` | The companions |
 | `passages.ts` | The passages, with their readings, review and credit, which names who told it and who wrote it down |
-| `bridge.ts`, `camp.ts`, `pond.ts`, `clearing.ts`, `forest.ts`, `shore.ts`, `smithy.ts` | A scene each, with a test beside it that plays it by its rules, in order and out of it, using `playing.ts` |
+| `bridge.ts`, `camp.ts`, `pond.ts`, `clearing.ts`, `forest.ts`, `shore.ts`, `smithy.ts` | A scene each, with a test beside it that plays it by its rules, in order and out of it |
 | `through.ts` | The whole telling by its rules alone, one step after another. Its test checks that every scene hands her on to the next, that every passage is shown, and that each step can be resumed |
 
 Scenes with fixed seams can be written side by side, and one can be laid out afresh without touching the others.
+
+What every such level needs is beside the runtime, so import it and don't copy it:
+
+- **For its scenes**, from `@vanahalv/level`. A `Scene` ([scenes.ts](scenes.ts)) holds its lines in both languages, its share of the level's lists, the `facts` it reads or sets, its `guidance` and its share of the landscape, and `joinScenes` joins them. It refuses a line or a fact written twice. Declare every fact, as null where it has no value yet. Keep one order in all: the text and facts, the places and their light, what stands there, what happens there, and `land` last.
+- **For the ground**, from `@vanahalv/level` ([laying.ts](laying.ts)). `flat`, `slope` and `bound` are level ground, ground that falls along x, and a wall nobody sees that holds Elli in. `stretches` lays ground whose edges wander, with its bounds.
+- **For its tests.** [playTesting.ts](playTesting.ts) plays a level by its rules: `begin`, `does`, `reads`, `comes` and `resumed` for a scene, and `playthrough` for `through.ts`. Whoever follows is taken to be beside her there, unless the test says where they stand. [edgesTesting.ts](edgesTesting.ts) finds where she could walk off the land, and [companionsTesting.ts](companionsTesting.ts) walks her and those who follow.
+
+**Names.** The validator refuses a state that a beat, a light source or an outcome names and the thing doesn't have. It asks each function once, as the level begins, so it can't see one that depends on what has happened. [tellings.test.ts](tellings.test.ts) finds those: it plays every level through by its `through.ts`, and lists each fact, piece of solved work, thing, state or line that a function names and the level doesn't have, each encounter left unsolved, and each thing that a moment leaves in one state and its outcome in another ([namesTesting.ts](namesTesting.ts)). It sees only the way that is played, so test a mistake or a side way in its scene's own test.
 
 ## Private levels
 
@@ -930,7 +945,10 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [validate.test.ts](validate.test.ts) | A valid level, an older format, and broken references, assets, geometry, terrain, paces, state, checkpoints, endings, variations, strings, lanes, turns, lights, rooms' ceilings and light sources, boxes that glow with a source, doors, guidance, companions with no room, assets built in code and what they can do, arrivals and moments that name what isn't there or can't finish, an arrival by hanging where she can't, watchers, a mover's way through a wall or a figure and its patience, what a variation may change, a thing's `prevents` beyond a climb, and a checkpoint in water deep enough to swim in beside something to carry |
 | [place.test.ts](place.test.ts) | Locations and their margins, checkpoint areas and the offer in reach |
 | [registry.test.ts](registry.test.ts), [LevelIndex.test.tsx](../../ui/LevelIndex.test.tsx) | Finding and loading levels, validating every one, and listing those made from tellings first |
-| [tellings.test.ts](tellings.test.ts) | What a telling's passages must carry, tried on invented ones, and every level made from a telling |
+| [tellings.test.ts](tellings.test.ts) | What a telling's passages must carry, tried on invented ones, and every level made from a telling, played through with the names it uses checked |
+| [names.test.ts](names.test.ts) | Each kind of misspelt name planted in an invented level, and found by the validator or as it is played |
+| [scenes.test.ts](scenes.test.ts), [laying.test.ts](laying.test.ts) | Scenes joined into a level, and the ground they lay |
+| [together.test.ts](together.test.ts) | Rules that wait until everybody is there, with a companion who walks in behind Elli, one left outside and one away |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
 | [text.test.ts](text.test.ts) | A level's strings in each language, the marked fallback, the runtime's prompts, the controls' hints, the deep's among them, the line for a thing she let go of, and the page's options |
 | [passages.test.tsx](passages.test.tsx) | Passages experienced and kept through a restore and a save, gone with a new playthrough, the ones on screen after each step, what each shows in each mode with who made the reading and its review, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |

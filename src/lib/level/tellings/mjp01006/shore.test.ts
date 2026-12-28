@@ -8,7 +8,7 @@ import level from "../mjp01006.level";
 import { checkpointsAt } from "../../place";
 import { applyOutcome, arrivalAt, arrive, hazardAt, objective, reach } from "../../state";
 import { FLATS, SHORE } from "./forest";
-import { after, begin, offered, reads, resumed } from "./playing";
+import { after, begin, offered, reads, resumed } from "../../playTesting";
 import { FIVE } from "./six";
 import { SEAM } from "./way";
 

@@ -5,7 +5,7 @@ import level from "../mjp01006.level";
 import { lightAt } from "../..";
 import { objective, restoreSave, snapshot } from "../../state";
 import { FIVE } from "./six";
-import { resumed } from "./playing";
+import { resumed } from "../../playTesting";
 import { through } from "./through";
 
 const steps = through(level);

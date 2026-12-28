@@ -10,20 +10,15 @@
 // the stone, which stands against the bushes, so that there is no way behind it to be caught in. A
 // neck opens the glade to the road beyond the three.
 
-import { placeBook, placeMade, type LightSourceDef, type MomentDef, type Outcome, type ShapeDef, type Spot } from "@vanahalv/level";
-import type { Scene } from "./scene";
+import { bound, flat, placeBook, placeMade, type LightSourceDef, type MomentDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { FIVE } from "./six";
 import { ROAD, SEAM } from "./way";
 
-const EARTH = "#4f5140";
 /** Half the ground of the road between its bushes. */
 const VERGE = 1.9;
 const FIRE = { x: 52.4, z: -3.7 } as const;
 /** Its back against the bushes. */
 export const STONE = { x: 60.3, z: -5.2 } as const;
-
-const flat = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, -0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0], 1, z[1] - z[0]], colour: EARTH });
-const bound = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 2, (z[0] + z[1]) / 2], size: [x[1] - x[0], 4, z[1] - z[0]], colour: EARTH });
 
 const BOUNDS: readonly ShapeDef[] = [
   bound("camp-turn-north", [40.5, 48], [-2.8, -2.6]),
@@ -146,43 +141,6 @@ export const campScene: Scene = {
     ...stone.shapes,
     { id: "camp-birch", at: [50.3, 1.5, -7.1], size: [0.56, 3, 0.56], colour: "#8d8a7f" },
   ],
-  land: {
-    ground: [{ shapes: ["camp-road", "camp-clearing", "camp-corner", "camp-path", "camp-hollow", "camp-neck"], of: "meadow" }],
-    patches: [
-      // Trodden bare round the fire, where others have camped, and burnt under it.
-      { of: "road", in: { line: [{ x: 50.8, z: -2.6 }, { x: 52.2, z: -3.9 }, { x: 53.3, z: -4.4 }], width: 2.1 } },
-      { of: "road", in: { line: [{ x: 51.8, z: -4.9 }, { x: 52.9, z: -3.1 }, { x: 54.2, z: -2 }], width: 1.1 } },
-      { of: "cinders", in: { at: FIRE, radius: 0.75 } },
-    ],
-    roads: [
-      { line: [{ x: 46, z: 0 }, { x: 58, z: 0.1 }, { x: 68, z: -0.1 }, { x: SEAM.pond, z: 0 }], width: ROAD },
-      { line: [{ x: 53.2, z: -0.6 }, { x: 54.6, z: -3 }, { x: 55.3, z: -5.8 }, { x: 57.2, z: -6.9 }, { x: 59.4, z: -6.5 }, { x: 61.2, z: -5.9 }, { x: 62.3, z: -4.2 }, { x: 62.5, z: -2.4 }, { x: 63.4, z: -0.6 }], width: 0.8 },
-    ],
-    rises: [
-      { line: [{ x: 44, z: -16, y: 1.4 }, { x: 58, z: -18, y: 2 }, { x: 72, z: -16, y: 1 }], spread: 9 },
-      { line: [{ x: 40, z: -44, y: 6 }, { x: 66, z: -48, y: 7 }], spread: 20 },
-    ],
-    bounds: BOUNDS.map((s) => s.id),
-    // Not before the road where it is seen from the side, nor round the hedge, which has bushes of its own.
-    borders: [{ along: BOUNDS.map((s) => s.id).filter((id) => !["camp-turn-south", "camp-hedge", "camp-hedge-hollow"].includes(id)) }],
-    planting: [
-      // The bushes the road goes through, and those between it and the path.
-      { in: { x: [54.8, 61], z: [-6, -1] }, density: 500, mix: { bush: 1 }, size: [0.6, 1.1] },
-      { in: [{ x: [55, 71], z: [1.6, 7] }, { x: [60, 71], z: [-8.5, -1] }], density: 150, mix: { bush: 1 }, size: [0.7, 1.35] },
-      { in: { x: [56, 68], z: [2, 4.2] }, density: 260, mix: { bush: 1 }, size: [0.55, 0.85] },
-      { in: { x: [55, 65], z: [-11, -7.6] }, density: 110, mix: { bush: 1 }, size: [0.8, 1.5] },
-      { in: [{ x: [42, 56], z: [2.6, 8] }, { x: [70, 86], z: [2.6, 7] }, { x: [70, 86], z: [-8, -2.6] }, { x: [44, 54], z: [-13, -8.6] }], density: 22, mix: { bush: 1 }, size: [0.6, 1.2] },
-      { in: { x: [40, 86], z: [-34, -9.5] }, density: 5.5, mix: { pine: 5, birch: 3, spruce: 1 } },
-      { in: { x: [40, 86], z: [6, 20] }, density: 1.4, mix: { birch: 1, bush: 3 } },
-      { in: [{ x: [44, 86], z: [-14, 9] }], density: 90, mix: { "tall-grass": 1 } },
-      { in: { x: [44, 86], z: [-14, 10] }, density: 1.6, mix: { stone: 3, "fallen-wood": 1 } },
-    ],
-    standing: [
-      { shapes: ["camp-birch"], of: "birch", size: 1.6 },
-      { shapes: BUSHES.map((s) => s.id), of: "bush" },
-    ],
-    places: { camp: { fog: 0.7, light: 3 } },
-  },
   objects: [
     fire.object,
     ...THREE.map((e) => pair(e.id, e.at, e.yaw)),
@@ -235,4 +193,41 @@ export const campScene: Scene = {
     { id: "camp-by-the-fire", location: "camp", at: { x: 55, z: 0 } },
     { id: "camp-by-the-stone", location: "camp", at: { x: 60, z: -6.3 } },
   ],
+  land: {
+    ground: [{ shapes: ["camp-road", "camp-clearing", "camp-corner", "camp-path", "camp-hollow", "camp-neck"], of: "meadow" }],
+    patches: [
+      // Trodden bare round the fire, where others have camped, and burnt under it.
+      { of: "road", in: { line: [{ x: 50.8, z: -2.6 }, { x: 52.2, z: -3.9 }, { x: 53.3, z: -4.4 }], width: 2.1 } },
+      { of: "road", in: { line: [{ x: 51.8, z: -4.9 }, { x: 52.9, z: -3.1 }, { x: 54.2, z: -2 }], width: 1.1 } },
+      { of: "cinders", in: { at: FIRE, radius: 0.75 } },
+    ],
+    roads: [
+      { line: [{ x: 46, z: 0 }, { x: 58, z: 0.1 }, { x: 68, z: -0.1 }, { x: SEAM.pond, z: 0 }], width: ROAD },
+      { line: [{ x: 53.2, z: -0.6 }, { x: 54.6, z: -3 }, { x: 55.3, z: -5.8 }, { x: 57.2, z: -6.9 }, { x: 59.4, z: -6.5 }, { x: 61.2, z: -5.9 }, { x: 62.3, z: -4.2 }, { x: 62.5, z: -2.4 }, { x: 63.4, z: -0.6 }], width: 0.8 },
+    ],
+    rises: [
+      { line: [{ x: 44, z: -16, y: 1.4 }, { x: 58, z: -18, y: 2 }, { x: 72, z: -16, y: 1 }], spread: 9 },
+      { line: [{ x: 40, z: -44, y: 6 }, { x: 66, z: -48, y: 7 }], spread: 20 },
+    ],
+    bounds: BOUNDS.map((s) => s.id),
+    // Not before the road where it is seen from the side, nor round the hedge, which has bushes of its own.
+    borders: [{ along: BOUNDS.map((s) => s.id).filter((id) => !["camp-turn-south", "camp-hedge", "camp-hedge-hollow"].includes(id)) }],
+    planting: [
+      // The bushes the road goes through, and those between it and the path.
+      { in: { x: [54.8, 61], z: [-6, -1] }, density: 500, mix: { bush: 1 }, size: [0.6, 1.1] },
+      { in: [{ x: [55, 71], z: [1.6, 7] }, { x: [60, 71], z: [-8.5, -1] }], density: 150, mix: { bush: 1 }, size: [0.7, 1.35] },
+      { in: { x: [56, 68], z: [2, 4.2] }, density: 260, mix: { bush: 1 }, size: [0.55, 0.85] },
+      { in: { x: [55, 65], z: [-11, -7.6] }, density: 110, mix: { bush: 1 }, size: [0.8, 1.5] },
+      { in: [{ x: [42, 56], z: [2.6, 8] }, { x: [70, 86], z: [2.6, 7] }, { x: [70, 86], z: [-8, -2.6] }, { x: [44, 54], z: [-13, -8.6] }], density: 22, mix: { bush: 1 }, size: [0.6, 1.2] },
+      { in: { x: [40, 86], z: [-34, -9.5] }, density: 5.5, mix: { pine: 5, birch: 3, spruce: 1 } },
+      { in: { x: [40, 86], z: [6, 20] }, density: 1.4, mix: { birch: 1, bush: 3 } },
+      { in: [{ x: [44, 86], z: [-14, 9] }], density: 90, mix: { "tall-grass": 1 } },
+      { in: { x: [44, 86], z: [-14, 10] }, density: 1.6, mix: { stone: 3, "fallen-wood": 1 } },
+    ],
+    standing: [
+      { shapes: ["camp-birch"], of: "birch", size: 1.6 },
+      { shapes: BUSHES.map((s) => s.id), of: "bush" },
+    ],
+    places: { camp: { fog: 0.7, light: 3 } },
+  },
 };

@@ -1,8 +1,11 @@
 // What a level made from a telling must carry (see ./README.md, Levels made from tellings): passages
 // the archive can find again, credited and permitted, with every reading saying who made it and whether
 // a person has checked it. There may be no such level yet, so the rule is tried on invented ones first.
+// And each is played through by its rules, with the names its functions use checked on the way.
 import { describe, expect, it } from "vitest";
-import type { PassageDef } from "./contract";
+import type { LevelModule, PassageDef } from "./contract";
+import { slipsIn } from "./namesTesting";
+import type { Passed } from "./playTesting";
 import { levelSources, loadLevel } from "./registry";
 import { validateLevel } from "./validate";
 
@@ -55,6 +58,9 @@ describe("what a telling's passages carry", () => {
   });
 });
 
+/** Each level's way through, from its folder. */
+const WAYS = import.meta.glob<{ through: (level: LevelModule) => Passed[] }>("./tellings/*/through.ts");
+
 describe("the levels made from tellings", () => {
   // One test for all of them, so that it stands with none.
   it("validate, and carry what they must", async () => {
@@ -63,6 +69,17 @@ describe("the levels made from tellings", () => {
       if (!loaded.ok) throw new Error(loaded.message);
       expect(validateLevel(loaded.module, { file: id }).problems, id).toEqual([]);
       expect(tellingProblems((loaded.module as { passages?: PassageDef[] }).passages), id).toEqual([]);
+    }
+  }, 60_000);
+
+  it("can be played through, using no name that they don't have", async () => {
+    for (const { id } of levelSources().filter((s) => s.origin === "telling")) {
+      const loaded = await loadLevel(id);
+      if (!loaded.ok) throw new Error(loaded.message);
+      const way = WAYS[`./tellings/${id}/through.ts`];
+      if (!way) throw new Error(`"${id}" has no way through: write tellings/${id}/through.ts`);
+      const { through } = await way();
+      expect(slipsIn(loaded.module as LevelModule, through), id).toEqual([]);
     }
   }, 60_000);
 });

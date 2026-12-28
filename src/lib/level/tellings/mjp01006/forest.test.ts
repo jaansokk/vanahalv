@@ -11,10 +11,10 @@ import level from "../mjp01006.level";
 import { gather, gone, type Walker } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { lengthOf } from "../../moments";
-import { applyOutcome, arrivalAt, arrive, failAttempt, footing, hazardAt, objective } from "../../state";
+import { applyOutcome, arrivalAt, failAttempt, footing, hazardAt, objective } from "../../state";
 import { worldTerrain } from "../../reach";
 import { BANK, BOUGH, DOWN, FOOT, LIP, SHORE, WAITS } from "./forest";
-import { after, begin, offered, resumed } from "./playing";
+import { after, begin, comes, offered, resumed } from "../../playTesting";
 import { FIVE } from "./six";
 
 const at = (x: number, y = 0): Required<Place> => ({ location: "valley", x, y, z: 0 });
@@ -30,20 +30,17 @@ const START = (["the-five-come", "plan-heard", "pond-asked", "pond-drained", "be
   begin(level, { companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "following" as const }])) }),
 );
 
-/** What comes of her feet being there, on the ground or in the air, until nothing more does. */
-function comes(s: LevelState, place: Place, standing: boolean): LevelState {
-  for (let now = arrivalAt(level, s, place, standing); now; now = arrivalAt(level, s, place, standing)) s = after(level, arrive(level, s, now.id, place));
-  return s;
-}
-const onBrow = () => after(level, applyOutcome(level, comes(START, at(128), true), { checkpoint: "valley-on-the-brow" }, null, "before"));
+/** What comes of her feet being there, on the ground or in the air. */
+const comesTo = (s: LevelState, place: Place, standing: boolean) => comes(level, s, place, standing ? "standing" : "in-the-air").state;
+const onBrow = () => after(level, applyOutcome(level, comesTo(START, at(128), true), { checkpoint: "valley-on-the-brow" }, null, "before"));
 const over = (s: LevelState) => {
-  for (let x = BOUGH.from + 0.1; x <= BANK + 0.3; x += 0.1) s = comes(s, at(x, HANGING), false);
-  return comes(s, at(BANK + 0.4, DOWN), true);
+  for (let x = BOUGH.from + 0.1; x <= BANK + 0.3; x += 0.1) s = comesTo(s, at(x, HANGING), false);
+  return comesTo(s, at(BANK + 0.4, DOWN), true);
 };
 
 describe("the five", () => {
   it("stay on the brow, whether she stops there or leaps over its edge, and off her way", () => {
-    for (const s of [comes(START, at(128), true), comes(START, at(131, 0.4), false)]) {
+    for (const s of [comesTo(START, at(128), true), comesTo(START, at(131, 0.4), false)]) {
       expect(doing(s)).toEqual(all("waiting"));
       for (const id of FIVE) {
         const c = s.world.companions![id]!;
@@ -225,7 +222,7 @@ describe("a fall into the branches", () => {
       play(w, keys("KeyS"), seconds(1));
       expect(hazardAt(level, onTheWay, w.feet), `${x}`).toBeNull();
       expect(w.s.mode.kind).toBe("ground");
-      expect(doing(comes(onBrow(), at(w.feet.x, w.feet.y), true)), `${x}`).toEqual(all("away"));
+      expect(doing(comesTo(onBrow(), at(w.feet.x, w.feet.y), true)), `${x}`).toEqual(all("away"));
     }
   });
 

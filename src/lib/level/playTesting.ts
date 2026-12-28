@@ -1,0 +1,145 @@
+// Plays a level by its rules alone, for its tests: what Elli is offered where she stands, what comes of
+// it, what happens by where she comes, and any moment that is staged, over at once. No browser, no
+// frames: for how she jumps and climbs there, see ../traversal/testing.ts.
+
+import { groundBelow } from "../traversal/terrain";
+import type { Id, LevelModule, LevelState, Outcome, Place } from "./contract";
+import { checkpointsAt, locationAt } from "./place";
+import { worldTerrain } from "./reach";
+import { applyOutcome, arrivalAt, arrive, commitStaged, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Stands, type Step } from "./state";
+import { restartSweeps, stepSweeps, type Sweeps } from "./sweeps";
+
+/** What a step leaves, once any moment it stages is over. It throws for a step that went wrong. */
+export function after(level: LevelModule, step: Step): LevelState {
+  const wrong = step.events.find((e) => e.kind === "ignored" || e.kind === "error");
+  if (wrong) throw new Error(JSON.stringify(wrong));
+  const staged = step.events.find((e) => e.kind === "staged");
+  return staged ? after(level, commitStaged(level, step.state, staged.staged)) : step.state;
+}
+
+/** The start of a playthrough, with `outcomes` already come of what went before, one after another. */
+export function begin(level: LevelModule, ...outcomes: readonly Outcome[]): LevelState {
+  const started = startLevel(level);
+  if (!started.ok) throw new Error(started.message);
+  return outcomes.reduce((state, outcome) => after(level, applyOutcome(level, state, outcome, null, "before")), started.state);
+}
+
+/**
+ * Where the companions are taken to stand, with Elli at `at`, as nobody walks here: whoever follows is
+ * with her, and whoever waits is where it was told to. Hand a test's own `stands` instead to have one
+ * lag behind. For people who really walk, see ./companionsTesting.ts.
+ */
+export const together = (state: LevelState, at: Place): Stands =>
+  Object.fromEntries(Object.entries(state.world.companions ?? {}).flatMap(([id, c]) => (c.doing === "following" ? [[id, at]] : c.doing === "waiting" && c.place ? [[id, c.place]] : [])));
+
+export const offered = (level: LevelModule, state: LevelState, at: Place, sweeps?: Sweeps, stands = together(state, at)): string | null => offerAt(level, state, at, { sweeps, stands })?.id ?? null;
+
+/** Elli does what `id` names, standing at `at`. It throws where that isn't what she is offered there. */
+export function does(level: LevelModule, state: LevelState, id: string, at: Place, sweeps?: Sweeps, stands = together(state, at)): LevelState {
+  const now = offered(level, state, at, sweeps, stands);
+  if (now !== id) throw new Error(`${id} isn't offered at ${at.x}, ${at.z}, but ${now}`);
+  return after(level, interact(level, state, id, at, undefined, stands, sweeps));
+}
+
+export const reads = (level: LevelModule, state: LevelState, book: string, at: Place, stands = together(state, at)): LevelState => after(level, readThrough(level, state, book, at, stands));
+
+/** The level's sweeps once `until` holds of them, from where they are when play goes on from `state`. */
+export function sweepsWhen(level: LevelModule, state: LevelState, until: (sweeps: Sweeps) => boolean): Sweeps {
+  let sweeps = restartSweeps(level, state);
+  for (let i = 0; i < 3000 && !until(sweeps); i++) sweeps = stepSweeps(level, sweeps, 1 / 60, state);
+  if (!until(sweeps)) throw new Error("the sweeps never came to it");
+  return sweeps;
+}
+
+/** The state a player who closes the page comes back to. */
+export function resumed(level: LevelModule, state: LevelState): LevelState {
+  const restored = restoreSave(level, JSON.parse(JSON.stringify(snapshot(state))));
+  if (!restored.ok) throw new Error(restored.message);
+  return restored.state;
+}
+
+/** How her feet come to a place: standing, by default, hanging from a shape for as long as it takes, or in the air. */
+export type Coming = "standing" | "in-the-air" | { hangs: Id };
+
+/** What happens as Elli's feet come to `at`, one arrival after another, each with any moment it stages over. */
+export function comes(level: LevelModule, state: LevelState, at: Place, how: Coming = "standing", stands?: Stands): { state: LevelState; happened: Id[] } {
+  const happened: Id[] = [];
+  const hanging = typeof how === "object" ? { shape: how.hangs, time: Infinity, still: true } : null;
+  for (let s = state; ; ) {
+    const people = stands ?? together(s, at);
+    const next = arrivalAt(level, s, at, how === "standing", hanging, people);
+    // A failure put her back at the checkpoint, away from here.
+    if (!next || happened.length > 5) return { state: s, happened };
+    const before = s.kept.restored;
+    s = after(level, arrive(level, s, next.id, at, people));
+    happened.push(next.id);
+    if (s.kept.restored > before) return { state: s, happened };
+  }
+}
+
+/** The state once she has come to each of `places` in turn. */
+export const goes = (level: LevelModule, state: LevelState, ...places: Place[]): LevelState => places.reduce((s, at) => comes(level, s, at).state, state);
+
+/** Whether anything catches her or fails her at `at`. */
+export const caught = (level: LevelModule, state: LevelState, at: Place): boolean =>
+  hazardAt(level, state, { x: at.x, y: at.y ?? 0, z: at.z }) !== null || comes(level, state, at).state.kept.restored > state.kept.restored;
+
+/** A step of the way through a level, by name, and the state it leaves. */
+export interface Passed {
+  name: string;
+  state: LevelState;
+}
+
+/** A playthrough under way: where Elli is, the state, and what she can be told to do. Each throws where it can't be done, or where something catches her on the way. */
+export interface Playthrough {
+  state: LevelState;
+  /** Where her feet are. Set it to put her somewhere without walking there. */
+  at: Place;
+  /** The steps passed so far, in order. */
+  readonly passed: Passed[];
+  /** Names the state as it is now. */
+  step(name: string): void;
+  /** Her feet come to `to`: what arrives there happens, and what saves there saves. */
+  come(to: Place, how?: Coming): void;
+  /** She walks to each of `spots`, straight from one to the next, over the ground that is there. */
+  walks(...spots: readonly (readonly [x: number, z: number])[]): void;
+  /** She does what `id` names, which has to be what she is offered where she is. */
+  act(id: string, sweeps?: Sweeps): void;
+  /** She reads a book to its end. */
+  read(book: Id): void;
+}
+
+/** A playthrough of `level` from its start, for its way through: see tellings/mjp01006/through.ts. */
+export function playthrough(level: LevelModule): Playthrough {
+  const start = level.checkpoints.find((c) => c.id === level.start)!;
+  const her: Playthrough = {
+    state: begin(level),
+    at: { location: start.location, ...start.at },
+    passed: [],
+    step: (name) => void her.passed.push({ name, state: her.state }),
+    come(to, how) {
+      const failed = her.state.kept.restored;
+      her.state = comes(level, her.state, to, how).state;
+      for (const id of checkpointsAt(level, to)) her.state = after(level, reach(level, her.state, id));
+      const caught = hazardAt(level, her.state, { x: to.x, y: to.y ?? 0, z: to.z });
+      if (caught || her.state.kept.restored > failed) throw new Error(`${caught?.id ?? "something"} catches her at ${to.x}, ${to.z}`);
+      her.at = to;
+    },
+    walks(...spots) {
+      for (const [x, z] of spots) {
+        const [from, far] = [her.at, Math.hypot(x - her.at.x, z - her.at.z)];
+        for (let gone = 0.2; gone < far + 0.2; gone += 0.2) {
+          const share = Math.min(1, gone / far);
+          const spot = { x: from.x + (x - from.x) * share, z: from.z + (z - from.z) * share };
+          const y = groundBelow(worldTerrain(level, her.state.world), spot.x, spot.z, (her.at.y ?? 0) + 0.5);
+          const location = locationAt(level.locations, spot);
+          if (location === null || y < -90) throw new Error(`There is no ground at ${spot.x}, ${spot.z}`);
+          her.come({ location, ...spot, y });
+        }
+      }
+    },
+    act: (id, sweeps) => void (her.state = does(level, her.state, id, her.at, sweeps)),
+    read: (book) => void (her.state = reads(level, her.state, book, her.at)),
+  };
+  return her;
+}

@@ -528,7 +528,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           },
         },
         // Somewhere something is to happen as she comes: she lands there before she jumps on.
-        (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true) !== null,
+        (feet) => !showingRef.current && !moment.current && arrivalAt(module, stateRef.current, { location: locationRef.current, ...feet }, true, null, standsOf(module, company.current)) !== null,
         // No one passes through anyone, as she goes along what she hangs from either.
         (from, to) => heldUp(elliParts(from), elliParts(to), [...figureParts(module), ...moverParts(module, roundsAt(module, rounds.current)), ...companyParts(module, company.current)]) !== null,
         (shape, at, seconds) => sunkBy(module, drawnNow().world, shape, at, seconds),
@@ -936,7 +936,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     const at = feetPlace(module, locationRef.current);
     const feet = { x: at.x, y: at.y ?? 0, z: at.z };
     const facing = facingNow(module, locationRef.current, at);
-    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", laid: laid.current, swimming: mode === "swim" || mode === "dive", sweeps: sweeps.current });
+    const o = offerAt(module, seen(stateRef.current), at, { facing, current: offerRef.current?.id ?? null, withheld, standing: mode === "ground", laid: laid.current, swimming: mode === "swim" || mode === "dive", sweeps: sweeps.current, stands: standsOf(module, company.current) });
     if (!o?.place) {
       if (stateRef.current.world.carrying !== null) traversal.gesture = hesitate(traversal.gesture, "keep", { x: feet.x + facing.x * sized(PUT_AHEAD), y: feet.y, z: feet.z + facing.z * sized(PUT_AHEAD) });
       return;
@@ -1434,6 +1434,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             standing={() => traversal.state.mode.kind === "ground"}
             landed={() => standsNow(traversal)}
             hanging={() => hangsNow(traversal)}
+            stands={() => standsOf(module, company.current)}
             swimming={() => traversal.state.mode.kind === "swim" || traversal.state.mode.kind === "dive"}
             onLight={onLight}
             shown={shown?.world ?? null}
