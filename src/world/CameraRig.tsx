@@ -24,6 +24,7 @@ const CUT = 8;
 /** How fast the picture goes to one side, and back: slower than it follows her. */
 const ASIDE_RATE = 1.6;
 const across = new Vector3();
+const STILL = [0, 0, 0] as const;
 
 /**
  * Eases the camera between the isometric view, the side view and the dream's slow drift. While a
@@ -39,6 +40,7 @@ export function CameraRig({
   close,
   pose,
   aside,
+  jolt,
 }: {
   mode: Mode;
   view: View;
@@ -47,6 +49,8 @@ export function CameraRig({
   pose?: (p: Vec3) => { position: Vec3; target: Vec3; fov: number };
   /** How far to one side of Elli the picture is to be, along x and z, for what a staged moment shows. */
   aside?: () => { x: number; z: number };
+  /** How far a shaken place throws the picture off now, along x, y and z, asked once a frame with its seconds, or null while it is still. */
+  jolt?: (dt: number) => readonly [number, number, number] | null;
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const look = useRef(new Vector3(0, 1, 0));
@@ -56,8 +60,11 @@ export function CameraRig({
   const ahead = useRef(new Vector3());
   const before = useRef<Vector3 | null>(null);
   const gone = useRef({ x: 0, z: 0 });
+  const thrown = useRef(new Vector3());
 
   useFrame((state, dt) => {
+    // From where it would be if nothing shook.
+    camera.position.sub(thrown.current);
     let fov: number;
     if (mode === "dream") {
       const t = state.clock.elapsedTime;
@@ -95,6 +102,7 @@ export function CameraRig({
     camera.position.lerp(pos.current, k);
     look.current.lerp(target.current, k);
     camera.lookAt(look.current);
+    camera.position.add(thrown.current.set(...(jolt?.(dt) ?? STILL)));
     camera.fov += (fov - camera.fov) * k;
     camera.updateProjectionMatrix();
   });

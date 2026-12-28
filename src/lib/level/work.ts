@@ -166,7 +166,7 @@ function short({ down, back, lean }: Stance, wrists: { l: Vec3; r: Vec3 }): numb
 }
 
 /** The least she must bend, in her legs rather than in her back, for her wrists to come to `wrists`, or as near as she can, her hips drawn back by `drawn` more. */
-function stoopFor(wrists: { l: Vec3; r: Vec3 }, leastLean = 0, drawn = 0): Stance {
+export function stoopFor(wrists: { l: Vec3; r: Vec3 }, leastLean = 0, drawn = 0): Stance {
   let best: Stance = { down: 0, back: drawn, lean: leastLean };
   let least = Infinity;
   for (let i = 0; i <= STOOPS; i++)

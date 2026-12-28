@@ -178,6 +178,9 @@ export function watched(module: LevelModule, staging: Staging): Spot | null {
   return begun(module, staging).reduce<Spot | null>((at, b) => b.elli?.face ?? at, null);
 }
 
+/** How hard the place shakes as the beat the moment is in begins, from 0 to 1. */
+export const shakeIn = (module: LevelModule, staging: Staging): number => begun(module, staging).at(-1)?.shake ?? 0;
+
 /** The seat Elli sits on in the moment, or null until a beat gives her one. */
 export function seatIn(module: LevelModule, staging: Staging): SeatDef | null {
   return begun(module, staging).reduce<SeatDef | null>((at, b) => b.elli?.sit ?? at, null);

@@ -24,6 +24,7 @@ import { findThing, madeId } from "../lib/made/catalogue";
 import { madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
+import { Appearing, useAppeared } from "./Appearing";
 import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
@@ -465,7 +466,9 @@ function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: Obje
 }
 
 function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
-  if (state.place === "gone" || def.hiddenIn?.includes(state.state)) return null;
+  const hidden = state.place === "gone" || def.hiddenIn?.includes(state.state) === true;
+  const appeared = useAppeared(hidden);
+  if (state.place === "gone" || hidden) return null;
   if (state.place === "carried") {
     return (
       <Carried>
@@ -474,9 +477,10 @@ function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState;
     );
   }
   const { x, y = 0, z } = state.place;
+  const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
     <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
-      {door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />}
+      {def.appears ? <Appearing times={appeared} how={def.appears}>{body}</Appearing> : body}
     </group>
   );
 }

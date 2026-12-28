@@ -19,12 +19,14 @@ import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Plac
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
+import { joltAt } from "./lib/level/bursts";
 import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
-import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
+import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, takes, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { asideFor, heldIn, play, seatIn, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { asideFor, heldIn, play, seatIn, settle, shakeIn, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -96,6 +98,7 @@ import { LevelGuidance } from "./world/LevelGuidance";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
+import { Shaking, type Blow } from "./world/Shaking";
 import { ReadingClock, withBook } from "./world/Reading";
 import { presses } from "./world/touch";
 import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
@@ -236,6 +239,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // The level's sweeps, which go on as the movers do, and the one Elli's hand is on its way to, which waits for it.
   const sweeps = useRef<Sweeps>(restartSweeps(module, start));
   const gripped = useRef<Id | null>(null);
+  /** The last blow that shook the place in a staged moment, and how long ago in seconds: what the picture jolts by. */
+  const blow = useRef<{ hard: number; ago: number } | null>(null);
+  const [shaken, setShaken] = useState<Blow | null>(null);
+  /** Whether what is applied now is what a staged moment has just played. */
+  const played = useRef(false);
   // Her companions where they stand since play last restarted. A save keeps only who is present and
   // where one waits, and each restart stands exactly those by her.
   const company = useRef<Company>(NO_COMPANY);
@@ -334,6 +342,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const asideNow = useCallback(() => asideFor(module, moment.current?.staging ?? null, playerState.position), [module]);
   // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
   const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  /** How far a blow that shook the place throws the picture off now: not at all for a player who asks for less motion. */
+  const joltNow = useCallback((dt: number) => {
+    const b = blow.current;
+    if (!b) return null;
+    b.ago += Math.min(dt, 1 / 20);
+    const off = reducedMotion() ? null : joltAt(b.ago, b.hard);
+    if (!off) blow.current = null;
+    return off;
+  }, []);
   const aboveNow = useCallback(() => aboveOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
   const follow = module.landscape ? feetNow : undefined;
   const urls = useMemo(() => levelModelUrls(module), [module]);
@@ -469,8 +486,25 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       const seat = now && seatIn(module, now);
       if (seat && seat !== traversal.seat) traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
       traversal.seat = seat;
-      const spot = now && watched(module, now);
+      // What she hauls at, held as the world on show has it, and what has caught her: carried off, she stays so until she is put back.
+      const haul = now && haulIn(module, now);
+      const hauled = haul && module.sweeps?.find((s) => s.id === haul.sweep);
+      const lies = hauled && sweeps.current.going[hauled.id];
+      traversal.haul = haul && hauled && lies?.held != null ? { ...haul, ...haulSpot(hauled, lies.held) } : null;
+      const caught = now && takenIn(module, now);
+      const by = caught && module.sweeps?.find((s) => s.id === caught.sweep);
+      if (by && !traversal.taken) traversal.taken = { def: by, now: takes(by, sweeps.current.going[by.id]!, feetNow(), caught.seconds) };
+      else if (!by && !showingRef.current) traversal.taken = null;
+      // In its coils she looks up and out, away from where it takes her.
+      const from = traversal.taken?.now.from;
+      const spot = by && from ? { x: from.x + 2 * (from.x - by.root.x), y: from.y + 2.6, z: from.z + 2 * (from.z - by.root.z) } : now && watched(module, now);
       traversal.watch = spot && { x: spot.x, y: spot.y ?? feetNow().y + WATCH_HEIGHT, z: spot.z };
+      const hard = now ? shakeIn(module, now) : 0;
+      if (hard > 0) {
+        blow.current = { hard, ago: 0 };
+        const at = feetNow();
+        setShaken((last) => ({ n: (last?.n ?? 0) + 1, hard, at }));
+      }
     },
     [module, traversal],
   );
@@ -541,7 +575,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const present = useCallback(
     (e: Extract<LevelEvent, { kind: "failed" }>, world: WorldState, after: LevelState) => {
       clearTimers();
-      const timeline = failureTimeline(e.as, e.repeat, reducedMotion());
+      const timeline = failureTimeline(e.as, e.repeat, reducedMotion(), played.current);
       const began = performance.now();
       const p = playerState.position;
       showingRef.current = true;
@@ -658,7 +692,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       moment.current = null;
       if (now.line) clearLine(now.line.key, now.line.left);
       company.current = settle(module, shownNow(), company.current);
+      played.current = true;
       apply(commitStaged(module, stateRef.current, now.held, standsOf(module, company.current)));
+      played.current = false;
       setStaged(false);
       showBeat(null);
       life.emit({ kind: "release", why: "moment" });
@@ -1198,7 +1234,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           {module.landscape && <LandscapeBackdrop module={module} time={lighting.time} look={lookNow} settling={shown?.phase === "dark"} />}
           {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} time={lighting.time} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
-          {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={shownNow} grip={() => (traversal.pending ? gripped.current : null)} /> : null}
+          {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={() => (actedRef.current ? drawnNow() : shownNow())} grip={() => (traversal.pending ? gripped.current : null)} elli={() => ({ hold: traversal.hold, taken: traversal.taken?.now })} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>
@@ -1207,6 +1243,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
             <LevelSweeps module={module} sweeps={sweeps} />
+            {shaken && <Shaking key={shaken.n} module={module} blow={shaken} />}
             <LevelCompanions module={module} company={company} />
             <ElliPlayer
               view={view}
@@ -1256,7 +1293,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           {module.landscape && <Landscape module={module} look={lookNow} />}
           <Mist follow={follow} />
           <Rain />
-          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} />
+          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />
           <WorldClock redraw={paused} />
         </Suspense>
