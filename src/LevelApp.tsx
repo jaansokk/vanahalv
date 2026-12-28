@@ -15,7 +15,7 @@ import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
 import { plain } from "./lib/language/text";
-import type { AssetRef, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
+import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
 import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
@@ -46,7 +46,7 @@ import {
   checkpointPlace,
   commitStaged,
   encounterAt,
-  failAttempt,
+  failAttempt, failStaged,
   finishBook,
   hazardAt,
   interact,
@@ -614,7 +614,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         // She let go of what she carried to swim: the line says so, and where it is.
         else if (e.kind === "slipped") say(SLIPPED, false, module.objects?.find((o) => o.id === e.object)?.name ?? e.object);
         else if (e.kind === "failed") {
-          say(e.text, true);
+          if (e.text !== true) say(e.text, true);
           present(e, worldShown(before.world, step), step.state);
         } else if (e.kind === "staged") beginMoment(e.staged);
         else if (e.kind === "restored" && !failure) {
@@ -893,8 +893,12 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     [apply, module, traversal],
   );
   const onFail = useCallback(
-    (by: string, text: TextKey, as: FailureKind) => {
-      if (showingRef.current) return;
+    (by: string, text: FailText, as: FailureKind, stage?: Id) => {
+      if (showingRef.current || moment.current) return;
+      if (stage !== undefined) {
+        apply(failStaged(stateRef.current, by, text, stage, feetPlace(module, locationRef.current), as));
+        return;
+      }
       const encounter = encounterAt(module, feetPlace(module, locationRef.current));
       apply(failAttempt(stateRef.current, by, text, { as, encounter, module }));
     },

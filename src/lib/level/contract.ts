@@ -410,6 +410,9 @@ export interface InteractionDef {
  */
 export type FailureKind = "slip" | "capture" | "consequence" | "dead-end";
 
+/** Why an attempt failed, as a line to show, or `true` where what the player sees says it all and no line comes. */
+export type FailText = TextKey | true;
+
 /**
  * Where an attempt fails, such as the bottom of a ditch: Elli's feet in `area` and, when `below` is
  * set, lower than it. The runtime shows why, then restores the last checkpoint.
@@ -419,7 +422,9 @@ export interface HazardDef {
   area: Area;
   below?: number;
   /** Why the attempt failed. */
-  fail: TextKey;
+  fail: FailText;
+  /** The moment to stage first, in which the player sees what happens to her, before the failure puts her back. */
+  stage?: Id;
   /** How the failure shows: `slip` by default. */
   as?: FailureKind;
   /** Whether it catches now. Always, by default. */
@@ -483,7 +488,7 @@ export interface MoverDef {
   /** It catches Elli within `reach` metres on the ground: a capture, which fails the attempt. */
   catches?: {
     reach: number;
-    fail: TextKey;
+    fail: FailText;
     /** Whether it catches now. Always, by default. */
     active?: (ctx: LevelContext) => boolean;
     /** Whether it catches her only while she moves, so she can stand still in its sight. */
@@ -546,7 +551,7 @@ export interface SweepDef {
    * Touching it is a capture, which fails the attempt with this line. Without it, it catches no one. So
    * near its root that no jump could clear it, it catches no one either (./sweeps.ts `fairFrom`).
    */
-  catches?: { fail: TextKey };
+  catches?: { fail: FailText; stage?: Id };
   /**
    * How it is held, or null while it isn't. Read from the world, so a save keeps it: held, it lies
    * still, catches no one, and can be pulled taut. Let go, it draws back into its root.
@@ -1142,7 +1147,7 @@ export interface Outcome {
   /** A checkpoint to save at once the change is made. */
   checkpoint?: Id;
   /** Why the attempt failed. */
-  fail?: TextKey;
+  fail?: FailText;
   /**
    * How the failure shows: `slip` by default. With `consequence`, the outcome's facts and objects
    * show briefly, with why it failed, before the checkpoint comes back, and nothing of them is kept.

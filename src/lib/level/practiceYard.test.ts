@@ -104,7 +104,7 @@ describe("the practice yard", () => {
     // Every line the walk said has text in every language.
     for (const e of said) {
       const key = e.kind === "said" ? e.text : e.kind === "failed" ? e.text : null;
-      if (key === null) continue;
+      if (key === null || key === true) continue;
       for (const lang of yard.languages) expect(yard.strings[lang]![key], `${key} in ${lang}`).toBeTypeOf("string");
     }
     expect(said.some((e) => e.kind === "error")).toBe(false);

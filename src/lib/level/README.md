@@ -169,7 +169,7 @@ A playthrough starts when the player starts a level. Walking into a room, a fail
 
 ### Failures
 
-A hazard's or an outcome's `as` says how a failure shows. Every one shows its line and then plays from the checkpoint. None plays a sound. [presentation.ts](presentation.ts) holds the timings, which are trial values.
+A hazard's or an outcome's `as` says how a failure shows. Every one shows its line, if it has one, and then plays from the checkpoint. None plays a sound. [presentation.ts](presentation.ts) holds the timings, which are trial values.
 
 | `as` | For | What shows | Control back after |
 | --- | --- | --- | --- |
@@ -179,6 +179,8 @@ A hazard's or an outcome's `as` says how a failure shows. Every one shows its li
 | `dead-end` | A narrative dead end the level chose | Elli sits on a stone, the view comes close to her eyes, they close, and she wakes at the checkpoint before the view returns. Met again, a blink. | 3.7 s, or 0.75 s as a blink |
 
 Under reduced motion the view doesn't move and no eyelids close: the screen darkens and clears, and a first dead end takes 2.1 s. The stone, the seat and the eyelids are rough stand-ins.
+
+**Showing what happened instead of saying it.** `fail: true` fails the attempt without a line. With `stage`, a hazard and a sweep's `catches` first play a [staged moment](#staged-moments), as an outcome with `stage` and `fail` does, and the failure follows as it ends. Give it 3 to 10 seconds. It changes nothing in the state before then, so a reload during it is back at the checkpoint.
 
 ### Movers
 

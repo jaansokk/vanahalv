@@ -5,7 +5,7 @@
 
 import { body, paced } from "../traversal/body";
 import { JUMP } from "../traversal/step";
-import type { HeldDef, Id, LevelContext, LevelModule, LevelState, Spot, SweepDef, SweepReading } from "./contract";
+import type { FailText, HeldDef, Id, LevelContext, LevelModule, LevelState, Spot, SweepDef, SweepReading } from "./contract";
 import { REACTION_S } from "./movers";
 import { groundDistance } from "./place";
 
@@ -372,7 +372,7 @@ function stepOne(def: SweepDef, was: Swing, dt: number, { here, held }: Said, se
  * The sweep that touches Elli with her feet at `feet`, which is a capture, or null: never one that is
  * coming out, drawing back or held, nor nearer its root than `fairFrom`, nor once the level has ended.
  */
-export function sweptBy(module: LevelModule, state: LevelState, feet: Spot, sweeps: Sweeps): { by: Id; text: string } | null {
+export function sweptBy(module: LevelModule, state: LevelState, feet: Spot, sweeps: Sweeps): { by: Id; text: FailText; stage?: Id } | null {
   if (state.world.ending !== null || !module.sweeps?.length) return null;
   const says = sayings(module, state);
   for (const def of module.sweeps) {
@@ -381,7 +381,7 @@ export function sweptBy(module: LevelModule, state: LevelState, feet: Spot, swee
     if (!def.catches || !swing || swing.out < 1 || swing.leaving || swing.held !== null || !now.here || now.held) continue;
     const from = groundDistance(def.root, feet);
     if (from > def.length + body.radius || from < fairFrom(def)) continue;
-    if (touches(def, swing, feet)) return { by: def.id, text: def.catches.fail };
+    if (touches(def, swing, feet)) return { by: def.id, text: def.catches.fail, ...(def.catches.stage ? { stage: def.catches.stage } : {}) };
   }
   return null;
 }

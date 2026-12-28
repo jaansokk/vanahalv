@@ -2,7 +2,7 @@
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
 import type { LevelContext, LevelModule, LevelState, Place } from "./contract";
-import { FALL_DEPTH, FELL, failAttempt, fallLimit, footing, hazardAt, interact, isJson, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Step } from "./state";
+import { commitStaged, FALL_DEPTH, FELL, failAttempt, failStaged, fallLimit, footing, hazardAt, interact, isJson, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Staged, type Step } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
 const PORCH: Place = { location: "porch", x: 8, z: 0 };
@@ -197,6 +197,18 @@ describe("a mechanic of the level's own", () => {
 });
 
 describe("failing and restoring", () => {
+  it("stages a moment first where a failure asks for it, and changes nothing until the moment ends", () => {
+    const state = start();
+    const at = { location: level.locations[0]!.id, x: 0, z: 0 };
+    const step = failStaged(state, "puddle", true, "a-moment", at, "capture");
+    expect(step.state).toBe(state);
+    expect(step.events).toEqual([{ kind: "staged", staged: { moment: "a-moment", by: "puddle", at, outcome: { fail: true, as: "capture" } } }]);
+    const over = commitStaged(level, state, (step.events[0] as { staged: Staged }).staged);
+    expect(over.events.map((e) => e.kind)).toEqual(["failed", "restored"]);
+    expect(over.events[0]).toMatchObject({ by: "puddle", text: true, as: "capture" });
+    expect(over.state.world).toEqual(state.saved);
+  });
+
   it("restores the last checkpoint's world after a failed interaction, and keeps the attempt", () => {
     const holding = play(start(), ["take:cup", ROOM]).state;
     const { state, events } = interact(level, holding, "pour", PORCH);

@@ -227,6 +227,14 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (typeof key !== "string" || key === "") add("malformed", path, "A text key must be a non-empty string.");
     else texts.push({ key, path });
   };
+  /** Why an attempt failed: a line, or `true` for none. */
+  const failText = (key: unknown, path: string) => {
+    if (key !== true) text(key, path);
+  };
+  /** The moment a failure stages first, if any. */
+  const momentNamed = (id: unknown, path: string) => {
+    if (id !== undefined && !(Array.isArray(m.moments) && m.moments.some((x) => isRecord(x) && x.id === id))) add("unknown-reference", path, `There is no moment ${JSON.stringify(id)}.`);
+  };
   const fn = (v: unknown, path: string, required: boolean) => {
     if (v === undefined && !required) return;
     if (typeof v !== "function") add("malformed", path, required ? "It must be a function." : "It must be a function, if given.");
@@ -604,7 +612,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     fn(v.held, `${path}.held`, false);
     if (v.catches === undefined) return;
     if (!isRecord(v.catches)) return add("malformed", `${path}.catches`, "catches is { fail }.");
-    text(v.catches.fail, `${path}.catches.fail`);
+    failText(v.catches.fail, `${path}.catches.fail`);
+    momentNamed(v.catches.stage, `${path}.catches.stage`);
     if (problems.length > before) return;
     // Near its root no jump clears it, so there it catches no one. That must be the lesser part of it.
     const def = v as unknown as SweepDef;
@@ -643,7 +652,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       challenges.push({ area: h.area as never, what: "a hazard", path });
     }
     if (h.below !== undefined && !isNumber(h.below)) add("bad-geometry", `${path}.below`, "below is a height in metres.");
-    text(h.fail, `${path}.fail`);
+    failText(h.fail, `${path}.fail`);
+    momentNamed(h.stage, `${path}.stage`);
     if (h.as !== undefined && !isFailureKind(h.as)) add("malformed", `${path}.as`, 'as is "slip", "capture", "consequence" or "dead-end".');
     fn(h.active, `${path}.active`, false);
   });
@@ -896,7 +906,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     const c = v.catches;
     if (!isRecord(c)) return add("malformed", `${path}.catches`, "catches is { reach, fail }.");
     if (!(isNumber(c.reach) && c.reach > 0)) add("bad-geometry", `${path}.catches.reach`, "A reach is above 0.");
-    text(c.fail, `${path}.catches.fail`);
+    failText(c.fail, `${path}.catches.fail`);
     fn(c.active, `${path}.catches.active`, false);
     for (const key of ["moving", "harmless"]) if (c[key] !== undefined && typeof c[key] !== "boolean") add("malformed", `${path}.catches.${key}`, `${key} is true or false.`);
   });

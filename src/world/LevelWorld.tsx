@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type
 import { Box3, Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Points } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
-import type { ActorDef, Box, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
+import type { ActorDef, Box, FailText, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { roomOfDoor } from "../lib/level/doors";
 import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../lib/level/fading";
 import { heldAt } from "../lib/level/gesture";
@@ -736,7 +736,8 @@ interface WatcherProps {
   /** Elli reached an area where something happens (../lib/level/state.ts `arrivalAt`). It may wait, and is told again until it has happened. */
   onArrive: (arrival: Id, at: Place) => void;
   /** A failed attempt, by a hazard, a fall out of the level, a mover's catch or a sweep's touch. */
-  onFail: (by: string, text: TextKey, as: FailureKind) => void;
+  /** `stage`: the moment to play first, before the attempt fails. */
+  onFail: (by: string, text: FailText, as: FailureKind, stage?: Id) => void;
   /** A mover whose catch is harmless saw Elli: its line, at most once in a while. */
   onSeen?: (by: string, text: TextKey) => void;
   /** Elli walked into an encounter. */
@@ -802,7 +803,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     if (!active || !running() || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
     if (f.kind === "fail") {
-      onFail(f.by, f.text, f.as);
+      onFail(f.by, f.text, f.as, f.stage);
       return;
     }
     // Held up, or on her feet, she is out of the reach of what is too low for her. In a jump she isn't.
@@ -813,7 +814,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
       const now = performance.now();
       if (now - (sawAt.get(caught.by) ?? -Infinity) > SEEN_AGAIN_MS) {
         sawAt.set(caught.by, now);
-        onSeen?.(caught.by, caught.text);
+        if (caught.text !== true) onSeen?.(caught.by, caught.text);
       }
     } else if (caught) {
       onFail(caught.by, caught.text, "capture");
@@ -821,7 +822,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     }
     const swept = sweeps && sweptBy(module, state.current, at, sweeps.current);
     if (swept) {
-      onFail(swept.by, swept.text, "capture");
+      onFail(swept.by, swept.text, "capture", swept.stage);
       return;
     }
     inside.current = f.inside;

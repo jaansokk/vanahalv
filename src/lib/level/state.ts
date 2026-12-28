@@ -9,6 +9,7 @@ import {
   type BookDef,
   type CompanionChange,
   type CompanionState,
+  type FailText,
   type FailureKind,
   type Facts,
   type Id,
@@ -55,7 +56,7 @@ export type LevelEvent =
    * A failed attempt: by what, why, how it shows, whether the player has failed it before, and the
    * encounter Elli was in. A `consequence` carries the world to show before the restore.
    */
-  | { kind: "failed"; by: Id; text: TextKey; as: FailureKind; repeat: boolean; encounter: Id | null; shown?: WorldState }
+  | { kind: "failed"; by: Id; text: FailText; as: FailureKind; repeat: boolean; encounter: Id | null; shown?: WorldState }
   | { kind: "restored"; checkpoint: Id }
   | { kind: "ended"; ending: Id }
   /** A companion came back, at `from` if the level says where, or left. */
@@ -768,7 +769,7 @@ export interface FailureHow {
  * back at once, and the attempt is kept, by what failed it and by the encounter Elli was in. Whether it
  * is a repeat, the same failure met before, says how a dead end shows.
  */
-export function failAttempt(state: LevelState, by: Id, text: TextKey, how: FailureHow = {}): Step {
+export function failAttempt(state: LevelState, by: Id, text: FailText, how: FailureHow = {}): Step {
   if (state.world.ending !== null) return ignored(state, "ended");
   const encounter = how.encounter ?? null;
   const before = state.kept.attempts[by] ?? 0;
@@ -777,6 +778,12 @@ export function failAttempt(state: LevelState, by: Id, text: TextKey, how: Failu
   const failed: LevelEvent = { kind: "failed", by, text, as: how.as ?? "slip", repeat: before > 0, encounter, ...(how.shown ? { shown: how.shown } : {}) };
   const next: LevelState = { ...state, world: state.saved, kept };
   return { state: freeze(how.module ? remember(how.module, next) : next), events: [failed, { kind: "restored", checkpoint: state.checkpoint }] };
+}
+
+/** Stages `moment` before the attempt fails: as it ends, the failure `by` caused applies as `failAttempt` would have it. */
+export function failStaged(state: LevelState, by: Id, text: FailText, moment: Id, at: Place, as: FailureKind): Step {
+  if (state.world.ending !== null) return ignored(state, "ended");
+  return { state, events: [{ kind: "staged", staged: { moment, by, at, outcome: { fail: text, as } } }] };
 }
 
 /**
@@ -824,7 +831,7 @@ function bottomOf(s: ShapeDef): number {
 }
 
 /** What Elli's footing means this frame: a failed attempt, or the checkpoint areas she stands in. */
-export type Footing = { kind: "fail"; by: string; text: TextKey; as: FailureKind } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
+export type Footing = { kind: "fail"; by: string; text: FailText; as: FailureKind; stage?: Id } | { kind: "safe"; entered: Id[]; inside: ReadonlySet<Id> };
 
 /**
  * What Elli's feet at `feet` mean, `inside` holding the checkpoint areas she stood in before: a
@@ -834,7 +841,7 @@ export type Footing = { kind: "fail"; by: string; text: TextKey; as: FailureKind
 export function footing(module: LevelModule, state: LevelState, feet: Place, inside: ReadonlySet<Id>): Footing {
   const y = feet.y ?? 0;
   const hazard = hazardAt(module, state, { x: feet.x, y, z: feet.z });
-  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail, as: isFailureKind(hazard.as) ? hazard.as : "slip" };
+  if (hazard) return { kind: "fail", by: hazard.id, text: hazard.fail, as: isFailureKind(hazard.as) ? hazard.as : "slip", ...(hazard.stage ? { stage: hazard.stage } : {}) };
   if (state.world.ending === null && y < fallLimit(module)) return { kind: "fail", by: FELL, text: FELL, as: "slip" };
   const here = new Set(checkpointsAt(module, feet));
   return { kind: "safe", entered: [...here].filter((id) => !inside.has(id)), inside: here };
