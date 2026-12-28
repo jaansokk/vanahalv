@@ -11,7 +11,7 @@ import { readSweeps } from "../../sweeps";
 import { STONE } from "./camp";
 import { BENCH, BLOCK, STUMPS } from "./clearing";
 import { comes } from "./coming";
-import { BED, DOWN } from "./forest";
+import { BANK, BOUGH, DOWN } from "./forest";
 import { after, begin, does, offered, reads, sweepsWhen } from "./playing";
 import { STUMP } from "./pond";
 import { BOOK, SMITHY } from "./smithy";
@@ -80,10 +80,12 @@ export function through(level: LevelModule): Step[] {
   act("strike-the-bench");
   act("strike-it-again");
   step("the-bench-is-broken");
-  walks([118, 0], [128.6, 0], [137, 0]);
-  step("on-the-shelf");
-  for (let x = BED - 2.2; x <= BED + 2.2; x += 0.2) come({ location: "valley", x, y: DOWN + 0.8, z: 0 }, "valley-bough");
-  come({ location: "valley", x: BED + 2.7, y: DOWN, z: 0 });
+  walks([118, 0], [128.6, 0]);
+  step("on-the-brow");
+  // She jumps where the roots are, and hangs from the pine's limb.
+  walks([134.6, 0]);
+  for (let x = BOUGH.from + 0.2; x <= BANK + 0.3; x += 0.2) come({ location: "valley", x, y: BOUGH.top - 1.39, z: 0 }, "valley-bough");
+  come({ location: "valley", x: BANK + 0.4, y: DOWN, z: 0 });
   step("the-five-are-gone");
   walks([178.6, 0]);
   read("shore-book");

@@ -33,13 +33,13 @@ describe("Room for six, from the pit to the bench", () => {
   it("keeps the five with her until the forest, and gives them back at the smithy", () => {
     expect(doing("start")).toEqual(["away"]);
     for (const name of ["the-five-have-come", "the-plan-is-heard", "by-the-pond", "the-pond-is-drained", "the-bench-is-broken"]) expect(doing(name), name).toEqual(["following"]);
-    for (const name of ["at-the-fire", "in-the-clearing", "on-the-shelf"]) expect(doing(name), name).toEqual(["waiting"]);
+    for (const name of ["at-the-fire", "in-the-clearing", "on-the-brow"]) expect(doing(name), name).toEqual(["waiting"]);
     for (const name of ["the-five-are-gone", "on-the-shore", "by-the-smithy", "the-tongue-is-nailed"]) expect(doing(name), name).toEqual(["away"]);
     for (const name of ["pulled-3", "the-end"]) expect(doing(name), name).not.toContain("away");
   });
 
   it("goes from evening through a sunset to night, in two changes", () => {
-    const light = ["start", "the-five-have-come", "at-the-fire", "the-plan-is-heard", "the-pond-is-drained", "in-the-clearing", "on-the-shelf", "the-five-are-gone", "by-the-smithy", "the-end"].map((name) => lightAt(level, at(name), null).time);
+    const light = ["start", "the-five-have-come", "at-the-fire", "the-plan-is-heard", "the-pond-is-drained", "in-the-clearing", "on-the-brow", "the-five-are-gone", "by-the-smithy", "the-end"].map((name) => lightAt(level, at(name), null).time);
     expect(light).toEqual(["evening", "evening", "evening", "sunset", "sunset", "sunset", "sunset", "night", "night", "night"]);
   });
 
