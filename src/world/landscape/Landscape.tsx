@@ -1,14 +1,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D, type Group, type Material } from "three";
-import { live } from "../../lib/atmosphere";
 import type { LevelModule } from "../../lib/level/contract";
 import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
 import { fringeOf, plantsOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
-import { glitters, ripple } from "../water";
+import { glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 
@@ -53,32 +52,20 @@ function LandMesh({ land }: { land: Land }) {
 
 /** Water's own shade, as the stages' water is mixed towards (../StageScenery.tsx). */
 const WATER_SHADE = new Color("#1d2b30");
-/** The least light the sky on the water has. */
-const NIGHT_SHEEN = 0.1;
-/** How steep its ripples are where it gives back the sky, as a slope. */
-const RIPPLES = 0.13;
 
 /**
- * Still water, clear at its edge and dark where it is deep. It gives back the sky the more, the lower
- * the camera looks over it, so from above it is dark and from the side pale. The sun or the moon lies
- * on it as a path of glitter (../water.ts).
+ * Still water, clear at its edge and dark where it is deep. It gives back the sky, and the sun or the
+ * moon lies on it as a path of glitter (../water.ts).
  */
 function LandWater({ land }: { land: Land }) {
-  const { material, uniforms } = useMemo(() => {
-    const uniforms = { uSky: { value: new Color() } };
+  const material = useMemo(() => {
     const m = new MeshStandardMaterial({ color: WATER_SHADE, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;");
       shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-varying float vDepthBelow;
-uniform vec3 uSky;`,
-        )
+        .replace("#include <common>", "#include <common>\nvarying float vDepthBelow;")
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
@@ -88,15 +75,11 @@ diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( 0.45, 0.93, smoothstep( 
         .replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-vec2 tip = gSlope( vGlitter.xz ) * ${RIPPLES};
-vec3 over = normalize( ( viewMatrix * vec4( - tip.x, 1.0, - tip.y, 0.0 ) ).xyz );
-float glance = pow( 1.0 - clamp( dot( over, normalize( vViewPosition ) ), 0.0, 1.0 ), 2.4 );
-totalEmissiveRadiance += uSky * ( 0.06 + 0.8 * glance );
-diffuseColor.a = max( diffuseColor.a, glance * smoothstep( 0.0, 0.035, below ) );`,
+diffuseColor.a = max( diffuseColor.a, gGlance( vGlitter.xz, vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
         );
     };
     m.customProgramCacheKey = () => "land-water";
-    return { material: glitters(m), uniforms };
+    return glitters(m, 1);
   }, []);
   const geometries = useMemo(
     () =>
@@ -112,14 +95,6 @@ diffuseColor.a = max( diffuseColor.a, glance * smoothstep( 0.0, 0.035, below ) )
   );
   useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame((state) => {
-    // At night the water still holds more light than the ground round it, or it would look like a hole.
-    // What it gives back is the sky well over its far shore, not the glow at the foot of it.
-    const sky = uniforms.uSky.value.copy(live.skyHorizon).lerp(live.skyTop, 0.65);
-    const light = 0.2126 * sky.r + 0.7152 * sky.g + 0.0722 * sky.b;
-    sky.multiplyScalar(Math.max(1, NIGHT_SHEEN / Math.max(light, 1e-4)));
-    ripple(state.clock.elapsedTime);
-  });
   return (
     <>
       {geometries.map((g, i) => (

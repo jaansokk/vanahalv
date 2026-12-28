@@ -12,6 +12,7 @@ import { BlendFunction, ToneMappingMode, type BloomEffect, type BrightnessContra
 import { useCallback, useRef, type RefObject } from "react";
 import { live, type Preset } from "../lib/atmosphere";
 import { HIGHLIGHT } from "./highlights";
+import { ripple } from "./water";
 
 /** The effect wrappers type their refs as the effect's class rather than its instance. */
 const asEffectRef = <T,>(ref: RefObject<T>) => ref as unknown as RefObject<never>;
@@ -31,7 +32,8 @@ function soundBloom(bloom: BloomEffect | null): void {
 /**
  * Bloom for fire and moon, filmic tone mapping, a light grade, vignette and grain. The bloom and
  * the grade follow the live atmosphere, eased with the light, or stay at a fixed `preset`'s, as in the
- * asset gallery. They are set on the effects each frame: changing their props would rebuild them.
+ * asset gallery. They are set on the effects each frame: changing their props would rebuild them. The
+ * light on open water, wherever there is any, moves on with them.
  */
 export function Effects({ preset }: { preset?: Preset }) {
   const bloom = useRef<BloomEffect | null>(null);
@@ -42,8 +44,9 @@ export function Effects({ preset }: { preset?: Preset }) {
     bloom.current = b;
     soundBloom(b);
   }, []);
-  useFrame(() => {
+  useFrame((state) => {
     const p = preset ?? live;
+    ripple(state.clock.elapsedTime, p);
     if (bloom.current) bloom.current.intensity = p.bloom;
     if (hue.current) hue.current.saturation = p.saturation;
     if (grade.current) grade.current.contrast = p.contrast;

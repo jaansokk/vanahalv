@@ -44,5 +44,14 @@ describe("the glitter on open water", () => {
     expect(shader.uniforms.uGlitterTime).toBeDefined();
     expect(shader.fragmentShader).toContain("gSlope");
     expect(m.customProgramCacheKey()).toBe("land-water|glitter");
+    expect(shader.fragmentShader).not.toContain("uGlitterSky");
+  });
+
+  it("gives back the sky where it is asked to, by what the path is drawn with", () => {
+    expect(fragmentShader.split("#include <emissivemap_fragment>")).toHaveLength(2);
+    const taught = glitterShaders(vertexShader, fragmentShader, 1).fragmentShader;
+    expect(taught.indexOf("vec2 gSlope(")).toBeLessThan(taught.indexOf("float gGlance("));
+    expect(taught.indexOf("totalEmissiveRadiance += 1.0000 * uGlitterSky")).toBeGreaterThan(taught.indexOf("#include <normal_fragment_maps>"));
+    expect(glitters(new MeshStandardMaterial(), 1).customProgramCacheKey()).not.toBe(glitters(new MeshStandardMaterial()).customProgramCacheKey());
   });
 });

@@ -14,7 +14,7 @@ import { HeritageProps } from "./HeritageProps";
 import { prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Ledges } from "./Props";
-import { glitters, ripple } from "./water";
+import { glitters } from "./water";
 
 // A stage's scenery, as src/lib/stages.ts places it: models of the asset library's setting kits, the
 // heritage buildings and household props in the farmyard, the clearing's ledges and open water. The
@@ -87,8 +87,7 @@ const WATER_SHADE = new Color("#16202a");
 
 /** Open water: a still surface a little below the ground, which Elli can't walk into. */
 function Water({ rect }: { rect: Rect }) {
-  useFrame((state) => {
-    ripple(state.clock.elapsedTime);
+  useFrame(() => {
     waterMaterial.color.copy(live.skyHorizon).lerp(WATER_SHADE, 0.55);
     waterMaterial.emissive.copy(live.skyHorizon).multiplyScalar(0.18);
   });

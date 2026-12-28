@@ -35,7 +35,7 @@ import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
-import { glitters, ripple } from "./water";
+import { glitters } from "./water";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -334,7 +334,6 @@ function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
 function WaterShape({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
   const material = useMemo(() => glitters(new MeshStandardMaterial({ color: shape.colour ?? "#3f5a66", roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })), [shape]);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame((state) => ripple(state.clock.elapsedTime));
   return (
     <mesh position={[...shape.at]} visible={visible} renderOrder={1} material={material}>
       <boxGeometry args={[...shape.size]} />

@@ -2,11 +2,11 @@
 // the ripples, wide and faint on the near water and closing in below the light. three's own highlight
 // on a flat surface is one smooth round glare instead, so the path takes its place. It is as bright as
 // what shines: hardly more than a sheen under a grey sky. Every kind of open water has it: a
-// landscape's (./landscape/Landscape.tsx), a level's plain boxes of it (./LevelWorld.tsx) and the
-// regular game's stages' (./StageScenery.tsx).
+// landscape's (./landscape/Landscape.tsx), a level's plain boxes of it (./LevelWorld.tsx), the regular
+// game's stages' (./StageScenery.tsx) and that of a thing built in code (./made/materials.ts).
 
-import type { Material, WebGLProgramParametersWithUniforms } from "three";
-import { live } from "../lib/atmosphere";
+import { Color, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { live, type Preset } from "../lib/atmosphere";
 
 /** Trial values. */
 export const GLITTER = Object.freeze({
@@ -21,6 +21,17 @@ export const GLITTER = Object.freeze({
   /** Where the sun or the moon is this much stronger than the sky, or less, it is behind cloud, and there is only a trace of a path. From the greater on it is whole. */
   veiled: [0.45, 1],
   trace: 0.12,
+});
+
+/** The sky that still water gives back, the more the lower it is looked over: from above it is dark, from the side pale. Trial values. */
+export const SKY = Object.freeze({
+  /** How steep its ripples are there, as a slope. */
+  slope: 0.13,
+  /** How much of the sky it gives back seen from straight above, and how much more seen along it. */
+  above: 0.06,
+  along: 0.8,
+  /** The least light the sky on it has, at night: water holds more light than the ground round it, or it would look like a hole. */
+  least: 0.1,
 });
 
 /** How much of a path there is under a sun or a moon of strength `key` in a sky of strength `sky`, from 0 to 1. */
@@ -67,6 +78,21 @@ vec2 gSlope( vec2 p ) {
 }
 `;
 
+/** How far along the water at p the eye looks, from 0, from above, to 1, over ripples; for a material that gives back the sky. */
+const SKY_COMMON = /* glsl */ `
+uniform vec3 uGlitterSky;
+float gGlance( vec2 p, vec3 toEye ) {
+  vec2 tip = gSlope( p ) * ${f(SKY.slope)};
+  vec3 over = normalize( ( viewMatrix * vec4( - tip.x, 1.0, - tip.y, 0.0 ) ).xyz );
+  return pow( 1.0 - clamp( dot( over, normalize( toEye ) ), 0.0, 1.0 ), 2.4 );
+}
+`;
+
+/** After `emissivemap_fragment`: the sky, on the water's face and not on what falls or stands on edge. */
+const skyLight = (share: number) => /* glsl */ `
+if ( inverseTransformDirection( normal, viewMatrix ).y > 0.9 ) totalEmissiveRadiance += ${f(share)} * uGlitterSky * ( ${f(SKY.above)} + ${f(SKY.along)} * gGlance( vGlitter.xz, vViewPosition ) );
+`;
+
 /** For the fragment shader, after `lights_fragment_end`: the path, in place of three's own highlight. */
 export const GLITTER_LIGHT = /* glsl */ `
 reflectedLight.directSpecular = vec3( 0.0 );
@@ -101,33 +127,42 @@ reflectedLight.directSpecular = vec3( 0.0 );
 /** Shared by all open water, so that it ripples together. */
 const glitterTime = { value: 0 };
 const glitterClear = { value: 1 };
+const glitterSky = { value: new Color() };
 
 let still: boolean | null = null;
 
-/** Takes the ripples on to `seconds` and the path with the light, each frame that water is drawn. They stand still where the player asks for reduced motion. */
-export function ripple(seconds: number): void {
-  glitterClear.value = clearness(live.keyIntensity, live.hemiIntensity);
+const top = new Color();
+
+/** Takes the ripples on to `seconds`, and the path and the sky on the water with the light of `air`, each frame. They stand still where the player asks for reduced motion. */
+export function ripple(seconds: number, air: Pick<Preset, "keyIntensity" | "hemiIntensity"> & { skyHorizon: string | Color; skyTop: string | Color } = live): void {
+  glitterClear.value = clearness(air.keyIntensity, air.hemiIntensity);
+  // The sky well over its far shore, not the glow at the foot of it.
+  const sky = glitterSky.value.set(air.skyHorizon).lerp(top.set(air.skyTop), 0.65);
+  const light = 0.2126 * sky.r + 0.7152 * sky.g + 0.0722 * sky.b;
+  sky.multiplyScalar(Math.max(1, SKY.least / Math.max(light, 1e-4)));
   still ??= window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
   if (!still) glitterTime.value = seconds;
 }
 
-/** Puts the glitter into a lit material's shaders. */
-export function glitterShaders(vertexShader: string, fragmentShader: string): { vertexShader: string; fragmentShader: string } {
+/** Puts the glitter into a lit material's shaders, and `sky` of the sky it gives back, from 0, none, to 1. */
+export function glitterShaders(vertexShader: string, fragmentShader: string, sky = 0): { vertexShader: string; fragmentShader: string } {
+  const gives = sky > 0 ? fragmentShader.replace("#include <common>", `#include <common>\n${SKY_COMMON}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${skyLight(sky)}`) : fragmentShader;
   return {
     vertexShader: vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlitter;").replace("#include <project_vertex>", `#include <project_vertex>\n${GLITTER_VERTEX}`),
-    fragmentShader: fragmentShader.replace("#include <common>", `#include <common>\n${GLITTER_COMMON}`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${GLITTER_LIGHT}`),
+    fragmentShader: gives.replace("#include <common>", `#include <common>\n${GLITTER_COMMON}`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${GLITTER_LIGHT}`),
   };
 }
 
-/** Teaches a lit material of open water the glitter, keeping what it was already taught. */
-export function glitters<M extends Material>(m: M): M {
+/** Teaches a lit material of open water the glitter, and to give back `sky` of the sky, from 0, none, to 1, keeping what it was already taught. */
+export function glitters<M extends Material>(m: M, sky = 0): M {
   const before = m.onBeforeCompile;
-  const key = `${m.customProgramCacheKey()}|glitter`;
+  const key = `${m.customProgramCacheKey()}|glitter${sky > 0 ? `|sky ${sky}` : ""}`;
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.call(m, shader, renderer);
     shader.uniforms.uGlitterTime = glitterTime;
     shader.uniforms.uGlitterClear = glitterClear;
-    Object.assign(shader, glitterShaders(shader.vertexShader, shader.fragmentShader));
+    if (sky > 0) shader.uniforms.uGlitterSky = glitterSky;
+    Object.assign(shader, glitterShaders(shader.vertexShader, shader.fragmentShader, sky));
   };
   m.customProgramCacheKey = () => key;
   return m;
