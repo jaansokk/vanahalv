@@ -12,7 +12,7 @@ const steps = through(level);
 const at = (name: string) => steps.find((s) => s.name === name)!.state;
 const doing = (name: string) => [...new Set(FIVE.map((id) => at(name).world.companions?.[id]?.doing))];
 
-describe("Room for six, from the pit to the bench", () => {
+describe("Room for six, from the stream to the bench", () => {
   it("comes to its ending with everything solved, and nothing failed on the way", () => {
     const end = at("the-end");
     expect(end.world.ending).toBe("room-for-six");

@@ -56,6 +56,8 @@ export interface Stir {
   swell?: number;
   /** How far on it is when the others start, as a share of `every`, so that not all go together. */
   on?: number;
+  /** Seconds from one blink to the next, about, for a pair of eyes: it is drawn down to a slit for a moment, about the point its pose turns it about. */
+  blink?: number;
 }
 
 /** One of an asset's states, such as `open`: what each part does that differs from how it was built. */

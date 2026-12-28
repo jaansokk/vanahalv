@@ -7,7 +7,7 @@ import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
-import { fringeOf, plantsOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
+import { fringeOf, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 
@@ -33,7 +33,7 @@ function LandMesh({ land }: { land: Land }) {
         g.setAttribute("normal", new BufferAttribute(p.normals, 3));
         g.setAttribute("kindsA", new BufferAttribute(p.kindsA, 4, true));
         g.setAttribute("kindsB", new BufferAttribute(p.kindsB, 4, true));
-        g.setAttribute("way", new BufferAttribute(p.way, 3));
+        g.setAttribute("way", new BufferAttribute(p.way, 4));
         g.setIndex(new BufferAttribute(p.indices, 1));
         return g;
       }),
@@ -183,7 +183,7 @@ function place(p: Plant, o: Object3D): void {
 
 function Plants({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
   const meshes = useMemo(() => {
-    const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land)];
+    const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
     return groups(all, (p) => `${p.id}|${p.far}|${Math.floor(p.x / (p.id === "tall-grass" ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) =>
       plants.parts(here[0]!.id, here[0]!.far).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {

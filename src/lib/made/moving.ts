@@ -68,6 +68,19 @@ export function during({ from, to, pivot, arc }: Change, u: number): Placing {
   return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
 }
 
+/** How long a blink takes, in seconds, and how far down it draws. */
+const BLINK = { seconds: 0.2, to: 0.06 };
+
+/** How open eyes that blink about every `every` seconds are, from 0.06 to 1, `on` of the way on when others start: never at even times, so that they look alive. */
+export function openAt(seconds: number, every: number, on = 0): number {
+  const turns = seconds / every + on;
+  const n = Math.floor(turns);
+  const late = Math.abs(Math.sin(n * 12.9898 + on * 78.233) * 43758.5453) % 1;
+  const into = (turns - n) * every - late * (every - BLINK.seconds);
+  if (into <= 0 || into >= BLINK.seconds) return 1;
+  return Math.max(BLINK.to, Math.abs((2 * into) / BLINK.seconds - 1));
+}
+
 /** Where a part that stirs round `rest`, where `pose` has it, is after `seconds`. `share` of the way in, from 0 to 1, it stirs as much less. */
 export function stirred(rest: Placing, pose: PartPose | null, stir: Stir, seconds: number, share = 1): Placing {
   const k = Math.sin((seconds / stir.every + (stir.on ?? 0)) * Math.PI * 2) * share;
@@ -75,6 +88,7 @@ export function stirred(rest: Placing, pose: PartPose | null, stir: Stir, second
   const [x, y, z] = stir.turn ?? [0, 0, 0];
   const turn = new Quaternion().setFromEuler(new Euler(x * k, y * k, z * k)).multiply(rest.turn);
   const scale = rest.scale.clone().multiplyScalar(1 + (stir.swell ?? 0) * k);
+  if (stir.blink) scale.y *= openAt(seconds, stir.blink, stir.on);
   const point = pointAt(rest, pivot).add(new Vector3(...(stir.at ?? [0, 0, 0])).multiplyScalar(k));
   return { at: point.sub(pivot.multiply(scale).applyQuaternion(turn)), turn, scale, shown: rest.shown };
 }

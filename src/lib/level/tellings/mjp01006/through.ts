@@ -1,4 +1,4 @@
-// The whole telling, played from the pit to the bench by the level's rules alone: the shortest way
+// The whole telling, played from the stream to the bench by the level's rules alone: the shortest way
 // through, one step after another, each with the state it leaves. For the level's own test, and to
 // open play at any step.
 

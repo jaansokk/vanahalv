@@ -6,12 +6,15 @@ import { photoMaps } from "../surface";
 // point (../../lib/level/landscape/mesh.ts), with noise sharpening the change from one into the
 // next, so that no edge runs straight. The kinds share the forest floor's photo
 // (../surface.ts), greened, dusted or darkened, and pebbles, ruts and ripples are drawn in the shader.
+// A road is two ruts worn down to pale sand and fine gravel, with grass between them where the land
+// says it grows (`Way.grown`), a fringe of dirt and dropped needles, and the verge coming in over it.
 
 /** Each kind's own colour, and the colour of its patches. */
 const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
   meadow: ["#4c5a2b", "#6d673a"],
   forest: ["#c9cfae", "#8f9482"],
-  road: ["#73675a", "#544a3f"],
+  /** A road's ruts, and the dirt beside them. */
+  road: ["#a18d77", "#5f5140"],
   mud: ["#4d4033", "#3a2f25"],
   "stream-bed": ["#8d8371", "#6c6455"],
   sand: ["#b29a78", "#9c8362"],
@@ -21,10 +24,10 @@ const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
 const VERTEX_COMMON = /* glsl */ `
 attribute vec4 kindsA;
 attribute vec4 kindsB;
-attribute vec3 way;
+attribute vec4 way;
 varying vec4 vKindsA;
 varying vec4 vKindsB;
-varying vec3 vWay;
+varying vec4 vWay;
 varying vec3 vLand;
 varying vec3 vLandNormal;
 `;
@@ -40,7 +43,7 @@ vLandNormal = objectNormal;
 const FRAGMENT_COMMON = /* glsl */ `
 varying vec4 vKindsA;
 varying vec4 vKindsB;
-varying vec3 vWay;
+varying vec4 vWay;
 varying vec3 vLand;
 varying vec3 vLandNormal;
 uniform sampler2D uLandMap;
@@ -74,6 +77,12 @@ vec2 lPebbles( vec2 p ) {
   }
   return best;
 }
+// Needles dropped on the ground: thin streaks lying two ways.
+float lNeedles( vec2 p ) {
+  float a = lNoise( vec2( ( p.x * 0.92 + p.y * 0.39 ) * 52.0, ( p.y * 0.92 - p.x * 0.39 ) * 9.0 ) );
+  float b = lNoise( vec2( ( p.x * 0.31 - p.y * 0.95 ) * 47.0 + 11.0, ( p.y * 0.31 + p.x * 0.95 ) * 8.0 ) );
+  return smoothstep( 0.6, 0.82, max( a, b ) );
+}
 // As ../surface.ts, a bump from a height in metres.
 vec3 lBump( vec3 p, vec3 n, float h, float faceDir ) {
   vec3 dpx = dFdx( p );
@@ -100,14 +109,20 @@ float lEdge = lMid * 0.55 + lFine * 0.45;
 lA = pow( max( vec4( 0.0 ), lA * ( 0.45 + vec4( lEdge, 1.0 - lMid, 1.0 - lEdge, lMid ) * 1.1 ) ), vec4( 3.0 ) );
 lB = pow( max( vec3( 0.0 ), lB * ( 0.45 + vec3( 1.0 - lEdge, lEdge, 1.0 - lFine ) * 1.1 ) ), vec3( 3.0 ) );
 
-// The road's two ruts, and the grass that stands between them.
-float lSide = abs( vWay.x );
-float lRutAt = min( vWay.y * 0.58, 0.72 );
-float lIn = ( lSide - lRutAt + 0.16 * ( lMid - 0.5 ) ) / ( 0.1 + 0.07 * lFine );
-float lRut = exp( - lIn * lIn ) * vWay.z * smoothstep( 0.3, 0.75, 0.25 + lMid * 0.9 );
-float lStrip = vWay.z * smoothstep( lRutAt - 0.16, lRutAt - 0.4, lSide + 0.22 * ( lMid - 0.5 ) ) * smoothstep( 0.2, 0.55, lMid * 0.6 + lWide * 0.7 );
-lA.x += lStrip * lA.z * 1.6;
-lA.z *= 1.0 - 0.75 * lStrip;
+// The road's two ruts, wandering a little and never as wide for long, and the grass that stands
+// between them, as wide as it has been left. A footpath is one rut.
+float lRagged = 0.55 * ( lMid - 0.5 ) + 0.45 * ( lFine - 0.5 );
+float lSide = abs( vWay.x + vWay.z * 0.2 * ( lNoise( lp * 0.31 + 17.0 ) - 0.5 ) );
+float lRutAt = min( vWay.y * 0.55, 0.7 );
+float lLeft = lRutAt * ( 0.12 + 0.56 * lNoise( lp * 0.36 + 9.0 ) );
+float lGrown = smoothstep( 0.12, 0.62, vWay.w + 0.7 * lRagged );
+float lStrip = vWay.z * lGrown * smoothstep( 0.13, -0.1, lSide - lLeft + 0.42 * lRagged );
+float lWheels = smoothstep( -0.06, 0.14, lSide - lLeft * mix( 0.35, 1.0, lGrown ) + 0.34 * lRagged ) * smoothstep( 0.2, -0.16, lSide - lRutAt - 0.24 + 0.55 * lRagged );
+float lFeet = smoothstep( 0.22, -0.12, abs( vWay.x ) - vWay.y * 0.6 + 0.3 * lRagged );
+// The two are no twins: one is worn deeper here and the other there.
+float lRut = mix( lFeet, lWheels * ( 0.62 + 0.5 * lNoise( lp * 0.27 + ( vWay.x < 0.0 ? 5.0 : 37.0 ) ) ), vWay.z );
+lA.x += lStrip * lA.z * 1.7;
+lA.z *= 1.0 - 0.85 * lStrip;
 float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + 1e-5;
 lA /= lAll;
 lB /= lAll;
@@ -136,8 +151,29 @@ float lStones = max( lPeb.x * 0.6, lCob * ( 0.5 + lBig.x ) );
 float lPatch = smoothstep( 0.35, 0.7, lWide * 0.6 + lMid * 0.4 );
 vec3 land = vec3( 0.0 );
 land += lA.x * mix( uKind[ 0 ], uKindToo[ 0 ], lPatch ) * mix( 1.0, lGrain, 0.75 ) * ( 0.7 + 0.5 * lFine );
+// Low moss among the grass between the ruts.
+land = mix( land, lA.x * vec3( 0.135, 0.16, 0.038 ) * ( 0.65 + 0.6 * lFine ), 0.8 * lStrip * smoothstep( 0.42, 0.62, lNoise( lp * 0.6 + 70.0 ) + 0.4 * lRagged ) );
 land += lA.y * lPhoto * mix( uKind[ 1 ], uKindToo[ 1 ], lPatch ) * ( 0.85 + 0.35 * lMid );
-land += lA.z * mix( uKind[ 2 ], uKindToo[ 2 ], clamp( lPatch * 0.6 + lRut * 0.7, 0.0, 1.0 ) ) * mix( 1.0, lGrain, 0.4 ) * ( 0.82 + 0.3 * lFine ) * ( 1.0 - 0.3 * lRut );
+float lGrit = 0.0;
+if ( vKindsA.z > 0.01 ) {
+  // Fine gravel in the ruts and by them, with a larger stone here and there.
+  vec2 lFineGravel = lPebbles( lStrewn * 27.0 );
+  vec2 lSmall = lPebbles( lStrewn.yx * 11.0 + 2.0 );
+  float lStony = smoothstep( 0.46, 0.7, lNoise( lp * 0.55 + 40.0 ) * 0.75 + lFine * 0.25 );
+  float lGravelly = smoothstep( 0.72, 0.9, lFineGravel.y + 0.42 * lStony ) * smoothstep( 0.05, 0.4, lFineGravel.x ) * lNear;
+  float lStoneBy = step( 0.94 - 0.08 * lStony, lSmall.y ) * smoothstep( 0.05, 0.3, lSmall.x ) * mix( 0.6, 1.0, lNear );
+  lGrit = max( lGravelly * 0.5, lStoneBy );
+  // The sand: palest where the wheels have ground it finest, darker where it holds the damp.
+  float lDamp = smoothstep( 0.52, 0.8, lWide * 0.75 + lMid * 0.35 );
+  vec3 lSand = uKind[ 2 ] * ( 0.78 + 0.34 * lFine ) * ( 0.9 + 0.2 * lNoise( lp * 0.9 + 60.0 ) ) * ( 1.0 - 0.32 * lDamp );
+  vec3 lDirt = uKindToo[ 2 ] * mix( 1.0, lGrain, 0.6 ) * ( 0.75 + 0.4 * lFine );
+  vec3 lRoad = mix( lDirt, lSand, clamp( lRut * ( 0.62 + 0.75 * lMid ), 0.0, 1.0 ) );
+  lRoad = mix( lRoad, mix( uKind[ 2 ], vec3( lStoneGrey ), 0.5 ) * ( 0.55 + 0.55 * lHash( floor( lStrewn * 27.0 ) ) ), clamp( lGravelly * 0.5 + lStoneBy, 0.0, 1.0 ) );
+  // Needles and other litter, most by the edges and the grass, swept off where the wheels run.
+  float lLitter = lNeedles( lp ) * smoothstep( 0.3, 0.6, lNoise( lp * 0.8 + 23.0 ) * 0.6 + lMid * 0.4 ) * ( 1.0 - 0.75 * lRut ) * lNear;
+  lRoad = mix( lRoad, vec3( 0.13, 0.066, 0.034 ), 0.75 * lLitter );
+  land += lA.z * lRoad;
+}
 land += lA.w * mix( uKind[ 3 ], uKindToo[ 3 ], lPatch ) * mix( 1.0, lGrain, 0.3 ) * ( 0.85 + 0.25 * lFine );
 vec3 lGravel = mix( uKind[ 4 ], uKindToo[ 4 ], lPatch ) * ( 0.62 + 0.3 * lFine );
 vec3 lStone = mix( uKind[ 4 ], vec3( lStoneGrey ) * 1.15, 0.45 ) * ( 0.65 + 0.75 * ( lCob > 0.5 ? lBig.y : lPeb.y ) );
@@ -165,7 +201,7 @@ const NORMAL = /* glsl */ `
   normal = normalize( ( viewMatrix * vec4( bent, 0.0 ) ).xyz );
   float h = lB.x * max( lPeb.x * 0.02, lCob * lBig.x * 0.055 );
   h += lB.y * 0.006 * sin( lp.x * 21.0 + 5.0 * lMid + lp.y * 6.0 );
-  h += lA.z * ( 0.012 * lFine - 0.05 * lRut ) + lA.w * 0.014 * lMid + lB.z * 0.02 * lFine;
+  h += lA.z * ( 0.012 * lFine - 0.055 * lRut + 0.009 * lGrit ) + lA.w * 0.014 * lMid + lB.z * 0.02 * lFine;
   normal = lBump( - vViewPosition, normal, h * lNear, faceDirection );
 }
 `;
@@ -190,6 +226,6 @@ export function groundMaterial(): MeshStandardMaterial {
       .replace("#include <roughnessmap_fragment>", ROUGHNESS)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  m.customProgramCacheKey = () => "land";
+  m.customProgramCacheKey = () => "land-2";
   return m;
 }

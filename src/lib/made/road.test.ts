@@ -61,6 +61,7 @@ describe("the pair of eyes", () => {
 
   it.each([
     ["night-devil", ["awake"]],
+    ["eyes-in-the-dark", ["tells", "to-the-left", "to-the-right", "stares-left", "stares-right", "stares"]],
     ["six-pond", ["watching", "closing", "draining"]],
     ["branch-heap", ["stirring", "gaping", "over"]],
   ])("shows in %s only while that watches", (id, open) => {
@@ -68,6 +69,16 @@ describe("the pair of eyes", () => {
     expect(shown).toEqual(open);
     // Whoever it is, they are the same eyes.
     expect(layersOf(thing(id)).filter((l) => l.part === EYES).map((l) => l.surface).sort()).toEqual(["eyeEdge", "eyeHollow", "eyePale"]);
+  });
+});
+
+describe("the eyes in the dark", () => {
+  it("are nothing but a pair of eyes, small enough that nobody is seen behind them", () => {
+    const dark = thing("eyes-in-the-dark");
+    expect(new Set(layersOf(dark).map((l) => l.part))).toEqual(new Set([EYES]));
+    const size = boxOf(points("eyes-in-the-dark", "stares", EYES)).getSize(new Vector3());
+    expect(size.x).toBeLessThan(0.6);
+    expect(size.y).toBeLessThan(0.25);
   });
 });
 
