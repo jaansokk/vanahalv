@@ -96,6 +96,8 @@ export const forestScene: Scene = {
     slope("valley-climb", { at: 149.4, y: DOWN }, { at: 158, y: FLATS }),
     level("valley-flats", [158, SHORE], FLATS),
     { id: "valley-bough", at: [BED + 0.05, DOWN + 2.3, 0], size: [5.6, 0.2, 0.3], colour: EARTH, grip: "branch", undrawn: true },
+    // It is for hanging from: twigs over it keep her from climbing up on it, where the heap would rise through her.
+    { id: "valley-over-the-bough", at: [BED + 0.05, DOWN + 3.3, 0], size: [5.6, 1, 0.5] },
   ],
   objects: [heap.object, tree.object, scar.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
   interactions: [
@@ -110,6 +112,7 @@ export const forestScene: Scene = {
   ],
   arrivals: [
     { id: "valley-goes-first", area: { x: [130.2, FOOT], z: [-3, 3] }, active: going, act: () => ({ say: "valley-go-first", companions: waiting() }) },
+    { id: "valley-down", area: { x: [136.2, 138.4], z: [-3, 3] }, active: (ctx) => !ctx.solved("forest-crossed"), act: () => ({ checkpoint: "valley-on-the-shelf" }) },
     under("valley-stirs-1", BED - 1.5, "stirring", "valley-stirs"),
     under("valley-stills", BED - 0.8, "still"),
     under("valley-stirs-2", BED - 0.2, "stirring", "valley-eyes"),
@@ -118,6 +121,8 @@ export const forestScene: Scene = {
       id: "valley-landed",
       area: { x: [FAR + 0.2, 149.4], z: [-3, 3] },
       landed: true,
+      // On the bank, and not on the bough's end over it.
+      active: (ctx) => ctx.at === null || (ctx.at.y ?? DOWN) < DOWN + 0.8,
       act: (): Outcome => ({
         stage: "valley-they-leap",
         objects: { "valley-heap": { state: "gone" }, ...Object.fromEntries(FOOTPRINTS.map((id) => [id, { state: "rest" }])) },
@@ -146,7 +151,7 @@ export const forestScene: Scene = {
   encounters: [{ id: "forest-crossed", area: { x: [FOOT, FAR + 0.2], z: [-3, 3] } }],
   checkpoints: [
     { id: "valley-on-the-brow", location: VALLEY, at: { x: 128, z: 0 }, reach: { x: [126.5, 129], z: [-3, 3] } },
-    { id: "valley-on-the-shelf", location: VALLEY, at: { x: 137, z: 0, y: DOWN }, reach: { x: [136.2, 138.4], z: [-3, 3] } },
+    { id: "valley-on-the-shelf", location: VALLEY, at: { x: 137, z: 0, y: DOWN } },
     { id: "valley-far-side", location: VALLEY, at: { x: BED + 3.6, z: 0, y: DOWN } },
   ],
   land: {

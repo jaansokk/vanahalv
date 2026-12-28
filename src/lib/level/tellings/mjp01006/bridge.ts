@@ -31,6 +31,8 @@ const flat = (id: string, x: readonly [number, number], z: readonly [number, num
 const bound = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 1, (z[0] + z[1]) / 2], size: [x[1] - x[0], 6, z[1] - z[0]], colour: EARTH });
 
 const bridge = placeMade("stone-bridge", { id: "stream-bridge", name: "stream-bridge", location: "stream", at: BRIDGE });
+/** The earth burst up round the pit, so that it is seen for one from the side. */
+const hole = placeMade("driven-hole", { id: "stream-hole-rim", name: "stream-pit", location: "stream", at: { x: PIT.x, z: PIT.z, y: BED }, solidIn: [] });
 const stone = placeMade("stone-seat", { id: "stream-stone", name: "stream-stone", location: "stream", at: { x: 10.4, z: 0.86, y: BED }, yaw: 12, state: "seat" });
 const book = placeBook({
   id: "stream-book",
@@ -57,6 +59,7 @@ export const bridgeScene: Scene = {
     road: ["The sandy road", "Liivane tee"],
     "stream-bridge": ["the bridge", "sild"],
     "stream-stone": ["a stone", "kivi"],
+    "stream-pit": ["a hole", "auk"],
     "devil-three": ["a dead devil with three heads", "surnud kolme peaga vanahalb"],
     "devil-six": ["a dead devil with six heads", "surnud kuue peaga vanahalb"],
     "devil-twelve": ["a dead devil with twelve heads", "surnud kaheteistkümne peaga vanahalb"],
@@ -144,7 +147,7 @@ export const bridgeScene: Scene = {
     { id: "devil-six", name: "devil-six", ...placePerson("devil-six", "fall"), done: true, location: "stream", at: { x: 7.7, z: -6.6, y: BED }, yaw: 168 },
     { id: "devil-twelve", name: "devil-twelve", ...placePerson("devil-twelve", "fall"), done: true, location: "stream", at: { x: 9.8, z: -7, y: BED }, yaw: 196 },
   ],
-  objects: [bridge.object, stone.object, book.object],
+  objects: [bridge.object, stone.object, book.object, hole.object],
   books: [book.book],
   arrivals: [
     { id: "stream-out", area: { x: [PIT.x + PIT_HALF, 8], z: [-1, 1] }, landed: true, act: () => ({ say: "stream-hole" }) },

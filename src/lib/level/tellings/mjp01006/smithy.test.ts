@@ -8,10 +8,10 @@ import { fairFrom, readSweeps, restartSweeps, stepSweeps, type Sweeps } from "..
 import { comes } from "./coming";
 import { begin, does, offered, reads, resumed, sweepsWhen } from "./playing";
 import { FIVE } from "./six";
-import { SMITHY } from "./smithy";
+import { BOOK as BOOK_AT, SMITHY } from "./smithy";
 
 const inside = (x: number, z: number): Place => ({ location: "smithy-room", x: SMITHY.x + x, y: 0.06, z: SMITHY.z + z });
-const [HOLE, BOOK, BLOCK] = [inside(-0.95, 0.35), inside(0.55, 2.2), inside(1, -2.1)];
+const [HOLE, BOOK, BLOCK] = [inside(-0.95, 0.35), inside(BOOK_AT.x + 0.5, BOOK_AT.z), inside(1, -2.1)];
 const BENCH: Place = { location: "smithy-yard", x: SMITHY.x + 3.35, z: SMITHY.z + 5.5 };
 /** Where the tongue comes to rest at its far side, and she stands beside it. */
 const BESIDE = inside(-0.55, -1.75);
@@ -42,6 +42,17 @@ const pull = (s: LevelState) => {
 };
 
 describe("the smithy", () => {
+  it("has the book where nobody opens it by mistake: neither where she is put back nor where the tongue comes", () => {
+    const back = level.checkpoints!.find((c) => c.id === "by-the-book")!.at;
+    const s = answered();
+    expect(offered(level, s, { location: "smithy-room", x: back.x, y: 0.06, z: back.z })).toBeNull();
+    const armed = does(level, s, "take:nail", BLOCK);
+    for (const w of [restartSweeps(level, armed), resting(armed)]) {
+      const tip = readSweeps(level, w, inside(BOOK_AT.x, BOOK_AT.z)).tongue!.near;
+      if (tip) expect(Math.hypot(tip.x - SMITHY.x - BOOK_AT.x, tip.z - SMITHY.z - BOOK_AT.z)).toBeGreaterThan(0.95);
+    }
+  });
+
   it("offers only the auger at first: not the nail, and no book", () => {
     expect(offered(level, START, HOLE)).toBe("bore");
     expect(offered(level, START, BLOCK)).toBeNull();

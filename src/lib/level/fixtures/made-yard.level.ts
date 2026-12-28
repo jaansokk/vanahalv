@@ -150,9 +150,10 @@ const ROAD_THINGS: readonly Row[] = [
   ["splitting-block", "the splitting block", "puulõhkumispakk", 174.4, 50.4],
   ["stuck-axe", "the axe in the block", "kirves pakus", 174.4, 50.4, 25, { y: 0.43 }],
   ["fireweed", "the fireweed", "põdrakanep", 179.4, 50],
+  ["driven-hole", "the hole in the ground", "auk maas", 184, 50],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "branch-heap": [4.6, 4] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];

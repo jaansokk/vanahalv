@@ -1261,6 +1261,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A small cross for the neck, after large ones on a chapel and on graves, without the roof and carving some of those have. A third larger than such a cross would be, 12 cm.
 - Guessed: That it is worn on a cord, how it is joined, and its measures.
 
+### Hole somebody was struck into
+
+`driven-hole`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: nobody has seen one. Earth bursts up round a driven stake, and this is as wide as a child's shoulders leave it.
+
 ### Farmyard gate with a small door
 
 `farm-gate`. Pending Kaisa Langer's review.

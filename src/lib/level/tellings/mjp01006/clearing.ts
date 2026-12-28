@@ -205,7 +205,7 @@ export const clearingScene: Scene = {
     { id: "past-the-bench", location: PLACE, at: { x: 117.2, z: 0 } },
   ],
   land: {
-    // The sun is high and the mist has gone.
+    // The sun is high, and there is as little mist as a day may have.
     places: { [PLACE]: { mist: 0.4, fog: 0.25 } },
     ground: [{ shapes: walk.ground, of: "meadow" }],
     bounds: walk.bounds,

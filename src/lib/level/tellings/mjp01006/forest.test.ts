@@ -6,8 +6,7 @@ import { NO_INTENT } from "../../../traversal/intent";
 import { terrainOf } from "../../../traversal/terrain";
 import { keys, play, seconds, simOn, untilHang } from "../../../traversal/testing";
 import level from "../mjp01006.level";
-import { checkpointsAt } from "../../place";
-import { applyOutcome, arrivalAt, arrive, failAttempt, hazardAt, objective, reach } from "../../state";
+import { applyOutcome, arrivalAt, arrive, failAttempt, hazardAt, objective } from "../../state";
 import { BED, DOWN, FOOTPRINTS } from "./forest";
 import { after, begin, does, offered, resumed } from "./playing";
 import { FIVE } from "./six";
@@ -32,7 +31,7 @@ function comes(s: LevelState, place: Place, standing: boolean): LevelState {
 }
 const asked = () => does(level, START, "valley-ask", at(128.6));
 /** Down the scar to the shelf, where the game is saved as she walks over it. */
-const onShelf = (s: LevelState) => after(level, reach(level, comes(s, at(131, -0.2), true), checkpointsAt(level, at(137, DOWN))[0]!));
+const onShelf = (s: LevelState) => comes(comes(s, at(131, -0.2), true), at(137, DOWN), true);
 const along = (s: LevelState, to: number) => {
   for (let x = BED - 2.2; x <= to; x += 0.1) s = comes(s, at(x, HANGING), false);
   return s;
@@ -96,6 +95,8 @@ describe("the valley", () => {
     const s = along(onShelf(asked()), BED + 2.2);
     expect(arrivalAt(level, s, at(BED + 2.6, DOWN + 0.6), false)).toBeNull();
     expect(arrivalAt(level, s, at(138, DOWN), true)).toBeNull();
+    // Nor on top of the bough's end, which reaches out over the bank.
+    expect(arrivalAt(level, s, at(BED + 2.7, DOWN + 2.4), true)).toBeNull();
   });
 
   it("shows no print before that", () => {
@@ -123,6 +124,15 @@ describe("the way over the stream", () => {
     expect(w.feet.x).toBeGreaterThan(BED + 2.3);
     expect(w.feet.y).toBeCloseTo(DOWN, 1);
     expect(caught(w)).toBe(false);
+  });
+
+  it("keeps her hanging: she can't pull herself up onto the bough, where the heap would rise through her", () => {
+    const w = here(BED - 2.65, DOWN);
+    play(w, keys("Space", "KeyD"), 1);
+    untilHang(w, keys("KeyD"));
+    play(w, keys("KeyW"), seconds(2));
+    play(w, keys("Space"), seconds(1));
+    expect(w.feet.y).toBeLessThan(DOWN + 1.5);
   });
 
   it("is too wide to jump without the bough", () => {

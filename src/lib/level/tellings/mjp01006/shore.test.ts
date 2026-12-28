@@ -59,6 +59,14 @@ describe("the lake's shore", () => {
     expect(offered(level, s, at(175))).toBe("shore-knock");
     expect(does(level, s, "shore-knock", at(175)).world).toEqual(s.world);
     expect(offered(level, begin(level), at(175))).toBeNull();
+    // Nobody knocks once they are out.
+    const out = after(level, applyOutcome(level, s, { solve: "brothers-out" }, null, "before"));
+    expect(offered(level, out, at(175))).toBeNull();
+  });
+
+  it("doesn't take the place she is put back in from her, when she comes back this way from the smithy", () => {
+    const s = after(level, applyOutcome(level, walks(START, SHORE, 188), { checkpoint: "by-the-book" }, null, "before"));
+    expect(walks(s, 171, 188).checkpoint).toBe("by-the-book");
   });
 
   it("is one way from the flats to the yard at height 0, walked without a jump", () => {

@@ -21,6 +21,8 @@ const [INSIDE, OUTSIDE] = [-1.93, -2.21];
 const at = (x: number, z: number, y?: number) => ({ x: SMITHY.x + x, z: SMITHY.z + z, ...(y === undefined ? {} : { y }) });
 const within = (x: readonly [number, number], z: readonly [number, number]) => ({ x: [SMITHY.x + x[0], SMITHY.x + x[1]] as const, z: [SMITHY.z + z[0], SMITHY.z + z[1]] as const });
 const HATCH = at(INSIDE, 0, 0.6);
+/** Where the book falls: by the door, out of the tongue's way, so that nobody reads it by mistake while the tongue is to be struck or pulled. */
+export const BOOK = { x: -0.3, z: 3.95 } as const;
 
 const smithy = placeBuilding("smithy_log_tall", { id: "smithy", at: at(0, 0), yaw: 0, outside: YARD, rooms: { smithy: { id: ROOM, name: "smithy", view: "iso", distance: 1 } }, doors: {} });
 
@@ -32,7 +34,7 @@ const answer = placeBook({
   id: "answer",
   name: "book",
   location: ROOM,
-  at: at(0.55, 2.7, FLOOR),
+  at: at(BOOK.x, BOOK.z, FLOOR),
   yaw: 35,
   hidden: true,
   passages: ["a-hole", "sit-on-your-tongue", "the-tongue"],
@@ -265,7 +267,7 @@ export const smithyScene: Scene = {
       offered: ({ world }) => world.carrying === null && world.objects.auger?.state !== "fallen",
       act: ({ world }): Outcome =>
         world.objects.auger?.state === "standing"
-          ? { say: "shavings-fall", objects: { board: { state: "halfway" }, auger: { state: "deep" } } }
+          ? { say: "shavings-fall", objects: { board: { state: "halfway" }, auger: { state: "deep" } }, checkpoint: "by-the-book" }
           : {
               stage: "hole-bored",
               objects: { board: { state: "eyed" }, auger: { state: "fallen" }, "old-devil": { state: "leaning" }, answer: { state: "closed" } },
@@ -336,7 +338,7 @@ export const smithyScene: Scene = {
         { seconds: 1.8, say: "hole-through", objects: { board: { state: "through" }, auger: { state: "fallen" } }, elli: { face: HATCH } },
         { seconds: 2.4, say: "eye-at-hole", objects: { board: { state: "eyed" }, "old-devil": { state: "peering" } } },
         { seconds: 2.6, say: "what-are-you-doing", objects: { "old-devil": { state: "leaning" } }, elli: { face: at(OUTSIDE - 1, 0, 2.6) } },
-        { seconds: 2, say: "book-falls", objects: { answer: { state: "closed" } }, elli: { face: at(0.55, 2.7, FLOOR) } },
+        { seconds: 2, say: "book-falls", objects: { answer: { state: "closed" } }, elli: { face: at(BOOK.x, BOOK.z, FLOOR) } },
       ],
     },
     ...OUT.map(({ who, asks, come, board: state }): MomentDef => ({
@@ -368,7 +370,7 @@ export const smithyScene: Scene = {
   ],
   checkpoints: [
     { id: "by-the-smithy", location: YARD, at: { x: 199.5, z: 0 } },
-    { id: "by-the-book", location: ROOM, at: at(0.3, 3.2, FLOOR) },
+    { id: "by-the-book", location: ROOM, at: at(0.85, 3.1, FLOOR) },
     { id: "before-the-bench", location: YARD, at: at(0.4, 7) },
     { id: "tongue-is-nailed", location: ROOM, at: at(0.9, 0.4, FLOOR) },
   ],

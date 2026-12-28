@@ -14,7 +14,7 @@ import { comes } from "./coming";
 import { BED, DOWN } from "./forest";
 import { after, begin, does, offered, reads, sweepsWhen } from "./playing";
 import { STUMP } from "./pond";
-import { SMITHY } from "./smithy";
+import { BOOK, SMITHY } from "./smithy";
 
 export interface Step {
   name: string;
@@ -96,7 +96,7 @@ export function through(level: LevelModule): Step[] {
   at = inside(-0.95, 0.35);
   act("bore");
   act("bore");
-  at = inside(0.55, 2.2);
+  at = inside(BOOK.x + 0.5, BOOK.z);
   read("answer");
   step("the-tongue-is-in");
   at = inside(1, -2.1);

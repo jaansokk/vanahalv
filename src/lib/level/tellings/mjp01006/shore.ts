@@ -30,8 +30,8 @@ const TROD = [
 /** The one with the knocking in it. */
 const KNOCKS = TROD[2];
 
-const stone = placeMade("stone-seat", { id: "shore-stone", name: "shore-stone", location: PLACE, at: { x: 178.6, z: -0.88, y: SAND }, yaw: 8, state: "seat" });
-const book = placeBook({ id: "shore-book", name: "book", location: PLACE, at: { x: 178.6, z: -0.8, y: SAND + 0.43 }, yaw: 174, passages: ["into-a-lake", "the-ruffe"] });
+const stone = placeMade("stone-seat", { id: "shore-stone", name: "shore-stone", location: PLACE, at: { x: 178.6, z: -0.74, y: SAND }, yaw: 8, state: "seat" });
+const book = placeBook({ id: "shore-book", name: "book", location: PLACE, at: { x: 178.6, z: -0.66, y: SAND + 0.43 }, yaw: 174, passages: ["into-a-lake", "the-ruffe"] });
 const spruce = placeMade("uprooted-spruce", { id: "shore-spruce", name: "shore-spruce", location: PLACE, at: { x: 167, z: -4.6, y: FLATS }, yaw: 14 });
 const willow = placeMade("old-willow", { id: "shore-willow", name: "shore-willow", location: PLACE, at: { x: 174.6, z: -5.2, y: LAKE - 0.25 } });
 const pebbles = placeMade("five-pebbles", { id: "shore-pebbles", name: "shore-pebbles", location: PLACE, at: { x: KNOCKS.x, z: KNOCKS.z, y: SAND + 0.02 }, solidIn: [] });
@@ -80,10 +80,12 @@ export const shoreScene: Scene = {
   arrivals: [
     { id: "at-the-shore", area: { x: [170.4, SEAM.yard], z: [-3, 3] }, act: () => ({ say: "shore-nobody", checkpoint: "shore-first" }) },
     { id: "shore-knocking", area: { x: [KNOCKS.x - 0.9, KNOCKS.x + 1.4], z: [-3, 3] }, active: (ctx) => ctx.solved("forest-crossed") && !ctx.solved("brothers-out"), act: () => ({ say: "shore-knocking" }) },
+    // Once only: whoever comes back this way from the smithy is still put back in the smithy.
+    { id: "leaves-the-shore", area: { x: [187, 188.4], z: [-3, 3] }, act: () => ({ checkpoint: "shore-last" }) },
   ],
   checkpoints: [
     { id: "shore-first", location: PLACE, at: { x: 171.6, z: 0, y: SAND } },
-    { id: "shore-last", location: PLACE, at: { x: 187.4, z: 0 }, reach: { x: [187, 188.4], z: [-3, 3] } },
+    { id: "shore-last", location: PLACE, at: { x: 187.4, z: 0 } },
   ],
   land: {
     ground: [
