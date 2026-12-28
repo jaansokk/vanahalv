@@ -91,7 +91,7 @@ const bounds = [
 ];
 const cart = placeMade("horse-cart", { id: "cart", name: "cart", location: YARD, at: { x: 218.9, z: 0.1 }, yaw: 72 });
 /** It came along the road and sat down behind the smithy. */
-const prints = ([[196.8, -0.5, 104], [199.6, -2.6, 122], [202.6, -4.3, 112]] as const).map(([x, z, yaw], i) => placeMade("giant-footprints", { id: `yard-print-${i + 1}`, name: "footprint", location: YARD, at: { x, z }, yaw }));
+const prints = ([[196.8, -0.5, 104], [199.6, -2.6, 122], [202.6, -4.3, 112]] as const).map(([x, z, yaw], i) => placeMade(i % 2 ? "giant-footprint-left" : "giant-footprint", { id: `yard-print-${i + 1}`, name: "footprint", location: YARD, at: { x, z }, yaw }));
 const birches: ShapeDef[] = ([[198.6, -9.4, 1.1], [217.8, -9.8, 1.25], [203.4, -10.8, 0.9]] as const).map(([x, z], i) => ({ id: `yard-birch-${i + 1}`, at: [x, 1.4, z], size: [0.26, 2.8, 0.26], colour: "#b9b4a6" }));
 
 const nailed = (ctx: LevelContext) => (ctx.world.facts.nailed ?? null) as { angle: number; along: number } | null;

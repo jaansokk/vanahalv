@@ -269,6 +269,9 @@ const recipes = {
   moss: earth(["#4d5a2e", "#333e20", "#707339"], { scale: 14, bump: 0.02 }),
   reed: { colors: ["#8f8456", "#6b6640", "#aba073"], scale: 14, stretch: [1, 0.1, 1], bump: 0.003, roughness: [0.8, 1], bothSides: true },
   hay: { colors: ["#a59257", "#7c6b3c", "#7f8148"], scale: 30, stretch: [1, 0.25, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.5, roughness: [0.9, 1] },
+  /** The shade in a hollow pressed into any ground, which shows through it, and the earth pushed up about it. */
+  printShade: earth(["#14100c", "#100d0a", "#1a1510"], { scale: 9, bump: 0, accent: 0.1, fades: true, clear: 0.34 }),
+  printRim: earth(["#a3906f", "#927f60", "#b39f7d"], { scale: 14, bump: 0.012, accent: 0.14, accentScale: 4, fades: true, clear: 0.12 }),
   /** Something shaggy by the road at night: old grass, moss and roots, nearly black. */
   shagDark: { colors: ["#35312a", "#211e1a", "#464033"], scale: 30, stretch: [1, 0.2, 1], bump: 0.02, detail: 1, accent: 0.2, accentScale: 1.8, roughness: [0.92, 1] },
   /** Hay from inside a stack, dry and a dull yellow. */

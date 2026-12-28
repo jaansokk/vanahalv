@@ -33,9 +33,9 @@ const heap = placeMade("branch-heap", { id: "valley-heap", name: "valley-heap", 
 const scar = placeMade("sand-scar", { id: "valley-sandstone", name: "valley-sandstone", location: VALLEY, at: { x: 133.8, z: -3.3, y: DOWN } });
 const tree = placeMade("hanging-bough", { id: "valley-tree", name: "valley-tree", location: VALLEY, at: { x: BED, z: 0, y: DOWN } });
 
-/** A huge foot's print on the road, unseen until the heap has gone by. */
+/** A huge foot's print on the road, unseen until the heap has gone by: of its right foot on that side of the lane, and of its left on the other. */
 export const NOT_YET = "not-yet";
-export const footprint = (id: string, location: string, x: number, z: number, y: number, yaw: number): ObjectDef => placeMade("giant-footprints", { id, name: "valley-footprint", location, at: { x, z, y }, yaw, state: NOT_YET, hiddenIn: [NOT_YET], solidIn: [] }).object;
+export const footprint = (id: string, location: string, x: number, z: number, y: number, yaw: number): ObjectDef => placeMade(z > 0 ? "giant-footprint" : "giant-footprint-left", { id, name: "valley-footprint", location, at: { x, z, y }, yaw, state: NOT_YET, hiddenIn: [NOT_YET], solidIn: [] }).object;
 /** The prints of both scenes on the flats, by their number. */
 export const FOOTPRINTS = ["valley-print-1", "valley-print-2", "valley-print-3", "shore-print-1", "shore-print-2", "shore-print-3", "shore-print-4", "shore-print-5"] as const;
 

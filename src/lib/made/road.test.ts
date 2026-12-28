@@ -216,6 +216,36 @@ describe("the bench for six", () => {
   });
 });
 
+describe("the huge footprints", () => {
+  const shade = (id: string) => {
+    const g = layersOf(thing(id)).find((l) => l.surface === "printShade")!.geometry;
+    const [p, tone] = [g.getAttribute("position"), g.getAttribute("grain")];
+    return Array.from({ length: p.count }, (_, i) => ({ at: new Vector3().fromBufferAttribute(p, i), dark: tone.getW(i) })).filter((q) => q.dark > 0.5);
+  };
+
+  it("are a heel, a narrower arch and a tread with four toes, longer than Elli is tall", () => {
+    const sole = shade("giant-footprint");
+    const wide = (z: number) => {
+      const row = sole.filter((q) => Math.abs(q.at.z - z) < 0.05).map((q) => q.at.x);
+      return Math.max(...row) - Math.min(...row);
+    };
+    const size = boxOf(sole.map((q) => q.at)).getSize(new Vector3());
+    expect(size.z).toBeGreaterThan(1.5);
+    expect(wide(-0.6)).toBeGreaterThan(wide(-0.25) + 0.1);
+    expect(wide(0.12)).toBeGreaterThan(wide(-0.25) + 0.2);
+    // Across the toes, dark and clear take turns: four of each kind of step up.
+    const row = [...new Set(sole.filter((q) => Math.abs(q.at.z - 0.48) < 0.014).map((q) => Math.round(q.at.x / 0.028)))].sort((a, b) => a - b);
+    expect(1 + row.filter((x, i) => i > 0 && x - row[i - 1]! > 1).length).toBe(4);
+  });
+
+  it("are a right and a left one, each the other's mirror", () => {
+    const [right, left] = [boxOf(shade("giant-footprint").map((q) => q.at)), boxOf(shade("giant-footprint-left").map((q) => q.at))];
+    expect(left.min.x).toBeCloseTo(-right.max.x, 5);
+    expect(left.max.x).toBeCloseTo(-right.min.x, 5);
+    expect(Math.abs(right.min.x + right.max.x)).toBeGreaterThan(0.1);
+  });
+});
+
 describe("the smithy far off", () => {
   const hut = (surface: string) => {
     const p = layersOf(thing("far-smithy")).find((l) => l.surface === surface)!.geometry.getAttribute("position");

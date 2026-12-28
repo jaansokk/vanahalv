@@ -1586,7 +1586,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 `far-smithy`. Pending Kaisa Langer's review.
 
 - No reference: a design of our own.
-- Guessed: It is the long log smithy of the buildings to walk into, drawn as plainly as something seen from fifty metres off needs: its walls, its roof, its chimney, its doorway full of light, and its smoke, which goes straight up as on a still evening. The knoll under it is its own, to stand on sloping ground.
+- Guessed: It is the long log smithy of the buildings to walk into, drawn as plainly as something seen from fifty metres off needs, to the same measures: its log walls on stones, its hipped roof with a small gable at the top, its chimney, its doorway full of light between two posts, and its smoke, which goes straight up as on a still evening. The knoll under it is its own, to stand on sloping ground.
 
 ### Five pebbles that hop
 
@@ -1657,12 +1657,19 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design of our own: a shape by the road that could be a stump or a haycock, and a pair of pale eyes. The eyes are the only sign of what it is.
 
-### Print of a huge foot
+### Print of a huge right foot
 
-`giant-footprints`. Pending Kaisa Langer's review.
+`giant-footprint`. Pending Kaisa Langer's review.
 
 - No reference: a design of our own.
-- Guessed: All of it is a design of our own: a heel, a tread and four toes that run out thin like roots, 1.1 m long, pressed into the ground with the earth pushed up round it and snapped twigs trodden in.
+- Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
+
+### Print of a huge left foot
+
+`giant-footprint-left`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
 
 ### Stone to sit or kneel on
 

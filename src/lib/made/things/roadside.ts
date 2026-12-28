@@ -1,12 +1,13 @@
 // What lies and waits along a road: a dark hump that opens its eyes at night, the print of a foot far
 // too large, and stones to rest on.
 
+import type { BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
 import type { MadeThing } from "../contract";
 import { deadwood } from "../deadwood";
 import { eyes, shutEyes, type EyePair } from "../eyes";
-import { Leaves, clamp, ease, every, mix, plus, rolls, skin, strewn } from "../growing";
-import { ball, put, rod, smooth, type Drawn, type V2, type V3 } from "../kit";
+import { Leaves, clamp, ease, mix, plus, rolls, skin, toned } from "../growing";
+import { bent, put, rod, smooth, type Drawn, type V2, type V3 } from "../kit";
 import { grownIn, restStone } from "../stones";
 
 const PI = Math.PI;
@@ -92,83 +93,96 @@ const nightDevil: MadeThing = {
 
 // ---- The footprint. ----
 
-// The sole: how far each point is inside its edge, in metres. A heel, a tread, and four toes that
-// splay and run out thin, as a tree's roots do.
+// The right foot's sole, its toes to +z and its inner side to +x: how far each point is inside its edge,
+// in metres. A heel, an arch hollowed on the inner side, a tread, and four toes that go down in size
+// outwards and each run out into a claw, as a tree's root does.
 const TOES: readonly (readonly [from: V2, to: V2, thick: number])[] = [
-  [[-0.12, 0.05], [-0.36, 0.3], 0.085],
-  [[-0.05, 0.1], [-0.13, 0.52], 0.095],
-  [[0.06, 0.1], [0.12, 0.55], 0.09],
-  [[0.13, 0.04], [0.37, 0.34], 0.08],
+  [[0.2, 0.22], [0.42, 0.84], 0.135],
+  [[0.03, 0.28], [0.07, 0.94], 0.112],
+  [[-0.12, 0.24], [-0.27, 0.8], 0.1],
+  [[-0.23, 0.12], [-0.57, 0.5], 0.09],
 ];
 function inSole(x: number, z: number): number {
   const round = (cx: number, cz: number, rx: number, rz: number) => (1 - Math.hypot((x - cx) / rx, (z - cz) / rz)) * Math.min(rx, rz);
-  let d = Math.max(round(0.015, -0.3, 0.185, 0.25), round(0, -0.02, 0.255, 0.27));
+  // The outer side of the foot bears down all along, and the inner only at the heel and under the toes.
+  let d = Math.max(round(-0.02, -0.6, 0.24, 0.29), round(-0.11, -0.24, 0.17, 0.5), round(0.018, 0.11, 0.34, 0.29));
   for (const [[ax, az], [bx, bz], thick] of TOES) {
     const [ux, uz] = [bx - ax, bz - az];
     const t = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz));
-    d = Math.max(d, thick * (1 - 0.72 * t) - Math.hypot(x - ax - ux * t, z - az - uz * t));
+    d = Math.max(d, thick * (1 - 0.86 * t ** 1.4) - Math.hypot(x - ax - ux * t, z - az - uz * t));
   }
-  return d + 0.012 * rolls(x * 9, 4, z * 9);
+  return d + 0.01 * rolls(x * 9, 4, z * 9);
 }
 
-/** How high it is at a place: pressed flat inside, with the earth pushed up round it, which thins out to nothing. */
+/** How high it is at a place: flat inside, and never under the ground it lies on, which is drawn to within 3 cm; with a low rim pushed up round it, which thins out to nothing. */
 function pressed(x: number, z: number): number {
   const d = inSole(x, z);
-  if (d > 0) return mix(0.052, 0.014, ease(0, 0.045, d)) + 0.005 * rolls(x * 14, 2, z * 14);
-  const ragged = 0.075 + 0.045 * rolls(x * 4, 7, z * 4);
-  return mix(0.052, -0.02, ease(0, ragged, -d)) + 0.012 * rolls(x * 11, 5, z * 11) * ease(0.14, 0, -d);
+  if (d > 0) return mix(0.066, 0.03, ease(0, 0.06, d));
+  const ragged = 0.13 + 0.06 * rolls(x * 4, 7, z * 4);
+  return mix(0.066, 0.012, ease(0, ragged, -d)) + 0.012 * rolls(x * 11, 5, z * 11) * ease(0.12, 0, -d);
 }
 
-function footprint(): Drawn[] {
-  const random = mulberry32(110);
-  const xs = every(-0.56, 0.56, 0.02);
-  const zs = every(-0.68, 0.7, 0.02);
-  const floor = (x: number, z: number) => inSole(x, z) > 0.02;
+/**
+ * The ground is another's, and there is no hole in it to look into. So a print is the ground as it is,
+ * darkened where the foot bore down, the most under the edge, as a hollow's sides are, and a thin rim of
+ * earth about it that the ground shows through. `side` -1 mirrors it, for a left foot.
+ */
+function footprint(side: 1 | -1): Drawn[] {
+  const random = mulberry32(110 + side);
+  const STEP = 0.028;
+  const [WIDE, LONG] = [1.56, 2.26];
+  const [nx, nz] = [Math.round(WIDE / STEP), Math.round(LONG / STEP)];
+  const layer = (high: (x: number, z: number, d: number) => number, there: (x: number, z: number, d: number) => number, seed: number): BufferGeometry => {
+    const points: number[] = [];
+    const tones: number[] = [];
+    const faces: number[] = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const [x, z] = [(i / nx - 0.5) * WIDE - 0.06, (j / nz - 0.5) * LONG + 0.04];
+      const d = inSole(x, z);
+      points.push(side * x, high(x, z, d), z);
+      tones.push(there(x, z, d));
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i;
+      const [b, c, e] = [a + 1, a + nx + 1, a + nx + 2];
+      if (Math.max(tones[a]!, tones[b]!, tones[c]!, tones[e]!) < 0.05) continue;
+      faces.push(...(side === 1 ? [a, c, b, b, c, e] : [a, b, c, b, e, c]));
+    }
+    return skin(points, faces, tones, seed);
+  };
   const out: Drawn[] = [
-    { surface: "earth", geometry: strewn(xs, zs, pressed, (x, z) => 1.75 + 0.3 * rolls(x * 6, 3, z * 6), 8, (x, z) => !floor(x, z)) },
-    // Where it bore down the earth is damp and dark.
-    { surface: "earth", geometry: strewn(xs, zs, pressed, (x, z) => mix(0.9, 0.34, ease(0.02, 0.06, inSole(x, z))), 9, floor) },
+    { surface: "printRim", geometry: layer((x, z) => pressed(x, z), (_x, _z, d) => ease(-0.15, -0.04, d) * ease(0.055, 0.015, d), 8) },
+    { surface: "printShade", geometry: layer((x, z) => pressed(x, z) + 0.004, (_x, _z, d) => ease(-0.012, 0.014, d) * mix(1, 0.62, ease(0.03, 0.12, d)), 9) },
   ];
-  // Clods pushed up along the edge.
-  for (let i = 0; i < 26; i++) {
-    const a = random() * PI * 2;
-    let r = 0.1;
-    while (r < 0.7 && inSole(Math.cos(a) * r, Math.sin(a) * r) > -0.03 - 0.04 * random()) r += 0.02;
-    const [x, z, size] = [Math.cos(a) * r, Math.sin(a) * r, 0.016 + 0.022 * random()];
-    out.push({ surface: "earth", geometry: put(ball(size, [1.3, 0.8, 1], 0.3, 1), [x, Math.max(0.01, pressed(x, z)) + size * 0.2, z], [0, i, 0]) });
-  }
-  // Twigs trodden in, snapped, their broken ends pale: some lie flat, and some stand up out of the edge.
-  const twigs: readonly (readonly [from: V3, to: V3, r: number])[] = [
-    [[-0.2, 0.03, -0.12], [0.06, 0.035, -0.02], 0.011],
-    [[0.075, 0.035, -0.005], [0.2, 0.11, 0.11], 0.01],
-    [[-0.02, 0.03, -0.42], [0.13, 0.04, -0.22], 0.013],
-    [[0.145, 0.04, -0.2], [0.27, 0.125, -0.17], 0.012],
-    [[-0.08, 0.03, 0.12], [-0.12, 0.035, 0.36], 0.009],
-    [[0.02, 0.03, 0.14], [-0.07, 0.03, 0.02], 0.008],
-    [[0.24, 0.04, 0.19], [0.36, 0.09, 0.42], 0.008],
-    [[-0.26, 0.05, -0.36], [-0.12, 0.03, -0.3], 0.01],
-    [[-0.3, 0.06, 0.12], [-0.42, 0.13, 0.04], 0.009],
+  // Twigs trodden in: one snapped across the tread, its two halves lifting from the break, and one broken off in the heel.
+  const wood: readonly (readonly [from: V3, to: V3, r: number])[] = [
+    [[-0.37, 0.07, -0.04], [-0.02, 0.012, 0.07], 0.017],
+    [[0.03, 0.02, 0.1], [0.36, 0.15, 0.15], 0.016],
+    [[0.12, 0.02, -0.53], [-0.24, 0.11, -0.72], 0.015],
   ];
-  for (const [from, to, r] of twigs) {
-    const way = plus(to, from, -1);
-    out.push({ surface: "deadwood", geometry: rod(from, to, r, r * 0.8, 6, r * 0.25) });
-    out.push({ surface: "woodPale", geometry: rod(plus(from, way, -0.05), plus(from, way, 0.02), r * 0.35, r * 0.9, 5, r * 0.2) });
+  for (const [from, to, r] of wood) out.push({ surface: "deadwood", geometry: toned(rod([side * from[0], from[1], from[2]], [side * to[0], to[1], to[2]], r, r * 0.7, 6, r * 0.25), 0.8) });
+  // What of its toes broke off in the ground: the tips of claws like roots, lying in their own marks.
+  for (const i of side === 1 ? [0, 2] : [1]) {
+    const [[ax, az], [bx, bz], thick] = TOES[i]!;
+    const p = (t: number, y: number): V3 => [side * mix(ax, bx, t), y, mix(az, bz, t)];
+    out.push({ surface: "deadwood", geometry: toned(bent([p(0.5, 0.012), p(0.75, 0.022), p(1.02, 0.006)], (t) => mix(thick * 0.3, 0.006, t), 6, 7), 0.55 + 0.1 * random()) });
   }
   return out;
 }
 
-const giantFootprints: MadeThing = {
-  id: "giant-footprints",
-  name: "Print of a huge foot",
+const giantFootprint: MadeThing = {
+  id: "giant-footprint",
+  name: "Print of a huge right foot",
   category: "prop",
   settings: ["road", "forest", "yard", "water"],
-  draw: footprint,
+  draw: () => footprint(1),
   // Flush with the ground, so that it stops nobody: it is trodden over like the ground it is in.
-  body: [{ at: [0, -0.04, 0], size: [0.9, 0.08, 1.2] }],
+  body: [{ at: [0, -0.04, 0], size: [1.3, 0.08, 2] }],
   references: [],
   changed: "",
-  guessed: "All of it is a design of our own: a heel, a tread and four toes that run out thin like roots, 1.1 m long, pressed into the ground with the earth pushed up round it and snapped twigs trodden in.",
+  guessed: "All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.",
 };
+const giantFootprintLeft: MadeThing = { ...giantFootprint, id: "giant-footprint-left", name: "Print of a huge left foot", draw: () => footprint(-1) };
 
 // ---- Stones to rest on. ----
 
@@ -199,4 +213,4 @@ const stoneSeat: MadeThing = {
   guessed: "All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.",
 };
 
-export default [nightDevil, giantFootprints, stoneSeat];
+export default [nightDevil, giantFootprint, giantFootprintLeft, stoneSeat];
