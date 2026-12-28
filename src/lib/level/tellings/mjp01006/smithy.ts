@@ -127,6 +127,7 @@ export const smithyScene: Scene = {
     "book-falls": ["The whole smithy shakes, and a book falls to the floor.", "Kogu sepikoda väriseb ja põrandale kukub raamat."],
     "tongue-comes": ["Something long and wet comes in through the hole.", "Midagi pikka ja märga tuleb august sisse."],
     "tongue-catches": ["The tongue curls round Elli's feet.", "Keel keerdub ümber Elli jalgade."],
+    "tongue-rests": ["A long nail. At each side of the room the tongue lies still for a moment.", "Pikk nael. Toa kummaski servas püsib keel hetke paigal."],
     "tongue-is-fast": ["The nail goes through the tongue and into the floor. It can't get away.", "Nael läheb läbi keele põrandasse. Keel ei pääse enam lahti."],
     pull: ["Pull the tongue", "Tõmba keelt"],
     "wall-hits": ["Outside, something huge is dragged against the wall.", "Väljas lohiseb miski tohutu vastu seina."],
@@ -156,6 +157,8 @@ export const smithyScene: Scene = {
   buildings: smithy.buildings,
   arrivals: [
     { id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) },
+    // With the nail in her hands: where and when, and the player finds what for.
+    { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ say: "tongue-rests" }) },
     // As she comes out into the morning.
     {
       id: "out-of-the-smithy",
@@ -185,6 +188,7 @@ export const smithyScene: Scene = {
       { line: [{ x: 196, z: -44, y: 6 }, { x: 214, z: -50, y: 8 }, { x: 236, z: -46, y: 6.5 }], spread: 20 },
       { line: [{ x: 250, z: -20, y: 3 }, { x: 258, z: 6, y: 2.4 }], spread: 16 },
     ],
+    places: { [YARD]: { light: 2 }, [ROOM]: { light: 2 } },
     planting: [
       { in: { x: [196, 236], z: [-48, -17] }, density: 6, mix: { spruce: 3, pine: 3, birch: 2, alder: 1 } },
       { in: { x: [194, 226], z: [-19, -12.6] }, density: 16, mix: { alder: 3, bush: 5, birch: 1 } },
@@ -240,6 +244,8 @@ export const smithyScene: Scene = {
       length: 3.3,
       from: 20,
       to: 160,
+      // Long enough at each side to walk up to it with the nail.
+      rest: 2.8,
       active: ({ world }) => world.facts.tongue === true && world.objects.board?.state !== "burst",
       catches: { fail: "tongue-catches" },
       // Taut for as long as the devil is seen dragged against the wall, in a moment too.
@@ -270,6 +276,8 @@ export const smithyScene: Scene = {
     {
       id: "strike-tongue",
       target: { sweep: "tongue" },
+      // A step further than her arm, so that she needn't stand where it catches her, or put the nail down by mistake.
+      reach: 1.6,
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx),
@@ -293,7 +301,7 @@ export const smithyScene: Scene = {
       offered: (ctx) => nailed(ctx) !== null && ctx.world.carrying === null && !ctx.solved("devil-broken"),
       act: (ctx): Outcome => {
         const out = OUT[pulls(ctx)];
-        if (!out) return { stage: "devil-breaks", facts: { pulls: 4 }, objects: { board: { state: "burst" }, "old-devil": { state: "broken" }, "driven-nail": { place: "gone" } }, solve: "devil-broken", checkpoint: "tongue-is-nailed" };
+        if (!out) return { stage: "devil-breaks", say: "only-branches", facts: { pulls: 4 }, objects: { board: { state: "burst" }, "old-devil": { state: "broken" }, "driven-nail": { place: "gone" } }, solve: "devil-broken", checkpoint: "tongue-is-nailed" };
         return {
           stage: out.come,
           facts: { pulls: pulls(ctx) + 1 },
@@ -343,8 +351,7 @@ export const smithyScene: Scene = {
       id: "devil-breaks",
       beats: [
         { seconds: 1, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state: "split" } } },
-        { seconds: 2.2, say: "wall-bursts", objects: { "old-devil": { state: "broken" }, board: { state: "burst" }, "driven-nail": { state: "away" } }, elli: { face: HATCH } },
-        { seconds: 2.2, say: "only-branches" },
+        { seconds: 1.6, say: "wall-bursts", objects: { "old-devil": { state: "broken" }, board: { state: "burst" }, "driven-nail": { state: "away" } }, elli: { face: HATCH } },
       ],
     },
     { id: "to-the-bench", beats: [{ seconds: 5.5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { face: at(3.35, 4.95) } }] },

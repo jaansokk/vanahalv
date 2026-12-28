@@ -98,7 +98,7 @@ export const pondScene: Scene = {
     "pond-takes-elli": ["The water shuts over Elli.", "Vesi sulgub Elli kohal."],
     "pond-they-follow": ["Behind her the five get up. They can't wait any longer.", "Tema selja taga tõusevad viis püsti. Nad ei jaksa enam oodata."],
     "lift-gate": ["Lift the gate", "Tõsta luuk üles"],
-    "gate-too-heavy": ["The gate is too heavy for Elli. Its long beam creaks above the grass.", "Luuk on Elli jaoks liiga raske. Selle pikk hoob kriuksub rohu kohal."],
+    "gate-too-heavy": ["The gate is too heavy for Elli. Its long beam creaks above a bare patch in the grass.", "Luuk on Elli jaoks liiga raske. Selle pikk hoob kriuksub palja maalapi kohal."],
     "gate-comes-up": ["The beam sinks, and the gate comes up.", "Hoob vajub ja luuk kerkib."],
     "pond-runs-out": ["The pond runs out under the gate.", "Tiik jookseb luugi alt tühjaks."],
     "pond-dries": ["Something large and dark lies in the mud. Its eyes dry up.", "Mudas lebab midagi suurt ja tumedat. Selle silmad kuivavad ära."],
@@ -214,6 +214,8 @@ export const pondScene: Scene = {
       { of: "mud", in: { line: [{ x: 90.5, z: -13.5 }, { x: 94, z: -20 }, { x: 99, z: -36 }], width: 8 } },
       { of: "sand", in: { line: [{ x: 74, z: 0 }, { x: 83.6, z: 0 }], width: 3.6 } },
       { of: "sand", in: { line: [{ x: 92.6, z: 0 }, { x: 99, z: 0 }], width: 3.6 } },
+      // Trodden bare right under the beam's end, by all who ever hung on it: seen from above, it shows where to jump.
+      { of: "sand", in: { line: [{ x: GATE.x + HANG[0] + 0.2, z: GATE.z }, { x: GATE.x + HANG[1] + 0.1, z: GATE.z }], width: 1.15 } },
       // Below the dam it is always wet.
       { of: "mud", in: { line: [{ x: GATE.x, z: -5 }, { x: 87.6, z: -8 }, { x: 90.4, z: -13 }], width: 1.6 } },
     ],

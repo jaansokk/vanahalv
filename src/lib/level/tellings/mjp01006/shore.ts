@@ -72,13 +72,14 @@ export const shoreScene: Scene = {
       target: { place: { location: PLACE, x: KNOCKS.x, z: KNOCKS.z, y: SAND } },
       prompt: "shore-knock",
       reach: 0.9,
-      offered: (ctx) => ctx.solved("forest-crossed"),
+      // For as long as they are in there.
+      offered: (ctx) => ctx.solved("forest-crossed") && !ctx.solved("brothers-out"),
       act: () => ({ say: "shore-five-knocks" }),
     },
   ],
   arrivals: [
     { id: "at-the-shore", area: { x: [170.4, SEAM.yard], z: [-3, 3] }, act: () => ({ say: "shore-nobody", checkpoint: "shore-first" }) },
-    { id: "shore-knocking", area: { x: [KNOCKS.x - 0.9, KNOCKS.x + 1.4], z: [-3, 3] }, active: (ctx) => ctx.solved("forest-crossed"), act: () => ({ say: "shore-knocking" }) },
+    { id: "shore-knocking", area: { x: [KNOCKS.x - 0.9, KNOCKS.x + 1.4], z: [-3, 3] }, active: (ctx) => ctx.solved("forest-crossed") && !ctx.solved("brothers-out"), act: () => ({ say: "shore-knocking" }) },
   ],
   checkpoints: [
     { id: "shore-first", location: PLACE, at: { x: 171.6, z: 0, y: SAND } },

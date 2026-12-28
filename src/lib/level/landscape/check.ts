@@ -19,7 +19,7 @@ const isSpot = (v: unknown): v is { x: number; z: number; y?: number } => isObj(
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
 
 /** How far a landscape's numbers may go: metres, and shares of the usual. */
-export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2] } as const);
+export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], light: [0.5, 3] } as const);
 const isIn = ([least, most]: readonly [number, number], v: unknown) => isNum(v) && v >= least && v <= most;
 
 /** Checks `landscape` against the level's shapes and its locations' views, telling `add` what is wrong. */
@@ -166,7 +166,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
       continue;
     }
     if (!isObj(look)) {
-      bad(at, "A location's look is { backdrop, open, foreground, mist, fog }.");
+      bad(at, "A location's look is { backdrop, open, foreground, mist, fog, light }.");
       continue;
     }
     if (look.backdrop !== undefined) {
@@ -178,5 +178,6 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     if (look.foreground !== undefined && typeof look.foreground !== "boolean") bad(`${at}.foreground`, "foreground is true or false.");
     else if (look.foreground === true && l.view === "iso") bad(`${at}.foreground`, `"${id}" is seen from above, where a foreground would hide Elli.`);
     for (const key of ["mist", "fog"] as const) if (look[key] !== undefined && !isIn(LIMITS.air, look[key])) bad(`${at}.${key}`, `${key} is a share of the time of day's, from ${LIMITS.air.join(" to ")}.`);
+    if (look.light !== undefined && !isIn(LIMITS.light, look.light)) bad(`${at}.light`, `light is a share of the time of day's, from ${LIMITS.light.join(" to ")}.`);
   }
 }

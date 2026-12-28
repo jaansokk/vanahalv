@@ -12,6 +12,7 @@ import { shade } from "../light";
 import { hiddenBy, occluders } from "../occlusion";
 import { startLevel } from "../state";
 import { shotAt, shotPose } from "../turns";
+import { validateLevel } from "../validate";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
@@ -328,5 +329,14 @@ describe("how a place looks", () => {
     expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 0.8);
     const thin: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: 0.5, mist: 0.5 } } } };
     for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null)))).toBe(false);
+  });
+  it("lets more light fall on a dark place, and leaves its sky and its fires as they are", () => {
+    const night = { time: "night", weather: "fog" } as const;
+    const lighter: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { light: 2 } } } };
+    const [as, more] = [presetFor(night), presetFor(night, airOf(lighter, "meadow", null))];
+    expect([more.hemiIntensity, more.keyIntensity]).toEqual([as.hemiIntensity * 2, as.keyIntensity * 2]);
+    expect([more.skyTop, more.fireIntensity, more.fogDensity]).toEqual([as.skyTop, as.fireIntensity, as.fogDensity]);
+    const told = (light: number) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { light } } } }).problems.filter((p) => p.path.endsWith(".light"));
+    expect([told(2), told(4)].map((p) => p.length)).toEqual([0, 1]);
   });
 });

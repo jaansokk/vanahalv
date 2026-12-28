@@ -521,7 +521,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and its `size` is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. It leaves out roads and water. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
-| `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; and `mist` and `fog`, from 0.25 to 2 of the time of day's. |
+| `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; `mist` and `fog`, from 0.25 to 2 of the time of day's; and `light`, from 0.5 to 3 of its own light, which leaves its sky, its fires and its lamps as they are. |
 | `seed` | A whole number that picks where each plant stands. The same level looks the same on every load. |
 
 A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
@@ -533,6 +533,7 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 - Land and plants beyond play stay below the camera's line to Elli's feet, wherever she can be, and nothing is planted where she walks, on a road, in water or in a building. So she is never behind a planted tree, and planting never counts as hiding her. A `standing` shape is solid and can be in play: its box counts, and so does its tree's crown, so her glow shows behind it. In a side view the land also falls away towards the camera from a hill, so that she stands on it rather than behind it.
 - The dark `foreground` stays under that line too, and all but its grass has its foot below the picture.
 - Through a turn, the backdrop and the foreground give way with the camera, and the fog thins with it. Between two side views, one plate fades into the next as Elli crosses. From above there is no backdrop.
+- A night is drawn dark for a large screen. On a phone out of doors little of it can be seen, so give a place played by night more `light`, about 2, and look at it at 667 × 375.
 - `mist` and `fog` never clear a sky: the floors of [atmosphere.ts](../atmosphere.ts) hold. Mist thins where it lies before her.
 - Under reduced motion the grass and the water are still.
 
