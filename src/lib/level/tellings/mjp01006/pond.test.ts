@@ -177,6 +177,8 @@ describe("the mill pond", () => {
     const w = simOn(worldTerrain(level, s.world), { x: BEAM_STONE.x, y: 0.2, z: BEAM_STONE.z }, "iso", { x: 1, z: 0 });
     play(w, keys("Space"), 1);
     untilHang(w, NO_INTENT);
+    // Once it has run dry the beam stays low, and her hands on it: she is as far down, still hanging or caught anew.
+    expect(sunkBy(level, drained().world, "pond-beam", held, 5)).toBeCloseTo(down(5), 2);
     expect(w.feet.y - down(5) - groundBelow(worldTerrain(level, s.world), BEAM_STONE.x, BEAM_STONE.z, 1)).toBeGreaterThan(0.05);
   });
 

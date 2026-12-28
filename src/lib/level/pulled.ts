@@ -31,9 +31,14 @@ export function givingWay(module: LevelModule, world: WorldState, hangs: Id | nu
 /** As a made thing's parts ease from one state to the next (../../world/made/Made.tsx). */
 const ease = (u: number) => u * u * (3 - 2 * u);
 
+/** How long she takes, in seconds, to come down to what she has caught where it lies lower than its grip. */
+const SETTLES = 0.18;
+
 /**
- * How far down the point `at` of what she hangs from has gone, `seconds` after she caught it, in metres:
- * as far as the part it is on, on its way to the state it goes to under her. Never up.
+ * How far down the point `at` of what she hangs from is, `seconds` after she caught it, in metres: as
+ * far as the part it is on, on its way to the state it goes to under her. Never up. A grip is a shape
+ * and stays where the level laid it, which is on the part as it is in the thing's first state in the
+ * level. So where the part lies lower by now, as a beam whose gate is held up, she comes down to it.
  */
 export function sunkBy(module: LevelModule, world: WorldState, hangs: Id, at: Vec3, seconds: number): number {
   for (const o of givingTo(module, hangs)) {
@@ -43,19 +48,23 @@ export function sunkBy(module: LevelModule, world: WorldState, hangs: Id, at: Ve
     const id = o.asset && madeId(o.asset);
     const thing = id ? findThing(id) : null;
     if (part === undefined || !thing) continue;
-    const to = states[now.state];
-    if (!to) continue;
-    // Where the point is on the thing as it was built, from where it is as she catches it.
+    const to = states[now.state] ?? now.state;
+    const lying = (s: string | undefined) => placing(poseOf(thing, shownState(thing, s), part));
+    // Where the point is on the thing as it was built, from where the grip has it.
     const { x, y = 0, z } = now.place;
     const turn = (now.yaw * Math.PI) / 180;
-    const from = placing(poseOf(thing, shownState(thing, now.state), part));
+    const from = lying(o.state);
     const caught = new Vector3(at.x - x, at.y - y, at.z - z).applyAxisAngle(new Vector3(0, 1, 0), -turn);
     const built = caught.clone().sub(from.at).applyQuaternion(from.turn.clone().invert()).divide(from.scale);
-    const end = placing(poseOf(thing, to, part));
-    const low = built.multiply(end.scale).applyQuaternion(end.turn).add(end.at);
+    const down = (s: string) => {
+      const p = lying(s);
+      return caught.y - built.clone().multiply(p.scale).applyQuaternion(p.turn).add(p.at).y;
+    };
+    const [before, under] = [down(now.state), down(to)];
     const state = statesOf(thing)[to];
     const takes = state?.takes?.[part] ?? state?.seconds ?? 0.6;
-    return Math.max(0, caught.y - low.y) * ease(Math.min(1, seconds / Math.max(0.001, takes)));
+    const by = (s: number) => ease(Math.min(1, seconds / Math.max(0.001, s)));
+    return Math.max(0, before * by(SETTLES) + (under - before) * by(takes));
   }
   return 0;
 }

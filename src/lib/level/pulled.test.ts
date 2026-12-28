@@ -44,6 +44,22 @@ describe("a thing that gives under her weight", () => {
     expect(sunkBy(turned, started(turned).world, "bough", { x: 54.05, y: 2.3, z: 0 }, 2)).toBeCloseTo(under(4.05, 2), 5);
   });
 
+  it("keeps her hands on it in every state, though its grip stays where it was laid", () => {
+    const m = level({ ...gives, states: { shut: "lifted", jammed: "emptied" } });
+    const { world } = started(m);
+    const as = (state: string) => ({ ...world, objects: { ...world.objects, dam: { ...world.objects.dam!, state } } });
+    const at = { x: 50, y: 2.3, z: 4.05 };
+    const under = (state: string, t: number) => sunkBy(m, as(state), "bough", at, t);
+    // As it jams while she hangs from it, she doesn't move: the beam is as low under her as it was.
+    expect(under("jammed", 5)).toBeCloseTo(under("shut", 5), 5);
+    // Caught again after that, it lies lower than its grip. She is down on it at once, and then sinks with it.
+    const lies = sunkBy(level({ ...gives, states: {} }), as("jammed"), "bough", at, 5);
+    expect(lies).toBeGreaterThan(0.3);
+    expect(under("jammed", 0)).toBe(0);
+    expect(under("jammed", 0.2)).toBeGreaterThanOrEqual(lies);
+    expect(under("jammed", 5)).toBeGreaterThan(lies + 0.2);
+  });
+
   it("holds her where she is if she hangs from nothing that sinks", () => {
     for (const m of [level(undefined), level({ by: "bough", states: { shut: "lifted" } }), level({ ...gives, states: { jammed: "lifted" } })]) expect(sunkBy(m, started(m).world, "bough", { x: 50, y: 2.3, z: 4 }, 2)).toBe(0);
   });

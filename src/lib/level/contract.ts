@@ -381,7 +381,8 @@ export interface ObjectDef {
    * shows the one beside it, and goes back as she lets go, as a beam that sinks and swings up again.
    * Several things can give at once, as a gate and its water. Only shown: what is there for her to stand
    * on or to solve stays as it was, and an arrival by hanging (`ArrivalDef.hangs`) says what comes of
-   * it. She goes down with `part`, of a made asset, if it names one.
+   * it. She goes down with `part`, of a made asset, if it names one. Lay the shape on that part as it is
+   * in the state the object has as the level begins.
    */
   pulled?: { by: Id; states: Readonly<Record<string, string>>; part?: string };
   /**
