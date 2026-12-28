@@ -2,7 +2,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
+import { Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
@@ -21,6 +21,7 @@ import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay } from "../lib/traversal/body";
 import { bankOf, bendOf, round, type Turns } from "../lib/turning";
+import { useDetail } from "./detail";
 import { elliNow, playerState } from "./input";
 import { Icing } from "./ice";
 import { cameraNow, fade } from "./LevelGuidance";
@@ -125,6 +126,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const figure = useRef<Group>(null);
   const height = heightIn(module, def.id);
   const made = madeId(def.asset);
+  const detail = useDetail();
   const seat = made === null ? undefined : findPerson(made)?.moves.sit?.seat;
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
@@ -192,7 +194,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look="game" height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : (gait.current.does ?? "stand"), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : (gait.current.does ?? "stand"), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
@@ -214,32 +216,44 @@ export function LevelCompanions({ module, company }: { module: LevelModule; comp
   );
 }
 
+/** Gives every mesh of `model` copies of its own materials, each once, and returns them. */
+function ownCopies(model: Object3D): MeshStandardMaterial[] {
+  const copies = new Map<Material, Material>();
+  const copyOf = (m: Material) => copies.get(m) ?? copies.set(m, m.clone()).get(m)!;
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copyOf) : copyOf(mesh.material);
+  });
+  return [...copies.values()] as MeshStandardMaterial[];
+}
+
 /** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. */
 function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait>; turns: Turns | null }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
-  const { model, mixer, material, meshes, moves, carrier } = useMemo(() => {
-    // Its own material, so it fades without the rest of the cast.
-    const material: MeshStandardMaterial = mutedFor(figure.character_kinds[0] ?? "human").clone();
-    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
+  const detail = useDetail();
+  const { model, mixer, materials, meshes, moves, carrier } = useMemo(() => {
+    // Materials of its own, so it fades without the rest of the cast.
+    const muted = detail ? null : mutedFor(figure.character_kinds[0] ?? "human").clone();
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, muted);
+    const materials = muted ? [muted] : ownCopies(model);
     const scale = height / (box.max.y - box.min.y || 1);
     const foot = -box.min.y * scale;
     model.scale.setScalar(scale);
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
-    return { model, mixer, material, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
-  }, [gltf, height, figure, turns]);
+    return { model, mixer, materials, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
+  }, [gltf, height, figure, turns, detail]);
   useEffect(
     () => () => {
       mixer.stopAllAction();
-      material.dispose();
+      for (const m of materials) m.dispose();
     },
-    [mixer, material],
+    [mixer, materials],
   );
   useEffect(() => {
     const l = gait.current;
-    const materials = [material];
     const icing = new Icing();
     l.draw = (dt) => {
       if (!l.water || l.shown <= 0.01) icing.step(null, () => null);
@@ -264,7 +278,7 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
       icing.step(null, () => null);
       l.draw = null;
     };
-  }, [gait, height, material, meshes, mixer, model, moves, carrier]);
+  }, [gait, height, materials, meshes, mixer, model, moves, carrier]);
   return <primitive object={model} />;
 }
 

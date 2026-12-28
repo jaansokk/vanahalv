@@ -43,7 +43,14 @@ describe("readLevelOptions", () => {
       lang: "et",
       vary: { time: "evening", wind: "west" },
       fog: true,
+      detail: null,
     });
+  });
+
+  it("offers the characters' own detail only when it is asked for", () => {
+    expect(readLevelOptions("?level=x").detail).toBeNull();
+    expect(readLevelOptions("?level=x&detail").detail).toBe(true);
+    expect(readLevelOptions("?level=x&detail=off").detail).toBe(false);
   });
 
   it("clears the fog with ?fog=off, which the switch writes and takes away, leaving the rest as it was", () => {

@@ -99,17 +99,17 @@ const into = each((id) => at(...shoreAt(STONES.turns[KNEELS[id]!]!, -0.75), WATE
 const middle = at(-0.5, 0.2, WATER);
 
 /**
- * They walk to the water and kneel to it. Those who came first go clear as ice from the feet up while
+ * They walk to the water and kneel to it, and drink a while. Those who came first go clear as ice from the feet up while
  * the others still come, and the ice takes those at the end of their way. Then they melt, all at once, and run down into it, and
  * it closes over them.
  */
 const drinking = (walking: number) =>
   [
     { seconds: walking, walk: stones, face: each(() => middle), does: each(() => "drink"), elli: { face: middle }, camera: at(-0.6, 0.6) },
-    { seconds: 1, clear: FIVE.slice(0, 3) },
-    { seconds: 1, clear: FIVE.slice(3) },
-    { seconds: 2.2, melt: into },
-    { seconds: 0.7 },
+    { seconds: 1.7, clear: FIVE.slice(0, 3) },
+    { seconds: 1.7, clear: FIVE.slice(3) },
+    { seconds: 3.3, melt: into },
+    { seconds: 1 },
   ] as const;
 
 const mistake = { fail: true, as: "consequence" } as const;
@@ -216,14 +216,14 @@ export const pondScene: Scene = {
     },
   ],
   moments: [
-    { id: "six-drink", beats: drinking(4.7) },
-    { id: "five-drink", beats: drinking(4.7) },
+    { id: "six-drink", beats: drinking(5.7) },
+    { id: "five-drink", beats: drinking(5.7) },
     {
       id: "elli-melts",
       beats: [
-        { seconds: 1.5, elli: { face: middle, clear: true }, camera: middle },
-        { seconds: 1.9, elli: { melt: middle } },
-        { seconds: 1.2 },
+        { seconds: 2.1, elli: { face: middle, clear: true }, camera: middle },
+        { seconds: 2.7, elli: { melt: middle } },
+        { seconds: 1.6 },
       ],
     },
     {

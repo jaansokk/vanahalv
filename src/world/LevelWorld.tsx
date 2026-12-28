@@ -30,6 +30,7 @@ import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { layInHand } from "./besideHand";
+import { useDetail } from "./detail";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
@@ -666,6 +667,7 @@ function LevelActor({ at, asset, id, kind, height }: { at: [number, number, numb
 
 /** A made person where it stands: a body as any figure is, or a low one where it lies, doing its movement, and turning to Elli unless the level says which way it faces. */
 function MadeActor({ def, id }: { def: ActorDef; id: string }) {
+  const detail = useDetail();
   const ref = useRef<Group>(null);
   const height = def.height ?? 1.6;
   const r = figureRadius(height);
@@ -690,7 +692,7 @@ function MadeActor({ def, id }: { def: ActorDef; id: string }) {
       </RigidBody>
       <group ref={ref} position={at} rotation={rotation}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
-          <Person id={id} look="game" height={height} motion={() => ({ does: def.does ?? "stand", speed: 0, ...(def.done ? { at: 1 } : {}) })} />
+          <Person id={id} look={detail ? "own" : "game"} height={height} motion={() => ({ does: def.does ?? "stand", speed: 0, ...(def.done ? { at: 1 } : {}) })} />
         </ModelBoundary>
       </group>
     </>

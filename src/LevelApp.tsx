@@ -98,6 +98,7 @@ import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Landscape } from "./world/landscape/Landscape";
 import { DayClock } from "./world/DayClock";
+import { setDetail, useDetail } from "./world/detail";
 import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
@@ -164,6 +165,7 @@ type Phase =
   | { phase: "play"; module: LevelModule; opened: Opened; validation: LevelValidation; fogSwitch: boolean };
 
 export default function LevelApp({ options }: { options: LevelOptions }) {
+  useEffect(() => setDetail(options.detail === true), [options]);
   const [phase, setPhase] = useState<Phase>({ phase: "loading" });
   useEffect(() => {
     let current = true;
@@ -205,7 +207,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} detailSwitch={options.detail !== null} />;
 }
 
 interface LevelPlayProps {
@@ -217,6 +219,8 @@ interface LevelPlayProps {
   /** Whether this test level shows a switch that clears its fog, and how it starts. */
   fogSwitch: boolean;
   firstFog: boolean;
+  /** Whether to offer the switch for the characters' own detail. */
+  detailSwitch: boolean;
 }
 
 /** A failure being shown: its timeline, the phase it is in, the world on show until Elli is put back, and where she failed. */
@@ -235,7 +239,7 @@ interface Timing {
   controlMs: number;
 }
 
-function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwitch, firstFog }: LevelPlayProps) {
+function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwitch, firstFog, detailSwitch }: LevelPlayProps) {
   const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
@@ -342,6 +346,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const lightingRef = useRef(lighting);
   // A test level's switch clears the fog. It is part of the page, never of the playthrough.
   const [fog, setFog] = useState(!fogSwitch || firstFog);
+  const detail = useDetail();
   const daylight = useRef<Daylight>(null as unknown as Daylight);
   daylight.current ??= daylightOf(lighting.time);
   // The times of day the light has any of now: one, or while it turns, those it goes between.
@@ -1409,7 +1414,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       <div ref={covered}>
         {touch && !ended && !paused && !shown && (
           <TouchControls
-            prompt={page ? turns && plain(t(turns)) : offer && !staged ? plain(t(offer.prompt, offer.name)) : null}
+            prompt={page ? turns && plain(t(turns)) : offer && open && !staged ? plain(t(offer.prompt, offer.name)) : null}
             reading={page !== null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
             jumpLabel={<Words words={t("@jump")} mode={language} />}
@@ -1425,7 +1430,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           language={language}
           title={t(module.title)}
           place={t(where.name)}
-          prompt={page ? turns && t(turns) : offer && !shown && !staged ? t(offer.prompt, offer.name) : null}
+          prompt={page ? turns && t(turns) : offer && open && !shown && !staged ? t(offer.prompt, offer.name) : null}
           reading={page && { full: page.full }}
           input={input}
           hint={(() => {
@@ -1441,6 +1446,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           onAgain={again}
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
+          detail={detailSwitch ? { on: detail, onChange: setDetail } : null}
         />
         {teaches && (
           <FirstControls

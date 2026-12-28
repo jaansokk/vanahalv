@@ -12,6 +12,8 @@ export interface LevelOptions {
   vary: Record<string, string>;
   /** `?fog=off` starts a test level that has a fog switch with its fog cleared. */
   fog: boolean;
+  /** `?detail` shows a switch that draws the level's characters in their own colours and faces, on from the start unless it says `off`. Null without it. */
+  detail: boolean | null;
 }
 
 /**
@@ -39,5 +41,5 @@ export function readLevelOptions(search: string): LevelOptions {
     const [id, option, ...rest] = pair.split(":");
     if (id && option && rest.length === 0) vary[id] = option;
   }
-  return { level: params.get("level"), lang: params.get("lang"), vary, fog: params.get("fog") !== "off" };
+  return { level: params.get("level"), lang: params.get("lang"), vary, fog: params.get("fog") !== "off", detail: params.has("detail") ? params.get("detail") !== "off" : null };
 }

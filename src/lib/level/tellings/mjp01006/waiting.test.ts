@@ -48,7 +48,7 @@ describe("the five, asked to wait", () => {
         return [...sum.values()];
       };
       // Turned to and fro all the while, one turns ten times as much.
-      expect(Math.max(...watched(12).map((s) => s.turned))).toBeLessThan(1500);
+      expect(Math.max(...watched(15).map((s) => s.turned))).toBeLessThan(1500);
       for (const s of watched(5)) {
         expect(s.went).toBeLessThan(0.02);
         expect(s.turned).toBeLessThan(15);
