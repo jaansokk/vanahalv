@@ -1268,6 +1268,25 @@ describe("companions, arrivals and staged moments", () => {
     for (const elli of ["face", { face: { x: 1, z: 1 }, walk: { x: 2, z: 2 } }]) expect(of({ elli })).toEqual([["malformed", "moments[0].beats[0].elli"]]);
   });
 
+  it("lets a beat have her haul at a sweep or be taken by one, and shake the place, and refuses what is none", () => {
+    const rope = { id: "rope", name: "t", location: "lane", root: { x: 5, y: 0.25, z: 2 }, length: 2, from: 60, to: 120 };
+    const of = (extra: Loose) => found((m) => (Object.assign(beat(m), extra), (m.sweeps = [rope]))).filter(([, path]) => path!.startsWith("moments"));
+    const hers = "moments[0].beats[0].elli";
+    for (const elli of [{ haul: { sweep: "rope" } }, { haul: { sweep: "rope", hard: true }, face: { x: 10, z: 2 } }, { haul: null }, { taken: "rope" }]) expect(of({ elli })).toEqual([]);
+    expect(of({ elli: { haul: { sweep: "chain" } } })).toEqual([["unknown-reference", `${hers}.haul.sweep`]]);
+    expect(of({ elli: { taken: "chain" } })).toEqual([["unknown-reference", `${hers}.taken`]]);
+    for (const haul of ["rope", { sweep: "rope", hard: "very" }]) expect(of({ elli: { haul } })).toEqual([["malformed", `${hers}.haul`]]);
+    expect(of({ elli: { taken: "rope", haul: { sweep: "rope" } } })).toEqual([["bad-moment", hers]]);
+    expect(of({ shake: 0.6 })).toEqual([]);
+    for (const shake of [0, -1, 1.5, NaN, true]) expect(of({ shake })).toEqual([["malformed", "moments[0].beats[0].shake"]]);
+  });
+
+  it("lets a thing appear, at once or over a few seconds, and refuses what is no time", () => {
+    const of = (appears: unknown) => found((m) => (at(m, "objects").appears = appears)).map(([code, path]) => [code, path!.replace(/^objects\[\d+\]/, "")]);
+    for (const good of [true, false, { seconds: 2.5 }]) expect(of(good)).toEqual([]);
+    for (const bad of ["slowly", {}, { seconds: 0 }, { seconds: 60 }]) expect(of(bad)).toEqual([["malformed", ".appears"]]);
+  });
+
   it("has Elli and a companion who can sit down on a seat they can get to, and refuses one they can't", () => {
     // A bench beyond the lane, which only birch, a made person, can sit on beside her.
     const bench = { id: "bench", at: [13, 0.225, 0.3], size: [1.6, 0.45, 0.3] };

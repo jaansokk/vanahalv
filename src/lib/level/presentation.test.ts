@@ -34,6 +34,13 @@ describe("a failure's showing", () => {
     expect(t.controlAt).toBeLessThan(1000);
   });
 
+  it("goes straight to the dark after a mistake that a staged moment has shown already", () => {
+    const [plain, played] = [false, true].map((was) => failureTimeline("capture", false, false, was));
+    expect(played!.phases.map((p) => p.phase)).toEqual(["close", "dark", "open"]);
+    expect(played!.restoreAt).toBeLessThan(plain!.restoreAt);
+    expect(played!.controlAt - played!.restoreAt).toBe(plain!.controlAt - plain!.restoreAt);
+  });
+
   it("moves no view under reduced motion", () => {
     expect(names("dead-end", false, true)).toEqual(["sit", "close", "dark", "open"]);
     expect(names("slip", false, true)).toEqual(["show", "close", "dark", "open"]);

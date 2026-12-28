@@ -70,10 +70,12 @@ export const WHIP = Object.freeze({
   /** How far behind its root its tip comes, and how long before the pass is over its root is there. */
   lag: 0.46,
   early: 0.3,
-  /** How far its tip shoots past the end of its arc before it swings back, how long one swing takes, and how fast they die down. */
-  over: 9,
-  swing: 0.8,
-  dies: 3,
+  /**
+   * How far its tip shoots past the end of its arc before it is drawn back to it, in how long. It comes
+   * back no further than its end: whoever has jumped over it beside there would have it under her again.
+   */
+  over: 7,
+  swing: 0.62,
   /** The waves that run out along it as it goes: how far to either side, how many there are along it, and how many leave its root a second. */
   waves: Object.freeze({ side: 0.17, along: 1.35, beats: 1.15, fades: 0.7 }),
   /** The lazy bends it lies in, which it never quite loses. */
@@ -240,7 +242,7 @@ const loose = (u: number) => smooth(u / 0.75) * (0.6 + 0.4 * u);
 
 /**
  * How a whip lies `r` metres from its root. Its rhythm is every sweep's. Within it each part follows
- * the part before it, waves run out along it, its tip shoots past the end and swings back, and while
+ * the part before it, waves run out along it, its tip shoots past the end and is drawn back, and while
  * its body lies still its end goes on searching from side to side, and rears before it goes.
  */
 function lashed(def: SweepDef, swing: Swing, r: number): Bend {
@@ -259,7 +261,8 @@ function lashed(def: SweepDef, swing: Swing, r: number): Bend {
   const [a, b] = ahead === 1 ? [def.from, def.to] : [def.to, def.from];
   const late = s - WHIP.lag * u ** 1.6;
   const over = late - (pass - WHIP.early) + 0.14;
-  const past = over > 0 ? WHIP.over * u ** 1.5 * Math.sin((TURN * over) / WHIP.swing) * Math.exp(-WHIP.dies * over) : 0;
+  // Out fast, and back slower.
+  const past = over > 0 && over < WHIP.swing ? WHIP.over * u ** 1.5 * Math.sin(Math.PI * (over / WHIP.swing) ** 0.7) ** 2 : 0;
   const angle = s < 0 ? def.from : a + (b - a) * whipped(def, late) + Math.sign(b - a) * past;
   const lively = s < 0 ? 0 : smooth(s / 0.4) * (1 - smooth((s - pass + WHIP.early + 0.35) / waves.fades));
   let aside = bend + waves.side * loose(u) * Math.sin(TURN * (waves.along * u - waves.beats * s)) * lively;
@@ -404,15 +407,19 @@ export function tipLift(def: SweepDef, swing: Swing): number {
   return 1 - smooth(gone / SWEEPS.ramp);
 }
 
-/** The part of the spine nearest `at` on the ground, between `from` metres from its root and `to`, or the end of its tip, and how far that is. */
-function nearestPart(def: SweepDef, swing: Swing, at: Spot, from = 0, to = def.length): Knot & { d: number } {
+/** The spine between `from` metres from its root and `to`, or the end of its tip, in `SWEEPS.parts` parts. */
+function lineOf(def: SweepDef, swing: Swing, from = 0, to = def.length): Knot[] {
   // Its tip is round, so its spine ends half its width short of its end.
   const tip = thickOf(def).tip / 2 / def.length;
   const [first, last] = [Math.min(1 - tip, from / def.length), Math.min(1 - tip, to / def.length)];
+  return Array.from({ length: SWEEPS.parts + 1 }, (_, i) => knotAt(def, swing, first + ((last - first) * i) / SWEEPS.parts));
+}
+
+/** The part of `line` nearest `at` on the ground, and how far that is. */
+function nearestPart(line: readonly Knot[], at: Spot): Knot & { d: number } {
   let best: (Knot & { d: number }) | null = null;
-  let a = knotAt(def, swing, first);
-  for (let i = 1; i <= SWEEPS.parts; i++) {
-    const b = knotAt(def, swing, first + ((last - first) * i) / SWEEPS.parts);
+  let a = line[0]!;
+  for (const b of line.slice(1)) {
     const [dx, dz] = [b.x - a.x, b.z - a.z];
     const long = dx * dx + dz * dz;
     const u = long === 0 ? 0 : Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.z - a.z) * dz) / long));
@@ -425,13 +432,14 @@ function nearestPart(def: SweepDef, swing: Swing, at: Spot, from = 0, to = def.l
   return best!;
 }
 
-/** Whether its body, all of it out, is in Elli's with her feet at `feet`: near enough on the ground, and her feet below its top. */
-function touches(def: SweepDef, swing: Swing, feet: Spot): boolean {
-  const part = nearestPart(def, swing, feet);
-  if (part.d >= body.radius + part.wide / 2 - SWEEPS.graze) return false;
+/** The part of its body, all of it out, that is in Elli's with her feet at `feet`, or null: near enough on the ground, and her feet below its top. */
+function against(line: readonly Knot[], feet: Spot): Knot | null {
+  const part = nearestPart(line, feet);
+  if (part.d >= body.radius + part.wide / 2 - SWEEPS.graze) return null;
   const y = feet.y ?? 0;
-  return y < part.y + part.high / 2 - SWEEPS.graze && y + body.height > part.y - part.high / 2;
+  return y < part.y + part.high / 2 - SWEEPS.graze && y + body.height > part.y - part.high / 2 ? part : null;
 }
+const touches = (def: SweepDef, swing: Swing, feet: Spot): boolean => against(lineOf(def, swing), feet) !== null;
 
 /** How long a jump straight up from the ground keeps her feet higher than `h` above it, in seconds. */
 function aloftFor(h: number): number {
@@ -472,8 +480,18 @@ export function jumpWindow(def: SweepDef, r: number): number {
   return Math.max(0, aloftFor(top(def, r)) - longest - 3 * FRAME);
 }
 
-/** How a jump over a whip is reckoned: how many spots of its arc, how many moments a second as it goes and as it rests, and how much of the rest before a pass counts to the pass. */
-const LASH = { spots: 14, often: 40, resting: 8, before: 0.05 } as const;
+/** How a jump over a whip is reckoned: how many spots of its arc, how many moments a second as it goes and as it rests, how much of the rest before a pass counts to the pass, and how far apart, in metres from its root, it is asked. */
+const LASH = { spots: 32, often: 40, resting: 8, before: 0.05, step: 0.25 } as const;
+
+const lies = new WeakMap<SweepDef, Map<number, readonly Knot[]>>();
+/** How a whip lies `t` seconds after it came out, worked out once for all the spots it is asked about. */
+function lieAt(def: SweepDef, t: number): readonly Knot[] {
+  let byTime = lies.get(def);
+  if (!byTime) lies.set(def, (byTime = new Map()));
+  let line = byTime.get(t);
+  if (!line) byTime.set(t, (line = lineOf(def, { ...IN, out: 1, t })));
+  return line;
+}
 
 /**
  * The same for a whip, whose parts go now faster and now slower and come back a little: the longest she
@@ -490,21 +508,21 @@ function whipWindow(def: SweepDef, r: number): number {
   for (const back of [false, true]) {
     const begins = back ? 2 * rest + pass : rest;
     const still = Array.from({ length: Math.ceil((rest - WHIP.settle) * LASH.resting) }, (_, i) => WHIP.settle + i / LASH.resting);
-    const lies = [begins - LASH.before, ...still.flatMap((s) => [begins - rest + s, begins + pass + s])].map((t): Swing => ({ ...IN, out: 1, t }));
+    const resting = [begins - LASH.before, ...still.flatMap((s) => [begins - rest + s, begins + pass + s])].map((t) => lieAt(def, t));
     for (let i = 0; i <= LASH.spots; i++) {
       const way = (def.from - beyond + ((def.to - def.from + 2 * beyond) * i) / LASH.spots) * DEG;
       const feet = { x: def.root.x + Math.sin(way) * r, y: floorOf(def), z: def.root.z + Math.cos(way) * r };
-      if (lies.some((swing) => touches(def, swing, feet))) continue;
+      if (resting.some((line) => against(line, feet))) continue;
       // From when to when a jump may begin to be over it at every moment that it is under her.
       let [first, last] = [-Infinity, Infinity];
       let left = -Infinity;
       for (let s = -LASH.before; s <= pass + WHIP.settle; s += 1 / LASH.often) {
-        const high = under(def, { ...IN, out: 1, t: begins + s }, feet);
-        if (high === null) continue;
+        const part = against(lieAt(def, begins + s), feet);
+        if (!part) continue;
         // Come back once she could have landed and jumped again, it is another jump's.
         if (s - left > aloftFor(0)) [first, last] = [-Infinity, Infinity];
         left = s;
-        const h = high - floorOf(def) - SWEEPS.graze;
+        const h = part.y + part.high / 2 - floorOf(def) - SWEEPS.graze;
         const half = Math.sqrt(Math.max(0, up * up - 2 * GRAVITY * Math.max(0, h))) / GRAVITY;
         first = Math.max(first, s - up / GRAVITY - half);
         last = Math.min(last, s - up / GRAVITY + half);
@@ -513,13 +531,6 @@ function whipWindow(def: SweepDef, r: number): number {
     }
   }
   return Math.max(0, least);
-}
-
-/** How high the top of its body is that Elli, standing with her feet at `feet`, has against her, or null where it doesn't touch her. */
-function under(def: SweepDef, swing: Swing, feet: Spot): number | null {
-  if (!touches(def, swing, feet)) return null;
-  const part = nearestPart(def, swing, feet);
-  return part.y + part.high / 2;
 }
 
 /** How high above the ground its top is `r` metres from its root, less what may brush her. */
@@ -543,13 +554,16 @@ export function fairFrom(def: SweepDef): number {
   if (known !== undefined) return known;
   let [no, yes] = [0, def.length];
   if (jumpWindow(def, yes) < SWEEPS.window) no = yes = Infinity;
-  // Further out its parts are thinner and go faster, so the time to jump only grows.
+  // Further out its parts are thinner and go faster, so the time to jump only grows. A whip's waves are
+  // wider out there, so it is asked all along.
+  if (def.whip) for (let r = yes - LASH.step; r > 0 && no === 0; r -= LASH.step) jumpWindow(def, r) >= SWEEPS.window ? (yes = r) : (no = r);
   while (yes - no > 0.01) {
     const r = (no + yes) / 2;
     if (jumpWindow(def, r) >= SWEEPS.window) yes = r;
     else no = r;
   }
   bySize.set(body.scale, yes);
+  lies.delete(def);
   return yes;
 }
 
@@ -654,7 +668,7 @@ export function readSweeps(module: LevelModule, sweeps: Sweeps, at: Spot | null)
       const { out, held } = swing;
       const whole = out === 1 && !swing.leaving;
       const left = restLeft(def, swing.t);
-      const near = at && out > 0 ? nearestPart(def, swing, at, ...reachable(def)) : null;
+      const near = at && out > 0 ? nearestPart(lineOf(def, swing, ...reachable(def)), at) : null;
       return [
         def.id,
         Object.freeze({
