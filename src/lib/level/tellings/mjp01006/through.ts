@@ -14,6 +14,7 @@ import { comes } from "./coming";
 import { BANK, BOUGH, DOWN } from "./forest";
 import { after, begin, does, offered, reads, sweepsWhen } from "./playing";
 import { BEAM_STONE, STUMP } from "./pond";
+import { STONE as BY_THE_BOOK } from "./bridge";
 import { BOOK, REAL_BENCH, SMITHY } from "./smithy";
 
 export interface Step {
@@ -57,7 +58,7 @@ export function through(level: LevelModule): Step[] {
   const read = (book: Id) => void (state = reads(level, state, book, at));
 
   step("start");
-  walks([10.3, 0]);
+  walks([BY_THE_BOOK.x, 0]);
   read("stream-book");
   step("the-five-have-come");
   walks([46, 0], [55, 0]);

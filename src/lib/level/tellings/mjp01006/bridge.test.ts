@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
-import { START as AT, TRUNK } from "./bridge";
+import { START as AT, STONE, TRUNK } from "./bridge";
 import { arrivalAt, arrive, lightAt } from "../..";
 import { companyGround, heightIn, NO_COMPANY } from "../../companions";
 import { actOut } from "../../companionsTesting";
@@ -13,7 +13,7 @@ import { worldTerrain } from "../../reach";
 import { after, begin, offered, reads, resumed } from "./playing";
 import { FIVE } from "./six";
 
-const BY_THE_STONE: Place = { location: "stream", x: 10.3, y: -2, z: 0 };
+const BY_THE_STONE: Place = { location: "stream", x: STONE.x, y: -2, z: 0 };
 const TOP: Place = { location: "stream", x: 21, y: 0, z: 0 };
 const START = begin(level);
 const doing = (s: LevelState) => FIVE.map((id) => s.world.companions?.[id]?.doing);

@@ -17,7 +17,7 @@ const EARTH = "#5e5643";
 /** The dry bed, below the road. */
 const BED = -2;
 /** Where she stands as the level starts, two steps from the trunk. */
-export const START = { x: 4.3, z: 0, y: BED } as const;
+export const START = { x: 5, z: 0, y: BED } as const;
 /** Where the trunk lies over her way: too high to step over, and half as high as she jumps. */
 export const TRUNK = { x: 7.1, z: 0, y: BED } as const;
 /** The bridge's middle. Its deck comes down to the road's height 3.55 m to either side. */
@@ -44,13 +44,16 @@ const BANK: readonly ShapeDef[] = STONES.map(([x, wide, deep], i) => {
 });
 
 const bridge = placeMade("stone-bridge", { id: "stream-bridge", name: "stream-bridge", location: "stream", at: BRIDGE });
-const trunk = placeMade("flood-trunk", { id: "stream-trunk", name: "stream-trunk", location: "stream", at: TRUNK });
-const stone = placeMade("stone-seat", { id: "stream-stone", name: "stream-stone", location: "stream", at: { x: 10.4, z: 0.86, y: BED }, yaw: 12, state: "seat" });
+// Its roots lie on the far side, so that nothing of it hides the stone with the book.
+const trunk = placeMade("flood-trunk", { id: "stream-trunk", name: "stream-trunk", location: "stream", at: TRUNK, yaw: -90 });
+/** The stone with the book on it, near enough to her that on a phone it is clear of the buttons as the level starts. */
+export const STONE = { x: 9.1, z: 0.86, y: BED } as const;
+const stone = placeMade("stone-seat", { id: "stream-stone", name: "stream-stone", location: "stream", at: STONE, yaw: 12, state: "seat" });
 const book = placeBook({
   id: "stream-book",
   name: "book",
   location: "stream",
-  at: { x: 10.4, z: 0.82, y: BED + 0.41 },
+  at: { x: STONE.x, z: STONE.z - 0.04, y: BED + 0.41 },
   yaw: 190,
   passages: ["one-a-day", "under-the-bridge", "three-heads", "into-the-ground", "a-kings-daughter"],
   // Read once they are with her, it brings nobody.
@@ -120,7 +123,7 @@ export const bridgeScene: Scene = {
       { of: "stream-bed", in: { line: [{ x: 13, z: -50 }, { x: 6, z: -28 }, { x: 10, z: -14 }, { x: 8.6, z: -6 }, { x: 7.4, z: 0 }, { x: 4, z: 8 }, { x: 7, z: 20 }], width: 7 } },
       // Sand by the banks, where the water ran slowest.
       { of: "sand", in: { line: [{ x: 1, z: 1.4 }, { x: 2.6, z: -0.2 }, { x: 4.6, z: -1.4 }], width: 1.5 } },
-      { of: "sand", in: { line: [{ x: 10.6, z: 2.6 }, { x: 12, z: 0.2 }, { x: 13.6, z: -0.6 }], width: 1.4 } },
+      { of: "sand", in: { line: [{ x: 8.6, z: 2.2 }, { x: 10.6, z: 0.9 }, { x: 13.6, z: -0.6 }], width: 1.4 } },
     ],
     roads: [
       { line: [{ x: -80, z: -16 }, { x: -24, z: -8 }, { x: -4, z: -6 }, { x: BRIDGE.x - 3.3, z: -6 }], width: ROAD },
