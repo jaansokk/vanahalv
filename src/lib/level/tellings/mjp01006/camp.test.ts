@@ -36,7 +36,7 @@ describe("the camp", () => {
   it("falls dark on the way in, and saves there", () => {
     expect(lightAt(level, DUSK, null).time).toBe("evening");
     expect(NIGHT.world.arrived).toContain("at-the-camp");
-    expect(lightAt(level, NIGHT, null).time).toBe("night");
+    expect(lightAt(level, NIGHT, null).time).toBe("evening");
     expect(NIGHT.checkpoint).toBe("camp-by-the-road");
     expect(doing(NIGHT)).toEqual(FIVE.map(() => "following"));
   });
@@ -74,7 +74,7 @@ describe("the camp", () => {
   it("empties the road and brings the morning once the plan is heard, and the five get up", () => {
     expect(HEARD.world.solved).toContain("plan-heard");
     expect(three(HEARD)).toBe(0);
-    expect(lightAt(level, HEARD, null).time).toBe("sunrise");
+    expect(lightAt(level, HEARD, null).time).toBe("sunset");
     expect(doing(HEARD)).toEqual(FIVE.map(() => "following"));
     for (const p of [...ROAD, NECK]) expect(seen(HEARD, p)).toBeNull();
     expect(paceAt(level, HEARD, PATH[1]!)).toBeNull();

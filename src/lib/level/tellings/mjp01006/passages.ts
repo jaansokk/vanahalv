@@ -6,7 +6,8 @@
 import type { Enactment, PassageDef } from "@vanahalv/level";
 
 const REF = "ERA II 174, 160/4 (18), 1937";
-const CREDIT = "Estonian Folklore Archives, Estonian Literary Museum";
+// Who told it and who wrote it down are named with the archive (Jaan, 28 December 2026).
+const CREDIT = "Told by Anna Vaherpõld, written down by Mihkel Reinola. Estonian Folklore Archives, Estonian Literary Museum";
 
 const page = (id: string, original: string, en: readonly string[], et: readonly string[], after?: Enactment): PassageDef => {
   const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: { status: "unreviewed" as const } });

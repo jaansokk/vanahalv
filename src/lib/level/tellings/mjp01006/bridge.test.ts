@@ -27,7 +27,7 @@ describe("under the bridge", () => {
     const bed = groundOf(level, START, 1).foot(PIT.x + 1, 0, -2)!;
     expect(bed - PIT.y).toBeGreaterThan(0.25);
     expect(doing(START)).toEqual(FIVE.map(() => "away"));
-    expect(lightAt(level, START, null).time).toBe("sunset");
+    expect(lightAt(level, START, null).time).toBe("evening");
   });
 
   it("brings the five once the book is read, and saves by it", () => {

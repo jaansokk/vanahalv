@@ -802,7 +802,7 @@ The folder holds only such levels, and `fixtures/` none, so the test that fixtur
 | `way.ts` | What the scenes share: the seams, where one hands Elli over to the next at a fixed height on flat, clear ground, and the light, by story event |
 | `scene.ts` | What a scene is, lists of the level's own parts and its share of the landscape, and `join`. Every line stands in it in both languages, each key once in the whole level |
 | `six.ts` | The companions |
-| `passages.ts` | The passages, with their readings, credit and review |
+| `passages.ts` | The passages, with their readings, review and credit, which names who told it and who wrote it down |
 | `bridge.ts`, `camp.ts`, `pond.ts`, `clearing.ts`, `forest.ts`, `shore.ts`, `smithy.ts` | A scene each, with a test beside it that plays it by its rules, in order and out of it, using `playing.ts` |
 | `through.ts` | The whole telling by its rules alone, one step after another. Its test checks that every scene hands her on to the next, that every passage is shown, and that each step can be resumed |
 

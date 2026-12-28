@@ -36,7 +36,7 @@ export default defineLevel({
   languages: ["en", "et"],
   strings,
   passages: PASSAGES,
-  variations: [{ id: "time", scope: "playthrough", options: ["sunset"], default: "sunset" }],
+  variations: [{ id: "time", scope: "playthrough", options: ["evening"], default: "evening" }],
   companions: COMPANIONS,
   ...lists,
   landscape: { seed: 6, around: "meadow", ...land },
