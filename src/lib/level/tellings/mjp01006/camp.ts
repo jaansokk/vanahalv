@@ -1,13 +1,16 @@
-// The camp by the road at night, and the road on in the morning. The five stop at the fire. Farther on
-// three devils sit on the road, where it goes between bushes, and talk. A trodden path goes round
-// behind the bushes to a stone with a book on it, near enough to hear them: it is what they say. Read
-// to its end, their eyes shut, the road is empty, and it is morning.
+// The camp by the road in the evening, and the road on at sunset. The five stop at the fire. Farther on
+// three talk in the bushes beside the road: nothing is seen of them but their eyes. A trodden path
+// goes round behind the bushes to a stone with a book on it, near enough to hear them: it is what they
+// say. Read to its end, their eyes shut, and the five get up. Whoever comes before their eyes is seen:
+// more open in the bushes, nearer and nearer, and she is back at the fire.
 //
-// Seen from above from x 46.5 on. The road runs along z 0. The clearing is x 48 to 55.8 behind it, the
-// path x 55.8 to 59 at z -6.4, and the hollow with the stone x 59 to 63.6, near enough to the devils that
-// they are in the picture as she reads. A neck through the bushes opens it to the road behind them.
+// Seen from above from x 46.5 on. The road runs along z 0. The clearing is x 48 to 55.8 behind it. The
+// bushes with the three are x 56 to 61.2 beside the road. Behind them the path, x 55.8 to 59, and the
+// glade with the stone, x 59 to 63.6, go as far back as z -8.2: wide enough for a grown body to pass
+// the stone, which stands against the bushes, so that there is no way behind it to be caught in. A
+// neck opens the glade to the road beyond the three.
 
-import { placeBook, placeMade, type MomentDef, type Outcome, type ShapeDef } from "@vanahalv/level";
+import { placeBook, placeMade, type LightSourceDef, type MomentDef, type Outcome, type ShapeDef, type Spot } from "@vanahalv/level";
 import type { Scene } from "./scene";
 import { FIVE } from "./six";
 import { ROAD, SEAM } from "./way";
@@ -16,7 +19,8 @@ const EARTH = "#4f5140";
 /** Half the ground of the road between its bushes. */
 const VERGE = 1.9;
 const FIRE = { x: 52.4, z: -3.7 } as const;
-export const STONE = { x: 60.7, z: -5.9 } as const;
+/** Its back against the bushes. */
+export const STONE = { x: 60.3, z: -5.2 } as const;
 
 const flat = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, -0.5, (z[0] + z[1]) / 2], size: [x[1] - x[0], 1, z[1] - z[0]], colour: EARTH });
 const bound = (id: string, x: readonly [number, number], z: readonly [number, number]): ShapeDef => ({ id, at: [(x[0] + x[1]) / 2, 2, (z[0] + z[1]) / 2], size: [x[1] - x[0], 4, z[1] - z[0]], colour: EARTH });
@@ -28,29 +32,66 @@ const BOUNDS: readonly ShapeDef[] = [
   bound("camp-south", [47, SEAM.pond], [VERGE, VERGE + 0.2]),
   bound("camp-west", [47.8, 48], [-8.6, -2.6]),
   bound("camp-north", [47.8, 56], [-8.6, -8.4]),
-  bound("camp-north-step", [55.8, 56], [-8.4, -7.2]),
-  bound("camp-path-north", [56, 63.8], [-7.4, -7.2]),
+  bound("camp-path-north", [55.8, 63.8], [-8.4, -8.2]),
   // The bushes between the path and the road.
   bound("camp-hedge", [55.8, 59], [-5.6, -VERGE]),
   bound("camp-hedge-hollow", [59, 61.2], [-4.8, -VERGE]),
-  bound("camp-hollow-east", [63.6, 63.8], [-7.2, -VERGE]),
+  bound("camp-hollow-east", [63.6, 63.8], [-8.2, -VERGE]),
   bound("camp-north-road", [63.6, SEAM.pond], [-VERGE - 0.2, -VERGE]),
   bound("camp-seam-north", [75.8, 76], [-9, -VERGE]),
   bound("camp-seam-south", [75.8, 76], [VERGE, 9]),
 ];
 
-/** The hedge between the path and the road: a bush in each spot, low enough to see her behind it, so that she is stopped by what can be seen. */
-const HEDGE = [[56.35, -5.02], [56.35, -3.8], [56.4, -2.5], [57.55, -5.05], [58.6, -4.95], [59.65, -4.25], [60.65, -4.2], [60.6, -3.1], [57.6, -2.45]] as const;
-const BUSHES: readonly ShapeDef[] = HEDGE.map(([x, z], i) => ({ id: `camp-bush-${i + 1}`, at: [x, 0.36, z], size: [1.1, 0.72, 1.14], colour: "#3f4636" }));
+/** The bushes between the path and the road, as [x, z, how high]: by the path low enough to see her behind them, and by the road higher and dark, with the three before them. The last two are beyond the neck. */
+const HEDGE = [[56.35, -5.02, 0.72], [57.55, -5.05, 0.7], [58.6, -4.95, 0.72], [59.7, -4.2, 0.66], [60.7, -4.15, 0.7], [56.5, -3.75, 0.85], [56.4, -2.55, 0.95], [57.5, -2.85, 1.1], [58.65, -2.95, 1.25], [59.75, -2.9, 1.15], [60.65, -2.75, 1], [64.6, -2.75, 0.9], [65.65, -2.95, 0.8]] as const;
+/** And low ones along the road's other side, where a planted bush would keep clear of the picture. */
+const FRONT = [[53.6, 3.3, 0.6], [54.9, 2.85, 0.7], [56, 3.4, 0.6], [57, 2.8, 0.72], [58.3, 3.15, 0.62], [59.5, 2.75, 0.7], [60.5, 3.5, 0.64], [61.7, 2.85, 0.72], [63, 3.2, 0.6], [64.2, 2.8, 0.7], [65.6, 3.3, 0.66]] as const;
+const BUSHES: readonly ShapeDef[] = [...HEDGE, ...FRONT].map(([x, z, high], i) => ({ id: `camp-bush-${i + 1}`, at: [x, high / 2, z], size: [1.15, high, 1.14], colour: "#3f4636" }));
 
-/** The three, close together across the road, the first to shut its eyes first. */
-const DEVILS = [
-  { id: "camp-devil-one", at: { x: 60.1, z: -1.2 }, yaw: 345 },
-  { id: "camp-devil-two", at: { x: 60.7, z: -0.15 }, yaw: 330 },
-  { id: "camp-devil-three", at: { x: 60, z: 0.95 }, yaw: 0 },
+/** The three, close together at the bushes' edge, the first to shut its eyes first: where each is, and how it talks with the others. */
+const THREE = [
+  { id: "camp-eyes-one", at: { x: 58.55, z: -2.12, y: -0.08 }, yaw: 20, talks: "to-the-left" },
+  { id: "camp-eyes-two", at: { x: 59.25, z: -2.2, y: 0.13 }, yaw: 26, talks: "tells" },
+  { id: "camp-eyes-three", at: { x: 59.95, z: -2.08, y: -0.02 }, yaw: 24, talks: "to-the-right" },
 ] as const;
-const devils = DEVILS.map((d) => placeMade("night-devil", { ...d, name: "dark-hump", location: "camp", state: "awake" }));
-const shows = (...states: readonly string[]) => Object.fromEntries(DEVILS.map((d, i) => [d.id, { state: states[i]! }]));
+/** More of them in the bushes on both sides of the road, those on the near side each before its bush. They are only ever open as somebody has been seen. */
+const OTHERS: readonly Required<Spot>[] = [
+  ...FRONT.map(([x, z, high], i) => ({ x: x + 0.34 + 0.1 * (i % 2), z: z + 0.42, y: high - 1.04 + 0.1 * (i % 3) })),
+  { x: 56.85, z: -2, y: -0.12 }, { x: 57.35, z: -2.2, y: 0.36 }, { x: 57.75, z: -2.05, y: -0.2 }, { x: 60.75, z: -2.05, y: 0.2 }, { x: 61.2, z: -2.3, y: -0.15 }, { x: 61.3, z: -3.5, y: 0.05 },
+  { x: 63.95, z: -3.4, y: 0.1 }, { x: 64.95, z: -2.3, y: -0.3 }, { x: 66, z: -2.45, y: -0.16 },
+];
+const pair = (id: string, at: Spot, yaw: number) => placeMade("eyes-in-the-dark", { id, name: "camp-eyes", location: "camp", at, yaw, state: "shut", solidIn: [] }).object;
+/** The way to the picture's eye. The others look at the road before the three, but never so far aside that nobody sees them do it. */
+const [SEEN, ASIDE] = [39, 26];
+const towards = (from: Spot): number => {
+  const aside = ((Math.atan2(59 - from.x, -from.z) * 180) / Math.PI - SEEN + 540) % 360 - 180;
+  return SEEN + Math.max(-ASIDE, Math.min(ASIDE, aside));
+};
+const others = OTHERS.map((at, i) => pair(`camp-eyes-more-${i + 1}`, at, towards(at)));
+
+/** What the three show, one after another. */
+const shows = (...states: readonly (string | null)[]) => Object.fromEntries(THREE.flatMap(({ id }, i) => (states[i] ? [[id, { state: states[i]! }]] : [])));
+const TALK = shows(...THREE.map((e) => e.talks));
+const SHUT = shows("shut", "shut", "shut");
+
+/** She is seen at `at`: all three stare at her, and round her more open, the farthest off first, as the fire goes out and what light there is draws in. */
+function seen(id: string, at: Spot, stare: string): MomentDef {
+  const near = OTHERS.map(({ x, z }, i) => ({ id: `camp-eyes-more-${i + 1}`, far: Math.hypot(x - at.x, z - at.z) })).sort((a, b) => b.far - a.far).slice(-16);
+  const open = (from: number, to: number) => Object.fromEntries(near.slice(from, to).map((e) => [e.id, { state: "stares" }]));
+  return {
+    id,
+    beats: [
+      { seconds: 1, objects: shows(stare, stare, stare), elli: { face: { x: 59.2, z: -2.1, y: 0.8 } } },
+      { seconds: 0.7, objects: open(0, 4) },
+      { seconds: 0.7, objects: { ...open(4, 8), "camp-fire": { state: "cold" } } },
+      { seconds: 0.7, objects: open(8, 12) },
+      { seconds: 1.1, objects: open(12, 16) },
+    ],
+  };
+}
+
+/** A light of the evening sky's own until the sunset comes. It draws in as the three stare. */
+const dusk = (id: string, at: Spot, strength: number): LightSourceDef => ({ id, at, object: "camp-eyes-two", states: { "stares-left": 0.25, "stares-right": 0.25 }, colour: "#c9bde2", strength, reach: 12, active: (ctx) => !ctx.solved("plan-heard") });
 
 const fire = placeMade("campfire", { id: "camp-fire", name: "camp-fire", location: "camp", at: FIRE, yaw: 30, state: "lit" });
 
@@ -65,7 +106,7 @@ const book = placeBook({
   read: (): Outcome => ({
     stage: "camp-eyes-shut",
     solve: "plan-heard",
-    objects: { ...shows("gone", "gone", "gone"), "camp-fire": { state: "cold" } },
+    objects: { ...SHUT, "camp-fire": { state: "cold" } },
     companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "following" as const }])),
     checkpoint: "camp-by-the-stone",
   }),
@@ -73,51 +114,49 @@ const book = placeBook({
 
 /** Where the five settle, round the fire on the side they come from, so that nobody has to go past it. */
 const ROUND = [[50.6, -3.3], [50.8, -4.7], [51.9, -5.75], [49.8, -2.2], [51.2, -1.9]] as const;
+/** Where they come to on the path behind her as they get up. */
+const UP = [[56.6, -6.6], [55.4, -7.1], [54.4, -6.4], [54, -5], [54.6, -3.6]] as const;
+const five = (spots: readonly (readonly [x: number, z: number])[]) => Object.fromEntries(FIVE.map((id, i) => [id, { x: spots[i]![0], z: spots[i]![1] }]));
 
 export const campScene: Scene = {
   text: {
     camp: ["Camp by the road", "Laager tee ääres"],
     "camp-fire": ["the fire", "lõke"],
-    "dark-hump": ["a dark hump", "tume küür"],
+    "camp-eyes": ["pale eyes", "kahvatud silmad"],
     "camp-stone": ["a stone", "kivi"],
-    "camp-rest": ["The elder brothers and the wives stay by the fire. Somebody is talking in the dark.", "Vanemad vennad ja naised jäävad tule äärde. Keegi räägib pimedas."],
-    "camp-eyes": ["Three pairs of eyes, close together, in the middle of the road.", "Kolm paari silmi, lähestikku, keset teed."],
-    "camp-near": ["The voices are nearer here.", "Siin on hääled lähemal."],
-    "camp-seen": ["All the eyes turn to Elli.", "Kõik silmad pöörduvad Elli poole."],
-    "camp-shut": ["The eyes shut, one pair after another.", "Silmad sulguvad, paar paari järel."],
-    "camp-empty": ["The road is empty.", "Tee on tühi."],
   },
   locations: [{ id: "camp", name: "camp", kind: "exterior", view: "iso", area: { x: [44, SEAM.pond], z: [-9, 9] } }],
   turns: [{ id: "camp-turn", from: "road", to: "camp", area: { x: [40.5, 47], z: [-2.6, 2.6] }, begins: { x: 41, z: 0 }, settles: { x: 46.5, z: 0 } }],
   sources: [
     { id: "camp-firelight", object: "camp-fire", at: { ...FIRE, y: 0.8 }, colour: "#ff9a4a", strength: 7, reach: 9, states: { cold: 0 } },
-    // The night sky's own light, where the bushes stand apart round the book.
-    { id: "camp-book-light", at: { x: STONE.x - 0.4, z: STONE.z + 0.4, y: 2.2 }, colour: "#aebbe0", strength: 3.6, reach: 4.5, active: (ctx) => !ctx.solved("plan-heard") },
-    ...DEVILS.filter((_, i) => i !== 1).map((d) => ({ id: `${d.id}-light`, object: d.id, at: { x: d.at.x, z: d.at.z - 0.6, y: 1.1 }, colour: "#cfd8c8", strength: 1.1, reach: 6, states: { asleep: 0, gone: 0 } })),
+    // What is left of the day, coming in from the open side: on the five and the road up to them, on the three's bushes, and on the path round to the book.
+    dusk("camp-dusk-road", { x: 51.5, z: 0.6, y: 3.6 }, 20),
+    dusk("camp-dusk-bushes", { x: 59.5, z: 1.2, y: 3.4 }, 14),
+    dusk("camp-dusk-path", { x: 60, z: -6.4, y: 3.4 }, 14),
   ],
   shapes: [
     flat("camp-road", [47, SEAM.pond], [-VERGE, VERGE]),
     flat("camp-clearing", [48, 55.8], [-8.4, -VERGE]),
     flat("camp-corner", [47, 48], [-2.8, -VERGE]),
-    flat("camp-path", [55.8, 59], [-7.2, -5.6]),
-    flat("camp-hollow", [59, 63.6], [-7.2, -4.8]),
+    flat("camp-path", [55.8, 59], [-8.2, -5.6]),
+    flat("camp-hollow", [59, 63.6], [-8.2, -4.8]),
     flat("camp-neck", [61.2, 63.6], [-4.8, -VERGE]),
     ...BOUNDS,
     ...BUSHES,
     ...stone.shapes,
-    // An old trunk under the bushes, along the road's edge.
-    { id: "camp-trunk", at: [59.6, 0.2, -2.7], size: [2.7, 0.4, 0.4], colour: "#5d5044" },
     { id: "camp-birch", at: [50.3, 1.5, -7.1], size: [0.56, 3, 0.56], colour: "#8d8a7f" },
   ],
   land: {
     ground: [{ shapes: ["camp-road", "camp-clearing", "camp-corner", "camp-path", "camp-hollow", "camp-neck"], of: "meadow" }],
     patches: [
-      { of: "sand", in: { line: [{ x: 50.6, z: -2.2 }, { x: 52.2, z: -4 }, { x: 53.4, z: -4.3 }], width: 2.6 } },
-      { of: "sand", in: { line: [{ x: 51.6, z: -5.1 }, { x: 52.8, z: -3 }, { x: 54.9, z: -2.4 }], width: 1.5 } },
+      // Trodden bare round the fire, where others have camped, and burnt under it.
+      { of: "road", in: { line: [{ x: 50.8, z: -2.6 }, { x: 52.2, z: -3.9 }, { x: 53.3, z: -4.4 }], width: 2.1 } },
+      { of: "road", in: { line: [{ x: 51.8, z: -4.9 }, { x: 52.9, z: -3.1 }, { x: 54.2, z: -2 }], width: 1.1 } },
+      { of: "cinders", in: { at: FIRE, radius: 0.75 } },
     ],
     roads: [
       { line: [{ x: 46, z: 0 }, { x: 58, z: 0.1 }, { x: 68, z: -0.1 }, { x: SEAM.pond, z: 0 }], width: ROAD },
-      { line: [{ x: 53.4, z: -0.5 }, { x: 54.6, z: -3 }, { x: 55.6, z: -5.8 }, { x: 57.4, z: -6.5 }, { x: 59.4, z: -6.2 }, { x: 60.6, z: -5 }, { x: 61.8, z: -4.2 }, { x: 62.1, z: -2.4 }, { x: 63, z: -0.6 }], width: 0.75 },
+      { line: [{ x: 53.2, z: -0.6 }, { x: 54.6, z: -3 }, { x: 55.3, z: -5.8 }, { x: 57.2, z: -6.9 }, { x: 59.4, z: -6.5 }, { x: 61.2, z: -5.9 }, { x: 62.3, z: -4.2 }, { x: 62.5, z: -2.4 }, { x: 63.4, z: -0.6 }], width: 0.8 },
     ],
     rises: [
       { line: [{ x: 44, z: -16, y: 1.4 }, { x: 58, z: -18, y: 2 }, { x: 72, z: -16, y: 1 }], spread: 9 },
@@ -140,46 +179,55 @@ export const campScene: Scene = {
     ],
     standing: [
       { shapes: ["camp-birch"], of: "birch", size: 1.6 },
-      { shapes: ["camp-trunk"], of: "fallen-wood" },
       { shapes: BUSHES.map((s) => s.id), of: "bush" },
     ],
-    places: { camp: { fog: 0.8, light: 2.6 } },
+    places: { camp: { fog: 0.7, light: 3 } },
   },
   objects: [
     fire.object,
-    ...devils.map((d) => d.object),
+    ...THREE.map((e) => pair(e.id, e.at, e.yaw)),
+    ...others,
     stone.object,
     book.object,
   ],
   books: [book.book],
-  paces: [{ id: "camp-creep", area: { x: [55.8, 63.6], z: [-7.2, -3.4] }, pace: "stealth", active: (ctx) => !ctx.solved("plan-heard") }],
-  hazards: [{ id: "camp-watched", area: { x: [57.4, 66], z: [-3.4, VERGE] }, fail: "camp-seen", as: "capture", active: (ctx) => !ctx.solved("plan-heard") }],
+  paces: [{ id: "camp-creep", area: { x: [55.8, 63.6], z: [-8.2, -3.4] }, pace: "stealth", active: (ctx) => !ctx.solved("plan-heard") }],
+  hazards: [
+    // Before the three on the road, and where the neck comes out on it beyond them.
+    { id: "camp-seen", area: { x: [57.3, 61.2], z: [-VERGE, VERGE] }, fail: true, as: "capture", stage: "camp-eyes-from-the-road", active: (ctx) => !ctx.solved("plan-heard") },
+    { id: "camp-seen-beyond", area: { x: [61.2, 66], z: [-3, VERGE] }, fail: true, as: "capture", stage: "camp-eyes-from-the-neck", active: (ctx) => !ctx.solved("plan-heard") },
+  ],
   arrivals: [
     { id: "at-the-camp", area: { x: [42.6, 47], z: [-2.6, 2.6] }, act: () => ({ checkpoint: "camp-by-the-road" }) },
     {
       id: "camp-reached",
       area: { x: [50.8, 55.8], z: [-8.4, VERGE] },
-      act: () => ({ stage: "camp-reached-fire", companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: "camp", x: ROUND[i]![0], z: ROUND[i]![1] } }])), checkpoint: "camp-by-the-fire" }),
+      act: () => ({ stage: "camp-reached-fire", objects: TALK, companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: "camp", x: ROUND[i]![0], z: ROUND[i]![1] } }])), checkpoint: "camp-by-the-fire" }),
     },
-    { id: "camp-voices", area: { x: [57, 63.6], z: [-7.2, -4.8] }, active: (ctx) => !ctx.solved("plan-heard"), act: () => ({ say: "camp-near" }) },
   ],
   moments: [
+    // The five go to their places round the fire, and in the bushes farther on somebody opens their eyes.
     {
       id: "camp-reached-fire",
       beats: [
-        { seconds: 2.6, say: "camp-rest", walk: Object.fromEntries(FIVE.map((id, i) => [id, { x: ROUND[i]![0], z: ROUND[i]![1] }])) },
-        { seconds: 3, say: "camp-eyes", elli: { face: { x: 60.4, z: 0, y: 0.7 } }, camera: { x: 60.3, z: 0 } },
+        { seconds: 4, walk: five(ROUND), elli: { face: { ...FIRE, y: 0.5 } } },
+        { seconds: 1.1, objects: shows(null, "tells", null), elli: { face: { x: 59.2, z: -2.1, y: 0.8 } }, camera: { x: 59.4, z: -2 } },
+        { seconds: 0.9, objects: shows("to-the-left", null, null) },
+        { seconds: 2, objects: shows(null, null, "to-the-right") },
       ],
-    } satisfies MomentDef,
+    },
+    seen("camp-eyes-from-the-road", { x: 57.5, z: 0 }, "stares-right"),
+    seen("camp-eyes-from-the-neck", { x: 62.4, z: -2 }, "stares-left"),
+    // A pair at a time, and then the five get up and come along the path.
     {
       id: "camp-eyes-shut",
       beats: [
-        { seconds: 0.9, say: "camp-shut", objects: shows("asleep", "awake", "awake"), elli: { face: { x: 60.4, z: 0, y: 0.7 } } },
-        { seconds: 0.9, objects: shows("asleep", "asleep", "awake") },
-        { seconds: 1.1, objects: shows("asleep", "asleep", "asleep") },
-        { seconds: 1.8, say: "camp-empty", objects: shows("gone", "gone", "gone") },
+        { seconds: 0.9, objects: shows("shut", null, null), elli: { face: { x: 59.2, z: -2.1, y: 0.8 } } },
+        { seconds: 0.9, objects: shows(null, null, "shut") },
+        { seconds: 1.3, objects: shows(null, "shut", null) },
+        { seconds: 4.4, objects: { "camp-fire": { state: "cold" } }, walk: five(UP), elli: { face: { x: 55.4, z: -6.4, y: 1.2 } }, camera: { x: 55, z: -6 } },
       ],
-    } satisfies MomentDef,
+    },
   ],
   encounters: [{ id: "plan-heard", area: { x: [48, 66], z: [-8.4, VERGE] } }],
   checkpoints: [

@@ -1268,6 +1268,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A small cross for the neck, after large ones on a chapel and on graves, without the roof and carving some of those have. A third larger than such a cross would be, 12 cm.
 - Guessed: That it is worn on a cord, how it is joined, and its measures.
 
+### Pair of eyes in the dark
+
+`eyes-in-the-dark`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: A design of our own: the pair of pale eyes that all of its kind have, with nothing round it. They stand at the height of somebody sitting among bushes.
+
 ### Trunk a flood has left
 
 `flood-trunk`. Pending Kaisa Langer's review.
