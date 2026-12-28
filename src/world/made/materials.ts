@@ -25,11 +25,13 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
   m.name = id;
   m.metalness = metal;
   if (bothSides || worn) m.side = DoubleSide;
-  if (clear > 0) {
+  if (clear > 0 || grain.fades) {
     m.transparent = true;
     m.opacity = 1 - clear;
     m.depthWrite = false;
   }
+  // It lies on something else, close enough to flicker with it from afar.
+  if (grain.fades) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (glow) {
     m.emissive.set(glow.colour);
     m.emissiveIntensity = glow.strength;
@@ -50,4 +52,6 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
 }
 
 /** Whether a surface casts a shadow: not what gives light or lets it through. */
-export const shades = (id: SurfaceId): boolean => !SURFACES[id].glow && !SURFACES[id].clear;
+export const shades = (id: SurfaceId): boolean => !SURFACES[id].glow && !SURFACES[id].clear && !SURFACES[id].fades;
+/** Whether shadows fall on a surface: on what fades into the ground too, or it would show in a shadow as a pale patch. */
+export const shaded = (id: SurfaceId): boolean => shades(id) || SURFACES[id].fades === true;

@@ -31,11 +31,12 @@ const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y
 
 const heap = placeMade("branch-heap", { id: "valley-heap", name: "valley-heap", location: VALLEY, at: { x: BED, z: 0, y: DOWN }, state: "still", solidIn: [] });
 const scar = placeMade("sand-scar", { id: "valley-sandstone", name: "valley-sandstone", location: VALLEY, at: { x: 133.8, z: -3.3, y: DOWN } });
+const bank = placeMade("torn-bank", { id: "valley-bank", name: "valley-bank", location: VALLEY, at: { x: FAR, z: 0, y: DOWN }, solidIn: [] });
 const tree = placeMade("hanging-bough", { id: "valley-tree", name: "valley-tree", location: VALLEY, at: { x: BED, z: 0, y: DOWN } });
 
-/** A huge foot's print on the road, unseen until the heap has gone by. */
+/** A huge foot's print on the road, unseen until the heap has gone by: of its right foot on that side of the lane, and of its left on the other. */
 export const NOT_YET = "not-yet";
-export const footprint = (id: string, location: string, x: number, z: number, y: number, yaw: number): ObjectDef => placeMade("giant-footprints", { id, name: "valley-footprint", location, at: { x, z, y }, yaw, state: NOT_YET, hiddenIn: [NOT_YET], solidIn: [] }).object;
+export const footprint = (id: string, location: string, x: number, z: number, y: number, yaw: number): ObjectDef => placeMade(z > 0 ? "giant-footprint" : "giant-footprint-left", { id, name: "valley-footprint", location, at: { x, z, y }, yaw, state: NOT_YET, hiddenIn: [NOT_YET], solidIn: [] }).object;
 /** The prints of both scenes on the flats, by their number. */
 export const FOOTPRINTS = ["valley-print-1", "valley-print-2", "valley-print-3", "shore-print-1", "shore-print-2", "shore-print-3", "shore-print-4", "shore-print-5"] as const;
 
@@ -69,6 +70,7 @@ const text: Record<string, Line> = {
   valley: ["Valley", "Org"],
   "valley-heap": ["a heap of old branches", "vanade okste hunnik"],
   "valley-sandstone": ["a bank of sandstone", "liivakivist kallas"],
+  "valley-bank": ["the far bank", "teine kallas"],
   "valley-tree": ["a leaning tree", "viltune puu"],
   "valley-footprint": ["a huge footprint", "tohutu jalajälg"],
   "valley-ask": ["Ask them to wait", "Palu neil oodata"],
@@ -99,7 +101,7 @@ export const forestScene: Scene = {
     // It is for hanging from: twigs over it keep her from climbing up on it, where the heap would rise through her.
     { id: "valley-over-the-bough", at: [BED + 0.05, DOWN + 3.3, 0], size: [5.6, 1, 0.5], undrawn: true },
   ],
-  objects: [heap.object, tree.object, scar.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
+  objects: [heap.object, tree.object, scar.object, bank.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
   interactions: [
     {
       id: "valley-ask",
@@ -166,7 +168,7 @@ export const forestScene: Scene = {
       // The scar, wider than the way down it, and the shelf's strewn foot.
       { of: "sand", in: { line: [{ x: 129, z: -4.5 }, { x: 134, z: -4 }, { x: 137, z: -6 }], width: 6 } },
       // The dry stream, down into the valley and away under the lane.
-      { of: "stream-bed", in: { line: [{ x: 143, z: 14 }, { x: 142, z: 4 }, { x: 142, z: -4 }, { x: 140, z: -13 }, { x: 134, z: -27 }, { x: 136, z: -46 }], width: 4.2 } },
+      { of: "stream-bed", in: { line: [{ x: 143, z: 14 }, { x: 142, z: 4 }, { x: 142, z: -4 }, { x: 140, z: -13 }, { x: 134, z: -27 }, { x: 136, z: -46 }], width: 3.4 } },
     ],
     roads: [
       { line: [{ x: SEAM.brow, z: 0 }, { x: 127, z: 0.1 }, { x: 129.2, z: 0 }], width: ROAD },

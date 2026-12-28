@@ -72,16 +72,16 @@ export interface StandingDef {
 }
 
 /**
- * A low thicket right along the walls that hold Elli in, so that what stops her is something she sees.
- * What is planted keeps a step away from where she walks; this doesn't. It is only as high as leaves
- * her in the picture when she stands against it.
+ * A thicket right along the walls that hold Elli in, so that what stops her is something she sees.
+ * What is planted keeps a step away from where she walks; this doesn't. By her it is only as high as
+ * leaves her in the picture, and further out, where she can't get to, it grows higher (borders.ts).
  */
 export interface BorderDef {
   /** Which of `bounds`. */
   along: readonly Id[];
   /** What grows in it, and each one's share: bushes with tall grass between them by default. */
   mix?: Readonly<Partial<Record<"bush" | "tall-grass" | "reeds" | "stone", number>>>;
-  /** How large, as a share of its usual size: from 0.5 to 0.75 by default. */
+  /** How large what stands right at the wall is, as a share of its usual size: from 0.5 to 0.75 by default. */
   size?: readonly [number, number];
 }
 

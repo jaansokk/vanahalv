@@ -47,14 +47,15 @@ export interface Change {
  * The change of a part that is at `now` from the pose `from` to the pose `to`. What comes in is where
  * it will be from the start, and what goes stays where it is until it is gone, so neither crosses the
  * scene: unless the hidden pose says a place, as soup sinks in its bowl. A change begun before the
- * last one is done goes on from where the part has come to.
+ * last one is done goes on from where the part has come to. An arc is for whatever goes from one place to another, shown or coming in.
  */
 export function changeOf(now: Placing, from: PartPose | null, to: PartPose | null): Change {
   const end = placing(to);
   const pivot = pivotOf(to?.about ? to : from);
-  if (!now.shown) return { from: places(from) ? placing(from) : end, to: end, pivot };
+  const arc = to?.arc && { arc: new Vector3(...to.arc) };
+  if (!now.shown) return places(from) ? { from: placing(from), to: end, pivot, ...arc } : { from: end, to: end, pivot };
   if (!end.shown && !places(to)) return { from: now, to: { ...now, shown: false }, pivot };
-  return { from: now, to: end, pivot, ...(to?.arc && { arc: new Vector3(...to.arc) }) };
+  return { from: now, to: end, pivot, ...arc };
 }
 
 /** Where the part is `u` of the way through a change, from 0 to 1. It turns about its point as that point goes over, so a lid swings rather than cuts across. */

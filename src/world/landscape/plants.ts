@@ -1,10 +1,11 @@
-import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Material } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Material } from "three";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PlantId } from "../../lib/level/landscape/contract";
 import { FITS, type Fringe } from "../../lib/level/landscape/planting";
+import { ridged, rolls } from "../../lib/made/growing";
 import { mulberry32 } from "../../lib/random";
 import { foliageMaterial, leafCrown, leafTexture, needleTexture, spruceBranches } from "../foliage";
-import { birchTrunk, lumpy, rock, spruceFoliage, spruceTrunk } from "../geometry";
+import { birchTrunk, rock, spruceFoliage, spruceTrunk } from "../geometry";
 import { surfaces } from "../surface";
 
 // The landscape's plants: the game's own spruce, birch, bush and rock (../foliage.ts,
@@ -250,14 +251,45 @@ function fitted(g: BufferGeometry, [w, h, d]: readonly [number, number, number])
   return g;
 }
 
-/** A fallen trunk with the stubs of its boughs, broken off at one end. */
+/** A boulder worn round, with a flat side or two where it split long ago. */
+function boulder(detail: number): BufferGeometry {
+  const ico = new IcosahedronGeometry(1, detail);
+  ico.deleteAttribute("normal");
+  ico.deleteAttribute("uv");
+  const g = mergeVertices(ico);
+  const splits = ([[0.8, 0.5, 0.35], [-0.55, 0.7, -0.4], [-0.75, 0.1, 0.65], [0.3, 0.2, -0.95], [0.1, 0.99, 0.15]] as const).map(([x, y, z]) => ({ way: new Vector3(x, y, z).normalize(), far: 0.86 }));
+  const p = g.attributes.position!;
+  const v = new Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    v.multiplyScalar(1 + 0.14 * rolls(v.x * 1.2, v.y * 1.2, v.z * 1.2) + 0.045 * rolls(v.x * 3.1 + 7, v.y * 3.1, v.z * 3.1) + 0.02 * rolls(v.x * 7, v.y * 7 + 3, v.z * 7));
+    for (const { way, far } of splits) {
+      const over = v.dot(way) - far;
+      if (over > 0) v.addScaledVector(way, -over * 0.7);
+    }
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return fitted(g, FITS.stone);
+}
+
+/** A fallen trunk: its bark in long ridges, gone in places, its thin end broken off, and the stubs of its boughs. */
 const log = () => {
-  const trunk = lumpy(new CylinderGeometry(0.13, 0.2, 3.8, 9, 9).rotateZ(Math.PI / 2), 0.09, 2.1);
-  // A little bent, so that it doesn't lie like a beam.
+  const [round, rows] = [18, 18];
+  const trunk = new CylinderGeometry(1, 1, 1, round, rows).rotateZ(Math.PI / 2);
   const p = trunk.attributes.position!;
-  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + 0.06 * Math.sin(p.getX(i) * 1.1 + 0.6));
+  for (let i = 0; i < p.count; i++) {
+    // From its thick end at -x to its thin one.
+    const t = p.getX(i) + 0.5;
+    const [y, z] = [p.getY(i), p.getZ(i)];
+    const a = Math.atan2(z, y);
+    const r = 0.2 - 0.065 * t + 0.03 * Math.exp(-t * 14) * (1 + Math.cos(a * 4));
+    const bark = ridged(a, t * 3.8, 13, 6) - 0.5;
+    const k = Math.hypot(y, z) * r * (1 + 0.13 * bark + 0.09 * rolls(t * 5, Math.cos(a) * 1.4, Math.sin(a) * 1.4));
+    const jagged = t > 0.999 ? 0.12 * rolls(y * 4, z * 4, 5) : 0;
+    p.setXYZ(i, (t - 0.5) * 3.8 + jagged, Math.cos(a) * k + 0.03 * Math.sin(t * 5 + 1), Math.sin(a) * k + 0.08 * Math.sin(t * 4.2 + 0.6));
+  }
   const whole = fitted(trunk, FITS["fallen-wood"]);
-  const stubs = ([[-1.1, 0.5, 0.3], [0.2, -0.7, 0.24], [1.2, 0.9, 0.34]] as const).map(([x, a, long]) => new CylinderGeometry(0.016, 0.034, long, 5).translate(0, long / 2 + 0.1, 0).rotateX(a).translate(x, 0.2, 0));
+  const stubs = ([[-1.1, 0.5, 0.3], [-0.3, -1.1, 0.16], [0.2, -0.7, 0.24], [0.75, 0.2, 0.2], [1.2, 0.9, 0.34]] as const).map(([x, a, long]) => new CylinderGeometry(0.014, 0.036, long, 7).translate(0, long / 2 + 0.1, 0).rotateX(a).rotateZ(-0.35).translate(x, 0.2, 0));
   return merged([whole, ...stubs]);
 };
 
@@ -308,7 +340,7 @@ export function nursery(): Nursery {
     birchBark: surfaces.birchBark(),
     needles: foliageMaterial(pictures.needles),
     leaves: foliageMaterial(pictures.leaves),
-    stone: surfaces.stone(),
+    stone: surfaces.fieldstone(),
     grass: grassMaterial("#59652f", 0.28),
     tall: grassMaterial("#7c7a48", 0.1),
     reeds: grassMaterial("#868252", 0.05),
@@ -319,7 +351,8 @@ export function nursery(): Nursery {
   const { clouds, boughs } = pineClouds(mulberry32(71), 11);
   const birchCrown = leafCrown(41, [0, 5, 0], [1.8, 1.7, 1.8], 64, 1.35);
   const bush = leafy(53, [0, 0.45, 0], [0.78, 0.5, 0.78], 52, 0.56);
-  const stone = fitted(rock(2), FITS.stone);
+  const stone = boulder(4);
+  const stoneFar = boulder(2);
   const part = (geometry: BufferGeometry, material: Material, shadow = true, toned = true): Part => ({ geometry, material, shadow, toned });
   const birchFar = [part(new CylinderGeometry(0.08, 0.13, 5.2, 5, 1, true).translate(0, 2.6, 0), mats.birchBark, false, false), part(leafy(43, [0, 5, 0], [1.6, 1.9, 1.6], 44, 1.5), alder, false)];
   const near: Record<PlantId, readonly Part[]> = {
@@ -338,7 +371,10 @@ export function nursery(): Nursery {
     pine: [part(farPine(), pine, false)],
     birch: birchFar,
     alder: [part(leafy(89, [0, 3, 0], [1.6, 2, 1.6], 44, 1.5), alder, false)],
-    stone: [part(stone, mats.stone, false, false)],
+    stone: [part(stoneFar, mats.stone, false, false)],
+    // Fewer and wider blades.
+    "tall-grass": [part(blades(91, 9, 0.75, 0.022, 0.22, 0.32, 0.25), mats.tall, false)],
+    reeds: [part(blades(97, 7, 1.5, 0.032, 0.22, 0.14, 0.3), mats.reeds, false)],
   };
   const tuft = part(blades(101, 7, 0.24, 0.0145, 0.16, 0.5), mats.grass, false);
   const all = [...Object.values(near), ...Object.values(far)].flat();

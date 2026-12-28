@@ -1204,6 +1204,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: One arch of the town's bridge by itself, without its gateways, piers and drawbridge, and much smaller. The walls are the country bridge's field stone. The deck is steeper than either, to clear the arch in a short length, and the near parapet is lower than the far one, so that it hides nobody.
 - Guessed: The stonework overhead inside the arch, the paving, and the wooden board where the parapet is open, with how it comes loose. The measures.
 
+### Fire by the road
+
+`campfire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
+
 ### Horse cart
 
 `horse-cart`. Pending Kaisa Langer's review.
@@ -1593,7 +1600,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 `far-smithy`. Pending Kaisa Langer's review.
 
 - No reference: a design of our own.
-- Guessed: It is the long log smithy of the buildings to walk into, drawn as plainly as something seen from fifty metres off needs: its walls, its roof, its chimney, its doorway full of light, and its smoke, which goes straight up as on a still evening. The knoll under it is its own, to stand on sloping ground.
+- Guessed: It is the long log smithy of the buildings to walk into, drawn as plainly as something seen from fifty metres off needs, to the same measures: its log walls on stones, its hipped roof with a small gable at the top, its chimney, its doorway full of light between two posts, and its smoke, which goes straight up as on a still evening. The knoll under it is its own, to stand on sloping ground.
 
 ### Five pebbles that hop
 
@@ -1664,12 +1671,33 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design of our own: a shape by the road that could be a stump or a haycock, and a pair of pale eyes. The eyes are the only sign of what it is.
 
-### Print of a huge foot
+### Print of a huge right foot
 
-`giant-footprints`. Pending Kaisa Langer's review.
+`giant-footprint`. Pending Kaisa Langer's review.
 
 - No reference: a design of our own.
-- Guessed: All of it is a design of our own: a heel, a tread and four toes that run out thin like roots, 1.1 m long, pressed into the ground with the earth pushed up round it and snapped twigs trodden in.
+- Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
+
+### Print of a huge left foot
+
+`giant-footprint-left`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a heel, an arch, a tread and four toes that run out thin like roots, 1.8 m long, darkened into whatever ground it lies on, with a low rim pushed up round it and a few snapped twigs trodden in.
+
+### Five posts to tie horses to
+
+`hitching-posts`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: five round posts dug in by hand before a smithy, no two of a height nor quite upright, grey and split, and worn round near the top.
+
+### Long fence of poles
+
+`pole-fence`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.
 
 ### Stone to sit or kneel on
 
@@ -1726,6 +1754,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Kilátás a Piusa-folyóra, Porbóllett, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Kil%C3%A1t%C3%A1s_a_Piusa-foly%C3%B3ra.jpg) · Licence: CC BY-SA 4.0. Taken from it: Bare roots and loose sand at the top edge.
 - Changed: Low and small beside the walls photographed: 3 m at its highest, and 9 m long. It runs out into the slope at one end.
 - Guessed: That a ravine's side shows its beds like this. The loose sand along its foot.
+
+### Broken edge of a stream's bank
+
+`torn-bank`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: sods of uneven length that hang over a sandy bank a metre high, worn through where a road's wheels went, with some fallen into the bed. The bank is to +x, its bed to -x, and its two ends go back into the ground.
 
 ### Bench that finds room for six
 

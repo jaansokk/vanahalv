@@ -516,13 +516,13 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | --- | --- |
 | `ground` | Which shapes are land, and of what: `meadow`, `forest`, `road`, `mud`, `stream-bed`, `sand` or `cinders`. Their boxes and slopes aren't drawn. A ledge keeps the pale strip that shows it can be caught. |
 | `around`, `patches` | What the land beyond them is, `meadow` by default, and stretches of another kind over any land. Kinds blend into each other with broken edges. |
-| `roads` | A `line` of spots, whose corners are rounded off, and a `width` from 0.3 to 12 m. From 1.8 m wide it has two ruts with grass between them, unless `ruts` is false. Where it crosses a stream's bed, the stones show through. |
+| `roads` | A `line` of spots, whose corners are rounded off, and a `width` from 0.3 to 12 m. From 1.8 m wide it has two ruts with grass between them, unless `ruts` is false. They run on into a road that starts where it ends and goes on the same way, and past a footpath, but stop where another road with ruts crosses. Where it crosses a stream's bed, the stones show through. |
 | `rises` | Hills, banks and hollows beyond play. Along its `line` the land comes to each spot's height, `y`, and its sides run out over `spread`. One spot is a knoll. |
 | `water` | A `shape` of the level's, drawn as ragged-edged water in place of its box, or a stretch beyond play, `{ in, y }`, under which the land goes down. `shore` is `mud` by default. |
 | `planting` | What grows `in` one or more stretches: `density`, how many to 100 m², and a `mix` with shares of `spruce`, `pine`, `birch`, `alder`, `bush`, `tall-grass`, `reeds`, `stone` and `fallen-wood`. `size` is `[0.8, 1.25]` of the usual by default. |
 | `standing` | Solid shapes drawn as a tree, a bush, a stone or a fallen trunk. A stone, a bush and a trunk fit their boxes, so a row of bushes is a hedge just as wide as it blocks; a tree has its own `size`, and its box is its trunk. |
 | `bounds` | Solid shapes that only hold Elli in. They aren't drawn and hide nothing. |
-| `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and its `size` is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. It leaves out roads and water. |
+| `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and the `size` of what stands right at the wall is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. Behind that it is up to 3 m deep here and thin there, its bushes up to 1.75 times as large, where she can't get to: that is worked out from the checkpoints and the solid shapes ([borders.ts](landscape/borders.ts)). It leaves out roads and water, and covers no object. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
 | `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; `mist` and `fog`, from 0.25 to 2 of the time of day's; and `light`, from 0.5 to 3 of its own light, which leaves its sky, its fires and its lamps as they are. |
@@ -530,9 +530,9 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 
 A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 
-**What it keeps to.** These rules are in [land.ts](landscape/land.ts) and [planting.ts](landscape/planting.ts), and tested over every place Elli can stand in the country road:
+**What it keeps to.** These rules are in [land.ts](landscape/land.ts), [planting.ts](landscape/planting.ts) and [borders.ts](landscape/borders.ts), and tested over every place Elli can stand in the country road:
 
-- Where anyone can stand, the land lies within 3 cm of what is walked on, so no foot sinks or floats. That is all of an iso location, 1.3 m to either side of a lane, and round every actor and object. At a step up, its side slopes out by 0.19 m, about as near as her body comes.
+- Where anyone can stand, the land lies within 3 cm of what is walked on, so no foot sinks or floats. That is all of an iso location, 1.3 m to either side of a lane, and round every actor and object. At a step up, its side slopes out by 0.19 m, about as near as her body comes. Where nobody stands, the edge of a step of 0.4 m or more wanders and has slid out by up to 0.9 m (`LAND.slump`), so a stream's banks aren't cut straight. By a lane the edge stays: something like the `torn-bank` can break it there.
 - The land goes on for 85 m to the sides and behind, and 17 m towards the camera, so no edge shows in either view.
 - Land and plants beyond play stay below the camera's line to Elli's feet, wherever she can be, and nothing is planted where she walks, on a road, in water or in a building. So she is never behind a planted tree, and planting never counts as hiding her. A `standing` shape is solid and can be in play: its box counts, and so does its tree's crown, so her glow shows behind it. In a side view the land also falls away towards the camera from a hill, so that she stands on it rather than behind it.
 - The dark `foreground` stays under that line too, and all but its grass has its foot below the picture.
@@ -557,7 +557,7 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 
 **What validation says.** `bad-landscape` for a kind, plant or plate there isn't, a stretch, line or number that makes no sense, a shape drawn two ways, ground that isn't solid, a bound that can be climbed, too many plants, and a backdrop or a foreground in a location seen from above. A name of no shape or location is an `unknown-reference`.
 
-**Limits.** All its values are trials. There is one plant of each kind, turned, sized and shaded differently. Trees further than 17 m from play are simpler and cast no shadow. Water doesn't flow and mirrors only the sky's colour. Land over a ledge's own side is a steep bank, not an overhang, and the land has no caves. A turn's area has to be flat enough to walk, as before.
+**Limits.** All its values are trials. There is one plant of each kind, turned, sized and shaded differently. Trees further than 17 m from play are simpler and cast no shadow, and tall grass and reeds are simpler from 2 m. Water doesn't flow and mirrors only the sky's colour, well above the horizon's glow. Land over a ledge's own side is a steep bank, not an overhang, and the land has no caves. A turn's area has to be flat enough to walk, as before.
 
 ## Buildings in levels
 

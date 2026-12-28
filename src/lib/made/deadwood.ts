@@ -32,7 +32,10 @@ export function boughsOf(b: DeadBough, random: Random): Branch[] {
 /** How light wood is by how high it lies: as itself at `top`, nearly black at `deep` and below. */
 export const darkening = (top: number, deep: number, least = 0.07) => (_x: number, y: number, _z: number): number => mix(least, 1, ease(deep, top, y) ** 1.2);
 
-/** A bough's own wood: knobbed and a little flat, and broken off square at its thick end, since nothing holds it any more. */
+/** How much of its thickness is left where a bough broke, at an angle round it: torn, never sawn. */
+const torn = (a: number, seed: number) => 0.52 + 0.4 * rolls(Math.cos(a) * 1.7 + seed * 1.3, seed * 0.7, Math.sin(a) * 1.7);
+
+/** A bough's own wood: knobbed and a little flat, and torn off at its thick end, since nothing holds it any more. */
 function broken(b: Branch, seed: number): BufferGeometry {
   // It runs from its tip to its foot, for the break to be where the foot is.
   return stem(
@@ -40,7 +43,7 @@ function broken(b: Branch, seed: number): BufferGeometry {
     (t, a) => {
       const up = 1 - t;
       const knobs = 1 + 0.2 * rolls(Math.cos(a) * 1.2 + seed, up * b.long * 2.2, Math.sin(a) * 1.2) + 0.09 * Math.cos(2 * a + seed);
-      return thickness(b, up) * (1 + 0.16 * Math.exp((-up * b.long) / (b.r0 * 3))) * knobs;
+      return thickness(b, up) * (1 + 0.16 * Math.exp((-up * b.long) / (b.r0 * 3))) * knobs * (up < 1e-3 ? torn(a, seed) : 1);
     },
     { sides: b.r0 > 0.07 ? 9 : 7, steps: Math.max(6, Math.round(b.long / 0.24)), seed, end: "broken", tone: (t, a) => 0.86 + 0.24 * rolls(Math.cos(a) * 2 + seed, t * 9, Math.sin(a) * 2) },
   );

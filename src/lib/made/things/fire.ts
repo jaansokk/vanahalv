@@ -35,7 +35,7 @@ interface Lying {
  * those gone to ash are in neither, so they stay as they are. `bed` is what lies under and between
  * them, which is where a heap of coals glows most.
  */
-function coals(lying: readonly Lying[], bed: () => BufferGeometry[], seed: number, still?: string): Drawn[] {
+export function coals(lying: readonly Lying[], bed: () => BufferGeometry[], seed: number, still?: string): Drawn[] {
   const random = mulberry32(seed);
   const out: Drawn[] = [];
   for (const c of lying) {
@@ -55,7 +55,7 @@ function coals(lying: readonly Lying[], bed: () => BufferGeometry[], seed: numbe
 }
 
 /** A heap of `n` coals, `r` across from its middle and `h` high, on something whose height at a point is `under`. */
-function heaped(n: number, r: number, h: number, size: number, seed: number, under: (x: number, z: number) => number = () => 0): Lying[] {
+export function heaped(n: number, r: number, h: number, size: number, seed: number, under: (x: number, z: number) => number = () => 0): Lying[] {
   const random = mulberry32(seed);
   return Array.from({ length: n }, (_, i): Lying => {
     const share = Math.sqrt((i + 0.4) / n);
@@ -76,14 +76,14 @@ const GLOWING: Readonly<Record<string, MadeState>> = {
 const handful = (): Drawn[] => settled(coals(heaped(30, 0.098, 0.062, 0.05, 11), () => [put(ball(0.082, [1, 0.5, 0.95], 0.18, 2), [0, 0.02, 0])], 12), 0.002).map((d) => above(d, 0));
 
 /** Presses what is below `y` up to it, so a heap sits flat. */
-function above(d: Drawn, y: number): Drawn {
+export function above(d: Drawn, y: number): Drawn {
   const at = d.geometry.getAttribute("position") as BufferAttribute;
   for (let i = 0; i < at.count; i++) if (at.getY(i) < y) at.setY(i, y);
   return d;
 }
 
 /** Ash fallen on a floor: a thin, ragged patch, `high` in its middle and nothing at its edge. */
-function smudge(r: number, high: number, seed: number): BufferGeometry {
+export function smudge(r: number, high: number, seed: number): BufferGeometry {
   return sheet(40, 5, (u, v) => {
     const a = -u * TURN;
     const [c, s] = [Math.cos(a), Math.sin(a)];
@@ -112,7 +112,7 @@ function strewn(): Drawn[] {
 // The hearth.
 
 /** A fieldstone: a rounded block with a few flat faces where it split. */
-function stone(w: number, h: number, d: number, random: () => number): BufferGeometry {
+export function stone(w: number, h: number, d: number, random: () => number): BufferGeometry {
   const ico = new IcosahedronGeometry(1, 5);
   ico.deleteAttribute("normal");
   ico.deleteAttribute("uv");
@@ -139,7 +139,7 @@ function stone(w: number, h: number, d: number, random: () => number): BufferGeo
 const FLOOR = 0.05;
 
 /** One lick of flame: a red outside and a smaller, brighter inside, each a thin sheet, hollow across, that leans, twists and comes to a point. Seen from both sides. */
-function lick(at: V3, high: number, wide: number, lean: V2, seed: number): Drawn[] {
+export function lick(at: V3, high: number, wide: number, lean: V2, seed: number): Drawn[] {
   const random = mulberry32(seed);
   const [a, b, twist, turn] = [random() * TURN, random() * TURN, (random() - 0.5) * 2.4, random() * TURN];
   const point = (k: number, off: number) => (u: number, v0: number): V3 => {

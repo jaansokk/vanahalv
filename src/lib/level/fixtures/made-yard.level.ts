@@ -61,6 +61,7 @@ const YARD: readonly Row[] = [
   ["open-hearth", "the hearth", "lahtine kolle", -21, 1.4],
   ["glowing-coals", "the glowing coals", "hõõguvad söed", -18.8, 1.4],
   ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
+  ["campfire", "the fire by the road", "lõke tee ääres", -12.8, 1.4],
   ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
   ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
   // A board that is bored through, with the auger in it, and a bench for four.
@@ -136,11 +137,15 @@ const ROAD_THINGS: readonly Row[] = [
   ["branch-heap", "the heap of branches", "oksahunnik", 163, 35, 0, { reach: 4 }],
   ["hanging-bough", "the bough to hang from", "rippumise oks", 163, 35],
   ["night-devil", "the dark hump", "tume küür", 172, 34, 0, { reach: 1.4 }],
-  ["giant-footprints", "the giant's footprint", "hiiglase jalajälg", 177, 34],
+  ["giant-footprint", "the giant's right footprint", "hiiglase parem jalajälg", 176.4, 33.4],
+  ["giant-footprint-left", "the giant's left footprint", "hiiglase vasak jalajälg", 177.6, 34.6],
+  ["hitching-posts", "the posts", "postid", 181, 38],
+  ["pole-fence", "the long fence", "pikk aed", 184, 42],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
   ["five-pebbles", "the pebbles that hop", "hüppavad kivikesed", 185, 34, 0, { reach: 1.2 }],
   ["old-willow", "the old willow", "vana paju", 191, 34],
   ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
+  ["torn-bank", "the broken bank", "murtud kallas", 208, 34],
   ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
   // South of those: the same pond where the ground round it is the level's own, and what stands on felled ground.
   ["six-pond-sunk", "the round pond in the grass", "ümmargune tiik rohu sees", 150, 51, 0, { reach: 5.4 }],
@@ -304,6 +309,7 @@ export default defineLevel({
   ],
   sources: [
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
+    { id: "camp-light", object: "campfire", at: { x: -12.8, z: 1.4, y: 0.7 }, colour: "#ff9a4a", strength: 5, reach: 5, states: { cold: 0, stick: 0 } },
     { id: "coals-light", object: "glowing-coals", colour: "#ff7a35", strength: 1.5, reach: 2, states: { dull: 0 } },
     { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0 } },
     { id: "shirt-light", object: "shirt-of-coals", colour: "#ff7a35", strength: 2, reach: 2.5, states: { empty: 0 } },

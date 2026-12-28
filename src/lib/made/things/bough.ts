@@ -20,14 +20,17 @@ const trunkThick = (t: number) => mix(0.33, 0.27, ease(0, 0.3, t)) * mix(1, 0.2,
 /** The bough's thickness at x: it hardly thins until it is over the far bank. */
 const thick = (x: number) => (x < 2.9 ? mix(0.145, 0.092, clamp((x + 2.9) / 5.8)) : mix(0.092, 0.02, clamp((x - 2.9) / 1.5)));
 
+/** How far its top is from level at x: it rises, gives where it once bore weight, and rises again, but no more than hands on it bridge. */
+const bend = (x: number) => 0.034 * Math.sin((x + 1.05) * 1.75) + 0.013 * Math.sin(x * 4.3 + 1);
+
 /** The bough's middle: out of the trunk behind the lane, over whoever stands there, and then along the lane. */
 function boughLine(): V3[] {
   const out: V3[] = [[-4.12, 1.86, -1.98], [-3.95, 2.0, -1.62], [-3.68, 2.14, -1.08], [-3.36, 2.23, -0.52], [-3.05, 2.255, -0.14]];
   for (let i = 0; i <= 14; i++) {
     const x = mix(-2.72, 2.9, i / 14);
-    out.push([x, BOUGH.top - thick(x) + 0.012 * Math.sin(x * 2.1), 0.03 * Math.sin(x * 1.35 + 0.5)]);
+    out.push([x, BOUGH.top - thick(x) + bend(x), 0.055 * Math.sin(x * 1.35 + 0.5) + 0.015 * Math.sin(x * 3.7)]);
   }
-  return [...out, [3.45, 2.36, 0.06], [3.95, 2.52, 0.02], [4.4, 2.8, 0.12]];
+  return [...out, [3.35, 2.27, 0.1], [3.8, 2.36, 0.02], [4.2, 2.66, 0.1], [4.5, 2.98, 0.05]];
 }
 
 function tree(): Drawn[] {

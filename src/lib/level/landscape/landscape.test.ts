@@ -17,7 +17,8 @@ import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
-import { bordersOf, fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { bordersOf, reachedOf, spotsOf } from "./borders";
+import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
@@ -151,6 +152,56 @@ describe("the land", () => {
   });
 });
 
+describe("a bank and a road on an invented heath", () => {
+  /** A bed a metre down to -x of 0, a bank beyond it, and a lane along their middle. */
+  const heath = (roads: NonNullable<LevelModule["landscape"]>["roads"] = []): LevelModule => ({
+    ...road,
+    locations: [{ id: "heath", name: "heath", kind: "exterior", view: "side", lane: 0, area: { x: [-12, 12], z: [-7, 7] } }],
+    buildings: [],
+    turns: [],
+    actors: [],
+    objects: [],
+    shapes: [
+      { id: "bed", at: [-6, -1.5, 0], size: [12, 1, 14], colour: "#555555" },
+      { id: "bank", at: [6, -0.5, 0], size: [12, 1, 14], colour: "#555555" },
+    ],
+    landscape: { ground: [{ shapes: ["bed"], of: "stream-bed" }, { shapes: ["bank"], of: "meadow" }], roads },
+  });
+
+  it("lets a bank's edge wander and slide out where nobody stands, and keeps it by her lane", () => {
+    const here = landOf(heath())!;
+    /** Where the side of the bank is half-way down, at a place along it. */
+    const edgeAt = (z: number) => {
+      for (let x = 1.2; x > -2; x -= 0.02) if (here.height(x, z) < -0.5) return x;
+      return NaN;
+    };
+    const free = Array.from({ length: 17 }, (_, i) => edgeAt(-6 + i * 0.2));
+    expect(Math.max(...free) - Math.min(...free)).toBeGreaterThan(0.35);
+    for (const x of free) expect(Math.abs(x)).toBeLessThan(1.1);
+    for (let z = -LAND.lane + 0.05; z < LAND.lane; z += 0.1) {
+      expect(edgeAt(z)).toBeGreaterThan(-LAND.bank);
+      expect(edgeAt(z)).toBeLessThanOrEqual(0);
+      expect(Math.abs(here.height(0.05, z))).toBeLessThan(LAND.true);
+      expect(Math.abs(here.height(-LAND.bank - 0.02, z) + 1)).toBeLessThan(LAND.true);
+    }
+  });
+
+  it("keeps the bed's stones off its bank", () => {
+    const here = landOf(heath())!;
+    for (let x = 0.1; x < 2; x += 0.2) for (let z = -5; z <= 5; z += 0.5) expect(here.kinds(x, z)[LAND_KINDS.indexOf("stream-bed")]).toBeLessThan(0.01);
+  });
+
+  it("runs one road's ruts on into the next, and past a footpath, but not through a road that crosses", () => {
+    const ruts = (more: NonNullable<LevelModule["landscape"]>["roads"] & object) => {
+      const here = landOf(heath([{ line: [{ x: 1, z: 0 }, { x: 6, z: 0 }], width: 2.4 }, ...more]))!;
+      return Array.from({ length: 21 }, (_, i) => here.way(4 + i * 0.2, 0)?.ruts ?? 0);
+    };
+    expect(Math.min(...ruts([{ line: [{ x: 6, z: 0 }, { x: 11, z: 0.2 }], width: 2.4 }]))).toBe(1);
+    expect(Math.min(...ruts([{ line: [{ x: 6, z: 0 }, { x: 11, z: 0 }], width: 2.4 }, { line: [{ x: 7, z: 0 }, { x: 7, z: 5 }], width: 0.8 }]))).toBe(1);
+    expect(Math.min(...ruts([{ line: [{ x: 5, z: -5 }, { x: 5, z: 5 }], width: 2.4 }]))).toBeLessThan(0.05);
+  });
+});
+
 describe("what is planted", () => {
   it("is the same on every load, and other with another seed", () => {
     expect(plantsOf(road, land)).toEqual(plants);
@@ -214,6 +265,53 @@ describe("what is planted", () => {
           expect(Math.min(...border.map((p) => Math.hypot(p.x - x, p.z - z))), `${s.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(1.6);
         }
       }
+    });
+
+    it("never grows where she can get to, nor leaves a gap in it that she could walk into", () => {
+      const reached = reachedOf(level, landOf(level)!);
+      for (const c of level.checkpoints) expect(reached.away(c.at.x, c.at.z), c.id).toBe(0);
+      for (const p of border) expect(reached.away(p.x, p.z), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBeGreaterThan(0);
+      for (const s of edges) {
+        const [hx, hz] = [s.size[0] / 2, s.size[2] / 2];
+        const free = (k: number) => {
+          const [x, z] = hx > hz ? [s.at[0] + k, s.at[2]] : [s.at[0], s.at[2] + k];
+          const way = land.way(x, z);
+          return !(way && Math.abs(way.side) < way.half + 1) && land.water(x, z) === null && !border.some((p) => Math.hypot(p.x - x, p.z - z) < 0.5 + (hx > hz ? hz : hx) + PLANTS[p.id].spread * p.size[0] * 0.5);
+        };
+        for (let k = -Math.max(hx, hz) + 0.6; k < Math.max(hx, hz) - 0.6; k += 0.2) expect([-0.4, 0, 0.4].every((d) => free(k + d)), `${s.id} at ${k.toFixed(1)}`).toBe(false);
+      }
+    });
+
+    it("is no row of equal bushes: deep here and thin there, with large ones and small ones", () => {
+      const reached = reachedOf(level, landOf(level)!);
+      const bushes = border.filter((p) => p.id === "bush");
+      const sizes = bushes.map((p) => p.size[1]).sort((a, b) => a - b);
+      expect(sizes.at(-1)! / sizes[0]!).toBeGreaterThan(1.8);
+      const deep = new Map<number, number>();
+      for (const p of bushes) if (p.z < 0) deep.set(Math.floor(p.x / 4), Math.max(deep.get(Math.floor(p.x / 4)) ?? 0, reached.away(p.x, p.z)));
+      expect(Math.max(...deep.values()) - Math.min(...deep.values())).toBeGreaterThan(0.7);
+    });
+
+    it("stands before none of the level's things, nor in any", () => {
+      // By the wall towards the camera, clear of the pond.
+      const at = { x: 105, z: 9.65 };
+      const location = level.locations.find((l) => at.x > l.area.x[0] && at.x < l.area.x[1])!;
+      const found = { ...level, objects: [...(level.objects ?? []), { id: "found", name: "found", location: location.id, at }] } as LevelModule;
+      const hers = landOf(found)!;
+      const eye = shotPose(shotAt(found, location.id, at), { x: at.x, y: hers.height(at.x, at.z) + body.center, z: at.z }).position;
+      const y = hers.height(at.x, at.z);
+      const near = bordersOf(found, hers).filter((p) => Math.hypot(p.x - at.x, p.z - at.z) < 4);
+      expect(near.length).toBeGreaterThan(5);
+      for (const p of near) expect(hides(eye, { x: at.x, y: y + 0.3, z: at.z }, p, PLANTS[p.id].spread * p.size[0] * 0.5, PLANTS[p.id].shoulder * p.size[1]), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false);
+    });
+
+    it("counts each piece of a thing that stands about in several, turned as it is", () => {
+      const stumps = { id: "stumps", name: "stumps", location: "road", at: { x: 10, z: 2 }, yaw: 90, boxes: [{ at: [1, 0.2, 0], size: [0.4, 0.4, 0.4], colour: "#555555" }, { at: [0, 0.05, 1], size: [0.4, 0.1, 0.4], colour: "#555555" }, { at: [0, 1, 0], size: [6, 2, 0.2], colour: "#555555" }] } as const;
+      const spots = spotsOf(stumps);
+      expect(spots).toHaveLength(2);
+      expect(spots[0]).toMatchObject({ x: 10, z: 2 });
+      expect(spots[1]!.x).toBeCloseTo(10);
+      expect(spots[1]!.z).toBeCloseTo(1);
     });
 
     it("never hides her head, however close she stands to it", () => {

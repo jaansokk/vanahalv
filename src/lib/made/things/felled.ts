@@ -35,7 +35,7 @@ function stump({ at, r, high, seed, foot = 0.5, ridges = 15 }: Stump): Drawn[] {
   }, { flip: true });
   return [
     { surface: "bark", geometry: put(stem([[0, -0.14, 0], [0, high * 0.5, 0], [0, high, 0]], (t, a) => out(t, a) * (0.9 + 0.13 * bark(t, a)), { sides: 44, steps: 12, seed, tone: (t, a) => 0.42 + 0.75 * bark(t, a), end: "broken" }), at) },
-    { surface: "woodPale", geometry: put(toned(wood, (x, _y, z) => 0.82 + 0.1 * Math.sin((Math.hypot(x, z) + 0.01 * rolls(x * 4, 3, z * 4)) * 170)), at) },
+    { surface: "woodPale", geometry: put(toned(wood, (x, _y, z) => 0.54 + 0.09 * Math.sin((Math.hypot(x, z) + 0.01 * rolls(x * 4, 3, z * 4)) * 170)), at) },
   ];
 }
 

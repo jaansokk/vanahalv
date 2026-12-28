@@ -59,14 +59,15 @@ export interface Plant {
   far: boolean;
 }
 
-/** From how far beyond where anyone walks a plant is drawn simply, in metres. */
+/** From how far beyond where anyone walks a plant is drawn simply, in metres: a tree, and what is as low as grass. */
 export const FAR = 17;
+export const FAR_LOW = 2;
 
 /** How many plants a level can ask for: about what a scene can draw. */
 export const MOST_PLANTS = 12000;
 
 /** Puts things into squares, to find what is near. */
-function nearby(cell: number) {
+export function nearby(cell: number) {
   const cells = new Map<string, { x: number; z: number; apart: number }[]>();
   return {
     free(x: number, z: number, apart: number): boolean {
@@ -162,7 +163,7 @@ export function plantsOf(module: LevelModule, land: Land): Plant[] {
           if (!among.free(x, z, p.apart * size)) continue;
           among.add(x, z, p.apart * size);
           const lean = isTree(id) ? 0.07 : id === "stone" ? 0.5 : 0.1;
-          out.push({ id, x, y: y - sunk(id, size), z, yaw, size: [size, size, size], lean: [lx * lean, lz * lean], tone, far: land.loose(x, z) > FAR });
+          out.push({ id, x, y: y - sunk(id, size), z, yaw, size: [size, size, size], lean: [lx * lean, lz * lean], tone, far: land.loose(x, z) > (LOW.has(id) ? FAR_LOW : FAR) });
           break;
         }
       }
@@ -171,51 +172,8 @@ export function plantsOf(module: LevelModule, land: Land): Plant[] {
   return out;
 }
 
-/** How far apart a border's plants stand, in metres, and how far beyond the wall they grow along. */
-export const BORDER = Object.freeze({ step: 0.52, out: [0.12, 0.42], size: [0.5, 0.75], mix: { bush: 3, "tall-grass": 1 } } as const);
-
-/** What grows along the walls the level's `borders` name, on the side away from where anyone walks. */
-export function bordersOf(module: LevelModule, land: Land): Plant[] {
-  const out: Plant[] = [];
-  const near = nearby(1);
-  const walls = [...(module.buildings ?? []).map((b) => b.area), ...(land.def.gaps ?? [])];
-  const things = [...(module.actors ?? []), ...(module.objects ?? [])].map((t) => t.at);
-  // Whatever stands there already, as a boulder, stops her as plainly, and nothing grows out of it.
-  const held = new Set(land.def.bounds ?? []);
-  const stands = (module.shapes ?? []).filter((s) => !held.has(s.id) && s.solid !== false && !s.water && s.at[1] + s.size[1] / 2 > land.height(s.at[0], s.at[2]) + 0.3).map((s): Area => ({ x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] }));
-  (land.def.borders ?? []).forEach(({ along, mix = BORDER.mix, size = BORDER.size }, n) => {
-    const shares = Object.entries(mix) as [PlantId, number][];
-    const all = shares.reduce((s, [, share]) => s + share, 0);
-    along.forEach((id, m) => {
-      const s = module.shapes?.find((o) => o.id === id);
-      if (!s || all <= 0) return;
-      const random = mulberry32(land.seed * 6007 + n * 7907 + m * 104659);
-      const lies = s.size[0] >= s.size[2];
-      const [long, thick] = lies ? [s.size[0], s.size[2]] : [s.size[2], s.size[0]];
-      const spot = (k: number, off: number) => (lies ? { x: s.at[0] + k, z: s.at[2] + off } : { x: s.at[0] + off, z: s.at[2] + k });
-      const count = Math.max(1, Math.round(long / BORDER.step));
-      for (let i = 0; i < count; i++) {
-        const k = ((i + 0.5) / count - 0.5) * long + (random() - 0.5) * 0.24;
-        let left = random() * all;
-        const plant = (shares.find(([, share]) => (left -= share) < 0) ?? shares[shares.length - 1]!)[0];
-        const [grown, beyond, turn, tone] = [size[0] + random() * (size[1] - size[0]), BORDER.out[0] + random() * (BORDER.out[1] - BORDER.out[0]), random() * Math.PI * 2, random() * 2 - 1];
-        // The side nobody walks on, or the middle of a wall between two ways.
-        const loose = ([-1, 1] as const).map((side) => { const p = spot(k, side * (thick / 2 + 0.6)); return land.loose(p.x, p.z); });
-        const side = Math.abs(loose[0]! - loose[1]!) < 0.1 ? 0 : loose[1]! > loose[0]! ? 1 : -1;
-        const { x, z } = spot(k, side * (thick / 2 + beyond));
-        const road = land.way(x, z);
-        if ((road && Math.abs(road.side) < road.half) || land.water(x, z) !== null || walls.some((a) => outside(a, x, z) < 0.1) || things.some((t) => Math.hypot(t.x - x, t.z - z) < 0.6) || stands.some((a) => outside(a, x, z) < PLANTS[plant].spread * grown * 0.6)) continue;
-        if (!near.free(x, z, 0.36)) continue;
-        near.add(x, z, 0.36);
-        out.push({ id: plant, x, y: land.height(x, z) - sunk(plant, grown), z, yaw: turn, size: [grown, grown, grown], lean: [0, 0], tone, far: false });
-      }
-    });
-  });
-  return out;
-}
-
 /** How far a plant's foot goes into the ground, so that none floats where the ground falls away. */
-const sunk = (id: PlantId, size: number): number => (id === "stone" ? 0.12 : id === "fallen-wood" ? 0.07 : isTree(id) ? 0.12 : 0.03) * size;
+export const sunk = (id: PlantId, size: number): number => (id === "stone" ? 0.12 : id === "fallen-wood" ? 0.07 : isTree(id) ? 0.12 : 0.03) * size;
 
 /** The size a stone, a bush and a fallen trunk have as they are drawn at size 1: what a shape's box is measured against. */
 export const FITS = Object.freeze({ stone: [1.2, 0.8, 1.2], bush: [1.7, 1, 1.7], "fallen-wood": [3.8, 0.4, 0.4] } as const);

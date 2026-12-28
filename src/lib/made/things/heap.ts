@@ -8,7 +8,7 @@ import { mulberry32 } from "../../random";
 import type { MadeThing, PartPose } from "../contract";
 import { darkening, deadwood, type DeadBough } from "../deadwood";
 import { eyes, shutEyes, type EyePair } from "../eyes";
-import { branch, ease, mix, plus, rolls, sprout, toned, unit, wooden } from "../growing";
+import { branch, ease, grown, mix, plus, rolls, sprout, toned, unit, wooden } from "../growing";
 import { ball, put, type Drawn, type V2, type V3 } from "../kit";
 
 /** Half the bed from bank to bank, half the heap's depth, and how far down it goes: the bed may be anything from 0.9 to 1.6 m deep. */
@@ -33,7 +33,8 @@ function settled([x, y, z]: V3): V3 {
   return y1 > -0.12 ? [x, Math.max(y1, 0.05), z] : [Math.sign(x) * (BED.half - 0.1 + 0.08 * Math.tanh(over)), y1, z];
 }
 
-const tone = darkening(0.36, -0.75, 0.05);
+/** Darker the deeper it lies, yet never black: what is black takes no fog, and would stand out as a hole in it once it is up. */
+const tone = darkening(0.36, -0.75, 0.2);
 
 /** One side of the mouth: boughs that come in from one bank and reach past the middle, among the other side's. */
 function jaw(side: 1 | -1, random: () => number): Drawn[] {
@@ -76,19 +77,23 @@ function jaw(side: 1 | -1, random: () => number): Drawn[] {
     const turn = mix(-0.7, 0.7, roll()) + (i % 3 === 0 ? 1.4 : 0);
     return { from: [side * (1.15 + 0.9 * Math.cos(turn)), -0.2 + 0.1 * roll(), mix(-1.2, 1.35, (i + roll()) / 14) - 0.9 * Math.sin(turn)], way: [-side * Math.cos(turn), 0.02, Math.sin(turn)], long: 2 + 0.6 * roll(), thick: 0.06 + 0.035 * roll(), crook: 0.16, forks: 3, twigs: 0 };
   });
-  // And across its end, which lies against the bank until it gets up.
-  for (let i = 0; i < 9; i++) under.push({ from: [side * (1.95 + 0.2 * roll()), mix(-1.45, -0.25, (i + roll()) / 9), i % 2 ? -1.6 : 1.7], way: [-side * 0.06, 0.1 * (roll() - 0.5), i % 2 ? 1 : -1], long: 2.7 + 0.6 * roll(), thick: 0.06 + 0.035 * roll(), crook: 0.14, forks: 3, twigs: 0 });
+  // And in its end, which lies against the bank until it gets up: some along it, some out of it, none as long as the next.
+  for (let i = 0; i < 13; i++) {
+    const s = i % 2 ? 1 : -1;
+    const [y, out] = [mix(-1.4, -0.2, (i + roll()) / 13), 0.25 + 0.75 * roll()];
+    under.push({ from: [side * (1.3 + 0.5 * roll()), y, s * (0.3 + 1.1 * roll())], way: [side * 0.45 * out, 0.5 * (roll() - 0.35), -s * (1.1 - 0.6 * out)], long: 1.2 + 1.5 * roll(), thick: 0.045 + 0.045 * roll(), crook: 0.26, forks: 5, twigs: 1 });
+  }
   return [...own, ...deadwood(under, roll, part, tone, side * 40 + 180, settled)];
 }
 
-/** What keeps the light out: its dark inside, one lump on each side of the mouth, and one behind and under it. So low a tone lets little of the fog lie over it, so it stays dark by day. */
+/** What keeps the light out: its dark inside, one lump on each side of the mouth, and one behind and under it. So low a tone lets little of the fog lie over it, so it stays dark by day. They are parts of their own, since they shrink as it gets up: what stands on the road is branches, with the day between them. */
 function inside(): Drawn[] {
   const lump = (part: string, at: V3, size: V3): Drawn => ({ part, surface: "dark", geometry: toned(put(ball(1, size, 0.16, 4, 1.9), at), 0.03) });
   return [
-    lump("right", [1, -0.92, 0.12], [1.05, 0.66, 1.45]),
-    lump("left", [-1, -0.92, 0.12], [1.05, 0.66, 1.45]),
-    lump("back", [0, -0.7, -1.15], [1.95, 0.88, 0.5]),
-    lump("back", [0, -1.28, 0.15], [2.0, 0.32, 1.5]),
+    lump("dark-right", [0.95, -0.9, 0.12], [0.98, 0.62, 1.4]),
+    lump("dark-left", [-0.95, -0.9, 0.12], [0.98, 0.62, 1.4]),
+    lump("dark-back", [0, -0.7, -1.15], [1.95, 0.88, 0.5]),
+    lump("dark-back", [0, -1.24, 0.1], [1.7, 0.3, 1.35]),
   ];
 }
 
@@ -111,6 +116,22 @@ function behind(random: () => number): Drawn[] {
   }
   return deadwood(boughs, random, "back", (x, y, z) => (y < -0.95 ? 0.3 + 0.14 * rolls(x * 2, 1, z * 2) : tone(x, y, z)), 300, settled);
 }
+
+/** What hangs from under it and out of its sides once it is up: crooked boughs of every length, their ends torn off or thin. Until then they lie folded in it, where nobody sees them. */
+function ragged(): Drawn[] {
+  const random = mulberry32(77);
+  const boughs = Array.from({ length: 30 }, (_, i): DeadBough => {
+    // Most of them down, by turns longer and shorter, and the rest out to every side.
+    const a = i * 2.4 + 0.7 * random();
+    const down = i % 3 ? 0.35 + 0.75 * random() : -0.15 + 0.4 * random();
+    const far = 0.35 + 0.65 * Math.sqrt(random());
+    const long = i % 4 === 0 ? 1.5 + 0.9 * random() : 0.6 + 0.8 * random();
+    return { from: [1.75 * far * Math.cos(a), -0.75 - 0.35 * random(), 1.3 * far * Math.sin(a)], way: [Math.cos(a + 0.6 * (random() - 0.5)), -down, 0.8 * Math.sin(a)], long, thick: 0.035 + 0.05 * random(), crook: 0.34, lift: 0.22, sag: 0.05, forks: 4, twigs: 2 };
+  });
+  return deadwood(boughs, random, "ragged", (x, y, z) => 0.34 + 0.4 * ease(0.7, 2.4, Math.hypot(x, z * 1.2)) + 0.2 * ease(-1.1, -2.1, y) + 0.1 * rolls(x * 2, y, z * 2), 1100);
+}
+/** Folded in among the rest. */
+const FOLDED: PartPose = { about: [0, -0.8, 0], scale: [0.62, 0.3, 0.6] };
 
 // ---- What moves. ----
 
@@ -137,18 +158,43 @@ function teeth(random: () => number): Drawn[] {
   });
 }
 
-/** Its legs: the longest boughs there are. Each is a part, its thick end and its way as it lies, how long and thick it is, and which way over the ground it reaches from under the heap, first as that goes over and then a step later. */
-const LEGS: Readonly<Record<string, { from: V3; way: V3; long: number; thick: number; reach: V2; next: V2 }>> = {
-  "leg-a": { from: [-1.7, -0.2, 1.55], way: [1, 0.05, -0.05], long: 4.0, thick: 0.1, reach: [-1, 0.25], next: [1, 0.2] },
-  "leg-b": { from: [1.75, -0.25, 1.3], way: [-1, 0.04, 0.1], long: 3.6, thick: 0.105, reach: [1, 0.35], next: [-0.6, 0.8] },
-  "leg-c": { from: [-1.5, -0.3, -1.45], way: [1, 0.06, 0.06], long: 3.95, thick: 0.1, reach: [-0.7, -0.5], next: [-1, -0.3] },
-  "leg-d": { from: [1.6, -0.15, -1.6], way: [-1, 0.05, 0.05], long: 3.7, thick: 0.11, reach: [0.4, -1], next: [1, -0.4] },
-  "leg-e": { from: [0.55, -0.45, 0.75], way: [-0.35, 0.03, -1], long: 3.0, thick: 0.09, reach: [-0.2, 1], next: [0.5, 1] },
+/**
+ * Its legs: the longest boughs there are. Each is a part, its thick end and its way as it lies, how long and thick it is,
+ * where its foot comes down as the heap goes over, off from its hip over the ground, how high the ground is there, and then the way it
+ * reaches a step later. One foot is still down in the bed, behind whoever stands on the bank.
+ */
+const LEGS: Readonly<Record<string, { from: V3; way: V3; long: number; thick: number; step: V2; ground?: number; next: V2 }>> = {
+  "leg-a": { from: [-1.7, -0.2, 1.55], way: [1, 0.05, -0.05], long: 4.0, thick: 0.115, step: [-1.7, 0.35], ground: BED.low + 0.35, next: [-1, 1.8] },
+  "leg-b": { from: [1.75, -0.25, 1.3], way: [-1, 0.04, 0.1], long: 3.6, thick: 0.12, step: [1.5, 1.7], next: [-0.5, 1] },
+  "leg-c": { from: [-1.5, -0.3, -1.45], way: [1, 0.06, 0.06], long: 3.95, thick: 0.115, step: [-0.75, -0.8], ground: 0.12, next: [-1, -0.3] },
+  "leg-d": { from: [1.6, -0.15, -1.6], way: [-1, 0.05, 0.05], long: 3.7, thick: 0.125, step: [1.3, -0.9], ground: 0.2, next: [1, -0.4] },
+  "leg-e": { from: [-0.9, -0.45, 0.6], way: [1, 0.04, -0.2], long: 3.2, thick: 0.11, step: [0.1, 1.2], next: [0.5, 1] },
 };
+/** How high the end of a leg is over the ground its toes are on. */
+const HEEL = 0.3;
+/** How much stouter a leg is once it carries the heap, against the bough it was among the others. */
+const STOUT = 1.45;
+
+/** One leg as it lies: a long bough with a knee in it, a few short stubs, and at its thin end three more that spread like toes. */
+function leg(id: string, seed: number): Drawn[] {
+  const { from, way, long, thick } = LEGS[id]!;
+  const random = mulberry32(seed);
+  const along = unit(way);
+  const knee = 0.09 + 0.05 * random();
+  // It ends just where a straight one would, so that its foot comes down where it is put.
+  const line = [0, 0.16, 0.34, 0.5, 0.66, 0.84, 1].map((t, i): V3 => plus(plus(from, along, long * t), [0, Math.sin(Math.PI * t ** 0.8) * knee * long * 0.5, (i % 2 ? 1 : -1) * 0.03 * Math.sin(Math.PI * t) * long * 0.5]));
+  const main = branch(line, thick, thick * 0.42, 0, 0.02);
+  const stubs = sprout(main, random, { count: 4, from: 0.3, angle: [0.5, 0.9], long: 0.17, thick: 0.5, tip: 0.008, crook: 0.3, steps: 4 });
+  const toes = [-1, 0, 1].map((s) => {
+    const start = plus(from, along, long * (0.93 - 0.015 * s));
+    return branch(grown(start, [along[0] + 0.1 * random(), 0.35 * (s === 0 ? 1 : -0.3), along[2] + s * 1.1], 0.42 + 0.14 * random(), random, { crook: 0.16, steps: 4 }), thick * 0.4, 0.012, 1, thick * 0.4);
+  });
+  return [main, ...stubs, ...toes].map((b, i) => ({ part: id, surface: "deadwood", geometry: toned(wooden({ ...b, line: b.line.map(settled) }, seed + i, i === 0 ? 10 : 6, i === 0 ? 18 : 5), (x, y, z) => mix(0.35, 0.95, tone(x, y + 0.35, z))) }));
+}
 
 const HEAP_EYES: EyePair = { size: 0.125, gap: 0.5, at: [-0.1, 0.44, -0.6], way: [0.1, 0.2, 1] };
-/** Where its eyes come to as it goes over: round to the front of it, to look down on whoever is under it. */
-const LOOKING: V3 = [-0.4, -0.22, 2.32];
+/** Where its eyes come to as it goes over: round to the front of it, and how they turn to look down on whoever is under it. */
+const LOOKING: { at: V3; turn: V3 } = { at: [-0.75, -0.12, 2.1], turn: [0.45, -0.3, 0] };
 
 function heap(): Drawn[] {
   const random = mulberry32(1600);
@@ -158,19 +204,20 @@ function heap(): Drawn[] {
     ...jaw(-1, random),
     ...behind(random),
     ...inside(),
+    ...ragged(),
     ...teeth(random),
     ...Object.entries(LOOSE).flatMap(([id, b], i) => one(id, { ...b, crook: 0.15, lift: 0.03, forks: 6, twigs: 3 }, tone, 600 + i * 40)),
-    ...Object.entries(LEGS).flatMap(([id, b], i) => one(id, { ...b, crook: 0.09, lift: 0, forks: 5, twigs: 1 }, (x, y, z) => mix(0.3, 0.95, tone(x, y + 0.35, z)), 800 + i * 40)),
+    ...Object.keys(LEGS).flatMap((id, i) => leg(id, 800 + i * 40)),
     ...eyes(HEAP_EYES),
   ];
 }
 
-// How it goes over. It leans forward, and goes up first and then along, so that it clears whoever
-// stands on the bank.
-const LEAN = -0.42;
-const OVER: V3 = [5, 3.5, 0];
+// How it goes over. The bough lies along the lane right above it, and somebody stands on the bank. So it
+// draws back along the bed as it rises, clears the bough behind it, and comes down on its legs round them both.
+const LEAN = -0.24;
+const OVER: V3 = [4.6, 3.6, -2.8];
 const MIDDLE: V3 = [0, -0.6, 0];
-const RISE: V3 = [-1.15, 1.65, 0];
+const RISE: V3 = [-2.2, 1.65, -3.2];
 const ON: V3 = [9.5, -0.4, 0];
 const leaning = new Quaternion().setFromEuler(new Euler(0, 0, LEAN));
 
@@ -180,25 +227,43 @@ function carried(p: V3, more: V3 = [0, 0, 0]): V3 {
   return plus(plus(plus([v.x, v.y, v.z], MIDDLE), OVER), more);
 }
 
-/** A leg held in the heap where that has gone on by `more`, which stands on the ground as far off as its length lets it, the way `reach` says. */
-function standing(id: string, more: V3, reach: V2): PartPose {
-  const { from, way, long } = LEGS[id]!;
+/** A leg held in the heap where that has gone on by `more`: its foot where it comes down, or a step later as far off the way it reaches as its length lets it. */
+function standing(id: string, more: V3, step: "step" | "next"): PartPose {
+  const { from, way, long, ground = 0, ...to } = LEGS[id]!;
   const hip = carried(from, more);
-  const off = Math.sqrt(Math.max(0, long ** 2 - hip[1] ** 2)) / Math.hypot(...reach);
-  const e = new Euler().setFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(...unit(way)), new Vector3(...unit([reach[0] * off, -hip[1], reach[1] * off]))));
-  return { about: from, at: plus(hip, from, -1), turn: [e.x, e.y, e.z] };
+  const deep = hip[1] - HEEL - (step === "step" ? ground : 0);
+  const far = step === "step" ? 1 : Math.sqrt(Math.max(0, long ** 2 - deep ** 2)) / Math.hypot(...to.next);
+  const [x, z] = [to[step][0] * far, to[step][1] * far];
+  const e = new Euler().setFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(...unit(way)), new Vector3(...unit([x, -deep, z]))));
+  return { about: from, at: plus(hip, from, -1), turn: [e.x, e.y, e.z], scale: [Math.max(1, Math.hypot(x, deep, z) / long), STOUT, STOUT] };
 }
 
+/** The parts that go over with it as one, each a little its own way, so that it gets up as a heap of boughs and not as the bed's shape. */
+const LIFTED: Readonly<Record<string, Partial<PartPose>>> = {
+  right: { turn: [0.1, 0.12, LEAN + 0.34] },
+  left: { turn: [-0.08, -0.14, LEAN - 0.38] },
+  back: { turn: [-0.12, 0, LEAN] },
+  "dark-right": { scale: [0.62, 0.5, 0.6] },
+  "dark-left": { scale: [0.62, 0.5, 0.6] },
+  "dark-back": { scale: [0.55, 0.45, 0.6] },
+  "teeth-right": {},
+  "teeth-left": {},
+  ragged: {},
+  ...Object.fromEntries(Object.keys(LOOSE).map((id) => [id, {}])),
+};
+
 /** Every part where the heap has gone over, or on from there by `more`: its eyes come round to the front of it, and each leg takes a step. */
-const gone = (more: V3, step: "reach" | "next"): Record<string, PartPose> => ({
-  ...Object.fromEntries(["right", "left", "back", "teeth-right", "teeth-left", ...Object.keys(LOOSE)].map((part): [string, PartPose] => [part, { about: MIDDLE, at: plus(OVER, more), turn: [0, 0, LEAN] }])),
-  eyes: { about: HEAP_EYES.at, at: plus(carried(LOOKING, more), HEAP_EYES.at, -1), turn: [0, 0, LEAN] },
-  ...Object.fromEntries(Object.entries(LEGS).map(([id, l]) => [id, standing(id, more, l[step])])),
+const gone = (more: V3, step: "step" | "next"): Record<string, PartPose> => ({
+  ...Object.fromEntries(Object.entries(LIFTED).map(([part, own]): [string, PartPose] => [part, { about: MIDDLE, at: plus(OVER, more), turn: [0, 0, LEAN], ...own }])),
+  eyes: { about: HEAP_EYES.at, at: plus(carried(LOOKING.at, more), HEAP_EYES.at, -1), turn: LOOKING.turn },
+  ...Object.fromEntries(Object.keys(LEGS).map((id) => [id, standing(id, more, step)])),
 });
 const each = (parts: Record<string, PartPose>, more: Partial<PartPose>) => Object.fromEntries(Object.entries(parts).map(([part, pose]) => [part, { ...pose, ...more }]));
 
 /** A side of the mouth drawn back over its bank by `by`, and tipped up at the middle by `tip`. */
 const parted = (side: 1 | -1, by: number, tip: number): PartPose => ({ about: [side * 1.9, -1.4, 0], at: [side * by, 0, 0], turn: [0, 0, -side * tip] });
+/** Both sides of it, each with its dark inside. */
+const both = (pose: (side: 1 | -1) => PartPose): Record<string, PartPose> => ({ right: pose(1), "dark-right": pose(1), left: pose(-1), "dark-left": pose(-1) });
 const bared = (side: 1 | -1, by: number, tip: number): PartPose => ({ about: [side * GUM[0], GUM[1], 0], at: [side * by, 0, 0], turn: [0, 0, -side * tip] });
 const stirred = Object.fromEntries(Object.entries(LOOSE).map(([id, l]) => [id, { about: l.from, turn: l.stir } satisfies PartPose]));
 const SHUT_EYES = shutEyes(HEAP_EYES);
@@ -210,14 +275,14 @@ const branchHeap: MadeThing = {
   settings: ["forest", "field", "water"],
   draw: heap,
   states: {
-    still: { label: "Still", seconds: 0.9, parts: { eyes: SHUT_EYES } },
-    stirring: { label: "Eyes open, boughs shifting", seconds: 1.1, parts: { ...stirred, "teeth-right": bared(1, 0, 0.12), "teeth-left": bared(-1, 0, 0.1) } },
+    still: { label: "Still", seconds: 0.9, parts: { ragged: FOLDED, eyes: SHUT_EYES } },
+    stirring: { label: "Eyes open, boughs shifting", seconds: 1.1, parts: { ragged: FOLDED, ...stirred, "teeth-right": bared(1, 0, 0.12), "teeth-left": bared(-1, 0, 0.1) } },
     gaping: {
       label: "Parted like a mouth",
       seconds: 0.8,
       parts: {
-        right: parted(1, 0.72, 0.25),
-        left: parted(-1, 0.72, 0.25),
+        ragged: FOLDED,
+        ...both((side) => parted(side, 0.72, 0.25)),
         "teeth-right": bared(1, 0.3, 0.95),
         "teeth-left": bared(-1, 0.3, 0.92),
         "loose-a": { about: LOOSE["loose-a"]!.from, at: [-0.4, 0.05, 0], turn: [0, -0.95, 0.12] },
@@ -229,9 +294,9 @@ const branchHeap: MadeThing = {
     shut: {
       label: "Snapped shut",
       seconds: 0.25,
-      parts: { right: parted(1, -0.12, -0.05), left: parted(-1, -0.12, -0.05), "teeth-right": bared(1, -0.25, 0.2), "teeth-left": bared(-1, -0.25, 0.2), eyes: SHUT_EYES },
+      parts: { ragged: FOLDED, ...both((side) => parted(side, -0.12, -0.05)), "teeth-right": bared(1, -0.25, 0.2), "teeth-left": bared(-1, -0.25, 0.2), eyes: SHUT_EYES },
     },
-    over: { label: "Up, and stepping over", seconds: 1.6, parts: each(gone([0, 0, 0], "reach"), { arc: RISE }) },
+    over: { label: "Up, and stepping over", seconds: 1.6, parts: each(gone([0, 0, 0], "step"), { arc: RISE }) },
     gone: { label: "Gone", seconds: 1.3, parts: each(gone(ON, "next"), { hidden: true }) },
   },
   // Nothing in it is solid. This lies in the ground under the bed, and stops nobody.

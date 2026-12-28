@@ -52,7 +52,7 @@ const DEVILS = [
 const devils = DEVILS.map((d) => placeMade("night-devil", { ...d, name: "dark-hump", location: "camp", state: "awake" }));
 const shows = (...states: readonly string[]) => Object.fromEntries(DEVILS.map((d, i) => [d.id, { state: states[i]! }]));
 
-const fire = placeMade("open-hearth", { id: "camp-fire", name: "camp-fire", location: "camp", at: FIRE, yaw: 30, state: "lit" });
+const fire = placeMade("campfire", { id: "camp-fire", name: "camp-fire", location: "camp", at: FIRE, yaw: 30, state: "lit" });
 
 const stone = placeMade("stone-seat", { id: "camp-stone", name: "camp-stone", location: "camp", at: STONE, yaw: 80, state: "seat" });
 const book = placeBook({
