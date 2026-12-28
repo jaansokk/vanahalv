@@ -322,6 +322,22 @@ function grassMaterial(colour: string, by: number): MeshStandardMaterial {
   return m;
 }
 
+/** How far leaves turn up to the sky, against out of their crown, as a trial value: enough that the side away from the sun isn't black. */
+const LEAVES_UP = 0.9;
+
+/**
+ * Leaves and needles on cards. Their normals point out of the whole crown, so that it shades as one, and
+ * hold for a card's either side: turned with the side seen, as three does, half of every bush was black.
+ */
+function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMaterial {
+  const m = foliageMaterial(map, color);
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\nnormal = normalize( normal * faceDirection + ${LEAVES_UP.toFixed(2)} * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );`);
+  };
+  m.customProgramCacheKey = () => "leaves";
+  return m;
+}
+
 /** Everything the plants are drawn with, made once for a level and disposed with it. */
 export interface Nursery {
   parts(id: PlantId, far: boolean): readonly Part[];
@@ -338,16 +354,16 @@ export function nursery(): Nursery {
     bark: surfaces.bark(),
     core: surfaces.needles(),
     birchBark: surfaces.birchBark(),
-    needles: foliageMaterial(pictures.needles),
-    leaves: foliageMaterial(pictures.leaves),
+    needles: leafMaterial(pictures.needles),
+    leaves: leafMaterial(pictures.leaves),
     stone: surfaces.fieldstone(),
     grass: grassMaterial("#59652f", 0.28),
     tall: grassMaterial("#7c7a48", 0.1),
     reeds: grassMaterial("#868252", 0.05),
   };
-  const pine = foliageMaterial(pictures.needles, "#c9d2b4");
-  const alder = foliageMaterial(pictures.sprigs, "#a3ad86");
-  const bushes = foliageMaterial(pictures.sprigs, "#a2a586");
+  const pine = leafMaterial(pictures.needles, "#c9d2b4");
+  const alder = leafMaterial(pictures.sprigs, "#a3ad86");
+  const bushes = leafMaterial(pictures.sprigs, "#a2a586");
   const { clouds, boughs } = pineClouds(mulberry32(71), 11);
   const birchCrown = leafCrown(41, [0, 5, 0], [1.8, 1.7, 1.8], 64, 1.35);
   const bush = leafy(53, [0, 0.45, 0], [0.78, 0.5, 0.78], 52, 0.56);
