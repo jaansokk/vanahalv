@@ -518,7 +518,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `planting` | What grows `in` one or more stretches: `density`, how many to 100 m², and a `mix` with shares of `spruce`, `pine`, `birch`, `alder`, `bush`, `tall-grass`, `reeds`, `stone` and `fallen-wood`. `size` is `[0.8, 1.25]` of the usual by default. |
 | `standing` | Solid shapes drawn as a tree, a bush, a stone or a fallen trunk. A stone, a bush and a trunk fit their boxes, so a row of bushes is a hedge just as wide as it blocks; a tree has its own `size`, and its box is its trunk. |
 | `bounds` | Solid shapes that only hold Elli in. They aren't drawn and hide nothing. |
-| `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and its `size` is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. It leaves out roads and water. |
+| `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and the `size` of what stands right at the wall is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. Behind that it is up to 3 m deep here and thin there, its bushes up to 1.75 times as large, where she can't get to: that is worked out from the checkpoints and the solid shapes ([borders.ts](landscape/borders.ts)). It leaves out roads and water, and covers no object. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
 | `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; and `mist` and `fog`, from 0.25 to 2 of the time of day's. |
@@ -526,7 +526,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 
 A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 
-**What it keeps to.** These rules are in [land.ts](landscape/land.ts) and [planting.ts](landscape/planting.ts), and tested over every place Elli can stand in the country road:
+**What it keeps to.** These rules are in [land.ts](landscape/land.ts), [planting.ts](landscape/planting.ts) and [borders.ts](landscape/borders.ts), and tested over every place Elli can stand in the country road:
 
 - Where anyone can stand, the land lies within 3 cm of what is walked on, so no foot sinks or floats. That is all of an iso location, 1.3 m to either side of a lane, and round every actor and object. At a step up, its side slopes out by 0.19 m, about as near as her body comes.
 - The land goes on for 85 m to the sides and behind, and 17 m towards the camera, so no edge shows in either view.

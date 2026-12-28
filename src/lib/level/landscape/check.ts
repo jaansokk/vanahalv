@@ -6,7 +6,8 @@ import { isPlate, LEVEL_PLATES, PLATES } from "../../backdrops";
 import type { ShapeDef } from "../contract";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { stretch } from "./lines";
-import { BORDER, MOST_PLANTS } from "./planting";
+import { BORDER } from "./borders";
+import { MOST_PLANTS } from "./planting";
 
 type Add = (code: "bad-landscape" | "unknown-reference", path: string, message: string) => void;
 type Obj = Record<string, unknown>;
@@ -138,7 +139,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     b.along.forEach((id, j) => {
       const s = shapes.get(id as string);
       if (used.get(id as string) !== "a bound" || !s) bad(`${at}.along[${j}]`, `${JSON.stringify(id)} isn't one of the bounds.`);
-      else plants += Math.max(s.size[0], s.size[2]) / BORDER.step;
+      else plants += Math.max(s.size[0], s.size[2]) * BORDER.plants;
     });
     const low = PLANT_IDS.filter((p) => p === "bush" || p === "tall-grass" || p === "reeds" || p === "stone");
     if (b.mix !== undefined && !(isObj(b.mix) && Object.keys(b.mix).length > 0 && Object.entries(b.mix).every(([id, share]) => oneOf(low, id) && isNum(share) && share > 0))) bad(`${at}.mix`, `mix names what grows in it, of ${low.join(", ")}, each with its share.`);

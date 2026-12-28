@@ -16,7 +16,8 @@ import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
-import { bordersOf, fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { bordersOf, reachedOf } from "./borders";
+import { fringeOf, isTree, PLANTS, plantsOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
@@ -213,6 +214,44 @@ describe("what is planted", () => {
           expect(Math.min(...border.map((p) => Math.hypot(p.x - x, p.z - z))), `${s.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(1.6);
         }
       }
+    });
+
+    it("never grows where she can get to, nor leaves a gap in it that she could walk into", () => {
+      const reached = reachedOf(level, landOf(level)!);
+      for (const c of level.checkpoints) expect(reached.away(c.at.x, c.at.z), c.id).toBe(0);
+      for (const p of border) expect(reached.away(p.x, p.z), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBeGreaterThan(0);
+      for (const s of edges) {
+        const [hx, hz] = [s.size[0] / 2, s.size[2] / 2];
+        const free = (k: number) => {
+          const [x, z] = hx > hz ? [s.at[0] + k, s.at[2]] : [s.at[0], s.at[2] + k];
+          const way = land.way(x, z);
+          return !(way && Math.abs(way.side) < way.half + 1) && land.water(x, z) === null && !border.some((p) => Math.hypot(p.x - x, p.z - z) < 0.5 + (hx > hz ? hz : hx) + PLANTS[p.id].spread * p.size[0] * 0.5);
+        };
+        for (let k = -Math.max(hx, hz) + 0.6; k < Math.max(hx, hz) - 0.6; k += 0.2) expect([-0.4, 0, 0.4].every((d) => free(k + d)), `${s.id} at ${k.toFixed(1)}`).toBe(false);
+      }
+    });
+
+    it("is no row of equal bushes: deep here and thin there, with large ones and small ones", () => {
+      const reached = reachedOf(level, landOf(level)!);
+      const bushes = border.filter((p) => p.id === "bush");
+      const sizes = bushes.map((p) => p.size[1]).sort((a, b) => a - b);
+      expect(sizes.at(-1)! / sizes[0]!).toBeGreaterThan(1.8);
+      const deep = new Map<number, number>();
+      for (const p of bushes) if (p.z < 0) deep.set(Math.floor(p.x / 4), Math.max(deep.get(Math.floor(p.x / 4)) ?? 0, reached.away(p.x, p.z)));
+      expect(Math.max(...deep.values()) - Math.min(...deep.values())).toBeGreaterThan(0.7);
+    });
+
+    it("stands before none of the level's things, nor in any", () => {
+      // By the wall towards the camera, clear of the pond.
+      const at = { x: 105, z: 9.65 };
+      const location = level.locations.find((l) => at.x > l.area.x[0] && at.x < l.area.x[1])!;
+      const found = { ...level, objects: [...(level.objects ?? []), { id: "found", name: "found", location: location.id, at }] } as LevelModule;
+      const hers = landOf(found)!;
+      const eye = shotPose(shotAt(found, location.id, at), { x: at.x, y: hers.height(at.x, at.z) + body.center, z: at.z }).position;
+      const y = hers.height(at.x, at.z);
+      const near = bordersOf(found, hers).filter((p) => Math.hypot(p.x - at.x, p.z - at.z) < 4);
+      expect(near.length).toBeGreaterThan(5);
+      for (const p of near) expect(hides(eye, { x: at.x, y: y + 0.3, z: at.z }, p, PLANTS[p.id].spread * p.size[0] * 0.5, PLANTS[p.id].shoulder * p.size[1]), `${p.id} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false);
     });
 
     it("never hides her head, however close she stands to it", () => {
