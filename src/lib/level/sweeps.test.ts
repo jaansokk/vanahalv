@@ -332,6 +332,8 @@ describe("the check of a level's sweeps", () => {
     expect(found(yard({ pass: 0.4, rest: 0 }))).toEqual(["bad-sweep sweeps[0].pass", "bad-sweep sweeps[0].rest"]);
     expect(found(yard({ from: 0, to: 10 }))).toEqual(["bad-sweep sweeps[0].to"]);
     expect(found(yard({ thick: { root: 0.1, tip: 0.2 } }))).toEqual(["bad-sweep sweeps[0].thick"]);
+    for (const along of [Number.NaN, 0, -1, 9]) expect(found(yard({ held: () => ({ angle: 0, along }) }))).toContain("behaviour-error sweeps[0].held");
+    expect(found(yard({ held: () => ({ angle: 0, along: 2 }) }))).not.toContain("behaviour-error sweeps[0].held");
     expect(found(yard({ location: "barn" }))).toContain("unknown-reference sweeps[0].root.location");
     expect(found(yard({ catches: { fail: "nothing" } }))).toContain("missing-string sweeps[0].catches.fail");
     expect(found({ ...level, interactions: [{ id: "peg", target: { sweep: "chain" }, prompt: "peg", act: () => ({}) }] })).toEqual(["unknown-reference interactions[0].target"]);

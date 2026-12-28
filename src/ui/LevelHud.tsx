@@ -55,10 +55,12 @@ interface LevelHudProps {
 
 export function LevelHud({ language, title, place, prompt, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
   // The ending itself takes the focus, not its button, or a jump still being pressed as it comes would start the level over.
+  // Once, as it comes: its words are new at every render, and taking it again would take it from the button.
   const end = useRef<HTMLDivElement>(null);
+  const ended = ending !== null;
   useEffect(() => {
-    if (ending !== null) end.current?.focus();
-  }, [ending]);
+    if (ended) end.current?.focus();
+  }, [ended]);
   return (
     <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky} data-passage={passage !== null}>
       <div className="hud-top">

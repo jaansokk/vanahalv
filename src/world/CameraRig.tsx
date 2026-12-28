@@ -16,7 +16,10 @@ const EYES = 0.67;
 const EYES_SEATED = 0.3;
 const CLOSE_FOV = 55;
 
-/** How far the place the camera should be at can go in one frame before it is a cut and not a walk, in metres: Elli has been put somewhere, as when a saved playthrough opens far into a level. */
+/**
+ * How far Elli can go in one frame before it is a cut and not a walk, in metres: she has been put somewhere, as when a
+ * saved playthrough opens far into a level. A view that changes round her eases, however far the camera has to go.
+ */
 const CUT = 8;
 
 /**
@@ -71,8 +74,8 @@ export function CameraRig({
         fov += (CLOSE_FOV - fov) * w;
       }
     }
-    const cut = pose !== undefined && (before.current === null || before.current.distanceTo(pos.current) > CUT);
-    before.current = (before.current ?? new Vector3()).copy(pos.current);
+    const cut = pose !== undefined && (before.current === null || before.current.distanceTo(playerState.position) > CUT);
+    before.current = (before.current ?? new Vector3()).copy(playerState.position);
     const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling || cut);
     camera.position.lerp(pos.current, k);
     look.current.lerp(target.current, k);

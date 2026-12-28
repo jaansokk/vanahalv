@@ -1582,6 +1582,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
       }
       const within = (h: Record<string, unknown>) => isNumber(h.angle) && h.angle >= Math.min(v.from, v.to) && h.angle <= Math.max(v.from, v.to);
       if (held !== null && !(isRecord(held) && within(held))) once("behaviour-error", `sweeps[${i}].held`, "It must return null, or { angle } between its from and its to", label);
+      else if (held !== null && held.along !== undefined && !(isNumber(held.along) && held.along > 0 && held.along <= v.length)) once("behaviour-error", `sweeps[${i}].held`, `It is held \`along\` its length, which is above 0 and at most ${v.length} m`, label);
     });
     checkSweeps(module, started.state, (code, path, message) => once(code, path, message, label));
     module.hazards?.forEach((h, i) => ask(h.active, `hazards[${i}].active`));

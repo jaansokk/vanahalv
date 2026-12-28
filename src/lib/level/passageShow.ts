@@ -1,0 +1,88 @@
+// The passages just acted out, one at a time on the screen: when each comes up, how long it stays and
+// what puts it by. It keeps its own time, so that nothing it is held for uses that time up.
+import type { Id } from "./contract";
+
+/** How long play goes on by itself before the passage of what just happened shows, so that it is seen first, in milliseconds. */
+export const PASSAGE_AFTER_MS = 2500;
+/** How long a passage stays at least with the next one waiting, and after which it doesn't come back once put by. */
+export const PASSAGE_LEAST_MS = 6000;
+
+export interface PassageShow {
+  /** What a step does to those waiting, the one shown first among them. */
+  change(next: (waiting: readonly Id[]) => readonly Id[]): void;
+  /**
+   * `putBy`: a book is read, a moment is staged or the ending shows, which it would cover. It shows
+   * again after, unless it had its time already. `paused`: the menu is open, and it only waits.
+   */
+  hold(by: { putBy: boolean; paused: boolean }): void;
+  /** The player has closed the one shown. */
+  close(): void;
+  /** None shown and none waiting, as in a new playthrough, or on leaving the level. */
+  clear(): void;
+}
+
+/** `on` hears which passage shows now, or null, and `stays` says how long one takes to read, in milliseconds. */
+export function createPassageShow(on: (shown: Id | null) => void, stays: (id: Id) => number): PassageShow {
+  let waiting: readonly Id[] = [];
+  /** How long the first has shown so far, and since when it has now, while it does. */
+  let seen = 0;
+  let since: number | null = null;
+  let held = { putBy: false, paused: false };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const halt = () => {
+    clearTimeout(timer);
+    if (since !== null) seen += performance.now() - since;
+    since = null;
+  };
+  const drop = () => {
+    waiting = waiting.slice(1);
+    seen = 0;
+  };
+  /** Shows the first, at once or after a while. */
+  const go = (atOnce: boolean) => {
+    const first = waiting[0];
+    if (first === undefined || held.putBy || held.paused) return on(null);
+    if (!atOnce) {
+      on(null);
+      timer = setTimeout(() => go(true), PASSAGE_AFTER_MS);
+      return;
+    }
+    since = performance.now();
+    on(first);
+    timer = setTimeout(next, Math.max(0, (waiting.length > 1 ? PASSAGE_LEAST_MS : stays(first)) - seen));
+  };
+  function next() {
+    halt();
+    drop();
+    go(true);
+  }
+
+  return {
+    change(by) {
+      const then = by(waiting);
+      if (then.length === waiting.length && then.every((id, i) => id === waiting[i])) return;
+      const stays = since !== null && then[0] === waiting[0];
+      halt();
+      if (then[0] !== waiting[0]) seen = 0;
+      waiting = then;
+      go(stays);
+    },
+    hold(by) {
+      if (by.putBy === held.putBy && by.paused === held.paused) return;
+      halt();
+      if (by.putBy && !held.putBy && waiting.length > 0 && seen >= PASSAGE_LEAST_MS) drop();
+      held = by;
+      go(false);
+    },
+    close() {
+      if (since !== null) next();
+    },
+    clear() {
+      halt();
+      waiting = [];
+      seen = 0;
+      on(null);
+    },
+  };
+}
