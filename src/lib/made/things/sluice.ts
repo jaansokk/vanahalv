@@ -1,7 +1,7 @@
 // An old dam's wooden gate in its frame, worked by a long beam pivoted on a post, as a well sweep is.
 // Its outer end hangs free over the grass, worn pale by hands. It takes so little to dip it that even
-// a child who hangs from it opens the gate. It stands in the outlet of the round pond (./sixpond.ts),
-// or anywhere a ditch leaves still water.
+// a child who hangs from it opens the gate. It stands anywhere a ditch leaves still
+// water. A mill's own dam is ./milldam.ts.
 
 import type { BufferGeometry } from "three";
 import { mulberry32 } from "../../random";

@@ -271,14 +271,6 @@ function water(): Drawn[] {
   const gush: V3[] = [[-0.1, FLOOR + 0.2, 0], [0.2, FLOOR + 0.2, 0], [0.55, FLOOR + 0.13, -0.02], [1, FLOOR + 0.13, -0.06], [1.5, FLOOR + 0.05, -0.12], [2.1, BROOK + 0.09, -0.12], [2.7, BROOK + 0.07, 0.6]];
   out.push(flow(gush, (s) => (HALF - 0.02) * (1 + 0.9 * ease(0.1, 1.7, s)), { surface: "waterWhite", seed: 77, part: "gush", ends: [0.1, 0.9], across: 12, each: 0.08 }));
   out.push(flow(on.slice(1), (s) => 0.86 + 0.14 * Math.sin(s * 1.1 + 0.6), { surface: "waterSpate", seed: 78, part: "spate", ends: [0.5, 1.6], each: 0.2, across: 10 }));
-  // Foam that lies on it below the dam while it runs hard, in flakes, and goes off when it doesn't.
-  const random = mulberry32(12);
-  const flakes: BufferGeometry[] = [];
-  for (let i = 0; i < 46; i++) {
-    const [x, z] = [1.2 + 1.7 * random(), -1.7 + 2.7 * random()];
-    flakes.push(put(ball(0.03 + 0.07 * random() ** 2, [1.5, 0.22, 1], 0.5, 1), [x + 0.35 * Math.max(0, z), BROOK + 0.085, z], [0, random() * 6, 0]));
-  }
-  out.push({ part: "flakes", surface: "foam", geometry: merged(flakes) });
   // What it throws up as it drops: torn sheets and drops, on both sides of it, that go up and fall again.
   for (const [part, x, reach, count, seed] of [["splash", 0.06, 1, 60, 5], ["splash-far", 0.34, 1.7, 44, 6]] as const) {
     const r = mulberry32(seed);
@@ -350,29 +342,32 @@ const span = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: nu
 const DOWN = { at: [0, -0.34, 0] } as const;
 /** What the gate's drop throws up goes up and comes down again on its way to where it was. */
 const thrown = (up: number, out: number): PartPose => ({ at: [0, -0.3, 0], arc: [out, up, 0] });
-const QUIET = { gush: { at: [0.1, -0.24, 0], scale: [1, 1, 0.55], hidden: true }, spate: { at: [0, -0.16, 0], hidden: true }, flakes: { at: [0.5, -0.14, 0.4], hidden: true } } as const satisfies Record<string, PartPose>;
-const FALLS = { gate: 0.34, beam: 0.42, gush: 0.8, spate: 3.4, flakes: 2.8, splash: 0.85, "splash-far": 1.15 } as const;
+const QUIET = { gush: { at: [0.1, -0.24, 0], scale: [1, 1, 0.55], hidden: true }, spate: { at: [0, -0.16, 0], hidden: true } } as const satisfies Record<string, PartPose>;
+/** The water gone from it, and a log that came down with the last of it lying under the gate. */
+const EMPTY = { ...QUIET, splash: DOWN, "splash-far": DOWN, veil: { at: [0.1, -0.1, 0], hidden: true }, drift: { at: [0.34, FLOOR - WATER + 0.12, -0.03], turn: [0.06, -0.09, 0] } } as const satisfies Record<string, PartPose>;
+const FALLS = { gate: 0.34, beam: 0.42, gush: 0.8, spate: 3.4, splash: 0.85, "splash-far": 1.15 } as const;
 
 const dam: MadeThing = {
   id: "mill-dam",
   name: "Mill dam with a beam over its gate",
-  category: "building",
+  category: "terrain",
   settings: ["water", "village", "road"],
   draw: () => [...frame(), ...gate(), ...beam(), ...fork(), ...banks(), ...water(), ...drift(), ...footing(), bedStones()],
   states: {
     shut: { label: "Gate down", seconds: 0.4, takes: FALLS, parts: { beam: tipped(0), ...QUIET, splash: thrown(0.95, 0.25), "splash-far": thrown(0.62, 0.5) } },
-    tried: { label: "Gate lifted a little by hand", seconds: 0.7, takes: { spate: 1.2, flakes: 1.2 }, parts: { beam: tipped(0.1), gate: { at: [0, 0.1, 0] }, gush: { at: [0, -0.1, 0], scale: [1, 1, 0.96] }, spate: QUIET.spate, flakes: QUIET.flakes, splash: DOWN, "splash-far": DOWN } },
-    lifted: { label: "Beam down, gate up", seconds: 0.95, takes: { spate: 1.8, flakes: 1.6, gush: 0.6 }, parts: { beam: tipped(LIFT), gate: { at: [0, LIFT, 0] }, splash: DOWN, "splash-far": DOWN } },
+    tried: { label: "Gate lifted a little by hand", seconds: 0.7, takes: { spate: 1.2 }, parts: { beam: tipped(0.1), gate: { at: [0, 0.1, 0] }, gush: { at: [0, -0.1, 0], scale: [1, 1, 0.96] }, spate: QUIET.spate, splash: DOWN, "splash-far": DOWN } },
+    lifted: { label: "Beam down, gate up", seconds: 0.95, takes: { spate: 1.8, gush: 0.6 }, parts: { beam: tipped(LIFT), gate: { at: [0, LIFT, 0] }, splash: DOWN, "splash-far": DOWN } },
     jammed: {
       label: "Gate held up by a log, the pond gone",
       seconds: 0.5,
-      takes: { drift: 0.9, gush: 1.2, spate: 3.4, flakes: 2.8, veil: 0.8 },
-      parts: { beam: tipped(JAMMED), gate: { at: [0, JAMMED, 0] }, ...QUIET, splash: DOWN, "splash-far": DOWN, veil: { at: [0.1, -0.1, 0], hidden: true }, drift: { at: [0.34, FLOOR - WATER + 0.12, -0.03], turn: [0.06, -0.09, 0] } },
+      takes: { drift: 0.9, gush: 1.2, spate: 3.4, veil: 0.8 },
+      parts: { beam: tipped(JAMMED), gate: { at: [0, JAMMED, 0] }, ...EMPTY },
     },
+    emptied: { label: "Beam down, gate up, the pond gone", seconds: 0.5, takes: { drift: 0.9, gush: 1.2, spate: 3.4, veil: 0.8 }, parts: { beam: tipped(LIFT), gate: { at: [0, LIFT, 0] }, ...EMPTY } },
   },
   body: [
     span(PANEL - 0.03, PANEL + 0.06, FLOOR, HIGH.to, -HALF, HALF, { in: ["shut", "tried"] }),
-    span(PANEL - 0.03, PANEL + 0.06, FLOOR + JAMMED, HIGH.to + JAMMED, -HALF, HALF, { in: ["lifted", "jammed"] }),
+    span(PANEL - 0.03, PANEL + 0.06, FLOOR + JAMMED, HIGH.to + JAMMED, -HALF, HALF, { in: ["lifted", "jammed", "emptied"] }),
     span(-0.11, 0.11, FLOOR, 1.2, HALF, SOUTH),
     span(-0.11, 0.11, FLOOR, 1.02, -HALF - POST, -HALF),
     span(-0.11, 0.11, FLOOR, 1.13, BAYS[1][1], BAYS[0][0]),
@@ -420,7 +415,7 @@ function oldStone(): Drawn[] {
     const turn = -u * 2 * PI;
     const r = rim(turn) + 0.012 * Math.sin(v * PI);
     const high = top(((turn % (2 * PI)) + 2 * PI) % (2 * PI), Math.min(rim(turn), R));
-    return [Math.cos(turn) * r, mix(-0.12, high, v), Math.sin(turn) * r];
+    return [Math.cos(turn) * r, mix(-0.06, high, v), Math.sin(turn) * r];
   }, { flip: true });
   const hole = sheet(24, 2, (u, v) => {
     const turn = u * 2 * PI;

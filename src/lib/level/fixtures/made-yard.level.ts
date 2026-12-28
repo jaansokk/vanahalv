@@ -10,6 +10,7 @@
 // the large places stand, and along its south side what a road leads past that isn't what it seems.
 // The bell at its far end ends the level.
 
+import { HANG } from "../../made/things/milldam";
 import { defineLevel, placeBook, placeMade, placePerson, type ActorDef, type InteractionDef, type ObjectDef, type ShapeDef, type WorldState } from "@vanahalv/level";
 
 const GROUND = "#4c5333";
@@ -131,8 +132,11 @@ const GREEN_THINGS: readonly Row[] = [
 ];
 /** What a road leads past, along the green's south side: the devils in disguise, and what goes with them. */
 const ROAD_THINGS: readonly Row[] = [
-  ["six-pond", "the round pond", "ümmargune tiik", 140, 35, 0, { reach: 5.4 }],
-  ["sluice-beam", "the sluice", "lüüs", 138.45, 31.05, 0, { reach: 1.2 }],
+  // The mill pond, with its dam where that stands in it, and the stone to reach the dam's beam from.
+  ["mill-pond", "the mill pond", "veskitiik", 140, 35, 0, { reach: 5.4 }],
+  ["mill-dam", "the mill dam", "veskipais", 144.05, 35.5, 0, { reach: 1.6 }],
+  ["old-millstone", "the old millstone", "vana veskikivi", 144.05, 39.55, 24],
+  ["sluice-beam", "the sluice", "lüüs", 150, 51, 0, { reach: 1.2 }],
   ["seat-for-six", "the bench with room for six", "pink kuuele", 153, 34, 270, { reach: 1.6 }],
   ["branch-heap", "the heap of branches", "oksahunnik", 163, 35, 0, { reach: 4 }],
   ["hanging-bough", "the bough to hang from", "rippumise oks", 163, 35],
@@ -147,8 +151,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["sand-scar", "the scar of sandstone", "liivakivist kallas", 201, 34],
   ["torn-bank", "the broken bank", "murtud kallas", 208, 34],
   ["far-smithy", "the smithy far off", "sepikoda kaugel", 214, 38],
-  // South of those: the same pond where the ground round it is the level's own, and what stands on felled ground.
-  ["six-pond-sunk", "the round pond in the grass", "ümmargune tiik rohu sees", 150, 51, 0, { reach: 5.4 }],
+  // South of those: what stands on felled ground.
   ["willow-stump", "the willow stump", "pajukänd", 160, 50],
   ["felled-stumps", "the stumps", "kännud", 164.5, 50],
   ["split-logs", "the woodpile", "puuriit", 170, 49],
@@ -158,7 +161,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["driven-hole", "the hole in the ground", "auk maas", 184, 50],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
-const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
+const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "mill-pond": [8.6, 6.3], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
 
 /** Everybody, doing what they can do. */
 type Person = readonly [id: string, en: string, et: string, x: number, z: number, does?: string, yaw?: number];
@@ -255,19 +258,21 @@ const GREEN_OPEN = [...GREEN_THINGS, ...ROAD_THINGS].flatMap(([id, , , x, z]) =>
   const dug = DUG[id];
   return dug ? [{ x: [x - dug[0] / 2, x + dug[0] / 2] as [number, number], z: [z - dug[1] / 2, z + dug[1] / 2] as [number, number] }] : [];
 });
+/** The floor below the dam, which lies lower than the grass. */
+const MILL_FLOOR = { x: [144.7, 146], z: [32.78, 36.08] } as const;
 
 const OBJECTS: readonly ObjectDef[] = [...placed.map((p) => p.object), book.object, BELL];
-/** An older save lacks what the yard has got since. It has each of those where the yard starts with it. */
-const withNew = (world: WorldState): WorldState => ({ ...world, objects: { ...Object.fromEntries(OBJECTS.map((o) => [o.id, { place: { location: o.location, ...o.at }, state: o.state ?? "rest", yaw: o.yaw ?? 0 }])), ...world.objects } });
+/** An older save lacks what the yard has got since, and may have what is gone from it. It has each thing the yard has, a new one where the yard starts with it. */
+const withNew = (world: WorldState): WorldState => ({ ...world, objects: Object.fromEntries(OBJECTS.map((o) => [o.id, world.objects[o.id] ?? { place: { location: o.location, ...o.at }, state: o.state ?? "rest", yaw: o.yaw ?? 0 }])) });
 
 export default defineLevel({
   format: 1,
   id: "made-yard",
   // Revision 2 put the book there, and revision 3 what stands along the green's south side, the board,
   // its auger, the short bench and the heap of branches. Revision 4 put the second pond there, and what
-  // stands on felled ground.
-  revision: 4,
-  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }],
+  // stands on felled ground. Revision 5 put a mill pond and its dam in the place of both ponds.
+  revision: 5,
+  restores: [{ from: 1, upgrade: withNew }, { from: 2, upgrade: withNew }, { from: 3, upgrade: withNew }, { from: 4, upgrade: withNew }],
   title: "title",
   languages: ["en", "et"],
   strings: {
@@ -328,14 +333,16 @@ export default defineLevel({
     ground("lane-east", [54.53, 128], [-8, 6], LANE),
     ground("pond-north", [45.47, 54.53], [-8, -3.53], LANE),
     ground("pond-south", [45.47, 54.53], [3.53, 6], LANE),
-    ...groundRound("green-ground", [128, 228], [-24, 62], GREEN_OPEN, GROUND),
+    ...groundRound("green-ground", [128, 228], [-24, 62], [...GREEN_OPEN, { x: [...MILL_FLOOR.x], z: [...MILL_FLOOR.z] }], GROUND),
+    { id: "mill-floor", at: [145.35, -1.2, 34.43], size: [1.3, 1, 3.3], colour: "#3b3226" },
     // What the steamer floats on, over a bed of its own.
     { id: "harbour", at: [204.5, -0.9, 14], size: [23, 1.8, 6], colour: "#2f3a3d", water: true },
     { id: "harbour-bed", at: [204.5, -2, 14], size: [23, 0.4, 6], colour: "#2b2f27" },
-    // The dry stream's bed under the heap of branches, and what Elli can hang from: the bough over it, and the sluice's beam.
+    // The dry stream's bed under the heap of branches, and what Elli can hang from: the bough over it, and the beams of the sluice and of the mill dam.
     { id: "stream-bed", at: [163, -1.9, 35], size: [4.6, 1, 4], colour: "#5b5344" },
     { id: "bough-grip", at: [163, 2.3, 35], size: [5.4, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
-    { id: "beam-grip", at: [143.95, 2.3, 31.05], size: [2, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
+    { id: "beam-grip", at: [155.5, 2.3, 51], size: [2, 0.2, 0.3], colour: FENCE, grip: "branch", undrawn: true },
+    { id: "mill-beam-grip", at: [144.05, HANG.top - 0.1, 35.5 + (HANG.from + HANG.to) / 2], size: [0.2, 0.2, HANG.to - HANG.from], colour: FENCE, grip: "branch", undrawn: true },
     fence("green-west-north", [128, 128], [-24, -2.2]),
     fence("green-west-south", [128, 128], [2.2, 62]),
     fence("green-north", [128, 228], [-24, -24]),
