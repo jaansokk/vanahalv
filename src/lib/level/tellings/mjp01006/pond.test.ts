@@ -1,5 +1,5 @@
 // The mill pond by the level's rules: all six at the water, the five asked to wait, the way past it
-// alone, the gate by hand, the beam, and the ford below the dam.
+// alone, the gate by hand, the beam, and the culvert below the dam.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
@@ -7,7 +7,8 @@ import { SPEED } from "../../../locomotion";
 import { NO_INTENT } from "../../../traversal/intent";
 import { groundBelow } from "../../../traversal/terrain";
 import { keys, play, simOn, untilHang } from "../../../traversal/testing";
-import { HANG } from "../../../made/things/milldam";
+import { BED, CULVERT, HALF, INVERT } from "../../../made/things/culvert";
+import { BROOK_ON, HANG, downstream } from "../../../made/things/milldam";
 import { RUNS_OUT, kneelers, outOf } from "../../../made/things/millpond";
 import { gather, stepCompany } from "../../companions";
 import { frame, type Outing } from "../../companionsTesting";
@@ -17,14 +18,14 @@ import { worldTerrain } from "../../reach";
 import { arrivalAt, objective } from "../../state";
 import { caught, comes, goes } from "./coming";
 import { begin, does, offered, resumed } from "./playing";
-import { BEAM_STONE, GATE, POND, STUMP, pondScene } from "./pond";
+import { BEAM_STONE, GATE, PIPE, POND, STUMP, pondScene } from "./pond";
 import { FIVE } from "./six";
 import { SEAM } from "./way";
 
 const on = (x: number, z: number): Place => ({ location: "pond", x, z });
 const BY_THE_STUMP = on(STUMP.x, STUMP.z + 1.3);
 const [AT_THE_WATER, BY_THE_GATE, UNDER_THE_BEAM] = [on(85.2, 1.6), on(90.1, -3), on(BEAM_STONE.x, BEAM_STONE.z)];
-/** By the road past the pond, down through the ford and up again. */
+/** By the road past the pond, up over the culvert and down again. */
 const ROAD = [on(82, 0.9), on(85.4, 1.7), on(88.4, 2.1), on(90.3, 1.9)];
 const ON = [...ROAD, on(91.4, 1.9), on(93.3, 1.3), on(96, 0.1)];
 
@@ -133,8 +134,8 @@ describe("the mill pond", () => {
   });
 
   it("doesn't let her leave the five behind with it", () => {
-    // Into the brook and all along it she can look round, and turn back.
-    for (const [x, z] of [[92.4, 1.7], [93.2, 1.4], [94, -1], [94.6, 2]] as const) expect(caught(level, asked(), on(x, z)), `${x}`).toBe(false);
+    // On the culvert and to both sides of the road there she can look round, and turn back.
+    for (const [x, z] of [[92.4, 1.7], [93.2, 1.4], [94, -0.1], [94.6, 2]] as const) expect(caught(level, asked(), on(x, z)), `${x}`).toBe(false);
     const { state: s, happened } = comes(level, asked(), on(95.8, 1.2));
     expect(happened).toEqual(["on-without-them"]);
     expect(s.checkpoint).toBe("by-the-stump");
@@ -208,19 +209,46 @@ describe("the mill pond", () => {
     for (const x of [...pondScene.arrivals!, ...pondScene.interactions!]) expect(x.act.toString()).not.toMatch(/say/);
   });
 
-  it("has firm ground under the whole way on, down through the brook and up, with nothing to fall through", () => {
+  it("has firm ground under the whole way on, up over the culvert and down, with nothing to fall through", () => {
     for (const s of [asked(), drained()]) {
       const terrain = worldTerrain(level, s.world);
       let last: number | null = null;
       ON.slice(1).forEach((to, i) => {
         const from = ON[i]!;
         for (let t = 0; t <= 1; t += 0.02) {
-          const y = groundBelow(terrain, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 0.1);
-          expect(y, `${to.x}, ${to.z}`).toBeGreaterThan(-0.75);
+          const y = groundBelow(terrain, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 0.5);
+          expect(y, `${to.x}, ${to.z}`).toBeGreaterThan(-0.01);
+          expect(y, `${to.x}, ${to.z}`).toBeLessThan(CULVERT.crest + 0.01);
           if (last !== null) expect(Math.abs(y - last), `${to.x}, ${to.z}`).toBeLessThan(0.05);
           last = y;
         }
       });
+    }
+  });
+
+  it("lets the brook go under the road in its pipe, with room for it, and nobody down to it", () => {
+    const terrain = worldTerrain(level, drained().world);
+    // A well ring: a metre across inside and 10 cm thick.
+    expect([2 * CULVERT.inner, CULVERT.wall]).toEqual([1, 0.1]);
+    expect(groundBelow(terrain, PIPE.x, PIPE.z, 1)).toBeCloseTo(CULVERT.crest, 5);
+    expect(CULVERT.y + CULVERT.inner + CULVERT.wall).toBeLessThan(CULVERT.crest - 0.1);
+    // The brook is in the pipe from end to end, with air over it, and never runs uphill.
+    const line = BROOK_ON.map(([x, z]) => ({ x: GATE.x + x, z: GATE.z + z, y: downstream(z) }));
+    line.slice(1).forEach((p, i) => expect(p.y).toBeLessThanOrEqual(line[i]!.y));
+    const inside = line.filter((p) => Math.abs(p.z - PIPE.z) <= HALF);
+    expect(inside.length).toBeGreaterThan(1);
+    for (const p of inside) {
+      expect(p.x).toBeCloseTo(PIPE.x, 5);
+      expect(p.y).toBeGreaterThan(INVERT + 0.1);
+      expect(p.y).toBeLessThan(CULVERT.y);
+      expect(p.y).toBeGreaterThan(BED);
+    }
+    // To either side she is stopped at the road's edge.
+    for (const way of [1, -1]) {
+      const w = simOn(terrain, { x: PIPE.x, y: CULVERT.crest, z: PIPE.z }, "iso", { x: 1, z: 0 });
+      play(w, way === 1 ? keys("KeyS", "KeyA") : keys("KeyW", "KeyD"), 200);
+      expect(w.feet.y).toBeGreaterThan(-0.01);
+      expect(Math.abs(w.feet.z - PIPE.z)).toBeLessThan(CULVERT.road);
     }
   });
 

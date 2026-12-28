@@ -334,6 +334,13 @@ function slope(x0: number, x1: number, [az, ay]: V2, [bz, by1]: V2): BodyBox {
   return { at: [(x0 + x1) / 2, (ay + by1) / 2 - (ny * thick) / 2, (az + bz) / 2 - (nz * thick) / 2], size: [x1 - x0, thick, long], slope: { down: dz > 0 ? "+z" : "-z", degrees: (Math.atan2(dy, Math.abs(dz)) * 180) / PI } };
 }
 
+/** A slope along x from height 0 at `x0` down to `low` at `x1`. */
+function endBank(x0: number, x1: number, low: number, z0: number, z1: number): BodyBox {
+  const [dx, thick] = [x1 - x0, 0.4];
+  const long = Math.hypot(dx, low);
+  return { at: [(x0 + x1) / 2 + ((low / long) * thick) / 2, low / 2 - ((dx / long) * thick) / 2, (z0 + z1) / 2], size: [long, thick, z1 - z0], slope: { down: "+x", degrees: (Math.atan2(-low, dx) * 180) / PI } };
+}
+
 /** The ground the pond brings with it: how far out from its middle it goes on each side. */
 export const BRINGS = { x: [-4.3, 4.7], z: [-3.2, 3.15] } as const;
 const DEEP = -1.3;
@@ -341,6 +348,7 @@ const DEEP = -1.3;
 function pondBody(): BodyBox[] {
   const out: BodyBox[] = [];
   const wide = 0.5;
+  let ended = false;
   for (let x = BRINGS.x[0]; x < FACE - 1e-6; x += wide) {
     const x1 = Math.min(FACE, x + wide);
     const mid = (x + x1) / 2;
@@ -353,6 +361,9 @@ function pondBody(): BodyBox[] {
       out.push(box(x, x1, DEEP, 0, BRINGS.z[0], BRINGS.z[1]));
       continue;
     }
+    // The bank goes down from the narrow end too, so that nobody walks along a wall there.
+    if (!ended) out.push(endBank(x, x + 1.7, BED, BRINGS.z[0], BRINGS.z[1]));
+    ended = true;
     const top = near + 0.2;
     // Down the near bank to the bed, or as far down as there is room for.
     const foot = Math.max(near - 1.35, (near + far) / 2);

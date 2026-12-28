@@ -1268,6 +1268,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A small cross for the neck, after large ones on a chapel and on graves, without the roof and carving some of those have. A third larger than such a cross would be, 12 cm.
 - Guessed: That it is worn on a cord, how it is joined, and its measures.
 
+### Culvert of well rings under a road
+
+`road-culvert`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: It was made without a picture, from the measures of a well ring as they are cast: a metre across inside and 10 cm thick. How long each is, how they lie and the stones round the ends are guessed.
+
 ### Pair of eyes in the dark
 
 `eyes-in-the-dark`. Pending Kaisa Langer's review.

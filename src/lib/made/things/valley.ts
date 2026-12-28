@@ -205,9 +205,11 @@ const LIP = -2.75;
 /** How high the top of the limb to hang from is over the pine's foot, how far out it is straight enough to hold, along x, and how far before the trunk it runs. */
 export const LIMB = { top: 1.65, from: -6.95, to: -1.9, z: 1.7 } as const;
 
-const PINE_LINE: V3[] = [[0.12, -0.35, -0.03], [0.05, 0.5, 0], [-0.08, 1.4, 0.04], [-0.28, 2.6, 0.08], [-0.5, 4.0, 0.05], [-0.62, 5.5, -0.05], [-0.58, 7.0, -0.12], [-0.72, 8.4, -0.05], [-0.66, 9.7, -0.1], [-0.78, 10.9, -0.05]];
+const PINE_LINE: V3[] = [[0.12, -0.35, -0.03], [0.05, 0.5, 0], [-0.08, 1.4, 0.04], [-0.28, 2.6, 0.08], [-0.5, 4.0, 0.05], [-0.62, 5.5, -0.05], [-0.58, 7.0, -0.12], [-0.72, 8.4, -0.05], [-0.66, 9.7, -0.1], [-0.78, 11, -0.05], [-0.92, 12.5, 0.02], [-0.84, 14, -0.06], [-0.98, 15.6, 0]];
 const PINE_ROOTS: readonly Root[] = [[0.3, 0.9, 0.1], [1.5, 0.75, 0.09], [2.5, 1.1, 0.11], [3.5, 1.25, 0.12], [4.6, 0.9, 0.09], [5.6, 0.8, 0.09]];
-const pineThick = (t: number) => mix(0.27, 0.22, ease(0, 0.2, t)) * mix(1, 0.22, ease(0.25, 1, t));
+const pineThick = (t: number) => mix(0.33, 0.275, ease(0, 0.14, t)) * mix(1, 0.16, ease(0.2, 1, t));
+/** What share of its height the point `i` of its line is at. */
+const pineUp = (i: number) => (PINE_LINE[i]![1] - PINE_LINE[0]![1]) / (PINE_LINE.at(-1)![1] - PINE_LINE[0]![1]);
 
 /** The limb's thickness at x: stout where it leaves the trunk, and a wrist's at its end. */
 const limbThick = (x: number) => mix(0.05, 0.105, ease(-7.4, -1.2, x));
@@ -235,10 +237,12 @@ function pine(): Drawn[] {
   }, { sides: 14, steps: 70, seed: 33, tone: (t, a) => 0.55 + 0.6 * ridged(a, t * low.long, 6, 5) }));
 
   // The crown: long limbs into the open over the heap, and shorter ones towards the wood behind it.
-  const up = branch(PINE_LINE.slice(3), 0.2, 0.05, 0, 0.2);
+  const up = branch(PINE_LINE.slice(3), 0.26, 0.05, 0, 0.2);
   const LIMBS: readonly (readonly [y: number, turn: number, rise: number, long: number, thick: number])[] = [
-    [2.5, 2.75, 0.08, 3.6, 0.1], [3.3, 3.75, 0.12, 3.3, 0.095], [4.0, 0.5, 0.18, 1.9, 0.07], [4.5, 2.95, 0.16, 3.1, 0.09], [5.2, 4.2, 0.2, 2.2, 0.075], [5.8, 1.2, 0.25, 1.8, 0.065],
-    [6.3, 3.2, 0.24, 2.7, 0.08], [7.0, 5.6, 0.3, 1.8, 0.06], [7.5, 2.3, 0.32, 2.1, 0.065], [8.2, 3.9, 0.38, 1.9, 0.06], [8.8, 0.9, 0.42, 1.5, 0.05], [9.5, 2.9, 0.5, 1.5, 0.05], [10.1, 5.0, 0.6, 1.1, 0.04],
+    // Nearly as long as the low one, one over another, and two the other way: it has stood in the open for most of its life.
+    [2.3, 3.42, 0.1, 6.3, 0.118], [3.05, 3.02, 0.13, 6.8, 0.125], [2.75, 0.28, 0.12, 4.6, 0.105], [3.95, 3.55, 0.15, 5.7, 0.11], [4.5, 6.02, 0.16, 5, 0.105], [4.95, 3.08, 0.17, 6.2, 0.112], [6.1, 2.8, 0.2, 5.2, 0.1],
+    [6.7, 1.3, 0.2, 2.6, 0.08], [7.2, 3.7, 0.24, 4.2, 0.095], [7.9, 0.45, 0.24, 3.4, 0.085], [8.6, 2.95, 0.28, 3.7, 0.088], [9.3, 5.3, 0.3, 2.6, 0.075], [10, 3.45, 0.32, 3, 0.08], [10.7, 1.1, 0.34, 2.3, 0.07],
+    [11.4, 2.6, 0.38, 2.6, 0.07], [12.1, 4.2, 0.4, 2.1, 0.062], [12.8, 0.2, 0.42, 1.9, 0.058], [13.5, 3.1, 0.48, 1.9, 0.055], [14.2, 1.7, 0.55, 1.5, 0.048], [14.8, 4.7, 0.65, 1.2, 0.04],
   ];
   const trunkAt = (y: number): V3 => {
     const i = Math.max(1, PINE_LINE.findIndex((p) => p[1] >= y));
@@ -246,8 +250,8 @@ function pine(): Drawn[] {
     const t = (y - a[1]) / (b[1] - a[1]);
     return [mix(a[0], b[0], t), y, mix(a[2], b[2], t)];
   };
-  const limbs = LIMBS.map(([y, turn, rise, long, thick]) => branch(grown(trunkAt(y), [Math.cos(turn), rise, Math.sin(turn)], long, random, { crook: 0.16, lift: 0.16, sag: 0.05, steps: 7 }), thick, 0.018, 1, 0.16));
-  const second = limbs.flatMap((l) => sprout(l, random, { count: 6, from: 0.42, angle: [0.5, 1], long: 0.36, thick: 0.5, tip: 0.01, crook: 0.2, lift: 0.3, up: 0.85 }));
+  const limbs = LIMBS.map(([y, turn, rise, long, thick]) => branch(grown(trunkAt(y), [Math.cos(turn), rise, Math.sin(turn)], long, random, { crook: 0.16, lift: long > 4 ? 0.1 : 0.16, sag: 0.05, steps: long > 4 ? 10 : 7 }), thick, 0.018, 1, 0.16));
+  const second = limbs.flatMap((l) => sprout(l, random, { count: l.long > 4 ? 10 : 6, from: l.long > 4 ? 0.34 : 0.42, angle: [0.5, 1], long: l.long > 4 ? 0.24 : 0.36, thick: 0.5, tip: 0.01, crook: 0.2, lift: 0.3, up: 0.85 }));
   // Off the low limb they go back and up, clear of hands, and at its end every way.
   const back: Branch[] = [];
   for (const [x, long, z, y, r] of [[-2.4, 0.5, -0.8, 0.4, 0.022], [-3.1, 1.35, -0.75, 0.2, 0.04], [-4.05, 0.7, -0.5, 0.6, 0.026], [-4.6, 1.25, -0.8, 0.12, 0.036], [-5.35, 0.6, -0.4, 0.75, 0.024], [-5.95, 1.0, -0.9, 0.3, 0.03]] as const) {
@@ -269,7 +273,8 @@ function pine(): Drawn[] {
   /** A pad of needles, flat below and rounded over. */
   const tuft = (at: V3, size: number, k = 1) => {
     const light = mix(0.8, 1.15, clamp((at[1] - 1.5) / 8)) * k;
-    const core = clump(needles, random, { at, size: [size, size * 0.5, size], tufts: Math.round(165 * size * size) + 10, each: 5, leaf: [0.17, 0.027], tone: [0.6 * light, 1.35 * light], droop: -0.25 }, 0.36);
+    const core = clump(needles, random, { at, size: [size, size * 0.5, size], // Thinner high up, where nobody comes near it.
+      tufts: Math.round((165 * size * size + 10) * mix(1, 0.45, ease(6, 9, at[1]))), each: 5, leaf: [0.17, 0.027], tone: [0.6 * light, 1.35 * light], droop: -0.25 }, 0.36);
     // The small ones are thin enough to see through.
     if (size > 0.32) cores.push(core);
   };
@@ -279,14 +284,14 @@ function pine(): Drawn[] {
   for (const b of [...back, ...ends]) for (const [t, k] of [[0.5, 0.7], [0.75, 0.9], [1, 1]] as const) tuft(plus(along(b, t).p, [0, 0.03, 0]), (0.15 + 0.08 * random()) * k, 1.1);
 
   wood.push(
-    trunk(PINE_LINE.slice(0, 5), (t) => pineThick(t * 0.4), 4.4, PINE_ROOTS, { sides: 40, steps: 24, ridges: 11, deep: 0.1, seed: 19, spread: 0.5, high: 0.24 }),
+    trunk(PINE_LINE.slice(0, 5), (t) => pineThick(t * pineUp(4)), 4.4, PINE_ROOTS, { sides: 40, steps: 24, ridges: 11, deep: 0.1, seed: 19, spread: 0.5, high: 0.24 }),
     ...rootsOf([0.1, 0, 0], PINE_ROOTS, random, 0.18).map((r, i) => wooden(r, i + 31, 8, 7)),
     ...[...back, ...ends].map((s, i) => wooden(s, i + 60, 4, 5)),
     ...stubs.map((s, i) => wooden(s, i + 300, 5, 3)),
   );
   // Higher up its bark is thin and orange.
   const high = [
-    stem(PINE_LINE.slice(3), (t, a) => pineThick(0.33 + 0.67 * t) * (0.95 + 0.08 * ridged(a, t * 7, 7, 21)), { sides: 18, steps: 30, seed: 20, tone: (t, a) => 0.6 + 0.5 * ridged(a, t * 7, 7, 21) }),
+    stem(PINE_LINE.slice(3), (t, a) => pineThick(mix(pineUp(3), 1, t)) * (0.95 + 0.08 * ridged(a, t * 7, 7, 21)), { sides: 18, steps: 42, seed: 20, tone: (t, a) => 0.6 + 0.5 * ridged(a, t * 7, 7, 21) }),
     ...limbs.map((l, i) => wooden(l, i + 11, 8, 12)),
     ...second.map((s, i) => wooden(s, i + 120, 4, 5)),
   ];
@@ -332,7 +337,7 @@ const bankPine: MadeThing = {
   settings: ["forest", "water"],
   draw: pine,
   // Only its trunk, behind the lane. The limb is a level's to lay, as a shape she can hang from.
-  body: [{ at: [0, 1.2, 0], size: [0.5, 2.4, 0.5] }],
+  body: [{ at: [0, 1.2, 0], size: [0.6, 2.4, 0.6] }],
   references: [HARMA],
   changed: "It stands on earth and not over a wall of sandstone, and leans less than the ones at that edge do.",
   guessed: "That it has kept long low limbs on the side the light comes from. The lowest runs straighter than most would, for hanging along.",

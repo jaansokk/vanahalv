@@ -16,6 +16,7 @@ import { clamp, ease, mix, rolls, stem, toned } from "../growing";
 import { ball, bent, hewn, merged, put, rod, sheet, uneven, type Drawn, type V2, type V3 } from "../kit";
 import { grownIn, restStone } from "../stones";
 import { tuft } from "./folded";
+import { HALF as HALF_LONG, INVERT } from "./culvert";
 import { WATER, flow } from "./millpond";
 
 const PI = Math.PI;
@@ -250,9 +251,14 @@ function banks(): Drawn[] {
   return out;
 }
 
-/** The way the brook goes on below the dam, across where a road fords it and off towards +z. */
-export const BROOK_ON: readonly V2[] = [[1.5, -0.45], [2.15, -0.1], [2.9, 1.1], [3.5, 2.6], [3.72, 4.1], [3.5, 5.6], [2.8, 7.4], [1.7, 9.3], [0.7, 11.2], [0.3, 13.4]];
-const downstream = (z: number) => BROOK - 0.02 * Math.max(0, z - 7);
+/** Where the road goes over the brook: the middle of the culvert it goes through there (./culvert.ts). */
+export const CROSSING = { x: 3.55, z: 5.2 } as const;
+/** The way the brook goes on below the dam, straight through the culvert and off towards +z. */
+export const BROOK_ON: readonly V2[] = [[1.5, -0.45], [2.15, -0.1], [2.9, 0.95], [3.42, 2.1], [CROSSING.x, CROSSING.z - 2.2], [CROSSING.x, CROSSING.z + 2.2], [3.3, 8.6], [2.4, 10], [1.3, 11.5], [0.9, 13.4]];
+/** How high the brook stands, `z` on from the gate: it runs down to the culvert, and is as good as level through it. */
+export const downstream = (z: number) => mix(BROOK, INVERT + 0.21, ease(0.6, 2.6, z)) - 0.03 * ease(7, 8.2, z) - 0.02 * Math.max(0, z - 8);
+/** Whether it is inside the culvert there. */
+const piped = (z: number) => Math.abs(z - CROSSING.z) < HALF_LONG;
 
 function water(): Drawn[] {
   const out: Drawn[] = [];
@@ -266,11 +272,15 @@ function water(): Drawn[] {
   // Thin over the floor, and on as a brook.
   out.push(flow([[0.02, FLOOR + 0.012, -1.15], [0.8, FLOOR - 0.012, -1.12], [1.5, FLOOR - 0.03, -0.95], [2.1, BROOK, -0.55]], (s) => 1.55 - 0.42 * s, { surface: "waterBrook", seed: 75, ends: [0.2, 0.5], across: 10 }));
   const on = BROOK_ON.map(([x, z]): V3 => [x, downstream(z), z]);
-  out.push(flow(on, (s) => 0.66 + 0.14 * Math.sin(s * 1.1 + 0.6), { surface: "waterBrook", seed: 76, ends: [0.9, 1.4], each: 0.2 }));
+  // In the culvert it is as narrow as the pipe is there. How far along it that is, from its first point.
+  const [into] = [on.slice(0, 5)].map((ps) => ps.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - ps[i]![0], p[2] - ps[i]![2]), 0));
+  const narrowed = (wide: number, s: number) => mix(wide, 0.4, ease(-0.5, 0.1, s - into!) * (1 - ease(4.4, 5.2, s - into!)));
+  out.push(flow(on, (s) => narrowed(0.66 + 0.14 * Math.sin(s * 1.1 + 0.6), s), { surface: "waterBrook", seed: 76, ends: [0.9, 1.4], each: 0.2 }));
   // White from under the gate once it is up, and the brook swollen as far as it goes.
   const gush: V3[] = [[-0.1, FLOOR + 0.2, 0], [0.2, FLOOR + 0.2, 0], [0.55, FLOOR + 0.13, -0.02], [1, FLOOR + 0.13, -0.06], [1.5, FLOOR + 0.05, -0.12], [2.1, BROOK + 0.09, -0.12], [2.7, BROOK + 0.07, 0.6]];
   out.push(flow(gush, (s) => (HALF - 0.02) * (1 + 0.9 * ease(0.1, 1.7, s)), { surface: "waterWhite", seed: 77, part: "gush", ends: [0.1, 0.9], across: 12, each: 0.08 }));
-  out.push(flow(on.slice(1), (s) => 0.86 + 0.14 * Math.sin(s * 1.1 + 0.6), { surface: "waterSpate", seed: 78, part: "spate", ends: [0.5, 1.6], each: 0.2, across: 10 }));
+  const first = Math.hypot(on[1]![0] - on[0]![0], on[1]![2] - on[0]![2]);
+  out.push(flow(on.slice(1), (s) => narrowed(0.86 + 0.14 * Math.sin(s * 1.1 + 0.6), s + first), { surface: "waterSpate", seed: 78, part: "spate", ends: [0.5, 1.6], each: 0.2, across: 10 }));
   // What it throws up as it drops: torn sheets and drops, on both sides of it, that go up and fall again.
   for (const [part, x, reach, count, seed] of [["splash", 0.06, 1, 60, 5], ["splash-far", 0.34, 1.7, 44, 6]] as const) {
     const r = mulberry32(seed);
@@ -328,9 +338,8 @@ function bedStones(): Drawn {
     const [a, b] = [BROOK_ON[n]!, BROOK_ON[n + 1]!];
     const off = (random() - 0.5) * 1.7;
     const [x, z] = [mix(a[0], b[0], k - n) + off * 0.85, mix(a[1], b[1], k - n) - off * 0.4];
-    // None to stumble over where the road goes through.
-    const ford = z > 4.2 && z < 7.2;
-    const size = (ford ? 0.05 : 0.07) + (ford ? 0.05 : 0.17) * random() ** 2.4;
+    if (piped(z)) continue;
+    const size = 0.07 + 0.17 * random() ** 2.4;
     stones.push(toned(put(ball(size, [1.25, 0.66, 1], 0.22, 2), [x, downstream(z) - 0.1 + size * 0.16, z], [0, random() * 6, 0]), 0.8 + 0.3 * random()));
   }
   return { surface: "fieldstone", geometry: merged(stones) };

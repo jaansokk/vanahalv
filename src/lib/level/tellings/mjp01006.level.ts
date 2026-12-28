@@ -7,7 +7,7 @@ import { campScene } from "./mjp01006/camp";
 import { clearingScene } from "./mjp01006/clearing";
 import { forestScene } from "./mjp01006/forest";
 import { PASSAGES } from "./mjp01006/passages";
-import { pondScene } from "./mjp01006/pond";
+import { CULVERT, pondScene } from "./mjp01006/pond";
 import { join, type Scene } from "./mjp01006/scene";
 import { shoreScene } from "./mjp01006/shore";
 import { COMPANIONS, NAMES } from "./mjp01006/six";
@@ -32,7 +32,9 @@ export default defineLevel({
   format: 1,
   id: "mjp01006",
   // Revision 2 is the second build: every scene was laid out afresh, so a save from the first is set aside.
-  revision: 2,
+  // Revision 3 has a culvert by the pond, which an older save knows nothing of.
+  revision: 3,
+  restores: [{ from: 2, upgrade: (world) => ({ ...world, objects: { ...world.objects, culvert: CULVERT } }) }],
   title: "title",
   languages: ["en", "et"],
   strings,

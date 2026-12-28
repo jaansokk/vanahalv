@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import level from "../mjp01006.level";
 import { lightAt } from "../..";
-import { objective } from "../../state";
+import { objective, restoreSave, snapshot } from "../../state";
 import { FIVE } from "./six";
 import { resumed } from "./playing";
 import { through } from "./through";
@@ -41,6 +41,17 @@ describe("Room for six, from the stream to the bench", () => {
   it("goes from evening to night, in one change", () => {
     const light = ["start", "the-five-have-come", "at-the-fire", "the-plan-is-heard", "the-pond-is-drained", "in-the-clearing", "on-the-brow", "the-five-are-gone", "on-the-shore", "by-the-smithy", "the-end"].map((name) => lightAt(level, at(name), null).time);
     expect(light).toEqual(["evening", "evening", "evening", "evening", "evening", "evening", "evening", "evening", "night", "night", "night"]);
+  });
+
+  it("restores a save from before there was a culvert, wherever it was made", () => {
+    for (const { name, state } of steps) {
+      const save = JSON.parse(JSON.stringify(snapshot(state)));
+      save.revision = 2;
+      delete save.world.objects.culvert;
+      const back = restoreSave(level, save);
+      expect(back.ok, name).toBe(true);
+      if (back.ok) expect(back.state.world.objects, name).toEqual(state.world.objects);
+    }
   });
 
   it("is resumed at any step with its solved work solved", () => {

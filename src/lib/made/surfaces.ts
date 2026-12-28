@@ -216,6 +216,8 @@ const recipes = {
   /** The same, reddish granite or nearly black, for a wall of unlike stones, and the lime mortar between them. */
   fieldstoneRed: { colors: ["#7f6a5f", "#5d4b43", "#94857a"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.6, roughness: [0.8, 1] },
   fieldstoneDark: { colors: ["#5f5e5b", "#444341", "#75766c"], scale: 7, bump: 0.014, accent: 0.2, accentScale: 2.2, roughness: [0.8, 1] },
+  /** Concrete cast in a mould and out in the weather for many years, as a well's rings: pale grey, with darker clouds in it. */
+  concrete: { colors: ["#a09d94", "#7d7a72", "#b3b0a5"], scale: 9, bump: 0.005, accent: 0.2, accentScale: 1.6, detail: 0.6, roughness: [0.86, 1] },
   /** Big boulders of granite, grey and reddish, fine in the grain, so that no blotch is as wide as a stone. */
   granite: { colors: ["#7a7770", "#716e67", "#838176"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },
   graniteRed: { colors: ["#7c665b", "#725d52", "#857369"], scale: 60, bump: 0.005, accent: 0.14, accentScale: 22, roughness: [0.8, 1] },

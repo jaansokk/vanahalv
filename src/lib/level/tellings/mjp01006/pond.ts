@@ -1,15 +1,16 @@
 // The mill pond in the evening. A brook comes in out of the wood and fills it behind an old wooden dam, the
-// road goes by on the near side, and below the dam it fords the brook. Whoever comes to the water as
+// road goes by on the near side, and below the dam the brook goes under it in a pipe of well rings. Whoever comes to the water as
 // six kneels, goes clear as ice, melts and runs into it. So Elli asks the five to wait by a willow stump,
 // goes on alone, and empties it: its gate is too heavy for her arms, but the long beam that lifts it
 // reaches out over the grass, and sinks for as long as she hangs from it.
 //
 // The pond brings the ground it lies in, whose bank goes down under the water, and the dam stands at
 // its east end, the gate at GATE with the beam towards the road (../../../made/things/millpond.ts and
-// milldam.ts). All the rest is the level's own ground, which goes down by the ford.
+// milldam.ts). All the rest is the level's own ground, which rises a little over the pipe (culvert.ts).
 
 import { placeMade, type Area, type LevelContext, type ShapeDef, type Spot } from "@vanahalv/level";
-import { BELOW, BROOK_ON, FOOTPRINT, HANG } from "../../../made/things/milldam";
+import { BED, CULVERT as RINGS, MOUTH } from "../../../made/things/culvert";
+import { BELOW, BROOK_ON, CROSSING, FOOTPRINT, HANG, downstream } from "../../../made/things/milldam";
 import { BRINGS, GATE as GATE_AT, RUNS_OUT, STONES, WATER, kneelers, openings, outOf, shoreAt } from "../../../made/things/millpond";
 import type { Scene } from "./scene";
 import { FIVE } from "./six";
@@ -34,8 +35,13 @@ const stump = placeMade("willow-stump", { id: "willow-stump", name: "willow-stum
 
 /** The square of ground the pond brings. */
 const OWN: Area = { x: [POND.x + BRINGS.x[0], POND.x + BRINGS.x[1]], z: [POND.z + BRINGS.z[0], POND.z + BRINGS.z[1]] };
-/** From where to where the road goes down to the ford, is level in the brook's bed, and comes up again. */
-const FORD = { from: OWN.x[1], down: OWN.x[1] + 2, up: 94.2, to: 96.2, z: [-2.4, 3.7] } as const;
+/** The middle of the pipe that the brook goes through under the road. */
+export const PIPE = { x: GATE.x + CROSSING.x, z: GATE.z + CROSSING.z } as const;
+/** From where to where the road goes up to it, is level over it, and comes down again, between its two edges there. */
+const OVER = { from: OWN.x[1], up: PIPE.x - 0.9, down: PIPE.x + 0.9, to: 96.2, z: [PIPE.z - RINGS.road, PIPE.z + RINGS.road] } as const;
+const culvert = placeMade("road-culvert", { id: "culvert", name: "culvert", location: PLACE, at: { ...PIPE, y: 0 } });
+/** The culvert in a save from before there was one. */
+export const CULVERT = { place: { location: PLACE, ...PIPE, y: 0 }, state: culvert.object.state ?? "rest", yaw: 0 };
 
 const walk = stretches(
   "pond",
@@ -46,36 +52,46 @@ const walk = stretches(
     [OWN.x[0], 83, -5.9, 4.7],
     [83, 85.8, -7.2, 5.2],
     [85.8, 88.6, -7.2, 4.8],
-    [88.6, FORD.from, GATE.z + 0.6, 4.2],
+    [88.6, OVER.from, GATE.z + 0.6, 4.2],
   ],
   OWN,
 );
-const beyond = stretches("pond-east", [[FORD.to, SEAM.clearing, -5, 5]]);
+const beyond = stretches("pond-east", [[OVER.to, SEAM.clearing, -5, 5]]);
 /** The bounds along the sides of both. */
 const edges = [...walk.shapes.filter((s) => walk.bounds.includes(s.id)), ...beyond.shapes.filter((s) => beyond.bounds.includes(s.id))];
 
-/** A slope along the road from height 0 at `high` to the brook's bed at `low`. */
-function slope(id: string, high: number, low: number): ShapeDef {
-  const [run, thick] = [Math.abs(low - high), 0.5];
-  const long = Math.hypot(run, BELOW);
-  const down = Math.sign(low - high);
+/** A slope from one height to another: along the road, or with `along` "z" along the brook. */
+function slope(id: string, along: "x" | "z", from: readonly [at: number, y: number], to: readonly [at: number, y: number], across: readonly [number, number]): ShapeDef {
+  const [high, low] = from[1] > to[1] ? [from, to] : [to, from];
+  const [run, rise, thick] = [Math.abs(low[0] - high[0]), high[1] - low[1], 0.5];
+  const long = Math.hypot(run, rise);
+  const down = Math.sign(low[0] - high[0]);
+  // Its middle, half its thickness in from the top, square to it.
+  const [mid, y, side] = [(high[0] + low[0]) / 2 - (down * rise * thick) / 2 / long, (high[1] + low[1]) / 2 - (run * thick) / 2 / long, (across[0] + across[1]) / 2];
+  const wide = across[1] - across[0];
   return {
     id,
-    at: [(high + low) / 2 + (down * BELOW * thick) / 2 / long, BELOW / 2 - (run * thick) / 2 / long, (FORD.z[0] + FORD.z[1]) / 2],
-    size: [long, thick, FORD.z[1] - FORD.z[0]],
-    slope: { down: down > 0 ? "+x" : "-x", degrees: (Math.atan2(-BELOW, run) * 180) / Math.PI },
+    at: along === "x" ? [mid, y, side] : [side, y, mid],
+    size: along === "x" ? [long, thick, wide] : [wide, thick, long],
+    slope: { down: `${down > 0 ? "+" : "-"}${along}`, degrees: (Math.atan2(rise, run) * 180) / Math.PI },
   };
 }
-const ford: ShapeDef[] = [
-  slope("ford-down", FORD.from, FORD.down),
-  { id: "ford-bed", at: [(FORD.down + FORD.up) / 2, BELOW - 0.5, (FORD.z[0] + FORD.z[1]) / 2], size: [FORD.up - FORD.down, 1, FORD.z[1] - FORD.z[0]] },
-  slope("ford-up", FORD.to, FORD.up),
+const road: ShapeDef[] = [
+  slope("over-up", "x", [OVER.from, 0], [OVER.up, RINGS.crest], OVER.z),
+  { id: "over-the-pipe", at: [PIPE.x, RINGS.crest - 0.05, PIPE.z], size: [OVER.down - OVER.up, 0.1, OVER.z[1] - OVER.z[0]] },
+  slope("over-down", "x", [OVER.down, RINGS.crest], [OVER.to, 0], OVER.z),
 ];
-/** Along both sides of it, and across what is wider before and after. */
-const fordBounds = [
-  ...FORD.z.map((z, i) => [FORD.from, FORD.to, z - (i === 0 ? 0.2 : 0), z + (i === 0 ? 0 : 0.2)] as const),
-  ...[FORD.from, FORD.to - 0.2].flatMap((x) => [[x, x + 0.2, -9, FORD.z[0]], [x, x + 0.2, FORD.z[1], 9]] as const),
-].map(([x0, x1, z0, z1], i): ShapeDef => ({ id: `ford-bound-${i}`, at: [(x0 + x1) / 2, 1.4, (z0 + z1) / 2], size: [x1 - x0, 4.6, z1 - z0] }));
+/** The brook's bed, before the pipe and after it. Nobody gets down there. */
+const bed: ShapeDef[] = [
+  { id: "bed-by-the-dam", at: [92.7, BELOW - 0.52, -3], size: [1.4, 1, 1.2] },
+  slope("bed-before", "z", [-2.4, BELOW - 0.02], [PIPE.z - RINGS.bed, BED], [PIPE.x - 0.8, PIPE.x + 0.8]),
+  { id: "bed-after", at: [PIPE.x, BED - 0.5, PIPE.z + RINGS.bed + 0.7], size: [1.6, 1, 1.4] },
+];
+/** Along both sides of the road there, and across what is wider before and after. */
+const roadBounds = [
+  ...OVER.z.map((z, i) => [OVER.from, OVER.to, z - (i === 0 ? 0.2 : 0), z + (i === 0 ? 0 : 0.2)] as const),
+  ...[OVER.from, OVER.to - 0.2].flatMap((x) => [[x, x + 0.2, -9, OVER.z[0]], [x, x + 0.2, OVER.z[1], 9]] as const),
+].map(([x0, x1, z0, z1], i): ShapeDef => ({ id: `over-bound-${i}`, at: [(x0 + x1) / 2, 1.4, (z0 + z1) / 2], size: [x1 - x0, 4.6, z1 - z0] }));
 
 const asked = (ctx: LevelContext) => ctx.solved("pond-asked");
 const drained = (ctx: LevelContext) => ctx.solved("pond-drained");
@@ -114,14 +130,17 @@ const drinking = (walking: number) =>
 
 const mistake = { fail: true, as: "consequence" } as const;
 
-/** The brook below the dam, and where it comes from, as lines of the level's. */
-const brook = BROOK_ON.map(([x, z]): Spot => ({ x: GATE.x + x, z: GATE.z + z }));
+/** The brook below the dam, down to the pipe and on from it, as lines of the level's. */
+const brook = BROOK_ON.map(([x, z]) => ({ x: GATE.x + x, z: GATE.z + z, y: downstream(z) - 0.16 }));
+const [before, after] = [brook.filter((s) => s.z < PIPE.z), brook.filter((s) => s.z > PIPE.z)];
+const flat = (line: readonly { x: number; z: number }[]): Spot[] => line.map(({ x, z }) => ({ x, z }));
 
 export const pondScene: Scene = {
   text: {
     "by-the-pond": ["By the pond", "Tiigi ääres"],
     pond: ["the pond", "tiik"],
     sluice: ["the sluice", "lüüs"],
+    culvert: ["the culvert", "truup"],
     "willow-stump": ["the willow stump", "pajukänd"],
     "ask-to-wait": ["Ask them to wait", "Palu neil oodata"],
     "lift-gate": ["Lift the gate", "Tõsta luuk üles"],
@@ -132,8 +151,9 @@ export const pondScene: Scene = {
   shapes: [
     ...walk.shapes,
     ...pond.shapes,
-    ...ford,
-    ...fordBounds,
+    ...road,
+    ...bed,
+    ...roadBounds,
     ...beyond.shapes,
     // What Elli hangs from, where the beam is worn, and what keeps her from climbing up on it.
     { id: BEAM, at: [HELD.x, HANG.top - 0.1, HELD.z], size: [0.2, 0.2, HANG.to - HANG.from], grip: "branch", undrawn: true },
@@ -143,6 +163,7 @@ export const pondScene: Scene = {
     // While she hangs there the gate is up and the pond runs out, and fills again if she lets go.
     { ...pond.object, pulled: { by: BEAM, states: { full: "draining", watching: "draining" } } },
     { ...dam.object, pulled: { by: BEAM, states: { shut: "lifted", jammed: "emptied" }, part: "beam" } },
+    culvert.object,
     stump.object,
     beamStone.object,
   ],
@@ -188,7 +209,7 @@ export const pondScene: Scene = {
       active: (ctx) => !asked(ctx) && ctx.at !== null && (ctx.at.x > 85 || out(ctx.at) < 1),
       act: () => ({ stage: "six-drink", ...mistake }),
     },
-    { id: "eyes-open", area: { x: [82.6, FORD.from], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ objects: { "mill-pond": { state: "watching" } } }) },
+    { id: "eyes-open", area: { x: [82.6, OVER.from], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ objects: { "mill-pond": { state: "watching" } } }) },
     {
       id: "into-the-water",
       area: OWN,
@@ -199,7 +220,7 @@ export const pondScene: Scene = {
     },
     // Alone she could go on. The five are too thirsty to be left with it there. Not before she is over
     // the brook: whoever looks round the dam from there isn't leaving them.
-    { id: "on-without-them", area: { x: [FORD.to - 0.6, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
+    { id: "on-without-them", area: { x: [OVER.to - 0.6, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
     {
       id: "beam-pulled",
       hangs: BEAM,
@@ -252,24 +273,28 @@ export const pondScene: Scene = {
   ],
   land: {
     places: { [PLACE]: { mist: 0.3, fog: 0.35, light: 9 } },
-    ground: [{ shapes: [...walk.ground, ...ford.map((s) => s.id), ...beyond.ground], of: "meadow" }],
-    bounds: [...walk.bounds, ...fordBounds.map((s) => s.id), ...beyond.bounds, "over-the-beam"],
+    ground: [{ shapes: [...walk.ground, ...road.map((s) => s.id), ...beyond.ground, ...bed.map((s) => s.id)], of: "meadow" }],
+    bounds: [...walk.bounds, ...roadBounds.map((s) => s.id), ...beyond.bounds, "over-the-beam"],
     // Along the far side a bush here and there in the grass, and none on the dam or over the water. By the
     // water where they kneel, and on the near side, only grass: with the sun behind it a bush there is a black shape before all the rest.
     borders: [
-      { along: edges.filter((s) => s.at[2] < 0 && (s.at[0] < 79.5 || s.at[0] > FORD.to)).map((s) => s.id), mix: { "tall-grass": 6, bush: 1 } },
+      { along: edges.filter((s) => s.at[2] < 0 && (s.at[0] < 79.5 || s.at[0] > OVER.to)).map((s) => s.id), mix: { "tall-grass": 6, bush: 1 } },
       { along: edges.filter((s) => s.at[2] >= 0 || (s.at[0] > 79.5 && s.at[0] < OWN.x[0])).map((s) => s.id), mix: { "tall-grass": 1 } },
+      // Nor by the culvert, so that it is seen, and what goes through it.
+      { along: roadBounds.map((s) => s.id), mix: { "tall-grass": 1 } },
     ],
     gaps: [
       ...openings().map((o): Area => ({ x: [POND.x + o.x[0], POND.x + o.x[1]], z: [POND.z + o.z[0], POND.z + o.z[1]] })),
       { x: [GATE.x + FOOTPRINT.x[0], GATE.x + FOOTPRINT.x[1]], z: [GATE.z + FOOTPRINT.z[0], GATE.z + FOOTPRINT.z[1]] },
+      // Where the brook comes out of the pipe, so that one looks into it.
+      { x: [PIPE.x + MOUTH.x[0], PIPE.x + MOUTH.x[1]], z: [PIPE.z + MOUTH.z[0], PIPE.z + MOUTH.z[1]] },
     ],
     patches: [
       { of: "forest", in: { line: [{ x: 72, z: 16 }, { x: 100, z: 17 }], width: 16 } },
       { of: "forest", in: { line: [{ x: 90, z: -17 }, { x: 108, z: -17 }], width: 15 } },
       // Wet by the water and along the brook, and washed stones where it runs.
       { of: "mud", in: { line: [{ x: 77, z: -17.5 }, { x: 77.8, z: -13.8 }, { x: 80.2, z: -10.4 }, { x: 83, z: -7 }], width: 1.9 } },
-      { of: "stream-bed", in: { line: brook, width: 2 } },
+      ...[before, after].map((line) => ({ of: "stream-bed" as const, in: { line: flat(line), width: 2 } })),
       // Trodden bare round the stone, by all who ever hung on the beam.
       { of: "sand", in: { at: { x: BEAM_STONE.x, z: BEAM_STONE.z }, radius: 1 } },
     ],
@@ -278,9 +303,10 @@ export const pondScene: Scene = {
       // The brook's own small valley, in from the wood and on below the dam, and the banks round the rest.
       { line: [{ x: 97, z: -13, y: 1.6 }, { x: 104, z: -24, y: 2 }], spread: 7 },
       { line: [{ x: 70, z: -7.5, y: 1 }, { x: 75, z: -8.5, y: 0.9 }], spread: 4 },
-      { line: brook.map((s, i) => ({ ...s, y: BELOW - 0.02 - (i > 6 ? 0.03 * (i - 6) : 0) })), spread: 1.7 },
+      ...[before, after].map((line) => ({ line, spread: 1.7 })),
     ],
-    keepClear: [{ at: { x: POND.x, z: POND.z }, radius: 4.6 }],
+    // Nothing grows between the pipe's opening and the camera either.
+    keepClear: [{ at: { x: POND.x, z: POND.z }, radius: 4.6 }, { line: [{ x: PIPE.x, z: PIPE.z + 3 }, { x: PIPE.x + 1.9, z: PIPE.z + 5.4 }], width: 3.4 }],
     // Low towards the sun, up the brook's valley, so that it reaches the water.
     planting: [
       { in: { line: [{ x: 86, z: -13.5 }, { x: 94, z: -13 }, { x: 101, z: -11 }], width: 8 }, density: 30, mix: { alder: 4, birch: 4, spruce: 2 }, size: [0.7, 1.1] },
@@ -291,7 +317,7 @@ export const pondScene: Scene = {
       { in: [{ at: { x: 86.4, z: -9 }, radius: 1.1 }, { at: { x: 91.6, z: -9.6 }, radius: 1.3 }], density: 60, mix: { alder: 1 }, size: [0.55, 0.8] },
       { in: [{ x: [73, 80], z: [-12, -5] }, { x: [82, 98], z: [-12, -8.4] }], density: 18, mix: { bush: 1 }, size: [0.5, 1.1] },
       { in: [{ x: [70, 101], z: [-16, -7.6] }, { x: [73, 101], z: [3.6, 10] }, { x: [73, 81], z: [-9.5, -3.2] }, { x: [94, 101], z: [-9.5, -2.6] }], density: 240, mix: { "tall-grass": 1 }, size: [0.7, 1.3] },
-      { in: { line: brook.slice(2), width: 3.4 }, density: 160, mix: { "tall-grass": 1 }, size: [0.6, 1.1] },
+      { in: { line: flat(after), width: 3.4 }, density: 160, mix: { "tall-grass": 1 }, size: [0.6, 1.1] },
       { in: [{ x: [72, 81], z: [-12, -4] }, { x: [74, 100], z: [4, 10] }], density: 2.4, mix: { stone: 3, "fallen-wood": 1 }, size: [0.35, 0.75] },
     ],
   },
