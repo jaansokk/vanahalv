@@ -1768,8 +1768,8 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
 - Kala talu mõtsu pink ja pingi jalg, ERM EJ 14:64, Richard Indreko, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/622206) · Licence: CC BY-NC 4.0. Taken from it: Wood that opens along its grain, for the way it breaks.
-- Changed: Longer, deeper and thicker than the bench photographed, with a batten under the seat at each pair of legs.
-- Guessed: That it is someone in disguise: that it grows, rears, looks out from under its seat, folds and breaks, and how. The measures.
+- Changed: Deeper and thicker than the bench photographed, with a batten under the seat at each pair of legs.
+- Guessed: That it is someone in disguise: that it grows, rattles, breaks into planks, that these make a mouth, and how it breaks for good. The measures.
 
 ### Shore of a lake like a sea
 
@@ -2070,5 +2070,29 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Talvel saab edukalt keldreid paigaldada (the post's first words), Revonia, 2016. Facebook. [Source](https://www.facebook.com/RevoniaOfficial/posts/talvel-saab-edukalt-keldreid-paigaldada-revonia-maakelder-keset-metsa-eesm%C3%A4rk-ol/1618636105106135/) · Licence: none stated. Taken from it: The general idea only: great boulders that hold the bank on both sides of the front.
 - Changed: The front is small for its mound, and the mound is shorter and steeper in its middle than a real one. The steps begin right behind the sill, without a room between, so that they are seen through the door.
 - Guessed: The great flat stone, how it leans on the door and where it is shoved to. The stair, its thirteen steps and how deep it goes: 2.4 m, to a dark end where the level takes over. She can walk up the mound's foot but not over its top, because the stair is under it: its body is taller than it is drawn.
+
+### Small axe with a long handle
+
+`small-axe`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Log set up on a stump, to be split
+
+`log-on-stump`. Pending Kaisa Langer's review.
+
+- Špalek na štípání, Chmee2, 2007. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:%C5%A0palek_na_%C5%A1t%C3%ADp%C3%A1n%C3%AD.jpg) · Licence: CC BY-SA 3.0. Taken from it: By eye only: a log stood on end to be split, against the size of what it stands on, and pieces and chips lying round it in no order.
+- Changed: Lower and thinner than what is photographed, so that a child reaches it.
+- Guessed: That it stands on a stump. How it falls in two, and how the chips fly.
+
+### Woodshed, half open, with its wood stacked
+
+`woodshed`. Pending Kaisa Langer's review.
+
+- Estonian winter firewood, Maasaak, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Estonian_winter_firewood.jpg) · Licence: CC BY-SA 4.0. Taken from it: By eye only: the one slope with its high side in front, the round posts with a brace at the corner, the thin poles that hold the stacks, how the split pieces lie with their ends out, white birch bark on a third of them, and what lies loose before it.
+- Wood shed at Fjällastugan, W.carter, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wood_shed_at_Fj%C3%A4llastugan.jpg) · Licence: CC0. Taken from it: The grey of its walls, and the ground before it, brown with bark and chips.
+- Changed: Lower and shorter than the shed photographed, with walls of thin logs behind and at its ends, and its one half closed with boards.
+- Guessed: That a farm here kept its firewood in such a shed: no text or old picture of one was found. That a shelter's roof rests on a wall of logs behind and on posts under its front eaves, and that its logs are thinner than a house's, is told of Seto farmyards by Ilmari Manninen (1925–1926, pp. 9, 29–30), who doesn't mention firewood there. Its boarded half, the two poles over the roof, the moss and all its measures.
 
 <!-- end of made assets -->

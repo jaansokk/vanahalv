@@ -1,9 +1,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import type { Group } from "three";
-import { layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
-import type { MadeThing } from "../../lib/made/contract";
-import { changeOf, during, placing, stirred, type Change, type Placing } from "../../lib/made/moving";
+import { Matrix4, type Group, type InstancedMesh } from "three";
+import { kindsOf, layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
+import type { MadeThing, Swarm } from "../../lib/made/contract";
+import { changeOf, during, placing, stirred, swarming, type Change, type Placing } from "../../lib/made/moving";
 import { castTogether, type Casting } from "../castTogether";
 import { materialOf, shaded, shades } from "./materials";
 
@@ -88,6 +88,43 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   );
 }
 
+/** One kind of the pieces of a thing's swarm: all of them drawn at once, each where it is by now. */
+function Pieces({ thing, swarm, kind, kinds, state, layer }: { thing: MadeThing; swarm: Swarm; kind: number; kinds: number; state: string; layer: Omit<Layer, "part"> }) {
+  const ref = useRef<InstancedMesh>(null);
+  const mine = useMemo(() => Array.from({ length: Math.ceil((swarm.count - kind) / kinds) }, (_, n) => kind + n * kinds), [swarm, kind, kinds]);
+  const now = useRef({ state, seconds: Infinity, from: null as Placing[] | null, drawn: false });
+  const still = useMemo(() => prefersReducedMotion(), []);
+  useFrame((_, rawDt) => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const n = now.current;
+    const takes = Math.max(0.001, statesOf(thing)[state]?.seconds ?? CHANGE);
+    // As it is first seen it is long since in its state, except one they never come to rest in.
+    if (n.seconds === Infinity && n.state === state) n.seconds = Math.max(takes, Number.isFinite(swarm.moving?.[state]) ? swarm.moving![state]! : 0);
+    if (n.state !== state) {
+      const [was, took] = [n.state, statesOf(thing)[n.state]?.seconds ?? CHANGE];
+      n.from = mine.map((i, k) => swarming(swarm, i, n.from?.[k] ?? null, was, n.seconds === Infinity ? 0 : n.seconds, took));
+      Object.assign(n, { state, seconds: 0, drawn: false });
+    }
+    const lasts = Math.max(takes, swarm.moving?.[state] ?? 0);
+    const moves = n.seconds < (still ? takes : lasts);
+    mesh.visible = n.seconds < takes ? true : swarm.shownIn.includes(state);
+    if (!mesh.visible || (!moves && n.drawn)) return;
+    n.seconds += Math.min(rawDt, 1 / 20);
+    // Under reduced motion they come to where the state would have them in the end, and stay there.
+    const seconds = still && Number.isFinite(lasts) ? Math.max(n.seconds, lasts) : still ? Math.min(n.seconds, takes) : n.seconds;
+    mine.forEach((i, k) => {
+      const { at, turn, scale } = swarming(swarm, i, n.from?.[k] ?? null, state, seconds, takes);
+      mesh.setMatrixAt(k, placed.compose(at, turn, scale));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    n.drawn = !moves;
+  });
+  // Bounds of its own would be the first place's, and it goes far from there.
+  return <instancedMesh ref={ref} args={[layer.geometry, materialOf(layer.surface), mine.length]} frustumCulled={false} castShadow={shades(layer.surface)} receiveShadow={shaded(layer.surface)} visible={false} />;
+}
+const placed = new Matrix4();
+
 /** A made thing at its own size, its base at the origin, in `state`: one of its own, or the one it starts in for any other. */
 export function Made({ thing, state }: { thing: MadeThing; state?: string }) {
   const parts = useMemo(() => {
@@ -101,6 +138,7 @@ export function Made({ thing, state }: { thing: MadeThing; state?: string }) {
       {parts.map(([part, layers]) => (
         <Part key={part} thing={thing} part={part} state={now} layers={layers} />
       ))}
+      {thing.swarm && kindsOf(thing).map((l, kind, all) => <Pieces key={kind} thing={thing} swarm={thing.swarm!} kind={kind} kinds={all.length} state={now} layer={l} />)}
     </>
   );
 }

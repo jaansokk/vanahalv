@@ -73,6 +73,18 @@ export function layersOf(t: MadeThing): readonly Layer[] {
   return layers;
 }
 
+const swarms = new Map<string, readonly Omit<Layer, "part">[]>();
+
+/** The kinds of piece in a thing's swarm, or none. Built once, and shared by all that show it. */
+export function kindsOf(t: MadeThing): readonly Omit<Layer, "part">[] {
+  const hit = swarms.get(t.id);
+  if (hit) return hit;
+  freshSeeds();
+  const kinds = (t.swarm?.kinds() ?? []).map(({ surface, geometry }) => ({ surface, geometry: faced(geometry) }));
+  swarms.set(t.id, kinds);
+  return kinds;
+}
+
 /** Where ground that is dug, as a pond's, needs the ground round it left open: its extent. Null for whatever stands on the ground. */
 export function dugOf(t: MadeThing): { x: [number, number]; z: [number, number] } | null {
   if (t.category !== "terrain") return null;

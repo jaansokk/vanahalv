@@ -96,7 +96,7 @@ export interface PlaceLook {
   /** How much of the time of day's mist and fog there is, from 0.25 to 2: 1 by default. No sky ever clears. */
   mist?: number;
   fog?: number;
-  /** How much of the time of day's own light falls there, from 0.5 to 3: 1 by default. More lets a dark place be read on a small screen, and leaves its sky, its fires and its lamps as they are. */
+  /** How much of the time of day's own light falls there, from 0.5 to 6: 1 by default. More lets a dark place be read on a small screen, and leaves its sky, its fires and its lamps as they are. */
   light?: number;
 }
 

@@ -156,6 +156,9 @@ const ROAD_THINGS: readonly Row[] = [
   ["stuck-axe", "the axe in the block", "kirves pakus", 174.4, 50.4, 25, { y: 0.43 }],
   ["fireweed", "the fireweed", "põdrakanep", 179.4, 50],
   ["driven-hole", "the hole in the ground", "auk maas", 184, 50],
+  ["small-axe", "the small axe", "väike kirves", 187, 50.6],
+  ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
+  ["woodshed", "the woodshed", "puukuur", 195, 50.6],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
 const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "six-pond": [9.8, 9.8], "six-pond-sunk": [5.9, 5.7], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
