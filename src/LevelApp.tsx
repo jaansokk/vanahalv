@@ -113,6 +113,7 @@ import { Shaking, type Blow } from "./world/Shaking";
 import { ReadingClock, withBook } from "./world/Reading";
 import { presses } from "./world/touch";
 import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
+import { Opening } from "./world/Opening";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -291,6 +292,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [offer, setOffer] = useState<Offer | null>(null);
   const offerRef = useRef<Offer | null>(null);
   const [line, setLine] = useState<LevelLine | null>(null);
+  // Whether the world is there to be seen. Until then the screen stays dark (./world/Opening.tsx).
+  const [open, setOpen] = useState(false);
+  const onOpen = useCallback(() => setOpen(true), []);
   const lineKey = useRef(0);
   const holdUntil = useRef(0);
   const ended = state.world.ending !== null;
@@ -856,7 +860,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     closeView.current.weight = closeUp ? 1 : 0;
   }, [closeUp]);
 
-  // The playthrough begins or resumes, and says so on a resume. Progress that can't be kept is said too.
+  // The playthrough begins or resumes. Progress that can't be kept is said.
   // Once, though development's strict mode runs effects twice.
   const begun = useRef(false);
   useEffect(() => {
@@ -864,7 +868,6 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     begun.current = true;
     const [x = NaN, z = NaN] = (params.get("start") ?? "").split(",").filter(Boolean).map(Number);
     begin(start, opened.how, Number.isFinite(x) && Number.isFinite(z) ? { location: locationAt(module.locations, { x, z }) ?? locationRef.current, x, z } : null);
-    if (opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
     if (!opened.writable || opened.written?.ok === false) {
       unsavedRef.current = true;
       setUnsaved(true);
@@ -873,6 +876,13 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     // Once, for the playthrough the page opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // It says so on a resume, once there is something to see.
+  useEffect(() => {
+    if (open && opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
+    // Only as the world opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // The note that progress isn't being kept stays a while each time it starts.
   useEffect(() => {
@@ -1316,7 +1326,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
@@ -1390,6 +1400,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />
           <WorldClock redraw={paused} />
+          <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
       </Canvas>
@@ -1433,7 +1444,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         />
         {teaches && (
           <FirstControls
-            active={!ended && !paused && !shown && !staged && page === null}
+            active={open && !ended && !paused && !shown && !staged && page === null}
             acted={hasActed}
             input={input}
             mode={language}

@@ -25,6 +25,16 @@ body,
   font-family: var(--sans);
 }
 
+/* A level's world, which is dark until all of it is in its place (./world/Opening.tsx). */
+.level-world {
+  opacity: 0;
+}
+
+.level-world[data-open="true"] {
+  opacity: 1;
+  transition: opacity 0.8s ease-out;
+}
+
 canvas {
   display: block;
 }
