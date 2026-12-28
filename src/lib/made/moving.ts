@@ -4,7 +4,7 @@
 // tested; ../../world/made/Made.tsx puts it on the part. See ./README.md.
 
 import { Euler, Quaternion, Vector3 } from "three";
-import type { PartPose, PiecePose, Stir, Swarm } from "./contract";
+import type { Cranked, PartPose, PiecePose, Stir, Swarm } from "./contract";
 
 /** Where a part's group is: its place, turn and size, and whether it shows. */
 export interface Placing {
@@ -66,6 +66,15 @@ export function during({ from, to, pivot, arc }: Change, u: number): Placing {
   const point = pointAt(from, pivot).lerp(pointAt(to, pivot), u);
   if (arc) point.addScaledVector(arc, 4 * u * (1 - u));
   return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
+}
+
+/** Where a part that is at `now` is once it has been turned by `turned` radians, clockwise as Elli sees it. */
+export function cranked(now: Placing, { about, out }: Cranked, turned: number): Placing {
+  const way = new Vector3(...out).normalize();
+  const turn = new Quaternion().setFromAxisAngle(way, -turned);
+  const middle = new Vector3(...about);
+  const at = middle.clone().sub(middle.clone().applyQuaternion(turn));
+  return { ...now, at: pointAt(now, at), turn: now.turn.clone().multiply(turn) };
 }
 
 /** How long a blink takes, in seconds, and how far down it draws. */

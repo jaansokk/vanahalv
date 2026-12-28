@@ -1,9 +1,11 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { Matrix4, type Group, type InstancedMesh } from "three";
+import { Matrix4, Vector3, type Group, type InstancedMesh } from "three";
 import { kindsOf, layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
 import type { MadeThing, Swarm } from "../../lib/made/contract";
-import { changeOf, during, placing, stirred, swarming, type Change, type Placing } from "../../lib/made/moving";
+import { changeOf, cranked, during, placing, stirred, swarming, type Change, type Placing } from "../../lib/made/moving";
+import { boredAt } from "../../lib/level/work";
+import { playerState } from "../input";
 import { castTogether, type Casting } from "../castTogether";
 import { SURFACES } from "../../lib/made/surfaces";
 import { materialOf, shaded, shades } from "./materials";
@@ -18,6 +20,9 @@ const CHANGE = 0.6;
 
 /** How long a part takes to stir as much as its state says, once it is in it, in seconds. */
 const STIRS_IN = 0.4;
+/** How near a thing's own place is to where she bores for it to be what she turns, in metres. */
+const CRANKED_NEAR = 1.2;
+const place = new Vector3();
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /** How each part of each thing casts its shadow, worked out once, and shared as its geometry is. */
@@ -52,12 +57,16 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   const water = useMemo(() => layers.some((l) => SURFACES[l.surface].water !== undefined), [layers]);
   const still = useMemo(() => prefersReducedMotion(), []);
   const start = useMemo(() => placing(poseOf(thing, state, part)), [thing, part]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What she turns with her hands goes with them, on top of where its state has it.
+  const crank = thing.cranked?.part === part ? thing.cranked : null;
+  const lies = useRef(start);
+  const turned = useRef(0);
   useFrame(({ clock }, rawDt) => {
     const g = ref.current;
     if (!g) return;
     if (water) stepWater(clock.elapsedTime, still);
     if (state !== shownIn.current) {
-      const now = { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
+      const now = crank ? lies.current : { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
       const to = statesOf(thing)[state];
       const takes = Math.max(0.001, to?.takes?.[part] ?? to?.seconds ?? CHANGE);
       change.current = { ...changeOf(now, poseOf(thing, shownIn.current, part), poseOf(thing, state, part)), seconds: 0, takes };
@@ -67,7 +76,8 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
     if (c) {
       c.seconds += Math.min(rawDt, 1 / 20);
       const u = Math.min(1, c.seconds / c.takes);
-      put(g, during(c, ease(u)));
+      lies.current = during(c, ease(u));
+      put(g, lies.current);
       if (u === 1) change.current = null;
       been.current = 0;
     } else if (stirs) {
@@ -77,6 +87,12 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
         const pose = poseOf(thing, state, part);
         put(g, stirred(placing(pose), pose, stir, clock.elapsedTime, Math.min(1, been.current / STIRS_IN)));
       }
+    }
+    if (crank) {
+      const { bores } = playerState;
+      const by = bores && g.parent!.getWorldPosition(place).distanceTo(bores.at as Vector3) < CRANKED_NEAR ? boredAt(bores.t) : 0;
+      if (by !== 0 || turned.current !== 0) put(g, cranked(lies.current, crank, by));
+      turned.current = by;
     }
     if (flickers) {
       const t = clock.elapsedTime;

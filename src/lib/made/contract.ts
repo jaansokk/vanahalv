@@ -152,8 +152,20 @@ export interface MadeThing extends MadeAbout {
   haft?: HaftDef;
   /** Parts that flicker, as flames do. */
   flickers?: readonly string[];
+  /** The part that Elli turns as she bores with it (../level/work.ts `boredAt`). */
+  cranked?: Cranked;
   /** Many small pieces it comes apart into, or is made of. */
   swarm?: Swarm;
+}
+
+/**
+ * A part Elli turns with her two hands, about the line through `about` along `out`, which points to
+ * her. She turns it once round, so that it then lies as its state has it.
+ */
+export interface Cranked {
+  part: string;
+  about: V3;
+  out: V3;
 }
 
 /** Metres a second, and so on, are the level's to say: a movement here is only what a figure can do. */

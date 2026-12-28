@@ -350,17 +350,25 @@ function heave(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
 
 /**
  * How she bores: a crossbar before her chest, `height` up and between `near` and `far` ahead, her hands
- * `apart` from its middle. She leans on it and turns it by `turn` degrees, takes it anew and turns it
- * again. The grown Elli's, `sized`.
+ * `apart` from its middle. She takes it as it lies, level, leans on it and turns it a quarter round, her
+ * right hand down, and lets it run on the next quarter while she takes it anew; and that twice. The
+ * grown Elli's, `sized`.
  */
-const BAR = { height: 0.97, near: 0.36, far: 0.47, apart: 0.15, turn: [35, -55], lean: [0.1, 0.24] } as const;
+const BAR = { height: 0.97, near: 0.36, far: 0.47, apart: 0.15, lean: [0.1, 0.24], from: 0.34, half: 1, till: 1.84 } as const;
+const QUARTER = Math.PI / 2;
+/**
+ * How far what she bores with has turned `t` seconds in, clockwise as she sees it, in radians: once
+ * round in all, so that it lies as it did. The thing itself is drawn by this (../made/contract.ts
+ * `Cranked`), so that it goes with her hands.
+ */
+export const boredAt = (t: number): number => 2 * QUARTER * (ease(t, BAR.from, BAR.half) + ease(t, BAR.half, BAR.till));
 function bore(t: number, { ahead }: Task): Omit<WorkPose, "weight"> {
   const { contact } = WORK.bore;
-  const first = ease(t, 0.34, 0.76);
-  const again = ease(t, 0.78, 0.99);
-  const second = ease(t, 1.0, contact);
-  const [from, to] = [BAR.turn[0] * DEG, BAR.turn[1] * DEG];
-  const angle = t < 0.78 ? mix(from, to, first) : mix(mix(to, from, again), to, second);
+  const middle = (BAR.from + BAR.half) / 2;
+  const first = Math.min(QUARTER, boredAt(Math.min(t, middle))) / QUARTER;
+  const again = ease(t, middle + 0.02, BAR.half - 0.03);
+  const second = Math.min(QUARTER, Math.max(0, boredAt(Math.min(t, contact)) - 2 * QUARTER)) / QUARTER;
+  const angle = QUARTER * (t < BAR.half ? first * (1 - again) : second);
   // Her weight on it as it turns, and off it as she takes it anew.
   const push = first * (1 - again) + second;
   const z = clamp(ahead, sized(BAR.near), sized(BAR.far));
@@ -374,7 +382,7 @@ function bore(t: number, { ahead }: Task): Omit<WorkPose, "weight"> {
     };
     return { l: hand(1), r: hand(-1) };
   };
-  const [start, end] = [handsAt(from, 0), handsAt(to, 0)];
+  const [start, end] = [handsAt(0, 0), handsAt(QUARTER, 0)];
   const upright = stoopFor({ l: start.l.wrist, r: start.r.wrist }, BAR.lean[0]);
   const leant = stoopFor({ l: end.l.wrist, r: end.r.wrist }, Math.max(upright.lean, BAR.lean[1]));
   // Off the bar a little on the way back round it.

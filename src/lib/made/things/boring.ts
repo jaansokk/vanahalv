@@ -3,7 +3,6 @@
 // the middle of the board, with the room towards +z. The board fills the hatch of the tall log
 // smithy (../../walkIn/smithyLogTall.ts).
 
-import { Euler, Quaternion, Vector3 } from "three";
 import type { MadeState, MadeThing, PartPose } from "../contract";
 import { ball, box, circle, cut, grained, hewn, put, ring, rod, sheet, type Drawn, type V2, type V3 } from "../kit";
 import { mulberry32 } from "../../random";
@@ -194,12 +193,10 @@ const board: MadeThing = {
 };
 
 const standAt = alongIt(AUGER.long - AUGER.sunk);
-/** The auger turned about its own shank and pushed in further, in radians and metres. */
-function bored(turn: number, into: number): PartPose {
-  const q = new Quaternion().setFromAxisAngle(new Vector3(...OUT), turn);
-  const e = new Euler().setFromQuaternion(q);
-  return { at: [-OUT[0] * into, -OUT[1] * into, -OUT[2] * into], turn: [e.x, e.y, e.z], about: alongIt(0) };
-}
+/** The auger pushed in further, in metres. She turns it herself, once round for each push (`cranked`). */
+const bored = (into: number): PartPose => ({ at: [-OUT[0] * into, -OUT[1] * into, -OUT[2] * into], about: alongIt(0) });
+/** How much further in it is each time. */
+const PUSH = 0.035;
 
 const augerStanding: MadeThing = {
   id: "auger-standing",
@@ -212,12 +209,12 @@ const augerStanding: MadeThing = {
   ],
   states: {
     standing: { label: "Standing in the board" },
-    // Half a turn and nearly another, so that a change from one to the next turns it on the same way.
-    turned: { label: "Turned once", seconds: 1.2, parts: { auger: bored(-3.06, 0.03) } },
-    deep: { label: "Turned again", seconds: 1.2, parts: { auger: bored(0.17, 0.07) } },
+    turned: { label: "Turned once", seconds: 0.4, parts: { auger: bored(PUSH) } },
+    deep: { label: "Turned again", seconds: 0.4, parts: { auger: bored(2 * PUSH) } },
     // On the floor by the wall, out of the way.
     fallen: { label: "Fallen", seconds: 0.45, parts: { auger: { at: [1.2, 0.041 - standAt[1], 0.62 - standAt[2]], turn: [LEAN - 0.02, 0.25, 0], about: standAt } } },
   },
+  cranked: { part: "auger", about: alongIt(0), out: OUT },
   body: [{ at: [0, 0.36, 0.3], size: [AUGER.handle, 0.72, 0.56], in: ["standing", "turned", "deep"] }],
   references: [
     {

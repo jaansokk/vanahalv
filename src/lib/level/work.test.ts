@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Vec3 } from "../traversal/body";
 import type { GestureKind, ObjectDef } from "./contract";
 import { APPROACH_S, busy, gesturePose, handedAt, handsMeet, hurried, stepGesture, workFor, type Gesture } from "./gesture";
-import { WORK, toolOf, topOf, workAt, type Task, type Tool, type WorkPose } from "./work";
+import { WORK, toolOf, topOf, workAt, type Task, type Tool, type WorkPose, boredAt } from "./work";
 
 const KINDS = Object.keys(WORK) as GestureKind[];
 const thing = (more: Partial<ObjectDef>): ObjectDef => ({ id: "thing", name: "thing", location: "yard", at: { x: 0, z: 0 }, ...more });
@@ -169,6 +169,14 @@ describe("a heave", () => {
 });
 
 describe("a bore", () => {
+  it("turns what she bores with as her hands go while they are on it, and once round in all", () => {
+    for (const [from, to, round] of [[0.36, 0.66, 0], [1.02, WORK.bore.contact, Math.PI]] as const) {
+      for (let t = from; t <= to; t += 0.04) expect(boredAt(t) - round, `${t}`).toBeCloseTo(turn(t), 0.8);
+    }
+    expect(boredAt(0)).toBe(0);
+    expect(boredAt(WORK.bore.s)).toBeCloseTo(2 * Math.PI, 5);
+  });
+
   const task: Task = { how: "bore", ahead: 0.25, height: 0.67, tool: null };
   const turn = (t: number) => {
     const { l, r } = workAt(task, t).hands;
@@ -186,9 +194,9 @@ describe("a bore", () => {
   });
 
   it("turns it twice the same way, taking it anew between, and leans in as it turns", () => {
-    expect(turn(0.34) - turn(0.76)).toBeGreaterThan(1.2);
-    expect(turn(1) - turn(0.76)).toBeGreaterThan(1.2);
-    expect(turn(1) - turn(WORK.bore.contact)).toBeGreaterThan(1.2);
+    expect(turn(0.67) - turn(0.34)).toBeGreaterThan(1.2);
+    expect(turn(0.67) - turn(1)).toBeGreaterThan(1.2);
+    expect(turn(WORK.bore.contact) - turn(1)).toBeGreaterThan(1.2);
     expect(workAt(task, WORK.bore.contact).lean).toBeGreaterThan(workAt(task, 1).lean + 0.05);
   });
 });

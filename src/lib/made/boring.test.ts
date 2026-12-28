@@ -3,7 +3,7 @@ import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { HATCH } from "../walkIn/smithyLogTall";
 import { bodyIn, findThing, layersOf, poseOf, statesOf } from "./catalogue";
-import { placing } from "./moving";
+import { cranked, placing } from "./moving";
 
 const board = findThing("bored-board")!;
 const auger = findThing("auger-standing")!;
@@ -57,6 +57,19 @@ describe("the bored board", () => {
 });
 
 describe("the auger in the board", () => {
+  it("is turned clockwise by whoever stands in the room, its tip staying in the hole", () => {
+    const crank = auger.cranked!;
+    const bar = points(auger, "standing", "auger").reduce((a, p) => (p.x > a.x ? p : a));
+    const after = (p: Vector3, by: number) => {
+      const { at, turn } = cranked(placing(null), crank, by);
+      return p.clone().applyQuaternion(turn).add(at);
+    };
+    expect(after(bar, Math.PI / 2).y).toBeLessThan(bar.y - 0.08);
+    expect(after(bar, 2 * Math.PI).distanceTo(bar)).toBeLessThan(1e-6);
+    const tip = new Vector3(...crank.about);
+    expect(after(tip, 1).distanceTo(tip)).toBeLessThan(1e-6);
+  });
+
   it("has its crossbar 0.6 to 0.75 m up while it is turned, and its tip in the hole", () => {
     for (const state of ["standing", "turned", "deep"]) {
       const ps = points(auger, state, "auger");
