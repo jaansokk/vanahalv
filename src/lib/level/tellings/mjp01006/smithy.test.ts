@@ -9,7 +9,7 @@ import { gather, stepCompany } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { haulSpot } from "../../grapple";
 import { lengthOf, seatIn } from "../../moments";
-import { failStaged, objective } from "../../state";
+import { failStaged, objective, offerAt, waitingIn } from "../../state";
 import { fairFrom, readSweeps, restartSweeps, stepSweeps, sweptBy, type Sweeps } from "../../sweeps";
 import { comes } from "./coming";
 import { begin, does, offered, reads, resumed, sweepsWhen } from "./playing";
@@ -159,6 +159,20 @@ describe("the smithy", () => {
     // Not back on its block without a word: she still has it, and can strike.
     expect(s.world.carrying).toBe("nail");
     expect(offered(level, s, BESIDE.forge, resting(s))).toBe("strike-tongue");
+  });
+
+  it("keeps the prompt to strike in sight from the moment she has the nail, and until it is driven", () => {
+    const waits = (s: LevelState, location = "smithy-room") => waitingIn(level, s, location)?.id ?? null;
+    expect([bored(), answered()].map((s) => waits(s))).toEqual([null, null]);
+    const s = armed();
+    expect(waits(s)).toBe("strike-tongue");
+    // Back after it has caught her, too, but not outside.
+    expect(waits(failStaged(s, "tongue", true, "in-its-coils", BESIDE.forge, "capture").state)).toBe("strike-tongue");
+    expect(waits(s, "smithy-yard")).toBeNull();
+    for (const side of SIDES) expect(waits(nailed(side))).toBeNull();
+    // It says the same as the offer it waits for.
+    const w = resting(s);
+    expect(offerAt(level, s, BESIDE.forge, { sweeps: w })?.prompt).toBe(waitingIn(level, s, "smithy-room")!.prompt);
   });
 
   it("lets her strike only with the nail in her hand", () => {

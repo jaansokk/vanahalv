@@ -1600,6 +1600,35 @@ kbd {
   animation: hint-in 0.25s ease-out both;
 }
 
+/* What can be done only at its moment is there before it, dim, and lights up when it comes. */
+.level-prompt[data-moment],
+.level-prompt[data-moment] kbd {
+  transition:
+    color 0.12s ease-out,
+    background-color 0.12s ease-out,
+    border-color 0.12s ease-out,
+    box-shadow 0.12s ease-out;
+}
+
+.level-prompt[data-moment="waits"] {
+  color: rgba(242, 236, 226, 0.5);
+}
+
+.level-prompt[data-moment="waits"] kbd {
+  color: inherit;
+  border-color: rgba(242, 236, 226, 0.2);
+}
+
+.level-prompt[data-moment="now"] {
+  color: #ffe9cc;
+  box-shadow: 0 0 20px 3px rgba(255, 176, 92, 0.55);
+}
+
+.level-prompt[data-moment="now"] kbd {
+  color: #ffe9cc;
+  border-color: var(--ember);
+}
+
 /* The ending stands high, clear of the consequence the level ends on. */
 .level-ending {
   pointer-events: auto;

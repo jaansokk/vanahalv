@@ -65,6 +65,7 @@ import {
   PUT_TO_READ,
   returnToCheckpoint,
   seePage,
+  waitingIn,
   worldShown,
   type LevelEvent,
   type Offer,
@@ -294,6 +295,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [location, setLocation] = useState(() => checkpointPlace(module, start.checkpoint).location);
   const locationRef = useRef(location);
   const [offer, setOffer] = useState<Offer | null>(null);
+  // What can be done only at its moment, whose prompt is in sight before that too.
+  const waiting = useMemo(() => waitingIn(module, state, location), [module, state, location]);
   const offerRef = useRef<Offer | null>(null);
   const [line, setLine] = useState<LevelLine | null>(null);
   // Whether the world is there to be seen. Until then the screen stays dark (./world/Opening.tsx).
@@ -1471,7 +1474,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           language={language}
           title={t(module.title)}
           place={t(where.name)}
-          prompt={page ? turns && t(turns) : offer && open && !shown && !staged ? t(offer.prompt, offer.name) : null}
+          prompt={page ? turns && t(turns) : !open || shown || staged ? null : offer ? t(offer.prompt, offer.name) : waiting && t(waiting.prompt)}
+          moment={!page && waiting && (offer === null || offer.id === waiting.id) ? (offer ? "now" : "waits") : null}
           reading={page && { full: page.full }}
           input={input}
           hint={(() => {

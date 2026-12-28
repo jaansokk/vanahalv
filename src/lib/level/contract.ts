@@ -443,6 +443,13 @@ export interface InteractionDef {
    * comes of it, so `act` returns nothing: an arrival that `hangs` says what holding on does.
    */
   jumps?: boolean;
+  /**
+   * For a target that is a sweep: that its prompt stays in sight for as long as Elli is in the sweep's
+   * location and `offered` holds. It is dim while the sweep moves or is out of her reach, and lights up
+   * when a press will do it. For what can be done only for a moment at a time, so that the player knows
+   * what to wait for.
+   */
+  waits?: boolean;
   /** Whether it is offered now. Always, by default. A spent mechanism withdraws its prompt. */
   offered?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */

@@ -30,6 +30,8 @@ interface LevelHudProps {
   place: WordRuns;
   /** What Interact does here, or null. */
   prompt: WordRuns | null;
+  /** For a prompt that stays in sight until its moment: whether a press does it now. Null for any other. */
+  moment?: "waits" | "now" | null;
   /** The page of a book she reads, with whether all its words are up, or null. */
   reading?: { full: boolean } | null;
   /** The controls the player last used: the prompt names E on the keys. */
@@ -55,7 +57,7 @@ interface LevelHudProps {
   detail?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null, detail = null }: LevelHudProps) {
+export function LevelHud({ language, title, place, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null, detail = null }: LevelHudProps) {
   // The ending itself takes the focus, not its button, or a jump still being pressed as it comes would start the level over.
   // Once, as it comes: its words are new at every render, and taking it again would take it from the button.
   const end = useRef<HTMLDivElement>(null);
@@ -118,7 +120,7 @@ export function LevelHud({ language, title, place, prompt, reading = null, input
         </p>
       )}
       {!reading && prompt !== null && ending === null && (
-        <p className="level-prompt">
+        <p className="level-prompt" data-moment={moment ?? undefined}>
           {input === "keys" && <kbd>E</kbd>} <Words words={prompt} mode={language} />
         </p>
       )}

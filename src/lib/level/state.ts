@@ -4,6 +4,7 @@
 // the runtime to show. See ./README.md.
 
 import {
+  InteractionDef,
   LEVEL_FORMAT,
   type ArrivalDef,
   type BookDef,
@@ -343,6 +344,21 @@ export interface Stance {
   swimming?: boolean;
   /** Where the level's sweeps are now: taken as lying still without it. */
   sweeps?: Sweeps;
+}
+
+/**
+ * The interaction whose prompt stays in sight in `location` as things are (`InteractionDef.waits`),
+ * whether or not a press would do it now, or null.
+ */
+export function waitingIn(module: LevelModule, state: LevelState, location: Id): InteractionDef | null {
+  if (state.world.ending !== null) return null;
+  const waits = (module.interactions ?? []).filter((i) => {
+    const { target } = i;
+    return i.waits === true && "sweep" in target && module.sweeps?.some((s) => s.id === target.sweep && s.location === location);
+  });
+  if (waits.length === 0) return null;
+  const ctx = contextOf(state, null, readSweeps(module, stillSweeps(module, state), null));
+  return waits.find((i) => !i.offered || holds(() => i.offered!(ctx))) ?? null;
 }
 
 /**

@@ -1341,6 +1341,13 @@ describe("companions, arrivals and staged moments", () => {
     for (const shake of [0, -1, 1.5, NaN, true]) expect(of({ shake })).toEqual([["malformed", "moments[0].beats[0].shake"]]);
   });
 
+  it("lets a prompt wait for its moment only where that is a sweep's", () => {
+    const of = (waits: unknown, target?: unknown) => found((m) => Object.assign(at(m, "interactions"), { waits }, target ? { target } : {})).map(([code, path]) => [code, path!.replace(/^interactions\[\d+\]/, "")]);
+    expect(of(false)).toEqual([]);
+    expect(of(true)).toEqual([["malformed", ".waits"]]);
+    expect(of("yes")).toEqual([["malformed", ".waits"]]);
+  });
+
   it("lets a thing appear, at once or over a few seconds, and refuses what is no time", () => {
     const of = (appears: unknown) => found((m) => (at(m, "objects").appears = appears)).map(([code, path]) => [code, path!.replace(/^objects\[\d+\]/, "")]);
     for (const good of [true, false, { seconds: 2.5 }]) expect(of(good)).toEqual([]);

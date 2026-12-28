@@ -147,6 +147,7 @@ export const smithyScene: Scene = {
     "real-bench": ["the bench", "pink"],
     bore: ["Turn the auger", "Keera oherdit"],
     "try-nail": ["Pull at the long nail", "Tiri pikka naela"],
+    "strike-tongue": ["Strike the tongue", "Löö keelt"],
     pull: ["Pull the tongue", "Tõmba keelt"],
     sit: ["Sit down", "Istu"],
     "ending-room": ["Six of them, and room for four. It is a real bench.", "Neid on kuus ja ruumi on neljale. See on päris pink."],
@@ -298,8 +299,10 @@ export const smithyScene: Scene = {
       target: { sweep: "tongue" },
       // A step further than her arm, so that she needn't stand where it catches her, or put the nail down by mistake.
       reach: 2,
-      prompt: "strike",
+      prompt: "strike-tongue",
       gesture: "strike",
+      // It lies still for a moment at a time, so with the nail in her hand the prompt is there all along, and lights up then.
+      waits: true,
       offered: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx),
       act: (ctx) => {
         const { angle, near } = ctx.sweep("tongue")!;
