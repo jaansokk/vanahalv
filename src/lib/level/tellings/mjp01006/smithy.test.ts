@@ -3,11 +3,14 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
+import { gather } from "../../companions";
+import { actOut } from "../../companionsTesting";
+import { seatIn } from "../../moments";
 import { failAttempt, objective } from "../../state";
 import { fairFrom, readSweeps, restartSweeps, stepSweeps, type Sweeps } from "../../sweeps";
 import { comes } from "./coming";
 import { begin, does, offered, reads, resumed, sweepsWhen } from "./playing";
-import { FIVE } from "./six";
+import { BROTHERS, FIVE } from "./six";
 import { BOOK as BOOK_AT, SMITHY } from "./smithy";
 
 const inside = (x: number, z: number): Place => ({ location: "smithy-room", x: SMITHY.x + x, y: 0.06, z: SMITHY.z + z });
@@ -123,7 +126,20 @@ describe("the smithy", () => {
     for (const p of five) expect(Math.hypot(p.x - BENCH.x, p.z - BENCH.z)).toBeGreaterThan(1);
     // She can sit down from well before it, from her way out of the door too.
     expect(offered(level, s, { ...BENCH, x: BENCH.x - 1.6 })).toBe("sit-down");
+    const before = s;
     s = does(level, s, "sit-down", BENCH);
     expect(s.world.ending).toBe("room-for-six");
+    // Four of the six sit, side by side on the bench with Elli between them, and the brothers stand.
+    const at: Place = { ...BENCH, z: BENCH.z + 0.3 };
+    const company = actOut(level, before, gather(level, before, at, "before-the-bench"), "round-the-bench", at).company;
+    const seats = company.walkers.flatMap((w) => (w.sit ? [w.sit] : []));
+    expect(company.walkers.filter((w) => !w.sit).map((w) => w.id).sort()).toEqual([...BROTHERS].sort());
+    const hers = seatIn(level, { moment: "round-the-bench", beat: 1, at: 0, ran: 0 })!;
+    const along = [...seats, hers].map((p) => p.x - BENCH.x).sort((a, b) => a - b);
+    expect(along).toHaveLength(4);
+    expect(along.indexOf(hers.x - BENCH.x)).toBeGreaterThan(0);
+    expect(along.indexOf(hers.x - BENCH.x)).toBeLessThan(3);
+    along.reduce((a, b) => (expect(b - a).toBeGreaterThan(0.4), b));
+    expect(Math.max(...along.map(Math.abs))).toBeLessThan(0.7);
   });
 });

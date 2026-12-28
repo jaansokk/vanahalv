@@ -10,7 +10,7 @@ import { SPEED } from "../locomotion";
 import { body, paced, type Flat, type Vec3 } from "../traversal/body";
 import { facing, go, shareOf, stand, turnsOf, type Turns } from "../turning";
 import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies";
-import type { CompanionDef, Id, LeapDef, LevelModule, LevelState, Place, Spot } from "./contract";
+import type { CompanionDef, Id, LeapDef, LevelModule, LevelState, Place, SeatDef, Spot } from "./contract";
 import { figurePost, groundOf, laneAt, laneRoom, onHerLane, spotsAround, WALKS, wayRound, type Ground } from "./ground";
 import { inFrame, type Camera } from "./guidance";
 import { groundDistance, locationAt } from "./place";
@@ -84,6 +84,8 @@ export interface Walker extends Vec3 {
   leap?: { from: Vec3; by: LeapDef; seconds: number; at: number };
   vanish?: { seconds: number; at: number };
   face?: Spot;
+  /** What it sits on once it has walked where it goes. Only its figure sits: it stands there for everything else. Under an ending too. */
+  sit?: SeatDef;
 }
 
 /** A point of the way Elli came, `s` metres along it. */
@@ -884,12 +886,13 @@ class Stepping {
   }
 }
 
-/** The world's word on who is present and what each does, taken up by those in the level. */
+/** The world's word on who is present and what each does, taken up by those in the level. Nobody sits any more. */
 function reconcile(module: LevelModule, company: Company, state: LevelState): Company {
   const world = state.world.companions ?? {};
   const present = (id: Id) => world[id] !== undefined && world[id]!.doing !== "away";
   const walkers = company.walkers
     .filter((w) => present(w.id) && !gone(w))
+    .map((w) => (w.sit ? { ...w, sit: undefined } : w))
     .map((w): Walker => {
       const s = world[w.id]!;
       const doing = s.doing === "waiting" ? "waiting" : "following";

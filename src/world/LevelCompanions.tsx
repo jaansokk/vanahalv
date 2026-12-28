@@ -12,9 +12,10 @@ import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany,
 import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
+import { stepSeated, UPRIGHT, type Seated } from "../lib/level/sitting";
 import { footingOf, type Carriage } from "../lib/footing";
 import { clipMoves, STANDS } from "../lib/moves";
-import { madeId } from "../lib/made/catalogue";
+import { findPerson, madeId } from "../lib/made/catalogue";
 import { leanBone } from "../lib/pose";
 import { between, LEAP, strideAt, strideOf } from "../lib/stride";
 import { body as inPlay } from "../lib/traversal/body";
@@ -31,6 +32,7 @@ import { Person } from "./made/Person";
 // without clips of its own swings its limbs as a stand-in for a walk (../lib/stride.ts).
 
 const DEG = Math.PI / 180;
+const UP = new Vector3(0, 1, 0);
 
 interface ClockProps {
   module: LevelModule;
@@ -99,6 +101,8 @@ interface Gait {
   how: Carriage;
   /** Whether it steps round on the spot. */
   turning: boolean;
+  /** How far its figure is from where it stands, on its way to a seat or on it. */
+  seated: Seated;
   /** Draws the figure `dt` seconds on, once it is where it goes: its feet stay where they stand on the ground. */
   draw: ((dt: number) => void) | null;
 }
@@ -112,10 +116,12 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, draw: null });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, draw: null });
+  const figure = useRef<Group>(null);
   useHider(group, true);
   const height = heightIn(module, def.id);
   const made = madeId(def.asset);
+  const seat = made === null ? undefined : findPerson(made)?.moves.sit?.seat;
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
   useFrame((_, rawDt) => {
@@ -151,6 +157,11 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       const y = put || w.leap ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
       g.position.set(w.x, y, w.z);
       g.rotation.set(0, w.yaw * DEG, 0);
+      if (seat !== undefined && figure.current) {
+        l.seated = stepSeated(put ? UPRIGHT : l.seated, w, height, seat, dt);
+        const { x, y, z } = l.seated.off;
+        figure.current.position.set(x, y, z).applyAxisAngle(UP, -w.yaw * DEG);
+      }
       if (turns) {
         l.how.yaw = w.yaw;
         l.how.look = w.look;
@@ -172,7 +183,9 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       <group ref={group} visible={false}>
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
-            <Person id={made} look="game" height={height} motion={() => ({ does: "stand", speed: gait.current.speed, leaps: gait.current.leaps, shown: gait.current.shown })} />
+            <group ref={figure}>
+              <Person id={made} look="game" height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : "stand", speed: Math.max(gait.current.speed, gait.current.seated.speed), leaps: gait.current.leaps, shown: gait.current.shown })} />
+            </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
           )}

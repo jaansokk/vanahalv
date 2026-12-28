@@ -15,7 +15,8 @@
 // calf lifted behind her it lies on the calf with the rest of the calf showing under the hem, instead
 // of the skirt being thrown out to the heel. A point that would end inside a leg is moved out of it.
 //
-// What it hangs as with no leg in its way is ./gown.ts's cut of it.
+// What it hangs as with no leg in its way is ./gown.ts's cut of it. Where she sits, what would hang
+// through the seat lies on it instead, and what is over its edge hangs down before it.
 //
 // Nothing is remembered from one pose to the next: the same pose gives the same skirt. Pure
 // three.js, so it can be tested without a renderer.
@@ -23,6 +24,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3, type SkinnedMesh } from "three";
 import { bodyLimb, boneIndex, insideLimb, outOfLimb, skinMatrix, type Limb } from "./limbs";
 import { AROUND, TRUNK, type Pattern } from "./gown";
+import type { SeatDef } from "./level/contract";
 
 /** How the cloth behaves, as trial values, in the body's own units. */
 export const DRAPE = {
@@ -46,6 +48,10 @@ export const DRAPE = {
   plumbOver: 3,
   /** How much longer than at rest the cloth between two points may be drawn: its give. */
   give: 0.06,
+  /** How far the cloth lies over a seat, how far before its edge it begins to be held up by it, and how much of what is left of it there spreads out. */
+  lies: 0.012,
+  edge: 0.05,
+  spread: 0.12,
 };
 
 /** The furthest the cloth is swung from hanging straight down to lie on a leg: nearly straight up. */
@@ -57,8 +63,8 @@ export interface Skirt {
   geometry: BufferGeometry;
   /** How many rings it has, top to hem, each of `AROUND` points. */
   rings: number;
-  /** Places every point for the pose the body's skeleton is in now. Its bones' places in the world must be up to date. */
-  hang(): void;
+  /** Places every point for the pose the body's skeleton is in now, on `seat` if she sits. Its bones' places in the world must be up to date. */
+  hang(seat?: SeatDef | null): void;
   /** How far each point is from where it would hang with no leg in its way, after the last `hang`. */
   moved: Float32Array;
   /** How long the cloth is at rest between each point and the one above it in its line, and 0 for the top ring. */
@@ -191,6 +197,26 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   const point = new Float32Array(3);
   /** Which way is up for each ring, as her trunk holds it. */
   const rise = new Float32Array(rings * 3);
+
+  /** What she sits on, in the mesh's space: the middle of its front edge, on top, the way out over it, and how high it is. */
+  const edge = new Vector3();
+  const off = new Vector3();
+  let high = 0;
+
+  /** Lays `point`, `long` from the one above it at `above` and on its way out at `i`, on the seat where it would be in it or under it. What cloth is left spreads out a little. */
+  function onSeat(i: number, above: number, long: number): void {
+    const array = position.array as Float32Array;
+    const before = (point[0]! - edge.x) * off.x + (point[2]! - edge.z) * off.z;
+    const u = Math.min(1, Math.max(0, 1 - before / DRAPE.edge));
+    const floor = edge.y + DRAPE.lies - high * (1 - u * u * (3 - 2 * u));
+    if (u === 0 || point[1]! >= floor) return;
+    const [ax, ay, az] = [array[above]!, array[above + 1]!, array[above + 2]!];
+    const reached = ay > floor ? (ay - floor) / (ay - point[1]!) : 0;
+    const left = long * (1 - reached) * DRAPE.spread;
+    point[0] = ax + (point[0]! - ax) * reached + way[i]! * left;
+    point[1] = floor;
+    point[2] = az + (point[2]! - az) * reached + way[i + 2]! * left;
+  }
 
   /** How far along its way out the point at `i` must go to be beyond every limb: 0 where none is in its way. */
   function beyond(i: number): number {
@@ -332,6 +358,7 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
           swing(i, r, ax, ay, az, long, free);
         }
         if (caught(point[0]!, point[1]!, point[2]!)) clear();
+        if (high > 0) onSeat(i, above, long);
       }
       array.set(point, i);
       moved[p] = Math.hypot(point[0]! - base[i]!, point[1]! - base[i + 1]!, point[2]! - base[i + 2]!);
@@ -359,8 +386,15 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
     base[i + 2] = base[i + 2]! + dz * short;
   }
 
-  function hang(): void {
+  function hang(seat: SeatDef | null = null): void {
     meshInverse.copy(mesh.matrixWorld).invert();
+    high = 0;
+    if (seat) {
+      const yaw = (seat.yaw * Math.PI) / 180;
+      edge.set(seat.x, seat.y, seat.z).applyMatrix4(meshInverse);
+      off.set(Math.sin(yaw), 0, Math.cos(yaw)).transformDirection(meshInverse);
+      high = Math.max(0, edge.y);
+    }
     trunk.forEach((bone, k) => skinMatrix(mesh, bone, meshInverse, held[k]!));
     limbs.forEach((limb, l) => under[l]!.copy(skinMatrix(mesh, limb.bone, meshInverse, over[l]!)).invert());
     if (first >= 0) pivot.copy(middle).applyMatrix4(held[hips]!);

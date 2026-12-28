@@ -130,6 +130,8 @@ export interface MadeMove {
   loops: boolean;
   /** Where the body is when it ends on the ground, as lying does. Without it the person counts as an upright post. */
   lies?: Lying;
+  /** How high the seat is that it ends on, in metres, as sitting does. */
+  seat?: number;
 }
 
 /** The box round a body on the ground, arms and what fell from the hands left out: from and to across, up and along, in shares of the person's height, from their place and facing +z. */

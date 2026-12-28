@@ -1,7 +1,8 @@
 // Lays the work Elli does with her whole body (./level/work.ts) on her bones: her hips lowered and
 // drawn back with her feet kept where they stand, her back leant and turned, and both hands on what
-// they hold. Laid over a clip after the mixer has run, a stand-in until clips replace it. Pure
-// three.js, so it can be tested on her body without a renderer.
+// they hold. Her sitting (./level/sitting.ts) goes the same way, with her feet off the ground. Laid
+// over a clip after the mixer has run, a stand-in until clips replace it. Pure three.js, so it can
+// be tested on her body without a renderer.
 
 import { Quaternion, Vector3, type Object3D } from "three";
 import { LEAN_HIPS, type WorkHand, type WorkPose } from "./level/work";
@@ -25,6 +26,13 @@ const spot = new Vector3();
 const turn = new Quaternion();
 const parentQ = new Quaternion();
 
+/** A direction of her own space, in the world, and a place in it. */
+const inWorld = (v: Vec3, { ahead, across }: Footing, into: Vector3) => into.set(0, v.y, 0).addScaledVector(across, v.x).addScaledVector(ahead, v.z);
+const standing = (v: Vec3, at: Footing, into: Vector3) => {
+  inWorld(v, at, into);
+  return into.set(into.x + at.feet.x, into.y + at.feet.y, into.z + at.feet.z);
+};
+
 /** Turns `bone` to `world`, a turn in world space. */
 function turnTo(bone: Object3D, world: Quaternion): void {
   if (!bone.parent) return;
@@ -34,13 +42,14 @@ function turnTo(bone: Object3D, world: Quaternion): void {
 }
 
 /** Her hips, legs and back as `pose` has them, `pose.weight` of the way from how they are. */
-export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, { ahead, across }: Footing): void {
+export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, at: Footing): void {
+  const { ahead, across } = at;
   const w = pose.weight;
   if (w <= 0 || !model.parent) return;
   model.updateWorldMatrix(true, true);
   const legs = SIDES.flatMap((side) => {
     const [thigh, calf, foot, ball] = ["thigh", "calf", "foot", "ball"].map((b) => bones.get(`${b}_${side}`));
-    return thigh && calf && foot && ball ? [{ thigh, calf, foot, ankle: foot.getWorldPosition(new Vector3()), ball: ball.getWorldPosition(new Vector3()), flat: foot.getWorldQuaternion(new Quaternion()) }] : [];
+    return thigh && calf && foot && ball ? [{ side, thigh, calf, foot, ankle: foot.getWorldPosition(new Vector3()), ball: ball.getWorldPosition(new Vector3()), flat: foot.getWorldQuaternion(new Quaternion()) }] : [];
   });
   const pelvis = bones.get("pelvis");
   if (pelvis) leanBone(pelvis, across, pose.lean * LEAN_HIPS * w);
@@ -50,10 +59,13 @@ export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, { ahea
   model.position.copy(model.parent.worldToLocal(place));
   model.updateWorldMatrix(false, true);
   for (const leg of legs) {
+    const goes = pose.feet?.[leg.side];
+    if (goes) leg.ankle.lerp(standing(goes.at, at, spot), w);
     leg.ankle.y += heels;
     bendLeg(leg.thigh, leg.calf, leg.foot, leg.ankle, ahead);
     // Her feet stay flat, or turned down about the balls of them as her heels come up.
     turnTo(leg.foot, leg.flat);
+    if (goes) leanBone(leg.foot, across, goes.toes * w);
     const long = Math.hypot(leg.ball.x - leg.ankle.x, leg.ball.z - leg.ankle.z);
     if (heels > 0 && long > 1e-4) leanBone(leg.foot, across, Math.asin(Math.min(0.9, heels / long)));
   }
@@ -80,17 +92,13 @@ const way = new Vector3();
 const elbow = new Vector3();
 const shoulder = new Vector3();
 
-const inWorld = (v: Vec3, { ahead, across }: Footing, into: Vector3) => into.set(0, v.y, 0).addScaledVector(across, v.x).addScaledVector(ahead, v.z);
 
 function grip(bones: Bones, side: "l" | "r", to: WorkHand, at: Footing): void {
   const bone = (name: string) => bones.get(`${name}_${side}`);
   const [upper, lower, hand] = [bone("upperarm"), bone("lowerarm"), bone("hand")];
   if (!upper || !lower || !hand) return;
   const out = side === "l" ? 1 : -1;
-  inWorld(to.wrist, at, spot);
-  spot.x += at.feet.x;
-  spot.y += at.feet.y;
-  spot.z += at.feet.z;
+  standing(to.wrist, at, spot);
   // Her elbows out and back with her hands low, and out and ahead with them over her head.
   const over = Math.min(1, Math.max(0, (spot.y - upper.getWorldPosition(shoulder).y) / shoulder.distanceTo(lower.getWorldPosition(way))));
   elbow.copy(at.across).multiplyScalar(out).addScaledVector(at.ahead, -0.6 + 1.3 * over).addScaledVector(UP, -0.7 * (1 - over));
@@ -102,7 +110,8 @@ function grip(bones: Bones, side: "l" | "r", to: WorkHand, at: Footing): void {
   layHand(hand, middle, first, last, along, little);
   // Her palm faces what she grips, and her fingers close round it.
   palm.crossVectors(along, little).multiplyScalar(-out).normalize();
-  const bent = (by: number) => way.copy(along).multiplyScalar(Math.cos(by)).addScaledVector(palm, Math.sin(by));
+  const curl = to.curl ?? 1;
+  const bent = (by: number) => way.copy(along).multiplyScalar(Math.cos(by * curl)).addScaledVector(palm, Math.sin(by * curl));
   for (const finger of FINGERS)
     for (let i = 1; i <= 3; i++) {
       const [joint, next] = [bone(`${finger}_0${i}`), bone(i < 3 ? `${finger}_0${i + 1}` : `${finger}_04_leaf`)];

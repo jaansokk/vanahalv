@@ -26,6 +26,7 @@ import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } fr
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
+import { beforeSeat, SIT } from "./sitting";
 import { SWEEPS, fairFrom, readSweeps, spineOf, stillSweeps, sweptBy } from "./sweeps";
 
 export type ProblemCode =
@@ -105,6 +106,8 @@ interface MadeEntry {
   figure: boolean;
   moves?: readonly string[];
   lies?: readonly string[];
+  /** How high the seat is that a person who can `sit` sits down on, in metres. */
+  seat?: number;
 }
 
 /** The models a module may name. */
@@ -121,7 +124,7 @@ export const LIBRARY_CATALOG: AssetCatalog = {
   library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])),
   made: new Map<string, MadeEntry>([
     ...THINGS.map((t) => [t.id, { figure: false }] as const),
-    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves), lies: Object.keys(p.moves).filter((m) => p.moves[m]!.lies) }] as const),
+    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves), lies: Object.keys(p.moves).filter((m) => p.moves[m]!.lies), seat: p.moves.sit?.seat }] as const),
   ]),
 };
 
@@ -656,10 +659,16 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Companions: library figures that go with Elli. Where they stand is checked once the data holds.
   const companions = new Set<string>();
+  /** Those who can sit down, and on how high a seat. */
+  const sitters = new Map<string, number>();
   list("companions", false).forEach((c, i) => {
     const path = `companions[${i}]`;
     if (!isRecord(c)) return add("malformed", path, "A companion must be an object.");
-    if (claim(c.id, `${path}.id`)) companions.add(c.id);
+    const high = isMade(c.asset) ? catalog.made?.get(c.asset.slice(5))?.seat : undefined;
+    if (claim(c.id, `${path}.id`)) {
+      companions.add(c.id);
+      if (high !== undefined) sitters.set(c.id, high);
+    }
     text(c.name, `${path}.name`);
     library(c.asset, `${path}.asset`, true);
     if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
@@ -696,6 +705,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!holds) add("bad-geometry", `${path}.area`, "The area is outside every location, so Elli never arrives in it.");
   });
 
+  /** Where someone sits in a beat. */
+  const seat = (v: unknown, path: string) => {
+    if (!isRecord(v) || ![v.x, v.y, v.z, v.yaw].every(isNumber)) add("bad-geometry", path, "A seat is the middle of its front edge, x and z, how high it is, y, and the way someone on it faces, yaw, in degrees.");
+  };
+
   // Staged moments: beats that each last a while, and all together not too long, for companions the level has.
   list("moments", false).forEach((x, i) => {
     const path = `moments[${i}]`;
@@ -726,6 +740,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           else if (!isRecord(to) || !isNumber(to.x) || !isNumber(to.z) || (to.height !== undefined && !(isNumber(to.height) && to.height > 0))) add("bad-geometry", `${at}.leap.${id}`, "A leap is how far it goes along x and z, and how high, above 0, if given.");
         }
       }
+      if (b.sit !== undefined && !isRecord(b.sit)) add("malformed", `${at}.sit`, "sit maps companions to seats.");
+      for (const [id, to] of isRecord(b.sit) ? Object.entries(b.sit) : []) {
+        named(id, `${at}.sit.${id}`);
+        seat(to, `${at}.sit.${id}`);
+        if (companions.has(id) && !sitters.has(id)) add("bad-moment", `${at}.sit.${id}`, `"${id}" can't sit down: only a made person who has that movement can.`);
+      }
       if (isRecord(b.walk) && isRecord(b.leap)) for (const id of Object.keys(b.leap)) if (id in b.walk) add("bad-moment", `${at}.leap.${id}`, `"${id}" can't walk and leap in one beat.`);
       if (b.vanish !== undefined) {
         if (!Array.isArray(b.vanish)) add("malformed", `${at}.vanish`, "vanish lists companions.");
@@ -741,8 +761,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
       if (b.elli !== undefined) {
-        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => k !== "face")) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, as { face }.");
-        else spot(b.elli.face, `${at}.elli.face`);
+        if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => k !== "face" && k !== "sit")) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks and what she sits on, as { face, sit }.");
+        else {
+          if (b.elli.face !== undefined || b.elli.sit === undefined) spot(b.elli.face, `${at}.elli.face`);
+          if (b.elli.sit !== undefined) seat(b.elli.sit, `${at}.elli.sit`);
+        }
       }
       if (b.camera !== undefined) spot(b.camera, `${at}.camera`);
     });
@@ -1152,7 +1175,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   if (problems.length === 0) checkBuildings(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkMoverWays(candidate as unknown as LevelModule, add);
-  if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkBehaviour(candidate as unknown as LevelModule, catalog, add);
   return done();
 }
 
@@ -1402,6 +1425,40 @@ function checkSweeps(module: LevelModule, state: LevelState, add: (code: Problem
 }
 
 /**
+ * Whether everyone a moment has sit down can: Elli with room to stand before a seat she can get up
+ * onto, and a companion on a seat as high as the one it sits down on, near where it walks to first.
+ */
+function checkSeats(module: LevelModule, catalog: AssetCatalog, state: LevelState, add: (code: ProblemCode, path: string, message: string) => void) {
+  const terrain = worldTerrain(module, state.world);
+  module.moments?.forEach((x, i) => {
+    const goes = new Map<Id, Spot>();
+    x.beats.forEach((b, j) => {
+      const path = `moments[${i}].beats[${j}]`;
+      const hers = b.elli?.sit;
+      if (hers) {
+        const p = beforeSeat(hers);
+        const high = hers.y - groundBelow(terrain, p.x, p.z, hers.y);
+        if (!standable(module, { ...p, y: hers.y - high }, terrain)) add("bad-moment", `${path}.elli.sit`, `Elli can't stand before the seat, at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}), to sit down on it: give her level, dry, safe ground with room there`);
+        else if (high < SIT.high[0] || high > SIT.high[1]) add("bad-moment", `${path}.elli.sit`, `The seat is ${high.toFixed(2)} m over the ground before it: Elli sits down on one from ${SIT.high[0]} to ${SIT.high[1]} m high`);
+      }
+      for (const [id, p] of [...Object.entries(b.enter ?? {}), ...Object.entries(b.walk ?? {})]) goes.set(id, p);
+      for (const id of Object.keys(b.leap ?? {})) goes.delete(id);
+      for (const [id, seat] of Object.entries(b.sit ?? {})) {
+        const asset = module.companions?.find((c) => c.id === id)?.asset;
+        const sitsAt = catalog.made?.get(asset?.slice(5) ?? "")?.seat ?? 0;
+        const p = goes.get(id);
+        if (!p || Math.hypot(p.x - seat.x, p.z - seat.z) > SIT.near) {
+          add("bad-moment", `${path}.sit.${id}`, `"${id}" isn't by the seat: have it walk to within ${SIT.near} m of it first, in this beat or one before`);
+          continue;
+        }
+        const high = seat.y - groundBelow(terrain, p.x, p.z, seat.y);
+        if (!(Math.abs(high - sitsAt) <= SIT.slack)) add("bad-moment", `${path}.sit.${id}`, `The seat is ${high.toFixed(2)} m over the ground before it, and "${id}" sits down on one ${sitsAt} m high`);
+      }
+    });
+  });
+}
+
+/**
  * Whether the level's companions have room, in a playthrough as it starts: all of them beside Elli at
  * every checkpoint, since a restore stands whoever is present there, and each where it is told to
  * wait or walk. In a side view, where they stand is off Elli's lane.
@@ -1466,7 +1523,7 @@ function unknownInOutcome(module: LevelModule, outcome: unknown): string | null 
   return null;
 }
 
-function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void) {
+function checkBehaviour(module: LevelModule, catalog: AssetCatalog, add: (code: ProblemCode, path: string, message: string) => void) {
   // Each problem once, named with the first variation it shows in.
   const seen = new Set<string>();
   const once = (code: ProblemCode, path: string, message: string, label: string) => {
@@ -1600,6 +1657,7 @@ function checkBehaviour(module: LevelModule, add: (code: ProblemCode, path: stri
     });
     checkBooks(module, world, (path, message) => once("bad-book", path, message, label));
     checkCompanions(module, started.state, (code, path, message) => once(code, path, message, label));
+    checkSeats(module, catalog, started.state, (code, path, message) => once(code, path, message, label));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
     module.sources?.forEach((l, i) => ask(l.active, `sources[${i}].active`));

@@ -23,6 +23,7 @@ import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
 import type { Palm } from "../lib/level/gesture";
+import type { SeatDef } from "../lib/level/contract";
 import type { WorkPose } from "../lib/level/work";
 import { legsOf, skirt as hungSkirt } from "../lib/drape";
 import { figureOf, type FigureId, type Weight } from "../lib/figure";
@@ -76,8 +77,10 @@ export interface ElliMotion {
   reach?: { at: Vec3; weight: number } | null;
   /** In a level, a squat: how far her hips go down, in metres, with her feet kept where they stand, and how far she leans, in radians. */
   crouch?: { depth: number; lean: number } | null;
-  /** In a level, how she stands and holds on as she strikes, heaves or bores (../lib/level/work.ts). */
+  /** In a level, how she stands and holds on as she strikes, heaves or bores (../lib/level/work.ts), or sits (../lib/level/sitting.ts). */
   work?: WorkPose | null;
+  /** In a level, what she sits on, which her nightgown lies on. */
+  seat?: SeatDef | null;
   /** In a level, a point to look at instead of the nearest target, as what she hesitates over. */
   look?: Vec3 | null;
 }
@@ -247,7 +250,7 @@ function childMesh(mesh: SkinnedMesh, shape: string): BufferGeometry {
 /** What she wears over her painted body: its meshes, hung beside her body's, and what places the cloth for a pose, where cloth is placed. */
 interface Worn {
   meshes: Mesh[];
-  hang?: () => void;
+  hang?: (seat?: SeatDef | null) => void;
 }
 
 /** The nightgown's cloth: seen from both sides, since a skirt and a sleeve are open at their ends. */
@@ -609,7 +612,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
 
   // What she wears with the nightgown, hung beside her body on its skeleton. Its cloth is placed
   // again for each pose, at the end of `update`.
-  const hang = useRef<(() => void) | null>(null);
+  const hang = useRef<Worn["hang"] | null>(null);
   useEffect(() => {
     if (outfit !== "nightgown") return;
     const bodyMesh = model.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
@@ -1025,7 +1028,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
         handsAgain?.();
         // Her pose is final: the cloth she wears is placed for it.
-        hang.current?.();
+        hang.current?.(m.seat);
         // In a level, where her body is now, posed: her joints, and the top of her head along her neck.
         if (glow) {
           const points = elliBody.points;

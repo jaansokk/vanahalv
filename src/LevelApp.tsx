@@ -24,7 +24,8 @@ import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./li
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { asideFor, heldIn, play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { asideFor, heldIn, play, seatIn, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
@@ -459,11 +460,15 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     [clearLine, showLine],
   );
 
-  /** Shows what the staged moment has objects show and Elli watch, in the beat it is in, or, given null, nothing of it any more. */
+  /** Shows what the staged moment has objects show and Elli watch and sit on, in the beat it is in, or, given null, nothing of it any more. Under an ending she stays as it left her. */
   const showBeat = useCallback(
     (now: Staging | null) => {
       actedRef.current = now && shownIn(module, stateRef.current.world, now);
       setActed(actedRef.current);
+      if (!now && stateRef.current.world.ending !== null) return;
+      const seat = now && seatIn(module, now);
+      if (seat && seat !== traversal.seat) traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
+      traversal.seat = seat;
       const spot = now && watched(module, now);
       traversal.watch = spot && { x: spot.x, y: spot.y ?? feetNow().y + WATCH_HEIGHT, z: spot.z };
     },

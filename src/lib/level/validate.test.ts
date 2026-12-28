@@ -1266,6 +1266,33 @@ describe("companions, arrivals and staged moments", () => {
     for (const elli of ["face", { face: { x: 1, z: 1 }, walk: { x: 2, z: 2 } }]) expect(of({ elli })).toEqual([["malformed", "moments[0].beats[0].elli"]]);
   });
 
+  it("has Elli and a companion who can sit down on a seat they can get to, and refuses one they can't", () => {
+    // A bench beyond the lane, which only birch, a made person, can sit on beside her.
+    const bench = { id: "bench", at: [13, 0.225, 0.3], size: [1.6, 0.45, 0.3] };
+    const seat = { x: 12.7, y: 0.45, z: 0.46, yaw: 0 };
+    const of = (extra: Loose, high = 0.45) =>
+      found((m) => {
+        m.shapes = [...(m.shapes as unknown[]), { ...bench, at: [13, high / 2, 0.3], size: [1.6, high, 0.3] }];
+        Object.assign(beat(m), { walk: { birch: { x: 13.2, z: 0.9 } } }, extra);
+        delete (beat(m, 1).leap as Loose).ash;
+      });
+    const hers = "moments[0].beats[0].elli.sit";
+    const its = "moments[0].beats[0].sit";
+    expect(of({ elli: { sit: seat }, sit: { birch: { ...seat, x: 13.2 } } })).toEqual([]);
+    expect(of({ elli: { sit: seat, face: { x: 12, z: 3 } } })).toEqual([]);
+    for (const sit of [null, {}, { x: 1, z: 1 }, { ...seat, yaw: "south" }]) expect(of({ elli: { sit } })).toEqual([["bad-geometry", hers]]);
+    // In the bench, and on one too high to get up onto.
+    expect(of({ elli: { sit: { ...seat, z: 0.2 } } })).toEqual([["bad-moment", hers]]);
+    expect(of({ elli: { sit: { ...seat, y: 0.9 } } }, 0.9)).toEqual([["bad-moment", hers]]);
+    expect(of({ sit: ["birch"] })).toEqual([["malformed", its]]);
+    expect(of({ sit: { oak: seat } })).toEqual([["unknown-reference", `${its}.oak`]]);
+    // A library figure has no such movement, and nobody sits down far from where they stand.
+    expect(of({ sit: { ash: seat } })).toEqual([["bad-moment", `${its}.ash`]]);
+    expect(of({ sit: { birch: { ...seat, x: 11.9 } } })).toEqual([["bad-moment", `${its}.birch`]]);
+    expect(of({ walk: undefined, sit: { birch: seat } })).toEqual([["bad-moment", `${its}.birch`]]);
+    expect(of({ sit: { birch: { ...seat, x: 13.2, y: 0.3 } } }, 0.3)).toEqual([["bad-moment", `${its}.birch`]]);
+  });
+
   it("refuses an arrival by hanging from what isn't there or can't be held, or where her feet never hang", () => {
     const bough = { id: "bough", at: [15, 2.3, 2], size: [2, 0.12, 0.12], grip: "branch" };
     const hangs = (shape: Loose, change: Loose = {}) =>
