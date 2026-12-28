@@ -82,13 +82,13 @@ const drained = (ctx: LevelContext) => ctx.solved("pond-drained");
 /** How far her feet are out from the shore, below 0 over the water. */
 const out = (p: Spot | null) => (p === null ? Infinity : outOf(p.x - POND.x, p.z - POND.z));
 
-/** Where the five wait, round the stump and off the road. */
+/** Where the five wait, off the road in a half ring behind the stump, so that each can get to their place whoever stands already. */
 const WAITS: Readonly<Record<string, Spot>> = {
-  elder: { x: 81, z: -1.7 },
-  middle: { x: 80.9, z: -2.7 },
-  "elders-wife": { x: 79.9, z: -3.3 },
-  "middles-wife": { x: 80.8, z: -3.8 },
-  "youngests-wife": { x: 78.8, z: -3.1 },
+  elder: { x: 81.2, z: -1.6 },
+  middle: { x: 80.9, z: -2.8 },
+  "middles-wife": { x: 79.8, z: -3.4 },
+  "elders-wife": { x: 78.7, z: -2.8 },
+  "youngests-wife": { x: 78.4, z: -1.6 },
 };
 /** Which of the flat stones by the water each kneels on: whoever walks first goes the furthest round, so that none has another in the way. The one nearest the dam is left for Elli. */
 const KNEELS: Readonly<Record<string, number>> = { elder: 1, middle: 2, "elders-wife": 3, "middles-wife": 5, "youngests-wife": 4 };
