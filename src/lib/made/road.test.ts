@@ -27,6 +27,12 @@ describe("a pose with an arc", () => {
     expect(during(change, 0.5).at.toArray()).toEqual([2, 2, 0]);
     expect(during(change, 1).at.toArray()).toEqual([4, 0, 0]);
   });
+
+  it("takes along what only shows as it goes, if that says where it was", () => {
+    const [hidden, to] = [{ at: [0, 0, 0], hidden: true }, { at: [4, 0, 0], arc: [0, 2, 0] }] as const;
+    expect(during(changeOf(placing(hidden), hidden, to), 0.5).at.toArray()).toEqual([2, 2, 0]);
+    expect(during(changeOf(placing({ hidden: true }), { hidden: true }, to), 0.5).at.toArray()).toEqual([4, 0, 0]);
+  });
 });
 
 describe("the pair of eyes", () => {
@@ -223,7 +229,31 @@ describe("the heap of branches and the bough over it", () => {
     // It clears Elli's head where she lands, and stands on its legs.
     const above = parts.filter((p) => !p.startsWith("leg")).flatMap((p) => points("branch-heap", "over", p)).filter((p) => Math.abs(p.x - 3.3) < 0.4 && Math.abs(p.z) < 0.4);
     expect(Math.min(...above.map((p) => p.y))).toBeGreaterThan(1.3);
-    for (const leg of parts.filter((p) => p.startsWith("leg"))) expect(Math.abs(boxOf(points("branch-heap", "over", leg)).min.y), leg).toBeLessThan(0.45);
+    // One of its feet is still down in the bed, the others are on the bank.
+    const feet = parts.filter((p) => p.startsWith("leg")).map((leg) => boxOf(points("branch-heap", "over", leg)).min.y).sort((a, b) => a - b);
+    expect(feet[0]).toBeGreaterThan(-1.65);
+    expect(feet[0]).toBeLessThan(-1);
+    for (const y of feet.slice(1)) expect(Math.abs(y)).toBeLessThan(0.45);
+  });
+
+  it("clears the bough it lies under, and goes round whoever stands on the edge of the bank", () => {
+    const [cut, near] = [0.1, 0.2];
+    for (const [from, to] of [["shut", "over"], ["over", "gone"]] as const) for (const part of parts) {
+      const [a, b] = [poseOf(heap, from, part), poseOf(heap, to, part)];
+      const change = changeOf(placing(a), a, b);
+      const own = layersOf(heap).filter((l) => l.part === part).flatMap((l) => {
+        const p = l.geometry.getAttribute("position");
+        return Array.from({ length: Math.floor(p.count / 5) }, (_, i) => new Vector3(p.getX(i * 5), p.getY(i * 5), p.getZ(i * 5)));
+      });
+      // Lying still it reaches over the bank, so it has to draw off first.
+      for (let u = from === "shut" ? 0.15 : 0; u <= 1; u += 0.05) {
+        const { at, turn, scale } = during(change, u);
+        const now = own.map((p) => p.clone().multiply(scale).applyQuaternion(turn).add(at));
+        expect(now.some((q) => q.y > 0.1 && q.y < 1.15 && Math.hypot(q.x - 2.75, q.z) < near), `${part} through her, ${from} to ${to}, ${u}`).toBe(false);
+        const through = now.filter((q) => q.x > BOUGH.from && q.x < BOUGH.to && Math.hypot(q.y - BOUGH.top + 0.12, q.z) < cut);
+        expect(through.length / own.length, `${part} through the bough, ${from} to ${to}, ${u}`).toBeLessThan(0.002);
+      }
+    }
   });
 
   it("goes up before it goes along, so that it never sweeps through whoever stands on the bank", () => {
