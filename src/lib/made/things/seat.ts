@@ -42,7 +42,8 @@ function half(side: 1 | -1): Drawn[] {
   const out: Drawn[] = [];
   const back = BREAK.map(([z, x, more]): V2 => [z * DEEP, x + (side * more > 0 ? more : 0) + side * 0.0012]);
   // Worn pale by all who have sat on it, so that it is seen before a grey wall.
-  const seat = (g: BufferGeometry, up: number) => out.push({ surface: "wood", geometry: toned(put(laid(oneGrain(put(g, [0, 0, up]))), [0, middle, 0]), 1.45) });
+  // Worn pale by whoever sat there, so that it stands out before old boards.
+  const seat = (g: BufferGeometry, up: number) => out.push({ surface: "woodPale", geometry: toned(put(laid(oneGrain(put(g, [0, 0, up]))), [0, middle, 0]), 1.3) });
   seat(cut([...back, ...edge(1), ...edge(-1).reverse()], THICK), 0);
   for (const low of [false, true]) {
     const at = middle + (THICK / 4) * (low ? -1 : 1);

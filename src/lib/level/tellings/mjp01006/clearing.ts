@@ -138,7 +138,7 @@ export const clearingScene: Scene = {
   ],
   // The sun is behind the shed, so its front is in the shade: what the lit road throws back at it shows the bench, and the faces of those on it.
   sources: [
-    { id: "off-the-road", at: { ...from(BENCH, 0, 2.6), y: 1.9 }, colour: "#ffc48f", strength: 9, reach: 6.5 },
+    { id: "off-the-road", at: { ...from(BENCH, 0.2, 2.1), y: 1.9 }, colour: "#ffc48f", strength: 11, reach: 6 },
     { id: "on-the-block", at: { x: BLOCK.x + 0.9, y: 1.5, z: BLOCK.z + 1.1 }, colour: "#ffcf9f", strength: 10, reach: 3 },
   ],
   objects: [
@@ -201,7 +201,7 @@ export const clearingScene: Scene = {
     {
       id: "strike-the-bench",
       target: { object: "seat" },
-      reach: 1.8,
+      reach: 2.2,
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => armed(ctx) && asked(ctx) && seatIs(ctx, "rest"),
@@ -210,7 +210,7 @@ export const clearingScene: Scene = {
     {
       id: "strike-it-again",
       target: { object: "seat" },
-      reach: 1.8,
+      reach: 2.2,
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => armed(ctx) && !broken(ctx) && seatIs(ctx, "struck"),

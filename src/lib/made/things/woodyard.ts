@@ -253,7 +253,7 @@ function woodshed(): Drawn[] {
   // Over the back wall's height an end wall's logs go only as far as the roof lets them.
   const under = (y: number): V2 => [Math.max(-hd, Math.min(hd - 0.2, -hd + ((y + 0.1 - back) * deep) / (front - back))), hd - 0.03];
   for (const [i, x] of [-hw, hw].entries()) out.push(...logWall({ ...thin, runs: "z", at: x, from: -hd, to: hd, lines: crossing, ends: under, past: [0.17, 0], seed: 43 + i }));
-  out.push({ surface: "plankOld", geometry: put(boards(PART, hw - 0.09, () => front - 0.09, 34), [0, 0, hd + 0.035]) });
+  out.push({ surface: "plankOld", geometry: toned(put(boards(PART, hw - 0.09, () => front - 0.09, 34), [0, 0, hd + 0.035]), 0.55) });
   // Its wood, higher at the back of the bay and dug into where it is taken from.
   const high = (x: number) => 1.52 + 0.06 * Math.sin(x * 3.1) - 0.72 * Math.max(0, (x + 1.15) / 1.15) ** 1.6;
   out.push(...moved(stack(-hw + 0.12, PART - 0.14, high, 0.46), [0, 0, hd - 0.18]));
