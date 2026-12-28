@@ -33,7 +33,7 @@ const auger = placeMade("auger-standing", { id: "auger", name: "auger", location
 /** Somebody has left a light by the thin board, so that it and its auger are what one sees as one comes in. */
 const lantern = placeMade("wall-lantern", { id: "lantern", name: "lantern", location: ROOM, at: at(INSIDE, -0.95, FLOOR + 1.12), yaw: 90, solidIn: [] });
 /** And another on the workbench, on the camera's side, so that the faces of those who come in are seen. */
-const benchLight = placeMade("tin-lantern", { id: "bench-lantern", name: "lantern", location: ROOM, at: at(1.62, 3.98, 0.8), yaw: 40 });
+const benchLight = placeMade("tin-lantern", { id: "bench-lantern", name: "lantern", location: ROOM, at: at(1.7, 3.05, 0.8), yaw: 40 });
 const bench = placeMade("short-bench", { id: "real-bench", name: "real-bench", location: YARD, at: at(REAL_BENCH.x, REAL_BENCH.z) });
 const lamp = placeMade("tin-lantern", { id: "lamp", name: "lantern", location: YARD, at: at(REAL_BENCH.x - 1.02, 5.02), yaw: 20 });
 const answer = placeBook({
@@ -63,8 +63,12 @@ const driven = placeMade("nail-in-wood", { id: "driven-nail", name: "nail", loca
 
 /** They come to the door one behind the other, out of the dark. */
 const OUTSIDE = [at(0.3, 5.7), at(-0.35, 6.5)] as const;
-/** Where each stands inside, off the way out, and never between the camera and Elli as she pulls, whichever side she has nailed it down at. */
-const IN_THERE = [at(0.92, 1.3), at(0.92, 2.15), at(0.28, 2.75), at(0.88, 3.05), at(-0.25, 3.45)] as const;
+/** Where each stands inside, off the way out, and never between the camera and Elli as she pulls: by the side she has nailed it down at, towards the forge or towards the door. */
+const IN_THERE = {
+  forge: [at(0.92, 1.75), at(0.92, 2.55), at(0.2, 3), at(0.86, 3.35), at(-0.2, 3.65)],
+  door: [at(0.95, 0.05), at(0.95, 0.9), at(0.35, 3.3), at(0.9, 3.05), at(-0.25, 3.75)],
+} as const;
+type Side = keyof typeof IN_THERE;
 
 /**
  * Then they go out to the bench by the door, by themselves, and stand together at its far end, their
@@ -118,6 +122,8 @@ const birches: ShapeDef[] = ([[198.6, -9.4, 1.1], [217.8, -9.8, 1.25], [203.4, -
 const nailed = (ctx: Pick<LevelContext, "world">) => (ctx.world.facts.nailed ?? null) as { angle: number; along: number } | null;
 const pulls = (ctx: Pick<LevelContext, "world">) => ctx.world.facts.pulls as number;
 
+const sideOf = (ctx: Pick<LevelContext, "world">): Side => (nailed(ctx)!.angle > 90 ? "forge" : "door");
+
 /** Who comes in at the door at each of the first three pulls. */
 const OUT = [
   { solve: "brothers-out", who: BROTHERS, moment: "brothers-come" },
@@ -153,7 +159,7 @@ export const smithyScene: Scene = {
     ...smithy.sources.filter((s) => s.id !== "smithy-window" && s.id !== "smithy-doorway").map((s) => (s.id === "smithy-lantern" ? { ...s, strength: 7 } : s)),
     // By the thin board and its auger, the brightest place on the wall.
     { id: "lantern-glow", object: "lantern", at: at(INSIDE + 0.42, -0.72, FLOOR + 1.1), colour: "#ffc07a", strength: 10, reach: 3.4 },
-    { id: "bench-lantern-glow", object: "bench-lantern", at: at(1.75, 4.05, 1.9), colour: "#ffc07a", strength: 12, reach: 7.5 },
+    { id: "bench-lantern-glow", object: "bench-lantern", at: at(2.04, 3.9, 2.55), colour: "#ffc88c", strength: 20, reach: 12 },
     // The fire inside, seen from the yard: it lights the ground before the door.
     { id: "doorway-glow", at: at(0.1, 5.2, 2.2), colour: "#ffa45c", strength: 8, reach: 6 },
     // And the lamp at the end of the bench.
@@ -309,8 +315,9 @@ export const smithyScene: Scene = {
         const out = OUT[pulls(ctx)];
         if (!out) return { stage: "it-falls-to-dust", facts: { pulls: 4 }, objects: { board: { state: "through" } }, companions: byTheBench, solve: "devil-broken", checkpoint: "tongue-is-nailed" };
         const { who, moment, solve } = out;
-        const there = waiting(ROOM, IN_THERE);
-        return { stage: moment, facts: { pulls: pulls(ctx) + 1 }, companions: Object.fromEntries(who.map((id) => [id, there[id]!])), solve, checkpoint: "tongue-is-nailed" };
+        const side = sideOf(ctx);
+        const there = waiting(ROOM, IN_THERE[side]);
+        return { stage: `${moment}-${side}`, facts: { pulls: pulls(ctx) + 1 }, companions: Object.fromEntries(who.map((id) => [id, there[id]!])), solve, checkpoint: "tongue-is-nailed" };
       },
     },
     {
@@ -349,15 +356,17 @@ export const smithyScene: Scene = {
         { seconds: 1.9, shake: 0.35, camera: HATCH },
       ],
     },
-    ...OUT.map(({ who, moment }) => ({
-      id: moment,
-      beats: [
-        // As long as she takes to step up to it and get hold of it.
-        { seconds: 1.8, elli: { haul: { sweep: "tongue" } } },
-        { seconds: 1.3, shake: 0.7, camera: at(-0.3, 2) },
-        { seconds: 3.9, enter: Object.fromEntries(who.map((id, i) => [id, OUTSIDE[i]!])), walk: spotsOf(who, IN_THERE), elli: { face: at(0, 4.6, 1.3) }, camera: at(0, 3.4) },
-      ],
-    })),
+    ...OUT.flatMap(({ who, moment }) =>
+      (Object.keys(IN_THERE) as Side[]).map((side) => ({
+        id: `${moment}-${side}`,
+        beats: [
+          // As long as she takes to step up to it and get hold of it.
+          { seconds: 1.8, elli: { haul: { sweep: "tongue" } } },
+          { seconds: 1.3, shake: 0.7, camera: at(-0.3, 2) },
+          { seconds: 3.9, enter: Object.fromEntries(who.map((id, i) => [id, OUTSIDE[i]!])), walk: spotsOf(who, IN_THERE[side]), elli: { face: at(0, 4.6, 1.3) }, camera: at(0, 3.4) },
+        ],
+      })),
+    ),
     {
       // With all her strength, and three blows from outside. Then it goes limp, and the light comes back at the hole.
       id: "it-falls-to-dust",
@@ -394,7 +403,7 @@ export const smithyScene: Scene = {
     { id: "by-the-book", location: ROOM, at: at(0.85, 3.1, FLOOR) },
     { id: "before-the-bench", location: YARD, at: at(0.2, 6.6) },
     { id: "at-the-bench", location: YARD, at: at(REAL_BENCH.x - 0.2, 6.1) },
-    { id: "tongue-is-nailed", location: ROOM, at: at(0.9, 0.4, FLOOR) },
+    { id: "tongue-is-nailed", location: ROOM, at: at(-0.5, 0, FLOOR) },
   ],
   endings: [{ id: "room-for-six", text: "ending-room" }],
 };
