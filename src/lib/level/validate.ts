@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
-import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
+import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { swimsAt } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
@@ -525,6 +525,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   };
 
   const objects = new Set<string>();
+  /** The states of each object that says which it has. */
+  const states = new Map<string, ReadonlySet<string>>();
+  const stateOf = (id: string, state: string, path: string) => {
+    const known = states.get(id);
+    if (known && !known.has(state)) add("unknown-reference", path, `${JSON.stringify(state)} isn't a state of ${JSON.stringify(id)}, which has ${[...known].join(", ")}.`);
+  };
   list("objects", false).forEach((o, i) => {
     const path = `objects[${i}]`;
     if (!isRecord(o)) return add("malformed", path, "An object must be an object.");
@@ -574,6 +580,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     strings(o.states, `${path}.states`);
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
+    if (typeof o.id === "string" && Array.isArray(o.states)) {
+      const named = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+      const boxes = (Array.isArray(o.boxes) ? o.boxes : []).map((b: unknown) => ({ in: isRecord(b) ? named(b.in) : [] }) as unknown as ObjectBox);
+      states.set(o.id, statesKnown({ states: named(o.states), solidIn: named(o.solidIn), hiddenIn: named(o.hiddenIn), boxes, ...(typeof o.state === "string" ? { state: o.state } : {}) })!);
+    }
     if (o.undrawn !== undefined && typeof o.undrawn !== "boolean") add("malformed", `${path}.undrawn`, "undrawn is true or false.");
     if (o.undrawn === true && o.asset !== undefined) add("malformed", `${path}.undrawn`, "Only an object of rough boxes can go undrawn: leave asset out.");
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
@@ -844,6 +855,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           for (const [id, change] of Object.entries(b.objects)) {
             if (!objects.has(id)) add("unknown-reference", `${at}.objects.${id}`, `There is no object ${JSON.stringify(id)}.`);
             if (!isRecord(change) || typeof change.state !== "string" || Object.keys(change).length > 1) add("malformed", `${at}.objects.${id}`, "A beat changes only the state an object shows, as { state }. Where it stands changes with the moment's outcome.");
+            else stateOf(id, change.state, `${at}.objects.${id}`);
           }
         }
       }
@@ -962,6 +974,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (s.states !== undefined) {
       if (s.object === undefined) add("malformed", `${path}.states`, "Only a source with an object is dimmed by its states.");
       if (!isRecord(s.states) || !Object.values(s.states).every((v) => isNumber(v) && v >= 0 && v <= 1)) add("malformed", `${path}.states`, "states gives a share of its strength, from 0 to 1, by the object's state.");
+      else if (typeof s.object === "string") for (const state of Object.keys(s.states)) stateOf(s.object, state, `${path}.states`);
     }
     if (s.at !== undefined) {
       if (!(isRecord(s.at) && isNumber(s.at.x) && isNumber(s.at.z) && (s.at.y === undefined || isNumber(s.at.y)))) add("bad-geometry", `${path}.at`, "at is a spot: x and z, and y if it isn't 1 m up.");
@@ -1477,6 +1490,15 @@ const SWEEP_SAMPLE = 0.06;
 /** How far apart, in seconds of play, the ways a whip lies are. */
 const WHIP_SAMPLE = 0.06;
 
+/**
+ * The states an object can be in: a made asset's own, and those that the level adds by naming them in
+ * its `state`, `solidIn`, `hiddenIn` or a box's `in`. Null for one that lists no `states`, as a library
+ * model or rough boxes: nothing says then what it can be.
+ */
+export function statesKnown(o: Pick<ObjectDef, "state" | "states" | "solidIn" | "hiddenIn" | "boxes">): ReadonlySet<string> | null {
+  return o.states ? new Set([...o.states, ...(o.state === undefined ? [] : [o.state]), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])]) : null;
+}
+
 /** Whether an object has a state in which it blocks nothing, as an auger that has fallen over. */
 function givesWay(o: ObjectDef): boolean {
   const states = new Set([o.state ?? "rest", ...(o.states ?? []), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])]);
@@ -1617,14 +1639,19 @@ function placeIn(module: LevelModule, area: Area): Place {
   return { location: module.locations[0]!.id, x: (area.x[0] + area.x[1]) / 2, z: (area.z[0] + area.z[1]) / 2 };
 }
 
-/** What an interaction's or an arrival's outcome names that the level doesn't have. */
-function unknownInOutcome(module: LevelModule, outcome: unknown): string | null {
+/** What an outcome names that the level doesn't have, as `the checkpoint "gate"`, or null. */
+export function unknownInOutcome(module: LevelModule, outcome: unknown): string | null {
   if (!isRecord(outcome)) return null;
   if (outcome.stage !== undefined && !module.moments?.some((x) => x.id === outcome.stage)) return `the moment ${JSON.stringify(outcome.stage)}`;
   if (outcome.checkpoint !== undefined && !module.checkpoints.some((x) => x.id === outcome.checkpoint)) return `the checkpoint ${JSON.stringify(outcome.checkpoint)}`;
   if (outcome.end !== undefined && !module.endings.some((x) => x.id === outcome.end)) return `the ending ${JSON.stringify(outcome.end)}`;
   for (const id of isRecord(outcome.companions) ? Object.keys(outcome.companions) : []) if (!module.companions?.some((c) => c.id === id)) return `the companion "${id}"`;
   for (const id of isRecord(outcome.objects) ? Object.keys(outcome.objects) : []) if (!module.objects?.some((o) => o.id === id)) return `the object "${id}"`;
+  for (const [id, change] of isRecord(outcome.objects) ? Object.entries(outcome.objects) : []) {
+    const known = statesKnown(module.objects!.find((o) => o.id === id)!);
+    if (known && isRecord(change) && typeof change.state === "string" && !known.has(change.state)) return `the state "${change.state}" of "${id}"`;
+  }
+  for (const text of [outcome.say, outcome.fail]) if (typeof text === "string" && !Object.values(module.strings).some((lines) => text in lines)) return `the line "${text}"`;
   for (const change of [outcome.companions, outcome.objects].flatMap((c) => (isRecord(c) ? Object.values(c) : []))) {
     for (const p of isRecord(change) ? [change.place, change.from] : []) if (isRecord(p) && !module.locations.some((l) => l.id === p.location)) return `the location ${JSON.stringify(p.location)}`;
   }
