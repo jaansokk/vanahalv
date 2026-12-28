@@ -64,7 +64,7 @@ const CORNER = [at(-4.2, 5.1), at(-5.1, 4.4)] as const;
 const LIT = [at(-0.7, 5.9), at(-1.7, 5.7)] as const;
 
 /** In the morning they go to the bench by the door and stand about its ends, out of the way of who looks at it, with its middle left for Elli. */
-const ABOUT_BENCH = [at(1.75, 5.1), at(1.1, 5.75), at(4.95, 4.95), at(5.25, 5.7), at(2.2, 6.5)] as const;
+const ABOUT_BENCH = [at(1.9, 5), at(0.9, 5.1), at(4.95, 4.95), at(6.1, 4.9), at(0.2, 6.3)] as const;
 
 /**
  * The yard about them: its ground from the seam to x 222, z -14 to 8. A pole fence stands along the road
@@ -122,6 +122,7 @@ export const smithyScene: Scene = {
     footprint: ["a footprint", "jalajälg"],
     "real-bench": ["the bench", "pink"],
     bore: ["Turn the auger", "Keera oherdit"],
+    "auger-stands": ["An auger stands against the wall, where one board is thin.", "Seina ääres, kus üks laud on õhuke, seisab oherdi."],
     "shavings-fall": ["Shavings fall. The board is nearly through.", "Laastud langevad. Laud on peaaegu läbi."],
     "hole-through": ["The auger goes through. Pale light falls in from outside.", "Oherdi läheb läbi. Väljast langeb sisse kahvatut valgust."],
     "eye-at-hole": ["The light goes out. There is an eye at the hole.", "Valgus kaob. Augu taga on silm."],
@@ -138,7 +139,7 @@ export const smithyScene: Scene = {
     "ask-wives": ["“And their wives!”", "„Ja nende naised!“"],
     "wives-come": ["Two of the women come after them.", "Nende järel tulevad kaks naist."],
     "ask-last": ["“There were five!”", "„Neid oli viis!“"],
-    "last-comes": ["The last one out is the youngest brother's own wife.", "Viimasena tuleb noorema venna enda naine."],
+    "last-comes": ["The third wife is the last one out.", "Viimasena tuleb välja kolmas naine."],
     "wall-bursts": ["Elli pulls with all her strength, and the wall bursts.", "Elli tõmbab kogu jõust ja sein puruneb."],
     "only-branches": ["Behind it there is nothing but broken branches and the morning.", "Selle taga on ainult murdunud oksad ja hommik."],
     sit: ["Sit down", "Istu"],
@@ -162,6 +163,7 @@ export const smithyScene: Scene = {
   buildings: smithy.buildings,
   arrivals: [
     { id: "at-the-smithy", area: { x: [SEAM.yard + 3.6, SEAM.yard + 6], z: [-14, 8] }, act: () => ({ checkpoint: "by-the-smithy" }) },
+    { id: "sees-the-auger", area: within([-2.1, 2.1], [-4.4, 4]), active: ({ world }) => world.objects.auger?.state === "standing", act: () => ({ say: "auger-stands" }) },
     // With the nail in her hands: where and when, and the player finds what for.
     { id: "the-tongue-rests", area: within([-2.1, 2.1], [-4.4, 4.5]), active: (ctx) => ctx.world.carrying === "nail" && !nailed(ctx), act: () => ({ say: "tongue-rests" }) },
     // As she comes out into the morning.
@@ -341,7 +343,7 @@ export const smithyScene: Scene = {
         { seconds: 1.8, say: "hole-through", objects: { board: { state: "through" }, auger: { state: "fallen" } }, elli: { face: HATCH } },
         { seconds: 2.4, say: "eye-at-hole", objects: { board: { state: "eyed" }, "old-devil": { state: "peering" } } },
         { seconds: 2.6, say: "what-are-you-doing", objects: { "old-devil": { state: "leaning" } }, elli: { face: at(OUTSIDE - 1, 0, 2.6) } },
-        { seconds: 2, say: "book-falls", objects: { answer: { state: "closed" } }, elli: { face: at(BOOK.x, BOOK.z, FLOOR) } },
+        { seconds: 2, say: "book-falls", objects: { answer: { state: "closed" } }, elli: { face: at(BOOK.x, BOOK.z, FLOOR) }, camera: at(BOOK.x, BOOK.z) },
       ],
     },
     ...OUT.map(({ who, asks, come, board: state }): MomentDef => ({
@@ -349,7 +351,7 @@ export const smithyScene: Scene = {
       beats: [
         { seconds: 1.1, say: "wall-hits", objects: { "old-devil": { state: "slammed" }, board: { state } } },
         { seconds: 2, say: asks, objects: { "old-devil": { state: "straining" } }, elli: { face: HATCH } },
-        { seconds: 4.2, say: come, enter: Object.fromEntries(who.map((id, i) => [id, CORNER[i]!])), walk: Object.fromEntries(who.map((id, i) => [id, LIT[i]!])), elli: { face: at(-0.7, 5.6, 1.2) } },
+        { seconds: 4.2, say: come, enter: Object.fromEntries(who.map((id, i) => [id, CORNER[i]!])), walk: Object.fromEntries(who.map((id, i) => [id, LIT[i]!])), elli: { face: at(-0.7, 5.6, 1.2) }, camera: at(-3, 7.4) },
       ],
     })),
     {
@@ -359,8 +361,8 @@ export const smithyScene: Scene = {
         { seconds: 1.6, say: "wall-bursts", objects: { "old-devil": { state: "broken" }, board: { state: "burst" }, "driven-nail": { state: "away" } }, elli: { face: HATCH } },
       ],
     },
-    { id: "to-the-bench", beats: [{ seconds: 5.5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { face: at(3.35, 4.95) } }] },
-    { id: "round-the-bench", beats: [{ seconds: 3.4, say: "sit-little-brother", elli: { face: at(3.35, 4.95) } }] },
+    { id: "to-the-bench", beats: [{ seconds: 5.5, say: "they-gather", walk: Object.fromEntries(FIVE.map((id, i) => [id, ABOUT_BENCH[i]!])), elli: { face: at(3.35, 4.95) }, camera: at(3.35, 4.95) }] },
+    { id: "round-the-bench", beats: [{ seconds: 3.4, say: "sit-little-brother", elli: { face: at(3.35, 4.95) }, camera: at(3.35, 4.95) }] },
   ],
   encounters: [
     { id: "bore-the-hole", area: within([-1.9, 1.9], [-4.3, 4.3]) },

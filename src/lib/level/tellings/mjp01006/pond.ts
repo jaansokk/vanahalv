@@ -175,7 +175,7 @@ export const pondScene: Scene = {
     {
       id: "six-drink",
       beats: [
-        { seconds: 3, run: true, say: "pond-six-stones", walk: STONES, elli: { face: at(0, 0, 0) } },
+        { seconds: 3, run: true, say: "pond-six-stones", walk: STONES, elli: { face: at(0, 0, 0) }, camera: at(0, 0) },
         { seconds: 0.6, objects: { "six-pond": { state: "closing" } }, vanish: FIVE },
       ],
     },
@@ -183,7 +183,7 @@ export const pondScene: Scene = {
       id: "five-drink",
       beats: [
         { seconds: 1.4, say: "pond-they-follow", elli: { face: { ...STUMP, y: 1 } } },
-        { seconds: 3.2, run: true, walk: STONES, elli: { face: at(0, 0, 0) } },
+        { seconds: 3.2, run: true, walk: STONES, elli: { face: at(0, 0, 0) }, camera: at(0, 0) },
         { seconds: 0.6, objects: { "six-pond": { state: "closing" } }, vanish: FIVE },
       ],
     },
@@ -191,7 +191,7 @@ export const pondScene: Scene = {
       id: "pond-drains",
       beats: [
         { seconds: 1.4, say: "gate-comes-up", objects: { sluice: { state: "lifted" } }, elli: { face: { ...GATE, y: 0.5 } } },
-        { seconds: 2.2, say: "pond-runs-out", objects: { "six-pond": { state: "draining" } }, elli: { face: at(-0.8, -2, -0.2) } },
+        { seconds: 2.2, say: "pond-runs-out", objects: { "six-pond": { state: "draining" } }, elli: { face: at(-0.8, -2, -0.2) }, camera: at(0, 0) },
         { seconds: 2.8, say: "pond-dries", objects: { "six-pond": { state: "dry" } }, elli: { face: EYES } },
       ],
     },

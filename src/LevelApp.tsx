@@ -24,7 +24,7 @@ import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./li
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { heldIn, play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
+import { asideFor, heldIn, play, settle, shownIn, stage, watched, type Staging } from "./lib/level/moments";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
@@ -330,6 +330,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     },
     [module],
   );
+  const asideNow = useCallback(() => asideFor(module, moment.current?.staging ?? null, playerState.position), [module]);
   // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
   const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
   const aboveNow = useCallback(() => aboveOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
@@ -1246,7 +1247,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           {module.landscape && <Landscape module={module} look={lookNow} />}
           <Mist follow={follow} />
           <Rain />
-          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} />
+          <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} />
           <Effects />
           <WorldClock redraw={paused} />
         </Suspense>

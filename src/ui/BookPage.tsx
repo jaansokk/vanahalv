@@ -195,8 +195,8 @@ interface PhrasesProps {
   paused: boolean;
 }
 
-/** When a page turns its first phrase by itself, after its last words are up, and for how long, in ms, to show that a phrase can be turned. */
-export const SHOWS_HOW = Object.freeze({ after: 1400, stays: 5200 });
+/** When a page begins to turn its phrases by itself, one after another, after its last words are up, how long each stays turned, and how long after it the next one turns, in ms. */
+export const SHOWS_HOW = Object.freeze({ after: 1400, stays: 4200, between: 1300 });
 /** Whether the player has turned a phrase since the game was opened, and needs no showing. */
 const knows = { how: false };
 
@@ -221,24 +221,29 @@ function Phrases({ phrases, view, plan, pace, words, hurried, full, paused }: Ph
     });
   }, [phrases]);
   const off = (i: number) => setOn((was) => (was === i ? null : was));
-  // Turned by itself, to show how, until the player turns one.
+  // Turned by themselves, once down the page, until the player turns one: to show how, and so that nobody misses what the page says.
   const shows = useRef(false);
-  const first = phrases.findIndex((p) => p.reading !== null);
+  const showing = useRef(0);
   useEffect(() => {
-    if (!full || paused || knows.how || first < 0) return;
-    const start = window.setTimeout(() => {
+    if (!full || paused || knows.how) return;
+    let timer = 0;
+    const show = () => {
+      const i = phrases.findIndex((p, n) => n >= showing.current && p.reading !== null);
+      if (i < 0 || knows.how) return;
+      showing.current = i;
       shows.current = true;
-      setOn((was) => was ?? first);
-    }, SHOWS_HOW.after);
-    const stop = window.setTimeout(() => {
-      if (shows.current) off(first);
-      shows.current = false;
-    }, SHOWS_HOW.after + SHOWS_HOW.stays);
-    return () => {
-      window.clearTimeout(start);
-      window.clearTimeout(stop);
+      setOn(i);
+      timer = window.setTimeout(() => {
+        if (knows.how) return;
+        shows.current = false;
+        showing.current = i + 1;
+        off(i);
+        timer = window.setTimeout(show, SHOWS_HOW.between);
+      }, SHOWS_HOW.stays);
     };
-  }, [full, paused, first]);
+    timer = window.setTimeout(show, SHOWS_HOW.after);
+    return () => window.clearTimeout(timer);
+  }, [full, paused, phrases]);
   /** The player's own turn: of phrase `i`, or of one back again by a second tap. */
   const turns = (i: number, tap = false) => {
     const own = !shows.current;

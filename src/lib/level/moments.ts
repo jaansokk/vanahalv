@@ -20,6 +20,8 @@ export const MOMENTS = Object.freeze({
   /** The most of one frame that counts, so on a device that shows fewer frames it lasts as long, and the longest step it is taken on by at once. */
   frame: 0.25,
   step: 1 / 20,
+  /** How far the camera goes from Elli at most, in metres, for a beat's `camera`: she stays in the picture. */
+  aside: 5,
 });
 
 /** How long a moment lasts, in seconds: the same for every player. */
@@ -165,6 +167,15 @@ export function heldIn(module: LevelModule, { carrying }: WorldState, shown: Wor
 /** The spot Elli watches in the moment, or null until a beat gives her one. */
 export function watched(module: LevelModule, staging: Staging): Spot | null {
   return begun(module, staging).reduce<Spot | null>((at, b) => b.elli?.face ?? at, null);
+}
+
+/** How far along x and z the camera has gone from Elli at `her` for what the moment shows, once it is there: halfway, and none where no beat has said yet. */
+export function asideFor(module: LevelModule, staging: Staging | null, her: { x: number; z: number }): { x: number; z: number } {
+  const spot = staging && begun(module, staging).reduce<Spot | null>((at, b) => b.camera ?? at, null);
+  if (!spot) return { x: 0, z: 0 };
+  const [x, z] = [(spot.x - her.x) / 2, (spot.z - her.z) / 2];
+  const share = Math.min(1, MOMENTS.aside / Math.max(Math.hypot(x, z), 1e-6));
+  return { x: x * share, z: z * share };
 }
 
 /** The company as a moment ends: nobody acts any more, and those who vanished are out of the level. */

@@ -744,6 +744,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         if (!isRecord(b.elli) || Object.keys(b.elli).some((k) => k !== "face")) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, as { face }.");
         else spot(b.elli.face, `${at}.elli.face`);
       }
+      if (b.camera !== undefined) spot(b.camera, `${at}.camera`);
     });
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
   });

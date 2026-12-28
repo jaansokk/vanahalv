@@ -181,18 +181,18 @@ export const clearingScene: Scene = {
     {
       id: "six-sit",
       beats: [
-        { seconds: 2.6, say: "bench-ahead", run: true, walk: BEFORE, objects: { seat: { state: "six" } }, elli: { face: SEAT } },
+        { seconds: 2.6, say: "bench-ahead", run: true, walk: BEFORE, objects: { seat: { state: "six" } }, elli: { face: SEAT }, camera: SEAT },
         { seconds: 0.6, objects: { seat: { state: "folded" } }, vanish: FIVE },
       ],
     },
     {
       id: "bench-grows",
       beats: [
-        { seconds: 2.2, say: "bench-for-five", elli: { face: SEAT } },
+        { seconds: 2.2, say: "bench-for-five", elli: { face: SEAT }, camera: SEAT },
         { seconds: 2.4, say: "bench-for-six", objects: { seat: { state: "six" } }, elli: { face: SEAT } },
       ],
     },
-    { id: "bench-breaks", beats: [{ seconds: 1.8, say: "bench-falls", objects: { seat: { state: "split" }, axe: { state: "unseen" }, "axe-in-bench": { state: "left" } }, elli: { face: SEAT } }] },
+    { id: "bench-breaks", beats: [{ seconds: 1.8, say: "bench-falls", objects: { seat: { state: "split" }, axe: { state: "unseen" }, "axe-in-bench": { state: "left" } }, elli: { face: SEAT }, camera: SEAT }] },
   ],
   encounters: [
     { id: "bench-asked", area: { x: [100, 112], z: [-9, 9] } },

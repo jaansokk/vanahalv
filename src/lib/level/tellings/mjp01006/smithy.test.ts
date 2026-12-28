@@ -119,7 +119,7 @@ describe("the smithy", () => {
     s = comes(level, s, { ...BENCH, x: SMITHY.x }).state;
     expect(s.checkpoint).toBe("before-the-bench");
     const five = FIVE.map((id) => s.world.companions![id]!.place!);
-    for (const p of five) expect(Math.hypot(p.x - SMITHY.x - 3.35, p.z - SMITHY.z - 4.95)).toBeLessThan(2.5);
+    for (const p of five) expect(Math.hypot(p.x - SMITHY.x - 3.35, p.z - SMITHY.z - 4.95)).toBeLessThan(3.5);
     for (const p of five) expect(Math.hypot(p.x - BENCH.x, p.z - BENCH.z)).toBeGreaterThan(1);
     // She can sit down from well before it, from her way out of the door too.
     expect(offered(level, s, { ...BENCH, x: BENCH.x - 1.6 })).toBe("sit-down");

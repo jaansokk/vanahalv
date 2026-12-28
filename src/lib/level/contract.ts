@@ -657,6 +657,11 @@ export interface BeatDef {
    * above the ground by default. Hanging, she only looks. Nothing else of hers.
    */
   elli?: { face: Spot };
+  /**
+   * What the picture turns to from here on, so that what happens at its edge is seen: the camera moves
+   * to halfway between Elli and this spot, 5 m at most, and back to her once the moment is over.
+   */
+  camera?: Spot;
 }
 
 /**

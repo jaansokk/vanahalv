@@ -97,7 +97,7 @@ export const forestScene: Scene = {
     level("valley-flats", [158, SHORE], FLATS),
     { id: "valley-bough", at: [BED + 0.05, DOWN + 2.3, 0], size: [5.6, 0.2, 0.3], colour: EARTH, grip: "branch", undrawn: true },
     // It is for hanging from: twigs over it keep her from climbing up on it, where the heap would rise through her.
-    { id: "valley-over-the-bough", at: [BED + 0.05, DOWN + 3.3, 0], size: [5.6, 1, 0.5] },
+    { id: "valley-over-the-bough", at: [BED + 0.05, DOWN + 3.3, 0], size: [5.6, 1, 0.5], undrawn: true },
   ],
   objects: [heap.object, tree.object, scar.object, footprint("valley-print-1", VALLEY, 147.9, 0.35, DOWN, 84), footprint("valley-print-2", VALLEY, 159.4, -0.4, FLATS, 95), footprint("valley-print-3", VALLEY, 162, 0.35, FLATS, 86)],
   interactions: [

@@ -1587,6 +1587,11 @@ kbd {
   animation: menu-in 0.4s ease-out both;
 }
 
+/* It has the focus only so that keys and screen readers begin there. */
+.level-ending:focus {
+  outline: none;
+}
+
 .level-ending h2 {
   margin: 0 0 8px;
   font: 22px/1.3 var(--serif);
@@ -1791,6 +1796,28 @@ kbd {
 
   .level-prompt {
     bottom: 62px;
+  }
+
+  /* Over a line of two rows. */
+  .hud:has(.level-line span) .level-prompt {
+    bottom: 80px;
+  }
+
+  /* At the foot, so that it leaves in sight what the level ends with. */
+  .level-ending {
+    top: auto;
+    bottom: 10px;
+    padding: 10px 20px 12px;
+  }
+
+  .level-ending h2 {
+    margin-bottom: 2px;
+    font-size: 18px;
+  }
+
+  .level-ending p {
+    margin-bottom: 8px;
+    font-size: 15px;
   }
 
   .level-hint {

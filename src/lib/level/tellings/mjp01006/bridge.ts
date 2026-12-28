@@ -63,6 +63,7 @@ export const bridgeScene: Scene = {
     "devil-three": ["a dead devil with three heads", "surnud kolme peaga vanahalb"],
     "devil-six": ["a dead devil with six heads", "surnud kuue peaga vanahalb"],
     "devil-twelve": ["a dead devil with twelve heads", "surnud kaheteistkümne peaga vanahalb"],
+    "stream-in-the-hole": ["Elli stands in a hole up to her knees. The way out is a jump.", "Elli seisab põlvini augus. Välja saab hüpates."],
     "stream-hole": ["The hole is just Elli's size.", "Auk on täpselt Elli suurune."],
     "stream-found": ["“Look how small his hole is!” says the eldest brother.", "„Vaata, kui väike tema auk on!“ ütleb vanem vend."],
     "stream-come-on": ["“Come on, little brother.”", "„Tule, väikevend.“"],
@@ -150,6 +151,7 @@ export const bridgeScene: Scene = {
   objects: [bridge.object, stone.object, book.object, hole.object],
   books: [book.book],
   arrivals: [
+    { id: "stream-in-the-hole", area: { x: [PIT.x - PIT_HALF, PIT.x + PIT_HALF], z: [-1, 1] }, act: () => ({ say: "stream-in-the-hole" }) },
     { id: "stream-out", area: { x: [PIT.x + PIT_HALF, 8], z: [-1, 1] }, landed: true, act: () => ({ say: "stream-hole" }) },
     // With the book unread, they come as she reaches the road.
     { id: "stream-up", area: { x: [20.4, 24], z: [-2, 2] }, active: (ctx) => !ctx.solved("the-five-come"), act: () => ({ stage: "stream-they-catch-up", ...joined, checkpoint: "stream-on-the-road" }) },

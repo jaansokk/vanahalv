@@ -21,6 +21,9 @@ const CLOSE_FOV = 55;
  * saved playthrough opens far into a level. A view that changes round her eases, however far the camera has to go.
  */
 const CUT = 8;
+/** How fast the picture goes to one side, and back: slower than it follows her. */
+const ASIDE_RATE = 1.6;
+const across = new Vector3();
 
 /**
  * Eases the camera between the isometric view, the side view and the dream's slow drift. While a
@@ -35,12 +38,15 @@ export function CameraRig({
   settling,
   close,
   pose,
+  aside,
 }: {
   mode: Mode;
   view: View;
   settling: boolean;
   close?: MutableRefObject<{ weight: number; seat: number }>;
   pose?: (p: Vec3) => { position: Vec3; target: Vec3; fov: number };
+  /** How far to one side of Elli the picture is to be, along x and z, for what a staged moment shows. */
+  aside?: () => { x: number; z: number };
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const look = useRef(new Vector3(0, 1, 0));
@@ -49,6 +55,7 @@ export function CameraRig({
   const eye = useRef(new Vector3());
   const ahead = useRef(new Vector3());
   const before = useRef<Vector3 | null>(null);
+  const gone = useRef({ x: 0, z: 0 });
 
   useFrame((state, dt) => {
     let fov: number;
@@ -76,6 +83,14 @@ export function CameraRig({
     }
     const cut = pose !== undefined && (before.current === null || before.current.distanceTo(playerState.position) > CUT);
     before.current = (before.current ?? new Vector3()).copy(playerState.position);
+    if (aside) {
+      const to = aside();
+      const slowly = easeStep(dt, ASIDE_RATE, settling || cut);
+      gone.current.x += (to.x - gone.current.x) * slowly;
+      gone.current.z += (to.z - gone.current.z) * slowly;
+      pos.current.add(across.set(gone.current.x, 0, gone.current.z));
+      target.current.add(across);
+    }
     const k = easeStep(dt, mode === "dream" ? 1.2 : 3.2, settling || cut);
     camera.position.lerp(pos.current, k);
     look.current.lerp(target.current, k);

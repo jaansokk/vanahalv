@@ -71,8 +71,8 @@ const book = placeBook({
   }),
 });
 
-/** Where the five settle, round the fire. */
-const ROUND = [[50.6, -3.1], [50.8, -4.6], [52.1, -5.6], [53.7, -5.4], [51.3, -1.9]] as const;
+/** Where the five settle, round the fire on the side they come from, so that nobody has to go past it. */
+const ROUND = [[50.6, -3.3], [50.8, -4.7], [51.9, -5.75], [49.8, -2.2], [51.2, -1.9]] as const;
 
 export const campScene: Scene = {
   text: {
@@ -80,7 +80,7 @@ export const campScene: Scene = {
     "camp-fire": ["the fire", "lõke"],
     "dark-hump": ["a dark hump", "tume küür"],
     "camp-stone": ["a stone", "kivi"],
-    "camp-rest": ["The two elder brothers and the three wives stay by the fire. Farther on, somebody is talking in the dark.", "Kaks vanemat venda ja kolm naist jäävad tule äärde. Kaugemal räägib keegi pimedas."],
+    "camp-rest": ["The elder brothers and the wives stay by the fire. Somebody is talking in the dark.", "Vanemad vennad ja naised jäävad tule äärde. Keegi räägib pimedas."],
     "camp-eyes": ["Three pairs of eyes, close together, in the middle of the road.", "Kolm paari silmi, lähestikku, keset teed."],
     "camp-near": ["The voices are nearer here.", "Siin on hääled lähemal."],
     "camp-seen": ["All the eyes turn to Elli.", "Kõik silmad pöörduvad Elli poole."],
@@ -158,12 +158,18 @@ export const campScene: Scene = {
     {
       id: "camp-reached",
       area: { x: [50.8, 55.8], z: [-8.4, VERGE] },
-      act: () => ({ say: "camp-rest", companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: "camp", x: ROUND[i]![0], z: ROUND[i]![1] } }])), checkpoint: "camp-by-the-fire" }),
+      act: () => ({ stage: "camp-reached-fire", companions: Object.fromEntries(FIVE.map((id, i) => [id, { doing: "waiting" as const, place: { location: "camp", x: ROUND[i]![0], z: ROUND[i]![1] } }])), checkpoint: "camp-by-the-fire" }),
     },
-    { id: "camp-eyes-ahead", area: { x: [55.9, 57.4], z: [-VERGE, VERGE] }, active: (ctx) => !ctx.solved("plan-heard"), act: () => ({ say: "camp-eyes" }) },
     { id: "camp-voices", area: { x: [57, 62.7], z: [-7.2, -4.8] }, active: (ctx) => !ctx.solved("plan-heard"), act: () => ({ say: "camp-near" }) },
   ],
   moments: [
+    {
+      id: "camp-reached-fire",
+      beats: [
+        { seconds: 2.6, say: "camp-rest", walk: Object.fromEntries(FIVE.map((id, i) => [id, { x: ROUND[i]![0], z: ROUND[i]![1] }])) },
+        { seconds: 3, say: "camp-eyes", elli: { face: { x: 60.4, z: 0, y: 0.7 } }, camera: { x: 60.3, z: 0 } },
+      ],
+    } satisfies MomentDef,
     {
       id: "camp-eyes-shut",
       beats: [

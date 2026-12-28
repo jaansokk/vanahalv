@@ -9,7 +9,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { countedOf, lengthOf, play, heldIn, shownIn, stage, watched, type Staging } from "./moments";
+import { asideFor, countedOf, lengthOf, MOMENTS, play, heldIn, shownIn, stage, watched, type Staging } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
@@ -452,6 +452,17 @@ describe("an arrival by hanging", () => {
 });
 
 describe("the playthrough while a moment is staged", () => {
+  it("moves the picture halfway to what a beat names, from then on, and never so far that Elli leaves it", () => {
+    const m = level({ moments: [{ id: "leap-after", beats: [{ seconds: 1 }, { seconds: 1, camera: { x: 28, z: -3 } }, { seconds: 1 }, { seconds: 1, camera: { x: 60, z: 0 } }] }] });
+    const her = { x: 22, z: 1 };
+    const now = (beat: number) => asideFor(m, { moment: "leap-after", beat, at: 0, ran: beat }, her);
+    expect(now(0)).toEqual({ x: 0, z: 0 });
+    expect(now(1)).toEqual({ x: 3, z: -2 });
+    expect(now(2)).toEqual({ x: 3, z: -2 });
+    expect(Math.hypot(now(3).x, now(3).z)).toBeCloseTo(MOMENTS.aside);
+    expect(asideFor(m, null, her)).toEqual({ x: 0, z: 0 });
+  });
+
   it("is held: no second of it counts as play, and the menu or a hidden page freezes the moment", () => {
     const life = createLifecycle();
     life.emit({ kind: "begin", how: "new", checkpoint: "start", objective: null, ending: null });

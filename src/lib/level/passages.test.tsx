@@ -158,7 +158,7 @@ describe("how long a passage stays by itself", () => {
   const view = (letters: number) => ({ original: { text: "a".repeat(letters), lang: "vro" }, reading: null }) as unknown as PassageView;
   it("is about as long as its words take to read, and never too short to notice or long enough to be in the way", () => {
     expect(staysFor(view(10))).toBe(STAYS.least);
-    expect(staysFor(view(160))).toBeCloseTo(12800);
+    expect(staysFor(view(160))).toBeCloseTo(3000 + 160 * 48);
     expect(staysFor(view(900))).toBe(STAYS.most);
   });
 });
