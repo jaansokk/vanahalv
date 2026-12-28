@@ -59,9 +59,8 @@ describe("the five", () => {
       expect(s.world.solved).toContain("forest-crossed");
       expect(s.checkpoint).toBe("valley-far-side");
       expect(objective(level, s)).toBe("bore-the-hole");
-      // It is no mistake: nothing puts her back, and nothing is left to fall into or to do.
+      // It is no mistake: nothing puts her back, and nothing is left to do.
       expect(s.kept.restored).toBe(0);
-      expect(hazardAt(level, s, at(139, FOOT.y - 1))).toBeNull();
       for (let x = 122; x < SHORE; x += 0.5) expect(offered(level, s, at(x, x < 131 ? 0 : DOWN))).toBeNull();
     }
   });
@@ -217,6 +216,18 @@ describe("a fall into the branches", () => {
       expect(doing(back)).toEqual(all("waiting"));
       expect(over(back).world.solved).toContain("forest-crossed");
     }
+  });
+
+  it("puts her back on the far bank if she walks off it again, the five still gone", () => {
+    const s = over(onBrow());
+    const w = simOn(terrainOf(level), { ...at(BANK + 0.4, DOWN) }, "side", { x: -1, z: 0 });
+    for (let i = 0; i < 180 && hazardAt(level, s, w.feet) === null; i++) play(w, keys("KeyA"), 1);
+    const fall = footing(level, s, { ...at(w.feet.x, w.feet.y) }, new Set());
+    expect(fall).toMatchObject({ kind: "fail", by: "valley-branches-far", stage: "valley-gives-far" });
+    const back = failAttempt(s, "valley-branches-far", true, { module: level }).state;
+    expect(back.checkpoint).toBe("valley-far-side");
+    expect(back.world.solved).toContain("forest-crossed");
+    expect(doing(back)).toEqual(all("away"));
   });
 });
 

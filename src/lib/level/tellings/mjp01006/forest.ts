@@ -102,13 +102,16 @@ const loss: MomentDef = {
   ],
 };
 
-/** The branches give way under her, close over her, and it goes dark. Where she fell in is where they give. */
+/**
+ * The branches give way under her, close over her, and it goes dark. Where she fell in is where they
+ * give. They still do once she is over: walking back off the bank would leave her down there for good.
+ */
 const falls = STRETCHES.map((s, i): { moment: MomentDef; hazard: HazardDef } => {
   const third = (BANK - FOOT.at) / 3;
   const x = [FOOT.at + third * i, FOOT.at + third * (i + 1)] as const;
   return {
     moment: { id: `valley-gives-${s}`, beats: [{ seconds: 1.1, objects: { "valley-heap": { state: `${s}-gives` } } }, { seconds: 1.4, objects: { "valley-heap": { state: "still" } } }] },
-    hazard: { id: `valley-branches-${s}`, area: { x, z: [-3, 3] }, below: FOOT.y - 0.05, stage: `valley-gives-${s}`, fail: true, active: (ctx) => !ctx.solved("forest-crossed") },
+    hazard: { id: `valley-branches-${s}`, area: { x, z: [-3, 3] }, below: FOOT.y - 0.05, stage: `valley-gives-${s}`, fail: true },
   };
 });
 
