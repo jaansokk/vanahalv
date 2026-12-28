@@ -1,12 +1,15 @@
-// The bridge by the level's rules: the pit, the book on the stone, and the five, who come once,
-// whether she reads it or climbs to the road without it.
+// The bridge by the level's rules: the trunk across the bed, the book on the stone, and the five, who
+// come once, whether she reads it or climbs to the road without it.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01006.level";
-import { PIT } from "./bridge";
+import { START as AT, TRUNK } from "./bridge";
 import { arrivalAt, arrive, lightAt } from "../..";
-import { companyGround, heightIn } from "../../companions";
-import { groundOf } from "../../ground";
+import { companyGround, heightIn, NO_COMPANY } from "../../companions";
+import { actOut } from "../../companionsTesting";
+import { WALKS } from "../../ground";
+import { groundBelow } from "../../../traversal/terrain";
+import { worldTerrain } from "../../reach";
 import { after, begin, offered, reads, resumed } from "./playing";
 import { FIVE } from "./six";
 
@@ -21,13 +24,20 @@ const comes = (s: LevelState, at: Place): LevelState => {
 };
 
 describe("under the bridge", () => {
-  it("starts with her alone in the pit, deeper than a sill she walks up", () => {
-    const at = level.checkpoints.find((c) => c.id === level.start)!.at;
-    expect(at).toEqual(PIT);
-    const bed = groundOf(level, START, 1).foot(PIT.x + 1, 0, -2)!;
-    expect(bed - PIT.y).toBeGreaterThan(0.25);
+  it("starts with her alone, standing in the dry bed", () => {
+    expect(level.checkpoints.find((c) => c.id === level.start)!.at).toEqual(AT);
+    expect(groundBelow(worldTerrain(level, START.world), AT.x, AT.z, AT.y + 0.5)).toBe(AT.y);
     expect(doing(START)).toEqual(FIVE.map(() => "away"));
     expect(lightAt(level, START, null).time).toBe("evening");
+  });
+
+  it("lays a trunk over her way that she has to jump, and jumps with ease", () => {
+    const terrain = worldTerrain(level, START.world);
+    const high = (x: number) => groundBelow(terrain, x, 0, TRUNK.y + 3) - TRUNK.y;
+    expect(high(TRUNK.x)).toBeGreaterThan(WALKS.rise + 0.1);
+    expect(high(TRUNK.x)).toBeLessThan(0.6);
+    // She stands clear of it on both sides, on level ground.
+    for (const x of [AT.x, TRUNK.x - 1, TRUNK.x + 1, BY_THE_STONE.x]) expect(high(x), `at ${x}`).toBe(0);
   });
 
   it("brings the five once the book is read, and saves by it", () => {
@@ -65,6 +75,17 @@ describe("under the bridge", () => {
         expect(at, `at ${x.toFixed(1)}, ${line.z}`).not.toBeNull();
         y = at!;
       }
+    }
+  });
+
+  it("has all five walk the whole way they are sent, in one file and in ten seconds", () => {
+    for (const [moment, at] of [["stream-they-come", BY_THE_STONE], ["stream-they-catch-up", { ...TOP, x: 20.5 }]] as const) {
+      const { beats } = level.moments!.find((m) => m.id === moment)!;
+      expect(beats.some((b) => b.run || b.say), moment).toBe(false);
+      const { company, seconds } = actOut(level, START, NO_COMPANY, moment, at);
+      expect(seconds, moment).toBeLessThan(10.1);
+      const last = beats[beats.length - 1]!.walk!;
+      for (const w of company.walkers) expect(Math.hypot(w.x - last[w.id]!.x, w.z - last[w.id]!.z), `${w.id} in ${moment}`).toBeLessThan(1.2);
     }
   });
 });

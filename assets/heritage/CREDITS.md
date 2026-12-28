@@ -1268,6 +1268,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A small cross for the neck, after large ones on a chapel and on graves, without the roof and carving some of those have. A third larger than such a cross would be, 12 cm.
 - Guessed: That it is worn on a cord, how it is joined, and its measures.
 
+### Trunk a flood has left
+
+`flood-trunk`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own, by what a small stream does in spring: a trunk without its bark, its roots worn short, and sticks and last year's grass left on the side the water came from.
+
 ### Hole somebody was struck into
 
 `driven-hole`. Pending Kaisa Langer's review.
