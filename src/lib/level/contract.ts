@@ -351,7 +351,7 @@ export interface ObjectDef {
   /**
    * Whether it comes out of a puff of smoke when it goes from a state in `hiddenIn` to one that shows it,
    * all light at first, and is there whole after `seconds`, 2.6 by default. Otherwise it is there at
-   * once, as it always is where play begins from a save. Only how it is drawn. See ./README.md, Appearing.
+   * once, as it always is where play begins from a save. Only how it is drawn. See ./README.md, Things that appear.
    */
   appears?: boolean | { seconds: number };
   /**
