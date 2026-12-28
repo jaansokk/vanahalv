@@ -428,6 +428,7 @@ describe("slopes", () => {
     // A slope 14 m long, and a branch over its foot, as over a ditch.
     const LONG: ShapeDef = { id: "long", at: [6, 3, 0], size: [16, 0.4, 4], slope: { down: "+x", degrees: 35 }, slippery: true };
     const start = { x: 0, y: topAt(terrainOf(levelWith([LONG])).solids[0]!, 0, 0)!, z: 0 };
+    const kind = (w: Sim) => w.s.mode.kind;
     const onLong = (shapes: ShapeDef[] = []) => sim([LONG, ...shapes], start, "side");
 
     it("takes off with the speed of the slide and keeps it until she lands, whatever is held", () => {
@@ -484,10 +485,10 @@ describe("slopes", () => {
           const w = onLong([branch]);
           w.fps = fps;
           play(w, NO_INTENT, i);
-          if (w.s.mode.kind !== "slide") break;
+          if (kind(w) !== "slide") break;
           play(w, keys("Space"), 1);
-          for (let k = 0; k < 2 * fps && w.s.mode.kind === "air"; k++) play(w, NO_INTENT, 1);
-          if (w.s.mode.kind === "hang") caught.push(i);
+          for (let k = 0; k < 2 * fps && kind(w) === "air"; k++) play(w, NO_INTENT, 1);
+          if (kind(w) === "hang") caught.push(i);
         }
         // Every jump from the first that reaches it on, with no gaps in between.
         expect(caught.length, `${fps} frames a second`).toBe(caught.at(-1)! - caught[0]! + 1);
