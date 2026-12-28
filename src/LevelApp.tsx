@@ -17,7 +17,7 @@ import { keepLanguage, localStore, startLanguage } from "./lib/language/preferen
 import { plain } from "./lib/language/text";
 import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
-import { approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, workFor, type Handover } from "./lib/level/gesture";
+import { APPROACH_S, approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, STEP_SPEED, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { keepControls, knowsControls } from "./lib/level/firstControls";
 import { joltAt } from "./lib/level/bursts";
@@ -80,7 +80,7 @@ import type { LookTarget } from "./lib/look";
 import { madeId } from "./lib/made/catalogue";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import type { TimeOfDay } from "./lib/timeOfDay";
-import { body as inPlay, sized } from "./lib/traversal/body";
+import { body as inPlay, paced, sized } from "./lib/traversal/body";
 import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { wantsTouch } from "./lib/touch";
@@ -920,6 +920,16 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         if (reading.current) reading.current = taken(reading.current);
       };
       traversal.approach = approach(feet, o.place, stepToward(module, before, feet, o.place, safe, alongX));
+      return;
+    }
+    // A jump for what is over her: she steps under it and jumps, and holding on does the rest.
+    if (o.kind === "level" && module.interactions?.find((i) => i.id === o.id)?.jumps) {
+      if (!standsNow(traversal)) return;
+      // All the way under it, and up onto what she is to jump from, unless something she must keep out of lies between.
+      const far = groundDistance(feet, o.place);
+      const clear = [0.25, 0.5, 0.75, 1].every((k) => safe({ x: feet.x + (o.place!.x - feet.x) * k, y: feet.y, z: feet.z + (o.place!.z - feet.z) * k }));
+      traversal.approach = { ...approach(feet, o.place, clear ? { x: o.place.x, z: o.place.z } : null), left: APPROACH_S + far / paced(STEP_SPEED) };
+      traversal.leaping = { to: { x: o.place.x, z: o.place.z }, at: -1 };
       return;
     }
     const put = o.kind === "put" ? o.place : undefined;

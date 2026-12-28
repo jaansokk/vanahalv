@@ -89,6 +89,12 @@ export interface TraversalSetup {
   hands?: Hands;
   /** A press's turn and short step towards what she acts on, until it is done or she moves. */
   approach: Approach | null;
+  /**
+   * The spot under what she is to jump for once the approach has brought her near, and how long ago she
+   * jumped, in seconds: below 0 until then. What the player pushes waits until she holds it or is down
+   * again. Null otherwise.
+   */
+  leaping: { to: Flat; at: number } | null;
   /** Her body's answer to Interact: a reach, work with her whole body, or a hesitation over what she carries. */
   gesture: Gesture | null;
   /** What a reach does once her hand arrives (../lib/level/gesture.ts `handsMeet`), until then or until she is put back. */
@@ -151,6 +157,7 @@ export function createTraversal(
     state: START,
     held: null,
     approach: null,
+    leaping: null,
     gesture: null,
     pending: null,
     lift: 0,
@@ -170,6 +177,7 @@ export function createTraversal(
       setup.state = restart(setup.state);
       setup.held = null;
       setup.approach = null;
+      setup.leaping = null;
       setup.gesture = null;
       setup.pending = null;
       setup.read = null;
@@ -186,6 +194,12 @@ export function createTraversal(
 }
 
 type Rapier = ReturnType<typeof useRapier>;
+
+/**
+ * A jump for what is over her: from how near the spot under it she jumps, in metres, how long she takes
+ * to come in under it and how fast she goes at most, and the longest it can take. Trial values.
+ */
+const LEAP = { near: 0.7, over: 0.3, speed: 2.4, longest: 1.4 } as const;
 
 interface Frame {
   traversal: TraversalSetup;
@@ -324,8 +338,22 @@ export function traverseFrame(f: Frame): void {
   const told = f.takesKeys ? combine(keysIntent(f.keys), touchState.stick, touchState.jump || presses.jump) : NO_INTENT;
   // At work with her whole body she stands where she is, and asked to go on, straightens as soon as it is done.
   if (told.x !== 0 || told.y !== 0 || told.jump) tr.gesture = hurried(tr.gesture);
-  const still = f.still || tr.gesture?.kind === "work";
-  const asked = still ? NO_INTENT : told;
+  // Stepped up to under what is over her, she jumps for it, and is held to it until she has it or is down again.
+  let leaps = false;
+  if (tr.leaping) {
+    const { kind } = tr.state.mode;
+    const { to, at } = tr.leaping;
+    const over = at > 0.2 ? kind !== "air" : at < 0 && kind !== "ground";
+    if (f.still || over || at > LEAP.longest) tr.leaping = null;
+    else if (at >= 0) tr.leaping = { to, at: at + dt };
+    else if (!tr.approach?.to || Math.hypot(to.x - feet.x, to.z - feet.z) < LEAP.near) {
+      tr.approach = null;
+      tr.leaping = { to, at: 0 };
+      leaps = true;
+    }
+  }
+  const still = f.still || tr.gesture?.kind === "work" || tr.leaping !== null;
+  const asked = still ? (leaps ? { ...NO_INTENT, jump: true } : NO_INTENT) : told;
   if (still) tr.state = whileHeld(tr.state, told);
   tr.push = { x: told.x, y: told.y };
   presses.jump = false;
@@ -356,6 +384,13 @@ export function traverseFrame(f: Frame): void {
     const a = stepApproach(tr.approach, feet, dt);
     tr.approach = a.next;
     drive = { ...drive, velocity: { x: a.velocity.x, y: drive.velocity.y, z: a.velocity.z }, face: a.face ?? drive.face };
+  }
+  // In the air she comes in under it, however far from it she jumped.
+  if (tr.leaping && tr.leaping.at >= 0 && state.mode.kind === "air") {
+    const [dx, dz] = [tr.leaping.to.x - feet.x, tr.leaping.to.z - feet.z];
+    const d = Math.hypot(dx, dz);
+    const speed = Math.min(LEAP.speed, d / Math.max(dt, LEAP.over - tr.leaping.at));
+    drive = { ...drive, velocity: { x: d < 0.01 ? 0 : (dx / d) * speed, y: drive.velocity.y, z: d < 0.01 ? 0 : (dz / d) * speed } };
   }
   // A book in her hands: she turns so that it is seen that she reads.
   const reads = tr.read !== null && state.mode.kind === "ground";

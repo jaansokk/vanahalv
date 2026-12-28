@@ -355,7 +355,7 @@ const dam: MadeThing = {
   draw: () => [...frame(), ...gate(), ...beam(), ...fork(), ...banks(), ...water(), ...drift(), ...footing(), bedStones()],
   states: {
     shut: { label: "Gate down", seconds: 0.4, takes: FALLS, parts: { beam: tipped(0), ...QUIET, splash: thrown(0.95, 0.25), "splash-far": thrown(0.62, 0.5) } },
-    tried: { label: "Gate lifted a little by hand", seconds: 0.7, takes: { spate: 1.2 }, parts: { beam: tipped(0.1), gate: { at: [0, 0.1, 0] }, gush: { at: [0, -0.1, 0], scale: [1, 1, 0.96] }, spate: QUIET.spate, splash: DOWN, "splash-far": DOWN } },
+    tried: { label: "Gate lifted a little by hand", seconds: 0.7, takes: { spate: 1.2 }, parts: { beam: tipped(0.2), gate: { at: [0, 0.2, 0] }, gush: { at: [0, -0.1, 0], scale: [1, 1, 0.96] }, spate: QUIET.spate, splash: DOWN, "splash-far": DOWN } },
     lifted: { label: "Beam down, gate up", seconds: 0.95, takes: { spate: 1.8, gush: 0.6 }, parts: { beam: tipped(LIFT), gate: { at: [0, LIFT, 0] }, splash: DOWN, "splash-far": DOWN } },
     jammed: {
       label: "Gate held up by a log, the pond gone",

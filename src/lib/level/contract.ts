@@ -431,6 +431,12 @@ export interface InteractionDef {
    * reach where she doesn't stand on the ground, and for a heave or a bore with her hands full.
    */
   gesture?: GestureKind;
+  /**
+   * That it is a jump: she steps up to the target, a spot on the ground, and jumps straight up from it,
+   * to catch hold of what is over it. For a grip whose place is hard to judge from above. Nothing else
+   * comes of it, so `act` returns nothing: an arrival that `hangs` says what holding on does.
+   */
+  jumps?: boolean;
   /** Whether it is offered now. Always, by default. A spent mechanism withdraws its prompt. */
   offered?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */

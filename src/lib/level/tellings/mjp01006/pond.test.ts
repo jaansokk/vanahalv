@@ -132,9 +132,9 @@ describe("the mill pond", () => {
   });
 
   it("doesn't let her leave the five behind with it", () => {
-    // Down to the brook she can still turn back.
-    expect(caught(level, asked(), on(92.4, 1.7))).toBe(false);
-    const { state: s, happened } = comes(level, asked(), on(93.1, 1.4));
+    // Into the brook and all along it she can look round, and turn back.
+    for (const [x, z] of [[92.4, 1.7], [93.2, 1.4], [94, -1], [94.6, 2]] as const) expect(caught(level, asked(), on(x, z)), `${x}`).toBe(false);
+    const { state: s, happened } = comes(level, asked(), on(95.8, 1.2));
     expect(happened).toEqual(["on-without-them"]);
     expect(s.checkpoint).toBe("by-the-stump");
     expect(doing(s)).toEqual(FIVE.map(() => "waiting"));

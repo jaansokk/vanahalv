@@ -126,6 +126,7 @@ export const pondScene: Scene = {
     "ask-to-wait": ["Ask them to wait", "Palu neil oodata"],
     "lift-gate": ["Lift the gate", "Tõsta luuk üles"],
     "beam-stone": ["an old millstone", "vana veskikivi"],
+    "jump-for-beam": ["Jump for the beam", "Hüppa ja haara palgist"],
   },
   locations: [{ id: PLACE, name: "by-the-pond", kind: "exterior", view: "iso", area: { x: [SEAM.pond, SEAM.clearing], z: [-9, 9] } }],
   shapes: [
@@ -163,11 +164,21 @@ export const pondScene: Scene = {
       id: "lift-the-gate",
       // Her hands go to its near edge, from the bank: within the bound that keeps her out of the water there.
       target: { place: { location: PLACE, x: GATE.x + 0.13, y: 0.42, z: GATE.z + 0.46 } },
-      reach: 1.6,
+      reach: 2.2,
       prompt: "lift-gate",
       gesture: "heave",
       offered: (ctx) => ctx.world.carrying === null && asked(ctx) && !drained(ctx),
       act: () => ({ stage: "gate-tried" }),
+    },
+    {
+      // How far out and how high the beam is can't be told from above, so by its end she can ask for it.
+      id: "jump-for-the-beam",
+      target: { place: { location: PLACE, ...BEAM_STONE, y: 0.15 } },
+      reach: 2.1,
+      prompt: "jump-for-beam",
+      jumps: true,
+      offered: (ctx) => ctx.world.carrying === null && asked(ctx) && !drained(ctx),
+      act: () => ({}),
     },
   ],
   arrivals: [
@@ -182,12 +193,13 @@ export const pondScene: Scene = {
       id: "into-the-water",
       area: OWN,
       landed: true,
-      active: (ctx) => !drained(ctx) && out(ctx.at) < -0.3,
+      // Not at a slip of the foot: she is in it to her shins.
+      active: (ctx) => !drained(ctx) && out(ctx.at) < -0.8,
       act: () => ({ stage: "elli-melts", ...mistake }),
     },
-    // Alone she could go on. The five are too thirsty to be left with it there. Not before she is in
-    // the brook: the stone under the beam is near, and it is easy to walk past.
-    { id: "on-without-them", area: { x: [FORD.down + 0.5, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
+    // Alone she could go on. The five are too thirsty to be left with it there. Not before she is over
+    // the brook: whoever looks round the dam from there isn't leaving them.
+    { id: "on-without-them", area: { x: [FORD.to - 0.6, SEAM.clearing], z: [-9, 9] }, active: (ctx) => asked(ctx) && !drained(ctx), act: () => ({ stage: "five-drink", ...mistake }) },
     {
       id: "beam-pulled",
       hangs: BEAM,
@@ -218,7 +230,7 @@ export const pondScene: Scene = {
       id: "gate-tried",
       beats: [
         { seconds: 1.1, objects: { sluice: { state: "tried" } }, elli: { face: { x: GATE.x, z: GATE.z, y: 0.6 } }, camera: { x: GATE.x, z: GATE.z + 1.6 } },
-        { seconds: 1.9, objects: { sluice: { state: "shut" } }, elli: { face: { ...HELD, y: HANG.top } } },
+        { seconds: 1.9, objects: { sluice: { state: "shut" } }, elli: { face: { ...HELD, y: HANG.top } }, camera: { ...HELD, z: HELD.z + 0.6 } },
       ],
     },
     {

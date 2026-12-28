@@ -85,7 +85,7 @@ describe("the mill dam", () => {
     // By hand, a finger's breadth or two, and the beam dips with it.
     const byHand = middle("tried", "gate") - middle("shut", "gate");
     expect(byHand).toBeGreaterThan(0.05);
-    expect(byHand).toBeLessThan(0.15);
+    expect(byHand).toBeLessThan(0.25);
     expect(middle("shut", "beam") - middle("tried", "beam")).toBeGreaterThan(0.1);
     // Hanging on once the pond is gone, she stays where she is, and no water runs.
     expect(middle("emptied", "beam")).toBeCloseTo(middle("lifted", "beam"), 6);

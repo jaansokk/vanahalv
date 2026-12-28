@@ -666,6 +666,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     fn(x.offered, `${path}.offered`, false);
     if (x.consequential !== undefined && typeof x.consequential !== "boolean") add("malformed", `${path}.consequential`, "consequential is true or false.");
     if (x.gesture !== undefined && x.gesture !== "strike" && x.gesture !== "heave" && x.gesture !== "bore") add("malformed", `${path}.gesture`, 'gesture is "strike", "heave" or "bore".');
+    if (x.jumps !== undefined && typeof x.jumps !== "boolean") add("malformed", `${path}.jumps`, "jumps is true or false.");
+    if (x.jumps === true && x.gesture !== undefined) add("malformed", `${path}.jumps`, "She jumps with empty hands: leave gesture out.");
+    if (x.jumps === true && !(isRecord(x.target) && "place" in x.target)) add("malformed", `${path}.jumps`, "She jumps from a spot on the ground: give it target: { place }.");
     if (x.reach !== undefined && !(isNumber(x.reach) && x.reach > 0)) add("bad-geometry", `${path}.reach`, "A reach is above 0.");
     const t = x.target;
     const kinds = isRecord(t) ? ["actor", "object", "place", "sweep"].filter((k) => k in t) : [];

@@ -106,6 +106,13 @@ const SHE_SITS: MomentDef["beats"] = [
   { seconds: 0.45, objects: shows("shuts") },
 ];
 
+/** She asks the five to wait. */
+const asks = (): Outcome => ({
+  companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "waiting" as const, place: { location: PLACE, ...WAITS[id]! } }])),
+  solve: "bench-asked",
+  checkpoint: "by-the-stumps",
+});
+
 const takesThem = (stage: Id): Outcome => ({ stage, as: "consequence", objects: shows("falls"), fail: true });
 
 export const clearingScene: Scene = {
@@ -154,11 +161,16 @@ export const clearingScene: Scene = {
       reach: 3.4,
       prompt: "ask-to-wait",
       offered: (ctx) => !asked(ctx),
-      act: () => ({
-        companions: Object.fromEntries(FIVE.map((id) => [id, { doing: "waiting" as const, place: { location: PLACE, ...WAITS[id]! } }])),
-        solve: "bench-asked",
-        checkpoint: "by-the-stumps",
-      }),
+      act: asks,
+    },
+    {
+      // Come up to it with the axe before she has asked them, she asks them there: they are right behind her.
+      id: "ask-by-the-bench",
+      target: { object: "seat" },
+      reach: 2.6,
+      prompt: "ask-to-wait",
+      offered: (ctx) => armed(ctx) && !asked(ctx),
+      act: asks,
     },
     {
       id: "take-the-axe",
@@ -193,7 +205,7 @@ export const clearingScene: Scene = {
       prompt: "strike",
       gesture: "strike",
       offered: (ctx) => armed(ctx) && asked(ctx) && seatIs(ctx, "rest"),
-      act: () => ({ objects: shows("struck"), checkpoint: "by-the-bench" }),
+      act: () => ({ stage: "it-stirs", objects: shows("struck"), checkpoint: "by-the-bench" }),
     },
     {
       id: "strike-it-again",
@@ -222,6 +234,15 @@ export const clearingScene: Scene = {
     { id: "six-sit", beats: sixSit(4, 1.2) },
     { id: "six-come-and-sit", beats: sixSit(4.4, 2) },
     { id: "she-sits", beats: SHE_SITS },
+    {
+      // Her body hides the blow, so the bench answers it: it shakes itself, cracks open, and is still a bench.
+      id: "it-stirs",
+      beats: [
+        { seconds: 1.2, objects: shows("shakes"), elli: { face: MIDDLE }, camera: BENCH },
+        { seconds: 0.6, objects: shows("cracks") },
+        { seconds: 1.2, objects: shows("struck") },
+      ],
+    },
   ],
   encounters: [
     { id: "bench-asked", area: { x: [100, 107], z: [-9, 9] } },

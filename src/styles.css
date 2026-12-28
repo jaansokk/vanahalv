@@ -2341,8 +2341,8 @@ kbd {
   text-align: center;
 }
 
-/* A quote has the foot of the screen between the stick and the buttons. */
-.hud:has(.level-quote) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"]) {
+/* A quote, or what Act would do, has the foot of the screen between the stick and the buttons. */
+.hud:has(.level-quote, .level-prompt) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"]) {
   opacity: 0;
 }
 
