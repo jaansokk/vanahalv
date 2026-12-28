@@ -1,7 +1,7 @@
-// From the valley to the lake, and along its shore to the smithy. Nothing has to be done here. The
-// road crosses a wet meadow, where something huge has gone through the alders, and comes down onto the
-// sand. Prints follow the water, and there is a knocking in one of them. A book lies on a stone. Far off,
-// where the shore bends, stands the smithy, with smoke over it and its door lit.
+// From the valley to the lake, and along its shore to the smithy, alone and by night. Nothing has to be
+// done here, and nothing happens. The road crosses a wet meadow and comes down onto the sand, with the
+// moon over the water. A book lies on a stone in a light of its own, and a small fish turns in the
+// shallows. Far off, where the shore bends, stands the smithy, lit from inside, with smoke over it.
 //
 // The flats go on from the valley's at FLATS, down to the SAND, from x 171 to 181, and up to the yard's 0
 // by x 187. The lake lies behind the lane, from z -2.6 on, and again before it, with reeds in both.
@@ -21,7 +21,6 @@ const slope = (id: string, foot: { at: number; y: number }, top: { at: number; y
 
 const stone = placeMade("stone-seat", { id: "shore-stone", name: "shore-stone", location: PLACE, at: { x: 178.6, z: -0.74, y: SAND }, yaw: 8, state: "seat" });
 const book = placeBook({ id: "shore-book", name: "book", location: PLACE, at: { x: 178.6, z: -0.66, y: SAND + 0.43 }, yaw: 174, passages: ["into-a-lake", "the-ruffe"] });
-const spruce = placeMade("uprooted-spruce", { id: "shore-spruce", name: "shore-spruce", location: PLACE, at: { x: 167, z: -4.6, y: FLATS }, yaw: 14 });
 const willow = placeMade("old-willow", { id: "shore-willow", name: "shore-willow", location: PLACE, at: { x: 174.6, z: -5.2, y: LAKE - 0.25 } });
 /** The smithy as it shows from here, small and far off. The next scene has the one she comes to. */
 const FAR_OFF = { x: 186, z: -38, y: 0.95 };
@@ -32,7 +31,6 @@ export const shoreScene: Scene = {
   text: {
     shore: ["Lake shore", "Järve kallas"],
     "shore-stone": ["a stone", "kivi"],
-    "shore-spruce": ["a fallen spruce", "maha murtud kuusk"],
     "shore-willow": ["an old willow", "vana paju"],
     "shore-far-smithy": ["a smithy far off", "sepikoda kaugel"],
     "shore-ruffe": ["a ruffe", "kiisk"],
@@ -46,9 +44,9 @@ export const shoreScene: Scene = {
     slope("shore-up", { at: 181, y: SAND }, { at: 187, y: 0 }),
     level("shore-end", [187, SEAM.yard], 0),
   ],
-  // The last of the evening on the pages: its stone is one of many here.
-  sources: [{ id: "shore-book-glow", at: { x: 178.6, z: -0.3, y: SAND + 1.1 }, colour: "#d9c7ff", strength: 5, reach: 2.4 }],
-  objects: [stone.object, book.object, spruce.object, willow.object, smithy.object],
+  // Warm on the pages in all this blue: its stone is one of many here.
+  sources: [{ id: "shore-book-glow", at: { x: 178.6, z: -0.35, y: SAND + 0.95 }, colour: "#ffc98a", strength: 9, reach: 2.6 }],
+  objects: [stone.object, book.object, willow.object, smithy.object],
   books: [book.book],
   actors: [ruffe],
   arrivals: [
@@ -81,12 +79,12 @@ export const shoreScene: Scene = {
       { line: [{ x: 170, z: -40, y: -3 }, { x: 178, z: -40, y: -1.2 }, { x: 185, z: -40, y: 0.5 }, { x: 202, z: -40, y: 1.2 }], spread: 10 },
     ],
     planting: [
-      { in: [{ x: [158, 170], z: [-12, -3.2] }, { x: [186, 191], z: [-13, -4.5] }], density: 9, mix: { alder: 4, bush: 3 } },
+      { in: [{ x: [158, 168.5], z: [-12, -5] }, { x: [187, 191], z: [-13, -5.5] }], density: 4, mix: { birch: 2, alder: 2, bush: 1 }, size: [0.7, 1.3] },
       { in: [{ x: [SHORE, 170], z: [-7, -1.4] }, { x: [SHORE, 171], z: [1.9, 8] }, { x: [185, 192], z: [-7, -1.4] }, { x: [184, 192], z: [1.9, 8] }], density: 45, mix: { "tall-grass": 1 } },
       { in: [{ x: [168, 190], z: [-6, -2] }, { x: [172, 187], z: [3, 8] }], density: 60, mix: { reeds: 1 }, size: [1, 1.7] },
       { in: { x: [160, 192], z: [-17, -12] }, density: 60, mix: { reeds: 1 }, size: [1.4, 2] },
       { in: { x: [171, 184], z: [-3.4, -1.9] }, density: 9, mix: { stone: 1 }, size: [0.4, 1] },
     ],
-    places: { [PLACE]: { backdrop: "reed-shore", open: true, fog: 0.6, foreground: true, light: 1.5 } },
+    places: { [PLACE]: { backdrop: "reed-shore", open: true, fog: 0.6, foreground: true, light: 2.2 } },
   },
 };
