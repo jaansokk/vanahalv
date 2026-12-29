@@ -168,7 +168,7 @@ export function Panel() {
       {now.at === "ready" && (
         <>
           <div className="bench-plans" role="group" aria-label="Play with">
-            {[...PLANS.slice(-1), ...PLANS.slice(0, -1)].map((p) => (
+            {[...PLANS].sort((a, b) => a.label.localeCompare(b.label)).map((p) => (
               <button key={p.id} type="button" title={p.says} aria-pressed={plan === p.id} onClick={() => choose(p.id)}>
                 {p.label}
               </button>

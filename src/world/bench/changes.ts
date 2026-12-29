@@ -5,6 +5,7 @@ import { EffectPass, ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { MeshBasicMaterial, type Camera, type Light, type Material, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from "three";
 import { partOf, type Part } from "../../lib/bench/parts";
 import { drawing } from "../drawing";
+import { steady } from "../steady";
 import { BENCH } from "./mode";
 import { bare } from "./watch";
 
@@ -147,10 +148,11 @@ export function changesFor(state: () => RootState): Changes {
   const straight = (on: boolean) => void (bare.on = on);
   const plain = parts.plainly("all");
   const heldAt = (to: number) => () => state().viewport.dpr === to;
-  const ratios: Change[] = [1.5, 1].filter((r) => r < ratioNow).map((r) => ({ id: `ratio-${r}`, label: `Pixel ratio ${r}`, set: ratio(r), held: heldAt(r) }));
+  const ratios: Change[] = [1.5, 1.25, 1].filter((r) => r < ratioNow).map((r) => ({ id: `ratio-${r}`, label: `Pixel ratio ${r}`, set: ratio(r), held: heldAt(r) }));
   const changes: Change[] = [
     ...ratios,
     { id: "edges", label: "No smooth edges", set: samples },
+    { id: "calm", label: "Calmer patterns", set: steady },
     { id: "shadows", label: "No shadows", set: shadows, found: () => lights.length > 0 },
     { id: "last", label: "No bloom, grading or grain", set: last },
     { id: "plain-ground", label: "Plain ground", ...parts.plainly("ground") },

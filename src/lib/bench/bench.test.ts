@@ -168,14 +168,12 @@ describe("the plans over time", () => {
   });
 
   it("are reported one after another, under the device", () => {
-    const text = headed(device, [plansReport({ place: "by-the-gate", view: "side", each: 10_000, rest: 30_000, timed: [{ plan: PLANS[0]!, picture: "734 × 329", rates: [60, 60, 60] }] })]);
+    const text = headed(device, [plansReport({ place: "by-the-gate", view: "side", each: 10_000, rest: 30_000, timed: [{ plan: PLANS.find((p) => p.id === "a")!, picture: "734 × 329", rates: [60, 60, 60] }] })]);
     for (const said of ["A phone", "== by-the-gate (side), the plans over time", "every 10 s, each plan after 30 s of rest", "Plan A: pixel ratio 1", " 60  60  60", "It held steady"]) expect(text).toContain(said);
   });
 
-  it("end with the game as it is, and Plan B holds all of Plan A", () => {
-    const [a, b, now] = PLANS;
-    expect(now!.changes).toEqual([]);
-    for (const change of a!.changes) expect(b!.changes).toContain(change);
-    expect(b!.changes).toEqual(expect.arrayContaining(["shadows", "last"]));
+  it("end with the game as it is", () => {
+    expect(PLANS.at(-1)!.changes).toEqual([]);
+    expect(PLANS.filter((p) => p.changes.length === 0)).toHaveLength(1);
   });
 });

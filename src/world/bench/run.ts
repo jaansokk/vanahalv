@@ -25,7 +25,7 @@ export interface Doing {
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 /** How long each plan is played, in stretches of this long, and how long the graphics chip rests before each. */
-const PLAN_MS = 120_000;
+const PLAN_MS = 90_000;
 export const EACH_MS = 10_000;
 export const REST_MS = 30_000;
 

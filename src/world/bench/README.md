@@ -8,7 +8,7 @@
 2. On a phone, turn Low Power Mode off and hold the phone as it is played.
 3. Choose what to find out:
    - **Measure here** tries changes one at a time, about two minutes a place, to see what is heavy.
-   - **Time the plans** plays each [plan](#plans) for two minutes after a rest, about eight minutes in all, to see whether the device stays quick.
+   - **Time the plans** plays each [plan](#plans) for a minute and a half after a rest, about eight minutes in all, to see whether the device stays quick.
 4. Leave the page as it is until the report shows. Taps do nothing in play meanwhile.
 5. Tap **Copy**, and paste the report where it is needed. Nothing is sent anywhere.
 
@@ -40,8 +40,11 @@ The changes are for measuring only. Some look wrong on purpose, and none is a pr
 
 A plan is several changes together. The buttons at the top switch between them while playing, with the frames a second beside them, so the look can be judged as well as the speed. They are in [plans.ts](../../lib/bench/plans.ts):
 
-- **Plan A:** a pixel ratio of 1, no smooth edges, and a lens 1.2 times as long.
-- **Plan B:** Plan A without shadows, bloom, grading and grain. The tone mapping stays.
+- **Plan A:** a pixel ratio of 1, no smooth edges, and a lens 1.2 times as long. An iPhone 16 holds 41 to 48 frames a second with it, where the game as it is falls from 30 to 12. Thin grass, edges and textures flicker as the camera moves.
+- **Plan C:** Plan A with smooth edges and calmer patterns, against that flicker.
+- **Plan D:** Plan C at a pixel ratio of 1.25.
+
+Calmer patterns stop where they would be finer than the pixels ([steady.ts](../steady.ts)): the ground's gravel and needles, and the grain of wood and stone. Finer than that they are only noise, which changes as the camera moves.
 
 **Time the plans** gives the frames a second in every ten seconds, so a slowdown shows as it happens. The graphics rest for 30 seconds before each plan, with the last picture left standing. The game as it is comes last, so its heat isn't left over for the others.
 
@@ -53,4 +56,4 @@ The dev server always has it. A build has it only when made with `VANAHALV_BENCH
 
 ## Adding a change to try
 
-Add it to `changesFor` in [changes.ts](changes.ts), with a `set` that turns it on and puts everything back. Change what the canvas holds and not the game's own code, so that measuring needs little in the game itself: `BENCH` in `App.tsx` and `LevelApp.tsx`, and the composer kept in [drawing.ts](../drawing.ts). The sums and the report are in [src/lib/bench](../../lib/bench/figures.ts), with their tests.
+Add it to `changesFor` in [changes.ts](changes.ts), with a `set` that turns it on and puts everything back. Change what the canvas holds and not the game's own code, so that measuring needs little in the game itself: `BENCH` in `App.tsx` and `LevelApp.tsx`, and the composer kept in [drawing.ts](../drawing.ts). The calmer patterns are the exception: they are in the shaders of the ground and the surfaces, and off unless a plan turns them on. The sums and the report are in [src/lib/bench](../../lib/bench/figures.ts), with their tests.

@@ -11,12 +11,14 @@ export interface Plan {
   changes: readonly string[];
 }
 
-const LIGHTER = ["ratio-1", "edges", "lens-1.2"];
+/** What every plan has: a phone keeps up with a smaller picture for minutes, and the longer lens makes up for some of it. */
+const LENS = "lens-1.2";
 
 /** In the order they are timed. The game as it is comes last, so its heat isn't left over for the others. */
 export const PLANS: readonly Plan[] = [
-  { id: "a", label: "Plan A", says: "pixel ratio 1, no smooth edges, a lens 1.2 times as long", changes: LIGHTER },
-  { id: "b", label: "Plan B", says: "Plan A without shadows, bloom, grading and grain", changes: [...LIGHTER, "shadows", "last"] },
+  { id: "c", label: "Plan C", says: "Plan A with smooth edges, and patterns that stop where they are too fine to see", changes: ["ratio-1", LENS, "calm"] },
+  { id: "d", label: "Plan D", says: "Plan C at a pixel ratio of 1.25", changes: ["ratio-1.25", LENS, "calm"] },
+  { id: "a", label: "Plan A", says: "pixel ratio 1, no smooth edges, a lens 1.2 times as long", changes: ["ratio-1", LENS, "edges"] },
   { id: "now", label: "As it is", says: "the game as it is", changes: [] },
 ];
 
