@@ -294,6 +294,19 @@ describe("keeping out of Elli's way", () => {
     }
   });
 
+  it("goes to its place through a door that is only too low for others", () => {
+    const wall = (id: string, z: [number, number], y: [number, number] = [0, 2.2]): ShapeDef => ({ id, at: [1.1, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], size: [0.2, y[1] - y[0], z[1] - z[0]] });
+    // 1.3 m under the lintel: room for ash, but not for the tall one, wherever that is.
+    const shapes = [wall("left", [-20, -0.45]), wall("right", [0.45, 20]), wall("lintel", [-0.45, 0.45], [1.3, 2.2])];
+    const tall = { id: "tall", name: "t", asset: "made:man-plain", height: 1.8, starts: "away" as const };
+    const o = outing(walkLevel({ shapes, companions: [FIVE[0]!, tall] }));
+    goTo(o, { x: -2, z: 4 }, WALK(), 5);
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 3, z: 3 } } } });
+    stand(o, 14);
+    expect(from(o, "ash", { x: 3, z: 3 })).toBeLessThan(0.15);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("steps back to where it was told to wait once she has gone by", () => {
     const o = outing(walkLevel());
     tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 3, z: 0 } } } });

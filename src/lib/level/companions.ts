@@ -546,6 +546,11 @@ class Stepping {
     return heightIn(this.module, id);
   }
 
+  /** The ground as `w` finds its way over it, by its own height: a child goes through a door that is too low for the tallest of them. */
+  groundOf(w: Walker): Ground {
+    return groundOf(this.module, this.around.state, this.height(w.id));
+  }
+
   /** The fastest `id` ever goes, in m/s. */
   most(id: Id): number {
     return onlyWalks(this.module, id) ? COMPANIONS.brisk : COMPANIONS.hurry;
@@ -687,7 +692,7 @@ class Stepping {
     w.rest = COMPANIONS.rest;
     w.stuck = 0;
     const others = passes(w) ? [] : this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.post(o));
-    const round = (still: readonly Post[]) => wayRound(this.ground, w, goal, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap));
+    const round = (still: readonly Post[]) => wayRound(this.groundOf(w), w, goal, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap));
     // Round the others too if it can. Where they stand in the only way it goes through them, and they
     // make room as it comes, or a few who each wait for the next to move would stand there for good.
     const found = round([this.elli[0]!, ...others]) ?? (others.length > 0 ? round([this.elli[0]!]) : null);
@@ -858,7 +863,7 @@ class Stepping {
     const away = groundDistance(w, this.feet);
     // Left well behind, it may be near her and yet have a wall, a hedge or a stone between them: then she
     // isn't about, however near she is.
-    const about = behind <= COMPANIONS.behind || away > behindHer + COMPANIONS.slack || walksStraight(this.ground, w, this.feet);
+    const about = behind <= COMPANIONS.behind || away > behindHer + COMPANIONS.slack || walksStraight(this.groundOf(w), w, this.feet);
     // It waits while she is about, as when she doubles back, and sets off once she has gone on.
     if (!w.keeping && behind > COMPANIONS.slack && (away > behindHer + COMPANIONS.slack || !about)) w.keeping = true;
     if (behind <= 0.03 || (about && away < behindHer - 0.25)) w.keeping = false;
@@ -894,7 +899,7 @@ class Stepping {
   cutsAcross(w: Walker, goal: number): void {
     if (w.arc !== w.trod || goal - w.arc < COMPANIONS.behind) return;
     const place = pointAt(this.trail, goal);
-    if (goal - w.arc < 2 * groundDistance(w, place) + COMPANIONS.apart || laneAt(this.module, w, this.location()) || !walksStraight(this.ground, w, place)) return;
+    if (goal - w.arc < 2 * groundDistance(w, place) + COMPANIONS.apart || laneAt(this.module, w, this.location()) || !walksStraight(this.groundOf(w), w, place)) return;
     w.trod = goal;
     follows(this.trail, w);
   }
