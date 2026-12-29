@@ -1405,8 +1405,9 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - 20130602 Anas platyrhynchos male 7466, Jakub Hałun, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20130602_Anas_platyrhynchos_male_7466.jpg) · Licence: CC BY-SA 3.0. Taken from it: The drake's colours, how deep it floats, and the folded wing over its flank.
 - 20230415 mallard canoe meadows PD19765, Paul Danese, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20230415_mallard_canoe_meadows_PD19765.jpg) · Licence: CC BY-SA 4.0. Taken from it: The proportions of the floating body, the neck and the tail, from the side.
-- Changed: Simplified to be told from above and by many at once. The drakes wear their spring colours, which they don't have at the end of summer.
-- Guessed: That ducks close up side by side like planks, and that one of them lies on the others' backs as a seat, is of a tale and not of ducks.
+- Duck Swimming Fast, Explore With Gajendra, 2023. YouTube. [Source](https://www.youtube.com/watch?v=K23ky95q7fI) · Licence: none stated. Taken from it: The rhythm of a female mallard's strokes: some 2.2 a second and no two alike, how her body surges with each, and how her head goes forward and back over it.
+- Changed: Simplified to be told from above and by many at once. They surge further with each stroke than the duck filmed does, so that it is seen from far off. The drakes wear their spring colours, which they don't have at the end of summer.
+- Guessed: That ducks press together into a raft and carry children is of a tale and not of ducks. How they spread out, keep watch, dabble and preen.
 
 ### Farmyard gate with a small door
 
