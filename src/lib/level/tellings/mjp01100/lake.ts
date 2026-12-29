@@ -1,10 +1,11 @@
 // The lake, over and back. Its water goes on out of sight to both sides, so nobody walks round it. A
 // flock of ducks lies in the reeds a little way along. Elli goes close and calls them, they close up
-// along the bank, and once both children stand on their backs they swim over with them.
+// along the bank, and once both children stand on their backs they swim over with them. With the basket on
+// her arm Elli can't swim over herself.
 
-import { placeMade, slope, type ArrivalDef, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
+import { placeMade, slope, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { ACROSS, RIGHT_ACROSS, SEAM } from "./way";
-import { BY_THE_WATER, HOMEWARD } from "./wood";
+import { HOMEWARD } from "./wood";
 
 const PLACE = "lake";
 type Side = "wood" | "far";
@@ -118,39 +119,6 @@ const raftArea = (side: Side) => {
   return { x: [Math.min(near, far), Math.max(near, far)], z: [-1, 1] } as const;
 };
 
-/** Further out than the flock: only swimming takes her there. */
-const OUT_ON_THE_LAKE = LANDINGS.wood.x - 1.6;
-/** He can't swim. As she swims off he stays at the water, or he would come in again beside her on the other bank. */
-const staysAshore: readonly ArrivalDef[] = [
-  {
-    id: "he-stays-ashore",
-    area: { x: [SEAM.farBank - 1, OUT_ON_THE_LAKE], z: ACROSS },
-    active: (ctx) => !ctx.solved("over-the-lake") && ctx.world.companions?.boy?.doing === "following",
-    act: () => ({ companions: { boy: { doing: "waiting", place: { location: "wood", ...BY_THE_WATER } } } }),
-  },
-  {
-    id: "he-comes-along-again",
-    area: { x: [OUT_ON_THE_LAKE + 0.1, SEAM.bank + 8], z: ACROSS },
-    active: (ctx) => ctx.solved("ducks-called") && !ctx.solved("over-the-lake") && ctx.world.companions?.boy?.doing === "waiting",
-    act: () => ({ companions: { boy: { doing: "following" } } }),
-  },
-];
-
-/** Holds them on the side they have come to: once over, there is nothing left to swim back for. */
-const hold: ObjectDef = {
-  id: "lake-hold",
-  name: "lake",
-  location: "wood",
-  at: { x: SEAM.middle + 0.5, z: RIGHT_ACROSS.z },
-  state: "open",
-  undrawn: true,
-  boxes: [
-    { at: [-3.4, 1, 0], size: [0.2, 6, RIGHT_ACROSS.deep], in: ["far"] },
-    { at: [2.4, 1, 0], size: [0.2, 6, RIGHT_ACROSS.deep], in: ["home"] },
-  ],
-  solidIn: ["far", "home"],
-};
-
 /** A stretch of a shore, as wide as `width`, along the water's edge from z to z. */
 const alongTheEdge = (side: Side, from: number, to: number, width: number) => {
   const steps = Math.max(2, Math.round((to - from) / 1.5));
@@ -172,7 +140,7 @@ export const lakeScene: Scene = {
     { id: "lake-bed", at: [SEAM.middle, BED - 0.25, RIGHT_ACROSS.z], size: [SEAM.bank - SEAM.farBank, 0.5, RIGHT_ACROSS.deep], colour: "#2f3a35" },
     { id: "lake-water", at: [SEAM.middle, (BED + SURFACE) / 2, RIGHT_ACROSS.z], size: [SEAM.bank - SEAM.farBank, SURFACE - BED, RIGHT_ACROSS.deep], colour: "#27404a", water: true },
   ],
-  objects: [flock, hold],
+  objects: [flock],
   interactions: [
     {
       id: "call-the-ducks",
@@ -198,12 +166,11 @@ export const lakeScene: Scene = {
     },
   ],
   arrivals: [
-    ...staysAshore,
     {
       id: "both-on-the-ducks",
       area: raftArea("wood"),
       active: (ctx) => ctx.solved("ducks-called") && !ctx.solved("over-the-lake") && byTheFlock("wood", ctx.companion("boy")),
-      act: () => ({ stage: "over-from-wood", objects: { ...flockAt("far", LANDINGS.far, "closed"), "lake-hold": { state: "far" } }, solve: "over-the-lake", checkpoint: "on-the-far-bank" }),
+      act: () => ({ stage: "over-from-wood", objects: flockAt("far", LANDINGS.far, "closed"), solve: "over-the-lake", checkpoint: "on-the-far-bank" }),
     },
     {
       id: "both-on-the-ducks-again",
@@ -211,7 +178,7 @@ export const lakeScene: Scene = {
       active: (ctx) => ctx.solved("ducks-called-again") && !ctx.solved("home-over-the-lake") && byTheFlock("far", ctx.companion("boy")),
       act: () => ({
         stage: "over-from-far",
-        objects: { ...flockAt("wood", LANDINGS.wood, "closed"), "lake-hold": { state: "home" }, "short-of-home": { state: "open" } },
+        objects: { ...flockAt("wood", LANDINGS.wood, "closed"), "short-of-home": { state: "open" } },
         companions: { boy: { doing: "waiting", place: { location: "wood", ...HOMEWARD[0] } } },
         solve: "home-over-the-lake",
         checkpoint: "back-in-the-wood",

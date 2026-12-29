@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { FOV, ISO_OFFSET } from "../../../controls";
+import { wetsBasket } from "../../../traversal/step";
 import { topOf } from "../../landscape/land";
+import { basketNow } from "../../onArm";
+import { worldTerrain } from "../../reach";
 import { begin, comes, does, goes, offered, resumed } from "../../playTesting";
 import { AT_HER_BERRIES } from "./house";
 import { edgeAt, LANDINGS, REEDS, STRIP } from "./lake";
@@ -99,17 +102,30 @@ describe("the ducks", () => {
     expect(offered(level, there, BESIDE, undefined, { boy: wood(42, 0) })).toBeNull();
   });
 
-  it("don't take him over when she swims off without him, before they are called or after", () => {
-    const far = clearing([5, 0]);
-    const out = { location: "lake", x: 19, z: 0 } as const;
-    const ranPast = comes(level, START, wood(STOPS[3].x, 0), "standing", { boy: wood(STOPS[0].x, 0) }).state;
-    for (const s of [ranPast, at("the-ducks-are-called")]) {
-      expect(boy(s).doing).toBe("following");
-      const swam = goes(level, s, out, far);
-      expect(boy(swam)).toMatchObject({ doing: "waiting", place: { location: "wood", ...BY_THE_WATER } });
+  it("are the only way over: with the basket on her arm she wades out from either side, and nowhere across", () => {
+    for (const s of [START, at("the-ducks-are-called"), at("over-the-lake"), at("out-in-the-night"), at("home-over-the-lake")]) {
+      expect(basketNow(level, s.world)).not.toBeNull();
+      const t = worldTerrain(level, s.world);
+      const step = 0.25;
+      for (const [from, to] of [[SEAM.bank, SEAM.farBank], [SEAM.farBank, SEAM.bank]] as const) {
+        // Everywhere she gets to on foot, in the air or not, from anywhere on this bank.
+        const goes = Math.sign(to - from) * step;
+        const reached = new Set<string>();
+        const next = Array.from({ length: (ACROSS[1] - ACROSS[0]) / step + 1 }, (_, i): readonly [number, number] => [0, i]);
+        let furthest = 0;
+        for (let spot = next.pop(); spot; spot = next.pop()) {
+          const [i, k] = spot;
+          const key = `${i},${k}`;
+          const [x, z] = [from + i * goes, ACROSS[0] + k * step];
+          if (i < 0 || reached.has(key) || z < ACROSS[0] || z > ACROSS[1] || wetsBasket(t, { x, y: 0.3, z })) continue;
+          reached.add(key);
+          furthest = Math.max(furthest, i * step);
+          next.push([i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]);
+        }
+        expect(furthest).toBeGreaterThan(2);
+        expect(furthest).toBeLessThan(7);
+      }
     }
-    // Back on the bank, he comes along to the ducks.
-    expect(boy(goes(level, at("the-ducks-are-called"), out, wood(SEAM.bank + 1, 0))).doing).toBe("following");
   });
 
   it("carry nobody over alone, and both together", () => {
