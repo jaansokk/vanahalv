@@ -26,6 +26,8 @@ import type { ElliHandle, Grip } from "./Elli";
 import { playerState } from "./input";
 import { presses, touchState } from "./touch";
 
+const basketAt = new Vector3();
+
 /**
  * What the movement shows the player: what Elli is doing, whether a dive is possible, whether she is
  * by a bank she can climb out over or hangs where she can pull up, whether the deep holds her back with
@@ -100,7 +102,7 @@ export interface TraversalSetup {
   gesture: Gesture | null;
   /** What a reach does once her hand arrives (../lib/level/gesture.ts `handsMeet`), until then or until she is put back. */
   pending: (() => void) | null;
-  /** The basket that hangs from her arm (../lib/level/onArm.ts), or null. It rules nothing out. */
+  /** The basket that hangs from her arm (../lib/level/onArm.ts), or null. With it she neither swims nor catches a ledge. */
   basket: Hoop | null;
   /** How high she holds what she carries, eased: see ../lib/level/gesture.ts `gesturePose`. */
   lift: number;
@@ -393,6 +395,7 @@ export function traverseFrame(f: Frame): void {
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
     prevents: tr.hands?.prevents(),
     laden: tr.hands?.carrying() === true,
+    basket: tr.basket !== null,
     lands: tr.lands?.(feet),
     blocked: tr.blocked,
   };
@@ -444,7 +447,7 @@ export function traverseFrame(f: Frame): void {
   if (tr.taken) tr.taken = { ...tr.taken, now: { ...tr.taken.now, u: Math.min(1, tr.taken.now.u + dt / tr.taken.now.seconds) } };
   const taken = tr.taken && { ...takenPlace(tr.taken.def, tr.taken.now), pose: takenPose(tr.taken.now) };
   if (taken) drive = { ...drive, place: taken.feet, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false, face: { x: Math.sin(taken.yaw), z: Math.cos(taken.yaw) } };
-  // Something she carries ruled a move out: she hesitates over it, which shows why.
+  // Something she carries, or the basket on her arm, ruled a move out: she hesitates over it, which shows why.
   // Where there is no way up from where she hangs, she looks up at what is over her.
   const over = drive.refused === "room" && state.mode.kind === "hang" ? { ...state.mode.hold.top, y: state.mode.hold.grip + sized(0.6) } : null;
   if (drive.refused) tr.gesture = hesitate(tr.gesture, drive.refused, over);
@@ -551,7 +554,8 @@ export function traverseFrame(f: Frame): void {
   const seated = sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down, tr.eating, tr.table, tr.basket !== null) : null;
   // What her work has her look at, as what is in her hands, or else its place, and the table as she eats with nothing to watch.
   const before = ({ x, y, z }: Vec3): Vec3 => ({ x: at.x + Math.cos(a.yaw) * x + Math.sin(a.yaw) * z, y: at.y + y, z: at.z - Math.sin(a.yaw) * x + Math.cos(a.yaw) * z });
-  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? (pose?.look ? before(pose.look) : g.at) : watches ? tr.watch : seated?.look ? before(seated.look) : null;
+  const kept = hold ?? (tr.basket && f.hung ? f.hung.getWorldPosition(basketAt) : null);
+  const look = gesture.look === "held" ? kept : reads && gesture.look === null ? hold : gesture.look === "point" && g ? (pose?.look ? before(pose.look) : g.at) : watches ? tr.watch : seated?.look ? before(seated.look) : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   // As she goes clear she slows, and as ice she stands still.
   f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
@@ -566,7 +570,7 @@ export function traverseFrame(f: Frame): void {
     hold: beside || taken ? null : hold,
     beside: beside && !taken && state.mode.kind !== "hang" && state.mode.kind !== "climb" ? { lift: tr.lift } : null,
     grips: hold && !taken ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
-    basket: tr.basket && f.hung ? { hoop: tr.basket, drawn: f.hung, floor: groundBelow(tr.terrain, at.x, at.z, at.y + 0.05) } : null,
+    basket: tr.basket && f.hung ? { hoop: tr.basket, drawn: f.hung, floor: groundBelow(tr.terrain, at.x, at.z, at.y + 0.05), lift: carrying ? 0 : Math.max(0, tr.lift) } : null,
     palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave, tr.sunk),
     slope: state.mode.kind === "slide" ? slopeOf(tr.terrain, state.mode.slope) : undefined,

@@ -18,7 +18,7 @@ import { climbable, climbsOut, findCatch, type Catch, type SafeSpot } from "./ca
 import { STILL, groundIntent, holds, stepGait, type Gait, type Intent, type Pace } from "./intent";
 import { askOf, runsOn, shuffle, shuffleSpeed } from "./shuffle";
 import { stepSwing, swingFrom, swingRoom, type Swing } from "./swing";
-import { slopeAt, topAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
+import { groundBelow, slopeAt, topAt, waterAt, type SlopeFace, type Terrain } from "./terrain";
 
 /** A jump's take-off speed, as in the regular game, and the smaller ones from water. */
 export const JUMP = 5.6;
@@ -33,6 +33,8 @@ export const WADE_FROM = 0.25;
 /** How deep the water must be to swim, and how shallow before she stands again. */
 export const SWIM_FROM = 1.2;
 export const SWIM_UNTIL = 1.05;
+/** How deep the water is that she goes no further into with a basket on her arm, which hangs just clear of it there: a trial value. */
+export const BASKET_FROM = 0.7;
 /** How deep the water must be to dive. */
 export const DIVE_FROM = 2.0;
 /** How far below the surface her feet float while she swims. */
@@ -185,6 +187,12 @@ export interface Sense {
    * (`Drive.letsGo`).
    */
   laden?: boolean;
+  /**
+   * Whether a basket hangs from her arm. It is a part of her, so she can't let go of it: water that it
+   * would hang in (`BASKET_FROM`) holds her back like a wall wherever she comes to it, on her feet or in
+   * the air, so she never swims, and she catches nothing.
+   */
+  basket?: boolean;
   /** Whether something is to happen as she lands here: then a jump pressed before she landed goes off a frame after it, so she has landed. */
   lands?: boolean;
   /**
@@ -297,6 +305,12 @@ export function swimsAt(t: Terrain, at: Vec3): boolean {
   return water !== null && water.depth >= sized(SWIM_FROM);
 }
 
+/** Whether the basket on her arm would hang in water if she went on to `at` and came down there. */
+export function wetsBasket(t: Terrain, at: Vec3): boolean {
+  const ground = groundBelow(t, at.x, at.z, at.y + 0.3);
+  return t.water.some((w) => at.x >= w.min.x && at.x <= w.max.x && at.z >= w.min.z && at.z <= w.max.z && at.y >= w.min.y - 0.5 && w.max.y - Math.max(ground, w.min.y) >= sized(BASKET_FROM));
+}
+
 /**
  * Her movement `v` over the ground with her hands full, wading with her feet at `feet`: the same,
  * or what is left of it where it would take her on to water deep enough to swim in. The deep holds
@@ -304,13 +318,14 @@ export function swimsAt(t: Terrain, at: Vec3): boolean {
  * slides along it by whichever part of her movement stays there: each way along the ground is asked
  * for itself, and then the two together, as past a corner of the deep. Any way that doesn't lead
  * into the deep is free, so she can always turn back. Returns `v` itself where nothing holds her.
+ * `deep` says where that is: for a wader, water she would swim in at her own height.
  */
-export function heldToShallows(t: Terrain, feet: Vec3, v: Flat, dt: number): Flat {
+export function heldToShallows(t: Terrain, feet: Vec3, v: Flat, dt: number, deep: (t: Terrain, at: Vec3) => boolean = swimsAt): Flat {
   const open = (x: number, z: number) => {
     const speed = Math.hypot(x, z);
     if (speed === 0) return true;
     const ahead = body.radius + speed * dt;
-    return !swimsAt(t, { x: feet.x + (x / speed) * ahead, y: feet.y, z: feet.z + (z / speed) * ahead });
+    return !deep(t, { x: feet.x + (x / speed) * ahead, y: feet.y, z: feet.z + (z / speed) * ahead });
   };
   const x = open(v.x, 0) ? v.x : 0;
   const z = open(0, v.z) ? v.z : 0;
@@ -498,8 +513,10 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   // and she turns to it as she presses on. Pressing on is refused once, not every frame she holds
   // the direction, and the controls are told for as long as the deep is just ahead of her.
   const shallows = sense.laden === true && water !== null && !swimsAt(t, feet);
-  const kept = shallows ? heldToShallows(t, feet, wish, dt) : wish;
-  const balked = kept !== wish;
+  // With a basket on her arm it holds her everywhere, in a jump too, which shows only once she stands.
+  // Put in it by a level all the same, she goes as she likes.
+  const kept = sense.basket ? (wetsBasket(t, feet) ? wish : heldToShallows(t, feet, wish, dt, wetsBasket)) : shallows ? heldToShallows(t, feet, wish, dt) : wish;
+  const balked = kept !== wish && (grounded || !sense.basket);
   const vx = kept.x;
   const vz = kept.z;
   const stopped = balked && vx === 0 && vz === 0;
@@ -528,8 +545,8 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   if (!grounded) {
     const toward = ground.push > 0 && !leap ? ground.dir : sense.facing;
     const hold = findCatch(t, { feet, toward, rising: sense.velocity.y, wet: water !== null }, view, safe, common.dropped);
-    // What she carries may rule a climb out: she doesn't catch, and falls back as from a miss.
-    if (hold && sense.prevents?.has("climb")) {
+    // What she carries may rule a climb out, and a basket on her arm does: she doesn't catch, and falls back as from a miss.
+    if (hold && (sense.basket || sense.prevents?.has("climb"))) {
       return { state: { ...common, mode: { kind: "air" }, jumped, jumpWait }, drive: drive({ velocity: { x: vx, y: null, z: vz }, refused: "climb" }) };
     }
     if (hold) {

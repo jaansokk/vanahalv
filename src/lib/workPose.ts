@@ -202,10 +202,11 @@ function bearing(bones: Bones, how: Bearing, at: Footing, swing = 0): WorkHand |
 export const LEFT_ARM = /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb).*_l$/;
 /**
  * Her left arm raised for the basket that hangs from it, `weight` of the way from how the clip has it, she
- * standing at `at`, and with it as much of her other arm's `swing` as she lets it (./level/onArm.ts).
+ * standing at `at`, and with it as much of her other arm's `swing` as she lets it (./level/onArm.ts). As she
+ * hesitates over it she lifts it before her, `lift` of the way.
  */
-export function armWithBasket(bones: Bones, weight: number, swing: number, at: Footing): void {
-  const to = weight > 0 && bearing(bones, {}, at, swing);
+export function armWithBasket(bones: Bones, weight: number, swing: number, at: Footing, lift = 0): void {
+  const to = weight > 0 && bearing(bones, { lifts: lift }, at, swing);
   if (!to) return;
   const arm = armsNow(bones, LEFT_ARM);
   grip(bones, "l", to, at);

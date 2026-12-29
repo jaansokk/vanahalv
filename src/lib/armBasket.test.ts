@@ -21,6 +21,7 @@ import { placeMade } from "./made/place";
 import { applyReshape, reshape, shapeOf } from "./reshape";
 import { childBody } from "./sculpt";
 import { sized } from "./traversal/body";
+import { BASKET_FROM } from "./traversal/step";
 import { wellies } from "./wellies";
 import { armWithBasket, bodyAtWork, handsAtWork } from "./workPose";
 
@@ -73,14 +74,14 @@ const point = new Vector3();
 
 let hangs: Hanging | null = null;
 /** One frame of her, her place `ahead` of where she began, as the game has it: the clip, her work, her arm with the basket, her hands, her gown, and then the basket. */
-function frame(name: string, t: number, ahead = 0, work: WorkPose | null = null, seat: SeatDef | null = null, stands = { x: 0, z: 0 }): void {
+function frame(name: string, t: number, ahead = 0, work: WorkPose | null = null, seat: SeatDef | null = null, stands = { x: 0, z: 0 }, lift = 0): void {
   const footing = { feet: { x: stands.x, y: 0, z: stands.z + ahead }, ahead: new Vector3(0, 0, 1), across: new Vector3(1, 0, 0) };
   parent.position.set(stands.x, 0, stands.z + ahead);
   rig.model.position.set(0, 0, 0);
   clip[name]!.pose(t % clip[name]!.long);
   parent.updateMatrixWorld(true);
   if (work) bodyAtWork(rig.model, rig.bones, work, footing);
-  armWithBasket(rig.bones, 1, 0, footing);
+  armWithBasket(rig.bones, 1, 0, footing, lift);
   if (work) handsAtWork(rig.bones, work, footing);
   parent.updateMatrixWorld(true);
   cloth.hang(seat);
@@ -153,6 +154,15 @@ function fine(w: Worst, more: Partial<Worst> = {}): void {
 describe("the basket on her arm", () => {
   it.each([["stands", CLIPS.idle, 0], ["walks", CLIPS.walk, 1.1], ["runs", CLIPS.run, 2.6]] as const)("is clear of her gown and of the ground as she %s", (_, name, speed) => {
     fine(worst(4, (t) => frame(name, t, t * speed)), { leans: speed ? 0.5 : 0.1, low: 0.3 });
+  });
+
+  it("hangs clear of the water she wades with it, and she lifts it well out of it as she comes to deeper", () => {
+    const wades = worst(2, (t) => frame(CLIPS.idle, t), 0.5);
+    expect(wades.low).toBeGreaterThan(sized(BASKET_FROM));
+    const lifts = worst(2, (t) => frame(CLIPS.idle, t, 0, null, null, undefined, Math.min(1, t / 0.3)), 1);
+    fine(lifts, { low: wades.low + 0.12 });
+    // Before her shoulder, and clear of her head: half its own length, and half her head's breadth.
+    expect(at("Head").distanceTo(drawn.localToWorld(new Vector3(0, HOOP.deep, 0)))).toBeGreaterThan(HOOP.long + 0.08);
   });
 
   it.each([["pick", 0.3], ["eat", 0.28], ["scoop", 0.4], ["heave", 0.4]] as const)("stays there as she plays %s", (how, height) => {

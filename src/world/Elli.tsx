@@ -1022,7 +1022,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           const arm = armsNow(bones, LEFT_ARM);
           bearsIt = () => {
             for (const { bone, was } of arm) bone.quaternion.copy(was);
-            armWithBasket(bones, ease(b.weight), b.swing, { feet: m.position, ahead, across });
+            armWithBasket(bones, ease(b.weight), b.swing, { feet: m.position, ahead, across }, m.basket?.lift);
           };
           bearsIt();
         }

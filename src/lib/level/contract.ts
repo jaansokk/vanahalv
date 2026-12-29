@@ -695,7 +695,7 @@ export interface CompanionDef {
  * she sets down: it is on her arm while the object is in a state of `hung`, drawn in that state, and isn't
  * where it lies then. So an outcome or a beat that changes its state fills it. In any other state it stands
  * where the world has it, as every object. It is a part of her and not something she carries: her hands are
- * free, and nothing is ruled out by it. A made thing whose handle is a hoop across its middle, over its x
+ * free, but she neither swims nor catches a ledge with it. A made thing whose handle is a hoop across its middle, over its x
  * axis, and the top of its boxes. See ./README.md, A basket on her arm.
  */
 export interface BasketDef {

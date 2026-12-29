@@ -7,11 +7,12 @@ import type { Footing } from "../lib/workPose";
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-/** The basket: what it is, what draws it, and how high the ground is under her. */
+/** The basket: what it is, what draws it, how high the ground is under her, and how far she lifts it as she hesitates over it, from 0 to 1. */
 export interface Basket {
   hoop: Hoop;
   drawn: Group;
   floor: number;
+  lift?: number;
 }
 
 const ONE = new Vector3(1, 1, 1);

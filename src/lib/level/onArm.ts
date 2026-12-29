@@ -39,12 +39,14 @@ export function hoopOf(object: ObjectDef, state: string): Hoop {
  * Her arm with it, as trial values: the ways her upper arm and her forearm go, x to her left, y up and z
  * ahead. She `carries` it out from her side and ahead of her hip. She `offers` it to her other hand, her own
  * hand up out of the way, to put something in it. And it hangs beside her seat as her hand `rests` on her lap.
- * `upper` and `fore` are how long both are, the grown Elli's, `sized`.
+ * She `lifts` her whole arm with it, before her shoulder, as she hesitates over it. `upper` and `fore` are how
+ * long both are, the grown Elli's, `sized`.
  */
 export const ARM = {
   carries: { upper: [0.74, -0.55, 0.42], fore: [-0.46, 0.14, 0.87] },
   offers: { upper: [0.62, -0.6, 0.5], fore: [-0.14, 0.58, 0.8] },
   rests: { upper: [0.82, -0.5, 0.28], fore: [-0.72, -0.34, 0.6] },
+  lifts: { upper: [0.74, 0.38, 0.56], fore: [-0.5, 0.36, 0.79] },
   upper: 0.229,
   fore: 0.235,
   /** How much of her arm's swing it keeps, and never more than `most`, in radians. */
@@ -52,10 +54,11 @@ export const ARM = {
   most: 0.07,
 } as const;
 
-/** What she does with it: how far she offers it to her right hand, and how far her hand rests on her lap, from 0 to 1. */
+/** What she does with it: how far she offers it to her right hand, how far her hand rests on her lap, and how far she lifts it, from 0 to 1. */
 export interface Bearing {
   offers?: number;
   rests?: number;
+  lifts?: number;
 }
 
 type Way = readonly [number, number, number];
@@ -69,8 +72,8 @@ const unit = ([x, y, z]: Way): Vec3 => {
  * Her left hand with the basket on that arm, in her own space, her shoulder at `shoulder`, and her other arm
  * swung `swing` radians ahead by the clip: she steadies it, so it swings much less.
  */
-export function basketHand(shoulder: Vec3, { offers = 0, rests = 0 }: Bearing = {}, swing = 0): WorkHand {
-  const part = (which: "upper" | "fore") => unit(blend(blend(ARM.carries[which], ARM.offers[which], offers), ARM.rests[which], rests));
+export function basketHand(shoulder: Vec3, { offers = 0, rests = 0, lifts = 0 }: Bearing = {}, swing = 0): WorkHand {
+  const part = (which: "upper" | "fore") => unit(blend(blend(blend(ARM.carries[which], ARM.offers[which], offers), ARM.rests[which], rests), ARM.lifts[which], lifts));
   const [upper, fore] = [part("upper"), part("fore")];
   // The whole arm goes about her shoulder.
   const by = Math.max(-ARM.most, Math.min(ARM.most, swing * ARM.swing));

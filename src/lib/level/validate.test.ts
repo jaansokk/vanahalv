@@ -1,5 +1,6 @@
 // The level check on a valid level, broken ones and older ones. Every example is invented.
 import { describe, expect, it } from "vitest";
+import { placeMade } from "../made/place";
 import type { LevelModule } from "./contract";
 import yard from "./fixtures/practice-yard.level";
 import { validateLevel, type LevelValidation, type ProblemCode } from "./validate";
@@ -952,6 +953,14 @@ describe("carrying and what it rules out", () => {
     expect(pooled(0.5).problems).toEqual([]);
     expect(pooled(0.8).problems).toEqual([]);
     expect(pooled(0.9).problems).toEqual([{ code: "bad-checkpoint", path: "checkpoints[0].at", message: 'Restoring to "door" would put Elli in water deep enough to swim in, where she lets go of what she carries.' }]);
+    // Nor with a basket on her arm, whatever there is to carry.
+    const hung = (m: Record<string, unknown>) => {
+      for (const o of m.objects as Record<string, unknown>[]) if (o.id !== "basket") delete o.carry;
+      (m.objects as object[]).push(placeMade("berry-basket", { id: "basket", name: "pail", location: "shed", at: { x: 0.5, z: 3 }, state: "half-full" }).object);
+      m.basket = { object: "basket", hung: ["half-full"] };
+    };
+    expect(pooled(0.6, hung).problems.map((p) => p.message)).toEqual(['Restoring to "door" would put Elli in water that the basket on her arm hangs in.']);
+    expect(pooled(0.4, hung).problems).toEqual([]);
     // A checkpoint on a jetty over the same water stands dry.
     expect(pooled(1.5, (m) => (m.shapes as unknown[]).push({ id: "jetty", at: [2, -0.05, 2], size: [1, 0.1, 1] })).problems.map((p) => p.code)).toEqual([]);
     // With nothing to carry in the level, a checkpoint afloat costs her nothing, and stays.

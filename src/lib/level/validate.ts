@@ -10,7 +10,7 @@ import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
 import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
-import { swimsAt } from "../traversal/step";
+import { swimsAt, wetsBasket } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
 import { companyGround, placesBeside } from "./companions";
@@ -24,6 +24,7 @@ import { checkLandscape } from "./landscape/check";
 import { MOMENTS } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
+import { basketNow } from "./onArm";
 import { AWAY } from "./turns";
 import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
@@ -1828,7 +1829,9 @@ function checkBehaviour(module: LevelModule, catalog: AssetCatalog, add: (code: 
     // She doesn't swim with her hands full, and a checkpoint saved while she carries something
     // restores it to her hands. So where a level has anything to carry, no checkpoint puts her where
     // she comes to rest in water deep enough to swim in, and would let go of it at once.
-    if (module.objects?.some((o) => o.carry)) {
+    // Nor does she with a basket on her arm, which stays out of the water.
+    const basket = basketNow(module, world) !== null;
+    if (basket || module.objects?.some((o) => o.carry)) {
       const terrain = worldTerrain(module, world);
       module.checkpoints.forEach((c, i) => {
         const ground = groundBelow(terrain, c.at.x, c.at.z, (c.at.y ?? 0) + 0.05);
@@ -1837,7 +1840,8 @@ function checkBehaviour(module: LevelModule, catalog: AssetCatalog, add: (code: 
           const over = c.at.x >= w.min.x && c.at.x <= w.max.x && c.at.z >= w.min.z && c.at.z <= w.max.z;
           return over && w.max.y > bed && swimsAt(terrain, { x: c.at.x, y: bed, z: c.at.z });
         });
-        if (swims) once("bad-checkpoint", `checkpoints[${i}].at`, `Restoring to "${c.id}" would put Elli in water deep enough to swim in, where she lets go of what she carries`, label);
+        if (basket && wetsBasket(terrain, { ...c.at, y: c.at.y ?? 0 })) once("bad-checkpoint", `checkpoints[${i}].at`, `Restoring to "${c.id}" would put Elli in water that the basket on her arm hangs in`, label);
+        else if (swims) once("bad-checkpoint", `checkpoints[${i}].at`, `Restoring to "${c.id}" would put Elli in water deep enough to swim in, where she lets go of what she carries`, label);
       });
     }
     // A room's sources all shine at once, so no more start in it than can.
