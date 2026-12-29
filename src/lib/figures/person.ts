@@ -74,7 +74,7 @@ export interface Made {
   bareheaded: () => BufferGeometry | null;
 }
 
-/** The mesh without the hat, if they wear one of a surface that nothing else on them has. It shares all but the list of its faces. */
+/** The mesh without the hat, if they wear one of a surface that nothing else on them has. A hat in their hands, which follows none of their bones, stays. It shares all but the list of its faces. */
 function withoutHat({ wears }: PersonDesign, geometry: BufferGeometry, surfaces: readonly SurfaceId[]): BufferGeometry | null {
   const on = wears.find((w) => w.piece === "hat" || w.piece === "feltCap");
   const of = on && "of" in on ? on.of : undefined;
@@ -82,11 +82,14 @@ function withoutHat({ wears }: PersonDesign, geometry: BufferGeometry, surfaces:
   const bare = new BufferGeometry();
   for (const [name, attribute] of Object.entries(geometry.attributes)) bare.setAttribute(name, attribute);
   const all = Array.from(geometry.getIndex()!.array);
+  const bones = geometry.getAttribute("skinIndex");
   const index: number[] = [];
   for (const g of geometry.groups) {
-    if (surfaces[g.materialIndex!] === of) continue;
-    bare.addGroup(index.length, g.count, g.materialIndex);
-    for (let i = g.start; i < g.start + g.count; i++) index.push(all[i]!);
+    const faces = all.slice(g.start, g.start + g.count);
+    const kept = surfaces[g.materialIndex!] === of ? faces.filter((_, i) => bones.getX(faces[i - (i % 3)]!) >= BONES.length) : faces;
+    if (!kept.length) continue;
+    bare.addGroup(index.length, kept.length, g.materialIndex);
+    for (const i of kept) index.push(i);
   }
   bare.setIndex(index);
   return bare;
