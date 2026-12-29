@@ -147,27 +147,78 @@ describe("the flock of ducks", () => {
       }
   });
 
+  /** Every way from a state to the next that a level has them go: how far off the raft is then, and how it lies to where they were. */
+  const WAYS = [
+    ["in-reeds", "closed", [-1.22, 0, -4.5], 0],
+    ["asleep", "closed", [-1.22, 0, 4.6], 0],
+    ["closed", "asleep", [1.22, 0, -4.6], Math.PI],
+    ["in-reeds", "closed", [0, 0, 0], 0],
+    ["closed", "swims", [0, 0, 0], 0],
+    ["swims", "closed", [0, 0, 0], 0],
+    ["closed", "in-reeds", [0, 0, 0], 0],
+  ] as const;
+  const before = 9.4;
+  /** A piece as it was in the last state, from where the flock lies now. */
+  const left = (i: number, [state, , at, yaw]: (typeof WAYS)[number]): Placing => {
+    const from = swarming(swarm, i, null, state, before, 1);
+    const turned = new Quaternion().setFromEuler(new Euler(0, yaw, 0));
+    return { ...from, at: from.at.applyQuaternion(turned).add(new Vector3(...at)), turn: from.turn.premultiply(turned) };
+  };
+
   it("starts each state where it was in the last, and gets from one to the other without a jump", () => {
     const frame = 1 / 30;
-    for (const [was, is] of [["in-reeds", "closed"], ["asleep", "closed"], ["closed", "swims"], ["swims", "closed"], ["closed", "in-reeds"], ["closed", "asleep"]] as const) {
+    for (const way of WAYS) {
+      const [was, is, at, yaw] = way;
       const takes = statesOf(flock)[is]!.seconds!;
       for (const d of DUCKS)
         for (const i of piecesOf(d)) {
-          const from = swarming(swarm, i, null, was, 9.4, 1);
-          let last: Placing = from;
-          expect(swarming(swarm, i, from, is, 0, takes).at.distanceTo(from.at)).toBeLessThan(1e-6);
+          const from = left(i, way);
+          const goes = (t: number) => swarming(swarm, i, from, is, t, takes, { state: was, seconds: before, at, yaw });
+          let last = from;
+          expect(goes(0).at.distanceTo(from.at)).toBeLessThan(1e-6);
           for (let n = 1; n * frame < takes + 1; n++) {
-            const now = swarming(swarm, i, from, is, n * frame, takes);
+            const now = goes(n * frame);
             const says = `${was} to ${is}, piece ${i} at ${(n * frame).toFixed(2)} s`;
             expect(now.at.distanceTo(last.at), says).toBeLessThan(0.2);
             expect(now.turn.angleTo(last.turn), says).toBeLessThan(0.35);
             last = now;
           }
           // Once there, it is where the state has it.
-          const { at } = swarm.at(i, is, takes);
-          expect(swarming(swarm, i, from, is, takes, takes).at.distanceTo(new Vector3(...at))).toBeLessThan(1e-6);
+          expect(goes(takes).at.distanceTo(new Vector3(...swarm.at(i, is, takes).at))).toBeLessThan(1e-6);
         }
     }
+  });
+
+  it("swims to the raft bill first, and hardly sideways", () => {
+    const frame = 1 / 30;
+    for (const way of WAYS.filter(([, is, at]) => is === "closed" && at[2] !== 0)) {
+      const [was, is, at, yaw] = way;
+      const takes = statesOf(flock)[is]!.seconds!;
+      let [fastest, sideways, all] = [0, 0, 0];
+      for (const d of DUCKS) {
+        const from = left(bodyOf(d), way);
+        const places = every(takes, frame).map((t) => swarming(swarm, bodyOf(d), from, is, t, takes, { state: was, seconds: before, at, yaw }));
+        for (const [n, now] of places.slice(1).entries()) {
+          const by = now.at.clone().sub(places[n]!.at).setY(0);
+          const bill = new Vector3(-1, 0, 0).applyQuaternion(now.turn).setY(0).normalize();
+          const ahead = by.dot(bill);
+          const aside = by.clone().addScaledVector(bill, -ahead).length();
+          const says = `${was}: duck ${d} at ${(n * frame).toFixed(2)} s`;
+          // A drift at most, while it turns.
+          expect(aside / frame, says).toBeLessThan(0.4);
+          expect(-ahead / frame, says).toBeLessThan(0.4);
+          fastest = Math.max(fastest, by.length() / frame);
+          all += by.length();
+          sideways += aside;
+        }
+      }
+      expect(sideways / all).toBeLessThan(0.1);
+      expect(fastest).toBeLessThan(2.8);
+    }
+  });
+
+  it("begins in any state where that has it", () => {
+    const frame = 1 / 30;
     // A state that is there from the start begins where `at` has it, and goes on from there.
     for (const state of Object.keys(statesOf(flock)))
       for (const d of DUCKS) {

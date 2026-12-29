@@ -4,7 +4,7 @@
 
 import { BufferAttribute, Euler, Quaternion, Vector3, type BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
-import type { MadeThing, PiecePose, Swarm } from "../contract";
+import type { Before, MadeThing, PiecePose, Swarm } from "../contract";
 import { ease, rolls, stem, toned } from "../growing";
 import { ball, merged, put, ring, type Drawn, type V2, type V3 } from "../kit";
 
@@ -224,7 +224,7 @@ const OWN = Array.from({ length: COUNT }, (_, d) => {
 });
 
 /** One duck, now: where its middle is, and how its body and its neck are turned. Used again for each, so that nothing is made anew in a frame. */
-const now = { x: 0, y: 0, z: 0, yaw: 0, tip: 0, roll: 0, neck: { yaw: 0, tip: 0, down: 0 } };
+const now = { x: 0, z: 0, yaw: 0, tip: 0, roll: 0, afloat: { up: 0, tip: 0, roll: 0 }, neck: { yaw: 0, tip: 0, down: 0 } };
 
 /** How far duck `d` is in its strokes, one with either foot in each round. A mallard filmed as it swam fast made some 2.2 strokes a second, no two of them alike. */
 const strokes = (own: readonly number[], t: number) => TURN * (own[0]! + (0.95 + 0.35 * own[1]!) * t) + 1.1 * Math.sin((0.5 + 0.4 * own[2]!) * t + own[3]! * TURN);
@@ -346,45 +346,143 @@ const [turn, neck] = [new Quaternion(), new Quaternion()];
 const [angles, spot] = [new Euler(), new Vector3()];
 
 /** How long they take to come into a state, in seconds. */
-const TAKES: Readonly<Record<State, number>> = { "in-reeds": 4, asleep: 5, closed: 3.2, swims: 3 };
+const TAKES: Readonly<Record<State, number>> = { "in-reeds": 5, asleep: 6, closed: 5.2, swims: 3 };
 /** When duck `d` sets off for its place in a state, and when it is there, as shares of that: each in its own time, and a few late, those without a place in the raft among them. */
 function setsOff(d: number, state: State): number {
   const own = OWN[d]!;
   const late = state === "closed" || state === "swims" ? lies()[state][d]!.group !== 0 : own[9]! > 0.88;
+  // They swim all the way, and nobody waits for long.
+  if (state !== "swims") return late ? 0.08 + 0.08 * own[8]! : 0.08 * own[8]!;
   return late ? 0.2 + 0.15 * own[8]! : 0.2 * own[8]!;
 }
-const arrives = (d: number, state: State) => setsOff(d, state) + 0.5 + 0.15 * OWN[d]![7]!;
+const arrives = (d: number, state: State) => setsOff(d, state) + (state !== "swims" ? 0.72 + 0.12 * OWN[d]![7]! : 0.5 + 0.15 * OWN[d]![7]!);
+
+/** The small waves that come in from the open water lift duck `d`, one after the other, and higher among the reeds, where they have the lake before them. */
+function lifted(d: number, state: State, t: number): void {
+  const [wave, high] = [1.7 * t + 2.1 * now.x + 1.3 * now.z, state === "in-reeds" ? 0.007 : 0.004];
+  now.afloat = { up: high * (Math.sin(wave) + 0.6 * slow(OWN[d]!, 0, 2.9, t)), tip: 2.5 * high * Math.cos(wave), roll: 2.5 * high * Math.sin(wave + 1) };
+}
+/** Puts duck `d` where it is in `state`, that many seconds after it began. */
+function lying(d: number, state: State, t: number): void {
+  moving(d, state, t);
+  lifted(d, state, t);
+}
+function moving(d: number, state: State, t: number): void {
+  const lie = lies()[state][d]!;
+  now.tip = 0;
+  now.roll = 0;
+  now.neck.down = 0;
+  if (state === "swims") return swims(d, lie, t);
+  // It keeps still until it is there. If it looked about on the way, the shorter way round to where it looks could change, and it would jump.
+  const there = Math.max(0, t - arrives(d, state) * TAKES[state]);
+  if (state === "in-reeds") potters(d, lie, there);
+  else if (state === "asleep") sleeps(d, lie, there);
+  else waits(d, lie, there);
+}
+
+/** How far it has come, `x` of the time gone: it gathers speed, and slows down as it gets there. */
+function swum(x: number): number {
+  const [on, off] = [0.12, 0.42];
+  const top = 1 / (1 - (on + off) / 2);
+  return top * (x < on ? (x * x) / (2 * on) : x < 1 - off ? x - on / 2 : 1 - (on + off) / 2 - (1 - x) ** 2 / (2 * off));
+}
+/** How finely its curve is measured. */
+const POINTS = 24;
+/** The turn from one way to look to another, the shorter way round. */
+const round = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/**
+ * Puts duck `d` on its way from where it was to its place in `state`, with `u` of the state's seconds gone. It turns from
+ * the way it lay towards its place, swims there in a curve with its bill before it, and turns into line as it comes up.
+ * Only over a hand's breadth or two does it drift there sideways, as it is.
+ */
+function comesUp(d: number, state: State, u: number, was: Before): void {
+  const own = OWN[d]!;
+  const x = Math.min(1, Math.max(0, (u - setsOff(d, state)) / (arrives(d, state) - setsOff(d, state))));
+  if (x === 1) return lying(d, state, u * TAKES[state]);
+  // Asleep or pottering, it goes on with that until it sets off.
+  lying(d, was.state as State, was.seconds + Math.min(u, setsOff(d, state)) * TAKES[state]);
+  const [cos, sin] = [Math.cos(was.yaw), Math.sin(was.yaw)];
+  const a = { x: now.x * cos + now.z * sin + was.at[0], z: now.z * cos - now.x * sin + was.at[2], yaw: now.yaw + was.yaw, tip: now.tip, roll: now.roll, afloat: now.afloat, neck: { ...now.neck } };
+  if (x === 0) {
+    Object.assign(now, { x: a.x, z: a.z, yaw: a.yaw });
+    return;
+  }
+  lying(d, state, 0);
+  const b = { x: now.x, z: now.z, yaw: now.yaw, tip: now.tip, roll: now.roll, neck: { ...now.neck } };
+  const far = Math.hypot(b.x - a.x, b.z - a.z);
+  // It gets on in strokes, quicker than when it has all day.
+  const foot = strokes(own, 1.25 * u * TAKES[state]);
+  // Where it lies across its way or against it, it first turns about on the spot, and at the end what is left into line.
+  const way = Math.atan2(b.z - a.z, a.x - b.x);
+  const within = (yaw: number, most: number) => way + Math.max(-most, Math.min(most, round(way, yaw)));
+  const [out, home] = [within(a.yaw, 0.9), within(b.yaw, 1.1)];
+  const [turns, lines] = [round(out, a.yaw), round(home, b.yaw)];
+  const waits = 0.18 * Math.min(1, Math.abs(turns) / 1.1);
+  const [on, off] = [Math.min(0.7, 0.3 * far), Math.min(0.5, 0.3 * far)];
+  const curve = [
+    [a.x, a.z],
+    [a.x - on * Math.cos(out), a.z + on * Math.sin(out)],
+    [b.x + off * Math.cos(home), b.z - off * Math.sin(home)],
+    [b.x, b.z],
+  ] as const;
+  const along = (k: 0 | 1, q: number) => (1 - q) ** 3 * curve[0][k] + 3 * q * (1 - q) ** 2 * curve[1][k] + 3 * q * q * (1 - q) * curve[2][k] + q ** 3 * curve[3][k];
+  // How long the curve is up to each of its points, so that it swims it at an even speed.
+  const gone = [0];
+  for (let n = 1; n <= POINTS; n++) gone.push(gone[n - 1]! + Math.hypot(along(0, n / POINTS) - along(0, (n - 1) / POINTS), along(1, n / POINTS) - along(1, (n - 1) / POINTS)));
+  const covered = swum(Math.max(0, x - waits) / (1 - waits));
+  const at = covered * gone[POINTS]!;
+  const n = Math.max(1, Math.min(POINTS, gone.findIndex((g) => g >= at)));
+  const s = covered >= 1 ? 1 : (n - 1 + (at - gone[n - 1]!) / Math.max(1e-6, gone[n]! - gone[n - 1]!)) / POINTS;
+  now.x = along(0, s);
+  now.z = along(1, s);
+  // Its way from a little behind it to a little before it: just where it looks at either end.
+  const near = Math.max(1e-3, Math.min(0.06, s, 1 - s));
+  const [p, q] = [Math.max(0, s - near), Math.min(1, s + near)];
+  const heads = Math.atan2(along(1, q) - along(1, p), along(0, p) - along(0, q)) + turns * (1 - ease(0, 0.22, x)) + lines * ease(0.84, 1, x);
+  const drifts = a.yaw + round(a.yaw, b.yaw) * s;
+  const swimming = ease(waits, waits + 0.25, x) * (1 - ease(0.8, 1, x)) * ease(0.25, 0.9, far);
+  now.yaw = drifts + round(drifts, heads) * ease(0.25, 0.9, far) + 0.09 * swimming * Math.sin(foot);
+  now.x -= 0.02 * swimming * Math.sin(2 * foot) * Math.cos(now.yaw);
+  now.z += 0.02 * swimming * Math.sin(2 * foot) * Math.sin(now.yaw);
+  now.roll = a.roll + (b.roll - a.roll) * s + 0.05 * swimming * Math.sin(foot);
+  now.tip = a.tip + (b.tip - a.tip) * ease(0, 0.2, x);
+  // Its head comes up first and nods with the strokes, and goes down or about again once it is there.
+  const [up, down] = [ease(0, 0.25, x), ease(0.62, 1, x)];
+  const over = (from: number, way: number, to: number) => from + (way - from) * up + (to - way) * down;
+  now.neck.yaw = over(a.neck.yaw, -0.09 * Math.sin(foot), b.neck.yaw);
+  now.neck.tip = over(a.neck.tip, 0.14 + 0.07 * Math.sin(2 * foot + 1.2), b.neck.tip);
+  now.neck.down = over(a.neck.down, 0, b.neck.down);
+  lifted(d, state, u * TAKES[state]);
+  const k = ease(0, 0.5, u);
+  for (const by of ["up", "tip", "roll"] as const) now.afloat[by] = a.afloat[by] + (now.afloat[by] - a.afloat[by]) * k;
+}
+
+/** The piece `i` of the duck that has been put somewhere. */
+function pieceOf(i: number): PiecePose {
+  const { x, z, yaw, tip, roll, afloat } = now;
+  turn.setFromEuler(angles.set(roll + afloat.roll, yaw, tip + afloat.tip, "YXZ"));
+  if (!WITH_NECK.has(i % KINDS)) return { at: [x, afloat.up, z], turn: [turn.x, turn.y, turn.z, turn.w] };
+  // Where the neck leaves the body, turned with it.
+  spot.set(NECK[0], NECK[1] - now.neck.down, NECK[2]).applyQuaternion(turn);
+  turn.multiply(neck.setFromEuler(angles.set(0, now.neck.yaw, now.neck.tip, "YXZ")));
+  return { at: [x + spot.x, afloat.up + spot.y, z + spot.z], turn: [turn.x, turn.y, turn.z, turn.w] };
+}
 
 const swarm: Swarm = {
   kinds,
   count: (COUNT / 2) * KINDS,
   shownIn: ["in-reeds", "asleep", "closed", "swims"],
   moving: { "in-reeds": Infinity, asleep: Infinity, closed: Infinity, swims: Infinity },
-  at: (i, state, t): PiecePose => {
-    const kind = i % KINDS;
-    const d = duckOf(i);
-    const lie = lies()[state as State][d]!;
-    now.tip = 0;
-    now.roll = 0;
-    now.neck.down = 0;
-    if (state === "swims") swims(d, lie, t);
-    else {
-      // It keeps still until it is there. If it looked about on the way, the shorter way round to where it looks could change, and it would jump.
-      const there = Math.max(0, t - arrives(d, state as State) * TAKES[state as State]);
-      if (state === "in-reeds") potters(d, lie, there);
-      else if (state === "asleep") sleeps(d, lie, there);
-      else waits(d, lie, there);
-    }
-    // Small waves come in from the open water, and lift one after the other.
-    const wave = 1.7 * t + 2.1 * now.x + 1.3 * now.z;
-    const high = state === "in-reeds" ? 0.007 : 0.004;
-    now.y = high * (Math.sin(wave) + 0.6 * slow(OWN[d]!, 0, 2.9, t));
-    turn.setFromEuler(angles.set(now.roll + 2.5 * high * Math.sin(wave + 1), now.yaw, now.tip + 2.5 * high * Math.cos(wave), "YXZ"));
-    if (!WITH_NECK.has(kind)) return { at: [now.x, now.y, now.z], turn: [turn.x, turn.y, turn.z, turn.w] };
-    // Where the neck leaves the body, turned with it.
-    spot.set(NECK[0], NECK[1] - now.neck.down, NECK[2]).applyQuaternion(turn);
-    turn.multiply(neck.setFromEuler(angles.set(0, now.neck.yaw, now.neck.tip, "YXZ")));
-    return { at: [now.x + spot.x, now.y + spot.y, now.z + spot.z], turn: [turn.x, turn.y, turn.z, turn.w] };
+  at: (i, state, t) => {
+    lying(duckOf(i), state as State, t);
+    return pieceOf(i);
+  },
+  // On the lake they keep to the children, and only fall back or catch up.
+  goes: (i, state, u, was) => {
+    if (state === "swims" || !(was.state in TAKES)) return null;
+    comesUp(duckOf(i), state as State, u, was);
+    return pieceOf(i);
   },
   comes: (i, state, u) => {
     const d = duckOf(i);

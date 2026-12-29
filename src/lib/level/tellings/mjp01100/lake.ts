@@ -2,7 +2,7 @@
 // flock of ducks lies in the reeds a little way along. Elli goes close and calls them, they close up
 // along the bank, and once both children stand on their backs they swim over with them.
 
-import { placeMade, slope, type ArrivalDef, type Id, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
+import { placeMade, slope, type ArrivalDef, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { ACROSS, RIGHT_ACROSS, SEAM } from "./way";
 import { BY_THE_WATER, HOMEWARD } from "./wood";
 
@@ -71,7 +71,6 @@ const flock: ObjectDef = placeMade("flock-of-ducks", {
 export const flockAt = (side: Side, spot: Spot, state: string, yaw?: number) => ({
   flock: { place: { location: locationOf[side], x: spot.x, y: AFLOAT, z: spot.z }, state, ...(yaw === undefined ? {} : { yaw }) },
 });
-const glide = (to: Spot, riders?: { with: readonly Id[]; elli: true }) => ({ flock: { to: { ...to, y: AFLOAT }, ...riders } });
 
 const REED_BEDS = [
   { x: [SEAM.bank - 3.4, SEAM.bank - 1], z: [-7.8, -5.6] },
@@ -84,9 +83,9 @@ const comesUp = (side: Side): MomentDef => ({
   id: `flock-closes-up-${side}`,
   beats: [
     { seconds: 0.7, elli: { face: { ...REEDS[side], y: 0.1 } }, ...(side === "wood" ? { quote: "carry-us" } : {}) },
-    // Each sets off by itself first, and wakes if it slept.
-    { seconds: 0.6, objects: { flock: { state: "closed" } }, elli: { face: { ...REEDS[side], y: 0.1 } } },
-    { seconds: 2.8, glides: glide(LANDINGS[side]), elli: { face: { ...LANDINGS[side], y: 0.1 } } },
+    // Each wakes if it slept, turns, and swims there by itself.
+    { seconds: 1.4, objects: { flock: { state: "closed", at: { ...LANDINGS[side], y: AFLOAT } } }, elli: { face: { ...REEDS[side], y: 0.1 } } },
+    { seconds: 3.6, elli: { face: { ...LANDINGS[side], y: 0.1 } } },
   ],
 });
 
@@ -102,7 +101,7 @@ const ride = (from: Side, to: Side): MomentDef => {
     id: `over-from-${from}`,
     beats: [
       { seconds: 1.2, waits: 2, walk: { boy }, ...looks },
-      { seconds: 7.5, objects: { flock: { state: "swims" } }, glides: glide(b, { with: ["boy"], elli: true }), ...looks },
+      { seconds: 7.5, objects: { flock: { state: "swims" } }, glides: { flock: { to: { ...b, y: AFLOAT }, with: ["boy"], elli: true } }, ...looks },
       // They close up against the other bank.
       { seconds: 0.7, objects: { flock: { state: "closed" } }, ...looks },
     ],
