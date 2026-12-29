@@ -39,7 +39,7 @@ function mound(p: Pile, height: (x: number, z: number) => number): BufferGeometr
     at.setY(i, y > 0 ? y + 0.012 * rolls(x * 24, 2, z * 24) : -0.02);
   }
   g.computeVertexNormals();
-  return toned(own(g), (x, y, z) => 0.72 + 0.3 * rolls(x * 21, y * 21, z * 21));
+  return toned(own(g), (x, y, z) => 0.42 + 0.22 * rolls(x * 21, y * 21, z * 21));
 }
 
 const coin = (r: number): BufferGeometry => {
@@ -66,7 +66,7 @@ function pile(p: Pile): Drawn[] {
     const g = coin(0.03 + 0.012 * random());
     g.applyQuaternion(lies);
     g.translate(x, Math.max(0.006, y + 0.008), z);
-    coins.push(toned(g, 0.85 + 0.4 * random()));
+    coins.push(toned(g, 0.55 + 0.75 * random()));
   }
   const cup = () => turned([[0, 0.012], [0.05, 0.012], [0.052, 0], [0.056, 0.004], [0.05, 0.022], [0.016, 0.04], [0.013, 0.09], [0.05, 0.12], [0.068, 0.17], [0.066, 0.2], [0.06, 0.2], [0.06, 0.17], [0.042, 0.13], [0, 0.118]], 18);
   const dish = () => turned([[0, 0.01], [0.07, 0.008], [0.14, 0.035], [0.17, 0.06], [0.165, 0.066], [0.135, 0.045], [0.068, 0.02], [0, 0.02]], 24);

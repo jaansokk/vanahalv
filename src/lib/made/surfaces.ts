@@ -114,7 +114,7 @@ const recipes = {
   ironWorn: metal(["#6b6660", "#4b4743", "#6e4c38"], { metal: 0.2, roughness: [0.5, 0.75], bump: 0.003, scale: 22, accent: 0.2 }),
   ironRust: metal(["#6a4632", "#442d22", "#875b3e"], { metal: 0.2, roughness: [0.8, 1], bump: 0.003 }),
   /** Gold, warm and worn. It gives a little light back of its own accord, as there is nothing round it to mirror. */
-  gold: metal(["#d8a237", "#a8741f", "#f0c766"], { metal: 0.35, roughness: [0.26, 0.5], scale: 30, accent: 0.2, glow: { colour: "#7a4c0c", strength: 0.35 } }),
+  gold: metal(["#fab40a", "#a06002", "#ffe564"], { metal: 0.3, roughness: [0.18, 0.4], scale: 30, accent: 0.24, glow: { colour: "#c27a00", strength: 0.56 } }),
   copper: metal(["#a8623d", "#7e4529", "#5e7a63"], { metal: 0.8, roughness: [0.3, 0.6], accent: 0.06 }),
   /** Copper pans in daily use, wiped but not polished. Less metallic than `copper`, so that they still show in a dark room. */
   copperDull: metal(["#a5633f", "#985a39", "#8a5236"], { metal: 0.3, scale: 9, roughness: [0.36, 0.55], accent: 0.1, bump: 0.001 }),
