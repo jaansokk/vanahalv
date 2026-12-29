@@ -5,7 +5,7 @@
 // the room and shows the shut door from outside, from as far as the clearing is always seen. The third
 // time she doesn't wait for it, and it is the witch who comes in.
 //
-// Rough: the oven, the dishes, the hat, the gold and what comes out of the keyhole are boxes.
+// Rough: the oven, the dishes, the hat and what comes out of the keyhole are boxes.
 
 import { placeMade, type AwayDef, type BeatDef, type CompanionChange, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene, type SeatDef } from "@vanahalv/level";
 import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, DOOR, DOORSTEP, DUCKS_ASLEEP, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR } from "./house";
@@ -112,12 +112,13 @@ const oven: ObjectDef = {
   solidIn: ["cold", "burning", "shut"],
 };
 
-const gold = (id: string, x: number, z: number, wide: number, deep: number, high: number): ObjectDef =>
-  thing(id, "gold", by(x, z), "rest", [
-    { at: [0, high * 0.25, 0], size: [wide, high * 0.5, deep], colour: "#c8962e", glow: "#8a5f12" },
-    { at: [0.05, high * 0.6, 0.02], size: [wide * 0.66, high * 0.4, deep * 0.66], colour: "#dcae42", glow: "#a07018" },
-    { at: [-0.04, high * 0.86, -0.02], size: [wide * 0.32, high * 0.28, deep * 0.34], colour: "#f0cb62", glow: "#b98a26" },
-  ], { location: GOLD, solidIn: ["rest"] });
+/** Gold along the walls of its room, but for the way in from the low door. */
+const GOLD_HEAPS: readonly ObjectDef[] = ([
+  ["gold-by-a-wall", -0.95, -3.31, 0],
+  ["gold-by-a-wall", 0.98, -3.31, 0],
+  ["gold-by-a-wall", 1.98, -2.44, 270],
+  ["gold-heap", 0.62, -2.42, 40],
+] as const).map(([made, x, z, yaw], i) => placeMade(made, { id: `gold-${i + 1}`, name: "gold", location: GOLD, at: by(x, z), yaw }).object);
 
 /** What sticks out of the keyhole, seen from outside. */
 const throughTheKeyhole: ObjectDef = {
@@ -280,9 +281,7 @@ export const roomScene: Scene = {
       ],
       solidIn: ["shut", "open"],
     },
-    gold("gold-left", -1.95, -3.2, 0.9, 1.1, 0.8),
-    gold("gold-middle", -0.3, -3.35, 1.9, 0.8, 1),
-    gold("gold-right", 1.85, -2.8, 1.1, 1.8, 0.9),
+    ...GOLD_HEAPS,
   ],
   interactions: [
     {

@@ -1,10 +1,8 @@
 // The lake, over and back. Its water goes on out of sight to both sides, so nobody walks round it. A
 // flock of ducks lies in the reeds a little way along. Elli goes close and calls them, they close up
 // along the bank, and once both children stand on their backs they carry them over.
-//
-// The flock is rough: bodies that can be stood on once they have closed up, and heads that are only drawn.
 
-import { slope, type ArrivalDef, type Id, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
+import { placeMade, slope, type ArrivalDef, type Id, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { ACROSS, RIGHT_ACROSS, SEAM } from "./way";
 import { BY_THE_WATER, HOMEWARD } from "./wood";
 
@@ -61,49 +59,21 @@ export const REEDS = {
 } as const;
 const locationOf = { wood: "wood", far: "clearing" } as const;
 
-const [ROWS, FILES] = [5, 4];
-const DUCKS = Array.from({ length: ROWS * FILES }, (_, i) => {
-  const [row, file] = [i % ROWS, Math.floor(i / ROWS)];
-  const closed = { x: (file - (FILES - 1) / 2) * (RAFT.x / FILES), z: (row - (ROWS - 1) / 2) * (RAFT.z / ROWS) };
-  // Among the reeds they lie further apart, and not in rows.
-  return { closed, loose: { x: closed.x * 1.05 + ((i * 7) % 5) * 0.09 - 0.18, z: closed.z * 1.7 + ((i * 11) % 7) * 0.08 - 0.24 }, drake: i % 3 === 0, taken: file === 1 || file === 2 };
-});
-const body = (state: string, { x, z }: Spot, long: number, wide: number, drake: boolean, top = BACK): ObjectBox => ({ at: [x, (top + SURFACE - 0.1) / 2, z], size: [long, top - SURFACE + 0.1, wide], colour: drake ? "#8d8a80" : "#7d6448", in: [state] });
-const head = (states: readonly string[], { x, z }: Spot, drake: boolean): ObjectBox[] => [
-  { at: [x - 0.2, BACK + 0.1, z], size: [0.09, 0.24, 0.09], colour: drake ? "#23563c" : "#6b533a", in: states },
-  { at: [x - 0.3, BACK + 0.17, z], size: [0.13, 0.05, 0.07], colour: "#c9a23c", in: states },
-];
-
-const flock: ObjectDef = {
+/** How high the water comes on the ducks: they lie a little deep, with their backs level with the bank. */
+const AFLOAT = BACK - 0.15;
+const flock: ObjectDef = placeMade("flock-of-ducks", {
   id: "flock",
   name: "ducks",
   location: "wood",
-  at: REEDS.wood,
+  at: { ...REEDS.wood, y: AFLOAT },
   state: "in-reeds",
-  boxes: [
-    ...DUCKS.flatMap((d) => [body("in-reeds", d.loose, 0.44, 0.26, d.drake), body("asleep", d.loose, 0.44, 0.26, d.drake), body("closed", d.closed, RAFT.x / FILES, RAFT.z / ROWS, d.drake)]),
-    // What Elli sits on, a head higher than the rest.
-    { at: [SEAT.x + 0.2, BACK + SEAT.high / 2, SEAT.z], size: [0.4, SEAT.high, 0.36], colour: "#94836a", in: ["closed"] },
-  ],
   // They give way in the reeds, and hold once they lie side by side.
-  solidIn: ["closed"],
-};
-const heads: ObjectDef = {
-  id: "flock-heads",
-  name: "ducks",
-  location: "wood",
-  at: REEDS.wood,
-  state: "in-reeds",
-  boxes: DUCKS.flatMap((d) => [...head(["in-reeds"], d.loose, d.drake), ...(d.taken ? [] : head(["closed"], d.closed, d.drake))]),
-  solidIn: [],
-};
-/** Both parts of the flock at once. */
-export const flockAt = (side: Side, spot: Spot, state: string, yaw?: number) => {
-  const change = { place: { location: locationOf[side], x: spot.x, z: spot.z }, state, ...(yaw === undefined ? {} : { yaw }) };
-  return { flock: change, "flock-heads": change };
-};
-const glide = (to: Spot, riders?: { with: readonly Id[]; elli: true }) => ({ flock: { to, ...riders }, "flock-heads": { to } });
-const show = (state: string) => ({ flock: { state }, "flock-heads": { state } });
+  solidIn: ["closed", "carries"],
+}).object;
+export const flockAt = (side: Side, spot: Spot, state: string, yaw?: number) => ({
+  flock: { place: { location: locationOf[side], x: spot.x, y: AFLOAT, z: spot.z }, state, ...(yaw === undefined ? {} : { yaw }) },
+});
+const glide = (to: Spot, riders?: { with: readonly Id[]; elli: true }) => ({ flock: { to: { ...to, y: AFLOAT }, ...riders } });
 
 const REED_BEDS = [
   { x: [SEAM.bank - 3.4, SEAM.bank - 1], z: [-7.8, -5.6] },
@@ -116,7 +86,7 @@ const comesUp = (side: Side): MomentDef => ({
   id: `flock-closes-up-${side}`,
   beats: [
     { seconds: 0.9, elli: { face: { ...REEDS[side], y: 0.1 } }, ...(side === "wood" ? { quote: "carry-us" } : {}) },
-    { seconds: 2.4, objects: show("closed"), glides: glide(LANDINGS[side]), elli: { face: { ...LANDINGS[side], y: 0.1 } } },
+    { seconds: 2.4, objects: { flock: { state: "closed" } }, glides: glide(LANDINGS[side]), elli: { face: { ...LANDINGS[side], y: 0.1 } } },
   ],
 });
 
@@ -131,7 +101,7 @@ const ride = (from: Side, to: Side): MomentDef => {
   return {
     id: `over-from-${from}`,
     beats: [
-      { seconds: 2.4, walk: { boy }, face: looks, elli: { sit: seat } },
+      { seconds: 2.4, walk: { boy }, face: looks, objects: { flock: { state: "carries" } }, elli: { sit: seat } },
       { seconds: 7.5, glides: glide(b, { with: ["boy"], elli: true }), face: looks, elli: { sit: seat } },
     ],
   };
@@ -196,7 +166,7 @@ export const lakeScene: Scene = {
     { id: "lake-bed", at: [SEAM.middle, BED - 0.25, RIGHT_ACROSS.z], size: [SEAM.bank - SEAM.farBank, 0.5, RIGHT_ACROSS.deep], colour: "#2f3a35" },
     { id: "lake-water", at: [SEAM.middle, (BED + SURFACE) / 2, RIGHT_ACROSS.z], size: [SEAM.bank - SEAM.farBank, SURFACE - BED, RIGHT_ACROSS.deep], colour: "#27404a", water: true },
   ],
-  objects: [flock, heads, hold],
+  objects: [flock, hold],
   interactions: [
     {
       id: "call-the-ducks",
@@ -206,7 +176,7 @@ export const lakeScene: Scene = {
       reach: 4.2,
       offered: (ctx) => {
         const [side, boy] = [sideOf(ctx), ctx.companion("boy")];
-        if (boy === null || ctx.world.objects.flock?.state === "closed") return false;
+        if (boy === null || ["closed", "carries"].includes(ctx.world.objects.flock?.state ?? "")) return false;
         return side === "wood" ? !ctx.solved("ducks-called") && boy.x < SEAM.bank + 6 : ctx.solved("out-of-the-house") && Math.hypot(boy.x - SEAM.farBank, boy.z) < 9;
       },
       act: (ctx): Outcome => {
@@ -227,7 +197,7 @@ export const lakeScene: Scene = {
       id: "both-on-the-ducks",
       area: raftArea("wood"),
       active: (ctx) => ctx.solved("ducks-called") && !ctx.solved("over-the-lake") && byTheFlock("wood", ctx.companion("boy")),
-      act: () => ({ stage: "over-from-wood", objects: { ...flockAt("far", LANDINGS.far, "closed"), "lake-hold": { state: "far" } }, solve: "over-the-lake", checkpoint: "on-the-far-bank" }),
+      act: () => ({ stage: "over-from-wood", objects: { ...flockAt("far", LANDINGS.far, "carries"), "lake-hold": { state: "far" } }, solve: "over-the-lake", checkpoint: "on-the-far-bank" }),
     },
     {
       id: "both-on-the-ducks-again",
@@ -235,7 +205,7 @@ export const lakeScene: Scene = {
       active: (ctx) => ctx.solved("ducks-called-again") && !ctx.solved("home-over-the-lake") && byTheFlock("far", ctx.companion("boy")),
       act: () => ({
         stage: "over-from-far",
-        objects: { ...flockAt("wood", LANDINGS.wood, "closed"), "lake-hold": { state: "home" }, "short-of-home": { state: "open" } },
+        objects: { ...flockAt("wood", LANDINGS.wood, "carries"), "lake-hold": { state: "home" }, "short-of-home": { state: "open" } },
         companions: { boy: { doing: "waiting", place: { location: "wood", ...HOMEWARD[0] } } },
         solve: "home-over-the-lake",
         checkpoint: "back-in-the-wood",

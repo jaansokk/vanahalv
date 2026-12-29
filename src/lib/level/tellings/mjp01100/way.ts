@@ -2,7 +2,7 @@
 // They set out from home on the right and walk towards -x, over the lake to the pale house on the
 // left, whose door faces them as they come. Then the same way back.
 
-import type { LightDef, ObjectBox, ObjectDef } from "@vanahalv/level";
+import { placeMade, type LightDef, type ObjectDef } from "@vanahalv/level";
 
 /** Along x, from the pale house to their own. At each the ground is flat at height 0. */
 export const SEAM = {
@@ -33,17 +33,8 @@ export const LIGHTS: readonly LightDef[] = [
   { id: "nightfall", time: "night", over: 25, active: (ctx) => ctx.solved("twig-shown") },
 ];
 
-/** Rough: a small tuft of leaves with a few berries on it, blue-black or red. They grow one here and one there, as in a wood. */
+/** A small shrub with berries on it, a blueberry's or a lingonberry's, which they go through. They grow one here and one there, as in a wood. */
 export const tuft = (id: string, location: string, [x, z]: readonly [x: number, z: number], i: number): ObjectDef => ({
-  id,
-  name: "berries",
-  location,
-  at: { x, z },
-  yaw: (i * 67) % 360,
-  boxes: [
-    { at: [0, 0.06, 0], size: [0.42, 0.12, 0.3], colour: "#3f5a35" },
-    { at: [0.2, 0.09, 0.14], size: [0.28, 0.18, 0.24], colour: "#4a6a3c" },
-    ...([[-0.1, 0.13, 0.04], [0.08, 0.14, -0.06], [0.24, 0.19, 0.12]] as const).map((at): ObjectBox => ({ at, size: [0.06, 0.06, 0.06], colour: i % 2 ? "#a3202a" : "#232a55" })),
-  ],
+  ...placeMade(i % 2 ? "lingonberry-shrub" : "blueberry-shrub", { id, name: "berries", location, at: { x, z }, yaw: (i * 67) % 360 }).object,
   solidIn: [],
 });
