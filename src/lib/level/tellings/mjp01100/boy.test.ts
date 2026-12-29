@@ -52,6 +52,26 @@ describe("Elli at the wall of bread", () => {
   });
 });
 
+describe("the basket on Elli's arm", () => {
+  const does = (id: string, step: string, facts: Record<string, number> = {}) => {
+    const { world: was, kept } = at(step);
+    const world = { ...was, facts: { ...was.facts, ...facts } };
+    const ctx: LevelContext = { world, kept, variation: {}, at: null, solved: (x) => world.solved.includes(x), sweep: () => null, companion: () => null };
+    return level.interactions!.find((i) => i.id === id)!.act(ctx).objects?.basket?.state;
+  };
+  it("is half full to begin with, full after a few handfuls, and has gold in it once she scoops some up", () => {
+    expect(at("start").world.objects.basket!.state).toBe("half-full");
+    expect(does("pick-wood-berries-4", "start")).toBeUndefined();
+    expect(does("pick-wood-berries-4", "start", { picked: 2 })).toBe("full");
+    // What she eats isn't in it.
+    expect(does("pick-wood-berries-5", "start", { picked: 2 })).toBeUndefined();
+    expect(does("scoop-gold", "the-gold-is-open")).toBe("gold");
+  });
+  it("is on her arm in every scene", () => {
+    for (const { name, state } of steps) expect(level.basket!.hung, name).toContain(state.world.objects.basket!.state);
+  });
+});
+
 describe("the gold", () => {
   it("can be scooped from just inside the door, and not from its threshold, over nothing but floor", () => {
     const state = at("the-gold-is-open");

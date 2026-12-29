@@ -323,7 +323,7 @@ export const roomScene: Scene = {
       // From just inside the door, a step from the heap, but not from the threshold: there she would scoop up air.
       reach: 1.9,
       gesture: "scoop",
-      act: (ctx) => ({ facts: { scooped: (ctx.world.facts.scooped as number) + 1 } }),
+      act: (ctx) => ({ facts: { scooped: (ctx.world.facts.scooped as number) + 1 }, objects: { basket: { state: "gold" } } }),
     },
     {
       id: "open-the-house-door",

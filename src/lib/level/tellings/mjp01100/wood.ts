@@ -25,14 +25,17 @@ const BERRIES: readonly (readonly [x: number, z: number])[] = [
 ];
 export const FIRST_BERRIES = { id: "wood-berries-4", at: { x: BERRIES[4]![0], z: BERRIES[4]![1] } } as const;
 
-/** Picking changes nothing: a handful goes into the basket, or, of every other tuft, into her mouth. */
+/** Picking solves nothing: a handful goes into the basket, which is full after a few, or, of every other tuft, into her mouth. */
 export const picks = (id: string, i: number): InteractionDef => ({
   id: `pick-${id}`,
   target: { object: id },
   prompt: "pick",
   reach: 1.6,
-  ...(i % 2 ? { gesture: "eat" as const } : {}),
-  act: ({ world }) => ({ facts: { picked: (world.facts.picked as number) + 1 } }),
+  gesture: i % 2 ? "eat" : "pick",
+  act: ({ world }) => {
+    const picked = (world.facts.picked as number) + 1;
+    return { facts: { picked }, ...(picked >= 3 && world.objects.basket?.state === "half-full" && !(i % 2) && { objects: { basket: { state: "full" } } }) };
+  },
 });
 
 const book = placeBook({ id: "wood-book", name: "book", location: PLACE, at: { ...STUMP, y: 0.4 }, yaw: 60, passages: ["berry-picking"] });
@@ -108,6 +111,7 @@ export const woodScene: Scene = {
   text: {
     wood: ["Berry wood", "Marjamets"],
     berries: ["berries", "marjad"],
+    basket: ["berry basket", "marjakorv"],
     book: ["a book", "raamat"],
     fence: ["the fence", "aed"],
     home: ["home", "kodu"],
@@ -134,6 +138,8 @@ export const woodScene: Scene = {
   objects: [
     placeMade("old-stump", { id: "wood-stump", name: "stump", location: PLACE, at: STUMP, yaw: 30 }).object,
     book.object,
+    // On Elli's arm from first to last: `basket` in ../mjp01100.level.ts.
+    placeMade("berry-basket", { id: "basket", name: "basket", location: PLACE, at: { x: START.x, z: START.z - 0.5 }, state: "half-full" }).object,
     ...BERRIES.map((at, i) => tuft(`wood-berries-${i}`, PLACE, at, i)),
     ...FENCES.map((f) => f.object),
     // Nobody sees it: it holds them short of home until they have been over the lake.

@@ -30,6 +30,7 @@ export default defineLevel({
   passages: PASSAGES,
   variations: [{ id: "time", scope: "playthrough", options: ["sunset"], default: "sunset" }],
   companions: COMPANIONS,
+  basket: { object: "basket", hung: ["half-full", "full", "gold"] },
   ...lists,
   landscape: { seed: 11, around: "forest", ...land },
   start: "at-the-start",
