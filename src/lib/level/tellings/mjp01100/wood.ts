@@ -110,6 +110,7 @@ export const woodScene: Scene = {
     book: ["a book", "raamat"],
     fence: ["the fence", "aed"],
     home: ["home", "kodu"],
+    stump: ["the old stump", "vana känd"],
     pick: ["Pick berries", "Korja marju"],
     "ending-home": ["Home again.", "Jälle kodus."],
   },
@@ -119,7 +120,6 @@ export const woodScene: Scene = {
   locations: [...home.locations, { id: PLACE, name: "wood", kind: "exterior", view: "iso", area: { x: [SEAM.middle, EAST], z: ACROSS } }],
   shapes: [
     flat("wood-ground", [SEAM.bank, EAST], ACROSS),
-    { id: "wood-stump", at: [STUMP.x, 0.2, STUMP.z], size: [0.62, 0.4, 0.62], colour: "#6a5a46" },
     ...PINES,
     ...SPRUCES,
     ...SAPLINGS,
@@ -131,6 +131,7 @@ export const woodScene: Scene = {
     ...BOUNDS,
   ],
   objects: [
+    placeMade("old-stump", { id: "wood-stump", name: "stump", location: PLACE, at: STUMP, yaw: 30 }).object,
     book.object,
     ...BERRIES.map((at, i) => tuft(`wood-berries-${i}`, PLACE, at, i)),
     ...FENCES.map((f) => f.object),

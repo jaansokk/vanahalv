@@ -186,6 +186,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
   ["woodshed", "the woodshed", "puukuur", 195, 50.6],
   // Beside them, what grows on a wood's floor, ducks that lie on the grass here, and a room's worth of gold.
+  ["old-stump", "the old stump", "vana känd", 207.4, 49],
   ["armful-of-wood", "the armful of wood", "sületäis puid", 209, 49],
   ["blueberry-shrub", "the blueberries", "mustikad", 211, 49],
   ["lingonberry-shrub", "the lingonberries", "pohlad", 212.6, 49],

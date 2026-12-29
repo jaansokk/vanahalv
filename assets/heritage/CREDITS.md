@@ -1433,6 +1433,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it, as such things commonly are in Estonia, after no one source.
 
+### Old stump grown with moss
+
+`old-stump`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
 ### Pile of split logs
 
 `split-logs`. Pending Kaisa Langer's review.
