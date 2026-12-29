@@ -18,7 +18,7 @@ import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { bordersOf, reachedOf, spotsOf } from "./borders";
-import { fringeOf, isTree, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { fringeOf, isTree, isUndergrowth, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
@@ -202,6 +202,95 @@ describe("a bank and a road on an invented heath", () => {
   });
 });
 
+describe("a wood's floor by an invented lake", () => {
+  /** Moss as far as x of 10, seen from above, and beyond it a shore in three strips that runs down into a lake. Each strip ends 0.4 m further out than the last. */
+  const bank = 10;
+  const ends = [13, 13.4, 13.8];
+  const wide = 4;
+  const strip = (i: number): NonNullable<LevelModule["shapes"]>[number] => {
+    const [run, fall] = [ends[i]! - bank, 0.9];
+    const angle = Math.atan2(fall, run);
+    const long = Math.hypot(run, fall);
+    // Its top's middle is half-way down the slope, and its own middle under that by half its thickness.
+    const at = [bank + run / 2 - 0.25 * Math.sin(angle), -fall / 2 - 0.25 * Math.cos(angle), -4 + i * wide] as const;
+    return { id: `strip-${i}`, at, size: [long, 0.5, wide], colour: "#555555", slope: { down: "+x", degrees: (angle * 180) / Math.PI } };
+  };
+  const wood = (smooth?: boolean): LevelModule => ({
+    ...road,
+    locations: [{ id: "wood", name: "wood", kind: "exterior", view: "iso", area: { x: [-10, 18], z: [-6, 6] } }],
+    buildings: [],
+    turns: [],
+    actors: [],
+    objects: [],
+    shapes: [
+      { id: "floor", at: [0, -0.5, 0], size: [20, 1, 12], colour: "#555555" },
+      { id: "bed", at: [14, -1.4, 0], size: [8, 1, 12], colour: "#555555" },
+      { id: "stone", at: [-4, 0.3, 2], size: [1, 0.6, 1], colour: "#555555" },
+      { id: "lake", at: [14, -0.6, 0], size: [8, 0.9, 12], colour: "#555555", solid: false, water: true },
+      ...[0, 1, 2].map(strip),
+    ],
+    landscape: {
+      ground: [{ shapes: ["floor"], of: "moss" }, { shapes: ["bed"], of: "mud" }, { shapes: ["strip-0", "strip-1", "strip-2"], of: "mud", ...(smooth === undefined ? {} : { smooth }) }],
+      water: [{ shape: "lake" }],
+      standing: [{ shapes: ["stone"], of: "stone" }],
+      planting: [
+        { in: { x: [-10, 10], z: [-6, 6] }, density: 60, mix: { "low-shrub": 3, "moss-cushion": 2, fern: 1, bush: 2, stone: 2 } },
+        { in: { x: [10, 18], z: [-6, 6] }, density: 200, mix: { sedge: 3, "lily-pads": 1 } },
+      ],
+    },
+  });
+  const module = wood(true);
+  const here = landOf(module)!;
+  const grown = plantsOf(module, here);
+
+  it("is a level that holds together", () => {
+    expect(validateLevel(module).problems.filter((i) => i.code === "bad-landscape")).toEqual([]);
+    const wrong = { ...module, landscape: { ...module.landscape!, ground: [{ shapes: ["floor"], of: "moss", smooth: "yes" }] } } as unknown as LevelModule;
+    expect(validateLevel(wrong).problems.filter((i) => i.code === "bad-landscape").length).toBeGreaterThan(0);
+  });
+
+  it("has undergrowth where she walks, and nothing else there", () => {
+    const inPlay = grown.filter((p) => here.loose(p.x, p.z) <= 0);
+    for (const id of ["low-shrub", "moss-cushion", "fern"] as const) expect(inPlay.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
+    for (const p of inPlay) expect(isUndergrowth(p.id), p.id).toBe(true);
+  });
+
+  it("hides no more of her than her legs to the knee", () => {
+    for (const id of PLANT_IDS) if (isUndergrowth(id)) expect(PLANTS[id].tall * 1.25, id).toBeLessThan(0.65);
+  });
+
+  it("has sedge only in the shallows and up the shore, and lily pads flat on deeper water", () => {
+    const [sedge, pads] = [grown.filter((p) => p.id === "sedge"), grown.filter((p) => p.id === "lily-pads")];
+    expect(sedge.length).toBeGreaterThan(5);
+    expect(pads.length).toBeGreaterThan(0);
+    for (const p of sedge) expect(here.height(p.x, p.z)).toBeGreaterThan((here.water(p.x, p.z) ?? -Infinity) - 0.17);
+    for (const p of pads) {
+      expect(here.water(p.x, p.z)! - here.height(p.x, p.z)).toBeGreaterThan(0.34);
+      expect(Math.abs(p.y - here.water(p.x, p.z)!)).toBeLessThan(0.03);
+      expect(Math.hypot(...p.lean)).toBe(0);
+    }
+  });
+
+  it("grows moss over a stone that lies in it, and over none on other ground", () => {
+    expect(standingOf(module, here).map((p) => p.mossy)).toEqual([true]);
+    const bare: LevelModule = { ...module, landscape: { ...module.landscape!, ground: [{ shapes: ["floor"], of: "forest" }, ...module.landscape!.ground.slice(1)] } };
+    expect(standingOf(bare, landOf(bare)!).map((p) => p.mossy ?? false)).toEqual([false]);
+  });
+
+  it("draws the strips of a smooth shore as one slope, which stays by what is walked on", () => {
+    /** The highest step from one point of the shore to the next, 2 cm along it. */
+    const step = (land: Land) => {
+      let most = 0;
+      for (let z = -5; z < 5; z += 0.02) most = Math.max(most, Math.abs(land.walked(12.5, z + 0.02)! - land.walked(12.5, z)!));
+      return most;
+    };
+    expect(step(landOf(wood())!)).toBeGreaterThan(0.05);
+    expect(step(here)).toBeLessThan(0.005);
+    // In the middle of each strip it is that strip.
+    for (const i of [0, 1, 2]) expect(here.walked(12, -4 + i * wide)!).toBeCloseTo(landOf(wood())!.walked(12, -4 + i * wide)!, 3);
+  });
+});
+
 describe("what is planted", () => {
   it("is the same on every load, and other with another seed", () => {
     expect(plantsOf(road, land)).toEqual(plants);
@@ -210,7 +299,8 @@ describe("what is planted", () => {
   });
 
   it("has some of everything the level names", () => {
-    for (const id of PLANT_IDS) expect(plants.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
+    const named = new Set(road.landscape!.planting!.flatMap((p) => Object.keys(p.mix)));
+    for (const id of PLANT_IDS) if (named.has(id)) expect(plants.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
   });
 
   it("keeps off roads, water and Elli's ground, and stands on the land", () => {

@@ -6,7 +6,7 @@ import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
-import { fringeOf, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
+import { fringeOf, isUndergrowth, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
 import { glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
@@ -18,7 +18,7 @@ import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 /** How long a stretch of x each group of trees and stones covers, and the side of the square that each group of short grass does, in metres. */
 const PLANTS_PIECE = 60;
 const TUFTS_PIECE = 15;
-/** Tall grass is so thick that what is out of view costs more than the pieces. */
+/** Tall grass and what grows under trees are so thick that what is out of view costs more than the pieces. */
 const GRASS_PIECE = 20;
 
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -155,8 +155,8 @@ function place(p: Plant, o: Object3D): void {
 function Plants({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
   const meshes = useMemo(() => {
     const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
-    return groups(all, (p) => `${p.id}|${p.far}|${Math.floor(p.x / (p.id === "tall-grass" ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) =>
-      plants.parts(here[0]!.id, here[0]!.far).map((part) =>
+    return groups(all, (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) =>
+      plants.parts(here[0]!.id, here[0]!.far, here[0]!.mossy).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {
           place(here[i]!, o);
           return part.toned ? here[i]!.tone : null;

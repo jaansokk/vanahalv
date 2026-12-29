@@ -44,6 +44,8 @@ interface Top {
   bx: number;
   bz: number;
   kind: number;
+  /** Whether it is a strip of a slope that is drawn as one. */
+  smooth?: boolean;
 }
 
 export const kindIndex = (k: LandKind): number => LAND_KINDS.indexOf(k);
@@ -144,9 +146,33 @@ const around = (areas: readonly Area[]): Area => ({
 /** How far `(x, z)` lies outside `a`, 0 within it. */
 export const outside = (a: Area, x: number, z: number) => Math.hypot(Math.max(0, a.x[0] - x, x - a.x[1]), Math.max(0, a.z[0] - z, z - a.z[1]));
 
+/**
+ * How high the strips of a slope drawn as one are at a place: from the middle of each strip to the
+ * middle of the next its height goes over into the next one's. Where only one of the two reaches, the
+ * other is as high as what lies there, `floor`. Far below everything where neither does.
+ */
+function stripsOf(tops: readonly Top[]): (x: number, z: number, floor: number) => number {
+  const rows = new Map<number, { from: number; to: number; tops: Top[] }>();
+  for (const t of tops) if (t.smooth) (rows.get(t.z0) ?? rows.set(t.z0, { from: t.z0, to: t.z1, tops: [] }).get(t.z0)!).tops.push(t);
+  const strips = [...rows.values()].sort((a, b) => a.from - b.from);
+  const on = (i: number, x: number) => strips[i]!.tops.reduce((y, t) => (x >= t.x0 && x <= t.x1 ? Math.max(y, topY(t, x, strips[i]!.from)) : y), -Infinity);
+  return (x, z, floor) => {
+    const i = strips.findIndex((s) => z >= s.from && z <= s.to);
+    if (i < 0) return -Infinity;
+    const { from, to } = strips[i]!;
+    const off = (z - (from + to) / 2) / (to - from);
+    const next = strips[off < 0 ? i - 1 : i + 1];
+    const [here, there] = [on(i, x), next ? on(off < 0 ? i - 1 : i + 1, x) : on(i, x)];
+    if (here === -Infinity && there === -Infinity) return -Infinity;
+    const [a, b] = [here, there].map((y) => (y === -Infinity ? floor : y)) as [number, number];
+    return a === -Infinity || b === -Infinity ? Math.max(a, b) : a + (b - a) * Math.abs(off);
+  };
+}
+
 function build(module: LevelModule, def: LandscapeDef): Land {
   const shapes = new Map((module.shapes ?? []).map((s) => [s.id, s]));
-  const tops: Top[] = def.ground.flatMap((g) => g.shapes.flatMap((id) => (shapes.has(id) ? [topOf(shapes.get(id)!, kindIndex(g.of))] : [])));
+  const tops: Top[] = def.ground.flatMap((g) => g.shapes.flatMap((id) => (shapes.has(id) ? [{ ...topOf(shapes.get(id)!, kindIndex(g.of)), ...(g.smooth ? { smooth: true } : {}) }] : [])));
+  const strips = stripsOf(tops);
   const everything = kindIndex(def.around ?? "meadow");
   const play = around(module.locations.map((l) => l.area));
   const { side, back, front } = LAND.beyond;
@@ -167,7 +193,8 @@ function build(module: LevelModule, def: LandscapeDef): Land {
 
   const walked = (x: number, z: number): number | null => {
     let best = -Infinity;
-    for (const t of tops) if (holds(t, x, z)) best = Math.max(best, topY(t, x, z));
+    for (const t of tops) if (!t.smooth && holds(t, x, z)) best = Math.max(best, topY(t, x, z));
+    best = Math.max(best, strips(x, z, best));
     return best === -Infinity ? null : best;
   };
   const loose = (x: number, z: number): number => {
@@ -187,6 +214,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     const { from, wander, foot } = LAND.slump;
     let out = y;
     for (const t of tops) {
+      if (t.smooth) continue;
       // Just within the other top, so that an edge has it to one side of it.
       const px = Math.min(t.x1 - 0.02, Math.max(t.x0 + 0.02, x));
       const pz = Math.min(t.z1 - 0.02, Math.max(t.z0 + 0.02, z));
@@ -218,6 +246,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
       // a gentler bank where nobody can stand.
       const reach = LAND.bank * (1 + 2 * ease(0, 1, off));
       for (const t of tops) {
+        if (t.smooth) continue;
         const px = Math.min(t.x1, Math.max(t.x0, x));
         const pz = Math.min(t.z1, Math.max(t.z0, z));
         const d = Math.hypot(x - px, z - pz);
@@ -456,9 +485,10 @@ function breaksOf(tops: readonly Top[], gaps: readonly Area[], walked: (x: numbe
   const out: { x: Break[]; z: Break[] } = { x: [], z: [] };
   const pad = LAND.bank;
   for (const t of tops) {
+    if (t.smooth) continue;
     const [mx, mz] = [(t.x0 + t.x1) / 2, (t.z0 + t.z1) / 2];
     /** Whether the ground across this edge lies lower or higher than the edge. */
-    const steps = (x: number, z: number, edge: number, least: number = LAND.step) => tops.some((o) => o !== t && holds(o, x, z) && Math.abs(topY(o, x, z) - edge) > least);
+    const steps = (x: number, z: number, edge: number, least: number = LAND.step) => tops.some((o) => o !== t && !o.smooth && holds(o, x, z) && Math.abs(topY(o, x, z) - edge) > least);
     // A bank's edge wanders, so it takes points in and out from it and along it.
     const { from: high, wander, foot } = LAND.slump;
     const [least, most] = [-wander, wander + foot];
@@ -484,7 +514,7 @@ function breaksOf(tops: readonly Top[], gaps: readonly Area[], walked: (x: numbe
         for (const d of [least, least / 2, ...across]) out.z.push({ at: at + way * d, from: t.x0 - 1, to: t.x1 + 1 });
     }
     for (const o of tops) {
-      if (o === t || o.x0 > t.x1 || o.x1 < t.x0 || o.z0 > t.z1 || o.z1 < t.z0) continue;
+      if (o === t || o.smooth || o.x0 > t.x1 || o.x1 < t.x0 || o.z0 > t.z1 || o.z1 < t.z0) continue;
       if (t.bx !== o.bx) {
         const at = (o.a + o.bz * mz - t.a - t.bz * mz) / (t.bx - o.bx);
         if (at > Math.max(t.x0, o.x0) && at < Math.min(t.x1, o.x1)) out.x.push({ at, from: t.z0, to: t.z1 });

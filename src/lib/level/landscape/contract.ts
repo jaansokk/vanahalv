@@ -5,11 +5,11 @@
 import type { Area, Id, Spot } from "../contract";
 
 /** What land can be made of. */
-export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders"] as const;
+export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss"] as const;
 export type LandKind = (typeof LAND_KINDS)[number];
 
 /** What can stand or lie on it. */
-export const PLANT_IDS = ["spruce", "pine", "birch", "alder", "bush", "tall-grass", "reeds", "stone", "fallen-wood"] as const;
+export const PLANT_IDS = ["spruce", "pine", "birch", "alder", "bush", "tall-grass", "reeds", "stone", "fallen-wood", "low-shrub", "moss-cushion", "fern", "sedge", "lily-pads"] as const;
 export type PlantId = (typeof PLANT_IDS)[number];
 
 /** A stretch of ground: a rectangle, a round, or a strip along a line, whose corners are rounded off. */
@@ -19,6 +19,11 @@ export type Region = Area | { at: Spot; radius: number } | { line: readonly Spot
 export interface GroundDef {
   shapes: readonly Id[];
   of: LandKind;
+  /**
+   * Whether they lie side by side along z as strips of one slope, as a winding shore's do: then each is
+   * drawn running into the next, with no edge between them. Give neighbours nearly the same height.
+   */
+  smooth?: boolean;
 }
 
 /** A road, along a line whose corners are rounded off. It can go on beyond where Elli walks. */
@@ -49,7 +54,11 @@ export interface RiseDef {
  */
 export type WaterDef = { in: Area; y: number; shore?: LandKind } | { shape: Id; shore?: LandKind };
 
-/** Plants scattered over a stretch of ground, the same on every load. */
+/**
+ * Plants scattered over a stretch of ground, the same on every load. None stands where anyone walks but
+ * the undergrowth, `low-shrub`, `moss-cushion`, `fern` and `sedge`: that grows there too, and Elli goes
+ * through it. `sedge` stands in the shallows as well, and `lily-pads` lie only on deeper water.
+ */
 export interface PlantingDef {
   in: Region | readonly Region[];
   /** How many to 100 square metres, before any gives way to a road, a sightline or Elli. */
@@ -66,7 +75,7 @@ export interface PlantingDef {
  */
 export interface StandingDef {
   shapes: readonly Id[];
-  of: Exclude<PlantId, "tall-grass" | "reeds">;
+  of: Exclude<PlantId, "tall-grass" | "reeds" | "low-shrub" | "moss-cushion" | "fern" | "sedge" | "lily-pads">;
   /** A tree's size, as a share of its usual one: 1 by default. A stone, a bush and a trunk fit their boxes. */
   size?: number;
 }

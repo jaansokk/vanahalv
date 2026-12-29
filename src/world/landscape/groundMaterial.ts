@@ -19,6 +19,8 @@ const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
   "stream-bed": ["#8d8371", "#6c6455"],
   sand: ["#b29a78", "#9c8362"],
   cinders: ["#3a3735", "#5b5652"],
+  /** The bright cushions, and the dark hollows between them. */
+  moss: ["#5b672b", "#38441f"],
 };
 
 const VERTEX_COMMON = /* glsl */ `
@@ -49,8 +51,8 @@ varying vec3 vLandNormal;
 uniform sampler2D uLandMap;
 uniform sampler2D uLandNormal;
 uniform sampler2D uLandStone;
-uniform vec3 uKind[ 7 ];
-uniform vec3 uKindToo[ 7 ];
+uniform vec3 uKind[ 8 ];
+uniform vec3 uKindToo[ 8 ];
 
 float lHash( vec2 p ) {
   vec3 q = fract( vec3( p.xyx ) * 0.1031 );
@@ -108,9 +110,12 @@ float lNear = 1.0 - smoothstep( 14.0, 34.0, length( vViewPosition ) );
 // What is where, its edges broken up: each kind stands out by a pattern of its own where two meet.
 vec4 lA = vKindsA;
 vec3 lB = vKindsB.xyz;
+// The kinds add up to one, so the last is what the others leave.
+float lC = smoothstep( 0.03, 0.97, 1.0 - dot( vKindsA, vec4( 1.0 ) ) - dot( vKindsB.xyz, vec3( 1.0 ) ) );
 float lEdge = lMid * 0.55 + lFine * 0.45;
 lA = pow( max( vec4( 0.0 ), lA * ( 0.45 + vec4( lEdge, 1.0 - lMid, 1.0 - lEdge, lMid ) * 1.1 ) ), vec4( 3.0 ) );
 lB = pow( max( vec3( 0.0 ), lB * ( 0.45 + vec3( 1.0 - lEdge, lEdge, 1.0 - lFine ) * 1.1 ) ), vec3( 3.0 ) );
+lC = pow( max( 0.0, lC * ( 0.45 + lMid * 1.1 ) ), 3.0 );
 
 // The road's two ruts, wandering a little and never as wide for long, and the grass that stands
 // between them, as wide as it has been left. A footpath is one rut.
@@ -126,9 +131,10 @@ float lFeet = smoothstep( 0.22, -0.12, abs( vWay.x ) - vWay.y * 0.6 + 0.3 * lRag
 float lRut = mix( lFeet, lWheels * ( 0.62 + 0.5 * lNoise( lp * 0.27 + ( vWay.x < 0.0 ? 5.0 : 37.0 ) ) ), vWay.z );
 lA.x += lStrip * lA.z * 1.7;
 lA.z *= 1.0 - 0.85 * lStrip;
-float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + 1e-5;
+float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + lC + 1e-5;
 lA /= lAll;
 lB /= lAll;
+lC /= lAll;
 
 // The photo at two sizes, turned, so that it is never seen to repeat, and down the side of a bank.
 vec3 lUp = normalize( vLandNormal );
@@ -183,6 +189,13 @@ vec3 lStone = mix( uKind[ 4 ], vec3( lStoneGrey ) * 1.15, 0.45 ) * ( 0.65 + 0.75
 land += lB.x * mix( lGravel, lStone, smoothstep( 0.05, 0.3, lStones ) * mix( 0.6, 1.0, lNear ) );
 land += lB.y * mix( uKind[ 5 ], uKindToo[ 5 ], lPatch ) * ( 0.86 + 0.24 * lFine );
 land += lB.z * mix( uKind[ 6 ], uKindToo[ 6 ], step( 0.72, lNoise( lp * 21.0 ) ) * 0.8 ) * ( 0.6 + 0.6 * lFine );
+// Moss in low cushions, and between them here and there the needles that lie on a wood's floor.
+float lCushion = lNoise( lp * 2.3 + 50.0 ) * 0.6 + lNoise( lp * 5.1 + 8.0 ) * 0.4;
+if ( lC > 0.01 ) {
+  vec3 lMossy = mix( uKindToo[ 7 ], uKind[ 7 ], smoothstep( 0.25, 0.72, lCushion ) ) * ( 0.72 + 0.5 * lFine ) * mix( 1.0, lGrain, 0.35 );
+  float lLitterToo = smoothstep( 0.52, 0.68, lNoise( lp * 0.47 + 90.0 ) * 0.7 + lMid * 0.3 ) * ( 1.0 - 0.6 * lCushion );
+  land += lC * mix( lMossy, lPhoto * uKind[ 1 ] * 0.9, lLitterToo );
+}
 // Bare earth and roots where a bank is too steep for grass.
 land = mix( land, uKindToo[ 2 ] * mix( 1.0, lGrain, 0.8 ) * 0.8, lSteep * ( 1.0 - lB.x ) * 0.85 );
 land *= 1.0 - 0.45 * vKindsB.w;
@@ -199,7 +212,7 @@ const NORMAL = /* glsl */ `
 {
   vec3 tn = texture2D( uLandNormal, lp / 2.4 ).xyz * 2.0 - 1.0;
   // The photo's own relief, laid on the land's slope: strong on a forest's floor, slight on a road.
-  float strength = ( lA.x * 0.7 + lA.y + lA.z * 0.45 + lA.w * 0.35 + lB.x * 0.2 + lB.z * 0.6 ) * ( 1.0 - lSteep );
+  float strength = ( lA.x * 0.7 + lA.y + lA.z * 0.45 + lA.w * 0.35 + lB.x * 0.2 + lB.z * 0.6 + lC * 0.45 ) * ( 1.0 - lSteep );
   vec3 bent = normalize( vec3( lUp.x + tn.x * strength, lUp.y, lUp.z + tn.y * strength ) );
   normal = normalize( ( viewMatrix * vec4( bent, 0.0 ) ).xyz );
   float h = lB.x * max( lPeb.x * 0.02, lCob * lBig.x * 0.055 );
@@ -229,6 +242,6 @@ export function groundMaterial(): MeshStandardMaterial {
       .replace("#include <roughnessmap_fragment>", ROUGHNESS)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  m.customProgramCacheKey = () => "land-2";
+  m.customProgramCacheKey = () => "land-3";
   return m;
 }

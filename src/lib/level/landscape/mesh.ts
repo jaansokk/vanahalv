@@ -27,7 +27,7 @@ const NO_ROAD = 60;
 export interface LandPiece {
   positions: Float32Array;
   normals: Float32Array;
-  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the last three with how wet it is. */
+  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the next three with how wet it is. The last is what they leave, since all add up to one. */
   kindsA: Uint8Array;
   kindsB: Uint8Array;
   /** The road at each point: how far from its middle, half its width, how deep its ruts are, and how much grows between them. */

@@ -7,7 +7,7 @@ import type { ShapeDef } from "../contract";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { stretch } from "./lines";
 import { BORDER } from "./borders";
-import { MOST_PLANTS } from "./planting";
+import { isUndergrowth, MOST_PLANTS } from "./planting";
 
 type Add = (code: "bad-landscape" | "unknown-reference", path: string, message: string) => void;
 type Obj = Record<string, unknown>;
@@ -70,6 +70,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     const at = `ground[${i}]`;
     if (!isObj(g)) return bad(at, "Ground is { shapes, of }.");
     kind(g.of, `${at}.of`);
+    if (g.smooth !== undefined && typeof g.smooth !== "boolean") bad(`${at}.smooth`, "smooth is true or false.");
     names(g, at).forEach((id, j) => {
       const s = claim(id, `${at}.shapes[${j}]`, "land");
       if (s && (s.water === true || s.solid === false)) bad(`${at}.shapes[${j}]`, `"${s.id}" isn't solid, so nobody could stand on the land drawn over it.`);
@@ -149,7 +150,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
   list("standing").forEach((s, i) => {
     const at = `standing[${i}]`;
     if (!isObj(s)) return bad(at, "Standing is { shapes, of }.");
-    const stands = PLANT_IDS.filter((p) => p !== "tall-grass" && p !== "reeds");
+    const stands = PLANT_IDS.filter((p) => p !== "tall-grass" && p !== "reeds" && !isUndergrowth(p));
     if (!oneOf(stands, s.of)) bad(`${at}.of`, `A shape can be drawn as ${stands.join(", ")}, not ${JSON.stringify(s.of)}.`);
     if (s.size !== undefined && !isIn(LIMITS.tree, s.size)) bad(`${at}.size`, `size is a number from ${LIMITS.tree.join(" to ")}.`);
     names(s, at).forEach((id, j) => {
