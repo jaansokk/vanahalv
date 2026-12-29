@@ -67,7 +67,7 @@ export interface Handover {
  */
 export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
 
-/** She strikes, heaves, bores, eats or scoops at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
+/** She strikes, heaves, bores, eats, scoops or picks at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
 export interface Work {
   kind: "work";
   how: GestureKind;

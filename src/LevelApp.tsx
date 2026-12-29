@@ -42,6 +42,7 @@ import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/l
 import { bookRoom, layoutBook, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
+import { basketNow, hoopOf } from "./lib/level/onArm";
 import { groundDistance, locationAt } from "./lib/level/place";
 import { levelSources, loadLevel, loadStep, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, openStep, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
@@ -105,7 +106,7 @@ import { glides } from "./world/glides";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { Meltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
@@ -1411,6 +1412,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const openNow = page !== null && (page.phase === "opening" || page.phase === "reading");
   // What she hangs from may give under her, and what goes with it, for as long as she holds on.
   const objectsWorld = useMemo(() => givingWay(module, withBook(resting, inHand, openNow), pose.hangs), [module, resting, inHand, openNow, pose.hangs]);
+  // The basket on her arm, as the world on show has it, so that a beat or an outcome fills it.
+  const { object: basket, state: basketState } = basketNow(module, objectsWorld) ?? {};
+  useEffect(() => {
+    traversal.basket = basket && basketState !== undefined ? hoopOf(basket, basketState) : null;
+  }, [traversal, basket, basketState]);
 
   useEffect(() => {
     document.title = `${plain(t(module.title))} · Vanahalv`;
@@ -1464,6 +1470,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
               seat={closeView}
               hidden={closeUp}
               glow
+              basket={basket && basketState !== undefined ? <ObjectBody def={basket} state={basketState} carried /> : undefined}
             />
           </Physics>
           {shown?.timeline.kind === "dead-end" && !shown.timeline.repeat && shown.world !== null && <DeadEndStone at={shown.at} />}

@@ -226,3 +226,25 @@ describe("a companion sitting down", () => {
     expect(ash(stage(m, s, gather(m, s, here, "on-green"), "all-sit")!.company).sit).toBeUndefined();
   });
 });
+
+describe("sitting with a basket on her left arm", () => {
+  const TABLE = { x: SEAT.x, y: 0.75, z: SEAT.z + 0.45 };
+  const at = (t: number, basket?: boolean) => seatedAt(SEAT, 0, 1, { t, weight: Math.min(1, t / EATS.eases) }, TABLE, basket);
+
+  it("hangs it beside her, her hand on her lap, and changes nothing without one", () => {
+    expect(seatedAt(SEAT, 0, 1, null, null, true).bears).toEqual({ rests: 1 });
+    for (let t = 0; t < EATS.round; t += 0.1) expect(at(t, false)).toEqual(at(t));
+    expect(at(1).bears).toBeUndefined();
+  });
+
+  it("eats with her right hand alone, a little sooner again than it would come round", () => {
+    let [left, right] = [0, 0];
+    for (let t = 0; t < EATS.round; t += DT) {
+      const { l, r } = at(t, true).hands;
+      left = Math.max(left, l.mouth!.by);
+      right = Math.max(right, r.mouth!.by);
+    }
+    expect([left, right]).toEqual([0, 1]);
+    expect(EATS.alone).toBeLessThan(EATS.round);
+  });
+});
