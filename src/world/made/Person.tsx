@@ -42,6 +42,8 @@ export interface PersonMotion {
   /** Whether its hat is off, and whether its stick is out of its hand. */
   bareheaded?: boolean;
   handsFree?: boolean;
+  /** How it has its hat in its hands, if it does: by which of its movements it goes about with it, and what is in it. */
+  hat?: Asked["hat"];
   /** Holds it at one moment of the movement, from 0 to 1, for a still. */
   at?: number;
 }

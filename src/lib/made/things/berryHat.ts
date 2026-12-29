@@ -4,12 +4,12 @@
 // told apart from as far as a level is seen.
 
 import { hash3, mulberry32 } from "../../random";
+import { TWIG, berries, heapOfBerries, onHeap, towards, twig } from "../../figures/hatful";
 import { drawHeld } from "../../figures/held";
 import { from } from "../../figures/sources";
 import type { MadeState, MadeThing, PartPose, Reference } from "../contract";
-import { cross, plus, skin, toned, unit } from "../growing";
-import { ball, bent, cut, merged, put, ring, rod, sheet, smooth, turned, type Drawn, type V3 } from "../kit";
-import type { SurfaceId } from "../surfaces";
+import { plus, skin, toned } from "../growing";
+import { ball, bent, cut, merged, put, ring, rod, smooth, turned, type Drawn, type V3 } from "../kit";
 
 const TURN = Math.PI * 2;
 
@@ -27,42 +27,10 @@ export function round(rows: number, n: number, point: (row: number, angle: numbe
   return skin(points, faces, tones, rows);
 }
 
-// ---- The twig and the bone. Each lies along +z from the origin, where a hand or a keyhole has it.
+// ---- The bone. It lies along +z from the origin, where a hand or a keyhole has it, as the twig does (../../figures/hatful.ts).
 
-/** How long each is, in metres. */
-export const TWIG = 0.3;
+/** How long it is, in metres. */
 export const BONE = 0.2;
-
-/** A pointed leaf from `at` along `way`, its face to `out`: folded along its rib, and bent down at its tip. */
-function leaf(at: V3, way: V3, out: V3, long: number, wide: number, tone: number): Drawn["geometry"] {
-  const d = unit(way);
-  const side = unit(cross(d, out));
-  const up = cross(side, d);
-  const g = sheet(4, 7, (u, v) => {
-    const s = 2 * u - 1;
-    const w = (wide / 2) * Math.sin(Math.PI * v ** 0.8) ** 0.95;
-    const lift = Math.abs(s) * w * 0.35 - long * 0.22 * v * v;
-    return plus(plus(plus(at, d, long * v), side, s * w), up, lift);
-  });
-  const rib = (x: number, y: number, z: number) => Math.abs((x - at[0]) * side[0] + (y - at[1]) * side[1] + (z - at[2]) * side[2]);
-  return toned(g, (x, y, z) => tone * (rib(x, y, z) < 0.003 ? 0.78 : 1.06));
-}
-
-/** A leafy twig, a young shoot still green, with three broad leaves on its outer half, so that its foot goes through a hole. */
-export function twig(part?: string): Drawn[] {
-  const line: V3[] = [[0, 0, 0], [0.004, 0.003, 0.07], [-0.007, 0.011, 0.14], [0.005, 0.012, 0.21], [0.001, 0.022, TWIG - 0.015]];
-  const face: V3 = [-0.35, 0.85, 0.3];
-  return [{ surface: "leavesFresh", part, geometry: merged([
-    toned(merged([
-      bent(line, (t) => (0.0128 - 0.005 * t) * (1 + 0.28 * Math.exp(-(((t - 0.47) / 0.03) ** 2)) + 0.28 * Math.exp(-(((t - 0.72) / 0.03) ** 2))), 7, 24),
-      bent([[-0.006, 0.011, 0.137], [-0.02, 0.018, 0.146], [-0.03, 0.022, 0.15]], 0.0042, 5, 4),
-      bent([[0.005, 0.012, 0.21], [0.016, 0.018, 0.216], [0.026, 0.021, 0.219]], 0.0042, 5, 4),
-    ]), 0.82),
-    leaf([-0.028, 0.021, 0.149], [-0.8, 0.28, 0.62], face, 0.124, 0.084, 1.1),
-    leaf([0.024, 0.02, 0.218], [0.82, 0.2, 0.55], face, 0.118, 0.08, 1.04),
-    leaf([0.001, 0.021, TWIG - 0.018], [-0.12, 0.22, 1], face, 0.106, 0.076, 1.18),
-  ]) }];
-}
 
 /** A bird's leg bone, clean and pale: thin in the middle, a small head at its foot and the two knobs of the joint at its end. */
 export function bone(part?: string): Drawn {
@@ -111,6 +79,8 @@ const FELT: readonly (readonly [wide: number, out: number, y: number, crease: nu
 /** Half its width at the band and half its length, which lies along x, and how high its brim is over its crown. */
 const BAND = [0.098, 0.115] as const;
 const HIGH = 0.108;
+/** Where something lies on the heap in it. */
+const heaped = (k: number, a: number, high: number): V3 => plus(onHeap(k, a, high), [0, 1, 0], HIGH);
 
 function felt(): Drawn {
   const geometry = round(FELT.length, 40, (i, a) => {
@@ -123,33 +93,6 @@ function felt(): Drawn {
   return { surface: "woolGrey", part: "hat", geometry };
 }
 
-/** Berries of two kinds, each at its place, one kind here and the other there. */
-function berries(part: string, places: readonly V3[], seed: number): Drawn[] {
-  const kinds = new Map<SurfaceId, Drawn["geometry"][]>();
-  places.forEach((p, i) => {
-    const red = smooth(p[0] * 17 + seed, 2, p[2] * 17 + seed) > 0.5;
-    const r = 0.0155 * (0.9 + 0.22 * hash3(i, seed, 3));
-    // The mark of the flower is a dark spot on top.
-    const g = toned(ball(r, [1, 0.94, 1], 0, 1), (_x, y) => (y > r * 0.85 ? 0.55 : 1));
-    toned(g, (red ? 1.15 : 0.72) * (0.85 + 0.3 * hash3(i, seed, 8)));
-    const surface: SurfaceId = red ? "cardRed" : "linenBlue";
-    kinds.set(surface, [...(kinds.get(surface) ?? []), put(g, p, [0.7 * (hash3(i, 1, seed) - 0.5), 0, 0.7 * (hash3(i, 2, seed) - 0.5)])]);
-  });
-  return [...kinds].map(([surface, all]) => ({ surface, part, geometry: merged(all) }));
-}
-
-/** Where something lies on the heap in the hat, `k` of the way from its middle to the band, at an angle. */
-const onHeap = (k: number, a: number, high = 0.036): V3 => [Math.cos(a) * k * 0.102, HIGH - 0.012 + high * (1 - k * k), Math.sin(a) * k * 0.086];
-
-function heapOfBerries(): Drawn[] {
-  const n = 42;
-  return [
-    ...berries("berries", Array.from({ length: n }, (_, i) => onHeap(Math.sqrt((i + 0.4) / n), i * 2.39996)), 4),
-    // The dark between them.
-    { surface: "linenBlue", part: "berries", geometry: toned(put(ball(1, [0.106, 0.034, 0.09], 0, 2), [0, HIGH - 0.02, 0]), 0.3) },
-  ];
-}
-
 /** Those that rolled out over the floor as it fell, thickest before its mouth. */
 function rolled(): Drawn[] {
   const random = mulberry32(31);
@@ -160,7 +103,7 @@ function rolled(): Drawn[] {
     const p: V3 = [0.1 + 0.34 * d * Math.cos(a), 0.0145, 0.32 * d * Math.sin(a)];
     if (places.every((q) => Math.hypot(p[0] - q[0], p[2] - q[2]) > 0.031)) places.push(p);
   }
-  return berries("rolled", places, 9);
+  return berries(places, 9).map((b) => ({ ...b, part: "rolled" }));
 }
 
 /** Coins and lumps of gold, heaped well over the band. */
@@ -168,18 +111,12 @@ function heapOfGold(): Drawn {
   const n = 46;
   const pieces = Array.from({ length: n }, (_, i) => {
     const [k, a] = [Math.sqrt((i + 0.3) / n), i * 2.39996];
-    const [x, y, z] = onHeap(k, a, 0.066);
+    const [x, y, z] = heaped(k, a, 0.066);
     const tilt = (j: number) => (hash3(i, j, 5) - 0.5) * 1.1;
     const g = i % 5 === 0 ? ball(0.02, [1, 0.7, 0.85], 0.2, 1) : turned([[0, 0], [0.0215, 0], [0.0215, 0.005], [0, 0.005]], 10);
     return toned(put(g, [x, y, z], [tilt(1) + z * 6, 0, tilt(2) - x * 6]), 1.2 + 0.5 * hash3(i, 3, 3));
   });
   return { surface: "brass", part: "gold", geometry: merged([toned(put(ball(1, [0.106, 0.06, 0.09], 0.06, 2), [0, HIGH - 0.018, 0]), 0.8), ...pieces]) };
-}
-
-/** What turns something that lies along +z to lie along `way`, rolled about itself first. */
-function towards(way: V3, roll = 0): V3 {
-  const [x, y, z] = unit(way);
-  return [Math.atan2(-y, z), Math.asin(x), roll];
 }
 
 /** The hat's parts in a state: only `shown`, each where it was built or where that says. */
@@ -201,7 +138,7 @@ const boysHat: MadeThing = {
   name: "The boy's hat with berries",
   category: "prop",
   settings: ["house", "forest", "field", "road"],
-  draw: () => [felt(), ...heapOfBerries(), ...twig("twig"), bone("bone"), ...rolled(), heapOfGold()],
+  draw: () => [felt(), ...heapOfBerries().map((b) => ({ ...b, part: "berries", geometry: put(b.geometry, [0, HIGH, 0]) })), ...twig("twig"), bone("bone"), ...rolled(), heapOfGold()],
   states: {
     twig: hatAs("Berries, and a twig", { hat: null, berries: null, twig: IN_THE_HAT }),
     // The twig is lifted out.

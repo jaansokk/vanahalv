@@ -29,7 +29,7 @@ import { cameraNow, fade } from "./LevelGuidance";
 import { PUT } from "./LevelWorld";
 import { mutedFor, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
-import { Person } from "./made/Person";
+import { Person, type PersonMotion } from "./made/Person";
 
 // The level's companions: figures that go with Elli. The rules are in ../lib/level/companions.ts and
 // ../lib/level/moments.ts; this only steps them each frame and draws where they are. A figure
@@ -114,18 +114,20 @@ interface Gait {
   draw: ((dt: number) => void) | null;
 }
 
-/** What of its own, that is an object of the level too, a companion hasn't on it now, and what it does with its arms as it goes. */
+/** What of its own, that is an object of the level too, a companion hasn't on it now, and how it has its hat in its hands. */
 interface Has {
   bareheaded: boolean;
   handsFree: boolean;
-  brings: string | undefined;
+  hat: PersonMotion["hat"];
 }
 function hasOn({ hat, stick }: CompanionDef, world: WorldState): Has {
   const of = (id: Id) => world.objects[id]!.state;
-  return { bareheaded: hat !== undefined && !hat.worn.includes(of(hat.object)), handsFree: stick !== undefined && !stick.held.includes(of(stick.object)), brings: hat?.brings?.[of(hat.object)] };
+  const now = hat && of(hat.object);
+  const by = hat?.brings?.[now!];
+  return { bareheaded: hat !== undefined && !hat.worn.includes(now!), handsFree: stick !== undefined && !stick.held.includes(of(stick.object)), hat: by === undefined ? undefined : { by, full: hat!.full?.[now!] } };
 }
-/** What a person does now: seated, only what is done on a seat; else what they are given to do, or what they bring along. */
-const doesNow = ({ seated, does }: Gait, moves: MadeFigure["moves"] | undefined, brings: string | undefined): string => (seated.sits ? (does !== null && moves?.[does]?.seat ? does : "sit") : (does ?? brings ?? "stand"));
+/** What a person does now: seated, only what is done on a seat; else what they are given to do. How they do it with a hat in their hands is theirs (../lib/figures/performer.ts). */
+const doesNow = ({ seated, does }: Gait, moves: MadeFigure["moves"] | undefined): string => (seated.sits ? (does !== null && moves?.[does]?.seat ? does : "sit") : (does ?? "stand"));
 
 /**
  * A companion where the rules have taken it, a body Elli can't walk through, as tall as it is. Put
@@ -211,7 +213,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves, has.brings), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />

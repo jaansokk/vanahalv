@@ -2,6 +2,7 @@
 // them, so their feet hang. Numbers are Claude's trial values.
 
 import { MAN, WOMAN, type Key, type Move } from "./moves";
+import type { V3 } from "../made/kit";
 import type { Hold } from "./posture";
 
 /** Sits up on a seat 0.45 m high, the feet hanging clear of the ground. */
@@ -71,6 +72,7 @@ const eat: Move = {
   loops: true,
   seconds: 5.6,
   enter: 0.5,
+  laden: "eat-one-handed",
   keys: [
     { t: 0, ...AT_WALL, hips: [-0.02, 0.96, 0.05], lean: [8, -2, 6], back: [8, 0, 8], head: [-6, 0, -4], r: inHole(0.24, 1.62, 0.2), l: idle },
     { t: 0.04, r: inHole(0.22, 1.58, 0.9) },
@@ -167,6 +169,7 @@ const fill: Move = {
   seconds: 3.3,
   enter: 0.8,
   tool: "hat",
+  full: "gold",
   keys: [
     kneels(0, 0.8, -4, inGold(0.42, 0.92, 0.82, 0.1)),
     kneels(0.1, 1, 8, inGold(0.3, 0.55, 0.92, 0.3)),
@@ -189,7 +192,111 @@ const brings = (t: number, up: number, look: number): Key => ({
   t, hips: [0, 0.975, -0.01], back: [-6 - up, 0, 0], head: [look, 0, 0],
   both: { at: [0.17, -0.47 + 0.02 * up, 0.56], elbow: [1, -0.15, -0.7], palm: [-0.4, 1, 0], grip: 0.72 }, feet: { at: [0.05, 0, 0], out: 12 },
 });
-const bring: Move = { label: "Carry the full hat", loops: true, seconds: 3.6, arms: true, tool: "hat", keys: [brings(0, 0, 20), brings(0.4, 1, 17), brings(0.6, 0.6, 4), brings(0.8, 0.1, 6), brings(1, 0, 20)] };
+const bring: Move = { label: "Carry the full hat", loops: true, seconds: 3.6, arms: true, tool: "hat", full: "gold", keys: [brings(0, 0, 20), brings(0.4, 1, 17), brings(0.6, 0.6, 4), brings(0.8, 0.1, 6), brings(1, 0, 20)] };
+
+/** How the left hand has a hat of berries: over its brim from outside, near its front, with the arm round the rest of it. */
+const overBrim: Pick<Hold, "palm" | "along" | "elbow" | "grip"> = { elbow: [1, 0.3, -0.7], palm: [0.15, -1, 0], along: [-0.35, -0.25, 0.9], grip: 0.6 };
+/** Has a hat of berries against his left hip, the right arm free. It is light. Standing, he looks into it now and then, and about him. */
+const light = (t: number, up: number, aside: number, pitch: number, yaw: number): Key => ({
+  t, hips: [0.03 * aside, 0.978, 0], lean: [0, -2 * aside, 0], back: [-up, 3 * aside, yaw * 0.12], head: [pitch, 0, yaw], brim: 54,
+  l: { ...overBrim, at: [0.58, -0.56 + 0.012 * up, 0.48] }, r: { at: [0.14, -0.95, 0.12], from: "level", grip: 0.3 }, left: { at: [0.05, 0, 0.03], out: 14 }, right: { at: [0.05, 0, -0.02], out: 14 },
+});
+const bringLight: Move = { label: "Carry the hat of berries", loops: true, seconds: 6.4, arms: "left", tool: "hat", full: "berries", keys: [light(0, 0, 0, 4, 0), light(0.18, 1, 0.6, 20, 24), light(0.36, 0, 0.8, 18, 22), light(0.5, 1, 0.8, 0, 8), light(0.68, 0, -0.6, 1, -20), light(0.86, 1, -0.6, 3, -8), light(1, 0, 0, 4, 0)] };
+
+/** How long the round is in which he eats with one hand, in seconds. */
+const EATS = 6.2;
+/** One piece out of the wall and into his mouth with the right hand, from `s` seconds on, `slow` times as slowly as the first. */
+const piece = (s: number, slow: number, out: number, up: number): Key[] => {
+  const at = (by: number) => (s + by * slow) / EATS;
+  return [
+    { t: at(0), hips: [-0.02, 0.96, 0.05], lean: [8, -2, 6], back: [8, 0, 8], head: [-6, 0, -4], r: inHole(out, up, 0.2) },
+    { t: at(0.22), r: inHole(out - 0.02, up - 0.04, 0.9) },
+    { t: at(0.53), ease: "in", hips: [0, 0.965, -0.05], lean: [-3, 0, -6], back: [-2, 0, -10], head: [6, 0, 10], r: tornOut },
+    { t: at(0.84), ease: "out", hips: [0, 0.965, -0.02], lean: [4, 0, 0], back: [8, 0, -2], head: [21, -4, -4], r: bites() },
+    { t: at(1.03), head: [13, -4, -2] },
+    { t: at(1.2), head: [20, -4, -4], r: bites(0.1) },
+    { t: at(1.36), head: [9, -4, 2], r: bites(0.9) },
+  ];
+};
+/** Eats from the wall with the hat against his hip meanwhile: the right hand does it all. */
+const eatOneHanded: Move = {
+  label: "Eat from a wall, his hat in the other hand",
+  loops: true,
+  seconds: EATS,
+  enter: 0.5,
+  tool: "hat",
+  full: "berries",
+  keys: [
+    ...piece(0, 1, 0.24, 1.62).map((k, i) => (i ? k : { ...light(0, 0, 0, 0, 0), ...AT_WALL, ...k })),
+    // He chews, and sees to his berries.
+    { t: 1.75 / EATS, hips: [0.02, 0.965, 0], lean: [4, 0, 2], back: [6, 0, 6], head: [20, 0, 22], r: idle },
+    { t: 1.95 / EATS, head: [15, 0, 22] },
+    { t: 2.15 / EATS, head: [19, 0, 20] },
+    ...piece(2.55, 1.12, 0.18, 1.5),
+    { t: 4.35 / EATS, head: [16, 0, 0], r: { ...idle, at: [0.2, -0.32, 0.56] } },
+    ...piece(4.6, 0.95, 0.27, 1.68),
+    { ...piece(0, 1, 0.24, 1.62)[0]!, t: 1 },
+  ],
+};
+
+/** On one knee before a low shrub: `low` is how far he is bent to it, from 0 to 1, and `turn` how far he is turned to the left. The left hand has the hat by its brim, on his thigh, and out over his knee towards the shrub as he bends. */
+const crouches = (s: number, low: number, turn: number, head: V3, r?: Hold): Key => ({
+  t: s / PICKS, hips: [0, 0.46, -0.05 + 0.07 * low], lean: [5 + 15 * low, 0, turn * 0.5], back: [9 + 36 * low, 0, turn * 0.7], head, brim: -45 + turn * 1.2,
+  l: { ...overBrim, at: [0.58 + 0.09 * low, 1.02 - 0.06 * low, 0.15 + 0.14 * low], from: "place", along: [-0.3, -0.3, 0.9], elbow: [1, 0.2, -0.8] }, ...(r ? { r } : {}),
+  left: { at: [0.12, 0, 0.34], out: 16, knee: [0.4, 0.3, 1] }, right: { at: [0.02, -0.012, -0.52], down: 150, out: 0, knee: [0.12, -1, 0.35] },
+});
+/** The right hand among the leaves, open, closed on a berry, and with it pulled off. */
+const among = (out: number, up: number, ahead: number, grip: number): Hold => ({ at: [out, up, ahead], from: "place", elbow: [1, 0.35, -0.4], palm: [-0.6, -0.5, -0.5], along: [-0.2, -0.6, 0.8], grip });
+/** One berry, from `s` seconds on: the hand reaches it, closes and tugs, all in `long` seconds. */
+const plucks = (s: number, long: number, low: number, out: number, up: number, ahead: number, tug: V3 = [0.02, 0.1, -0.08]): Key[] => [
+  crouches(s, low, 7, [2, 0, -4], among(out, up, ahead, 0.15)),
+  crouches(s + long * 0.4, low, 7, [4, 0, -4], among(out - 0.01, up - 0.01, ahead + 0.01, 0.75)),
+  { ...crouches(s + long, low - 0.09, 6, [1, 0, -2], among(out + tug[0], up + tug[1], ahead + tug[2], 0.7)), ease: "out" },
+];
+const overBerries = (up: number, grip: number): Hold => ({ at: [-0.16, up, 0.46], from: "place", elbow: [1, -0.3, -0.3], palm: [-0.2, -1, -0.1], along: [-0.95, -0.35, -0.1], grip });
+/** What is in the hand goes into the hat: over it, let go, and shaken off. */
+const drops = (s: number): Key[] => [
+  crouches(s, 0, 10, [16, 0, 18], overBerries(1.22, 0.7)),
+  crouches(s + 0.16, 0.02, 11, [20, 0, 18], overBerries(1.1, 0.1)),
+  crouches(s + 0.28, 0, 11, [18, 0, 18], overBerries(1.16, 0.05)),
+  crouches(s + 0.4, 0.02, 11, [19, 0, 18], overBerries(1.11, 0.1)),
+];
+/** How long one round takes, in seconds. */
+const PICKS = 8.8;
+const rests: Hold = { at: [0.02, 1.06, 0.42], from: "place", elbow: [1, 0, -0.5], palm: [-0.4, -0.9, 0], along: [-0.6, -0.2, 0.6], grip: 0.45 };
+/** Down on one knee he picks berries into his hat, a handful at a time, then some into his mouth, looks about him as he chews, and picks on. No two tugs are alike. */
+const pick: Move = {
+  label: "Pick berries into his hat",
+  loops: true,
+  seconds: PICKS,
+  enter: 0.8,
+  leave: 0.65,
+  tool: "hat",
+  full: "berries",
+  keys: [
+    ...plucks(0, 0.42, 0.95, -0.08, 0.54, 1),
+    ...plucks(0.6, 0.36, 1, 0.04, 0.5, 1.02),
+    ...plucks(1.14, 0.46, 0.92, -0.14, 0.56, 0.96),
+    ...drops(2.05),
+    ...plucks(2.95, 0.4, 0.96, 0.1, 0.52, 0.94),
+    ...plucks(3.52, 0.38, 0.98, -0.04, 0.5, 1.04, [0.04, 0.12, -0.12]),
+    crouches(4.4, 0.02, 0, [14, 0, -2], bites()),
+    crouches(4.56, 0, 0, [4, 0, 0], bites()),
+    crouches(4.74, 0, 0, [8, 0, 2], bites(0.9)),
+    // He chews, and looks about him.
+    crouches(5.05, 0.02, 2, [-6, 0, 20], rests),
+    crouches(5.2, 0.02, 3, [-1, 0, 30]),
+    crouches(5.38, 0, 3, [-7, 0, 34]),
+    crouches(5.56, 0.02, 3, [-2, 0, 30]),
+    crouches(5.8, 0, 0, [-7, 0, 4]),
+    crouches(6.0, 0.02, -2, [-3, 0, -18]),
+    crouches(6.2, 0.02, -2, [-7, 0, -24]),
+    ...plucks(6.7, 0.34, 0.94, 0, 0.55, 0.98),
+    ...plucks(7.16, 0.4, 1, -0.1, 0.5, 1.04),
+    ...drops(7.98),
+    { ...crouches(PICKS, 0.95, 7, [2, 0, -4], among(-0.08, 0.54, 1, 0.15)) },
+  ],
+};
 
 /** A village boy's movements. */
 export const BOY: Readonly<Record<string, Move>> = {
@@ -200,9 +307,12 @@ export const BOY: Readonly<Record<string, Move>> = {
   jump: MAN.jump!,
   throw: throws,
   eat,
+  "eat-one-handed": eatOneHanded,
   "eat-sitting": eatSitting,
   fill,
   bring,
+  "bring-light": bringLight,
+  pick,
 };
 
 /** A village girl's. */

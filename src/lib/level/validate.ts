@@ -4,6 +4,7 @@
 // for an eligibility check to combine with availability and permissions. See ./README.md.
 
 import { ASSETS } from "../casting";
+import { HAT_FILLS, type HatFill } from "../figures/held";
 import { PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
@@ -759,6 +760,14 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       };
       if (!Array.isArray(own[on]) || own[on].length === 0) add("malformed", `${path}.${key}.${on}`, `${on} lists ${means}.`);
       else for (const s of own[on]) has(s, `${path}.${key}.${on}`);
+      if (own.full !== undefined) {
+        if (key !== "hat" || !isRecord(own.full)) add("malformed", `${path}.${key}.full`, `full maps the hat's states to what is in it then: ${HAT_FILLS.join(" or ")}.`);
+        else
+          for (const [s, what] of Object.entries(own.full)) {
+            if (!isRecord(own.brings) || !(s in own.brings)) add("unknown-reference", `${path}.hat.full.${s}`, `Its owner hasn't the hat in its hands in ${JSON.stringify(s)}: name what it goes about with it by in brings.`);
+            if (!HAT_FILLS.includes(what as HatFill)) add("malformed", `${path}.hat.full.${s}`, `A hat is full of ${HAT_FILLS.join(" or ")}, not ${JSON.stringify(what)}.`);
+          }
+      }
       if (own.brings === undefined) continue;
       if (key !== "hat" || !isRecord(own.brings)) add("malformed", `${path}.${key}.brings`, "brings maps the hat's states to what its owner does with it in its hands.");
       else

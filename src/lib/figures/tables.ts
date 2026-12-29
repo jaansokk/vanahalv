@@ -111,7 +111,14 @@ export interface Tables {
   stride: { walk: number; run: number };
   /** Whether the person has a stick at all. */
   stick: boolean;
+  /** How high the lowest of their knees and feet is in a pose, in metres. */
+  lowest(pose: Float32Array): number;
+  /** Lifts a pose by so many metres. */
+  lift(pose: Float32Array, by: number): void;
 }
+
+/** The joints of the legs that can meet the ground. */
+const ON_GROUND = ["calf", "foot", "ball", "ball_leaf"].flatMap((n) => [`${n}_l`, `${n}_r`]);
 
 /** The shared clips' names, and whose each is here. */
 const SHARED = { stand: CLIPS.idle, walk: CLIPS.walk, run: CLIPS.run, leap: CLIPS.jumpLoop } as const;
@@ -150,7 +157,15 @@ export function tablesFor(build: Build, manner: Manner, moves: Readonly<Record<s
     return table;
   };
   const stride = { walk: strideOf(get("walk"), rig), run: strideOf(get("run"), rig) };
-  return { get, going, stride, stick: stick !== undefined };
+  const at = new Vector3();
+  const lowest = (of: Float32Array) => {
+    pose(rig, of);
+    return ON_GROUND.reduce((low, n) => Math.min(low, rig.bones.get(n)!.getWorldPosition(at).y), Infinity);
+  };
+  // The hips are given in the root's space, which may be turned.
+  const up = new Vector3(0, 1, 0).applyQuaternion(rig.world.get("root")!.clone().invert());
+  const lift = (of: Float32Array, by: number) => up.toArray().forEach((k, i) => (of[HIPS + i]! += k * by));
+  return { get, going, stride, stick: stick !== undefined, lowest, lift };
 }
 
 /** Lays a pose of a table on a rig. */
@@ -177,7 +192,7 @@ function fromMove(move: Move, rig: Rig, build: Build): Table {
       poses[f * POSE + HELD + k] = mix(p?.[k] ?? 0, q?.[k] ?? 0, u) * reach.leg;
       poses[f * POSE + HELD + 5 + k] = mix(v?.[k] ?? 0, w?.[k] ?? 0, u);
     }
-    poses[f * POSE + HELD + 3] = mix(a.shaft ?? 0, b.shaft ?? 0, u) * DEG;
+    poses[f * POSE + HELD + 3] = mix(a.shaft ?? a.brim ?? 0, b.shaft ?? b.brim ?? 0, u) * DEG;
     poses[f * POSE + HELD + 4] = mix(a.laid ? 1 : 0, b.laid ? 1 : 0, u);
     poses[f * POSE + LIFTED_CLOTH] = mix(a.lifted ?? 0, b.lifted ?? 0, u);
     poses[f * POSE + TRAILING] = mix(a.beard?.pull ?? 0, b.beard?.pull ?? 0, u);

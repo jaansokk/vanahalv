@@ -96,6 +96,17 @@ describe("ids and references", () => {
     expect(hats({ object: "pail", worn: ["rest"], brings: { rest: "carry" } })).toEqual([["companions[0].hat.brings.rest", "unknown-reference"]]);
   });
 
+  it("knows what a hat can be full of, and that its owner has it in its hands then", () => {
+    const hats = (hat: object, asset = "made:boy") => validateLevel(level((m) => void (m.companions = [{ id: "ann", name: "pail", asset, height: 1.3, hat: { object: "pail", worn: ["rest"], ...hat } }]))).problems.filter((p) => p.path.includes(".hat")).map((p) => [p.path, p.code]);
+    const brings = { rest: "bring-light" };
+    expect(hats({ brings })).toEqual([]);
+    for (const what of ["berries", "gold"]) expect(hats({ brings, full: { rest: what } })).toEqual([]);
+    expect(hats({ brings, full: { rest: "mushrooms" } })).toEqual([["companions[0].hat.full.rest", "malformed"]]);
+    expect(hats({ brings, full: "berries" })).toEqual([["companions[0].hat.full", "malformed"]]);
+    expect(hats({ full: { rest: "berries" } })).toEqual([["companions[0].hat.full.rest", "unknown-reference"]]);
+    expect(hats({ brings, full: { gone: "berries" } })).toEqual([["companions[0].hat.full.gone", "unknown-reference"]]);
+  });
+
   it("reports every reference to something missing, where it is", () => {
     const v = validateLevel(
       level((m) => {

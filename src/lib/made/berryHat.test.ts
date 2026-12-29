@@ -2,9 +2,10 @@
 // what is under them, and the twig is the same wherever it turns up.
 import { Box3, Euler, Matrix4, Quaternion, Vector3, type BufferAttribute } from "three";
 import { describe, expect, it } from "vitest";
+import { TWIG } from "../figures/hatful";
 import { drawnOf, findThing, layersOf, poseOf, statesOf } from "./catalogue";
 import { triangles } from "./kit";
-import { BONE, TWIG } from "./things/berryHat";
+import { BONE } from "./things/berryHat";
 
 const thing = (id: string) => findThing(id)!;
 /** The extent of each part of a thing that shows in a state. */
