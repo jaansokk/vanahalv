@@ -173,6 +173,12 @@ const ROAD_THINGS: readonly Row[] = [
   ["small-axe", "the small axe", "väike kirves", 187, 50.6],
   ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
   ["woodshed", "the woodshed", "puukuur", 195, 50.6],
+  // Beside them, what grows on a wood's floor, ducks that lie on the grass here, and a room's worth of gold.
+  ["blueberry-shrub", "the blueberries", "mustikad", 211, 49],
+  ["lingonberry-shrub", "the lingonberries", "pohlad", 212.6, 49],
+  ["flock-of-ducks", "the ducks", "pardid", 216.4, 51, 0, { reach: 3 }],
+  ["gold-heap", "the heap of gold", "kullahunnik", 221, 50],
+  ["gold-by-a-wall", "the gold by a wall", "kuld seina ääres", 224.6, 50],
   ["flood-trunk", "the trunk a flood left", "suurveest jäänud puutüvi", 206, 50],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */

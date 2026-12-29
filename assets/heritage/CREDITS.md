@@ -1112,6 +1112,24 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Longer than the bench photographed, with a batten under the seat at each pair of legs.
 - Guessed: That it breaks, how, and how it folds. The measures.
 
+### Blueberry shrub
+
+`blueberry-shrub`. Pending Kaisa Langer's review.
+
+- Blueberries in the forest (28213889520), J. Triepke, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Blueberries_in_the_forest_(28213889520).jpg) · Licence: CC BY 2.0. Taken from it: The green angled stems, the thin oval leaves one by one up them, and berries with a blue bloom that hang under the leaves.
+- Chornychne vkryttya u sosnovomu lisi, Koshelyev, undated. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Chornychne_vkryttya_u_sosnovomu_lisi.jpg) · Licence: CC BY-SA 3.0. Taken from it: How it covers the floor of a pine wood: low, open and light green, with the needles showing between.
+- Changed: The berries are about five times as large as they are, and the leaves twice, so that both can be told from the height a wood is seen from. Every other stem bears two berries, more than most do.
+- Guessed: How many stems stand together, since the shrubs in the pictures run into each other.
+
+### Lingonberry shrub
+
+`lingonberry-shrub`. Pending Kaisa Langer's review.
+
+- 2006-10-22Vaccinium01-02, Wildfeuer, 2006. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2006-10-22Vaccinium01-02.jpg) · Licence: CC BY 2.5. Taken from it: The thick, dark, blunt leaves in a ring at each stem's tip, and the round red berries that hang together under it.
+- Close-up van de kruidlaag van een bosbessen-dennenbos (Vaccinio-Pinetum), Cultureel Gelderland, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Close-up_van_de_kruidlaag_van_een_bosbessen-dennenbos_(Vaccinio-Pinetum).jpg) · Licence: CC0. Taken from it: The shrub from above on moss and needles, as it is seen in the game: rosettes of leaves, the young ones lighter.
+- Changed: The berries are about five times as large as they are, and the leaves twice, so that both can be told from the height a wood is seen from.
+- Guessed: How many stems stand together, and that every other one bears.
+
 ### Old book
 
 `book`. Pending Kaisa Langer's review.
@@ -1295,6 +1313,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - No reference: a design of our own.
 - Guessed: All of it: nobody has seen one. Earth bursts up round a driven stake, and this is as wide as a child's shoulders leave it.
+
+### Flock of ducks, and a raft of them
+
+`flock-of-ducks`. Pending Kaisa Langer's review.
+
+- 20130602 Anas platyrhynchos male 7466, Jakub Hałun, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20130602_Anas_platyrhynchos_male_7466.jpg) · Licence: CC BY-SA 3.0. Taken from it: The drake's colours, how deep it floats, and the folded wing over its flank.
+- 20230415 mallard canoe meadows PD19765, Paul Danese, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20230415_mallard_canoe_meadows_PD19765.jpg) · Licence: CC BY-SA 4.0. Taken from it: The proportions of the floating body, the neck and the tail, from the side.
+- Changed: Simplified to be told from above and by many at once. The drakes wear their spring colours, which they don't have at the end of summer.
+- Guessed: That ducks close up side by side like planks, and that one of them lies on the others' backs as a seat, is of a tale and not of ducks.
 
 ### Farmyard gate with a small door
 
@@ -1504,6 +1531,20 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - SUK127 115.jpg, Armas Otto Väisänen, between 1912 and 1914. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_115.jpg) · Licence: CC BY-SA 4.0. Taken from it: The cut of village men's clothes: the brimmed hat with its band, the loose coat buttoned down the front, and the straight wide trousers.
 - Changed: The clothes are iron: plates lapped and riveted where cloth would be sewn. The coat reaches the knee, where those in the photograph end at the hip, and its collar is turned up.
 - Guessed: How they are forged, how they stand with nobody in them, and how they fall.
+
+### Heap of gold
+
+`gold-heap`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a tale says only that a room is full of gold, every corner of it. The coins are blank, and larger than any that were in use, so that they can be told apart from a little way off.
+
+### Gold heaped up against a wall
+
+`gold-by-a-wall`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a tale says only that a room is full of gold, every corner of it. The coins are blank, and larger than any that were in use, so that they can be told apart from a little way off.
 
 ### Old gun
 

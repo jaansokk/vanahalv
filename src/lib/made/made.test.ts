@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { Box3, Vector3 } from "three";
+import { Box3, Matrix4, Quaternion, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { SETTINGS } from "../backdrops";
 import { GALLERY } from "../gallery";
 import { ID_PATTERN } from "../level/validate";
-import { BODY_PART, PEOPLE, THINGS, bodyIn, drawnOf, findThing, layersOf, poseOf, shownState, statesOf } from "./catalogue";
+import { BODY_PART, PEOPLE, THINGS, bodyIn, drawnOf, findThing, kindsOf, layersOf, poseOf, shownState, statesOf } from "./catalogue";
 import type { MadeAbout, MadeThing } from "./contract";
 import { triangles } from "./kit";
 import { placeMade } from "./place";
@@ -17,7 +17,19 @@ const all: readonly MadeAbout[] = [...PEOPLE, ...THINGS];
 /** How many triangles a thing Elli holds, a thing in a room and a place may come to. */
 const BUDGET = { carry: 12_000, prop: 40_000, place: 160_000 };
 
+/** Where a thing that is nothing but a swarm has its pieces to begin with. */
+function swarmBounds(t: MadeThing): Box3 {
+  const [box, kinds, start] = [new Box3(), kindsOf(t), shownState(t, undefined)];
+  for (let i = 0; i < (t.swarm?.count ?? 0); i++) {
+    const { at, turn, size = 1 } = t.swarm!.at(i, start, 0);
+    const scale = typeof size === "number" ? new Vector3(size, size, size) : new Vector3(...size);
+    box.union(new Box3().setFromBufferAttribute(kinds[i % kinds.length]!.geometry.getAttribute("position") as never).applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion(...turn), scale)));
+  }
+  return box;
+}
+
 function bounds(t: MadeThing): Box3 {
+  if (layersOf(t).length === 0) return swarmBounds(t);
   const box = new Box3();
   for (const l of layersOf(t)) {
     // A part hidden to begin with, as a flame before the fire is lit, is measured where it will be.
@@ -60,7 +72,8 @@ describe("the made assets", () => {
 
 describe.each(THINGS.map((t) => [t.id, t] as const))("%s", (_, t) => {
   it("is built of whole pieces, the same each time, within its budget", () => {
-    const drawn = drawnOf(t);
+    const build = () => (layersOf(t).length > 0 ? drawnOf(t) : (t.swarm?.kinds() ?? []));
+    const drawn = build();
     expect(drawn.length).toBeGreaterThan(0);
     for (const d of drawn) {
       expect(d.surface in SURFACES).toBe(true);
@@ -74,9 +87,11 @@ describe.each(THINGS.map((t) => [t.id, t] as const))("%s", (_, t) => {
       for (let i = 0; i < normals.length; i += 3) if (Math.hypot(normals[i]!, normals[i + 1]!, normals[i + 2]!) < 1e-3) flat++;
       expect(flat, `${d.surface}: points whose normal has no length`).toBe(0);
     }
-    const again = drawnOf(t);
+    const again = build();
     expect(again.map((d) => Array.from(d.geometry.getAttribute("position").array.slice(0, 60)))).toEqual(drawn.map((d) => Array.from(d.geometry.getAttribute("position").array.slice(0, 60))));
-    expect(triangles(drawn)).toBeLessThan(t.carry ? BUDGET.carry : t.category === "prop" ? BUDGET.prop : BUDGET.place);
+    // Each kind of a swarm is drawn as often as it has pieces of it.
+    const times = layersOf(t).length > 0 ? 1 : t.swarm!.count / drawn.length;
+    expect(triangles(drawn) * times).toBeLessThan(t.carry ? BUDGET.carry : t.category === "prop" ? BUDGET.prop : BUDGET.place);
   });
 
   it("stands on the ground, unless it is ground itself", () => {
@@ -110,6 +125,7 @@ describe.each(THINGS.map((t) => [t.id, t] as const))("%s", (_, t) => {
       if (pose) continue;
       drawn.union(new Box3().setFromBufferAttribute(l.geometry.getAttribute("position") as never));
     }
+    if (drawn.isEmpty() && t.swarm) drawn.copy(swarmBounds(t));
     if (drawn.isEmpty()) return;
     const [a, b] = [drawn.getSize(new Vector3()), body.getSize(new Vector3())];
     for (const k of ["x", "y", "z"] as const) expect(Math.abs(a[k] - b[k]), `${k}: drawn ${a[k].toFixed(2)}, body ${b[k].toFixed(2)}`).toBeLessThan(Math.max(0.12, a[k] * 0.4));

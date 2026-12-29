@@ -82,6 +82,22 @@ const recipes = {
   bastPale: { colors: ["#c4ab7c", "#a88d5f", "#d6c199"], scale: 26, stretch: [1, 0.05, 1], bump: 0.002, detail: 0.9, roughness: [0.65, 0.9], bothSides: true },
   /** Birch leaves on a fresh whisk. */
   leavesBirch: { colors: ["#606f3b", "#4b5a2e", "#7a8246"], scale: 22, bump: 0.002, accent: 0.14, accentScale: 9, roughness: [0.6, 0.85], bothSides: true },
+  /** A blueberry's thin leaves, light green, and its green stems. */
+  leavesBlueberry: { colors: ["#4f6b2c", "#3d5522", "#6d7a36"], scale: 22, bump: 0.001, accent: 0.16, accentScale: 9, roughness: [0.8, 1], bothSides: true },
+  stemGreen: { colors: ["#66733a", "#4c582c", "#7d7a45"], scale: 30, bump: 0.001, accent: 0.1, roughness: [0.7, 0.9] },
+  /** A lingonberry's thick leaves, dark green and a little shiny. */
+  leavesLingonberry: { colors: ["#31502a", "#24401f", "#4b6332"], scale: 22, bump: 0.001, accent: 0.14, accentScale: 9, roughness: [0.62, 0.85], bothSides: true },
+  /** Wild ducks: she is brown, speckled, and he grey, with a brown breast, dark wings and a green head. */
+  duckBrown: { colors: ["#8a6b48", "#5b442d", "#a88a62"], scale: 60, bump: 0.001, accent: 0.3, accentScale: 40, roughness: [0.75, 0.95] },
+  duckGrey: { colors: ["#a19c90", "#827d73", "#b8b3a6"], scale: 60, bump: 0.001, accent: 0.2, accentScale: 40, roughness: [0.75, 0.95] },
+  duckDark: { colors: ["#5d5246", "#40382f", "#756a5b"], scale: 40, stretch: [0.3, 1, 1], bump: 0.001, accent: 0.2, roughness: [0.7, 0.9] },
+  duckBreast: { colors: ["#5e3522", "#452618", "#74462d"], scale: 40, bump: 0.001, accent: 0.2, roughness: [0.75, 0.95] },
+  duckGreen: { colors: ["#1f5a3c", "#153f2d", "#2f7a4c"], scale: 30, bump: 0, accent: 0.25, roughness: [0.35, 0.55] },
+  duckBill: { colors: ["#b99a3a", "#9c7f2c", "#c8ad55"], scale: 40, bump: 0, detail: 0.2, roughness: [0.5, 0.7] },
+  duckBillBrown: { colors: ["#9a6a35", "#6c4a29", "#b07f45"], scale: 40, bump: 0, accent: 0.3, accentScale: 30, detail: 0.3, roughness: [0.5, 0.7] },
+  /** Ripe berries: a blueberry with its pale bloom, and a lingonberry. */
+  berryBlue: { colors: ["#4e5f9e", "#333f78", "#7685b8"], scale: 40, bump: 0, accent: 0.2, accentScale: 24, detail: 0.2, roughness: [0.5, 0.7] },
+  berryRed: { colors: ["#b8242a", "#8f1a22", "#cf4a3a"], scale: 30, bump: 0, accent: 0.16, accentScale: 18, detail: 0.2, roughness: [0.25, 0.42] },
   /** A standing birch's trunk: white, with dark marks across it. */
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
@@ -97,6 +113,8 @@ const recipes = {
   /** Forged iron in use for years, grey brown and dull, so that it still shows in poor light. */
   ironWorn: metal(["#6b6660", "#4b4743", "#6e4c38"], { metal: 0.2, roughness: [0.5, 0.75], bump: 0.003, scale: 22, accent: 0.2 }),
   ironRust: metal(["#6a4632", "#442d22", "#875b3e"], { metal: 0.2, roughness: [0.8, 1], bump: 0.003 }),
+  /** Gold, warm and worn. It gives a little light back of its own accord, as there is nothing round it to mirror. */
+  gold: metal(["#d8a237", "#a8741f", "#f0c766"], { metal: 0.35, roughness: [0.26, 0.5], scale: 30, accent: 0.2, glow: { colour: "#7a4c0c", strength: 0.35 } }),
   copper: metal(["#a8623d", "#7e4529", "#5e7a63"], { metal: 0.8, roughness: [0.3, 0.6], accent: 0.06 }),
   /** Copper pans in daily use, wiped but not polished. Less metallic than `copper`, so that they still show in a dark room. */
   copperDull: metal(["#a5633f", "#985a39", "#8a5236"], { metal: 0.3, scale: 9, roughness: [0.36, 0.55], accent: 0.1, bump: 0.001 }),

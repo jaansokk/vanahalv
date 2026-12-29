@@ -477,7 +477,7 @@ export function nursery(): Nursery {
     tall: grassMaterial("#7c7a48", 0.1),
     reeds: grassMaterial("#868252", 0.05),
     fern: grassMaterial("#4d612c", 0.16),
-    shrub: grassMaterial("#4c6a2e", 0.12),
+    shrub: grassMaterial("#3d5826", 0.12),
     sedge: grassMaterial("#6c7a3c", 0.12),
     pads: grassMaterial("#4a6236", 0),
     moss: surfaceMaterial({ colors: ["#5b672b", "#38441f", "#6d7434"], scale: 7, space: "world", bump: 0.012, accent: 0.25, accentScale: 1.7, roughness: [0.95, 1] }),
