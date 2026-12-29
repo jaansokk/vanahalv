@@ -4,6 +4,7 @@
 
 import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
 import { COMPANIONS, NAMES } from "./mjp01100/cast";
+import { clearingScene } from "./mjp01100/clearing";
 import { houseScene } from "./mjp01100/house";
 import { lakeScene } from "./mjp01100/lake";
 import { PASSAGES } from "./mjp01100/passages";
@@ -17,7 +18,7 @@ const common: Scene = {
   checkpoints: [{ id: "at-the-start", location: "wood", at: START }],
 };
 
-const { strings, land, ...lists } = joinScenes([common, woodScene, lakeScene, houseScene, roomScene]);
+const { strings, land, ...lists } = joinScenes([common, woodScene, lakeScene, clearingScene, houseScene, roomScene]);
 
 export default defineLevel({
   format: 1,

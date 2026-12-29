@@ -5,16 +5,14 @@
 // Rough: white boxes, until the house of white bread can be cut away on this side too. It stands with
 // its front to +x, so that its door is seen as they come, and from inside the low door is.
 
-import { bound, flat, type AwayDef, type LevelContext, type ObjectDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { type AwayDef, type LevelContext, type ObjectDef, type Scene, type ShapeDef } from "@vanahalv/level";
 import { flockAt, REEDS } from "./lake";
-import { ACROSS, by, HOUSE, SEAM, tuft } from "./way";
-import { picks } from "./wood";
+import { ACROSS, by, HOUSE, SEAM } from "./way";
 
 const PLACE = "clearing";
-const WEST = -25;
 /** The house from its middle: its room and the gold room behind it, and how thick its walls are. */
 export const IN = { x: 2.5, north: -3.83, south: 3.83, parted: [-1.35, -1.05] as const, wall: 0.45, high: 2.4 } as const;
-const OUT = { x: IN.x + IN.wall, north: IN.north - IN.wall, south: IN.south + IN.wall } as const;
+export const OUT = { x: IN.x + IN.wall, north: IN.north - IN.wall, south: IN.south + IN.wall } as const;
 /** The front door: from z to z, and how high. */
 export const DOOR = { from: 1.1, to: 2.1, middle: 1.6, high: 1.95 } as const;
 /** The keyhole, in the door's outer face, on the side away from its hinge. */
@@ -120,23 +118,6 @@ const hole = (id: string, at: { x: number; z: number; y?: number }): ObjectDef =
   solidIn: [],
 });
 
-/** Only on the far side of where they walk, as in the wood, and a few saplings. */
-const TREES = [[10.2, -11.6], [4.6, -12.9], [-1.6, -10.7], [-6.3, -9.8], [-9.2, -11.2], [-11.7, -9], [-16.3, -12.7], [-19.4, -8.3], [-20.6, -11.7], [-23.6, -10.4], [-21.4, -4.8]] as const;
-const trees: readonly ShapeDef[] = TREES.map(([x, z], i) => ({ id: `clearing-tree-${i}`, at: [x, 1.4, z], size: [0.34, 2.8, 0.34], colour: "#4d4034" }));
-const SAPLINGS = [[-2.5, 6.8], [-5.5, 7.8], [-15.4, -8.1], [-17.5, 7.6], [-23.1, -3.1], [7.2, 8.4]] as const;
-const saplings: readonly ShapeDef[] = SAPLINGS.map(([x, z], i) => ({ id: `clearing-sapling-${i}`, at: [x, 0.7, z], size: [0.16, 1.4, 0.16], colour: "#4d4034" }));
-const stones: readonly ShapeDef[] = ([[1.5, -5.4, 1.1], [-1.5, 8.9, 0.8], [-5.3, -4.2, 0.7], [-11.1, 9.7, 1.2], [8.6, 5.8, 0.9]] as const).map(([x, z, size], i) => ({ id: `clearing-stone-${i}`, at: [x, 0.27 * size, z], size: [size, 0.54 * size, 0.8 * size], colour: "#6c7064" }));
-/** Scattered over the clearing, and thicker where she picks. */
-const BERRIES: readonly (readonly [x: number, z: number])[] = [
-  [7.4, 1.3], [4.2, -6.1], [3.4, -2.7], [-0.5, -1.8], [-1.4, -4.8], [-3.4, 2.9], [1.8, 4.6], [-7.1, -7.4], [-20.5, 4.3], [-22.2, 7.6],
-  ...([[0.5, 0.35], [-0.35, 0.95], [1.2, -0.5], [-0.9, -0.55], [0.7, 1.5]] as const).map(([dx, dz]) => [AT_HER_BERRIES.x + dx, AT_HER_BERRIES.z + dz] as const),
-];
-const BOUNDS = [
-  bound("clearing-north", [WEST, SEAM.middle], [ACROSS[0] - 0.2, ACROSS[0]], [-2, 4]),
-  bound("clearing-south", [WEST, SEAM.middle], [ACROSS[1], ACROSS[1] + 0.2], [-2, 4]),
-  bound("clearing-west", [WEST - 0.2, WEST], ACROSS),
-];
-
 /** A little closer than the clearing is seen, with the door, the two holes and all three of them in it. */
 const AT_THE_DOOR: AwayDef = { location: PLACE, at: by(OUT.x + 0.8, 1.2, 0.85), distance: 0.6 };
 
@@ -147,22 +128,19 @@ const boyIsHere = (ctx: LevelContext) => {
 
 export const houseScene: Scene = {
   text: {
-    clearing: ["Clearing", "Lagendik"],
     "house-door": ["the door", "uks"],
     "bread-wall": ["the wall of white bread", "saiast sein"],
     "gnarled-stick": ["a gnarled stick", "konksus kepp"],
     "break-off": ["Break off a piece", "Murra tükk"],
   },
   facts: { bites: 0 },
-  locations: [{ id: PLACE, name: "clearing", kind: "exterior", view: "iso", area: { x: [WEST, SEAM.middle], z: ACROSS } }],
-  shapes: [flat("clearing-ground", [WEST, SEAM.farBank], ACROSS), ...walls, ...trees, ...saplings, ...stones, ...BOUNDS],
+  shapes: walls,
   objects: [
     door,
     hole("boys-hole", HOLES.boy),
     hole("ellis-hole", HOLES.elli),
     // Rough: the stick that leans by the door until the witch takes it.
     { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.12, 3.55), state: "leaning", hiddenIn: ["taken"], boxes: [{ at: [0, 0.65, 0], size: [0.05, 1.3, 0.05], colour: "#3f2f20" }, { at: [0.05, 1.28, 0], size: [0.16, 0.08, 0.07], colour: "#3f2f20" }], solidIn: [] },
-    ...BERRIES.map((at, i) => tuft(`clearing-berries-${i}`, PLACE, at, i)),
   ],
   interactions: [
     {
@@ -172,7 +150,6 @@ export const houseScene: Scene = {
       reach: 1.8,
       act: (ctx) => ({ facts: { bites: (ctx.world.facts.bites as number) + 1 }, objects: { "ellis-hole": { state: "torn" } } }),
     },
-    ...BERRIES.map((_, i) => picks(`clearing-berries-${i}`)),
   ],
   arrivals: [
     {
@@ -223,22 +200,6 @@ export const houseScene: Scene = {
     { id: "by-the-house", location: PLACE, at: by(OUT.x + 1.6, 1.4) },
     { id: "out-in-the-night", location: PLACE, at: by(OUT.x + 1.8, 1.6) },
   ],
-  land: {
-    ground: [{ shapes: ["clearing-ground"], of: "meadow" }],
-    bounds: BOUNDS.map((b) => b.id),
-    standing: [
-      { shapes: trees.map((t) => t.id), of: "spruce" },
-      { shapes: saplings.map((t) => t.id), of: "spruce", size: 0.3 },
-      { shapes: stones.map((t) => t.id), of: "stone" },
-    ],
-    // Grass, for it is open to the sky, but for the needles under the trees, and trodden earth in the house and round it.
-    patches: [
-      ...[...TREES, ...SAPLINGS].map(([x, z], i) => ({ of: "forest" as const, in: { at: { x, z }, radius: i < TREES.length ? 3 : 1.4 } })),
-      { of: "mud", in: { x: [by(-OUT.x - 0.5, 0).x, by(OUT.x + 0.7, 0).x], z: [by(0, OUT.north - 0.5).z, by(0, OUT.south + 0.4).z] } },
-    ],
-    planting: [{ in: [{ x: [WEST - 14, SEAM.farBank], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [WEST - 14, WEST - 1], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 1 } }],
-    places: { [PLACE]: { light: 5 } },
-  },
 };
 
 /** The ducks have crossed the bank's side by the time anybody is indoors, and are asleep in the reeds. */
