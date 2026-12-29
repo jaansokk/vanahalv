@@ -70,7 +70,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 
 - [registry.test.ts](registry.test.ts) validates it, and [tellings.test.ts](tellings.test.ts) checks its passages and plays its `through.ts`, looking for names that the level doesn't have. Both find it by themselves.
 - Copied with the starter: that it reaches its ending with everything solved, shows every passage, can be resumed at each step, and has no edge to walk off.
-- One beside each scene, for what happens out of order: a mistake, a side way, going back. `through.ts` sees only the shortest way.
+- One beside each scene, for what happens out of order: a mistake, a side way, going back. `through.ts` sees only the shortest way. To look at one scene in the browser, open the level at a step of `through.ts` with `?step=NAME`.
 - With companions, `strolls` in [companionsTesting.ts](companionsTesting.ts), as [following.test.ts](tellings/mjp01006/following.test.ts) uses it: nobody is ever left stuck.
 
 Tests say that a level can be played. Only play says whether it is clear, or good. Look at it often, with fog, from the game's own camera.

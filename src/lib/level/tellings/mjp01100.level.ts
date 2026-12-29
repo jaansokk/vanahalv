@@ -1,0 +1,35 @@
+// The hole in the box, made from a telling (ERA II 174, 221/3 (5), 1938). Its scenes are in ./mjp01100,
+// one file each, and this joins them. A rough build: boxes stand in for what isn't made yet. Pending an
+// expert's review of the reading.
+
+import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
+import { COMPANIONS, NAMES } from "./mjp01100/cast";
+import { houseScene } from "./mjp01100/house";
+import { lakeScene } from "./mjp01100/lake";
+import { PASSAGES } from "./mjp01100/passages";
+import { roomScene } from "./mjp01100/room";
+import { LIGHTS } from "./mjp01100/way";
+import { START, woodScene } from "./mjp01100/wood";
+
+const common: Scene = {
+  text: { title: ["The hole in the box", "Auk kastis"], ...NAMES },
+  lights: LIGHTS,
+  checkpoints: [{ id: "at-the-start", location: "wood", at: START }],
+};
+
+const { strings, land, ...lists } = joinScenes([common, woodScene, lakeScene, houseScene, roomScene]);
+
+export default defineLevel({
+  format: 1,
+  id: "mjp01100",
+  revision: 1,
+  title: "title",
+  languages: ["en", "et"],
+  strings,
+  passages: PASSAGES,
+  variations: [{ id: "time", scope: "playthrough", options: ["sunset"], default: "sunset" }],
+  companions: COMPANIONS,
+  ...lists,
+  landscape: { seed: 11, around: "forest", ...land },
+  start: "at-the-start",
+});
