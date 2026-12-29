@@ -184,9 +184,9 @@ export const roomScene: Scene = {
   sources: [
     // Rough: nearer the camera than the lantern hangs, so that faces are lit and not only backs.
     { id: "lantern-light", object: "lantern", at: by(0.5, 2.1, 2.2), colour: "#ffc88c", strength: 15, reach: 8 },
-    { id: "oven-light", object: "oven", at: by(-0.6, OVEN.z, 0.7), colour: "#ff6a34", strength: 16, reach: 6.5, states: { cold: 0, burning: 1, shut: 0.08 } },
+    { id: "oven-light", object: "oven", at: by(-0.6, OVEN.z, 0.7), colour: "#ff8a44", strength: 11, reach: 6.5, states: { cold: 0, burning: 1, shut: 0.05 } },
     { id: "under-the-low-door", object: "low-door", at: by(LOW_DOOR.x, LOW_DOOR.z + 0.3, 0.12), colour: "#ffcf5a", strength: 3, reach: 1.6 },
-    { id: "gold-light", at: by(0, -2.6, 0.35), colour: "#ffcf5a", strength: 12, reach: 5 },
+    { id: "gold-light", at: by(0, -2.6, 0.35), colour: "#ffb52e", strength: 6, reach: 4.5 },
     // Rough: on the side the picture is taken from, so that the shut door, what comes out of it and she at her berries are seen from afar.
     { id: "window-light", at: by(5.4, 2.2, 2.3), colour: "#ffcf94", strength: 13, reach: 9 },
   ],
@@ -202,7 +202,7 @@ export const roomScene: Scene = {
     throughTheKeyhole,
     onTheDoorstep,
     // Her stick, which she leans on the wall with the key on it before she lies down.
-    small("gnarled-stick", { id: "stick", name: "gnarled-stick", at: by(STICK.x, STICK.z), state: "with-her", hiddenIn: ["with-her"] }),
+    small("gnarled-stick", { id: "stick", name: "gnarled-stick", at: by(STICK.x, STICK.z), state: "with-her", hiddenIn: ["with-her"], hiddenFrom: [GOLD] }),
     lowDoor.object,
     ...GOLD_HEAPS,
   ],
@@ -274,7 +274,7 @@ export const roomScene: Scene = {
       prompt: "push",
       reach: 1.1,
       offered: (ctx) => ctx.solved("witch-lies-down") && !ctx.solved("oven-shut"),
-      act: () => ({ stage: "in-she-goes", objects: { peel: { state: "aside" }, oven: { state: "shut" } }, companions: { witch: { doing: "away" }, boy: waits(-0.75, -0.6) }, solve: "oven-shut", checkpoint: "by-the-oven" }),
+      act: () => ({ stage: "in-she-goes", objects: { peel: { state: "aside" }, oven: { state: "shut" }, hat: { state: "worn" } }, companions: { witch: { doing: "away" }, boy: waits(-0.75, -0.6) }, solve: "oven-shut", checkpoint: "by-the-oven" }),
     },
     {
       id: "take-the-key",
@@ -418,6 +418,9 @@ export const roomScene: Scene = {
         // The boy is at the board at once.
         { seconds: 0.7, vanish: ["witch"], objects: { peel: { state: "aside" } } },
         { seconds: 1.3, objects: { oven: { state: "shut" } } },
+        // His hat is on the table beside him.
+        { seconds: 0.8, face: { boy: HAT } },
+        { seconds: 0.6, objects: { hat: { state: "worn" } } },
       ],
     },
   ],

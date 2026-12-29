@@ -12,7 +12,8 @@ const person = (id: string, made: string): CompanionDef => {
 export const BOY_STARTS = { location: "wood", ...STOPS[0] } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
-  { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS },
+  // His hat lies on the table while they eat (./room.ts).
+  { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS, hat: { object: "hat", worn: ["worn"] } },
   person("old-woman", "woman-old"),
   person("witch", "witch"),
   person("mother", "woman-plain"),

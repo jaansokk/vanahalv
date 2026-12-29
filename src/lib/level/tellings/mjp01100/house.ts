@@ -70,7 +70,7 @@ export const houseScene: Scene = {
     hole("boys-hole", "high", HOLES.boy),
     hole("ellis-hole", "low", HOLES.elli),
     // The stick that leans by the door until the witch takes it.
-    placeMade("gnarled-stick", { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.12, 3.55), yaw: 90, hiddenIn: ["taken"], solidIn: [] }).object,
+    placeMade("gnarled-stick", { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.12, 3.55), yaw: 90, hiddenIn: ["taken"], hiddenFrom: ["room", "gold-room"], solidIn: [] }).object,
   ],
   interactions: [
     {
