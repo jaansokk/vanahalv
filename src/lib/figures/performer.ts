@@ -39,6 +39,8 @@ export class Performer {
   holds: Tool | "stick" | null = null;
   /** The tool stands or lies as the pose says, not where both hands have it. */
   planted = false;
+  /** The tool is carried, by the arms alone, so both hands have it. */
+  carried = false;
   /** How far the seat of a movement that has one is under them, from 0 to 1, and how high it is. */
   seated = 0;
   seat = 0;
@@ -50,6 +52,8 @@ export class Performer {
   private running = 0;
   private runs = false;
   private entering = 1;
+  /** How far they sat already, on a seat as high, as they began what they do now. */
+  private sat = 0;
   private enter = ENTER;
   private stood = 0;
 
@@ -82,7 +86,8 @@ export class Performer {
     const carries = goes && !gait && load?.arms ? asked.does : null;
     const doing = carries ? `${does} with ${carries}` : does;
     this.stood += dt;
-    if (doing !== this.doing) {
+    const began = doing !== this.doing;
+    if (began) {
       this.from.set(this.pose);
       this.entering = this.doing === "" ? 1 : 0;
       this.enter = this.moves[does]?.enter ?? ENTER;
@@ -91,6 +96,11 @@ export class Performer {
     } else this.seconds += dt;
     this.entering = Math.min(1, this.entering + dt / this.enter);
     const move = gait ? load : this.moves[does];
+    if (began) {
+      this.sat = move?.seat === this.seat ? this.seated : 0;
+      // Who sits already has no need to sit down.
+      if (this.sat === 1 && !move!.loops) this.seconds = move!.seconds;
+    }
     let stick = tables.stick;
 
     if (gait) {
@@ -120,15 +130,18 @@ export class Performer {
     if (this.free) stick = false;
     // A stick taken up again is where it belongs at once.
     if (stick && this.holds !== "stick") for (let k = HELD; k < POSE; k++) this.from[k] = this.next[k]!;
-    this.holds = move?.tool ?? (stick ? "stick" : null);
-    this.planted = stick && !!move?.tool;
+    const tool = (carries ? load : move)?.tool;
+    this.holds = tool ?? (stick ? "stick" : null);
+    this.planted = stick && !!tool;
+    this.carried = !!tool && load?.arms === true;
     const u = asked.at === undefined ? ease(this.entering) : 1;
     if (u < 1) between(this.from, 0, this.next, 0, u, this.pose);
     else this.pose.set(this.next);
 
-    // The seat comes under them in the second half of sitting down, once the hips are over it.
+    // The seat comes under them in the second half of sitting down, once the hips are over it. What goes round on a seat is done sitting from the first.
     if (move?.seat) this.seat = move.seat;
-    const down = move?.seat && !gait ? Math.min(1, Math.max(0, (asked.at ?? this.seconds / move.seconds) * 2 - 1)) : 0;
+    const sits = move?.loops ? (asked.at === undefined ? Math.max(this.sat, this.entering) : 1) : (asked.at ?? this.seconds / (move?.seconds ?? 1)) * 2 - 1;
+    const down = move?.seat && !gait ? Math.min(1, Math.max(0, sits)) : 0;
     this.seated = move?.seat ? down : Math.max(0, this.seated - dt / ENTER);
   }
 
