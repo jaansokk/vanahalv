@@ -2,10 +2,11 @@
 // beside his, an old woman comes out, has them in to eat, and goes off to pick berries before the door.
 // What is seen of its door from outside while the children are in it is in ./room.ts.
 //
-// Rough: white boxes, until the house of white bread can be cut away on this side too. It stands with
-// its front to +x, so that its door is seen as they come, and from inside the low door is.
+// It is the catalogue's house of white bread, with its front to +x, so that its door is seen as they
+// come, and from inside the low door is. Its front, the end towards the camera and the roof over the
+// room go while Elli is in it, all but a foot, and the part over the gold room only once she is in that.
 
-import { type AwayDef, type LevelContext, type ObjectDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { placeBuilding, placeMade, type AwayDef, type LevelContext, type Scene } from "@vanahalv/level";
 import { flockAt, REEDS } from "./lake";
 import { ACROSS, by, HOUSE, SEAM } from "./way";
 
@@ -18,9 +19,9 @@ export const DOOR = { from: 1.1, to: 2.1, middle: 1.6, high: 1.95 } as const;
 /** The keyhole, in the door's outer face, on the side away from its hinge. */
 const LOCK = 1.32;
 export const KEYHOLE = by(OUT.x - 0.08, LOCK, 0.98);
-/** The same once the door stands open: it opens outwards, right back against the wall. */
+/** The same on the door's inner face, once it stands open: it opens outwards, right back against the wall. */
 const OPEN_LOCK = 2 * DOOR.to - LOCK;
-const OPEN_KEYHOLE = by(OUT.x + 0.14, OPEN_LOCK, 0.98);
+const OPEN_KEYHOLE = by(OUT.x + 0.33, OPEN_LOCK, 0.98);
 /** Where the old woman picks berries, some four metres from the door, and where she stands to look at the keyhole, beside the camera's line to it. */
 export const AT_HER_BERRIES = by(6.3, 3.6);
 export const AT_THE_KEYHOLE = by(OUT.x + 0.5, LOCK - 0.34);
@@ -31,92 +32,19 @@ export const INSIDE_THE_DOOR = by(IN.x - 0.5, DOOR.middle);
 export const DOORSTEP = by(OUT.x + 0.7, DOOR.middle);
 /** Beside the open door, where she shows them the keyhole. */
 const AT_THE_OPEN_KEYHOLE = by(OUT.x + 0.7, OPEN_LOCK - 0.4);
-/** Where the boy tears at the wall, and where Elli does, beside him. */
-const HOLES = { boy: by(OUT.x, 0.45, 0.85), elli: by(OUT.x, -0.35, 0.75) } as const;
+/** Where the boy tears at the wall, and where Elli does, beside him: the house has its two bites there. */
+const HOLES = { boy: by(OUT.x + 0.15, 0.54, 0.97), elli: by(OUT.x + 0.15, -0.08, 0.67) } as const;
 const BOY_EATS = by(OUT.x + 0.5, 0.5);
 
-const CRUST = "#e6d6b4";
-const CRUMB = "#f1e8d2";
-const ROOF = "#c79a5c";
-const INDOORS = ["room", "gold-room"] as const;
-/** A box of the house from x to x, y to y and z to z, about its middle. */
-const wall = (id: string, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], more: Partial<ShapeDef> = {}): ShapeDef => ({
-  id,
-  at: [HOUSE.x + (x[0] + x[1]) / 2, (y[0] + y[1]) / 2, HOUSE.z + (z[0] + z[1]) / 2],
-  size: [x[1] - x[0], y[1] - y[0], z[1] - z[0]],
-  colour: CRUST,
-  ...more,
-});
-const FRONT = [IN.x, OUT.x] as const;
-const FULL = [0, 2.5] as const;
-/** Low enough to look in over, where a wall is cut away. */
-const STUB = 0.2;
-const cut = { hiddenFrom: INDOORS };
-/** Over and before the gold room, which nobody sees into until its door is open. */
-const kept = { hiddenFrom: ["gold-room"] };
-const PARTED = IN.parted[1];
-/** A wall that is cut away while they are indoors, but for its foot. */
-const cutWall = (id: string, x: readonly [number, number], z: readonly [number, number], from: Partial<ShapeDef> = cut) => [wall(`${id}-foot`, x, [0, STUB], z), wall(id, x, [STUB, FULL[1]], z, from)];
-const GAP = { from: -1.95, to: -1.05, high: 1.6 } as const;
+const house = placeBuilding("bread_house", { id: "house", at: HOUSE, yaw: 90, outside: PLACE, rooms: { room: { id: "room", name: "room", view: "iso" }, chamber: { id: "gold-room", name: "gold-room", view: "iso" } } });
 
-const walls: readonly ShapeDef[] = [
-  wall("house-back", [-OUT.x, -IN.x], FULL, [OUT.north, OUT.south]),
-  wall("house-north", [-IN.x, OUT.x], FULL, [OUT.north, IN.north]),
-  ...cutWall("house-south", [-IN.x, OUT.x], [IN.south, OUT.south]),
-  ...cutWall("house-front-gold", FRONT, [IN.north, PARTED], kept),
-  ...cutWall("house-front-north", FRONT, [PARTED, DOOR.from]),
-  ...cutWall("house-front-south", FRONT, [DOOR.to, IN.south]),
-  wall("house-lintel", FRONT, [DOOR.high, FULL[1]], [DOOR.from, DOOR.to], cut),
-  // The window, lit, and seen from across the clearing.
-  { ...wall("house-window", [OUT.x - 0.02, OUT.x + 0.02], [1.05, 1.7], [-0.95, -0.35], cut), glow: "#ffc56a", colour: "#d8a24e", solid: false },
-  // A loaf's top.
-  ...([["room", PARTED, OUT.south + 0.1, 0, 0.6, cut], ["gold", OUT.north - 0.1, PARTED, 0.6, 0, kept]] as const).flatMap(([part, from, to, north, south, over]) => [
-    wall(`house-roof-${part}`, [-OUT.x - 0.1, OUT.x + 0.1], [2.5, 3], [from, to], { ...over, colour: ROOF }),
-    wall(`house-roof-top-${part}`, [-OUT.x + 0.4, OUT.x - 0.4], [3, 3.45], [from + north, to - south], { ...over, colour: ROOF }),
-  ]),
-  wall("house-chimney", [-1.9, -1.4], [3.4, 4.1], [2.4, 2.9], { ...cut, colour: CRUST }),
-  // Between the room and the gold room, whose low door is its own object.
-  wall("house-parting-left", [-IN.x, GAP.from], FULL, IN.parted, { colour: CRUMB, hiddenFrom: ["gold-room"] }),
-  wall("house-parting-right", [GAP.to, IN.x], FULL, IN.parted, { colour: CRUMB, hiddenFrom: ["gold-room"] }),
-  wall("house-parting-over", [GAP.from, GAP.to], [GAP.high, FULL[1]], IN.parted, { colour: CRUMB, hiddenFrom: ["gold-room"] }),
-];
-export const LOW_DOOR = { x: (GAP.from + GAP.to) / 2, z: IN.parted[1], wide: GAP.to - GAP.from, high: GAP.high } as const;
+/** The doorway to the gold room, whose door is in ./room.ts. */
+export const LOW_DOOR = { x: -1.5, z: IN.parted[1], wide: 0.9, high: 1.6 } as const;
 
 /** Its leaf, shut, and swung out right back against the wall, where it is in nobody's way. It stays in sight from inside, so that she can choose it. */
-const door: ObjectDef = {
-  id: "house-door",
-  name: "house-door",
-  location: PLACE,
-  at: by(0, 0),
-  state: "shut",
-  boxes: [
-    { at: [OUT.x - 0.14, DOOR.high / 2, DOOR.middle], size: [0.12, DOOR.high, DOOR.to - DOOR.from], colour: "#a5733a", in: ["shut"] },
-    // The lock's plate and the hole in it, on both sides.
-    ...[OUT.x - 0.07, OUT.x - 0.21].flatMap((x) => [
-      { at: [x, 0.98, LOCK] as const, size: [0.02, 0.26, 0.17] as const, colour: "#6d5a34", in: ["shut"] },
-      { at: [x, 0.98, LOCK] as const, size: [0.03, 0.1, 0.055] as const, colour: "#120d08", in: ["shut"] },
-    ]),
-    { at: [OUT.x + 0.07, DOOR.high / 2, DOOR.to + 0.5], size: [0.1, DOOR.high, 0.98], colour: "#a5733a", in: ["open"] },
-    { at: [OUT.x + 0.125, 0.98, OPEN_LOCK], size: [0.02, 0.26, 0.17], colour: "#6d5a34", in: ["open"] },
-    { at: [OUT.x + 0.135, 0.98, OPEN_LOCK], size: [0.02, 0.1, 0.055], colour: "#120d08", in: ["open"] },
-  ],
-  solidIn: ["shut", "open"],
-};
-
-/** The holes the two of them have torn. Rough: a dark patch where bread is gone. */
-const hole = (id: string, at: { x: number; z: number; y?: number }): ObjectDef => ({
-  id,
-  name: "bread-wall",
-  location: PLACE,
-  at: { x: at.x, z: at.z },
-  state: "whole",
-  hiddenIn: ["whole"],
-  boxes: [
-    { at: [0.01, at.y!, 0], size: [0.03, 0.34, 0.42], colour: "#b9a47c" },
-    { at: [0.02, at.y! + 0.03, 0.03], size: [0.03, 0.2, 0.25], colour: "#8d784f" },
-  ],
-  solidIn: [],
-});
+const door = placeMade("bread-house-door", { id: "house-door", name: "house-door", location: PLACE, at: by(OUT.x - 0.135, DOOR.middle), yaw: 90 });
+/** The crust over a hole, until one of them tears it out. */
+const hole = (id: string, bite: "high" | "low", at: { x: number; z: number }) => placeMade(`bread-house-${bite}-bite`, { id, name: "bread-wall", location: PLACE, at: { x: at.x, z: at.z }, yaw: 90, solidIn: [] }).object;
 
 /** A little closer than the clearing is seen, with the door, the two holes and all three of them in it. */
 const AT_THE_DOOR: AwayDef = { location: PLACE, at: by(OUT.x + 0.8, 1.2, 0.85), distance: 0.6 };
@@ -134,13 +62,15 @@ export const houseScene: Scene = {
     "break-off": ["Break off a piece", "Murra tükk"],
   },
   facts: { bites: 0 },
-  shapes: walls,
+  buildings: house.buildings,
+  turns: house.turns,
+  shapes: house.shapes,
   objects: [
-    door,
-    hole("boys-hole", HOLES.boy),
-    hole("ellis-hole", HOLES.elli),
+    door.object,
+    hole("boys-hole", "high", HOLES.boy),
+    hole("ellis-hole", "low", HOLES.elli),
     // Rough: the stick that leans by the door until the witch takes it.
-    { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.12, 3.55), state: "leaning", hiddenIn: ["taken"], boxes: [{ at: [0, 0.65, 0], size: [0.05, 1.3, 0.05], colour: "#3f2f20" }, { at: [0.05, 1.28, 0], size: [0.16, 0.08, 0.07], colour: "#3f2f20" }], solidIn: [] },
+    { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.28, 3.55), state: "leaning", hiddenIn: ["taken"], boxes: [{ at: [0, 0.65, 0], size: [0.05, 1.3, 0.05], colour: "#3f2f20" }, { at: [0.05, 1.28, 0], size: [0.16, 0.08, 0.07], colour: "#3f2f20" }], solidIn: [] },
   ],
   interactions: [
     {

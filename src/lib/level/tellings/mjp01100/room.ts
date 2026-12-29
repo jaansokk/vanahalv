@@ -49,6 +49,7 @@ const stools = [
   placeMade("plain-stool", { id: "boys-stool", name: "stool", location: ROOM, at: by(TABLE.x - 1.12, TABLE.z) }),
 ];
 const lantern = placeMade("wall-lantern", { id: "lantern", name: "lantern", location: ROOM, at: by(-IN.x, 1.1, 1.25), yaw: 90, solidIn: [] });
+const lowDoor = placeMade("bread-house-low-door", { id: "low-door", name: "low-door", location: ROOM, at: by(LOW_DOOR.x, LOW_DOOR.z) });
 const peel = placeMade("bread-peel", { id: "peel", name: "peel", location: ROOM, at: PEEL.out, yaw: 180, state: "aside", hiddenIn: ["aside"], solidIn: ["laid"] });
 
 const thing = (id: string, name: string, at: { x: number; z: number; y?: number }, state: string, boxes: readonly ObjectBox[], more: Partial<ObjectDef> = {}): ObjectDef => ({ id, name, location: ROOM, at, state, boxes, solidIn: [], ...more });
@@ -266,20 +267,7 @@ export const roomScene: Scene = {
     // Her stick, which she leans on the wall with the key on it before she lies down.
     thing("stick", "gnarled-stick", by(STICK.x, STICK.z), "with-her", [{ at: [0, 0.65, 0], size: [0.05, 1.3, 0.05], colour: "#3f2f20" }, { at: [0.05, 1.28, 0], size: [0.18, 0.08, 0.07], colour: "#3f2f20" }], { hiddenIn: ["with-her"] }),
     { id: "key", name: "key", asset: "library:item_iron_key", size: 0.24, location: ROOM, at: by(STICK.x + 0.12, STICK.z + 0.06, 0.95), state: "with-her", hiddenIn: ["with-her", "taken"], solidIn: [] },
-    {
-      id: "low-door",
-      name: "low-door",
-      location: ROOM,
-      at: by(LOW_DOOR.x, LOW_DOOR.z),
-      state: "shut",
-      boxes: [
-        { at: [0, LOW_DOOR.high / 2 + 0.03, -0.06], size: [LOW_DOOR.wide, LOW_DOOR.high - 0.06, 0.1], colour: "#8a5c2e", in: ["shut"] },
-        { at: [0, 0.025, -0.05], size: [LOW_DOOR.wide, 0.05, 0.1], colour: "#ffd873", glow: "#ffcf5a", in: ["shut"] },
-        { at: [0.3, 0.8, 0], size: [0.1, 0.16, 0.03], colour: "#1c140c", in: ["shut"] },
-        { at: [-LOW_DOOR.wide / 2 + 0.05, LOW_DOOR.high / 2, -0.75], size: [0.1, LOW_DOOR.high, LOW_DOOR.wide], colour: "#8a5c2e", in: ["open"] },
-      ],
-      solidIn: ["shut", "open"],
-    },
+    lowDoor.object,
     gold("gold-left", -1.95, -3.2, 0.9, 1.1, 0.8),
     gold("gold-middle", -0.3, -3.35, 1.9, 0.8, 1),
     gold("gold-right", 1.85, -2.8, 1.1, 1.8, 0.9),
