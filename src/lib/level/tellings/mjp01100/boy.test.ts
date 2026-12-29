@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LevelContext, LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { playGuided } from "../../guidanceTesting";
+import { offered } from "../../playTesting";
 import { arrivalAt, arrive } from "../../state";
 import { through } from "./through";
 import { by, SEAM } from "./way";
@@ -32,6 +33,17 @@ describe("the boy's hat", () => {
   it("is on his head, then on the table, and full of gold in his hands from the gold room to his door", () => {
     const hat = (step: string) => at(step).world.objects.hat!.state;
     expect(["over-the-lake", "in-the-house", "the-oven-is-shut", "the-way-out", "out-in-the-night", "the-end"].map(hat)).toEqual(["worn", "twig", "worn", "in-his-hands", "in-his-hands", "in-his-hands"]);
+  });
+});
+
+describe("the gold", () => {
+  it("can be scooped from just inside the door, and not from its threshold, over nothing but floor", () => {
+    const state = at("the-gold-is-open");
+    const offers = (x: number, z: number) => offered(level, state, { location: z < by(0, -1.17).z ? "gold-room" : "room", x, y: 0, z });
+    expect(offers(-14.4, -4)).toBe("scoop-gold");
+    expect(offers(-13.8, -4.5)).toBe("scoop-gold");
+    expect(offers(-14.5, -3)).toBeNull();
+    expect(offers(-14.5, -3.4)).toBeNull();
   });
 });
 
