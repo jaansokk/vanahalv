@@ -13,14 +13,14 @@ export const STUMP = { x: 74.9, z: -2.6 } as const;
 
 /** Where he stops at the water's edge, looking at the ducks. */
 export const BY_THE_WATER = { x: 26.9, z: 1.7 } as const;
-/** Where the boy stops to pick on the way out, now to one side and now to the other. He waits at each until Elli comes near. */
-export const STOPS = [{ x: 73.6, z: 1.4 }, { x: 69, z: -5.5 }, { x: 59, z: 4.5 }, { x: 48.5, z: -4 }, { x: 38, z: 3.5 }, BY_THE_WATER] as const;
+/** Where the boy stops to pick on the way out, now to one side and now to the other, 0.8 m from the middle of a tuft, and in the sun at the first. He waits at each until Elli comes near. */
+export const STOPS = [{ x: 74.11, z: 1.19 }, { x: 68.91, z: -5.46 }, { x: 58.91, z: 4.54 }, { x: 48.41, z: -3.96 }, { x: 37.91, z: 3.54 }, BY_THE_WATER] as const;
 /** And on the way home, a little ahead of her, so that she knows which way it is. */
 export const HOMEWARD = [{ x: 36, z: -1.5 }, { x: 47, z: 2.5 }, { x: 58, z: -2 }, { x: 69, z: 2 }, { x: 80, z: -0.5 }, { x: 89, z: -0.3 }, { x: SEAM.home - 3.7, z: 1 }] as const;
 
 /** The berries, all over the wood, and one tuft where he stops each time. */
 const BERRIES: readonly (readonly [x: number, z: number])[] = [
-  [88.4, -4.6], [84.5, 2.5], [80.1, 7.6], [77.7, 3.4], [76.6, 3.6], [72.6, -3.6], [72.8, 1.9], [68.2, -5.1], [67.1, -6.9], [68.2, 3.3], [66.8, 2], [63.4, 1.8], [62.4, -1.3], [61.4, 6], [60.3, 3.2],
+  [88.4, -4.6], [84.5, 2.5], [80.1, 7.6], [77.7, 3.4], [76.6, 3.6], [72.6, -3.6], [73.4, 1.55], [68.2, -5.1], [67.1, -6.9], [68.2, 3.3], [66.8, 2], [63.4, 1.8], [62.4, -1.3], [61.4, 6], [60.3, 3.2],
   [58.2, 4.9], [58.6, 6.6], [55.7, -4], [51.2, 1.6], [51, 6], [47.7, -3.6], [46.4, -5.2], [46.1, 0.5], [45.3, 4.8], [40.2, -5.4], [37.2, 3.9], [35.6, 2.3], [33.4, 0.9], [31.8, 3.9], [30.2, -4.2],
 ];
 export const FIRST_BERRIES = { id: "wood-berries-4", at: { x: BERRIES[4]![0], z: BERRIES[4]![1] } } as const;
@@ -47,7 +47,7 @@ const goesOn = (id: string, from: { x: number; z: number }, to: { x: number; z: 
   active: (ctx) => (home ? ctx.solved("home-over-the-lake") : !ctx.solved("ducks-called")),
   act: (ctx) => {
     const behind = (ctx.companion("boy")?.x ?? from.x) - from.x;
-    return { companions: { boy: (home ? -behind : behind) > 2.5 ? { doing: "following" } : { doing: "waiting", place: { location: PLACE, ...to } } } };
+    return { companions: { boy: (home ? -behind : behind) > 2.5 ? { doing: "following" } : { doing: "waiting", place: { location: PLACE, ...to }, ...(home || to === BY_THE_WATER ? {} : { stays: { does: "pick", yaw: 297 } }) } } };
   },
 });
 
@@ -147,6 +147,7 @@ export const woodScene: Scene = {
   ],
   interactions: BERRIES.map((_, i) => picks(`wood-berries-${i}`, i)),
   arrivals: [
+    { id: "he-picks", area: { x: [STOPS[0].x + 1.6, EAST], z: ACROSS }, act: () => ({ companions: { boy: { doing: "waiting", place: { location: PLACE, ...STOPS[0] }, stays: { does: "pick", yaw: 297 } } } }) },
     ...STOPS.slice(1).map((to, i) => goesOn(`out-to-${i + 1}`, STOPS[i]!, to)),
     ...HOMEWARD.slice(1).map((to, i) => goesOn(`home-to-${i + 1}`, HOMEWARD[i]!, to, true)),
     {

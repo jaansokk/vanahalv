@@ -60,7 +60,7 @@ const dishes: readonly ObjectDef[] = [
   small("roast-bird", { id: "bird", name: "bird", at: PLATE, yaw: 219 }),
   small("great-pie", { id: "pie", name: "pie", at: onTable(0.34, -0.17) }),
   // His hat, with berries in it and a twig that sticks out over the brim.
-  small("boys-hat", { id: "hat", name: "hat", at: HAT, state: "worn", hiddenIn: ["worn", "in-his-hands"] }),
+  small("boys-hat", { id: "hat", name: "hat", at: HAT, state: "with-berries", hiddenIn: ["worn", "with-berries", "in-his-hands"] }),
 ];
 
 /** What is left of him by the oven: the hat, fallen over, and the berries that have rolled out of it. */

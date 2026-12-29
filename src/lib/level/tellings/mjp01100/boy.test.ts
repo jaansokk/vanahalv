@@ -30,9 +30,9 @@ describe("the boy at the house of bread", () => {
 });
 
 describe("the boy's hat", () => {
-  it("is on his head, then on the table, and full of gold in his hands from the gold room to his door", () => {
+  it("is in his hands with the berries, then on the table and on his head, and full of gold in his hands from the gold room to his door", () => {
     const hat = (step: string) => at(step).world.objects.hat!.state;
-    expect(["over-the-lake", "in-the-house", "the-oven-is-shut", "the-way-out", "out-in-the-night", "the-end"].map(hat)).toEqual(["worn", "twig", "worn", "in-his-hands", "in-his-hands", "in-his-hands"]);
+    expect(["over-the-lake", "in-the-house", "the-oven-is-shut", "the-way-out", "out-in-the-night", "the-end"].map(hat)).toEqual(["with-berries", "twig", "worn", "in-his-hands", "in-his-hands", "in-his-hands"]);
   });
 });
 
