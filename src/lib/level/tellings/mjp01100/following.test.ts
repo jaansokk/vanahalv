@@ -35,6 +35,18 @@ describe("the boy, going with Elli", () => {
     expect(o.wrong).toEqual([]);
   });
 
+  it("goes into the gold room by himself, through the low door", () => {
+    const o = outing(level, "by-the-low-door", 1.6, at("the-oven-is-shut"));
+    walks(o, STANDS.byTheStick);
+    stand(o, 2);
+    const told = level.arrivals!.find((a) => a.id === "he-goes-in-by-himself")!.act({} as LevelContext).companions!.boy!;
+    const open = at("the-gold-is-open");
+    o.state = { ...open, world: { ...open.world, companions: { ...open.world.companions, boy: { doing: "waiting", place: told.place } } } };
+    stand(o, 6);
+    expect(Math.hypot(walker(o, "boy").x - told.place!.x, walker(o, "boy").z - told.place!.z)).toBeLessThan(0.2);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("comes out of the gold room by himself, wherever Elli has got to by then", () => {
     const told = (id: string) => level.arrivals!.find((a) => a.id === id)!.act({} as LevelContext).companions!.boy!;
     const open = at("the-gold-is-open");

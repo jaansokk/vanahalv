@@ -142,6 +142,14 @@ const eats = (id: string, more: readonly BeatDef[]): MomentDef => ({ id, beats: 
 /** Where the boy stands to fill his hat. He holds it before him from then on, all the way home. */
 const BY_THE_GOLD = by(-0.22, -1.88);
 const FILLS: CompanionChange = { doing: "waiting", place: { location: GOLD, ...BY_THE_GOLD }, stays: { does: "fill", yaw: 128 } };
+/** Wherever Elli may be on this side of the lake while he sees to the gold: indoors, on the grass, or on the ducks already. */
+const HERE_OR_OUT = { x: [by(-IN.x, 0).x, SEAM.middle], z: ACROSS } as const;
+/** To the heap once more: a hair's breadth beside, or it would be the errand he gave up. */
+const TO_THE_HEAP: CompanionChange = { doing: "waiting", place: { location: GOLD, x: BY_THE_GOLD.x + 0.02, z: BY_THE_GOLD.z } };
+/** He has filled his hat, or was called away from it. */
+const hasBeen = (ctx: LevelContext): boolean => !!ctx.world.arrived?.some((id) => id === "he-fills-his-hat" || id === "enough-gold");
+/** She is down by the lake: whatever held him up at the house, he comes now, or they would never get home. */
+const byTheLake = (ctx: LevelContext): boolean => (ctx.at?.x ?? 0) > SEAM.farBank - 3;
 const WITH_GOLD = { hat: { state: "in-his-hands" } } as const;
 const twigNow = (ctx: LevelContext) => ctx.solved("bowl-empty") && !ctx.solved("twig-shown");
 const boneNow = (ctx: LevelContext) => ctx.solved("bird-eaten") && !ctx.solved("bone-shown");
@@ -372,9 +380,33 @@ export const roomScene: Scene = {
       act: () => ({ solve: "gold-found", checkpoint: "by-the-low-door" }),
     },
     {
-      // He goes in first, and is at it as soon as he comes to the heap.
+      // She stands in the doorway as the door opens, and whoever waits gives up if she stays in his way. So he comes in after her if she goes in,
+      id: "he-comes-in-to-the-gold",
+      area: HERE_OR_OUT,
+      active: (ctx) => ctx.solved("gold-room-open") && !hasBeen(ctx) && ctx.companion("boy")?.location === ROOM && ctx.at?.location === GOLD,
+      act: () => ({ companions: { boy: { doing: "following" } } }),
+    },
+    {
+      // goes to the heap once he is in,
+      id: "he-goes-to-the-heap",
+      area: HERE_OR_OUT,
+      active: (ctx) => ctx.solved("gold-room-open") && !hasBeen(ctx) && ctx.companion("boy")?.location === GOLD,
+      act: () => ({ companions: { boy: TO_THE_HEAP } }),
+    },
+    {
+      // and is sent in again by himself if she leaves the door to him.
+      id: "he-goes-in-by-himself",
+      area: HERE_OR_OUT,
+      active: (ctx) => {
+        const door = by(LOW_DOOR.x, LOW_DOOR.z);
+        return ctx.solved("gold-room-open") && !hasBeen(ctx) && ctx.companion("boy")?.location === ROOM && ctx.at !== null && ctx.at.location !== GOLD && Math.hypot(ctx.at.x - door.x, ctx.at.z - door.z) > 1.1;
+      },
+      act: () => ({ companions: { boy: TO_THE_HEAP } }),
+    },
+    {
+      // He is at it as soon as he comes to the heap.
       id: "he-fills-his-hat",
-      area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.north).z, by(0, IN.south).z] },
+      area: HERE_OR_OUT,
       active: (ctx) => {
         const boy = ctx.solved("gold-room-open") ? ctx.companion("boy") : null;
         return boy !== null && ctx.world.companions?.boy?.doing === "waiting" && Math.hypot(boy.x - BY_THE_GOLD.x, boy.z - BY_THE_GOLD.z) < 0.4;
@@ -384,16 +416,17 @@ export const roomScene: Scene = {
     {
       // Once she goes he comes out after her, with it full. He is told to come to the door first: she left by it
       // before he followed her, so he wouldn't know the way.
+      // Wherever she is by then: she may have looked in and run out of the house.
       id: "enough-gold",
-      area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.parted[1]).z, by(0, IN.south).z] },
-      active: (ctx) => ctx.solved("gold-found"),
+      area: HERE_OR_OUT,
+      active: (ctx) => ctx.solved("gold-found") && ctx.at?.location !== GOLD && (!!ctx.world.arrived?.includes("he-fills-his-hat") || byTheLake(ctx)),
       act: () => ({ companions: { boy: waits(LOW_DOOR.x, -0.7) }, objects: WITH_GOLD }),
     },
     {
-      // Wherever she is by then: she may have run out of the house.
       id: "he-comes-with-the-gold",
-      area: { x: [by(-IN.x, 0).x, SEAM.farBank], z: ACROSS },
-      active: (ctx) => ctx.solved("gold-found") && ctx.world.companions?.boy?.doing === "waiting" && ctx.companion("boy")?.location === ROOM,
+      area: HERE_OR_OUT,
+      // Not before: he is still on his way in when she runs in ahead of him, and it happens only once.
+      active: (ctx) => !!ctx.world.arrived?.includes("enough-gold") && (ctx.companion("boy")?.location === ROOM || byTheLake(ctx)),
       act: () => ({ companions: { boy: { doing: "following" } } }),
     },
   ],

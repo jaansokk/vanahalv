@@ -1,8 +1,9 @@
 // What the boy does by himself, where he is and not where Elli is, and the owl on the way home.
 import { describe, expect, it } from "vitest";
-import type { LevelContext, Place } from "@vanahalv/level";
+import type { LevelContext, LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { playGuided } from "../../guidanceTesting";
+import { arrivalAt, arrive } from "../../state";
 import { through } from "./through";
 import { by, SEAM } from "./way";
 
@@ -35,14 +36,53 @@ describe("the boy's hat", () => {
 });
 
 describe("the boy with his gold", () => {
-  it("comes after her wherever she has got to, in the house or out of it", () => {
-    const comes = level.arrivals!.find((a) => a.id === "he-comes-with-the-gold")!;
-    for (const [x, z] of [[-1.4, -2.2], [1.6, 1.5], [4.2, 1.6], [20, 0]] as const) {
-      const elli = by(x, z);
-      expect(elli.x > comes.area.x[0] && elli.x < comes.area.x[1] && elli.z > comes.area.z[0] && elli.z < comes.area.z[1], `${x}, ${z}`).toBe(true);
+  const IN_THE_ROOM = { location: "room", ...by(-1.5, -0.7) };
+  const AT_THE_HEAP = { location: "gold-room", ...by(-0.22, -1.88) };
+  const inTheGold: Place = { location: "gold-room", ...by(-1.4, -2) };
+
+  /** What comes of it with Elli and the boy standing there, one arrival after another. */
+  const goesOn = (state: LevelState, elli: Place, boy: Place): { state: LevelState; came: string[] } => {
+    const came: string[] = [];
+    const stands = { boy: { ...boy } };
+    for (let a = arrivalAt(level, state, elli, true, null, stands); a && came.length < 5; a = arrivalAt(level, state, elli, true, null, stands)) {
+      came.push(a.id);
+      state = arrive(level, state, a.id, elli, stands).state;
     }
-    expect(happens("he-comes-with-the-gold", "the-way-out", { location: "room", ...by(-1.5, -0.7) })).toBe(true);
-    expect(happens("he-comes-with-the-gold", "the-way-out", { location: "gold-room", ...by(-0.2, -1.9) })).toBe(false);
+    return { state, came };
+  };
+
+  it.each([
+    ["the room", { location: "room", ...by(1.6, 1.5) }],
+    ["the clearing", { location: "clearing", ...by(4.2, 1.6) }],
+  ] as const)("fills his hat first, then comes after her, with her by then: %s", (_, elli) => {
+    // She has gone in ahead of him, and he after her.
+    const inFirst = goesOn(at("the-gold-is-open"), inTheGold, IN_THE_ROOM);
+    expect(inFirst.state.world.companions!.boy!.doing).toBe("following");
+    // She has run out again before he is at the heap, so he goes there by himself.
+    const early = goesOn(inFirst.state, elli, IN_THE_ROOM);
+    expect(early.state.world.companions!.boy).toMatchObject({ doing: "waiting", place: { location: "gold-room" } });
+    const full = goesOn(early.state, elli, AT_THE_HEAP);
+    expect(full.came.slice(-2)).toEqual(["he-fills-his-hat", "enough-gold"]);
+    expect(full.state.world.objects.hat!.state).toBe("in-his-hands");
+    expect(full.state.world.companions!.boy!.doing).toBe("waiting");
+    const out = goesOn(full.state, elli, IN_THE_ROOM);
+    expect(out.came).toEqual(["he-comes-with-the-gold"]);
+    expect(out.state.world.companions!.boy!.doing).toBe("following");
+  });
+
+  it("comes to the lake whatever held him up at the house", () => {
+    const seen = goesOn(at("the-gold-is-open"), inTheGold, IN_THE_ROOM);
+    for (const boy of [IN_THE_ROOM, AT_THE_HEAP, { location: "gold-room", ...by(-1.2, -1.3) }]) {
+      const { state } = goesOn(seen.state, { location: "clearing", x: SEAM.farBank + 1, z: 0 }, boy);
+      expect(state.world.companions!.boy!.doing).toBe("following");
+      expect(state.world.objects.hat!.state).toBe("in-his-hands");
+    }
+  });
+
+  it("stays at the heap for as long as she is in there", () => {
+    const { came, state } = goesOn(goesOn(at("the-gold-is-open"), inTheGold, IN_THE_ROOM).state, inTheGold, AT_THE_HEAP);
+    expect(came).toEqual(["he-goes-to-the-heap", "he-fills-his-hat"]);
+    expect(state.world.companions!.boy!.stays?.does).toBe("fill");
   });
 });
 
