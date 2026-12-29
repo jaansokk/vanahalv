@@ -2,7 +2,7 @@
 
 import { ShaderChunk, ShaderLib } from "three";
 import { describe, expect, it } from "vitest";
-import { HIGHLIGHT, highlightAt, teachHighlights } from "./highlights";
+import { HIGHLIGHT, LAMPLIGHT, highlightAt, softened, teachHighlights } from "./highlights";
 
 const pristine = () => ({ common: "common", normal_fragment_maps: "maps", lights_fragment_end: "end", opaque_fragment: "opaque" });
 
@@ -24,6 +24,15 @@ describe("how bright a highlight is", () => {
     }
     const slope = (l: number) => (highlightAt(l + 1e-5) - highlightAt(l)) / 1e-5;
     expect(slope(knee + 1e-6)).toBeCloseTo(slope(knee - 1e-4), 2);
+  });
+});
+
+describe("how bright a lamp close by lights something", () => {
+  it("is no brighter than white, however near the lamp, and as before further off", () => {
+    expect(LAMPLIGHT.most).toBeLessThan(1);
+    expect(softened(0.3, LAMPLIGHT)).toBe(0.3);
+    // A nightgown 20 cm from a strong lamp, where three has it at some 75.
+    expect(softened(75, LAMPLIGHT)).toBeLessThanOrEqual(LAMPLIGHT.most);
   });
 });
 

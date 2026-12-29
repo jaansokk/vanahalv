@@ -44,6 +44,14 @@ describe("the rooms' light in three's shaders", () => {
     expect(fragmentShader).toContain(`for ( int i = 0; i < ${SOURCES}; i ++ )`);
   });
 
+  it("keeps each source to what a pale thing can bear, before its turn from the light", () => {
+    const { vertexShader, fragmentShader } = ShaderLib.standard!;
+    const taught = roomShaders(vertexShader, fragmentShader).fragmentShader;
+    expect(ShaderChunk.common).toContain("vec3 softLight( const in vec3 light, const in float knee, const in float most )");
+    expect(taught.indexOf("vec3 facing = softLight(")).toBeGreaterThan(taught.indexOf("#include <common>"));
+    expect(taught).toContain("reflectedLight.directDiffuse += facing * saturate( dot( roomNormal,");
+  });
+
   it("adds a room's existing light to the sky's, in that room only", () => {
     const { vertexShader, fragmentShader } = ShaderLib.standard!;
     const taught = roomShaders(vertexShader, fragmentShader).fragmentShader;

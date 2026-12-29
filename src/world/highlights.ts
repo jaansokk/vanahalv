@@ -21,11 +21,19 @@ export const HIGHLIGHT = Object.freeze({
   frame: 64,
 });
 
-/** The brightness, by its strongest colour, of a highlight three has at `l`. As `softHighlight` in the shader. */
-export function highlightAt(l: number): number {
-  const { knee, most } = HIGHLIGHT;
+/**
+ * How bright one of a room's sources may light a surface that faces it, before the surface's own turn
+ * from it dims it (./roomShaders.ts). Close by, a source is as bright as you like, and something pale, as
+ * a nightgown beside a lamp, would be a white patch without a fold in it. A dark floor hardly gets there.
+ */
+export const LAMPLIGHT = Object.freeze({ knee: 0.45, most: 0.95 });
+
+/** The brightness, by its strongest colour, of light three has at `l`. As `softLight` in the shader. */
+export function softened(l: number, { knee, most }: { knee: number; most: number }): number {
   return l <= knee ? l : knee + (most - knee) * (1 - Math.exp((knee - l) / (most - knee)));
 }
+/** The same of a highlight. As `softHighlight` in the shader. */
+export const highlightAt = (l: number): number => softened(l, HIGHLIGHT);
 
 const f = (n: number) => n.toFixed(4);
 
@@ -34,13 +42,14 @@ const COMMON = /* glsl */ `
 vec3 soundLight( const in vec3 light, const in float most ) {
   return mix( vec3( 0.0 ), min( light, vec3( most ) ), greaterThan( light, vec3( 0.0 ) ) );
 }
-// As highlightAt in highlights.ts.
-vec3 softHighlight( const in vec3 light ) {
+// As softened in highlights.ts.
+vec3 softLight( const in vec3 light, const in float knee, const in float most ) {
   vec3 sound = soundLight( light, 10000.0 );
   float l = max( sound.r, max( sound.g, sound.b ) );
-  if ( l <= ${f(HIGHLIGHT.knee)} ) return sound;
-  return sound * ( ( ${f(HIGHLIGHT.knee)} + ${f(HIGHLIGHT.most - HIGHLIGHT.knee)} * ( 1.0 - exp( ( ${f(HIGHLIGHT.knee)} - l ) / ${f(HIGHLIGHT.most - HIGHLIGHT.knee)} ) ) ) / l );
+  if ( l <= knee ) return sound;
+  return sound * ( ( knee + ( most - knee ) * ( 1.0 - exp( ( knee - l ) / ( most - knee ) ) ) ) / l );
 }
+vec3 softHighlight( const in vec3 light ) { return softLight( light, ${f(HIGHLIGHT.knee)}, ${f(HIGHLIGHT.most)} ); }
 `;
 
 // This chunk is only in the materials that lights fall on, after the last of the lights.
