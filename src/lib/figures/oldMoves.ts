@@ -57,8 +57,23 @@ const lift: Move = {
   ],
 };
 
+/** Stays bent over low plants, and picks from them into her gathered apron. */
+const pick: Move = {
+  label: "Pick from the ground",
+  loops: true,
+  seconds: 2.4,
+  enter: 0.7,
+  keys: [0, 0.34, 0.46, 0.8, 1].map((t, i): Key => {
+    const { t: _, ...bent } = lift.keys[1]!;
+    const reaching = i === 1 || i === 2;
+    const r: Hold = reaching ? { ...lift.keys[i]!.r!, at: [0.02 + 0.06 * i, 0.14, 0.5] } : { at: [-0.14, 0.4, 0.16], from: "knee", elbow: [1, 0, -0.4], palm: [-0.2, 0.9, 0], along: [-0.7, -0.2, 0.6], grip: 0.5 };
+    const l: Hold = { at: [-0.1, 0.36, 0.1], from: "knee", elbow: [1, 0.2, -0.4], palm: [0, 1, 0], along: [-0.8, 0, 0.6], grip: 0.6 };
+    return { t, ...bent, ...(reaching ? {} : { back: [34, 0, 0] }), l, r };
+  }),
+};
+
 /** An old woman's movements, without a stick. */
-export const OLD_WOMAN: Readonly<Record<string, Move>> = { sit: sitsHandsInLap, carry: WOMAN.carry!, lift };
+export const OLD_WOMAN: Readonly<Record<string, Move>> = { sit: sitsHandsInLap, carry: WOMAN.carry!, lift, pick };
 
 /** The stooped woman's with the gnarled stick: she waves somebody nearer, tries with her teeth how thin something is, and lies down to show how. `mouth` is how high and how far out her hand comes to it, from her head. */
 export const witchMoves = (stick: Stick, b: Build, mouth: readonly [number, number] = [0, 0.36]): Readonly<Record<string, Move>> => {
