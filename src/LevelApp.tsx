@@ -580,11 +580,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const putAt = useCallback(
     (id: Id) => {
       const place = putPlace(id);
-      playerState.teleport = { x: place.x, z: place.z, y: place.y };
+      playerState.teleport = { x: place.x, z: place.z, y: place.y, yaw: module.checkpoints.find((c) => c.id === id)?.yaw };
       holdUntil.current = performance.now() + RESTORE_HOLD_MS;
       toLocation(place.location);
     },
-    [putPlace, toLocation],
+    [module, putPlace, toLocation],
   );
 
   const showLine = useCallback((text: TextKey, failed: boolean, name: TextKey | null = null) => {

@@ -97,10 +97,12 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
     // How far her middle, which the physics moves, stands above her feet.
     const center = inPlay.center;
     if (playerState.teleport) {
-      const { x, z, y = 0 } = playerState.teleport;
+      const { x, z, y = 0, yaw } = playerState.teleport;
       // A level puts her on the lane itself; the walk's side view keeps her at z = 0.
       b.setTranslation({ x, y: y + center + 0.1, z: view === "side" && !traversal ? SIDE_PLANE_Z : z }, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      // In degrees. `?face` is for looking at her from a side.
+      if (yaw !== undefined && !params.has("face")) a.yaw = (yaw * Math.PI) / 180;
       playerState.teleport = null;
       traversal?.reset();
     }

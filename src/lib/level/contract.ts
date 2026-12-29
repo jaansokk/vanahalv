@@ -922,6 +922,8 @@ export interface CheckpointDef {
   id: Id;
   location: Id;
   at: Spot;
+  /** The way she faces as she is put there, in degrees, 0 towards +z and 90 towards +x. The way she last did, by default, and as play begins +x. */
+  yaw?: number;
   reach?: Area;
 }
 

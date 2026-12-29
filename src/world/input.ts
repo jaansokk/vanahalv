@@ -11,7 +11,7 @@ import type { Handing } from "./besideHand";
  */
 export const playerState: {
   position: Vector3;
-  teleport: { x: number; z: number; y?: number } | null;
+  teleport: { x: number; z: number; y?: number; yaw?: number } | null;
   yaw: number;
   held: { x: number; y: number; z: number } | null;
   heldYaw: number;

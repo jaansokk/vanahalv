@@ -1106,6 +1106,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (claim(c.id, `${path}.id`)) checkpoints.add(c.id);
     standsIn(c.location, c.at, path);
     if (c.reach !== undefined) area(c.reach, `${path}.reach`);
+    if (c.yaw !== undefined && !isNumber(c.yaw)) add("malformed", `${path}.yaw`, "yaw is the way she faces there, in degrees.");
     if (!isRecord(c.at) || !isNumber(c.at.x) || !isNumber(c.at.z)) return;
     const at = c.at as unknown as Spot;
     const l = typeof c.location === "string" ? locations.get(c.location) : undefined;
