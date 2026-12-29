@@ -6,7 +6,7 @@
 // come, and from inside the low door is. Its front, the end towards the camera and the roof over the
 // room go while Elli is in it, all but a foot, and the part over the gold room only once she is in that.
 
-import { placeBuilding, placeMade, type AwayDef, type LevelContext, type Scene } from "@vanahalv/level";
+import { placeBuilding, placeMade, type AwayDef, type CompanionChange, type LevelContext, type Scene } from "@vanahalv/level";
 import { flockAt, REEDS } from "./lake";
 import { ACROSS, by, HOUSE, SEAM } from "./way";
 
@@ -49,10 +49,13 @@ const hole = (id: string, bite: "high" | "low", at: { x: number; z: number }) =>
 /** A little closer than the clearing is seen, with the door, the two holes and all three of them in it. */
 const AT_THE_DOOR: AwayDef = { location: PLACE, at: by(OUT.x + 0.8, 1.2, 0.85), distance: 0.6 };
 
-const boyIsHere = (ctx: LevelContext) => {
+/** Whether he stands at the wall, or `near` it. */
+const boyIsHere = (ctx: LevelContext, near = 0.6) => {
   const boy = ctx.companion("boy");
-  return boy !== null && Math.hypot(boy.x - HOLES.boy.x, boy.z - HOLES.boy.z) < 1.6;
+  return boy !== null && Math.hypot(boy.x - BOY_EATS.x, boy.z - BOY_EATS.z) < near;
 };
+/** He breaks pieces off it, one after another. */
+const EATS: CompanionChange = { doing: "waiting", place: { location: PLACE, ...BOY_EATS }, stays: { does: "eat", yaw: 270 } };
 
 export const houseScene: Scene = {
   text: {
@@ -78,16 +81,24 @@ export const houseScene: Scene = {
       target: { place: { location: PLACE, ...HOLES.elli } },
       prompt: "break-off",
       reach: 1.8,
+      gesture: "eat",
       act: (ctx) => ({ facts: { bites: (ctx.world.facts.bites as number) + 1 }, objects: { "ellis-hole": { state: "torn" } } }),
     },
   ],
   arrivals: [
     {
-      // He goes ahead to it and eats.
-      id: "the-boy-eats-the-house",
+      // He goes ahead to it, once he is near it himself: until then he hurries after her, if she has run on.
+      id: "the-boy-sees-the-house",
       area: { x: [by(OUT.x, 0).x, by(OUT.x + 9, 0).x], z: ACROSS },
-      active: (ctx) => ctx.solved("over-the-lake"),
-      act: () => ({ companions: { boy: { doing: "waiting", place: { location: PLACE, ...BOY_EATS } } }, objects: { "boys-hole": { state: "torn" } } }),
+      active: (ctx) => ctx.solved("over-the-lake") && (ctx.companion("boy")?.x ?? 99) < by(OUT.x + 5, 0).x,
+      act: () => ({ companions: { boy: { doing: "waiting", place: { location: PLACE, ...BOY_EATS } } } }),
+    },
+    {
+      // The wall is whole until he is there and breaks a piece off.
+      id: "the-boy-eats-the-house",
+      area: { x: [by(OUT.x, 0).x, SEAM.farBank], z: ACROSS },
+      active: (ctx) => ctx.solved("over-the-lake") && !ctx.solved("walls-torn") && ctx.world.companions?.boy?.doing === "waiting" && boyIsHere(ctx, 0.25),
+      act: () => ({ companions: { boy: EATS }, objects: { "boys-hole": { state: "torn" } } }),
     },
     {
       // Nobody opens to one child alone: she comes once both of them eat, whoever was first.
@@ -116,9 +127,10 @@ export const houseScene: Scene = {
       // door, for a finger once they have eaten, and goes off to her berries.
       id: "she-asks-them-in",
       beats: [
-        { seconds: 0.5, objects: { "boys-hole": { state: "torn" }, "house-door": { state: "open" } }, elli: { face: by(OUT.x, DOOR.middle, 1.1) } },
-        { seconds: 1.4, waits: 2, enter: { "old-woman": INSIDE_THE_DOOR }, walk: { "old-woman": DOORSTEP }, away: AT_THE_DOOR, elli: { face: by(OUT.x, DOOR.middle, 1.3) } },
-        { seconds: 2.1, quote: "my-walls", face: { "old-woman": HOLES.elli }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
+        // They go on eating, until she stands there.
+        { seconds: 1.8, objects: { "boys-hole": { state: "torn" } }, does: { boy: "eat" }, face: { boy: HOLES.boy }, elli: { face: HOLES.elli } },
+        { seconds: 1.4, waits: 2, objects: { "house-door": { state: "open" } }, enter: { "old-woman": INSIDE_THE_DOOR }, walk: { "old-woman": DOORSTEP }, away: AT_THE_DOOR, elli: { face: by(OUT.x, DOOR.middle, 1.3) } },
+        { seconds: 2.1, quote: "my-walls", does: { boy: "stand" }, face: { "old-woman": HOLES.elli, boy: DOORSTEP }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
         { seconds: 2.4, quote: "come-in", face: { "old-woman": INSIDE_THE_DOOR }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },
         { seconds: 2.8, quote: "a-finger", walk: { "old-woman": AT_THE_OPEN_KEYHOLE }, face: { "old-woman": OPEN_KEYHOLE }, elli: { face: OPEN_KEYHOLE } },
         { seconds: 0.8, away: null, walk: { "old-woman": AT_HER_BERRIES }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },

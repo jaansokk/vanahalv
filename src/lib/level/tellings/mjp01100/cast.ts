@@ -12,10 +12,11 @@ const person = (id: string, made: string): CompanionDef => {
 export const BOY_STARTS = { location: "wood", ...STOPS[0] } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
-  // His hat lies on the table while they eat (./room.ts).
-  { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS, hat: { object: "hat", worn: ["worn"] } },
+  // His hat lies on the table while they eat, and he brings it home full of gold (./room.ts).
+  { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS, hat: { object: "hat", worn: ["worn"], brings: { "in-his-hands": "bring" } } },
   person("old-woman", "woman-old"),
-  person("witch", "witch"),
+  // She leans her stick on the wall before she lies down.
+  { ...person("witch", "witch"), stick: { object: "stick", held: ["with-her"] } },
   person("mother", "woman-plain"),
   person("father", "man-plain"),
 ];

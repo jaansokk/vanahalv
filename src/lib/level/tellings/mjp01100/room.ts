@@ -60,7 +60,7 @@ const dishes: readonly ObjectDef[] = [
   small("roast-bird", { id: "bird", name: "bird", at: PLATE, yaw: 219 }),
   small("great-pie", { id: "pie", name: "pie", at: onTable(0.34, -0.17) }),
   // His hat, with berries in it and a twig that sticks out over the brim.
-  small("boys-hat", { id: "hat", name: "hat", at: HAT, state: "worn", hiddenIn: ["worn"] }),
+  small("boys-hat", { id: "hat", name: "hat", at: HAT, state: "worn", hiddenIn: ["worn", "in-his-hands"] }),
 ];
 
 /** What is left of him by the oven: the hat, fallen over, and the berries that have rolled out of it. */
@@ -136,8 +136,13 @@ const fingerGiven = (what: Thing): MomentDef[] => [
 
 // ---- What happens.
 
-/** They eat: she sits down across from him, and he has sat there all along. */
-const eats = (id: string, more: readonly BeatDef[]): MomentDef => ({ id, beats: [{ seconds: 3, elli: { sit: ELLIS_SEAT } }, ...more] });
+/** They eat what is before them: she sits down across from him, and he has sat there all along. */
+const EATS = { does: { boy: "eat-sitting" }, elli: { sit: ELLIS_SEAT, eats: true } } as const;
+const eats = (id: string, more: readonly BeatDef[]): MomentDef => ({ id, beats: [{ seconds: 4, ...EATS }, ...more] });
+/** Where the boy stands to fill his hat. He holds it before him from then on, all the way home. */
+const BY_THE_GOLD = by(-0.22, -1.88);
+const FILLS: CompanionChange = { doing: "waiting", place: { location: GOLD, ...BY_THE_GOLD }, stays: { does: "fill", yaw: 128 } };
+const WITH_GOLD = { hat: { state: "in-his-hands" } } as const;
 const twigNow = (ctx: LevelContext) => ctx.solved("bowl-empty") && !ctx.solved("twig-shown");
 const boneNow = (ctx: LevelContext) => ctx.solved("bird-eaten") && !ctx.solved("bone-shown");
 const AT_THE_TABLE = "at-the-table";
@@ -187,6 +192,8 @@ export const roomScene: Scene = {
     { id: "oven-light", object: "oven", at: by(-0.6, OVEN.z, 0.7), colour: "#ff8a44", strength: 11, reach: 6.5, states: { cold: 0, burning: 1, shut: 0.05 } },
     { id: "under-the-low-door", object: "low-door", at: by(LOW_DOOR.x, LOW_DOOR.z + 0.3, 0.12), colour: "#ffcf5a", strength: 3, reach: 1.6 },
     { id: "gold-light", at: by(0, -2.6, 0.35), colour: "#ffb52e", strength: 6, reach: 4.5 },
+    // What the gold throws back from all round, or whoever bends to it is black against it.
+    { id: "gold-glow", at: by(0.3, -1.55, 1.9), colour: "#ffc65e", strength: 5, reach: 3.2 },
     // Rough: on the side the picture is taken from, so that the shut door, what comes out of it and she at her berries are seen from afar.
     { id: "window-light", at: by(5.4, 2.2, 2.3), colour: "#ffcf94", strength: 13, reach: 9 },
   ],
@@ -290,7 +297,7 @@ export const roomScene: Scene = {
       prompt: "open-with-the-key",
       reach: 1.4,
       offered: (ctx) => ctx.world.facts.key === true && !ctx.solved("gold-room-open"),
-      act: () => ({ objects: { "low-door": { state: "open" } }, companions: { boy: { doing: "waiting", place: { location: GOLD, ...by(-0.6, -2.35) } } }, solve: "gold-room-open", checkpoint: "by-the-low-door" }),
+      act: () => ({ objects: { "low-door": { state: "open" } }, companions: { boy: { doing: "waiting", place: { location: GOLD, ...BY_THE_GOLD } } }, solve: "gold-room-open", checkpoint: "by-the-low-door" }),
     },
     {
       // It doesn't give without the key.
@@ -306,6 +313,7 @@ export const roomScene: Scene = {
       target: { place: { location: GOLD, ...by(-0.3, -3), y: 0.4 } },
       prompt: "scoop-gold",
       reach: 1.6,
+      gesture: "scoop",
       act: (ctx) => ({ facts: { scooped: (ctx.world.facts.scooped as number) + 1 } }),
     },
     {
@@ -360,7 +368,32 @@ export const roomScene: Scene = {
       id: "in-the-gold-room",
       area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.north).z, by(0, IN.parted[0]).z] },
       active: (ctx) => ctx.solved("gold-room-open"),
-      act: () => ({ companions: { boy: { doing: "following" } }, solve: "gold-found", checkpoint: "by-the-low-door" }),
+      act: () => ({ solve: "gold-found", checkpoint: "by-the-low-door" }),
+    },
+    {
+      // He goes in first, and is at it as soon as he comes to the heap.
+      id: "he-fills-his-hat",
+      area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.north).z, by(0, IN.south).z] },
+      active: (ctx) => {
+        const boy = ctx.solved("gold-room-open") ? ctx.companion("boy") : null;
+        return boy !== null && ctx.world.companions?.boy?.doing === "waiting" && Math.hypot(boy.x - BY_THE_GOLD.x, boy.z - BY_THE_GOLD.z) < 0.4;
+      },
+      act: () => ({ companions: { boy: FILLS }, objects: WITH_GOLD }),
+    },
+    {
+      // Once she goes he comes out after her, with it full. He is told to come to the door first: she left by it
+      // before he followed her, so he wouldn't know the way.
+      id: "enough-gold",
+      area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.parted[1]).z, by(0, IN.south).z] },
+      active: (ctx) => ctx.solved("gold-found"),
+      act: () => ({ companions: { boy: waits(LOW_DOOR.x, -0.7) }, objects: WITH_GOLD }),
+    },
+    {
+      // Wherever she is by then: she may have run out of the house.
+      id: "he-comes-with-the-gold",
+      area: { x: [by(-IN.x, 0).x, SEAM.farBank], z: ACROSS },
+      active: (ctx) => ctx.solved("gold-found") && ctx.world.companions?.boy?.doing === "waiting" && ctx.companion("boy")?.location === ROOM,
+      act: () => ({ companions: { boy: { doing: "following" } } }),
     },
   ],
   moments: [
@@ -371,10 +404,10 @@ export const roomScene: Scene = {
         { seconds: 1.8, sit: { boy: BOYS_SEAT }, objects: { hat: { state: "twig" } }, elli: { face: by(TABLE.x, TABLE.z, 0.8) } },
       ],
     },
-    eats("they-empty-the-bowl", [{ seconds: 1.4, objects: { bowl: { state: "empty" } } }, { seconds: 1.6, elli: { face: { ...HAT } } }]),
+    eats("they-empty-the-bowl", [{ seconds: 2, objects: { bowl: { state: "empty" } }, ...EATS }, { seconds: 1.6, does: { boy: "sit" }, elli: { face: { ...HAT } } }]),
     sheLooks("twig"),
     ...fingerGiven("twig"),
-    eats("they-eat-the-bird", [{ seconds: 1.4, objects: { bird: { state: "eaten" } } }, { seconds: 1.2, elli: { face: { ...PLATE } } }]),
+    eats("they-eat-the-bird", [{ seconds: 2, objects: { bird: { state: "eaten" } }, ...EATS }, { seconds: 1.2, does: { boy: "sit" }, elli: { face: { ...PLATE } } }]),
     sheLooks("bone"),
     ...fingerGiven("bone"),
     eats("she-comes-anyway", [
@@ -428,6 +461,7 @@ export const roomScene: Scene = {
     ...(["in-the-house", "bowl-empty", "twig-shown", "bird-eaten", "bone-shown", "she-came-in", "witch-seen", "oven-hot", "witch-lies-down", "oven-shut", "gold-room-open"] as const).map((id) => ({ id, area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x] as const, z: [by(0, IN.parted[1]).z, by(0, IN.south).z] as const } })),
     { id: "gold-found", area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.north).z, by(0, IN.south).z] } },
     ...(["out-of-the-house", "ducks-called-again", "home-over-the-lake"] as const).map((id) => ({ id, area: { x: [by(3, 0).x, SEAM.farBank] as const, z: ACROSS } })),
+    { id: "all-the-way-home", area: { x: [SEAM.bank, SEAM.home + 2], z: ACROSS } },
   ],
   checkpoints: [
     { id: AT_THE_TABLE, location: ROOM, at: by(1.35, 0.2) },

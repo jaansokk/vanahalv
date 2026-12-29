@@ -1,7 +1,7 @@
 // The boy keeps up with Elli wherever she goes: over each place the two walk in by themselves, and
 // through every door of the house, which is hardly wider than he is.
 import { describe, expect, it } from "vitest";
-import type { LevelState } from "@vanahalv/level";
+import type { LevelContext, LevelState } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { goTo, outing, stand, strolls, walker, WALK, type Outing } from "../../companionsTesting";
 import { STANDS, through } from "./through";
@@ -32,6 +32,20 @@ describe("the boy, going with Elli", () => {
     walks(o, STANDS.byTheLowDoor, STANDS.byTheStick, STANDS.atTheDoor, DOORWAY[1], DOORWAY[0], spot(8, 1.6));
     stand(o, 8);
     expect(apart(o)).toBeLessThan(3);
+    expect(o.wrong).toEqual([]);
+  });
+
+  it("comes out of the gold room by himself, wherever Elli has got to by then", () => {
+    const told = (id: string) => level.arrivals!.find((a) => a.id === id)!.act({} as LevelContext).companions!.boy!;
+    const open = at("the-gold-is-open");
+    const [fills, comes] = [told("he-fills-his-hat"), told("enough-gold")];
+    const saying = (boy: typeof fills): LevelState => ({ ...open, world: { ...open.world, companions: { ...open.world.companions, boy: { doing: boy.doing, place: boy.place, stays: boy.stays } } } });
+    const o = outing(level, "by-the-low-door", 1.6, saying(fills));
+    expect(walker(o, "boy").z).toBeLessThan(by(0, -1.35).z);
+    walks(o, STANDS.byTheStick, STANDS.atTheDoor);
+    o.state = saying(comes);
+    stand(o, 6);
+    expect(walker(o, "boy").z).toBeGreaterThan(by(0, -1.05).z);
     expect(o.wrong).toEqual([]);
   });
 

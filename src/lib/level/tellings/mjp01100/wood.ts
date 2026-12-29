@@ -25,12 +25,13 @@ const BERRIES: readonly (readonly [x: number, z: number])[] = [
 ];
 export const FIRST_BERRIES = { id: "wood-berries-4", at: { x: BERRIES[4]![0], z: BERRIES[4]![1] } } as const;
 
-/** Picking changes nothing: a handful goes into the basket, or into her mouth. */
-export const picks = (id: string): InteractionDef => ({
+/** Picking changes nothing: a handful goes into the basket, or, of every other tuft, into her mouth. */
+export const picks = (id: string, i: number): InteractionDef => ({
   id: `pick-${id}`,
   target: { object: id },
   prompt: "pick",
   reach: 1.6,
+  ...(i % 2 ? { gesture: "eat" as const } : {}),
   act: ({ world }) => ({ facts: { picked: (world.facts.picked as number) + 1 } }),
 });
 
@@ -144,7 +145,7 @@ export const woodScene: Scene = {
     { id: "home-light", at: { x: FRONT.door - 0.5, z: FRONT.z + 1.7, y: 1.7 }, colour: "#ffc27a", strength: 16, reach: 9 },
     { id: "home-window-light", at: { x: HOME.x - 3.2, z: FRONT.z + 1.1, y: 1.7 }, colour: "#ffc27a", strength: 8, reach: 6 },
   ],
-  interactions: BERRIES.map((_, i) => picks(`wood-berries-${i}`)),
+  interactions: BERRIES.map((_, i) => picks(`wood-berries-${i}`, i)),
   arrivals: [
     ...STOPS.slice(1).map((to, i) => goesOn(`out-to-${i + 1}`, STOPS[i]!, to)),
     ...HOMEWARD.slice(1).map((to, i) => goesOn(`home-to-${i + 1}`, HOMEWARD[i]!, to, true)),
@@ -152,7 +153,7 @@ export const woodScene: Scene = {
       id: "at-their-door",
       area: { x: [SEAM.home - 3.2, EAST], z: ACROSS },
       active: (ctx) => ctx.solved("home-over-the-lake") && (ctx.companion("boy")?.x ?? 0) > SEAM.home - 7,
-      act: () => ({ stage: "at-home", end: "home", companions: { boy: { doing: "waiting", place: { location: PLACE, ...MEET.boy } }, mother: { doing: "waiting", place: { location: PLACE, ...MEET.mother } }, father: { doing: "waiting", place: { location: PLACE, ...MEET.father } } } }),
+      act: () => ({ stage: "at-home", solve: "all-the-way-home", end: "home", companions: { boy: { doing: "waiting", place: { location: PLACE, ...MEET.boy } }, mother: { doing: "waiting", place: { location: PLACE, ...MEET.mother } }, father: { doing: "waiting", place: { location: PLACE, ...MEET.father } } } }),
     },
   ],
   moments: [
@@ -165,6 +166,31 @@ export const woodScene: Scene = {
     },
   ],
   endings: [{ id: "home", text: "ending-home" }],
+  guidance: {
+    // An owl, once, soon after they have come ashore: in from the water and round them, down on the log before them, and on ahead of them.
+    guides: [
+      {
+        id: "owl",
+        asset: "library:animal_owl",
+        height: 0.8,
+        flies: true,
+        path: [{ x: 24.6, z: -5.6, y: 2.6 }, { x: 26.2, z: 1.6, y: 2 }, { x: 29.8, z: 1.2, y: 1.6 }, { x: 30.9, z: -2.1, y: 0.47 }],
+        leave: [{ x: 36, z: 1, y: 1.9 }, { x: 46, z: 1.4, y: 2.4 }, { x: 60, z: 0, y: 4 }],
+        speed: 3.8,
+      },
+    ],
+    steps: [
+      {
+        id: "the-way-home",
+        objective: "all-the-way-home",
+        target: { place: { location: PLACE, x: SEAM.home - 4, z: 0.5 } },
+        clue: ["home-fence-0", "home-fence-1"],
+        stir: { location: PLACE, at: { x: 38, z: 0.5 }, drift: [{ x: 41, z: 0 }, { x: 45, z: 1.2 }], colour: "#8a8f5a" },
+        guides: [],
+        discoveries: [{ id: "ashore", area: { x: [SEAM.bank, SEAM.bank + 14], z: ACROSS }, reveals: "owl", after: 4 }],
+      },
+    ],
+  },
   land: {
     ground: [{ shapes: ["wood-ground"], of: "moss" }],
     bounds: ids([...BOUNDS, inner]),

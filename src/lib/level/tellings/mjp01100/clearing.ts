@@ -31,7 +31,7 @@ export const clearingScene: Scene = {
   locations: [{ id: PLACE, name: "clearing", kind: "exterior", view: "iso", area: { x: [WEST, SEAM.middle], z: ACROSS } }],
   shapes: [flat("clearing-ground", [WEST, SEAM.farBank], ACROSS), ...trees, ...saplings, ...stones, ...BOUNDS],
   objects: BERRIES.map((at, i) => tuft(`clearing-berries-${i}`, PLACE, at, i)),
-  interactions: BERRIES.map((_, i) => picks(`clearing-berries-${i}`)),
+  interactions: BERRIES.map((_, i) => picks(`clearing-berries-${i}`, i)),
   land: {
     ground: [{ shapes: ["clearing-ground"], of: "meadow" }],
     bounds: BOUNDS.map((b) => b.id),
