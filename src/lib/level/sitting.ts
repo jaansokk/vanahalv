@@ -5,11 +5,14 @@
 // by code until a clip replaces it. Pure, so it can be tested. See ./README.md, Staged moments.
 
 import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
+import { groundBelow } from "../traversal/terrain";
 import { BODY, type Post } from "./bodies";
-import type { LevelModule, LevelState, SeatDef } from "./contract";
+import type { LevelModule, LevelState, SeatDef, WorldState } from "./contract";
 import { STEP_SPEED } from "./gesture";
 import { groundOf, wayRound } from "./ground";
-import type { WorkHand, WorkPose } from "./work";
+import type { Staging } from "./moments";
+import { worldTerrain } from "./reach";
+import { PALM, inArmsReach, shouldersAt, toMouth, type WorkHand, type WorkPose } from "./work";
 
 /** Trial values. Lengths are the grown Elli's, `sized` for Elli, and times are in seconds. */
 export const SIT = Object.freeze({
@@ -136,11 +139,132 @@ export function stepSitting(now: Sitting | null, seat: SeatDef | null, feet: Vec
 export const takenAlong = (now: Sitting | null, feet: Vec3): Sitting | null => (now && !now.from ? { ...now, way: [], from: { ...feet } } : now);
 
 /**
+ * Eating at a table as she sits (./contract.ts `BeatDef.elli`), as trial values. Lengths over the table are
+ * in metres, as it is, and others the grown Elli's, `sized`; times are in seconds and angles in radians.
+ */
+export const EATS = Object.freeze({
+  /** How long one hand takes from her lap to the table, to her mouth and back, the other half of that after it, and how long she takes to begin and to stop. */
+  round: 3.2,
+  eases: 0.5,
+  /** Where a table is looked for before a seat: how far from its edge, and how high over it its top is. */
+  far: 0.8,
+  high: [0.15, 0.5],
+  /** Where one is taken to be with none there: before her knees. */
+  table: { edge: 0.16, over: 0.33 },
+  /** How far onto the table her palm goes, how high over it her wrist is, and how far to her side. */
+  onto: 0.05,
+  over: 0.06,
+  side: 0.17,
+  /** How far she leans at least and at most as she takes something, and how far ahead on the seat she comes for a table she can't reach from where she sat. */
+  lean: [0.2, 0.62],
+  perch: 0.19,
+} as const);
+
+/** Whether the beat the moment is in has Elli eat. */
+export const eatsIn = (module: LevelModule, { moment, beat }: Staging): boolean => module.moments?.find((m) => m.id === moment)?.beats[beat]?.elli?.eats === true;
+
+/** The table that someone on `seat` eats from: the point of its near edge straight ahead of them, at its top, or null without one. */
+export function tableBefore(module: LevelModule, world: WorldState, seat: SeatDef): Vec3 | null {
+  const [terrain, ahead] = [worldTerrain(module, world), seatAhead(seat)];
+  for (let d = 0.02; d <= EATS.far; d += 0.01) {
+    const [x, z] = [seat.x + ahead.x * d, seat.z + ahead.z * d];
+    const y = groundBelow(terrain, x, z, seat.y + EATS.high[1]);
+    if (y >= seat.y + EATS.high[0]) return { x, y, z };
+  }
+  return null;
+}
+
+/** How long she has been eating, and how far she is in it, from 0 to 1, as she begins and stops. */
+export interface Eating {
+  t: number;
+  weight: number;
+}
+
+/** One frame of eating, or of stopping where `eats` no longer holds, null while she doesn't. */
+export function stepEating(now: Eating | null, eats: boolean, dt: number): Eating | null {
+  if (!now && !eats) return null;
+  const weight = clamp((now?.weight ?? 0) + (eats ? dt : -dt) / EATS.eases, 0, 1);
+  return eats || weight > 0 ? { t: (now?.t ?? 0) + dt, weight } : null;
+}
+
+/** How far one hand is with its round, `u` of the way through it: out over the table, at her mouth, closed on what it took, and she leaning ahead for it, bowed to it and chewing. */
+function mouthful(u: number) {
+  const between = (from: number, to: number) => ease((u - from) / (to - from));
+  const nod = (from: number, to: number) => Math.sin(Math.PI * clamp((u - from) / (to - from), 0, 1)) ** 2;
+  return {
+    out: between(0, 0.2) * (1 - between(0.44, 0.52)),
+    by: between(0.26, 0.42) * (1 - between(0.54, 0.7)),
+    holds: between(0.18, 0.25) * (1 - between(0.6, 0.72)),
+    leans: between(0.02, 0.2) * (1 - between(0.26, 0.42)),
+    bows: between(0.32, 0.43) * (1 - between(0.54, 0.62)),
+    chews: nod(0.62, 0.72) + nod(0.72, 0.82),
+  };
+}
+
+const mix = (a: number, b: number, u: number) => a + (b - a) * u;
+const mixed = (a: Vec3, b: Vec3, u: number): Vec3 => ({ x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), z: mix(a.z, b.z, u) });
+
+/**
+ * How she eats, from `pose`, in which she only sits: with one hand and then the other she takes from
+ * the table, whose edge is `edge` ahead of her place and whose top is `top` high, and brings it to her
+ * mouth. Her hand comes up from her lap before the table's edge and goes out over it.
+ */
+function eatingAt(pose: WorkPose, { t, weight }: Eating, table: { edge: number; top: number }): WorkPose {
+  const w = ease(weight);
+  const rounds = { r: mouthful((t / EATS.round) % 1), l: mouthful((t / EATS.round + 0.5) % 1) };
+  const wrist = { y: table.top + EATS.over, z: table.edge + EATS.onto - sized(PALM.out) };
+  // As little as she must lean and come ahead for her hand to get there, and no more than she can.
+  let [k, perch, lean] = [0, 0, EATS.lean[0] as number];
+  const over = { x: sized(EATS.side), ...wrist };
+  while (k < 1 && inArmsReach(over, shouldersAt(pose.down, pose.back - perch, lean), 1) !== over) {
+    k = Math.min(1, k + 0.04);
+    [perch, lean] = [sized(EATS.perch) * Math.min(1, k * 2), mix(EATS.lean[0], EATS.lean[1], k)];
+  }
+  const back = pose.back - perch * w;
+  const { l, r } = rounds;
+  const leans = mix(pose.lean, mix(SIT.lean, lean, l.leans + r.leans) + 0.06 * (l.bows + r.bows), w);
+  const shoulders = shouldersAt(pose.down, back, leans);
+  const hand = (s: 1 | -1, now: ReturnType<typeof mouthful>, lap: WorkHand): WorkHand => {
+    const u = now.out * w;
+    const lies = { ...lap.wrist, z: lap.wrist.z + perch * w };
+    // No further than her arm goes, where the table is further than that.
+    const there = inArmsReach({ ...over, x: s * over.x }, shoulders, s);
+    const up = { x: s * sized(EATS.side + 0.05), y: table.top + EATS.over + 0.03, z: Math.min(lies.z, table.edge - sized(0.24)) };
+    const at = mixed(mixed(lies, up, u), mixed(up, there, u), u);
+    const raised = Math.sin(Math.PI * u);
+    const along = mixed(lap.along, { x: -s * 0.15, y: -0.12, z: 1 }, u);
+    return {
+      wrist: at,
+      along: { x: along.x - s * 0.5 * raised, y: along.y + 1.4 * raised, z: along.z },
+      across: mixed(lap.across, { x: s, y: -0.15, z: 0.2 }, u),
+      curl: mix(lap.curl ?? 1, mix(0.25, 0.62, now.holds), Math.max(u, now.by * w)),
+      mouth: toMouth(s, now.by * w),
+    };
+  };
+  return {
+    ...pose,
+    back,
+    lean: leans,
+    nod: w * (0.26 * (l.bows + r.bows) + 0.13 * (l.chews + r.chews) - 0.25 * lean * (l.leans + r.leans)),
+    look: { x: 0, y: table.top, z: table.edge + 0.45 },
+    hands: { l: hand(1, l, pose.hands.l), r: hand(-1, r, pose.hands.r) },
+  };
+}
+
+/**
  * How she is on `seat`, `down` of the way onto it, standing before it on ground `floor` high: her hips
  * over it, her thighs level, her calves hanging, or her feet on the ground where they reach it, her
- * back upright and her hands on her lap.
+ * back upright and her hands on her lap, or `eating` from `table`.
  */
-export function seatedAt(seat: SeatDef, floor: number, down: number): WorkPose {
+export function seatedAt(seat: SeatDef, floor: number, down: number, eating: Eating | null = null, table: Vec3 | null = null): WorkPose {
+  const pose = sitsAt(seat, floor, down);
+  if (!eating) return pose;
+  const ahead = seatAhead(seat);
+  const edge = table ? (table.x - seat.x) * ahead.x + (table.z - seat.z) * ahead.z : EATS.table.edge;
+  return eatingAt(pose, eating, { edge: edge - sized(SIT.before), top: (table?.y ?? seat.y + EATS.table.over) - floor });
+}
+
+function sitsAt(seat: SeatDef, floor: number, down: number): WorkPose {
   const hips = { y: seat.y - floor + sized(SIT.over), z: -sized(SIT.before + SIT.deep) };
   const knee = hips.z + sized(LEGS.thigh);
   const calf = sized(LEGS.calf);

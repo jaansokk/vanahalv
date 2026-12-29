@@ -1379,6 +1379,12 @@ describe("companions, arrivals and staged moments", () => {
     const its = "moments[0].beats[0].sit";
     expect(of({ elli: { sit: seat }, sit: { birch: { ...seat, x: 13.2 } } })).toEqual([]);
     expect(of({ elli: { sit: seat, face: { x: 12, z: 3 } } })).toEqual([]);
+    // She eats where she sits, and the same beat says so.
+    const eats = "moments[0].beats[0].elli.eats";
+    expect(of({ elli: { sit: seat, eats: true } })).toEqual([]);
+    expect(of({ elli: { eats: true } })).toEqual([["bad-moment", eats]]);
+    expect(of({ elli: { face: { x: 12, z: 3 }, eats: true } })).toEqual([["bad-moment", eats]]);
+    for (const no of [false, "bread", 1]) expect(of({ elli: { sit: seat, eats: no } })).toEqual([["malformed", eats]]);
     for (const sit of [null, {}, { x: 1, z: 1 }, { ...seat, yaw: "south" }]) expect(of({ elli: { sit } })).toEqual([["bad-geometry", hers]]);
     // In the bench, and on one too high to get up onto.
     expect(of({ elli: { sit: { ...seat, z: 0.2 } } })).toEqual([["bad-moment", hers]]);
@@ -1416,7 +1422,7 @@ describe("companions, arrivals and staged moments", () => {
     expect(jumps({ gesture: "heave" })).toContain("malformed interactions[0].jumps");
     expect(jumps({ target: { object: "any" } })).toContain("malformed interactions[0].jumps");
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
-    for (const gesture of [undefined, "strike", "heave", "bore"]) expect(by(gesture)).toEqual([]);
+    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);
   });
 

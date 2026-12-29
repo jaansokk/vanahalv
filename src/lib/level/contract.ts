@@ -410,10 +410,12 @@ export type Target = { actor: Id } | { object: Id } | { place: Place } | { sweep
 /**
  * What an interaction has her whole body do, where a reach wouldn't show it: `strike`, with what she
  * carries raised over her head in both hands and brought down hard, or with her bare fists; `heave`,
- * where she takes hold low before her with both hands and pulls until it gives, leaning far back; or `bore`, with both
- * hands on a crossbar at her chest, turning it and leaning in. See ./README.md, Work.
+ * where she takes hold low before her with both hands and pulls until it gives, leaning far back; `bore`, with both
+ * hands on a crossbar at her chest, turning it and leaning in; `eat`, where one hand breaks or picks a piece off, brings
+ * it to her mouth, and she chews; or `scoop`, where she digs both hands into a heap, lifts them cupped to her chest and
+ * lets what is in them run out again. See ./README.md, Work.
  */
-export type GestureKind = "strike" | "heave" | "bore";
+export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop";
 
 /**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
@@ -790,7 +792,9 @@ export interface BeatDef {
   /**
    * Elli's own part, any of them. `face`: the spot she turns to from here on, and looks at, `y`
    * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
-   * the seat she walks to and sits down on, until play goes on, and on under an ending. `clear` and
+   * the seat she walks to and sits down on, until play goes on, and on under an ending. `eats`, beside
+   * `sit` in the same beat: once she sits she eats from the table before her, with one hand and then the
+   * other, until a beat that doesn't say so. `clear` and
    * `melt`: she turns to water as companions do, and is gone until she is put back.
    *
    * `haul`: she steps up to a sweep that is held, on its root's side of where it is, takes it in both
@@ -799,7 +803,7 @@ export interface BeatDef {
    * `taken`: that sweep winds round her, lifts her and drags her into its root, over the beats from this
    * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
    */
-  elli?: { face?: Spot; sit?: SeatDef; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  elli?: { face?: Spot; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
   /**
    * How hard the place shakes as the beat begins, from 0 to 1: the picture jolts and settles, unless the
    * player asks for less motion, and indoors dust falls from the ceiling.
