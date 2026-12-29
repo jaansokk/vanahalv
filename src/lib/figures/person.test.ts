@@ -619,10 +619,10 @@ describe("the boy who eats, and brings gold home in his hat", () => {
   /** How far the left hand is from the edge of the brim, wherever round it that is. */
   const onBrim = (one: ReturnType<typeof standing>, middle: Vector3) => Math.min(...handsOf(one)[0]!.map((p) => Math.hypot(Math.hypot(p.x - middle.x, p.z - middle.z) - BRIM_HELD, p.y - middle.y)));
 
-  it("picks among the leaves of a low shrub, into the hat, into his mouth and into the hat again", () => {
+  it("picks among the leaves of a low shrub, a handful into the hat and the next into his mouth", () => {
     const one = standing(boy);
     const felt = one.person.held.indexOf("hat");
-    const seen = steps(132).map((t) => {
+    const seen = steps(100).map((t) => {
       one.show("pick", t);
       const { up, middle } = hatIn(one);
       expect(up.y, `${t}`).toBeGreaterThan(0.999);
@@ -645,7 +645,7 @@ describe("the boy who eats, and brings gold home in his hat", () => {
     // Each of the three as often as it comes round, one after the other. The round begins among the leaves, where it ends.
     const what = seen.map((s) => (s.leaves ? "leaves" : s.mouth ? "mouth" : s.over ? "hat" : "")).filter(Boolean);
     const turns = what.filter((w, i) => w !== what[(i + what.length - 1) % what.length]);
-    expect(turns.join(" ")).toBe("hat leaves mouth leaves hat leaves");
+    expect(turns.join(" ")).toBe("hat leaves mouth leaves");
   });
 
   it("eats with the right hand alone while the hat is in the left, and with both when it isn't", () => {
@@ -669,7 +669,7 @@ describe("the boy who eats, and brings gold home in his hat", () => {
   }, 30_000);
 
   it("gets down to pick and up again wherever he is in it, never without the hat, and neither jumps nor sinks into the ground", () => {
-    for (const leaves of [2, 3.1, 4.6, 5.7, 8.2]) {
+    for (const leaves of [2, 3.1, 4.6, 5.7, 6.4]) {
       const one = standing(boy);
       const joint = one.held[one.person.held.indexOf("hat")]!;
       const last = new Float32Array(POSE);

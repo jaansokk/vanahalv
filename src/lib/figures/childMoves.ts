@@ -262,9 +262,9 @@ const drops = (s: number): Key[] => [
   crouches(s + 0.4, 0.02, 11, [19, 0, 18], overBerries(1.11, 0.1)),
 ];
 /** How long one round takes, in seconds. */
-const PICKS = 8.8;
+const PICKS = 6.75;
 const rests: Hold = { at: [0.02, 1.06, 0.42], from: "place", elbow: [1, 0, -0.5], palm: [-0.4, -0.9, 0], along: [-0.6, -0.2, 0.6], grip: 0.45 };
-/** Down on one knee he picks berries into his hat, a handful at a time, then some into his mouth, looks about him as he chews, and picks on. No two tugs are alike. */
+/** Down on one knee he picks a handful of berries into his hat and the next into his mouth, looks about him as he chews, and picks on. No two tugs are alike. */
 const pick: Move = {
   label: "Pick berries into his hat",
   loops: true,
@@ -291,9 +291,6 @@ const pick: Move = {
     crouches(5.8, 0, 0, [-7, 0, 4]),
     crouches(6.0, 0.02, -2, [-3, 0, -18]),
     crouches(6.2, 0.02, -2, [-7, 0, -24]),
-    ...plucks(6.7, 0.34, 0.94, 0, 0.55, 0.98),
-    ...plucks(7.16, 0.4, 1, -0.1, 0.5, 1.04),
-    ...drops(7.98),
     { ...crouches(PICKS, 0.95, 7, [2, 0, -4], among(-0.08, 0.54, 1, 0.15)) },
   ],
 };
