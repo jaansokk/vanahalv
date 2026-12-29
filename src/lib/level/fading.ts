@@ -84,7 +84,7 @@ function fadingIn(module: LevelModule): Fading[] {
   let list = fadings.get(module);
   if (!list) {
     const all = new Map<string, Fading>();
-    for (const s of module.shapes ?? []) {
+    for (const s of [...(module.shapes ?? []), ...(module.objects ?? [])]) {
       const key = wallsKey(s.hiddenFrom);
       if (key !== undefined) all.set(key, { key, from: s.hiddenFrom! });
     }

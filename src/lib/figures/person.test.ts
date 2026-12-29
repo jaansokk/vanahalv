@@ -357,6 +357,31 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
   });
 });
 
+describe("a hat that comes off", () => {
+  const made = (id: string) => {
+    const { design } = PEOPLE.find((p) => p.id === id)!;
+    return makePerson(design, clips, source);
+  };
+
+  it("is all that goes, with the boy's hair under it", () => {
+    const boy = made("boy");
+    const bare = boy.bareheaded()!;
+    const [hat, hair] = ["woolGrey", "hairBrown"].map((s) => boy.surfaces.indexOf(s as never));
+    const kept = boy.geometry.groups.filter((g) => g.materialIndex !== hat);
+    expect(hat).toBeGreaterThanOrEqual(0);
+    expect(bare.groups.map((g) => [g.materialIndex, g.count])).toEqual(kept.map((g) => [g.materialIndex, g.count]));
+    expect(bare.index!.count).toBe(kept.reduce((n, g) => n + g.count, 0));
+    expect(bare.groups.some((g) => g.materialIndex === hair)).toBe(true);
+    // The points are the same ones, so it stands as he does.
+    expect(bare.getAttribute("position")).toBe(boy.geometry.getAttribute("position"));
+    expect(boy.bareheaded()).toBe(bare);
+  });
+
+  it("is none of somebody who has no hat", () => {
+    expect(made("woman-old").bareheaded()).toBeNull();
+  });
+});
+
 describe("the devils", () => {
   /** Where each head's hollow is, which is made of the same number of points in every one. */
   const heads = (id: string) => {

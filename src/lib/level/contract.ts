@@ -371,6 +371,8 @@ export interface ObjectDef {
   solidIn?: readonly string[];
   /** The states in which it isn't shown. */
   hiddenIn?: readonly string[];
+  /** Locations from inside which it is hidden, as a shape is: for what leans outside on a wall that goes while she is in the room. */
+  hiddenFrom?: readonly Id[];
   /**
    * Whether its boxes are never drawn, and hide nothing: a wall that isn't seen, there in the states in
    * `solidIn`, as a way that shuts behind Elli for good. Only for an object without an asset.
@@ -667,6 +669,11 @@ export interface CompanionDef {
    * A staged moment's `run` has it walk too. By default it runs when she does.
    */
   walks?: boolean;
+  /**
+   * Its hat, where that is an object of the level too, as one laid on a table: a made person has it on
+   * only while the object is in a state of `worn`. Without it the hat it is drawn with stays on.
+   */
+  hat?: { object: Id; worn: readonly string[] };
   /** What it does as a playthrough starts: `following` by default. */
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */

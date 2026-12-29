@@ -133,7 +133,8 @@ export function occluders(module: LevelModule, world: WorldState, fades: Fades, 
         return at ? m.boxes.map((b, i) => boxAt(`${m.id}#${i}`, at, at.yaw, b)) : [];
       })
     : [];
-  const objects = objectSolids(module, world, true).filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 0);
+  const outside = new Map((module.objects ?? []).flatMap((o) => (o.hiddenFrom?.length ? [[o.id, wallsKey(o.hiddenFrom)] as const] : [])));
+  const objects = objectSolids(module, world, true).filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 0 && goneBy(fades, outside.get(ownerOf(s.id))) === 0);
   return [...shapes, ...objects, ...moving];
 }
 

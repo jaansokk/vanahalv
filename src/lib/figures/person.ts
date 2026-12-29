@@ -3,7 +3,7 @@
 // and the tables of movements. The mesh is made once and shared by every copy of the person
 // (../../world/made/Person.tsx draws them). See ../made/README.md, Adding a person.
 
-import { Matrix4, type AnimationClip, type BufferGeometry } from "three";
+import { BufferGeometry, Matrix4, type AnimationClip } from "three";
 import type { SurfaceId } from "../made/surfaces";
 import { dropFor, fullBeard, mouth } from "./beard";
 import { around, hands, head, legAt, measured, type Tailor } from "./body";
@@ -70,6 +70,26 @@ export interface Made {
   /** Lays a beard that trails, or one that hangs from the chin, for the pose a rig is in, and gives it joints of its own. They come last. Null for those who have none. */
   trail: { joints: () => Matrix4[]; lay: ReturnType<typeof trailFor> } | null;
   tables: Tables;
+  /** The same mesh without their hat, their hair pressed flat where it sat. Null for who has none that comes off. */
+  bareheaded: () => BufferGeometry | null;
+}
+
+/** The mesh without the hat, if they wear one of a surface that nothing else on them has. It shares all but the list of its faces. */
+function withoutHat({ wears }: PersonDesign, geometry: BufferGeometry, surfaces: readonly SurfaceId[]): BufferGeometry | null {
+  const on = wears.find((w) => w.piece === "hat" || w.piece === "feltCap");
+  const of = on && "of" in on ? on.of : undefined;
+  if (!of || wears.some((w) => w !== on && "of" in w && w.of === of)) return null;
+  const bare = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) bare.setAttribute(name, attribute);
+  const all = Array.from(geometry.getIndex()!.array);
+  const index: number[] = [];
+  for (const g of geometry.groups) {
+    if (surfaces[g.materialIndex!] === of) continue;
+    bare.addGroup(index.length, g.count, g.materialIndex);
+    for (let i = g.start; i < g.start + g.count; i++) index.push(all[i]!);
+  }
+  bare.setIndex(index);
+  return bare;
 }
 
 const COLUMNS = 16;
@@ -106,10 +126,12 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
     { from: `calf_${s}`, to: `foot_${s}`, thick: [own(0.53) + lower, bare(0.9) + lower + 0.01] },
     ...(long ? [{ from: `foot_${s}`, to: `ball_leaf_${s}`, thick: [0.105, 0.06] as const }] : []),
   ];
+  let hatless: BufferGeometry | null | undefined;
   return {
     design,
     source,
     geometry,
+    bareheaded: () => (hatless === undefined ? (hatless = withoutHat(design, geometry, surfaces)) : hatless),
     surfaces,
     inverses: [...frame.inverses, ...(first?.inverses ?? []), ...held.map(() => new Matrix4()), ...trailing],
     net: () => cut && netFor(cut),

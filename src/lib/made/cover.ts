@@ -120,13 +120,13 @@ function crossed({ bounds: { min }, size, filled }: PartCover, from: Vector3, to
 
 const UP = new Vector3(0, 1, 0);
 
-/** What the made things of `module` hide in `world`, each where it stands, as its state has it. Not what she carries, nor what is gone or hidden. */
+/** What the made things of `module` hide in `world`, each where it stands, as its state has it. Not what she carries, nor what is gone or hidden, nor what goes with a wall, which hides her itself while both are there. */
 export function madeCover(module: LevelModule, world: WorldState): Sight {
   const parts = (module.objects ?? []).flatMap((o) => {
     const s = world.objects[o.id];
     const id = o.asset ? madeId(o.asset) : null;
     const thing = id === null ? null : findThing(id);
-    if (!thing || !s || typeof s.place !== "object" || o.hiddenIn?.includes(s.state)) return [];
+    if (!thing || !s || typeof s.place !== "object" || o.hiddenIn?.includes(s.state) || o.hiddenFrom?.length) return [];
     const turn = new Quaternion().setFromAxisAngle(UP, (s.yaw * Math.PI) / 180);
     const stands = new Vector3(s.place.x, s.place.y ?? 0, s.place.z);
     return coverOf(thing).flatMap((cover) => {

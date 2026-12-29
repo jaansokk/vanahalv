@@ -110,6 +110,25 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
   }, [ref, key, withShadows]);
 }
 
+/** What isn't there while the walls `key` names are gone. It goes at once, half-way through their fade: its materials may be other things' too. */
+interface Leaver {
+  object: Object3D;
+  key: string;
+}
+const leavers = new Set<Leaver>();
+
+function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
+  useEffect(() => {
+    const object = ref.current;
+    if (!object || key === undefined) return;
+    const leaver = { object, key };
+    leavers.add(leaver);
+    return () => {
+      leavers.delete(leaver);
+    };
+  }, [ref, key]);
+}
+
 /** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
 const hiders = new Set<Object3D>();
 
@@ -284,6 +303,7 @@ export function Occlusion({ module, shot: shotNow, world, rounds, lost }: Occlus
     const shot = shotNow({ x: to.x, y: to.y - inPlay.center, z: to.z });
     // By the clock, not by `dt`, so a fade takes as long on a slow device.
     fades.current = stepFades(module, shownWorld.current, shot, put ? null : fades.current, rawDt);
+    for (const l of leavers) l.object.visible = goneBy(fades.current, l.key) < 0.5;
     for (const f of faders) {
       f.gone = goneBy(fades.current, f.key);
       for (const mesh of f.shadows) mesh.castShadow = f.gone < 0.5;
@@ -513,9 +533,16 @@ function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState;
   const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
     <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
-      {def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}
+      <Outside def={def}>{def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}</Outside>
     </group>
   );
+}
+
+/** What leans on a wall outside goes while the wall does. */
+function Outside({ def, children }: { def: ObjectDef; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useLeaves(ref, wallsKey(def.hiddenFrom));
+  return <group ref={ref}>{children}</group>;
 }
 
 /** What an object blocks with its boxes, as it stands, shown or not. */

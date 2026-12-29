@@ -88,6 +88,13 @@ describe("ids and references", () => {
     expect(problem(v, "duplicate-id")).toEqual({ code: "duplicate-id", path: "checkpoints[0].id", message: '"pail" already names objects[0].id.' });
   });
 
+  it("knows the hat a companion takes off by its object and states", () => {
+    const hats = (hat: unknown) => validateLevel(level((m) => void (m.companions = [{ id: "ann", name: "pail", asset: "library:girl", height: 1.3, hat }]))).problems.filter((p) => p.path.includes(".hat")).map((p) => [p.path, p.code]);
+    expect(hats({ object: "pail", worn: ["rest"] })).toEqual([]);
+    expect(hats({ object: "cap", worn: ["rest"] })).toEqual([["companions[0].hat.object", "unknown-reference"]]);
+    expect(hats({ object: "pail", worn: [] })).toEqual([["companions[0].hat.worn", "malformed"]]);
+  });
+
   it("reports every reference to something missing, where it is", () => {
     const v = validateLevel(
       level((m) => {
@@ -98,11 +105,13 @@ describe("ids and references", () => {
         ];
         (m.shapes as Record<string, unknown>[])[0]!.hiddenFrom = ["cellar"];
         (m.objects as Record<string, unknown>[])[0]!.location = "barn";
+        (m.objects as Record<string, unknown>[])[0]!.hiddenFrom = ["attic"];
       }),
     );
     expect(v.problems.filter((p) => p.code === "unknown-reference").map((p) => [p.path, p.message])).toEqual([
       ["shapes[0].hiddenFrom", 'There is no location "cellar".'],
       ["objects[0].location", 'There is no location "barn".'],
+      ["objects[0].hiddenFrom", 'There is no location "attic".'],
       ["interactions[0].target", 'There is no object "bucket".'],
       ["interactions[1].target", 'There is no actor "goat".'],
       ["interactions[2].target.place.location", 'There is no location "loft".'],

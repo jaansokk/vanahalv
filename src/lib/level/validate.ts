@@ -581,6 +581,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     strings(o.states, `${path}.states`);
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
+    strings(o.hiddenFrom, `${path}.hiddenFrom`);
+    for (const l of Array.isArray(o.hiddenFrom) ? o.hiddenFrom : []) {
+      if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
+    }
     if (typeof o.id === "string" && Array.isArray(o.states)) {
       const named = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
       const boxes = (Array.isArray(o.boxes) ? o.boxes : []).map((b: unknown) => ({ in: isRecord(b) ? named(b.in) : [] }) as unknown as ObjectBox);
@@ -744,6 +748,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
     if (c.height === undefined && isMade(c.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
     if (c.walks !== undefined && typeof c.walks !== "boolean") add("malformed", `${path}.walks`, "walks is true for a companion that only walks.");
+    if (c.hat !== undefined) {
+      const hat = isRecord(c.hat) ? c.hat : {};
+      const known = states.get(hat.object as string);
+      if (!objects.has(hat.object as string)) add("unknown-reference", `${path}.hat.object`, `There is no object ${JSON.stringify(hat.object)}.`);
+      if (!Array.isArray(hat.worn) || hat.worn.length === 0) add("malformed", `${path}.hat.worn`, "worn lists the hat's states in which it is on its owner's head.");
+      else for (const s of hat.worn) if (known && !known.has(s as string)) add("unknown-reference", `${path}.hat.worn`, `${JSON.stringify(hat.object)} has no state ${JSON.stringify(s)}.`);
+    }
     if (c.starts !== undefined && c.starts !== "following" && c.starts !== "waiting" && c.starts !== "away") add("bad-companion", `${path}.starts`, 'A companion starts "following", "waiting" or "away".');
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);

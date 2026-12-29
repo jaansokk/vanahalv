@@ -9,7 +9,7 @@ import { FIGURES } from "../lib/casting";
 import { figureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
 import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
-import type { CompanionDef, LevelModule, LevelState } from "../lib/level/contract";
+import type { CompanionDef, LevelModule, LevelState, WorldState } from "../lib/level/contract";
 import { waterOf, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
@@ -118,7 +118,7 @@ interface Gait {
  * somewhere, as by a restore, it is there at once and never swept there. One that leaves fades where
  * it stood.
  */
-function LevelCompanion({ module, def, company }: { module: LevelModule; def: CompanionDef; company: MutableRefObject<Company> }) {
+function LevelCompanion({ module, def, company, bareheaded }: { module: LevelModule; def: CompanionDef; company: MutableRefObject<Company>; bareheaded: boolean }) {
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
@@ -196,7 +196,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : (gait.current.does ?? "stand"), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: gait.current.seated.sits ? "sit" : (gait.current.does ?? "stand"), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
@@ -207,12 +207,12 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
   );
 }
 
-/** The level's companions, each where the rules have it. Inside the physics, as bodies. */
-export function LevelCompanions({ module, company }: { module: LevelModule; company: MutableRefObject<Company> }) {
+/** The level's companions, each where the rules have it, with their hats as `world` shows them. Inside the physics, as bodies. */
+export function LevelCompanions({ module, company, world }: { module: LevelModule; company: MutableRefObject<Company>; world: WorldState }) {
   return (
     <>
       {(module.companions ?? []).map((def) => (
-        <LevelCompanion key={def.id} module={module} def={def} company={company} />
+        <LevelCompanion key={def.id} module={module} def={def} company={company} bareheaded={def.hat !== undefined && !def.hat.worn.includes(world.objects[def.hat.object]!.state)} />
       ))}
     </>
   );

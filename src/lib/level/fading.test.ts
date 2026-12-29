@@ -55,6 +55,25 @@ const OUTSIDE = { x: -8, z: -1 };
 const SILL = { x: -8, z: -2.3 };
 const INSIDE = { x: -8, z: -5 };
 
+describe("what leans outside on a wall of a room", () => {
+  const RAKE: ObjectDef = { id: "rake", name: "front-door", location: "yard", at: { x: -6.8, z: -2.6 }, boxes: [{ at: [0, 0.7, 0], size: [0.1, 1.4, 0.1] }] };
+  const rakes = (hiddenFrom?: readonly Id[]): LevelModule => ({ ...yard, objects: [...yard.objects!, { ...RAKE, ...(hiddenFrom ? { hiddenFrom } : {}) }] });
+  const isThere = (module: LevelModule, at: Spot, location: Id) => play(module, opened(module, "front-door"), at, location).solids().some((id) => id.startsWith("rake"));
+
+  it("goes with it while Elli is inside, and is there again from outside", () => {
+    const module = rakes(["cottage"]);
+    expect(isThere(module, OUTSIDE, "yard")).toBe(true);
+    expect(isThere(module, INSIDE, "cottage")).toBe(false);
+    // Without that it stays, as anything out there does.
+    expect(isThere(rakes(), INSIDE, "cottage")).toBe(true);
+  });
+
+  it("fades by itself where no wall goes with the same rooms", () => {
+    const module = rakes(["cottage", "yard"]);
+    expect(play(module, initialWorld(module), OUTSIDE, "yard").gone(wallsKey(["cottage", "yard"])!)).toBe(1);
+  });
+});
+
 describe("a room's roof and walls", () => {
   it("go in a set time however fast Elli walks in, and at the same even pace", () => {
     for (const speed of [0.7, 1.4, 3]) {

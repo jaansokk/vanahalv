@@ -1446,7 +1446,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             <LevelMovers module={module} rounds={rounds} />
             <LevelSweeps module={module} sweeps={sweeps} />
             {shaken && <Shaking key={shaken.n} module={module} blow={shaken} />}
-            <LevelCompanions module={module} company={company} />
+            <LevelCompanions module={module} company={company} world={objectsWorld} />
             <Meltwater module={module} melts={melts} ground={(x, z, near) => groundBelow(traversal.terrain, x, z, near + 0.5)} />
             <ElliPlayer
               view={view}
