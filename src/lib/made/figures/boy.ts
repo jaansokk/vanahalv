@@ -22,7 +22,7 @@ const boy: MadeFigure = {
     from("oldPeopleWithChild", "The size of a child's head against his shoulders, and his thin neck"),
   ],
   changed: "He is some four years younger than the shepherd. The jacket has no lapels, buttons or pockets, and he has no horn.",
-  guessed: "His build, the colours, the bast shoes' shape, how he walks and all he does, and the gold in his hat.",
+  guessed: "His build, the colours, the bast shoes' shape, how he walks and all he does, and the berries and the gold in his hat.",
   moves: movesOf(BOY),
   design: {
     build: { ...MAN_BUILD, height, heads: 5.6, legs: 0.492, shoulders: 0.232, hips: 0.138, arm: 0.4, hand: 0.138, foot: 0.2, chest: [0.212, 0.158], waist: [0.2, 0.155], seat: [0.226, 0.162], neck: 0.08, neckLength: 0.034, upperArm: 0.06, thigh: 0.108 },

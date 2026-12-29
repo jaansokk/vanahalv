@@ -10,7 +10,7 @@ import { around, hands, head, legAt, measured, type Tailor } from "./body";
 import { belt, bodice, bundle, footCloths, hanging, shawl, shoes, sleeves, stockings, trouserLeg, trousers } from "./clothes";
 import { coatFront, collar, cuffs, forearms, furEdge, rolled } from "./coats";
 import { BONES, frameFor, type Build, type Source } from "./frame";
-import { drawHeld, type Held, type Stick } from "./held";
+import { HAT_FILLS, drawHeld, type Held, type Stick } from "./held";
 import { netFor, type Net, type NetCut, type Rod } from "./hang";
 import { beard, bun, cap, feltCap, furHat, hair, hat, headscarf, moustache, plait } from "./headwear";
 import type { Move } from "./moves";
@@ -105,7 +105,7 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   const body = measured(frame);
   const cut = design.hangs ? netCut(body, design.hangs) : null;
   const first = cut && netFor(cut);
-  const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...(design.armed ? ["slung" as const] : []), ...Object.values(design.moves).flatMap((m) => m.tool ?? [])])];
+  const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...(design.armed ? ["slung" as const] : []), ...Object.values(design.moves).flatMap((m): readonly Held[] => (m.tool === "hat" ? [m.tool, ...HAT_FILLS] : m.tool ? [m.tool] : []))])];
   const last = BONES.length + (first?.joints.length ?? 0);
   // A full beard hangs by joints of its own, unless it goes on into one that trails.
   const chin = design.trail ? undefined : design.wears.find((w) => w.piece === "fullBeard");
@@ -115,7 +115,7 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   held.forEach((what, i) => {
     // A sack on the back is as large as its bearer.
     const large = what === "sack" ? build.height / 1.74 : 1;
-    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at.multiplyScalar(large));
+    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at.multiplyScalar(large), what === "berries");
   });
   const trailing = design.trail ? weaveTrail(tailor.weave, design.trail, last + held.length) : (drop?.inverses ?? []);
   const { geometry, surfaces } = tailor.weave.finish();

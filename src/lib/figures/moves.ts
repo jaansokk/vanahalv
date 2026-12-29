@@ -6,7 +6,7 @@
 import type { MadeMove } from "../made/contract";
 import type { V3 } from "../made/kit";
 import type { Build } from "./frame";
-import type { Tool } from "./held";
+import type { HatFill, Tool } from "./held";
 import type { Hold, Posture, Step } from "./posture";
 import type { Manner } from "./tables";
 
@@ -34,13 +34,19 @@ export interface Move extends MadeMove {
   seconds: number;
   /** How long a person takes to come into it from whatever they did before. */
   enter?: number;
+  /** How long they take at least to come out of it into whatever they do next. */
+  leave?: number;
   keys: readonly Key[];
   /** How high the seat is that the person sits on, in metres. Its front edge is at the person's place. */
   seat?: number;
-  /** It is done with the arms alone, so the person can walk with it. */
-  arms?: boolean;
+  /** It is done with the arms alone, so the person can walk with it, or with the left arm alone, and the right one swings. */
+  arms?: boolean | "left";
   /** Something is in the hands (./held.ts) while it lasts. */
   tool?: Tool;
+  /** What the hat in the hands is full of, where nobody says otherwise. */
+  full?: HatFill;
+  /** The movement they do instead of this one while they have their hat in a hand. */
+  laden?: string;
   /** They go with it in a way of its own. */
   goes?: Gait;
 }

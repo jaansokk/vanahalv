@@ -795,7 +795,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - 13-year-old shepherd Vasila Vassil plays the alder horn SUK 127 137, Armas Otto Väisänen, 1912. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:13-year-old_shepherd_Vasila_Vassil_plays_the_alder_horn_SUK_127_137.jpg) · Licence: CC BY 4.0. Taken from it: The felt hat with its brim pressed down in front, the dark jacket hanging wide and far down over the seat, its sleeves to the knuckles, the pale coarse trousers, and the cloths wound round shins and feet.
 - SUK127 149, Armas Otto Väisänen, 1912 to 1914. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_149.jpg) · Licence: CC BY-SA 4.0. Taken from it: The size of a child's head against his shoulders, and his thin neck.
 - Changed: He is some four years younger than the shepherd. The jacket has no lapels, buttons or pockets, and he has no horn.
-- Guessed: His build, the colours, the bast shoes' shape, how he walks and all he does, and the gold in his hat.
+- Guessed: His build, the colours, the bast shoes' shape, how he walks and all he does, and the berries and the gold in his hat.
 
 ### Devil
 

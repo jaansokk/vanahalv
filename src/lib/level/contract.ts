@@ -5,6 +5,7 @@
 // serialisable data, so a checkpoint and a save are copies of it. See ./README.md.
 
 import type { View } from "../controls";
+import type { HatFill } from "../figures/held";
 import type { LandscapeDef } from "./landscape/contract";
 
 /** The level format this runtime reads. A module names the format it was written for. */
@@ -674,10 +675,12 @@ export interface CompanionDef {
   /**
    * Its hat, where that is an object of the level too, as one laid on a table: a made person has it on
    * only while the object is in a state of `worn`. Without it the hat it is drawn with stays on. While the
-   * object is in a state of `brings`, it goes about with what that names, one of its movements done with
-   * the arms alone, as carrying the hat full before it.
+   * object is in a state of `brings`, it has the hat in its hands, and stands and goes about with it by
+   * what that names, one of its movements done with the arms alone. `full` says what is in it in each of
+   * those states: without it, what that movement carries by itself. It does all else with the hat
+   * in its hands too, as picking into it, or eating with the other hand.
    */
-  hat?: { object: Id; worn: readonly string[]; brings?: Readonly<Record<string, string>> };
+  hat?: { object: Id; worn: readonly string[]; brings?: Readonly<Record<string, string>>; full?: Readonly<Record<string, HatFill>> };
   /** Its stick, where that is an object of the level too, as one leant on a wall: it has it in its hand only while the object is in a state of `held`. */
   stick?: { object: Id; held: readonly string[] };
   /** What it does as a playthrough starts: `following` by default. */

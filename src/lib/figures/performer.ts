@@ -3,7 +3,7 @@
 // next. Nothing is made as it runs. Pure, so it can be tested without a renderer.
 
 import { BONES, boneNumber } from "./frame";
-import type { Tool } from "./held";
+import type { HatFill, Tool } from "./held";
 import type { Move } from "./moves";
 import { HELD, POSE, between, sample, type Tables } from "./tables";
 
@@ -15,6 +15,8 @@ export interface Asked {
   /** They only walk, however fast they go: quicker steps, never a run. */
   walks?: boolean;
   leaps?: number;
+  /** They have their hat in their hands: the movement they stand and go about with it by, and what it is full of, unless that is what this one carries by itself. */
+  hat?: { by: string; full?: HatFill };
   /** Held at one moment of the movement, from 0 to 1. */
   at?: number;
 }
@@ -24,8 +26,9 @@ const STILL = 0.12;
 /** How long one movement takes to go over into the next, in seconds, unless it says otherwise. */
 const ENTER = 0.35;
 
-/** The bones that carry something, which stay as they are while the legs walk. */
+/** The bones that carry something, which stay as they are while the legs walk: those of both arms, or of the left one alone. */
 const ARMS = BONES.map((name) => /^(clavicle|upperarm|lowerarm|hand|fingers|tips|thumb)_/.test(name));
+const LEFT_ARM = BONES.map((name, i) => ARMS[i]! && name.endsWith("_l"));
 
 const ease = (u: number) => u * u * (3 - 2 * u);
 
@@ -37,9 +40,11 @@ export class Performer {
   seconds = 0;
   /** What is in their hands: the tool of what they do, their own stick, or nothing. */
   holds: Tool | "stick" | null = null;
+  /** What the hat in their hands is full of, or null without one. */
+  full: HatFill | null = null;
   /** The tool stands or lies as the pose says, not where both hands have it. */
   planted = false;
-  /** The tool is carried, by the arms alone, so both hands have it. */
+  /** The tool is carried, by both arms alone, so both hands have it. */
   carried = false;
   /** How far the seat of a movement that has one is under them, from 0 to 1, and how high it is. */
   seated = 0;
@@ -55,6 +60,8 @@ export class Performer {
   /** How far they sat already, on a seat as high, as they began what they do now. */
   private sat = 0;
   private enter = ENTER;
+  /** How low their feet were as they began what they do now. */
+  private low = 0;
   private stood = 0;
 
   /** Their stick is out of their hand, as leant on a wall. */
@@ -77,20 +84,21 @@ export class Performer {
   step(dt: number, asked: Asked): void {
     const { tables } = this;
     const goes = asked.speed > STILL;
-    const known = asked.does in this.moves || asked.does === "walk" || asked.does === "run" ? asked.does : "stand";
+    const wants = asked.hat ? this.withHat(asked.does, asked.hat.by, goes) : asked.does;
+    const known = wants in this.moves || wants === "walk" || wants === "run" ? wants : "stand";
     // Something done on the go, or that they go with in a way of its own.
-    const load = this.moves[asked.does];
-    const gait = load?.goes && (goes || load.goes.always) ? tables.going(asked.does) : null;
+    const load = this.moves[wants];
+    const gait = load?.goes && (goes || load.goes.always) ? tables.going(wants) : null;
     const does = gait && !load!.goes!.always ? `${known} going` : gait ? known : goes ? "walk" : known;
     // What is carried on the way changes only the arms, so taking it up or putting it down is a change too.
-    const carries = goes && !gait && load?.arms ? asked.does : null;
+    const carries = goes && !gait && load?.arms ? wants : null;
     const doing = carries ? `${does} with ${carries}` : does;
     this.stood += dt;
     const began = doing !== this.doing;
     if (began) {
       this.from.set(this.pose);
       this.entering = this.doing === "" ? 1 : 0;
-      this.enter = this.moves[does]?.enter ?? ENTER;
+      this.enter = Math.max(this.moves[does]?.enter ?? ENTER, this.moves[this.doing]?.leave ?? 0);
       this.doing = doing;
       this.seconds = 0;
     } else this.seconds += dt;
@@ -118,7 +126,9 @@ export class Performer {
     if (carries) {
       const table = tables.get(carries)!;
       sample(table, (this.stood / table.seconds) % 1, this.other);
-      for (let i = 0; i < BONES.length; i++) if (ARMS[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
+      const arms = load!.arms === "left" ? LEFT_ARM : ARMS;
+      for (let i = 0; i < BONES.length; i++) if (arms[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
+      this.next[HELD + 3] = this.other[HELD + 3]!;
       stick = table.stick;
     }
     const leaps = asked.leaps ?? 0;
@@ -132,17 +142,30 @@ export class Performer {
     if (stick && this.holds !== "stick") for (let k = HELD; k < POSE; k++) this.from[k] = this.next[k]!;
     const tool = (carries ? load : move)?.tool;
     this.holds = tool ?? (stick ? "stick" : null);
+    this.full = tool === "hat" ? (asked.hat?.full ?? (asked.hat ? this.moves[asked.hat.by] : carries ? load : move)?.full ?? null) : null;
     this.planted = stick && !!tool;
     this.carried = !!tool && load?.arms === true;
     const u = asked.at === undefined ? ease(this.entering) : 1;
-    if (u < 1) between(this.from, 0, this.next, 0, u, this.pose);
-    else this.pose.set(this.next);
+    if (u < 1) {
+      between(this.from, 0, this.next, 0, u, this.pose);
+      // Between a pose on straight legs and one on a knee they would go through the ground.
+      if (began) this.low = tables.lowest(this.from);
+      const sinks = this.low + (tables.lowest(this.next) - this.low) * u - tables.lowest(this.pose);
+      if (sinks > 0) tables.lift(this.pose, sinks);
+    } else this.pose.set(this.next);
 
     // The seat comes under them in the second half of sitting down, once the hips are over it. What goes round on a seat is done sitting from the first.
     if (move?.seat) this.seat = move.seat;
     const sits = move?.loops ? (asked.at === undefined ? Math.max(this.sat, this.entering) : 1) : (asked.at ?? this.seconds / (move?.seconds ?? 1)) * 2 - 1;
     const down = move?.seat && !gait ? Math.min(1, Math.max(0, sits)) : 0;
     this.seated = move?.seat ? down : Math.max(0, this.seated - dt / ENTER);
+  }
+
+  /** What they do with their hat in their hands: that movement as they can do it then, and `by` when they stand, or go and it is none to go with. */
+  private withHat(does: string, by: string, goes: boolean): string {
+    const move = this.moves[does];
+    if (!move) return does === "walk" || does === "run" ? does : by;
+    return goes && !move.arms && !move.goes ? by : (move.laden ?? does);
   }
 
   /** A walk or a run at a speed, or in place at its own when there is none. Both are in step, so one goes over into the other. */
