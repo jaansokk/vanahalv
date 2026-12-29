@@ -232,9 +232,9 @@ export const lakeScene: Scene = {
   ],
   land: {
     water: [
-      { shape: "lake-water", shore: "mud" },
+      { shape: "lake-water", shore: "mud", dark: true },
       // On out of sight to both sides, now wider and now narrower.
-      ...([[11.8, 26.2, -25, ACROSS[0]], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1], 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "mud" }) as const),
+      ...([[11.8, 26.2, -25, ACROSS[0]], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1], 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "mud", dark: true }) as const),
     ],
     ground: [{ shapes: ["lake-bed"], of: "mud" }, { shapes: shores.map((s) => s.id), of: "mud", smooth: true }],
     planting: [

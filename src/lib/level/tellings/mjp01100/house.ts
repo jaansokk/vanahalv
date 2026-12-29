@@ -82,7 +82,13 @@ export const houseScene: Scene = {
       prompt: "break-off",
       reach: 1.8,
       gesture: "eat",
-      act: (ctx) => ({ facts: { bites: (ctx.world.facts.bites as number) + 1 }, objects: { "ellis-hole": { state: "torn" } } }),
+      act: (ctx) => {
+        const bites = (ctx.world.facts.bites as number) + 1;
+        // Whoever waits gives up if something holds him up on his way. Each bite of hers calls him again, a hair's breadth beside, or it would be the same errand.
+        const heldUp = !ctx.solved("walls-torn") && ctx.world.companions?.boy?.doing === "waiting" && !boyIsHere(ctx);
+        const comes: CompanionChange = { doing: "waiting", place: { location: PLACE, x: BOY_EATS.x + (bites % 2 ? 0.02 : 0), z: BOY_EATS.z } };
+        return { facts: { bites }, objects: { "ellis-hole": { state: "torn" } }, ...(heldUp ? { companions: { boy: comes } } : {}) };
+      },
     },
   ],
   arrivals: [

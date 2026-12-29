@@ -36,6 +36,22 @@ describe("the boy's hat", () => {
   });
 });
 
+describe("Elli at the wall of bread", () => {
+  it("calls the boy with every bite, if something held him up on his way", () => {
+    const { world: was, kept } = at("over-the-lake");
+    const bite = (bites: number, boy: Place) => {
+      const world = { ...was, facts: { ...was.facts, bites }, companions: { ...was.companions, boy: { doing: "waiting" as const } } };
+      const ctx: LevelContext = { world, kept, variation: {}, at: null, solved: (x) => world.solved.includes(x), sweep: () => null, companion: () => boy };
+      return level.interactions!.find((i) => i.id === "break-off-a-piece")!.act(ctx).companions?.boy;
+    };
+    const [first, second] = [0, 1].map((n) => bite(n, { location: "clearing", x: -4, z: -2 })!.place!);
+    expect(first).not.toEqual(second);
+    for (const p of [first!, second!]) expect(happens("the-boy-eats-the-house", "over-the-lake", p)).toBe(true);
+    // He is at it already.
+    expect(bite(1, { location: "clearing", x: second!.x, z: second!.z })).toBeUndefined();
+  });
+});
+
 describe("the gold", () => {
   it("can be scooped from just inside the door, and not from its threshold, over nothing but floor", () => {
     const state = at("the-gold-is-open");
