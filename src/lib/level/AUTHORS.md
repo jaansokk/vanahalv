@@ -20,7 +20,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 
 ## In this order
 
-1. **List what you need and the game lacks.** Try each thing against the [contract](contract.ts) and [Not yet](README.md#not-yet). Shared code goes in first, in a change of its own.
+1. **List what you need and the game lacks.** Try each thing against the [contract](contract.ts) and [Not yet](README.md#not-yet). Shared code comes first, in commits of its own.
 2. **Seams and light** (`way.ts`): where one scene hands Elli to the next, on flat, clear ground, and which event changes the light. With these fixed, scenes can be written side by side.
 3. **The whole way on bare ground**, with rough boxes for things. Write each scene's rules and its test together, and extend `through.ts` as you go.
 4. **Made things** in place of the boxes, with [`placeMade`](../made/README.md#in-a-level) and [`placeBuilding`](README.md#for-a-levels-designer) for buildings.
@@ -42,7 +42,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 | The camera to turn, or a side view | [Lanes and wider areas](README.md#lanes-and-wider-areas), [Turns](README.md#turns) |
 | Light, by event or in a room | [Light](README.md#light), [A room's light](README.md#a-rooms-light) |
 | A building she walks into | [For a level's designer](README.md#for-a-levels-designer) |
-| Climbing, hanging, swimming | [How each action works, and how to teach it](README.md#how-each-action-works-and-how-to-teach-it) |
+| Climbing, hanging, swimming | [How each action works, and the ground it suits](README.md#how-each-action-works-and-the-ground-it-suits) |
 | Ground, roads, water, trees | [Landscape](README.md#landscape), above all *How to lay out a landscape* |
 | Hints that move | [Guidance](README.md#guidance), above all *Designing for it* |
 | A new thing, person or place | [Made assets](../made/README.md) |
@@ -51,6 +51,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 
 ## What catches people out
 
+- **Don't teach.** The levels are played in no set order, and the few controls are learned once. Give the player things to play with instead, even where nothing comes of them, such as [logs to split](tellings/mjp01006/clearing.ts).
 - **Leave room beside the path.** From above, let Elli go 6 to 10 m off it before an invisible `bound` stops her, over ground that looks like the rest. Give an edge a [border](README.md#landscape) only where it comes near the path, as where the way narrows into a turn. What stands on open ground, a tree or a stone, is a solid shape named in `standing`.
 - **Nothing taller than Elli between her and the camera.** From above the camera looks from +x and +z, so a wall across her way hides her as she comes up to it. A building takes its own walls away. A fence doesn't.
 - **What can be climbed will be.** She catches edges up to 2.56 m from the ground. Something that has to hold her is higher, or a `bound` stands with it.
@@ -76,6 +77,6 @@ Tests say that a level can be played. Only play says whether it is clear, or goo
 
 ## Working side by side
 
-- Scenes are separate files, and so are made things: two people can write them at once. [contract.ts](contract.ts), [validate.ts](validate.ts), [LevelApp.tsx](../../LevelApp.tsx) and the guide are shared, so land changes to those first.
+- Scenes are separate files, and so are made things: two people can write them at once. [contract.ts](contract.ts), [validate.ts](validate.ts), [LevelApp.tsx](../../LevelApp.tsx) and the guide are shared, so make changes to those first.
 - After a merge, write `CREDITS.md` anew with its command. Never merge it by hand.
 - Move behaviour into the runtime once a second level needs it. Until then it stays in the level.
