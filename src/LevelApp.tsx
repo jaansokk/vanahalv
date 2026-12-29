@@ -38,9 +38,9 @@ import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
 import { createPassageShow } from "./lib/level/passageShow";
-import { experienced, newlyExperienced, pagePhrases, passageView, quoteView, showing, staysFor } from "./lib/level/passages";
+import { booksTurn, canTurn, experienced, newlyExperienced, pagePhrases, passageView, quoteView, showing, staysFor } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
-import { bookRoom, layoutBook, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
+import { bookRoom, layoutBook, wordsIn, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { groundDistance, locationAt } from "./lib/level/place";
@@ -494,7 +494,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   useEffect(() => {
     const again = () => {
       if (!reading.current) return;
-      reading.current = setAnew(reading.current, setBook(reading.current.book));
+      const was = spreadRef.current && wordsIn(spreadRef.current.layout);
+      const pages = setBook(reading.current.book);
+      reading.current = setAnew(reading.current, pages, wordsIn(spreadRef.current!.layout) !== was);
       showPage();
     };
     again();
@@ -1388,6 +1390,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     [pagePassages, module, spread],
   );
   const turns = page && reading.current && readingPrompt(reading.current);
+  // Whether the controls say how to turn a line: only where the level has one that turns for this player.
+  const linesTurn = useMemo(() => booksTurn(module, language, quotes), [module, language, quotes]);
 
   return (
     <>
@@ -1514,8 +1518,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
         <FirstControls
           active={open && !ended && !paused && !shown && !staged}
           known={known}
-          page={page === null ? "none" : page.full && pageViews.some((v) => v.original && v.reading) ? "turns" : "plain"}
-          books={quotes === "both" && (module.books?.length ?? 0) > 0}
+          page={page === null ? "none" : page.full && pageViews.some(canTurn) ? "turns" : "plain"}
+          books={linesTurn}
           acted={hasActed}
           translated={translated}
           passed={passed}
@@ -1536,7 +1540,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           onLanguage={chooseLanguage}
           quotes={quotes}
           onQuotes={chooseQuotes}
-          controls={<ControlsCard input={input} mode={language} turns={quotes === "both"} />}
+          controls={<ControlsCard input={input} mode={language} turns={linesTurn} />}
           readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
           onCheckpoint={ended ? undefined : backToCheckpoint}
           onView={setMenu}

@@ -6,7 +6,8 @@ import { SETO_TAG } from "../language/modes";
 import { Passage } from "../../ui/Passage";
 import type { LevelModule, LevelState, PassageDef, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { experienced, newlyExperienced, pageHeard, pagePhrases, passageView, quoteView, showing, staysFor, STAYS, type PassageView } from "./passages";
+import readingYard from "./fixtures/reading-yard.level";
+import { booksTurn, experienced, newlyExperienced, pageHeard, pagePhrases, passageView, quoteView, showing, staysFor, STAYS, type PassageView } from "./passages";
 import { failAttempt, interact, reach, restoreSave, snapshot, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
@@ -165,6 +166,18 @@ describe("quoteView", () => {
       { original: "The end.", reading: null },
     ]);
     expect(pagePhrases(quoteView(passage("ditch-slip"), "en", "reading"))).toEqual([]);
+  });
+
+  it("has lines that turn only in a level whose books show both languages", () => {
+    expect((["en", "et"] as const).map((mode) => booksTurn(readingYard, mode, "both"))).toEqual([true, true]);
+    for (const quotes of ["seto", "reading"] as const) expect(booksTurn(readingYard, "en", quotes)).toBe(false);
+    // Entirely Seto shows no reading, whatever the player chose before.
+    for (const quotes of ["both", "seto", "reading"] as const) expect(booksTurn(readingYard, "seto", quotes)).toBe(false);
+    // Passages with readings, but no book.
+    expect(yard.books ?? []).toEqual([]);
+    expect(booksTurn(yard, "en", "both")).toBe(false);
+    const bare = { ...readingYard, passages: readingYard.passages!.map((p) => ({ ...p, readings: {} })) };
+    expect(booksTurn(bare, "en", "both")).toBe(false);
   });
 
   it("has a screen reader hear what is on the page", () => {

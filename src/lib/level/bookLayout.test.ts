@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { MODES, type ModeId } from "../language/modes";
 import { QUOTES } from "../language/quotes";
-import { PAGE_SHARE, TYPE, bookRoom, layoutBook, linesIn, roughly, unitsOf, type BookLayout, type Measure, type PassageText, type Unit } from "./bookLayout";
+import { PAGE_SHARE, TYPE, bookRoom, layoutBook, linesIn, roughly, unitsOf, wordsIn, type BookLayout, type Measure, type PassageText, type Unit } from "./bookLayout";
 import type { LevelModule } from "./contract";
 import { pagePhrases, quoteView } from "./passages";
 import { pairPhrases, type Phrase } from "./reading";
@@ -108,8 +108,18 @@ describe("a book on the screen", () => {
     expect(high(tight)).toBeLessThanOrEqual(PHONE.height);
   });
 
+  it("has the same words on any screen and with or without lines that turn, and others in another language", () => {
+    const alone = (words: string) => Array.from({ length: 8 }, (_, i) => passage(`p${i}`, words, null));
+    const both = wordsIn(layoutBook(long(8), DESK));
+    expect(both).toBe(SENTENCE.repeat(8));
+    expect(wordsIn(layoutBook(long(8), bookRoom(320, 400)))).toBe(both);
+    expect(wordsIn(layoutBook(alone(SENTENCE), PHONE))).toBe(both);
+    expect(wordsIn(layoutBook(alone(READING), DESK))).toBe(READING.repeat(8));
+  });
+
   it("has nothing of nothing", () => {
     expect(layoutBook([], DESK).leaves).toEqual([]);
+    expect(wordsIn(layoutBook([], DESK))).toBe("");
   });
 });
 

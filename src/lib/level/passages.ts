@@ -115,6 +115,13 @@ export function pagePhrases(view: PassageView): Phrase[] {
   return view.reading === null ? [] : phrasesOf(view.reading.text).map((words) => ({ original: words, reading: null }));
 }
 
+/** Whether what `view` shows turns in a book: only where both its languages are there. */
+export const canTurn = (view: PassageView): boolean => view.original !== null && view.reading !== null;
+
+/** Whether any line of the level's books turns, as the player reads them. */
+export const booksTurn = (module: LevelModule, mode: ModeId, quotes: QuotesId): boolean =>
+  (module.books ?? []).some((book) => (module.passages ?? []).some((p) => book.passages.includes(p.id) && canTurn(quoteView(p, mode, quotes))));
+
 /** What a screen reader says of a passage's page: its reading, or the original where the mode or the passage has none. */
 export function pageHeard(view: PassageView): Shown | null {
   if (view.reading) return { text: view.reading.text, lang: view.reading.lang, fallback: view.reading.fallback };
