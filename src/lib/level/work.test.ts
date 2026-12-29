@@ -36,17 +36,18 @@ describe.each(KINDS)("to %s", (how) => {
     expect(at).toBeGreaterThan(APPROACH_S);
   });
 
-  it("lasts under two seconds, during which further presses wait and she looks at it", () => {
-    expect(WORK[how].s).toBeLessThanOrEqual(2);
+  it("lasts some two seconds, or a little more for both hands full of gold, during which further presses wait and she looks at it", () => {
+    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" ? 2.6 : 2.1);
     expect(busy(g)).toBe(true);
     expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" });
     expect(stepGesture(g, WORK[how].s)).toBeNull();
   });
 
-  it("is played through to its effect, and then lets her go as soon as she is asked to", () => {
-    const { contact, out } = WORK[how];
-    expect(hurried({ ...g, t: contact - 0.01 })).toMatchObject({ t: contact - 0.01 });
-    expect(hurried({ ...g, t: contact })).toMatchObject({ t: out });
+  it("is played through to its effect, or until her hands have what they came for, and then lets her go as soon as she is asked to", () => {
+    const { contact, out, free = contact } = WORK[how];
+    expect(free).toBeGreaterThanOrEqual(contact);
+    expect(hurried({ ...g, t: free - 0.01 })).toMatchObject({ t: free - 0.01 });
+    expect(hurried({ ...g, t: free })).toMatchObject({ t: out });
     expect(hurried({ ...g, t: out + 0.1 })).toMatchObject({ t: out + 0.1 });
   });
 
@@ -165,6 +166,46 @@ describe("a heave", () => {
     expect(low(-1)).toBeCloseTo(low(0), 5);
     expect(low(0)).toBeGreaterThan(0.12);
     expect(low(3)).toBeLessThan(0.6);
+  });
+});
+
+describe("a mouthful", () => {
+  const task: Task = { how: "eat", ahead: 0.38, height: 0.67, tool: null };
+
+  it("goes with one hand to its place, to her mouth as it comes off, and away before she may go on", () => {
+    const by = (t: number) => workAt(task, t).hands.r.mouth!.by;
+    expect([by(0.3), by(WORK.eat.contact), by(1.1)]).toEqual([0, 0, 1]);
+    expect(by(WORK.eat.free!)).toBeLessThan(0.5);
+    expect(by(WORK.eat.out)).toBe(0);
+    for (let t = 0; t < WORK.eat.s; t += 0.05) expect(workAt(task, t).hands.l.mouth).toBeUndefined();
+  });
+
+  it("has her stoop for what is low, and chew with two nods", () => {
+    const low = workAt({ ...task, height: 0.3 }, 0.5);
+    expect(low.down).toBeGreaterThan(workAt(task, 0.5).down + 0.05);
+    expect(low.lean).toBeGreaterThan(0.4);
+    const nods = Array.from({ length: 200 }, (_, i) => workAt(task, 1.38 + (i / 200) * (WORK.eat.s - 1.38)).nod!);
+    expect(nods.filter((n, i) => i > 0 && i < 199 && n > nods[i - 1]! && n >= nods[i + 1]!)).toHaveLength(2);
+  });
+
+  it("holds her as she was once she is asked to go on", () => {
+    const [then, kept] = [workAt(task, 1.45), workAt(task, 1.8, 1.45)];
+    expect(kept).toEqual({ ...then, weight: kept.weight });
+    expect(kept.weight).toBeLessThan(1);
+  });
+});
+
+describe("a scoop", () => {
+  it("takes both hands alike down to the heap and up to her chest, as high in the one as in the other", () => {
+    for (const height of [0.3, 0.6]) {
+      const task: Task = { how: "scoop", ahead: 0.4, height, tool: null };
+      const { l, r } = workAt(task, 0.84).hands;
+      expect(l.wrist.y).toBeLessThan(height + 0.05);
+      expect(r.wrist).toEqual({ ...l.wrist, x: -l.wrist.x });
+      expect(mid(workAt(task, WORK.scoop.free!), "y")).toBeGreaterThan(0.65);
+      // She lifts as it takes effect.
+      expect(mid(workAt(task, WORK.scoop.contact + 0.1), "y")).toBeGreaterThan(l.wrist.y + 0.02);
+    }
   });
 });
 

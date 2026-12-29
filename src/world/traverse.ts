@@ -11,7 +11,7 @@ import { holdAt, inTakenHand, stepHaul, takenPlace, takenPose, type Hauling, typ
 import { TIPTOE } from "../lib/level/reach";
 import type { Water } from "../lib/level/melting";
 import { sunkFalling } from "../lib/level/pulled";
-import { seatedAt, stepSitting, takenAlong, type Sitting } from "../lib/level/sitting";
+import { seatedAt, stepEating, stepSitting, takenAlong, type Eating, type Sitting } from "../lib/level/sitting";
 import { haftTool, workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
@@ -116,6 +116,10 @@ export interface TraversalSetup {
   water: Water | null;
   way: readonly Flat[];
   sitting: Sitting | null;
+  /** Whether a staged moment has her eat there (../lib/level/sitting.ts `eatsIn`), the table she eats from, or null, and how far she is with it. */
+  eats: boolean;
+  table: Vec3 | null;
+  eating: Eating | null;
   /** What a staged moment has her haul at (../lib/level/grapple.ts), and where she stands for it, or null, how far she is with it, and where she has hold of it. */
   haul: (HaulNow & { stand: Flat; face: Flat }) | null;
   hauling: Hauling | null;
@@ -173,6 +177,9 @@ export function createTraversal(
     water: null,
     way: [],
     sitting: null,
+    eats: false,
+    table: null,
+    eating: null,
     haul: null,
     hauling: null,
     hold: null,
@@ -193,6 +200,9 @@ export function createTraversal(
       setup.sunk = 0;
       setup.letGoAt = null;
       setup.sitting = null;
+      setup.eats = false;
+      setup.table = null;
+      setup.eating = null;
       setup.haul = setup.hauling = setup.hold = setup.taken = null;
     },
   };
@@ -412,6 +422,8 @@ export function traverseFrame(f: Frame): void {
   // Or has her sit down: she walks to before the seat, and stays there while she is drawn on it, out of everyone's way.
   const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way) : null;
   tr.sitting = sat?.next ?? null;
+  // And eat there, from when she sits.
+  tr.eating = sat?.next ? stepEating(tr.eating, tr.eats && sat.down === 1, dt) : null;
   if (sat?.velocity) drive = { ...drive, velocity: { ...sat.velocity, y: drive.velocity.y }, face: sat.face };
   if (sat?.place) drive = { ...drive, place: sat.place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
   // Or takes her along on something that glides, seated or standing, through whatever is in the way.
@@ -516,7 +528,7 @@ export function traverseFrame(f: Frame): void {
   const base = book?.hold ?? carriedAt;
   // What she strikes with goes with her hands: up from her hold, down as it lands, and back.
   const work = tr.gesture?.kind === "work" && state.mode.kind === "ground" ? tr.gesture : null;
-  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool }, work.t);
+  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool }, work.t, work.kept);
   playerState.bores = work?.how === "bore" ? { t: work.t, at: work.at } : null;
   // A tool with a handle lies in her right hand all the while, wherever that goes, a blow included.
   const beside = thing?.haft ? haftTool(thing.haft) : null;
@@ -530,7 +542,10 @@ export function traverseFrame(f: Frame): void {
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
   playerState.beside = beside && { tool: beside, handing: handed === null ? null : { weight: handed, at: (held) => handedAt(g, held) ?? held, yaw: restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : restYaw } };
-  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : watches ? tr.watch : null;
+  const seated = sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down, tr.eating, tr.table) : null;
+  // What her work has her look at, as what is in her hands, or else its place, and the table as she eats with nothing to watch.
+  const before = ({ x, y, z }: Vec3): Vec3 => ({ x: at.x + Math.cos(a.yaw) * x + Math.sin(a.yaw) * z, y: at.y + y, z: at.z - Math.sin(a.yaw) * x + Math.cos(a.yaw) * z });
+  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? (pose?.look ? before(pose.look) : g.at) : watches ? tr.watch : seated?.look ? before(seated.look) : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   // As she goes clear she slows, and as ice she stands still.
   f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
@@ -552,7 +567,7 @@ export function traverseFrame(f: Frame): void {
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
-    work: pose ?? taken?.pose ?? hauls?.pose ?? (sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down) : null),
+    work: pose ?? taken?.pose ?? hauls?.pose ?? seated,
     seat: tr.sitting?.from ? along(tr.sitting.seat) : null,
     look,
   });

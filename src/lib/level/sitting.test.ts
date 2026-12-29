@@ -6,7 +6,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather, stepCompany, type Company } from "./companions";
 import type { LevelModule, Place, SeatDef } from "./contract";
 import { seatIn, stage } from "./moments";
-import { beforeSeat, SIT, stepSeated, stepSitting, takenAlong, UPRIGHT, wayToSeat, type Seated, type Sitting } from "./sitting";
+import { beforeSeat, eatsIn, EATS, seatedAt, SIT, stepEating, stepSeated, stepSitting, tableBefore, takenAlong, UPRIGHT, wayToSeat, type Eating, type Seated, type Sitting } from "./sitting";
 import type { Vec3 } from "../traversal/body";
 
 const DT = 1 / 60;
@@ -20,7 +20,7 @@ const m = walkLevel({
       id: "all-sit",
       beats: [
         { seconds: 0.5, elli: { sit: SEAT } },
-        { seconds: 3.5, walk: { ash: { x: 48.1, z: -2.4 } }, sit: { ash: { ...SEAT, x: 48.1 } } },
+        { seconds: 3.5, walk: { ash: { x: 48.1, z: -2.4 } }, sit: { ash: { ...SEAT, x: 48.1 } }, elli: { sit: SEAT, eats: true } },
         { seconds: 1, elli: { face: { x: 48, z: 5 } } },
       ],
     },
@@ -129,6 +129,52 @@ describe("Elli sitting down", () => {
     const at = (beat: number) => seatIn(m, { moment: "all-sit", beat, at: 0, ran: 0 });
     expect([at(0), at(1), at(2)]).toEqual([SEAT, SEAT, SEAT]);
     expect(seatIn(m, { moment: "gets-up", beat: 1, at: 0, ran: 0 })).toBeNull();
+  });
+});
+
+// On her own bones it is in ../workPose.test.ts.
+describe("Elli eating as she sits", () => {
+  it("does while a beat says so, and no longer", () => {
+    const at = (beat: number) => eatsIn(m, { moment: "all-sit", beat, at: 0, ran: 0 });
+    expect([at(0), at(1), at(2)]).toEqual([false, true, false]);
+  });
+
+  it("finds the table before her, whichever way she sits, and none where there is none", () => {
+    for (const [yaw, dx, dz] of [[0, 0, 1], [90, 1, 0], [180, 0, -1]] as const) {
+      const table = walkLevel({ shapes: [{ id: "table", at: [48 + dx * 0.6, 0.7, -3 + dz * 0.6], size: [0.8, 0.1, 0.8] }] });
+      const seat = { x: 48, y: 0.42, z: -3, yaw };
+      const edge = tableBefore(table, started(table).world, seat)!;
+      expect(Math.abs((edge.x - 48) * dx + (edge.z + 3) * dz - 0.2)).toBeLessThan(0.015);
+      expect(edge.y).toBeCloseTo(0.75);
+      expect(tableBefore(table, started(table).world, { ...seat, yaw: yaw + 180 })).toBeNull();
+    }
+  });
+
+  it("comes into it and out of it over half a second", () => {
+    let now: Eating | null = null;
+    let last = 0;
+    for (let t = 0; t < 3; t += DT) {
+      now = stepEating(now, t < 2, DT);
+      expect(Math.abs((now?.weight ?? 0) - last)).toBeLessThanOrEqual(DT / EATS.eases + 1e-9);
+      last = now?.weight ?? 0;
+      if (t > EATS.eases && t < 1.9) expect(last).toBe(1);
+      if (t > 2.6) expect(now).toBeNull();
+    }
+  });
+
+  it("begins and ends as she only sits, her hands on her lap, which take turns in between", () => {
+    const sits = seatedAt(SEAT, 0, 1);
+    const begins = seatedAt(SEAT, 0, 1, { t: 0.4, weight: 0 });
+    for (const s of ["l", "r"] as const) {
+      for (const k of ["x", "y", "z"] as const) expect(begins.hands[s].wrist[k]).toBeCloseTo(sits.hands[s].wrist[k]);
+      expect(begins.hands[s].mouth!.by).toBe(0);
+    }
+    expect(begins).toMatchObject({ lean: sits.lean, back: sits.back, down: sits.down });
+    expect(begins.nod).toBeCloseTo(0);
+    // Her hands take turns.
+    const by = (t: number) => (["r", "l"] as const).map((s) => seatedAt(SEAT, 0, 1, { t, weight: 1 }).hands[s].mouth!.by);
+    expect(by(EATS.round * 0.48)).toEqual([1, 0]);
+    expect(by(EATS.round * 0.98)).toEqual([0, 1]);
   });
 });
 

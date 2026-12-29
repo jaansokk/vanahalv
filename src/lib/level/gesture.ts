@@ -67,7 +67,7 @@ export interface Handover {
  */
 export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
 
-/** She strikes, heaves or bores at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
+/** She strikes, heaves, bores, eats or scoops at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
 export interface Work {
   kind: "work";
   how: GestureKind;
@@ -75,6 +75,8 @@ export interface Work {
   t: number;
   tool: Tool | null;
   hands: Handover | null;
+  /** How far into it she was as she was asked to go on, where she straightens from how she then stood. */
+  kept?: number;
 }
 
 /**
@@ -224,11 +226,12 @@ export function busy(g: Gesture | null): boolean {
   return g?.kind === "reach" || g?.kind === "work";
 }
 
-/** Her work once the player asks her to go on: with its effect over she straightens at once, and before that she carries on. */
+/** Her work once the player asks her to go on: with its effect over, or her mouthful taken, she straightens at once, and before that she carries on. */
 export function hurried(g: Gesture | null): Gesture | null {
   if (g?.kind !== "work") return g;
-  const { contact, out } = WORK[g.how];
-  return g.t >= contact && g.t < out ? { ...g, t: out } : g;
+  const { contact, out, free } = WORK[g.how];
+  if (g.t < (free ?? contact) || g.t >= out) return g;
+  return free === undefined ? { ...g, t: out } : { ...g, t: out, kept: g.t };
 }
 
 /** Rises from 0 to 1 over `rise` seconds, holds, and falls back to 0 by `end`. */

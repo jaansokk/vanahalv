@@ -30,7 +30,7 @@ import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
 import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
-import { wayToSeat } from "./lib/level/sitting";
+import { eatsIn, tableBefore, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -612,8 +612,13 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       if (!now) traversal.carried = null;
       if (!now && stateRef.current.world.ending !== null) return;
       const seat = now && seatIn(module, now);
-      if (seat && seat !== traversal.seat) traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
+      if (seat && seat !== traversal.seat) {
+        traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
+        // It stays hers until she has her hands back, also as play goes on.
+        traversal.table = tableBefore(module, stateRef.current.world, seat);
+      }
       traversal.seat = seat;
+      traversal.eats = now !== null && eatsIn(module, now);
       // What she hauls at, held as the world on show has it, and what has caught her: carried off, she stays so until she is put back.
       const haul = now && haulIn(module, now);
       const hauled = haul && module.sweeps?.find((s) => s.id === haul.sweep);
