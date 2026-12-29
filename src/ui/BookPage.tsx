@@ -25,6 +25,8 @@ import { Ui } from "./Words";
 //
 // A screen reader hears the page's reading whole, once, as it is turned to, and none of the words as
 // they come.
+//
+// Where the player chose to read one language alone, its words come up in the same way and nothing turns.
 
 /**
  * How many of a page's groups of words have come up. The words alone listen to it, so a few more of
@@ -57,7 +59,7 @@ interface BookPageProps {
   /** The page as it is shown, or null while she reads nothing. */
   shown: ReadingShown | null;
   words: WordsUp;
-  /** The page's passages in the player's language. */
+  /** The page's passages as the player wants to read them, the same as `layout` is set in. */
   views: readonly PassageView[];
   /** The book as it is set, and the room it is set in. */
   layout: BookLayout | null;
@@ -155,7 +157,7 @@ function Page({ shown, words, leaf, layout, room, views, plan, mode, paused, onC
   return (
     <section className="book-page" data-phase={shown.phase} data-paused={paused} style={set as React.CSSProperties} aria-label={uiPlain(mode, "reading.book")}>
       {/* Set in other words, it starts afresh. */}
-      <Lines key={views.map((v) => `${v.id}:${v.reading?.lang}`).join()} leaf={leaf} views={views} plan={plan} words={words} hurried={shown.hurried} full={shown.full} paused={paused} onTurned={onTurned} />
+      <Lines key={views.map((v) => `${v.id}:${v.original?.lang}:${v.reading?.lang}`).join()} leaf={leaf} views={views} plan={plan} words={words} hurried={shown.hurried} full={shown.full} paused={paused} onTurned={onTurned} />
     </section>
   );
 }
@@ -330,7 +332,7 @@ function Lines({ leaf, views, plan, words, hurried, full, paused, onTurned }: Li
             })}
           </span>
         ));
-        const lang = view.original!.lang;
+        const lang = (view.original ?? view.reading!).lang;
         if (unit.reading === null)
           return (
             <div key={i} className="book-unit" data-apart={apart} aria-hidden="true">

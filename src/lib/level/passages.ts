@@ -5,9 +5,10 @@
 // case or Unicode normalisation. Pure, so it can be tested.
 
 import { MODES, SETO_TAG, type ModeId } from "../language/modes";
+import type { QuotesId } from "../language/quotes";
 import type { Shown } from "../language/text";
 import type { LevelModule, LevelState, PassageDef, Permission, ReadingDef, Review } from "./contract";
-import { pairPhrases, type Phrase } from "./reading";
+import { pairPhrases, phrasesOf, type Phrase } from "./reading";
 import { enactedBy } from "./state";
 
 /** Whether the player has seen `p`: kept as seen, as a page read in a book is, or its action in `state`, its work solved, its ending reached or its failure kept. */
@@ -40,7 +41,7 @@ export function showing(module: LevelModule, shown: readonly string[], state: Le
 /** The least and the most time a passage stays by itself, in ms. */
 export const STAYS = Object.freeze({ least: 8000, most: 15000 });
 
-/** How long a passage just acted out stays unless closed sooner, in ms: about as long as both its texts take to read. */
+/** How long a passage just acted out stays unless closed sooner, in ms: about as long as what it shows takes to read. */
 export function staysFor(view: PassageView): number {
   const letters = (view.original?.text.length ?? 0) + (view.reading?.text.length ?? 0);
   return Math.min(STAYS.most, Math.max(STAYS.least, 3000 + letters * 48));
@@ -57,10 +58,10 @@ export interface ShownReading {
   review: Review;
 }
 
-/** What a passage shows in a mode. */
+/** What a passage shows in a mode. With neither its original nor a reading, its permission covers the reference only. */
 export interface PassageView {
   id: string;
-  /** The original exactly as written, with its language's tag, or null when its permission covers the reference only. */
+  /** The original exactly as written, with its language's tag, or null when its permission covers the reference only or the player wants the reading alone. */
   original: { text: string; lang: string } | null;
   /** The reading in the mode's language, or in English, marked, or null. */
   reading: ShownReading | null;
@@ -92,9 +93,26 @@ export function passageView(p: PassageDef, mode: ModeId): PassageView {
   };
 }
 
-/** The phrases of a passage's page, which come up in the original's words, each with the reading it turns into. */
+/**
+ * What `p` shows as a quote or in a book, where the player chooses: as `passageView` has it, the
+ * original alone, or the reading alone. Without any reading to show, the original stands in for it.
+ * The menu's list of passages, which is the record of the telling, shows `passageView` whole.
+ */
+export function quoteView(p: PassageDef, mode: ModeId, quotes: QuotesId): PassageView {
+  const view = passageView(p, mode);
+  if (view.original !== null && quotes === "seto") return { ...view, reading: null, noReading: false };
+  if (view.reading !== null && quotes === "reading") return { ...view, original: null };
+  return view;
+}
+
+/**
+ * The phrases of a passage's page: the original's, each with the reading it turns into, or those of
+ * the one language it shows. A reading alone turns into nothing, so it falls into phrases at its own
+ * commas and ends, not where the level cuts it to match the original.
+ */
 export function pagePhrases(view: PassageView): Phrase[] {
-  return view.original === null ? [] : pairPhrases(view.original.text, view.reading?.text ?? null, view.reading?.phrases);
+  if (view.original !== null) return pairPhrases(view.original.text, view.reading?.text ?? null, view.reading?.phrases);
+  return view.reading === null ? [] : phrasesOf(view.reading.text).map((words) => ({ original: words, reading: null }));
 }
 
 /** What a screen reader says of a passage's page: its reading, or the original where the mode or the passage has none. */

@@ -12,7 +12,7 @@ const over = (input: "keys" | "touch", mode: ModeId = "en", active = true, more:
   renderToStaticMarkup(<FirstControls active={active} known={new Set()} page="none" books acted={false} translated={false} passed={false} offered={false} input={input} mode={mode} onLearnt={() => {}} {...more} />);
 /** The parts in sight. */
 const seen = (html: string) => [...html.matchAll(/data-part="(\w+)" data-done="false"/g)].map((m) => m[1]);
-const card = (input: "keys" | "touch", mode: ModeId = "en") => renderToStaticMarkup(<ControlsCard input={input} mode={mode} />);
+const card = (input: "keys" | "touch", mode: ModeId = "en", turns = true) => renderToStaticMarkup(<ControlsCard input={input} mode={mode} turns={turns} />);
 const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("the first controls", () => {
@@ -55,6 +55,14 @@ describe("the first controls", () => {
   it("wait out of sight while she can't move", () => {
     expect(over("keys")).toContain('data-on="true"');
     expect(over("keys", "en", false)).toContain('data-on="false"');
+  });
+
+  it("don't say in the menu how to turn a line where none turns", () => {
+    for (const input of ["keys", "touch"] as const) {
+      const [all, fewer] = [card(input).match(/<dt>/g)!, card(input, "en", false).match(/<dt>/g)!];
+      expect(fewer).toHaveLength(all.length - 1);
+      expect(words(card(input, "en", false))).not.toMatch(/translat/i);
+    }
   });
 
   it("are all in the menu, for the keys and for touch, in each language", () => {

@@ -96,7 +96,7 @@ export function phrasesOf(text: string): string[] {
   return phrases;
 }
 
-/** A phrase of a page's original and the same phrase in its reading, or null where there is no reading. */
+/** A phrase of the words that come up on a page, the original's unless the player reads the reading alone, and the same phrase in the reading it turns into, or null where it turns into none. */
 export interface Phrase {
   original: string;
   reading: string | null;

@@ -13,7 +13,8 @@ import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, typ
 import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
 import { MODES, type ModeId } from "./lib/language/modes";
-import { keepLanguage, localStore, startLanguage } from "./lib/language/preference";
+import { keepLanguage, keepQuotes, localStore, startLanguage, startQuotes } from "./lib/language/preference";
+import type { QuotesId } from "./lib/language/quotes";
 import { plain } from "./lib/language/text";
 import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
@@ -37,7 +38,7 @@ import { lightAt, shade, type Lighting } from "./lib/level/light";
 import { glowShares, roomsLit, roomsOf, shiningAt } from "./lib/level/roomLight";
 import { hasFogSwitch, withFog, type LevelOptions } from "./lib/level/options";
 import { createPassageShow } from "./lib/level/passageShow";
-import { experienced, newlyExperienced, pagePhrases, passageView, showing, staysFor } from "./lib/level/passages";
+import { experienced, newlyExperienced, pagePhrases, passageView, quoteView, showing, staysFor } from "./lib/level/passages";
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { bookRoom, layoutBook, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
@@ -133,7 +134,7 @@ const LINE_MS = 4000;
 const FAIL_MS = 2500;
 /** How far above her feet a spot lies that a moment has Elli watch and that gives no height, in metres. */
 const WATCH_HEIGHT = 0.8;
-/** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
+/** The browser's local storage: the language preferences and, under keys of their own, the levels' saves. */
 const store = localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
 const fresh = params.has("fresh");
@@ -208,13 +209,14 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} detailSwitch={options.detail !== null} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} firstQuotes={startQuotes(options.quotes, store)} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} detailSwitch={options.detail !== null} />;
 }
 
 interface LevelPlayProps {
   module: LevelModule;
   opened: Opened;
   firstLanguage: ModeId;
+  firstQuotes: QuotesId;
   choices: Record<string, string>;
   validation: LevelValidation;
   /** Whether this test level shows a switch that clears its fog, and how it starts. */
@@ -240,7 +242,7 @@ interface Timing {
   controlMs: number;
 }
 
-function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwitch, firstFog, detailSwitch }: LevelPlayProps) {
+function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, validation, fogSwitch, firstFog, detailSwitch }: LevelPlayProps) {
   const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
@@ -279,8 +281,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [page, setPage] = useState<ReadingShown | null>(null);
   const pageRef = useRef<ReadingShown | null>(null);
   const words = useMemo(createWordsUp, []);
-  // The book as it is set on this screen in the player's language, while she has it.
-  const [spread, setSpread] = useState<{ layout: BookLayout; room: BookRoom } | null>(null);
+  // The book as it is set on this screen, while she has it, and the language and the choice of quotes it
+  // is set in, so that its lines and its words are always of one piece as the player changes either.
+  const [spread, setSpread] = useState<{ layout: BookLayout; room: BookRoom; language: ModeId; quotes: QuotesId } | null>(null);
   const spreadRef = useRef(spread);
   // What she put down to have her hands free for a book, until she opens it or turns to something else.
   const laid = useRef<Id | null>(null);
@@ -324,6 +327,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [language, setLanguage] = useState<ModeId>(firstLanguage);
   const languageRef = useRef(language);
   languageRef.current = language;
+  // How quotes and books show the telling's words: a preference too, changed in the same place.
+  const [quotes, setQuotes] = useState<QuotesId>(firstQuotes);
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
   const t = useCallback((key: string, name: string | null = null) => textOf(module, language, key, name), [module, language]);
   // The menu, which pauses the level: the frame loop stops, Elli takes no keys and the page under it is inert.
   const [menu, setMenu] = useState<MenuView | null>(null);
@@ -340,7 +347,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [passages] = useState(() =>
     createPassageShow(setFresh, (id) => {
       const passage = (module.passages ?? []).find((p) => p.id === id);
-      return passage ? staysFor(passageView(passage, languageRef.current)) : 0;
+      return passage ? staysFor(quoteView(passage, languageRef.current, quotesRef.current)) : 0;
     }),
   );
   useEffect(() => () => passages.clear(), [passages]);
@@ -445,22 +452,23 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   // What happens when she comes into water too deep to stand in with her hands full: set once the
   // playthrough's steps can be applied, below.
   const letGoNow = useRef<() => void>(() => {});
-  /** Sets `book` in the player's language on the screen as it is now, and gives its pages. */
+  /** Sets `book` as the player wants to read it on the screen as it is now, and gives its pages. */
   const setBook = useCallback(
     (book: Id): Pages => {
       const room = bookRoom(window.innerWidth, window.innerHeight);
+      const as = { language: languageRef.current, quotes: quotesRef.current };
       const texts = (bookOf(module, book)?.passages ?? []).flatMap((id) => {
         const passage = module.passages?.find((p) => p.id === id);
-        return passage ? [{ passage: id, phrases: pagePhrases(passageView(passage, languageRef.current)) }] : [];
+        return passage ? [{ passage: id, phrases: pagePhrases(quoteView(passage, as.language, as.quotes)) }] : [];
       });
-      const next = { room, layout: layoutBook(texts, room, serif()) };
+      const next = { room, layout: layoutBook(texts, room, serif()), ...as };
       spreadRef.current = next;
       setSpread(next);
       return next.layout.leaves.map((leaf) => leaf.passages);
     },
     [module],
   );
-  // A page's words and when they come up, worked out once for each page as it is set: the original's, whatever the player's language.
+  // A page's words and when they come up, worked out once for each page as it is set: the original's, or the reading's where the player reads that alone.
   const plans = useRef(new WeakMap<BookLeaf, PagePlan>());
   const planOf = useCallback(
     (r: Reading): PagePlan => {
@@ -482,7 +490,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     pageRef.current = next;
     setPage(next);
   }, [planOf, words]);
-  // A screen turned round, or another language, sets the book anew while she reads it.
+  // A screen turned round, another language or another choice of quotes sets the book anew while she reads it.
   useEffect(() => {
     const again = () => {
       if (!reading.current) return;
@@ -492,7 +500,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     again();
     window.addEventListener("resize", again);
     return () => window.removeEventListener("resize", again);
-  }, [language, setBook, showPage]);
+  }, [language, quotes, setBook, showPage]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
   // ledge is safe to pull up onto, all read from the playthrough as it is.
@@ -1218,7 +1226,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const chooseLanguage = (m: ModeId) => {
     setLanguage(m);
     keepLanguage(store, m);
-    setMenu("list");
+  };
+  const chooseQuotes = (q: QuotesId) => {
+    setQuotes(q);
+    keepQuotes(store, q);
   };
 
   // With ?debug, checks in the browser can read the playthrough.
@@ -1243,6 +1254,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       },
       get language() {
         return languageRef.current;
+      },
+      get quotes() {
+        return quotesRef.current;
       },
       get passages() {
         return experienced(module, stateRef.current).map((p) => p.id);
@@ -1369,7 +1383,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const freshPassage = putBy || paused ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
   quoted.current = freshPassage !== null && where.view === "side" && window.innerHeight <= LOW_SCREEN;
   const pagePassages = page?.passages;
-  const pageViews = useMemo(() => (pagePassages ?? []).flatMap((id) => (module.passages ?? []).filter((p) => p.id === id).map((p) => passageView(p, language))), [pagePassages, module, language]);
+  const pageViews = useMemo(
+    () => (spread === null ? [] : (pagePassages ?? []).flatMap((id) => (module.passages ?? []).filter((p) => p.id === id).map((p) => quoteView(p, spread.language, spread.quotes)))),
+    [pagePassages, module, spread],
+  );
   const turns = page && reading.current && readingPrompt(reading.current);
 
   return (
@@ -1487,7 +1504,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           note={unsaved ? t("@save-failed") : null}
           ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
           sky={where.view === "side"}
-          passage={freshPassage && passageView(freshPassage, language)}
+          passage={freshPassage && quoteView(freshPassage, language, quotes)}
           onClosePassage={passages.close}
           onAgain={again}
           onMenu={() => setMenu("list")}
@@ -1497,8 +1514,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         <FirstControls
           active={open && !ended && !paused && !shown && !staged}
           known={known}
-          page={page === null ? "none" : page.full && pageViews.some((v) => v.reading) ? "turns" : "plain"}
-          books={(module.books?.length ?? 0) > 0}
+          page={page === null ? "none" : page.full && pageViews.some((v) => v.original && v.reading) ? "turns" : "plain"}
+          books={quotes === "both" && (module.books?.length ?? 0) > 0}
           acted={hasActed}
           translated={translated}
           passed={passed}
@@ -1517,7 +1534,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           fullscreen={canFullscreen ? fullscreen : null}
           language={language}
           onLanguage={chooseLanguage}
-          controls={<ControlsCard input={input} mode={language} />}
+          quotes={quotes}
+          onQuotes={chooseQuotes}
+          controls={<ControlsCard input={input} mode={language} turns={quotes === "both"} />}
           readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
           onCheckpoint={ended ? undefined : backToCheckpoint}
           onView={setMenu}
