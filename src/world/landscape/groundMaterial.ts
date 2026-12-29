@@ -1,6 +1,6 @@
 import { Color, MeshStandardMaterial } from "three";
 import { LAND_KINDS, type LandKind } from "../../lib/level/landscape/contract";
-import { seen } from "../steady";
+import { canBeCalm, seenOf } from "../steady";
 import { photoMaps } from "../surface";
 
 // The land's one material: every kind of ground in it, blended by how much of each there is at a
@@ -52,7 +52,6 @@ uniform sampler2D uLandNormal;
 uniform sampler2D uLandStone;
 uniform vec3 uKind[ 7 ];
 uniform vec3 uKindToo[ 7 ];
-uniform vec2 uSeen;
 
 float lHash( vec2 p ) {
   vec3 q = fract( vec3( p.xyx ) * 0.1031 );
@@ -104,9 +103,13 @@ const COLOUR = /* glsl */ `
 vec2 lp = vLand.xz;
 float lWide = lNoise( lp * 0.19 + 3.1 );
 float lMid = lNoise( lp * 0.83 - 5.7 ) * 0.6 + lNoise( lp * 2.1 + 1.9 ) * 0.4;
-// Metres in a pixel, and how much to draw of a pattern with so many cells in a metre (../steady.ts).
-float lPixel = max( length( dFdx( lp ) ), length( dFdy( lp ) ) );
-#define lSeen( cells ) ( 1.0 - smoothstep( uSeen.x, uSeen.y, ( cells ) * lPixel ) )
+// How much to draw of a pattern with so many cells in a metre (../steady.ts).
+#ifdef CALM
+  float lPixel = max( length( dFdx( lp ) ), length( dFdy( lp ) ) );
+  #define lSeen( cells ) ${seenOf("( cells ) * lPixel")}
+#else
+  #define lSeen( cells ) 1.0
+#endif
 float lFine = mix( 0.5, lNoise( lp * 6.3 ), lSeen( 6.3 ) ) * 0.6 + mix( 0.5, lNoise( lp * 14.7 + 9.1 ), lSeen( 14.7 ) ) * 0.4;
 float lNear = 1.0 - smoothstep( 14.0, 34.0, length( vViewPosition ) );
 
@@ -227,7 +230,6 @@ export function groundMaterial(): MeshStandardMaterial {
     uLandStone: { value: photoMaps("lichen_rock").map },
     uKind: { value: LAND_KINDS.map((k) => new Color(COLOURS[k][0])) },
     uKindToo: { value: LAND_KINDS.map((k) => new Color(COLOURS[k][1])) },
-    uSeen: seen,
   };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -239,5 +241,5 @@ export function groundMaterial(): MeshStandardMaterial {
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`);
   };
   m.customProgramCacheKey = () => "land-2";
-  return m;
+  return canBeCalm(m);
 }

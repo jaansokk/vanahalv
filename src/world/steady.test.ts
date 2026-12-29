@@ -1,20 +1,23 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { seen, steady } from "./steady";
+import { Group, Mesh, MeshStandardMaterial } from "three";
+import { describe, expect, it } from "vitest";
+import { canBeCalm, steady } from "./steady";
 
 describe("patterns too fine to see", () => {
-  afterEach(() => steady(false));
+  const scene = new Group();
+  const [knows, other] = [canBeCalm(new MeshStandardMaterial()), new MeshStandardMaterial()];
+  knows.defines = { STANDARD: "", SURF_TEX: "" };
+  scene.add(new Mesh(undefined, knows), new Mesh(undefined, [knows, other]));
 
-  it("are drawn to their end in the game itself, however far off", () => {
-    // A kilometre in one pixel, of the finest pattern there is, 52 cells in a metre.
-    expect(seen.value.x).toBeGreaterThan(52_000);
-  });
-
-  it("are gone by about a cell in a pixel when they are to be steady, and come back after", () => {
-    const before = seen.value.clone();
-    steady(true);
-    expect(seen.value.x).toBeLessThan(0.5);
-    expect(seen.value.y).toBeLessThanOrEqual(1.2);
-    steady(false);
-    expect(seen.value).toEqual(before);
+  it("are calmed only in materials that know how, and drawn as before after", () => {
+    const [before, untouched] = [{ ...knows.defines }, other.version];
+    steady(scene, true);
+    expect(knows.defines).toEqual({ ...before, CALM: "" });
+    // Shared by two things, it is made anew once.
+    expect(knows.version).toBe(1);
+    steady(scene, false);
+    expect(knows.defines).toEqual(before);
+    expect(knows.version).toBe(2);
+    expect(other.version).toBe(untouched);
+    expect(other.defines).not.toHaveProperty("CALM");
   });
 });

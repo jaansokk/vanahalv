@@ -6,7 +6,7 @@ import { openPlaythrough } from "../level/saves";
 import { around, codeWord, headed, middle, reportOf, saved, steady, steadyMean, stretchOf, verdict, type Device, type Frame, type PlaceResult, type Tried } from "./figures";
 import { apartStore, nextPlace, openAtCheckpoint, readBenchOptions, readKept } from "./options";
 import { partOf } from "./parts";
-import { PLANS, kept, plansReport, rates } from "./plans";
+import { HELD, PLANS, kept, plansReport, rates } from "./plans";
 import { codeSpeed } from "./speed";
 
 const module = level as LevelModule;
@@ -168,8 +168,13 @@ describe("the plans over time", () => {
   });
 
   it("are reported one after another, under the device", () => {
-    const text = headed(device, [plansReport({ place: "by-the-gate", view: "side", each: 10_000, rest: 30_000, timed: [{ plan: PLANS.find((p) => p.id === "a")!, picture: "734 × 329", rates: [60, 60, 60] }] })]);
-    for (const said of ["A phone", "== by-the-gate (side), the plans over time", "every 10 s, each plan after 30 s of rest", "Plan A: pixel ratio 1", " 60  60  60", "It held steady"]) expect(text).toContain(said);
+    const report = (free: number) =>
+      headed(device, [plansReport({ place: "by-the-gate", view: "side", each: 10_000, rest: 30_000, timed: [{ plan: PLANS.find((p) => p.id === "a")!, picture: "734 × 329", rates: [60, 60, 60], free, code: 1.84 }] })]);
+    const text = report(60);
+    for (const said of ["A phone", "== by-the-gate (side), the plans over time", "every 10 s, each plan after 30 s of rest", "Plan A: pixel ratio 1", " 60  60  60", "It held steady", "could draw 60 times a second", "Code ran in 1.8 ms"]) expect(text).toContain(said);
+    // Safari halves the page's 60 in Low Power Mode, and then the figures don't show what the phone can do.
+    expect(text).not.toContain(HELD);
+    expect(report(30)).toContain(HELD);
   });
 
   it("end with the game as it is", () => {

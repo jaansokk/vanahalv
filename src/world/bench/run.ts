@@ -2,7 +2,8 @@
 
 import type { RootState } from "@react-three/fiber";
 import { middle, stretchOf, type Pair, type PlaceResult, type Tried } from "../../lib/bench/figures";
-import { PLANS, rates, type Timed } from "../../lib/bench/plans";
+import { HELD, PLANS, held, rates, type Timed } from "../../lib/bench/plans";
+import { codeSpeed } from "../../lib/bench/speed";
 import { changesFor, type Changes } from "./changes";
 import { Stopped, burst, finishing, timeDrawing, watch } from "./watch";
 
@@ -25,9 +26,11 @@ export interface Doing {
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 /** How long each plan is played, in stretches of this long, and how long the graphics chip rests before each. */
-const PLAN_MS = 90_000;
+const PLAN_MS = 60_000;
 export const EACH_MS = 10_000;
 export const REST_MS = 30_000;
+/** How long the page's own beat is counted, at the end of a rest. */
+const BEAT_MS = 2000;
 
 /** What is timed, and what can be changed in it. */
 export interface Stage extends Changes {
@@ -54,13 +57,28 @@ const pictureNow = ({ state }: Stage) => {
 
 const playing = ({ state }: Stage) => state().frameloop === "always" && !document.hidden;
 
-/** Leaves the last picture standing for `ms`, so the graphics chip has nothing to do. */
-async function rest({ state }: Stage, ms: number): Promise<void> {
+/** How many times a second the browser lets the page draw, whether or not it does. */
+function beat(ms: number): Promise<number> {
+  return new Promise((resolve) => {
+    const at: number[] = [];
+    const next = (now: number) => {
+      at.push(now);
+      // The middle gap, so that the page being out of sight for a while doesn't count.
+      if (now - at[0]! >= ms) resolve(1000 / middle(at.slice(1).map((t, i) => t - at[i]!)));
+      else window.requestAnimationFrame(next);
+    };
+    window.requestAnimationFrame(next);
+  });
+}
+
+/** Leaves the last picture standing for `ms`, so the graphics chip has nothing to do. Gives the page's own beat by then. */
+async function rest({ state }: Stage, ms: number): Promise<number> {
   try {
     // The page may be drawn anew meanwhile, which starts the canvas again.
-    for (const until = performance.now() + ms; performance.now() < until; await wait(200)) {
+    for (const until = performance.now() + ms - BEAT_MS; performance.now() < until; await wait(200)) {
       if (state().frameloop !== "never") state().setFrameloop("never");
     }
+    return await beat(BEAT_MS);
   } finally {
     state().setFrameloop("always");
   }
@@ -83,11 +101,11 @@ export async function timePlans(stage: Stage, say: (doing: Doing) => void): Prom
       stage.only(plan.changes);
       await wait(0);
       burst(stage.state, 1, false);
-      await rest(stage, REST_MS);
-      say(about);
+      const free = await rest(stage, REST_MS);
+      say({ ...about, label: held(free) ? `${plan.label}. ${HELD}` : plan.label });
       let at = 0;
       const beats = (await watch(PLAN_MS + EACH_MS / 10, 2)).map((f) => ({ at: (at += f.gap), gap: f.gap }));
-      timed.push({ plan, picture: pictureNow(stage), rates: rates(beats, EACH_MS) });
+      timed.push({ plan, picture: pictureNow(stage), rates: rates(beats, EACH_MS), free, code: codeSpeed(() => performance.now()) });
     }
     return timed;
   } finally {

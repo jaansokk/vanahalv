@@ -10,7 +10,7 @@ import {
   type Texture,
 } from "three";
 import { strawUrl, textureUrl } from "../lib/assets";
-import { seen } from "./steady";
+import { canBeCalm, seenOf } from "./steady";
 
 // Surfaces for the slice, added to MeshStandardMaterial so lighting, shadows and fog still work.
 // - Procedural: colour, grain, patches and bump from 3D noise in the shader.
@@ -145,7 +145,6 @@ const COMMON_FRAGMENT = /* glsl */ `
   uniform float uSurfAccentScale;
   uniform float uSurfDetail;
   uniform vec2 uSurfRough;
-  uniform vec2 uSeen;
   #ifdef SURF_TEX
     varying vec3 vSurfNormal;
     uniform sampler2D uSurfMap;
@@ -178,19 +177,25 @@ const COMMON_FRAGMENT = /* glsl */ `
                    mix(sHash(i + vec3(0, 1, 1)), sHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
   // How much of a pattern to draw, by how many of its cells a pixel covers (./steady.ts).
-  float sSeen(float cells) {
-    return 1.0 - smoothstep(uSeen.x, uSeen.y, cells);
-  }
-  // Each octave has twice the cells of the one before, so once one is too fine to see, the rest are left at their mean.
+  #ifdef CALM
+    #define sSeen(cells) ${seenOf("cells")}
+  #else
+    #define sSeen(cells) 1.0
+  #endif
   float sFbm(vec3 p, float cells) {
     float v = 0.0;
     float a = 0.5;
     for (int i = 0; i < 5; i++) {
-      float seen = sSeen(cells);
-      if (seen <= 0.0) return v + a - 0.015625;
-      v += a * mix(0.5, sNoise(p), seen);
+      #ifdef CALM
+        // Each octave has twice the cells of the one before, so once one is too fine to see, the rest are left at their mean.
+        float seen = sSeen(cells);
+        if (seen <= 0.0) return v + a - 0.015625;
+        v += a * mix(0.5, sNoise(p), seen);
+        cells *= 2.03;
+      #else
+        v += a * sNoise(p);
+      #endif
       p = p * 2.03 + vec3(13.1, 7.7, 3.3);
-      cells *= 2.03;
       a *= 0.5;
     }
     return v;
@@ -343,7 +348,6 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
     uSurfAccentScale: { value: o.accentScale ?? 1 },
     uSurfDetail: { value: o.detail ?? 1 },
     uSurfRough: { value: new Vector2(...(o.roughness ?? [0.85, 1])) },
-    uSeen: seen,
   };
   if (o.straw) Object.assign(uniforms, { uSurfStraw: { value: load(strawUrl(), true) } });
   if (o.photo) {
@@ -370,7 +374,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   };
   // The defines differ per material; the shader source does not.
   m.customProgramCacheKey = () => "surface";
-  return m;
+  return canBeCalm(m);
 }
 
 /** The project's surfaces, made once and shared. */

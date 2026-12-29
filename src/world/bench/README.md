@@ -5,10 +5,10 @@
 ## Running it
 
 1. Open the page over **https**, or on the same computer. Safari turns its fast compilers off on plain `http` pages, such as a dev server's address on the local network, and the figures are then of no use. The report says when this has happened.
-2. On a phone, turn Low Power Mode off and hold the phone as it is played.
+2. On a phone, turn Low Power Mode off, let the phone cool if it is warm, and hold it as it is played. To compare two runs, start both with the phone in the same state.
 3. Choose what to find out:
    - **Measure here** tries changes one at a time, about two minutes a place, to see what is heavy.
-   - **Time the plans** plays each [plan](#plans) for a minute and a half after a rest, about eight minutes in all, to see whether the device stays quick.
+   - **Time the plans** plays each [plan](#plans) for a minute after a rest of half a minute, about eight minutes in all, to see whether the device stays quick.
 4. Leave the page as it is until the report shows. Taps do nothing in play meanwhile.
 5. Tap **Copy**, and paste the report where it is needed. Nothing is sent anywhere.
 
@@ -40,13 +40,16 @@ The changes are for measuring only. Some look wrong on purpose, and none is a pr
 
 A plan is several changes together. The buttons at the top switch between them while playing, with the frames a second beside them, so the look can be judged as well as the speed. They are in [plans.ts](../../lib/bench/plans.ts):
 
-- **Plan A:** a pixel ratio of 1, no smooth edges, and a lens 1.2 times as long. An iPhone 16 holds 41 to 48 frames a second with it, where the game as it is falls from 30 to 12. Thin grass, edges and textures flicker as the camera moves.
+- **Plan A:** a pixel ratio of 1, no smooth edges, and a lens 1.2 times as long. Thin grass, edges and textures flicker as the camera moves.
 - **Plan C:** Plan A with smooth edges and calmer patterns, against that flicker.
 - **Plan D:** Plan C at a pixel ratio of 1.25.
+- **Plan E:** Plan C without shadows, bloom, grading and grain. On a Mac, half of what Plan C costs is left even with next to no pixels, and the shadows are the largest part of it.
+
+The same phone can give very different figures. An iPhone 16 held Plan A at 41 to 48 frames a second one time, and two hours later it fell from 32 to 16. So don't judge a plan by one run.
 
 Calmer patterns stop where they would be finer than the pixels ([steady.ts](../steady.ts)): the ground's gravel and needles, and the grain of wood and stone. Finer than that they are only noise, which changes as the camera moves.
 
-**Time the plans** gives the frames a second in every ten seconds, so a slowdown shows as it happens. The graphics rest for 30 seconds before each plan, with the last picture left standing. The game as it is comes last, so its heat isn't left over for the others.
+**Time the plans** gives the frames a second in every ten seconds, so a slowdown shows as it happens. It also gives how often the browser let the page draw when nothing was being drawn. That is about 60 on most phones. **The page was held back** stands where it was about 30, as Safari does in Low Power Mode, and the figures then don't show what the phone can do. The graphics rest for 30 seconds before each plan, with the last picture left standing. The game as it is comes last, so its heat isn't left over for the others.
 
 A plan is a trial. The game's own hints still reckon with the usual lens, so one may point at something just out of sight.
 
@@ -56,4 +59,4 @@ The dev server always has it. A build has it only when made with `VANAHALV_BENCH
 
 ## Adding a change to try
 
-Add it to `changesFor` in [changes.ts](changes.ts), with a `set` that turns it on and puts everything back. Change what the canvas holds and not the game's own code, so that measuring needs little in the game itself: `BENCH` in `App.tsx` and `LevelApp.tsx`, and the composer kept in [drawing.ts](../drawing.ts). The calmer patterns are the exception: they are in the shaders of the ground and the surfaces, and off unless a plan turns them on. The sums and the report are in [src/lib/bench](../../lib/bench/figures.ts), with their tests.
+Add it to `changesFor` in [changes.ts](changes.ts), with a `set` that turns it on and puts everything back. Change what the canvas holds and not the game's own code, so that measuring needs little in the game itself: `BENCH` in `App.tsx` and `LevelApp.tsx`, and the composer kept in [drawing.ts](../drawing.ts). The calmer patterns are the exception: they are in the shaders of the ground and the surfaces, which are made without them unless a plan turns them on, so the game doesn't pay for them. The sums and the report are in [src/lib/bench](../../lib/bench/figures.ts), with their tests.

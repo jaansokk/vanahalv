@@ -152,7 +152,7 @@ export function changesFor(state: () => RootState): Changes {
   const changes: Change[] = [
     ...ratios,
     { id: "edges", label: "No smooth edges", set: samples },
-    { id: "calm", label: "Calmer patterns", set: steady },
+    { id: "calm", label: "Calmer patterns", set: (on) => steady(state().scene, on) },
     { id: "shadows", label: "No shadows", set: shadows, found: () => lights.length > 0 },
     { id: "last", label: "No bloom, grading or grain", set: last },
     { id: "plain-ground", label: "Plain ground", ...parts.plainly("ground") },
