@@ -307,7 +307,7 @@ function armful(): Drawn[] {
   }
   return [
     { surface: "birchBark", geometry: merged(bark) },
-    { surface: "woodPale", geometry: merged([...pale, chips(16, [0.1, 0.24], 0.5, random)]) },
+    { surface: "woodPale", geometry: merged([...pale, chips(14, [0.08, 0.1], 0.24, random)]) },
   ];
 }
 
