@@ -84,6 +84,9 @@ export default defineConfig(({ command }) => {
     // VANAHALV_BASE builds it for a path instead, such as /game/.
     base: process.env.VANAHALV_BASE ?? "/",
     publicDir: false,
+    // The measuring mode, ?bench: on the dev server, and in a build only when it is asked for with
+    // VANAHALV_BENCH=1, as for a test site. Otherwise none of its code is in the build.
+    define: { __BENCH__: JSON.stringify(command === "serve" || process.env.VANAHALV_BENCH === "1") },
     // The selection prototype's service, on localhost only. VANAHALV_SERVICE points elsewhere, such
     // as http://127.0.0.1:8001 for the service run with --defaults.
     server: {

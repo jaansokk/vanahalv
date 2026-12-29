@@ -119,6 +119,7 @@ These URL options also work without `?dev`.
 | `?stage=farmyard/sauna` | Pin a stage and optionally its variant. |
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
+| `?bench`, `?bench=CHECKPOINT` | Time play where Elli stands, or at a level's checkpoints, and try changes one at a time to see what each saves. On the dev server, and in builds made with `VANAHALV_BENCH=1`. See the [guide](../src/world/bench/README.md). |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
 | `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations for a new playthrough. |
 | `?fog=off` | Clear the fog in an invented test level with a building, as its fog switch does. No other level has one. |
@@ -130,7 +131,7 @@ These URL options also work without `?dev`.
 
 ## Hosting
 
-`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set.
+`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. `VANAHALV_BENCH=1` adds the [measuring mode](../src/world/bench/README.md), for a test site. Leave it out of the public site's build. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set.
 
 The deployment serves the 3D game at the root and the text client at `/proto/`. Legacy `/game/` links redirect to the root and keep their query. Legacy text links with `session`, `seed`, `cohort` or an episode-form `start` go to `/proto/`. Update the redirects before reusing those names in the 3D client. Its `start=x,z` sets a position.
 

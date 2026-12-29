@@ -98,6 +98,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Landscape } from "./world/landscape/Landscape";
+import { BENCH } from "./world/bench/mode";
 import { DayClock } from "./world/DayClock";
 import { setDetail, useDetail } from "./world/detail";
 import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
@@ -134,7 +135,7 @@ const FAIL_MS = 2500;
 /** How far above her feet a spot lies that a moment has Elli watch and that gives no height, in metres. */
 const WATCH_HEIGHT = 0.8;
 /** The browser's local storage: the language preference and, under keys of their own, the levels' saves. */
-const store = localStore();
+const store = BENCH ? BENCH.storage(localStore()) : localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
 const fresh = params.has("fresh");
 /** Whether the player asks for reduced motion, read as each failure shows. */
@@ -186,7 +187,9 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       const module = loaded.module as LevelModule;
       // The playthrough kept on the device resumes; otherwise a new one starts and is saved at once.
       // A level whose time follows the player's starts a new playthrough at their own time of day.
-      const opened = openPlaythrough(store, module, options.vary, new Date(), fresh, playerTimeOfDay());
+      const opened = BENCH?.place
+        ? BENCH.open(module, BENCH.place, options.vary, new Date(), playerTimeOfDay())
+        : openPlaythrough(store, module, options.vary, new Date(), fresh, playerTimeOfDay());
       if (!opened.ok) return setPhase({ phase: "problems", id, message: opened.message, problems: [] });
       const o = opened.opened;
       if (o.setAside) console.warn(`The save for ${id} couldn't be resumed and was ${o.setAside.kept ? "set aside" : "left as it was"}: ${o.setAside.message}`);
@@ -1409,6 +1412,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
               hidden={closeUp}
               glow
             />
+            {BENCH && <BENCH.Steps />}
           </Physics>
           {shown?.timeline.kind === "dead-end" && !shown.timeline.repeat && shown.world !== null && <DeadEndStone at={shown.at} />}
           <LevelWatcher
@@ -1452,7 +1456,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
+        {BENCH && <BENCH.Probe />}
       </Canvas>
+      {BENCH && <BENCH.Panel />}
       <div ref={underwater} className="level-underwater" />
       {shown && <FailureVeil showing={shown} />}
       <div ref={covered}>

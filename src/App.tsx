@@ -37,6 +37,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
+import { BENCH } from "./world/bench/mode";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
@@ -459,6 +460,7 @@ export function App() {
             {inScene ? <StageScenery stage={stage} variant={variant} heritage={showHeritage} /> : <Camp />}
             {!inScene && <Lantern />}
             <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || paused} targets={inScene ? sceneTargets : TARGETS} debug={debug} />
+            {BENCH && <BENCH.Steps />}
           </Physics>
           {mode === "scene" && scene && (
             <SceneStage
@@ -486,7 +488,9 @@ export function App() {
           <WorldClock redraw={menu !== null} />
         </Suspense>
         {showStats && <Stats />}
+        {BENCH && <BENCH.Probe />}
       </Canvas>
+      {BENCH && <BENCH.Panel />}
       <div ref={covered}>
         <Hud
           mode={mode}
