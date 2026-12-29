@@ -5,7 +5,7 @@
 // Rough: white boxes, until the house of white bread can be cut away on this side too. It stands with
 // its front to +x, so that its door is seen as they come, and from inside the low door is.
 
-import { type AwayDef, type LevelContext, type ObjectDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { placeMade, type AwayDef, type LevelContext, type ObjectDef, type Scene, type ShapeDef } from "@vanahalv/level";
 import { flockAt, REEDS } from "./lake";
 import { ACROSS, by, HOUSE, SEAM } from "./way";
 
@@ -139,8 +139,8 @@ export const houseScene: Scene = {
     door,
     hole("boys-hole", HOLES.boy),
     hole("ellis-hole", HOLES.elli),
-    // Rough: the stick that leans by the door until the witch takes it.
-    { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.12, 3.55), state: "leaning", hiddenIn: ["taken"], boxes: [{ at: [0, 0.65, 0], size: [0.05, 1.3, 0.05], colour: "#3f2f20" }, { at: [0.05, 1.28, 0], size: [0.16, 0.08, 0.07], colour: "#3f2f20" }], solidIn: [] },
+    // The stick that leans by the door until the witch takes it.
+    placeMade("gnarled-stick", { id: "stick-outside", name: "gnarled-stick", location: PLACE, at: by(OUT.x + 0.12, 3.55), yaw: 90, hiddenIn: ["taken"], solidIn: [] }).object,
   ],
   interactions: [
     {
