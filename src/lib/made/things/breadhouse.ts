@@ -1,18 +1,20 @@
 // A small house that is one great loaf of white bread: scored across its top, floured, and cut open
-// for a door and a window, where its crumb shows. Its walls come apart, so that a level can look in.
+// for a door and a window, where its crumb shows. It is drawn twice: whole, as one thing that can be cut
+// away, and in the parts a level hides one by one, for the building to walk into (../../walkIn/breadHouse.ts),
+// with its two doors and its two bites as things of their own.
 
 import { BufferAttribute, BufferGeometry } from "three";
 import { hash3 } from "../../random";
 import type { BodyBox, MadeThing } from "../contract";
-import { ball, own, put, rod, smooth, type Drawn, type V2, type V3 } from "../kit";
+import { ball, cut, own, put, rod, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
 
 /** The loaf outside: half its length and breadth at its widest, how square it is seen from above, and how it domes. */
-const LOAF = { a: 4.45, b: 3, square: 5, belly: 1, rise: 3, dome: 2.4 };
+const LOAF = { a: 4.67, b: 3.1, square: 7, belly: 1, rise: 3, dome: 3 };
 /** Inside: half its length and breadth, its rounded corners, and the wall between room and chamber. */
 const IN = { a: 3.83, b: 2.5, corner: 0.5, lean: 1.4, rise: 2.15, wall: [1.05, 1.35] as V2 };
 /** Where the roof lifts off the walls, and how high the walls stand where they are cut away to look in. */
-const EAVES = 2.35;
+const EAVES = 2.42;
 const STUB = 0.25;
 const CRUST = 0.065;
 const FLOOR = 0.035;
@@ -350,14 +352,16 @@ function crackEdge(p: V3): number {
   }
   return near;
 }
-/** What shows down the cracks: brown crust, in a furrow. */
-function cracks(dough: Dough): void {
+/** What shows down the cracks: brown crust, in a furrow. `inParts`, only where the walls and the roof that go have them. */
+function cracks(dough: Dough, inParts = false): void {
   for (const { points } of CRACKS) {
     const n = points.length - 1;
     const m = points[n >> 1]!;
     // The furrow goes with the wall it is in, and over the eaves with the roof.
     const part = m.at[2] > 2.2 && m.at[0] > -3.3 ? "front" : m.at[0] > 3.8 ? "right" : undefined;
-    dough.sheet({ surface: "whiteCrust", part, us: span(0, n, n * 2), vs: [-1, 0, 1], at: (u, k) => {
+    const stands = m.at[0] > 3.8 || m.at[2] < -2.2;
+    const holes: Sheet["holes"] = inParts ? [stands ? { edge: (p) => p[1] - EAVES } : { edge: (p) => EAVES - p[1], to: "room-shell" }, BEYOND] : [{ edge: (p) => EAVES - p[1], to: "roof" }];
+    dough.sheet({ surface: "whiteCrust", part: inParts ? (part === "front" ? "room-front" : "room-shell") : part, us: span(0, n, n * 2), vs: [-1, 0, 1], at: (u, k) => {
       const i = Math.min(n - 1, Math.floor(u));
       const [a, b, t] = [points[i]!, points[i + 1]!, u - i];
       const out = unit([mix(a.n[0], b.n[0], t), mix(a.n[1], b.n[1], t), mix(a.n[2], b.n[2], t)]);
@@ -366,7 +370,7 @@ function cracks(dough: Dough): void {
       const side = unit([out[1] * go[2] - out[2] * go[1], out[2] * go[0] - out[0] * go[2], out[0] * go[1] - out[1] * go[0]]);
       const p: V3 = [mix(a.at[0], b.at[0], t), mix(a.at[1], b.at[1], t), mix(a.at[2], b.at[2], t)];
       return add(add(p, side, k * (mix(a.wide, b.wide, t) * 1.5 + 0.015)), out, k === 0 ? -0.05 : -0.014);
-    }, tone: () => 0.5, faces: m.n, holes: [{ edge: (p) => EAVES - p[1], to: "roof" }] });
+    }, tone: () => 0.5, faces: m.n, holes });
   }
 }
 
@@ -382,7 +386,7 @@ interface Opening {
   open: boolean;
 }
 const DOOR: Opening = { x: -1.6, foot: 0, half: 0.5, high: 1.95, round: 0.4, open: true };
-const WINDOW: Opening = { x: 0.62, foot: 1.05, half: 0.3, high: 0.66, round: 0.24, open: false };
+const WINDOW: Opening = { x: 0.46, foot: 1.1, half: 0.3, high: 0.66, round: 0.24, open: false };
 /** How much wider the crust is cut than the opening, so that the crumb shows round it from the front. */
 const SPLAY = 0.15;
 
@@ -548,7 +552,7 @@ function walls(dough: Dough): void {
     }
     // The wall cut across: a rim of crust, and crumb.
     for (const [y, part] of [[STUB, undefined], [EAVES, hides]] as const) {
-      const door: Sheet["holes"] = front && y < 1 ? [{ edge: (p, _u, w) => outside(DOOR, p[0], p[1]) - splay(Math.max(0, w - 1)) - 0.004 }] : [];
+      const door: Sheet["holes"] = front && y < 1 ? [{ edge: (p, _u, w) => outside(DOOR, p[0], p[1]) - widening(Math.max(0, w - 1)) - 0.004 }] : [];
       const us = cells(side.across * 0.9);
       dough.sheet({ surface: "whiteCrust", part, us, vs: [0, 1], at: (u, w) => through(...side.at(u), y, w), tone: () => 0.55, faces: [0, 1, 0], holes: door });
       dough.sheet({ surface: "whiteCrumb", part, us, vs: span(1, 2, 7), at: (u, w) => {
@@ -572,13 +576,13 @@ function walls(dough: Dough): void {
 }
 
 /** How much wider than the opening the cut is, `k` of the way through the wall: a slanting cut, and then straight. */
-const splay = (k: number) => SPLAY * clamp(1 - k / 0.5) ** 1.5 + 0.02 * clamp((k - 0.9) / 0.1);
+const widening = (k: number) => SPLAY * clamp(1 - k / 0.5) ** 1.5 + 0.02 * clamp((k - 0.9) / 0.1);
 
-/** The cut through the wall round an opening. */
-function reveal(dough: Dough, o: Opening): void {
+/** The cut through the wall round an opening, the opening that much wider at each depth. */
+function reveal(dough: Dough, o: Opening, wall = "front", splay = widening): void {
   const { long, at } = rim(o);
   const cells = (a: number, b: number) => span(a, b, Math.max(2, Math.round((b - a) / 0.065)));
-  const bands = o.open ? [[0, STUB, undefined], [STUB, long - STUB, "front"], [long - STUB, long, undefined]] as const : [[0, long, "front"]] as const;
+  const bands = o.open ? [[0, STUB, undefined], [STUB, long - STUB, wall], [long - STUB, long, undefined]] as const : [[0, long, wall]] as const;
   const inward = (t: number, k: number): V3 => {
     const [x0, y0] = at(t, SPLAY);
     const [x, y] = at(t, splay(k));
@@ -601,16 +605,16 @@ function reveal(dough: Dough, o: Opening): void {
   }
 }
 
-function bites(dough: Dough): void {
+function bites(dough: Dough, wall = "front", round = 60, deep = 13): void {
   for (const b of BITES) {
     // Even in its depth, and torn only towards its edge.
-    const at = (a: number, k: number, deep: number): V3 => {
+    const at = (a: number, k: number, into: number): V3 => {
       const r = k * mix(1, torn(b, a), clamp(k) ** 1.5);
-      return frontAt(b.x + Math.cos(a) * b.w * r, b.y + Math.sin(a) * b.h * r, deep);
+      return frontAt(b.x + Math.cos(a) * b.w * r, b.y + Math.sin(a) * b.h * r, into);
     };
-    const us = span(0, Math.PI * 2, 60);
-    dough.sheet({ surface: "whiteCrust", part: "front", us, vs: [0, 0.5, 1], at: (a, k) => at(a, 1.03 - 0.15 * k, 0.003 + k * 0.05), tone: (_p, _n, _a, k) => 0.72 - 0.2 * k, faces: [Math.cos(us[22]!) * -1, 0, 0.1] });
-    dough.sheet({ surface: "whiteCrumbWarm", part: "front", us, vs: span(0.001, 0.9, 13), at: (a, k) => {
+    const us = span(0, Math.PI * 2, round);
+    dough.sheet({ surface: "whiteCrust", part: wall, us, vs: [0, 0.5, 1], at: (a, k) => at(a, 1.03 - 0.15 * k, 0.003 + k * 0.05), tone: (_p, _n, _a, k) => 0.72 - 0.2 * k, faces: [Math.cos(us[Math.round(round * 0.37)]!) * -1, 0, 0.1] });
+    dough.sheet({ surface: "whiteCrumbWarm", part: wall, us, vs: span(0.001, 0.9, deep), at: (a, k) => {
       const p = at(a, k, 0.065 + b.deep * Math.max(0, 1 - (k / 0.9) ** 2.6) ** 0.75);
       // Crumb pulled apart is rougher than crumb that is cut.
       const rough = 0.03 * (smooth(p[0] * 11, p[1] * 11, p[2] * 6) - 0.5) + 0.018 * (smooth(p[0] * 26, p[1] * 26, p[2] * 14) - 0.5);
@@ -619,8 +623,8 @@ function bites(dough: Dough): void {
   }
 }
 
-function roof(dough: Dough): void {
-  // Rows from the top to the eaves, evenly along the crust.
+/** The roof seen from above, for a point of a square from -1 to 1: its rows run from the top to the eaves, evenly along the crust. */
+const roofPlan = (() => {
   const down = (() => {
     const edge = widthAt(EAVES);
     const n = 300;
@@ -633,14 +637,16 @@ function roof(dough: Dough): void {
       return (edge * (i - 1 + (want - far[i - 1]!) / (far[i]! - far[i - 1]!))) / n;
     };
   })();
-  const plan = (u: number, v: number): V2 => {
+  return (u: number, v: number): V2 => {
     const m = Math.max(Math.abs(u), Math.abs(v));
     const [x, z] = outline(u, v);
     const k = down(m);
     return [x * k, z * k];
   };
+})();
+function roof(dough: Dough): void {
   const holes: Sheet["holes"] = [...SCORES.map((s) => ({ edge: (p: V3) => scoreEdge(s, p[0], p[2]) })), ...FLOURED];
-  dough.sheet({ surface: "whiteCrust", part: "roof", us: span(-1, 1, 98), vs: span(-1, 1, 74), at: (u, v) => roofAt(...plan(u, v)), tone: crustTone, faces: [0, 1, 0], holes });
+  dough.sheet({ surface: "whiteCrust", part: "roof", us: span(-1, 1, 98), vs: span(-1, 1, 74), at: (u, v) => roofAt(...roofPlan(u, v)), tone: crustTone, faces: [0, 1, 0], holes });
   // Its underside, which no level looks up at.
   dough.sheet({ surface: "whiteCrumb", part: "roof", us: span(-1, 1, 26), vs: span(-1, 1, 20), at: (u, v) => {
     const m = Math.max(Math.abs(u), Math.abs(v));
@@ -652,13 +658,13 @@ function roof(dough: Dough): void {
 }
 
 /** A cut across the top, burst open: the crust's edge on both sides, and the crumb that rose between them, deepest under the lifted lip. */
-function cutAcross(dough: Dough, s: Score): void {
+function cutAcross(dough: Dough, s: Score, part = "roof", holes: Sheet["holes"] = [], along = 56, across = 10): void {
   const at = (t: number, w: number, deep: number): V3 => roofAt(s.x + s.way[0] * t * s.long - s.way[1] * w, s.z + s.way[1] * t * s.long + s.way[0] * w, deep);
-  const ts = span(-0.995, 0.995, 56);
+  const ts = span(-0.995, 0.995, along);
   for (const side of [1, -1]) {
-    dough.sheet({ surface: "whiteCrust", part: "roof", us: ts, vs: [0, 1], at: (t, k) => at(t, side * (halfWidth(s, t) + 0.012 * k), -0.003 + k * (side > 0 ? 0.2 : 0.12)), tone: (_p, _n, _t, k) => mix(0.55, 0.8, k), faces: [side * s.way[1], 0.1, -side * s.way[0]] });
+    dough.sheet({ surface: "whiteCrust", part, us: ts, vs: [0, 1], at: (t, k) => at(t, side * (halfWidth(s, t) + 0.012 * k), -0.003 + k * (side > 0 ? 0.2 : 0.12)), tone: (_p, _n, _t, k) => mix(0.55, 0.8, k), holes, faces: [side * s.way[1], 0.1, -side * s.way[0]] });
   }
-  dough.sheet({ surface: "whiteCrumb", part: "roof", us: ts, vs: span(-1, 1, 10), at: (t, k) => {
+  dough.sheet({ surface: "whiteCrumb", part, holes, us: ts, vs: span(-1, 1, across), at: (t, k) => {
     const w = k * (halfWidth(s, t) + 0.01);
     const deep = 0.1 + 0.11 * step(-0.2, 1, k) - 0.05 * (1 - k * k) * (1 - t * t);
     // Strands pulled across as it opened.
@@ -698,25 +704,29 @@ function partition(dough: Dough): void {
     const p: V3 = [mix(faceAt(x0, -1, z, STUB)[0], faceAt(x1, 1, z, STUB)[0], k), STUB, z];
     return [p[0], STUB - crumb(p) * 0.6 * Math.min(1, 6 * k * (1 - k)), z];
   }, tone: crumbTone, faces: [0, 1, 0], holes: [{ edge }] });
-  const { long, at } = rim(GAP);
+  doorwayOf(dough, GAP);
+}
+/** The cut through that wall round its doorway, all crust. */
+function doorwayOf(dough: Dough, gap: Opening, sides = 4, [x0, x1] = IN.wall): void {
+  const { long, at } = rim(gap);
   for (const [from, to, part] of [[0, STUB, undefined], [STUB, long - STUB, "partition"], [long - STUB, long, undefined]] as const) {
     const m = (from + to) / 2;
-    dough.sheet({ surface: "whiteCrust", part, us: span(from, to, Math.max(2, Math.round((to - from) / 0.08))), vs: span(0, 1, 4), at: (t, k) => {
+    dough.sheet({ surface: "whiteCrust", part, us: span(from, to, Math.max(2, Math.round((to - from) / 0.08))), vs: span(0, 1, sides), at: (t, k) => {
       const [z, y] = at(t, -0.03 * (1 - (2 * k - 1) ** 2));
       return [mix(x0, x1, k), y, -z];
     }, tone: () => 0.74, faces: [0, at(m, 0)[1] - at(m, 1)[1], at(m, 1)[0] - at(m, 0)[0]] });
   }
 }
 
-/** A door: a slab of dark crust, pressed into planks before it was baked. It is made facing +z, its foot at y 0 and its hinge's edge at x 0. */
-function leaf(dough: Dough, half: number, high: number, round: number, part: string, place: (p: V3) => V3, faces: V3): void {
+/** A door: a slab of dark crust, pressed into planks before it was baked. It is made facing +z, its foot at y 0 and its hinge's edge at x 0. `pale` is how much lighter it is than that. */
+function leaf(dough: Dough, half: number, high: number, round: number, part: string, place: (p: V3) => V3, faces: V3, pale = 1): void {
   const o: Opening = { x: half, foot: 0, half, high, round, open: true };
   const thick = 0.075;
   const groove = (x: number) => {
     const k = (x / (2 * half)) * 4 + 0.12 * Math.sin(x * 9);
     return 0.022 * Math.exp(-(((k - Math.round(k)) / 0.085) ** 2)) * (k > 0.5 && k < 3.5 ? 1 : 0);
   };
-  const tone = (_p: V3, _n: V3, x: number, y: number) => (0.62 + 0.2 * smooth(Math.floor((x / (2 * half)) * 4) * 5.3, y * 1.4, 2)) * (1 - 16 * groove(x)) * (1 - 0.3 * Math.exp(-((outside(o, x, y) / 0.04) ** 2)));
+  const tone = (_p: V3, _n: V3, x: number, y: number) => pale * (0.62 + 0.2 * smooth(Math.floor((x / (2 * half)) * 4) * 5.3, y * 1.4, 2)) * (1 - 16 * groove(x)) * (1 - 0.3 * Math.exp(-((outside(o, x, y) / 0.04) ** 2)));
   for (const way of [1, -1]) dough.sheet({ surface: "whiteCrust", part, us: span(0, 2 * half, 34), vs: span(0, high, 11), at: (x, y) => place([x, y, way * (thick / 2 - groove(x) - 0.02 * clamp(1 + outside(o, x, y) / 0.05) ** 2 + 0.01 * (smooth(x * 5, y * 3, way) - 0.5))]), tone, faces: [faces[0] * way, faces[1], faces[2] * way], holes: [{ edge: (_p, x, y) => -outside(o, x, y) }] });
   const { long, at } = rim(o);
   const [a, b] = [place([0, 1, 0]), place([1, 1, 0])];
@@ -729,42 +739,41 @@ function leaf(dough: Dough, half: number, high: number, round: number, part: str
 
 /** A stubby chimney of darker crust, its crumb showing in a ring where its end was cut off. */
 const CHIMNEY = { x: -2.72, z: -1.4, r: 0.52, top: 4.42 };
-function chimney(dough: Dough): void {
-  const { x: cx, z: cz, r, top } = CHIMNEY;
+function chimney(dough: Dough, { x: cx, z: cz, r, top } = CHIMNEY, part = "roof", round = 32): void {
   const square = (a: number) => (Math.abs(Math.cos(a)) ** 3.2 + Math.abs(Math.sin(a)) ** 3.2) ** (-1 / 3.2);
   const at = (a: number, out: number, y: number): V3 => {
     const k = out * square(a) * (1 + 0.1 * (smooth(Math.cos(a) * 1.4 + 3, y * 1.6, Math.sin(a) * 1.4) - 0.5));
     return [cx + Math.cos(a) * k + 0.05 * (y - 3.4), y, cz + Math.sin(a) * k];
   };
-  const us = span(0, Math.PI * 2, 32);
+  const us = span(0, Math.PI * 2, round);
   // It swells where it grew together with the roof, all round, however the roof slopes there.
-  dough.sheet({ surface: "whiteCrust", part: "roof", us, vs: span(0, 1, 14), at: (a, k) => {
+  dough.sheet({ surface: "whiteCrust", part, us, vs: span(0, 1, 14), at: (a, k) => {
     const foot = roofAt(cx + Math.cos(a) * r * 1.35, cz + Math.sin(a) * r * 1.35)[1] - 0.05;
     const y = mix(foot, top, k);
     return at(a, r * (1.06 - 0.14 * k + 0.1 * Math.exp(-(((top - 0.1 - y) / 0.1) ** 2)) + 0.3 * Math.exp(-(((y - foot) / 0.13) ** 2))), y);
   }, tone: (p) => 0.46 + 0.2 * smooth(p[0] * 4, p[1] * 3, p[2] * 4), faces: [-1, 0, 0] });
   const lip = r * (0.92 + 0.1 * Math.exp(-1));
-  dough.sheet({ surface: "whiteCrust", part: "roof", us, vs: span(0, 1, 2), at: (a, k) => at(a, lip - 0.05 * k, top + 0.012 * Math.sin(k * Math.PI)), tone: () => 0.5, faces: [0, 1, 0] });
-  dough.sheet({ surface: "whiteCrumb", part: "roof", us, vs: span(0, 1, 3), at: (a, k) => at(a, lip - 0.05 - 0.12 * k, top - 0.05 * k * k), tone: (p, _n, _a, k) => crumbTone(p) * mix(0.95, 0.5, k), faces: [0, 1, 0] });
-  dough.sheet({ surface: "soot", part: "roof", us, vs: span(0, 1, 3), at: (a, k) => at(a, (lip - 0.17) * (1 - 0.99 * step(0.5, 1, k)), top - 0.05 - 0.3 * Math.min(1, k * 2)), faces: [0, 1, 0] });
+  dough.sheet({ surface: "whiteCrust", part, us, vs: span(0, 1, 2), at: (a, k) => at(a, lip - 0.05 * k, top + 0.012 * Math.sin(k * Math.PI)), tone: () => 0.5, faces: [0, 1, 0] });
+  dough.sheet({ surface: "whiteCrumb", part, us, vs: span(0, 1, 3), at: (a, k) => at(a, lip - 0.05 - 0.12 * k, top - 0.05 * k * k), tone: (p, _n, _a, k) => crumbTone(p) * mix(0.95, 0.5, k), faces: [0, 1, 0] });
+  dough.sheet({ surface: "soot", part, us, vs: span(0, 1, 3), at: (a, k) => at(a, (lip - 0.17) * (1 - 0.99 * step(0.5, 1, k)), top - 0.05 - 0.3 * Math.min(1, k * 2)), faces: [0, 1, 0] });
 }
 
-function floor(dough: Dough): void {
-  const trodden = (x: number, z: number): V3 => [x, FLOOR + 0.012 * (smooth(x * 1.5, 2, z * 1.5) - 0.5) + 0.008 * (smooth(x * 5, 2, z * 5) - 0.5), z];
+/** The floor at a height, the hearth, and the step before the door, `high` over the ground. */
+function floor(dough: Dough, level = FLOOR, high = 0.075): void {
+  const trodden = (x: number, z: number): V3 => [x, level + 0.012 * (smooth(x * 1.5, 2, z * 1.5) - 0.5) + 0.008 * (smooth(x * 5, 2, z * 5) - 0.5), z];
   const tone = (p: V3) => 0.48 + 0.3 * smooth(p[0] * 0.8, 5, p[2] * 0.8);
   dough.sheet({ surface: "whiteCrust", us: span(-4.05, 4.05, 36), vs: span(-2.72, 2.62, 24), at: trodden, tone, faces: [0, 1, 0], holes: [{ edge: (p) => 0.93 - outness(p[0], p[2]) }] });
   dough.sheet({ surface: "whiteCrust", us: span(DOOR.x - 0.75, DOOR.x + 0.75, 10), vs: span(2.62, 2.9, 3), at: trodden, tone, faces: [0, 1, 0] });
   // The hearth, where the oven stands.
   dough.sheet({ surface: "cutStone", us: span(-1, 1, 12), vs: span(-1, 1, 8), at: (u, v) => {
     const m = Math.max(Math.abs(u), Math.abs(v));
-    return [-2.6 + 0.9 * u, FLOOR + 0.045 - 0.07 * step(0.93, 1, m) + 0.006 * (smooth(u * 6, 1, v * 6) - 0.5), -1.8 + 0.78 * v];
+    return [-2.6 + 0.9 * u, level + 0.045 - 0.07 * step(0.93, 1, m) + 0.006 * (smooth(u * 6, 1, v * 6) - 0.5), -1.8 + 0.78 * v];
   }, tone: () => 0.62, faces: [0, 1, 0] });
   // The step: a thick slice laid flat before the door, its crust to the front.
   const slice = (a: number, k: number): V2 => {
     const out = (Math.abs(Math.cos(a)) ** 3 + Math.abs(Math.sin(a)) ** 3) ** (-1 / 3) * k * (1 + 0.05 * (smooth(Math.cos(a) * 2 + 4, 1, Math.sin(a) * 2) - 0.5));
     return [DOOR.x + 0.03 + Math.cos(a) * 0.86 * out, 2.72 + Math.sin(a) * 0.72 * out];
   };
-  const high = 0.075;
   dough.sheet({ surface: "whiteCrust", us: span(-0.1, Math.PI + 0.1, 34), vs: span(0, 1, 5), at: (a, k) => {
     const [x, z] = slice(a, 1 - 0.025 * step(0.45, 0.8, k) - 0.05 * step(0.7, 1, k) + 0.02 * Math.sin(k * 3));
     return [x, high * Math.min(1, k / 0.7) + 0.012 * step(0.6, 0.9, k), z];
@@ -810,12 +819,262 @@ function house(): Drawn[] {
     out.push({ surface: "whiteCrust", part: "door", geometry: put(ball(0.058, [1, 1, 0.9], 0.12, 2), [HINGE[0] + 0.84, 0.95, HINGE[2] + way * 0.075]) });
     out.push({ surface: "whiteCrust", part: "chamber-door", geometry: put(ball(0.054, [0.9, 1, 1], 0.12, 2), [CHAMBER_HINGE[0] + way * 0.075, 0.92, CHAMBER_HINGE[2] + 0.74]) });
   }
-  // A cross of thin baked sticks in the window.
+  return [...out, ...sash("front"), ...crumbs()];
+}
+/** A cross of thin baked sticks in the window. */
+function sash(part: string): Drawn[] {
   const { x, foot, half, high } = WINDOW;
   const z = frontAt(x, foot + high / 2)[2] - 0.24;
-  out.push({ surface: "whiteCrust", part: "front", geometry: rod([x + 0.01, foot - 0.03, z], [x - 0.008, foot + high + 0.03, z - 0.02], 0.026, 0.024, 8, 0.005) });
-  out.push({ surface: "whiteCrust", part: "front", geometry: rod([x - half - 0.03, foot + high * 0.53, z + 0.012], [x + half + 0.03, foot + high * 0.5, z + 0.012], 0.025, 0.024, 8, 0.005) });
-  return [...out, ...crumbs()];
+  return [
+    { surface: "whiteCrust", part, geometry: rod([x + 0.01, foot - 0.03, z], [x - 0.008, foot + high + 0.03, z - 0.02], 0.026, 0.024, 8, 0.005) },
+    { surface: "whiteCrust", part, geometry: rod([x - half - 0.03, foot + high * 0.53, z + 0.012], [x + half + 0.03, foot + high * 0.5, z + 0.012], 0.025, 0.024, 8, 0.005) },
+  ];
+}
+
+// ---- The same house in the parts a level hides one by one, seen from its front and its end at -x. It is
+// drawn no finer than the camera of a level shows, and without what is out of its sight.
+
+/** The parts besides `body`, which always stands: the back, the far end, the floor and the foot of every wall. */
+export type LoafPart = "room-front" | "room-shell" | "chamber-shell" | "partition" | "bite-0" | "bite-1";
+/** How far the crumb of the walls that stand lies within the room's edge, so that the deepest of its holes still has the room's light. */
+const FACED = 0.09;
+/** Where the walls and the roof over the chamber begin: at the room's side of the wall between them. */
+const SPLIT = IN.wall[0] - FACED - 0.01;
+/** The doorway in that wall, low enough to stoop under. */
+const LOW: Opening = { ...GAP, high: 1.6, round: 0.3 };
+/** The openings as they are measured, for the building and for what a level hangs in them. */
+export const OPENINGS = { door: DOOR, low: LOW, window: WINDOW } as const;
+export const MEASURES = { inside: IN, stub: 0.2 } as const;
+/** The bites' middles, from the house's own. */
+export const BITTEN = BITES.map((b) => ({ x: b.x, y: b.y }));
+/** Over the hearth, so that an oven's flue goes up into it. */
+const FLUE = { x: -2.6, z: -1.8, r: 0.5, top: 4.35 };
+/** Where the walls that go are cut from the corners that stay, on the outline's square. */
+const CORNER = { left: -0.84, right: 0.84 };
+/** What the front door closes against: how wide the frame round its opening is, and from where to where it lies in the wall. */
+const FRAME = { wide: 0.07, from: 2.68, to: 2.77 };
+/** The cut round the front door has room for its leaf, which laps over the frame, and slants only at the crust. */
+const lapped = (k: number) => FRAME.wide + 0.004 + (SPLAY - FRAME.wide) * clamp(1 - k / 0.22) ** 1.5;
+
+/** Everything at x over the split is the chamber's. */
+const BEYOND: NonNullable<Sheet["holes"]>[number] = { edge: (p) => SPLIT - p[0], to: "chamber-shell" };
+/** The crust's flour, for a wall that no camera sees close. */
+const PLAIN = FLOURED.slice(1);
+
+/** The loaf's edge where the split cuts it across, as z and y: from the foot of its front over its top to the foot of its back. */
+function splitOutline(): V2[] {
+  const wall = (side: 1 | -1, y: number): V2 => {
+    let [lo, hi] = [0, 1];
+    for (let i = 0; i < 24; i++) {
+      const u = (lo + hi) / 2;
+      if (wallAt(u, side, y)[0] < SPLIT) lo = u;
+      else hi = u;
+    }
+    const p = wallAt(lo, side, y);
+    return [p[2], p[1]];
+  };
+  const over = (z: number): V2 => {
+    let x = SPLIT;
+    for (let i = 0; i < 5; i++) x += SPLIT - roofAt(x, z)[0];
+    // Where it was cut before it was baked, the crumb lies lower than the crust.
+    const p = roofAt(x, z, SCORES.some((s) => scoreEdge(s, x, z) < 0) ? 0.2 : 0);
+    return [p[2], p[1]];
+  };
+  const ys = span(-0.3, EAVES, 16);
+  const edge = LOAF.b * widthAt(EAVES) * 0.995;
+  return [...ys.map((y) => wall(1, y)), ...span(edge, -edge, 60).map(over), ...ys.reverse().map((y) => wall(-1, y))];
+}
+
+/** How far inside a closed outline a point is: below 0 outside it. */
+function depthIn(outline: readonly V2[], x: number, y: number): number {
+  let [near, within] = [Infinity, false];
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length]!;
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1));
+    near = Math.min(near, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+    if (ay > y !== by > y && x < ax + ((y - ay) / dy) * dx) within = !within;
+  });
+  return within ? near : -near;
+}
+
+/** The wall between room and chamber: a slice right through the loaf, up to its crust, so that what stands behind it is closed when the room is open. */
+function slice(dough: Dough): void {
+  const outline = splitOutline();
+  const [x0, x1] = IN.wall;
+  const gap = (p: V3) => outside(LOW, -p[2], p[1]);
+  const face = (z: number, y: number): V3 => {
+    const p: V3 = [x0, y, z];
+    return [SPLIT + Math.min(FACED, crumb(p) * clamp(gap(p) / 0.1) * clamp((depthIn(outline, z, y) - CRUST) / 0.1)), y, z];
+  };
+  const tone = (p: V3) => crumbTone(p) * mix(0.8, 1.06, step(0, 0.4, p[1]));
+  dough.sheet({ surface: "whiteCrumbWarm", us: span(-IN.b - 0.04, IN.b + 0.04, 58), vs: span(0, STUB, 3), at: face, tone, faces: [-1, 0, 0], holes: [{ edge: gap }] });
+  dough.sheet({ surface: "whiteCrumbWarm", part: "partition", us: span(-3.15, 3.15, 72), vs: span(STUB, 4.25, 46), at: face, tone: (p) => (depthIn(outline, p[2], p[1]) < CRUST * 0.8 ? 0.62 : tone(p)), faces: [-1, 0, 0], holes: [{ edge: gap }, { edge: (p) => depthIn(outline, p[2], p[1]) + 0.012 }, { edge: (p) => depthIn(outline, p[2], p[1]) - CRUST, as: "whiteCrust" }] });
+  // Its other side, which only keeps the light in.
+  dough.sheet({ surface: "whiteCrumbWarm", part: "partition", us: span(-IN.b, IN.b, 10), vs: span(0, EAVES, 5), at: (z, y) => [x1, y, z], faces: [1, 0, 0], holes: [{ edge: gap }] });
+  // Its foot, where it is cut away.
+  dough.sheet({ surface: "whiteCrumb", us: span(-IN.b, IN.b, 50), vs: span(0, 1, 4), at: (z, k) => {
+    const p: V3 = [mix(face(z, STUB)[0], x1, k), STUB, z];
+    return [p[0], STUB - crumb(p) * 0.6 * Math.min(1, 6 * k * (1 - k)), z];
+  }, tone: crumbTone, faces: [0, 1, 0], holes: [{ edge: gap }] });
+  doorwayOf(dough, LOW, 2, [SPLIT, x1]);
+}
+
+function shell(dough: Dough): void {
+  // The front and the end that face the camera: crust, and a foot that is cut across.
+  const [front, right, back, left] = SIDES as readonly [Side, Side, Side, Side];
+  const crust = (side: Side, us: readonly number[], vs: readonly number[], part: LoafPart | undefined, holes: Sheet["holes"]) => dough.sheet({ surface: "whiteCrust", part, us, vs, at: (u, y) => wallAt(...side.at(u), y), tone: crustTone, faces: side.faces, holes });
+  const cutOver = (side: Side, us: readonly number[], y: number, holes: Sheet["holes"] = [], to = 2) => {
+    dough.sheet({ surface: "whiteCrust", us, vs: [0, 1], at: (u, w) => through(...side.at(u), y, w), tone: () => 0.55, faces: [0, 1, 0], holes });
+    dough.sheet({ surface: "whiteCrumb", us, vs: span(1, to, 5), at: (u, w) => {
+      const p = through(...side.at(u), y, w);
+      return [p[0], y - Math.max(0, crumb(p)) * middle(w), p[2]];
+    }, tone: (p, _n, _u, w) => crumbTone(p) * mix(0.8, 1, step(1, 1.3, w)), faces: [0, 1, 0], holes });
+  };
+  const foot = [0, 0.05, 0.11, 0.18, STUB];
+  const openings: NonNullable<Sheet["holes"]> = [DOOR, WINDOW].map((o) => ({ edge: (p: V3) => outside(o, p[0], p[1]) - SPLAY }));
+  const plugs: NonNullable<Sheet["holes"]> = BITES.map((b, i) => ({ edge: (p: V3) => biteEdge(b, p[0], p[1]), to: `bite-${i}` }));
+  crust(front, span(-1, 1, 76), foot, undefined, [...openings, ...FLOURED]);
+  crust(front, span(-1, 1, 76), span(STUB, EAVES, 18), "room-front", [...openings, ...plugs, BEYOND, ...FLOURED]);
+  cutOver(front, span(-1, 1, 76), STUB, [{ edge: (p, _u, w) => outside(DOOR, p[0], p[1]) - lapped(Math.max(0, w - 1)) }]);
+  crust(left, span(CORNER.left, 1, 46), foot, undefined, FLOURED);
+  crust(left, span(CORNER.left, 1, 46), span(STUB, EAVES, 18), "room-shell", FLOURED);
+  cutOver(left, span(CORNER.left, 1, 46), STUB);
+  // The corner between the front and the far end, which goes with the chamber's front.
+  crust(right, span(CORNER.right, 1, 5), foot, undefined, PLAIN);
+  crust(right, span(CORNER.right, 1, 5), span(STUB, EAVES, 9), "chamber-shell", PLAIN);
+  cutOver(right, span(CORNER.right, 1, 5), STUB);
+  // The walls that stand: crumb inside, and outside only as much as somebody who walks round needs.
+  for (const [side, from, to, out, across] of [[back, -1, 1, 30, 100], [right, -1, CORNER.right, 18, 62], [left, -1, CORNER.left, 5, 6]] as const) {
+    crust(side, span(from, to, out), span(0, EAVES, 9), undefined, side === left ? FLOURED : PLAIN);
+    dough.sheet({ surface: "whiteCrumbWarm", us: span(from, to, across), vs: span(0, EAVES, 31), at: (u, y) => add(innerCrumb(...side.at(u), y), side.faces, -FACED), tone: (p) => crumbTone(p) * mix(0.78, 1.08, step(0, 0.5, p[1])), faces: away(side.faces) });
+    // Out of sight in the wall, so that no light from behind it creeps in along the floor.
+    dough.sheet({ surface: "whiteCrumb", us: span(from, to, 24), vs: span(-0.05, EAVES - 0.12, 4), at: (u, y) => {
+      const p = through(...side.at(u), Math.max(0, y), 1.3);
+      return [p[0], y, p[2]];
+    }, faces: away(side.faces) });
+    cutOver(side, span(from, to, Math.round(across * 0.8)), EAVES, [], 2.15);
+  }
+  // Where a wall that goes meets a corner that stays.
+  for (const [u, v] of [[-1, CORNER.left], [1, CORNER.right]] as const) {
+    const vs = span(STUB, EAVES, 22);
+    dough.sheet({ surface: "whiteCrust", us: [0, 1], vs, at: (w, y) => through(u, v, y, w), tone: () => 0.55, faces: [0, 0, 1] });
+    dough.sheet({ surface: "whiteCrumb", us: span(1, 2.15, 6), vs, at: (w, y) => add(through(u, v, y, w), [0, 0, -1], Math.max(0, crumb(through(u, v, y, w))) * middle(w) * clamp((EAVES - y) * 9)), tone: (p, _n, w) => crumbTone(p) * mix(0.8, 1, step(1, 1.3, w)), faces: [0, 0, 1] });
+  }
+  const scored = SCORES.map((s) => ({ edge: (p: V3) => scoreEdge(s, p[0], p[2]) }));
+  dough.sheet({ surface: "whiteCrust", part: "room-shell", us: span(-1, 1, 76), vs: span(-1, 1, 56), at: (u, v) => roofAt(...roofPlan(u, v)), tone: crustTone, faces: [0, 1, 0], holes: [...scored, BEYOND, ...FLOURED] });
+  for (const s of SCORES) cutAcross(dough, s, "room-shell", [BEYOND], 40, 8);
+}
+
+/** The frame round the front door, which stays when its wall is cut away. */
+function frame(dough: Dough): void {
+  const { long, at } = rim(DOOR);
+  const ts = span(0, long, 34);
+  const { wide, from, to } = FRAME;
+  const face = (z: number, way: 1 | -1) => dough.sheet({ surface: "whiteCrust", us: ts, vs: [0, 1], at: (t, k) => [...at(t, k * wide), z] as V3, tone: (p) => 0.8 + 0.2 * smooth(p[0] * 4, p[1] * 4, 3), faces: [0, 0, way] });
+  face(to, 1);
+  face(from, -1);
+  // Its two edges, in pieces, each of which faces one way.
+  for (const [a, b] of [[0, 1.5], [1.5, long - 1.5], [long - 1.5, long]] as const) for (const [out, way] of [[0, -1], [wide, 1]] as const) {
+    const m = (a + b) / 2;
+    const [p, q] = [at(m, 0), at(m, 1)];
+    dough.sheet({ surface: "whiteCrust", us: span(a, b, 12), vs: [from, to], at: (t, z) => [...at(t, out), z] as V3, tone: () => 0.55, faces: [(q[0] - p[0]) * way, (q[1] - p[1]) * way, 0] });
+  }
+}
+
+// ---- What a level hangs in it.
+
+/** A lock's plate of `metal`, large for its door, with a keyhole through it, its middle at `at` and its face to `way`. What shows in the hole is of `behind`. */
+function lock(part: string, [x, y, z]: V3, way: 1 | -1, wide: number, high: number, metal: SurfaceId, behind: SurfaceId): Drawn[] {
+  const [w, h, c] = [wide / 2, high / 2, wide * 0.2];
+  const plate: V2[] = [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]];
+  const r = wide * 0.23;
+  // A round hole over a slot that widens downwards.
+  const bow: V2[] = Array.from({ length: 13 }, (_, i) => {
+    const a = -Math.PI * 0.32 + (i / 12) * Math.PI * 1.64;
+    return [Math.cos(a) * r, high * 0.1 + Math.sin(a) * r];
+  });
+  const hole: V2[] = [...bow, [-r * 0.95, -high * 0.3], [r * 0.95, -high * 0.3]];
+  return [
+    { surface: metal, part, geometry: put(cut(plate, 0.022, [hole], 0.004), [x, y, z + way * 0.011]) },
+    { surface: behind, part, geometry: put(cut([[-r * 1.3, -high * 0.34], [r * 1.3, -high * 0.34], [r * 1.3, high * 0.26], [-r * 1.3, high * 0.26]], 0.004), [x, y, z + way * 0.002]) },
+  ];
+}
+
+/** How wide the front door's leaf is beyond its opening on every side, half its thickness, and where its pin is: so far before it that it goes right back against the wall. */
+const LAP = 0.05;
+const THICK = 0.0375;
+const PIN: V3 = [-DOOR.half, 0, 0.2];
+/** Where the lock is on each door, from the middle of its foot. */
+export const LOCKS = { front: { x: 0.28, y: 0.98 }, low: { x: 0.27, y: 0.8 } } as const;
+
+function frontDoor(): Drawn[] {
+  const dough = new Dough();
+  const half = DOOR.half + LAP;
+  leaf(dough, half, DOOR.high + LAP - 0.03, DOOR.round + LAP, "leaf", ([x, y, z]) => [x - half, y + 0.03, z], [0, 0, 1], 1.35);
+  const { x, y } = LOCKS.front;
+  return [
+    ...dough.drawn(),
+    // It is light indoors, so the hole shines from outside. From inside it is dark, in paler iron.
+    ...lock("leaf", [x, y, THICK], 1, 0.22, 0.32, "iron", "paneLit"),
+    ...lock("leaf", [x, y, -THICK], -1, 0.22, 0.32, "ironWorn", "soot"),
+    // Two straps that hold it.
+    ...[0.42, 1.5].map((h): Drawn => ({ surface: "iron", part: "leaf", geometry: put(cut([[-half, -0.035], [0.02, -0.025], [0.09, 0], [0.02, 0.025], [-half, 0.035]], 0.014), [0, h, THICK + 0.006]) })),
+  ];
+}
+
+function lowDoor(): Drawn[] {
+  const dough = new Dough();
+  const half = LOW.half - 0.012;
+  leaf(dough, half, LOW.high - 0.115, LOW.round - 0.012, "leaf", ([x, y, z]) => [x - half, y + 0.1, z], [0, 0, 1], 1.15);
+  const { x, y } = LOCKS.low;
+  return [
+    ...dough.drawn(),
+    ...lock("leaf", [x, y, THICK], 1, 0.18, 0.26, "ironWorn", "soot"),
+    // The gold behind it shines under it and a little way out over the floor.
+    { surface: "flame", part: "light", geometry: put(cut([[-half, 0], [half, 0], [half, 0.1], [-half, 0.1]], 0.01), [0, 0.012, -0.015]) },
+    { surface: "flame", part: "light", geometry: put(cut([[-half, 0], [half, 0], [half - 0.05, 0.055], [-half + 0.05, 0.055]], 0.004), [0, 0.032, 0.03], [Math.PI / 2, 0, 0]) },
+  ];
+}
+
+/** The crust that covers a bite until somebody takes it, and the crumbs that fall. */
+function bite(i: 0 | 1): Drawn[] {
+  const b = BITES[i];
+  const fell: Drawn[] = [];
+  for (let k = 0; k < 11; k++) {
+    const h = (n: number) => hash3(k * 3.1 + i * 17, n, 6.4);
+    const r = 0.016 + 0.036 * h(1) ** 2;
+    const crust = k % 5 === 0;
+    fell.push({ surface: crust ? "whiteCrust" : "whiteCrumb", part: "crumbs", geometry: put(ball(r, [1.2, crust ? 0.45 : 0.75, 1], 0.4, 1, 2.2), [(h(2) - 0.5) * 0.7, r * (crust ? 0.4 : 0.62), 0.12 + 0.5 * h(3) ** 1.4], [0, h(4) * 6, 0]) });
+  }
+  // Its grain is where the building's is, so that no edge shows.
+  const crust = partedLoaf().filter((d) => d.part === `bite-${i}`).map((d): Drawn => {
+    const g = d.geometry.clone();
+    const [at, grain] = [g.getAttribute("position"), g.getAttribute("grain")];
+    for (let k = 0; k < at.count; k++) grain.setXYZ(k, at.getX(k), at.getY(k), at.getZ(k));
+    return { ...d, part: "crust", geometry: put(g, [-b.x, 0, -LOAF.b]) };
+  });
+  return [...fell, ...crust];
+}
+
+let parted: readonly Drawn[] | null = null;
+/** The house in its parts, drawn once: whoever changes a piece takes a copy. */
+export function partedLoaf(): readonly Drawn[] {
+  if (parted) return parted;
+  const dough = new Dough();
+  shell(dough);
+  reveal(dough, DOOR, "room-front", lapped);
+  reveal(dough, WINDOW, "room-front");
+  bites(dough, "room-front", 40, 9);
+  cracks(dough, true);
+  chimney(dough, FLUE, "room-shell", 24);
+  slice(dough);
+  frame(dough);
+  floor(dough, 0.02, 0.035);
+  const { x, foot, half, high } = WINDOW;
+  const z = frontAt(x, foot + high / 2)[2] - 0.24;
+  dough.sheet({ surface: "paneLit", part: "room-front", us: span(x - half - 0.03, x + half + 0.03, 10), vs: span(foot - 0.03, foot + high + 0.03, 10), at: (u, y) => [u, y, z - 0.06], faces: [0, 0, 1], holes: [{ edge: (p) => 0.03 - outside(WINDOW, p[0], p[1]) }] });
+  return (parted = [...dough.drawn(), ...sash("room-front")]);
 }
 
 // ---- Its states, and what blocks.
@@ -827,6 +1086,12 @@ const hidden = { hidden: true };
 const bitten = { bites: hidden };
 const ajar = { ...bitten, door: { turn: OPEN, about: HINGE } };
 const inside = { ...ajar, roof: hidden, front: hidden, right: hidden };
+
+export const REFERENCES: MadeThing["references"] = [
+  { title: "Tin Loaf - one slash in the crust", maker: "Mike Finn", year: "2013", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg", licence: "CC BY 2.0", took: "White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip" },
+  { title: "Pains Divers (Campagne)-3-cliche Jean Weber", maker: "inra.dist (Jean Weber)", year: "2017", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Pains_Divers_(Campagne)-3-cliche_Jean_Weber.jpg", licence: "CC BY 2.0", took: "Cuts pointed as leaves, side by side at a slant, through a floured crust" },
+  { title: "White bread 800.jpg", maker: "sannse", year: "2004", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:White_bread_800.jpg", licence: "CC BY-SA 3.0", took: "The outline of a white loaf baked without a tin, and its crumbs" },
+];
 
 const breadHouse: MadeThing = {
   id: "bread-house",
@@ -860,13 +1125,60 @@ const breadHouse: MadeThing = {
     { ...wall(HINGE[0] - 0.17, HINGE[0] + 0.05, HINGE[2] - 0.97, HINGE[2], 1.95), in: ["ajar", "inside", "chamber"] },
     { ...wall(CHAMBER_HINGE[0], CHAMBER_HINGE[0] + 0.88, CHAMBER_HINGE[2] - 0.06, CHAMBER_HINGE[2] + 0.05, 1.85), in: ["chamber"] },
   ],
-  references: [
-    { title: "Tin Loaf - one slash in the crust", maker: "Mike Finn", year: "2013", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg", licence: "CC BY 2.0", took: "White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip" },
-    { title: "Pains Divers (Campagne)-3-cliche Jean Weber", maker: "inra.dist (Jean Weber)", year: "2017", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Pains_Divers_(Campagne)-3-cliche_Jean_Weber.jpg", licence: "CC BY 2.0", took: "Cuts pointed as leaves, side by side at a slant, through a floured crust" },
-    { title: "White bread 800.jpg", maker: "sannse", year: "2004", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:White_bread_800.jpg", licence: "CC BY-SA 3.0", took: "The outline of a white loaf baked without a tin, and its crumbs" },
-  ],
+  references: REFERENCES,
   changed: "The crumb in the cuts is paler than in the photographs, where it has browned.",
   guessed: "That a loaf is a house at all: its size, its rooms, its door, window and chimney.",
 };
 
-export default [breadHouse];
+/** What the doors and the bites say of what they follow: the first loaf's crust and crumb. */
+const partOf: Pick<MadeThing, "category" | "settings" | "references"> = { category: "building", settings: ["yard", "forest"], references: [REFERENCES[0]!] };
+
+const door: MadeThing = {
+  ...partOf,
+  id: "bread-house-door",
+  name: "Front door of the house of white bread",
+  draw: frontDoor,
+  states: {
+    shut: { label: "Shut", seconds: 1 },
+    open: { label: "Right back against the wall", parts: { leaf: { turn: [0, -3.08, 0], about: PIN } }, seconds: 1.3 },
+  },
+  body: [
+    { at: [0, DOOR.high / 2, 0], size: [2 * DOOR.half, DOOR.high, 0.12], in: ["shut"] },
+    { at: [2 * PIN[0], DOOR.high / 2, 2 * PIN[2]], size: [2 * DOOR.half - 0.02, DOOR.high, 0.1], in: ["open"] },
+  ],
+  changed: "The loaf's crust is laid in planks.",
+  guessed: "The door, its straps, and its lock, whose plate is large so that the keyhole is found from afar.",
+};
+
+const chamberDoor: MadeThing = {
+  ...partOf,
+  id: "bread-house-low-door",
+  name: "Low door in the house of white bread",
+  draw: lowDoor,
+  states: {
+    shut: { label: "Shut, with light under it", seconds: 0.8 },
+    open: { label: "Open, away from you", parts: { leaf: { turn: [0, 1.55, 0], about: [-LOW.half + 0.03, 0, 0] }, light: hidden }, seconds: 1 },
+  },
+  body: [
+    { at: [0, LOW.high / 2, 0], size: [2 * LOW.half, LOW.high, 0.1], in: ["shut"] },
+    { at: [-LOW.half + 0.05, LOW.high / 2, -LOW.half - 0.05], size: [0.1, LOW.high, 2 * LOW.half], in: ["open"] },
+  ],
+  changed: "The loaf's crust is laid in planks.",
+  guessed: "The door, its lock and the light under it.",
+};
+
+const biteOf = (i: 0 | 1): MadeThing => ({
+  ...partOf,
+  id: i ? "bread-house-low-bite" : "bread-house-high-bite",
+  name: `${i ? "Lower" : "Higher"} bite in the house of white bread`,
+  draw: () => bite(i),
+  states: {
+    whole: { label: "Whole", parts: { crumbs: hidden } },
+    torn: { label: "Torn out: the hole is the wall's own", parts: { crust: hidden }, seconds: 0.25 },
+  },
+  body: [{ at: [0, BITES[i].y, -0.05], size: [2 * BITES[i].w, 2 * BITES[i].h, 0.1] }],
+  changed: "Only the crust over the hole and the crumbs under it: it closes a hole in the building to walk into.",
+  guessed: "Where children would tear at such a wall.",
+});
+
+export default [breadHouse, door, chamberDoor, biteOf(0), biteOf(1)];

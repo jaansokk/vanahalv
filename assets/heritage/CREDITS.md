@@ -736,6 +736,25 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 
 **Not for a level set around 1900 or 1875:** The iron lid on the chimney and the lantern with a glass suit 1900 and later. The window of six panes, the straight hard-burnt bricks of the hood and chimney, and shingles suit neither 1875 nor most farms of 1900. For those years take plank. Leather bellows, forge, anvil and log walls suit all of them.
 
+### House of white bread
+
+`bread_house`. A loaf of white bread, large enough to live in, and no building. Its loaf is the made house of white bread's, and all its roof is crust, whatever covering a level picks. Roofs that suit it: plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
+
+**Shape references**
+
+- [Tin Loaf - one slash in the crust (2013), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg). Mike Finn. CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip
+- [Pains Divers (Campagne)-3-cliche Jean Weber (2017), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Pains_Divers_(Campagne)-3-cliche_Jean_Weber.jpg). inra.dist (Jean Weber). CC BY 2.0. Taken from it: Cuts pointed as leaves, side by side at a slant, through a floured crust
+- [White bread 800.jpg (2004), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:White_bread_800.jpg). sannse. CC BY-SA 3.0. Taken from it: The outline of a white loaf baked without a tin, and its crumbs
+
+**Changed**
+
+- The crumb in the cuts is paler than in the photographs, where it has browned.
+- The wall between its two rooms is a slice right through the loaf.
+
+**Guessed**
+
+- That a loaf is a house at all: its size, its rooms, its doors, window and chimney.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
@@ -1210,6 +1229,38 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - White bread 800.jpg, sannse, 2004. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:White_bread_800.jpg) · Licence: CC BY-SA 3.0. Taken from it: The outline of a white loaf baked without a tin, and its crumbs.
 - Changed: The crumb in the cuts is paler than in the photographs, where it has browned.
 - Guessed: That a loaf is a house at all: its size, its rooms, its door, window and chimney.
+
+### Front door of the house of white bread
+
+`bread-house-door`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: The loaf's crust is laid in planks.
+- Guessed: The door, its straps, and its lock, whose plate is large so that the keyhole is found from afar.
+
+### Low door in the house of white bread
+
+`bread-house-low-door`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: The loaf's crust is laid in planks.
+- Guessed: The door, its lock and the light under it.
+
+### Higher bite in the house of white bread
+
+`bread-house-high-bite`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: Only the crust over the hole and the crumbs under it: it closes a hole in the building to walk into.
+- Guessed: Where children would tear at such a wall.
+
+### Lower bite in the house of white bread
+
+`bread-house-low-bite`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: Only the crust over the hole and the crumbs under it: it closes a hole in the building to walk into.
+- Guessed: Where children would tear at such a wall.
 
 ### Stone bridge with one arch
 

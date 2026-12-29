@@ -111,6 +111,10 @@ const LANE_THINGS: readonly Row[] = [
 const GREEN_THINGS: readonly Row[] = [
   // The high ones along the back.
   ["bread-house", "the house of white bread", "saiamaja", 137, -15, 0, { reach: 5 }],
+  ["bread-house-door", "the front door of white bread", "saiast välisuks", 143.6, -9],
+  ["bread-house-low-door", "the low door of white bread", "saiast madal uks", 146, -9],
+  ["bread-house-high-bite", "the higher bite", "ülemine ampsujälg", 143, -11.4],
+  ["bread-house-low-bite", "the lower bite", "alumine ampsujälg", 145.4, -11.4],
   ["manor-house", "the manor", "mõis", 155.4, -15, 0, { reach: 7 }],
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
