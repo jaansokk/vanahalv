@@ -133,6 +133,13 @@ describe("the land", () => {
     for (const [x, z] of [[25, 0], [41, -2], [94, 8], [-50, -40], [120, 20]] as const) expect(land.kinds(x, z).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
   });
 
+  it("draws a forest lake's dark water apart from clear water", () => {
+    const water = road.landscape!.water!;
+    expect(waterSheets(land).some((w) => w.dark)).toBe(false);
+    const dark: LevelModule = { ...road, landscape: { ...road.landscape!, water: water.map((w, i) => (i === 0 ? { ...w, dark: true } : w)) } };
+    expect(waterSheets(landOf(dark)!).map((w) => w.dark)).toEqual(water.map((_, i) => i === 0));
+  });
+
   it("has water only over land that lies under it", () => {
     expect(land.water(94, 10)).toBeCloseTo(-0.12);
     expect(land.water(94, 22)).toBeCloseTo(-0.12);

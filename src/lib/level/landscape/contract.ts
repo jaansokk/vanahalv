@@ -50,9 +50,10 @@ export interface RiseDef {
 
 /**
  * Still water: a stretch beyond play, under which the land goes down from a ragged shore, or a
- * `water` shape of the level's, drawn as the same water in place of its box.
+ * `water` shape of the level's, drawn as the same water in place of its box. With `dark` it is a forest
+ * lake's or a bog pool's: greenish black from a step off its shore, and it gives back little of the sky.
  */
-export type WaterDef = { in: Area; y: number; shore?: LandKind } | { shape: Id; shore?: LandKind };
+export type WaterDef = ({ in: Area; y: number } | { shape: Id }) & { shore?: LandKind; dark?: true };
 
 /**
  * Plants scattered over a stretch of ground, the same on every load. None stands where anyone walks but

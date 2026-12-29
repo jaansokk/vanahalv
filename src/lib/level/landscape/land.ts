@@ -97,7 +97,7 @@ export interface Land {
   /** The ground someone can stand on, where the land is true to the shapes. */
   firm: readonly Area[];
   /** Its still water: each surface's height and stretch, and whether it is the landscape's own, beyond play. */
-  waters: readonly { y: number; area: Area; ours: boolean }[];
+  waters: readonly { y: number; area: Area; ours: boolean; dark: boolean }[];
   /** The top she walks on, or null off the land's shapes. */
   walked(x: number, z: number): number | null;
   /** How far it is to the firm ground, 0 on it. */
@@ -185,10 +185,10 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const leadsOn = roads.map((a) => roads.map((b) => runsOn(a.at.points, b.at.points) || runsOn(b.at.points, a.at.points)));
   const rises = (def.rises ?? []).map((r) => ({ spread: r.spread, at: track(r.line, r.spread * 1.15) }));
   const waters = (def.water ?? []).flatMap((w) => {
-    const shore = kindIndex(w.shore ?? "mud");
-    if ("in" in w) return [{ y: w.y, area: w.in, shore, ours: true }];
+    const [shore, dark] = [kindIndex(w.shore ?? "mud"), w.dark === true];
+    if ("in" in w) return [{ y: w.y, area: w.in, shore, ours: true, dark }];
     const s = shapes.get(w.shape);
-    return s ? [{ y: s.at[1] + s.size[1] / 2, area: footprint(s), shore, ours: false }] : [];
+    return s ? [{ y: s.at[1] + s.size[1] / 2, area: footprint(s), shore, ours: false, dark }] : [];
   });
 
   const walked = (x: number, z: number): number | null => {
@@ -384,7 +384,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     play,
     extent,
     firm,
-    waters: waters.map(({ y, area, ours }) => ({ y, area, ours })),
+    waters: waters.map(({ y, area, ours, dark }) => ({ y, area, ours, dark })),
     walked,
     loose,
     height,

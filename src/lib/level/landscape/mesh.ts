@@ -167,11 +167,13 @@ export interface WaterSheet {
   /** How deep it is at each point, in metres, below 0 where the land rises out of it. */
   depths: Float32Array;
   indices: Uint32Array;
+  /** Whether it is a forest lake's dark water. */
+  dark: boolean;
 }
 
 /** The land's still water. Where two stretches overlap, only the first is drawn, so that neither shines through the other. */
 export function waterSheets(land: Land): WaterSheet[] {
-  return land.waters.map(({ y, area }, n) => {
+  return land.waters.map(({ y, area, dark }, n) => {
     const earlier = land.waters.slice(0, n).map((v) => v.area);
     const step = (v: number) => Math.max(0.5, v / 90);
     const along = (axis: "x" | "z") => {
@@ -199,6 +201,6 @@ export function waterSheets(land: Land): WaterSheet[] {
         indices.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
       }
     }
-    return { positions, depths, indices: new Uint32Array(indices) };
+    return { positions, depths, indices: new Uint32Array(indices), dark };
   });
 }

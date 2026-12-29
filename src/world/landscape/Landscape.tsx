@@ -50,37 +50,55 @@ function LandMesh({ land }: { land: Land }) {
   );
 }
 
-/** Water's own shade, as the stages' water is mixed towards (../StageScenery.tsx). */
-const WATER_SHADE = new Color("#1d2b30");
+/**
+ * Water's own shade, how much of it hides the ground at its edge and where it is deep, how deep that is in
+ * metres, and how much of the sky it gives back. Clear water's shade is the one that the stages' water is
+ * mixed towards (../StageScenery.tsx). A forest lake is black a step from its shore, and so green that it
+ * keeps its `cast` in a red evening too, when the ground round it is red: it takes that share of the light,
+ * and `glints` of the path the sun lays on it. Trial values.
+ */
+const WATERS = {
+  clear: { shade: "#1d2b30", edge: 0.45, deep: 0.93, from: 0.03, to: 0.55, sky: 1, cast: null, glints: 1 },
+  dark: { shade: "#0d1a13", edge: 0.74, deep: 0.985, from: 0.01, to: 0.16, sky: 0.3, cast: [0.42, 1, 0.66], glints: 0.5 },
+} as const;
+
+function waterMaterial(kind: keyof typeof WATERS): MeshStandardMaterial {
+  const { shade, edge, deep, from, to, sky, cast, glints } = WATERS[kind];
+  const m = new MeshStandardMaterial({ color: shade, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vDepthBelow;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+float below = vDepthBelow + 0.05 * ( gNoise( vGlitter.xz * 2.3 ) - 0.5 );
+diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( ${edge}, ${deep}, smoothstep( ${from}, ${to}, below ) );`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
+      );
+    if (!cast) return;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `outgoingLight = ( outgoingLight - reflectedLight.directSpecular ) * vec3( ${cast.join(", ")} ) + reflectedLight.directSpecular * ${glints};
+#include <opaque_fragment>`,
+    );
+  };
+  m.customProgramCacheKey = () => `land-water ${kind}`;
+  return glitters(m, sky);
+}
 
 /**
  * Still water, clear at its edge and dark where it is deep. It gives back the sky, and the sun or the
  * moon lies on it as a path of glitter (../water.ts).
  */
 function LandWater({ land }: { land: Land }) {
-  const material = useMemo(() => {
-    const m = new MeshStandardMaterial({ color: WATER_SHADE, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
-    m.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;");
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vDepthBelow;")
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-float below = vDepthBelow + 0.05 * ( gNoise( vGlitter.xz * 2.3 ) - 0.5 );
-diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( 0.45, 0.93, smoothstep( 0.03, 0.55, below ) );`,
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
-        );
-    };
-    m.customProgramCacheKey = () => "land-water";
-    return glitters(m, 1);
-  }, []);
+  const materials = useMemo(() => ({ clear: waterMaterial("clear"), dark: waterMaterial("dark") }), []);
   const geometries = useMemo(
     () =>
       waterSheets(land).map((w) => {
@@ -89,16 +107,16 @@ diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0
         g.setAttribute("normal", new BufferAttribute(new Float32Array(w.positions.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
         g.setAttribute("depth", new BufferAttribute(w.depths, 1));
         g.setIndex(new BufferAttribute(w.indices, 1));
-        return g;
+        return { g, kind: w.dark ? ("dark" as const) : ("clear" as const) };
       }),
     [land],
   );
-  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => geometries.forEach(({ g }) => g.dispose()), [geometries]);
+  useEffect(() => () => [materials.clear, materials.dark].forEach((m) => m.dispose()), [materials]);
   return (
     <>
-      {geometries.map((g, i) => (
-        <mesh key={i} geometry={g} material={material} renderOrder={1} receiveShadow />
+      {geometries.map(({ g, kind }, i) => (
+        <mesh key={i} geometry={g} material={materials[kind]} renderOrder={1} receiveShadow />
       ))}
     </>
   );

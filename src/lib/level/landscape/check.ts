@@ -100,6 +100,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     const at = `water[${i}]`;
     if (!isObj(w) || ("in" in w) === ("shape" in w)) return bad(at, "Water is { in, y }, a stretch beyond play and its height, or { shape }, one of the level's water shapes.");
     if (w.shore !== undefined) kind(w.shore, `${at}.shore`);
+    if (w.dark !== undefined && w.dark !== true) bad(`${at}.dark`, "dark is true, or left out.");
     if ("in" in w) {
       if (!isArea(w.in)) bad(`${at}.in`, "in is { x: [from, to], z: [from, to] }.");
       if (!isNum(w.y)) bad(`${at}.y`, "y is the water's height.");
