@@ -24,8 +24,8 @@ const SHALLOWS = {
 } as const;
 /** How deep the land is where the shallows end, and how far out from there the lake is as deep as it gets. */
 const [SHELF, DROP] = [-0.14, 4.4];
-/** How wide each strip is that the shores are laid in. Two next to each other differ by less than a step she and the boy can take, also under water. */
-const STRIP = 1.25;
+/** How wide each strip is that the shores are laid in. They are drawn as one slope, and two next to each other differ by less than a step she and the boy can take. */
+export const STRIP = 1.25;
 function shallowsAt(side: Side, z: number): number {
   const line = SHALLOWS[side];
   const i = Math.max(1, line.findIndex(([at]) => at >= z));
@@ -175,6 +175,15 @@ const hold: ObjectDef = {
   solidIn: ["far", "home"],
 };
 
+/** A stretch of a shore, as wide as `width`, along the water's edge from z to z. */
+const alongTheEdge = (side: Side, from: number, to: number, width: number) => {
+  const steps = Math.max(2, Math.round((to - from) / 1.5));
+  return { line: Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps).map((z) => ({ x: side === "wood" ? SEAM.bank - edgeAt(side, z) : SEAM.farBank + edgeAt(side, z), z })), width };
+};
+const SEDGE = [alongTheEdge("wood", -13.5, -6.4, 1.3), alongTheEdge("wood", 2.6, 5.8, 1), alongTheEdge("wood", 7.4, 10.8, 1.5), alongTheEdge("far", -13.5, -10.4, 1.4), alongTheEdge("far", -8.6, -6.6, 1), alongTheEdge("far", 2.4, 7.6, 1.3), alongTheEdge("far", 9, 10.8, 1)];
+/** Out of the ducks' way. */
+const LILIES = [{ at: { x: 20.6, z: 7.2 }, radius: 2 }, { at: { x: 21.2, z: -10.2 }, radius: 1.9 }, { at: { x: 16.6, z: -7.4 }, radius: 1.6 }, { at: { x: 16.4, z: 9.6 }, radius: 1.7 }, { at: { x: 18.6, z: -17 }, radius: 2.6 }];
+
 export const lakeScene: Scene = {
   text: {
     lake: ["Lake", "Järv"],
@@ -246,14 +255,17 @@ export const lakeScene: Scene = {
   ],
   land: {
     water: [
-      { shape: "lake-water", shore: "forest" },
+      { shape: "lake-water", shore: "mud" },
       // On out of sight to both sides, now wider and now narrower.
-      ...([[11.8, 26.2, -25, ACROSS[0]], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1], 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "sand" }) as const),
+      ...([[11.8, 26.2, -25, ACROSS[0]], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1], 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "mud" }) as const),
     ],
-    ground: [{ shapes: ["lake-bed"], of: "mud" }, { shapes: shores.map((s) => s.id), of: "forest" }],
-    // Sand along the water's edge, however it winds, now broader and now narrower.
-    patches: (["wood", "far"] as const).map((side) => ({ of: "sand" as const, in: { line: Array.from({ length: 12 }, (_, i) => ({ z: ACROSS[0] - 1 + i * 2.5, off: edgeAt(side, ACROSS[0] - 1 + i * 2.5) + 0.35 * Math.sin(i * 2.1) })).map(({ z, off }) => ({ x: side === "wood" ? SEAM.bank - off : SEAM.farBank + off, z })), width: 2.3 } })),
-    planting: [{ in: REED_BEDS, density: 260, mix: { reeds: 1 } }],
+    ground: [{ shapes: ["lake-bed"], of: "mud" }, { shapes: shores.map((s) => s.id), of: "mud", smooth: true }],
+    planting: [
+      { in: REED_BEDS, density: 260, mix: { reeds: 1 } },
+      // Sedge along the water's edge, thick here and gone there, but for where the ducks land.
+      { in: SEDGE, density: 420, mix: { sedge: 1 }, size: [0.7, 1.3] },
+      { in: LILIES, density: 70, mix: { "lily-pads": 1 }, size: [0.8, 1.4] },
+    ],
     places: { [PLACE]: { backdrop: "lake", open: true, light: 2 } },
   },
 };

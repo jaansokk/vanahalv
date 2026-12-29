@@ -40,12 +40,17 @@ export const clearingScene: Scene = {
       { shapes: saplings.map((t) => t.id), of: "spruce", size: 0.3 },
       { shapes: stones.map((t) => t.id), of: "stone" },
     ],
-    // Grass, for it is open to the sky, but for the needles under the trees, and trodden earth in the house and round it.
+    // Grass, for it is open to the sky, but for the moss under the trees, and trodden earth in the house and round it.
     patches: [
-      ...[...TREES, ...SAPLINGS].map(([x, z], i) => ({ of: "forest" as const, in: { at: { x, z }, radius: i < TREES.length ? 3 : 1.4 } })),
+      ...[...TREES, ...SAPLINGS].map(([x, z], i) => ({ of: "moss" as const, in: { at: { x, z }, radius: i < TREES.length ? 3.4 : 1.6 } })),
       { of: "mud", in: { x: [by(-OUT.x - 0.5, 0).x, by(OUT.x + 0.7, 0).x], z: [by(0, OUT.north - 0.5).z, by(0, OUT.south + 0.4).z] } },
     ],
-    planting: [{ in: [{ x: [WEST - 14, SEAM.farBank], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [WEST - 14, WEST - 1], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 1 } }],
+    planting: [
+      // What grows on out of the wood into the grass, round every tree and here and there.
+      { in: [...TREES, ...SAPLINGS].map(([x, z], i) => ({ at: { x, z }, radius: i < TREES.length ? 3.2 : 1.7 })), density: 150, mix: { "low-shrub": 6, fern: 2, "moss-cushion": 1 } },
+      { in: BERRIES.map(([x, z]) => ({ at: { x: x + 0.3, z: z - 0.2 }, radius: 1.1 })), density: 260, mix: { "low-shrub": 1 } },
+      { in: [{ x: [WEST - 14, SEAM.farBank], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [WEST - 14, WEST - 1], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 1 } },
+    ],
     places: { [PLACE]: { light: 5 } },
   },
 };

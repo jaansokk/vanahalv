@@ -7,7 +7,7 @@ import { FOV, ISO_OFFSET } from "../../../controls";
 import { topOf } from "../../landscape/land";
 import { begin, comes, does, goes, offered, resumed } from "../../playTesting";
 import { AT_HER_BERRIES } from "./house";
-import { edgeAt, LANDINGS, REEDS } from "./lake";
+import { edgeAt, LANDINGS, REEDS, STRIP } from "./lake";
 import { STANDS, through } from "./through";
 import { ACROSS, by, SEAM } from "./way";
 import { BY_THE_WATER, FIRST_BERRIES, HOMEWARD, STOPS } from "./wood";
@@ -76,7 +76,7 @@ describe("the lake", () => {
   it("has shores that wind, and that she and the boy can walk along in the shallows", () => {
     for (const side of ["wood", "far"] as const) {
       const strips = (what: string) => level.shapes!.filter((s) => s.id.startsWith(`${what}-${side}-`)).map((s) => topOf(s));
-      const edges = strips("shallows").map((_, i) => edgeAt(side, -14 + 1.25 * (i + 0.5)));
+      const edges = strips("shallows").map((_, i) => edgeAt(side, ACROSS[0] + STRIP * (i + 0.5)));
       expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(1.5);
       for (const what of ["shallows", "drop"]) {
         const tops = strips(what);

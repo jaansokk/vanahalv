@@ -80,6 +80,7 @@ const trunk = () => ({ size: [0.34, 2.8, 0.34], colour: "#5d4a3a" }) as const;
 const PINES = at("pine", [
   [87.3, -12], [85.3, -4.9], [83.3, -11.8], [82, -7.4], [78.5, -11.4], [77.2, -6.1], [74.6, -12.7], [71, -6.2], [68.9, -11.8], [68.5, -2], [64.1, -6.3], [60.5, -4.4],
   [59.2, -10.3], [55.7, -9.4], [52.5, -6.2], [52.2, -11.3], [48.3, -6.4], [46.1, -11.5], [42.3, -10.7], [42, -1.7], [38.2, -12.6], [35.7, -4.1], [34.6, -9.2], [30.6, -7.6], [29.3, -12.8],
+  [89.2, -8.4], [80.3, -9.2], [76.4, -9.7], [72.3, -7.9], [70.1, -9.6], [66.4, -8.2], [66.2, -13.2], [62.9, -9.4], [57.8, -7.1], [57.2, -12.2], [54.3, -4.7], [50.2, -8.6], [49.6, -12.9], [45.9, -7.1], [44.2, -12.9], [40.6, -7.6], [36.6, -10.6], [32.6, -11.4], [33.3, -6.1],
 ], trunk);
 const SPRUCES = at("spruce", [[109.4, -9.8], [86.1, -8.6], [73.6, -9.1], [65.3, -9.8], [62.4, -12.6], [55.4, -13.1], [44.8, -8], [38.3, -8.8], [33.4, -13.1]], trunk);
 /** About as tall as a grown person. */
@@ -88,6 +89,13 @@ const SAPLINGS = at("sapling", [
 ], () => ({ size: [0.16, 1.4, 0.16], colour: "#5d4a3a" }));
 const LOGS = at("log", [[87.4, 8.2], [73.5, 8.6], [70.4, 5], [52.5, 9.1], [45.2, 9.7], [30.9, -2.9], [62, -7.6]], (i) => ({ size: i % 2 ? [0.44, 0.44, 3] : [3, 0.4, 0.4], colour: "#5a6440" }));
 const STONES = at("stone", [[88.7, 3.6], [81.9, 9.4], [82.6, 4.6], [78.6, -3.4], [63.2, 6.9], [61, 8.4], [58.4, 0.5], [49.2, 4.9], [39.9, 5], [35, 5.5], [30.3, 6], [66.2, -3.8]], (i) => ({ size: [0.7 + (i % 3) * 0.3, 0.45 + (i % 4) * 0.12, 0.6 + (i % 5) * 0.14], colour: "#6c7064" }));
+/** Where the wood's floor is overgrown, a little past where they can go. */
+const UNDER_TREES = { x: [SEAM.bank + 1.5, SEAM.home - 8], z: [ACROSS[0] - 9, ACROSS[1] + 5] } as const;
+/** Drifts of berry shrubs: one round each tuft that has berries on it, and others that have none. */
+const DRIFTS = [
+  ...BERRIES.map(([x, z], i) => ({ at: { x: x + ((i * 7) % 5) * 0.3 - 0.6, z: z + ((i * 3) % 5) * 0.3 - 0.6 }, radius: 1.5 + ((i * 5) % 4) * 0.35 })),
+  ...([[86, -1.6, 2.6], [81.4, -10, 2.8], [75.4, -8.4, 2.4], [70.2, 1.2, 1.9], [71.6, -12.2, 2.8], [66, 6.6, 2.6], [64.4, -3.8, 2.2], [60.6, -8, 2.8], [57, 1.6, 2.2], [54, -1.2, 2.4], [53.4, -9, 2.8], [49.6, 8.6, 2.4], [48.6, -9.6, 2.6], [43.4, 1.8, 2.4], [43.6, -5.8, 2.4], [40.4, 8.6, 2.6], [39.6, -10, 2.8], [35.6, -6.6, 2.4], [31.4, 0.2, 2], [32, -10.4, 2.6], [34, 8.8, 2.4]] as const).map(([x, z, radius]) => ({ at: { x, z }, radius })),
+];
 const ids = (shapes: readonly ShapeDef[]) => shapes.map((s) => s.id);
 const BOUNDS = [
   bound("wood-north", [SEAM.middle, EAST], [ACROSS[0] - 0.2, ACROSS[0]], [-2, 4]),
@@ -157,7 +165,7 @@ export const woodScene: Scene = {
   ],
   endings: [{ id: "home", text: "ending-home" }],
   land: {
-    ground: [{ shapes: ["wood-ground"], of: "forest" }],
+    ground: [{ shapes: ["wood-ground"], of: "moss" }],
     bounds: ids([...BOUNDS, inner]),
     // The yard: grass, and trodden earth before the door.
     patches: [
@@ -172,6 +180,9 @@ export const woodScene: Scene = {
       { shapes: ids(STONES), of: "stone" },
     ],
     planting: [
+      // Under the trees: berry shrubs in drifts, most with nothing on them, and moss and a few ferns all over.
+      { in: DRIFTS, density: 330, mix: { "low-shrub": 1 } },
+      { in: UNDER_TREES, density: 42, mix: { "low-shrub": 5, "moss-cushion": 5, fern: 1 } },
       { in: [{ x: [SEAM.bank, EAST + 14], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [EAST + 1, EAST + 14], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 2, stone: 1 } },
       { in: [{ x: [SEAM.bank, EAST + 6], z: [ACROSS[1] + 1, 21] }], density: 3, size: [0.5, 0.8], mix: { bush: 1, stone: 2, "fallen-wood": 1 } },
     ],
