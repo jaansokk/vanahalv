@@ -69,7 +69,9 @@ export function beforeSeat(seat: SeatDef): Flat {
  * then she goes close by them. None where there is no way to find.
  */
 export function wayToSeat(module: LevelModule, state: LevelState, feet: Vec3, seat: SeatDef, others: readonly Post[]): readonly Flat[] {
-  const way = (clear: (p: Vec3) => boolean) => wayRound(groundOf(module, state, body.height), feet, beforeSeat(seat), clear, 0.5) ?? [];
+  const ground = groundOf(module, state, body.height);
+  // Nothing fits between a table and a stool pulled up to it: then she comes to the stool's side.
+  const way = (clear: (p: Vec3) => boolean) => wayRound(ground, feet, beforeSeat(seat), clear, 0.5) ?? wayRound(ground, feet, beforeSeat(seat), clear, 0.85) ?? [];
   const long = (corners: readonly Flat[]) => corners.reduce((sum, p, i) => sum + Math.hypot(p.x - (corners[i - 1] ?? feet).x, p.z - (corners[i - 1] ?? feet).z), 0);
   const straight = way(() => true);
   const about = way((p) => !others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + body.radius + BODY.ground));

@@ -80,6 +80,18 @@ describe("Elli sitting down", () => {
     expect(wayToSeat(m, s, from, SEAT, row)).toEqual(wayToSeat(m, s, from, SEAT, []));
   });
 
+  it("finds the way to a stool pulled up to a table, where she doesn't fit between the two", () => {
+    // Set down wherever, against the steps that a way is looked for on.
+    for (const off of [0, 0.05, 0.1, 0.15, 0.2, 0.25]) {
+      const [x, z] = [48 + off, -3 + off];
+      const table = walkLevel({ shapes: [{ id: "table", at: [x, 0.4, z + 0.87], size: [1.5, 0.8, 0.8] }, { id: "stool", at: [x, 0.21, z - 0.17], size: [0.4, 0.42, 0.4] }] });
+      const way = wayToSeat(table, started(table), { x, y: 0, z: z + 2 }, { x, y: 0.42, z, yaw: 0 }, []);
+      expect(way.length).toBeGreaterThan(1);
+      // Round the table's end to the stool's side, and not to the table's far side.
+      expect(way.at(-1)!.z).toBeLessThan(z + 0.47);
+    }
+  });
+
   it("sits down from where she is when something keeps her from the seat, and gets up again when it is over", () => {
     let [now, down, seconds]: [Sitting | null, number, number] = [null, 0, 0];
     const stuck = { x: 47.6, y: 0, z: -1.8 };

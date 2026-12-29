@@ -143,4 +143,17 @@ describe("a passage just acted out", () => {
     go(60000);
     expect(s.shown()).toBeNull();
   });
+
+  it("comes at once where a moment speaks it, in place of the rest, and goes on after the moment", () => {
+    const s = show();
+    s.add("a", "b");
+    s.hold({ putBy: true, paused: false });
+    s.speak("c");
+    expect(s.shown()).toBe("c");
+    s.hold(FREE);
+    go(STAYS - 1);
+    expect(s.shown()).toBe("c");
+    go(1);
+    expect(s.shown()).toBeNull();
+  });
 });

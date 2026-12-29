@@ -3,9 +3,9 @@
 // seated, or lying, after the moment for as long as the world says, through play, a save and a restore.
 import { describe, expect, it } from "vitest";
 import { gather, stepCompany, type Company, type Walker } from "./companions";
-import { actOut, goTo, outing, started, WALK, walker, walkLevel } from "./companionsTesting";
+import { actOut, FIVE, goTo, outing, started, WALK, walker, walkLevel } from "./companionsTesting";
 import type { BeatDef, LevelModule, LevelState, ObjectDef, Outcome, Place, SeatDef } from "./contract";
-import { awayIn, carriedIn, glidersOf, glidingIn, type Staging } from "./moments";
+import { awayIn, carriedIn, darkIn, glidersOf, glidingIn, quoteIn, type Staging } from "./moments";
 import { applyOutcome, restoreSave, snapshot } from "./state";
 import { awayPose, hiddenIn, shotAway } from "./turns";
 import { validateLevel } from "./validate";
@@ -53,6 +53,29 @@ describe("a picture that leaves Elli", () => {
   });
 });
 
+describe("words that belong to a picture", () => {
+  const PAGE = { id: "it-is-said", original: "Välja mõeldud.", readings: {}, ref: "INVENTED 1", credit: "Invented", permission: "text", invented: true } as const;
+
+  it("come with their beat, and are the last until another's", () => {
+    const m = level([{ seconds: 1 }, { seconds: 1, quote: "it-is-said" }, { seconds: 1 }], { passages: [{ ...PAGE, after: { ending: "end" } }] });
+    expect(codes(m)).toEqual([]);
+    expect([0, 1, 2].map((beat) => quoteIn(m, at(beat, 0)))).toEqual([null, "it-is-said", "it-is-said"]);
+  });
+
+  it("are refused where the level has no such passage to act out", () => {
+    expect(codes(level([{ seconds: 1, quote: "it-is-said" }]))).toEqual([["unknown-reference", "moments[0].beats[0].quote"]]);
+  });
+});
+
+describe("a picture that goes dark", () => {
+  it("is dark for as long as its beat, and no longer", () => {
+    const m = level([{ seconds: 1 }, { seconds: 1, dark: true }, { seconds: 1 }]);
+    expect(codes(m)).toEqual([]);
+    expect([0, 1, 2].map((beat) => darkIn(m, at(beat, 0.5)))).toEqual([false, true, false]);
+    expect(codes(level([{ seconds: 1, dark: false as never }]))).toEqual([["malformed", "moments[0].beats[0].dark"]]);
+  });
+});
+
 describe("what glides", () => {
   const m = level([
     { seconds: 1, enter: { ash: { x: 2, z: 4.6 } } },
@@ -97,6 +120,30 @@ describe("what glides", () => {
     expect(wrong({ glides: { boat: { to: { x: 1, z: 1 } } } })).toEqual([["unknown-reference", "moments[0].beats[0].glides.boat"]]);
     expect(wrong({ glides: { raft: { to: { x: 5, z: 5 }, with: ["oak"] } } })).toEqual([["unknown-reference", "moments[0].beats[0].glides.raft.with[0]"]]);
     expect(wrong({ glides: { raft: { to: { x: 5, z: 5 }, with: ["ash"] } }, walk: { ash: { x: 1, z: 1 } } })).toEqual([["bad-moment", "moments[0].beats[0].glides.raft.with[0]"]]);
+  });
+});
+
+describe("a door in a moment", () => {
+  // A wall across the yard, and the one way through it.
+  const across = (id: string, z: number, long: number) => ({ id, at: [-6, 1, z] as const, size: [0.4, 2, long] as const });
+  const DOOR: ObjectDef = { id: "door", name: "t", location: "yard", at: { x: -6, z: 0 }, state: "shut", boxes: [{ at: [0, 1, 0], size: [0.2, 2, 1.2], in: ["shut"] }, { at: [-0.7, 1, -0.7], size: [1, 2, 0.1], in: ["open"] }], solidIn: ["shut", "open"] };
+  const behind = (beats: BeatDef[], door: ObjectDef = DOOR) => level(beats, { objects: [door], shapes: [across("north", -4.3, 7.4), across("south", 4.3, 7.4)], companions: [{ ...FIVE[0]!, starts: "away" }] });
+  const out = (beats: BeatDef[]) => {
+    const m = behind(beats);
+    const s = started(m);
+    return actOut(m, s, gather(m, s, here, "start"), "it", here).company.walkers.find((w) => w.id === FIVE[0]!.id)!;
+  };
+  const comes: BeatDef = { seconds: 4, enter: { [FIVE[0]!.id]: { x: -8, z: 0 } }, walk: { [FIVE[0]!.id]: { x: -4, z: 0 } } };
+
+  it("lets through whoever walks once it has opened, and nobody before", () => {
+    expect(out([{ seconds: 1, objects: { door: { state: "open" } } }, comes]).x).toBeCloseTo(-4, 0);
+    expect(out([{ seconds: 1 }, comes]).x).toBeLessThan(-6);
+  });
+
+  it("can have somebody come in where it stood shut, but not in what never moves", () => {
+    const within = (door: ObjectDef) => codes(behind([{ seconds: 1, enter: { [FIVE[0]!.id]: { x: -6, z: 0 } } }], door));
+    expect(within(DOOR)).toEqual([]);
+    expect(within({ ...DOOR, boxes: [{ at: [0, 1, 0], size: [0.2, 2, 1.2] }] })).toEqual([["bad-moment", `moments[0].beats[0].enter.${FIVE[0]!.id}`]]);
   });
 });
 

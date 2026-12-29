@@ -140,6 +140,12 @@ describe("the passages on screen", () => {
     expect(showing(yard, shown, failed, newlyExperienced(yard, saved, failed))).toEqual(["greeting", "ditch-slip"]);
   });
 
+  it("stay where a moment has spoken them before its outcome has enacted them", () => {
+    const s = start();
+    expect(showing(yard, ["greeting"], s, [])).toEqual([]);
+    expect(showing(yard, ["greeting"], s, [], ["greeting"])).toEqual(["greeting"]);
+  });
+
   it("stay on the screen when a failure restores a checkpoint from before them", () => {
     // A failure with no passage of its own, so nothing new takes the passage's place.
     const quiet: LevelModule = { ...yard, passages: [passage("greeting")] };

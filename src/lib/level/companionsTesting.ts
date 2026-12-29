@@ -9,7 +9,7 @@ import { elliParts, heights, nearest, type Part } from "./bodies";
 import { COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
 import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
-import { play, seatIn, settle, stage, type Staging } from "./moments";
+import { play, seatIn, settle, stage, stagedState, type Staging } from "./moments";
 import { groundDistance, locationAt } from "./place";
 import { worldTerrain } from "./reach";
 import { stepSitting, type Sitting } from "./sitting";
@@ -313,7 +313,7 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
     sitting = sat.next;
     if (sat.velocity) feet = { ...feet, x: feet.x + sat.velocity.x * dt, z: feet.z + sat.velocity.z * dt };
     if (sat.place) feet = { ...sat.place };
-    c = stepCompany(m, c, dt, { state: s, elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
+    c = stepCompany(m, c, dt, { state: stagedState(m, s, st), elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
     const next = play(m, s, c, st, dt, taken);
     ({ staging: st, company: c } = next);
     said.push(...next.say);

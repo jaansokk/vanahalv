@@ -12,6 +12,8 @@ export const PASSAGE_SEEN_MS = 2500;
 export interface PassageShow {
   /** What a step does to those waiting, the one shown first among them. */
   change(next: (waiting: readonly Id[]) => readonly Id[]): void;
+  /** Shows one at once, in place of any other shown or waiting: the words of what a staged moment shows now. The moment doesn't put it by. */
+  speak(id: Id): void;
   /**
    * `putBy`: a book is read, a moment is staged or the ending shows, which it would cover. It shows
    * again after, unless it had its time already. `paused`: the menu is open, and it only waits.
@@ -30,6 +32,8 @@ export function createPassageShow(on: (shown: Id | null) => void, stays: (id: Id
   let seen = 0;
   let since: number | null = null;
   let held = { putBy: false, paused: false };
+  /** The one a moment has spoken, until another takes its place. */
+  let spoken: Id | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const halt = () => {
@@ -72,8 +76,23 @@ export function createPassageShow(on: (shown: Id | null) => void, stays: (id: Id
       if (!first) seen = 0;
       go(first);
     },
+    speak(id) {
+      halt();
+      waiting = [id];
+      seen = 0;
+      spoken = id;
+      if (held.paused) return;
+      since = performance.now();
+      on(id);
+      timer = setTimeout(next, stays(id));
+    },
     hold(by) {
       if (by.putBy === held.putBy && by.paused === held.paused) return;
+      // It goes on over the moment it was spoken in.
+      if (since !== null && waiting[0] === spoken && !by.putBy && !by.paused) {
+        held = by;
+        return;
+      }
       halt();
       if (by.putBy && !held.putBy && waiting.length > 0 && seen >= PASSAGE_SEEN_MS) drop();
       held = by;

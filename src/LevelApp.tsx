@@ -28,7 +28,7 @@ import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
-import { asideFor, awayIn, carriedIn, glidingIn, heldIn, play, seatIn, settle, shakeIn, shownIn, stage, waterIn, watched, type Staging } from "./lib/level/moments";
+import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
@@ -281,6 +281,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const [staged, setStaged] = useState(false);
   // The world as the moment has its objects show it, while one is staged: only drawn, never kept.
   const [acted, setActed] = useState<WorldState | null>(null);
+  // Whether the moment has the picture dark now.
+  const [dark, setDark] = useState(false);
   const actedRef = useRef<WorldState | null>(null);
   // The book Elli reads, from her reaching for it until it is back where it was, and what the screen
   // shows of it. It is play's own: a restore or a reload drops it, and the book lies where it lay.
@@ -353,6 +355,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     }),
   );
   useEffect(() => () => passages.clear(), [passages]);
+  // What the moment that is staged, or was last, has spoken, and the last of it.
+  const spokenIn = useRef(new Set<Id>());
+  const [spoken, setSpoken] = useState<Id | null>(null);
 
   // The light: the playthrough's time and weather, changed at the level's story events and
   // landmarks. It starts as designed for the checkpoint rather than eased in. In play a shade eases
@@ -597,6 +602,13 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     (now: Staging | null) => {
       actedRef.current = now && shownIn(module, stateRef.current.world, now);
       setActed(actedRef.current);
+      setDark(now !== null && darkIn(module, now));
+      const quote = now && quoteIn(module, now);
+      if (quote && !spokenIn.current.has(quote)) {
+        spokenIn.current.add(quote);
+        setSpoken(quote);
+        passages.speak(quote);
+      }
       if (!now) traversal.carried = null;
       if (!now && stateRef.current.world.ending !== null) return;
       const seat = now && seatIn(module, now);
@@ -622,7 +634,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         setShaken((last) => ({ n: (last?.n ?? 0) + 1, hard, at }));
       }
     },
-    [module, traversal],
+    [module, passages, traversal],
   );
 
   /**
@@ -737,6 +749,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       const first = stage(module, shownNow(), company.current, held.moment, bodiesNow());
       if (!first || moment.current) return;
       if (traversal.pending) dropReach(traversal);
+      // What the last one spoke goes on over this one, if it is still up.
+      spokenIn.current.clear();
       company.current = first.company;
       const text = first.say.at(-1);
       moment.current = { held, staging: first.staging, line: text === undefined ? null : { key: showLine(text, false), left: LINE_MS } };
@@ -751,7 +765,8 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const apply = useCallback(
     (step: Step) => {
       const before = stateRef.current;
-      const enacted = newlyExperienced(module, before, step.state);
+      // Not what its moment has just spoken.
+      const enacted = newlyExperienced(module, before, step.state).filter((p) => !spokenIn.current.has(p.id));
       stateRef.current = step.state;
       setState(step.state);
       company.current = join(company.current, step.events);
@@ -780,7 +795,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           window.dispatchEvent(new CustomEvent(LEVEL_END_EVENT, { detail }));
         } else if (e.kind === "error") console.error(`The level ${module.id}: ${e.message}`);
       }
-      passages.change((waiting) => showing(module, waiting, step.state, enacted));
+      passages.change((waiting) => showing(module, waiting, step.state, enacted, spokenIn.current));
       persist(step.state);
     },
     [beginMoment, life, module, persist, present, putAt, putPlace, relight, restartOthers, say, traversal],
@@ -1400,7 +1415,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const targets = useMemo<LookTarget[]>(() => (look ? [look] : []), [look]);
   const where = module.locations.find((l) => l.id === location)!;
   // A passage just acted out would cover a book, a staged moment or the ending. See passageShow.ts.
-  const putBy = page !== null || staged || state.world.ending !== null;
+  const putBy = page !== null || (staged && (fresh === null || fresh !== spoken)) || state.world.ending !== null;
   useEffect(() => passages.hold({ putBy, paused }), [passages, putBy, paused]);
   const freshPassage = putBy || paused ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
   quoted.current = freshPassage !== null && where.view === "side" && window.innerHeight <= LOW_SCREEN;
@@ -1422,7 +1437,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
           {(roomsOf(module).length > 0 || (module.sources?.length ?? 0) > 0) && <RoomLight module={module} state={drawnNow} day={dayNow} settling={shown?.phase === "dark"} />}
           <MoverClock module={module} rounds={rounds} running={() => running(life.watch)} world={() => seen(stateRef.current).world} company={company} />
           {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={() => (actedRef.current ? drawnNow() : shownNow())} grip={() => (traversal.pending ? gripped.current : null)} elli={() => ({ hold: traversal.hold, taken: traversal.taken?.now })} /> : null}
-          <CompanyClock module={module} company={company} rounds={rounds} state={shownNow} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
+          <CompanyClock module={module} company={company} rounds={rounds} state={() => stagedState(module, shownNow(), moment.current?.staging ?? null)} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} />
@@ -1491,6 +1506,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       </Canvas>
       <div ref={underwater} className="level-underwater" />
       {shown && <FailureVeil showing={shown} />}
+      {!shown && <div className="level-veil" aria-hidden="true" data-kind="fade" data-phase={dark ? "dark" : "look"} style={{ "--phase-ms": "450ms" } as CSSProperties} />}
       <div ref={covered}>
         {touch && !ended && !paused && !shown && (
           <TouchControls

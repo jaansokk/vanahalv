@@ -804,6 +804,14 @@ export interface BeatDef {
    * gives it something else, or null, which brings it back to her, or the moment is over.
    */
   away?: AwayDef | null;
+  /**
+   * The passage whose words belong to what the beat shows, by id: it comes up as the beat begins, in place of
+   * any other, and stays its time over the rest of the moment and after it. Its `after` is what the moment's
+   * outcome enacts, and it isn't shown again for that.
+   */
+  quote?: Id;
+  /** The picture goes dark over the beat's first half second, for what is not to be seen, and comes back as a beat without it begins. */
+  dark?: true;
 }
 
 /** Where an object glides in a beat, and whom it takes along, each as they stand, sit or lie on it. */

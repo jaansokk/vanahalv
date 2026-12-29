@@ -137,7 +137,8 @@ export function stage(module: LevelModule, state: LevelState, company: Company, 
   const def = module.moments?.find((m) => m.id === id);
   const first = def?.beats[0];
   if (!def || !first) return null;
-  return { staging: { moment: id, beat: 0, at: 0, ran: 0 }, company: begin(module, state, company, first, 0, taken, ridesIn(module, state.world, id, 0)), say: first.say === undefined ? [] : [first.say], over: false };
+  const staging: Staging = { moment: id, beat: 0, at: 0, ran: 0 };
+  return { staging, company: begin(module, stagedState(module, state, staging), company, first, 0, taken, ridesIn(module, state.world, id, 0)), say: first.say === undefined ? [] : [first.say], over: false };
 }
 
 /**
@@ -160,7 +161,7 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
     beat += 1;
     const next = def.beats[beat];
     if (!next) break;
-    c = begin(module, state, c, next, at, taken, ridesIn(module, state.world, staging.moment, beat));
+    c = begin(module, stagedState(module, state, { ...staging, beat, at }), c, next, at, taken, ridesIn(module, state.world, staging.moment, beat));
     if (next.say !== undefined) say.push(next.say);
   }
   return { staging: { moment: staging.moment, beat, at, ran: staging.ran + dt }, company: c, say, over: beat >= def.beats.length };
@@ -184,6 +185,19 @@ export function shownIn(module: LevelModule, world: WorldState, staging: Staging
     }
   return changed ? { ...world, objects } : world;
 }
+
+/** `state` as whoever walks in the moment finds it: a door that has opened in it lets them through, and one that has shut doesn't. */
+export function stagedState(module: LevelModule, state: LevelState, staging: Staging | null): LevelState {
+  if (!staging) return state;
+  const kept = stagedStates.get(state);
+  if (kept && kept.moment === staging.moment && kept.beat === staging.beat) return kept.state;
+  const world = shownIn(module, state.world, staging);
+  const now = world === state.world ? state : { ...state, world };
+  stagedStates.set(state, { moment: staging.moment, beat: staging.beat, state: now });
+  return now;
+}
+/** The last of them for each state, the same through a beat: the ground in a state is worked out once. */
+const stagedStates = new WeakMap<LevelState, { moment: Id; beat: number; state: LevelState }>();
 
 /** Where the things that have glided in the moment are now, by id: each from where `world` has it, beat after beat. */
 export function glidingIn(module: LevelModule, world: WorldState, staging: Staging): Record<Id, Vec3> {
@@ -241,6 +255,12 @@ export function seatIn(module: LevelModule, staging: Staging): SeatDef | null {
 
 /** How far Elli has turned to water in the moment, or null where no beat has her turn. */
 export const waterIn = (module: LevelModule, staging: Staging): Water | null => elliWater(begun(module, staging), staging.at);
+
+/** The passage the moment has spoken last, by id, or null. */
+export const quoteIn = (module: LevelModule, staging: Staging): Id | null => begun(module, staging).reduce<Id | null>((now, b) => b.quote ?? now, null);
+
+/** Whether the moment has the picture dark now. */
+export const darkIn = (module: LevelModule, staging: Staging): boolean => begun(module, staging).at(-1)?.dark === true;
 
 /** What the picture has left Elli for in the moment, or null while it is with her. */
 export const awayIn = (module: LevelModule, staging: Staging | null): AwayDef | null =>

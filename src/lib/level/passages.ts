@@ -29,10 +29,10 @@ export function newlyExperienced(module: LevelModule, before: LevelState, after:
  * The passages on screen after a step, by id, the first showing now and the rest after it. Those the
  * step enacted come after them, in the level's order, so that a player who goes on fast misses none.
  * The ones shown stay while the playthrough still has them: a restore keeps every passage seen, and
- * only a new playthrough starts without them.
+ * only a new playthrough starts without them. So does one that a moment has `spoken`, whose outcome enacts it only later.
  */
-export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[]): string[] {
-  const kept = new Set(experienced(module, state).map((p) => p.id));
+export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[], spoken: Iterable<string> = []): string[] {
+  const kept = new Set([...experienced(module, state).map((p) => p.id), ...spoken]);
   const stay = shown.filter((id) => kept.has(id));
   return [...stay, ...enacted.map((p) => p.id).filter((id) => !stay.includes(id))];
 }

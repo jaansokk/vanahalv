@@ -894,6 +894,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           if (e.taken !== undefined && (e.haul || e.sit !== undefined)) add("bad-moment", `${at}.elli`, "Taken, she neither hauls nor sits.");
         }
       }
+      if (b.quote !== undefined && !(Array.isArray(m.passages) && m.passages.some((p) => isRecord(p) && p.id === b.quote && p.after !== undefined))) add("unknown-reference", `${at}.quote`, `There is no passage ${JSON.stringify(b.quote)} that is acted out.`);
+      if (b.dark !== undefined && b.dark !== true) add("malformed", `${at}.dark`, "dark is true, or left out.");
       if (b.shake !== undefined && !(isNumber(b.shake) && b.shake > 0 && b.shake <= 1)) add("malformed", `${at}.shake`, "shake is how hard the place shakes, above 0 and at most 1.");
       if (b.camera !== undefined) spot(b.camera, `${at}.camera`);
       if (b.away !== undefined && b.away !== null) {
@@ -1525,10 +1527,12 @@ export function statesKnown(o: Pick<ObjectDef, "state" | "states" | "solidIn" | 
   return o.states ? new Set([...o.states, ...(o.state === undefined ? [] : [o.state]), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])]) : null;
 }
 
+/** Every state an object names, whether or not it says which it has. */
+const statesNamed = (o: ObjectDef): string[] => [...new Set([o.state ?? "rest", ...(o.states ?? []), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])])];
+
 /** Whether an object has a state in which it blocks nothing, as an auger that has fallen over. */
 function givesWay(o: ObjectDef): boolean {
-  const states = new Set([o.state ?? "rest", ...(o.states ?? []), ...(o.solidIn ?? []), ...(o.hiddenIn ?? []), ...(o.boxes ?? []).flatMap((b) => b.in ?? [])]);
-  return [...states].some((s) => !o.solidIn?.includes(s) || o.hiddenIn?.includes(s) || !o.boxes?.some((b) => !b.in || b.in.includes(s)));
+  return statesNamed(o).some((s) => !o.solidIn?.includes(s) || o.hiddenIn?.includes(s) || !o.boxes?.some((b) => !b.in || b.in.includes(s)));
 }
 
 /**
@@ -1581,6 +1585,26 @@ function checkSweeps(module: LevelModule, state: LevelState, add: (code: Problem
 }
 
 /**
+ * Whether `ok` holds as play begins, or once one thing has changed: a door that stands open by then, or
+ * something that has glided to where a moment has it go. A moment is staged later than the start, so
+ * what it needs may only be there then. That it is there in time is for the level's own test.
+ */
+function onceChanged(module: LevelModule, state: LevelState, ok: (state: LevelState) => boolean): boolean {
+  if (ok(state)) return true;
+  const beats = (module.moments ?? []).flatMap((m) => m.beats);
+  for (const o of module.objects ?? []) {
+    const now = state.world.objects[o.id];
+    if (!now || typeof now.place !== "object") continue;
+    const own = now.place;
+    const places: Place[] = [own, ...beats.flatMap((b) => b.glides?.[o.id]?.to ?? []).map((to) => ({ ...own, ...to }))];
+    for (const place of places) for (const as of statesNamed(o)) {
+      if (ok({ ...state, world: { ...state.world, objects: { ...state.world.objects, [o.id]: { ...now, place, state: as } } } })) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether everyone a moment has sit down can: Elli with room to stand before a seat she can get up
  * onto, and a companion on a seat as high as the one it sits down on, near where it walks to first.
  */
@@ -1594,7 +1618,14 @@ function checkSeats(module: LevelModule, catalog: AssetCatalog, state: LevelStat
       if (hers) {
         const p = beforeSeat(hers);
         const high = hers.y - groundBelow(terrain, p.x, p.z, hers.y);
-        if (!standable(module, { ...p, y: hers.y - high }, terrain)) add("bad-moment", `${path}.elli.sit`, `Elli can't stand before the seat, at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}), to sit down on it: give her level, dry, safe ground with room there`);
+        const can = onceChanged(module, state, (s) => {
+          const then = worldTerrain(module, s.world);
+          const y = groundBelow(then, p.x, p.z, hers.y);
+          return standable(module, { ...p, y }, then) && hers.y - y >= SIT.high[0] && hers.y - y <= SIT.high[1];
+        });
+        if (can) {
+          // Where she can, whatever stands there as play begins.
+        } else if (!standable(module, { ...p, y: hers.y - high }, terrain)) add("bad-moment", `${path}.elli.sit`, `Elli can't stand before the seat, at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}), to sit down on it: give her level, dry, safe ground with room there`);
         else if (high < SIT.high[0] || high > SIT.high[1]) add("bad-moment", `${path}.elli.sit`, `The seat is ${high.toFixed(2)} m over the ground before it: Elli sits down on one from ${SIT.high[0]} to ${SIT.high[1]} m high`);
       }
       for (const [id, p] of [...Object.entries(b.enter ?? {}), ...Object.entries(b.walk ?? {})]) goes.set(id, p);
@@ -1633,7 +1664,7 @@ function checkCompanions(module: LevelModule, state: LevelState, add: (code: Pro
   const stands = (code: ProblemCode, p: Spot, path: string, what: string) => {
     const home = locationAt(module.locations, p);
     if (home === null) add("bad-geometry", path, `(${p.x}, ${p.z}) is outside every location`);
-    else if (ground.room(p.x, p.z, p.y ?? 0) === null) add(code, path, `${what} at (${p.x}, ${p.z}), where there is no level, dry, safe ground with room for a companion`);
+    else if (ground.room(p.x, p.z, p.y ?? 0) === null && !(code === "bad-moment" && onceChanged(module, state, (s) => companyGround(module, s).room(p.x, p.z, p.y ?? 0) !== null))) add(code, path, `${what} at (${p.x}, ${p.z}), where there is no level, dry, safe ground with room for a companion`);
     else if (onHerLane(module, p, home)) add(code, path, `${what} at (${p.x}, ${p.z}), on Elli's lane, where it would block her`);
   };
   for (const [id, c] of Object.entries(state.world.companions ?? {})) {
