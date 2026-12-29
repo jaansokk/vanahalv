@@ -1,8 +1,9 @@
-// One place's run: play as it is, then each change in turn with play as it is between them.
+// The two runs: each change in turn at one place, and the plans one after another for minutes on end.
 
 import type { RootState } from "@react-three/fiber";
 import { middle, stretchOf, type Pair, type PlaceResult, type Tried } from "../../lib/bench/figures";
-import { changesFor } from "./changes";
+import { PLANS, rates, type Timed } from "../../lib/bench/plans";
+import { changesFor, type Changes } from "./changes";
 import { Stopped, burst, finishing, timeDrawing, watch } from "./watch";
 
 /** How long play is left to settle after a change, and watched, in ms, and the fewest frames that will do. */
@@ -23,10 +24,82 @@ export interface Doing {
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
-export async function measure(state: () => RootState, say: (doing: Doing) => void, about: Pick<PlaceResult, "place" | "view" | "opened">): Promise<PlaceResult> {
-  if (state().frameloop !== "always" || document.hidden) throw new Stopped();
+/** How long each plan is played, in stretches of this long, and how long the graphics chip rests before each. */
+const PLAN_MS = 120_000;
+export const EACH_MS = 10_000;
+export const REST_MS = 30_000;
+
+/** What is timed, and what can be changed in it. */
+export interface Stage extends Changes {
+  state: () => RootState;
+}
+
+export function stageOf(state: () => RootState): Stage {
   const untime = timeDrawing(state);
-  const { changes, stop } = changesFor(state);
+  const changes = changesFor(state);
+  return {
+    ...changes,
+    state,
+    stop() {
+      changes.stop();
+      untime();
+    },
+  };
+}
+
+const pictureNow = ({ state }: Stage) => {
+  const { gl, viewport } = state();
+  return `${gl.domElement.width} × ${gl.domElement.height} at a pixel ratio of ${viewport.dpr}`;
+};
+
+const playing = ({ state }: Stage) => state().frameloop === "always" && !document.hidden;
+
+/** Leaves the last picture standing for `ms`, so the graphics chip has nothing to do. */
+async function rest({ state }: Stage, ms: number): Promise<void> {
+  try {
+    // The page may be drawn anew meanwhile, which starts the canvas again.
+    for (const until = performance.now() + ms; performance.now() < until; await wait(200)) {
+      if (state().frameloop !== "never") state().setFrameloop("never");
+    }
+  } finally {
+    state().setFrameloop("always");
+  }
+}
+
+/** Plays each plan for minutes on end after a rest, and notes the frames a second as they go. */
+export async function timePlans(stage: Stage, say: (doing: Doing) => void): Promise<Timed[]> {
+  if (!playing(stage)) throw new Stopped();
+  const timed: Timed[] = [];
+  try {
+    // Each plan draws once first, so making its programs isn't in its time.
+    for (const plan of PLANS) {
+      stage.only(plan.changes);
+      await wait(0);
+      burst(stage.state, 1, false);
+    }
+    for (const [i, plan] of PLANS.entries()) {
+      const about = { step: i + 1, of: PLANS.length, label: plan.label };
+      say({ ...about, label: `${plan.label}, resting first` });
+      stage.only(plan.changes);
+      await wait(0);
+      burst(stage.state, 1, false);
+      await rest(stage, REST_MS);
+      say(about);
+      let at = 0;
+      const beats = (await watch(PLAN_MS + EACH_MS / 10, 2)).map((f) => ({ at: (at += f.gap), gap: f.gap }));
+      timed.push({ plan, picture: pictureNow(stage), rates: rates(beats, EACH_MS) });
+    }
+    return timed;
+  } finally {
+    stage.only([]);
+  }
+}
+
+/** Times play as it is, then each change in turn with play as it is between them. */
+export async function measure(stage: Stage, say: (doing: Doing) => void, about: Pick<PlaceResult, "place" | "view" | "opened">): Promise<PlaceResult> {
+  if (!playing(stage)) throw new Stopped();
+  const { state, changes } = stage;
+  stage.only([]);
   const of = changes.length + 2;
   const alone = () => middle(Array.from({ length: TIMES }, () => burst(state, BURST, false)));
   const pair = async (): Promise<Pair> => {
@@ -51,7 +124,7 @@ export async function measure(state: () => RootState, say: (doing: Doing) => voi
     say({ step: 2, of, label: "play as it is" });
     await wait(SETTLE_MS * 2);
     const { gl } = state();
-    const picture = `${gl.domElement.width} × ${gl.domElement.height} at a pixel ratio of ${state().viewport.dpr}`;
+    const picture = pictureNow(stage);
     const play = stretchOf(await watch(PLAY_MS, WATCH_FRAMES * 2));
     const finish = finishing(gl);
     await watch(WATCH_MS, WATCH_FRAMES, finish.after);
@@ -74,7 +147,5 @@ export async function measure(state: () => RootState, say: (doing: Doing) => voi
     return { ...about, picture, play, finish: finish.times.length > 0 ? middle(finish.times) : null, whole, alone: first, tried };
   } finally {
     on?.set(false);
-    stop();
-    untime();
   }
 }

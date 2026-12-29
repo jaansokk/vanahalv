@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import level from "../level/fixtures/cottage-yard.level";
 import type { LevelModule } from "../level/contract";
 import { openPlaythrough } from "../level/saves";
-import { between, codeWord, middle, reportOf, saved, steadyMean, stretchOf, verdict, wander, type Device, type Frame, type PlaceResult, type Tried } from "./figures";
+import { around, codeWord, headed, middle, reportOf, saved, steady, steadyMean, stretchOf, verdict, type Device, type Frame, type PlaceResult, type Tried } from "./figures";
 import { apartStore, nextPlace, openAtCheckpoint, readBenchOptions, readKept } from "./options";
 import { partOf } from "./parts";
+import { PLANS, kept, plansReport, rates } from "./plans";
 import { codeSpeed } from "./speed";
 
 const module = level as LevelModule;
@@ -84,14 +85,16 @@ describe("the sums", () => {
   it("weigh a change against play just before and just after it", () => {
     expect(saved(tried(), "play")).toBeCloseTo(0.4);
     expect(saved(tried(), "alone")).toBeCloseTo(0.2);
-    expect(wander([tried()], "play")).toBeCloseTo(0.02);
-    expect(wander([], "play")).toBeNaN();
-    expect(between([tried()], "play")).toBe(100);
+    expect(around(tried(), "play")).toBe(100);
+    // The phone slowed down under the second one, so what it saves is a guess.
+    expect(steady(tried(), "play")).toBe(true);
+    expect(steady(tried({ before: { play: 30, alone: 25 } }), "play")).toBe(false);
+    expect(steady(tried({ before: { play: 30, alone: 25 } }), "alone")).toBe(true);
   });
 
   it("say what takes most of a frame", () => {
     const play = result().play;
-    expect(verdict({ play: { ...play, gap: 16.7 }, alone: 5 })).toMatch(/keeps up/);
+    expect(verdict({ play: { ...play, gap: 16.7 }, alone: 5 })).toMatch(/kept up/);
     expect(verdict({ play: { ...play, code: 80 }, alone: 25 })).toMatch(/own code/);
     expect(verdict({ play, alone: 85 })).toMatch(/graphics chip drawing/);
     expect(verdict({ play, alone: 25 })).toBe("75 ms of a frame is neither the game's code nor drawing alone.");
@@ -102,14 +105,23 @@ describe("the report", () => {
   it("gives the device, where a frame goes and what each change saves", () => {
     const text = reportOf(device, [result(), result({ place: "indoors", opened: null, finish: null })]);
     for (const said of ["cottage-yard, build index-abc", "A phone", "https", "fast, as it should be", "== by-the-gate (side)", "open after 9.8 s", "100.0 ms a frame, 10.0 a second", "play 4.0, physics 2.0 in 6.0 steps, drawing calls 6.0", "75.0 ms after the last call", "== indoors", "can't say"]) expect(text).toContain(said);
-    expect(text).toMatch(/As it is, on average +100\.0 +25\.0/);
-    expect(text).toMatch(/No shadows +60\.0 +40% +20\.0 +20%/);
+    expect(text).toMatch(/No shadows +60\.0 +100\.0 +40% +20\.0 +25\.0 +20%/);
+    expect(text).not.toContain("SLOWED DOWN");
   });
 
   it("says when a change had nothing to change, and never a saving of minus nothing", () => {
     const text = reportOf(device, [result({ tried: [tried({ label: "No people", void: "none found here" }), tried({ with: { play: 100.2, alone: 30 } })] })]);
     expect(text).toMatch(/No people +none found here/);
-    expect(text).toMatch(/No shadows +100\.2 +0% +30\.0 +−20%/);
+    expect(text).toMatch(/No shadows +100\.2 +100\.0 +0% +30\.0 +25\.0 +−20%/);
+  });
+
+  it("says when the device slowed down, and which savings that makes a guess", () => {
+    const play = { ...result().play, gap: 30 };
+    const text = reportOf(device, [result({ play, tried: [tried({ before: { play: 30, alone: 13 }, after: { play: 100, alone: 60 } }), tried({ label: "No mist" })] })]);
+    expect(text).toContain("In play at first: 30.0 ms");
+    expect(text).toMatch(/SLOWED DOWN.*up to 100\.0 ms, 10\.0 a second/);
+    expect(text).toMatch(/No shadows +60\.0 +65\.0 +\?8% /);
+    expect(text).toMatch(/No mist +60\.0 +100\.0 +40% /);
   });
 
   it("warns where the browser runs code slowly, as Safari does on plain http", () => {
@@ -132,5 +144,38 @@ describe("the parts of the picture", () => {
     expect(partOf(named("surface"), new SkinnedMesh(new BufferGeometry()))).toBe("people");
     expect(partOf(new ShaderMaterial({ uniforms: { uDrift: { value: 0 }, uFlat: { value: 0 } } }), mesh)).toBe("mist");
     expect(partOf(new ShaderMaterial(), mesh)).toBe("rest");
+  });
+});
+
+describe("the plans over time", () => {
+  /** Frames of `gap` ms each, until `until` ms. */
+  const run = (...parts: [gap: number, until: number][]) => {
+    const beats: { at: number; gap: number }[] = [];
+    let at = 0;
+    for (const [gap, until] of parts) while (at + gap <= until) beats.push({ at: (at += gap), gap });
+    return beats;
+  };
+
+  it("give the frames a second in each stretch, and leave out one cut short", () => {
+    expect(rates(run([25, 10_000], [100, 25_000]), 10_000)).toEqual([40, 10]);
+    expect(rates([], 10_000)).toEqual([]);
+  });
+
+  it("tell a plan that held its speed from one the phone slowed down under", () => {
+    expect(kept([60, 60, 59, 60, 58, 60])).toBe("held steady: 59 a second at the end, 58 at the lowest");
+    expect(kept([33, 28, 12, 10, 10, 10])).toBe("slowed down from 33: 10 a second at the end, 10 at the lowest");
+    expect(kept([60])).toMatch(/too short/);
+  });
+
+  it("are reported one after another, under the device", () => {
+    const text = headed(device, [plansReport({ place: "by-the-gate", view: "side", each: 10_000, rest: 30_000, timed: [{ plan: PLANS[0]!, picture: "734 × 329", rates: [60, 60, 60] }] })]);
+    for (const said of ["A phone", "== by-the-gate (side), the plans over time", "every 10 s, each plan after 30 s of rest", "Plan A: pixel ratio 1", " 60  60  60", "It held steady"]) expect(text).toContain(said);
+  });
+
+  it("end with the game as it is, and Plan B holds all of Plan A", () => {
+    const [a, b, now] = PLANS;
+    expect(now!.changes).toEqual([]);
+    for (const change of a!.changes) expect(b!.changes).toContain(change);
+    expect(b!.changes).toEqual(expect.arrayContaining(["shadows", "last"]));
   });
 });

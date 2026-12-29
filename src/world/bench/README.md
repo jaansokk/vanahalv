@@ -6,8 +6,11 @@
 
 1. Open the page over **https**, or on the same computer. Safari turns its fast compilers off on plain `http` pages, such as a dev server's address on the local network, and the figures are then of no use. The report says when this has happened.
 2. On a phone, turn Low Power Mode off and hold the phone as it is played.
-3. Tap **Measure here**, and leave the page as it is until the report shows. A place takes about two minutes. Taps do nothing in play meanwhile.
-4. Tap **Copy**, and paste the report where it is needed. Nothing is sent anywhere.
+3. Choose what to find out:
+   - **Measure here** tries changes one at a time, about two minutes a place, to see what is heavy.
+   - **Time the plans** plays each [plan](#plans) for two minutes after a rest, about eight minutes in all, to see whether the device stays quick.
+4. Leave the page as it is until the report shows. Taps do nothing in play meanwhile.
+5. Tap **Copy**, and paste the report where it is needed. Nothing is sent anywhere.
 
 | Address | What it measures |
 | --- | --- |
@@ -22,15 +25,27 @@ A player's save is read and never changed. What is played with `?bench` in the a
 
 ## Reading the report
 
-- **In play** is what the player sees: how long each picture stays before the next. The screen shows a picture only at its own beat, so a device that keeps up shows 16.7 ms whatever is changed, and only the **drawing** column tells the changes apart.
+- **In play** is what the player sees: how long each picture stays before the next. The screen shows a picture only at its own beat, so a device that keeps up shows 16.7 ms whatever is changed, and only the **drawing** columns tell the changes apart.
+- **The device slowed down** stands where the same picture took much longer later in the run than at first. A phone may start quick and then slow its graphics down within a minute, to save power or heat. An iPhone 16 went from 30 ms a frame to over 100 this way.
 - **The game's code** is all of the game's own work in a frame: play, the physics and handing the picture over. The physics catches up with the time gone by, so slow frames take several steps each.
 - **The graphics chip is done** some time after the last drawing call. It is known to within a few ms.
 - **Back to back** runs frames without waiting for the screen, with the game's code and as drawing alone. When play takes much longer than whole frames do back to back, the time goes on something neither of them has, such as getting the picture onto the screen.
-- **Each change** is weighed against play just before and just after it, so a phone growing warm doesn't count as a loss. The last line says how far play wandered by itself. A smaller saving says nothing.
+- **Each change** is beside the game **without** it, just before and just after. Where those two differ by more than 15%, the device slowed down or recovered meanwhile. The saving then has a **?** and is a guess.
 - **None found here** stands where a change had nothing to act on. The ground and the plants are recognised only in a level with a landscape, so the regular game's grass counts among the plain surfaces and not as plants.
 - **The least drawing** is no smooth edges, no shadows, no last touches, plain surfaces and a pixel ratio of 1, all at once. If play is still slow with it, drawing less won't help.
 
 The changes are for measuring only. Some look wrong on purpose, and none is a proposal for the game.
+
+## Plans
+
+A plan is several changes together. The buttons at the top switch between them while playing, with the frames a second beside them, so the look can be judged as well as the speed. They are in [plans.ts](../../lib/bench/plans.ts):
+
+- **Plan A:** a pixel ratio of 1, no smooth edges, and a lens 1.2 times as long.
+- **Plan B:** Plan A without shadows, bloom, grading and grain. The tone mapping stays.
+
+**Time the plans** gives the frames a second in every ten seconds, so a slowdown shows as it happens. The graphics rest for 30 seconds before each plan, with the last picture left standing. The game as it is comes last, so its heat isn't left over for the others.
+
+A plan is a trial. The game's own hints still reckon with the usual lens, so one may point at something just out of sight.
 
 ## Which builds have it
 
@@ -38,4 +53,4 @@ The dev server always has it. A build has it only when made with `VANAHALV_BENCH
 
 ## Adding a change to try
 
-Add it to `changesFor` in [changes.ts](changes.ts), with a `set` that turns it on and puts everything back. Change what the canvas holds and not the game's own code, so that measuring needs nothing in the game but the three places that let it in: `BENCH` in `App.tsx` and `LevelApp.tsx`, and the composer kept in [drawing.ts](../drawing.ts). The sums and the report are in [src/lib/bench](../../lib/bench/figures.ts), with their tests.
+Add it to `changesFor` in [changes.ts](changes.ts), with a `set` that turns it on and puts everything back. Change what the canvas holds and not the game's own code, so that measuring needs little in the game itself: `BENCH` in `App.tsx` and `LevelApp.tsx`, and the composer kept in [drawing.ts](../drawing.ts). The sums and the report are in [src/lib/bench](../../lib/bench/figures.ts), with their tests.

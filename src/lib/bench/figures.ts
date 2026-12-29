@@ -68,8 +68,7 @@ export interface Tried {
 
 /** The share `tried` saves of the time as it is, from both sides of it, so a phone growing warm doesn't count as a loss. */
 export function saved(tried: Tried, of: keyof Pair): number {
-  const base = (tried.before[of] + tried.after[of]) / 2;
-  return 1 - tried.with[of] / base;
+  return 1 - tried.with[of] / around(tried, of);
 }
 
 export interface PlaceResult {
@@ -117,7 +116,7 @@ const MOST = 0.7;
 /** What takes most of a frame here, in a sentence. */
 export function verdict(r: Pick<PlaceResult, "play" | "alone">): string {
   const { gap, code } = r.play;
-  if (gap <= KEEPS_UP) return "Play keeps up with the screen here, so only the drawing column tells the changes apart.";
+  if (gap <= KEEPS_UP) return "Play kept up with the screen, so only the drawing columns tell the changes apart.";
   if (code >= gap * MOST) return "Most of a frame is the game's own code.";
   if (r.alone >= gap * MOST) return "Most of a frame is the graphics chip drawing.";
   const missing = gap - Math.max(code, r.alone);
@@ -130,48 +129,54 @@ const share = (v: number) => {
   return Number.isFinite(v) ? `${percent < 0 ? "−" : ""}${Math.abs(percent)}%` : "–";
 };
 
-/** The game as it is, over every time it was measured between the changes. */
-export function between(tried: readonly Tried[], of: keyof Pair): number {
-  return steadyMean(tried.flatMap((t) => [t.before[of], t.after[of]]));
+/** The game as it is around `tried`: the mean of just before it and just after it. */
+export const around = (tried: Tried, of: keyof Pair): number => (tried.before[of] + tried.after[of]) / 2;
+
+/** How far apart, as a share, the game may be just before a change and just after it for its saving to count. */
+const STEADY = 0.15;
+
+/** Whether the game itself went at one speed around `tried`. A phone may slow down or recover under it, and then the saving is a guess. */
+export function steady(tried: Tried, of: keyof Pair): boolean {
+  return Math.abs(tried.before[of] - tried.after[of]) <= STEADY * around(tried, of);
 }
 
-/** How far the game as it is wandered between the changes, as a share either way: a saving smaller than this says nothing. */
-export function wander(tried: readonly Tried[], of: keyof Pair): number {
-  const all = tried.flatMap((t) => [t.before[of], t.after[of]]).filter(Number.isFinite);
-  if (all.length === 0) return NaN;
-  const [low, high] = [Math.min(...all), Math.max(...all)];
-  return (high - low) / (high + low);
-}
+const LABEL = 28;
+const COLUMN = 8;
 
-const LABEL = 30;
-const COLUMN = 9;
+const cells = (t: Tried, of: keyof Pair) => [ms(t.with[of]), ms(around(t, of)), `${steady(t, of) ? "" : "?"}${share(saved(t, of))}`];
 
 function placeReport(r: PlaceResult): string {
   const p = r.play;
   const game = Math.max(0, p.code - p.drawing - p.physics);
+  const slowest = Math.max(...r.tried.map((t) => around(t, "play")));
   const row = (label: string, cells: readonly string[]) => `${label.padEnd(LABEL)}${cells.map((c) => c.padStart(COLUMN)).join("")}`;
   return [
     `== ${r.place} (${r.view}), ${r.picture}${r.opened === null ? "" : `, open after ${(r.opened / 1000).toFixed(1)} s`}`,
-    `In play: ${ms(p.gap)} ms a frame, ${ms(1000 / p.gap)} a second. One in twenty takes ${ms(p.slow)} ms or more.`,
+    `In play at first: ${ms(p.gap)} ms a frame, ${ms(1000 / p.gap)} a second. One in twenty takes ${ms(p.slow)} ms or more.`,
+    ...(slowest > p.gap * 1.25 ? [`  THE DEVICE SLOWED DOWN: that was at first. Later the same picture took up to ${ms(slowest)} ms, ${ms(1000 / slowest)} a second.`] : []),
     `  The game's code ${ms(p.code)} ms: play ${ms(game)}, physics ${ms(p.physics)} in ${ms(p.steps)} steps, drawing calls ${ms(p.drawing)}.`,
     `  The graphics chip is done ${r.finish === null ? "– (the browser can't say)" : `${ms(r.finish)} ms`} after the last call.`,
     `Back to back: whole frames ${ms(r.whole)} ms, drawing alone ${ms(r.alone)} ms.`,
     verdict(r),
     "",
-    row("", ["in play", "saves", "drawing", "saves"]),
-    row("As it is, on average", [ms(between(r.tried, "play")), "", ms(between(r.tried, "alone")), ""]),
-    ...r.tried.map((t) => (t.void ? `${t.label.padEnd(LABEL)}  ${t.void}` : row(t.label, [ms(t.with.play), share(saved(t, "play")), ms(t.with.alone), share(saved(t, "alone"))]))),
-    `Each saving is against play just before and after it. As it is, play wandered by ${share(wander(r.tried, "play"))} and drawing by ${share(wander(r.tried, "alone"))}, either way. Smaller savings say nothing.`,
+    row("", ["in play", "without", "saves", "drawing", "without", "saves"]),
+    ...r.tried.map((t) => (t.void ? `${t.label.padEnd(LABEL)}  ${t.void}` : row(t.label, [...cells(t, "play"), ...cells(t, "alone")]))),
+    "Each change is beside the game without it, just before and just after. With a ?, the game's own speed changed meanwhile, so the saving is a guess.",
   ].join("\n");
 }
 
 /** The whole report as plain text, laid out for a font whose letters are equally wide. */
 export function reportOf(device: Device, results: readonly PlaceResult[]): string {
+  return headed(device, results.map(placeReport));
+}
+
+/** Parts of a report under the device they were measured on. */
+export function headed(device: Device, parts: readonly string[]): string {
   return [
     `Vanahalv bench: ${device.game}, build ${device.build}, ${device.when}`,
     `${device.agent}`,
     `Screen ${device.screen}, ${device.scheme}. Code runs in ${ms(device.code)} ms: ${codeWord(device.code)}.`,
     "Times are in ms.",
-    ...results.map((r) => `\n${placeReport(r)}`),
+    ...parts.map((p) => `\n${p}`),
   ].join("\n");
 }

@@ -1,9 +1,11 @@
 // The changes the measuring mode tries one at a time, each put back before the next.
 
 import type { RootState } from "@react-three/fiber";
+import { EffectPass, ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { MeshBasicMaterial, type Camera, type Light, type Material, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from "three";
 import { partOf, type Part } from "../../lib/bench/parts";
 import { drawing } from "../drawing";
+import { BENCH } from "./mode";
 import { bare } from "./watch";
 
 export interface Change {
@@ -86,14 +88,42 @@ function onlyPicture(canvas: HTMLElement) {
   };
 }
 
-/** Every change that can be tried on what is on show, and what puts the drawing back as the game has it. */
-export function changesFor(state: () => RootState): { changes: Change[]; stop: () => void } {
+/** Leaves only the tone mapping of what the composer does after the picture is drawn: no bloom, grading, vignette or grain. */
+function onlyTones(state: () => RootState) {
+  const { composer } = drawing;
+  let mine: EffectPass | null = null;
+  return (on: boolean) => {
+    if (!composer) return;
+    const own = composer.passes.filter((p) => p instanceof EffectPass && p !== mine);
+    if (on && !mine) {
+      mine = new EffectPass(state().camera, new ToneMappingEffect({ mode: ToneMappingMode.AGX }));
+      composer.addPass(mine);
+    } else if (!on && mine) {
+      composer.removePass(mine);
+      mine.dispose();
+      mine = null;
+    }
+    for (const pass of own) pass.enabled = !on;
+  };
+}
+
+/** The changes that can be tried on what is on show, and what puts the drawing back as the game has it. */
+export interface Changes {
+  /** Those tried one at a time. */
+  changes: Change[];
+  /** Turns on just the changes with these ids, and turns off whatever was on before. */
+  only(ids: readonly string[]): void;
+  stop(): void;
+}
+
+export function changesFor(state: () => RootState): Changes {
   const { gl, viewport } = state();
   const composer = drawing.composer;
   const parts = pickParts(gl);
   const ratioNow = viewport.dpr;
   const ratio = (to: number) => (on: boolean) => {
     const { setDpr, size } = state();
+    if (BENCH) BENCH.ratio.now = on ? to : null;
     setDpr(on ? to : ratioNow);
     // The composer follows the canvas's size on the page, but not its pixel ratio.
     composer?.setSize(size.width, size.height);
@@ -113,9 +143,9 @@ export function changesFor(state: () => RootState): { changes: Change[]; stop: (
     camera.zoom = on ? zoomNow * times : zoomNow;
     camera.updateProjectionMatrix();
   };
-  const last = (on: boolean) => void (bare.on = on);
+  const last = onlyTones(state);
+  const straight = (on: boolean) => void (bare.on = on);
   const plain = parts.plainly("all");
-  // React sets the canvas's own pixel ratio again whenever it draws the page anew.
   const heldAt = (to: number) => () => state().viewport.dpr === to;
   const ratios: Change[] = [1.5, 1].filter((r) => r < ratioNow).map((r) => ({ id: `ratio-${r}`, label: `Pixel ratio ${r}`, set: ratio(r), held: heldAt(r) }));
   const changes: Change[] = [
@@ -129,16 +159,29 @@ export function changesFor(state: () => RootState): { changes: Change[]; stop: (
     { id: "people", label: "No people", ...parts.without("people") },
     { id: "mist", label: "No mist", ...parts.without("mist") },
     { id: "page", label: "No words or buttons", set: onlyPicture(gl.domElement) },
-    ...[1.15, 1.3, 1.5].map((z) => ({ id: `lens-${z}`, label: `Lens ${z} times as long`, set: lens(z) })),
+    ...[1.2, 1.3, 1.5].map((z) => ({ id: `lens-${z}`, label: `Lens ${z} times as long`, set: lens(z) })),
     {
       id: "least",
       label: "The least drawing",
       set(on: boolean) {
-        for (const set of [samples, shadows, last, plain.set]) set(on);
+        for (const set of [samples, shadows, straight, plain.set]) set(on);
         if (ratioNow > 1) ratio(1)(on);
       },
       held: heldAt(Math.min(1, ratioNow)),
     },
   ];
-  return { changes, stop: parts.stop };
+  let now: Change[] = [];
+  const only = (ids: readonly string[]) => {
+    for (const change of now) change.set(false);
+    now = changes.filter((c) => ids.includes(c.id));
+    for (const change of now) change.set(true);
+  };
+  return {
+    changes,
+    only,
+    stop() {
+      only([]);
+      parts.stop();
+    },
+  };
 }

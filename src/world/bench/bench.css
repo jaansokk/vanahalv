@@ -1,18 +1,23 @@
 /* The measuring mode (./README.md). Its bar stays small and plain, so it costs the picture little. */
 .bench {
   position: fixed;
-  left: 50%;
+  right: 0;
   bottom: 0;
+  left: 0;
   z-index: 100;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 100vw;
   color: #fff;
   font: 13px/1.4 ui-monospace, Menlo, monospace;
   text-align: center;
+  /* Only what is on it takes taps, so play goes on beside it. */
+  pointer-events: none;
+}
+
+.bench > * {
+  pointer-events: auto;
 }
 
 .bench p {
+  display: inline-block;
   margin: 0;
   padding: 4px 12px;
   background: #000;
@@ -32,16 +37,16 @@
 .bench[data-at="running"]::before {
   content: "";
   position: fixed;
-  inset: -100vh -100vw;
+  inset: 0;
+  pointer-events: auto;
   touch-action: none;
 }
 
 .bench[data-at="done"] {
-  inset: 0;
-  width: auto;
+  top: 0;
   overflow: auto;
-  transform: none;
   background: #000;
+  pointer-events: auto;
 }
 
 .bench pre {
@@ -52,4 +57,32 @@
   white-space: pre;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* At the top, between the level's name and the menu, clear of the touch controls. */
+.bench-plans {
+  position: fixed;
+  top: max(4px, env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  transform: translateX(-50%);
+  background: #000;
+}
+
+.bench .bench-plans button {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 0;
+}
+
+.bench .bench-plans button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
+.bench-plans output {
+  min-width: 11ch;
+  padding: 0 10px;
 }

@@ -119,7 +119,7 @@ These URL options also work without `?dev`.
 | `?stage=farmyard/sauna` | Pin a stage and optionally its variant. |
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
-| `?bench`, `?bench=CHECKPOINT` | Time play where Elli stands, or at a level's checkpoints, and try changes one at a time to see what each saves. On the dev server, and in builds made with `VANAHALV_BENCH=1`. See the [guide](../src/world/bench/README.md). |
+| `?bench`, `?bench=CHECKPOINT` | Time play where Elli stands, or at a level's checkpoints, and try changes one at a time, or several together for minutes on end, to see what they save. On the dev server, and in builds made with `VANAHALV_BENCH=1`. See the [guide](../src/world/bench/README.md). |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
 | `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations for a new playthrough. |
 | `?fog=off` | Clear the fog in an invented test level with a building, as its fog switch does. No other level has one. |

@@ -14,7 +14,7 @@ export class Stopped extends Error {}
 /** How long play may go without a frame before it counts as stopped, in ms. */
 const STOPPED_AFTER = 4000;
 
-/** Has the picture drawn without its last touches: no bloom, grading, vignette or grain. */
+/** Has the picture drawn straight to the canvas, without the composer. */
 export const bare = { on: false };
 
 /** Times what the composer does in each frame until the function it returns is called. */

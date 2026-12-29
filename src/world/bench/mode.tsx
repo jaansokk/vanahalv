@@ -26,6 +26,8 @@ function asked() {
     kept,
     /** The checkpoint this page opens at, or null where play opens as it would. */
     place: nextPlace(options, kept),
+    /** The pixel ratio the canvas is to have, or null for the game's own. React sets the canvas's ratio again whenever it draws the page anew, so it has to ask. */
+    ratio: { now: null as number | null },
     storage: apartStore,
     open: openAtCheckpoint,
     /** Goes among the canvas's things. */

@@ -1,13 +1,14 @@
-import { useThree, type RootState } from "@react-three/fiber";
+import { addEffect, useThree, type RootState } from "@react-three/fiber";
 import { useAfterPhysicsStep, useBeforePhysicsStep } from "@react-three/rapier";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { reportOf, type Device, type PlaceResult } from "../../lib/bench/figures";
+import { headed, reportOf, type Device, type PlaceResult } from "../../lib/bench/figures";
+import { PLANS, plansReport } from "../../lib/bench/plans";
 import { codeSpeed } from "../../lib/bench/speed";
 import type { Kept } from "../../lib/bench/options";
 import "./bench.css";
 import { BENCH, KEPT_KEY } from "./mode";
-import { measure, type Doing } from "./run";
+import { EACH_MS, REST_MS, measure, stageOf, timePlans, type Doing, type Stage } from "./run";
 import { Stopped, tally } from "./watch";
 
 /** The canvas's state, once the world is in it. */
@@ -63,6 +64,22 @@ function deviceNow(): Device {
   };
 }
 
+/** The frames a second over the last second, for a person to see while playing. */
+function Rate() {
+  const [rate, setRate] = useState<number | null>(null);
+  useEffect(() => {
+    let [count, from] = [0, performance.now()];
+    return addEffect(() => {
+      count++;
+      const now = performance.now();
+      if (now - from < 1000) return;
+      setRate(Math.round((count * 1000) / (now - from)));
+      [count, from] = [0, now];
+    });
+  }, []);
+  return <output>{rate ?? "–"} a second</output>;
+}
+
 type Now = { at: "waiting" } | { at: "ready"; note: string | null } | { at: "running"; doing: Doing } | { at: "done"; report: string; copied: boolean };
 
 /** The measuring mode's own corner of the page: a button, then what it is doing, then the report. */
@@ -71,42 +88,70 @@ export function Panel() {
   const [now, setNow] = useState<Now>({ at: "waiting" });
   const opened = useRef<number | null>(null);
   const text = useRef<HTMLPreElement>(null);
+  const stage = useRef<Stage | null>(null);
+  const [plan, setPlan] = useState("now");
 
-  const start = useCallback(async () => {
-    const state = canvas.state;
-    if (!state) return;
-    // The screen stays on while it measures, where the browser lets it.
+  /** Runs one of the two runs, with the screen kept on where the browser lets it. */
+  const run = useCallback(async (of: (stage: Stage, say: (doing: Doing) => void) => Promise<string | null>) => {
+    if (!stage.current) return;
+    setPlan("now");
     const awake = await navigator.wakeLock?.request("screen").catch(() => null);
     try {
-      const first = await measure(state, (doing) => setNow({ at: "running", doing }), { place: place ?? placeNow(), view: viewNow(), opened: opened.current });
-      const results: PlaceResult[] = [...kept, first];
-      if (results.length < options.places.length) {
-        window.sessionStorage.setItem(KEPT_KEY, JSON.stringify({ search: window.location.search, results } satisfies Kept));
-        window.location.reload();
-        return;
-      }
-      window.sessionStorage.removeItem(KEPT_KEY);
-      // Measured again without a reload, the opening is long past.
+      const report = await of(stage.current, (doing) => setNow({ at: "running", doing }));
+      if (report !== null) setNow({ at: "done", report, copied: false });
+      // The opening is long past when it is measured again without a reload.
       opened.current = null;
-      setNow({ at: "done", report: reportOf(deviceNow(), results), copied: false });
     } catch (e) {
       if (!(e instanceof Stopped)) console.error("The measuring stopped", e);
       setNow({ at: "ready", note: e instanceof Stopped ? "Play stopped while it was being measured. Close the menu and keep the page in front." : "The measuring failed. The console says why." });
     } finally {
       void awake?.release();
     }
-  }, [kept, options, place]);
+  }, []);
+
+  const start = useCallback(
+    () =>
+      run(async (on, say) => {
+        const first = await measure(on, say, { place: place ?? placeNow(), view: viewNow(), opened: opened.current });
+        const results: PlaceResult[] = [...kept, first];
+        if (results.length < options.places.length) {
+          window.sessionStorage.setItem(KEPT_KEY, JSON.stringify({ search: window.location.search, results } satisfies Kept));
+          window.location.reload();
+          return null;
+        }
+        window.sessionStorage.removeItem(KEPT_KEY);
+        return reportOf(deviceNow(), results);
+      }),
+    [run, kept, options, place],
+  );
+
+  const startPlans = () =>
+    run(async (on, say) => {
+      const where = { place: place ?? placeNow(), view: viewNow() };
+      const timed = await timePlans(on, say);
+      return headed(deviceNow(), [plansReport({ ...where, each: EACH_MS, rest: REST_MS, timed })]);
+    });
+
+  const choose = (id: string) => {
+    stage.current?.only(PLANS.find((p) => p.id === id)!.changes);
+    setPlan(id);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!canvas.state || !isOpen()) return;
       window.clearInterval(timer);
       opened.current = performance.now();
+      stage.current = stageOf(canvas.state);
       // A run over several places goes on by itself after its first.
       if (kept.length > 0) window.setTimeout(() => void start(), 2000);
       else setNow({ at: "ready", note: null });
     }, 50);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      stage.current?.stop();
+      stage.current = null;
+    };
   }, [kept, start]);
 
   const copy = async () => {
@@ -121,9 +166,22 @@ export function Panel() {
   return createPortal(
     <div className="bench" data-bench data-at={now.at}>
       {now.at === "ready" && (
-        <button type="button" onClick={() => void start()}>
-          {options.places.length > 0 ? `Measure ${options.places.length === 1 ? "this place" : `${options.places.length} places`}` : "Measure here"}
-        </button>
+        <>
+          <div className="bench-plans" role="group" aria-label="Play with">
+            {[...PLANS.slice(-1), ...PLANS.slice(0, -1)].map((p) => (
+              <button key={p.id} type="button" title={p.says} aria-pressed={plan === p.id} onClick={() => choose(p.id)}>
+                {p.label}
+              </button>
+            ))}
+            <Rate />
+          </div>
+          <button type="button" onClick={() => void start()}>
+            {options.places.length > 1 ? `Measure ${options.places.length} places` : "Measure here"}
+          </button>
+          <button type="button" onClick={() => void startPlans()}>
+            Time the plans
+          </button>
+        </>
       )}
       {now.at === "ready" && now.note && <p>{now.note}</p>}
       {now.at === "running" && (
