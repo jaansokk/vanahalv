@@ -295,6 +295,8 @@ const recipes = {
   thatchBurnt: { colors: ["#625e59", "#46423e", "#827d75"], scale: 30, stretch: [1, 0.06, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 1.6, roughness: [0.9, 1] },
   shingle: wood(["#7c7467", "#565047", "#8d8b72"], { bump: 0.008 }),
   leaves: { colors: ["#5e6c33", "#3c4a20", "#8a8339"], scale: 9, bump: 0.03, accent: 0.18, accentScale: 1.2, roughness: [0.8, 1], bothSides: true },
+  /** Broad fresh leaves on a twig that has to be found by lantern light and at dusk: greener than any others here. */
+  leavesFresh: { colors: ["#73a846", "#619438", "#8abb58"], scale: 16, bump: 0.002, accent: 0.14, accentScale: 7, roughness: [0.6, 0.85], bothSides: true },
   /** Fireweed's flowers, a dull purple pink. */
   fireweed: { colors: ["#93517a", "#7a3f64", "#a96a90"], scale: 30, bump: 0.001, accent: 0.14, accentScale: 9, roughness: [0.75, 0.95], bothSides: true },
   needles: { colors: ["#2d4430", "#0f1a11", "#5a6232"], scale: 8, bump: 0.05, accent: 0.22, accentScale: 0.9, roughness: [0.8, 0.95], bothSides: true },
