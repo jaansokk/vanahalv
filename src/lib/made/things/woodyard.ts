@@ -288,4 +288,39 @@ const shed: MadeThing = {
   guessed: "That a farm here kept its firewood in such a shed: no text or old picture of one was found. That a shelter's roof rests on a wall of logs behind and on posts under its front eaves, and that its logs are thinner than a house's, is told of Seto farmyards by Ilmari Manninen (1925–1926, pp. 9, 29–30), who doesn't mention firewood there. Its boarded half, the two poles over the roof, the moss and all its measures.",
 };
 
-export default [theAxe, logOnStump, shed];
+// ---- An armful of wood brought in and laid down by an oven.
+
+function armful(): Drawn[] {
+  const random = mulberry32(61);
+  const [bark, pale]: [BufferGeometry[], BufferGeometry[]] = [[], []];
+  // Four side by side, two on those, and one that has slid off.
+  const lie: readonly (readonly [x: number, y: number, z: number, yaw: number, kind: number])[] = [
+    [-0.22, 0.062, 0, 0.05, 1], [-0.07, 0.066, 0.02, -0.06, 2], [0.08, 0.06, -0.01, 0.03, 1], [0.22, 0.064, 0.015, 0.1, 2], [-0.13, 0.175, 0.01, 0.09, 2], [0.03, 0.18, -0.02, -0.12, 1], [0.38, 0.056, 0.06, 0.42, 1],
+  ];
+  for (const [i, [x, y, z, yaw, kind]] of lie.entries()) {
+    const line = piece(0.074 * (0.95 + 0.15 * random()), kind);
+    const roll = random() * Math.PI * 2;
+    const birch = i % 3 === 1;
+    const set = (g: BufferGeometry) => put(put(g, [0, 0, 0], [0, 0, roll]), [x, y, z], [0, yaw, 0]);
+    (birch ? bark : pale).push(set(toned(cut(line, 0.4), birch ? 1 : 0.78 + 0.2 * random())));
+    pale.push(set(toned(cut(line.map(([a, b]): V2 => [a * 0.96, b * 0.96]), 0.412), 1.05)));
+  }
+  return [
+    { surface: "birchBark", geometry: merged(bark) },
+    { surface: "woodPale", geometry: merged([...pale, chips(16, [0.1, 0.24], 0.5, random)]) },
+  ];
+}
+
+const byTheOven: MadeThing = {
+  id: "armful-of-wood",
+  name: "Armful of split wood",
+  category: "prop",
+  settings: ["house", "yard"],
+  draw: armful,
+  body: [{ at: [0.05, 0.12, 0.02], size: [0.76, 0.24, 0.44] }],
+  references: [shed.references[0]!],
+  changed: "A few pieces of it, shorter than the photographed ones.",
+  guessed: "How they lie.",
+};
+
+export default [theAxe, logOnStump, shed, byTheOven];

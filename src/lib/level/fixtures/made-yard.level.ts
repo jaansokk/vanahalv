@@ -86,6 +86,14 @@ const YARD: readonly Row[] = [
   ["little-hat", "the little hat", "väike kübar", -10.6, 3.4],
   ["greatcoat", "the greatcoat", "sinel", -8.8, 3.4],
   ["iron-clothes", "the iron clothes", "raudriided", -6.4, 3.4],
+  // What an old woman sets before two children, what goes through her keyhole, and her stick.
+  ["porridge-bowl", "the bowl of porridge", "pudrukauss", -3.2, 1.4],
+  ["roast-bird", "the roast bird", "küpsetatud lind", -2, 1.4],
+  ["great-pie", "the great pie", "suur pirukas", -4.8, 3.4],
+  ["boys-hat", "the boy's hat with berries", "poisi kübar marjadega", -3.6, 3.4],
+  ["keyhole-twig", "the leafy twig", "lehtedega raag", -2.4, 3.4],
+  ["through-the-keyhole", "what sticks out of the keyhole", "mis lukuaugust välja ulatub", -2.7, -7.94, 0, { y: 0.8 }],
+  ["gnarled-stick", "the gnarled stick", "konksus kepp", -3.4, -7.82],
 ];
 
 const LANE_THINGS: readonly Row[] = [
@@ -178,6 +186,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
   ["woodshed", "the woodshed", "puukuur", 195, 50.6],
   // Beside them, what grows on a wood's floor, ducks that lie on the grass here, and a room's worth of gold.
+  ["armful-of-wood", "the armful of wood", "sületäis puid", 209, 49],
   ["blueberry-shrub", "the blueberries", "mustikad", 211, 49],
   ["lingonberry-shrub", "the lingonberries", "pohlad", 212.6, 49],
   ["flock-of-ducks", "the ducks", "pardid", 216.4, 51, 0, { reach: 3 }],

@@ -1149,6 +1149,40 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The berries are about five times as large as they are, and the leaves twice, so that both can be told from the height a wood is seen from.
 - Guessed: How many stems stand together, and that every other one bears.
 
+### The boy's hat with berries
+
+`boys-hat`. Pending Kaisa Langer's review.
+
+- 13-year-old shepherd Vasila Vassil plays the alder horn SUK 127 137, Armas Otto Väisänen, 1912. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:13-year-old_shepherd_Vasila_Vassil_plays_the_alder_horn_SUK_127_137.jpg) · Licence: CC BY 4.0. Taken from it: The felt hat, as the boy himself wears it: its low crown pressed in along the top, and a broad brim.
+- Lahemaa mustikad, Abrget47j, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Lahemaa_mustikad.jpg) · Licence: CC BY-SA 3.0. Taken from it: Bilberries: round, a dull blue black, with the mark of the flower on top. The pale green, pointed oval leaves, one by one along a thin twig that is green itself.
+- Cowberry (Vaccinium vitis-idaea) - Oslo, Norway 2020-08-30 (02), Ryan Hodnett, 2020. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Cowberry_(Vaccinium_vitis-idaea)_-_Oslo,_Norway_2020-08-30_(02).jpg) · Licence: CC BY-SA 4.0. Taken from it: The clear dark red of ripe lingonberries, and that they are as large as bilberries.
+- Changed: The berries are three times as large as real ones, and the twig's leaves four times, so that they show from afar.
+- Guessed: The hat's inside. The gold, in plain coins and lumps. That bilberries and lingonberries are ripe together.
+
+### What sticks out of a keyhole
+
+`through-the-keyhole`. Pending Kaisa Langer's review.
+
+- Lahemaa mustikad, Abrget47j, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Lahemaa_mustikad.jpg) · Licence: CC BY-SA 3.0. Taken from it: The pale green, pointed oval leaves, one by one along a thin twig that is green itself.
+- Changed: The twig's leaves are four times as large as a bilberry's, and the finger and the bone thicker than life, so that they show from afar.
+- Guessed: The finger, and the bone: a leg bone of no bird in particular.
+
+### The twig on the ground
+
+`keyhole-twig`. Pending Kaisa Langer's review.
+
+- Lahemaa mustikad, Abrget47j, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Lahemaa_mustikad.jpg) · Licence: CC BY-SA 3.0. Taken from it: The pale green, pointed oval leaves, one by one along a thin twig that is green itself.
+- Changed: Its leaves are four times as large as a bilberry's.
+- Guessed: How the twig is bent.
+
+### Gnarled stick
+
+`gnarled-stick`. Pending Kaisa Langer's review.
+
+- kepp, AM _ 9466 E 237, maker not stated, undated. Eesti Ajaloomuuseum. [Source](https://www.muis.ee/museaalview/1710958) · Licence: none stated. Taken from it: From its description, as the page has no picture: knotty wood, and for a handle a knotty knob as large as a fist, which looks to be a tree's root.
+- Changed: Longer than the museum's, which is 91.5 cm, dark where that is varnished yellow, and more bent.
+- Guessed: Its bends, and the key on its string, which is twice as large as a door's.
+
 ### Old book
 
 `book`. Pending Kaisa Langer's review.
@@ -2062,6 +2096,32 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Both pictures are of a large sea icebreaker, since no cabin of a steamer on this lake was found. It is smaller and plainer here, and its window is square instead of round, so that a person can climb through. The front and most of the right wall are left out, to look in.
 - Guessed: The plan, the table's flap, the ladder, the hooks and the door. That the window opens outwards on a hinge. The measures.
 
+### Large bowl of porridge
+
+`porridge-bowl`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The deep round shape, the thick rim that stands out over a turned line, and the small foot.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and that it has dried a little oval.
+- Changed: As the plain wooden bowl, and larger.
+- Guessed: Its size, and the porridge.
+
+### Roast bird on a plate
+
+`roast-bird`. Pending Kaisa Langer's review.
+
+- Baked mallards, Lord Mountbatten, 2012. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Baked_mallards.JPG) · Licence: CC BY-SA 3.0. Taken from it: Two wild ducks roasted whole: the long body on its back, its thin neck end, the wings against its sides, the bare ends of the leg bones, and the glossy skin, golden with brown patches.
+- Puutaldrik, EVM E 90:171, Toomas Pahapill, about 1880. Eesti Vabaõhumuuseum. [Source](https://www.muis.ee/museaalview/987571) · Licence: CC BY-NC 4.0. Taken from it: The plate, turned from one piece: a flat foot, a shallow hollow and a broad plain rim.
+- Changed: One leg stands up, so that it is known for a bird from afar. The plate is 36 cm across, not 20, darker than the museum's, and without the line round its rim.
+- Guessed: Which bird it is. The bone, which is as long as a finger is thought to be and thicker than life.
+
+### Great pie
+
+`great-pie`. Pending Kaisa Langer's review.
+
+- Butter pie, MarchOfTheGreyhounds, 2022. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Butter_pie.jpg) · Licence: CC BY-SA 4.0. Taken from it: A round golden lid, a little uneven, inside a raised edge pinched all round.
+- Changed: Many times larger, 36 cm across, and whole.
+- Guessed: Its size, its filling, which nobody sees, and the four slits for steam.
+
 ### Auger
 
 `auger`. Pending Kaisa Langer's review.
@@ -2278,5 +2338,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Wood shed at Fjällastugan, W.carter, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wood_shed_at_Fj%C3%A4llastugan.jpg) · Licence: CC0. Taken from it: The grey of its walls, and the ground before it, brown with bark and chips.
 - Changed: Lower and shorter than the shed photographed, with walls of thin logs behind and at its ends, and its one half closed with boards.
 - Guessed: That a farm here kept its firewood in such a shed: no text or old picture of one was found. That a shelter's roof rests on a wall of logs behind and on posts under its front eaves, and that its logs are thinner than a house's, is told of Seto farmyards by Ilmari Manninen (1925–1926, pp. 9, 29–30), who doesn't mention firewood there. Its boarded half, the two poles over the roof, the moss and all its measures.
+
+### Armful of split wood
+
+`armful-of-wood`. Pending Kaisa Langer's review.
+
+- Estonian winter firewood, Maasaak, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Estonian_winter_firewood.jpg) · Licence: CC BY-SA 4.0. Taken from it: By eye only: the one slope with its high side in front, the round posts with a brace at the corner, the thin poles that hold the stacks, how the split pieces lie with their ends out, white birch bark on a third of them, and what lies loose before it.
+- Changed: A few pieces of it, shorter than the photographed ones.
+- Guessed: How they lie.
 
 <!-- end of made assets -->

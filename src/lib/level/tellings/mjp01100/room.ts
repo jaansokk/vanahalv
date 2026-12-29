@@ -5,9 +5,8 @@
 // the room and shows the shut door from outside, from as far as the clearing is always seen. The third
 // time she doesn't wait for it, and it is the witch who comes in.
 //
-// Rough: the oven, the dishes, the hat and what comes out of the keyhole are boxes.
 
-import { placeMade, type AwayDef, type BeatDef, type CompanionChange, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene, type SeatDef } from "@vanahalv/level";
+import { placeMade, type AwayDef, type BeatDef, type CompanionChange, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type SeatDef } from "@vanahalv/level";
 import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, DOOR, DOORSTEP, DUCKS_ASLEEP, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR } from "./house";
 import { ACROSS, by, SEAM } from "./way";
 
@@ -52,66 +51,22 @@ const lantern = placeMade("wall-lantern", { id: "lantern", name: "lantern", loca
 const lowDoor = placeMade("bread-house-low-door", { id: "low-door", name: "low-door", location: ROOM, at: by(LOW_DOOR.x, LOW_DOOR.z) });
 const peel = placeMade("bread-peel", { id: "peel", name: "peel", location: ROOM, at: PEEL.out, yaw: 180, state: "aside", hiddenIn: ["aside"], solidIn: ["laid"] });
 
-const thing = (id: string, name: string, at: { x: number; z: number; y?: number }, state: string, boxes: readonly ObjectBox[], more: Partial<ObjectDef> = {}): ObjectDef => ({ id, name, location: ROOM, at, state, boxes, solidIn: [], ...more });
-const twig = (at: readonly [number, number, number], states: readonly string[]): ObjectBox[] => [
-  { at, size: [0.32, 0.026, 0.026], colour: "#5a4026", in: states },
-  { at: [at[0] + 0.13, at[1] + 0.03, at[2]], size: [0.09, 0.06, 0.04], colour: "#7fa84c", in: states },
-  { at: [at[0] - 0.13, at[1] + 0.03, at[2] + 0.03], size: [0.09, 0.05, 0.06], colour: "#7fa84c", in: states },
-];
-const berries = (states: readonly string[], y: number, spread = 0.07): ObjectBox[] =>
-  Array.from({ length: 9 }, (_, i) => ({ at: [((i % 3) - 1) * spread, y, (Math.floor(i / 3) - 1) * spread] as const, size: [0.045, 0.045, 0.045] as const, colour: i % 2 ? "#a3202a" : "#232a55", in: states }));
+/** Something on the table, or on the floor by the oven: small enough to be in nobody's way. */
+const small = (made: string, p: Omit<Parameters<typeof placeMade>[1], "location" | "solidIn">): ObjectDef => placeMade(made, { ...p, location: ROOM, solidIn: [] }).object;
 
-const FULL = ["full"];
 const dishes: readonly ObjectDef[] = [
-  thing("bowl", "bowl", onTable(-0.08, -0.2), "full", [
-    { at: [0, 0.05, 0], size: [0.26, 0.1, 0.26], colour: "#7d5235" },
-    { at: [0, 0.1, 0], size: [0.21, 0.03, 0.21], colour: "#e9dcb6", in: FULL },
-    { at: [0, 0.1, 0], size: [0.21, 0.01, 0.21], colour: "#4a2f1e", in: ["empty"] },
-  ]),
-  thing("plate", "plate", PLATE, "rest", [{ at: [0, 0.012, 0], size: [0.36, 0.024, 0.26], colour: "#8a6a45" }]),
-  { id: "bird", name: "bird", asset: "library:item_roasted_meat", size: 0.3, location: ROOM, at: { ...PLATE, y: TABLE.top + 0.024 }, state: "whole", hiddenIn: ["eaten"], solidIn: [] },
-  thing("bone", "bone", { ...PLATE, y: TABLE.top + 0.03 }, "in-the-bird", [
-    { at: [0, 0.015, 0], size: [0.17, 0.022, 0.022], colour: "#efe6cf" },
-    { at: [0.09, 0.017, 0], size: [0.035, 0.034, 0.045], colour: "#efe6cf" },
-    { at: [-0.09, 0.017, 0], size: [0.03, 0.03, 0.04], colour: "#efe6cf" },
-  ], { hiddenIn: ["in-the-bird", "away"] }),
-  thing("pie", "pie", onTable(0.34, -0.17), "whole", [{ at: [0, 0.05, 0], size: [0.34, 0.1, 0.34], colour: "#b9803f" }, { at: [0, 0.11, 0], size: [0.26, 0.03, 0.26], colour: "#cf9a55" }]),
-  // His hat on the table, with berries in it and a twig that sticks out over the brim.
-  thing("hat", "hat", HAT, "worn", [
-    { at: [0, 0.055, 0], size: [0.24, 0.11, 0.24], colour: "#5b5348" },
-    { at: [0, 0.11, 0], size: [0.34, 0.02, 0.34], colour: "#675e51" },
-    ...berries(["twig", "plain"], 0.13),
-    ...twig([0.14, 0.17, 0.12], ["twig"]),
-  ], { hiddenIn: ["worn"] }),
+  small("porridge-bowl", { id: "bowl", name: "bowl", at: onTable(-0.08, -0.2) }),
+  // Its side is to the camera, its leg up behind it. Eaten, it leaves one bone on its plate.
+  small("roast-bird", { id: "bird", name: "bird", at: PLATE, yaw: 219 }),
+  small("great-pie", { id: "pie", name: "pie", at: onTable(0.34, -0.17) }),
+  // His hat, with berries in it and a twig that sticks out over the brim.
+  small("boys-hat", { id: "hat", name: "hat", at: HAT, state: "worn", hiddenIn: ["worn"] }),
 ];
 
 /** What is left of him by the oven: the hat, fallen over, and the berries that have rolled out of it. */
-const fallenHat = thing("fallen-hat", "hat", by(-0.55, 2.75), "none", [
-  { at: [0, 0.1, 0], size: [0.12, 0.24, 0.24], colour: "#5b5348" },
-  { at: [0.07, 0.14, 0], size: [0.02, 0.34, 0.34], colour: "#675e51" },
-  ...berries(["twig", "bone"], 0.03, 0.13).map((b) => ({ ...b, at: [b.at[0] + 0.3, b.at[1], b.at[2]] as const })),
-  ...twig([0.34, 0.03, 0.22], ["twig"]),
-  { at: [0.34, 0.03, 0.22], size: [0.18, 0.03, 0.03], colour: "#efe6cf", in: ["bone"] },
-], { hiddenIn: ["none"] });
+const fallenHat = small("boys-hat", { id: "fallen-hat", name: "hat", at: by(-0.55, 2.75), state: "none", hiddenIn: ["none"] });
 
-const RED = "#ff5a24";
-const oven: ObjectDef = {
-  id: "oven",
-  name: "oven",
-  location: ROOM,
-  at: by(OVEN.x, OVEN.z),
-  state: "cold",
-  boxes: [
-    { at: [0, 0.75, 0], size: [1.36, 1.5, 1.6], colour: "#8f8171" },
-    { at: [0, 1.6, 0], size: [0.9, 0.3, 1], colour: "#83766a" },
-    { at: [0.69, 0.53, 0], size: [0.03, 0.56, 0.8], colour: "#15100d", in: ["cold"] },
-    { at: [0.69, 0.53, 0], size: [0.03, 0.56, 0.8], colour: "#e2481c", glow: RED, in: ["burning"] },
-    // The board before its mouth, and a thin line of light round it.
-    { at: [0.69, 0.53, 0], size: [0.03, 0.62, 0.86], colour: "#e2481c", glow: RED, in: ["shut"] },
-    { at: [0.73, 0.53, 0], size: [0.05, 0.56, 0.8], colour: "#4b3a2a", in: ["shut"] },
-  ],
-  solidIn: ["cold", "burning", "shut"],
-};
+const oven = placeMade("baking-oven", { id: "oven", name: "oven", location: ROOM, at: by(OVEN.x, OVEN.z), yaw: 90 }).object;
 
 /** Gold along the walls of its room, but for the way in from the low door. */
 const GOLD_HEAPS: readonly ObjectDef[] = ([
@@ -122,25 +77,9 @@ const GOLD_HEAPS: readonly ObjectDef[] = ([
 ] as const).map(([made, x, z, yaw], i) => placeMade(made, { id: `gold-${i + 1}`, name: "gold", location: GOLD, at: by(x, z), yaw }).object);
 
 /** What sticks out of the keyhole, seen from outside. */
-const throughTheKeyhole: ObjectDef = {
-  id: "through-the-keyhole",
-  name: "keyhole",
-  location: "clearing",
-  at: { x: KEYHOLE.x, z: KEYHOLE.z },
-  state: "nothing",
-  hiddenIn: ["nothing"],
-  boxes: [
-    { at: [0.04, KEYHOLE.y!, 0], size: [0.09, 0.03, 0.03], colour: "#e3b08f", in: ["finger"] },
-    { at: [0.13, KEYHOLE.y! + 0.005, 0], size: [0.28, 0.024, 0.024], colour: "#5a4026", in: ["twig"] },
-    { at: [0.19, KEYHOLE.y! + 0.045, 0.01], size: [0.09, 0.08, 0.04], colour: "#8fbf55", in: ["twig"] },
-    { at: [0.26, KEYHOLE.y! + 0.02, -0.02], size: [0.07, 0.05, 0.06], colour: "#8fbf55", in: ["twig"] },
-    { at: [0.08, KEYHOLE.y!, 0], size: [0.18, 0.034, 0.034], colour: "#f4ecd8", in: ["bone"] },
-    { at: [0.17, KEYHOLE.y!, 0], size: [0.045, 0.06, 0.075], colour: "#f4ecd8", in: ["bone"] },
-  ],
-  solidIn: [],
-};
+const throughTheKeyhole = placeMade("through-the-keyhole", { id: "through-the-keyhole", name: "keyhole", location: "clearing", at: KEYHOLE, yaw: 90, solidIn: [] }).object;
 /** The twig once it has slipped out, on the doorstep. */
-const onTheDoorstep: ObjectDef = { id: "twig-on-the-doorstep", name: "twig", location: "clearing", at: by(3.25, 1.95), state: "none", hiddenIn: ["none"], boxes: twig([0, 0.02, 0], ["fallen"]), solidIn: [] };
+const onTheDoorstep = placeMade("keyhole-twig", { id: "twig-on-the-doorstep", name: "twig", location: "clearing", at: by(3.25, 1.95), state: "none", hiddenIn: ["none"], solidIn: [] }).object;
 
 // ---- What is seen from outside.
 
@@ -153,7 +92,7 @@ type Thing = "twig" | "bone";
 const sheLooks = (what: Thing): MomentDef => ({
   id: `${what}-held-out`,
   beats: [
-    { seconds: 2.2, objects: what === "twig" ? { hat: { state: "plain" } } : { bone: { state: "away" } }, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
+    { seconds: 2.2, objects: what === "twig" ? { hat: { state: "plain" } } : { bird: { state: "bare" } }, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
     // It comes out while she is still picking, and she looks up.
     { seconds: 1.5, away: FROM_OUTSIDE, objects: { "through-the-keyhole": { state: what } }, does: { "old-woman": "pick" } },
     // Elli goes back to her stool meanwhile, out of the boy's way to his.
@@ -163,14 +102,14 @@ const sheLooks = (what: Thing): MomentDef => ({
       seconds: 2.8,
       quote: what === "twig" ? "go-on-feeding" : "a-long-time",
       walk: { "old-woman": AT_HER_BERRIES, boy: BY_HIS_STOOL },
-      objects: { "through-the-keyhole": { state: "nothing" }, ...(what === "twig" ? { "twig-on-the-doorstep": { state: "fallen" } } : { bone: { state: "on-the-plate" } }) },
+      objects: { "through-the-keyhole": { state: "nothing" }, ...(what === "twig" ? { "twig-on-the-doorstep": { state: "rest" } } : { bird: { state: "eaten" } }) },
     },
     { seconds: 1, waits: 1.5, away: null, walk: { boy: BY_HIS_STOOL } },
   ],
 });
 
 const LAST_PICTURE: AwayDef = { location: ROOM, at: by(-0.6, OVEN.z, 0.35), distance: 0.34 };
-const lost = (what: Thing) => ({ oven: { state: "shut" }, "fallen-hat": { state: what }, hat: { state: "worn" }, ...(what === "bone" ? { bone: { state: "away" } } : {}) });
+const lost = (what: Thing) => ({ oven: { state: "shut" }, "fallen-hat": { state: `fallen-${what}` }, hat: { state: "worn" }, ...(what === "bone" ? { bird: { state: "bare" } } : {}) });
 const lastPicture = (what: Thing): BeatDef[] => [
   // Dark first, and only behind it does anything change.
   { seconds: 0.6, dark: true },
@@ -216,14 +155,11 @@ export const roomScene: Scene = {
     oven: ["the oven", "ahi"],
     firewood: ["split wood", "halud"],
     bowl: ["a bowl", "kauss"],
-    plate: ["a plate", "taldrik"],
     bird: ["a roast bird", "küpsetatud lind"],
-    bone: ["the bone", "kont"],
     pie: ["a great pie", "suur pirukas"],
     hat: ["the boy's hat", "poisi kübar"],
     twig: ["the twig", "raag"],
     keyhole: ["the keyhole", "lukuauk"],
-    key: ["the key", "võti"],
     "low-door": ["the low door", "madal uks"],
     gold: ["gold", "kuld"],
     "sit-and-eat": ["Sit down and eat", "Istu sööma"],
@@ -262,12 +198,11 @@ export const roomScene: Scene = {
     ...dishes,
     fallenHat,
     oven,
-    thing("firewood", "firewood", by(WOOD.x, WOOD.z), "rest", [0, 1, 2, 3, 4].map((i) => ({ at: [(i % 3) * 0.13 - 0.13 + (i > 2 ? 0.06 : 0), 0.06 + (i > 2 ? 0.11 : 0), 0] as const, size: [0.12, 0.11, 0.42] as const, colour: i % 2 ? "#a07a4e" : "#8d6940" }))),
+    placeMade("armful-of-wood", { id: "firewood", name: "firewood", location: ROOM, at: by(WOOD.x, WOOD.z) }).object,
     throughTheKeyhole,
     onTheDoorstep,
     // Her stick, which she leans on the wall with the key on it before she lies down.
-    thing("stick", "gnarled-stick", by(STICK.x, STICK.z), "with-her", [{ at: [0, 0.65, 0], size: [0.05, 1.3, 0.05], colour: "#3f2f20" }, { at: [0.05, 1.28, 0], size: [0.18, 0.08, 0.07], colour: "#3f2f20" }], { hiddenIn: ["with-her"] }),
-    { id: "key", name: "key", asset: "library:item_iron_key", size: 0.24, location: ROOM, at: by(STICK.x + 0.12, STICK.z + 0.06, 0.95), state: "with-her", hiddenIn: ["with-her", "taken"], solidIn: [] },
+    small("gnarled-stick", { id: "stick", name: "gnarled-stick", at: by(STICK.x, STICK.z), state: "with-her", hiddenIn: ["with-her"] }),
     lowDoor.object,
     ...GOLD_HEAPS,
   ],
@@ -286,7 +221,7 @@ export const roomScene: Scene = {
       prompt: "eat-the-bird",
       reach: 1.9,
       offered: (ctx) => ctx.solved("twig-shown") && !ctx.solved("bird-eaten"),
-      act: () => ({ stage: "they-eat-the-bird", objects: { bird: { state: "eaten" }, bone: { state: "on-the-plate" } }, companions: { boy: sits }, solve: "bird-eaten", checkpoint: AT_THE_TABLE }),
+      act: () => ({ stage: "they-eat-the-bird", objects: { bird: { state: "eaten" } }, companions: { boy: sits }, solve: "bird-eaten", checkpoint: AT_THE_TABLE }),
     },
     {
       id: "eat-the-pie",
@@ -315,11 +250,11 @@ export const roomScene: Scene = {
       prompt: "give-the-twig",
       reach: CHOICE,
       offered: twigNow,
-      act: () => ({ stage: "twig-held-out", objects: { hat: { state: "plain" }, "twig-on-the-doorstep": { state: "fallen" } }, companions: { boy: sits, "old-woman": picks }, solve: "twig-shown", checkpoint: AT_THE_TABLE }),
+      act: () => ({ stage: "twig-held-out", objects: { hat: { state: "plain" }, "twig-on-the-doorstep": { state: "rest" } }, companions: { boy: sits, "old-woman": picks }, solve: "twig-shown", checkpoint: AT_THE_TABLE }),
     },
     {
       id: "give-the-bone",
-      target: { object: "bone" },
+      target: { object: "bird" },
       prompt: "give-the-bone",
       reach: CHOICE,
       offered: boneNow,
@@ -343,11 +278,11 @@ export const roomScene: Scene = {
     },
     {
       id: "take-the-key",
-      target: { object: "key" },
+      target: { place: { ...inRoom(STICK.x + 0.1, STICK.z), y: 0.95 } },
       prompt: "take-the-key",
       reach: 1.5,
       offered: (ctx) => ctx.solved("oven-shut") && ctx.world.facts.key !== true,
-      act: () => ({ objects: { key: { state: "taken" } }, facts: { key: true } }),
+      act: () => ({ objects: { stick: { state: "leaning" } }, facts: { key: true } }),
     },
     {
       id: "open-the-low-door",
@@ -416,7 +351,7 @@ export const roomScene: Scene = {
       active: (ctx) => ctx.solved("oven-hot"),
       act: () => ({
         stage: "she-shows-them",
-        objects: { stick: { state: "leaning" }, key: { state: "hung" } },
+        objects: { stick: { state: "with-key" } },
         companions: { witch: { doing: "waiting", place: { location: ROOM, ...ON_THE_PEEL }, stays: { does: "lie", yaw: 90 } } },
         solve: "witch-lies-down",
       }),
@@ -439,7 +374,7 @@ export const roomScene: Scene = {
     eats("they-empty-the-bowl", [{ seconds: 1.4, objects: { bowl: { state: "empty" } } }, { seconds: 1.6, elli: { face: { ...HAT } } }]),
     sheLooks("twig"),
     ...fingerGiven("twig"),
-    eats("they-eat-the-bird", [{ seconds: 1.4, objects: { bird: { state: "eaten" }, bone: { state: "on-the-plate" } } }, { seconds: 1.2, elli: { face: { ...PLATE } } }]),
+    eats("they-eat-the-bird", [{ seconds: 1.4, objects: { bird: { state: "eaten" } } }, { seconds: 1.2, elli: { face: { ...PLATE } } }]),
     sheLooks("bone"),
     ...fingerGiven("bone"),
     eats("she-comes-anyway", [
@@ -471,7 +406,7 @@ export const roomScene: Scene = {
       id: "she-shows-them",
       beats: [
         { seconds: 1.6, waits: 3, walk: { witch: by(STICK.x, STICK.z + 0.5) }, face: { witch: by(STICK.x, STICK.z), boy: PEEL.out } },
-        { seconds: 1.6, waits: 4, objects: { stick: { state: "leaning" }, key: { state: "hung" } }, walk: { witch: ON_THE_PEEL } },
+        { seconds: 1.6, waits: 4, objects: { stick: { state: "with-key" } }, walk: { witch: ON_THE_PEEL } },
         { seconds: 2.4, does: { witch: "lie" }, face: { witch: by(20, OVEN.z), boy: PEEL.out } },
       ],
     },
