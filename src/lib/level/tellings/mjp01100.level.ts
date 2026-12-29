@@ -15,7 +15,8 @@ import { START, woodScene } from "./mjp01100/wood";
 const common: Scene = {
   text: { title: ["The hole in the box", "Auk kastis"], ...NAMES },
   lights: LIGHTS,
-  checkpoints: [{ id: "at-the-start", location: "wood", at: START }],
+  // She faces the boy, and the basket on her arm is on this side of her.
+  checkpoints: [{ id: "at-the-start", location: "wood", at: START, yaw: 302 }],
 };
 
 const { strings, land, ...lists } = joinScenes([common, woodScene, lakeScene, clearingScene, houseScene, roomScene]);

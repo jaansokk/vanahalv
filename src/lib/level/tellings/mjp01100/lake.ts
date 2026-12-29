@@ -224,8 +224,8 @@ export const lakeScene: Scene = {
     { id: "over-the-lake", area: { x: [SEAM.bank, 34], z: ACROSS } },
   ],
   checkpoints: [
-    { id: "by-the-lake", location: "wood", at: { x: 27.4, z: -2.2 } },
-    { id: "on-the-far-bank", location: "clearing", at: { x: SEAM.farBank - 1.4, z: 0 } },
+    { id: "by-the-lake", location: "wood", at: { x: 27.4, z: -2.2 }, yaw: 270 },
+    { id: "on-the-far-bank", location: "clearing", at: { x: SEAM.farBank - 1.4, z: 0 }, yaw: 270 },
     { id: "by-the-lake-at-night", location: "clearing", at: { x: SEAM.farBank - 1.4, z: -2.2 } },
     { id: "back-in-the-wood", location: "wood", at: { x: SEAM.bank + 1.4, z: 0 } },
   ],

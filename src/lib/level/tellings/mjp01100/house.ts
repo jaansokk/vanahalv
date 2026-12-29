@@ -145,7 +145,7 @@ export const houseScene: Scene = {
   ],
   encounters: [{ id: "walls-torn", area: { x: [by(OUT.x, 0).x, by(OUT.x + 9, 0).x], z: ACROSS } }],
   checkpoints: [
-    { id: "by-the-house", location: PLACE, at: by(OUT.x + 1.6, 1.4) },
+    { id: "by-the-house", location: PLACE, at: by(OUT.x + 1.6, 1.4), yaw: 270 },
     { id: "out-in-the-night", location: PLACE, at: by(OUT.x + 1.8, 1.6) },
   ],
 };
