@@ -6,7 +6,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather, stepCompany, type Company } from "./companions";
 import type { LevelModule, Place, SeatDef } from "./contract";
 import { seatIn, stage } from "./moments";
-import { beforeSeat, SIT, stepSeated, stepSitting, UPRIGHT, wayToSeat, type Seated, type Sitting } from "./sitting";
+import { beforeSeat, SIT, stepSeated, stepSitting, takenAlong, UPRIGHT, wayToSeat, type Seated, type Sitting } from "./sitting";
 import type { Vec3 } from "../traversal/body";
 
 const DT = 1 / 60;
@@ -108,6 +108,21 @@ describe("Elli sitting down", () => {
     expect([now, last]).toEqual([null, 0]);
     expect(seconds).toBeLessThan(SIT.s + 0.1);
     expect(stepSitting(null, null, stuck, 0, DT)).toMatchObject({ next: null, velocity: null, place: null, down: 0 });
+  });
+
+  it("sits down from where she is when what glides takes her along before she is there", () => {
+    const from = { x: SEAT.x + 0.6, y: 0, z: SEAT.z + 0.9 };
+    const walking = stepSitting(null, SEAT, from, 0, DT).next;
+    expect(walking!.from).toBeNull();
+    let now = takenAlong(walking, from);
+    let place: Vec3 | null = null;
+    for (let t = 0; t < SIT.s + DT; t += DT) ({ next: now, place } = stepSitting(now, SEAT, from, 0, DT));
+    expect(now!.t).toBeCloseTo(SIT.s);
+    expect(place!.x).toBeCloseTo(beforeSeat(SEAT).x);
+    expect(place!.z).toBeCloseTo(beforeSeat(SEAT).z);
+    // One who sits, or has no seat, goes on as before.
+    expect(takenAlong(now, { x: 9, y: 0, z: 9 })).toBe(now);
+    expect(takenAlong(null, from)).toBeNull();
   });
 
   it("is given her seat by a beat, and keeps it through those after it", () => {

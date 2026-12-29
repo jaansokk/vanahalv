@@ -132,6 +132,9 @@ export function stepSitting(now: Sitting | null, seat: SeatDef | null, feet: Vec
   return { next: stays || t > 0 ? { ...s, t } : null, velocity: { x: 0, z: 0 }, place, face: ahead, down };
 }
 
+/** What takes her and her seat along doesn't wait until she has got to it: from `feet` on, where she was as it set off, she sits down onto it. */
+export const takenAlong = (now: Sitting | null, feet: Vec3): Sitting | null => (now && !now.from ? { ...now, way: [], from: { ...feet } } : now);
+
 /**
  * How she is on `seat`, `down` of the way onto it, standing before it on ground `floor` high: her hips
  * over it, her thighs level, her calves hanging, or her feet on the ground where they reach it, her

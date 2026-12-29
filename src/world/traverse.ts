@@ -11,7 +11,7 @@ import { holdAt, inTakenHand, stepHaul, takenPlace, takenPose, type Hauling, typ
 import { TIPTOE } from "../lib/level/reach";
 import type { Water } from "../lib/level/melting";
 import { sunkFalling } from "../lib/level/pulled";
-import { seatedAt, stepSitting, type Sitting } from "../lib/level/sitting";
+import { seatedAt, stepSitting, takenAlong, type Sitting } from "../lib/level/sitting";
 import { haftTool, workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
@@ -370,7 +370,8 @@ export function traverseFrame(f: Frame): void {
   const sense = {
     feet,
     velocity: { x: v.x, y: v.y, z: v.z },
-    grounded: toi < center + sized(0.12),
+    // What glides under her in a staged moment is only drawn there, and holds her all the same.
+    grounded: tr.carried !== null || toi < center + sized(0.12),
     view,
     pace: tr.pace(feet),
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
@@ -406,13 +407,14 @@ export function traverseFrame(f: Frame): void {
   const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
   const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
   if (turns) drive = { ...drive, face: aside! };
+  tr.carriedFrom = tr.carried ? (tr.carriedFrom ?? { ...feet }) : null;
+  if (tr.carriedFrom) tr.sitting = takenAlong(tr.sitting, tr.carriedFrom);
   // Or has her sit down: she walks to before the seat, and stays there while she is drawn on it, out of everyone's way.
   const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way) : null;
   tr.sitting = sat?.next ?? null;
   if (sat?.velocity) drive = { ...drive, velocity: { ...sat.velocity, y: drive.velocity.y }, face: sat.face };
   if (sat?.place) drive = { ...drive, place: sat.place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
   // Or takes her along on something that glides, seated or standing, through whatever is in the way.
-  tr.carriedFrom = tr.carried ? (tr.carriedFrom ?? { ...feet }) : null;
   const along = <T extends Vec3>(p: T): T => (tr.carried ? { ...p, x: p.x + tr.carried.x, y: p.y + tr.carried.y, z: p.z + tr.carried.z } : p);
   if (tr.carried) drive = { ...drive, place: along(sat?.place ?? tr.carriedFrom!), velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
   // Or has her haul at a sweep that is held: she steps up to it, and leans back on it with all her weight.
