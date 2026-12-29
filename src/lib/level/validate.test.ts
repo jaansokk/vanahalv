@@ -107,6 +107,18 @@ describe("ids and references", () => {
     expect(hats({ brings, full: { gone: "berries" } })).toEqual([["companions[0].hat.full.gone", "unknown-reference"]]);
   });
 
+  it("knows the basket on her arm by its object and its states", () => {
+    const basket = (on: unknown, over: object = {}) =>
+      validateLevel(level((m) => ((m.basket = on), void (m.objects as object[]).push({ id: "basket", name: "pail", asset: "made:berry-basket", location: "shed", at: { x: 1, z: 2 }, state: "half", states: ["half", "full"], ...over })))).problems.filter((p) => p.path.includes("basket")).map((p) => [p.path, p.code]);
+    expect(basket({ object: "basket", hung: ["half", "full"] })).toEqual([]);
+    expect(basket({ object: "creel", hung: ["half"] })).toEqual([["basket.object", "unknown-reference"]]);
+    expect(basket({ object: "pail", hung: ["rest"] })).toEqual([["basket.object", "malformed"], ["basket.object", "malformed"]]);
+    expect(basket({ object: "basket", hung: ["half"] }, { carry: true })).toEqual([["basket.object", "malformed"]]);
+    expect(basket({ object: "basket", hung: ["empty"] })).toEqual([["basket.hung", "unknown-reference"]]);
+    expect(basket({ object: "basket", hung: [] })).toEqual([["basket.hung", "malformed"]]);
+    expect(basket("basket")).toEqual([["basket.object", "unknown-reference"], ["basket.hung", "malformed"]]);
+  });
+
   it("reports every reference to something missing, where it is", () => {
     const v = validateLevel(
       level((m) => {
@@ -1433,7 +1445,7 @@ describe("companions, arrivals and staged moments", () => {
     expect(jumps({ gesture: "heave" })).toContain("malformed interactions[0].jumps");
     expect(jumps({ target: { object: "any" } })).toContain("malformed interactions[0].jumps");
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
-    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop"]) expect(by(gesture)).toEqual([]);
+    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);
   });
 

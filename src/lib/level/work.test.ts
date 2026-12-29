@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { Vec3 } from "../traversal/body";
 import type { GestureKind, ObjectDef } from "./contract";
 import { APPROACH_S, busy, gesturePose, handedAt, handsMeet, hurried, stepGesture, workFor, type Gesture } from "./gesture";
-import { WORK, toolOf, topOf, workAt, type Task, type Tool, type WorkPose, boredAt } from "./work";
+import type { Hoop } from "./onArm";
+import { PLUCKS, WORK, toolOf, topOf, workAt, type Task, type Tool, type WorkPose, boredAt } from "./work";
 
 const KINDS = Object.keys(WORK) as GestureKind[];
 const thing = (more: Partial<ObjectDef>): ObjectDef => ({ id: "thing", name: "thing", location: "yard", at: { x: 0, z: 0 }, ...more });
@@ -36,8 +37,8 @@ describe.each(KINDS)("to %s", (how) => {
     expect(at).toBeGreaterThan(APPROACH_S);
   });
 
-  it("lasts some two seconds, or a little more for both hands full of gold, during which further presses wait and she looks at it", () => {
-    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" ? 2.6 : 2.1);
+  it("lasts some two seconds, or a little more for both hands full of gold and for berries into a basket, during which further presses wait and she looks at it", () => {
+    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" || how === "pick" ? 2.6 : 2.1);
     expect(busy(g)).toBe(true);
     expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" });
     expect(stepGesture(g, WORK[how].s)).toBeNull();
@@ -56,6 +57,76 @@ describe.each(KINDS)("to %s", (how) => {
     expect(workAt(task, 0).weight).toBe(0);
     expect(workAt(task, WORK[how].contact).weight).toBe(1);
     expect(workAt(task, WORK[how].s).weight).toBe(0);
+  });
+});
+
+describe("with a basket on her left arm", () => {
+  const BASKET: Hoop = { height: 0.25, long: 0.13, wide: 0.09, deep: 0.14 };
+  const each = (how: GestureKind, at: (bare: WorkPose, with_: WorkPose, t: number) => void) => {
+    const task: Task = { how, ahead: 0.4, height: 0.4, tool: null };
+    for (let t = 0; t <= WORK[how].s; t += 1 / 30) at(workAt(task, t), workAt({ ...task, basket: BASKET }, t), t);
+  };
+
+  it.each(KINDS)("changes nothing of how she plays %s without one", (how) => {
+    each(how, (bare, _, t) => {
+      expect(bare).toEqual(workAt({ how, ahead: 0.4, height: 0.4, tool: null, basket: null }, t));
+      expect(bare.bears).toBeUndefined();
+      expect(bare.hands.r.basket ?? bare.hands.l.elbow).toBeUndefined();
+    });
+  });
+
+  it.each(["strike", "bore"] as const)("leaves both her hands to it as she plays %s", (how) => each(how, (bare, with_) => expect(with_).toEqual(bare)));
+
+  it("eats as she does without one, but for her left arm, which keeps it", () => {
+    each("eat", ({ hands, ...bare }, { hands: now, bears, ...with_ }) => {
+      expect(bears).toEqual({});
+      expect(with_).toEqual(bare);
+      expect(now.r).toEqual(hands.r);
+    });
+  });
+
+  it("heaves with both hands, and lets go with the left one only once it gives", () => {
+    each("heave", (bare, with_, t) => {
+      expect(with_.hands.r).toEqual(bare.hands.r);
+      if (t < WORK.heave.contact - 0.03) expect(with_).toEqual(bare);
+    });
+  });
+
+  it.each(["pick", "scoop"] as const)("has her right hand over it as %s takes effect, and offers it to that", (how) => {
+    const p = workAt({ how, ahead: 0.45, height: 0.35, tool: null, basket: BASKET }, WORK[how].contact);
+    expect(p.hands.r.basket!.by).toBeGreaterThan(0.95);
+    expect(p.bears!.offers).toBeGreaterThan(0.95);
+    expect(workAt({ how, ahead: 0.45, height: 0.35, tool: null, basket: BASKET }, 0.6).hands.r.basket!.by).toBe(0);
+  });
+
+  it.each(KINDS)("goes through %s without a jump", (how) => {
+    let was: WorkPose | null = null;
+    for (let t = 0; t <= WORK[how].s; t += 1 / 60) {
+      const p = workAt({ how, ahead: 0.45, height: 0.35, tool: null, basket: BASKET }, t);
+      if (was) {
+        for (const k of ["down", "back"] as const) expect(Math.abs(p[k] - was[k]), `${k} at ${t.toFixed(2)}`).toBeLessThan(0.045);
+        expect(Math.abs(p.lean - was.lean), `lean at ${t.toFixed(2)}`).toBeLessThan(0.16);
+        // What a hand is on its way to is told by what it goes over to, not by where it comes from.
+        if (!p.hands.r.basket || p.hands.r.basket.by < 0.9) expect(Math.hypot(...(["x", "y", "z"] as const).map((k) => p.hands.r.wrist[k] - was!.hands.r.wrist[k])), `her hand at ${t.toFixed(2)}`).toBeLessThan(how === "strike" ? 0.12 : 0.1);
+      }
+      was = p;
+    }
+  });
+});
+
+describe("picking", () => {
+  it("goes down to a low shrub from her hips, plucks here and there, and is up again", () => {
+    const task: Task = { how: "pick", ahead: 0.5, height: 0.3, tool: null };
+    const plucks = PLUCKS.map(({ at }) => workAt(task, at));
+    for (const p of plucks) {
+      expect(p.lean).toBeGreaterThan(0.7);
+      expect(p.down).toBeGreaterThan(0.05);
+    }
+    expect(PLUCKS.length).toBeGreaterThanOrEqual(3);
+    // Not all alike, and not at an even beat.
+    const beats = PLUCKS.slice(1).map((p, i) => p.at - PLUCKS[i]!.at);
+    expect(Math.max(...beats) - Math.min(...beats)).toBeGreaterThan(0.04);
+    expect(workAt(task, WORK.pick.s).lean).toBeLessThan(0.05);
   });
 });
 

@@ -8,6 +8,7 @@ import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Id, Restriction, SeatDef, SweepDef } from "../lib/level/contract";
 import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { holdAt, inTakenHand, stepHaul, takenPlace, takenPose, type Hauling, type HaulNow, type Hold, type Taken } from "../lib/level/grapple";
+import type { Hoop } from "../lib/level/onArm";
 import { TIPTOE } from "../lib/level/reach";
 import type { Water } from "../lib/level/melting";
 import { sunkFalling } from "../lib/level/pulled";
@@ -99,6 +100,8 @@ export interface TraversalSetup {
   gesture: Gesture | null;
   /** What a reach does once her hand arrives (../lib/level/gesture.ts `handsMeet`), until then or until she is put back. */
   pending: (() => void) | null;
+  /** The basket that hangs from her arm (../lib/level/onArm.ts), or null. It rules nothing out. */
+  basket: Hoop | null;
   /** How high she holds what she carries, eased: see ../lib/level/gesture.ts `gesturePose`. */
   lift: number;
   /** While she has an open book to read, the way she turns with it (../lib/level/gesture.ts `readingWay`), or null. */
@@ -167,6 +170,7 @@ export function createTraversal(
     leaping: null,
     gesture: null,
     pending: null,
+    basket: null,
     lift: 0,
     read: null,
     raised: 0,
@@ -224,6 +228,8 @@ interface Frame {
   shadow: Mesh | null;
   elli: ElliHandle | null;
   turn: Group | null;
+  /** What draws the basket on her arm, where she has one. */
+  hung: Group | null;
   anim: { yaw: number; speed: number };
   feet: Vec3;
   keys: ReadonlySet<string>;
@@ -528,7 +534,7 @@ export function traverseFrame(f: Frame): void {
   const base = book?.hold ?? carriedAt;
   // What she strikes with goes with her hands: up from her hold, down as it lands, and back.
   const work = tr.gesture?.kind === "work" && state.mode.kind === "ground" ? tr.gesture : null;
-  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool }, work.t, work.kept);
+  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool, basket: tr.basket }, work.t, work.kept);
   playerState.bores = work?.how === "bore" ? { t: work.t, at: work.at } : null;
   // A tool with a handle lies in her right hand all the while, wherever that goes, a blow included.
   const beside = thing?.haft ? haftTool(thing.haft) : null;
@@ -542,7 +548,7 @@ export function traverseFrame(f: Frame): void {
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
   playerState.beside = beside && { tool: beside, handing: handed === null ? null : { weight: handed, at: (held) => handedAt(g, held) ?? held, yaw: restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : restYaw } };
-  const seated = sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down, tr.eating, tr.table) : null;
+  const seated = sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down, tr.eating, tr.table, tr.basket !== null) : null;
   // What her work has her look at, as what is in her hands, or else its place, and the table as she eats with nothing to watch.
   const before = ({ x, y, z }: Vec3): Vec3 => ({ x: at.x + Math.cos(a.yaw) * x + Math.sin(a.yaw) * z, y: at.y + y, z: at.z - Math.sin(a.yaw) * x + Math.cos(a.yaw) * z });
   const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? (pose?.look ? before(pose.look) : g.at) : watches ? tr.watch : seated?.look ? before(seated.look) : null;
@@ -560,6 +566,7 @@ export function traverseFrame(f: Frame): void {
     hold: beside || taken ? null : hold,
     beside: beside && !taken && state.mode.kind !== "hang" && state.mode.kind !== "climb" ? { lift: tr.lift } : null,
     grips: hold && !taken ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
+    basket: tr.basket && f.hung ? { hoop: tr.basket, drawn: f.hung, floor: groundBelow(tr.terrain, at.x, at.z, at.y + 0.05) } : null,
     palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave, tr.sunk),
     slope: state.mode.kind === "slide" ? slopeOf(tr.terrain, state.mode.slope) : undefined,

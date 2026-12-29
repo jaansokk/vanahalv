@@ -1,12 +1,14 @@
 // What Elli does with her whole body when Interact asks for more than a reach: she strikes, heaves,
-// bores, eats or scoops (./contract.ts `InteractionDef.gesture`). Each movement is written here as
+// bores, eats, scoops or picks (./contract.ts `InteractionDef.gesture`). Each movement is written here as
 // where her hips, her back and her two hands are at every moment of it, and where what she strikes
 // with is, sized to her; ../workPose.ts lays it on her bones. A stand-in posed by code over the clips,
-// like the reach and the squat, until clips replace it. Pure, so it can be tested. See ./README.md, Work.
+// like the reach and the squat, until clips replace it. With a basket on her left arm (./onArm.ts) that arm
+// keeps it wherever one hand will do. Pure, so it can be tested. See ./README.md, Work.
 
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { sized, type Vec3 } from "../traversal/body";
 import type { GestureKind, HaftDef, ObjectDef } from "./contract";
+import { basketHand, type Bearing, type Hoop } from "./onArm";
 import { boxesIn, carriedOf } from "./reach";
 
 /** What she strikes with, in its own space as it is drawn, in metres: its base's middle at the origin. */
@@ -69,8 +71,8 @@ export function toolOf(o: ObjectDef, state?: string): Tool {
  * The movements, as trial values. Each lasts `s` seconds, the same under reduced motion, during which
  * she stands where she is and further presses wait, and what it does takes effect `contact` seconds
  * in, by when her turn and her short step are over: as the blow lands, as what she heaves at gives
- * and she goes back with it, at the end of the second turn, as a piece comes off in her hand, or as
- * she lifts what she has scooped up. She is on her way back from `out` on. Asked to go on, she is so
+ * and she goes back with it, at the end of the second turn, as a piece comes off in her hand, as
+ * she lifts what she has scooped up, or as what she has picked falls into the basket. She is on her way back from `out` on. Asked to go on, she is so
  * from the effect on, or from `free` on, as her hand has left her mouth, or has what it came for.
  */
 export const WORK: Readonly<Record<GestureKind, { s: number; contact: number; out: number; free?: number }>> = {
@@ -79,10 +81,11 @@ export const WORK: Readonly<Record<GestureKind, { s: number; contact: number; ou
   bore: { s: 1.95, contact: 1.42, out: 1.52 },
   eat: { s: 2.1, contact: 0.64, out: 1.74, free: 1.4 },
   scoop: { s: 2.6, contact: 0.95, out: 2.15, free: 1.35 },
+  pick: { s: 2.5, contact: 1.6, out: 1.95, free: 1.72 },
 };
 
 /** How near she steps to what she works at: nearer than she reaches for a thing, as her weight does it, or both her hands. The grown Elli's, `sized`. */
-export const WORK_ARM: Partial<Record<GestureKind, number>> = { heave: 0.5, bore: 0.42, eat: 0.6, scoop: 0.58 };
+export const WORK_ARM: Partial<Record<GestureKind, number>> = { heave: 0.5, bore: 0.42, eat: 0.6, scoop: 0.58, pick: 0.74 };
 
 /**
  * What she works at, from where she stands: how far ahead of her it is, how high above her feet, and
@@ -93,6 +96,8 @@ export interface Task {
   ahead: number;
   height: number;
   tool: Tool | null;
+  /** The basket that hangs from her left elbow, if one does. */
+  basket?: Hoop | null;
 }
 
 /**
@@ -117,6 +122,10 @@ export interface WorkHand {
    * and her look have taken that.
    */
   mouth?: { by: number; wrist: Vec3; along: Vec3; across: Vec3; elbow: Vec3 };
+  /** That it is on its way to the basket on her other arm, or over it, in the same way: there its `wrist` is so far from where that hangs from her arm, wherever that is. */
+  basket?: { by: number; wrist: Vec3; along: Vec3; across: Vec3 };
+  /** The way her elbow goes from her shoulder, where that isn't out and back. */
+  elbow?: Vec3;
 }
 
 /**
@@ -141,6 +150,8 @@ export interface WorkPose {
   /** Where her ankles go, and how far her toes hang down, in radians, when her feet don't stay where they stand, as sitting (./sitting.ts). */
   feet?: { l: { at: Vec3; toes: number }; r: { at: Vec3; toes: number } };
   hands: { l: WorkHand; r: WorkHand };
+  /** That her left arm keeps the basket that hangs from it, and how: then its hand goes with that, and not where `hands` has it. */
+  bears?: Bearing;
   /** Where what she strikes with is, and how it is turned from the way it stands before her as she carries it. */
   tool: { at: Vec3; turn: Quaternion } | null;
 }
@@ -211,6 +222,12 @@ const ease = (t: number, from: number, to: number) => {
 };
 const between = (a: Stance, b: Stance, u: number): Stance => ({ down: mix(a.down, b.down, u), back: mix(a.back, b.back, u), lean: mix(a.lean, b.lean, u) });
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => vec(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
+
+/** A hand `u` of the way from how it is in one place to how it is in another. */
+const handsMixed = (a: WorkHand, b: WorkHand, u: number): WorkHand => {
+  const mixed = (p: Vec3, q: Vec3) => add(p, add(q, p, -1), u);
+  return { wrist: mixed(a.wrist, b.wrist), along: mixed(a.along, b.along), across: mixed(a.across, b.across), curl: mix(a.curl ?? 1, b.curl ?? 1, u), elbow: mixed(vec(1, -0.7, -0.6), b.elbow ?? vec(1, -0.7, -0.6)) };
+};
 
 /** `wrist`, or as near it as her arm on that `side` goes from her shoulders at [ahead, up]. */
 export function inArmsReach(wrist: Vec3, [z, y]: readonly [number, number], side: 1 | -1): Vec3 {
@@ -343,7 +360,7 @@ function strike(t: number, { ahead, height, tool }: Task): Omit<WorkPose, "weigh
  */
 const PULL = { low: 0.2, high: 0.72, near: 0.38, far: 0.52, apart: 0.1, strain: 0.12, over: { down: 0.32, back: 0.3, lean: -0.6 } } as const;
 
-function heave(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
+function heave(t: number, { ahead, height, basket }: Task): Omit<WorkPose, "weight"> {
   const [z, y] = [clamp(ahead, sized(PULL.near), sized(PULL.far)), clamp(height, sized(PULL.low), sized(PULL.high))];
   const [apart, palm] = [sized(PULL.apart), sized(PALM.out)];
   const { contact } = WORK.heave;
@@ -366,7 +383,10 @@ function heave(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
   const wrist = vec(0, sy + dy * reach, sz + dz * reach);
   const along = tidy(three(vec(0, mix(-0.75, -0.35, gives), 0.8)).normalize());
   const hand = (s: 1 | -1): WorkHand => ({ wrist: add(wrist, vec(s * apart, 0, 0)), along, across: vec(s, 0, 0) });
-  return { ...stance, roll: 0, heels: 0, shrug: 0, hands: { l: hand(1), r: hand(-1) }, tool: null };
+  // With a basket on that arm her left hand lets go as it gives, or the basket would lie on her knees.
+  const lets = basket ? ease(t, contact - 0.02, contact + 0.24) : 0;
+  const l = lets > 0 ? handsMixed(hand(1), basketHand(vec(sized(FRAME.half), sy, sz)), lets) : hand(1);
+  return { ...stance, roll: 0, heels: 0, shrug: 0, hands: { l, r: hand(-1) }, tool: null };
 }
 
 /**
@@ -424,6 +444,20 @@ export const toMouth = (side: 1 | -1, by: number): NonNullable<WorkHand["mouth"]
   elbow: vec(side, 0, -0.15),
 });
 
+/**
+ * Her right hand over the basket on her left arm, `by` of the way there: over the front of it on her side,
+ * under the arm it hangs from, her palm up as she brings something in it, and turned down as far as it
+ * `tips`, from 0 to 1. The lengths over the basket's rim are the grown Elli's, `sized`.
+ */
+const OVER = { rim: 0.075, long: 0.58, wide: 0.3, tips: 2.4 } as const;
+export function overBasket({ height, long, wide, deep }: Hoop, by: number, tips = 1): NonNullable<WorkHand["basket"]> {
+  const along = tidy(three(vec(0.8, -0.35, 0.5)).normalize());
+  const palm = vec(-OVER.wide * wide, deep - height + sized(OVER.rim), OVER.long * long);
+  const turned = tips * OVER.tips;
+  // Her thumb comes up and over, as one pours from a hand.
+  return { by, wrist: add(palm, along, -sized(PALM.out)), along, across: vec(0.2 * Math.cos(turned), -Math.sin(turned), -Math.cos(turned)) };
+}
+
 /** A hand that hangs by her side, her shoulders at [ahead, up]. */
 function hanging(side: 1 | -1, [z, y]: readonly [number, number], out = 0.18): WorkHand {
   return { wrist: vec(side * sized(out), y - sized(0.435), z + sized(0.05)), along: vec(0, -1, 0.12), across: vec(0, -0.12, -1), curl: 0.3 };
@@ -438,7 +472,7 @@ const once = (t: number, from: number, to: number) => Math.sin(Math.PI * clamp((
  * her mouth, which comes down to meet it. She chews with two nods. The grown Elli's, `sized`.
  */
 const BITE = { near: 0.42, far: 0.7, low: 0.3, high: 1.35, short: 0.035, tug: 0.07, strain: 0.03 } as const;
-function eat(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
+function eat(t: number, { ahead, height, basket }: Task): Omit<WorkPose, "weight"> {
   const { contact } = WORK.eat;
   const [z, y] = [clamp(ahead, sized(BITE.near), sized(BITE.far)), clamp(height, sized(BITE.low), sized(BITE.high))];
   const goes = ease(t, 0, 0.5);
@@ -477,7 +511,7 @@ function eat(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
   // Her look comes after what it is asked for, so it is asked for before she is up.
   const lifts = ease(t, 0.5, 0.8);
   const face = vec(0, mix(mix(y, shoulders[1], 0.5), shoulders[1] + sized(0.12), lifts), mix(z + sized(0.2), sized(1.4), lifts));
-  return { ...stance, roll: 0, heels: 0, shrug: 0, nod, look: face, hands: { l: hanging(1, shoulders, 0.18 + 0.06 * stance.down), r }, tool: null };
+  return { ...stance, roll: 0, heels: 0, shrug: 0, nod, look: face, hands: { l: hanging(1, shoulders, 0.18 + 0.06 * stance.down), r }, ...(basket && { bears: {} }), tool: null };
 }
 
 /**
@@ -486,7 +520,9 @@ function eat(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
  * what is in them, and open again. The grown Elli's, `sized`.
  */
 const HEAP = { near: 0.44, far: 0.62, low: 0.32, high: 0.95, apart: 0.12, deep: 0.1, close: 0.05, chest: [0.21, 0.3] } as const;
-function scoop(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
+function scoop(t: number, task: Task): Omit<WorkPose, "weight"> {
+  if (task.basket) return scoopInto(t, task, task.basket);
+  const { ahead, height } = task;
   const [z, y] = [clamp(ahead, sized(HEAP.near), sized(HEAP.far)), clamp(height, sized(HEAP.low), sized(HEAP.high))];
   const goes = ease(t, 0, 0.52);
   const digs = ease(t, 0.46, 0.84);
@@ -518,7 +554,104 @@ function scoop(t: number, { ahead, height }: Task): Omit<WorkPose, "weight"> {
   return { ...stance, roll: 0, heels: 0, shrug: 0, nod, look, hands: { l: hand(1), r: hand(-1) }, tool: null };
 }
 
-const HOW = { strike, heave, bore, eat, scoop } as const;
+/**
+ * How she scoops with a basket on her arm: twice, from `from` seconds on, her right hand digs into the heap,
+ * `aside` of its middle, comes up full and over the basket, and is turned over there.
+ */
+const SCOOPS = [
+  { from: 0.36, aside: 0.04 },
+  { from: 1.34, aside: -0.09 },
+] as const;
+function scoopInto(t: number, { ahead, height }: Task, basket: Hoop): Omit<WorkPose, "weight"> {
+  const [z, y] = [clamp(ahead, sized(HEAP.near), sized(HEAP.far)), clamp(height, sized(HEAP.low), sized(HEAP.high))];
+  const now = t < SCOOPS[1].from ? 0 : 1;
+  const { from, aside } = SCOOPS[now];
+  const digs = ease(t, from, from + 0.25);
+  const up = ease(t, from + 0.28, from + 0.57);
+  const tips = ease(t, from + 0.55, from + 0.72);
+  // Back to the heap after the first of them, and down before her after the last.
+  const back = ease(t, from + 0.76, from + 0.98);
+  const by = up * (1 - back);
+  // How deep her hand is: out again on the way to the second.
+  const dug = now === 0 ? digs * (1 - back) : digs;
+  const palm = sized(PALM.out);
+  const at = (deep: number) => vec(sized(aside), y + palm * 0.9 - sized(HEAP.deep) * deep, z - palm * (0.9 - 0.5 * deep));
+  const under = at(1);
+  const low = stoopFor({ l: vec(-under.x, under.y, under.z), r: under }, 0.3);
+  const over = between(low, { ...UPRIGHT, lean: 0.22 }, 0.45);
+  const goes = now === 0 ? ease(t, 0, 0.44) : 1;
+  const stance = between(between(UPRIGHT, low, goes * mix(0.88, 1, dug)), now === 0 ? over : { ...UPRIGHT, lean: 0.12 }, now === 0 ? by : up);
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  const heap = { ...at(dug), ...(back > 0 && { x: sized(SCOOPS[1].aside) }) };
+  const chest = vec(-sized(0.17), shoulders[1] - sized(0.27), shoulders[0] + sized(0.26));
+  const wrist = now === 1 && back > 0 ? chest : heap;
+  const r: WorkHand = {
+    wrist: inArmsReach(wrist, shoulders, -1),
+    along: tidy(three(vec(0.1, mix(-0.85, -0.3, dug), mix(0.5, 1, dug))).normalize()),
+    across: vec(-0.9, mix(-0.35, 0.1, dug), 0),
+    curl: mix(mix(0.15, 0.42, dug), 0.05, tips * (1 - back)),
+    basket: overBasket(basket, by, tips),
+  };
+  const nod = -0.45 * low.lean * goes * (1 - by) + 0.2 * by;
+  // Down at the heap, and then into the basket as it fills.
+  const look = vec(sized(0.24) * by, mix(mix(y, shoulders[1], 0.5), shoulders[1] - sized(0.3), by), mix(z + sized(0.2), shoulders[0] + sized(0.3), by));
+  return { ...stance, roll: 0, heels: 0, shrug: 0, nod, look, hands: { l: hanging(1, shoulders), r }, bears: { offers: by }, tool: null };
+}
+
+/**
+ * How she picks: she gets down to it, from her hips more than in her knees, `lean` at least, her hand no nearer
+ * than `near` nor further than `far`, on the near side of it, `short` of its middle, no lower than `low` nor higher than `high`. She plucks a few times,
+ * quick and small, `PLUCKS` being when her fingers close, in seconds, and where, from there: to her
+ * left, up and ahead. Each time she tugs it off by `tug`. Then her hand goes over to the basket and opens there. The
+ * lengths are the grown Elli's, `sized`.
+ */
+const BUSH = { near: 0.44, far: 0.62, short: 0.22, low: 0.24, high: 1.1, lean: 0.8, tug: 0.045 } as const;
+export const PLUCKS = [
+  { at: 0.5, x: -0.11, y: -0.06, z: -0.04 },
+  { at: 0.75, x: 0.02, y: -0.12, z: 0.03 },
+  { at: 0.94, x: -0.05, y: -0.1, z: -0.07 },
+  { at: 1.2, x: 0.06, y: -0.07, z: 0.02 },
+] as const;
+function pick(t: number, { ahead, height, basket }: Task): Omit<WorkPose, "weight"> {
+  const { contact } = WORK.pick;
+  const [z, y] = [clamp(ahead - sized(BUSH.short), sized(BUSH.near), sized(BUSH.far)), clamp(height, sized(BUSH.low), sized(BUSH.high))];
+  const goes = ease(t, 0, PLUCKS[0].at - 0.06);
+  const over = ease(t, 1.28, contact - 0.04);
+  const opens = ease(t, contact - 0.03, contact + 0.1);
+  const leaves = ease(t, contact + 0.14, 2.1);
+  // Which she is at, tugged off and on the way to the next in a small bow.
+  const i = Math.max(1, PLUCKS.filter((p) => t >= p.at).length) - 1;
+  const [here, next] = [PLUCKS[i]!, PLUCKS[i + 1] ?? PLUCKS[i]!];
+  const on = next === here ? 0 : ease(t, here.at + 0.07, next.at - 0.02);
+  const tugs = t < here.at ? 0 : ease(t, here.at, here.at + 0.07) * (1 - on);
+  const bow = Math.sin(Math.PI * on);
+  const along = tidy(three(vec(0.14, mix(-0.9, -0.1, clamp((y - sized(0.4)) / sized(0.6), 0, 1)), 0.6)).normalize());
+  const spot = vec(sized(mix(here.x, next.x, on)), y + sized(mix(here.y, next.y, on) + 0.03 * bow + 0.6 * BUSH.tug * tugs), z + sized(mix(here.z, next.z, on) - 0.03 * bow - BUSH.tug * tugs));
+  const at = add(spot, along, -sized(PALM.out + 0.05));
+  const middle = add(vec(0, y - sized(0.09), z), along, -sized(PALM.out + 0.05));
+  const low = stoopFor({ l: vec(sized(0.12), middle.y, middle.z), r: vec(-sized(0.12), middle.y, middle.z) }, BUSH.lean);
+  const rises = between(low, { ...UPRIGHT, lean: 0.3 }, 0.4);
+  const stance = between(between(between(UPRIGHT, low, goes), rises, over), UPRIGHT, leaves);
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  // With no basket she brings them up before her, to look at.
+  const chest = vec(-sized(0.1), shoulders[1] - sized(0.25), shoulders[0] + sized(0.28));
+  const before = basket ? leaves : over;
+  const r: WorkHand = {
+    wrist: inArmsReach(vec(mix(at.x, chest.x, before), mix(at.y, chest.y, before), mix(at.z, chest.z, before)), shoulders, -1),
+    along: tidy(three(vec(mix(along.x, 0.4, before), mix(along.y, 0.15, before), mix(along.z, 0.9, before))).normalize()),
+    across: vec(-0.8, mix(-0.25, -0.5, before), 0),
+    // Her fingers close on each, and what is in them fills her hand.
+    curl: mix(mix(0.24 + 0.08 * i, 0.72, Math.max(...PLUCKS.map((p) => once(t, p.at - 0.1, p.at + 0.13)), over)), basket ? 0.1 : 0.6, opens),
+    ...(basket && { basket: overBasket(basket, over * (1 - leaves)) }),
+  };
+  // Her face up as she stoops, so that it is seen, and down into the basket.
+  const nod = -0.8 * low.lean * goes * (1 - over) + 0.1 * over * (1 - leaves);
+  const aside = basket ? over * (1 - leaves) : 0;
+  const look = vec(sized(0.26) * aside, mix(mix(y, shoulders[1], 0.4), shoulders[1] - sized(0.25), over), mix(z + sized(0.2), shoulders[0] + sized(0.36), over));
+  return { ...stance, roll: 0, heels: 0, shrug: 0, nod, look, hands: { l: hanging(1, shoulders, 0.18 + 0.06 * stance.down), r }, ...(basket && { bears: { offers: aside } }), tool: null };
+}
+
+const HOW = { strike, heave, bore, eat, scoop, pick } as const;
 
 /** How she stands `t` seconds into `task`, or, asked to go on when she was `kept` seconds into it, as she then stood on her way back from there. */
 export function workAt(task: Task, t: number, kept?: number): WorkPose {

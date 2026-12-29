@@ -473,7 +473,7 @@ function Carried({ children }: { children: ReactNode }) {
 }
 
 /** An object's model or boxes. What Elli carries doesn't hide her: it is hers. */
-function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
+export function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
   const made = def.asset ? madeId(def.asset) : null;
   if (made !== null) return <Made thing={findThing(made)!} state={state} />;
   if (def.asset) {

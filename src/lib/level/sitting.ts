@@ -146,6 +146,8 @@ export const EATS = Object.freeze({
   /** How long one hand takes from her lap to the table, to her mouth and back, the other half of that after it, and how long she takes to begin and to stop. */
   round: 3.2,
   eases: 0.5,
+  /** How long that round is with a basket on her left arm, when only her right hand eats. */
+  alone: 2.7,
   /** Where a table is looked for before a seat: how far from its edge, and how high over it its top is. */
   far: 0.8,
   high: [0.15, 0.5],
@@ -207,11 +209,12 @@ const mixed = (a: Vec3, b: Vec3, u: number): Vec3 => ({ x: mix(a.x, b.x, u), y: 
 /**
  * How she eats, from `pose`, in which she only sits: with one hand and then the other she takes from
  * the table, whose edge is `edge` ahead of her place and whose top is `top` high, and brings it to her
- * mouth. Her hand comes up from her lap before the table's edge and goes out over it.
+ * mouth. Her hand comes up from her lap before the table's edge and goes out over it. With a basket on her
+ * left arm only her right hand does.
  */
 function eatingAt(pose: WorkPose, { t, weight }: Eating, table: { edge: number; top: number }): WorkPose {
   const w = ease(weight);
-  const rounds = { r: mouthful((t / EATS.round) % 1), l: mouthful((t / EATS.round + 0.5) % 1) };
+  const rounds = pose.bears ? { r: mouthful((t / EATS.alone) % 1), l: mouthful(0) } : { r: mouthful((t / EATS.round) % 1), l: mouthful((t / EATS.round + 0.5) % 1) };
   const wrist = { y: table.top + EATS.over, z: table.edge + EATS.onto - sized(PALM.out) };
   // As little as she must lean and come ahead for her hand to get there, and no more than she can.
   let [k, perch, lean] = [0, 0, EATS.lean[0] as number];
@@ -254,10 +257,11 @@ function eatingAt(pose: WorkPose, { t, weight }: Eating, table: { edge: number; 
 /**
  * How she is on `seat`, `down` of the way onto it, standing before it on ground `floor` high: her hips
  * over it, her thighs level, her calves hanging, or her feet on the ground where they reach it, her
- * back upright and her hands on her lap, or `eating` from `table`.
+ * back upright and her hands on her lap, or `eating` from `table`. With a `basket` on her left arm it
+ * hangs beside her.
  */
-export function seatedAt(seat: SeatDef, floor: number, down: number, eating: Eating | null = null, table: Vec3 | null = null): WorkPose {
-  const pose = sitsAt(seat, floor, down);
+export function seatedAt(seat: SeatDef, floor: number, down: number, eating: Eating | null = null, table: Vec3 | null = null, basket = false): WorkPose {
+  const pose: WorkPose = { ...sitsAt(seat, floor, down), ...(basket && { bears: { rests: 1 } }) };
   if (!eating) return pose;
   const ahead = seatAhead(seat);
   const edge = table ? (table.x - seat.x) * ahead.x + (table.z - seat.z) * ahead.z : EATS.table.edge;

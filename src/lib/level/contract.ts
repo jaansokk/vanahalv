@@ -413,10 +413,11 @@ export type Target = { actor: Id } | { object: Id } | { place: Place } | { sweep
  * carries raised over her head in both hands and brought down hard, or with her bare fists; `heave`,
  * where she takes hold low before her with both hands and pulls until it gives, leaning far back; `bore`, with both
  * hands on a crossbar at her chest, turning it and leaning in; `eat`, where one hand breaks or picks a piece off, brings
- * it to her mouth, and she chews; or `scoop`, where she digs both hands into a heap, lifts them cupped to her chest and
- * lets what is in them run out again. See ./README.md, Work.
+ * it to her mouth, and she chews; `scoop`, where she digs both hands into a heap, lifts them cupped to her chest and
+ * lets what is in them run out again; or `pick`, where she gets down to something low, plucks from it a few times and
+ * lets it all fall into the basket on her arm. See ./README.md, Work.
  */
-export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop";
+export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop" | "pick";
 
 /**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
@@ -687,6 +688,19 @@ export interface CompanionDef {
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
   waits?: Place;
+}
+
+/**
+ * A basket that hangs by its handle in the crook of Elli's left elbow, an object of the level too, as one
+ * she sets down: it is on her arm while the object is in a state of `hung`, drawn in that state, and isn't
+ * where it lies then. So an outcome or a beat that changes its state fills it. In any other state it stands
+ * where the world has it, as every object. It is a part of her and not something she carries: her hands are
+ * free, and nothing is ruled out by it. A made thing whose handle is a hoop across its middle, over its x
+ * axis, and the top of its boxes. See ./README.md, A basket on her arm.
+ */
+export interface BasketDef {
+  object: Id;
+  hung: readonly string[];
 }
 
 /**
@@ -1147,6 +1161,8 @@ export interface LevelModule {
   sweeps?: readonly SweepDef[];
   /** Figures that go with Elli, nearest her first as they set out. */
   companions?: readonly CompanionDef[];
+  /** The basket on Elli's arm. */
+  basket?: BasketDef;
   /** What happens once as Elli reaches or lands in an area. */
   arrivals?: readonly ArrivalDef[];
   /** Short staged moments, which outcomes stage. */
@@ -1353,7 +1369,9 @@ export interface Outcome {
   end?: Id;
 }
 
-/** Checks a module's types where it is written, and returns it unchanged. */
+/** Checks a module's types where it is written, and returns it unchanged, but that a basket on Elli's arm isn't where it lies too. */
 export function defineLevel(module: LevelModule): LevelModule {
-  return module;
+  const { basket, objects } = module;
+  if (!basket || !Array.isArray(basket.hung)) return module;
+  return { ...module, objects: objects?.map((o) => (o.id === basket.object ? { ...o, hiddenIn: [...new Set([...(o.hiddenIn ?? []), ...basket.hung])] } : o)) };
 }

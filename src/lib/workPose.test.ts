@@ -45,6 +45,8 @@ const TASKS: Readonly<Record<string, Task>> = {
   "a mouthful from a low shrub": { how: "eat", ahead: 0.38, height: 0.3, tool: null },
   "a mouthful from a wall": { how: "eat", ahead: 0.45, height: 0.67, tool: null },
   "a mouthful from as high as her shoulders": { how: "eat", ahead: 0.36, height: 0.9, tool: null },
+  "berries from a low shrub": { how: "pick", ahead: 0.51, height: 0.33, tool: null },
+  "berries from a shrub she stands in": { how: "pick", ahead: 0.3, height: 0.28, tool: null },
   "a scoop from a low heap": { how: "scoop", ahead: 0.36, height: 0.3, tool: null },
   "a scoop from a high heap": { how: "scoop", ahead: 0.42, height: 0.6, tool: null },
 };
@@ -268,6 +270,7 @@ describe.each([
   ["eat", 0.3],
   ["eat", 0.67],
   ["scoop", 0.45],
+  ["pick", 0.33],
 ] as const)("asked to go on as she plays %s, at %s m", (how, height) => {
   it("straightens from how she stands, without a jump, once her hands have what they came for", () => {
     const joints = ["pelvis", "neck_01", "Head", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r"];

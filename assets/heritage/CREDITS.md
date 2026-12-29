@@ -1149,6 +1149,16 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The berries are about five times as large as they are, and the leaves twice, so that both can be told from the height a wood is seen from.
 - Guessed: How many stems stand together, and that every other one bears.
 
+### Child's berry basket
+
+`berry-basket`. Pending Kaisa Langer's review.
+
+- Petseri laat, setu naine laastukorvidega (TLM Fn 10612:324), Carl Sarap, 1936. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367276) · Licence: CC BY 4.0. Taken from it: The large plain check of broad, pale splints, which tells a Seto woman's baskets from afar.
+- marjakorv (ERM A 595:5), maker not stated, undated. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/472054) · Licence: public domain. Taken from it: A berry basket's form: a square bottom and a rounder rim, and one split branch for a handle, over its middle and down outside its long sides.
+- laastukorv (ERM A 600:79), maker not stated, about 1947. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/471161) · Licence: public domain. Taken from it: Its size, 18.5 cm by 13 cm at its bottom and 12.5 cm deep, for picking raspberries and strawberries, and the splint laid round its rim.
+- Changed: Its handle is higher than either basket's, so that a child's arm goes through it over the berries. The berries are nearly three times as large as real ones, and the coins larger than any that were in use, so that they show from afar.
+- Guessed: That a Seto child's berry basket was a small one of the kind sold in Petseri: the Seto berry basket in the museum's collection is woven of withes. The gold, in plain coins.
+
 ### The boy's hat with berries
 
 `boys-hat`. Pending Kaisa Langer's review.

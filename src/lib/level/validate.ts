@@ -685,7 +685,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     fn(x.act, `${path}.act`, true);
     fn(x.offered, `${path}.offered`, false);
     if (x.consequential !== undefined && typeof x.consequential !== "boolean") add("malformed", `${path}.consequential`, "consequential is true or false.");
-    if (x.gesture !== undefined && x.gesture !== "strike" && x.gesture !== "heave" && x.gesture !== "bore" && x.gesture !== "eat" && x.gesture !== "scoop") add("malformed", `${path}.gesture`, 'gesture is "strike", "heave", "bore", "eat" or "scoop".');
+    if (x.gesture !== undefined && x.gesture !== "strike" && x.gesture !== "heave" && x.gesture !== "bore" && x.gesture !== "eat" && x.gesture !== "scoop" && x.gesture !== "pick") add("malformed", `${path}.gesture`, 'gesture is "strike", "heave", "bore", "eat", "scoop" or "pick".');
     if (x.jumps !== undefined && typeof x.jumps !== "boolean") add("malformed", `${path}.jumps`, "jumps is true or false.");
     if (x.jumps === true && x.gesture !== undefined) add("malformed", `${path}.jumps`, "She jumps with empty hands: leave gesture out.");
     if (x.waits !== undefined && typeof x.waits !== "boolean") add("malformed", `${path}.waits`, "waits is true or false.");
@@ -781,6 +781,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
     else if (c.starts === "waiting") add("bad-companion", `${path}.waits`, "A companion that starts waiting needs a place to wait at.");
   });
+
+  // The basket on Elli's arm.
+  if (m.basket !== undefined) {
+    const basket = isRecord(m.basket) ? m.basket : {};
+    const o = (Array.isArray(m.objects) ? (m.objects as unknown[]) : []).find((x): x is Record<string, unknown> => isRecord(x) && x.id === basket.object);
+    if (!o) add("unknown-reference", "basket.object", `There is no object ${JSON.stringify(basket.object)}.`);
+    else {
+      if (!isMade(o.asset)) add("malformed", "basket.object", "What hangs from her arm is a made thing with a hoop for a handle.");
+      if (o.carry === true) add("malformed", "basket.object", "What hangs from her arm isn't carried in her hands too: leave carry out.");
+    }
+    if (!Array.isArray(basket.hung) || basket.hung.length === 0) add("malformed", "basket.hung", "hung lists the basket's states in which it is on her arm.");
+    else for (const s of basket.hung) if (Array.isArray(o?.states) && !o.states.includes(s)) add("unknown-reference", "basket.hung", `${JSON.stringify(basket.object)} has no state ${JSON.stringify(s)}.`);
+  }
 
   /** An arrival by hanging: from a shape she can hang from, over an area her feet are in as she does. */
   const hangsFrom = (a: Record<string, unknown>, path: string) => {
