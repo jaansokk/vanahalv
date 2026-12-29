@@ -149,9 +149,11 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       l.water = null;
       l.went = 0;
     } else {
-      const went = Math.hypot(w.x - g.position.x, w.z - g.position.z);
+      // Taken along on what glides, it takes no step of its own.
+      const moved = Math.hypot(w.x - g.position.x, w.z - g.position.z);
+      const went = w.ride ? 0 : moved;
       const way = Math.atan2(w.x - g.position.x, w.z - g.position.z) / DEG;
-      const put = !l.on || went > PUT;
+      const put = !l.on || moved > PUT;
       const was = b.translation();
       const to = { x: w.x, y: w.y, z: w.z };
       if (Math.hypot(to.x - was.x, to.y - was.y, to.z - was.z) > PUT) b.setTranslation(to, true);
@@ -164,7 +166,7 @@ function LevelCompanion({ module, def, company }: { module: LevelModule; def: Co
       l.speed = put ? 0 : l.speed + (went / dt - l.speed) * (1 - Math.exp(-dt * 12));
       l.leaps += ((w.leap ? 1 : 0) - l.leaps) * (1 - Math.exp(-dt * 12));
       // Up and down a step it eases, as its body doesn't.
-      const y = put || w.leap ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
+      const y = put || w.leap || w.ride ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
       g.position.set(w.x, y, w.z);
       g.rotation.set(0, w.yaw * DEG, 0);
       if (seat !== undefined && figure.current) {

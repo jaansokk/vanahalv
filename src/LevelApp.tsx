@@ -28,7 +28,7 @@ import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
-import { asideFor, heldIn, play, seatIn, settle, shakeIn, shownIn, stage, waterIn, watched, type Staging } from "./lib/level/moments";
+import { asideFor, awayIn, carriedIn, glidingIn, heldIn, play, seatIn, settle, shakeIn, shownIn, stage, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
@@ -74,7 +74,7 @@ import {
   type Step,
 } from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
-import { bandOf, movementView, shotAt, readingPose, shotPose } from "./lib/level/turns";
+import { awayPose, bandOf, movementView, shotAt, shotAway, readingPose, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import { WORK_ARM, toolOf, topOf } from "./lib/level/work";
 import type { LookTarget } from "./lib/look";
@@ -101,6 +101,7 @@ import { Landscape } from "./world/landscape/Landscape";
 import { DayClock } from "./world/DayClock";
 import { setDetail, useDetail } from "./world/detail";
 import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
+import { glides } from "./world/glides";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
@@ -398,19 +399,31 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     [module],
   );
   const view = module.locations.find((l) => l.id === location)!.view;
+  /** What the moment being staged has the picture leave Elli for now, or null. */
+  const awayNow = useCallback(() => awayIn(module, moment.current?.staging ?? null), [module]);
+  /** What the picture shows, with her feet at `p`: where she is, unless a moment has it leave her. */
+  const shotNow = useCallback(
+    (p: Vec3) => {
+      const away = awayNow();
+      return away ? shotAway(module, away) : shotAt(module, locationRef.current, p);
+    },
+    [awayNow, module],
+  );
   // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
   const cameraAt = useCallback(
     (p: Vec3) => {
+      const away = awayNow();
+      if (away) return awayPose(module, away);
       const pose = shotPose(shotAt(module, locationRef.current, p), p);
       return reading.current && bookState(reading.current) === "open" ? readingPose(pose, p.y) : pose;
     },
-    [module],
+    [awayNow, module],
   );
   // On a low screen a quote at the foot would lie over her where she is seen from the side: the picture goes down, and she up it.
   const quoted = useRef(false);
-  const asideNow = useCallback(() => ({ ...asideFor(module, moment.current?.staging ?? null, playerState.position), y: quoted.current ? QUOTE_LOWERS : 0 }), [module]);
+  const asideNow = useCallback(() => ({ ...asideFor(module, awayNow() ? null : (moment.current?.staging ?? null), playerState.position), y: quoted.current ? QUOTE_LOWERS : 0 }), [awayNow, module]);
   // A landscape's backdrop and dark fringe, which turn with the camera, and what goes with Elli through a level longer than it reaches.
-  const lookNow = useCallback(() => lookOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  const lookNow = useCallback(() => lookOf(module, shotNow(feetNow())), [module, shotNow]);
   /** How far a blow that shook the place throws the picture off now: not at all for a player who asks for less motion. */
   const joltNow = useCallback((dt: number) => {
     const b = blow.current;
@@ -420,7 +433,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     if (!off) blow.current = null;
     return off;
   }, []);
-  const aboveNow = useCallback(() => aboveOf(module, shotAt(module, locationRef.current, feetNow())), [module]);
+  const aboveNow = useCallback(() => aboveOf(module, shotNow(feetNow())), [module, shotNow]);
   const follow = module.landscape ? feetNow : undefined;
   const urls = useMemo(() => levelModelUrls(module), [module]);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
@@ -576,6 +589,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     (now: Staging | null) => {
       actedRef.current = now && shownIn(module, stateRef.current.world, now);
       setActed(actedRef.current);
+      if (!now) traversal.carried = null;
       if (!now && stateRef.current.world.ending !== null) return;
       const seat = now && seatIn(module, now);
       if (seat && seat !== traversal.seat) traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
@@ -764,6 +778,19 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     [beginMoment, life, module, persist, present, putAt, putPlace, relight, restartOthers, say, traversal],
   );
 
+  /** Has the things that glide in the moment drawn where they are now, and takes Elli along on hers. */
+  const glide = useCallback(
+    (now: Staging) => {
+      for (const [id, at] of Object.entries(glidingIn(module, stateRef.current.world, now))) glides.set(id, at);
+      traversal.carried = carriedIn(module, stateRef.current.world, now);
+    },
+    [module, traversal],
+  );
+  // Back where the world has them only as that is drawn, so that nothing jumps for a frame.
+  useLayoutEffect(() => {
+    if (!acted) glides.clear();
+  }, [acted]);
+
   /**
    * The staged moment `dt` seconds on, its companions already there. As it ends, everything it was
    * staged for happens at once, saved with it, and Elli is given back.
@@ -776,6 +803,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       company.current = next.company;
       if (next.staging.beat !== now.staging.beat && !next.over) showBeat(next.staging);
       now.staging = next.staging;
+      if (!next.over) glide(now.staging);
       traversal.water = waterIn(module, now.staging);
       // Its lines keep the moment's time, so a pause keeps them too.
       const text = next.say.at(-1);
@@ -797,7 +825,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       if (!showingRef.current) traversal.water = null;
       life.emit({ kind: "release", why: "moment" });
     },
-    [apply, bodiesNow, clearLine, life, module, showBeat, showLine, shownNow, traversal],
+    [apply, bodiesNow, clearLine, glide, life, module, showBeat, showLine, shownNow, traversal],
   );
 
   /** Everyone whose water runs now, companions and Elli, for what draws it. */
@@ -1442,7 +1470,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
             withheld={withheld}
           />
           <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} company={company} />
-          <Occlusion module={module} location={locationRef} world={objectsWorld} rounds={rounds} lost={() => failing.current !== null || moment.current?.held.outcome.fail !== undefined} />
+          <Occlusion module={module} shot={shotNow} world={objectsWorld} rounds={rounds} lost={() => failing.current !== null || moment.current?.held.outcome.fail !== undefined || awayNow() !== null} />
           {module.landscape && <Landscape module={module} look={lookNow} />}
           <Mist follow={follow} />
           <Rain />

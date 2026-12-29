@@ -772,6 +772,11 @@ export interface BeatDef {
    */
   objects?: Readonly<Record<Id, { state: string }>>;
   /**
+   * What glides over the ground or the water to a spot over the beat, setting off and stopping gently, as a
+   * raft, and who is on it. Only shown, as the states are: name in the outcome where it is left.
+   */
+  glides?: Readonly<Record<Id, GlideDef>>;
+  /**
    * Elli's own part, any of them. `face`: the spot she turns to from here on, and looks at, `y`
    * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
    * the seat she walks to and sits down on, until play goes on, and on under an ending. `clear` and
@@ -794,6 +799,34 @@ export interface BeatDef {
    * to halfway between Elli and this spot, 5 m at most, and back to her once the moment is over.
    */
   camera?: Spot;
+  /**
+   * What the picture leaves Elli for from here on, as the outside of the house she is in: until a beat
+   * gives it something else, or null, which brings it back to her, or the moment is over.
+   */
+  away?: AwayDef | null;
+}
+
+/** Where an object glides in a beat, and whom it takes along, each as they stand, sit or lie on it. */
+export interface GlideDef {
+  /** Where it comes to: at the height it is at, without a `y`. */
+  to: Spot;
+  /** The companions it takes along. They go on with what they do. */
+  with?: readonly Id[];
+  /** Whether it takes Elli along. She is left where it brings her, so that has to be somewhere she can stand. */
+  elli?: true;
+}
+
+/**
+ * Where the picture goes without Elli: to a spot in a location, seen as that location is, so that a house
+ * she is in stands whole, with its walls and its roof. See ./README.md, Staged moments.
+ */
+export interface AwayDef {
+  /** What it looks at, `y` being how high, 0.6 m over the ground at 0 by default. */
+  at: Spot;
+  /** The location it is seen from, whose area holds the spot: its view, and what is hidden from it. */
+  location: Id;
+  /** How near the camera comes, as a share of its view's distance, from 0.15 to 1.25: the location's own by default. */
+  distance?: number;
 }
 
 /**
@@ -1126,6 +1159,21 @@ export interface Rest {
 export interface CompanionState {
   doing: CompanionDoing;
   place?: Place;
+  /** For one that waits, how it stays there: standing where nothing says. */
+  stays?: StaysDef;
+}
+
+/**
+ * How a companion that waits stays, until it is told something else: seated, or doing one of its
+ * movements where it stands, as one that lies down. It doesn't step aside for Elli then.
+ */
+export interface StaysDef {
+  /** What it sits on: a made person who can `sit`, waiting just before the seat. */
+  sit?: SeatDef;
+  /** The name of the movement it does, for a made person that has it. */
+  does?: string;
+  /** With `does`, the way it faces, in degrees as an object's yaw: towards Elli by default. */
+  yaw?: number;
 }
 
 /** The world: what a checkpoint restores. */
@@ -1236,6 +1284,11 @@ export interface CompanionChange {
   place?: Place;
   /** For one that was away, where it comes in, as out of a doorway: out of the player's sight, by default. */
   from?: Place;
+  /**
+   * With `waiting`, how it stays there, as seated at a table while Elli walks about, or lying down. A staged
+   * moment brings it there and sits it down first. Told anything again without it, it gets up.
+   */
+  stays?: StaysDef;
 }
 
 /**

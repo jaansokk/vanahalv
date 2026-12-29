@@ -107,6 +107,9 @@ export interface TraversalSetup {
   raised: number;
   /** What a staged moment has her watch (../lib/level/moments.ts `watched`), or null: she turns to it on the ground, and looks at it. */
   watch: Vec3 | null;
+  /** How far what glides in a staged moment has taken her along (../lib/level/moments.ts `carriedIn`), or null, and where she stood as it set off. */
+  carried: Vec3 | null;
+  carriedFrom: Vec3 | null;
   /** What a staged moment has her sit on (../lib/level/moments.ts `seatIn`), or null, the corners she walks round to it, and how far she is with it. */
   seat: SeatDef | null;
   /** How far a staged moment has turned her to water (../lib/level/moments.ts `waterIn`), or null. She stays so under a failure, until she is put back. */
@@ -164,6 +167,8 @@ export function createTraversal(
     read: null,
     raised: 0,
     watch: null,
+    carried: null,
+    carriedFrom: null,
     seat: null,
     water: null,
     way: [],
@@ -182,6 +187,7 @@ export function createTraversal(
       setup.pending = null;
       setup.read = null;
       setup.watch = null;
+      setup.carried = setup.carriedFrom = null;
       setup.seat = null;
       setup.water = null;
       setup.sunk = 0;
@@ -405,6 +411,10 @@ export function traverseFrame(f: Frame): void {
   tr.sitting = sat?.next ?? null;
   if (sat?.velocity) drive = { ...drive, velocity: { ...sat.velocity, y: drive.velocity.y }, face: sat.face };
   if (sat?.place) drive = { ...drive, place: sat.place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
+  // Or takes her along on something that glides, seated or standing, through whatever is in the way.
+  tr.carriedFrom = tr.carried ? (tr.carriedFrom ?? { ...feet }) : null;
+  const along = <T extends Vec3>(p: T): T => (tr.carried ? { ...p, x: p.x + tr.carried.x, y: p.y + tr.carried.y, z: p.z + tr.carried.z } : p);
+  if (tr.carried) drive = { ...drive, place: along(sat?.place ?? tr.carriedFrom!), velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
   // Or has her haul at a sweep that is held: she steps up to it, and leans back on it with all her weight.
   const hauls = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) && !tr.sitting ? stepHaul(tr.hauling, tr.haul, feet, f.anim.yaw, dt) : null;
   tr.hauling = hauls?.next ?? null;
@@ -540,8 +550,8 @@ export function traverseFrame(f: Frame): void {
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
-    work: pose ?? taken?.pose ?? hauls?.pose ?? (sat && tr.sitting && sat.down > 0 ? seatedAt(tr.sitting.seat, at.y, sat.down) : null),
-    seat: tr.sitting?.from ? tr.sitting.seat : null,
+    work: pose ?? taken?.pose ?? hauls?.pose ?? (sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down) : null),
+    seat: tr.sitting?.from ? along(tr.sitting.seat) : null,
     look,
   });
 

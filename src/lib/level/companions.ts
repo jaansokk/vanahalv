@@ -10,7 +10,7 @@ import { SPEED } from "../locomotion";
 import { body, paced, type Flat, type Vec3 } from "../traversal/body";
 import { facing, go, shareOf, stand, turnsOf, type Turns } from "../turning";
 import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies";
-import type { CompanionDef, Id, LeapDef, LevelModule, LevelState, Place, SeatDef, Spot } from "./contract";
+import type { CompanionDef, CompanionState, Id, LeapDef, LevelModule, LevelState, Place, SeatDef, Spot } from "./contract";
 import { figurePost, groundOf, laneAt, laneRoom, onHerLane, spotsAround, WALKS, walksStraight, wayRound, type Ground } from "./ground";
 import { inFrame, type Camera } from "./guidance";
 import type { Clearing, Melting } from "./melting";
@@ -103,6 +103,8 @@ export interface Walker extends Vec3 {
   };
   leap?: { from: Vec3; by: LeapDef; seconds: number; at: number };
   vanish?: { seconds: number; at: number };
+  /** What glides along with it on it: how far from where, and what it sat on and faced as that set off. */
+  ride?: { from: Vec3; by: Vec3; seconds: number; at: number; sit?: SeatDef; face?: Spot };
   /** One of its movements that it does where it stands. Under a failure and an ending too. */
   does?: string;
   /** How far it has turned to water (./melting.ts). Under a failure too. */
@@ -255,6 +257,27 @@ const newWalker = (id: Id, at: Vec3, yaw: number, doing: Walker["doing"], to: Sp
   noWay: null,
 });
 
+/** The share of its way that what glides has gone, `u` of the time it takes: setting off and stopping gently. */
+export const glideAt = (u: number): number => {
+  const t = Math.min(1, Math.max(0, u));
+  return t * t * (3 - 2 * t);
+};
+
+/** Whether `w` sits or lies where it waits, so it neither steps aside nor is moved. */
+const stays = (w: Walker): boolean => w.doing === "waiting" && (w.sit !== undefined || w.does !== undefined);
+
+/** How far from its place one may be and still sit down, or do there what it does. */
+const BY_ITS_PLACE = 0.5;
+
+/** `w` as `told` has it stay, once it is at its place: seated or doing what it does there, and facing that way. */
+function staying(w: Walker, told: CompanionState | undefined): Walker {
+  const as = told?.doing === "waiting" && (!told.place || groundDistance(w, told.place) < BY_ITS_PLACE) ? told.stays : undefined;
+  if (!as && !w.sit && !w.does && !w.clear) return w;
+  const yaw = as?.sit?.yaw ?? as?.yaw;
+  const far = yaw === undefined ? undefined : { x: w.x + 100 * Math.sin((yaw * Math.PI) / 180), z: w.z + 100 * Math.cos((yaw * Math.PI) / 180) };
+  return { ...w, sit: as?.sit, does: as?.does, face: far, clear: undefined };
+}
+
 /** One a staged moment brings in at `at`, facing `towards`: fading in as it comes. */
 export const enterWalker = (id: Id, at: Vec3, towards: Spot): Walker => newWalker(id, at, yawTo(at, towards), "following", null, 0);
 
@@ -331,7 +354,7 @@ export function gather(module: LevelModule, state: LevelState, at: Place, restar
       beside.push(c.id);
       continue;
     }
-    walkers.push(newWalker(c.id, spot, yawTo(spot, at), "waiting", s.place!, 1));
+    walkers.push(staying(newWalker(c.id, spot, s.stays?.sit?.yaw ?? s.stays?.yaw ?? yawTo(spot, at), "waiting", s.place!, 1), s));
     taken.push(figurePost(c.id, spot, heightOf(c)));
   }
   const places = placesBeside(module, state, at, restart, beside, taken.slice(1));
@@ -489,7 +512,7 @@ class Stepping {
     readonly dt: number,
   ) {
     // With clocks of their own, so the company it steps from stays as it is.
-    this.walkers = company.walkers.map((w) => ({ ...w, leap: w.leap && { ...w.leap }, vanish: w.vanish && { ...w.vanish }, clear: w.clear && { ...w.clear }, melt: w.melt && { ...w.melt } }));
+    this.walkers = company.walkers.map((w) => ({ ...w, leap: w.leap && { ...w.leap }, vanish: w.vanish && { ...w.vanish }, clear: w.clear && { ...w.clear }, ride: w.ride && { ...w.ride }, melt: w.melt && { ...w.melt } }));
     this.ground = companyGround(module, around.state);
     this.feet = around.elli.feet;
     this.elli = elliParts(this.feet, around.elli.held);
@@ -703,14 +726,14 @@ class Stepping {
     const pace = Math.hypot(going.x, going.z);
     const far = (id: Id) => Math.min(Math.max(2.2, 1.3 * pace), this.most(id)) * dt;
     for (const w of this.walkers) {
-      const aim = gone(w) ? null : this.outOfHerWay(w, far(w.id));
+      const aim = gone(w) || stays(w) ? null : this.outOfHerWay(w, far(w.id));
       if (aim) this.aside.set(w.id, aim);
     }
     // The nearest to her first, each time again, as a Map keeps what is added while it is gone through.
     for (const [id, aim] of this.aside) {
       const w = this.walkers.find((o) => o.id === id)!;
       for (const o of this.walkers) {
-        if (this.aside.has(o.id) || gone(o)) continue;
+        if (this.aside.has(o.id) || gone(o) || stays(o)) continue;
         const ahead = (o.x - w.x) * aim.x + (o.z - w.z) * aim.z;
         const off = Math.abs((o.z - w.z) * aim.x - (o.x - w.x) * aim.z);
         if (ahead > 0 && ahead < 2 * BODY.figure + 0.4 && off < 2 * BODY.figure + BODY.gap) this.aside.set(o.id, { ...this.wayFrom(o, w), by: far(o.id) });
@@ -1005,7 +1028,14 @@ class Stepping {
 
   /** What a staged moment has `w` do, `dt` seconds on. */
   perform(w: Walker, dt: number): void {
-    if (w.leap) {
+    if (w.ride) {
+      // Where what it is on has got to, through whatever is in the way.
+      const { from, by, seconds, sit, face } = w.ride;
+      w.ride.at = Math.min(seconds, w.ride.at + dt);
+      const u = glideAt(w.ride.at / seconds);
+      const along = <T extends Spot>(p: T): T => ({ ...p, x: p.x + by.x * u, z: p.z + by.z * u, ...(p.y !== undefined && { y: p.y + by.y * u }) });
+      Object.assign(w, along(from), sit && { sit: along(sit) }, face && { face: along(face) });
+    } else if (w.leap) {
       const l = w.leap;
       const was = l.at / l.seconds;
       l.at = Math.min(l.seconds, l.at + dt);
@@ -1052,7 +1082,7 @@ class Stepping {
         continue;
       }
       const was = this.from.get(w.id)!;
-      const went = groundDistance(was, w) / dt;
+      const went = w.ride ? 0 : groundDistance(was, w) / dt;
       w.speed += (went - w.speed) * (1 - Math.exp(-dt * 12));
       if (w.speed < 0.02) w.speed = 0;
       const turns = companionTurns(this.module, w.id);
@@ -1070,13 +1100,13 @@ class Stepping {
   }
 }
 
-/** The world's word on who is present and what each does, taken up by those in the level. Nobody sits any more, or does anything else a moment had it do. */
+/** The world's word on who is present and what each does, taken up by those in the level. Nobody sits any more, or does anything else a moment had it do, but where the world has it stay so. */
 function reconcile(module: LevelModule, company: Company, state: LevelState): Company {
   const world = state.world.companions ?? {};
   const present = (id: Id) => world[id] !== undefined && world[id]!.doing !== "away";
   const walkers = company.walkers
     .filter((w) => present(w.id) && !gone(w))
-    .map((w) => (w.sit || w.does || w.clear ? { ...w, sit: undefined, does: undefined, clear: undefined } : w))
+    .map((w) => staying(w, world[w.id]))
     .map((w): Walker => {
       const s = world[w.id]!;
       const doing = s.doing === "waiting" ? "waiting" : "following";

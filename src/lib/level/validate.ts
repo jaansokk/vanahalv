@@ -23,6 +23,7 @@ import { checkLandscape } from "./landscape/check";
 import { MOMENTS } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
+import { AWAY } from "./turns";
 import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
@@ -859,6 +860,20 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           }
         }
       }
+      if (b.glides !== undefined && !isRecord(b.glides)) add("malformed", `${at}.glides`, "glides maps objects to where each glides, as { to, with, elli }.");
+      for (const [id, g] of isRecord(b.glides) ? Object.entries(b.glides) : []) {
+        const path = `${at}.glides.${id}`;
+        if (!objects.has(id)) add("unknown-reference", path, `There is no object ${JSON.stringify(id)}.`);
+        if (!isRecord(g) || (g.elli !== undefined && g.elli !== true) || (g.with !== undefined && !Array.isArray(g.with))) {
+          add("malformed", path, "An object glides { to } a spot, { with } a list of companions, and { elli: true } to take her along.");
+          continue;
+        }
+        spot(g.to, `${path}.to`);
+        for (const [k, who] of ((g.with as unknown[]) ?? []).entries()) {
+          named(who, `${path}.with[${k}]`);
+          for (const key of ["walk", "leap"]) if (isRecord(b[key]) && (who as string) in b[key]) add("bad-moment", `${path}.with[${k}]`, `"${who as string}" can't ${key} in the beat it is taken along in.`);
+        }
+      }
       if (b.elli !== undefined) {
         const parts = ["face", "sit", "clear", "melt", "haul", "taken"];
         const e = b.elli;
@@ -881,6 +896,17 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       }
       if (b.shake !== undefined && !(isNumber(b.shake) && b.shake > 0 && b.shake <= 1)) add("malformed", `${at}.shake`, "shake is how hard the place shakes, above 0 and at most 1.");
       if (b.camera !== undefined) spot(b.camera, `${at}.camera`);
+      if (b.away !== undefined && b.away !== null) {
+        const a = b.away;
+        if (!isRecord(a)) add("malformed", `${at}.away`, "away is { at, location, distance }, or null to come back to Elli.");
+        else {
+          const from = typeof a.location === "string" ? locations.get(a.location) : undefined;
+          if (!from) add("unknown-reference", `${at}.away.location`, `There is no location ${JSON.stringify(a.location)}.`);
+          if (spot(a.at, `${at}.away.at`) && from && isRecord(from.area) && isPair(from.area.x) && isPair(from.area.z) && !inArea(from.area as never, a.at as never)) add("bad-geometry", `${at}.away.at`, `The spot isn't in "${a.location as string}", the location it is seen from.`);
+          if (a.distance !== undefined && !(isNumber(a.distance) && a.distance >= AWAY.near && a.distance <= AWAY.far)) add("bad-geometry", `${at}.away.distance`, `The camera stands from ${AWAY.near} to ${AWAY.far} of its view's distance away.`);
+          if (b.camera !== undefined) add("bad-moment", `${at}.camera`, "While the picture is away from Elli it can't also move to one side of her: leave camera or away out.");
+        }
+      }
     });
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
   });
@@ -1652,6 +1678,11 @@ export function unknownInOutcome(module: LevelModule, outcome: unknown): string 
     if (known && isRecord(change) && typeof change.state === "string" && !known.has(change.state)) return `the state "${change.state}" of "${id}"`;
   }
   for (const text of [outcome.say, outcome.fail]) if (typeof text === "string" && !Object.values(module.strings).some((lines) => text in lines)) return `the line "${text}"`;
+  for (const [id, change] of isRecord(outcome.companions) ? Object.entries(outcome.companions) : []) {
+    const does = isRecord(change) && isRecord(change.stays) ? change.stays.does : undefined;
+    const asset = module.companions!.find((c) => c.id === id)!.asset;
+    if (typeof does === "string" && !(asset.startsWith("made:") && PEOPLE.find((p) => p.id === asset.slice(5))?.moves[does])) return `the movement "${does}" of "${id}"`;
+  }
   for (const change of [outcome.companions, outcome.objects].flatMap((c) => (isRecord(c) ? Object.values(c) : []))) {
     for (const p of isRecord(change) ? [change.place, change.from] : []) if (isRecord(p) && !module.locations.some((l) => l.id === p.location)) return `the location ${JSON.stringify(p.location)}`;
   }

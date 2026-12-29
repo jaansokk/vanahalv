@@ -18,7 +18,8 @@ import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
 import { sweptBy, type Sweeps } from "../lib/level/sweeps";
-import { movementView, shotAt } from "../lib/level/turns";
+import { glidersOf } from "../lib/level/moments";
+import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
 import { madeCover } from "../lib/made/cover";
@@ -31,6 +32,7 @@ import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { layInHand } from "./besideHand";
 import { useDetail } from "./detail";
+import { glides } from "./glides";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
@@ -242,12 +244,13 @@ export function concealedNow(): { concealed: boolean; glow: number; points: { hi
 
 interface OcclusionProps {
   module: LevelModule;
-  location: MutableRefObject<Id>;
+  /** What the picture shows with her feet there: where she is, or what a staged moment leaves her for. */
+  shot: (feet: Vec3) => Shot;
   /** The world on show, whose objects can hide Elli. */
   world: WorldState;
   /** The movers' rounds, for where they stand. */
   rounds: MutableRefObject<Rounds>;
-  /** Whether a mistake is being shown, as branches closing over her: then what hides her is meant to. */
+  /** Whether a mistake is being shown, as branches closing over her, or the picture has left her: then what hides her is meant to. */
   lost: () => boolean;
 }
 
@@ -259,7 +262,7 @@ interface OcclusionProps {
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
  * hidden at once, and her glow starts afresh.
  */
-export function Occlusion({ module, location, world, rounds, lost }: OcclusionProps) {
+export function Occlusion({ module, shot: shotNow, world, rounds, lost }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
@@ -278,7 +281,7 @@ export function Occlusion({ module, location, world, rounds, lost }: OcclusionPr
     const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
-    const shot = shotAt(module, location.current, { x: to.x, y: to.y - inPlay.center, z: to.z });
+    const shot = shotNow({ x: to.x, y: to.y - inPlay.center, z: to.z });
     // By the clock, not by `dt`, so a fade takes as long on a slow device.
     fades.current = stepFades(module, shownWorld.current, shot, put ? null : fades.current, rawDt);
     for (const f of faders) {
@@ -474,10 +477,22 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   );
 }
 
-function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean }) {
+/** Draws what is in it where a staged moment has it glide to, in place of where it stands (./glides.ts). */
+function Gliding({ id, at, children }: { id: Id; at: Vec3; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useFrame(() => {
+    const now = glides.get(id);
+    if (now) ref.current?.position.set(now.x - at.x, now.y - at.y, now.z - at.z);
+    else ref.current?.position.set(0, 0, 0);
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
+function LevelObject({ def, state, stands, door, glides }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean }) {
+  const shown = <ObjectShown def={def} state={state} door={door} />;
   return (
     <>
-      <ObjectShown def={def} state={state} door={door} />
+      {glides && typeof state.place === "object" ? <Gliding id={def.id} at={{ x: state.place.x, y: state.place.y ?? 0, z: state.place.z }}>{shown}</Gliding> : shown}
       <ObjectSolid def={def} state={stands} />
     </>
   );
@@ -522,11 +537,12 @@ function ObjectSolid({ def, state }: { def: ObjectDef; state: ObjectState }) {
  * a staged moment only shows them otherwise, `stands` is the world as it is, which says what is solid.
  */
 export function LevelObjects({ module, world, stands = world }: { module: LevelModule; world: WorldState; stands?: WorldState }) {
+  const gliders = useMemo(() => glidersOf(module), [module]);
   return (
     <>
       {(module.objects ?? []).map((def) => (
         // A thing built in code is never a leaf alone: the house it stands for would go with its door.
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} glides={gliders.has(def.id)} />
       ))}
     </>
   );

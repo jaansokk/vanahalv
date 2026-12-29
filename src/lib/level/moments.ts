@@ -6,8 +6,8 @@
 
 import type { Vec3 } from "../traversal/body";
 import { BODY, type Part } from "./bodies";
-import { COMPANIONS, companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
-import type { BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
+import { COMPANIONS, companyGround, glideAt, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
+import type { AwayDef, BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
 import { onHerLane, spotsAround } from "./ground";
 import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
@@ -75,8 +75,19 @@ function outFrom(seat: SeatDef): Spot {
   return { x: seat.x + ahead.x * 100, z: seat.z + ahead.z * 100 };
 }
 
-/** The companions as beat `b` begins, `at` seconds ago: those it brings in, clear of `taken` and of one another, and what it gives each to do. */
-function begin(module: LevelModule, state: LevelState, company: Company, b: BeatDef, at: number, taken: readonly Part[]): Company {
+/** Whom the things that glide in beat `beat` of a moment take along, and how far. */
+function ridesIn(module: LevelModule, world: WorldState, moment: Id, beat: number): Map<Id, Vec3> {
+  const from = glidingIn(module, world, { moment, beat, at: 0, ran: 0 });
+  const rides = new Map<Id, Vec3>();
+  for (const [id, g] of Object.entries(module.moments?.find((m) => m.id === moment)?.beats[beat]?.glides ?? {})) {
+    const at = from[id];
+    if (at) for (const who of g.with ?? []) rides.set(who, { x: g.to.x - at.x, y: (g.to.y ?? at.y) - at.y, z: g.to.z - at.z });
+  }
+  return rides;
+}
+
+/** The companions as beat `b` begins, `at` seconds ago: those it brings in, clear of `taken` and of one another, and what it gives each to do. `rides` is how far each is taken along. */
+function begin(module: LevelModule, state: LevelState, company: Company, b: BeatDef, at: number, taken: readonly Part[], rides: ReadonlyMap<Id, Vec3>): Company {
   let walkers = landed(module, state, company);
   for (const [id, spot] of Object.entries(b.enter ?? {})) {
     // One already in the level, and not vanished, stays where it is.
@@ -103,6 +114,8 @@ function begin(module: LevelModule, state: LevelState, company: Company, b: Beat
     next.leap = b.leap?.[w.id] ? { from: { x: w.x, y: w.y, z: w.z }, by: b.leap[w.id]!, seconds: b.seconds, at } : undefined;
     if (b.walk?.[w.id]) next.walk = { to: b.walk[w.id]!, run: b.run === true, waited: b.waits !== undefined };
     if (b.vanish?.includes(w.id) && !w.vanish) next.vanish = { seconds: b.seconds, at };
+    const by = rides.get(w.id);
+    next.ride = by && { from: { x: w.x, y: w.y, z: w.z }, by, seconds: b.seconds, at, sit: next.sit, face: next.face };
     return next;
   });
   return { ...company, walkers };
@@ -124,7 +137,7 @@ export function stage(module: LevelModule, state: LevelState, company: Company, 
   const def = module.moments?.find((m) => m.id === id);
   const first = def?.beats[0];
   if (!def || !first) return null;
-  return { staging: { moment: id, beat: 0, at: 0, ran: 0 }, company: begin(module, state, company, first, 0, taken), say: first.say === undefined ? [] : [first.say], over: false };
+  return { staging: { moment: id, beat: 0, at: 0, ran: 0 }, company: begin(module, state, company, first, 0, taken, ridesIn(module, state.world, id, 0)), say: first.say === undefined ? [] : [first.say], over: false };
 }
 
 /**
@@ -147,7 +160,7 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
     beat += 1;
     const next = def.beats[beat];
     if (!next) break;
-    c = begin(module, state, c, next, at, taken);
+    c = begin(module, state, c, next, at, taken, ridesIn(module, state.world, staging.moment, beat));
     if (next.say !== undefined) say.push(next.say);
   }
   return { staging: { moment: staging.moment, beat, at, ran: staging.ran + dt }, company: c, say, over: beat >= def.beats.length };
@@ -171,6 +184,37 @@ export function shownIn(module: LevelModule, world: WorldState, staging: Staging
     }
   return changed ? { ...world, objects } : world;
 }
+
+/** Where the things that have glided in the moment are now, by id: each from where `world` has it, beat after beat. */
+export function glidingIn(module: LevelModule, world: WorldState, staging: Staging): Record<Id, Vec3> {
+  const at: Record<Id, Vec3> = {};
+  begun(module, staging).forEach((b, i) => {
+    const u = i < staging.beat ? 1 : glideAt(staging.at / b.seconds);
+    for (const [id, { to }] of Object.entries(b.glides ?? {})) {
+      const place = world.objects[id]?.place;
+      const from = at[id] ?? (typeof place === "object" ? { x: place.x, y: place.y ?? 0, z: place.z } : null);
+      if (from) at[id] = { x: from.x + (to.x - from.x) * u, y: from.y + ((to.y ?? from.y) - from.y) * u, z: from.z + (to.z - from.z) * u };
+    }
+  });
+  return at;
+}
+
+/** How far what glides has taken Elli in the moment, or null where nothing has. */
+export function carriedIn(module: LevelModule, world: WorldState, staging: Staging): Vec3 | null {
+  let by: Vec3 | null = null;
+  begun(module, staging).forEach((b, i) => {
+    for (const [id, g] of Object.entries(b.glides ?? {})) {
+      if (!g.elli) continue;
+      const from = glidingIn(module, world, { ...staging, beat: i, at: 0 })[id];
+      const to = glidingIn(module, world, i < staging.beat ? { ...staging, beat: i, at: b.seconds } : staging)[id];
+      if (from && to) by = { x: (by?.x ?? 0) + to.x - from.x, y: (by?.y ?? 0) + to.y - from.y, z: (by?.z ?? 0) + to.z - from.z };
+    }
+  });
+  return by;
+}
+
+/** The objects that glide in any of the level's moments. */
+export const glidersOf = (module: LevelModule): ReadonlySet<Id> => new Set((module.moments ?? []).flatMap((m) => m.beats.flatMap((b) => Object.keys(b.glides ?? {}))));
 
 /**
  * What Elli has in her hands: what `world` has her carry, unless the moment being staged, as `shown`
@@ -198,6 +242,10 @@ export function seatIn(module: LevelModule, staging: Staging): SeatDef | null {
 /** How far Elli has turned to water in the moment, or null where no beat has her turn. */
 export const waterIn = (module: LevelModule, staging: Staging): Water | null => elliWater(begun(module, staging), staging.at);
 
+/** What the picture has left Elli for in the moment, or null while it is with her. */
+export const awayIn = (module: LevelModule, staging: Staging | null): AwayDef | null =>
+  staging && begun(module, staging).reduce<AwayDef | null>((now, b) => (b.away === undefined ? now : b.away), null);
+
 /** How far along x and z the camera has gone from Elli at `her` for what the moment shows, once it is there: halfway, and none where no beat has said yet. */
 export function asideFor(module: LevelModule, staging: Staging | null, her: { x: number; z: number }): { x: number; z: number } {
   const spot = staging && begun(module, staging).reduce<Spot | null>((at, b) => b.camera ?? at, null);
@@ -209,6 +257,6 @@ export function asideFor(module: LevelModule, staging: Staging | null, her: { x:
 
 /** The company as a moment ends: nobody walks any more, those who vanished or ran away as water are out of the level, and the rest stay as they are, sitting or clear as ice, until play goes on. */
 export function settle(module: LevelModule, state: LevelState, company: Company): Company {
-  const walkers = landed(module, state, company).filter((w) => !w.vanish && !w.melt).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
+  const walkers = landed(module, state, company).filter((w) => !w.vanish && !w.melt).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, ride: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
   return { ...company, walkers, file: company.file.filter((id) => walkers.some((w) => w.id === id)) };
 }
