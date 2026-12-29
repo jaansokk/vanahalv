@@ -357,6 +357,48 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
   });
 });
 
+describe("a stick that is put down", () => {
+  it("is out of the hand in all they do, and both arms swing", () => {
+    const figure = person("witch");
+    const { person: made, performer, show, rig } = standing(figure);
+    const swing = (s: "l" | "r") => {
+      const z = steps(12).map((t) => (show("walk", t), at(rig, `hand_${s}`).z));
+      return Math.max(...z) - Math.min(...z);
+    };
+    show("walk", 0.3);
+    expect(performer.holds).toBe("stick");
+    performer.takes(made.handsFree(), true);
+    for (const does of ["stand", "walk", "run", "sit", ...Object.keys(figure.design.moves)]) {
+      show(does, 0.5);
+      expect(performer.holds, does).not.toBe("stick");
+    }
+    expect(swing("r")).toBeGreaterThan(swing("l") * 0.8);
+    // And in it again once taken up.
+    performer.takes(made.tables, false);
+    show("walk", 0.3);
+    expect(performer.holds).toBe("stick");
+  });
+
+  it("goes over from arm to arm without a jump", () => {
+    const { person: made, performer } = standing(person("witch"));
+    // The furthest that any of the bones turns in a frame, in degrees.
+    const turnOf = (pose: Float32Array, i: number) => new Quaternion().fromArray(pose, i * 4);
+    const moves = (dt: number) => {
+      const was = Float32Array.from(performer.pose);
+      performer.step(dt, { does: "stand", speed: 1 });
+      return (Math.max(...BONES.map((_, i) => turnOf(performer.pose, i).angleTo(turnOf(was, i)))) * 180) / Math.PI;
+    };
+    for (let i = 0; i < 90; i++) moves(1 / 60);
+    performer.takes(made.handsFree(), true);
+    for (let i = 0; i < 60; i++) expect(moves(1 / 60)).toBeLessThan(12);
+  });
+
+  it("changes nothing for somebody who has none", () => {
+    const { person: made } = standing(person("boy"));
+    expect(made.handsFree()).toBe(made.tables);
+  });
+});
+
 describe("a hat that comes off", () => {
   const made = (id: string) => {
     const { design } = PEOPLE.find((p) => p.id === id)!;

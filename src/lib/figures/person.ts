@@ -70,6 +70,8 @@ export interface Made {
   /** Lays a beard that trails, or one that hangs from the chin, for the pose a rig is in, and gives it joints of its own. They come last. Null for those who have none. */
   trail: { joints: () => Matrix4[]; lay: ReturnType<typeof trailFor> } | null;
   tables: Tables;
+  /** Their movements without the stick in their hand. Their own, for who has none. */
+  handsFree: () => Tables;
   /** The same mesh without their hat, their hair pressed flat where it sat. Null for who has none that comes off. */
   bareheaded: () => BufferGeometry | null;
 }
@@ -127,6 +129,8 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
     ...(long ? [{ from: `foot_${s}`, to: `ball_leaf_${s}`, thick: [0.105, 0.06] as const }] : []),
   ];
   let hatless: BufferGeometry | null | undefined;
+  const tables = tablesFor(build, design.manner, design.moves, clips, source, design.stick);
+  let free: Tables | undefined;
   return {
     design,
     source,
@@ -138,7 +142,8 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
     held,
     trail: design.trail ? { joints: trailJoints, lay: trailFor(frame, design.trail) } : drop && { joints: drop.joints, lay: (rig, _pull, _caught, joints) => drop.lay(rig, joints) },
     legs: [leg("l"), leg("r")],
-    tables: tablesFor(build, design.manner, design.moves, clips, source, design.stick),
+    tables,
+    handsFree: () => (free ??= design.stick ? tablesFor(build, design.manner, design.moves, clips, source) : tables),
   };
 }
 

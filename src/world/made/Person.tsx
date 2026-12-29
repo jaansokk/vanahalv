@@ -39,8 +39,9 @@ export interface PersonMotion {
   shown?: number;
   /** How far it has turned to water, or null: as it goes clear it slows, and as ice it stands still. */
   water?: Water | null;
-  /** Whether its hat is off. */
+  /** Whether its hat is off, and whether its stick is out of its hand. */
   bareheaded?: boolean;
+  handsFree?: boolean;
   /** Holds it at one moment of the movement, from 0 to 1, for a still. */
   at?: number;
 }
@@ -156,6 +157,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
     mesh.geometry = (now.bareheaded ? person.bareheaded() : null) ?? person.geometry;
     if (!water || !mesh.visible) icing.step(null, () => null);
     if (!mesh.visible) return;
+    copy.performer.takes(now.handsFree ? person.handsFree() : person.tables, now.handsFree === true);
     const was = copy.performer.doing;
     copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now);
     // Measured again for a new movement, by whatever asks for its bounds.

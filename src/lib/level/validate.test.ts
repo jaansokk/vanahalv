@@ -93,6 +93,7 @@ describe("ids and references", () => {
     expect(hats({ object: "pail", worn: ["rest"] })).toEqual([]);
     expect(hats({ object: "cap", worn: ["rest"] })).toEqual([["companions[0].hat.object", "unknown-reference"]]);
     expect(hats({ object: "pail", worn: [] })).toEqual([["companions[0].hat.worn", "malformed"]]);
+    expect(hats({ object: "pail", worn: ["rest"], brings: { rest: "carry" } })).toEqual([["companions[0].hat.brings.rest", "unknown-reference"]]);
   });
 
   it("reports every reference to something missing, where it is", () => {
@@ -1060,7 +1061,7 @@ describe("guidance, watchers and what a variation may change", () => {
       guided((m) => {
         const g = guidance(m);
         g.steps.push({ id: "elsewhere", objective: "no-such-step", target: { object: "pail" }, clue: ["nothing"], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: ["no-guide"] });
-        g.steps.push({ id: "to-mark", objective: "fill-it", target: { object: "lid" }, clue: [], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: [] });
+        g.steps.push({ id: "to-mark", objective: "fill-it", target: { object: "lid" }, clue: [], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: [], discoveries: [{ id: "late", when: () => true, after: 3 }] });
         m.objects = [...(m.objects as unknown[]), { id: "lid", name: "pail", location: "shed", at: { x: 2, z: 1 }, boxes: [{ at: [0, 0.05, 0], size: [0.3, 0.1, 0.3] }] }];
       }),
     );
@@ -1071,6 +1072,7 @@ describe("guidance, watchers and what a variation may change", () => {
       ["bad-guidance", "guidance.steps[2].target"],
       ["bad-guidance", "guidance.steps[2].clue"],
       ["bad-guidance", "guidance.steps[2].guides"],
+      ["bad-guidance", "guidance.steps[2].discoveries[0].after"],
     ]);
   });
 

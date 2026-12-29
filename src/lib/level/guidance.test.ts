@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
-import type { ObjectDef } from "./contract";
+import type { GuidanceStepDef, ObjectDef } from "./contract";
 import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
 import { bankOf, round, steers, sweepOf, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
@@ -264,6 +264,22 @@ describe("discoveries", () => {
     expect(h.guidance.state.shown).toBe(0);
     const d = discoveriesAt(stepFor(meadow, h.state)!, h.state, { location: "meadow", x: -14, z: 14 });
     expect(d.map((x) => x.id)).toEqual(["burrow"]);
+  });
+
+  it("can have the guide it reveals come a little later, and once, as the only one of its step", () => {
+    const { guides, steps } = meadow.guidance!;
+    const [first, ...rest] = steps;
+    const one: GuidanceStepDef = { ...first!, guides: [], discoveries: [{ id: "burrow", area: { x: [-16, -13], z: [13, 16] }, reveals: "hare-burrow", after: 4 }] };
+    const late = { ...meadow, guidance: { guides, steps: [one, ...rest] } };
+    const h = playGuided(late);
+    h.begin();
+    h.play(2);
+    h.at(-14, 14);
+    h.play(1);
+    h.at(-10, 10);
+    h.play(200);
+    // Four seconds from when it was found, wherever she has gone since, and no other after it.
+    expect(h.starts().filter((x) => x.kind === "guide").map((x) => [x.guide, x.clock])).toEqual([["hare-burrow", 6.25]]);
   });
 
   it("keeps a revealed guide waiting until its way can be seen, and gives it again after a return cuts it short", () => {

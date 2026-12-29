@@ -53,10 +53,22 @@ export class Performer {
   private enter = ENTER;
   private stood = 0;
 
+  /** Their stick is out of their hand, as leant on a wall. */
+  private free = false;
+
   constructor(
-    private readonly tables: Tables,
+    private tables: Tables,
     private readonly moves: Readonly<Record<string, Move>>,
   ) {}
+
+  /** Goes over to other `tables` of the same person: those without their stick, once they have put it down, or those with it. */
+  takes(tables: Tables, free: boolean): void {
+    if (tables === this.tables) return;
+    this.tables = tables;
+    this.free = free;
+    // The same movement, but with other arms: it goes over into it as into another.
+    if (this.doing !== "") this.doing = " ";
+  }
 
   step(dt: number, asked: Asked): void {
     const { tables } = this;
@@ -104,6 +116,8 @@ export class Performer {
       sample(tables.get("leap")!, 0, this.other);
       between(this.next, 0, this.other, 0, Math.min(1, leaps), this.next);
     }
+    // A movement that leans on it or lays it down is done as it is, with nothing in the hand.
+    if (this.free) stick = false;
     // A stick taken up again is where it belongs at once.
     if (stick && this.holds !== "stick") for (let k = HELD; k < POSE; k++) this.from[k] = this.next[k]!;
     this.holds = move?.tool ?? (stick ? "stick" : null);

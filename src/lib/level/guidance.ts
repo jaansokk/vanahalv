@@ -523,6 +523,8 @@ export interface GuidanceState {
   found: readonly Id[];
   /** A guide a discovery revealed that hasn't run yet, as while its way is out of sight. */
   reveal: Id | null;
+  /** The clock before which that guide doesn't set out: a discovery can have it come a little later. */
+  revealFrom: number;
   /** What each step had reached when play last left it. */
   reached: Readonly<Record<Id, Reached>>;
   cue: Cue | null;
@@ -531,7 +533,7 @@ export interface GuidanceState {
 }
 
 /** Guidance before any playthrough begins. */
-export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reveal: null, reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
+export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reveal: null, revealFrom: 0, reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
 
 /** What guidance did, for the runtime to draw and checks to read. */
 export type GuidanceEvent =
@@ -702,10 +704,13 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
       s.postponed = true;
       events.push({ kind: "postponed", by });
     }
-    if (d.reveals !== undefined && input.available(d.reveals)) s.reveal = d.reveals;
+    if (d.reveals !== undefined && input.available(d.reveals)) {
+      s.reveal = d.reveals;
+      s.revealFrom = s.clock + (d.after ?? 0);
+    }
   }
-  // A revealed guide runs as soon as nothing else does, any grace is over and its way can be seen.
-  if (s.reveal !== null && !s.cue && s.clock >= s.notBefore) {
+  // A revealed guide runs as soon as nothing else does, it is time, any grace is over and its way can be seen.
+  if (s.reveal !== null && !s.cue && s.clock >= Math.max(s.notBefore, s.revealFrom)) {
     const ready = input.route(s.reveal);
     if (ready) {
       s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: setOut(module, ready) };

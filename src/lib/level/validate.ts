@@ -748,12 +748,24 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
     if (c.height === undefined && isMade(c.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
     if (c.walks !== undefined && typeof c.walks !== "boolean") add("malformed", `${path}.walks`, "walks is true for a companion that only walks.");
-    if (c.hat !== undefined) {
-      const hat = isRecord(c.hat) ? c.hat : {};
-      const known = states.get(hat.object as string);
-      if (!objects.has(hat.object as string)) add("unknown-reference", `${path}.hat.object`, `There is no object ${JSON.stringify(hat.object)}.`);
-      if (!Array.isArray(hat.worn) || hat.worn.length === 0) add("malformed", `${path}.hat.worn`, "worn lists the hat's states in which it is on its owner's head.");
-      else for (const s of hat.worn) if (known && !known.has(s as string)) add("unknown-reference", `${path}.hat.worn`, `${JSON.stringify(hat.object)} has no state ${JSON.stringify(s)}.`);
+    // What is its own and an object too: its hat, and its stick.
+    for (const [key, on, means] of [["hat", "worn", "the hat's states in which it is on its owner's head"], ["stick", "held", "the stick's states in which it is in its owner's hand"]] as const) {
+      if (c[key] === undefined) continue;
+      const own = isRecord(c[key]) ? c[key] : {};
+      const known = states.get(own.object as string);
+      if (!objects.has(own.object as string)) add("unknown-reference", `${path}.${key}.object`, `There is no object ${JSON.stringify(own.object)}.`);
+      const has = (s: unknown, at: string) => {
+        if (known && !known.has(s as string)) add("unknown-reference", at, `${JSON.stringify(own.object)} has no state ${JSON.stringify(s)}.`);
+      };
+      if (!Array.isArray(own[on]) || own[on].length === 0) add("malformed", `${path}.${key}.${on}`, `${on} lists ${means}.`);
+      else for (const s of own[on]) has(s, `${path}.${key}.${on}`);
+      if (own.brings === undefined) continue;
+      if (key !== "hat" || !isRecord(own.brings)) add("malformed", `${path}.${key}.brings`, "brings maps the hat's states to what its owner does with it in its hands.");
+      else
+        for (const [s, does] of Object.entries(own.brings)) {
+          has(s, `${path}.hat.brings.${s}`);
+          if (!person?.moves?.includes(does as string)) add("unknown-reference", `${path}.hat.brings.${s}`, `${JSON.stringify(does)} isn't one of its movements.`);
+        }
     }
     if (c.starts !== undefined && c.starts !== "following" && c.starts !== "waiting" && c.starts !== "away") add("bad-companion", `${path}.starts`, 'A companion starts "following", "waiting" or "away".');
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
@@ -1282,7 +1294,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           else st.drift.forEach((p, j) => inSome(p, `${path}.stir.drift[${j}]`));
         }
       }
-      if (!Array.isArray(x.guides) || x.guides.length === 0) add("bad-guidance", `${path}.guides`, "A step permits one or more guides, in order.");
+      const reveals = Array.isArray(x.discoveries) && x.discoveries.some((d) => isRecord(d) && d.reveals !== undefined);
+      if (!Array.isArray(x.guides) || (x.guides.length === 0 && !reveals)) add("bad-guidance", `${path}.guides`, "A step permits one or more guides, in order, or none where a discovery reveals one.");
       else for (const id of x.guides) if (typeof id !== "string" || !guideIds.has(id)) add("unknown-reference", `${path}.guides`, `There is no guide ${JSON.stringify(id)}.`);
       if (x.discoveries === undefined) return;
       if (!Array.isArray(x.discoveries)) return add("malformed", `${path}.discoveries`, "discoveries must be a list.");
@@ -1294,6 +1307,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         if (d.area !== undefined) area(d.area, `${at}.area`);
         fn(d.when, `${at}.when`, false);
         if (d.reveals !== undefined && (typeof d.reveals !== "string" || !guideIds.has(d.reveals))) add("unknown-reference", `${at}.reveals`, `There is no guide ${JSON.stringify(d.reveals)}.`);
+        if (d.after !== undefined && !(isNumber(d.after) && d.after >= 0 && d.reveals !== undefined)) add("bad-guidance", `${at}.after`, "after is 0 or more seconds, until the guide that the discovery reveals sets out.");
       });
     });
   }

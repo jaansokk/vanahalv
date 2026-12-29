@@ -671,9 +671,13 @@ export interface CompanionDef {
   walks?: boolean;
   /**
    * Its hat, where that is an object of the level too, as one laid on a table: a made person has it on
-   * only while the object is in a state of `worn`. Without it the hat it is drawn with stays on.
+   * only while the object is in a state of `worn`. Without it the hat it is drawn with stays on. While the
+   * object is in a state of `brings`, it goes about with what that names, one of its movements done with
+   * the arms alone, as carrying the hat full before it.
    */
-  hat?: { object: Id; worn: readonly string[] };
+  hat?: { object: Id; worn: readonly string[]; brings?: Readonly<Record<string, string>> };
+  /** Its stick, where that is an object of the level too, as one leant on a wall: it has it in its hand only while the object is in a state of `held`. */
+  stick?: { object: Id; held: readonly string[] };
   /** What it does as a playthrough starts: `following` by default. */
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
@@ -1043,8 +1047,9 @@ export interface DiscoveryDef {
   id: Id;
   area?: Area;
   when?: (ctx: LevelContext) => boolean;
-  /** A guide that runs at once when it is made. */
+  /** A guide that runs when it is made: at once, or `after` so many seconds of play. */
   reveals?: Id;
+  after?: number;
 }
 
 /**
@@ -1065,7 +1070,7 @@ export interface GuidanceStepDef {
   /** The persistent clue: shapes and objects of the level that mark the way, there from the start. */
   clue: readonly Id[];
   stir: StirDef;
-  /** The guides permitted for it, in order: the first leads, the next repeats it, and a retry moves one on. */
+  /** The guides permitted for it, in order: the first leads, the next repeats it, and a retry moves one on. None, where the one a discovery reveals is all there is. */
   guides: readonly Id[];
   discoveries?: readonly DiscoveryDef[];
 }
