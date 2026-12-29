@@ -11,7 +11,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, ShapeDef, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { asideFor, countedOf, lengthOf, MOMENTS, play, heldIn, shakeIn, shownIn, stage, watched, type Staging } from "./moments";
+import { asideFor, countedOf, glidingIn, lengthOf, MOMENTS, play, heldIn, shakeIn, shownIn, stage, watched, type Staging } from "./moments";
 import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
@@ -464,6 +464,19 @@ describe("what things and Elli do in a moment", () => {
     const plain = stage(m, s, gather(m, s, here, "on-green"), "nobody-moves")!.staging;
     expect(shownIn(m, s.world, plain)).toBe(s.world);
     expect(watched(m, plain)).toBeNull();
+  });
+
+  it("shows an object where a beat puts it, at once, and has it glide on from there", () => {
+    const m = walkLevel({
+      objects: [{ id: "flock", name: "t", location: "green", at: { x: 49, z: 0 }, state: "about" }],
+      moments: [{ id: "called", beats: [{ seconds: 1 }, { seconds: 1, objects: { flock: { state: "closed", at: { x: 45, z: 1 } } } }, { seconds: 1, glides: { flock: { to: { x: 41, z: 1 } } } }] }],
+    });
+    const { world } = started(m);
+    const place = (beat: number) => shownIn(m, world, { moment: "called", beat, at: 0, ran: 0 }).objects.flock!.place;
+    expect(place(0)).toEqual(world.objects.flock!.place);
+    expect(place(1)).toMatchObject({ location: "green", x: 45, z: 1 });
+    expect(glidingIn(m, world, { moment: "called", beat: 2, at: 0, ran: 2 }).flock).toMatchObject({ x: 45, z: 1 });
+    expect(glidingIn(m, world, { moment: "called", beat: 2, at: 1, ran: 3 }).flock).toMatchObject({ x: 41, z: 1 });
   });
 
   it("shakes the place in the beats that say so, and only in those", () => {

@@ -780,10 +780,11 @@ export interface BeatDef {
    */
   sit?: Readonly<Record<Id, SeatDef>>;
   /**
-   * The state each object shows from here on, wherever it stands. Only shown: what is solid, what
-   * play reads and what is saved change when the moment ends, with its outcome.
+   * The state each object shows from here on, wherever it stands, and with `at` that it stands there now, at
+   * once: for a flock whose birds then go there each by itself. Only shown: what is solid, what play
+   * reads and what is saved change when the moment ends, with its outcome.
    */
-  objects?: Readonly<Record<Id, { state: string }>>;
+  objects?: Readonly<Record<Id, { state: string; at?: Spot }>>;
   /**
    * What glides over the ground or the water to a spot over the beat, setting off and stopping gently, as a
    * raft, and who is on it. Only shown, as the states are: name in the outcome where it is left.

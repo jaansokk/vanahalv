@@ -4,7 +4,7 @@
 // tested; ../../world/made/Made.tsx puts it on the part. See ./README.md.
 
 import { Euler, Quaternion, Vector3 } from "three";
-import type { Cranked, PartPose, PiecePose, Stir, Swarm } from "./contract";
+import type { Before, Cranked, PartPose, PiecePose, Stir, Swarm } from "./contract";
 
 /** Where a part's group is: its place, turn and size, and whether it shows. */
 export interface Placing {
@@ -104,11 +104,16 @@ export function stirred(rest: Placing, pose: PartPose | null, stir: Stir, second
 
 const pieceOf = ({ at, turn, size = 1 }: PiecePose): Placing => ({ at: new Vector3(...at), turn: new Quaternion(...turn), scale: typeof size === "number" ? new Vector3(size, size, size) : new Vector3(...size), shown: true });
 
-/** Where piece `i` of a swarm is, `seconds` into `state`, which it takes `takes` seconds to come into from where it was, `from`. */
-export function swarming(swarm: Swarm, i: number, from: Placing | null, state: string, seconds: number, takes: number): Placing {
-  const to = pieceOf(swarm.at(i, state, seconds));
-  if (!from || seconds >= takes) return to;
+/**
+ * Where piece `i` of a swarm is, `seconds` into `state`, which it takes `takes` seconds to come into from where it was, `from`.
+ * A swarm that finds ways of its own takes them where it was all there in the state before, `was`.
+ */
+export function swarming(swarm: Swarm, i: number, from: Placing | null, state: string, seconds: number, takes: number, was: Before | null = null): Placing {
+  if (!from || seconds >= takes) return pieceOf(swarm.at(i, state, seconds));
   const u = Math.max(0, seconds / takes);
+  const goes = was && swarm.goes?.(i, state, u, was);
+  if (goes) return pieceOf(goes);
+  const to = pieceOf(swarm.at(i, state, seconds));
   const k = swarm.comes ? swarm.comes(i, state, u) : u * u * (3 - 2 * u);
   if (k >= 1) return to;
   return { at: from.at.clone().lerp(to.at, k), turn: from.turn.clone().slerp(to.turn, k), scale: from.scale.clone().lerp(to.scale, k), shown: true };

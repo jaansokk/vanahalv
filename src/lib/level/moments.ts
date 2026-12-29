@@ -171,16 +171,17 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
 const begun = (module: LevelModule, staging: Staging): readonly BeatDef[] => module.moments?.find((m) => m.id === staging.moment)?.beats.slice(0, staging.beat + 1) ?? [];
 
 /**
- * `world` as it is shown in the moment: each object in the state the last beat to name it gave it, and
- * all else as it is. The world itself doesn't change, so an interruption finds it as it was.
+ * `world` as it is shown in the moment: each object in the state the last beat to name it gave it, where
+ * the last to say so put it, and all else as it is. The world itself doesn't change, so an interruption finds it as it was.
  */
 export function shownIn(module: LevelModule, world: WorldState, staging: Staging): WorldState {
   const objects = { ...world.objects };
   let changed = false;
   for (const b of begun(module, staging))
-    for (const [id, { state }] of Object.entries(b.objects ?? {})) {
-      if (!objects[id]) continue;
-      objects[id] = { ...objects[id]!, state };
+    for (const [id, { state, at }] of Object.entries(b.objects ?? {})) {
+      const was = objects[id];
+      if (!was) continue;
+      objects[id] = { ...was, state, ...(at && typeof was.place === "object" ? { place: { ...was.place, ...at } } : {}) };
       changed = true;
     }
   return changed ? { ...world, objects } : world;
@@ -202,10 +203,18 @@ const stagedStates = new WeakMap<LevelState, { moment: Id; beat: number; state: 
 /** Where the things that have glided in the moment are now, by id: each from where `world` has it, beat after beat. */
 export function glidingIn(module: LevelModule, world: WorldState, staging: Staging): Record<Id, Vec3> {
   const at: Record<Id, Vec3> = {};
+  const put: Record<Id, Spot> = {};
   begun(module, staging).forEach((b, i) => {
     const u = i < staging.beat ? 1 : glideAt(staging.at / b.seconds);
+    for (const [id, o] of Object.entries(b.objects ?? {})) {
+      if (!o.at) continue;
+      put[id] = o.at;
+      // It has glided before, and is there no longer.
+      if (at[id]) at[id] = { ...at[id]!, ...o.at };
+    }
     for (const [id, { to }] of Object.entries(b.glides ?? {})) {
-      const place = world.objects[id]?.place;
+      const stood = world.objects[id]?.place;
+      const place = typeof stood === "object" ? { ...stood, ...put[id] } : stood;
       const from = at[id] ?? (typeof place === "object" ? { x: place.x, y: place.y ?? 0, z: place.z } : null);
       if (from) at[id] = { x: from.x + (to.x - from.x) * u, y: from.y + ((to.y ?? from.y) - from.y) * u, z: from.z + (to.z - from.z) * u };
     }

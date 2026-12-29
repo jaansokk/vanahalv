@@ -878,8 +878,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         else {
           for (const [id, change] of Object.entries(b.objects)) {
             if (!objects.has(id)) add("unknown-reference", `${at}.objects.${id}`, `There is no object ${JSON.stringify(id)}.`);
-            if (!isRecord(change) || typeof change.state !== "string" || Object.keys(change).length > 1) add("malformed", `${at}.objects.${id}`, "A beat changes only the state an object shows, as { state }. Where it stands changes with the moment's outcome.");
-            else stateOf(id, change.state, `${at}.objects.${id}`);
+            if (!isRecord(change) || typeof change.state !== "string" || Object.keys(change).some((k) => k !== "state" && k !== "at")) add("malformed", `${at}.objects.${id}`, "A beat changes only the state an object shows, as { state }, and with { at } where it is shown. Where it is left changes with the moment's outcome.");
+            else {
+              stateOf(id, change.state, `${at}.objects.${id}`);
+              if (change.at !== undefined) spot(change.at, `${at}.objects.${id}.at`);
+            }
           }
         }
       }
@@ -1623,7 +1626,7 @@ function onceChanged(module: LevelModule, state: LevelState, ok: (state: LevelSt
     const now = state.world.objects[o.id];
     if (!now || typeof now.place !== "object") continue;
     const own = now.place;
-    const places: Place[] = [own, ...beats.flatMap((b) => b.glides?.[o.id]?.to ?? []).map((to) => ({ ...own, ...to }))];
+    const places: Place[] = [own, ...beats.flatMap((b) => [b.glides?.[o.id]?.to ?? [], b.objects?.[o.id]?.at ?? []].flat()).map((to) => ({ ...own, ...to }))];
     for (const place of places) for (const as of statesNamed(o)) {
       if (ok({ ...state, world: { ...state.world, objects: { ...state.world.objects, [o.id]: { ...now, place, state: as } } } })) return true;
     }
