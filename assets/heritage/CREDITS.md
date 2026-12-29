@@ -1691,6 +1691,17 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Nothing.
 - Guessed: All of it: a design of our own. It is a heap of dead branches with moss, roots and earth in it, two pale eyes and a gap like a mouth. It has no body, clothes or horns, and nothing Seto or Orthodox.
 
+### Baking oven
+
+`baking-oven`. Pending Kaisa Langer's review.
+
+- Kusta talu, rehetoaahi, ERM EJ 73:30, Ilmar Linnat, 1936. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/611402) · Licence: CC BY-NC 4.0. Taken from it: The block in section: thick clay with round shoulders and a top a little higher in the middle, and a hollow nearly as deep as the block, higher than its mouth, its floor low and run out over a sill.
+- Wilsum - Am Mühlenteich - Mühlenhof Schoneveld (DMT) - Backhaus in 01 ies.jpg, Frank Vincentz, uploaded 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wilsum_-_Am_M%C3%BChlenteich_-_M%C3%BChlenhof_Schoneveld_(DMT)_-_Backhaus_in_01_ies.jpg) · Licence: CC BY-SA 3.0. Taken from it: The flue that goes up to the ceiling right over the mouth, and the soot between them.
+- Wilsum - Am Mühlenteich - Mühlenhof Schoneveld (DMT) - Backhaus in 03 ies.jpg, Frank Vincentz, uploaded 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wilsum_-_Am_M%C3%BChlenteich_-_M%C3%BChlenhof_Schoneveld_(DMT)_-_Backhaus_in_03_ies.jpg) · Licence: CC BY-SA 3.0. Taken from it: The mouth: a wide low arch of bricks on edge, black with soot, and a floor of flat bricks that comes out to the lip, paler than what is round it.
+- Ahjusuu saunaesikus, ERM EJ 328:9, Erika Pedak, 1974. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/712313) · Licence: CC BY-NC 4.0. Taken from it: The loose board: arched as the mouth is, with one grip in its middle, leaning beside a mouth that is close to the floor.
+- Changed: One plain oven out of three, smaller than a farm's. Its floor is far lower than in any real one, at 24 cm, so that a peel on low blocks slides in level. The flue is square and as bare as the block, without the ledge and the brickwork of the one in the photograph. The board is of two pieces, and has a wooden bar for a grip.
+- Guessed: All its measures, the clay over the bricks, how the board leans, and how the fire lies on one side. The red inside and the light round the board are a design.
+
 ### Great pit
 
 `great-pit`. Pending Kaisa Langer's review.

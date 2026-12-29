@@ -174,6 +174,8 @@ const ROAD_THINGS: readonly Row[] = [
   ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
   ["woodshed", "the woodshed", "puukuur", 195, 50.6],
   ["flood-trunk", "the trunk a flood left", "suurveest jäänud puutüvi", 206, 50],
+  // A room's oven, by itself. Its mouth is towards the green.
+  ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
 const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "mill-pond": [8.6, 6.3], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
@@ -333,6 +335,7 @@ export default defineLevel({
     { id: "camp-light", object: "campfire", at: { x: -12.8, z: 1.4, y: 0.7 }, colour: "#ff9a4a", strength: 5, reach: 5, states: { cold: 0, stick: 0 } },
     { id: "coals-light", object: "glowing-coals", colour: "#ff7a35", strength: 1.5, reach: 2, states: { dull: 0 } },
     { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0 } },
+    { id: "oven-fire", object: "baking-oven", at: { x: 220, z: 51.2, y: 0.7 }, colour: "#ff6a34", strength: 6, reach: 5, states: { cold: 0, shut: 0.1 } },
     { id: "shirt-light", object: "shirt-of-coals", colour: "#ff7a35", strength: 2, reach: 2.5, states: { empty: 0 } },
   ],
   shapes: [
