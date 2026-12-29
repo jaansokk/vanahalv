@@ -94,7 +94,8 @@ const comesUp = (side: Side): MomentDef => ({
 const ride = (from: Side, to: Side): MomentDef => {
   const ahead = from === "wood" ? -1 : 1;
   const [a, b] = [LANDINGS[from], LANDINGS[to]];
-  const boy = { x: a.x + ahead * 0.45, z: -ahead * 0.5 };
+  // Beyond her as the lake is seen from the side, so that he never hides her.
+  const boy = { x: a.x + ahead * 0.45, z: -0.55 };
   const over = { x: b.x + ahead * 20, z: 0 };
   const looks = { face: { boy: { ...over, z: boy.z } }, elli: { face: { ...over, y: 1 } } };
   return {
@@ -111,11 +112,11 @@ const ride = (from: Side, to: Side): MomentDef => {
 const sideOf = (ctx: Pick<LevelContext, "solved">): Side => (ctx.solved("over-the-lake") ? "far" : "wood");
 /** Whether he is on the ducks, or right behind her: then he steps on as they set off. */
 const byTheFlock = (side: Side, at: Spot | null) => at !== null && Math.hypot(at.x - LANDINGS[side].x, at.z) < 2.8;
-/** Where she has come to stand well on it: a step in from the bank. */
+/** Where she stands on it, but for its very edge: wherever she can, or she would stand on their backs and nothing would come of it. */
 const raftArea = (side: Side) => {
   const [x, out] = [LANDINGS[side].x, side === "wood" ? -1 : 1];
-  const [near, far] = [x - out * 0.45, x + out * 1.1];
-  return { x: [Math.min(near, far), Math.max(near, far)], z: [-0.9, 0.9] } as const;
+  const [near, far] = [x - out * 0.85, x + out * 1.1];
+  return { x: [Math.min(near, far), Math.max(near, far)], z: [-1, 1] } as const;
 };
 
 /** Further out than the flock: only swimming takes her there. */

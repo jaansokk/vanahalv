@@ -312,7 +312,8 @@ export const roomScene: Scene = {
       id: "scoop-gold",
       target: { place: { location: GOLD, ...by(-0.3, -3), y: 0.4 } },
       prompt: "scoop-gold",
-      reach: 1.6,
+      // From the doorway already: the boy kneels between her and the heap.
+      reach: 2.4,
       gesture: "scoop",
       act: (ctx) => ({ facts: { scooped: (ctx.world.facts.scooped as number) + 1 } }),
     },
