@@ -132,13 +132,13 @@ const breadLoaf: MadeThing = {
   guessed: "Its size. No photograph of a farm loaf from here was found.",
 };
 
-const PEEL = { lift: 0.35, blade: [0.25, 0.85] as V2, wide: 0.45 };
+/** Its blocks are so low that whoever is to lie on it can step up. */
+const PEEL = { lift: 0.25, blade: [-0.4, 1.05] as V2, wide: 0.58, handle: -1.05 };
 const breadPeel: MadeThing = {
   id: "bread-peel",
   name: "Bread peel",
   category: "prop",
   settings: ["house", "yard"],
-  carry: true,
   draw: () => {
     const [from, to] = PEEL.blade;
     const w = PEEL.wide / 2;
@@ -148,22 +148,20 @@ const breadPeel: MadeThing = {
     const out: Drawn[] = [
       { surface: "woodScrubbed", part: "peel", geometry: put(laid(cut(blade, 0.03, [], 0.009)), [0, y, 0]) },
       // The handle, of one piece with the blade, thins out along it.
-      { surface: "woodScrubbed", part: "peel", geometry: bent([[-0.85, y, 0.004], [-0.5, y, -0.003], [-0.1, y, 0.002], [0.2, y, 0], [0.34, y + 0.001, 0], [0.46, y - 0.006, 0]], (t) => (t < 0.02 ? 0.021 : t > 0.84 ? 0.024 - 0.05 * (t - 0.84) : 0.0235), 10, 26) },
+      { surface: "woodScrubbed", part: "peel", geometry: bent([[PEEL.handle, y, 0.004], [-0.85, y, -0.003], [-0.62, y, 0.002], [from - 0.05, y, 0], [from + 0.09, y + 0.001, 0], [from + 0.21, y - 0.006, 0]], (t) => (t < 0.02 ? 0.021 : t > 0.84 ? 0.024 - 0.05 * (t - 0.84) : 0.0235), 10, 26) },
     ];
-    for (const [x, long, deep] of [[0.6, 0.17, 0.4], [-0.52, 0.15, 0.3]] as const) out.push({ surface: "woodDark", part: "blocks", geometry: put(hewn(long, x > 0 ? PEEL.lift + 0.0085 : PEEL.lift + 0.001, deep, 0.014, 0.003), [x, x > 0 ? PEEL.lift / 2 + 0.0042 : PEEL.lift / 2, 0.01]) });
+    for (const [x, long, deep] of [[0.76, 0.17, 0.5], [-0.12, 0.15, 0.46]] as const) out.push({ surface: "woodDark", part: "blocks", geometry: put(hewn(long, PEEL.lift + 0.0085, deep, 0.014, 0.003), [x, PEEL.lift / 2 + 0.0042, 0.01]) });
     return out;
   },
   states: {
-    held: { label: "Held", parts: { peel: { at: [0, -PEEL.lift, 0] }, blocks: { hidden: true } } },
     laid: { label: "Laid on two blocks" },
   },
-  // Along the handle, so that her hands go to it.
-  body: [{ at: [0, 0.024, 0], size: [1.7, 0.048, 0.06] }],
+  body: [{ at: [(PEEL.blade[0] + PEEL.blade[1]) / 2, (PEEL.lift + 0.039) / 2, 0], size: [PEEL.blade[1] - PEEL.blade[0], PEEL.lift + 0.039, PEEL.wide] }],
   references: [
     { title: "Leivalabidas, AT _ 185 Aj 21:1", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425030", licence: "public domain", took: "Blade and round handle from one piece of wood, 1.59 m long, the handle 5 cm through and the blade 2 cm thick" },
     { title: "Leivalabidas, AT _ 160 Aj 6:5", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425239", licence: "public domain", took: "The blade's outline: straight sides, shoulders by the handle and rounded corners" },
   ],
-  changed: "The blade is far broader and thicker than the museum's, 45 cm where they have 23 and 28, so that a child can lie on it.",
+  changed: "The blade is far larger and thicker than the museum's, 58 cm broad where they have 23 and 28, and 145 cm long, so that a grown person can lie on it. The handle is shorter.",
   guessed: "The two blocks it rests on.",
 };
 

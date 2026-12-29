@@ -1157,7 +1157,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - Leivalabidas, AT _ 185 Aj 21:1, maker not stated, undated. A.H. Tammsaare Muuseum Vargamäel. [Source](https://www.muis.ee/museaalview/3425030) · Licence: public domain. Taken from it: Blade and round handle from one piece of wood, 1.59 m long, the handle 5 cm through and the blade 2 cm thick.
 - Leivalabidas, AT _ 160 Aj 6:5, maker not stated, undated. A.H. Tammsaare Muuseum Vargamäel. [Source](https://www.muis.ee/museaalview/3425239) · Licence: public domain. Taken from it: The blade's outline: straight sides, shoulders by the handle and rounded corners.
-- Changed: The blade is far broader and thicker than the museum's, 45 cm where they have 23 and 28, so that a child can lie on it.
+- Changed: The blade is far larger and thicker than the museum's, 58 cm broad where they have 23 and 28, and 145 cm long, so that a grown person can lie on it. The handle is shorter.
 - Guessed: The two blocks it rests on.
 
 ### Stick
@@ -1746,6 +1746,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - No reference: a design of our own.
 - Guessed: All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.
+
+### Short fence of poles
+
+`pole-fence-short`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: three panes of the long fence of poles.
 
 ### Stone to sit or kneel on
 

@@ -225,18 +225,18 @@ const hitchingPosts: MadeThing = {
 
 /** Nine panes of two rails, each rail's ends lying past the post on either side of it. */
 export const FENCE = { panes: 9, pane: 23.6 / 9, rails: [0.42, 0.8] } as const;
-function fence(): Drawn[] {
-  const random = mulberry32(131);
+function fence(panes: number, seed: number): Drawn[] {
+  const random = mulberry32(seed);
   const wood: BufferGeometry[] = [];
-  const from = (-FENCE.panes * FENCE.pane) / 2;
-  for (let i = 0; i <= FENCE.panes; i++) {
+  const from = (-panes * FENCE.pane) / 2;
+  for (let i = 0; i <= panes; i++) {
     const x = from + i * FENCE.pane;
     const uneven = [0, 0.05, -0.04, 0.02, -0.06][i % 5]!;
     const high = 0.96 + 2 * uneven;
     const [lx, lz] = [0.09 * (random() - 0.5), 0.07 * (random() - 0.5)];
     // A thin trunk, sharpened with an axe at its top.
     wood.push(stem([[x, -0.25, 0], [x + 0.4 * lx, 0.3, 0.4 * lz], [x + lx, high, lz]], (t, a) => (0.056 - 0.012 * t) * (1 - 0.72 * ease(0.93, 1, t)) * (0.94 + 0.08 * ridged(a, t, 5, i)), { sides: 9, steps: 14, seed: 70 + i, tone: (t) => mix(0.6, 1.05, ease(0.2, 0.5, t)) }));
-    if (i === FENCE.panes) continue;
+    if (i === panes) continue;
     FENCE.rails.forEach((y, j) => {
       const z = j ? 0.078 : -0.078;
       const [a, b] = [y - uneven / 2 + 0.05 * (random() - 0.5), y - uneven / 2 + 0.05 * (random() - 0.5)];
@@ -253,11 +253,21 @@ const poleFence: MadeThing = {
   name: "Long fence of poles",
   category: "prop",
   settings: ["yard", "field", "road", "village"],
-  draw: fence,
+  draw: () => fence(FENCE.panes, 131),
   body: [{ at: [0, 0.49, 0], size: [FENCE.panes * FENCE.pane + 0.34, 0.98, 0.24] }],
   references: [],
   changed: "",
   guessed: "All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.",
+};
+
+/** The same for a yard: three panes, to be set end to end or to leave a gap. */
+const shortFence: MadeThing = {
+  ...poleFence,
+  id: "pole-fence-short",
+  name: "Short fence of poles",
+  draw: () => fence(3, 57),
+  body: [{ at: [0, 0.49, 0], size: [3 * FENCE.pane + 0.34, 0.98, 0.24] }],
+  guessed: "All of it: three panes of the long fence of poles.",
 };
 
 // ---- Stones to rest on. ----
@@ -289,4 +299,4 @@ const stoneSeat: MadeThing = {
   guessed: "All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.",
 };
 
-export default [nightDevil, giantFootprint, giantFootprintLeft, hitchingPosts, poleFence, stoneSeat];
+export default [nightDevil, giantFootprint, giantFootprintLeft, hitchingPosts, poleFence, shortFence, stoneSeat];

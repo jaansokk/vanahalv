@@ -151,6 +151,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["giant-footprint-left", "the giant's left footprint", "hiiglase vasak jalajälg", 177.6, 34.6],
   ["hitching-posts", "the posts", "postid", 181, 38],
   ["pole-fence", "the long fence", "pikk aed", 184, 42],
+  ["pole-fence-short", "the short fence", "lühike aed", 201, 42],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
   ["five-pebbles", "the pebbles that hop", "hüppavad kivikesed", 185, 34, 0, { reach: 1.2 }],
   ["old-willow", "the old willow", "vana paju", 191, 34],
