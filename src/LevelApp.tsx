@@ -43,8 +43,8 @@ import { bookRoom, layoutBook, type BookLayout, type BookLeaf, type BookRoom } f
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { groundDistance, locationAt } from "./lib/level/place";
-import { levelSources, loadLevel, type LevelSource } from "./lib/level/registry";
-import { newPlaythrough, openPlaythrough, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
+import { levelSources, loadLevel, loadStep, type LevelSource } from "./lib/level/registry";
+import { newPlaythrough, openPlaythrough, openStep, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
 import {
   SLIPPED,
   arrivalAt,
@@ -176,7 +176,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       setPhase({ phase: "index", sources: levelSources() });
       return;
     }
-    void loadLevel(id).then((loaded) => {
+    void loadLevel(id).then(async (loaded) => {
       if (!current) return;
       if (!loaded.ok) return setPhase({ phase: "problems", id, message: loaded.message, problems: [] });
       const validation = validateLevel(loaded.module, { file: id });
@@ -185,6 +185,14 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
         return setPhase({ phase: "problems", id, message: null, problems: validation.problems });
       }
       const module = loaded.module as LevelModule;
+      // On the dev server, ?step opens it at a step of its way through, and leaves what the device keeps alone.
+      const name = import.meta.env.DEV ? params.get("step") : null;
+      if (name) {
+        const step = await loadStep(module, name);
+        if (!current) return;
+        if (!step.ok) return setPhase({ phase: "problems", id, message: step.message, problems: [] });
+        return setPhase({ phase: "play", module, opened: openStep(step.state, new Date()), validation, fogSwitch: hasFogSwitch(loaded.source.origin, module) });
+      }
       // The playthrough kept on the device resumes; otherwise a new one starts and is saved at once.
       // A level whose time follows the player's starts a new playthrough at their own time of day.
       const opened = openPlaythrough(store, module, options.vary, new Date(), fresh, playerTimeOfDay());

@@ -1,7 +1,8 @@
 // Finding and loading levels, and the check of every level there is: those made from tellings and the
 // fixtures always, and the private levels too when VANAHALV_PRIVATE_LEVELS names their folder (see ./README.md).
 import { describe, expect, it } from "vitest";
-import { levelSources, loadLevel } from "./registry";
+import type { LevelModule } from "./contract";
+import { levelSources, loadLevel, loadStep } from "./registry";
 import { validateLevel } from "./validate";
 
 const fake = (value: unknown) => () => Promise.resolve({ default: value });
@@ -61,5 +62,19 @@ describe("the public fixtures", () => {
     if (!loaded.ok) throw new Error(loaded.message);
     const passages = ((loaded.module as { passages?: { invented?: boolean }[] }).passages ?? []);
     expect(passages.every((p) => p.invented === true)).toBe(true);
+  });
+});
+
+describe("loadStep", () => {
+  const level = { id: "mjp01006" } as LevelModule;
+  const ways = { "./tellings/mjp01006/through.ts": () => Promise.resolve({ through: () => [{ name: "start", state: "at the start" }, { name: "the-end", state: "at the end" }] }) };
+
+  it("gives the state at a step of the level's way through", async () => {
+    expect(await loadStep(level, "the-end", ways)).toEqual({ ok: true, state: "at the end" });
+  });
+
+  it("says which steps there are for one that isn't, and for a level without any", async () => {
+    expect(await loadStep(level, "midway", ways)).toEqual({ ok: false, message: '"mjp01006" has no step "midway", but start, the-end.' });
+    expect(await loadStep({ id: "other" } as LevelModule, "start", ways)).toMatchObject({ ok: false });
   });
 });

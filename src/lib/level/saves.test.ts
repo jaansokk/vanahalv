@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { LevelModule } from "./contract";
 import trail from "./fixtures/encounter-trail.level";
-import { asideKey, findSave, newPlaythrough, openPlaythrough, recordOf, saveKey, SAVE_VERSION, writeSave, type SaveStore } from "./saves";
+import { asideKey, findSave, newPlaythrough, openPlaythrough, openStep, recordOf, SAVE_VERSION, saveKey, type SaveStore, writeSave } from "./saves";
 import { failAttempt, interact, reach } from "./state";
 import { LANGUAGE_KEY } from "../language/preference";
 
@@ -104,6 +104,11 @@ describe("local saves", () => {
     store.setItem(KEY, "{not json");
     expect(open(store).setAside).toMatchObject({ reason: "unreadable" });
     expect(store.getItem(asideKey("encounter-trail"))).toBe("{not json");
+  });
+
+  it("are left alone where a level is opened for a look at one of its steps", () => {
+    const { state } = open(null);
+    expect(openStep(state, NOW)).toMatchObject({ state, writable: false, written: null, setAside: null });
   });
 
   it("play on where the browser offers no storage", () => {
