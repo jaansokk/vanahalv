@@ -255,6 +255,9 @@ describe("the level check on books", () => {
     const verse = (lines: number) => Array.from({ length: lines }, () => "aaa bbb").join("\n");
     expect(found(page("lane-page", { original: verse(PAGE_LINES + 1), readings: {} }))).toEqual([["bad-book", "books[3].passages[0]"]]);
     expect(found(page("lane-page", { original: verse(PAGE_LINES), readings: {} }))).toEqual([]);
+    // Read alone, a reading of many short sentences takes more lines than cut to match one phrase.
+    const many = Array.from({ length: PAGE_LINES + 1 }, () => "Aa. ").join("");
+    expect(found(page("lane-page", { original: "Üks rida.", ...readings(many, [many]) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
     // Its reading needs the more lines of the two.
     expect(found(page("lane-page", { original: "Üks rida.", ...readings(verse(PAGE_LINES + 1)) }))).toEqual([["bad-book", "books[3].passages[0]"]]);
   });

@@ -6,7 +6,7 @@ import { useOverlay } from "./overlay";
 import { Ui, Words } from "./Words";
 
 // A passage of the tale the player has just acted out, at the foot of the screen, which play goes on
-// over: the original and its reading, over a dark that comes from nothing at half the screen's height.
+// over: the original and its reading, or the one the player chose to see, over a dark that comes from nothing at half the screen's height.
 // It comes out of a blur and goes back into one by itself, and under reduced motion only fades
 // (../styles.css, .level-quote). What it is and who made its reading is with it in the menu
 // (./Passage.tsx).
@@ -49,19 +49,22 @@ function Shown({ view, mode, leaving, onClose }: { view: PassageView; mode: Mode
       window.removeEventListener("resize", measure);
       screen.style.removeProperty("--foot");
     };
-  }, [view.id, view.reading?.lang]);
+  }, [view.id, view.original?.lang, view.reading?.lang]);
   return (
     <aside className="level-quote" role="status" data-leaving={leaving} aria-label={uiPlain(mode, "reading.new")}>
       {!leaving && <Escapes onClose={onClose} />}
       <div ref={box} className="level-quote-words">
-        {view.original ? (
+        {view.original || view.reading ? (
           <>
             {/* The original as written: shown whole, with its spaces and line breaks. */}
-            <p className="level-quote-original" lang={view.original.lang}>
-              {view.original.text}
-            </p>
+            {view.original && (
+              <p className="level-quote-original" lang={view.original.lang}>
+                {view.original.text}
+              </p>
+            )}
+            {/* A reading alone stands where the original would, and as large. */}
             {view.reading && (
-              <p className="level-quote-reading">
+              <p className={view.original ? "level-quote-reading" : "level-quote-original"}>
                 <Words words={[{ text: view.reading.text, lang: view.reading.lang, fallback: view.reading.fallback }]} mode={mode} />
               </p>
             )}

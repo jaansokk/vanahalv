@@ -223,6 +223,23 @@ describe("reading a book", () => {
     expect(setAnew(one, SPLIT)).toMatchObject({ page: 0, words: 0 });
   });
 
+  it("starts a page's words again where the player chooses other words before they are all up, and counts it as read only once those are", () => {
+    // Longer in the language she began in: by now the shorter one would long have been up.
+    const long = planPage([`${"Invented words, ".repeat(6)}of a page that is long.`]);
+    const r = run(reading(), PLAN.seconds + 0.5, { seconds: long.seconds });
+    expect(r.events).toEqual([]);
+    expect(r.reading!.words).toBeGreaterThan(PLAN.seconds);
+    const other = setAnew(r.reading!, r.reading!.pages, true);
+    expect(other).toMatchObject({ page: 0, words: 0, full: null, phase: "reading" });
+    expect(run(other, DT).events).toEqual([]);
+    expect(readingPrompt(run(other, DT).reading!)).toBe("@page-show");
+    expect(run(other, PLAN.seconds + DT).events).toEqual([{ kind: "seen", passage: "one" }, { kind: "seen", passage: "two" }]);
+    // On another screen the words are the same and go on, and a page that was up stays up in any.
+    expect(setAnew(r.reading!, r.reading!.pages)).toEqual(r.reading);
+    const up = run(reading(), PLAN.seconds + DT).reading!;
+    expect(setAnew(up, up.pages, true)).toEqual(up);
+  });
+
   it("puts the book back once it is shut, and is done when it is there", () => {
     const shut = run(closeBook(reading()), BOOK.close + DT);
     expect(shut.events).toEqual([{ kind: "put" }]);

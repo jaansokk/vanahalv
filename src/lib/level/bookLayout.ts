@@ -198,6 +198,9 @@ export function unitsOf(phrases: readonly Phrase[], line: number, measure: Measu
 /** How many lines `units` take. */
 export const linesIn = (units: readonly Unit[]): number => units.reduce((sum, u) => sum + Math.max(u.original.length, u.reading?.length ?? 0), 0);
 
+/** Every word that comes up in a book set as `layout`, whatever lines and pages they are in. It is the same for the same words on any screen. */
+export const wordsIn = (layout: BookLayout): string => layout.leaves.flatMap((leaf) => leaf.units.flat().flatMap((u) => u.original)).join("");
+
 /** How high passages of so many lines each stand, one under another, in the size of their letters. */
 const highOf = (lines: readonly number[], { lead, gap }: Leading): number => lines.reduce((sum, n) => sum + n * lead, 0) + Math.max(0, lines.length - 1) * gap;
 

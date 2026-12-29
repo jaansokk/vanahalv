@@ -174,7 +174,6 @@ export function App() {
   const chooseLanguage = (m: ModeId) => {
     setLanguage(m);
     keepLanguage(store, m);
-    setMenu("list");
   };
   const paused = gallery || menu !== null;
   // The dialogue bar, which E at the figure opens, with the scene's way back in, or null while it is
