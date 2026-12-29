@@ -120,7 +120,7 @@ describe("ids and references", () => {
   });
 
   it("takes the way she faces at a checkpoint in degrees", () => {
-    const faces = (yaw: unknown) => validateLevel(level((m) => void (m.checkpoints = [{ ...m.checkpoints[0]!, yaw: yaw as number }, ...m.checkpoints.slice(1)]))).problems.filter((p) => p.path.includes("yaw")).map((p) => p.code);
+    const faces = (yaw: unknown) => validateLevel(level((m) => void ((m.checkpoints as Record<string, unknown>[])[0]!.yaw = yaw))).problems.filter((p) => p.path.includes("yaw")).map((p) => p.code);
     expect(faces(270)).toEqual([]);
     expect(faces("west")).toEqual(["malformed"]);
   });

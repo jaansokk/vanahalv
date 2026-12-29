@@ -91,6 +91,7 @@ const YARD: readonly Row[] = [
   ["roast-bird", "the roast bird", "küpsetatud lind", -2, 1.4],
   ["great-pie", "the great pie", "suur pirukas", -4.8, 3.4],
   ["boys-hat", "the boy's hat with berries", "poisi kübar marjadega", -3.6, 3.4],
+  ["berry-basket", "the berry basket", "marjakorv", -1.2, 3.4],
   ["keyhole-twig", "the leafy twig", "lehtedega raag", -2.4, 3.4],
   ["through-the-keyhole", "what sticks out of the keyhole", "mis lukuaugust välja ulatub", -2.7, -7.94, 0, { y: 0.8 }],
   ["gnarled-stick", "the gnarled stick", "konksus kepp", -3.4, -7.82],
