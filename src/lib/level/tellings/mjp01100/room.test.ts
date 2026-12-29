@@ -32,7 +32,7 @@ describe("what is held out to her", () => {
   const second = does(level, at("the-twig-is-shown"), "eat-the-bird", STOOL);
 
   it("is asked for only once they have eaten", () => {
-    expect(everywhere.map((p) => offered(level, at("she-asks"), p)).filter((id) => id !== null && id !== "empty-the-bowl" && id !== "eat-the-wall")).toEqual([]);
+    expect(everywhere.map((p) => offered(level, at("in-the-house"), p)).filter((id) => id !== null && id !== "empty-the-bowl" && id !== "eat-the-wall")).toEqual([]);
   });
 
   it("is the player's to choose: nothing is offered where she has sat", () => {
@@ -65,7 +65,7 @@ describe("what is held out to her", () => {
 describe("the oven", () => {
   const s = at("the-witch-is-in");
 
-  it("takes the wood, the push and the board in turn, and nothing before its time", () => {
+  it("takes the wood and then the push, and nothing before its time", () => {
     const can = (now: LevelState) => new Set(everywhere.map((p) => offered(level, now, p)).filter((id) => id !== null && id !== "eat-the-wall"));
     expect(can(s)).toEqual(new Set(["put-wood-in-the-oven"]));
     const lit = does(level, s, "put-wood-in-the-oven", WOOD);
@@ -74,8 +74,8 @@ describe("the oven", () => {
     const down = commitStaged(level, lying.state, staged).state;
     expect(can(down)).toEqual(new Set(["push-the-peel"]));
     const inside = does(level, down, "push-the-peel", HANDLE);
-    expect(can(inside)).toEqual(new Set(["set-the-board"]));
-    expect(inside.world.companions!.witch!.doing).toBe("away");
+    expect(can(inside)).toEqual(new Set(["take-the-key", "try-the-low-door"]));
+    expect([inside.world.companions!.witch!.doing, inside.world.objects.oven!.state]).toEqual(["away", "shut"]);
   });
 
   it("has Elli out of the peel's way as she puts the wood in", () => {
@@ -109,7 +109,7 @@ describe("each moment in the room", () => {
     return arrive(level, s, arrivalAt(level, s, where, true, null, people)!.id, where, people).events.find((e) => e.kind === "staged")!.staged;
   };
   const cases: readonly (readonly [string, LevelState, Place, () => Staged])[] = [
-    ["the bowl", at("she-asks"), here(STANDS.beyondTheTable), () => stages(at("she-asks"), "empty-the-bowl", here(STANDS.beyondTheTable))],
+    ["the bowl", at("in-the-house"), here(STANDS.beyondTheTable), () => stages(at("in-the-house"), "empty-the-bowl", here(STANDS.beyondTheTable))],
     ["the twig", at("the-bowl-is-empty"), HAT, () => stages(at("the-bowl-is-empty"), "give-the-twig", HAT)],
     ["the bird", at("the-twig-is-shown"), here(STANDS.beyondTheTable), () => stages(at("the-twig-is-shown"), "eat-the-bird", here(STANDS.beyondTheTable))],
     ["the bone", eaten, PLATE, () => stages(eaten, "give-the-bone", PLATE)],
@@ -129,6 +129,6 @@ describe("each moment in the room", () => {
   });
 
   it("has a way to her stool from wherever she stands", () => {
-    for (const p of [HAT, PLATE, DOOR, OVEN, WOOD, HANDLE, here(STANDS.beyondTheTable)]) expect(wayToSeat(level, at("she-asks"), { ...p, y: 0 }, SEAT, []).length).toBeGreaterThan(0);
+    for (const p of [HAT, PLATE, DOOR, OVEN, WOOD, HANDLE, here(STANDS.beyondTheTable)]) expect(wayToSeat(level, at("in-the-house"), { ...p, y: 0 }, SEAT, []).length).toBeGreaterThan(0);
   });
 });

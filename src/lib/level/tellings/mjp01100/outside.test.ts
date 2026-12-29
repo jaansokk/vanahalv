@@ -3,11 +3,14 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
+import { FOV, ISO_OFFSET } from "../../../controls";
+import { topOf } from "../../landscape/land";
 import { begin, comes, does, goes, offered, resumed } from "../../playTesting";
-import { LANDINGS, REEDS } from "./lake";
+import { AT_HER_BERRIES } from "./house";
+import { edgeAt, LANDINGS, REEDS } from "./lake";
 import { STANDS, through } from "./through";
-import { by, SEAM } from "./way";
-import { BY_THE_WATER, PATCHES } from "./wood";
+import { ACROSS, by, SEAM } from "./way";
+import { BY_THE_WATER, FIRST_BERRIES, HOMEWARD, STOPS } from "./wood";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
@@ -15,45 +18,98 @@ const wood = (x: number, z: number): Place => ({ location: "wood", x, z });
 const clearing = ([x, z]: readonly [number, number]): Place => ({ location: "clearing", x, z });
 const boy = (s: LevelState) => s.world.companions!.boy!;
 const START = begin(level);
+const norm = (v: readonly [number, number, number]): readonly [number, number, number] => [v[0] / Math.hypot(...v), v[1] / Math.hypot(...v), v[2] / Math.hypot(...v)];
 
 describe("the berry wood", () => {
   it("has berries to pick that change nothing", () => {
-    const { x, z } = PATCHES[0];
-    const s = does(level, START, "pick-berries-first", wood(x, z - 1));
+    const { x, z } = FIRST_BERRIES.at;
+    const s = does(level, START, `pick-${FIRST_BERRIES.id}`, wood(x, z - 0.6));
     expect(s.world.solved).toEqual([]);
-    expect(offered(level, s, wood(x, z - 1))).toBe("pick-berries-first");
+    expect(offered(level, s, wood(x, z - 0.6))).toBe(`pick-${FIRST_BERRIES.id}`);
   });
 
-  it("has the boy go ahead from patch to patch to the water, and hurry after her where she has run past him", () => {
-    const by1 = { boy: wood(50.6, 1.6) };
-    expect(boy(comes(level, START, wood(50, 0), "standing", by1).state).place).toMatchObject({ x: PATCHES[1].x + 0.6 });
-    expect(boy(goes(level, START, wood(50, 0), wood(44, 0), wood(36, 0))).place).toMatchObject(BY_THE_WATER);
-    expect(boy(comes(level, START, wood(36, 0), "standing", by1).state).doing).toBe("following");
+  it("has the boy go ahead from stop to stop to the water, and hurry after her where she has run past him", () => {
+    const at0 = { boy: wood(STOPS[0].x, STOPS[0].z) };
+    expect(boy(comes(level, START, wood(STOPS[0].x, 0), "standing", at0).state).place).toMatchObject(STOPS[1]);
+    expect(boy(goes(level, START, ...STOPS.map((s) => wood(s.x, 0)))).place).toMatchObject(BY_THE_WATER);
+    expect(boy(comes(level, START, wood(STOPS[3].x, 0), "standing", at0).state).doing).toBe("following");
   });
 
-  it("shows nothing of home until they have been over the lake and back", () => {
-    for (const { name, state } of steps) {
-      const home = ["home-over-the-lake", "the-end"].includes(name);
-      expect([name, state.world.objects["home-house"]!.state === "lit", state.world.objects["short-of-home"]!.state === "open"]).toEqual([name, home, home]);
+  it("has him go ahead home at night too, and hurry after her there", () => {
+    const s = at("home-over-the-lake");
+    expect(boy(s).place).toMatchObject(HOMEWARD[0]);
+    expect(boy(goes(level, s, ...HOMEWARD.map((h) => wood(h.x, 0)))).place).toMatchObject(HOMEWARD.at(-1)!);
+    expect(boy(comes(level, s, wood(HOMEWARD[3].x, 0), "standing", { boy: wood(HOMEWARD[0].x, 0) }).state).doing).toBe("following");
+  });
+
+  it("holds them short of home until they have been over the lake and back", () => {
+    for (const { name, state } of steps) expect([name, state.world.objects["short-of-home"]!.state === "open"]).toEqual([name, ["home-over-the-lake", "the-end"].includes(name)]);
+  });
+
+  // On a screen as wide as 2.4 to 1, wherever she can stand before that.
+  it("shows nothing of home from where they are held", () => {
+    const ahead = norm([-ISO_OFFSET.x, 0.9 - ISO_OFFSET.y, -ISO_OFFSET.z]);
+    const right = norm([-ahead[2], 0, ahead[0]]);
+    const up = [right[1] * ahead[2] - right[2] * ahead[1], right[2] * ahead[0] - right[0] * ahead[2], right[0] * ahead[1] - right[1] * ahead[0]] as const;
+    const t = Math.tan((FOV.iso * Math.PI) / 360);
+    const home = [...level.shapes!.filter((s) => s.id.startsWith("home")).map((s) => ({ at: s.at, size: s.size })), ...level.objects!.filter((o) => o.id.startsWith("home-fence")).map((o) => ({ at: [o.at.x, 0.5, o.at.z] as const, size: o.yaw === 90 ? ([0.2, 1, 8.2] as const) : ([8.2, 1, 0.2] as const) }))];
+    const seen = new Set<string>();
+    for (let ez = ACROSS[0]; ez <= ACROSS[1]; ez += 0.5) {
+      for (const { at: a, size } of home) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0.5]) for (const k of [-0.5, 0, 0.5]) {
+        const p = [a[0] + i * size[0] - SEAM.hold - ISO_OFFSET.x, a[1] + j * size[1] - ISO_OFFSET.y, a[2] + k * size[2] - ez - ISO_OFFSET.z] as const;
+        const [x, y, z] = [right, up, ahead].map((v) => p[0] * v[0]! + p[1] * v[1]! + p[2] * v[2]!) as [number, number, number];
+        if (z > 0.5 && Math.abs(x / z) < t * 2.4 && Math.abs(y / z) < t) seen.add(`${a.map((n) => n.toFixed(1))} from z ${ez}`);
+      }
     }
+    expect([...seen]).toEqual([]);
   });
 
   it("ends only once the boy is there too", () => {
     const s = at("home-over-the-lake");
-    const gate = wood(SEAM.gate - 2, 0);
-    expect(comes(level, s, gate, "standing", { boy: wood(40, 0) }).state.world.ending).toBeNull();
-    expect(comes(level, s, gate).state.world.ending).toBe("home");
+    const door = wood(SEAM.home, 0);
+    expect(comes(level, s, door, "standing", { boy: wood(60, 0) }).state.world.ending).toBeNull();
+    expect(goes(level, s, ...HOMEWARD.map((h) => wood(h.x, 0)), door).world.ending).toBe("home");
+  });
+});
+
+describe("the lake", () => {
+  it("has shores that wind, and that she and the boy can walk along in the shallows", () => {
+    for (const side of ["wood", "far"] as const) {
+      const strips = (what: string) => level.shapes!.filter((s) => s.id.startsWith(`${what}-${side}-`)).map((s) => topOf(s));
+      const edges = strips("shallows").map((_, i) => edgeAt(side, -14 + 1.25 * (i + 0.5)));
+      expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(1.5);
+      for (const what of ["shallows", "drop"]) {
+        const tops = strips(what);
+        for (let i = 1; i < tops.length; i++) for (const x of [Math.max(tops[i]!.x0, tops[i - 1]!.x0), Math.min(tops[i]!.x1, tops[i - 1]!.x1)]) {
+          const y = (n: number) => tops[n]!.a + tops[n]!.bx * x;
+          expect(Math.abs(y(i) - y(i - 1))).toBeLessThan(0.3);
+        }
+      }
+    }
   });
 });
 
 describe("the ducks", () => {
-  const BESIDE = wood(REEDS.wood.x + 2.9, REEDS.wood.z + 1.2);
-  const there = goes(level, START, wood(50, 0), wood(44, 0), wood(36, 0));
+  const BESIDE = wood(SEAM.bank + 0.4, REEDS.wood.z + 1);
+  const there = goes(level, START, ...STOPS.map((s) => wood(s.x, 0)));
 
   it("are called from close by, by both", () => {
     expect(offered(level, there, BESIDE)).toBe("call-the-ducks");
     expect(offered(level, there, wood(SEAM.bank + 6, 0))).toBeNull();
     expect(offered(level, there, BESIDE, undefined, { boy: wood(42, 0) })).toBeNull();
+  });
+
+  it("don't take him over when she swims off without him, before they are called or after", () => {
+    const far = clearing([5, 0]);
+    const out = { location: "lake", x: 19, z: 0 } as const;
+    const ranPast = comes(level, START, wood(STOPS[3].x, 0), "standing", { boy: wood(STOPS[0].x, 0) }).state;
+    for (const s of [ranPast, at("the-ducks-are-called")]) {
+      expect(boy(s).doing).toBe("following");
+      const swam = goes(level, s, out, far);
+      expect(boy(swam)).toMatchObject({ doing: "waiting", place: { location: "wood", ...BY_THE_WATER } });
+    }
+    // Back on the bank, he comes along to the ducks.
+    expect(boy(goes(level, at("the-ducks-are-called"), out, wood(SEAM.bank + 1, 0))).doing).toBe("following");
   });
 
   it("carry nobody over alone, and both together", () => {
@@ -75,7 +131,7 @@ describe("the ducks", () => {
 describe("the pale house", () => {
   const s = at("over-the-lake");
   const WALL = clearing(STANDS.atTheWall);
-  const away = { boy: clearing([9, 0]) };
+  const away = { boy: clearing([2, 0]) };
   const beside = { boy: { location: "clearing", ...by(3.45, 0.5) } };
 
   it("has nobody answer one child alone, however much she eats", () => {
@@ -92,7 +148,7 @@ describe("the pale house", () => {
     const open = comes(level, bitten, WALL, "standing", beside).state;
     expect(open.world.solved).toContain("walls-torn");
     expect(open.world.objects["house-door"]!.state).toBe("open");
-    expect(open.world.companions!["old-woman"]!.place).toMatchObject({ location: "room" });
+    expect(open.world.companions!["old-woman"]!.place).toMatchObject({ location: "clearing", ...AT_HER_BERRIES });
   });
 
   it("waits for the boy at the end too, with its door open until he is out", () => {

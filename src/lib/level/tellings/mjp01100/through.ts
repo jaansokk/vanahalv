@@ -5,6 +5,7 @@ import type { LevelModule } from "@vanahalv/level";
 import { playthrough, type Passed } from "../../playTesting";
 import { LANDINGS, REEDS } from "./lake";
 import { by, SEAM } from "./way";
+import { HOMEWARD, STOPS, STUMP } from "./wood";
 
 type Spot = readonly [x: number, z: number];
 const spot = (x: number, z: number): Spot => [by(x, z).x, by(x, z).z];
@@ -28,20 +29,20 @@ export const STANDS = {
 export function through(level: LevelModule): Passed[] {
   const { step, walks, act, read, passed } = playthrough(level);
   step("start");
-  walks([51.6, -1.7]);
+  walks([STUMP.x, STUMP.z + 0.7]);
   read("wood-book");
-  walks([49, 0], [43, 0], [35, 0], [27, -3.6]);
+  walks(...STOPS.map(({ x }): Spot => [x, 0]), [SEAM.bank + 0.4, REEDS.wood.z + 1]);
   act("call-the-ducks");
   step("the-ducks-are-called");
   walks([SEAM.bank + 0.6, 0], [LANDINGS.wood.x, 0]);
   step("over-the-lake");
-  walks([SEAM.farBank - 2, 0], [7, 0], STANDS.atTheWall);
+  walks([SEAM.farBank - 2, 0], [0, 0], [by(8, 0).x, 0], STANDS.atTheWall);
   act("break-off-a-piece");
   // The boy stands beside her, and it goes on by itself.
   walks(spot(3.7, -0.35));
   step("the-walls-are-torn");
   walks(spot(3.8, 1.6), spot(2.2, 1.6), STANDS.inTheRoom);
-  step("she-asks");
+  step("in-the-house");
   walks(STANDS.atTheTable);
   act("empty-the-bowl");
   step("the-bowl-is-empty");
@@ -60,8 +61,6 @@ export function through(level: LevelModule): Passed[] {
   act("put-wood-in-the-oven");
   walks(spot(0.9, 3.4), STANDS.byTheHandle);
   act("push-the-peel");
-  walks(STANDS.byTheOven);
-  act("set-the-board");
   step("the-oven-is-shut");
   walks(STANDS.inTheRoom, STANDS.byTheStick);
   act("take-the-key");
@@ -78,7 +77,7 @@ export function through(level: LevelModule): Passed[] {
   act("call-the-ducks");
   walks([SEAM.farBank - 0.6, 0], [LANDINGS.far.x, 0]);
   step("home-over-the-lake");
-  walks([SEAM.bank + 2, 0], [35, 0], [49, 0], [SEAM.gate - 2, 0]);
+  walks([SEAM.bank + 2, 0], ...HOMEWARD.map(({ x }): Spot => [x, 0]), [SEAM.home, 0.5]);
   step("the-end");
   return passed;
 }

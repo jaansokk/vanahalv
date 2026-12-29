@@ -21,7 +21,8 @@ export const PASSAGES: readonly PassageDef[] = [
   ),
   page("carry-us", "partsih veege meid ar üle …", ["Ducks, carry us across …"], ["Pardid, viige meid üle …"], { solved: "ducks-called" }),
   page("my-walls", "latseh mis tii mu sainu kakude", ["Children, why are you tearing my walls?"], ["Lapsed, miks te mu seinu kisute?"], { solved: "walls-torn" }),
-  page("a-finger", "Käsk poisikĕsĕl sõrme ütest mulgust vällä tsusada.", ["She told the boy to put a finger out through a hole."], ["Käskis poisil sõrme ühest august välja pista."], { solved: "she-asked" }),
+  page("come-in", "ja kuts latsĕh tarrĕ", ["And she called the children in."], ["Ja kutsus lapsed tuppa."], { solved: "walls-torn" }),
+  page("a-finger", "Käsk poisikĕsĕl sõrme ütest mulgust vällä tsusada.", ["She told the boy to put a finger out through a hole."], ["Käskis poisil sõrme ühest august välja pista."], { solved: "walls-torn" }),
   page("go-on-feeding", "Ja käsk tütärlatsĕl edesi süütä", ["And she told the girl to go on feeding him."], ["Ja käskis tüdrukul edasi sööta."], { solved: "twig-shown" }),
   page("a-long-time", "Sis läts jo veiga pallo aigu", ["Then a very long time went by."], ["Siis läks juba väga palju aega."], { solved: "bone-shown" }),
   page(

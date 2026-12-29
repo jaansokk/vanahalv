@@ -1,42 +1,29 @@
-// The berry wood, at sunset and again at night. The boy goes ahead from one patch of berries to the
-// next, and so to the lake. Nothing here has to be solved. On the way back the gate stands a few steps
-// from where they set out: at sunset an unseen boundary and the trees keep it from them.
+// The berry wood, at sunset and again at night. It is wide, and berries grow all over it. The boy goes
+// ahead, picking now here and now there, and so to the lake, and at night he goes ahead home. Nothing
+// here has to be solved. On the way back their home stands not far from where they set out: at
+// sunset an unseen boundary holds them just before it would come into the picture.
 
-import { bound, flat, placeBook, placeMade, type ArrivalDef, type InteractionDef, type ObjectDef, type Scene, type ShapeDef } from "@vanahalv/level";
-import { SEAM, WIDE } from "./way";
+import { bound, flat, placeBook, placeBuilding, placeMade, type ArrivalDef, type InteractionDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { ACROSS, RIGHT_ACROSS, SEAM, tuft } from "./way";
 
 const PLACE = "wood";
-const EAST = 66;
-export const START = { x: 53, z: 0 } as const;
-const STUMP = { x: 51.6, z: -2.4 } as const;
+const EAST = 112;
+export const START = { x: 76, z: 0 } as const;
+export const STUMP = { x: 74.9, z: -2.6 } as const;
 
-/** The patches, each in sight of the last. The boy waits by each until Elli comes near. */
-export const PATCHES = [
-  { id: "berries-first", x: 49.6, z: 2.6 },
-  { id: "berries-second", x: 42.4, z: -2.6 },
-  { id: "berries-third", x: 34.6, z: 2.8 },
-] as const;
 /** Where he stops at the water's edge, looking at the ducks. */
 export const BY_THE_WATER = { x: 26.9, z: 1.7 } as const;
+/** Where the boy stops to pick on the way out, now to one side and now to the other. He waits at each until Elli comes near. */
+export const STOPS = [{ x: 73.6, z: 1.4 }, { x: 69, z: -5.5 }, { x: 59, z: 4.5 }, { x: 48.5, z: -4 }, { x: 38, z: 3.5 }, BY_THE_WATER] as const;
+/** And on the way home, a little ahead of her, so that she knows which way it is. */
+export const HOMEWARD = [{ x: 36, z: -1.5 }, { x: 47, z: 2.5 }, { x: 58, z: -2 }, { x: 69, z: 2 }, { x: 80, z: -0.5 }, { x: 89, z: -0.3 }, { x: SEAM.home - 3.7, z: 1 }] as const;
 
-/** Rough: a low green mat with berries on it, blue-black and red. */
-const patch = ({ id, x, z }: { id: string; x: number; z: number }, i: number): ObjectDef => ({
-  id,
-  name: "berries",
-  location: PLACE,
-  at: { x, z },
-  yaw: i * 40,
-  boxes: [
-    { at: [0, 0.07, 0], size: [1.7, 0.14, 1.1], colour: "#3f5a35" },
-    { at: [0.5, 0.1, 0.5], size: [0.9, 0.2, 0.6], colour: "#4a6a3c" },
-    ...Array.from({ length: 16 }, (_, n) => ({
-      at: [((n * 37) % 16) / 10 - 0.75, 0.17 + (n % 3) * 0.03, ((n * 23) % 11) / 10 - 0.45] as const,
-      size: [0.07, 0.07, 0.07] as const,
-      colour: n % 2 ? "#a3202a" : "#232a55",
-    })),
-  ],
-  solidIn: [],
-});
+/** The berries, all over the wood, and one tuft where he stops each time. */
+const BERRIES: readonly (readonly [x: number, z: number])[] = [
+  [88.4, -4.6], [84.5, 2.5], [80.1, 7.6], [77.7, 3.4], [76.6, 3.6], [72.6, -3.6], [72.8, 1.9], [68.2, -5.1], [67.1, -6.9], [68.2, 3.3], [66.8, 2], [63.4, 1.8], [62.4, -1.3], [61.4, 6], [60.3, 3.2],
+  [58.2, 4.9], [58.6, 6.6], [55.7, -4], [51.2, 1.6], [51, 6], [47.7, -3.6], [46.4, -5.2], [46.1, 0.5], [45.3, 4.8], [40.2, -5.4], [37.2, 3.9], [35.6, 2.3], [33.4, 0.9], [31.8, 3.9], [30.2, -4.2],
+];
+export const FIRST_BERRIES = { id: "wood-berries-4", at: { x: BERRIES[4]![0], z: BERRIES[4]![1] } } as const;
 
 /** Picking changes nothing: a handful goes into the basket, or into her mouth. */
 export const picks = (id: string): InteractionDef => ({
@@ -49,101 +36,113 @@ export const picks = (id: string): InteractionDef => ({
 
 const book = placeBook({ id: "wood-book", name: "book", location: PLACE, at: { ...STUMP, y: 0.4 }, yaw: 60, passages: ["berry-picking"] });
 
-/** The boy goes on to `to` as Elli comes near where he is. Once she has run past him he hurries after her, so that she needn't wait at the water. */
-const goesOn = (id: string, before: number, to: { x: number; z: number }): ArrivalDef => ({
+/**
+ * The boy goes on from his stop at `from` to `to` as Elli comes near him, out to the lake or `home`. Once she
+ * has run past him he hurries after her, so that she needn't wait for him further on.
+ */
+const goesOn = (id: string, from: { x: number; z: number }, to: { x: number; z: number }, home = false): ArrivalDef => ({
   id,
-  area: { x: [SEAM.bank, before], z: [-WIDE, WIDE] },
-  active: (ctx) => !ctx.solved("ducks-called"),
-  act: (ctx) => ({ companions: { boy: (ctx.companion("boy")?.x ?? 0) > before + 1 ? { doing: "following" } : { doing: "waiting", place: { location: PLACE, ...to } } } }),
+  area: { x: home ? [from.x - 1.5, EAST] : [SEAM.bank, from.x + 1.5], z: ACROSS },
+  active: (ctx) => (home ? ctx.solved("home-over-the-lake") : !ctx.solved("ducks-called")),
+  act: (ctx) => {
+    const behind = (ctx.companion("boy")?.x ?? from.x) - from.x;
+    return { companions: { boy: (home ? -behind : behind) > 2.5 ? { doing: "following" } : { doing: "waiting", place: { location: PLACE, ...to } } } };
+  },
 });
 
-/** The gate at home, beside the way they come, the house behind it, and where its people come out to meet them. */
-const GATE = { x: SEAM.gate - 2.4, z: -3 } as const;
-const HOME = { x: 62.4, z: -7 } as const;
-const MEET = { boy: { x: 57.8, z: 1 }, mother: { x: 57.9, z: -1 }, father: { x: 59, z: -1.3 } } as const;
-
-/** Only on the far side of where they walk: the picture is taken from +x and +z, and a tree there would stand before Elli. */
-const TREES: readonly (readonly [x: number, z: number, of: "pine" | "spruce", size: number])[] = [
-  [53.6, -6.6, "spruce", 1], [51.4, -8.2, "spruce", 1.05], [48.2, -6.4, "pine", 1.1], [44.8, -7.8, "spruce", 1.1], [42.6, -6.2, "pine", 0.9], [38.6, -5.6, "pine", 1],
-  [36.2, -8.6, "spruce", 1], [33.4, -5.4, "spruce", 0.8], [31, -6.6, "pine", 0.95], [55.4, -9.2, "spruce", 1],
+/** Home: a small log house with one warm room. Its door stands open and its window is lit. The people come out to meet them. */
+const HOME = { x: SEAM.home, z: -6.6 } as const;
+/** How far its front stands before its middle, and where its door is, along it. */
+const FRONT = { z: HOME.z + 2.6, door: HOME.x + 3.02 } as const;
+const home = placeBuilding("house_one_room", { id: "home-house", at: HOME, yaw: 0, outside: PLACE, rooms: { cold: { id: "home-room", name: "home", view: "iso" } } });
+const MEET = { boy: { x: HOME.x - 0.8, z: 0.7 }, mother: { x: HOME.x + 0.7, z: -0.9 }, father: { x: HOME.x + 1.8, z: -1.2 } } as const;
+const WARM = { colour: "#d8a24e", glow: "#ffc56a", solid: false } as const;
+const lit: readonly ShapeDef[] = [
+  { id: "home-window", at: [HOME.x - 3.41, 1.68, FRONT.z - 0.04], size: [0.6, 0.8, 0.02], ...WARM },
+  { id: "home-window-low", at: [HOME.x - 1.55, 1.47, FRONT.z - 0.04], size: [0.33, 0.27, 0.02], ...WARM },
 ];
-const trunk = (kind: "pine" | "spruce") => TREES.flatMap(([x, z, of], i): ShapeDef[] => (of === kind ? [{ id: `wood-tree-${i}`, at: [x, 1.4, z], size: [0.34, 2.8, 0.34], colour: "#5d4a3a" }] : []));
+/** Into the room with the oven, which nobody needs to see. */
+const inner = bound("home-inner-door", [HOME.x - 0.3, HOME.x], [HOME.z + 0.1, HOME.z + 1.2]);
+/** Round the yard, with a gap where they come in. */
+const FENCES = [
+  { x: SEAM.home - 7, z: -7.4, yaw: 90 },
+  { x: SEAM.home - 7, z: 5.6, yaw: 90 },
+  { x: SEAM.home - 2.9, z: 9.6, yaw: 0 },
+].map(({ yaw, ...at }, i) => placeMade("pole-fence-short", { id: `home-fence-${i}`, name: "fence", location: PLACE, at, yaw }));
+
+/** What grows and lies about, one by one. The picture is taken from +x and +z, so towards the camera there are only saplings, and no crown hangs over the way they take. */
+const at = (kind: string, spots: readonly (readonly [x: number, z: number])[], shape: (i: number) => Pick<ShapeDef, "size" | "colour">): ShapeDef[] =>
+  spots.map(([x, z], i) => {
+    const s = shape(i);
+    return { id: `wood-${kind}-${i}`, at: [x, s.size[1] / 2, z], ...s };
+  });
+const trunk = () => ({ size: [0.34, 2.8, 0.34], colour: "#5d4a3a" }) as const;
+const PINES = at("pine", [
+  [87.3, -12], [85.3, -4.9], [83.3, -11.8], [82, -7.4], [78.5, -11.4], [77.2, -6.1], [74.6, -12.7], [71, -6.2], [68.9, -11.8], [68.5, -2], [64.1, -6.3], [60.5, -4.4],
+  [59.2, -10.3], [55.7, -9.4], [52.5, -6.2], [52.2, -11.3], [48.3, -6.4], [46.1, -11.5], [42.3, -10.7], [42, -1.7], [38.2, -12.6], [35.7, -4.1], [34.6, -9.2], [30.6, -7.6], [29.3, -12.8],
+], trunk);
+const SPRUCES = at("spruce", [[109.4, -9.8], [86.1, -8.6], [73.6, -9.1], [65.3, -9.8], [62.4, -12.6], [55.4, -13.1], [44.8, -8], [38.3, -8.8], [33.4, -13.1]], trunk);
+/** About as tall as a grown person. */
+const SAPLINGS = at("sapling", [
+  [86.6, 5.4], [84.4, 9.3], [78.1, 5.6], [77.4, 8.1], [75.5, 4.9], [64.9, 4.9], [58.8, 8.2], [56.2, 8.6], [53.4, 4.1], [48.4, -1], [48, 7], [42.4, 6.5], [41.9, 3.6], [37.1, 8.4], [32.7, 7],
+], () => ({ size: [0.16, 1.4, 0.16], colour: "#5d4a3a" }));
+const LOGS = at("log", [[87.4, 8.2], [73.5, 8.6], [70.4, 5], [52.5, 9.1], [45.2, 9.7], [30.9, -2.9], [62, -7.6]], (i) => ({ size: i % 2 ? [0.44, 0.44, 3] : [3, 0.4, 0.4], colour: "#5a6440" }));
+const STONES = at("stone", [[88.7, 3.6], [81.9, 9.4], [82.6, 4.6], [78.6, -3.4], [63.2, 6.9], [61, 8.4], [58.4, 0.5], [49.2, 4.9], [39.9, 5], [35, 5.5], [30.3, 6], [66.2, -3.8]], (i) => ({ size: [0.7 + (i % 3) * 0.3, 0.45 + (i % 4) * 0.12, 0.6 + (i % 5) * 0.14], colour: "#6c7064" }));
 const ids = (shapes: readonly ShapeDef[]) => shapes.map((s) => s.id);
-const LOGS: readonly ShapeDef[] = [
-  { id: "wood-log-1", at: [46, 0.2, 2.9], size: [2.6, 0.4, 0.4], colour: "#5a6440" },
-  { id: "wood-log-3", at: [35.6, 0.2, 7.6], size: [3.2, 0.4, 0.4], colour: "#5a6440" },
-  { id: "wood-log-2", at: [37.4, 0.22, -2.2], size: [0.44, 0.44, 3], colour: "#5a6440" },
-];
-const STONES: readonly ShapeDef[] = [
-  { id: "wood-stone-1", at: [47.4, 0.3, -3.8], size: [1, 0.6, 0.8], colour: "#6c7064" },
-  { id: "wood-stone-2", at: [30.6, 0.35, 5.2], size: [1.2, 0.7, 1], colour: "#6c7064" },
-  { id: "wood-stone-3", at: [39.4, 0.25, 4], size: [0.8, 0.5, 0.7], colour: "#6c7064" },
-  { id: "wood-stone-4", at: [52.8, 0.4, 7.4], size: [1.3, 0.8, 1.1], colour: "#6c7064" },
-  { id: "wood-stone-5", at: [43.6, 0.25, 8.2], size: [0.9, 0.5, 0.8], colour: "#6c7064" },
-];
 const BOUNDS = [
-  bound("wood-north", [SEAM.middle, EAST], [-WIDE - 0.2, -WIDE], [-2, 4]),
-  bound("wood-south", [SEAM.middle, EAST], [WIDE, WIDE + 0.2], [-2, 4]),
-  bound("wood-east", [EAST, EAST + 0.2], [-WIDE, WIDE]),
+  bound("wood-north", [SEAM.middle, EAST], [ACROSS[0] - 0.2, ACROSS[0]], [-2, 4]),
+  bound("wood-south", [SEAM.middle, EAST], [ACROSS[1], ACROSS[1] + 0.2], [-2, 4]),
+  bound("wood-east", [EAST, EAST + 0.2], ACROSS),
 ];
-
-const gate = placeMade("farm-gate", { id: "gate", name: "gate", location: PLACE, at: GATE, state: "hidden-by-trees", hiddenIn: ["hidden-by-trees"], solidIn: [] });
 
 export const woodScene: Scene = {
   text: {
     wood: ["Berry wood", "Marjamets"],
     berries: ["berries", "marjad"],
     book: ["a book", "raamat"],
-    gate: ["the gate", "värav"],
+    fence: ["the fence", "aed"],
     home: ["home", "kodu"],
     pick: ["Pick berries", "Korja marju"],
-    "ending-home": ["Home was as near as that.", "Nii lähedal oligi kodu."],
+    "ending-home": ["Home again.", "Jälle kodus."],
   },
   facts: { picked: 0 },
-  locations: [{ id: PLACE, name: "wood", kind: "exterior", view: "iso", area: { x: [SEAM.middle, EAST], z: [-WIDE, WIDE] } }],
+  buildings: home.buildings,
+  turns: home.turns,
+  locations: [...home.locations, { id: PLACE, name: "wood", kind: "exterior", view: "iso", area: { x: [SEAM.middle, EAST], z: ACROSS } }],
   shapes: [
-    flat("wood-ground", [SEAM.bank, EAST], [-WIDE, WIDE]),
+    flat("wood-ground", [SEAM.bank, EAST], ACROSS),
     { id: "wood-stump", at: [STUMP.x, 0.2, STUMP.z], size: [0.62, 0.4, 0.62], colour: "#6a5a46" },
-    ...trunk("pine"),
-    ...trunk("spruce"),
+    ...PINES,
+    ...SPRUCES,
+    ...SAPLINGS,
     ...LOGS,
     ...STONES,
+    ...home.shapes,
+    ...lit,
+    inner,
     ...BOUNDS,
   ],
   objects: [
     book.object,
-    ...PATCHES.map(patch),
-    gate.object,
-    // Rough: a dark house by the gate, its lit window and open door towards the way they come, which nobody could have seen at sunset.
-    {
-      id: "home-house",
-      name: "home",
-      location: PLACE,
-      at: HOME,
-      state: "hidden-by-trees",
-      hiddenIn: ["hidden-by-trees"],
-      boxes: [
-        { at: [0, 1.1, 0], size: [5.4, 2.2, 2.6], colour: "#5a4c40" },
-        { at: [0, 2.7, 0], size: [6, 1, 3.2], colour: "#4a4036" },
-        { at: [-1.5, 1.25, 1.32], size: [0.9, 0.75, 0.04], colour: "#e8b765", glow: "#ffc56a" },
-        { at: [0.9, 0.95, 1.32], size: [0.95, 1.8, 0.04], colour: "#c98f42", glow: "#e0963c" },
-      ],
-      solidIn: ["lit"],
-    },
-    // Nobody sees it: it holds them short of the gate until they have been over the lake.
-    { id: "short-of-home", name: "gate", location: PLACE, at: { x: SEAM.hold, z: 0 }, state: "shut", undrawn: true, boxes: [{ at: [0, 2, 0], size: [0.2, 4, 2 * WIDE] }], solidIn: ["shut"] },
+    ...BERRIES.map((at, i) => tuft(`wood-berries-${i}`, PLACE, at, i)),
+    ...FENCES.map((f) => f.object),
+    // Nobody sees it: it holds them short of home until they have been over the lake.
+    { id: "short-of-home", name: "home", location: PLACE, at: { x: SEAM.hold, z: RIGHT_ACROSS.z }, state: "shut", undrawn: true, boxes: [{ at: [0, 2, 0], size: [0.2, 4, RIGHT_ACROSS.deep] }], solidIn: ["shut"] },
   ],
   books: [book.book],
-  sources: [{ id: "home-light", object: "home-house", at: { x: HOME.x - 1.8, z: HOME.z + 3.2, y: 1.5 }, colour: "#ffc27a", strength: 20, reach: 10, states: { "hidden-by-trees": 0, lit: 1 } }],
-  interactions: PATCHES.map((p) => picks(p.id)),
+  sources: [
+    ...home.sources,
+    { id: "home-light", at: { x: FRONT.door - 0.5, z: FRONT.z + 1.7, y: 1.7 }, colour: "#ffc27a", strength: 16, reach: 9 },
+    { id: "home-window-light", at: { x: HOME.x - 3.2, z: FRONT.z + 1.1, y: 1.7 }, colour: "#ffc27a", strength: 8, reach: 6 },
+  ],
+  interactions: BERRIES.map((_, i) => picks(`wood-berries-${i}`)),
   arrivals: [
-    goesOn("on-to-the-second", 50.4, { x: PATCHES[1].x + 0.6, z: PATCHES[1].z + 1.3 }),
-    goesOn("on-to-the-third", 44.4, { x: PATCHES[2].x + 0.5, z: PATCHES[2].z - 1.3 }),
-    goesOn("on-to-the-water", 36.6, BY_THE_WATER),
+    ...STOPS.slice(1).map((to, i) => goesOn(`out-to-${i + 1}`, STOPS[i]!, to)),
+    ...HOMEWARD.slice(1).map((to, i) => goesOn(`home-to-${i + 1}`, HOMEWARD[i]!, to, true)),
     {
-      id: "at-the-gate",
-      area: { x: [SEAM.gate - 2.8, EAST], z: [-WIDE, WIDE] },
-      active: (ctx) => ctx.solved("home-over-the-lake") && (ctx.companion("boy")?.x ?? 0) > SEAM.gate - 7,
+      id: "at-their-door",
+      area: { x: [SEAM.home - 3.2, EAST], z: ACROSS },
+      active: (ctx) => ctx.solved("home-over-the-lake") && (ctx.companion("boy")?.x ?? 0) > SEAM.home - 7,
       act: () => ({ stage: "at-home", end: "home", companions: { boy: { doing: "waiting", place: { location: PLACE, ...MEET.boy } }, mother: { doing: "waiting", place: { location: PLACE, ...MEET.mother } }, father: { doing: "waiting", place: { location: PLACE, ...MEET.father } } } }),
     },
   ],
@@ -151,7 +150,7 @@ export const woodScene: Scene = {
     {
       id: "at-home",
       beats: [
-        { seconds: 1.6, waits: 3, enter: { mother: { x: GATE.x - 0.3, z: GATE.z - 0.9 }, father: { x: GATE.x + 0.4, z: GATE.z - 1.6 } }, walk: { mother: MEET.mother, father: MEET.father, boy: MEET.boy }, elli: { face: { ...MEET.mother, y: 1 } } },
+        { seconds: 1.6, waits: 3, enter: { mother: { x: FRONT.door - 0.1, z: FRONT.z + 0.5 }, father: { x: FRONT.door + 0.1, z: FRONT.z - 0.5 } }, walk: { mother: MEET.mother, father: MEET.father, boy: MEET.boy }, elli: { face: { ...MEET.mother, y: 1 } } },
         { seconds: 5.5, quote: "they-became-rich", face: { mother: MEET.boy, father: MEET.boy, boy: MEET.mother }, elli: { face: { ...MEET.mother, y: 1 } } },
       ],
     },
@@ -159,17 +158,23 @@ export const woodScene: Scene = {
   endings: [{ id: "home", text: "ending-home" }],
   land: {
     ground: [{ shapes: ["wood-ground"], of: "forest" }],
-    bounds: ids(BOUNDS),
+    bounds: ids([...BOUNDS, inner]),
+    // The yard: grass, and trodden earth before the door.
+    patches: [
+      { of: "meadow", in: { line: [{ x: SEAM.home - 4, z: 2.6 }, { x: SEAM.home + 6, z: 2.2 }], width: 11 } },
+      { of: "mud", in: { line: [{ x: FRONT.door, z: FRONT.z + 0.4 }, { x: HOME.x - 1, z: 0.2 }, { x: SEAM.home - 8, z: -0.4 }], width: 1.7 } },
+    ],
     standing: [
-      { shapes: ids(trunk("pine")), of: "pine" },
-      { shapes: ids(trunk("spruce")), of: "spruce" },
+      { shapes: ids(PINES), of: "pine" },
+      { shapes: ids(SPRUCES), of: "spruce" },
+      { shapes: ids(SAPLINGS), of: "spruce", size: 0.3 },
       { shapes: ids(LOGS), of: "fallen-wood" },
       { shapes: ids(STONES), of: "stone" },
     ],
     planting: [
-      { in: [{ x: [SEAM.bank, 72], z: [-26, -WIDE - 1] }], density: 3, mix: { spruce: 2, pine: 2, stone: 1 } },
-      { in: [{ x: [SEAM.bank, 72], z: [WIDE + 1, 20] }], density: 3, size: [0.5, 0.8], mix: { bush: 1, stone: 2, "fallen-wood": 1 } },
+      { in: [{ x: [SEAM.bank, EAST + 14], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [EAST + 1, EAST + 14], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 2, stone: 1 } },
+      { in: [{ x: [SEAM.bank, EAST + 6], z: [ACROSS[1] + 1, 21] }], density: 3, size: [0.5, 0.8], mix: { bush: 1, stone: 2, "fallen-wood": 1 } },
     ],
-    places: { [PLACE]: { light: 2 } },
+    places: { [PLACE]: { light: 5 } },
   },
 };

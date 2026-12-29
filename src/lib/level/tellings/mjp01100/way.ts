@@ -2,9 +2,9 @@
 // They set out from home on the right and walk towards -x, over the lake to the pale house on the
 // left, whose door faces them as they come. Then the same way back.
 
-import type { LightDef } from "@vanahalv/level";
+import type { LightDef, ObjectBox, ObjectDef } from "@vanahalv/level";
 
-/** Along x, from the house to the gate at home. At each the ground is flat at height 0. */
+/** Along x, from the pale house to their own. At each the ground is flat at height 0. */
 export const SEAM = {
   /** The bank on the house's side, and the one on the wood's. The lake lies between them, all along z. */
   farBank: 12,
@@ -12,16 +12,18 @@ export const SEAM = {
   /** The middle of the lake, where the wood's location meets the clearing's. */
   middle: 19,
   /** As far as they can go back towards home before they have been over the lake. */
-  hold: 57,
-  /** The gate at home, a few steps from where they set out. */
-  gate: 61,
+  hold: 80,
+  /** The middle of their home, a long way from the lake. From the hold and before it none of it is in the picture. */
+  home: 100,
 } as const;
 
-/** How far to either side Elli can wander, anywhere outdoors. */
-export const WIDE = 10;
+/** How far to either side Elli can wander, anywhere outdoors: away from the camera, and towards it. */
+export const ACROSS = [-14, 11] as const;
+/** The middle and the breadth of that, for what lies right across it. */
+export const RIGHT_ACROSS = { z: (ACROSS[0] + ACROSS[1]) / 2, deep: ACROSS[1] - ACROSS[0] } as const;
 
 /** The middle of the house. Its front, with the door, faces +x. */
-export const HOUSE = { x: -2, z: -2 } as const;
+export const HOUSE = { x: -13, z: -2 } as const;
 /** A spot by the middle of the house. */
 export const by = (x: number, z: number, y?: number) => ({ x: HOUSE.x + x, z: HOUSE.z + z, ...(y === undefined ? {} : { y }) });
 
@@ -30,3 +32,18 @@ export const LIGHTS: readonly LightDef[] = [
   { id: "dusk", time: "evening", over: 25, active: (ctx) => ctx.solved("over-the-lake") },
   { id: "nightfall", time: "night", over: 25, active: (ctx) => ctx.solved("twig-shown") },
 ];
+
+/** Rough: a small tuft of leaves with a few berries on it, blue-black or red. They grow one here and one there, as in a wood. */
+export const tuft = (id: string, location: string, [x, z]: readonly [x: number, z: number], i: number): ObjectDef => ({
+  id,
+  name: "berries",
+  location,
+  at: { x, z },
+  yaw: (i * 67) % 360,
+  boxes: [
+    { at: [0, 0.06, 0], size: [0.42, 0.12, 0.3], colour: "#3f5a35" },
+    { at: [0.2, 0.09, 0.14], size: [0.28, 0.18, 0.24], colour: "#4a6a3c" },
+    ...([[-0.1, 0.13, 0.04], [0.08, 0.14, -0.06], [0.24, 0.19, 0.12]] as const).map((at): ObjectBox => ({ at, size: [0.06, 0.06, 0.06], colour: i % 2 ? "#a3202a" : "#232a55" })),
+  ],
+  solidIn: [],
+});

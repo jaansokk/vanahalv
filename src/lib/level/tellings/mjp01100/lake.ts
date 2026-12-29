@@ -4,14 +4,45 @@
 //
 // The flock is rough: bodies that can be stood on once they have closed up, and heads that are only drawn.
 
-import { slope, type Id, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene, type Spot } from "@vanahalv/level";
-import { SEAM, WIDE } from "./way";
+import { slope, type ArrivalDef, type Id, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
+import { ACROSS, RIGHT_ACROSS, SEAM } from "./way";
+import { BY_THE_WATER, HOMEWARD } from "./wood";
 
 const PLACE = "lake";
+type Side = "wood" | "far";
 const BED = -1.5;
 export const SURFACE = -0.1;
-/** How far the bank goes down under the water before it is as deep as the lake is. */
-const BANK = 3;
+
+/**
+ * The two shores. The land falls away gently, so that the water's edge lies far out where the shallows are
+ * wide, and near where they are narrow: how wide they are at each z, from the bank. Between these they
+ * change smoothly. Right before each landing the water comes close, so that the ducks can lie against the bank.
+ */
+const SHALLOWS = {
+  wood: [[-14, 1.2], [-9.2, 3.5], [-4.2, 1.4], [-1.6, 0.9], [1.4, 0.9], [8.2, 4.2], [11, 3.4]],
+  far: [[-14, 3.6], [-8.4, 1.1], [-1.6, 0.9], [1.4, 0.9], [6, 2.9], [8.8, 1.7], [11, 2.8]],
+} as const;
+/** How deep the land is where the shallows end, and how far out from there the lake is as deep as it gets. */
+const [SHELF, DROP] = [-0.14, 4.4];
+/** How wide each strip is that the shores are laid in. Two next to each other differ by less than a step she and the boy can take, also under water. */
+const STRIP = 1.25;
+function shallowsAt(side: Side, z: number): number {
+  const line = SHALLOWS[side];
+  const i = Math.max(1, line.findIndex(([at]) => at >= z));
+  const [[a, from], [b, to]] = [line[i - 1]!, line[i]!];
+  const u = Math.min(1, Math.max(0, (z - a) / (b - a)));
+  return from + (to - from) * u * u * (3 - 2 * u);
+}
+/** How far from the bank the water's edge is at `z`. */
+export const edgeAt = (side: Side, z: number): number => shallowsAt(side, z) * (SURFACE / SHELF);
+const shores: readonly ShapeDef[] = (["wood", "far"] as const).flatMap((side) => {
+  const [bank, out] = side === "wood" ? [SEAM.bank, -1] : [SEAM.farBank, 1];
+  return Array.from({ length: RIGHT_ACROSS.deep / STRIP }, (_, i) => {
+    const z = [ACROSS[0] + i * STRIP, ACROSS[0] + (i + 1) * STRIP] as const;
+    const end = bank + out * shallowsAt(side, (z[0] + z[1]) / 2);
+    return [slope(`shallows-${side}-${i}`, z, { at: end, y: SHELF }, { at: bank, y: 0 }), slope(`drop-${side}-${i}`, z, { at: end + out * DROP, y: BED }, { at: end, y: SHELF })];
+  }).flat();
+});
 
 /** The flock closed up: how far it reaches along x and z, and how far from the bank its middle is, so that they lie right against it. */
 const RAFT = { x: 2.4, z: 2, off: 1.18 } as const;
@@ -25,10 +56,9 @@ export const LANDINGS = {
 } as const;
 /** Where they lie among the reeds, near enough to be seen from where the boy stands. */
 export const REEDS = {
-  wood: { x: SEAM.bank - 1.7, z: -4.6 },
-  far: { x: SEAM.farBank + 1.7, z: -4.8 },
+  wood: { x: SEAM.bank - 2.4, z: -4.5 },
+  far: { x: SEAM.farBank + 2.4, z: -4.6 },
 } as const;
-type Side = keyof typeof LANDINGS;
 const locationOf = { wood: "wood", far: "clearing" } as const;
 
 const [ROWS, FILES] = [5, 4];
@@ -76,8 +106,9 @@ const glide = (to: Spot, riders?: { with: readonly Id[]; elli: true }) => ({ flo
 const show = (state: string) => ({ flock: { state }, "flock-heads": { state } });
 
 const REED_BEDS = [
-  { x: [SEAM.bank - 3.2, SEAM.bank - 0.4], z: [-7.6, -5.4] },
-  { x: [SEAM.farBank + 0.4, SEAM.farBank + 3.2], z: [-7.8, -5.6] },
+  { x: [SEAM.bank - 3.4, SEAM.bank - 1], z: [-7.8, -5.6] },
+  { x: [SEAM.farBank + 1, SEAM.farBank + 3.6], z: [-8.4, -5.8] },
+  { x: [SEAM.bank - 4.6, SEAM.bank - 2.6], z: [5.8, 9.2] },
 ] as const;
 
 /** The flock comes out of the reeds and closes up along the bank. */
@@ -111,17 +142,35 @@ const sideOf = (ctx: Pick<LevelContext, "solved">): Side => (ctx.solved("over-th
 const byTheFlock = (side: Side, at: Spot | null) => at !== null && Math.hypot(at.x - LANDINGS[side].x, at.z) < 2.8;
 const raftArea = (side: Side) => ({ x: [LANDINGS[side].x - 1.1, LANDINGS[side].x + 0.9], z: [-0.9, 0.9] }) as const;
 
+/** Further out than the flock: only swimming takes her there. */
+const OUT_ON_THE_LAKE = LANDINGS.wood.x - 1.6;
+/** He can't swim. As she swims off he stays at the water, or he would come in again beside her on the other bank. */
+const staysAshore: readonly ArrivalDef[] = [
+  {
+    id: "he-stays-ashore",
+    area: { x: [SEAM.farBank - 1, OUT_ON_THE_LAKE], z: ACROSS },
+    active: (ctx) => !ctx.solved("over-the-lake") && ctx.world.companions?.boy?.doing === "following",
+    act: () => ({ companions: { boy: { doing: "waiting", place: { location: "wood", ...BY_THE_WATER } } } }),
+  },
+  {
+    id: "he-comes-along-again",
+    area: { x: [OUT_ON_THE_LAKE + 0.1, SEAM.bank + 8], z: ACROSS },
+    active: (ctx) => ctx.solved("ducks-called") && !ctx.solved("over-the-lake") && ctx.world.companions?.boy?.doing === "waiting",
+    act: () => ({ companions: { boy: { doing: "following" } } }),
+  },
+];
+
 /** Holds them on the side they have come to: once over, there is nothing left to swim back for. */
 const hold: ObjectDef = {
   id: "lake-hold",
   name: "lake",
   location: "wood",
-  at: { x: SEAM.middle + 0.5, z: 0 },
+  at: { x: SEAM.middle + 0.5, z: RIGHT_ACROSS.z },
   state: "open",
   undrawn: true,
   boxes: [
-    { at: [-3.4, 1, 0], size: [0.2, 6, 2 * WIDE], in: ["far"] },
-    { at: [2.4, 1, 0], size: [0.2, 6, 2 * WIDE], in: ["home"] },
+    { at: [-3.4, 1, 0], size: [0.2, 6, RIGHT_ACROSS.deep], in: ["far"] },
+    { at: [2.4, 1, 0], size: [0.2, 6, RIGHT_ACROSS.deep], in: ["home"] },
   ],
   solidIn: ["far", "home"],
 };
@@ -134,10 +183,9 @@ export const lakeScene: Scene = {
   },
   locations: [{ id: PLACE, name: "lake", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.middle - 4.4, SEAM.middle + 4.4], z: [-2, 2] } }],
   shapes: [
-    slope("bank-wood", [-WIDE, WIDE], { at: SEAM.bank - BANK, y: BED }, { at: SEAM.bank, y: 0 }),
-    slope("bank-far", [-WIDE, WIDE], { at: SEAM.farBank + BANK, y: BED }, { at: SEAM.farBank, y: 0 }),
-    { id: "lake-bed", at: [SEAM.middle, BED - 0.25, 0], size: [SEAM.bank - SEAM.farBank - 2 * BANK, 0.5, 2 * WIDE], colour: "#2f3a35" },
-    { id: "lake-water", at: [SEAM.middle, (BED + SURFACE) / 2, 0], size: [SEAM.bank - SEAM.farBank, SURFACE - BED, 2 * WIDE], colour: "#27404a", water: true },
+    ...shores,
+    { id: "lake-bed", at: [SEAM.middle, BED - 0.25, RIGHT_ACROSS.z], size: [SEAM.bank - SEAM.farBank, 0.5, RIGHT_ACROSS.deep], colour: "#2f3a35" },
+    { id: "lake-water", at: [SEAM.middle, (BED + SURFACE) / 2, RIGHT_ACROSS.z], size: [SEAM.bank - SEAM.farBank, SURFACE - BED, RIGHT_ACROSS.deep], colour: "#27404a", water: true },
   ],
   objects: [flock, heads, hold],
   interactions: [
@@ -165,6 +213,7 @@ export const lakeScene: Scene = {
     },
   ],
   arrivals: [
+    ...staysAshore,
     {
       id: "both-on-the-ducks",
       area: raftArea("wood"),
@@ -177,7 +226,8 @@ export const lakeScene: Scene = {
       active: (ctx) => ctx.solved("ducks-called-again") && !ctx.solved("home-over-the-lake") && byTheFlock("far", ctx.companion("boy")),
       act: () => ({
         stage: "over-from-far",
-        objects: { ...flockAt("wood", LANDINGS.wood, "closed"), "lake-hold": { state: "home" }, "short-of-home": { state: "open" }, gate: { state: "open" }, "home-house": { state: "lit" } },
+        objects: { ...flockAt("wood", LANDINGS.wood, "closed"), "lake-hold": { state: "home" }, "short-of-home": { state: "open" } },
+        companions: { boy: { doing: "waiting", place: { location: "wood", ...HOMEWARD[0] } } },
         solve: "home-over-the-lake",
         checkpoint: "back-in-the-wood",
       }),
@@ -185,8 +235,8 @@ export const lakeScene: Scene = {
   ],
   moments: [comesUp("wood"), comesUp("far"), ride("wood", "far"), ride("far", "wood")],
   encounters: [
-    { id: "ducks-called", area: { x: [SEAM.bank, 34], z: [-WIDE, WIDE] } },
-    { id: "over-the-lake", area: { x: [SEAM.bank, 34], z: [-WIDE, WIDE] } },
+    { id: "ducks-called", area: { x: [SEAM.bank, 34], z: ACROSS } },
+    { id: "over-the-lake", area: { x: [SEAM.bank, 34], z: ACROSS } },
   ],
   checkpoints: [
     { id: "by-the-lake", location: "wood", at: { x: 27.4, z: -2.2 } },
@@ -197,10 +247,12 @@ export const lakeScene: Scene = {
   land: {
     water: [
       { shape: "lake-water", shore: "forest" },
-      { in: { x: [SEAM.farBank, SEAM.bank], z: [-70, -WIDE] }, y: SURFACE, shore: "forest" },
-      { in: { x: [SEAM.farBank, SEAM.bank], z: [WIDE, 30] }, y: SURFACE, shore: "forest" },
+      // On out of sight to both sides, now wider and now narrower.
+      ...([[11.8, 26.2, -25, ACROSS[0]], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1], 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "sand" }) as const),
     ],
-    ground: [{ shapes: ["bank-wood", "bank-far", "lake-bed"], of: "mud" }],
+    ground: [{ shapes: ["lake-bed"], of: "mud" }, { shapes: shores.map((s) => s.id), of: "forest" }],
+    // Sand along the water's edge, however it winds, now broader and now narrower.
+    patches: (["wood", "far"] as const).map((side) => ({ of: "sand" as const, in: { line: Array.from({ length: 12 }, (_, i) => ({ z: ACROSS[0] - 1 + i * 2.5, off: edgeAt(side, ACROSS[0] - 1 + i * 2.5) + 0.35 * Math.sin(i * 2.1) })).map(({ z, off }) => ({ x: side === "wood" ? SEAM.bank - off : SEAM.farBank + off, z })), width: 2.3 } })),
     planting: [{ in: REED_BEDS, density: 260, mix: { reeds: 1 } }],
     places: { [PLACE]: { backdrop: "lake", open: true, light: 2 } },
   },

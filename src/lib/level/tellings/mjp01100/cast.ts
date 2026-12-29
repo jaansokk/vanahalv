@@ -2,13 +2,14 @@
 // figures: one goes as the other comes.
 
 import { placePerson, type CompanionDef, type Line } from "@vanahalv/level";
+import { STOPS } from "./wood";
 
 const person = (id: string, made: string): CompanionDef => {
   const { asset, height } = placePerson(made);
   return { id, name: id, asset: asset!, height, walks: true, starts: "away" };
 };
 
-export const BOY_STARTS = { location: "wood", x: 50.6, z: 1.6 } as const;
+export const BOY_STARTS = { location: "wood", ...STOPS[0] } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
   { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS },
