@@ -353,6 +353,19 @@ export const waterIn = (module: LevelModule, staging: Staging): Water | null => 
 /** The passage the moment has spoken last, by id, or null. */
 export const quoteIn = (module: LevelModule, staging: Staging): Id | null => begun(module, staging).reduce<Id | null>((now, b) => b.quote ?? now, null);
 
+/**
+ * How long each passage a moment speaks has the screen to itself, at the least: from the beat it comes
+ * with to the next that speaks, or to the ending that the moment brings on, which covers it. None for
+ * one that has all its time (./passages.ts `staysFor`), since nothing here takes its place.
+ */
+export function quotesIn(moment: MomentDef, ends: (passage: Id) => boolean): { passage: Id; beat: number; seconds: number }[] {
+  const spoken = moment.beats.flatMap((b, beat) => (b.quote === undefined ? [] : [{ passage: b.quote, beat }]));
+  return spoken.flatMap(({ passage, beat }, i) => {
+    const next = spoken[i + 1]?.beat ?? (ends(passage) ? moment.beats.length : null);
+    return next === null ? [] : [{ passage, beat, seconds: moment.beats.slice(beat, next).reduce((sum, b) => sum + b.seconds, 0) }];
+  });
+}
+
 /** Whether the moment has the picture dark now. */
 export const darkIn = (module: LevelModule, staging: Staging): boolean => begun(module, staging).at(-1)?.dark === true;
 

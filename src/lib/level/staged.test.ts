@@ -4,11 +4,12 @@
 import { describe, expect, it } from "vitest";
 import { gather, stepCompany, type Company, type Walker } from "./companions";
 import { actOut, FIVE, goTo, outing, started, WALK, walker, walkLevel } from "./companionsTesting";
-import type { BeatDef, LevelModule, LevelState, ObjectDef, Outcome, Place, SeatDef } from "./contract";
+import type { BeatDef, LevelModule, LevelState, ObjectDef, Outcome, PassageDef, Place, SeatDef } from "./contract";
 import { awayIn, carriedIn, darkIn, glidersOf, glidingIn, quoteIn, type Staging } from "./moments";
+import { loadLevel } from "./registry";
 import { applyOutcome, restoreSave, snapshot } from "./state";
 import { awayPose, hiddenIn, shotAway } from "./turns";
-import { validateLevel } from "./validate";
+import { checkQuotes, TOO_SOON, validateLevel } from "./validate";
 
 const RAFT: ObjectDef = { id: "raft", name: "t", location: "yard", at: { x: 2, z: 5 }, boxes: [{ at: [0, 0.05, 0], size: [2, 0.1, 2] }] };
 const BENCH: SeatDef = { x: 3, y: 0.45, z: -4, yaw: 0 };
@@ -57,13 +58,52 @@ describe("words that belong to a picture", () => {
   const PAGE = { id: "it-is-said", original: "Välja mõeldud.", readings: {}, ref: "INVENTED 1", credit: "Invented", permission: "text", invented: true } as const;
 
   it("come with their beat, and are the last until another's", () => {
-    const m = level([{ seconds: 1 }, { seconds: 1, quote: "it-is-said" }, { seconds: 1 }], { passages: [{ ...PAGE, after: { ending: "end" } }] });
+    const m = level([{ seconds: 1 }, { seconds: 3, quote: "it-is-said" }, { seconds: 1 }], { passages: [{ ...PAGE, after: { ending: "end" } }] });
     expect(codes(m)).toEqual([]);
     expect([0, 1, 2].map((beat) => quoteIn(m, at(beat, 0)))).toEqual([null, "it-is-said", "it-is-said"]);
   });
 
   it("are refused where the level has no such passage to act out", () => {
     expect(codes(level([{ seconds: 1, quote: "it-is-said" }]))).toEqual([["unknown-reference", "moments[0].beats[0].quote"]]);
+  });
+
+  describe("are there until they can be read", () => {
+    const reading = (letters: number) => ({ text: "x".repeat(letters), by: "person", review: { status: "unreviewed" } }) as const;
+    const pages = [{ ...PAGE, after: { solved: "work" } }, { ...PAGE, id: "then", after: { solved: "work" } }, { ...PAGE, id: "last", after: { ending: "end" } }];
+    const said = (beats: BeatDef[], passages: readonly PassageDef[] = pages) => codes(level(beats, { passages }));
+
+    it("for 4 seconds at least before the next, counted over every beat until then", () => {
+      expect(said([{ seconds: 3.9, quote: "it-is-said" }, { seconds: 1, quote: "then" }])).toEqual([["bad-moment", "moments[0].beats[0].quote"]]);
+      expect(said([{ seconds: 1, quote: "it-is-said" }, { seconds: 3 }, { seconds: 1, quote: "then" }])).toEqual([]);
+      // What a beat may wait doesn't count: nobody may be late.
+      expect(said([{ seconds: 1, waits: 5, walk: { ash: { x: 1, z: 1 } }, quote: "it-is-said" }, { seconds: 1, quote: "then" }])).toEqual([["bad-moment", "moments[0].beats[0].quote"]]);
+    });
+
+    it("for longer where any language they may be shown in is longer", () => {
+      const long = (p: Partial<PassageDef>) => said([{ seconds: 4.5, quote: "it-is-said" }, { seconds: 1, quote: "then" }], [{ ...pages[0]!, ...p }, pages[1]!]);
+      expect(long({ readings: { en: reading(39), et: reading(20) } })).toEqual([]);
+      const problem = [["bad-moment", "moments[0].beats[0].quote"]];
+      expect(long({ readings: { en: reading(20), et: reading(45) } })).toEqual(problem);
+      expect(long({ original: "x".repeat(45) })).toEqual(problem);
+    });
+
+    it("until the ending, for one that the level ends with, while the last of another moment has its time after it", () => {
+      expect(said([{ seconds: 1, quote: "then" }])).toEqual([]);
+      expect(said([{ seconds: 1, quote: "last" }])).toEqual([["bad-moment", "moments[0].beats[0].quote"]]);
+      expect(said([{ seconds: 4, quote: "last" }])).toEqual([]);
+    });
+
+    it("but for those known not to be, each of which still isn't", async () => {
+      for (const known of TOO_SOON) {
+        const [id, moment, passage] = known.split("/");
+        const loaded = await loadLevel(id!);
+        if (!loaded.ok) throw new Error(loaded.message);
+        const found: string[] = [];
+        checkQuotes(loaded.module as LevelModule, (_, path, message) => found.push(`${path} ${message}`), new Set());
+        const i = (loaded.module as LevelModule).moments!.findIndex((m) => m.id === moment);
+        expect(found.some((f) => f.startsWith(`moments[${i}].`) && f.includes(`"${passage}"`)), `${known} can be read now: take it out of TOO_SOON in validate.ts`).toBe(true);
+      }
+    });
   });
 });
 
