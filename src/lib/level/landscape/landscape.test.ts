@@ -2,7 +2,8 @@
 // way, and the same on every load.
 import { describe, expect, it } from "vitest";
 import { presetFor, showsClearSky } from "../../atmosphere";
-import { TIMES_OF_DAY } from "../../timeOfDay";
+import { Color } from "three";
+import { TIMES_OF_DAY, type TimeOfDay } from "../../timeOfDay";
 import { body } from "../../traversal/body";
 import { groundBelow, terrainOf } from "../../traversal/terrain";
 import type { LevelModule } from "../contract";
@@ -624,17 +625,33 @@ describe("how a place looks", () => {
     expect(platesOf(open).filter((p) => opensOnto(open, p))).toEqual(["lake"]);
   });
   it("has its own mist and fog, and never a clear sky", () => {
-    expect(airOf(road, "lane", null)).toBeNull();
-    expect(airOf(yard, yard.locations[0]!.id, shade(0.3))).toEqual(shade(0.3));
+    expect(airOf(road, "lane", null, "daytime")).toBeNull();
+    expect(airOf(yard, yard.locations[0]!.id, shade(0.3), "daytime")).toEqual(shade(0.3));
     const day = { time: "daytime", weather: "fog" } as const;
-    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 0.8);
+    expect(presetFor(day, airOf(road, "brow", null, "daytime")).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 0.8);
     const thin: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: 0.5, mist: 0.5 } } } };
-    for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null)))).toBe(false);
+    for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null, time)))).toBe(false);
+  });
+  it("can have more fog by one time of day than by another", () => {
+    const by: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: { night: 1.5 }, mist: 1.2 } } } };
+    const of = (time: TimeOfDay) => airOf(by, "meadow", null, time)!.scale!;
+    expect([of("night").fogDensity, of("sunset").fogDensity, of("night").mistOpacity, of("sunset").mistOpacity]).toEqual([1.5, 1, 1.2, 1.2]);
+    const told = (fog: object) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { fog } } } }).problems.filter((p) => p.path.endsWith(".fog"));
+    expect([told({ night: 1.5 }), told({ night: 3 }), told({ midnight: 1 })].map((p) => p.length)).toEqual([0, 1, 1]);
+  });
+  it("can have paler mist and fog, for a night with more light than its own", () => {
+    const paler: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { pale: { night: 0.5 } } } } };
+    expect(airOf(paler, "meadow", null, "sunset")).toBeNull();
+    const night = { time: "night", weather: "fog" } as const;
+    const lightness = (p: { mistColor: string; fogColor: string }) => [p.mistColor, p.fogColor].map((c) => new Color(c).getHSL({ h: 0, s: 0, l: 0 }).l);
+    const [as, more] = [lightness(presetFor(night)), lightness(presetFor(night, airOf(paler, "meadow", null, "night")))];
+    expect(more[0]).toBeGreaterThan(as[0]! * 1.5);
+    expect(more[1]).toBeGreaterThan(as[1]! * 1.5);
   });
   it("lets more light fall on a dark place, and leaves its sky and its fires as they are", () => {
     const night = { time: "night", weather: "fog" } as const;
     const lighter: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { light: 2 } } } };
-    const [as, more] = [presetFor(night), presetFor(night, airOf(lighter, "meadow", null))];
+    const [as, more] = [presetFor(night), presetFor(night, airOf(lighter, "meadow", null, "night"))];
     expect([more.hemiIntensity, more.keyIntensity]).toEqual([as.hemiIntensity * 2, as.keyIntensity * 2]);
     expect([more.skyTop, more.fireIntensity, more.fogDensity]).toEqual([as.skyTop, as.fireIntensity, as.fogDensity]);
     const told = (light: number) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { light } } } }).problems.filter((p) => p.path.endsWith(".light"));

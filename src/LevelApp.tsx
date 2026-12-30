@@ -381,7 +381,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     return (time: TimeOfDay): Preset => {
       let p = made.get(time);
       if (!p) {
-        p = presetFor({ time, weather: lighting.weather }, airOf(module, location, shade(lighting.dim)));
+        p = presetFor({ time, weather: lighting.weather }, airOf(module, location, shade(lighting.dim), time));
         if (!fog) p = withoutFog(p);
         made.set(time, p);
       }

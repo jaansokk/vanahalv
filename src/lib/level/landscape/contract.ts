@@ -2,6 +2,7 @@
 // drawn: the plain boxes stay what Elli walks on, nothing here is solid, and nothing here is saved.
 // Data only. See ../README.md, Landscape.
 
+import type { TimeOfDay } from "../../timeOfDay";
 import type { Area, Id, Spot } from "../contract";
 
 /**
@@ -100,6 +101,9 @@ export interface BorderDef {
   size?: readonly [number, number];
 }
 
+/** A share that says what the air is like: always the same, or by the time of day, and the default at those it leaves out. */
+export type Air = number | Readonly<Partial<Record<TimeOfDay, number>>>;
+
 /** How one location looks. */
 export interface PlaceLook {
   /** A side view's painted plate, by its name (../../backdrops.ts), in its variant for the time of day. None by default. */
@@ -108,9 +112,11 @@ export interface PlaceLook {
   open?: boolean;
   /** Dark plants close to a side view's camera, low enough to hide nothing of Elli. None by default. */
   foreground?: boolean;
-  /** How much of the time of day's mist and fog there is, from 0.25 to 2: 1 by default. No sky ever clears. */
-  mist?: number;
-  fog?: number;
+  /** How much of the time of day's mist and fog there is, from 0.25 to 2: 1 by default. One share, or one for each time of day that needs its own. No sky ever clears. */
+  mist?: Air;
+  fog?: Air;
+  /** How pale they are, from 0 to 1: 0, the time of day's own colours, by default. A night's are nearly black, so where more `light` falls than a night has, they only darken it unless they are paler. */
+  pale?: Air;
   /** How much of the time of day's own light falls there, from 0.5 to 10: 1 by default. More lets a dark place be read on a small screen, and leaves its sky, its fires and its lamps as they are. */
   light?: number;
 }

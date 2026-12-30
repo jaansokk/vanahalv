@@ -3,7 +3,7 @@
 
 import { bound, flat, type Scene, type ShapeDef } from "@vanahalv/level";
 import { AT_HER_BERRIES, OUT } from "./house";
-import { ACROSS, by, SEAM, tuft } from "./way";
+import { ACROSS, AIR, by, SEAM, tuft } from "./way";
 import { picks } from "./wood";
 
 const PLACE = "clearing";
@@ -51,6 +51,6 @@ export const clearingScene: Scene = {
       { in: BERRIES.map(([x, z]) => ({ at: { x: x + 0.3, z: z - 0.2 }, radius: 1.1 })), density: 260, mix: { "low-shrub": 1 } },
       { in: [{ x: [WEST - 14, SEAM.farBank], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [WEST - 14, WEST - 1], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 1 } },
     ],
-    places: { [PLACE]: { light: 5 } },
+    places: { [PLACE]: { ...AIR, light: 5 } },
   },
 };

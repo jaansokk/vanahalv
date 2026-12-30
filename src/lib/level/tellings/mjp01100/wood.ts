@@ -4,7 +4,7 @@
 // sunset an unseen boundary holds them just before it would come into the picture.
 
 import { bound, flat, placeBook, placeBuilding, placeMade, type ArrivalDef, type InteractionDef, type Scene, type ShapeDef } from "@vanahalv/level";
-import { ACROSS, RIGHT_ACROSS, SEAM, tuft } from "./way";
+import { ACROSS, AIR, RIGHT_ACROSS, SEAM, tuft } from "./way";
 
 const PLACE = "wood";
 const EAST = 112;
@@ -221,6 +221,6 @@ export const woodScene: Scene = {
       { in: [{ x: [SEAM.bank, EAST + 14], z: [ACROSS[0] - 15, ACROSS[0] - 0.8] }, { x: [EAST + 1, EAST + 14], z: ACROSS }], density: 5, mix: { spruce: 3, pine: 2, stone: 1 } },
       { in: [{ x: [SEAM.bank, EAST + 6], z: [ACROSS[1] + 1, 21] }], density: 3, size: [0.5, 0.8], mix: { bush: 1, stone: 2, "fallen-wood": 1 } },
     ],
-    places: { [PLACE]: { light: 5 } },
+    places: { [PLACE]: { ...AIR, light: 5 } },
   },
 };

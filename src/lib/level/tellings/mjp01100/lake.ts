@@ -4,7 +4,7 @@
 // her arm Elli can't swim over herself.
 
 import { placeMade, slope, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
-import { ACROSS, RIGHT_ACROSS, SEAM } from "./way";
+import { ACROSS, AIR, RIGHT_ACROSS, SEAM } from "./way";
 import { HOMEWARD } from "./wood";
 
 const PLACE = "lake";
@@ -230,6 +230,6 @@ export const lakeScene: Scene = {
       { in: [...SEDGE, ...TUFTS], density: 520, mix: { sedge: 1 }, size: [0.35, 1.25] },
       { in: LILIES, density: 70, mix: { "lily-pads": 1 }, size: [0.8, 1.4] },
     ],
-    places: { [PLACE]: { backdrop: "lake", open: true, light: 2 } },
+    places: { [PLACE]: { backdrop: "lake", open: true, ...AIR, light: 2 } },
   },
 };

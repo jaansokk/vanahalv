@@ -33,6 +33,13 @@ export const LIGHTS: readonly LightDef[] = [
   { id: "nightfall", time: "night", over: 25, active: (ctx) => ctx.solved("twig-shown") },
 ];
 
+/** The air outdoors: some fog in the wood at sunset, and more as the evening comes, over the lake and the clearing and all the way home. */
+export const AIR = {
+  fog: { sunset: 1.2, evening: 1.3, night: 1.2 },
+  mist: { sunset: 1.4, evening: 2, night: 2 },
+  pale: { evening: 0.25, night: 0.4 },
+} as const;
+
 /** A small shrub with berries on it, a blueberry's or a lingonberry's, which they go through. They grow one here and one there, as in a wood. */
 export const tuft = (id: string, location: string, [x, z]: readonly [x: number, z: number], i: number): ObjectDef => ({
   ...placeMade(i % 2 ? "lingonberry-shrub" : "blueberry-shrub", { id, name: "berries", location, at: { x, z }, yaw: (i * 67) % 360 }).object,
