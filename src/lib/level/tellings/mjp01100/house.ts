@@ -25,6 +25,8 @@ const OPEN_KEYHOLE = by(OUT.x + 0.33, OPEN_LOCK, 0.98);
 /** Where the old woman picks berries, some four metres from the door, and where she stands to look at the keyhole, beside the camera's line to it. */
 export const AT_HER_BERRIES = by(6.3, 3.6);
 export const AT_THE_KEYHOLE = by(OUT.x + 0.5, LOCK - 0.34);
+/** What she does there from the moment she has asked them in, and as long as she waits for them to eat. */
+export const PICKS: CompanionChange = { doing: "waiting", place: { location: PLACE, ...AT_HER_BERRIES }, stays: { does: "pick", yaw: 60 } };
 /** Where the boy stands inside, to put something through it. */
 export const BEHIND_THE_KEYHOLE = by(IN.x - 0.4, LOCK);
 /** The doorstep, inside and out. */
@@ -124,7 +126,7 @@ export const houseScene: Scene = {
       act: () => ({
         stage: "she-asks-them-in",
         objects: { "boys-hole": { state: "torn" }, "house-door": { state: "open" } },
-        companions: { boy: { doing: "following" }, "old-woman": { doing: "waiting", place: { location: PLACE, ...AT_HER_BERRIES } } },
+        companions: { boy: { doing: "following" }, "old-woman": PICKS },
         solve: "walls-torn",
         checkpoint: "by-the-house",
       }),

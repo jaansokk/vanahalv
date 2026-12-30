@@ -7,7 +7,7 @@
 //
 
 import { placeMade, type Area, type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type ObjectChange, type ObjectDef, type Outcome, type Scene, type SeatDef, type WorldState } from "@vanahalv/level";
-import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, BY_THE_DOOR, DOOR, DOORSTEP, DUCKS_ASLEEP, farFromTheDoor, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR } from "./house";
+import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, BY_THE_DOOR, DOOR, DOORSTEP, DUCKS_ASLEEP, farFromTheDoor, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR, PICKS } from "./house";
 import { ACROSS, by, SEAM } from "./way";
 import { BASKET_STANDS } from "./wood";
 
@@ -64,8 +64,6 @@ const sits: CompanionChange = { doing: "waiting", place: { location: ROOM, ...BY
 /** While it is for Elli to choose, he looks from his finger to what there is instead of it, and to her, again and again. */
 const MINDS = { twig: "finger-or-hat", bone: "finger-or-plate" } as const;
 const minds = (what: Thing): CompanionChange => ({ ...sits, stays: { sit: BOYS_SEAT, does: MINDS[what] } });
-/** The old woman, before the house, while they eat. */
-const picks: CompanionChange = { doing: "waiting", place: { location: "clearing", ...AT_HER_BERRIES }, stays: { does: "pick", yaw: 60 } };
 const waits = (x: number, z: number): CompanionChange => ({ doing: "waiting", place: inRoom(x, z) });
 
 // ---- What they are, roughly.
@@ -355,7 +353,7 @@ export const roomScene: Scene = {
       prompt: "give-the-twig",
       reach: CHOICE,
       offered: twigNow,
-      act: () => ({ stage: "twig-held-out", objects: { ...laid("twig"), hat: { state: "plain" }, "twig-on-the-doorstep": { state: "rest" } }, companions: { boy: sits, "old-woman": picks }, solve: "twig-shown", checkpoint: AT_THE_TABLE }),
+      act: () => ({ stage: "twig-held-out", objects: { ...laid("twig"), hat: { state: "plain" }, "twig-on-the-doorstep": { state: "rest" } }, companions: { boy: sits, "old-woman": PICKS }, solve: "twig-shown", checkpoint: AT_THE_TABLE }),
     },
     {
       id: "give-the-bone",
@@ -363,7 +361,7 @@ export const roomScene: Scene = {
       prompt: "give-the-bone",
       reach: CHOICE,
       offered: boneNow,
-      act: () => ({ stage: "bone-held-out", objects: laid("bone"), companions: { boy: sits, "old-woman": picks }, solve: "bone-shown", checkpoint: AT_THE_TABLE }),
+      act: () => ({ stage: "bone-held-out", objects: laid("bone"), companions: { boy: sits, "old-woman": PICKS }, solve: "bone-shown", checkpoint: AT_THE_TABLE }),
     },
     {
       id: "put-wood-in-the-oven",
@@ -466,7 +464,7 @@ export const roomScene: Scene = {
       act: (ctx) => ({
         stage: farFromTheDoor(ctx.companion("old-woman"), 1.5) ? "they-are-at-the-table" : "she-is-at-her-berries",
         objects: { "house-door": { state: "shut" }, hat: { state: "twig" }, ...DUCKS_ASLEEP },
-        companions: { boy: sits, "old-woman": picks },
+        companions: { boy: sits, "old-woman": PICKS },
         solve: "in-the-house",
         checkpoint: AT_THE_TABLE,
       }),

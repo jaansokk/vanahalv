@@ -179,7 +179,8 @@ describe("the pale house", () => {
     const open = comes(level, bitten, WALL, "standing", beside).state;
     expect(open.world.solved).toContain("walls-torn");
     expect(open.world.objects["house-door"]!.state).toBe("open");
-    expect(open.world.companions!["old-woman"]!.place).toMatchObject({ location: "clearing", ...AT_HER_BERRIES });
+    // She picks from then on, however long they stay outside.
+    expect(open.world.companions!["old-woman"]).toMatchObject({ doing: "waiting", place: { location: "clearing", ...AT_HER_BERRIES }, stays: { does: "pick" } });
   });
 
   it("waits for the boy at the end too, with its door open until he is out", () => {
