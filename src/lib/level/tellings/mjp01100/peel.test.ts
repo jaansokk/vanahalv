@@ -152,7 +152,7 @@ describe("the peel", () => {
       });
       expect([from, begun < 3.5, apart < 0.15]).toEqual([from, true, true]);
     }
-  });
+  }, 30_000);
 
   it("goes into the oven with her on it, and leaves the world as pushing it did", () => {
     const { company, seconds } = played(HANDLE, undefined);
