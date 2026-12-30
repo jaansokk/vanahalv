@@ -125,6 +125,19 @@ const alongTheEdge = (side: Side, from: number, to: number, width: number) => {
   return { line: Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps).map((z) => ({ x: side === "wood" ? SEAM.bank - edgeAt(side, z) : SEAM.farBank + edgeAt(side, z), z })), width };
 };
 const SEDGE = [alongTheEdge("wood", -13.5, -6.4, 1.3), alongTheEdge("wood", 2.6, 5.8, 1), alongTheEdge("wood", 7.4, 10.8, 1.5), alongTheEdge("far", -13.5, -10.4, 1.4), alongTheEdge("far", -8.6, -6.6, 1), alongTheEdge("far", 2.4, 7.6, 1.3), alongTheEdge("far", 9, 10.8, 1)];
+/** More of it up the bare shore, on both sides of where they land. */
+const TUFTS = (["wood", "far"] as const).flatMap((side) =>
+  [[ACROSS[0], -2.2], [2.2, ACROSS[1]]].map(([from, to]) => {
+    const { line } = alongTheEdge(side, from!, to!, 1);
+    const bank = side === "wood" ? SEAM.bank : SEAM.farBank;
+    return { line: line.map(({ x, z }) => ({ x: bank + (x - bank) * 0.45, z })), width: 1.9 };
+  }),
+);
+/** Where the bare shore reaches in over the top of a bank, so that no line runs along it: from z to z, how far in from the bank at either end, and how wide. */
+const BARE = {
+  wood: [[-12, 0.1, -9.6, -0.1, 1.4], [-7.2, 0.5, -5.6, 0, 1.2], [3.2, 0, 5, 0.4, 1.3], [7, 0.2, 9, 0.6, 1.4]],
+  far: [[-11.2, 0.1, -8.6, -0.2, 1.2], [-4.4, 0, -2.7, -0.2, 0.9], [2.7, -0.2, 5, 0, 1], [8.6, 0, 10.8, -0.1, 1.3]],
+} as const;
 /** Out of the ducks' way. */
 const LILIES = [{ at: { x: 20.6, z: 7.2 }, radius: 2 }, { at: { x: 21.2, z: -10.2 }, radius: 1.9 }, { at: { x: 16.6, z: -7.4 }, radius: 1.6 }, { at: { x: 16.4, z: 9.6 }, radius: 1.7 }, { at: { x: 18.6, z: -17 }, radius: 2.6 }];
 
@@ -198,15 +211,23 @@ export const lakeScene: Scene = {
   ],
   land: {
     water: [
-      { shape: "lake-water", shore: "mud", dark: true },
-      // On out of sight to both sides, now wider and now narrower.
-      ...([[11.8, 26.2, -25, ACROSS[0]], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1], 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "mud", dark: true }) as const),
+      { shape: "lake-water", shore: "peat", dark: true },
+      // On out of sight to both sides, now wider and now narrower. They reach in under the level's own water, or a bar of land would lie across where they begin.
+      ...([[11.8, 26.2, -25, ACROSS[0] + 4], [6, 23.5, -42, -23], [9, 31, -80, -39], [11.8, 26.2, ACROSS[1] - 4, 18], [7, 25, 16, 34]] as const).map(([x0, x1, z0, z1]) => ({ in: { x: [x0, x1], z: [z0, z1] }, y: SURFACE, shore: "peat", dark: true }) as const),
     ],
-    ground: [{ shapes: ["lake-bed"], of: "mud" }, { shapes: shores.map((s) => s.id), of: "mud", smooth: true }],
+    // Grass comes down over the shores to the water in tongues, and between them they are bare.
+    ground: [{ shapes: ["lake-bed"], of: "peat" }, ...(["wood", "far"] as const).map((side) => ({ shapes: shores.map((s) => s.id).filter((id) => id.includes(`-${side}-`)), of: side === "wood" ? "moss" : "meadow", smooth: true }) as const)],
+    patches: [
+      // Trodden bare where the ducks lie up and they step on and off.
+      ...([[SEAM.bank, -1], [SEAM.farBank, 1]] as const).map(([bank, out]) => ({ of: "peat", in: { line: [{ x: bank + out * 1.4, z: -0.9 }, { x: bank + out * 0.6, z: 0 }, { x: bank + out * 1.4, z: 0.9 }], width: 1.9 } }) as const),
+      ...([["wood", SEAM.bank, 1], ["far", SEAM.farBank, -1]] as const).flatMap(([side, bank, inland]) =>
+        BARE[side].map(([z0, in0, z1, in1, width]) => ({ of: "peat", in: { line: [{ x: bank + inland * in0, z: z0 }, { x: bank + inland * in1, z: z1 }], width } }) as const),
+      ),
+    ],
     planting: [
       { in: REED_BEDS, density: 260, mix: { reeds: 1 } },
       // Sedge along the water's edge, thick here and gone there, but for where the ducks land.
-      { in: SEDGE, density: 420, mix: { sedge: 1 }, size: [0.7, 1.3] },
+      { in: [...SEDGE, ...TUFTS], density: 520, mix: { sedge: 1 }, size: [0.35, 1.25] },
       { in: LILIES, density: 70, mix: { "lily-pads": 1 }, size: [0.8, 1.4] },
     ],
     places: { [PLACE]: { backdrop: "lake", open: true, light: 2 } },

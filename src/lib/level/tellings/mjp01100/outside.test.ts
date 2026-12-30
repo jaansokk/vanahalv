@@ -5,7 +5,9 @@ import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { FOV, ISO_OFFSET } from "../../../controls";
 import { wetsBasket } from "../../../traversal/step";
-import { topOf } from "../../landscape/land";
+import { LAND_KINDS } from "../../landscape/contract";
+import { landOf, topOf } from "../../landscape/land";
+import { plantsOf, TUFT, tuftsOf } from "../../landscape/planting";
 import { basketNow } from "../../onArm";
 import { worldTerrain } from "../../reach";
 import { begin, comes, does, goes, offered, resumed } from "../../playTesting";
@@ -88,6 +90,19 @@ describe("the lake", () => {
           expect(Math.abs(y(i) - y(i - 1))).toBeLessThan(0.3);
         }
       }
+    }
+  });
+
+  it("is bare by the water and overgrown above it, but for where they step on and off: there it is bare, with nothing in the way", () => {
+    const land = landOf(level)!;
+    const peat = (x: number, z: number) => land.kinds(x, z)[LAND_KINDS.indexOf("peat")]!;
+    const { data, count } = tuftsOf(level, land);
+    const grown = [...plantsOf(level, land), ...Array.from({ length: count }, (_, i) => ({ id: "tuft", x: data[i * TUFT]!, z: data[i * TUFT + 2]! }))];
+    for (const [side, bank, out] of [["wood", SEAM.bank, -1], ["far", SEAM.farBank, 1]] as const) {
+      for (let z = -1; z <= 1; z += 0.25) for (const off of [0.35, 0.7, 1.5, 2.5]) expect(peat(bank + out * off, z), `${side} ${off}, ${z}`).toBeGreaterThan(0.8);
+      expect(grown.filter((p) => Math.abs(p.z) < 1 && (p.x - bank) * out > 0.35 && (p.x - bank) * out < 3).map((p) => p.id), side).toEqual([]);
+      for (let z = ACROSS[0] + 0.5; z < ACROSS[1]; z += 0.5) expect(peat(bank - out * 2.5, z), `${side} ${z}`).toBeLessThan(0.05);
+      expect(grown.filter((p) => p.id === "sedge" && (p.x - bank) * out > -1 && (p.x - bank) * out < 6).length, side).toBeGreaterThan(60);
     }
   });
 });
