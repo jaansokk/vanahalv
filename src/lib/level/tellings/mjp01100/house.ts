@@ -6,7 +6,7 @@
 // come, and from inside the low door is. Its front, the end towards the camera and the roof over the
 // room go while Elli is in it, all but a foot, and the part over the gold room only once she is in that.
 
-import { placeBuilding, placeMade, type AwayDef, type CompanionChange, type LevelContext, type Scene } from "@vanahalv/level";
+import { placeBuilding, placeMade, type Area, type AwayDef, type CompanionChange, type LevelContext, type Scene } from "@vanahalv/level";
 import { flockAt, REEDS } from "./lake";
 import { ACROSS, by, HOUSE, SEAM } from "./way";
 
@@ -30,6 +30,12 @@ export const BEHIND_THE_KEYHOLE = by(IN.x - 0.4, LOCK);
 /** The doorstep, inside and out. */
 export const INSIDE_THE_DOOR = by(IN.x - 0.5, DOOR.middle);
 export const DOORSTEP = by(OUT.x + 0.7, DOOR.middle);
+/** The pin the front door swings on, right round to the wall, and how far from it its edge goes. */
+export const SWING = { ...by(OUT.x + 0.065, DOOR.to), reach: 1.08 } as const;
+/** Where whoever opens it from outside stands, on the side of its lock and clear of its swing. */
+export const BY_THE_DOOR = by(OUT.x + 0.55, 0.55);
+/** What has to be clear before it opens: its swing, where the old woman comes out and stands, and the boy's place at the wall. */
+const BEFORE_THE_DOOR: Area = { x: [by(IN.x, 0).x, by(4.3, 0).x], z: [by(0, 0.2).z, by(0, 3.3).z] };
 /** Beside the open door, where she shows them the keyhole. */
 const AT_THE_OPEN_KEYHOLE = by(OUT.x + 0.7, OPEN_LOCK - 0.4);
 /** Where the boy tears at the wall, and where Elli does, beside him: the house has its two bites there. */
@@ -54,8 +60,12 @@ const boyIsHere = (ctx: LevelContext, near = 0.6) => {
   const boy = ctx.companion("boy");
   return boy !== null && Math.hypot(boy.x - BOY_EATS.x, boy.z - BOY_EATS.z) < near;
 };
+/** Whether somebody is outside, and so far from the door's pin. */
+export const farFromTheDoor = (p: { x: number; z: number } | null, metres: number): boolean => p !== null && p.x > by(OUT.x, 0).x && Math.hypot(p.x - SWING.x, p.z - SWING.z) > metres;
 /** He breaks pieces off it, one after another. */
 const EATS: CompanionChange = { doing: "waiting", place: { location: PLACE, ...BOY_EATS }, stays: { does: "eat", yaw: 270 } };
+/** The same in a beat, right at his place, which the door goes clear of: he may have come only near it. */
+const AT_HIS_PLACE = { walk: { boy: BOY_EATS }, does: { boy: "eat" }, face: { boy: HOLES.boy } } as const;
 
 export const houseScene: Scene = {
   text: {
@@ -120,10 +130,10 @@ export const houseScene: Scene = {
       }),
     },
     {
-      // Both are out with the gold, and it is night. The ducks sleep in the reeds on this side.
+      // Both are out with the gold, and it is night. The door falls shut once they are so far from it that neither can be back in its swing before it has. The ducks sleep in the reeds on this side.
       id: "both-outside",
       area: { x: [by(OUT.x + 0.5, 0).x, SEAM.farBank], z: ACROSS },
-      active: (ctx) => ctx.solved("gold-found") && (ctx.companion("boy")?.x ?? -99) > by(OUT.x, 0).x,
+      active: (ctx) => ctx.solved("gold-found") && farFromTheDoor(ctx.at, 3.4) && farFromTheDoor(ctx.companion("boy"), 2.3),
       act: () => ({ objects: { "house-door": { state: "shut" } }, solve: "out-of-the-house", checkpoint: "out-in-the-night" }),
     },
   ],
@@ -134,9 +144,13 @@ export const houseScene: Scene = {
       id: "she-asks-them-in",
       beats: [
         // They go on eating, until she stands there.
-        { seconds: 1.8, objects: { "boys-hole": { state: "torn" } }, does: { boy: "eat" }, face: { boy: HOLES.boy }, elli: { face: HOLES.elli } },
-        { seconds: 1.4, waits: 2, objects: { "house-door": { state: "open" } }, enter: { "old-woman": INSIDE_THE_DOOR }, walk: { "old-woman": DOORSTEP }, away: AT_THE_DOOR, elli: { face: by(OUT.x, DOOR.middle, 1.3) } },
-        { seconds: 2.1, quote: "my-walls", does: { boy: "stand" }, face: { "old-woman": HOLES.elli, boy: DOORSTEP }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
+        { seconds: 1, objects: { "boys-hole": { state: "torn" } }, ...AT_HIS_PLACE, elli: { face: HOLES.elli } },
+        // It is heard at the door. Elli backs out of its way before it opens, wherever she stands.
+        { seconds: 0.8, waits: 4, ...AT_HIS_PLACE, away: AT_THE_DOOR, elli: { face: by(OUT.x, DOOR.middle, 1.3), leaves: BEFORE_THE_DOOR } },
+        { seconds: 0.4, objects: { "house-door": { state: "open" } }, enter: { "old-woman": INSIDE_THE_DOOR }, does: { boy: "stand" }, face: { "old-woman": DOORSTEP, boy: DOORSTEP } },
+        // Out after it, and not into it.
+        { seconds: 1.4, waits: 2, walk: { "old-woman": DOORSTEP }, face: { boy: DOORSTEP } },
+        { seconds: 2.1, quote: "my-walls", face: { "old-woman": HOLES.elli, boy: DOORSTEP }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
         { seconds: 2.4, quote: "come-in", face: { "old-woman": INSIDE_THE_DOOR }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },
         { seconds: 2.8, quote: "a-finger", walk: { "old-woman": AT_THE_OPEN_KEYHOLE }, face: { "old-woman": OPEN_KEYHOLE }, elli: { face: OPEN_KEYHOLE } },
         { seconds: 0.8, away: null, walk: { "old-woman": AT_HER_BERRIES }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },
