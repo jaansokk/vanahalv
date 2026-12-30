@@ -40,6 +40,8 @@ export const COMPANIONS = Object.freeze({
   tries: 3,
   /** How far one that stands and waits is moved, as out of Elli's way, before it sets off for its place again. */
   moved: 0.12,
+  /** How far from its place one still is beside it, having made way for Elli: it lets her stand there. */
+  beside: 1.2,
   /** How far Elli has gone from where she stood in the only way of one that gave up, before it tries again. */
   again: 1,
   /** How long one looks for no other way round after it has looked. */
@@ -1018,8 +1020,9 @@ class Stepping {
     if (!w.to) w.to = { x: w.x, y: w.y, z: w.z };
     if (w.stands && groundDistance(w, w.stands) <= COMPANIONS.moved && !(w.barred && groundDistance(w.barred, this.feet) > COMPANIONS.again)) return;
     w.stands = w.barred = undefined;
-    // Not back into her way while she stands on its place.
-    if (groundDistance(w, w.to) > COMPANIONS.there && groundDistance(w.to, this.feet) < laneRoom() + 0.1) return;
+    // Not back into her way while she stands on its place, once it has made way for her. From further off it comes as near as it can.
+    const off = groundDistance(w, w.to);
+    if (!w.tries && off > COMPANIONS.there && off < COMPANIONS.beside && groundDistance(w.to, this.feet) < laneRoom() + 0.1) return;
     const { left: was, late, plans } = w.tries ?? { left: Infinity, late: 0, plans: 0 };
     // Where others already stand between it and its place, it would push them about for good, and they it.
     const there = groundDistance(w, w.to) <= COMPANIONS.there;

@@ -103,6 +103,28 @@ const HIS = [[0, 0], [0.55, 0.05], [0.3, 0.5], [0.05, 0.57], [0.1, -0.55], [0.4,
 /** How far the old woman is from her berries. */
 const fromHerBerries = (o: Outing) => Math.hypot(walker(o, "old-woman").x - AT_HER_BERRIES.x, walker(o, "old-woman").z - AT_HER_BERRIES.z);
 
+describe("the boy, on his way to the wall", () => {
+  it("comes up to it wherever Elli stands at hers, from as far off as he was when he saw the house", () => {
+    const short: string[] = [];
+    for (const from of [[4.6, 1.3], [2.6, 0.9]] as const) {
+      for (const x of [0.35, 0.5, 0.65]) {
+        for (const z of [0.05, -0.08, -0.2, -0.35, -0.6]) {
+          const his = { ...BOYS! };
+          const o = outing(level, "on-the-far-bank", 1.6, { ...before, world: { ...before.world, companions: { ...before.world.companions, boy: { doing: "waiting", place: his } } } });
+          o.feet = { ...by(OUT.x + x, z), y: 0 };
+          o.company = { ...o.company, coming: [], walkers: o.company.walkers.map((w) => (w.id === "boy" ? { ...w, ...by(OUT.x + from[0], from[1]), y: 0, to: his, stands: undefined, tries: undefined } : w)) };
+          stand(o, 7);
+          const w = walker(o, "boy");
+          const off = Math.hypot(w.x - his.x, w.z - his.z);
+          // As the old woman's coming out asks of him.
+          if (off > 0.55) short.push(`Elli at ${x}, ${z}, he from ${from[0]}: ${off.toFixed(2)} m short`);
+        }
+      }
+    }
+    expect(short).toEqual([]);
+  });
+});
+
 describe("the old woman coming out to them", () => {
   it("has the door swing clear of Elli and the boy, wherever they stand, and gets out to her berries", { timeout: 120_000 }, () => {
     const wrong: string[] = [];
