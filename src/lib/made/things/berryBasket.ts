@@ -146,6 +146,9 @@ const berryBasket: MadeThing = {
     full: shows("Full of berries", "full"),
     gold: shows("Gold coins on the berries", "full", "coins"),
     empty: shows("Empty"),
+    // The same, once whoever carried it on her arm has set it down.
+    "half-full-down": shows("Half full, set down", "half"),
+    "full-down": shows("Full, set down", "full"),
   },
   // Its bowl, with what is heaped in it, and its handle.
   body: [{ at: [0, 0.07, 0], size: [2 * RIM.long + 0.012, 0.14, 2 * RIM.wide + 0.012] }, { at: [0, HANDLE / 2, 0], size: [0.03, HANDLE, 2 * RIM.wide + 0.032] }],

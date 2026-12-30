@@ -10,7 +10,7 @@ import { lakeScene } from "./mjp01100/lake";
 import { PASSAGES } from "./mjp01100/passages";
 import { roomScene } from "./mjp01100/room";
 import { LIGHTS } from "./mjp01100/way";
-import { START, woodScene } from "./mjp01100/wood";
+import { BASKET_STANDS, START, woodScene } from "./mjp01100/wood";
 
 const common: Scene = {
   text: { title: ["The hole in the box", "Auk kastis"], ...NAMES },
@@ -31,7 +31,7 @@ export default defineLevel({
   passages: PASSAGES,
   variations: [{ id: "time", scope: "playthrough", options: ["sunset"], default: "sunset" }],
   companions: COMPANIONS,
-  basket: { object: "basket", hung: ["half-full", "full", "gold"] },
+  basket: { object: "basket", hung: ["half-full", "full", "gold"], stands: BASKET_STANDS },
   ...lists,
   landscape: { seed: 11, around: "forest", ...land },
   start: "at-the-start",

@@ -310,7 +310,8 @@ function splitBoulder(): BufferGeometry {
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i) + 0.08, at.getZ(i)];
     const top = FLAT.h + 0.006 * rolls(x * 5, 2, z * 5) - 0.12 * ease(0.27, 0.5, Math.hypot(x, z * 1.2));
-    at.setY(i, y > top - 0.04 ? top - 0.04 + 0.04 * Math.tanh((y - top + 0.04) / 0.04) : y);
+    // What is deep in the ground nobody sees.
+    at.setY(i, y > top - 0.04 ? top - 0.04 + 0.04 * Math.tanh((y - top + 0.04) / 0.04) : Math.max(-0.15, y));
   }
   g.computeVertexNormals();
   return g;

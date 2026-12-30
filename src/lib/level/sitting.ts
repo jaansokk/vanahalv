@@ -67,19 +67,22 @@ export function beforeSeat(seat: SeatDef): Flat {
 }
 
 /**
- * The corners Elli walks round, from `feet`, on her way to stand before `seat`, clear of what stands
- * still: from behind a bench, round its end. And clear of `others`, unless that is a long way about:
- * then she goes close by them. None where there is no way to find.
+ * The corners Elli walks round, from `feet`, on her way to stand at `spot`, clear of what stands
+ * still. And clear of `others`, unless that is a long way about: then she goes close by them. None
+ * where there is no way to find.
  */
-export function wayToSeat(module: LevelModule, state: LevelState, feet: Vec3, seat: SeatDef, others: readonly Post[]): readonly Flat[] {
+export function wayTo(module: LevelModule, state: LevelState, feet: Vec3, spot: Flat, others: readonly Post[]): readonly Flat[] {
   const ground = groundOf(module, state, body.height);
   // Nothing fits between a table and a stool pulled up to it: then she comes to the stool's side.
-  const way = (clear: (p: Vec3) => boolean) => wayRound(ground, feet, beforeSeat(seat), clear, 0.5) ?? wayRound(ground, feet, beforeSeat(seat), clear, 0.85) ?? [];
+  const way = (clear: (p: Vec3) => boolean) => wayRound(ground, feet, spot, clear, 0.5) ?? wayRound(ground, feet, spot, clear, 0.85) ?? [];
   const long = (corners: readonly Flat[]) => corners.reduce((sum, p, i) => sum + Math.hypot(p.x - (corners[i - 1] ?? feet).x, p.z - (corners[i - 1] ?? feet).z), 0);
   const straight = way(() => true);
   const about = way((p) => !others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + body.radius + BODY.ground));
   return about.length > 0 && long(about) < long(straight) + SIT.about ? about : straight;
 }
+
+/** Those corners on her way to stand before `seat`: from behind a bench, round its end. */
+export const wayToSeat = (module: LevelModule, state: LevelState, feet: Vec3, seat: SeatDef, others: readonly Post[]): readonly Flat[] => wayTo(module, state, feet, beforeSeat(seat), others);
 
 /** Elli on her way to a seat, down on it, or up from it again. */
 export interface Sitting {

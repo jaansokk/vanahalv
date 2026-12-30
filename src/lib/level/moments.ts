@@ -12,6 +12,7 @@ import { onHerLane, spotsAround } from "./ground";
 import { hasToLeave } from "./leaving";
 import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
+import { SETS, basketAfter } from "./setDown";
 import { seatAhead } from "./sitting";
 
 /** The bounds of a moment, as trial values in seconds. */
@@ -147,8 +148,9 @@ export function stage(module: LevelModule, state: LevelState, company: Company, 
  * `staged`), by no more than `COMPANIONS.step` at once, so each beat starts from where the last left
  * them. However long a walk takes, the moment is over when its beats are. `taken` as for `stage`, and
  * where Elli is by it a beat that `waits` for her to step off some ground goes on.
+ * `sets` is whether Elli is still at her basket, for which the beat waits.
  */
-export function play(module: LevelModule, state: LevelState, company: Company, staging: Staging, dt: number, taken: readonly Part[] = []): Played {
+export function play(module: LevelModule, state: LevelState, company: Company, staging: Staging, dt: number, taken: readonly Part[] = [], sets = false): Played {
   const def = module.moments!.find((m) => m.id === staging.moment)!;
   let { beat, at } = staging;
   let c = company;
@@ -156,6 +158,7 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
   at += dt;
   // A beat's last instant is the next one's first.
   while (beat < def.beats.length && at >= def.beats[beat]!.seconds - 1e-9) {
+    if (sets && beat === staging.beat && at < def.beats[beat]!.seconds + SETS.waits) break;
     const { seconds, waits = 0, walk = {}, elli } = def.beats[beat]!;
     if (at < seconds + waits - 1e-9 && (hasToLeave(elli?.leaves, taken) || c.walkers.some((w) => w.walk && walk[w.id] && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there))) break;
     // However long it waited, the next one begins now.
@@ -179,13 +182,20 @@ const begun = (module: LevelModule, staging: Staging): readonly BeatDef[] => mod
 export function shownIn(module: LevelModule, world: WorldState, staging: Staging): WorldState {
   const objects = { ...world.objects };
   let changed = false;
-  for (const b of begun(module, staging))
+  const basket = module.basket?.object;
+  begun(module, staging).forEach((b, i) => {
+    // What she does with her basket in a beat is done as that is over.
+    if (b.basket && basket !== undefined && i < staging.beat) {
+      objects[basket] = basketAfter(module, objects[basket]!, b.basket.down);
+      changed = true;
+    }
     for (const [id, { state, at }] of Object.entries(b.objects ?? {})) {
       const was = objects[id];
       if (!was) continue;
       objects[id] = { ...was, state, ...(at && typeof was.place === "object" ? { place: { ...was.place, ...at } } : {}) };
       changed = true;
     }
+  });
   return changed ? { ...world, objects } : world;
 }
 

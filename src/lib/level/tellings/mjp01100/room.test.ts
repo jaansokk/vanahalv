@@ -7,7 +7,7 @@ import { gather } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { lengthOf } from "../../moments";
 import { does, offered, resumed, together } from "../../playTesting";
-import { wayToSeat } from "../../sitting";
+import { beforeSeat, wayToSeat } from "../../sitting";
 import { arrivalAt, arrive, commitStaged, interact, type Staged } from "../../state";
 import { STANDS, through } from "./through";
 import { by } from "./way";
@@ -16,8 +16,8 @@ const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
 const here = ([x, z]: readonly [number, number]): Place => ({ location: "room", x, z });
 const [HAT, PLATE, DOOR, OVEN, WOOD, HANDLE, STICK, LOW] = [STANDS.byTheHat, STANDS.byThePlate, STANDS.atTheDoor, STANDS.byTheOven, STANDS.byTheWood, STANDS.byTheHandle, STANDS.byTheStick, STANDS.byTheLowDoor].map(here) as [Place, Place, Place, Place, Place, Place, Place, Place];
-const SEAT = level.moments!.find((m) => m.id === "they-empty-the-bowl")!.beats[0]!.elli!.sit!;
-const STOOL = here([SEAT.x, SEAT.z + 0.35]);
+const SEAT = level.moments!.find((m) => m.id === "they-empty-the-bowl")!.beats.find((b) => b.elli?.sit)!.elli!.sit!;
+const STOOL = { location: "room", ...beforeSeat(SEAT) };
 const everywhere = [HAT, PLATE, DOOR, OVEN, WOOD, HANDLE, STICK, LOW, STOOL];
 
 /** The moment that doing `id` at `where` stages. */

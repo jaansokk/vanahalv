@@ -6,15 +6,17 @@ import { Group, Mesh, SkinnedMesh, Vector3, type AnimationClip } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { hangOnArm } from "../world/hangOnArm";
+import { hangOnArm, type Basket } from "../world/hangOnArm";
 import { legsOf, skirt, type Skirt } from "./drape";
 import { CHILD } from "./figure";
 import { gaitClips, poser, rigOf, type Rig } from "./gait";
 import { cutGown } from "./gown";
 import type { SeatDef } from "./level/contract";
-import { hoopOf, type Hanging, type Hoop } from "./level/onArm";
+import { MOVE, reachFor } from "./level/gesture";
+import { HANGS, hoopOf, type Hanging, type Hoop } from "./level/onArm";
+import { handing } from "./level/setDown";
 import { beforeSeat, EATS, seatedAt } from "./level/sitting";
-import { PLUCKS, WORK, WORK_ARM, workAt, type WorkPose } from "./level/work";
+import { PLUCKS, WORK, WORK_ARM, atHandle, workAt, type WorkPose } from "./level/work";
 import { restOf } from "./limbs";
 import { CLIPS } from "./locomotion";
 import { placeMade } from "./made/place";
@@ -74,7 +76,7 @@ const point = new Vector3();
 
 let hangs: Hanging | null = null;
 /** One frame of her, her place `ahead` of where she began, as the game has it: the clip, her work, her arm with the basket, her hands, her gown, and then the basket. */
-function frame(name: string, t: number, ahead = 0, work: WorkPose | null = null, seat: SeatDef | null = null, stands = { x: 0, z: 0 }, lift = 0): void {
+function frame(name: string, t: number, ahead = 0, work: WorkPose | null = null, seat: SeatDef | null = null, stands = { x: 0, z: 0 }, lift = 0, handed: Basket["handed"] = null): void {
   const footing = { feet: { x: stands.x, y: 0, z: stands.z + ahead }, ahead: new Vector3(0, 0, 1), across: new Vector3(1, 0, 0) };
   parent.position.set(stands.x, 0, stands.z + ahead);
   rig.model.position.set(0, 0, 0);
@@ -85,7 +87,7 @@ function frame(name: string, t: number, ahead = 0, work: WorkPose | null = null,
   if (work) handsAtWork(rig.bones, work, footing);
   parent.updateMatrixWorld(true);
   cloth.hang(seat);
-  hangs = hangOnArm(hangs, { hoop: HOOP, drawn, floor: 0 }, rig.bones, gown, footing, DT);
+  hangs = hangOnArm(hangs, { hoop: HOOP, drawn, floor: 0, handed }, rig.bones, gown, footing, DT);
   parent.updateMatrixWorld(true);
 }
 /** A point in the world in the basket's own space. */
@@ -220,5 +222,44 @@ describe("eating at a table with it", () => {
     expect(under).toBeLessThan(0);
     expect(moved).toBeLessThan(0.02);
     expect(mouth).toBeLessThan(0.15);
+  });
+});
+
+describe("setting it down, and taking it up", () => {
+  // On a table whose edge is before her, which it may brush by a finger's breadth or two, and on the floor.
+  const EDGE = 0.28 + 0.03;
+  const places = [["a table", { x: 0.02, y: 0.75, z: 0.44 }], ["the floor", { x: -0.05, y: 0, z: 0.42 }]] as const;
+  const cases = places.flatMap(([on, rest]) => (["put", "take"] as const).map((way) => [way, on, rest] as const));
+
+  it.each(cases)("goes in her hand all the way as she has it to %s from or to %s, without a jump", (way, on, rest) => {
+    const yaw = 1.4;
+    const { s, contact } = way === "put" ? MOVE.sets : MOVE.takes;
+    const handle = { ...rest, y: rest.y + HOOP.height - HANGS.hoop / 2 };
+    const gesture = reachFor(handle, null, { way, thing: rest, yaw, basket: true });
+    let [jump, under, bent, off] = [0, -1, 0, 0];
+    let was: { at: Vector3; hand: Vector3 } | null = null;
+    hangs = null;
+    // It is hers until her hand has set it down, or from when that has taken it up.
+    const [from, to] = way === "put" ? [-0.5, contact] : [contact, s + 0.5];
+    for (let t = way === "put" ? from : 0; t <= s + (way === "put" ? 0 : 0.5); t += DT) {
+      const hand = t < 0 || t >= s ? null : handing({ ...gesture, t } as typeof gesture);
+      const hers = t >= from && t < to;
+      frame(CLIPS.idle, t + 1, 0, hand && atHandle(handle, hand), null, undefined, 0, hand && hers ? { ...hand, at: rest, yaw } : null);
+      const now = { at: drawn.getWorldPosition(new Vector3()), hand: at("middle_01_l") };
+      if (was) jump = Math.max(jump, now.hand.distanceTo(was.hand), hers ? now.at.distanceTo(was.at) : 0);
+      was = hers || way === "put" ? now : null;
+      bent = Math.max(bent, wristBend("l"));
+      if (!hers) continue;
+      for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        const p = drawn.localToWorld(new Vector3(x * HOOP.long * 0.8, 0, z * HOOP.wide * 0.8));
+        under = Math.max(under, (on === "a table" && p.z < EDGE ? 0 : rest.y) - p.y);
+      }
+      if (hand && hand.slid === 1) off = Math.max(off, at("middle_01_l").distanceTo(drawn.localToWorld(new Vector3(0, HOOP.height - HANGS.hoop / 2, 0))));
+      if (t >= to - DT && way === "put") expect(now.at.distanceTo(new Vector3(rest.x, rest.y, rest.z))).toBeLessThan(0.02);
+    }
+    expect(jump).toBeLessThan(0.07);
+    expect(under).toBeLessThan(0.02);
+    expect(off).toBeLessThan(0.07);
+    expect(bent).toBeLessThan(1.3);
   });
 });

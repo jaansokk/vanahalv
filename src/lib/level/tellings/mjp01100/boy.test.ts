@@ -67,8 +67,9 @@ describe("the basket on Elli's arm", () => {
     expect(does("pick-wood-berries-5", "start", { picked: 2 })).toBeUndefined();
     expect(does("scoop-gold", "the-gold-is-open")).toBe("gold");
   });
-  it("is on her arm in every scene", () => {
-    for (const { name, state } of steps) expect(level.basket!.hung, name).toContain(state.world.objects.basket!.state);
+  it("is on her arm in every scene, but while they are at the table and until she takes it up from there", () => {
+    const down = ["the-bowl-is-empty", "the-twig-is-shown", "the-bone-is-shown", "the-witch-is-in", "the-oven-is-shut"];
+    expect(steps.filter(({ state }) => !level.basket!.hung.includes(state.world.objects.basket!.state)).map(({ name }) => name)).toEqual(down);
   });
 });
 

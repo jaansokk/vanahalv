@@ -31,6 +31,7 @@ import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } fr
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
+import { SETS } from "./setDown";
 import { beforeSeat, SIT } from "./sitting";
 import { SWEEPS, fairFrom, readSweeps, spineOf, stillSweeps, sweptBy } from "./sweeps";
 
@@ -795,6 +796,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
     if (!Array.isArray(basket.hung) || basket.hung.length === 0) add("malformed", "basket.hung", "hung lists the basket's states in which it is on her arm.");
     else for (const s of basket.hung) if (Array.isArray(o?.states) && !o.states.includes(s)) add("unknown-reference", "basket.hung", `${JSON.stringify(basket.object)} has no state ${JSON.stringify(s)}.`);
+    if (basket.stands !== undefined) {
+      const [hung, stands] = [Array.isArray(basket.hung) ? (basket.hung as unknown[]) : [], isRecord(basket.stands) ? Object.entries(basket.stands) : []];
+      if (stands.length === 0 || stands.some(([s, down]) => !hung.includes(s) || hung.includes(down))) add("malformed", "basket.stands", "stands gives, for a state it hangs in, the state it stands in once she has set it down, which isn't one it hangs in.");
+      for (const [, down] of stands) if (Array.isArray(o?.states) && !o.states.includes(down)) add("unknown-reference", "basket.stands", `${JSON.stringify(basket.object)} has no state ${JSON.stringify(down)}.`);
+    }
   }
 
   /** An arrival by hanging: from a shape she can hang from, over an area her feet are in as she does. */
@@ -947,6 +953,16 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           }
           if (e.taken !== undefined && (e.haul || e.sit !== undefined)) add("bad-moment", `${at}.elli`, "Taken, she neither hauls nor sits.");
         }
+      }
+      if (b.basket !== undefined) {
+        const sets = b.basket;
+        sum += SETS.waits;
+        if (!isRecord(m.basket) || m.basket.stands === undefined) add("bad-moment", `${at}.basket`, "She can set down or take up only a basket the level says stands somewhere: give the level's basket its stands.");
+        if (!isRecord(sets) || Object.keys(sets).some((k) => k !== "stand" && k !== "down") || (isRecord(sets.down) && sets.down.yaw !== undefined && !isNumber(sets.down.yaw))) add("malformed", `${at}.basket`, "What she does with her basket is { stand }, where she stands for it, and { down }, the spot she sets it down on, with its yaw, or without it that she takes it up.");
+        else if (spot(sets.stand, `${at}.basket.stand`) && sets.down !== undefined && spot(sets.down, `${at}.basket.down`)) {
+          if (groundDistance(sets.stand as Spot, sets.down as Spot) > SETS.far) add("bad-moment", `${at}.basket.down`, `She sets it down no further than ${SETS.far} m from where she stands.`);
+        }
+        if (isRecord(b.elli) && (b.elli.sit !== undefined || b.elli.haul || b.elli.taken !== undefined)) add("bad-moment", `${at}.basket`, "She does it in a beat of its own: she can't also sit, haul or be taken in it.");
       }
       if (b.quote !== undefined && !(Array.isArray(m.passages) && m.passages.some((p) => isRecord(p) && p.id === b.quote && p.after !== undefined))) add("unknown-reference", `${at}.quote`, `There is no passage ${JSON.stringify(b.quote)} that is acted out.`);
       if (b.dark !== undefined && b.dark !== true) add("malformed", `${at}.dark`, "dark is true, or left out.");
@@ -1685,6 +1701,11 @@ function checkSeats(module: LevelModule, catalog: AssetCatalog, state: LevelStat
         } else if (!standable(module, { ...p, y: hers.y - high }, terrain)) add("bad-moment", `${path}.elli.sit`, `Elli can't stand before the seat, at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}), to sit down on it: give her level, dry, safe ground with room there`);
         else if (high < SIT.high[0] || high > SIT.high[1]) add("bad-moment", `${path}.elli.sit`, `The seat is ${high.toFixed(2)} m over the ground before it: Elli sits down on one from ${SIT.high[0]} to ${SIT.high[1]} m high`);
       }
+      const { stand } = b.basket ?? {};
+      if (stand && !onceChanged(module, state, (s) => {
+        const then = worldTerrain(module, s.world);
+        return standable(module, { ...stand, y: groundBelow(then, stand.x, stand.z, (stand.y ?? 0) + 0.3) }, then);
+      })) add("bad-moment", `${path}.basket.stand`, `Elli can't stand at (${stand.x.toFixed(2)}, ${stand.z.toFixed(2)}) for her basket: give her level, dry, safe ground with room there`);
       for (const [id, p] of [...Object.entries(b.enter ?? {}), ...Object.entries(b.walk ?? {})]) goes.set(id, p);
       for (const id of Object.keys(b.leap ?? {})) goes.delete(id);
       for (const [id, seat] of Object.entries(b.sit ?? {})) {
