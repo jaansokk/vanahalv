@@ -1,4 +1,4 @@
-// The hole in the box, made from a telling (ERA II 174, 221/3 (5), 1938). Its scenes are in ./mjp01100,
+// The keyhole, made from a telling (ERA II 174, 221/3 (5), 1938). Its scenes are in ./mjp01100,
 // one file each, and this joins them. Pending an expert's review of the reading.
 
 import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
@@ -12,7 +12,7 @@ import { LIGHTS } from "./mjp01100/way";
 import { BASKET_STANDS, START, woodScene } from "./mjp01100/wood";
 
 const common: Scene = {
-  text: { title: ["The hole in the box", "Auk kastis"], ...NAMES },
+  text: { title: ["The keyhole", "Lukuauk"], ...NAMES },
   lights: LIGHTS,
   // She faces the boy, and the basket on her arm is on this side of her.
   checkpoints: [{ id: "at-the-start", location: "wood", at: START, yaw: 302 }],
