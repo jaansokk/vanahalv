@@ -12,7 +12,7 @@ import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, ShapeDef, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
 import { asideFor, countedOf, glidingIn, lengthOf, MOMENTS, play, heldIn, shakeIn, shownIn, stage, watched, type Staging } from "./moments";
-import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
+import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
 const everyone = (doing: "away" | "following") => Object.fromEntries(ALL.map((id) => [id, { doing }]));
@@ -99,6 +99,18 @@ describe("an arrival", () => {
     const step = arrive(broken, started(broken), "gate", on(9));
     expect(step.events).toEqual([expect.objectContaining({ kind: "error" })]);
     expect(arrivalAt(broken, step.state, on(9), true)).toBeNull();
+  });
+
+  it("that waits a while happens once she has been there for so long at a stretch, and it could have all along", () => {
+    const m = level({ arrivals: [{ id: "slow", area: { x: [8, 10], z: [-2, 2] }, after: 2, active: (ctx) => ctx.world.facts.alone !== true, act: () => ({ solve: "too-late" }) }] });
+    const s = started(m);
+    const away = { ...s, world: { ...s.world, facts: { ...s.world.facts, alone: true } } };
+    const wait = (due: ReturnType<typeof dueFor>, seconds: number, now = s, x = 9) => dueFor(m, now, on(x), true, due, seconds);
+    const happens = (due: ReturnType<typeof dueFor>, x = 9) => arrivalAt(m, s, on(x), true, null, undefined, due)?.id ?? null;
+    expect([happens({}), happens(wait({}, 1.9)), happens(wait(wait({}, 1.9), 0.1))]).toEqual([null, null, "slow"]);
+    // It starts over once she has been elsewhere, or it couldn't have happened.
+    expect([wait(wait({}, 1.9), 0.1, s, 12), wait(wait({}, 1.9), 0.1, away)]).toEqual([{}, {}]);
+    expect(happens(wait({}, 5), 12)).toBeNull();
   });
 
   it("leaves a level without any with the world it had, and an older save still loads", () => {

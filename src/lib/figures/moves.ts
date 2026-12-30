@@ -79,6 +79,13 @@ export function whole(keys: readonly Key[]): { t: number; ease: NonNullable<Key[
   });
 }
 
+/** A movement the other way round, from the pose it ends in back to where it began, in `seconds`: up again from where it has them lie. */
+export function backwards({ keys }: Move, label: string, seconds: number): Move {
+  const all = whole(keys);
+  const turned = { both: "both", in: "out", out: "in", none: "none" } as const;
+  return { label, loops: false, seconds, keys: all.map(({ t, posture }, i) => ({ t: 1 - t, ease: turned[all[i + 1]?.ease ?? "both"], ...posture })).reverse() };
+}
+
 /** Where a movement is at `t`, from 0 to 1: the two postures it is between, by number, and how far along. */
 export function momentOf(keys: readonly { t: number; ease: NonNullable<Key["ease"]> }[], t: number): { from: number; to: number; u: number } {
   const to = Math.max(1, keys.findIndex((k) => k.t >= t));

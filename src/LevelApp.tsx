@@ -668,6 +668,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
    */
   const restartOthers = useCallback(
     (id: Id, place: Place) => {
+      playerState.restartedAt = performance.now();
       if (moment.current) {
         if (moment.current.line) clearLine(moment.current.line.key);
         moment.current = null;
@@ -1144,8 +1145,11 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const onArrive = useCallback(
     (id: Id, at: Place) => {
       if (showingRef.current || moment.current) return;
+      const def = module.arrivals?.find((a) => a.id === id);
+      // Its time is up, but her hand is on its way already: what she does comes first.
+      if (def?.after !== undefined && traversal.pending) return;
       const step = arrive(module, stateRef.current, id, at, standsOf(module, company.current));
-      const hangs = module.arrivals?.some((a) => a.id === id && a.hangs !== undefined);
+      const hangs = def?.hangs !== undefined;
       if (step.events.some((e) => e.kind === "staged") && !hangs && !standsNow(traversal)) return;
       apply(step);
     },

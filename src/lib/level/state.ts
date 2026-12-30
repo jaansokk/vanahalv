@@ -644,17 +644,33 @@ export interface HangsFrom {
 /** How long she hangs from a grip before an arrival that names it happens, in seconds, her swing settling meanwhile, unless it says how long. A trial value. */
 export const HANGS_S = 0.8;
 
-/**
- * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
- * the ground, `hanging` what she hangs from, or null, and `stands` where the companions are. One that
- * waits for them is asked again for as long as she is there.
- */
-export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null, stands?: Stands): ArrivalDef | null {
-  if (state.world.ending !== null || !module.arrivals?.length) return null;
+/** For how many seconds of play each arrival with an `after` has been due, by id. */
+export type Due = Readonly<Record<Id, number>>;
+
+/** Whether an arrival could happen with Elli's feet at `at` now, but for the time it waits. */
+function dueNow(state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null, stands?: Stands): (a: ArrivalDef) => boolean {
   const ctx = contextOf(state, at, undefined, stands);
   const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= (a.hangsFor ?? HANGS_S));
-  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
-  return module.arrivals.find(happens) ?? null;
+  return (a) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
+}
+
+/** How long each arrival with an `after` has been due once `dt` more seconds of play have passed with Elli at `at`: none that isn't due any more. */
+export function dueFor(module: LevelModule, state: LevelState, at: Place, standing: boolean, before: Due, dt: number, stands?: Stands): Due {
+  const wait = module.arrivals?.filter((a) => a.after !== undefined) ?? [];
+  if (state.world.ending !== null || wait.length === 0) return {};
+  return Object.fromEntries(wait.filter(dueNow(state, at, standing, null, stands)).map((a) => [a.id, (before[a.id] ?? 0) + dt]));
+}
+
+/**
+ * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
+ * the ground, `hanging` what she hangs from, or null, `stands` where the companions are and `due` for
+ * how long those that wait a while have been due (`dueFor`). One that waits for them is asked again
+ * for as long as she is there.
+ */
+export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null, stands?: Stands, due: Due = {}): ArrivalDef | null {
+  if (state.world.ending !== null || !module.arrivals?.length) return null;
+  const now = dueNow(state, at, standing, hanging, stands);
+  return module.arrivals.find((a) => (a.after === undefined || (due[a.id] ?? 0) >= a.after) && now(a)) ?? null;
 }
 
 /**

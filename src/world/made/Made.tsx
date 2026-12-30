@@ -18,6 +18,8 @@ import { stepWater } from "./water";
 /** How long a change of state takes when its state doesn't say, in seconds. */
 const CHANGE = 0.6;
 
+/** How long after a restart what stands otherwise there is put so at once, in milliseconds: under the veil. */
+const RESTARTS = 300;
 /** How long a part takes to stir as much as its state says, once it is in it, in seconds. */
 const STIRS_IN = 0.4;
 /** How near a thing's own place is to where she bores for it to be what she turns, in metres. */
@@ -68,7 +70,7 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
     if (state !== shownIn.current) {
       const now = crank ? lies.current : { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
       const to = statesOf(thing)[state];
-      const takes = Math.max(0.001, to?.takes?.[part] ?? to?.seconds ?? CHANGE);
+      const takes = performance.now() - playerState.restartedAt < RESTARTS ? 0.001 : Math.max(0.001, to?.takes?.[part] ?? to?.seconds ?? CHANGE);
       change.current = { ...changeOf(now, poseOf(thing, shownIn.current, part), poseOf(thing, state, part)), seconds: 0, takes };
       shownIn.current = state;
     }

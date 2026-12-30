@@ -12,6 +12,7 @@ import type { Handing } from "./besideHand";
 export const playerState: {
   position: Vector3;
   teleport: { x: number; z: number; y?: number; yaw?: number } | null;
+  restartedAt: number;
   yaw: number;
   held: { x: number; y: number; z: number } | null;
   heldYaw: number;
@@ -27,6 +28,8 @@ export const playerState: {
    * height there, 0 by default. The controller clears it.
    */
   teleport: null,
+  /** When she was last put back to a checkpoint, by `performance.now()`: what stands otherwise there is so at once, and isn't seen to go. */
+  restartedAt: -Infinity,
   /** The way she faces in a level, in radians: 0 faces +z and π/2 faces +x. */
   yaw: Math.PI / 2,
   /** In a level, where her hands hold what she carries, or null when they are empty. */

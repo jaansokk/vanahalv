@@ -16,7 +16,7 @@ import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/le
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
+import { arrivalAt, dueFor, encounterAt, footing, offerAt, offersNear, type Due, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
 import { sweptBy, type Sweeps } from "../lib/level/sweeps";
 import { leanOf } from "../lib/level/gliding";
 import { glidersOf } from "../lib/level/moments";
@@ -861,6 +861,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
   const looked = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
   const light = useRef<string | null>(null);
+  /** How long what waits a while before it happens has been due. */
+  const due = useRef<Due>({});
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
@@ -880,6 +882,11 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     if (key !== light.current) {
       light.current = key;
       onLight(lit);
+    }
+    // What was offered before a failure isn't when she is put back.
+    if (shown && offered.current !== null) {
+      offered.current = prompted.current = null;
+      onOffer(null);
     }
     if (!active || !running() || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
@@ -909,7 +916,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
     const people = module.companions?.length ? stands?.() : undefined;
-    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people);
+    due.current = dueFor(module, state.current, at, landed(), due.current, dt, people);
+    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people, due.current);
     if (arrival) {
       onArrive(arrival.id, at);
       // It failed the attempt, or a moment is staged.

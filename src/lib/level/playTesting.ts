@@ -6,7 +6,7 @@ import { groundBelow } from "../traversal/terrain";
 import type { Id, LevelModule, LevelState, Outcome, Place } from "./contract";
 import { checkpointsAt, locationAt } from "./place";
 import { worldTerrain } from "./reach";
-import { applyOutcome, arrivalAt, arrive, commitStaged, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Stands, type Step } from "./state";
+import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Stands, type Step } from "./state";
 import { restartSweeps, stepSweeps, type Sweeps } from "./sweeps";
 
 /** What a step leaves, once any moment it stages is over. It throws for a step that went wrong. */
@@ -58,16 +58,18 @@ export function resumed(level: LevelModule, state: LevelState): LevelState {
   return restored.state;
 }
 
-/** How her feet come to a place: standing, by default, hanging from a shape for as long as it takes, or in the air. */
-export type Coming = "standing" | "in-the-air" | { hangs: Id };
+/** How her feet come to a place: standing, by default, standing there for some seconds of play, hanging from a shape for as long as it takes, or in the air. */
+export type Coming = "standing" | "in-the-air" | { stays: number } | { hangs: Id };
 
 /** What happens as Elli's feet come to `at`, one arrival after another, each with any moment it stages over. */
 export function comes(level: LevelModule, state: LevelState, at: Place, how: Coming = "standing", stands?: Stands): { state: LevelState; happened: Id[] } {
   const happened: Id[] = [];
-  const hanging = typeof how === "object" ? { shape: how.hangs, time: Infinity, still: true } : null;
+  const hanging = typeof how === "object" && "hangs" in how ? { shape: how.hangs, time: Infinity, still: true } : null;
+  const stays = typeof how === "object" && "stays" in how ? how.stays : 0;
+  const standing = how === "standing" || stays > 0;
   for (let s = state; ; ) {
     const people = stands ?? together(s, at);
-    const next = arrivalAt(level, s, at, how === "standing", hanging, people);
+    const next = arrivalAt(level, s, at, standing, hanging, people, dueFor(level, s, at, standing, {}, stays, people));
     // A failure put her back at the checkpoint, away from here.
     if (!next || happened.length > 5) return { state: s, happened };
     const before = s.kept.restored;

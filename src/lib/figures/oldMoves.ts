@@ -2,7 +2,7 @@
 // build's (./frame.ts), and comes on top. Who has a stick leans on it wherever a posture says where
 // its foot is, and has put it away otherwise. Numbers are Claude's trial values.
 
-import { MAN, WOMAN, sitting, type Key, type Move } from "./moves";
+import { MAN, WOMAN, backwards, sitting, type Key, type Move } from "./moves";
 import type { Build } from "./frame";
 import type { Stick } from "./held";
 import type { Hold } from "./posture";
@@ -109,7 +109,10 @@ const point: Move = {
 /** An old woman's movements, without a stick. */
 export const OLD_WOMAN: Readonly<Record<string, Move>> = { sit: sitsHandsInLap, carry: WOMAN.carry!, lift, pick, beckon, point };
 
-/** The stooped woman's with the gnarled stick: she waves somebody nearer, tries with her teeth how thin something is, and lies down to show how. `mouth` is how high and how far out her hand comes to it, from her head. */
+/** Up again from where she lies: she sits up, draws her feet in under her and stands. */
+const getsUp = (lie: Move): Move => backwards(lie, "Get up", 2.4);
+
+/** The stooped woman's with the gnarled stick: she waves somebody nearer, tries with her teeth how thin something is, and lies down to show how, and gets up again. `mouth` is how high and how far out her hand comes to it, from her head. */
 export const witchMoves = (stick: Stick, b: Build, mouth: readonly [number, number] = [0, 0.36]): Readonly<Record<string, Move>> => {
   const rests = leaning(stick, b);
   const away: Hold = { at: [0.2, 0.02, 0.88], from: "level", elbow: [0.6, -1, 0], palm: [-0.2, 1, 0], along: [-0.15, 0.15, 1], grip: 0.08 };
@@ -118,7 +121,13 @@ export const witchMoves = (stick: Stick, b: Build, mouth: readonly [number, numb
   const bites = (pull: number): Hold => ({ at: [0.34, mouth[0] + pull * 0.03, mouth[1] + pull * 0.01], from: "head", elbow: [1, -0.2, 0.1], palm: [0, -0.5, -0.9], along: [-1, -0.45, -0.25], grip: 0.7 });
   const lowered: Hold = { at: [-0.02, -0.38, 0.6], from: "level", elbow: [0.8, -0.8, -0.2], palm: [-0.3, -0.9, 0], along: [-0.5, 0.5, 0.6], grip: 0.7 };
   const shakes = (t: number, way: number): Key => ({ t, head: [8, 0, way], l: lowered });
-  const lie = WOMAN.lie!.keys;
+  const down = WOMAN.lie!.keys;
+  const lie: Move = {
+    ...WOMAN.lie!,
+    seconds: 3.4,
+    // Drawn out straight and narrow, as on a board half a metre wide.
+    keys: [...down.slice(0, 3), { t: 1, hips: [0, 0, 0.02], on: 0, lean: [-90, 0, 0], back: [0, 0, 0], head: [2, 0, 0], both: { at: [0.02, -0.97, 0.04], elbow: [0.6, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 }, feet: { at: [-0.06, 0, 1], down: -74, out: 6, knee: [0.1, 1, 0] } }],
+  };
   return {
     sit: sitsOnStick(stick, b),
     beckon: {
@@ -156,27 +165,25 @@ export const witchMoves = (stick: Stick, b: Build, mouth: readonly [number, numb
         shakes(1, 0),
       ],
     },
-    lie: {
-      ...WOMAN.lie!,
-      seconds: 3.4,
-      // Drawn out straight and narrow, as on a board half a metre wide.
-      keys: [...lie.slice(0, 3), { t: 1, hips: [0, 0, 0.02], on: 0, lean: [-90, 0, 0], back: [0, 0, 0], head: [2, 0, 0], both: { at: [0.02, -0.97, 0.04], elbow: [0.6, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 }, feet: { at: [-0.06, 0, 1], down: -74, out: 6, knee: [0.1, 1, 0] } }],
-    },
+    lie,
+    "get-up": getsUp(lie),
   };
 };
 
 /** The same for the one with a hump: the thin thing goes in between her long nose and her chin, she sits with the stick beside her face, and as she lies the hump under her holds her shoulders up. */
 export const humpedWitchMoves = (stick: Stick, b: Build): Readonly<Record<string, Move>> => {
-  const { lie, ...moves } = witchMoves(stick, b, [0.057, 0.318]);
-  const down = lie!.keys;
+  const moves = witchMoves(stick, b, [0.057, 0.318]);
+  const down = moves.lie!.keys;
+  const lie: Move = {
+    ...moves.lie!,
+    lies: { x: [-0.16, 0.16], y: 0.29, z: [-0.51, 0.66] },
+    keys: [...down.slice(0, -1), { ...down[down.length - 1]!, lean: [-89, 0, 0], back: [8, 0, 0], head: [-14, 0, 0], both: { at: [-0.02, -0.97, 0.04], elbow: [0.1, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 } }],
+  };
   return {
     ...moves,
     sit: sitsOnStick(stick, b, 0.17),
-    lie: {
-      ...lie!,
-      lies: { x: [-0.16, 0.16], y: 0.29, z: [-0.51, 0.66] },
-      keys: [...down.slice(0, -1), { ...down[down.length - 1]!, lean: [-89, 0, 0], back: [8, 0, 0], head: [-14, 0, 0], both: { at: [-0.02, -0.97, 0.04], elbow: [0.1, 0, -1], palm: [-1, 0, 0], along: [0, 0, 1], grip: 0.12 } }],
-    },
+    lie,
+    "get-up": getsUp(lie),
   };
 };
 

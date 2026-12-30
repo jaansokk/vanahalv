@@ -134,7 +134,7 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
         const by = BONES[index.getX(low.i)] ?? "cloth";
         // Who comes up out of the water begins under it.
         if (id === "rise" && at < 0.8) continue;
-        expect(low.y, `${id} ${at} ${by}`).toBeGreaterThan(id === "lie" || id === "fall" ? -0.12 : by === "cloth" ? -0.015 : -0.05);
+        expect(low.y, `${id} ${at} ${by}`).toBeGreaterThan(id === "lie" || id === "get-up" || id === "fall" ? -0.12 : by === "cloth" ? -0.015 : -0.05);
       }
     }
   });
@@ -351,7 +351,7 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
     const { performer, show } = standing(figure);
     for (const id of Object.keys(figure.design.moves)) {
       show(id, 0.5);
-      const both = ["carry", "shovel", "lie", "bite"].includes(id);
+      const both = ["carry", "shovel", "lie", "get-up", "bite"].includes(id);
       expect(performer.holds === "stick", id).toBe(!both);
     }
   });

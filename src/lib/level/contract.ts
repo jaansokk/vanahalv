@@ -728,6 +728,12 @@ export interface ArrivalDef {
   hangs?: Id;
   /** How long she has to hang there before it happens, in seconds, where a moment (0.8) isn't enough: as long as a pond takes to run out while she holds its gate up. */
   hangsFor?: number;
+  /**
+   * How many seconds of play it waits: it happens once she has been there for so long with `active`
+   * holding all the while, as when something is hers to do and she doesn't do it. The menu, a staged
+   * moment, a book and a hidden page stop the time, and what she has just pressed for comes first.
+   */
+  after?: number;
   /** Whether it can happen now. Always, by default. Its context's `at` is where she is. */
   active?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */

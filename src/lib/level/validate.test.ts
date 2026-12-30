@@ -1376,6 +1376,10 @@ describe("companions, arrivals and staged moments", () => {
     expect(hung({ hangs: "bough", hangsFor: 5 })).toEqual([]);
     expect(hung({ hangsFor: 5 })).toEqual([["malformed", "arrivals[0].hangsFor"]]);
     for (const hangsFor of [0, -1, 60, "5"]) expect(hung({ hangs: "bough", hangsFor })).toEqual([["bad-geometry", "arrivals[0].hangsFor"]]);
+    // One that waits a while says for how long, and by hanging it has a time of its own.
+    expect(hung({ after: 5 })).toEqual([]);
+    for (const after of [0, -1, "5"]) expect(hung({ after })).toEqual([["malformed", "arrivals[0].after"]]);
+    expect(hung({ hangs: "bough", after: 5 })).toEqual([["malformed", "arrivals[0].after"]]);
   });
 
   it("lets a beat change what an object shows and where Elli looks, and nothing else of theirs", () => {
