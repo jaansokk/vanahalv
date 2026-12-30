@@ -40,6 +40,8 @@ export const COMPANIONS = Object.freeze({
   tries: 3,
   /** How far one that stands and waits is moved, as out of Elli's way, before it sets off for its place again. */
   moved: 0.12,
+  /** How far Elli has gone from where she stood in the only way of one that gave up, before it tries again. */
+  again: 1,
   /** How long one looks for no other way round after it has looked. */
   rest: 1.5,
   /** How long one waits for the place it comes in at to clear, before it walks in from out of sight instead. */
@@ -77,6 +79,8 @@ export interface Walker extends Vec3 {
   to: Spot | null;
   /** Where it has come to stand as it waits: at its place, or as near as it got. */
   stands?: Spot;
+  /** Where Elli stood in its only way to its place as it gave up, if she did: it tries again once she has gone from there. */
+  barred?: Flat;
   /** Its way to where it waits: how far it has left to go, for how long it has come no nearer, more than nearer, and how often it has looked for a way round. */
   tries?: { left: number; late: number; plans: number };
   /** For how long it has been far from Elli and out of the frame. */
@@ -1012,14 +1016,15 @@ class Stepping {
   /** Goes to where it waits, and back there once Elli has let it. */
   wait(w: Walker, dt: number): void {
     if (!w.to) w.to = { x: w.x, y: w.y, z: w.z };
-    if (w.stands && groundDistance(w, w.stands) <= COMPANIONS.moved) return;
-    w.stands = undefined;
+    if (w.stands && groundDistance(w, w.stands) <= COMPANIONS.moved && !(w.barred && groundDistance(w.barred, this.feet) > COMPANIONS.again)) return;
+    w.stands = w.barred = undefined;
     // Not back into her way while she stands on its place.
     if (groundDistance(w, w.to) > COMPANIONS.there && groundDistance(w.to, this.feet) < laneRoom() + 0.1) return;
     const { left: was, late, plans } = w.tries ?? { left: Infinity, late: 0, plans: 0 };
     // Where others already stand between it and its place, it would push them about for good, and they it.
-    if (groundDistance(w, w.to) <= COMPANIONS.there || late > COMPANIONS.gives || plans > COMPANIONS.tries) {
-      Object.assign(w, { stands: { x: w.x, z: w.z }, tries: undefined, path: [], stuck: 0, keeping: false, noWay: null });
+    const there = groundDistance(w, w.to) <= COMPANIONS.there;
+    if (there || late > COMPANIONS.gives || plans > COMPANIONS.tries) {
+      Object.assign(w, { stands: { x: w.x, z: w.z }, barred: !there && this.bars(w, w.to) ? { x: this.feet.x, z: this.feet.z } : undefined, tries: undefined, path: [], stuck: 0, keeping: false, noWay: null });
       return;
     }
     const { path } = w;
@@ -1029,6 +1034,12 @@ class Stepping {
     // A step round something may lead away for a while. To and fro is no headway.
     const nearer = was - left > 0.3 * paced(SPEED.walk) * dt;
     w.tries = planned ? { left, late: 0, plans: plans + 1 } : { left, late: Math.max(0, late + (nearer ? -dt / 2 : dt)), plans };
+  }
+
+  /** Whether it is Elli who keeps `w` from `goal`, as in a doorway: there is a way, but not with her where she stands. */
+  bars(w: Walker, goal: Spot): boolean {
+    const ways = (still: readonly Post[]) => wayRound(this.groundOf(w), w, goal, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap));
+    return ways([this.elli[0]!]) === null && ways([]) !== null;
   }
 
   /** What a staged moment has `w` do, `dt` seconds on. */
@@ -1115,10 +1126,10 @@ function reconcile(module: LevelModule, company: Company, state: LevelState): Co
     .map((w): Walker => {
       const s = world[w.id]!;
       const doing = s.doing === "waiting" ? "waiting" : "following";
-      if (doing === "following") return w.doing === doing ? w : { ...w, doing, to: null, stands: undefined, tries: undefined, path: [], stuck: 0, trod: -Infinity };
+      if (doing === "following") return w.doing === doing ? w : { ...w, doing, to: null, stands: undefined, barred: undefined, tries: undefined, path: [], stuck: 0, trod: -Infinity };
       const to = s.place ?? (w.doing === "waiting" ? w.to : null);
       const same = w.doing === doing && (to === w.to || (to !== null && w.to !== null && groundDistance(to, w.to) < 1e-6));
-      return same ? w : { ...w, doing, to, stands: undefined, tries: undefined, path: [], stuck: 0, keeping: false, hurries: false, lost: 0, off: null, noWay: null };
+      return same ? w : { ...w, doing, to, stands: undefined, barred: undefined, tries: undefined, path: [], stuck: 0, keeping: false, hurries: false, lost: 0, off: null, noWay: null };
     });
   const coming = company.coming.filter((c) => present(c.id) && !walkers.some((w) => w.id === c.id));
   for (const c of module.companions ?? []) {

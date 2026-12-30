@@ -25,10 +25,11 @@ import { createGuidance, dueAt, timingOf } from "./lib/level/guidance";
 import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./lib/level/movers";
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, takes, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
+import { setOff, wayOff } from "./lib/level/leaving";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
-import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
+import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, leavesIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { eatsIn, tableBefore, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
@@ -633,6 +634,10 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       const from = traversal.taken?.now.from;
       const spot = by && from ? { x: from.x + 2 * (from.x - by.root.x), y: from.y + 2.6, z: from.z + 2 * (from.z - by.root.z) } : now && watched(module, now);
       traversal.watch = spot && { x: spot.x, y: spot.y ?? feetNow().y + WATCH_HEIGHT, z: spot.z };
+      const leaves = now && leavesIn(module, now);
+      if (!leaves || seat) traversal.leaving = null;
+      else if (leaves !== traversal.leaves) traversal.leaving = setOff(wayOff(module, stagedState(module, stateRef.current, now), feetNow(), leaves, traversal.watch, companyParts(module, company.current)), feetNow(), traversal.watch);
+      traversal.leaves = leaves;
       const hard = now ? shakeIn(module, now) : 0;
       if (hard > 0) {
         blow.current = { hard, ago: 0 };

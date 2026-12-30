@@ -760,8 +760,9 @@ export interface BeatDef {
   /** How long it lasts, in seconds, more than 0. The same under reduced motion. */
   seconds: number;
   /**
-   * How many seconds longer it may last while somebody it has `walk` isn't there yet: it goes on as soon
-   * as they all are. For people who may be near or far as the moment begins, as when Elli has run ahead.
+   * How many seconds longer it may last while somebody it has `walk` isn't there yet, or Elli isn't off the
+   * ground she `leaves`: it goes on as soon as they all are. For people who may be near or far as the
+   * moment begins, as when Elli has run ahead.
    */
   waits?: number;
   /** A line to show as it begins. */
@@ -815,13 +816,18 @@ export interface BeatDef {
    * other, until a beat that doesn't say so. `clear` and
    * `melt`: she turns to water as companions do, and is gone until she is put back.
    *
+   * `leaves`: ground she is to be off, as where a door swings open and whoever comes out of it goes. If she
+   * stands on it, or touches it, she steps back to the nearest clear ground, with her face to what she
+   * watches, or turns and walks there where the way leads aside. If she stands clear of it she stays. With
+   * `waits` the beat lasts until she is off it.
+   *
    * `haul`: she steps up to a sweep that is held, on its root's side of where it is, takes it in both
    * hands and leans back on it, and gives it one pull as each beat that says so begins, or, with `hard`,
    * pulls again and again with all her strength. She lets go in a beat that says null, or as play goes on.
    * `taken`: that sweep winds round her, lifts her and drags her into its root, over the beats from this
    * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
    */
-  elli?: { face?: Spot; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  elli?: { face?: Spot; leaves?: Area; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
   /**
    * How hard the place shakes as the beat begins, from 0 to 1: the picture jolts and settles, unless the
    * player asks for less motion, and indoors dust falls from the ceiling.

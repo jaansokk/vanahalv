@@ -1377,6 +1377,19 @@ describe("companions, arrivals and staged moments", () => {
     for (const elli of ["face", { face: { x: 1, z: 1 }, walk: { x: 2, z: 2 } }]) expect(of({ elli })).toEqual([["malformed", "moments[0].beats[0].elli"]]);
   });
 
+  it("lets a beat have her step off ground and wait for it, and refuses it with a seat or with nowhere to go", () => {
+    const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
+    const hers = "moments[0].beats[0].elli.leaves";
+    const leaves = { x: [9, 10], z: [1, 3] };
+    expect(of({ elli: { leaves } })).toEqual([]);
+    expect(of({ elli: { face: { x: 9, z: 2 }, leaves }, walk: undefined, waits: 3 })).toEqual([]);
+    expect(of({ elli: { face: { x: 9, z: 2 } }, walk: undefined, waits: 3 })).toEqual([["bad-moment", "moments[0].beats[0].waits"]]);
+    for (const bad of [{ x: [10, 9], z: [1, 3] }, { x: [9, 10] }, "door"]) expect(of({ elli: { leaves: bad } })).toEqual([["bad-geometry", hers]]);
+    expect(of({ elli: { leaves, sit: { x: 9, y: 0.3, z: 2, yaw: 0 } } })).toContainEqual(["bad-moment", hers]);
+    // From its middle the whole of it is farther than she looks.
+    expect(of({ elli: { leaves: { x: [0, 16], z: [0, 4] } } })).toEqual([["bad-moment", hers]]);
+  });
+
   it("lets a beat have her haul at a sweep or be taken by one, and shake the place, and refuses what is none", () => {
     const rope = { id: "rope", name: "t", location: "lane", root: { x: 5, y: 0.25, z: 2 }, length: 2, from: 60, to: 120 };
     const of = (extra: Loose) => found((m) => (Object.assign(beat(m), extra), (m.sweeps = [rope]))).filter(([, path]) => path!.startsWith("moments"));

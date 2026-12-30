@@ -17,7 +17,8 @@ import { companyGround, placesBeside } from "./companions";
 import { TURN } from "./daylight";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { wallHiddenFrom } from "./fading";
-import { laneAt, onHerLane } from "./ground";
+import { groundOf, laneAt, onHerLane } from "./ground";
+import { LEAVES, wayOff } from "./leaving";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { checkLandscape } from "./landscape/check";
@@ -851,7 +852,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (b.waits !== undefined) {
         if (!(isNumber(b.waits) && b.waits > 0)) add("malformed", `${at}.waits`, "waits is how many seconds longer a beat may last, more than 0.");
         else sum += b.waits;
-        if (b.walk === undefined) add("bad-moment", `${at}.waits`, "A beat waits for those it has walk: give it walk, or leave waits out.");
+        if (b.walk === undefined && !(isRecord(b.elli) && b.elli.leaves !== undefined)) add("bad-moment", `${at}.waits`, "A beat waits for those it has walk, and for Elli to step off the ground she leaves: give it one of them, or leave waits out.");
       }
       if (b.say !== undefined) text(b.say, `${at}.say`);
       if (b.run !== undefined && typeof b.run !== "boolean") add("malformed", `${at}.run`, "run is true or false.");
@@ -924,11 +925,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
       if (b.elli !== undefined) {
-        const parts = ["face", "sit", "eats", "clear", "melt", "haul", "taken"];
+        const parts = ["face", "leaves", "sit", "eats", "clear", "melt", "haul", "taken"];
         const e = b.elli;
-        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what she sits on, whether she eats there, how she turns to water, and what she hauls at or is taken by, as { face, sit, eats, clear, melt, haul, taken }.");
+        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what ground she steps off, what she sits on, whether she eats there, how she turns to water, and what she hauls at or is taken by, as { face, leaves, sit, eats, clear, melt, haul, taken }.");
         else {
           if (e.face !== undefined || parts.every((k) => e[k] === undefined)) spot(e.face, `${at}.elli.face`);
+          if (e.leaves !== undefined) area(e.leaves, `${at}.elli.leaves`);
+          if (e.leaves !== undefined && (e.sit !== undefined || e.haul || e.taken !== undefined)) add("bad-moment", `${at}.elli.leaves`, "She steps off the ground in a beat of its own: she can't also sit, haul or be taken in it.");
           if (e.sit !== undefined) seat(e.sit, `${at}.elli.sit`);
           if (e.eats !== undefined && e.eats !== true) add("malformed", `${at}.elli.eats`, "eats is true, or left out.");
           else if (e.eats && e.sit === undefined) add("bad-moment", `${at}.elli.eats`, "She eats at a table, sitting: give the beat her seat too, as { sit, eats: true }.");
@@ -1699,6 +1702,27 @@ function checkSeats(module: LevelModule, catalog: AssetCatalog, state: LevelStat
   });
 }
 
+/** Whether Elli has somewhere to go from wherever she may stand on ground that a moment has her leave. */
+function checkLeaves(module: LevelModule, state: LevelState, add: (code: ProblemCode, path: string, message: string) => void) {
+  module.moments?.forEach((x, i) =>
+    x.beats.forEach((b, j) => {
+      const ground = b.elli?.leaves;
+      if (!ground) return;
+      const every = ([from, to]: readonly [number, number]) => Array.from({ length: Math.ceil((to - from) / 0.5) + 1 }, (_, k) => Math.min(to, from + k * 0.5));
+      const spots = every(ground.x).flatMap((sx) => every(ground.z).map((sz) => ({ x: sx, z: sz })));
+      const stuck = (s: LevelState) =>
+        spots.find((p) => {
+          const lane = laneAt(module, p, locationAt(module.locations, p) ?? module.locations[0]!.id);
+          if (lane && Math.abs(p.z - lane.center) > lane.half) return false;
+          const y = groundOf(module, s, body.height).room(p.x, p.z, 0);
+          return y !== null && wayOff(module, s, { ...p, y }, ground, b.elli?.face ?? null, []).length === 0;
+        });
+      const at = stuck(state);
+      if (at && !onceChanged(module, state, (s) => !stuck(s))) add("bad-moment", `moments[${i}].beats[${j}].elli.leaves`, `From (${at.x}, ${at.z}) Elli finds no way off it: give her level, dry, safe ground with room within ${LEAVES.within} m`);
+    }),
+  );
+}
+
 /**
  * Whether the level's companions have room, in a playthrough as it starts: all of them beside Elli at
  * every checkpoint, since a restore stands whoever is present there, and each where it is told to
@@ -1912,6 +1936,7 @@ function checkBehaviour(module: LevelModule, catalog: AssetCatalog, add: (code: 
     checkBooks(module, world, (path, message) => once("bad-book", path, message, label));
     checkCompanions(module, started.state, (code, path, message) => once(code, path, message, label));
     checkSeats(module, catalog, started.state, (code, path, message) => once(code, path, message, label));
+    checkLeaves(module, started.state, (code, path, message) => once(code, path, message, label));
     module.movers?.forEach((v, i) => ask(v.catches?.active, `movers[${i}].catches.active`));
     module.lights?.forEach((l, i) => ask(l.active, `lights[${i}].active`));
     module.sources?.forEach((l, i) => ask(l.active, `sources[${i}].active`));

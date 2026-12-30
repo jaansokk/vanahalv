@@ -7,8 +7,9 @@
 import type { Vec3 } from "../traversal/body";
 import { BODY, type Part } from "./bodies";
 import { COMPANIONS, companyGround, glideAt, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
-import type { AwayDef, BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
+import type { Area, AwayDef, BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
 import { onHerLane, spotsAround } from "./ground";
+import { hasToLeave } from "./leaving";
 import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
 import { seatAhead } from "./sitting";
@@ -144,7 +145,8 @@ export function stage(module: LevelModule, state: LevelState, company: Company, 
 /**
  * The moment `dt` seconds on. The caller steps the company itself (./companions.ts `stepCompany`,
  * `staged`), by no more than `COMPANIONS.step` at once, so each beat starts from where the last left
- * them. However long a walk takes, the moment is over when its beats are. `taken` as for `stage`.
+ * them. However long a walk takes, the moment is over when its beats are. `taken` as for `stage`, and
+ * where Elli is by it a beat that `waits` for her to step off some ground goes on.
  */
 export function play(module: LevelModule, state: LevelState, company: Company, staging: Staging, dt: number, taken: readonly Part[] = []): Played {
   const def = module.moments!.find((m) => m.id === staging.moment)!;
@@ -154,8 +156,8 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
   at += dt;
   // A beat's last instant is the next one's first.
   while (beat < def.beats.length && at >= def.beats[beat]!.seconds - 1e-9) {
-    const { seconds, waits = 0, walk = {} } = def.beats[beat]!;
-    if (at < seconds + waits - 1e-9 && c.walkers.some((w) => w.walk && walk[w.id] && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there)) break;
+    const { seconds, waits = 0, walk = {}, elli } = def.beats[beat]!;
+    if (at < seconds + waits - 1e-9 && (hasToLeave(elli?.leaves, taken) || c.walkers.some((w) => w.walk && walk[w.id] && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there))) break;
     // However long it waited, the next one begins now.
     at = Math.min(dt, Math.max(0, at - seconds));
     beat += 1;
@@ -252,6 +254,11 @@ export function heldIn(module: LevelModule, { carrying }: WorldState, shown: Wor
 /** The spot Elli watches in the moment, or null until a beat gives her one. */
 export function watched(module: LevelModule, staging: Staging): Spot | null {
   return begun(module, staging).reduce<Spot | null>((at, b) => b.elli?.face ?? at, null);
+}
+
+/** The ground Elli steps off in the moment, or null until a beat has her. */
+export function leavesIn(module: LevelModule, staging: Staging): Area | null {
+  return begun(module, staging).reduce<Area | null>((now, b) => b.elli?.leaves ?? now, null);
 }
 
 /** How hard the place shakes as the beat the moment is in begins, from 0 to 1. */
