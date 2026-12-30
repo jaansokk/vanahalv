@@ -1409,6 +1409,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: nobody has seen one. Earth bursts up round a driven stake, and this is as wide as a child's shoulders leave it.
 
+### Dead pine with one bare limb
+
+`dry-pine`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a pine that has died standing and lost its bark and its top, as they do in old woods. Its limb is lower and longer than most would keep, so that a bird on it is seen from the way.
+
 ### Flock of ducks, and a raft of them
 
 `flock-of-ducks`. Pending Kaisa Langer's review.
@@ -2144,8 +2151,8 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 `great-pie`. Pending Kaisa Langer's review.
 
 - Butter pie, MarchOfTheGreyhounds, 2022. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Butter_pie.jpg) · Licence: CC BY-SA 4.0. Taken from it: A round golden lid, a little uneven, inside a raised edge pinched all round.
-- Changed: Many times larger, 36 cm across, and whole.
-- Guessed: Its size, its filling, which nobody sees, and the four slits for steam.
+- Changed: Many times larger, 36 cm across, and whole until they eat of it.
+- Guessed: Its size, its filling of berries, and the four slits for steam.
 
 ### Auger
 

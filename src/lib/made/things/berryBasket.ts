@@ -119,17 +119,22 @@ function berries(part: string, n: number, level: number, high: number, seed: num
 const HALF = { level: 0.08, high: 0.016 } as const;
 const FULL = { level: 0.112, high: 0.036 } as const;
 
-/** Coins on the full basket's berries, thickest in the middle, so that berries still show all round them. */
+/** How high the gold is heaped over the berries' edge: well over the rim, so that it shows from afar and from the side. */
+const GOLD_HIGH = 0.072;
+/** Coins on the full basket's berries, a heap of them out to its sides, with berries still between them there. */
 function coins(): Drawn {
-  const n = 26;
+  const n = 46;
   const pieces = Array.from({ length: n }, (_, i) => {
-    const k = 0.8 * Math.sqrt((i + 0.3) / n);
-    const [x, y, z] = heaped(k, i * GOLDEN + 0.7, FULL.level, FULL.high + 0.006);
+    const k = 0.93 * Math.sqrt((i + 0.3) / n);
+    const [x, y, z] = heaped(k, i * GOLDEN + 0.7, FULL.level, GOLD_HIGH);
     const tilt = (j: number) => (hash3(i, j, 5) - 0.5) * 0.9;
-    const g = turned([[0, 0], [0.0205, 0], [0.0205, 0.0048], [0, 0.0048]], 10);
-    return toned(put(g, [x, y + 0.012 + 0.004 * hash3(i, 4, 2), z], [tilt(1) + z * 7, 0, tilt(2) - x * 5]), 0.8 + 0.5 * hash3(i, 3, 3));
+    // Nobody sees them from below.
+    const g = turned([[0.022, 0], [0.022, 0.005], [0, 0.005]], 9);
+    return toned(put(g, [x, y + 0.008 + 0.004 * hash3(i, 4, 2), z], [tilt(1) + z * 9, 0, tilt(2) - x * 8]), 0.8 + 0.5 * hash3(i, 3, 3));
   });
-  return { surface: "gold", part: "coins", geometry: merged(pieces) };
+  // What they lie on: more of them, too deep down to be told apart.
+  const under = sheet(16, 4, (u, v) => { const [x, y, z] = heaped(Math.max(0.01, v) * 0.93, u * TURN, FULL.level, GOLD_HIGH); return [x, y, z]; }, { flip: true });
+  return { surface: "gold", part: "coins", geometry: merged([...pieces, toned(under, 0.55)]) };
 }
 
 const PARTS = ["half", "full", "coins"] as const;
@@ -144,7 +149,7 @@ const berryBasket: MadeThing = {
   states: {
     "half-full": shows("Half full of berries", "half"),
     full: shows("Full of berries", "full"),
-    gold: shows("Gold coins on the berries", "full", "coins"),
+    gold: shows("Heaped with gold coins", "full", "coins"),
     empty: shows("Empty"),
     // The same, once whoever carried it on her arm has set it down.
     "half-full-down": shows("Half full, set down", "half"),

@@ -26,7 +26,9 @@ describe("the berry basket", () => {
     // The full one is heaped over its rim, and the half full one isn't up to it.
     expect(boxOf("half").max.y).toBeLessThan(0.124);
     expect(boxOf("full").max.y).toBeGreaterThan(0.13);
-    expect(boxOf("coins").max.y).toBeGreaterThan(boxOf("full").max.y);
+    // The gold stands well over the rim, so that it is seen from afar, and under the arm that carries it.
+    expect(boxOf("coins").max.y).toBeGreaterThan(0.18);
+    expect(HANDLE - boxOf("coins").max.y).toBeGreaterThan(0.04);
   });
 
   it("hangs by a hoop over its middle, with room for an arm over what is in it", () => {

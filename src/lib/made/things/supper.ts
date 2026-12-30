@@ -1,9 +1,11 @@
 // What an old woman sets before two hungry children: a bowl of porridge, a roast bird on a wooden
-// plate, of which a bone is left, and a great pie.
+// plate, of which a bone is left, and a great pie, of which they eat a good piece.
 
+import { BufferAttribute, BufferGeometry } from "three";
+import { mulberry32 } from "../../random";
 import type { MadeThing } from "../contract";
 import { cross, plus, toned, unit } from "../growing";
-import { ball, bent, merged, put, smooth, turned, type Drawn, type V2, type V3 } from "../kit";
+import { ball, bent, cut, merged, put, smooth, turned, type Drawn, type V2, type V3 } from "../kit";
 import { BONE, bone, round } from "./berryHat";
 import { across } from "./furniture";
 import { woodenBowl } from "./vessels";
@@ -89,6 +91,56 @@ const roastBird: MadeThing = {
 };
 
 const PIE = 0.18;
+/** The piece that is gone from a cut pie, in radians from +x round to +z. Its sides run along the crust's own points. */
+const GONE = { from: Math.PI / 6, to: (5 * Math.PI) / 6 } as const;
+
+/** The triangles of a piece whose middles `keep` keeps. */
+function only(g: BufferGeometry, keep: (x: number, z: number) => boolean): BufferGeometry {
+  const at = g.getAttribute("position");
+  const kept = Array.from({ length: at.count / 3 }, (_, i) => i * 3).filter((i) => keep((at.getX(i) + at.getX(i + 1) + at.getX(i + 2)) / 3, (at.getZ(i) + at.getZ(i + 1) + at.getZ(i + 2)) / 3));
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const [n, from] = [a.itemSize, a.array];
+    const to = new Float32Array(kept.length * 3 * n);
+    kept.forEach((i, k) => to.set(from.slice(i * n, (i + 3) * n), k * 3 * n));
+    out.setAttribute(name, new BufferAttribute(to, n));
+  }
+  return out;
+}
+
+/** The two sides of the cut: the crust all round, and the berries in it, which run out a little. */
+function cutSides(outline: readonly V2[]): Drawn[] {
+  const random = mulberry32(83);
+  const crust = [...outline, [0.001, 0.05] as V2];
+  // As thick as a finger below, above and at its side.
+  const filled: V2[] = [[0.002, 0.013], [0.14, 0.013], [0.15, 0.03], [0.153, 0.05], [0.142, 0.053], [0.105, 0.063], [0.07, 0.073], [0.035, 0.078], [0.002, 0.08]];
+  const berries: BufferGeometry[] = [];
+  const sides: Drawn[] = ([GONE.from, GONE.to] as const).flatMap((a, k): Drawn[] => {
+    // Into the pie from the cut, on either side of it.
+    const turn: V3 = [0, -a, 0];
+    const open = k === 0 ? 1 : -1;
+    for (let i = 0; i < 26; i++) {
+      const r = 0.012 + 0.13 * random();
+      const y = 0.02 + (0.03 + 0.022 * (1 - r / 0.15)) * random();
+      berries.push(toned(put(put(ball(0.0085 + 0.003 * random(), [1, 0.9, 1], 0.08, 1), [r, y, open * 0.0035]), [0, 0, 0], turn), 0.7 + 0.7 * random()));
+    }
+    return [
+      { surface: "whiteCrust", part: "cut", geometry: toned(put(cut(crust, 0.003), [0, 0, 0], turn), 1.18) },
+      { surface: "berryRed", part: "cut", geometry: toned(put(cut(filled, 0.007), [0, 0, 0], turn), 0.5) },
+    ];
+  });
+  // And what has fallen out of it: berries, their juice, and crumbs of the crust.
+  const middle = (GONE.from + GONE.to) / 2;
+  const fallen = (n: number, near: number, far: number) => Array.from({ length: n }, (): V3 => {
+    const [a, r] = [middle + (random() - 0.5) * 1.5, near + (far - near) * random()];
+    return [Math.cos(a) * r, 0, Math.sin(a) * r];
+  });
+  berries.push(...fallen(11, 0.03, 0.13).map(([x, , z]) => put(ball(0.0095, [1, 0.9, 1], 0.08, 1), [x, 0.009, z])));
+  const juice = fallen(5, 0.025, 0.09).map(([x, , z]) => toned(put(ball(1, [0.03, 0.0025, 0.024], 0.3, 2), [x, 0.002, z], [0, random() * 3, 0]), 0.6));
+  const crumbs = fallen(16, 0.05, 0.19).map(([x, , z]) => put(ball(0.004 + 0.005 * random(), [1.2, 0.7, 1], 0.4, 1), [x, 0.004, z]));
+  return [...sides, { surface: "berryRed", part: "cut", geometry: merged([...berries, ...juice]) }, { surface: "whiteCrust", part: "cut", geometry: merged(crumbs) }];
+}
+
 const greatPie: MadeThing = {
   id: "great-pie",
   name: "Great pie",
@@ -109,13 +161,29 @@ const greatPie: MadeThing = {
       return { at: [x * k, y + pinch * 0.0055 + lid, z * k], tone: y < 0.05 ? 0.72 : r > 0.156 ? 0.82 + brown * 0.25 : 1.12 - brown * 0.5 };
     });
     const slits = [0, 1, 2, 3].map((i) => ball(1, [0.026, 0.005, 0.0055], 0, 2).rotateY((i * Math.PI) / 2 + 0.4).translate(Math.cos((i * Math.PI) / 2 + 0.4) * 0.052, 0.088, -Math.sin((i * Math.PI) / 2 + 0.4) * 0.052));
-    return [{ surface: "whiteCrust", geometry: crust }, { surface: "whiteCrust", geometry: toned(merged(slits), 0.3) }];
+    // The piece that is gone from the cut one is a part of its own.
+    const inPiece = (x: number, z: number) => {
+      const a = Math.atan2(z, x);
+      return a > GONE.from && a < GONE.to;
+    };
+    const lid = merged(slits);
+    const [stays, goes] = [(x: number, z: number) => !inPiece(x, z), inPiece];
+    return [
+      { surface: "whiteCrust", geometry: only(crust, stays) },
+      { surface: "whiteCrust", part: "piece", geometry: only(crust, goes) },
+      { surface: "whiteCrust", geometry: toned(only(lid, stays), 0.3) },
+      { surface: "whiteCrust", part: "piece", geometry: toned(only(lid, goes), 0.3) },
+      ...cutSides(outline),
+    ];
   },
-  states: { whole: { label: "Whole" } },
+  states: {
+    whole: { label: "Whole", parts: { cut: { hidden: true } } },
+    cut: { label: "A third eaten", parts: { piece: { hidden: true } } },
+  },
   body: [{ at: [0, 0.047, 0], size: [0.36, 0.094, 0.36] }],
   references: [{ title: "Butter pie", maker: "MarchOfTheGreyhounds", year: "2022", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Butter_pie.jpg", licence: "CC BY-SA 4.0", took: "A round golden lid, a little uneven, inside a raised edge pinched all round" }],
-  changed: "Many times larger, 36 cm across, and whole.",
-  guessed: "Its size, its filling, which nobody sees, and the four slits for steam.",
+  changed: "Many times larger, 36 cm across, and whole until they eat of it.",
+  guessed: "Its size, its filling of berries, and the four slits for steam.",
 };
 
 export default [porridgeBowl, roastBird, greatPie];

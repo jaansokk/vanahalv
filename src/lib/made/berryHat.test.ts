@@ -49,6 +49,19 @@ describe("the hat", () => {
   });
 });
 
+describe("the pie", () => {
+  it("is whole, and then has a good piece gone, with its berries seen from the side the game looks from", () => {
+    expect([...shown("great-pie", "whole").keys()].sort()).toEqual(["body", "piece"]);
+    expect([...shown("great-pie", "cut").keys()].sort()).toEqual(["body", "cut"]);
+    const crust = (part: string) => layersOf(thing("great-pie")).filter((l) => l.part === part && l.surface === "whiteCrust").reduce((n, l) => n + l.geometry.getAttribute("position").count, 0);
+    expect(crust("piece") / (crust("piece") + crust("body"))).toBeCloseTo(1 / 3, 1);
+    // Towards +z, where the camera stands.
+    const gone = shown("great-pie", "whole").get("piece")!;
+    expect(gone.min.z).toBeGreaterThan(-0.01);
+    expect(gone.max.z).toBeGreaterThan(0.17);
+  });
+});
+
 describe("what goes through the keyhole", () => {
   it("sticks out along +z as far as the thing is long, and nothing does at first", () => {
     expect(shown("through-the-keyhole", "nothing").size).toBe(0);

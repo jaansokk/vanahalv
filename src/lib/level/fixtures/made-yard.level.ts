@@ -106,6 +106,7 @@ const LANE_THINGS: readonly Row[] = [
   ["apple-tree", "the apple tree", "õunapuu", 69, -4],
   ["haystack", "the haystack", "heinakuhi", 75, -3],
   ["gatepost", "the gatepost", "väravapost", 79, -1.6, 0, { reach: 2 }],
+  ["dry-pine", "the dead pine", "kuivanud mänd", 83.4, -4.4, 270],
   ["old-oak", "the old oak", "vana tamm", 88, -8],
   ["uprooted-spruce", "the uprooted spruce", "juurtega kuusk", 99, -4.4],
   ["snow-ground", "the snow on the ground", "lumi maas", 114, 0],
