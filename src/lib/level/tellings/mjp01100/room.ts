@@ -609,8 +609,8 @@ export const roomScene: Scene = {
         // The board comes over where Elli stands.
         { seconds: 0.4, waits: 1.2, glides: { peel: { to: PEEL_GOES.gone, with: ["witch"], part: "peel" } }, does: SHE_LIES.does, face: { ...SHE_LIES.face, boy: by(OVEN.mouth, OVEN.z) }, elli: { leaves: BEFORE_THE_MOUTH } },
         // Neither she nor the peel is seen to go: the board is before them by then.
-        { seconds: 0.8, objects: { oven: { state: "shut" } }, does: SHE_LIES.does, face: { ...SHE_LIES.face, boy: by(OVEN.mouth, OVEN.z) } },
-        { seconds: 0.5, vanish: ["witch"], objects: { peel: { state: "blocks" } }, face: { boy: by(OVEN.mouth, OVEN.z) } },
+        { seconds: 0.35, objects: { oven: { state: "shut" } }, does: SHE_LIES.does, face: { ...SHE_LIES.face, boy: by(OVEN.mouth, OVEN.z) } },
+        { seconds: 0.95, vanish: ["witch"], objects: { peel: { state: "blocks" } }, face: { boy: by(OVEN.mouth, OVEN.z) } },
         // His hat is on the table beside him.
         { seconds: 0.8, face: { boy: HAT } },
         { seconds: 0.6, objects: { hat: { state: "worn" } } },
