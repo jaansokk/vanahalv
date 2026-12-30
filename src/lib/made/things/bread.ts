@@ -156,7 +156,10 @@ const breadPeel: MadeThing = {
   states: {
     laid: { label: "Laid on two blocks" },
   },
-  body: [{ at: [(PEEL.blade[0] + PEEL.blade[1]) / 2, (PEEL.lift + 0.039) / 2, 0], size: [PEEL.blade[1] - PEEL.blade[0], PEEL.lift + 0.039, PEEL.wide] }],
+  body: [
+    { at: [(PEEL.blade[0] + PEEL.blade[1]) / 2, (PEEL.lift + 0.039) / 2, 0], size: [PEEL.blade[1] - PEEL.blade[0], PEEL.lift + 0.039, PEEL.wide] },
+    { at: [(PEEL.handle + PEEL.blade[0]) / 2, PEEL.lift + 0.024, 0], size: [PEEL.blade[0] - PEEL.handle, 0.05, 0.05] },
+  ],
   references: [
     { title: "Leivalabidas, AT _ 185 Aj 21:1", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425030", licence: "public domain", took: "Blade and round handle from one piece of wood, 1.59 m long, the handle 5 cm through and the blade 2 cm thick" },
     { title: "Leivalabidas, AT _ 160 Aj 6:5", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425239", licence: "public domain", took: "The blade's outline: straight sides, shoulders by the handle and rounded corners" },

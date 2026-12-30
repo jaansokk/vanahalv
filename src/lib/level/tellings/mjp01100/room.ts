@@ -6,7 +6,7 @@
 // time she doesn't wait for it, and it is the witch who comes in.
 //
 
-import { placeMade, type AwayDef, type BeatDef, type CompanionChange, type LevelContext, type MomentDef, type ObjectChange, type ObjectDef, type Outcome, type Scene, type SeatDef, type WorldState } from "@vanahalv/level";
+import { placeMade, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type ObjectChange, type ObjectDef, type Outcome, type Scene, type SeatDef, type WorldState } from "@vanahalv/level";
 import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, BY_THE_DOOR, DOOR, DOORSTEP, DUCKS_ASLEEP, farFromTheDoor, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR } from "./house";
 import { ACROSS, by, SEAM } from "./way";
 import { BASKET_STANDS } from "./wood";
@@ -32,7 +32,22 @@ const DISH = { eaten: onTable(-0.34, -0.185), next: onTable(0.08, -0.175), aside
 const BASKET = { at: { ...onTable(0.49, -0.21), yaw: -80 }, sitting: by(TABLE.x + 0.42, TABLE.z - 0.65), leaving: by(TABLE.x + 0.93, TABLE.z - 0.2) } as const;
 const OVEN = { x: -1.8, z: 2.6, mouth: -1.08 } as const;
 /** The peel's middle before the oven and in it, and where whoever lies on it has their hips. */
-const PEEL = { out: by(0.42, OVEN.z), in: by(-1.8, OVEN.z) } as const;
+const PEEL = { out: by(0.42, OVEN.z), in: by(-1.68, OVEN.z) } as const;
+/** On its way: up off its blocks, before the mouth with its front edge just in, and lying on the oven's floor with more than half of her in, so that it stays there by itself. */
+const PEEL_GOES = { up: by(0.42, OVEN.z, 0.085), before: by(-0.3, OVEN.z, 0.085), rests: by(-0.73, OVEN.z, 0.012), in: { ...PEEL.in, y: 0.012 } } as const;
+/** They have it by its long sides, across from each other, a hand before and a hand behind the block it lies on, and to shove it in by its handle, beside the blocks. Elli has the side to the camera, which the boy would have to walk round to. */
+const BY_ITS_SIDES: HoldsDef = {
+  object: "peel",
+  elli: { stand: [-0.06, -0.52], yaw: 12, l: [0.12, 0.258, -0.285], r: [-0.25, 0.258, -0.235] },
+  with: { boy: { stand: [-0.05, 0.61], yaw: 168, l: [-0.25, 0.258, 0.235], r: [0.14, 0.258, 0.285] } },
+};
+const BY_ITS_HANDLE: HoldsDef = {
+  object: "peel",
+  elli: { stand: [-0.93, -0.47], yaw: 25, l: [-0.68, 0.274, 0], r: [-0.79, 0.274, 0], round: true },
+  with: { boy: { stand: [-1.12, 0.57], yaw: 160, l: [-1.01, 0.274, 0], r: [-0.905, 0.274, 0], round: true } },
+};
+/** Where the board comes over from beside the mouth. */
+const BEFORE_THE_MOUTH = { x: [by(-1.1, 0).x, by(-0.4, 0).x], z: [by(0, 2.35).z, by(0, 3.8).z] } as const;
 const ON_THE_PEEL = by(0.12, OVEN.z);
 /** Where the boy stands once he has got off it: by the oven's mouth, to set the board before it at once, and out of Elli's way to the handle. */
 const BY_THE_MOUTH = by(-0.5, 1.86);
@@ -195,6 +210,10 @@ const AT_THE_TABLE = "at-the-table";
 const CHOICE = 1.2;
 const HELD_OUT = { ...inRoom(TABLE.x - 0.1, TABLE.z + 0.42), y: TABLE.top + 0.05 };
 
+/** The witch as she lies on the peel, and as they carry it, heave by heave, to a spot. */
+const SHE_LIES = { does: { witch: "lie" }, face: { witch: by(20, OVEN.z) } } as const;
+const carried = (to: typeof PEEL_GOES[keyof typeof PEEL_GOES], heaves: number, tilt: readonly [number, number]) => ({ glides: { peel: { to, with: ["witch"], heaves, tilt, part: "peel" } }, ...SHE_LIES });
+
 export const roomScene: Scene = {
   text: {
     room: ["Room", "Tuba"],
@@ -220,7 +239,7 @@ export const roomScene: Scene = {
     "give-the-twig": ["Twig through the keyhole", "Raag läbi lukuaugu"],
     "give-the-bone": ["Bone through the keyhole", "Kont läbi lukuaugu"],
     "put-wood-in": ["Put wood in the oven", "Pane puud ahju"],
-    push: ["Push", "Lükka"],
+    "take-hold": ["Take hold of the peel", "Võta labidast kinni"],
     "take-the-key": ["Take the key", "Võta võti"],
     "open-with-the-key": ["Open the low door", "Ava madal uks"],
     "try-the-low-door": ["Try the low door", "Proovi madalat ust"],
@@ -324,9 +343,10 @@ export const roomScene: Scene = {
     },
     {
       id: "push-the-peel",
-      target: { place: { ...inRoom(1.4, OVEN.z), y: 0.3 } },
-      prompt: "push",
-      reach: 1.1,
+      // From all round it, since she walks to her place at it. By its handle, where it would lose to a mouthful of the wall otherwise.
+      target: { place: { ...inRoom(1.4, OVEN.z), y: 0.5 } },
+      prompt: "take-hold",
+      reach: 2,
       offered: (ctx) => ctx.solved("witch-lies-down") && !ctx.solved("oven-shut"),
       act: () => ({ stage: "in-she-goes", objects: { peel: { state: "aside" }, oven: { state: "shut" }, hat: { state: "worn" } }, companions: { witch: { doing: "away" }, boy: waits(-0.75, -0.6) }, solve: "oven-shut", checkpoint: "by-the-oven" }),
     },
@@ -533,11 +553,18 @@ export const roomScene: Scene = {
     {
       id: "in-she-goes",
       beats: [
-        { seconds: 1, does: { witch: "lie" }, face: { witch: by(20, OVEN.z), boy: PEEL.out }, elli: { face: by(OVEN.mouth, OVEN.z, 0.4) } },
-        { seconds: 1.6, glides: { peel: { to: PEEL.in, with: ["witch"] } }, does: { witch: "lie" }, face: { witch: by(20, OVEN.z), boy: by(OVEN.mouth, OVEN.z) } },
-        // The boy is at the board at once.
-        { seconds: 0.7, vanish: ["witch"], objects: { peel: { state: "aside" } } },
-        { seconds: 1.3, objects: { oven: { state: "shut" } } },
+        { seconds: 0.3, waits: 4, holds: BY_ITS_SIDES, ...SHE_LIES, elli: { face: by(OVEN.mouth, OVEN.z, 0.4) } },
+        { seconds: 1.05, ...SHE_LIES },
+        // It doesn't give at once, and then her head goes down first.
+        { seconds: 1.3, ...carried(PEEL_GOES.up, 1, [2.5, 0]) },
+        { seconds: 2.3, ...carried(PEEL_GOES.before, 3, [2.5, 0]) },
+        { seconds: 1.5, ...carried(PEEL_GOES.rests, 2, [0, 0]) },
+        { seconds: 1.3, holds: BY_ITS_HANDLE, ...SHE_LIES },
+        { seconds: 1.9, ...carried(PEEL_GOES.in, 3, [0, 0]) },
+        { seconds: 0.5, holds: null, ...SHE_LIES },
+        // The board comes over where Elli stands.
+        { seconds: 0.3, waits: 1.2, vanish: ["witch"], objects: { peel: { state: "aside" } }, elli: { leaves: BEFORE_THE_MOUTH }, face: { boy: by(OVEN.mouth, OVEN.z) } },
+        { seconds: 1.3, objects: { oven: { state: "shut" } }, face: { boy: by(OVEN.mouth, OVEN.z) } },
         // His hat is on the table beside him.
         { seconds: 0.8, face: { boy: HAT } },
         { seconds: 0.6, objects: { hat: { state: "worn" } } },
