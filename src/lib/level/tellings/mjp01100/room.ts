@@ -401,7 +401,8 @@ export const roomScene: Scene = {
       prompt: "put-wood-in",
       reach: 1,
       offered: (ctx) => ctx.solved("witch-seen") && !ctx.solved("oven-hot"),
-      act: () => ({ stage: "he-lies-down-wrong", objects: { oven: { state: "burning" }, peel: { state: "laid" } }, companions: { boy: { doing: "waiting", place: { location: ROOM, ...BY_THE_MOUTH } }, witch: waits(1.0, 1.7) }, solve: "oven-hot", checkpoint: "by-the-oven" }),
+      // Nothing is saved here: from this on it goes by itself to where they can be too late, and would again after each time they were.
+      act: () => ({ stage: "he-lies-down-wrong", objects: { oven: { state: "burning" }, peel: { state: "laid" } }, companions: { boy: { doing: "waiting", place: { location: ROOM, ...BY_THE_MOUTH } }, witch: waits(1.0, 1.7) }, solve: "oven-hot" }),
     },
     {
       id: "push-the-peel",
@@ -527,7 +528,7 @@ export const roomScene: Scene = {
       }),
     },
     {
-      // She doesn't lie there for ever. It ends as his finger does, and they are shown how to lie down once more.
+      // She doesn't lie there for ever. It ends as his finger does, and they are back before the wood was put in.
       id: "nobody-takes-hold",
       area: { x: [by(-IN.x, 0).x, by(IN.x, 0).x], z: [by(0, IN.parted[1]).z, by(0, IN.south).z] },
       active: (ctx) => ctx.solved("witch-lies-down") && !ctx.solved("oven-shut"),

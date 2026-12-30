@@ -149,14 +149,15 @@ describe("the oven", () => {
     const lit = does(level, s, "put-wood-in-the-oven", WOOD);
     const down = comes(level, lit, WOOD).state;
 
-    it("gives them five seconds to take hold of it, wherever she stands, and then it is he who is lost, and they are shown again", () => {
+    it("gives them five seconds to take hold of it, wherever she stands, and then it is he who is lost, and they are back before the wood went in", () => {
       for (const where of [WOOD, HANDLE, HAT, DOOR, STOOL]) {
         expect(comes(level, down, where, { stays: SHE_LIES_FOR - 0.1 }).state).toBe(down);
         const late = comes(level, down, where, { stays: SHE_LIES_FOR });
         expect(late.happened).toEqual(["nobody-takes-hold"]);
-        // Back where the boy had shown it wrong: with her there it goes on by itself.
-        expect([late.state.checkpoint, late.state.world]).toEqual(["by-the-oven", lit.world]);
-        const again = comes(level, late.state, WOOD).state;
+        expect([late.state.checkpoint, late.state.world]).toEqual(["at-the-table", s.world]);
+        // Nothing goes on until she puts the wood in, however long that takes, so nobody is lost over and over.
+        for (const now of [late.state, resumed(level, late.state)]) for (const p of [STOOL, WOOD]) expect(comes(level, now, p, { stays: 600 }).happened).toEqual([]);
+        const again = comes(level, does(level, late.state, "put-wood-in-the-oven", WOOD), WOOD).state;
         expect(again.world).toEqual(down.world);
         expect(offered(level, again, HANDLE)).toBe("push-the-peel");
       }
