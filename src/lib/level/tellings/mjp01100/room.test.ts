@@ -145,6 +145,13 @@ describe("the gold", () => {
   });
 });
 
+describe("the wall from inside", () => {
+  it("can be eaten, but not while the witch is in", () => {
+    const wall = { location: "room", ...by(2.05, 3.1) };
+    expect(["in-the-house", "the-bone-is-shown", "the-witch-is-in", "the-oven-is-shut"].map((name) => offered(level, at(name), wall))).toEqual(["eat-the-wall", "eat-the-wall", null, "eat-the-wall"]);
+  });
+});
+
 describe("the boy on his stool", () => {
   const first = at("the-bowl-is-empty");
   const second = does(level, at("the-twig-is-shown"), "eat-the-bird", STOOL);

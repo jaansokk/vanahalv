@@ -452,11 +452,12 @@ export const roomScene: Scene = {
       act: () => ({ objects: { "house-door": { state: "open" } } }),
     },
     {
-      // To play with: the walls are bread on this side too.
+      // To play with: the walls are bread on this side too. Not while the witch is in, when it would come up beside the peel's handle.
       id: "eat-the-wall",
       target: { place: { ...inRoom(IN.x - 0.05, 3.1), y: 0.7 } },
       prompt: "break-off",
       reach: 1.1,
+      offered: (ctx) => !ctx.solved("she-came-in") || ctx.solved("oven-shut"),
       act: (ctx) => ({ facts: { bites: (ctx.world.facts.bites as number) + 1 } }),
     },
   ],
