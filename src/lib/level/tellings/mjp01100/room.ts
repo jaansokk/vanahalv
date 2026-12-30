@@ -56,6 +56,8 @@ const BY_THE_PEEL = by(0, 2);
 const OVER_THE_PEEL = by(1.15, 1.75);
 /** The way in to the peel, and round it: Elli steps back from it, to where the doorway doesn't hide her. */
 const THEIR_WAY: Area = { x: [by(0.2, 0).x, by(IN.x, 0).x], z: [by(0, -0.3).z, by(0, IN.south).z] };
+/** Round where the boy gets up from his stool: free ground as long as he sits, so Elli may stand there. */
+const WHERE_HE_GETS_UP: Area = { x: [BY_HIS_STOOL.x - 0.3, BY_HIS_STOOL.x + 0.3], z: [BY_HIS_STOOL.z - 0.3, BY_HIS_STOOL.z + 0.3] };
 /** The wood, in the corner by the oven: whoever takes some is out of the peel's way. */
 const WOOD = { x: -0.7, z: 3.55 } as const;
 const STICK = { x: 1.25, z: -0.93 } as const;
@@ -125,6 +127,8 @@ const laid = (what: Thing): Readonly<Record<string, ObjectChange>> => Object.fro
 const sheLooks = (what: Thing): MomentDef => ({
   id: `${what}-held-out`,
   beats: [
+    // He takes his finger down, and Elli steps out of his way if she stands where he gets up.
+    { seconds: 0.6, waits: 2, does: { boy: "sit" }, elli: { face: by(TABLE.x - 0.95, TABLE.z - 0.115, 1), leaves: WHERE_HE_GETS_UP } },
     { seconds: 2.2, objects: what === "twig" ? { hat: { state: "plain" } } : { bird: { state: "bare" } }, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
     // It comes out while she is still picking, and she looks up.
     { seconds: 1.5, away: FROM_OUTSIDE, objects: { "through-the-keyhole": { state: what } }, does: { "old-woman": "pick" } },

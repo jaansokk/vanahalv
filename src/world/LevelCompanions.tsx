@@ -8,7 +8,7 @@ import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
 import { figureClips } from "../lib/clips";
 import { BODY } from "../lib/level/bodies";
-import { COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
+import { bodyAt, COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, Id, LevelModule, LevelState, WorldState } from "../lib/level/contract";
 import { waterOf, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
@@ -105,8 +105,9 @@ interface Gait {
   how: Carriage;
   /** Whether it steps round on the spot. */
   turning: boolean;
-  /** How far its figure is from where it stands, on its way to a seat or on it. */
+  /** How far its figure is from where it stands, on its way to a seat or on it, and whether its body is on the seat. */
   seated: Seated;
+  onSeat: boolean;
   /** What a moment has it do where it stands, or have hold of, and how far it has turned to water. */
   does: string | null;
   holds: PersonMotion["holds"];
@@ -139,7 +140,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, does: null, holds: undefined, water: null, draw: null });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, onSeat: false, does: null, holds: undefined, water: null, draw: null });
   const figure = useRef<Group>(null);
   const height = heightIn(module, def.id);
   const made = madeId(def.asset);
@@ -173,9 +174,12 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
       const way = Math.atan2(w.x - g.position.x, w.z - g.position.z) / DEG;
       const put = !l.on || moved > PUT;
       const was = b.translation();
-      const to = { x: w.x, y: w.y, z: w.z };
-      if (Math.hypot(to.x - was.x, to.y - was.y, to.z - was.z) > PUT) b.setTranslation(to, true);
+      // Seated for good, its body is on the seat with it, and is there at once.
+      const at = bodyAt(w);
+      const to = { x: at.x, y: at.y, z: at.z };
+      if (Math.hypot(to.x - was.x, to.y - was.y, to.z - was.z) > PUT || l.onSeat !== (at !== w)) b.setTranslation(to, true);
       else b.setNextKinematicTranslation(to);
+      l.onSeat = at !== w;
       l.on = true;
       l.shown = w.shown;
       l.does = w.does && l.speed < 0.1 ? w.does : null;

@@ -6,7 +6,7 @@ import { SPEED } from "../locomotion";
 import { paced, type Vec3 } from "../traversal/body";
 import { groundBelow } from "../traversal/terrain";
 import { elliParts, heights, heldUp, inTheWay, nearest, type Part } from "./bodies";
-import { COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
+import { bodyAt, COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
 import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
 import { comesTo, ELLI, hasHold, stepGoing, type Going, type Short, type Stand as Standing } from "./holding";
@@ -147,7 +147,9 @@ function check(o: Outing, was: ReadonlyMap<Id, Walker>, seen: (at: Vec3, height:
     const w = o.company.walkers.find((x) => x.id === p.id)!;
     if (nearest(her, p) < -0.02) say(`${p.id} is ${(-nearest(her, p)).toFixed(3)} m into Elli`);
     for (const q of posts.slice(i + 1)) if (nearest([p], q) < -0.005) say(`${p.id} is in ${q.id}`);
-    for (const q of [...o.others, ...solids.filter((s) => heights(s)[1] > p.y0 + 0.35)]) if (nearest([p], q) < -0.005) say(`${p.id} is in ${q.id}`);
+    // One on its seat is in the seat, and its knees are under the table.
+    const around = bodyAt(w) === w ? solids.filter((s) => heights(s)[1] > p.y0 + 0.35) : [];
+    for (const q of [...o.others, ...around]) if (nearest([p], q) < -0.005) say(`${p.id} is in ${q.id}`);
     const before = was.get(p.id);
     if (!before) return;
     const went = Math.hypot(w.x - before.x, w.z - before.z);

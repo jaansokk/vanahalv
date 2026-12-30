@@ -3,8 +3,9 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
-import { gather } from "../../companions";
-import { actOut } from "../../companionsTesting";
+import { elliParts, nearest } from "../../bodies";
+import { companyParts, gather } from "../../companions";
+import { actOut, goTo, outing, WALK } from "../../companionsTesting";
 import { comes, does, offered, resumed, together } from "../../playTesting";
 import { beforeSeat, wayToSeat } from "../../sitting";
 import { arrivalAt, arrive, commitStaged, interact, type Staged } from "../../state";
@@ -141,6 +142,41 @@ describe("the gold", () => {
     for (const s of [shut, at("the-gold-is-open")]) expect(offered(level, s, DOOR)).not.toBe("open-the-house-door");
     expect(offered(level, at("the-way-out"), DOOR)).toBeNull();
     expect(at("the-way-out").world.objects["house-door"]!.state).toBe("open");
+  });
+});
+
+describe("the boy on his stool", () => {
+  const first = at("the-bowl-is-empty");
+  const second = does(level, at("the-twig-is-shown"), "eat-the-bird", STOOL);
+  /** Where he stood before he sat down, and gets up again. */
+  const { place, stays } = first.world.companions!.boy! as { place: Place; stays: { sit: { x: number; z: number } } };
+
+  it("is in Elli's way where he is seen, and not where he stood before he sat down", () => {
+    const o = outing(level, "at-the-table", 16 / 9, first);
+    for (const [x, z] of [STANDS.beyondTheTable, STANDS.byTheHat]) goTo(o, { x, z }, WALK());
+    expect(goTo(o, place, WALK())).toBeLessThan(0.05);
+    // On towards him she comes no further than his body lets her.
+    expect(goTo(o, stays.sit, WALK())).toBeGreaterThan(0.45);
+    expect(o.wrong).toEqual([]);
+  });
+
+  it.each([
+    ["twig", first, "give-the-twig"],
+    ["bone", second, "give-the-bone"],
+  ] as const)("gets up for the %s only once Elli has stepped off the ground he gets up on", (_, state, id) => {
+    const where = { ...place, y: 0 };
+    const now = stages(state, id, where);
+    // He sat down while she was elsewhere, and she has come to where he stood since.
+    const company = gather(level, state, here(STANDS.beyondTheTable), state.checkpoint);
+    expect(company.walkers.find((w) => w.id === "boy")).toMatchObject({ sit: stays.sit, x: place.x, z: place.z });
+    let up = 0;
+    actOut(level, state, company, now.moment, where, 1 / 60, (c, st, feet) => {
+      const boy = c.walkers.find((w) => w.id === "boy")!;
+      if (boy.sit) return;
+      up++;
+      if (st.beat < 3) expect(nearest(elliParts(feet), companyParts(level, c).find((p) => p.id === "boy")!), `beat ${st.beat}`).toBeGreaterThan(-0.02);
+    });
+    expect(up).toBeGreaterThan(60);
   });
 });
 

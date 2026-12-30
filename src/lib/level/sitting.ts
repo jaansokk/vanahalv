@@ -1,7 +1,8 @@
 // Sitting down in a staged moment (./contract.ts `SeatDef`): how Elli comes to stand before a seat,
 // how she gets up onto it and is posed on it, and where a companion's figure is as it sits beside her.
 // Only how they are drawn: she stands before the seat, and they where they walked to, for everything
-// else, so nothing is left over once it ends. Her pose is one of ../workPose.ts's, a stand-in posed
+// else, so nothing is left over once it ends. Only one that stays seated in play is on its seat for
+// everybody (./companions.ts `bodyAt`). Her pose is one of ../workPose.ts's, a stand-in posed
 // by code until a clip replaces it. Pure, so it can be tested. See ./README.md, Staged moments.
 
 import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";

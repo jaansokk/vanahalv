@@ -200,7 +200,7 @@ export const companyGround = (module: LevelModule, state: LevelState): Ground =>
 
 /** The companions' bodies where they stand, for what keeps clear of them. One that has vanished has none. */
 export function companyParts(module: LevelModule, company: Company, except?: Id): Post[] {
-  return company.walkers.filter((w) => w.id !== except && !gone(w)).map((w) => figurePost(w.id, w, heightIn(module, w.id)));
+  return company.walkers.filter((w) => w.id !== except && !gone(w)).map((w) => figurePost(w.id, bodyAt(w), heightIn(module, w.id)));
 }
 
 /** Whether `camera` frames any of a figure `height` tall standing at `at`, or nearly does: its feet, its middle, its head or its sides. */
@@ -272,6 +272,12 @@ const newWalker = (id: Id, at: Vec3, yaw: number, doing: Walker["doing"], to: Sp
 
 /** Whether `w` sits or lies where it waits, so it neither steps aside nor is moved. */
 const stays = (w: Walker): boolean => w.doing === "waiting" && (w.sit !== undefined || w.does !== undefined);
+
+/**
+ * Where the body of `w` is, for everybody else: where it stands, and for one that stays seated on its
+ * seat, where it is seen. Its place before the seat is free ground then.
+ */
+export const bodyAt = (w: Walker): Vec3 => (stays(w) && w.sit && !w.walk ? { x: w.sit.x, y: w.y, z: w.sit.z } : w);
 
 /** How far from its place one may be and still sit down, or do there what it does. */
 const BY_ITS_PLACE = 0.5;
@@ -361,8 +367,9 @@ export function gather(module: LevelModule, state: LevelState, at: Place, restar
       beside.push(c.id);
       continue;
     }
-    walkers.push(staying(newWalker(c.id, spot, s.stays?.sit?.yaw ?? s.stays?.yaw ?? yawTo(spot, at), "waiting", s.place!, 1), s));
-    taken.push(figurePost(c.id, spot, heightOf(c)));
+    const w = staying(newWalker(c.id, spot, s.stays?.sit?.yaw ?? s.stays?.yaw ?? yawTo(spot, at), "waiting", s.place!, 1), s);
+    walkers.push(w);
+    taken.push(figurePost(c.id, bodyAt(w), heightOf(c)));
   }
   const places = placesBeside(module, state, at, restart, beside, taken.slice(1));
   for (const [id, spot] of places) {
@@ -567,10 +574,15 @@ class Stepping {
     return figurePost(w.id, w, this.height(w.id));
   }
 
+  /** Another's body, on its seat if it stays there. */
+  bodyOf(w: Walker): Post {
+    return this.post({ ...bodyAt(w), id: w.id });
+  }
+
   /** Everyone but `id`: Elli, the movers and the other companions. */
   bodies(id: Id): Part[] {
     const past = passes(this.walkers.find((w) => w.id === id));
-    return [...this.elli, ...this.around.others, ...(past ? [] : this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.post(o)))];
+    return [...this.elli, ...this.around.others, ...(past ? [] : this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.bodyOf(o)))];
   }
 
   location(): Id {
@@ -698,7 +710,7 @@ class Stepping {
     this.planned = true;
     w.rest = COMPANIONS.rest;
     w.stuck = 0;
-    const others = passes(w) ? [] : this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.post(o));
+    const others = passes(w) ? [] : this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.bodyOf(o));
     const round = (still: readonly Post[], to: Spot = goal, near?: number) => wayRound(this.groundOf(w), w, to, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap), near);
     // Round the others too if it can. Where they stand in the only way it goes through them, and they
     // make room as it comes, or a few who each wait for the next to move would stand there for good.
