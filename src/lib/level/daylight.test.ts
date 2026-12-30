@@ -95,6 +95,29 @@ describe("the light as it is seen through a change", () => {
     expect(furthest(seen[seen.length - 1]!.light, lightOf(createLive(presetFor({ time: "night", weather: "fog" }))))).toBeLessThan(0.01);
   });
 
+  it("never moves a shadow: the light goes out where it stands before the next comes up elsewhere", () => {
+    const from = { sunset: "evening", evening: "night", night: "sunset" } as const;
+    for (const [time, next] of Object.entries(from) as [TimeOfDay, TimeOfDay][]) {
+      const live = createLive(presetFor({ time, weather: "fog" }));
+      const [was, is] = [time, next].map((t) => presetFor({ time: t, weather: "fog" }));
+      let day = daylightOf(time);
+      let dark = 0;
+      for (let t = 0; t < 40; t += DT) {
+        day = stepDaylight(turnTo(day, next, 25), DT);
+        const [stood, shone] = [live.shadesFrom.clone(), live.keyIntensity];
+        stepLiveMixed(live, parts(day), 1 - Math.exp(-1.4 * DT));
+        if (!live.shadesFrom.equals(stood)) {
+          expect(shone).toBeLessThan(0.02);
+          dark++;
+        }
+      }
+      expect(dark).toBe(1);
+      expect(was!.keyPosition).not.toEqual(is!.keyPosition);
+      expect(live.shadesFrom.toArray()).toEqual(is!.keyPosition);
+      expect(live.keyIntensity).toBeCloseTo(is!.keyIntensity, 1);
+    }
+  });
+
   it("lets a shade fall at its own quicker pace meanwhile", () => {
     const with_ = play(8, (t, d) => ({ day: turnTo(d, "night"), dim: t > 3 ? 0.5 : 0 }));
     const without = play(8, (_, d) => ({ day: turnTo(d, "night") }));
