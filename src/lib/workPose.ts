@@ -5,9 +5,10 @@
 // be tested on her body without a renderer.
 
 import { Quaternion, Vector3, type Object3D } from "three";
+import { basketHand, heldFrom, type Bearing } from "./level/onArm";
 import { LEAN_HIPS, type WorkHand, type WorkPose } from "./level/work";
 import { aimLimb, bendLeg, layHand, leanBone } from "./pose";
-import type { Vec3 } from "./traversal/body";
+import { sized, type Vec3 } from "./traversal/body";
 
 type Bones = ReadonlyMap<string, Object3D>;
 
@@ -41,6 +42,16 @@ function turnTo(bone: Object3D, world: Quaternion): void {
   bone.updateWorldMatrix(false, true);
 }
 
+/** How a nod is shared between her neck and her head. */
+const NOD = [
+  ["neck_01", 0.4],
+  ["Head", 0.6],
+] as const;
+/** Between her lips, in her head's own space: x to her left, y up and z the way her face looks. Measured from the model. */
+export const MOUTH = { x: 0, y: 0.039, z: 0.099 } as const;
+/** How far ahead and up a hand keeps halfway to her mouth, so that it comes round her chin: the grown Elli's, `sized`. */
+const ROUND_CHIN = { x: 0, y: 0.025, z: 0.045 } as const;
+
 /** Her hips, legs and back as `pose` has them, `pose.weight` of the way from how they are. */
 export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, at: Footing): void {
   const { ahead, across } = at;
@@ -66,12 +77,18 @@ export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, at: Fo
     // Her feet stay flat, or turned down about the balls of them as her heels come up.
     turnTo(leg.foot, leg.flat);
     if (goes) leanBone(leg.foot, across, goes.toes * w);
+    if (goes?.turn) leanBone(leg.foot, UP, goes.turn * w);
     const long = Math.hypot(leg.ball.x - leg.ankle.x, leg.ball.z - leg.ankle.z);
     if (heels > 0 && long > 1e-4) leanBone(leg.foot, across, Math.asin(Math.min(0.9, heels / long)));
   }
   const [low, high] = [bones.get("spine_01"), bones.get("spine_03")];
   if (low) leanBone(low, across, pose.lean * (1 - LEAN_HIPS) * w);
   if (high) leanBone(high, ahead, pose.roll * w);
+  if (pose.nod)
+    for (const [name, part] of NOD) {
+      const bone = bones.get(name);
+      if (bone) leanBone(bone, across, pose.nod * part * w);
+    }
   if (pose.shrug > 0)
     for (const side of SIDES) {
       const [collar, arm] = [bones.get(`clavicle_${side}`), bones.get(`upperarm_${side}`)];
@@ -80,6 +97,14 @@ export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, at: Fo
       leanBone(collar, ahead, (side === "l" ? 1 : -1) * Math.asin(Math.min(0.6, (pose.shrug * w) / Math.max(long, 1e-3))));
     }
   model.updateWorldMatrix(false, true);
+}
+
+/** How much higher a hand goes halfway to the basket on her other arm, to come in over its rim: the grown Elli's, `sized`. */
+const OVER_RIM = 0.05;
+/** Where a basket on her left arm hangs from it, as her bones have that arm now, in the world. Null where the rig lacks a joint of it. */
+export function hoopHeld(bones: Bones): Vec3 | null {
+  const [lower, hand] = [bones.get("lowerarm_l"), bones.get("hand_l")];
+  return lower && hand ? heldFrom(lower.getWorldPosition(new Vector3()), hand.getWorldPosition(new Vector3())) : null;
 }
 
 const FINGERS = ["index", "middle", "ring", "pinky"] as const;
@@ -91,7 +116,9 @@ const palm = new Vector3();
 const way = new Vector3();
 const elbow = new Vector3();
 const shoulder = new Vector3();
-
+const lips = new Vector3();
+const face = new Quaternion();
+const turned = new Vector3();
 
 function grip(bones: Bones, side: "l" | "r", to: WorkHand, at: Footing): void {
   const bone = (name: string) => bones.get(`${name}_${side}`);
@@ -101,12 +128,33 @@ function grip(bones: Bones, side: "l" | "r", to: WorkHand, at: Footing): void {
   standing(to.wrist, at, spot);
   // Her elbows out and back with her hands low, and out and ahead with them over her head.
   const over = Math.min(1, Math.max(0, (spot.y - upper.getWorldPosition(shoulder).y) / shoulder.distanceTo(lower.getWorldPosition(way))));
-  elbow.copy(at.across).multiplyScalar(out).addScaledVector(at.ahead, -0.6 + 1.3 * over).addScaledVector(UP, -0.7 * (1 - over));
+  if (to.elbow) inWorld(to.elbow, at, elbow);
+  else elbow.copy(at.across).multiplyScalar(out).addScaledVector(at.ahead, -0.6 + 1.3 * over).addScaledVector(UP, -0.7 * (1 - over));
+  inWorld(to.along, at, along).normalize();
+  inWorld(to.across, at, little).normalize();
+  // On its way to her mouth, wherever that is now, and turned with her face.
+  const head = to.mouth && to.mouth.by > 0 ? bones.get("Head") : undefined;
+  if (head && to.mouth) {
+    const { by, ...there } = to.mouth;
+    head.localToWorld(lips.copy(MOUTH));
+    head.getWorldQuaternion(face);
+    const faced = (v: Vec3) => turned.set(v.x, v.y, v.z).applyQuaternion(face);
+    spot.lerp(faced(there.wrist).add(lips), by).addScaledVector(inWorld(ROUND_CHIN, at, turned), sized(4 * by * (1 - by)));
+    elbow.normalize().lerp(faced(there.elbow).normalize(), by);
+    along.lerp(faced(there.along).normalize(), by).normalize();
+    little.lerp(faced(there.across).normalize(), by).normalize();
+  }
+  // Or to over the basket on her other arm, wherever that has it.
+  const held = to.basket && to.basket.by > 0 ? hoopHeld(bones) : null;
+  if (held && to.basket) {
+    const { by, ...there } = to.basket;
+    spot.lerp(inWorld(there.wrist, at, turned).add(place.set(held.x, held.y, held.z)), by).addScaledVector(UP, sized(OVER_RIM * 4 * by * (1 - by)));
+    along.lerp(inWorld(there.along, at, turned).normalize(), by).normalize();
+    little.lerp(inWorld(there.across, at, turned).normalize(), by).normalize();
+  }
   bendLeg(upper, lower, hand, spot, elbow);
   const [middle, first, last] = [bone("middle_01"), bone("index_01"), bone("pinky_01")];
   if (!middle || !first || !last) return;
-  inWorld(to.along, at, along).normalize();
-  inWorld(to.across, at, little).normalize();
   layHand(hand, middle, first, last, along, little);
   // Her palm faces what she grips, and her fingers close round it.
   palm.crossVectors(along, little).multiplyScalar(-out).normalize();
@@ -143,18 +191,43 @@ export function handNow(bones: Bones): WorkHand | null {
   return { wrist, along: out, across };
 }
 
+/** Her left arm with a basket on it, as she bears it, her shoulder where her bones have it now. */
+function bearing(bones: Bones, how: Bearing, at: Footing, swing = 0): WorkHand | null {
+  const upper = bones.get("upperarm_l");
+  if (!upper) return null;
+  upper.getWorldPosition(shoulder).sub(place.set(at.feet.x, at.feet.y, at.feet.z));
+  return basketHand({ x: shoulder.dot(at.across), y: shoulder.y, z: shoulder.dot(at.ahead) }, how, swing);
+}
+
+/** The joints of her left arm and hand. */
+export const LEFT_ARM = /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb).*_l$/;
+/**
+ * Her left arm raised for the basket that hangs from it, `weight` of the way from how the clip has it, she
+ * standing at `at`, and with it as much of her other arm's `swing` as she lets it (./level/onArm.ts). As she
+ * hesitates over it she lifts it before her, `lift` of the way.
+ */
+export function armWithBasket(bones: Bones, weight: number, swing: number, at: Footing, lift = 0): void {
+  const to = weight > 0 && bearing(bones, { lifts: lift }, at, swing);
+  if (!to) return;
+  const arm = armsNow(bones, LEFT_ARM);
+  grip(bones, "l", to, at);
+  if (weight < 1) for (const { bone, was } of arm) bone.quaternion.copy(turn.slerpQuaternions(was, bone.quaternion, weight));
+  bones.get("upperarm_l")?.updateWorldMatrix(false, true);
+}
+
 const ARM = /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb).*_[lr]$/;
 
-/** Each joint of her arms and her hands as it is turned now. */
-export function armsNow(bones: Bones): { bone: Object3D; was: Quaternion }[] {
-  return [...bones].flatMap(([name, bone]) => (ARM.test(name) ? [{ bone, was: bone.quaternion.clone() }] : []));
+/** Each joint of her arms and her hands, or of `those` of them, as it is turned now. */
+export function armsNow(bones: Bones, those = ARM): { bone: Object3D; was: Quaternion }[] {
+  return [...bones].flatMap(([name, bone]) => (those.test(name) ? [{ bone, was: bone.quaternion.clone() }] : []));
 }
 
 /** Both her hands where `pose` has them, `pose.weight` of the way from how they are, she standing at `at`. */
 export function handsAtWork(bones: Bones, pose: WorkPose, at: Footing): void {
   if (pose.weight <= 0) return;
   const arms = armsNow(bones);
-  for (const side of SIDES) grip(bones, side, pose.hands[side], at);
+  // A basket on her left arm first: her other hand may be over it.
+  for (const side of SIDES) grip(bones, side, (side === "l" && pose.bears && bearing(bones, pose.bears, at)) || pose.hands[side], at);
   if (pose.weight < 1) for (const { bone, was } of arms) bone.quaternion.copy(turn.slerpQuaternions(was, bone.quaternion, pose.weight));
   for (const side of SIDES) bones.get(`upperarm_${side}`)?.updateWorldMatrix(false, true);
 }

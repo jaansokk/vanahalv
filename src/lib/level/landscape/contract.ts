@@ -2,14 +2,18 @@
 // drawn: the plain boxes stay what Elli walks on, nothing here is solid, and nothing here is saved.
 // Data only. See ../README.md, Landscape.
 
+import type { TimeOfDay } from "../../timeOfDay";
 import type { Area, Id, Spot } from "../contract";
 
-/** What land can be made of. */
-export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders"] as const;
+/**
+ * What land can be made of. `peat` is the bare ground by a forest lake: brown sand with black soil
+ * showing through it and dropped needles on it, darkest by the water, and with no shine to it.
+ */
+export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss", "peat"] as const;
 export type LandKind = (typeof LAND_KINDS)[number];
 
 /** What can stand or lie on it. */
-export const PLANT_IDS = ["spruce", "pine", "birch", "alder", "bush", "tall-grass", "reeds", "stone", "fallen-wood"] as const;
+export const PLANT_IDS = ["spruce", "pine", "birch", "alder", "bush", "tall-grass", "reeds", "stone", "fallen-wood", "low-shrub", "moss-cushion", "fern", "sedge", "lily-pads"] as const;
 export type PlantId = (typeof PLANT_IDS)[number];
 
 /** A stretch of ground: a rectangle, a round, or a strip along a line, whose corners are rounded off. */
@@ -19,6 +23,11 @@ export type Region = Area | { at: Spot; radius: number } | { line: readonly Spot
 export interface GroundDef {
   shapes: readonly Id[];
   of: LandKind;
+  /**
+   * Whether they lie side by side along z as strips of one slope, as a winding shore's do: then each is
+   * drawn running into the next, with no edge between them. Give neighbours nearly the same height.
+   */
+  smooth?: boolean;
 }
 
 /** A road, along a line whose corners are rounded off. It can go on beyond where Elli walks. */
@@ -45,11 +54,18 @@ export interface RiseDef {
 
 /**
  * Still water: a stretch beyond play, under which the land goes down from a ragged shore, or a
- * `water` shape of the level's, drawn as the same water in place of its box.
+ * `water` shape of the level's, drawn as the same water in place of its box. With `dark` it is a forest
+ * lake's or a bog pool's: greenish black from a step off its shore, and it gives back little of the sky.
+ * A `shore` of `peat` is bare only where it lies low, and unevenly: what grows on the land under it comes
+ * down over it in tongues, here and there right to the water.
  */
-export type WaterDef = { in: Area; y: number; shore?: LandKind } | { shape: Id; shore?: LandKind };
+export type WaterDef = ({ in: Area; y: number } | { shape: Id }) & { shore?: LandKind; dark?: true };
 
-/** Plants scattered over a stretch of ground, the same on every load. */
+/**
+ * Plants scattered over a stretch of ground, the same on every load. None stands where anyone walks but
+ * the undergrowth, `low-shrub`, `moss-cushion`, `fern` and `sedge`: that grows there too, and Elli goes
+ * through it. `sedge` stands in the shallows as well, and `lily-pads` lie only on deeper water.
+ */
 export interface PlantingDef {
   in: Region | readonly Region[];
   /** How many to 100 square metres, before any gives way to a road, a sightline or Elli. */
@@ -66,7 +82,7 @@ export interface PlantingDef {
  */
 export interface StandingDef {
   shapes: readonly Id[];
-  of: Exclude<PlantId, "tall-grass" | "reeds">;
+  of: Exclude<PlantId, "tall-grass" | "reeds" | "low-shrub" | "moss-cushion" | "fern" | "sedge" | "lily-pads">;
   /** A tree's size, as a share of its usual one: 1 by default. A stone, a bush and a trunk fit their boxes. */
   size?: number;
 }
@@ -85,6 +101,9 @@ export interface BorderDef {
   size?: readonly [number, number];
 }
 
+/** A share that says what the air is like: always the same, or by the time of day, and the default at those it leaves out. */
+export type Air = number | Readonly<Partial<Record<TimeOfDay, number>>>;
+
 /** How one location looks. */
 export interface PlaceLook {
   /** A side view's painted plate, by its name (../../backdrops.ts), in its variant for the time of day. None by default. */
@@ -93,9 +112,11 @@ export interface PlaceLook {
   open?: boolean;
   /** Dark plants close to a side view's camera, low enough to hide nothing of Elli. None by default. */
   foreground?: boolean;
-  /** How much of the time of day's mist and fog there is, from 0.25 to 2: 1 by default. No sky ever clears. */
-  mist?: number;
-  fog?: number;
+  /** How much of the time of day's mist and fog there is, from 0.25 to 2: 1 by default. One share, or one for each time of day that needs its own. No sky ever clears. */
+  mist?: Air;
+  fog?: Air;
+  /** How pale they are, from 0 to 1: 0, the time of day's own colours, by default. A night's are nearly black, so where more `light` falls than a night has, they only darken it unless they are paler. */
+  pale?: Air;
   /** How much of the time of day's own light falls there, from 0.5 to 10: 1 by default. More lets a dark place be read on a small screen, and leaves its sky, its fires and its lamps as they are. */
   light?: number;
 }

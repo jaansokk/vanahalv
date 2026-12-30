@@ -27,6 +27,7 @@ export {
   FELL,
   HANGS_S,
   arrivalAt,
+  dueFor,
   arrive,
   checkpointPlace,
   bookOf,

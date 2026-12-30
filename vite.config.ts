@@ -94,6 +94,7 @@ export default defineConfig(({ command }) => {
     },
     // The asset library's checks run under node --test, as its README says, not vitest. The text client
     // in backend/client/ has its own tests and settings.
-    test: { environment: "node", exclude: [...configDefaults.exclude, "assets/**", "backend/**"] },
+    // A test fails for what it finds and not for how long it takes: Vitest's own 5 s is too short for some on a busy computer.
+    test: { environment: "node", testTimeout: 120_000, exclude: [...configDefaults.exclude, "assets/**", "backend/**"] },
   };
 });

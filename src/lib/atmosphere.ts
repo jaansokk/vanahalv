@@ -47,7 +47,12 @@ export type Preset = Record<ColorKey, string> &
   };
 
 export type LiveAtmosphere = Record<ColorKey, Color> &
-  Record<NumberKey, number> & { keyPosition: Vector3 };
+  Record<NumberKey, number> & {
+    /** Where the sky glows, and its moon stands. */
+    keyPosition: Vector3;
+    /** Where the key light shines from, and so which way shadows fall: the same, but for a change of the time of day. */
+    shadesFrom: Vector3;
+  };
 
 /** The dream: night, stars, moonlight, a fire burnt almost out and still smoking. */
 export const DREAM: Preset = {
@@ -403,7 +408,7 @@ export function showsClearSky(p: Preset): boolean {
 }
 
 export function createLive(p: Preset): LiveAtmosphere {
-  const live = { keyPosition: new Vector3(...p.keyPosition) } as LiveAtmosphere;
+  const live = { keyPosition: new Vector3(...p.keyPosition), shadesFrom: new Vector3(...p.keyPosition) } as LiveAtmosphere;
   for (const k of COLOR_KEYS) live[k] = new Color(p[k]);
   for (const k of NUMBER_KEYS) live[k] = p[k];
   return live;
@@ -417,6 +422,7 @@ export function stepLive(live: LiveAtmosphere, target: Preset, t: number): void 
   for (const k of COLOR_KEYS) live[k].lerp(scratch.set(target[k]), t);
   for (const k of NUMBER_KEYS) live[k] += (target[k] - live[k]) * t;
   live.keyPosition.lerp(scratchV.set(...target.keyPosition), t);
+  live.shadesFrom.lerp(scratchV, t);
 }
 
 /** A preset and its share of the light, from 0 to 1. */
@@ -425,7 +431,16 @@ export type Part = readonly [preset: Preset, share: number];
 const sum = new Color();
 const sumV = new Vector3();
 
-/** Ease the live atmosphere towards several presets at once, by their shares, which make 1 together: the light on its way from one time of day to another. */
+/** How weak the key light has to be before it may stand somewhere else. */
+const OUT = 0.02;
+
+/**
+ * Ease the live atmosphere towards several presets at once, by their shares, which make 1 together:
+ * the light on its way from one time of day to another. The sky's glow and its moon go from one place
+ * to the next with it, but the light that casts shadows doesn't, since a low sun's shadows would sweep
+ * over the ground: it goes out where it stands by the middle of the change, and the next comes up
+ * from its own place.
+ */
 export function stepLiveMixed(live: LiveAtmosphere, parts: readonly Part[], t: number): void {
   if (parts.length === 1) return stepLive(live, parts[0]![0], t);
   for (const k of COLOR_KEYS) {
@@ -433,10 +448,16 @@ export function stepLiveMixed(live: LiveAtmosphere, parts: readonly Part[], t: n
     for (const [p, share] of parts) sum.add(scratch.set(p[k]).multiplyScalar(share));
     live[k].lerp(sum, t);
   }
+  const lit = live.keyIntensity;
   for (const k of NUMBER_KEYS) live[k] += (parts.reduce((s, [p, share]) => s + p[k] * share, 0) - live[k]) * t;
   sumV.set(0, 0, 0);
   for (const [p, share] of parts) sumV.addScaledVector(scratchV.set(...p.keyPosition), share);
   live.keyPosition.lerp(sumV, t);
+  const [first, second] = [...parts].sort((a, b) => b[1] - a[1]);
+  scratchV.set(...first![0].keyPosition);
+  if (lit < OUT) live.shadesFrom.copy(scratchV);
+  const strong = live.shadesFrom.distanceToSquared(scratchV) < 1e-6 ? first![1] - second![1] : 0;
+  live.keyIntensity = lit + (first![0].keyIntensity * strong - lit) * t;
 }
 
 /** Shared by every component that reads the atmosphere each frame. */

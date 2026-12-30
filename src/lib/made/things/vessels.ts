@@ -138,7 +138,7 @@ function worn(g: BufferGeometry): BufferGeometry {
 }
 
 const WOODEN = { r: 0.12, h: 0.112 };
-const woodenBowl: MadeThing = {
+export const woodenBowl: MadeThing = {
   id: "wooden-bowl",
   name: "Wooden bowl",
   category: "prop",

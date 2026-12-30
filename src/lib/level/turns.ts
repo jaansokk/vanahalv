@@ -5,7 +5,7 @@
 
 import { FOV, ISO_OFFSET, SIDE_OFFSET, type Vec3, type View } from "../controls";
 import { sized } from "../traversal/body";
-import type { Id, LevelModule, LocationDef, Spot, TurnDef } from "./contract";
+import type { AwayDef, Id, LevelModule, LocationDef, Spot, TurnDef } from "./contract";
 import { inArea, LOCATION_MARGIN } from "./place";
 
 /** A location's camera: its view, the z of its lane in a side view, and its distance as a share of the view's. */
@@ -188,6 +188,24 @@ function orbit(lens: Lens) {
     lift: sized(lift),
     fov: FOV[lens.view],
   };
+}
+
+/** How near the camera may come to what it leaves Elli for, and how far from it stay, as shares of the view's distance. */
+export const AWAY = Object.freeze({ near: 0.15, far: 1.25 });
+
+/** The shot of what a staged moment leaves Elli for: its location's lens, from as near as it asks, wherever she is. */
+export function shotAway(module: LevelModule, away: AwayDef): Shot {
+  const own = lensOf(module.locations.find((l) => l.id === away.location) ?? module.locations[0]!);
+  // Seen from the side, it is looked at where it is and not on the lane.
+  const lens = { ...own, lane: away.at.z, distance: away.distance ?? own.distance };
+  return { from: lens, to: lens, blend: 0, turn: null, progress: 0, span: 0, places: { from: away.location, to: away.location } };
+}
+
+/** Where the camera wants to be for `away`: looking at its spot, at the height it gives. */
+export function awayPose(module: LevelModule, away: AwayDef): Pose {
+  const { position, target, fov } = shotPose(shotAway(module, away), { x: away.at.x, y: 0, z: away.at.z });
+  const up = away.at.y === undefined ? 0 : away.at.y - target.y;
+  return { position: { ...position, y: position.y + up }, target: { ...target, y: target.y + up }, fov };
 }
 
 /** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */

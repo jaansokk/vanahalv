@@ -80,6 +80,14 @@ export interface PiecePose {
   size?: number | V3;
 }
 
+/** What a thing was doing as its state changed: how long it had been in which, and where the thing itself stood, from where it stands now: moved by `at` and turned by `yaw`, in radians. */
+export interface Before {
+  state: string;
+  seconds: number;
+  at: V3;
+  yaw: number;
+}
+
 /**
  * Many pieces that go each their own way, as the planks of something that comes apart: more of them
  * than there could be parts, since all of a kind are drawn at once. They only show: what they do is no
@@ -93,6 +101,11 @@ export interface Swarm {
   at: (i: number, state: string, seconds: number) => PiecePose;
   /** How far piece `i` has come from where it was to there, with `u` of the state's seconds gone, both from 0 to 1. All at once and eased, by default. */
   comes?: (i: number, state: string, u: number) => number;
+  /**
+   * Where piece `i` is on its own way from `was` into `state`, with `u` of the state's seconds gone, from 0 to 1, in
+   * place of straight there by `comes`: as a duck that turns to where it goes, and swims there. Null where it has none.
+   */
+  goes?: (i: number, state: string, u: number, was: Before) => PiecePose | null;
   /** The states the pieces are seen in. Going to another, they are seen until they have come to where that has them. */
   shownIn: readonly string[];
   /** The states they go on moving in, and for how many seconds: `Infinity` for as long as it lasts. Under reduced motion they are where they would come to at once. */

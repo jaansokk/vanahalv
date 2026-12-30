@@ -146,6 +146,11 @@ export function openPlaythrough(
   return { ok: true, opened: { state: started.state, record, how: "new", writable, setAside, written } };
 }
 
+/** `state` opened for a look at one step of a level: play goes on from it, and what the device keeps stays as it is. */
+export function openStep(state: LevelState, now: Date): Opened {
+  return { state, record: recordOf(state, 1, now.toISOString(), now), how: "new", writable: false, setAside: null, written: null };
+}
+
 /** A new playthrough after `previous`, as Play again starts: its first record, saved at once if `writable`. */
 export function newPlaythrough(
   store: SaveStore | null,

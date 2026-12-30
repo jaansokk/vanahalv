@@ -16,9 +16,11 @@ import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/le
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
+import { arrivalAt, dueFor, encounterAt, footing, offerAt, offersNear, type Due, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
 import { sweptBy, type Sweeps } from "../lib/level/sweeps";
-import { movementView, shotAt } from "../lib/level/turns";
+import { leanOf } from "../lib/level/gliding";
+import { glidersOf } from "../lib/level/moments";
+import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
 import { madeCover } from "../lib/made/cover";
@@ -31,6 +33,7 @@ import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { layInHand } from "./besideHand";
 import { useDetail } from "./detail";
+import { glides } from "./glides";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
@@ -106,6 +109,25 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
       faders.delete(fader);
     };
   }, [ref, key, withShadows]);
+}
+
+/** What isn't there while the walls `key` names are gone. It goes at once, half-way through their fade: its materials may be other things' too. */
+interface Leaver {
+  object: Object3D;
+  key: string;
+}
+const leavers = new Set<Leaver>();
+
+function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
+  useEffect(() => {
+    const object = ref.current;
+    if (!object || key === undefined) return;
+    const leaver = { object, key };
+    leavers.add(leaver);
+    return () => {
+      leavers.delete(leaver);
+    };
+  }, [ref, key]);
 }
 
 /** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
@@ -242,12 +264,13 @@ export function concealedNow(): { concealed: boolean; glow: number; points: { hi
 
 interface OcclusionProps {
   module: LevelModule;
-  location: MutableRefObject<Id>;
+  /** What the picture shows with her feet there: where she is, or what a staged moment leaves her for. */
+  shot: (feet: Vec3) => Shot;
   /** The world on show, whose objects can hide Elli. */
   world: WorldState;
   /** The movers' rounds, for where they stand. */
   rounds: MutableRefObject<Rounds>;
-  /** Whether a mistake is being shown, as branches closing over her: then what hides her is meant to. */
+  /** Whether a mistake is being shown, as branches closing over her, or the picture has left her: then what hides her is meant to. */
   lost: () => boolean;
 }
 
@@ -259,7 +282,7 @@ interface OcclusionProps {
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
  * hidden at once, and her glow starts afresh.
  */
-export function Occlusion({ module, location, world, rounds, lost }: OcclusionProps) {
+export function Occlusion({ module, shot: shotNow, world, rounds, lost }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
@@ -278,9 +301,10 @@ export function Occlusion({ module, location, world, rounds, lost }: OcclusionPr
     const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
-    const shot = shotAt(module, location.current, { x: to.x, y: to.y - inPlay.center, z: to.z });
+    const shot = shotNow({ x: to.x, y: to.y - inPlay.center, z: to.z });
     // By the clock, not by `dt`, so a fade takes as long on a slow device.
     fades.current = stepFades(module, shownWorld.current, shot, put ? null : fades.current, rawDt);
+    for (const l of leavers) l.object.visible = goneBy(fades.current, l.key) < 0.5;
     for (const f of faders) {
       f.gone = goneBy(fades.current, f.key);
       for (const mesh of f.shadows) mesh.castShadow = f.gone < 0.5;
@@ -450,7 +474,7 @@ function Carried({ children }: { children: ReactNode }) {
 }
 
 /** An object's model or boxes. What Elli carries doesn't hide her: it is hers. */
-function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
+export function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
   const made = def.asset ? madeId(def.asset) : null;
   if (made !== null) return <Made thing={findThing(made)!} state={state} />;
   if (def.asset) {
@@ -474,10 +498,38 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   );
 }
 
-function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean }) {
+/** Draws what is in it where a staged moment has it glide to, and tilted as that has it, in place of where it stands (./glides.ts): all of it, or the one part that goes. */
+function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  const gone = useRef<Object3D | null>(null);
+  useFrame(() => {
+    const now = glides.get(id);
+    const goes = now && ref.current ? (now.part === undefined ? ref.current : (ref.current.getObjectByName(now.part) ?? null)) : null;
+    if (gone.current && gone.current !== goes) gone.current.position.set(0, 0, 0), gone.current.quaternion.identity();
+    gone.current = goes;
+    if (!now || !goes) return;
+    goes.quaternion.copy(leanOf(now.tilt, yaw));
+    goes.position.set(now.x, now.y, now.z);
+    if (now.part === undefined) goes.position.sub(tilted.set(at.x, at.y, at.z).applyQuaternion(goes.quaternion));
+    else {
+      // A part goes in the thing's own space, which stands where it stood and is turned as that is.
+      const turn = facesNow.setFromAxisAngle(UP, yaw * DEG);
+      goes.quaternion.multiply(turn);
+      turn.invert();
+      goes.quaternion.premultiply(turn);
+      goes.position.sub(tilted.set(at.x, at.y, at.z)).applyQuaternion(turn);
+    }
+  });
+  return <group ref={ref}>{children}</group>;
+}
+const tilted = new Vector3();
+const facesNow = new Quaternion();
+
+function LevelObject({ def, state, stands, door, glides }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean }) {
+  const shown = <ObjectShown def={def} state={state} door={door} />;
   return (
     <>
-      <ObjectShown def={def} state={state} door={door} />
+      {glides && typeof state.place === "object" ? <Gliding id={def.id} at={{ x: state.place.x, y: state.place.y ?? 0, z: state.place.z }} yaw={state.yaw}>{shown}</Gliding> : shown}
       <ObjectSolid def={def} state={stands} />
     </>
   );
@@ -498,9 +550,16 @@ function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState;
   const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
     <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
-      {def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}
+      <Outside def={def}>{def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}</Outside>
     </group>
   );
+}
+
+/** What leans on a wall outside goes while the wall does. */
+function Outside({ def, children }: { def: ObjectDef; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useLeaves(ref, wallsKey(def.hiddenFrom));
+  return <group ref={ref}>{children}</group>;
 }
 
 /** What an object blocks with its boxes, as it stands, shown or not. */
@@ -522,11 +581,12 @@ function ObjectSolid({ def, state }: { def: ObjectDef; state: ObjectState }) {
  * a staged moment only shows them otherwise, `stands` is the world as it is, which says what is solid.
  */
 export function LevelObjects({ module, world, stands = world }: { module: LevelModule; world: WorldState; stands?: WorldState }) {
+  const gliders = useMemo(() => glidersOf(module), [module]);
   return (
     <>
       {(module.objects ?? []).map((def) => (
         // A thing built in code is never a leaf alone: the house it stands for would go with its door.
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} glides={gliders.has(def.id)} />
       ))}
     </>
   );
@@ -801,6 +861,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
   const looked = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
   const light = useRef<string | null>(null);
+  /** How long what waits a while before it happens has been due. */
+  const due = useRef<Due>({});
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
@@ -820,6 +882,11 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     if (key !== light.current) {
       light.current = key;
       onLight(lit);
+    }
+    // What was offered before a failure isn't when she is put back.
+    if (shown && offered.current !== null) {
+      offered.current = prompted.current = null;
+      onOffer(null);
     }
     if (!active || !running() || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
@@ -849,7 +916,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
     const people = module.companions?.length ? stands?.() : undefined;
-    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people);
+    due.current = dueFor(module, state.current, at, landed(), due.current, dt, people);
+    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people, due.current);
     if (arrival) {
       onArrive(arrival.id, at);
       // It failed the attempt, or a moment is staged.

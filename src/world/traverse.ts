@@ -5,14 +5,19 @@
 import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
 import { Quaternion, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
-import type { Id, Restriction, SeatDef, SweepDef } from "../lib/level/contract";
-import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import type { Area, Id, Restriction, SeatDef, SweepDef } from "../lib/level/contract";
+import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, reachFor, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { comesTo, elliHolds, hasHold, stepGoing, type Going, type Holder, type Short, type Stand } from "../lib/level/holding";
 import { holdAt, inTakenHand, stepHaul, takenPlace, takenPose, type Hauling, type HaulNow, type Hold, type Taken } from "../lib/level/grapple";
+import { stepLeaving, type Leaving } from "../lib/level/leaving";
+import type { Hoop } from "../lib/level/onArm";
 import { TIPTOE } from "../lib/level/reach";
 import type { Water } from "../lib/level/melting";
 import { sunkFalling } from "../lib/level/pulled";
-import { seatedAt, stepSitting, type Sitting } from "../lib/level/sitting";
-import { haftTool, workAt, type WorkPose } from "../lib/level/work";
+import { stepHop, type Hop } from "../lib/level/onto";
+import { handing, stepSetting, type Setting } from "../lib/level/setDown";
+import { seatedAt, stepEating, stepSitting, takenAlong, type Eating, type Sitting } from "../lib/level/sitting";
+import { atHandle, haftTool, workAt, type WorkPose } from "../lib/level/work";
 import { bandVelocity, onLane, type Band } from "../lib/level/turns";
 import { body as inPlay, sized, type Flat, type Vec3 } from "../lib/traversal/body";
 import { handsOn, type SafeSpot } from "../lib/traversal/catch";
@@ -24,6 +29,8 @@ import { clearAhead, groundBelow, waterAt, type Terrain } from "../lib/traversal
 import type { ElliHandle, Grip } from "./Elli";
 import { playerState } from "./input";
 import { presses, touchState } from "./touch";
+
+const basketAt = new Vector3();
 
 /**
  * What the movement shows the player: what Elli is doing, whether a dive is possible, whether she is
@@ -99,6 +106,10 @@ export interface TraversalSetup {
   gesture: Gesture | null;
   /** What a reach does once her hand arrives (../lib/level/gesture.ts `handsMeet`), until then or until she is put back. */
   pending: (() => void) | null;
+  /** The basket that hangs from her arm (../lib/level/onArm.ts), or null. With it she neither swims nor catches a ledge. */
+  basket: Hoop | null;
+  /** What a staged moment has her do with it (../lib/level/setDown.ts), set down or taken up, and how far she is with it, or null. */
+  sets: Setting | null;
   /** How high she holds what she carries, eased: see ../lib/level/gesture.ts `gesturePose`. */
   lift: number;
   /** While she has an open book to read, the way she turns with it (../lib/level/gesture.ts `readingWay`), or null. */
@@ -107,16 +118,34 @@ export interface TraversalSetup {
   raised: number;
   /** What a staged moment has her watch (../lib/level/moments.ts `watched`), or null: she turns to it on the ground, and looks at it. */
   watch: Vec3 | null;
+  /** How far what glides in a staged moment has taken her along (../lib/level/moments.ts `carriedIn`), or null, and where she stood as it set off. */
+  carried: Vec3 | null;
+  carriedFrom: Vec3 | null;
+  /** The ground a staged moment has her step off (../lib/level/moments.ts `leavesIn`), or null, and how far she is with it. */
+  leaves: Area | null;
+  leaving: Leaving | null;
   /** What a staged moment has her sit on (../lib/level/moments.ts `seatIn`), or null, the corners she walks round to it, and how far she is with it. */
   seat: SeatDef | null;
   /** How far a staged moment has turned her to water (../lib/level/moments.ts `waterIn`), or null. She stays so under a failure, until she is put back. */
   water: Water | null;
   way: readonly Flat[];
   sitting: Sitting | null;
+  /** The corners she walks round once she is up again, out from between the seat and its table. */
+  aside: readonly Flat[];
+  /** How far she is with getting up onto something in a staged moment (../lib/level/onto.ts), or null. */
+  hop: Hop | null;
+  /** Whether a staged moment has her eat there (../lib/level/sitting.ts `eatsIn`), the table she eats from, or null, and how far she is with it. */
+  eats: boolean;
+  table: Vec3 | null;
+  eating: Eating | null;
   /** What a staged moment has her haul at (../lib/level/grapple.ts), and where she stands for it, or null, how far she is with it, and where she has hold of it. */
   haul: (HaulNow & { stand: Flat; face: Flat }) | null;
   hauling: Hauling | null;
   hold: { sweep: string; at: Hold } | null;
+  /** What a staged moment has her take hold of with somebody (../lib/level/holding.ts): where she stands for it, and how, once she is there, or null. How far she is on her way there, and how far short of it she took hold. */
+  holds: Stand | Holder | null;
+  going: Going | null;
+  short: Short | undefined;
   /** The sweep that has her, and how it carries her off, or null. */
   taken: { def: SweepDef; now: Taken } | null;
   /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
@@ -160,17 +189,31 @@ export function createTraversal(
     leaping: null,
     gesture: null,
     pending: null,
+    basket: null,
+    sets: null,
     lift: 0,
     read: null,
     raised: 0,
     watch: null,
+    carried: null,
+    carriedFrom: null,
+    leaves: null,
+    leaving: null,
     seat: null,
     water: null,
     way: [],
     sitting: null,
+    aside: [],
+    hop: null,
+    eats: false,
+    table: null,
+    eating: null,
     haul: null,
     hauling: null,
     hold: null,
+    holds: null,
+    going: null,
+    short: undefined,
     taken: null,
     push: { x: 0, y: 0 },
     reset() {
@@ -182,18 +225,29 @@ export function createTraversal(
       setup.pending = null;
       setup.read = null;
       setup.watch = null;
+      setup.sets = null;
+      setup.carried = setup.carriedFrom = null;
+      setup.leaves = setup.leaving = null;
       setup.seat = null;
       setup.water = null;
       setup.sunk = 0;
       setup.letGoAt = null;
       setup.sitting = null;
+      setup.aside = [];
+      setup.hop = null;
+      setup.eats = false;
+      setup.table = null;
+      setup.eating = null;
       setup.haul = setup.hauling = setup.hold = setup.taken = null;
+      setup.holds = setup.going = null;
+      setup.short = undefined;
     },
   };
   return setup;
 }
 
 type Rapier = ReturnType<typeof useRapier>;
+const DEG = Math.PI / 180;
 
 /**
  * A jump for what is over her: from how near the spot under it she jumps, in metres, how long she takes
@@ -208,6 +262,8 @@ interface Frame {
   shadow: Mesh | null;
   elli: ElliHandle | null;
   turn: Group | null;
+  /** What draws the basket on her arm, where she has one. */
+  hung: Group | null;
   anim: { yaw: number; speed: number };
   feet: Vec3;
   keys: ReadonlySet<string>;
@@ -352,7 +408,7 @@ export function traverseFrame(f: Frame): void {
       leaps = true;
     }
   }
-  const still = f.still || tr.gesture?.kind === "work" || tr.leaping !== null;
+  const still = f.still || tr.gesture?.kind === "work" || handing(tr.gesture) !== null || tr.leaping !== null;
   const asked = still ? (leaps ? { ...NO_INTENT, jump: true } : NO_INTENT) : told;
   if (still) tr.state = whileHeld(tr.state, told);
   tr.push = { x: told.x, y: told.y };
@@ -364,12 +420,14 @@ export function traverseFrame(f: Frame): void {
   const sense = {
     feet,
     velocity: { x: v.x, y: v.y, z: v.z },
-    grounded: toi < center + sized(0.12),
+    // What glides under her in a staged moment is only drawn there, and holds her all the same.
+    grounded: tr.carried !== null || toi < center + sized(0.12),
     view,
     pace: tr.pace(feet),
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
     prevents: tr.hands?.prevents(),
     laden: tr.hands?.carrying() === true,
+    basket: tr.basket !== null,
     lands: tr.lands?.(feet),
     blocked: tr.blocked,
   };
@@ -398,23 +456,66 @@ export function traverseFrame(f: Frame): void {
   // A staged moment has her watch something: once she is done with what she was doing, she turns to it.
   const watches = tr.watch !== null && !busy(tr.gesture);
   const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
-  const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
+  const turns = aside !== null && !tr.holds && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
   if (turns) drive = { ...drive, face: aside! };
+  // Or has her step off ground that is needed, backwards where she can: once her hands are done too.
+  const leaves = tr.leaving && state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepLeaving(tr.leaving, feet, f.anim.yaw, tr.watch, dt) : null;
+  if (leaves) tr.leaving = leaves.next;
+  if (leaves?.velocity) drive = { ...drive, velocity: { ...leaves.velocity, y: drive.velocity.y }, face: leaves.face };
+  tr.carriedFrom = tr.carried ? (tr.carriedFrom ?? { ...feet }) : null;
+  if (tr.carriedFrom) tr.sitting = takenAlong(tr.sitting, tr.carriedFrom);
+  // Or has her set her basket down, or take it up: she walks to where she does that, and stretches out her arm.
+  if (tr.sets && !tr.sets.done && state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture)) {
+    const { next, velocity, face, reaches } = stepSetting(tr.sets, feet, f.anim.yaw, dt);
+    tr.sets = next;
+    drive = { ...drive, velocity: { ...velocity, y: drive.velocity.y }, face };
+    if (reaches) {
+      tr.gesture = reachFor(next.at, null, next.hands);
+      tr.pending = () => {
+        if (tr.sets) tr.sets = { ...tr.sets, done: true };
+      };
+    }
+  }
   // Or has her sit down: she walks to before the seat, and stays there while she is drawn on it, out of everyone's way.
-  const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way) : null;
+  const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way, intent.x !== 0 || intent.y !== 0 ? [] : tr.aside) : null;
   tr.sitting = sat?.next ?? null;
+  // And eat there, from when she sits.
+  tr.eating = sat?.next ? stepEating(tr.eating, tr.eats && sat.down === 1, dt) : null;
   if (sat?.velocity) drive = { ...drive, velocity: { ...sat.velocity, y: drive.velocity.y }, face: sat.face };
   if (sat?.place) drive = { ...drive, place: sat.place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
+  // Or has her get up onto something: a hop, with nothing to stop her on the way.
+  if (tr.hop) {
+    const { next, place, face } = stepHop(tr.hop, dt);
+    tr.hop = next;
+    drive = { ...drive, place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false, face };
+  }
+  // Or takes her along on something that glides, seated or standing, through whatever is in the way.
+  const along = <T extends Vec3>(p: T): T => (tr.carried ? { ...p, x: p.x + tr.carried.x, y: p.y + tr.carried.y, z: p.z + tr.carried.z } : p);
+  if (tr.carried) drive = { ...drive, place: along(sat?.place ?? tr.carriedFrom!), velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
   // Or has her haul at a sweep that is held: she steps up to it, and leans back on it with all her weight.
   const hauls = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) && !tr.sitting ? stepHaul(tr.hauling, tr.haul, feet, f.anim.yaw, dt) : null;
   tr.hauling = hauls?.next ?? null;
   if (hauls?.velocity) drive = { ...drive, velocity: { ...hauls.velocity, y: drive.velocity.y }, face: hauls.face };
   tr.hold = hauls?.pose && hauls.next ? { sweep: hauls.next.now.sweep, at: holdAt(hauls.pose, hauls.next, feet, f.anim.yaw) } : null;
+  // Or has her take hold of something with somebody: she walks to it, and from then on goes with it, her feet where the rules have them.
+  const stands = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? tr.holds : null;
+  const holds = stands && hasHold(stands) ? comesTo(stands, { x: feet.x, z: feet.z, yaw: f.anim.yaw / DEG }, tr.short) : null;
+  tr.short = holds?.short;
+  if (stands && !holds) {
+    const { next, velocity } = stepGoing(tr.going ?? { way: [], walked: 0 }, stands.place, feet, dt);
+    tr.going = next;
+    const ahead = { x: Math.sin(stands.yaw * DEG), z: Math.cos(stands.yaw * DEG) };
+    drive = { ...drive, velocity: { ...(velocity ?? { x: 0, z: 0 }), y: drive.velocity.y }, face: velocity ? null : ahead };
+  }
+  if (holds) {
+    drive = { ...drive, place: { ...holds.place, y: feet.y }, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false, face: null };
+    f.anim.yaw = holds.yaw * DEG;
+  }
   // Or a sweep has caught her, and she goes where it takes her, through whatever is in the way.
   if (tr.taken) tr.taken = { ...tr.taken, now: { ...tr.taken.now, u: Math.min(1, tr.taken.now.u + dt / tr.taken.now.seconds) } };
   const taken = tr.taken && { ...takenPlace(tr.taken.def, tr.taken.now), pose: takenPose(tr.taken.now) };
   if (taken) drive = { ...drive, place: taken.feet, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false, face: { x: Math.sin(taken.yaw), z: Math.cos(taken.yaw) } };
-  // Something she carries ruled a move out: she hesitates over it, which shows why.
+  // Something she carries, or the basket on her arm, ruled a move out: she hesitates over it, which shows why.
   // Where there is no way up from where she hangs, she looks up at what is over her.
   const over = drive.refused === "room" && state.mode.kind === "hang" ? { ...state.mode.hold.top, y: state.mode.hold.grip + sized(0.6) } : null;
   if (drive.refused) tr.gesture = hesitate(tr.gesture, drive.refused, over);
@@ -479,7 +580,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || taken || sat?.face || hauls?.face ? 6 : drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || taken || leaves?.face || sat?.face || hauls?.face || stands ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -504,7 +605,12 @@ export function traverseFrame(f: Frame): void {
   const base = book?.hold ?? carriedAt;
   // What she strikes with goes with her hands: up from her hold, down as it lands, and back.
   const work = tr.gesture?.kind === "work" && state.mode.kind === "ground" ? tr.gesture : null;
-  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool }, work.t);
+  const pose = work && workAt({ how: work.how, ahead: Math.hypot(work.at.x - at.x, work.at.z - at.z), height: work.at.y - at.y, tool: work.tool, basket: tr.basket }, work.t, work.kept);
+  // Her arm stretched out to where her basket stands, or is to stand.
+  const hands = state.mode.kind === "ground" ? handing(tr.gesture) : null;
+  const sets = hands && tr.gesture?.kind === "reach" && tr.gesture.hands ? { ...hands, at: tr.gesture.hands.thing, yaw: tr.gesture.hands.yaw } : null;
+  const handle = sets && tr.gesture?.kind === "reach" ? { x: tr.gesture.at.x - at.x, y: tr.gesture.at.y - at.y, z: tr.gesture.at.z - at.z } : null;
+  const reaches = sets && handle ? atHandle({ x: Math.cos(a.yaw) * handle.x - Math.sin(a.yaw) * handle.z, y: handle.y, z: Math.sin(a.yaw) * handle.x + Math.cos(a.yaw) * handle.z }, sets) : null;
   playerState.bores = work?.how === "bore" ? { t: work.t, at: work.at } : null;
   // A tool with a handle lies in her right hand all the while, wherever that goes, a blow included.
   const beside = thing?.haft ? haftTool(thing.haft) : null;
@@ -518,11 +624,16 @@ export function traverseFrame(f: Frame): void {
   playerState.heldYaw = handed === null || restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : turnToward(restYaw, a.yaw, handed);
   const g = tr.gesture;
   playerState.beside = beside && { tool: beside, handing: handed === null ? null : { weight: handed, at: (held) => handedAt(g, held) ?? held, yaw: restYaw === undefined || Number.isNaN(restYaw) ? a.yaw : restYaw } };
-  const look = gesture.look === "held" || (reads && gesture.look === null) ? hold : gesture.look === "point" && g ? g.at : watches ? tr.watch : null;
+  const seated = sat && tr.sitting && sat.down > 0 ? seatedAt(along(tr.sitting.seat), at.y, sat.down, tr.eating, tr.table, tr.basket !== null) : null;
+  // What her work has her look at, as what is in her hands, or else its place, and the table as she eats with nothing to watch.
+  const before = ({ x, y, z }: Vec3): Vec3 => ({ x: at.x + Math.cos(a.yaw) * x + Math.sin(a.yaw) * z, y: at.y + y, z: at.z - Math.sin(a.yaw) * x + Math.cos(a.yaw) * z });
+  const kept = hold ?? (tr.basket && f.hung ? f.hung.getWorldPosition(basketAt) : null);
+  const look = gesture.look === "held" ? kept : reads && gesture.look === null ? hold : gesture.look === "point" && g ? (pose?.look ? before(pose.look) : g.at) : watches ? tr.watch : seated?.look ? before(seated.look) : null;
   const vy = drive.place ? 0 : (drive.velocity.y ?? v.y);
   // As she goes clear she slows, and as ice she stands still.
   f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
+    backs: leaves?.backs,
     grounded: sense.grounded || taken !== null,
     jumped: drive.jumped,
     airTime: state.airTime,
@@ -533,6 +644,7 @@ export function traverseFrame(f: Frame): void {
     hold: beside || taken ? null : hold,
     beside: beside && !taken && state.mode.kind !== "hang" && state.mode.kind !== "climb" ? { lift: tr.lift } : null,
     grips: hold && !taken ? (book && hold === base ? book.grips : gripsAt(swung ? base : hold, at, a.yaw, thing)) : null,
+    basket: tr.basket && f.hung ? { hoop: tr.basket, drawn: f.hung, floor: groundBelow(tr.terrain, at.x, at.z, at.y + 0.05), lift: carrying ? 0 : Math.max(0, tr.lift), handed: sets } : null,
     palms: book && hold === base ? book.palms : null,
     grip: gripOf(state, tr.terrain, view, gesture.heave, tr.sunk),
     slope: state.mode.kind === "slide" ? slopeOf(tr.terrain, state.mode.slope) : undefined,
@@ -540,8 +652,8 @@ export function traverseFrame(f: Frame): void {
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
-    work: pose ?? taken?.pose ?? hauls?.pose ?? (sat && tr.sitting && sat.down > 0 ? seatedAt(tr.sitting.seat, at.y, sat.down) : null),
-    seat: tr.sitting?.from ? tr.sitting.seat : null,
+    work: pose ?? reaches ?? taken?.pose ?? (holds ? elliHolds(holds.now) : null) ?? hauls?.pose ?? seated,
+    seat: tr.sitting?.from ? along(tr.sitting.seat) : null,
     look,
   });
 

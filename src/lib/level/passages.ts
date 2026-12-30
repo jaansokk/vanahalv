@@ -30,10 +30,10 @@ export function newlyExperienced(module: LevelModule, before: LevelState, after:
  * The passages on screen after a step, by id, the first showing now and the rest after it. Those the
  * step enacted come after them, in the level's order, so that a player who goes on fast misses none.
  * The ones shown stay while the playthrough still has them: a restore keeps every passage seen, and
- * only a new playthrough starts without them.
+ * only a new playthrough starts without them. So does one that a moment has `spoken`, whose outcome enacts it only later.
  */
-export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[]): string[] {
-  const kept = new Set(experienced(module, state).map((p) => p.id));
+export function showing(module: LevelModule, shown: readonly string[], state: LevelState, enacted: readonly PassageDef[], spoken: Iterable<string> = []): string[] {
+  const kept = new Set([...experienced(module, state).map((p) => p.id), ...spoken]);
   const stay = shown.filter((id) => kept.has(id));
   return [...stay, ...enacted.map((p) => p.id).filter((id) => !stay.includes(id))];
 }
@@ -41,10 +41,23 @@ export function showing(module: LevelModule, shown: readonly string[], state: Le
 /** The least and the most time a passage stays by itself, in ms. */
 export const STAYS = Object.freeze({ least: 8000, most: 15000 });
 
-/** How long a passage just acted out stays unless closed sooner, in ms: about as long as what it shows takes to read. */
-export function staysFor(view: PassageView): number {
+/** How long a passage just acted out stays unless closed sooner, in ms: about as long as what it shows takes to read, and the seconds `longer` that the level gives it. */
+export function staysFor(view: PassageView, longer = 0): number {
   const letters = (view.original?.text.length ?? 0) + (view.reading?.text.length ?? 0);
-  return Math.min(STAYS.most, Math.max(STAYS.least, 3000 + letters * 48));
+  return Math.min(STAYS.most, Math.max(STAYS.least, 3000 + letters * 48)) + longer * 1000;
+}
+
+/**
+ * What a quote needs before another takes its place, as trial values: `least` seconds in any case, or
+ * `comes`, which it loses to coming out of its blur behind the one before it and going back into it,
+ * and then a second for every `letters` letters, spaces and marks.
+ */
+export const QUOTED = Object.freeze({ least: 4, comes: 1.5, letters: 13 });
+
+/** How many seconds `p` needs as a quote to be read once: in the longest of the languages it may be shown in, since the player chooses. */
+export function readIn(p: Pick<PassageDef, "original" | "readings">): number {
+  const texts = [p.original ?? "", ...Object.values(p.readings ?? {}).map((r) => r.text)];
+  return Math.max(QUOTED.least, QUOTED.comes + Math.max(...texts.map((t) => t.length)) / QUOTED.letters);
 }
 
 /** A reading as shown: its text and language, whether it stands in for the player's language, who made it and its review. */

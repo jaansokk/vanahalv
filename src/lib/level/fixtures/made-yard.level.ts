@@ -86,6 +86,15 @@ const YARD: readonly Row[] = [
   ["little-hat", "the little hat", "väike kübar", -10.6, 3.4],
   ["greatcoat", "the greatcoat", "sinel", -8.8, 3.4],
   ["iron-clothes", "the iron clothes", "raudriided", -6.4, 3.4],
+  // What an old woman sets before two children, what goes through her keyhole, and her stick.
+  ["porridge-bowl", "the bowl of porridge", "pudrukauss", -3.2, 1.4],
+  ["roast-bird", "the roast bird", "küpsetatud lind", -2, 1.4],
+  ["great-pie", "the great pie", "suur pirukas", -4.8, 3.4],
+  ["boys-hat", "the boy's hat with berries", "poisi kübar marjadega", -3.6, 3.4],
+  ["berry-basket", "the berry basket", "marjakorv", -1.2, 3.4],
+  ["keyhole-twig", "the leafy twig", "lehtedega raag", -2.4, 3.4],
+  ["through-the-keyhole", "what sticks out of the keyhole", "mis lukuaugust välja ulatub", -2.7, -7.94, 0, { y: 0.8 }],
+  ["gnarled-stick", "the gnarled stick", "konksus kepp", -3.4, -7.82],
 ];
 
 const LANE_THINGS: readonly Row[] = [
@@ -97,6 +106,7 @@ const LANE_THINGS: readonly Row[] = [
   ["apple-tree", "the apple tree", "õunapuu", 69, -4],
   ["haystack", "the haystack", "heinakuhi", 75, -3],
   ["gatepost", "the gatepost", "väravapost", 79, -1.6, 0, { reach: 2 }],
+  ["dry-pine", "the dead pine", "kuivanud mänd", 83.4, -4.4, 270],
   ["old-oak", "the old oak", "vana tamm", 88, -8],
   ["uprooted-spruce", "the uprooted spruce", "juurtega kuusk", 99, -4.4],
   ["snow-ground", "the snow on the ground", "lumi maas", 114, 0],
@@ -111,6 +121,10 @@ const LANE_THINGS: readonly Row[] = [
 const GREEN_THINGS: readonly Row[] = [
   // The high ones along the back.
   ["bread-house", "the house of white bread", "saiamaja", 137, -15, 0, { reach: 5 }],
+  ["bread-house-door", "the front door of white bread", "saiast välisuks", 143.6, -9],
+  ["bread-house-low-door", "the low door of white bread", "saiast madal uks", 146, -9],
+  ["bread-house-high-bite", "the higher bite", "ülemine ampsujälg", 143, -11.4],
+  ["bread-house-low-bite", "the lower bite", "alumine ampsujälg", 145.4, -11.4],
   ["manor-house", "the manor", "mõis", 155.4, -15, 0, { reach: 7 }],
   ["river-bank", "the river bank", "jõekallas", 176, -15],
   ["robbers-house", "the robbers' house", "röövlite maja", 197, -14, 0, { reach: 6 }],
@@ -151,6 +165,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["giant-footprint-left", "the giant's left footprint", "hiiglase vasak jalajälg", 177.6, 34.6],
   ["hitching-posts", "the posts", "postid", 181, 38],
   ["pole-fence", "the long fence", "pikk aed", 184, 42],
+  ["pole-fence-short", "the short fence", "lühike aed", 201, 42],
   ["stone-seat", "the stone to sit on", "istekivi", 181, 34, 0, { reach: 1.2 }],
   ["five-pebbles", "the pebbles that hop", "hüppavad kivikesed", 185, 34, 0, { reach: 1.2 }],
   ["old-willow", "the old willow", "vana paju", 191, 34],
@@ -172,7 +187,18 @@ const ROAD_THINGS: readonly Row[] = [
   ["small-axe", "the small axe", "väike kirves", 187, 50.6],
   ["log-on-stump", "a log on a stump", "halg pakul", 189, 50],
   ["woodshed", "the woodshed", "puukuur", 195, 50.6],
+  // Beside them, what grows on a wood's floor, ducks that lie on the grass here, and a room's worth of gold.
+  ["old-stump", "the old stump", "vana känd", 207.4, 49],
+  ["flat-stone", "the pale stone", "hele kivi", 205.4, 48.6],
+  ["armful-of-wood", "the armful of wood", "sületäis puid", 209, 49],
+  ["blueberry-shrub", "the blueberries", "mustikad", 211, 49],
+  ["lingonberry-shrub", "the lingonberries", "pohlad", 212.6, 49],
+  ["flock-of-ducks", "the ducks", "pardid", 216.4, 51, 0, { reach: 3 }],
+  ["gold-heap", "the heap of gold", "kullahunnik", 221, 50],
+  ["gold-by-a-wall", "the gold by a wall", "kuld seina ääres", 224.6, 50],
   ["flood-trunk", "the trunk a flood left", "suurveest jäänud puutüvi", 206, 50],
+  // A room's oven, by itself. Its mouth is towards the green.
+  ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];
 /** Those that bring their own ground, dug below the rest: how long and deep a square the green leaves open for each. */
 const DUG: Readonly<Record<string, readonly [long: number, deep: number]>> = { "river-bank": [18, 11], "way-down": [10.6, 10], "great-pit": [14, 12], "lake-shore": [24, 14], steamer: [23, 6], "hell-yard": [16, 12], "under-yard": [12, 8.98], "mill-pond": [8.6, 6.3], "driven-hole": [0.84, 0.84], "branch-heap": [4.6, 4] };
@@ -332,6 +358,7 @@ export default defineLevel({
     { id: "camp-light", object: "campfire", at: { x: -12.8, z: 1.4, y: 0.7 }, colour: "#ff9a4a", strength: 5, reach: 5, states: { cold: 0, stick: 0 } },
     { id: "coals-light", object: "glowing-coals", colour: "#ff7a35", strength: 1.5, reach: 2, states: { dull: 0 } },
     { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0 } },
+    { id: "oven-fire", object: "baking-oven", at: { x: 220, z: 51.2, y: 0.7 }, colour: "#ff6a34", strength: 6, reach: 5, states: { cold: 0, shut: 0.1 } },
     { id: "shirt-light", object: "shirt-of-coals", colour: "#ff7a35", strength: 2, reach: 2.5, states: { empty: 0 } },
   ],
   shapes: [

@@ -2,7 +2,8 @@
 // way, and the same on every load.
 import { describe, expect, it } from "vitest";
 import { presetFor, showsClearSky } from "../../atmosphere";
-import { TIMES_OF_DAY } from "../../timeOfDay";
+import { Color } from "three";
+import { TIMES_OF_DAY, type TimeOfDay } from "../../timeOfDay";
 import { body } from "../../traversal/body";
 import { groundBelow, terrainOf } from "../../traversal/terrain";
 import type { LevelModule } from "../contract";
@@ -18,7 +19,7 @@ import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { bordersOf, reachedOf, spotsOf } from "./borders";
-import { fringeOf, isTree, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { fringeOf, isTree, isUndergrowth, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 
 const land = landOf(road)!;
@@ -133,6 +134,13 @@ describe("the land", () => {
     for (const [x, z] of [[25, 0], [41, -2], [94, 8], [-50, -40], [120, 20]] as const) expect(land.kinds(x, z).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
   });
 
+  it("draws a forest lake's dark water apart from clear water", () => {
+    const water = road.landscape!.water!;
+    expect(waterSheets(land).some((w) => w.dark)).toBe(false);
+    const dark: LevelModule = { ...road, landscape: { ...road.landscape!, water: water.map((w, i) => (i === 0 ? { ...w, dark: true } : w)) } };
+    expect(waterSheets(landOf(dark)!).map((w) => w.dark)).toEqual(water.map((_, i) => i === 0));
+  });
+
   it("has water only over land that lies under it", () => {
     expect(land.water(94, 10)).toBeCloseTo(-0.12);
     expect(land.water(94, 22)).toBeCloseTo(-0.12);
@@ -202,6 +210,154 @@ describe("a bank and a road on an invented heath", () => {
   });
 });
 
+describe("a wood's floor by an invented lake", () => {
+  /** Moss as far as x of 10, seen from above, and beyond it a shore in three strips that runs down into a lake. Each strip ends 0.4 m further out than the last. */
+  const bank = 10;
+  const ends = [13, 13.4, 13.8];
+  const wide = 4;
+  const strip = (i: number): NonNullable<LevelModule["shapes"]>[number] => {
+    const [run, fall] = [ends[i]! - bank, 0.9];
+    const angle = Math.atan2(fall, run);
+    const long = Math.hypot(run, fall);
+    // Its top's middle is half-way down the slope, and its own middle under that by half its thickness.
+    const at = [bank + run / 2 - 0.25 * Math.sin(angle), -fall / 2 - 0.25 * Math.cos(angle), -4 + i * wide] as const;
+    return { id: `strip-${i}`, at, size: [long, 0.5, wide], colour: "#555555", slope: { down: "+x", degrees: (angle * 180) / Math.PI } };
+  };
+  const wood = (smooth?: boolean): LevelModule => ({
+    ...road,
+    locations: [{ id: "wood", name: "wood", kind: "exterior", view: "iso", area: { x: [-10, 18], z: [-6, 6] } }],
+    buildings: [],
+    turns: [],
+    actors: [],
+    objects: [],
+    shapes: [
+      { id: "floor", at: [0, -0.5, 0], size: [20, 1, 12], colour: "#555555" },
+      { id: "bed", at: [14, -1.4, 0], size: [8, 1, 12], colour: "#555555" },
+      { id: "stone", at: [-4, 0.3, 2], size: [1, 0.6, 1], colour: "#555555" },
+      { id: "lake", at: [14, -0.6, 0], size: [8, 0.9, 12], colour: "#555555", solid: false, water: true },
+      ...[0, 1, 2].map(strip),
+    ],
+    landscape: {
+      ground: [{ shapes: ["floor"], of: "moss" }, { shapes: ["bed"], of: "mud" }, { shapes: ["strip-0", "strip-1", "strip-2"], of: "mud", ...(smooth === undefined ? {} : { smooth }) }],
+      water: [{ shape: "lake" }],
+      standing: [{ shapes: ["stone"], of: "stone" }],
+      planting: [
+        { in: { x: [-10, 10], z: [-6, 6] }, density: 60, mix: { "low-shrub": 3, "moss-cushion": 2, fern: 1, bush: 2, stone: 2 } },
+        { in: { x: [10, 18], z: [-6, 6] }, density: 200, mix: { sedge: 3, "lily-pads": 1 } },
+      ],
+    },
+  });
+  const module = wood(true);
+  const here = landOf(module)!;
+  const grown = plantsOf(module, here);
+
+  it("is a level that holds together", () => {
+    expect(validateLevel(module).problems.filter((i) => i.code === "bad-landscape")).toEqual([]);
+    const wrong = { ...module, landscape: { ...module.landscape!, ground: [{ shapes: ["floor"], of: "moss", smooth: "yes" }] } } as unknown as LevelModule;
+    expect(validateLevel(wrong).problems.filter((i) => i.code === "bad-landscape").length).toBeGreaterThan(0);
+  });
+
+  it("has undergrowth where she walks, and nothing else there", () => {
+    const inPlay = grown.filter((p) => here.loose(p.x, p.z) <= 0);
+    for (const id of ["low-shrub", "moss-cushion", "fern"] as const) expect(inPlay.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
+    for (const p of inPlay) expect(isUndergrowth(p.id), p.id).toBe(true);
+  });
+
+  it("hides no more of her than her legs to the knee", () => {
+    for (const id of PLANT_IDS) if (isUndergrowth(id)) expect(PLANTS[id].tall * 1.25, id).toBeLessThan(0.65);
+  });
+
+  it("has sedge only in the shallows and up the shore, and lily pads flat on deeper water", () => {
+    const [sedge, pads] = [grown.filter((p) => p.id === "sedge"), grown.filter((p) => p.id === "lily-pads")];
+    expect(sedge.length).toBeGreaterThan(5);
+    expect(pads.length).toBeGreaterThan(0);
+    for (const p of sedge) expect(here.height(p.x, p.z)).toBeGreaterThan((here.water(p.x, p.z) ?? -Infinity) - 0.17);
+    for (const p of pads) {
+      expect(here.water(p.x, p.z)! - here.height(p.x, p.z)).toBeGreaterThan(0.34);
+      expect(Math.abs(p.y - here.water(p.x, p.z)!)).toBeLessThan(0.03);
+      expect(Math.hypot(...p.lean)).toBe(0);
+    }
+  });
+
+  it("grows moss over a stone that lies in it, and over none on other ground", () => {
+    expect(standingOf(module, here).map((p) => p.mossy)).toEqual([true]);
+    const bare: LevelModule = { ...module, landscape: { ...module.landscape!, ground: [{ shapes: ["floor"], of: "forest" }, ...module.landscape!.ground.slice(1)] } };
+    expect(standingOf(bare, landOf(bare)!).map((p) => p.mossy ?? false)).toEqual([false]);
+  });
+
+  it("draws the strips of a smooth shore as one slope, which stays by what is walked on", () => {
+    /** The highest step from one point of the shore to the next, 2 cm along it. */
+    const step = (land: Land) => {
+      let most = 0;
+      for (let z = -5; z < 5; z += 0.02) most = Math.max(most, Math.abs(land.walked(12.5, z + 0.02)! - land.walked(12.5, z)!));
+      return most;
+    };
+    expect(step(landOf(wood())!)).toBeGreaterThan(0.05);
+    expect(step(here)).toBeLessThan(0.005);
+    // In the middle of each strip it is that strip.
+    for (const i of [0, 1, 2]) expect(here.walked(12, -4 + i * wide)!).toBeCloseTo(landOf(wood())!.walked(12, -4 + i * wide)!, 3);
+  });
+
+  describe("with a shore of peat", () => {
+    /** The same lake, drawn up to a hand under the floor's height, with grass on the land that the peat lies over. */
+    const surface = -0.1;
+    const shored = (shore: (typeof LAND_KINDS)[number]): LevelModule => ({
+      ...module,
+      shapes: module.shapes!.map((s) => (s.id === "lake" ? { ...s, at: [14, surface - 0.45, 0] as const } : s)),
+      landscape: { ...module.landscape!, ground: [{ shapes: ["floor", "strip-0", "strip-1", "strip-2"], of: "meadow" }, { shapes: ["bed"], of: shore }], water: [{ shape: "lake", shore, dark: true }] },
+    });
+    const peaty = shored("peat");
+    const land = landOf(peaty)!;
+    const share = (x: number, z: number) => land.kinds(x, z)[LAND_KINDS.indexOf("peat")]!;
+    const along = Array.from({ length: 56 }, (_, i) => -5.5 + i * 0.2);
+
+    it("is a level that holds together, and peat is named among the kinds where one is wrong", () => {
+      expect(validateLevel(peaty).problems.filter((i) => i.code === "bad-landscape")).toEqual([]);
+      const wrong = validateLevel(shored("turf" as "peat")).problems.filter((i) => i.code === "bad-landscape");
+      expect(wrong.map((i) => i.path)).toContain("landscape.water[0].shore");
+      expect(wrong[0]!.message).toContain("peat");
+    });
+
+    it("is bare under the water, and overgrown up the bank to no straight line", () => {
+      for (const z of along) {
+        expect(share(11.6, z), `${z}`).toBeGreaterThan(0.95);
+        expect(share(8.5, z), `${z}`).toBeLessThan(0.01);
+      }
+      // Half-way up from the water, one place is bare and another grown over.
+      const half = along.map((z) => share(10.15, z));
+      expect(Math.max(...half) - Math.min(...half)).toBeGreaterThan(0.5);
+      for (const z of along) expect(land.kinds(10.15, z).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
+    });
+
+    it("tells the drawing how low it lies, and never that it is wet, which shines", () => {
+      let [lowest, highest] = [1, 0];
+      for (const p of landPieces(land)) {
+        for (let i = 0; i < p.positions.length / 3; i++) {
+          expect(p.kindsB[i * 4 + 3]).toBe(0);
+          const [x, y, z] = p.positions.subarray(i * 3, i * 3 + 3) as unknown as [number, number, number];
+          if (x > 10 && x < 17 && Math.abs(z) < 6 && y < surface) lowest = Math.min(lowest, p.peat![i * 2 + 1]!);
+          if (x < 8) highest = Math.max(highest, p.peat![i * 2 + 1]!);
+        }
+      }
+      expect([lowest, highest]).toEqual([1, 0]);
+    });
+
+    it("costs a level without any nothing, and leaves its wet shores as they were", () => {
+      const muddy = landPieces(landOf(shored("mud"))!);
+      expect(muddy.every((p) => p.peat === null)).toBe(true);
+      expect(muddy.some((p) => p.kindsB.some((v, i) => i % 4 === 3 && v > 200))).toBe(true);
+      expect(pieces.every((p) => p.peat === null)).toBe(true);
+    });
+
+    it("has no short grass on it, and grass by it", () => {
+      const { data, count } = tuftsOf(peaty, land);
+      const by = Array.from({ length: count }, (_, i) => ({ x: data[i * TUFT]!, z: data[i * TUFT + 2]! })).filter((t) => Math.abs(t.z) < 6);
+      expect(by.filter((t) => t.x > 8 && t.x < 10).length).toBeGreaterThan(20);
+      for (const t of by) expect(share(t.x, t.z), `${t.x}, ${t.z}`).toBeLessThan(0.999);
+    });
+  });
+});
+
 describe("what is planted", () => {
   it("is the same on every load, and other with another seed", () => {
     expect(plantsOf(road, land)).toEqual(plants);
@@ -210,7 +366,8 @@ describe("what is planted", () => {
   });
 
   it("has some of everything the level names", () => {
-    for (const id of PLANT_IDS) expect(plants.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
+    const named = new Set(road.landscape!.planting!.flatMap((p) => Object.keys(p.mix)));
+    for (const id of PLANT_IDS) if (named.has(id)) expect(plants.filter((p) => p.id === id).length, id).toBeGreaterThan(0);
   });
 
   it("keeps off roads, water and Elli's ground, and stands on the land", () => {
@@ -468,17 +625,33 @@ describe("how a place looks", () => {
     expect(platesOf(open).filter((p) => opensOnto(open, p))).toEqual(["lake"]);
   });
   it("has its own mist and fog, and never a clear sky", () => {
-    expect(airOf(road, "lane", null)).toBeNull();
-    expect(airOf(yard, yard.locations[0]!.id, shade(0.3))).toEqual(shade(0.3));
+    expect(airOf(road, "lane", null, "daytime")).toBeNull();
+    expect(airOf(yard, yard.locations[0]!.id, shade(0.3), "daytime")).toEqual(shade(0.3));
     const day = { time: "daytime", weather: "fog" } as const;
-    expect(presetFor(day, airOf(road, "brow", null)).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 0.8);
+    expect(presetFor(day, airOf(road, "brow", null, "daytime")).mistOpacity).toBeCloseTo(presetFor(day).mistOpacity * 0.8);
     const thin: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: 0.5, mist: 0.5 } } } };
-    for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null)))).toBe(false);
+    for (const time of TIMES_OF_DAY) expect(showsClearSky(presetFor({ time, weather: "fog" }, airOf(thin, "meadow", null, time)))).toBe(false);
+  });
+  it("can have more fog by one time of day than by another", () => {
+    const by: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { fog: { night: 1.5 }, mist: 1.2 } } } };
+    const of = (time: TimeOfDay) => airOf(by, "meadow", null, time)!.scale!;
+    expect([of("night").fogDensity, of("sunset").fogDensity, of("night").mistOpacity, of("sunset").mistOpacity]).toEqual([1.5, 1, 1.2, 1.2]);
+    const told = (fog: object) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { fog } } } }).problems.filter((p) => p.path.endsWith(".fog"));
+    expect([told({ night: 1.5 }), told({ night: 3 }), told({ midnight: 1 })].map((p) => p.length)).toEqual([0, 1, 1]);
+  });
+  it("can have paler mist and fog, for a night with more light than its own", () => {
+    const paler: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { pale: { night: 0.5 } } } } };
+    expect(airOf(paler, "meadow", null, "sunset")).toBeNull();
+    const night = { time: "night", weather: "fog" } as const;
+    const lightness = (p: { mistColor: string; fogColor: string }) => [p.mistColor, p.fogColor].map((c) => new Color(c).getHSL({ h: 0, s: 0, l: 0 }).l);
+    const [as, more] = [lightness(presetFor(night)), lightness(presetFor(night, airOf(paler, "meadow", null, "night")))];
+    expect(more[0]).toBeGreaterThan(as[0]! * 1.5);
+    expect(more[1]).toBeGreaterThan(as[1]! * 1.5);
   });
   it("lets more light fall on a dark place, and leaves its sky and its fires as they are", () => {
     const night = { time: "night", weather: "fog" } as const;
     const lighter: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { light: 2 } } } };
-    const [as, more] = [presetFor(night), presetFor(night, airOf(lighter, "meadow", null))];
+    const [as, more] = [presetFor(night), presetFor(night, airOf(lighter, "meadow", null, "night"))];
     expect([more.hemiIntensity, more.keyIntensity]).toEqual([as.hemiIntensity * 2, as.keyIntensity * 2]);
     expect([more.skyTop, more.fireIntensity, more.fogDensity]).toEqual([as.skyTop, as.fireIntensity, as.fogDensity]);
     const told = (light: number) => validateLevel({ ...road, landscape: { ...road.landscape!, places: { meadow: { light } } } }).problems.filter((p) => p.path.endsWith(".light"));

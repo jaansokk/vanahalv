@@ -58,6 +58,8 @@ export interface Handover {
   thing: Vec3;
   /** Its turn where it rests, in radians. */
   yaw: number;
+  /** That it is the basket that hangs from her arm (./setDown.ts), which goes there by its handle in her left hand. */
+  basket?: true;
 }
 
 /**
@@ -67,7 +69,7 @@ export interface Handover {
  */
 export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
 
-/** She strikes, heaves or bores at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
+/** She strikes, heaves, bores, eats, scoops or picks at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
 export interface Work {
   kind: "work";
   how: GestureKind;
@@ -75,6 +77,8 @@ export interface Work {
   t: number;
   tool: Tool | null;
   hands: Handover | null;
+  /** How far into it she was as she was asked to go on, where she straightens from how she then stood. */
+  kept?: number;
 }
 
 /**
@@ -91,6 +95,9 @@ export const MOVE = {
   ground: 0.3,
   reach: { s: 0.45, contact: 0.15 },
   squat: { s: 0.8, contact: 0.35, depth: 0.38, lean: 0.95 },
+  /** Setting down the basket from her arm, or taking it up. */
+  sets: { s: 1.4, contact: 0.8 },
+  takes: { s: 1.4, contact: 0.55 },
 } as const;
 
 /** How long a reach takes, during which further presses wait, and how long a hesitation shows, in seconds. */
@@ -133,7 +140,7 @@ export function workFor(how: GestureKind, at: Vec3, tool: Tool | null = null, ha
 }
 
 /** The movement a gesture for Interact makes: a squat for something low, else a reach, or the work's own. */
-const movementOf = (g: { low: number } | Work) => ("how" in g ? WORK[g.how] : g.low > 0 ? MOVE.squat : MOVE.reach);
+const movementOf = (g: { low: number; hands: Handover | null } | Work) => ("how" in g ? WORK[g.how] : g.hands?.basket ? (g.hands.way === "put" ? MOVE.sets : MOVE.takes) : g.low > 0 ? MOVE.squat : MOVE.reach);
 
 /** Whether her hand arrives, so the thing changes hands, or her work takes effect, within the next `dt` seconds of `g`. */
 export function handsMeet(g: Gesture | null, dt: number): boolean {
@@ -157,7 +164,7 @@ const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => ({ x: a.x + (b.x - a.x) * u,
 export function handedWeight(g: Gesture | null): number | null {
   // What her work leaves in her hands comes up with them as she straightens. What it takes from them goes with the blow.
   if (g?.kind === "work") return g.hands?.way === "take" ? ease((g.t - WORK[g.how].out) / (WORK[g.how].s - WORK[g.how].out)) : null;
-  if (g?.kind !== "reach" || !g.hands) return null;
+  if (g?.kind !== "reach" || !g.hands || g.hands.basket) return null;
   const { s, contact } = movementOf(g);
   if (g.hands.way === "take") return g.t < contact ? 0 : ease((g.t - contact) / (s - contact));
   return g.t < contact ? 1 - ease(g.t / contact) : 0;
@@ -224,11 +231,12 @@ export function busy(g: Gesture | null): boolean {
   return g?.kind === "reach" || g?.kind === "work";
 }
 
-/** Her work once the player asks her to go on: with its effect over she straightens at once, and before that she carries on. */
+/** Her work once the player asks her to go on: with its effect over, or her mouthful taken, she straightens at once, and before that she carries on. */
 export function hurried(g: Gesture | null): Gesture | null {
   if (g?.kind !== "work") return g;
-  const { contact, out } = WORK[g.how];
-  return g.t >= contact && g.t < out ? { ...g, t: out } : g;
+  const { contact, out, free } = WORK[g.how];
+  if (g.t < (free ?? contact) || g.t >= out) return g;
+  return free === undefined ? { ...g, t: out } : { ...g, t: out, kept: g.t };
 }
 
 /** Rises from 0 to 1 over `rise` seconds, holds, and falls back to 0 by `end`. */
@@ -262,6 +270,8 @@ export function gesturePose(g: Gesture | null): GesturePose {
   if (!g) return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: null };
   // Her work has a pose of its own (./work.ts). She keeps her eyes on what she works at.
   if (g.kind === "work") return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" };
+  // So has setting her basket down, or taking it up (./setDown.ts).
+  if (g.kind === "reach" && g.hands?.basket) return { reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" };
   if (g.kind === "reach") {
     const { s, contact } = movementOf(g);
     const k = envelope(g.t, contact, s);

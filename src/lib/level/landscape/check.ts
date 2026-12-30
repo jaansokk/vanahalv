@@ -3,11 +3,12 @@
 // be tested.
 
 import { isPlate, LEVEL_PLATES, PLATES } from "../../backdrops";
+import { isTimeOfDay } from "../../timeOfDay";
 import type { ShapeDef } from "../contract";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { stretch } from "./lines";
 import { BORDER } from "./borders";
-import { MOST_PLANTS } from "./planting";
+import { isUndergrowth, MOST_PLANTS } from "./planting";
 
 type Add = (code: "bad-landscape" | "unknown-reference", path: string, message: string) => void;
 type Obj = Record<string, unknown>;
@@ -20,7 +21,7 @@ const isSpot = (v: unknown): v is { x: number; z: number; y?: number } => isObj(
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
 
 /** How far a landscape's numbers may go: metres, and shares of the usual. */
-export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], light: [0.5, 10] } as const);
+export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], pale: [0, 1], light: [0.5, 10] } as const);
 const isIn = ([least, most]: readonly [number, number], v: unknown) => isNum(v) && v >= least && v <= most;
 
 /** Checks `landscape` against the level's shapes and its locations' views, telling `add` what is wrong. */
@@ -70,6 +71,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     const at = `ground[${i}]`;
     if (!isObj(g)) return bad(at, "Ground is { shapes, of }.");
     kind(g.of, `${at}.of`);
+    if (g.smooth !== undefined && typeof g.smooth !== "boolean") bad(`${at}.smooth`, "smooth is true or false.");
     names(g, at).forEach((id, j) => {
       const s = claim(id, `${at}.shapes[${j}]`, "land");
       if (s && (s.water === true || s.solid === false)) bad(`${at}.shapes[${j}]`, `"${s.id}" isn't solid, so nobody could stand on the land drawn over it.`);
@@ -99,6 +101,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     const at = `water[${i}]`;
     if (!isObj(w) || ("in" in w) === ("shape" in w)) return bad(at, "Water is { in, y }, a stretch beyond play and its height, or { shape }, one of the level's water shapes.");
     if (w.shore !== undefined) kind(w.shore, `${at}.shore`);
+    if (w.dark !== undefined && w.dark !== true) bad(`${at}.dark`, "dark is true, or left out.");
     if ("in" in w) {
       if (!isArea(w.in)) bad(`${at}.in`, "in is { x: [from, to], z: [from, to] }.");
       if (!isNum(w.y)) bad(`${at}.y`, "y is the water's height.");
@@ -149,7 +152,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
   list("standing").forEach((s, i) => {
     const at = `standing[${i}]`;
     if (!isObj(s)) return bad(at, "Standing is { shapes, of }.");
-    const stands = PLANT_IDS.filter((p) => p !== "tall-grass" && p !== "reeds");
+    const stands = PLANT_IDS.filter((p) => p !== "tall-grass" && p !== "reeds" && !isUndergrowth(p));
     if (!oneOf(stands, s.of)) bad(`${at}.of`, `A shape can be drawn as ${stands.join(", ")}, not ${JSON.stringify(s.of)}.`);
     if (s.size !== undefined && !isIn(LIMITS.tree, s.size)) bad(`${at}.size`, `size is a number from ${LIMITS.tree.join(" to ")}.`);
     names(s, at).forEach((id, j) => {
@@ -167,7 +170,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
       continue;
     }
     if (!isObj(look)) {
-      bad(at, "A location's look is { backdrop, open, foreground, mist, fog, light }.");
+      bad(at, "A location's look is { backdrop, open, foreground, mist, fog, pale, light }.");
       continue;
     }
     if (look.backdrop !== undefined) {
@@ -178,7 +181,11 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     else if (look.open === true && look.backdrop === undefined) bad(`${at}.open`, `"${id}" has no backdrop to open onto.`);
     if (look.foreground !== undefined && typeof look.foreground !== "boolean") bad(`${at}.foreground`, "foreground is true or false.");
     else if (look.foreground === true && l.view === "iso") bad(`${at}.foreground`, `"${id}" is seen from above, where a foreground would hide Elli.`);
-    for (const key of ["mist", "fog"] as const) if (look[key] !== undefined && !isIn(LIMITS.air, look[key])) bad(`${at}.${key}`, `${key} is a share of the time of day's, from ${LIMITS.air.join(" to ")}.`);
+    for (const key of ["mist", "fog", "pale"] as const) {
+      const [air, limits] = [look[key], key === "pale" ? LIMITS.pale : LIMITS.air];
+      const ok = air === undefined || isIn(limits, air) || (isObj(air) && Object.entries(air).every(([time, share]) => isTimeOfDay(time) && isIn(limits, share)));
+      if (!ok) bad(`${at}.${key}`, `${key} is a share${key === "pale" ? "" : " of the time of day's"}, from ${limits.join(" to ")}, or such a share for each time of day.`);
+    }
     if (look.light !== undefined && !isIn(LIMITS.light, look.light)) bad(`${at}.light`, `light is a share of the time of day's, from ${LIMITS.light.join(" to ")}.`);
   }
   // Walked past from the side, another country behind her comes too suddenly. From above none is seen, so it can change there.

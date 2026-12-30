@@ -34,6 +34,7 @@ import {
   type Target,
   type TextKey,
   type View,
+  type StaysDef,
   type WorldState,
 } from "./contract";
 import type { Moment } from "../timeOfDay";
@@ -380,6 +381,30 @@ export function offersNear(module: LevelModule, state: LevelState, at: Place, sw
   });
 }
 
+/** What is in her reach at `at` as it is, of which Interact means one (`offerAt`). */
+export function inReachAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}, list = offersNear(module, state, at, stance.sweeps, stance.stands)): (Offer & { place: Place })[] {
+  const terrain = worldTerrain(module, state.world);
+  const feet = { x: at.x, y: at.y ?? 0, z: at.z };
+  // A solid thing too wide for her to put down and take again isn't hers to pick up.
+  const tooWide = (o: Offer) => {
+    const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
+    return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);
+  };
+  const standing = stance.standing ?? true;
+  return list.filter(
+    (o): o is Offer & { place: Place } =>
+      o.place !== null &&
+      !stance.withheld?.(o) &&
+      !(stance.swimming === true && o.kind === "take") &&
+      !(o.kind === "read" && (stance.swimming === true || !standing)) &&
+      !tooWide(o) &&
+      within(terrain, feet, o.place, o.reach, standing, o.kind === "put" ? undefined : o.object),
+  );
+}
+
+const within = (terrain: ReturnType<typeof worldTerrain>, feet: { x: number; y: number; z: number }, place: Place, reach: number, standing: boolean, object?: Id) =>
+  groundDistance(place, feet) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);
+
 /**
  * What Interact means with Elli at `at` now, from the state as it is. Of the targets within their
  * reach on the ground, with nothing solid between her shoulders and the target, and not too high or
@@ -392,26 +417,11 @@ export function offersNear(module: LevelModule, state: LevelState, at: Place, sw
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offersNear(module, state, at, stance.sweeps, stance.stands);
-  const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
   const withheld = stance.withheld;
-  // A solid thing too wide for her to put down and take again isn't hers to pick up.
-  const tooWide = (o: Offer) => {
-    const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
-    return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);
-  };
   const standing = stance.standing ?? true;
-  const within = (place: Place, reach: number, object?: Id) => groundDistance(place, at) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);
-  const inReach = list.filter(
-    (o): o is Offer & { place: Place } =>
-      o.place !== null &&
-      !withheld?.(o) &&
-      !(stance.swimming === true && o.kind === "take") &&
-      !(o.kind === "read" && (stance.swimming === true || !standing)) &&
-      !tooWide(o) &&
-      within(o.place, o.reach, o.kind === "put" ? undefined : o.object),
-  );
+  const inReach = inReachAt(module, state, at, stance, list);
   const reads = inReach.some((o) => o.kind === "read");
   const chosen = choose(reads && stance.laid ? inReach.filter((o) => o.id !== `take:${stance.laid}`) : inReach, at, facing, stance.current ?? null);
   if (chosen) return chosen;
@@ -422,7 +432,7 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const spot = spotFor(module, state.world, feet, facing, object, safe);
   if (!spot) return null;
   // Her hands are full beside a book she could read: the prompt says what putting this down is for.
-  const toRead = standing && booksSeen(module, state.world).some((b) => within(b.place, DEFAULT_REACH, b.object) && !withheld?.({ id: `read:${b.object}`, kind: "read", prompt: READ, name: null, place: b.place, reach: DEFAULT_REACH, object: b.object }));
+  const toRead = standing && booksSeen(module, state.world).some((b) => within(worldTerrain(module, state.world), feet, b.place, DEFAULT_REACH, standing, b.object) && !withheld?.({ id: `read:${b.object}`, kind: "read", prompt: READ, name: null, place: b.place, reach: DEFAULT_REACH, object: b.object }));
   return { ...put, place: spot, ...(toRead ? { prompt: PUT_TO_READ } : {}) };
 }
 
@@ -476,6 +486,14 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
 
 const DOINGS = ["following", "waiting", "away"];
 
+/** Whether `v` says how one that waits stays, as a save can hold it. */
+const isStays = (v: unknown): v is StaysDef =>
+  isRecord(v) &&
+  (v.sit === undefined || (isRecord(v.sit) && [v.sit.x, v.sit.y, v.sit.z, v.sit.yaw].every(Number.isFinite))) &&
+  (v.does === undefined || typeof v.does === "string") &&
+  (v.yaw === undefined || Number.isFinite(v.yaw)) &&
+  (v.sit !== undefined || v.does !== undefined);
+
 /**
  * Applies `changes` to what companions do, noting in `events` who came back, who left and what it
  * couldn't. One told to wait waits at the place given, or where `stands` says it is.
@@ -493,10 +511,14 @@ function changeCompanions(module: LevelModule, world: WorldState, changes: Reado
       events.push({ kind: "error", message: `"${id}" can't be told ${JSON.stringify(c)}: a companion is "following", "waiting" or "away", at places the level has.` });
       continue;
     }
+    if (c.stays !== undefined && !(c.doing === "waiting" && isStays(c.stays))) {
+      events.push({ kind: "error", message: `"${id}" can't stay as ${JSON.stringify(c.stays)}: one that waits sits, or does one of its movements, or one it does on a seat.` });
+      continue;
+    }
     // One that already waits stays at its place, unless it is given another. One that comes back waits
     // where it comes in, or where a staged moment that brought it in has left it.
     const place = c.doing !== "waiting" ? undefined : (c.place ?? (was.doing === "waiting" ? was.place : undefined) ?? stands?.[id] ?? (was.doing === "away" ? c.from : undefined));
-    companions[id] = place ? { doing: c.doing, place: { ...place } } : { doing: c.doing };
+    companions[id] = { doing: c.doing, ...(place && { place: { ...place } }), ...(c.stays && { stays: { ...c.stays } }) };
     if (was.doing === "away" && c.doing !== "away") events.push(c.from ? { kind: "joined", companion: id, from: { ...c.from } } : { kind: "joined", companion: id });
     else if (was.doing !== "away" && c.doing === "away") events.push({ kind: "left", companion: id });
   }
@@ -631,17 +653,33 @@ export interface HangsFrom {
 /** How long she hangs from a grip before an arrival that names it happens, in seconds, her swing settling meanwhile, unless it says how long. A trial value. */
 export const HANGS_S = 0.8;
 
-/**
- * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
- * the ground, `hanging` what she hangs from, or null, and `stands` where the companions are. One that
- * waits for them is asked again for as long as she is there.
- */
-export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null, stands?: Stands): ArrivalDef | null {
-  if (state.world.ending !== null || !module.arrivals?.length) return null;
+/** For how many seconds of play each arrival with an `after` has been due, by id. */
+export type Due = Readonly<Record<Id, number>>;
+
+/** Whether an arrival could happen with Elli's feet at `at` now, but for the time it waits. */
+function dueNow(state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null, stands?: Stands): (a: ArrivalDef) => boolean {
   const ctx = contextOf(state, at, undefined, stands);
   const holdsOn = (a: ArrivalDef) => a.hangs === undefined || (hanging?.shape === a.hangs && hanging.still && hanging.time >= (a.hangsFor ?? HANGS_S));
-  const happens = (a: ArrivalDef) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
-  return module.arrivals.find(happens) ?? null;
+  return (a) => !state.world.arrived?.includes(a.id) && inArea(a.area, at) && (standing || a.landed !== true) && holdsOn(a) && (!a.active || holds(() => a.active!(ctx)));
+}
+
+/** How long each arrival with an `after` has been due once `dt` more seconds of play have passed with Elli at `at`: none that isn't due any more. */
+export function dueFor(module: LevelModule, state: LevelState, at: Place, standing: boolean, before: Due, dt: number, stands?: Stands): Due {
+  const wait = module.arrivals?.filter((a) => a.after !== undefined) ?? [];
+  if (state.world.ending !== null || wait.length === 0) return {};
+  return Object.fromEntries(wait.filter(dueNow(state, at, standing, null, stands)).map((a) => [a.id, (before[a.id] ?? 0) + dt]));
+}
+
+/**
+ * The first arrival that happens with Elli's feet at `at` now, `standing` saying whether they are on
+ * the ground, `hanging` what she hangs from, or null, `stands` where the companions are and `due` for
+ * how long those that wait a while have been due (`dueFor`). One that waits for them is asked again
+ * for as long as she is there.
+ */
+export function arrivalAt(module: LevelModule, state: LevelState, at: Place, standing: boolean, hanging: HangsFrom | null = null, stands?: Stands, due: Due = {}): ArrivalDef | null {
+  if (state.world.ending !== null || !module.arrivals?.length) return null;
+  const now = dueNow(state, at, standing, hanging, stands);
+  return module.arrivals.find((a) => (a.after === undefined || (due[a.id] ?? 0) >= a.after) && now(a)) ?? null;
 }
 
 /**
@@ -943,7 +981,7 @@ function isWorld(v: unknown): v is WorldState {
   if (!Array.isArray(v.solved) || !v.solved.every((s) => typeof s === "string")) return false;
   if (v.arrived !== undefined && !(Array.isArray(v.arrived) && v.arrived.every((s) => typeof s === "string"))) return false;
   if (v.read !== undefined && !(Array.isArray(v.read) && v.read.every((s) => typeof s === "string"))) return false;
-  if (v.companions !== undefined && !(isRecord(v.companions) && Object.values(v.companions).every((c) => isRecord(c) && DOINGS.includes(c.doing as string) && (c.place === undefined || isPlace(c.place))))) return false;
+  if (v.companions !== undefined && !(isRecord(v.companions) && Object.values(v.companions).every((c) => isRecord(c) && DOINGS.includes(c.doing as string) && (c.place === undefined || isPlace(c.place)) && (c.stays === undefined || isStays(c.stays))))) return false;
   return Object.values(v.objects).every(
     (o) => isRecord(o) && (o.place === "carried" || o.place === "gone" || isPlace(o.place)) && typeof o.state === "string" && Number.isFinite(o.yaw),
   );

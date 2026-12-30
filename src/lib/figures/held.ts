@@ -4,9 +4,11 @@
 // part of their mesh and follows a joint of its own, laid each frame. While it isn't in use it is
 // drawn as nothing.
 
-import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from "three";
 import type { Rig } from "../gait";
-import { bent, box, cut, hewn, merged, put, rod, sheet, uneven, type Drawn, type V2, type V3 } from "../made/kit";
+import { ball, bent, box, cut, hewn, merged, put, rod, sheet, turned, uneven, type Drawn, type V2, type V3 } from "../made/kit";
+import { hash3 } from "../random";
+import { heapOfBerries, towards, twig } from "./hatful";
 import { IN_HAND } from "./posture";
 import type { Performer } from "./performer";
 import { HELD } from "./tables";
@@ -63,10 +65,82 @@ const rifle = (): Drawn[] => {
 const SLUNG = { at: [0.15, -0.33, -0.21] as V3, turn: [Math.PI + 0.06, 0, 0.09] as V3 };
 
 /**
+ * The boy's hat upside down, from the middle of its crown, over its side and its brim, and back down
+ * its inside: how far out each round of it is, in shares of the band and in metres beyond that, and how
+ * high over the brim's plane. The same hat as the one on a table (../made/things/berryHat.ts).
+ */
+const FELT: readonly (readonly [share: number, out: number, y: number])[] = [
+  [0.02, 0, -0.096], [0.66, 0, -0.107], [0.86, 0, -0.105], [0.94, 0, -0.092], [0.985, 0.001, -0.058], [1, 0.002, -0.004],
+  [1, 0.02, 0.003], [1, 0.042, 0.003], [1, 0.056, 0.002], [1, 0.0565, 0.006], [1, 0.054, 0.0095], [1, 0.028, 0.0095], [1, 0, 0.005], [0.95, -0.003, -0.05], [0.9, -0.003, -0.08],
+];
+/** Half the hat's length at the band, from one hand to the other, and half its width. */
+const BAND = [0.115, 0.098] as const;
+/** How far from its middle the hands have its brim. */
+export const BRIM_HELD = 0.155;
+/** How far from the hand's middle its first finger is, towards the thumb, in lengths of the palm (`hands` in ./body.ts). */
+const BY_THE_THUMB = 0.3;
+/** How far off the palm the brim is: less than a shaft, since it is thin. */
+const OFF_BRIM = 0.018;
+
+/** The hat's felt. What it is full of is held apart from it, so that it can be one thing now and another then. */
+function felt(): Drawn[] {
+  const last = FELT.length - 1;
+  return [
+    {
+      surface: "woolGrey",
+      geometry: sheet(28, last, (u, v): V3 => {
+        const [share, out, y] = FELT[Math.round(v * last)]!;
+        const [c, s] = [Math.cos(u * Math.PI * 2), Math.sin(u * Math.PI * 2)];
+        // Its brim is turned up at both ends, where the hands have it.
+        const bends = Math.max(0, out / 0.056) * 0.014 * (0.9 * c * c - s * s);
+        return [c * (BAND[0] * share + out), y + bends, s * (BAND[1] * share + out)];
+      }, { flip: true }),
+    },
+  ];
+}
+
+/** Gold: few large coins, heaped well over the band. */
+function gold(): Drawn[] {
+  const heap = (k: number) => 0.05 * (1 - k * k) - 0.004;
+  const coins = Array.from({ length: 19 }, (_, i) => {
+    const [k, a] = [Math.sqrt((i + 0.35) / 19) * 0.92, i * 2.39996];
+    const [x, z] = [Math.cos(a) * k * BAND[0], Math.sin(a) * k * BAND[1]];
+    const r = 0.027 + 0.008 * hash3(i, 4, 1);
+    const tilt = (n: number) => (hash3(i, n, 6) - 0.5) * 0.9;
+    return put(turned([[0, 0], [r, 0], [r, 0.008], [0, 0.008]], 10), [x, heap(k), z], [tilt(1) + z * 7, 0, tilt(2) - x * 7]);
+  });
+  return [
+    // Dark between the coins.
+    { surface: "brass", geometry: put(ball(1, [BAND[0] * 0.97, 0.046, BAND[1] * 0.97], 0.04, 2), [0, -0.006, 0]) },
+    { surface: "gold", geometry: merged(coins) },
+  ];
+}
+
+/** A piece without the faces that look down, for what lies in a heap: nobody sees those, and a person is drawn from as few as will do. */
+function fromAbove(g: BufferGeometry): BufferGeometry {
+  const [normal, seen] = [g.getAttribute("normal"), [] as number[]];
+  for (let i = 0; i < normal.count; i += 3) if (normal.getY(i) + normal.getY(i + 1) + normal.getY(i + 2) > -0.9) seen.push(i, i + 1, i + 2);
+  const out = new BufferGeometry();
+  for (const [name, { array, itemSize }] of Object.entries(g.attributes)) out.setAttribute(name, new BufferAttribute(new Float32Array(seen.flatMap((i) => Array.from(array.slice(i * itemSize, (i + 1) * itemSize)))), itemSize));
+  return out;
+}
+
+/** Berries, with the twig stuck in among them. It leans out over the brim ahead of the hand that has the hat, away from the one that picks. */
+const berries = (): Drawn[] => [
+  ...heapOfBerries().map((d) => ({ ...d, geometry: fromAbove(d.geometry) })),
+  ...twig().map((d) => ({ ...d, geometry: put(d.geometry, [-0.01, 0.012, 0], towards([0.28, 0.74, 0.61], 0.4)) })),
+];
+
+/** What his hat can be full of. It is stuck in the hat, wherever that goes. */
+const FILLS = { gold, berries } as const;
+export type HatFill = keyof typeof FILLS;
+export const HAT_FILLS = Object.keys(FILLS) as readonly HatFill[];
+
+/**
  * A tool as it is held: along y from the lower hand, the left, to the upper one, which is at the
  * origin, with its edge or its open side towards +z. A thing in the left hand alone goes up along y
  * from between its fingers, and one in the right hand alone past its thumb. What is on the back is
- * given from the joint between the shoulders.
+ * given from the joint between the shoulders. The hat stands upright, its brim round the origin, and so does what it is full of.
  */
 const TOOLS = {
   axe: (): Drawn[] => [
@@ -114,6 +188,9 @@ const TOOLS = {
     { surface: "ironWorn", geometry: cut([[-0.121, -1.02], [-0.085, -1.03], [-0.07, -1.09], [0, -1.115], [0.07, -1.09], [0.085, -1.03], [0.121, -1.02], [0.116, -1.13], [0.07, -1.2], [0, -1.225], [-0.07, -1.2], [-0.116, -1.13]], 0.044, [], 0.012) },
   ],
   twig: (): Drawn[] => [{ surface: "wood", geometry: bent([[0, -0.05, 0], [0.003, 0.02, 0.002], [-0.002, 0.08, -0.002], [0.001, 0.15, 0.003]], knotted(0.0085, 0.0065, [0.35, 0.68], 0.3), 7, 18) }],
+  // The hands' fingers bend all together, so one that points is a finger of its own, out of the closed left hand where the first one is. A little longer and thicker than life, or it is lost at the game's distance.
+  finger: (): Drawn[] => [{ surface: "skin", geometry: bent([[0, -0.012, 0], [0, 0.034, 0.002], [0, 0.07, 0], [0, 0.1, -0.004]], (t) => 0.013 - 0.003 * t - (t > 0.9 ? 0.004 : 0), 6, 5) }],
+  hat: felt,
 } as const;
 export type Tool = keyof typeof TOOLS;
 
@@ -148,26 +225,31 @@ const STICKS = {
 } as const;
 
 /** What a person ever has in their hands, each with a joint of its own, in this order. */
-export type Held = Tool | "stick";
-export const drawHeld = (held: Held, stick?: Stick): Drawn[] => (held === "stick" ? STICKS[stick!.kind](stick!.long) : TOOLS[held]());
+export type Held = Tool | HatFill | "stick";
+const isFill = (held: Held): held is HatFill => held in FILLS;
+export const drawHeld = (held: Held, stick?: Stick): Drawn[] => (held === "stick" ? STICKS[stick!.kind](stick!.long) : isFill(held) ? FILLS[held]() : TOOLS[held]());
 
 const [upper, lower, along, edge, side, way] = Array.from({ length: 6 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
 const [turn, rest] = [new Quaternion(), new Quaternion()];
+const UP = new Vector3(0, 1, 0);
 
-/** The middle of what a closed hand holds. */
-function inHand(rig: Rig, s: "l" | "r", to: Vector3): Vector3 {
+/** The middle of what a closed hand holds, `off` metres from its palm. */
+function inHand(rig: Rig, s: "l" | "r", to: Vector3, off: number = IN_HAND[1]): Vector3 {
   const [hand, fingers] = [rig.bones.get(`hand_${s}`)!, rig.bones.get(`fingers_${s}`)!];
   // The palm faces down as the skeleton rests.
   hand.getWorldQuaternion(turn).multiply(rest.copy(rig.world.get(`hand_${s}`)!).invert());
   side.set(0, -1, 0).applyQuaternion(turn);
-  return to.setFromMatrixPosition(hand.matrixWorld).lerp(edge.setFromMatrixPosition(fingers.matrixWorld), IN_HAND[0]).addScaledVector(side, IN_HAND[1]);
+  return to.setFromMatrixPosition(hand.matrixWorld).lerp(edge.setFromMatrixPosition(fingers.matrixWorld), IN_HAND[0]).addScaledVector(side, off);
 }
 
 /** Lays the joint of everything a person ever holds: what they hold now in their hands, and the rest as nothing. */
 export function takeUp(rig: Rig, performer: Performer, held: readonly Held[], joints: readonly Matrix4[]): void {
   for (let i = 0; i < held.length; i++) {
     const [what, joint] = [held[i]!, joints[i]!];
-    if (what === "slung" ? performer.holds === "rifle" : what !== performer.holds) joint.makeScale(0, 0, 0).setPosition(inHand(rig, "r", upper));
+    if (isFill(what)) {
+      if (performer.holds === "hat" && performer.full === what) joint.copy(joints[held.indexOf("hat")]!);
+      else joint.makeScale(0, 0, 0);
+    } else if (what === "slung" ? performer.holds === "rifle" : what !== performer.holds) joint.makeScale(0, 0, 0).setPosition(inHand(rig, "r", upper));
     else if (what === "slung" || what === "sack") {
       // On the back, as the chest is turned.
       const back = rig.bones.get("spine_03")!;
@@ -196,6 +278,31 @@ export function takeUp(rig: Rig, performer: Performer, held: readonly Held[], jo
       const [hand, fingers] = [rig.bones.get("hand_l")!, rig.bones.get("fingers_l")!];
       along.setFromMatrixPosition(fingers.matrixWorld).sub(edge.setFromMatrixPosition(hand.matrixWorld)).normalize();
       stand(joint, lower, along);
+    } else if (what === "finger") {
+      // On from the knuckle by the thumb, the way the hand points.
+      const [hand, fingers] = [rig.bones.get("hand_l")!, rig.bones.get("fingers_l")!];
+      hand.getWorldQuaternion(turn).multiply(rest.copy(rig.world.get("hand_l")!).invert());
+      upper.setFromMatrixPosition(fingers.matrixWorld);
+      along.copy(upper).sub(lower.setFromMatrixPosition(hand.matrixWorld));
+      const palm = along.length();
+      along.normalize();
+      stand(joint, upper.addScaledVector(side.set(0, 0, 1).applyQuaternion(turn), palm * BY_THE_THUMB), along);
+    } else if (what === "hat") {
+      // Its brim is in the left hand and the rest of it to the right of that, as the chest is turned, or behind it as far as the posture turns it.
+      rig.bones.get("spine_03")!.getWorldQuaternion(turn).multiply(rest.copy(rig.world.get("spine_03")!).invert());
+      along.set(1, 0, 0).applyQuaternion(turn).setY(0).normalize().applyAxisAngle(UP, -performer.pose[HELD + 3]!);
+      // `inHand` works with `side` and `edge`.
+      inHand(rig, "l", lower, OFF_BRIM);
+      if (performer.carried) {
+        // The right hand has a share in it once it has come to its own side of the brim.
+        inHand(rig, "r", upper, OFF_BRIM);
+        way.copy(lower).addScaledVector(along, -2 * BRIM_HELD).sub(upper);
+        const share = 1 - Math.min(1, Math.max(0, (way.length() - 0.06) / 0.1));
+        lower.addScaledVector(way, -share / 2);
+        along.addScaledVector(edge.copy(lower).sub(upper).setY(0).normalize(), share).normalize();
+      }
+      lower.addScaledVector(along, -BRIM_HELD);
+      joint.makeBasis(along, UP, edge.crossVectors(along, UP)).setPosition(lower);
     } else {
       inHand(rig, "r", upper);
       along.copy(upper).sub(inHand(rig, "l", lower)).normalize();

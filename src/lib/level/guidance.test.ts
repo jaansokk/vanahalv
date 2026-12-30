@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
-import type { ObjectDef } from "./contract";
+import type { GuidanceStepDef, ObjectDef } from "./contract";
 import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
 import { bankOf, round, steers, sweepOf, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
@@ -266,6 +266,22 @@ describe("discoveries", () => {
     expect(d.map((x) => x.id)).toEqual(["burrow"]);
   });
 
+  it("can have the guide it reveals come a little later, and once, as the only one of its step", () => {
+    const { guides, steps } = meadow.guidance!;
+    const [first, ...rest] = steps;
+    const one: GuidanceStepDef = { ...first!, guides: [], discoveries: [{ id: "burrow", area: { x: [-16, -13], z: [13, 16] }, reveals: "hare-burrow", after: 4 }] };
+    const late = { ...meadow, guidance: { guides, steps: [one, ...rest] } };
+    const h = playGuided(late);
+    h.begin();
+    h.play(2);
+    h.at(-14, 14);
+    h.play(1);
+    h.at(-10, 10);
+    h.play(200);
+    // Four seconds from when it was found, wherever she has gone since, and no other after it.
+    expect(h.starts().filter((x) => x.kind === "guide").map((x) => [x.guide, x.clock])).toEqual([["hare-burrow", 6.25]]);
+  });
+
   it("keeps a revealed guide waiting until its way can be seen, and gives it again after a return cuts it short", () => {
     const h = playGuided(meadow);
     h.begin();
@@ -504,6 +520,26 @@ describe("a guide's run", () => {
     let gone: ReturnType<typeof stepRun> = r;
     for (let i = 0; i < 100 && gone; i++) gone = stepRun(gone, 0.1, { x: 5, z: 0 });
     expect(gone).toBeNull();
+  });
+
+  it("waits as long as it takes where it says how near she has to come", () => {
+    let r = startRun({ ...route, stops: [2], waits: 4 }, 3);
+    r = stepRun(r, 2, { x: -10, z: 0 })!;
+    for (let i = 0; i < 600; i++) r = stepRun(r, 0.25, { x: i % 2 ? -10 : 1.5, z: 0 })!;
+    expect(r).toMatchObject({ at: 2, phase: "wait" });
+    expect(stepRun(r, 0.1, { x: 2.5, z: 0 })!.phase).toBe("leave");
+  });
+
+  it("goes on ahead of her where she has passed it out of its reach, and never waits behind her", () => {
+    const along: GuideRun["points"] = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 20, z: 0 }, { x: 40, z: 0 }];
+    let r = startRun({ guide: "bird", points: along, stops: [1, 2], end: 2, leaves: true, waits: 3 }, 5);
+    const play = (seconds: number, elli: Spot) => { for (let t = 0; t < seconds; t += 0.1) r = stepRun(r, 0.1, elli)!; };
+    play(30, { x: 8, z: 6 });
+    expect(r).toMatchObject({ at: 1, phase: "wait" });
+    play(30, { x: 13, z: 6 });
+    expect(r).toMatchObject({ at: 2, phase: "wait" });
+    play(1, { x: 22, z: 6 });
+    expect(r.phase).toBe("leave");
   });
 
   it("fades where it stopped when its way was cut, never standing there as a second target", () => {

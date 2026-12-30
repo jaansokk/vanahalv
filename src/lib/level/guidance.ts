@@ -199,6 +199,8 @@ export interface Route {
   end: number;
   /** Whether it leaves by its `leave` points, or fades where it last stopped, as before a door. */
   leaves: boolean;
+  /** How near she comes to a stop before it goes on, unless she passes it, however long that takes (./contract.ts `GuideDef.waits`). */
+  waits?: number;
 }
 
 /**
@@ -298,7 +300,7 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
   if (start < 0) return null;
   const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
   const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
-  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves };
+  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves, ...(guide.waits !== undefined && { waits: guide.waits }) };
   const turns = guideTurns(guide);
   return turns && turns.air > 0 ? swept(route, sweepOf(guide.speed, turns), (a, b) => passage(module, state, a, b, guide.flies === true) === "clear") : route;
 }
@@ -400,7 +402,8 @@ export const guideGoes = (run: GuideRun): boolean => guideSpeed(run) > 0;
 /**
  * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to
  * each stop and waits there, looking back, until she comes within `GUIDE.near` or `GUIDE.linger`
- * passes. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
+ * passes. Where it `waits`, it does so for as long as it takes her to come that near, or to get past it, so
+ * that it is always ahead of her. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
  * stays where it could be taken for a target. Given its `way`, it never runs into Elli, a character
  * or anything solid: it stands while one is in its way, and gives way and fades if one stays there
  * `GUIDE.giveWay`, or as soon as Elli or a mover comes into it, from behind or at a stop too.
@@ -414,6 +417,12 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
   const at = runAt(next, elli);
   const to = next.phase === "wait" ? (Math.atan2(elli.x - at.x, elli.z - at.z) * 180) / Math.PI : heading.yaw;
   return { ...next, heading: stand(heading, to, dt, turns) };
+}
+
+/** Whether she is past a guide that waits: nearer than it is to where it goes next, its next stop or the end of its way out. */
+function isPast(r: GuideRun, elli: Spot): boolean {
+  const next = r.points[r.stops.find((s) => s > r.at) ?? (r.leaves ? r.points.length - 1 : r.at)]!;
+  return groundDistance(elli, next) < groundDistance(r.points[r.at]!, next);
 }
 
 /** A guide `dt` seconds of play on along its way, facing as it did. */
@@ -430,8 +439,8 @@ function moveOn(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun
     if (r.phase === "wait") {
       r.waited += left;
       left = 0;
-      const met = groundDistance(elli, r.points[r.at]!) <= GUIDE.near;
-      if (!met && r.waited < GUIDE.linger) return r;
+      const met = groundDistance(elli, r.points[r.at]!) <= (r.waits ?? GUIDE.near) || (r.waits !== undefined && isPast(r, elli));
+      if (!met && (r.waits !== undefined || r.waited < GUIDE.linger)) return r;
       if (r.at < r.end) r = { ...r, phase: "run", waited: 0 };
       else r = { ...r, phase: r.leaves && r.end < r.points.length - 1 ? "leave" : "fade", waited: 0 };
       return r;
@@ -523,6 +532,8 @@ export interface GuidanceState {
   found: readonly Id[];
   /** A guide a discovery revealed that hasn't run yet, as while its way is out of sight. */
   reveal: Id | null;
+  /** The clock before which that guide doesn't set out: a discovery can have it come a little later. */
+  revealFrom: number;
   /** What each step had reached when play last left it. */
   reached: Readonly<Record<Id, Reached>>;
   cue: Cue | null;
@@ -531,7 +542,7 @@ export interface GuidanceState {
 }
 
 /** Guidance before any playthrough begins. */
-export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reveal: null, reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
+export const QUIET: GuidanceState = Object.freeze({ life: 0, step: null, clock: 0, shown: 0, delay: 0, postponed: false, notBefore: 0, found: Object.freeze([]), reveal: null, revealFrom: 0, reached: Object.freeze({}), cue: null, active: 0 }) as GuidanceState;
 
 /** What guidance did, for the runtime to draw and checks to read. */
 export type GuidanceEvent =
@@ -702,10 +713,13 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
       s.postponed = true;
       events.push({ kind: "postponed", by });
     }
-    if (d.reveals !== undefined && input.available(d.reveals)) s.reveal = d.reveals;
+    if (d.reveals !== undefined && input.available(d.reveals)) {
+      s.reveal = d.reveals;
+      s.revealFrom = s.clock + (d.after ?? 0);
+    }
   }
-  // A revealed guide runs as soon as nothing else does, any grace is over and its way can be seen.
-  if (s.reveal !== null && !s.cue && s.clock >= s.notBefore) {
+  // A revealed guide runs as soon as nothing else does, it is time, any grace is over and its way can be seen.
+  if (s.reveal !== null && !s.cue && s.clock >= Math.max(s.notBefore, s.revealFrom)) {
     const ready = input.route(s.reveal);
     if (ready) {
       s.cue = { kind: "guide", stage: 0, step: stepDef.id, made: cueFor(w), ran: 0, run: setOut(module, ready) };

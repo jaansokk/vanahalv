@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { InteractionDef, LevelModule, LevelState, LightSourceDef, LocationDef, ObjectDef, Outcome } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
-import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt } from "./roomLight";
+import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt, strengthAfter } from "./roomLight";
 import { failAttempt, interact, startLevel } from "./state";
 import { walkLevel } from "./walkLevel";
 import { TIMES_OF_DAY } from "../timeOfDay";
@@ -68,6 +68,22 @@ describe("a room's own light", () => {
     // At night a window lets nothing in: a room with no other source is dark.
     expect(shiningAt(m, s, "night", { x: 2, y: 0, z: 2 }).map((l) => l.id)).toEqual(["fire"]);
     expect(shiningAt(level([glass]), s, "night", { x: 2, y: 0, z: 2 })).toEqual([]);
+  });
+
+  it("has a source come up in about a second, or evenly over as long as it rises, and go down in a second either way", () => {
+    const m = level([{ ...fire, rises: 8 }, { ...fire, id: "quick" }]);
+    expect(shiningAt(m, stateOf(m), "daytime", null).map((l) => l.rises)).toEqual([8, undefined]);
+    const after = (seconds: number, to: number, rises?: number) => {
+      let now = 6 - to;
+      for (let t = 0; t < seconds - 1e-9; t += 1 / 60) now = strengthAfter(now, to, 1 / 60, rises);
+      return now;
+    };
+    expect(after(1, 6)).toBeGreaterThan(5.5);
+    expect([2, 4, 6].map((t) => after(t, 6, 8))).toEqual([1.5, 3, 4.5].map((v) => expect.closeTo(v, 1)));
+    expect(after(8.1, 6, 8)).toBe(6);
+    for (const rises of [undefined, 8]) expect(after(1, 0, rises)).toBeLessThan(0.5);
+    // At once, as under a veil.
+    expect([strengthAfter(0, 6, Infinity, 8), strengthAfter(6, 0, Infinity, 8)]).toEqual([6, 0]);
   });
 
   it("dims a source by its object's state, and puts it out while the object is hidden or gone", () => {

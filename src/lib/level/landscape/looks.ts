@@ -2,8 +2,10 @@
 // as the camera is, and how much mist and fog there is. Pure, so it can be tested.
 
 import type { Adjustment } from "../../atmosphere";
+import type { TimeOfDay } from "../../timeOfDay";
 import type { Id, LevelModule } from "../contract";
 import type { Shot } from "../turns";
+import type { Air } from "./contract";
 
 /** What the camera's place looks like now. */
 export interface Look {
@@ -44,13 +46,20 @@ export function platesOf(module: LevelModule): string[] {
 /** Whether the plate `plate` shows down to its foot: where a place that stands before it is open. */
 export const opensOnto = (module: LevelModule, plate: string): boolean => Object.values(module.landscape?.places ?? {}).some((p) => p.backdrop === plate && p.open === true);
 
+/** What `air` is at `time`. */
+const airAt = (air: Air | undefined, time: TimeOfDay, by: number): number => (typeof air === "number" ? air : (air?.[time] ?? by));
+/** What pale mist and fog are tinted towards, and how much less of it the fog takes, since it covers all that is far off. */
+const PALE = { of: "#9aa6bf", fog: 0.3 } as const;
+
 /**
- * The change of light `light`, with location `id`'s mist, fog and light in it: `light` itself where
+ * The change of light `light` at `time`, with location `id`'s mist, fog and light in it: `light` itself where
  * the location says nothing of them. `presetFor` (../../atmosphere.ts) keeps its floors, so no sky clears.
  */
-export function airOf(module: LevelModule, id: Id, light: Adjustment | null): Adjustment | null {
-  const { mist = 1, fog = 1, light: lit = 1 } = module.landscape?.places?.[id] ?? {};
-  if (mist === 1 && fog === 1 && lit === 1) return light;
+export function airOf(module: LevelModule, id: Id, light: Adjustment | null, time: TimeOfDay): Adjustment | null {
+  const look = module.landscape?.places?.[id];
+  const [mist, fog, pale, lit] = [airAt(look?.mist, time, 1), airAt(look?.fog, time, 1), airAt(look?.pale, time, 0), look?.light ?? 1];
+  if (mist === 1 && fog === 1 && pale === 0 && lit === 1) return light;
   const scale = light?.scale ?? {};
-  return { ...light, scale: { ...scale, mistOpacity: (scale.mistOpacity ?? 1) * mist, fogDensity: (scale.fogDensity ?? 1) * fog, backdropHaze: (scale.backdropHaze ?? 1) * Math.sqrt(fog), hemiIntensity: (scale.hemiIntensity ?? 1) * lit, keyIntensity: (scale.keyIntensity ?? 1) * lit } };
+  const tint = pale > 0 ? { tint: { ...light?.tint, mistColor: [PALE.of, pale], fogColor: [PALE.of, pale * PALE.fog] } as const } : {};
+  return { ...light, ...tint, scale: { ...scale, mistOpacity: (scale.mistOpacity ?? 1) * mist, fogDensity: (scale.fogDensity ?? 1) * fog, backdropHaze: (scale.backdropHaze ?? 1) * Math.sqrt(fog), hemiIntensity: (scale.hemiIntensity ?? 1) * lit, keyIntensity: (scale.keyIntensity ?? 1) * lit } };
 }

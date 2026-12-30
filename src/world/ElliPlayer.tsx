@@ -2,12 +2,13 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
 import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
+import { glowWith } from "./glow";
 import { Icing } from "./ice";
 import { traverseFrame, type TraversalSetup } from "./traverse";
 
@@ -48,18 +49,21 @@ interface ElliPlayerProps {
   hidden?: boolean;
   /** In a level: a glow of her that shows through what fully hides her (./glow.ts). */
   glow?: boolean;
+  /** In a level: what draws the basket that hangs from her arm (../lib/level/onArm.ts), or nothing. */
+  basket?: ReactNode;
 }
 
 /** How far sitting lowers the grown Elli, in metres: `sized` for Elli's body. */
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false, basket }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const shadow = useRef<Mesh>(null);
   const turn = useRef<Group>(null);
   const elli = useRef<ElliHandle>(null);
+  const hung = useRef<Group>(null);
   const takesKeys = active && !paused;
   const keys = useKeys(takesKeys);
   const { rapier, world } = useRapier();
@@ -93,16 +97,19 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
     // How far her middle, which the physics moves, stands above her feet.
     const center = inPlay.center;
     if (playerState.teleport) {
-      const { x, z, y = 0 } = playerState.teleport;
+      const { x, z, y = 0, yaw } = playerState.teleport;
       // A level puts her on the lane itself; the walk's side view keeps her at z = 0.
       b.setTranslation({ x, y: y + center + 0.1, z: view === "side" && !traversal ? SIDE_PLANE_Z : z }, true);
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      // In degrees. `?face` is for looking at her from a side.
+      if (yaw !== undefined && !params.has("face")) a.yaw = (yaw * Math.PI) / 180;
       playerState.teleport = null;
       traversal?.reset();
     }
     if (traversal) {
       const pressed = !takesKeys ? NO_KEYS : HOLD.length ? new Set([...keys.current, ...HOLD]) : keys.current;
-      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, anim: a, feet: feet.current, keys: pressed, takesKeys, still: held?.() === true, view, world, rapier, dt });
+      traverseFrame({ traversal, body: b, capsule: capsule.current, shadow: shadow.current, elli: elli.current, turn: turn.current, hung: hung.current, anim: a, feet: feet.current, keys: pressed, takesKeys, still: held?.() === true, view, world, rapier, dt });
+      if (hung.current) glowWith(hung.current);
       // A staged moment has her turn to water: she stands as she is, and there is less and less of her.
       icing.step(traversal.water, () => turn.current && { figure: turn.current, foot: { ...feet.current }, height: inPlay.height });
       if (seat && turn.current) {
@@ -170,6 +177,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
         <CapsuleCollider ref={capsule} args={[inPlay.half, inPlay.radius]} friction={0} />
         <group ref={turn} position={[0, -inPlay.center, 0]} visible={active && !hidden}>
           <Elli ref={elli} targets={targets} debug={debug} glow={glow} />
+          {basket && <group ref={hung}>{basket}</group>}
         </group>
       </RigidBody>
       {traversal && (

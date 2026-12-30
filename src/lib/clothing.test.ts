@@ -11,7 +11,7 @@ import { DRAPE, legsOf, skirt } from "./drape";
 import { CHILD, type Weight } from "./figure";
 import { gaitClips } from "./gait";
 import { AROUND, CUT, cutGown, type Pattern } from "./gown";
-import { beforeSeat, seatedAt, SIT } from "./level/sitting";
+import { beforeSeat, EATS, seatedAt, SIT, type Eating } from "./level/sitting";
 import type { SeatDef } from "./level/contract";
 import { bindPlace, boneIndex, pointsOn, restOf } from "./limbs";
 import { CLIPS } from "./locomotion";
@@ -447,20 +447,26 @@ describe("the nightgown's skirt on the six-year-old", () => {
     console.log("skirt, on her: the furthest a point is from where it hangs:", [...most].map(([clip, far]) => `${clip} ${cm(far)}`).join(", "), "; and its hem:", [...hem].map(([clip, far]) => `${clip} ${cm(far)}`).join(", "));
   });
 
-  it("is placed in a fraction of a frame", () => {
-    const she = dress();
-    const cloth = skirt(she.mesh, { pattern: she.pattern, limbs: [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs] })!;
-    let spent = 0;
-    let poses = 0;
-    through(she.model, she.fitted, 20, () => {
-      const from = performance.now();
-      cloth.hang();
-      spent += performance.now() - from;
-      poses++;
+  it("is placed with little work, in every pose", () => {
+    const she = stand();
+    // A limb gives its stations once each time a point is held against its shape, which is nearly all that hanging it costs.
+    let looks = 0;
+    const limbs = [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs].map((limb) => {
+      const { stations } = limb;
+      return Object.defineProperty(limb, "stations", { get: () => (looks++, stations) });
     });
-    console.log(`skirt: ${(spent / poses).toFixed(2)} ms a pose, here`);
-    // A frame is 16 ms. Generous, since a busy machine runs tests slowly.
-    expect(spent / poses).toBeLessThan(8);
+    const cloth = skirt(she.mesh, { pattern: she.pattern, rest: she.rest, limbs })!;
+    const points = cloth.rings * AROUND;
+    let most = { clip: "", looks: 0 };
+    through(she.model, she.fitted, 20, (clip) => {
+      looks = 0;
+      cloth.hang();
+      if (looks > most.looks) most = { clip, looks };
+    });
+    console.log(`skirt: at most ${most.looks} looks at a limb for its ${points} points, in ${most.clip}`);
+    expect(most.looks).toBeGreaterThan(points);
+    // 37,409 as it was written. More of them is a slower frame on every device, so raise this only for something worth that.
+    expect(most.looks, most.clip).toBeLessThan(45_000);
   });
 
   it("hangs the same for the same pose, whatever pose came before", () => {
@@ -503,7 +509,7 @@ describe("Elli on a bench", () => {
     return Math.max(0, Math.min(BENCH.high - p.y, p.y - (BENCH.high - BENCH.thick), behind));
   };
   /** Her and what she wears, `down` of the way onto it. */
-  function sat(she: Dressed, place: Group, down: number): void {
+  function sat(she: Dressed, place: Group, down: number, eating: Eating | null = null): void {
     const feet = beforeSeat(seat);
     place.position.set(feet.x, 0, feet.z);
     const mixer = new AnimationMixer(she.model);
@@ -511,19 +517,20 @@ describe("Elli on a bench", () => {
     mixer.setTime(0);
     const bones = new Map(she.mesh.skeleton.bones.map((bone) => [bone.name, bone]));
     const at = { feet: { ...feet, y: 0 }, ahead: new Vector3(0, 0, 1), across: new Vector3(1, 0, 0) };
-    const p = seatedAt(seat, 0, down);
+    // Far enough before her that she comes forward on the bench and leans for it.
+    const p = seatedAt(seat, 0, down, eating, { x: seat.x, y: BENCH.high + 0.33, z: seat.z + 0.48 });
     place.updateMatrixWorld(true);
     bodyAtWork(she.model, bones, p, at);
     handsAtWork(bones, p, at);
     place.updateMatrixWorld(true);
     she.pose(seat);
   }
-  const seated = (down = 1) => {
+  const seated = (down = 1, eating: Eating | null = null) => {
     const she = dress();
     const place = new Group();
     place.add(she.model);
     she.model.scale.setScalar(she.plan.scale);
-    sat(she, place, down);
+    sat(she, place, down, eating);
     const v = new Vector3();
     const bone = (name: string) => she.mesh.skeleton.bones.find((b) => b.name === name)!.getWorldPosition(new Vector3());
     const all = [
@@ -568,6 +575,15 @@ describe("Elli on a bench", () => {
     expect(Math.min(...cloth.map((p) => p.y))).toBeLessThan(BENCH.high - 0.1);
     const out = legsThroughSkirt(she)();
     expect(Math.max(...out) * she.plan.scale).toBeLessThan(0.02);
+  });
+
+  it("goes into it no further as she eats from a table, leaning for it, and her nightgown lies on it still", () => {
+    for (const u of [0, 0.22, 0.48, 0.72, 0.98]) {
+      const { all, cloth, she } = seated(1, { t: EATS.round * u, weight: 1 });
+      expect(Math.max(...all.map(into)), `${u}`).toBeLessThan(0.03);
+      expect(Math.max(...cloth.map(into)), `${u}`).toBeLessThan(0.005);
+      expect(Math.max(...legsThroughSkirt(she)()) * she.plan.scale, `${u}`).toBeLessThan(0.02);
+    }
   });
 
   it("keeps out of it on the way down too, and stands as she did at the beginning", () => {

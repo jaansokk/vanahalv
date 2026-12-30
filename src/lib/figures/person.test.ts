@@ -7,10 +7,10 @@ import { PEOPLE } from "../made/catalogue";
 import type { MadeFigure } from "../made/contract";
 import { SURFACES } from "../made/surfaces";
 import { clothOf } from "./beard";
-import { measured } from "./body";
+import { measured, onHead } from "./body";
 import { BONES, boneNumber, frameFor, rigFor, sourceOf, type Source } from "./frame";
 import type { HangFrom } from "./hang";
-import { takeUp } from "./held";
+import { BRIM_HELD, takeUp } from "./held";
 import { Performer, poseAt } from "./performer";
 import { makePerson, type Made } from "./person";
 import { IN_HAND } from "./posture";
@@ -134,7 +134,7 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
         const by = BONES[index.getX(low.i)] ?? "cloth";
         // Who comes up out of the water begins under it.
         if (id === "rise" && at < 0.8) continue;
-        expect(low.y, `${id} ${at} ${by}`).toBeGreaterThan(id === "lie" || id === "fall" ? -0.12 : by === "cloth" ? -0.015 : -0.05);
+        expect(low.y, `${id} ${at} ${by}`).toBeGreaterThan(id === "lie" || id === "get-up" || id === "fall" ? -0.12 : by === "cloth" ? -0.015 : -0.05);
       }
     }
   });
@@ -351,8 +351,349 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
     const { performer, show } = standing(figure);
     for (const id of Object.keys(figure.design.moves)) {
       show(id, 0.5);
-      const both = ["carry", "shovel", "lie", "bite"].includes(id);
+      const both = ["carry", "shovel", "lie", "get-up", "bite"].includes(id);
       expect(performer.holds === "stick", id).toBe(!both);
+    }
+  });
+});
+
+describe("a stick that is put down", () => {
+  it("is out of the hand in all they do, and both arms swing", () => {
+    const figure = person("witch");
+    const { person: made, performer, show, rig } = standing(figure);
+    const swing = (s: "l" | "r") => {
+      const z = steps(12).map((t) => (show("walk", t), at(rig, `hand_${s}`).z));
+      return Math.max(...z) - Math.min(...z);
+    };
+    show("walk", 0.3);
+    expect(performer.holds).toBe("stick");
+    performer.takes(made.handsFree(), true);
+    for (const does of ["stand", "walk", "run", "sit", ...Object.keys(figure.design.moves)]) {
+      show(does, 0.5);
+      expect(performer.holds, does).not.toBe("stick");
+    }
+    expect(swing("r")).toBeGreaterThan(swing("l") * 0.8);
+    // And in it again once taken up.
+    performer.takes(made.tables, false);
+    show("walk", 0.3);
+    expect(performer.holds).toBe("stick");
+  });
+
+  it("goes over from arm to arm without a jump", () => {
+    const { person: made, performer } = standing(person("witch"));
+    // The furthest that any of the bones turns in a frame, in degrees.
+    const turnOf = (pose: Float32Array, i: number) => new Quaternion().fromArray(pose, i * 4);
+    const moves = (dt: number) => {
+      const was = Float32Array.from(performer.pose);
+      performer.step(dt, { does: "stand", speed: 1 });
+      return (Math.max(...BONES.map((_, i) => turnOf(performer.pose, i).angleTo(turnOf(was, i)))) * 180) / Math.PI;
+    };
+    for (let i = 0; i < 90; i++) moves(1 / 60);
+    performer.takes(made.handsFree(), true);
+    for (let i = 0; i < 60; i++) expect(moves(1 / 60)).toBeLessThan(12);
+  });
+
+  it("changes nothing for somebody who has none", () => {
+    const { person: made } = standing(person("boy"));
+    expect(made.handsFree()).toBe(made.tables);
+  });
+});
+
+describe("a hat that comes off", () => {
+  const made = (id: string) => {
+    const { design } = PEOPLE.find((p) => p.id === id)!;
+    return makePerson(design, clips, source);
+  };
+
+  it("is all that goes, with the boy's hair under it, and not the hat he holds", () => {
+    const boy = made("boy");
+    const bare = boy.bareheaded()!;
+    const [hat, hair] = ["woolGrey", "hairBrown"].map((s) => boy.surfaces.indexOf(s as never));
+    const others = (g: typeof bare) => g.groups.filter((group) => group.materialIndex !== hat).map((group) => [group.materialIndex, group.count]);
+    expect(hat).toBeGreaterThanOrEqual(0);
+    expect(others(bare)).toEqual(others(boy.geometry));
+    expect(bare.groups.some((g) => g.materialIndex === hair)).toBe(true);
+    // Of the hats only the one in his hands is left, whole.
+    const joint = BONES.length + boy.net()!.joints.length + boy.held.indexOf("hat");
+    const bones = boy.geometry.getAttribute("skinIndex");
+    const felt = (g: typeof bare) => g.groups.filter((group) => group.materialIndex === hat).flatMap((group) => Array.from({ length: group.count }, (_, i) => bones.getX(g.index!.getX(group.start + i))));
+    expect(new Set(felt(bare))).toEqual(new Set([joint]));
+    expect(felt(bare).length).toBe(felt(boy.geometry).filter((bone) => bone === joint).length);
+    // The points are the same ones, so it stands as he does.
+    expect(bare.getAttribute("position")).toBe(boy.geometry.getAttribute("position"));
+    expect(boy.bareheaded()).toBe(bare);
+  });
+
+  it("is none of somebody who has no hat", () => {
+    expect(made("woman-old").bareheaded()).toBeNull();
+  });
+});
+
+describe("the boy who eats, and brings gold home in his hat", () => {
+  const boy = person("boy");
+  /** Where the points of each hand are. */
+  const handsOf = (one: ReturnType<typeof standing>) => {
+    const index = one.person.geometry.getAttribute("skinIndex");
+    const points = one.points();
+    return (["l", "r"] as const).map((s) => points.filter((_, i) => new RegExp(`^(hand|fingers|tips|thumb)_${s}$`).test(BONES[index.getX(i)] ?? "")));
+  };
+  /** Takes a point to the head as it is built, in heads from its middle. */
+  const inHead = (one: ReturnType<typeof standing>) => {
+    const { head, at } = frameFor(boy.design.build, source);
+    const back = one.rig.bones.get("Head")!.matrixWorld.clone().multiply(one.person.inverses[boneNumber("Head")]!).invert();
+    return (p: Vector3) => p.clone().applyMatrix4(back).sub(at("Head")).divideScalar(head).sub(new Vector3(0, 0.435, 0.02));
+  };
+  const MOUTH = onHead(-0.26, 0);
+
+  it.each([["eat", 0.45], ["eat-sitting", 0.4]] as const)("brings each hand from %s ahead to his mouth, and none of them into his face", (does, ahead) => {
+    const one = standing(boy);
+    const seen = steps(84).map((t) => {
+      one.show(does, t);
+      const own = inHead(one);
+      return handsOf(one).map((points) => {
+        const near = points.map(own);
+        // How far off the skin of his head the nearest of it is.
+        const off = near.filter((p) => p.y > -0.44 && p.y < 0.48).map((p) => {
+          const skin = onHead(p.y, Math.atan2(p.x, p.z));
+          return Math.hypot(p.x, p.z) - Math.hypot(skin.x, skin.z);
+        });
+        return { mouth: Math.min(...near.map((p) => p.distanceTo(MOUTH))), off: Math.min(9, ...off), ahead: Math.max(...points.map((p) => p.z)), up: points.reduce((sum, p) => sum + p.y / points.length, 0), low: Math.min(9, ...points.filter((p) => p.z > 0.17).map((p) => p.y)) };
+      });
+    });
+    for (const hand of [0, 1]) {
+      const all = seen.map((s) => s[hand]!);
+      expect(Math.min(...all.map((s) => s.mouth)), `${hand}`).toBeLessThan(0.17);
+      expect(Math.min(...all.map((s) => s.off)), `${hand}`).toBeGreaterThan(-0.03);
+      // Clearly away from it again, at the wall's hole or over the table.
+      const there = all.filter((s) => s.ahead > ahead);
+      expect(there.length, `${hand}`).toBeGreaterThan(3);
+      for (const { mouth, up } of there) {
+        expect(mouth, `${hand}`).toBeGreaterThan(0.7);
+        expect(up, `${hand}`).toBeGreaterThan(0.77);
+        expect(up, `${hand}`).toBeLessThan(1);
+      }
+    }
+    // The table's top is 0.75 m up, and its edge no nearer than 0.17 m ahead of his place.
+    if (does === "eat-sitting") expect(Math.min(...seen.flatMap((s) => s.map(({ low }) => low)))).toBeGreaterThan(0.745);
+    // One hand or the other is at his mouth for a good part of the time.
+    expect(seen.filter((s) => s.some(({ mouth }) => mouth < 0.3)).length / seen.length).toBeGreaterThan(0.25);
+  });
+
+  it("begins and ends eating at a table as he sits, and stays on his seat between", () => {
+    const [sit, eat] = [standing(boy), standing(boy)];
+    sit.show("sit", 1);
+    for (const t of [0, 1]) {
+      eat.show("eat-sitting", t);
+      expect(Math.max(...eat.performer.pose.map((n, i) => Math.abs(n - sit.performer.pose[i]!)))).toBeLessThan(1e-4);
+    }
+    for (const t of steps(20)) {
+      eat.show("eat-sitting", t);
+      expect(at(eat.rig, "pelvis").distanceTo(at(sit.rig, "pelvis"))).toBeLessThan(0.03);
+      for (const s of ["l", "r"]) expect(at(eat.rig, `foot_${s}`).distanceTo(at(sit.rig, `foot_${s}`)), s).toBeLessThan(0.01);
+    }
+  });
+
+  it("goes from sitting to eating and back with nobody seen to sit down or stand up again", () => {
+    const { performer } = standing(boy);
+    const rig = rigFor(boy.design.build, source);
+    const dt = 1 / 60;
+    const hips = new Vector3();
+    for (let i = 0; i < 900; i++) {
+      performer.step(dt, { does: i >= 120 && i < 700 ? "eat-sitting" : "sit", speed: 0 });
+      if (i < 119) continue;
+      pose(rig, performer.pose);
+      if (i === 119) hips.copy(at(rig, "pelvis"));
+      // The seat is under his clothes all along.
+      expect(performer.seated, `${i}`).toBe(1);
+      expect(performer.seat).toBe(0.45);
+      expect(at(rig, "pelvis").distanceTo(hips), `${i}`).toBeLessThan(0.03);
+    }
+    // Up from it, he sits down again as at first.
+    for (let i = 0; i < 60; i++) performer.step(dt, { does: "stand", speed: 0 });
+    expect(performer.seated).toBe(0);
+    performer.step(dt, { does: "sit", speed: 0 });
+    expect(performer.seconds).toBe(0);
+    expect(performer.seated).toBe(0);
+    // Asked to eat with no sitting down before it, he has the seat under him as he comes to sit on it.
+    const { performer: other } = standing(boy);
+    other.step(dt, { does: "stand", speed: 0 });
+    for (let i = 0; i < 70; i++) other.step(dt, { does: "eat-sitting", speed: 0 });
+    expect(other.seated).toBe(1);
+  });
+
+  /** Where the hat is, which way it is open, and how far each hand is from its own side of the brim. */
+  const hatIn = (one: ReturnType<typeof standing>) => {
+    const joint = one.held[one.person.held.indexOf("hat")]!;
+    const hands = handsOf(one);
+    return { up: new Vector3().setFromMatrixColumn(joint, 1), middle: new Vector3().setFromMatrixPosition(joint), off: ([1, -1] as const).map((side, i) => Math.min(...hands[i]!.map((p) => p.distanceTo(new Vector3(side * BRIM_HELD, 0, 0).applyMatrix4(joint))))) };
+  };
+
+  it("holds the hat upright in both hands as he stands with it, walks and runs", () => {
+    const one = standing(boy);
+    for (const speed of [0, 0.8, 1.3, 3]) for (let i = 0; i < 90; i++) {
+      one.performer.step(1 / 30, { does: "bring", speed });
+      expect(one.performer.holds, `${speed}`).toBe("hat");
+      // He has it once his hands have come up to it.
+      if (i < 15) continue;
+      pose(one.rig, one.performer.pose);
+      takeUp(one.rig, one.performer, one.person.held, one.held);
+      const { up, middle, off } = hatIn(one);
+      expect(up.y, `${speed} ${i}`).toBeGreaterThan(0.999);
+      for (const far of off) expect(far, `${speed} ${i}`).toBeLessThan(0.035);
+      // Before his belly.
+      expect(middle.z, `${speed} ${i}`).toBeGreaterThan(0.17);
+      expect(middle.y, `${speed} ${i}`).toBeGreaterThan(0.5);
+      expect(middle.y, `${speed} ${i}`).toBeLessThan(0.85);
+    }
+  });
+
+  it("has the hat in his left hand as he fills it, and goes from the gold to over it and back", () => {
+    const one = standing(boy);
+    const seen = steps(66).map((t) => {
+      one.show("fill", t);
+      const { up, middle, off } = hatIn(one);
+      expect(up.y, `${t}`).toBeGreaterThan(0.999);
+      expect(off[0], `${t}`).toBeLessThan(0.02);
+      const hand = at(one.rig, "fingers_r");
+      const points = handsOf(one)[1]!;
+      return { deep: Math.max(...points.map((p) => p.z)) > 0.5 && Math.min(...points.map((p) => p.y)) < 0.33, over: Math.hypot(hand.x - middle.x, hand.z - middle.z) < 0.12 && hand.y > middle.y };
+    });
+    // Twice a round: low into the heap, whose foot is 0.4 m ahead, and over the hat.
+    const times = (which: (s: (typeof seen)[number]) => boolean) => seen.filter((s, i) => which(s) && !which(seen[(i + seen.length - 1) % seen.length]!)).length;
+    expect(times((s) => s.deep)).toBe(2);
+    expect(times((s) => s.over)).toBe(2);
+  });
+
+  const BERRIES = { by: "bring-light", full: "berries" } as const;
+  /** Plays on for `seconds`, and tells `each` how he stands, frame by frame. */
+  const plays = (one: ReturnType<typeof standing>, seconds: number, asked: Parameters<Performer["step"]>[1], each?: (i: number) => void) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      one.performer.step(1 / 60, asked);
+      pose(one.rig, one.performer.pose);
+      takeUp(one.rig, one.performer, one.person.held, one.held);
+      each?.(i);
+    }
+  };
+
+  it("has in his hat what he is said to have in it, and else what he does it with", () => {
+    const one = standing(boy);
+    const shown = () => one.person.held.filter((_, i) => one.held[i]!.determinant() > 1e-6);
+    const has = (asked: Parameters<Performer["step"]>[1]) => {
+      plays(one, 1 / 60, asked);
+      return shown();
+    };
+    for (const full of ["gold", "berries"] as const) for (const does of ["stand", "bring", "fill", "pick", "eat"]) {
+      expect(has({ does, speed: 0, hat: { by: "bring", full } }).sort(), `${does} ${full}`).toEqual(["hat", full].sort());
+      expect(has({ does, speed: 1.2, hat: { by: "bring-light", full } }).sort(), `${does} ${full}`).toEqual(["hat", full].sort());
+    }
+    expect(has({ does: "bring", speed: 0 }).sort()).toEqual(["gold", "hat"]);
+    expect(has({ does: "fill", speed: 0 }).sort()).toEqual(["gold", "hat"]);
+    expect(has({ does: "pick", speed: 0 }).sort()).toEqual(["berries", "hat"]);
+    expect(has({ does: "stand", speed: 0, hat: { by: "bring" } }).sort()).toEqual(["gold", "hat"]);
+    // Without a hat in his hands there is nothing in them.
+    for (const does of ["stand", "eat", "sit"]) expect(has({ does, speed: 0 }), does).toEqual([]);
+    expect(has({ does: "stand", speed: 1.2 })).toEqual([]);
+  });
+
+  it("has the hat of berries level at his left side as he stands, walks and runs, the right arm free", () => {
+    const one = standing(boy);
+    for (const speed of [0, 0.8, 1.3, 3]) {
+      const swings: number[] = [];
+      plays(one, 0.5, { does: "stand", speed, hat: BERRIES });
+      plays(one, 3, { does: "stand", speed, hat: BERRIES }, (i) => {
+        const joint = one.held[one.person.held.indexOf("hat")]!;
+        const [up, middle] = [new Vector3().setFromMatrixColumn(joint, 1), new Vector3().setFromMatrixPosition(joint)];
+        expect(up.y, `${speed} ${i}`).toBeGreaterThan(0.999);
+        // On the left, no lower than his seat and no higher than his ribs.
+        expect(middle.x, `${speed} ${i}`).toBeGreaterThan(0.1);
+        expect(middle.y, `${speed} ${i}`).toBeGreaterThan(0.45);
+        expect(middle.y, `${speed} ${i}`).toBeLessThan(0.85);
+        swings.push(at(one.rig, "hand_r").z);
+      });
+      const swing = Math.max(...swings) - Math.min(...swings);
+      if (speed) expect(swing, `${speed}`).toBeGreaterThan(0.1);
+      else expect(swing).toBeLessThan(0.05);
+    }
+  });
+
+  /** How far the left hand is from the edge of the brim, wherever round it that is. */
+  const onBrim = (one: ReturnType<typeof standing>, middle: Vector3) => Math.min(...handsOf(one)[0]!.map((p) => Math.hypot(Math.hypot(p.x - middle.x, p.z - middle.z) - BRIM_HELD, p.y - middle.y)));
+
+  it("picks among the leaves of a low shrub, a handful into the hat and the next into his mouth", () => {
+    const one = standing(boy);
+    const felt = one.person.held.indexOf("hat");
+    const seen = steps(100).map((t) => {
+      one.show("pick", t);
+      const { up, middle } = hatIn(one);
+      expect(up.y, `${t}`).toBeGreaterThan(0.999);
+      // Its crown is 0.105 m deep under the brim, and clear of the ground.
+      expect(middle.y, `${t}`).toBeGreaterThan(0.3);
+      expect(one.held[felt]!.determinant(), `${t}`).toBeGreaterThan(0.5);
+      // The left hand has it by the brim, wherever round it that is.
+      expect(onBrim(one, middle), `${t}`).toBeLessThan(0.03);
+      const points = handsOf(one)[1]!;
+      const own = points.map(inHead(one));
+      const hand = at(one.rig, "fingers_r");
+      expect(Math.min(...points.map((p) => p.y)), `${t}`).toBeGreaterThan(0.1);
+      return {
+        // The middle of the tuft is 0.8 m before him, and it is 0.2 to 0.35 m high.
+        leaves: Math.max(...points.map((p) => p.z)) > 0.58 && Math.min(...points.map((p) => p.y)) < 0.27,
+        over: Math.hypot(hand.x - middle.x, hand.z - middle.z) < 0.17 && hand.y > middle.y,
+        mouth: Math.min(...own.map((p) => p.distanceTo(MOUTH))) < 0.25,
+      };
+    });
+    // Each of the three as often as it comes round, one after the other. The round begins among the leaves, where it ends.
+    const what = seen.map((s) => (s.leaves ? "leaves" : s.mouth ? "mouth" : s.over ? "hat" : "")).filter(Boolean);
+    const turns = what.filter((w, i) => w !== what[(i + what.length - 1) % what.length]);
+    expect(turns.join(" ")).toBe("hat leaves mouth leaves");
+  });
+
+  it("eats with the right hand alone while the hat is in the left, and with both when it isn't", () => {
+    const one = standing(boy);
+    const nearest = (asked: Parameters<Performer["step"]>[1]) => {
+      const near = [9, 9];
+      plays(one, 1, asked);
+      plays(one, 6.5, asked, (i) => {
+        if (i % 4) return;
+        const own = inHead(one);
+        handsOf(one).forEach((points, k) => (near[k] = Math.min(near[k]!, ...points.map((p) => own(p).distanceTo(MOUTH)))));
+      });
+      return near;
+    };
+    const [left, right] = nearest({ does: "eat", speed: 0, hat: BERRIES }) as [number, number];
+    expect(one.performer.doing).toBe("eat-one-handed");
+    expect(right).toBeLessThan(0.17);
+    expect(left).toBeGreaterThan(1);
+    for (const near of nearest({ does: "eat", speed: 0 })) expect(near).toBeLessThan(0.17);
+    expect(one.performer.doing).toBe("eat");
+  }, 30_000);
+
+  it("gets down to pick and up again wherever he is in it, never without the hat, and neither jumps nor sinks into the ground", () => {
+    for (const leaves of [2, 3.1, 4.6, 5.7, 6.4]) {
+      const one = standing(boy);
+      const joint = one.held[one.person.held.indexOf("hat")]!;
+      const last = new Float32Array(POSE);
+      const [was, now] = [new Vector3(), new Vector3()];
+      let [most, moved, low, first] = [0, 0, 9, true];
+      const looks = () => {
+        expect(one.performer.holds).toBe("hat");
+        now.setFromMatrixPosition(joint);
+        if (!first) {
+          moved = Math.max(moved, now.distanceTo(was));
+          for (let b = 0; b < BONES.length; b++) most = Math.max(most, 2 * Math.acos(Math.min(1, Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + last[b * 4 + k]! * one.performer.pose[b * 4 + k]!, 0)))));
+        }
+        low = Math.min(low, one.person.tables.lowest(one.performer.pose));
+        first = false;
+        was.copy(now);
+        last.set(one.performer.pose.subarray(0, POSE));
+      };
+      plays(one, 1, { does: "pick", speed: 1.3, hat: BERRIES });
+      const walks = one.person.tables.lowest(one.performer.pose);
+      plays(one, leaves, { does: "pick", speed: 0, hat: BERRIES }, looks);
+      plays(one, 1, { does: "pick", speed: 1.3, hat: BERRIES }, looks);
+      expect(most, `${leaves}`).toBeLessThan(0.4);
+      expect(moved, `${leaves}`).toBeLessThan(0.03);
+      expect(low, `${leaves}`).toBeGreaterThan(Math.min(0, walks) - 0.05);
     }
   });
 });
@@ -693,6 +1034,41 @@ describe("what one of them does", () => {
         for (const s of ["l", "r"]) expect(at(one.rig, `foot_${s}`).y).toBeGreaterThan(0.4);
       }
     }
+  });
+
+  it("the old woman puts a fingertip to what is at the height of her chest, an arm's length ahead of her", () => {
+    const one = standing(person("woman-old"));
+    one.show("point", 1);
+    const joint = one.held[one.person.held.indexOf("finger")]!;
+    const tip = new Vector3(0, 0.1, 0).applyMatrix4(joint);
+    expect(Math.abs(tip.x)).toBeLessThan(0.08);
+    expect(Math.abs(tip.y - 0.98)).toBeLessThan(0.05);
+    expect(Math.abs(tip.z - 0.75)).toBeLessThan(0.06);
+    expect(new Vector3().setFromMatrixColumn(joint, 1).z).toBeGreaterThan(0.9);
+  });
+
+  it.each([["finger-or-hat", -1], ["finger-or-plate", 0]] as const)("the boy sits and looks from his finger to what lies there, and to who sits at his left (%s)", (does, aside) => {
+    const one = standing(person("boy"));
+    /** Where his face is turned: to his left, and up. */
+    const looks = (t: number) => {
+      one.show(does, t);
+      const head = one.rig.bones.get("Head")!.matrixWorld.clone().multiply(one.person.inverses[boneNumber("Head")]!);
+      return new Vector3(0, 0, 1).transformDirection(head);
+    };
+    looks(0.23);
+    const joint = one.held[one.person.held.indexOf("finger")]!;
+    const [tip, head] = [new Vector3(0, 0.1, 0).applyMatrix4(joint), at(one.rig, "Head")];
+    // Up beside his face, clear of it, and he looks at it.
+    expect(new Vector3().setFromMatrixColumn(joint, 1).y).toBeGreaterThan(0.8);
+    expect(tip.y - head.y).toBeGreaterThan(0);
+    expect(tip.x - head.x).toBeGreaterThan(0.17);
+    expect(looks(0.23).angleTo(tip.clone().sub(head).setY(0).normalize())).toBeLessThan(0.45);
+    const [there, her] = [looks(0.5), looks(0.75)];
+    expect(there.y).toBeLessThan(-0.3);
+    if (aside) expect(there.x).toBeLessThan(-0.3);
+    else expect(Math.abs(there.x)).toBeLessThan(0.25);
+    expect(her.x).toBeGreaterThan(0.5);
+    expect(her.y).toBeGreaterThan(there.y + 0.2);
   });
 
   it("the old woman's hand reaches the ground, and comes up before her face", () => {

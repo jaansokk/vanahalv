@@ -1418,6 +1418,31 @@ kbd {
   color: var(--ink-dim);
 }
 
+/* The level's title, over the list. */
+.menu h1 {
+  margin: 0 0 clamp(14px, 4vh, 34px);
+  text-align: center;
+  text-wrap: balance;
+  font: clamp(30px, 4.4vw, 46px) / 1.15 var(--serif);
+  letter-spacing: 0.02em;
+}
+
+/* On a phone held sideways, so that the whole list still fits under it. */
+@media (max-height: 480px) {
+  .menu:has(h1) {
+    padding-block: 10px;
+  }
+
+  .menu h1 {
+    margin-bottom: 8px;
+    font-size: 26px;
+  }
+
+  .menu h1 + h2 {
+    margin-bottom: 6px;
+  }
+}
+
 .menu-list ul {
   margin: 0;
   padding: 0;
@@ -1561,13 +1586,10 @@ kbd {
   }
 }
 
-/* The level runtime (?level=ID): the place under the title, the prompt and lines at the foot of the
+/* The level runtime (?level=ID): the menu alone in the corner, the prompt and lines at the foot of the
    screen, the ending, and the pages that list levels or say why one can't be played. */
-.level-place {
-  margin-top: 4px;
-  font: 13px/1.4 var(--sans);
-  color: var(--ink-dim);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+.hud-top > .toggles:only-child {
+  margin-left: auto;
 }
 
 /* A quote at the foot of the screen says how high it stands there (--foot, set by ./ui/Quote.tsx), and
@@ -1850,7 +1872,7 @@ kbd {
 }
 
 @media (max-height: 480px) {
-  /* On a phone held sideways, along the top between the title and the menu: the foot is a quote's and
+  /* On a phone held sideways, along the top, clear of the menu: the foot is a quote's and
      what Act does, and Elli stands just above those. */
   .level-line {
     bottom: auto;
@@ -1903,7 +1925,7 @@ kbd {
   }
 }
 
-/* A note about the game itself, as that progress isn't being kept on this device, under the title. */
+/* A note about the game itself, as that progress isn't being kept on this device, at the top. */
 .level-note {
   position: fixed;
   top: 76px;
@@ -2162,11 +2184,19 @@ kbd {
   padding: 0 24px 34px;
   pointer-events: none;
   background: linear-gradient(to bottom, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.3) 35%, rgba(9, 10, 13, 0.68) 70%, rgba(9, 10, 13, 0.86));
-  animation: quote-dark 1.8s ease-out both;
+  transition: opacity 1.8s ease-out;
 }
 
-.level-quote[data-leaving="true"] {
-  animation: quote-gone 1.1s ease-in both;
+@starting-style {
+  .level-quote {
+    opacity: 0;
+  }
+}
+
+/* The dark goes with the last of them. With another to come in its place it stays, and only the words change. */
+.level-quote[data-leaving="true"]:not([data-followed="true"]) {
+  opacity: 0;
+  transition: opacity 1.1s ease-in;
 }
 
 .level-quote-words {
@@ -2206,13 +2236,14 @@ kbd {
   color: var(--ink-dim);
 }
 
-@keyframes quote-dark {
+/* Under reduced motion, without the blur. */
+@keyframes quote-fades-in {
   from {
     opacity: 0;
   }
 }
 
-@keyframes quote-gone {
+@keyframes quote-fades-out {
   to {
     opacity: 0;
   }
@@ -2287,11 +2318,11 @@ kbd {
   }
 
   .level-quote-words {
-    animation: none;
+    animation: quote-fades-in 1.8s ease-out both;
   }
 
   .level-quote[data-leaving="true"] .level-quote-words {
-    animation: none;
+    animation: quote-fades-out 1.1s ease-in both;
   }
 }
 
@@ -2688,8 +2719,7 @@ kbd {
   }
 }
 
-/* While she reads, the corner's title makes room for the page, and Jump, which does nothing, goes. */
-.hud[data-reading="true"] .hud-corner,
+/* While she reads, the corner makes room for the page, and Jump, which does nothing, goes. */
 .hud[data-reading="true"] .fog-switch {
   visibility: hidden;
 }

@@ -14,7 +14,7 @@ export interface LevelOptions {
   vary: Record<string, string>;
   /** `?fog=off` starts a test level that has a fog switch with its fog cleared. */
   fog: boolean;
-  /** `?detail` shows a switch that draws the level's characters in their own colours and faces, on from the start unless it says `off`. Null without it. */
+  /** `?detail` draws the level's characters in their own colours and faces, and `?detail=off` in the cast's one dark tone, whatever the level says. Null without it. */
   detail: boolean | null;
 }
 
