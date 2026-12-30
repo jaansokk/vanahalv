@@ -191,9 +191,9 @@ const WITH_GOLD = { hat: { state: "in-his-hands" } } as const;
 const twigNow = (ctx: LevelContext) => ctx.solved("bowl-empty") && !ctx.solved("twig-shown");
 const boneNow = (ctx: LevelContext) => ctx.solved("bird-eaten") && !ctx.solved("bone-shown");
 const AT_THE_TABLE = "at-the-table";
-/** The twig and the bone are held out from the table's near side: neither is offered where she has sat, and she has to go round to it, as she has to go to the door. */
-const CHOICE = 1;
-const overTheEdge = (x: number) => ({ ...inRoom(x, TABLE.z + 0.3), y: TABLE.top + 0.05 });
+/** The twig and the bone are held out from anywhere along the table's near side: neither is offered where she has sat, and she has to go round to it, as she has to go to the door. */
+const CHOICE = 1.2;
+const HELD_OUT = { ...inRoom(TABLE.x - 0.1, TABLE.z + 0.42), y: TABLE.top + 0.05 };
 
 export const roomScene: Scene = {
   text: {
@@ -300,7 +300,7 @@ export const roomScene: Scene = {
     },
     {
       id: "give-the-twig",
-      target: { place: overTheEdge(TABLE.x - 0.42) },
+      target: { place: HELD_OUT },
       prompt: "give-the-twig",
       reach: CHOICE,
       offered: twigNow,
@@ -308,7 +308,7 @@ export const roomScene: Scene = {
     },
     {
       id: "give-the-bone",
-      target: { place: overTheEdge(TABLE.x - 0.25) },
+      target: { place: HELD_OUT },
       prompt: "give-the-bone",
       reach: CHOICE,
       offered: boneNow,

@@ -40,6 +40,11 @@ describe("what is held out to her", () => {
     expect([offered(level, second, STOOL), offered(level, second, PLATE), offered(level, second, DOOR)]).toEqual([null, "give-the-bone", "give-the-finger"]);
   });
 
+  it("is offered all along the table's near side, however she comes to it", () => {
+    const alongside = [-0.65, -0.45, -0.25, 0, 0.25, 0.5].map((x) => ({ location: "room", ...by(0.25 + x, 1.1 + 0.62) }));
+    expect(alongside.map((p) => [offered(level, first, p), offered(level, second, p)])).toEqual(alongside.map(() => ["give-the-twig", "give-the-bone"]));
+  });
+
   it.each([
     ["twig", first, "give-the-twig", HAT],
     ["bone", second, "give-the-bone", PLATE],
