@@ -14,6 +14,7 @@ import type { Hoop } from "../lib/level/onArm";
 import { TIPTOE } from "../lib/level/reach";
 import type { Water } from "../lib/level/melting";
 import { sunkFalling } from "../lib/level/pulled";
+import { stepHop, type Hop } from "../lib/level/onto";
 import { handing, stepSetting, type Setting } from "../lib/level/setDown";
 import { seatedAt, stepEating, stepSitting, takenAlong, type Eating, type Sitting } from "../lib/level/sitting";
 import { atHandle, haftTool, workAt, type WorkPose } from "../lib/level/work";
@@ -129,6 +130,10 @@ export interface TraversalSetup {
   water: Water | null;
   way: readonly Flat[];
   sitting: Sitting | null;
+  /** The corners she walks round once she is up again, out from between the seat and its table. */
+  aside: readonly Flat[];
+  /** How far she is with getting up onto something in a staged moment (../lib/level/onto.ts), or null. */
+  hop: Hop | null;
   /** Whether a staged moment has her eat there (../lib/level/sitting.ts `eatsIn`), the table she eats from, or null, and how far she is with it. */
   eats: boolean;
   table: Vec3 | null;
@@ -198,6 +203,8 @@ export function createTraversal(
     water: null,
     way: [],
     sitting: null,
+    aside: [],
+    hop: null,
     eats: false,
     table: null,
     eating: null,
@@ -226,6 +233,8 @@ export function createTraversal(
       setup.sunk = 0;
       setup.letGoAt = null;
       setup.sitting = null;
+      setup.aside = [];
+      setup.hop = null;
       setup.eats = false;
       setup.table = null;
       setup.eating = null;
@@ -468,12 +477,18 @@ export function traverseFrame(f: Frame): void {
     }
   }
   // Or has her sit down: she walks to before the seat, and stays there while she is drawn on it, out of everyone's way.
-  const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way) : null;
+  const sat = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepSitting(tr.sitting, tr.seat, feet, f.anim.yaw, dt, tr.way, intent.x !== 0 || intent.y !== 0 ? [] : tr.aside) : null;
   tr.sitting = sat?.next ?? null;
   // And eat there, from when she sits.
   tr.eating = sat?.next ? stepEating(tr.eating, tr.eats && sat.down === 1, dt) : null;
   if (sat?.velocity) drive = { ...drive, velocity: { ...sat.velocity, y: drive.velocity.y }, face: sat.face };
   if (sat?.place) drive = { ...drive, place: sat.place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };
+  // Or has her get up onto something: a hop, with nothing to stop her on the way.
+  if (tr.hop) {
+    const { next, place, face } = stepHop(tr.hop, dt);
+    tr.hop = next;
+    drive = { ...drive, place, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false, face };
+  }
   // Or takes her along on something that glides, seated or standing, through whatever is in the way.
   const along = <T extends Vec3>(p: T): T => (tr.carried ? { ...p, x: p.x + tr.carried.x, y: p.y + tr.carried.y, z: p.z + tr.carried.z } : p);
   if (tr.carried) drive = { ...drive, place: along(sat?.place ?? tr.carriedFrom!), velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false };

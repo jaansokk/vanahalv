@@ -14,6 +14,7 @@ import { comesTo, ELLI, graspOf, hasHold, holderAt, holdersOf, HOLDS, placeOf, s
 import { hasToLeave } from "./leaving";
 import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
+import type { Onto } from "./onto";
 import { SETS, basketAfter } from "./setDown";
 import { seatAhead } from "./sitting";
 
@@ -338,6 +339,9 @@ export function watched(module: LevelModule, staging: Staging): Spot | null {
 export function leavesIn(module: LevelModule, staging: Staging): Area | null {
   return begun(module, staging).reduce<Area | null>((now, b) => b.elli?.leaves ?? now, null);
 }
+
+/** What the beat the moment is in has Elli get up onto, or null. */
+export const ontoIn = (module: LevelModule, staging: Staging): Onto | null => begun(module, staging).at(-1)?.elli?.onto ?? null;
 
 /** How hard the place shakes as the beat the moment is in begins, from 0 to 1. */
 export const shakeIn = (module: LevelModule, staging: Staging): number => begun(module, staging).at(-1)?.shake ?? 0;

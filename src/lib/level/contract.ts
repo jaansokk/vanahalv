@@ -675,6 +675,8 @@ export interface CompanionDef {
    * A staged moment's `run` has it walk too. By default it runs when she does.
    */
   walks?: boolean;
+  /** The deepest water it goes into, in metres, 0.25 by default. At 0.05 it only wets its feet, and waits at the water's edge while Elli wades out. */
+  wades?: number;
   /**
    * Its hat, where that is an object of the level too, as one laid on a table: a made person has it on
    * only while the object is in a state of `worn`. Without it the hat it is drawn with stays on. While the
@@ -838,13 +840,17 @@ export interface BeatDef {
    * watches, or turns and walks there where the way leads aside. If she stands clear of it she stays. With
    * `waits` the beat lasts until she is off it.
    *
+   * `onto`: the top of something low that she stands on for what follows, as what floats and takes her along:
+   * if she only touches its side, or stands on its very edge, she gets up onto the nearest place on it with
+   * a hop. She stands within an arm's length of it as the beat begins.
+   *
    * `haul`: she steps up to a sweep that is held, on its root's side of where it is, takes it in both
    * hands and leans back on it, and gives it one pull as each beat that says so begins, or, with `hard`,
    * pulls again and again with all her strength. She lets go in a beat that says null, or as play goes on.
    * `taken`: that sweep winds round her, lifts her and drags her into its root, over the beats from this
    * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
    */
-  elli?: { face?: Spot; leaves?: Area; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  elli?: { face?: Spot; leaves?: Area; onto?: { area: Area; y: number }; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
   /**
    * Elli's own basket (`LevelModule.basket`): she walks to `stand` and from there sets it `down` at a spot at
    * arm's length, turned by `yaw` degrees, or, without `down`, takes it up on her arm from where it stands.
@@ -1096,6 +1102,11 @@ export interface GuideDef {
   flies?: boolean;
   /** Its way, from where it appears to where it waits nearest the target: two or more points, each in a location. */
   path: readonly Spot[];
+  /**
+   * That it waits at each stop for as long as it takes, until Elli has come this near, in metres, as an owl
+   * on a branch by the way home. Without it, until she is within 3 m or 6 s have passed.
+   */
+  waits?: number;
   /** Where on its way it stops and looks back, by the points' indices. It always stops at its last. */
   stops?: readonly number[];
   /** Where it goes after its last stop, out of sight: one or more points, each in a location. */

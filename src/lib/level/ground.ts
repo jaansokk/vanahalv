@@ -17,7 +17,7 @@ export const WALKS = Object.freeze({
   /** The highest step it takes up, and the deepest down. */
   rise: 0.3,
   drop: 0.4,
-  /** The deepest water it wades in. */
+  /** The deepest water it wades in, unless it says otherwise (./contract.ts `CompanionDef.wades`). */
   wade: 0.25,
   /** How far from its middle there must be ground under it, so it never stands half over an edge. */
   sole: 0.2,
@@ -62,13 +62,14 @@ export interface Ground {
   gap(x: number, z: number, y: number): number;
 }
 
-const grounds = new WeakMap<LevelState, Map<number, Ground>>();
+const grounds = new WeakMap<LevelState, Map<string, Ground>>();
 
-/** The ground in `state`, as play shows it, for companions up to `height` tall. Worked out once per state. */
-export function groundOf(module: LevelModule, state: LevelState, height: number): Ground {
-  let byHeight = grounds.get(state);
-  if (!byHeight) grounds.set(state, (byHeight = new Map()));
-  const known = byHeight.get(height);
+/** The ground in `state`, as play shows it, for companions up to `height` tall that go into water no deeper than `wades`. Worked out once per state. */
+export function groundOf(module: LevelModule, state: LevelState, height: number, wades: number = WALKS.wade): Ground {
+  let byBody = grounds.get(state);
+  if (!byBody) grounds.set(state, (byBody = new Map()));
+  const key = `${height}|${wades}`;
+  const known = byBody.get(key);
   if (known) return known;
   const terrain = worldTerrain(module, state.world);
   const hazards = hazardsNow(module, state);
@@ -89,7 +90,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
       if (y - groundBelow(terrain, x + dx, z + dz, y + WALKS.rise) > WALKS.drop) return null;
     }
     const water = waterAt(terrain, { x, y: y + 0.02, z });
-    if (water && water.depth > WALKS.wade) return null;
+    if (water && water.depth > wades) return null;
     if (terrain.slopes.length > 0 && slopeAt(terrain, { x, y, z })?.slippery) return null;
     if (hazards.some((h) => (h.below === undefined || y < h.below) && inArea(h.area, { x, z }, WALKS.sole))) return null;
     if (banks.some((b) => bars(b, x, z, y))) return null;
@@ -138,7 +139,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number)
     return y;
   };
   const ground = { terrain, foot, way, room, gap };
-  byHeight.set(height, ground);
+  byBody.set(key, ground);
   return ground;
 }
 

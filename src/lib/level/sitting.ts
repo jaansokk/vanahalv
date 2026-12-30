@@ -30,6 +30,12 @@ export const SIT = Object.freeze({
   walk: 6,
   /** How much further she walks to keep clear of others. */
   about: 1,
+  /** How far to the side of a seat she steps once she is up, at least and at most, how long she takes over it at most, and how much room she needs there. */
+  aside: [0.4, 1.1],
+  asideS: 1.5,
+  asideRoom: 0.12,
+  /** How far before where she stands up there has to be room for her, or she steps aside. */
+  on: 0.35,
   /** How high her hip joints are over what she sits on, and how far her calves hang ahead of straight down, in radians. */
   over: 0.085,
   hang: 0.16,
@@ -95,6 +101,26 @@ export function wayTo(module: LevelModule, state: LevelState, feet: Vec3, spot: 
 /** Those corners on her way to stand before `seat`: from behind a bench, round its end. */
 export const wayToSeat = (module: LevelModule, state: LevelState, feet: Vec3, seat: SeatDef, others: readonly Post[]): readonly Flat[] => wayTo(module, state, feet, beforeSeat(seat), others);
 
+/**
+ * The corners of her way out once she has got up from `seat`: to the nearer side of it, in line with its
+ * edge. None where there is no room, nor where there is open ground before the seat.
+ */
+export function wayBeside(module: LevelModule, state: LevelState, seat: SeatDef, floor: number, others: readonly Post[]): readonly Flat[] {
+  const ground = groundOf(module, state, body.height);
+  const [ahead, spot] = [seatAhead(seat), beforeSeat(seat)];
+  const feet = { ...spot, y: floor };
+  // With open ground a step before it she walks on as she likes.
+  if (ground.room(spot.x + ahead.x * SIT.on, spot.z + ahead.z * SIT.on, floor) !== null) return [];
+  for (let d = SIT.aside[0] as number; d <= SIT.aside[1]; d += 0.05) for (const side of [1, -1]) {
+    const p = { x: seat.x + side * ahead.z * d, z: seat.z - side * ahead.x * d };
+    const y = ground.room(p.x, p.z, floor);
+    if (y === null || ground.gap(p.x, p.z, y) < SIT.asideRoom || others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + body.radius + BODY.gap)) continue;
+    const way = wayTo(module, state, feet, p, others);
+    return way.length > 0 ? way : [p];
+  }
+  return [];
+}
+
 /** Elli on her way to a seat, down on it, or up from it again. */
 export interface Sitting {
   seat: SeatDef;
@@ -105,6 +131,8 @@ export interface Sitting {
   from: Vec3 | null;
   /** How long she has been sitting down, up to `SIT.s`, and back to 0 as she gets up. */
   t: number;
+  /** Up again, for how long she has walked out from before the seat. */
+  out?: number;
 }
 
 /** What `stepSitting` has her do in a frame: walk on, or stay at `place` and be `down` of the way, from 0 to 1, onto the seat. */
@@ -119,10 +147,11 @@ export interface SitStep {
 /**
  * One frame of sitting down on `seat`, or of getting up where it is null, with her feet at `feet`
  * and facing `yaw`, in radians. She walks round the corners of `way` to before the seat, turns her
- * back to it and sits down. One that something keeps from it sits down from where she is in the end.
+ * back to it and sits down. One that something keeps from it sits down from where she is in the end. Up
+ * again, she walks on round the corners of `out`, out from between the seat and its table.
  */
-export function stepSitting(now: Sitting | null, seat: SeatDef | null, feet: Vec3, yaw: number, dt: number, way: readonly Flat[] = []): SitStep {
-  const s = now ?? (seat && { seat, way, walked: 0, from: null, t: 0 });
+export function stepSitting(now: Sitting | null, seat: SeatDef | null, feet: Vec3, yaw: number, dt: number, way: readonly Flat[] = [], out: readonly Flat[] = []): SitStep {
+  const s = (now?.out !== undefined && seat ? null : now) ?? (seat && { seat, way, walked: 0, from: null, t: 0 });
   if (!s) return { next: null, velocity: null, place: null, face: null, down: 0 };
   const ahead = seatAhead(s.seat);
   const spot = beforeSeat(s.seat);
@@ -142,11 +171,20 @@ export function stepSitting(now: Sitting | null, seat: SeatDef | null, feet: Vec
     const turned = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.25 || walked >= SIT.walk;
     return { next: { ...s, walked, from: turned ? { ...feet } : null }, velocity: { x: 0, z: 0 }, place: null, face: ahead, down: 0 };
   }
+  if (s.out !== undefined) {
+    const left = s.way.length > 0 && Math.hypot(s.way[0]!.x - feet.x, s.way[0]!.z - feet.z) < 0.05 ? s.way.slice(1) : s.way;
+    if (left.length === 0 || out.length === 0 || s.out >= SIT.asideS) return { next: null, velocity: null, place: null, face: null, down: 0 };
+    const [dx, dz] = [left[0]!.x - feet.x, left[0]!.z - feet.z];
+    const d = Math.hypot(dx, dz);
+    const speed = Math.min(paced(STEP_SPEED), d / Math.max(dt, 1e-3));
+    return { next: { ...s, way: left, out: s.out + dt }, velocity: { x: (dx / d) * speed, z: (dz / d) * speed }, place: null, face: null, down: 0 };
+  }
   const t = clamp(s.t + (stays ? dt : -dt), 0, SIT.s);
   const down = ease(t / SIT.s);
   const { from } = s;
   const place = stays ? { x: from.x + (spot.x - from.x) * down, y: from.y, z: from.z + (spot.z - from.z) * down } : { ...feet };
-  return { next: stays || t > 0 ? { ...s, t } : null, velocity: { x: 0, z: 0 }, place, face: ahead, down };
+  const up = out.length > 0 ? { ...s, t, way: out, out: 0 } : null;
+  return { next: stays || t > 0 ? { ...s, t } : up, velocity: { x: 0, z: 0 }, place, face: ahead, down };
 }
 
 /** What takes her and her seat along doesn't wait until she has got to it: from `feet` on, where she was as it set off, she sits down onto it. */

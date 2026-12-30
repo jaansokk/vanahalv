@@ -17,7 +17,7 @@ import { COMPANION_HEIGHT, companyGround, placesBeside } from "./companions";
 import { TURN } from "./daylight";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { wallHiddenFrom } from "./fading";
-import { groundOf, laneAt, onHerLane } from "./ground";
+import { groundOf, laneAt, onHerLane, WALKS } from "./ground";
 import { LEAVES, wayOff } from "./leaving";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
@@ -756,6 +756,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.height !== undefined && !(isNumber(c.height) && c.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
     if (c.height === undefined && isMade(c.asset)) add("bad-geometry", `${path}.height`, "A made figure has a height of its own: write it with placePerson.");
     if (c.walks !== undefined && typeof c.walks !== "boolean") add("malformed", `${path}.walks`, "walks is true for a companion that only walks.");
+    if (c.wades !== undefined && !(isNumber(c.wades) && c.wades >= 0 && c.wades <= WALKS.wade)) add("bad-geometry", `${path}.wades`, `A companion wades from 0 to ${WALKS.wade} m deep.`);
     // What is its own and an object too: its hat, and its stick.
     for (const [key, on, means] of [["hat", "worn", "the hat's states in which it is on its owner's head"], ["stick", "held", "the stick's states in which it is in its owner's hand"]] as const) {
       if (c[key] === undefined) continue;
@@ -902,7 +903,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         const v = b[key];
         for (const id of who) if (Array.isArray(v) ? v.includes(id) : isRecord(v) && id in v) add("bad-moment", `${at}.${key}`, `"${id}" has hold of something: have them let go first, with holds: null.`);
       }
-      if (who.includes("@elli") && ((isRecord(b.elli) && ["leaves", "sit", "haul", "taken"].some((k) => (b.elli as Record<string, unknown>)[k])) || b.basket !== undefined)) add("bad-moment", `${at}.elli`, "She has hold of something: have her let go first, with holds: null.");
+      if (who.includes("@elli") && ((isRecord(b.elli) && ["leaves", "onto", "sit", "haul", "taken"].some((k) => (b.elli as Record<string, unknown>)[k])) || b.basket !== undefined)) add("bad-moment", `${at}.elli`, "She has hold of something: have her let go first, with holds: null.");
       had += isNumber(b.seconds) ? b.seconds : 0;
     });
   };
@@ -998,13 +999,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
       if (b.elli !== undefined) {
-        const parts = ["face", "leaves", "sit", "eats", "clear", "melt", "haul", "taken"];
+        const parts = ["face", "leaves", "onto", "sit", "eats", "clear", "melt", "haul", "taken"];
         const e = b.elli;
-        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what ground she steps off, what she sits on, whether she eats there, how she turns to water, and what she hauls at or is taken by, as { face, leaves, sit, eats, clear, melt, haul, taken }.");
+        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what ground she steps off, what she gets up onto, what she sits on, whether she eats there, how she turns to water, and what she hauls at or is taken by, as { face, leaves, onto, sit, eats, clear, melt, haul, taken }.");
         else {
           if (e.face !== undefined || parts.every((k) => e[k] === undefined)) spot(e.face, `${at}.elli.face`);
           if (e.leaves !== undefined) area(e.leaves, `${at}.elli.leaves`);
           if (e.leaves !== undefined && (e.sit !== undefined || e.haul || e.taken !== undefined)) add("bad-moment", `${at}.elli.leaves`, "She steps off the ground in a beat of its own: she can't also sit, haul or be taken in it.");
+          if (e.onto !== undefined) {
+            const on = e.onto;
+            if (!isRecord(on) || !isNumber(on.y)) add("malformed", `${at}.elli.onto`, "onto is { area, y }: the top she gets up onto, and how high it is.");
+            else area(on.area, `${at}.elli.onto.area`);
+            if (e.leaves !== undefined || e.sit !== undefined || e.haul || e.taken !== undefined) add("bad-moment", `${at}.elli.onto`, "She gets up onto it in a beat of its own: she can't also step off ground, sit, haul or be taken in it.");
+          }
           if (e.sit !== undefined) seat(e.sit, `${at}.elli.sit`);
           if (e.eats !== undefined && e.eats !== true) add("malformed", `${at}.elli.eats`, "eats is true, or left out.");
           else if (e.eats && e.sit === undefined) add("bad-moment", `${at}.elli.eats`, "She eats at a table, sitting: give the beat her seat too, as { sit, eats: true }.");
@@ -1372,6 +1379,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (x.height !== undefined && !(isNumber(x.height) && x.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
       if (x.flies !== undefined && typeof x.flies !== "boolean") add("malformed", `${path}.flies`, "flies is true or false.");
       if (!(isNumber(x.speed) && x.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
+      if (x.waits !== undefined && !(isNumber(x.waits) && x.waits > 0)) add("bad-geometry", `${path}.waits`, "waits is how near she comes before it goes on, in metres, above 0.");
       if (!Array.isArray(x.path) || x.path.length < 2) add("bad-geometry", `${path}.path`, "A guide's way has at least two points.");
       else x.path.forEach((p, j) => inSome(p, `${path}.path[${j}]`));
       if (!Array.isArray(x.leave) || x.leave.length === 0) add("bad-geometry", `${path}.leave`, "A guide leaves by at least one point, out of sight.");

@@ -199,6 +199,8 @@ export interface Route {
   end: number;
   /** Whether it leaves by its `leave` points, or fades where it last stopped, as before a door. */
   leaves: boolean;
+  /** How near she comes to a stop before it goes on, however long that takes (./contract.ts `GuideDef.waits`). */
+  waits?: number;
 }
 
 /**
@@ -298,7 +300,7 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
   if (start < 0) return null;
   const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
   const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
-  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves };
+  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves, ...(guide.waits !== undefined && { waits: guide.waits }) };
   const turns = guideTurns(guide);
   return turns && turns.air > 0 ? swept(route, sweepOf(guide.speed, turns), (a, b) => passage(module, state, a, b, guide.flies === true) === "clear") : route;
 }
@@ -400,7 +402,7 @@ export const guideGoes = (run: GuideRun): boolean => guideSpeed(run) > 0;
 /**
  * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to
  * each stop and waits there, looking back, until she comes within `GUIDE.near` or `GUIDE.linger`
- * passes. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
+ * passes, or for as long as it takes her to come as near as it `waits` for. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
  * stays where it could be taken for a target. Given its `way`, it never runs into Elli, a character
  * or anything solid: it stands while one is in its way, and gives way and fades if one stays there
  * `GUIDE.giveWay`, or as soon as Elli or a mover comes into it, from behind or at a stop too.
@@ -430,8 +432,8 @@ function moveOn(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun
     if (r.phase === "wait") {
       r.waited += left;
       left = 0;
-      const met = groundDistance(elli, r.points[r.at]!) <= GUIDE.near;
-      if (!met && r.waited < GUIDE.linger) return r;
+      const met = groundDistance(elli, r.points[r.at]!) <= (r.waits ?? GUIDE.near);
+      if (!met && (r.waits !== undefined || r.waited < GUIDE.linger)) return r;
       if (r.at < r.end) r = { ...r, phase: "run", waited: 0 };
       else r = { ...r, phase: r.leaves && r.end < r.points.length - 1 ? "leave" : "fade", waited: 0 };
       return r;

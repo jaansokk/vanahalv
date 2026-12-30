@@ -522,6 +522,14 @@ describe("a guide's run", () => {
     expect(gone).toBeNull();
   });
 
+  it("waits as long as it takes where it says how near she has to come", () => {
+    let r = startRun({ ...route, stops: [2], waits: 4 }, 3);
+    r = stepRun(r, 2, { x: -10, z: 0 })!;
+    for (let i = 0; i < 600; i++) r = stepRun(r, 0.25, { x: i % 2 ? -10 : 1.5, z: 0 })!;
+    expect(r).toMatchObject({ at: 2, phase: "wait" });
+    expect(stepRun(r, 0.1, { x: 2.5, z: 0 })!.phase).toBe("leave");
+  });
+
   it("fades where it stopped when its way was cut, never standing there as a second target", () => {
     let r: ReturnType<typeof stepRun> = startRun({ ...route, points: route.points.slice(0, 2), stops: [1], end: 1, leaves: false }, 3);
     for (let i = 0; i < 200 && r; i++) r = stepRun(r, 0.1, { x: -10, z: 0 });

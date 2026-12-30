@@ -197,9 +197,11 @@ export const heightIn = (module: LevelModule, id: Id): number => heightOf(module
 export const onlyWalks = (module: LevelModule, id: Id): boolean => module.companions?.find((c) => c.id === id)?.walks === true;
 
 const tallest = (module: LevelModule): number => Math.max(...(module.companions ?? []).map(heightOf));
+/** How deep the companion `id` wades, or without one the one of them that wades least. */
+const wadesIn = (module: LevelModule, id?: Id): number => Math.min(...(module.companions ?? []).filter((c) => id === undefined || c.id === id).map((c) => c.wades ?? WALKS.wade));
 
-/** The ground as the level's companions walk it. */
-export const companyGround = (module: LevelModule, state: LevelState): Ground => groundOf(module, state, tallest(module));
+/** The ground as all of the level's companions walk it. */
+export const companyGround = (module: LevelModule, state: LevelState): Ground => groundOf(module, state, tallest(module), wadesIn(module));
 
 /** The companions' bodies where they stand, for what keeps clear of them. One that has vanished has none. */
 export function companyParts(module: LevelModule, company: Company, except?: Id): Post[] {
@@ -578,9 +580,9 @@ class Stepping {
     return heightIn(this.module, id);
   }
 
-  /** The ground as `w` finds its way over it, by its own height: a child goes through a door that is too low for the tallest of them. */
+  /** The ground as `w` finds its way over it, by its own height and as deep as it wades: a child goes through a door that is too low for the tallest of them. */
   groundOf(w: Walker): Ground {
-    return groundOf(this.module, this.around.state, this.height(w.id));
+    return groundOf(this.module, this.around.state, this.height(w.id), wadesIn(this.module, w.id));
   }
 
   /** The fastest `id` ever goes, in m/s. */

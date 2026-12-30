@@ -30,10 +30,11 @@ import { setOff, wayOff } from "./lib/level/leaving";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
-import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, holdingIn, leavesIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
+import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, holdingIn, leavesIn, ontoIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { ELLI, hasHold } from "./lib/level/holding";
-import { eatsIn, tableBefore, wayTo, wayToSeat } from "./lib/level/sitting";
+import { hopOnto } from "./lib/level/onto";
+import { eatsIn, tableBefore, wayBeside, wayTo, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -289,6 +290,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   // Whether the moment has the picture dark now.
   const [dark, setDark] = useState(false);
   const actedRef = useRef<WorldState | null>(null);
+  /** The beat she was last asked in whether she has to get up onto something. */
+  const asked = useRef<string | null>(null);
   // The book Elli reads, from her reaching for it until it is back where it was, and what the screen
   // shows of it. It is play's own: a restore or a reload drops it, and the book lies where it lay.
   const reading = useRef<Reading | null>(null);
@@ -632,7 +635,13 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
         // It stays hers until she has her hands back, also as play goes on.
         traversal.table = tableBefore(module, stateRef.current.world, seat);
       }
+      // Up again, she steps out from between it and its table.
+      if (!seat && traversal.seat) traversal.aside = wayBeside(module, stateRef.current, traversal.seat, feetNow().y, companyParts(module, company.current));
       traversal.seat = seat;
+      const onto = now && ontoIn(module, now);
+      const beat = now && `${now.moment} ${now.beat}`;
+      if (onto && beat !== asked.current) traversal.hop = hopOnto(onto, feetNow());
+      asked.current = beat;
       traversal.eats = now !== null && eatsIn(module, now);
       // What she hauls at, held as the world on show has it, and what has caught her: carried off, she stays so until she is put back.
       const haul = now && haulIn(module, now);

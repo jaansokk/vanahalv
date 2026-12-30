@@ -1141,6 +1141,7 @@ describe("guidance, watchers and what a variation may change", () => {
       ["bad-guidance", "guidance.guides[0].path[3]", '"wren" would run from (3, 3.5) to (3.5, 3.2) over the hazard "puddle".'],
       ["bad-guidance", "guidance.guides[0].leave[0]", '"wren" would run from (3.5, 3.2) to (0.5, 3.5) over the hazard "puddle".'],
     ]);
+    for (const waits of [0, "long"]) expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { waits }))).problems.map((p) => [p.code, p.path])).toEqual([["bad-geometry", "guidance.guides[0].waits"]]);
     // A bird flies over both.
     expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { flies: true, path: [{ x: 1, z: 2.5, y: 1.5 }, { x: 3.5, z: 3.5, y: 1.5 }], leave: [{ x: 0.5, z: 3.5, y: 1.5 }] }))).problems).toEqual([]);
     const outside = validateLevel(guided((m) => (guidance(m).guides[0]!.leave = [{ x: 9, z: 9 }])));
@@ -1277,6 +1278,8 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (at(m, "companions").id = "pail"))).toContainEqual(["duplicate-id", "companions[0].id"]);
     expect(found((m) => (at(m, "companions").walks = "always"))).toEqual([["malformed", "companions[0].walks"]]);
     expect(found((m) => (at(m, "companions").walks = true))).toEqual([]);
+    for (const wades of [-0.1, 0.4, "deep"]) expect(found((m) => (at(m, "companions").wades = wades))).toEqual([["bad-geometry", "companions[0].wades"]]);
+    expect(found((m) => (at(m, "companions").wades = 0.05))).toEqual([]);
   });
 
   it("refuses a checkpoint without room beside it for everyone", () => {
@@ -1404,6 +1407,16 @@ describe("companions, arrivals and staged moments", () => {
     expect(of({ elli: { leaves, sit: { x: 9, y: 0.3, z: 2, yaw: 0 } } })).toContainEqual(["bad-moment", hers]);
     // From its middle the whole of it is farther than she looks.
     expect(of({ elli: { leaves: { x: [0, 16], z: [0, 4] } } })).toEqual([["bad-moment", hers]]);
+  });
+
+  it("lets a beat have her get up onto something low, by itself", () => {
+    const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
+    const hers = "moments[0].beats[0].elli.onto";
+    const onto = { area: { x: [9, 10], z: [1, 3] }, y: 0.2 };
+    expect(of({ elli: { onto } })).toEqual([]);
+    expect(of({ elli: { face: { x: 9, z: 2 }, onto } })).toEqual([]);
+    for (const bad of ["raft", { area: onto.area }, { y: 0.2 }]) expect(of({ elli: { onto: bad } }).map(([, path]) => path!.startsWith(hers))).toEqual([true]);
+    expect(of({ elli: { onto, leaves: { x: [9, 10], z: [1, 3] } } })).toContainEqual(["bad-moment", hers]);
   });
 
   it("lets a beat have her haul at a sweep or be taken by one, and shake the place, and refuses what is none", () => {

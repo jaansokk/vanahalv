@@ -11,7 +11,8 @@ import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, t
 import { laneRoom, onHerLane } from "./ground";
 import { comesTo, ELLI, hasHold, stepGoing, type Going, type Short, type Stand as Standing } from "./holding";
 import { setOff, stepLeaving, wayOff, type Leaving } from "./leaving";
-import { holdingIn, leavesIn, play, seatIn, settle, stage, stagedState, watched, type Staging } from "./moments";
+import { holdingIn, leavesIn, ontoIn, play, seatIn, settle, stage, stagedState, watched, type Staging } from "./moments";
+import { hopOnto, stepHop, type Hop } from "./onto";
 import { groundDistance, locationAt } from "./place";
 import { worldTerrain } from "./reach";
 import { stepSitting, wayTo, type Sitting } from "./sitting";
@@ -313,6 +314,7 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
   let sitting: Sitting | null = null;
   let [ground, leaving, yaw]: [Area | null, Leaving | null, number] = [null, null, 0];
   let [going, short]: [Going | null, Short | undefined] = [null, undefined];
+  let [hop, asked]: [Hop | null, number] = [null, -1];
   for (;;) {
     const [leaves, watch, shown] = [leavesIn(m, st), watched(m, st), stagedState(m, s, st)];
     if (leaves && leaves !== ground) leaving = setOff(wayOff(m, shown, feet, leaves, watch, companyParts(m, c)), feet, watch);
@@ -329,6 +331,10 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
     sitting = sat.next;
     if (sat.velocity) feet = { ...feet, x: feet.x + sat.velocity.x * dt, z: feet.z + sat.velocity.z * dt };
     if (sat.place) feet = { ...sat.place };
+    const onto = ontoIn(m, st);
+    if (onto && st.beat !== asked) hop = hopOnto(onto, feet);
+    asked = st.beat;
+    if (hop) ({ next: hop, place: feet } = stepHop(hop, dt));
     const holds = holdingIn(m, s.world, st, ELLI);
     if (holds && !hasHold(holds)) {
       going ??= { way: wayTo(m, shown, feet, holds.place, companyParts(m, c), true), walked: 0 };

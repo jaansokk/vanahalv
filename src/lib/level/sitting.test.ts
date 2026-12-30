@@ -6,8 +6,9 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather, stepCompany, type Company } from "./companions";
 import type { LevelModule, Place, SeatDef } from "./contract";
 import { seatIn, stage } from "./moments";
-import { beforeSeat, doesSeated, eatsIn, EATS, seatedAt, SIT, stepEating, stepSeated, stepSitting, tableBefore, takenAlong, UPRIGHT, wayToSeat, type Eating, type Seated, type Sitting } from "./sitting";
-import type { Vec3 } from "../traversal/body";
+import { beforeSeat, doesSeated, eatsIn, EATS, seatedAt, SIT, stepEating, stepSeated, stepSitting, tableBefore, takenAlong, UPRIGHT, wayBeside, wayToSeat, type Eating, type Seated, type Sitting } from "./sitting";
+import { body, type Vec3 } from "../traversal/body";
+import { groundOf } from "./ground";
 
 const DT = 1 / 60;
 const BENCH = { id: "bench", at: [48, 0.225, -3], size: [2, 0.45, 0.3] } as const;
@@ -108,6 +109,36 @@ describe("Elli sitting down", () => {
     expect([now, last]).toEqual([null, 0]);
     expect(seconds).toBeLessThan(SIT.s + 0.1);
     expect(stepSitting(null, null, stuck, 0, DT)).toMatchObject({ next: null, velocity: null, place: null, down: 0 });
+  });
+
+  it("steps out beside her stool once she is up, from where she is wedged between it and the table", () => {
+    const stool: SeatDef = { x: 48, y: 0.42, z: -3, yaw: 0 };
+    const table = walkLevel({ shapes: [{ id: "table", at: [48.3, 0.4, -2.13], size: [1.5, 0.8, 0.8] }, { id: "stool", at: [48, 0.21, -3.17], size: [0.4, 0.42, 0.4] }] });
+    const at = started(table);
+    const out = wayBeside(table, at, stool, 0, []);
+    expect(out.length).toBeGreaterThan(0);
+    const spot = beforeSeat(stool);
+    /** Up from the stool and on, and where that leaves her. */
+    const up = (way: typeof out) => {
+      let [now, feet, seconds]: [Sitting | null, Vec3, number] = [{ seat: stool, way: [], walked: 0, from: { x: spot.x, y: 0, z: spot.z }, t: SIT.s }, { x: spot.x, y: 0, z: spot.z }, 0];
+      for (; now && seconds < 6; seconds += DT) {
+        const step = stepSitting(now, null, feet, 0, DT, [], way);
+        now = step.next;
+        if (step.place) feet = step.place;
+        if (step.velocity) feet = { x: feet.x + step.velocity.x * DT, y: 0, z: feet.z + step.velocity.z * DT };
+      }
+      return { feet, seconds };
+    };
+    const { feet, seconds } = up(out);
+    expect(seconds).toBeLessThan(SIT.s + SIT.asideS);
+    expect(Math.hypot(feet.x - out.at(-1)!.x, feet.z - out.at(-1)!.z)).toBeLessThan(0.1);
+    expect(groundOf(table, at, body.height).room(feet.x, feet.z, 0)).not.toBeNull();
+    // Beside the stool, and not far.
+    expect(Math.abs(feet.x - stool.x)).toBeGreaterThan(0.38);
+    expect(Math.hypot(feet.x - spot.x, feet.z - spot.z)).toBeLessThan(1.2);
+    // Not if the player walks her off by then, nor from a seat with room before it.
+    expect(up([]).feet).toMatchObject({ x: spot.x, z: spot.z });
+    expect(wayBeside(m, s, SEAT, 0, [])).toEqual([]);
   });
 
   it("sits down from where she is when what glides takes her along before she is there", () => {
