@@ -5,11 +5,12 @@
 import { SPEED } from "../locomotion";
 import { paced, type Vec3 } from "../traversal/body";
 import { groundBelow } from "../traversal/terrain";
-import { elliParts, heights, nearest, type Part } from "./bodies";
+import { elliParts, heights, heldUp, inTheWay, nearest, type Part } from "./bodies";
 import { COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
 import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
-import { play, seatIn, settle, stage, stagedState, type Staging } from "./moments";
+import { setOff, stepLeaving, wayOff, type Leaving } from "./leaving";
+import { leavesIn, play, seatIn, settle, stage, stagedState, watched, type Staging } from "./moments";
 import { groundDistance, locationAt } from "./place";
 import { worldTerrain } from "./reach";
 import { stepSitting, type Sitting } from "./sitting";
@@ -299,26 +300,37 @@ export function stand(o: Outing, seconds: number): void {
 export const walker = (o: Outing, id: Id): Walker => o.company.walkers.find((w) => w.id === id)!;
 export const distances = (o: Outing): number[] => o.company.walkers.map((w) => Math.hypot(w.x - o.feet.x, w.z - o.feet.z)).sort((a, b) => a - b);
 
-/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame. Elli stands at `at`, or goes to the seat it gives her. */
-export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging) => void) {
-  const taken = elliParts({ x: at.x, y: at.y ?? 0, z: at.z });
-  const first = stage(m, s, company, id, taken)!;
+/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame and where her feet are. Elli stands at `at`, steps off the ground it has her leave, or goes to the seat it gives her. */
+export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging, feet: Vec3) => void) {
+  const first = stage(m, s, company, id, elliParts({ x: at.x, y: at.y ?? 0, z: at.z }))!;
   let { staging: st, company: c } = first;
   const said = [...first.say];
   let frames = 0;
   let feet = { x: at.x, y: at.y ?? 0, z: at.z };
   let sitting: Sitting | null = null;
+  let [ground, leaving, yaw]: [Area | null, Leaving | null, number] = [null, null, 0];
   for (;;) {
+    const [leaves, watch, shown] = [leavesIn(m, st), watched(m, st), stagedState(m, s, st)];
+    if (leaves && leaves !== ground) leaving = setOff(wayOff(m, shown, feet, leaves, watch, companyParts(m, c)), feet, watch);
+    ground = leaves;
+    const off = stepLeaving(leaving, feet, yaw, watch, dt);
+    leaving = off.next;
+    if (off.face) yaw += Math.atan2(Math.sin(Math.atan2(off.face.x, off.face.z) - yaw), Math.cos(Math.atan2(off.face.x, off.face.z) - yaw)) * (1 - Math.exp(-6 * dt));
+    if (off.velocity) {
+      const next = { ...feet, x: feet.x + off.velocity.x * dt, z: feet.z + off.velocity.z * dt };
+      // Whoever and whatever is in her way stops her, as the physics does.
+      if (!heldUp(elliParts(feet), elliParts(next), inTheWay(m, shown.world, feet.y + 0.3, companyParts(m, c)), 0)) feet = next;
+    }
     const sat = stepSitting(sitting, seatIn(m, st), feet, 0, dt);
     sitting = sat.next;
     if (sat.velocity) feet = { ...feet, x: feet.x + sat.velocity.x * dt, z: feet.z + sat.velocity.z * dt };
     if (sat.place) feet = { ...sat.place };
     c = stepCompany(m, c, dt, { state: stagedState(m, s, st), elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
-    const next = play(m, s, c, st, dt, taken);
+    const next = play(m, s, c, st, dt, elliParts(feet));
     ({ staging: st, company: c } = next);
     said.push(...next.say);
     frames += 1;
-    each?.(c, st);
-    if (next.over || frames > 10_000) return { company: settle(m, s, c), seconds: frames * dt, said, frames };
+    each?.(c, st, feet);
+    if (next.over || frames > 10_000) return { company: settle(m, s, c), seconds: frames * dt, said, frames, feet };
   }
 }

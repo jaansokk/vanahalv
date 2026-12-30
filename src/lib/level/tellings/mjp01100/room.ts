@@ -7,7 +7,7 @@
 //
 
 import { placeMade, type AwayDef, type BeatDef, type CompanionChange, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene, type SeatDef } from "@vanahalv/level";
-import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, DOOR, DOORSTEP, DUCKS_ASLEEP, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR } from "./house";
+import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, BY_THE_DOOR, DOOR, DOORSTEP, DUCKS_ASLEEP, farFromTheDoor, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR } from "./house";
 import { ACROSS, by, SEAM } from "./way";
 
 const ROOM = "room";
@@ -126,7 +126,8 @@ const fingerGiven = (what: Thing): MomentDef[] => [
       { seconds: 2.4, waits: 2.5, walk: { "old-woman": AT_THE_KEYHOLE }, face: AT_THE_KEYHOLE_LOOKS },
       { seconds: 1.6, face: AT_THE_KEYHOLE_LOOKS },
       { seconds: 0.8, vanish: ["old-woman"], walk: { boy: ON_THE_PEEL } },
-      { seconds: 1.4, enter: { witch: AT_THE_KEYHOLE }, face: { witch: DOORSTEP }, objects: { "through-the-keyhole": { state: "nothing" }, "stick-outside": { state: "taken" } } },
+      // She steps out of the door's way before it opens.
+      { seconds: 1.4, enter: { witch: AT_THE_KEYHOLE }, walk: { witch: BY_THE_DOOR }, face: { witch: DOORSTEP }, objects: { "through-the-keyhole": { state: "nothing" }, "stick-outside": { state: "taken" } } },
       { seconds: 1.8, away: null, objects: { oven: { state: "burning" }, peel: { state: "laid" }, "house-door": { state: "open" } }, does: { boy: "lie" }, elli: { face: by(0, OVEN.z, 0.4) }, camera: by(0, OVEN.z) },
       ...lastPicture(what),
     ],
@@ -136,6 +137,15 @@ const fingerGiven = (what: Thing): MomentDef[] => [
 
 // ---- What happens.
 
+/** They come in: he is past the door before it falls shut, and goes to his stool. What the old woman does before that, and then. */
+const comeIn = (id: string, first: Partial<BeatDef>, then: Partial<BeatDef>): MomentDef => ({
+  id,
+  beats: [
+    { seconds: 0.9, ...first, walk: { ...first.walk, boy: BY_HIS_STOOL }, elli: { face: by(IN.x, DOOR.middle, 1) } },
+    { seconds: 1.2, waits: 3, ...then, walk: { boy: BY_HIS_STOOL }, objects: { "house-door": { state: "shut" } } },
+    { seconds: 1.8, sit: { boy: BOYS_SEAT }, objects: { hat: { state: "twig" } }, elli: { face: by(TABLE.x, TABLE.z, 0.8) } },
+  ],
+});
 /** They eat what is before them: she sits down across from him, and he has sat there all along. */
 const EATS = { does: { boy: "eat-sitting" }, elli: { sit: ELLIS_SEAT, eats: true } } as const;
 const eats = (id: string, more: readonly BeatDef[]): MomentDef => ({ id, beats: [{ seconds: 4, ...EATS }, ...more] });
@@ -348,8 +358,8 @@ export const roomScene: Scene = {
       id: "both-inside",
       area: { x: [by(-IN.x, 0).x, by(1.6, 0).x], z: [by(0, IN.parted[1]).z, by(0, IN.south).z] },
       active: (ctx) => ctx.solved("walls-torn") && (ctx.companion("boy")?.x ?? 99) < by(IN.x + 0.2, 0).x,
-      act: () => ({
-        stage: "they-are-at-the-table",
+      act: (ctx) => ({
+        stage: farFromTheDoor(ctx.companion("old-woman"), 1.5) ? "they-are-at-the-table" : "she-is-at-her-berries",
         objects: { "house-door": { state: "shut" }, hat: { state: "twig" }, ...DUCKS_ASLEEP },
         companions: { boy: sits, "old-woman": picks },
         solve: "in-the-house",
@@ -431,13 +441,10 @@ export const roomScene: Scene = {
     },
   ],
   moments: [
-    {
-      id: "they-are-at-the-table",
-      beats: [
-        { seconds: 1.8, waits: 3, walk: { boy: BY_HIS_STOOL }, objects: { "house-door": { state: "shut" } }, elli: { face: by(IN.x, DOOR.middle, 1) } },
-        { seconds: 1.8, sit: { boy: BOYS_SEAT }, objects: { hat: { state: "twig" } }, elli: { face: by(TABLE.x, TABLE.z, 0.8) } },
-      ],
-    },
+    // She is on her way to her berries, or at them, and picks as soon as she is there.
+    comeIn("they-are-at-the-table", { walk: { "old-woman": AT_HER_BERRIES }, does: { "old-woman": "pick" } }, {}),
+    // Or something has held her up at the door, or in the house. Nobody sees her as it falls shut, and she is at her berries.
+    comeIn("she-is-at-her-berries", { vanish: ["old-woman"] }, { enter: { "old-woman": AT_HER_BERRIES }, does: { "old-woman": "pick" } }),
     eats("they-empty-the-bowl", [{ seconds: 2, objects: { bowl: { state: "empty" } }, ...EATS }, { seconds: 1.6, does: { boy: "sit" }, elli: { face: { ...HAT } } }]),
     sheLooks("twig"),
     ...fingerGiven("twig"),
@@ -446,7 +453,7 @@ export const roomScene: Scene = {
     ...fingerGiven("bone"),
     eats("she-comes-anyway", [
       { seconds: 1.5, away: FROM_OUTSIDE, does: { "old-woman": "pick" } },
-      { seconds: 2.4, waits: 2.5, quote: "she-went-in", walk: { "old-woman": DOORSTEP }, face: { "old-woman": INSIDE_THE_DOOR } },
+      { seconds: 2.4, waits: 2.5, quote: "she-went-in", walk: { "old-woman": BY_THE_DOOR }, face: { "old-woman": INSIDE_THE_DOOR } },
       { seconds: 0.9, objects: { "house-door": { state: "open" }, "stick-outside": { state: "taken" } }, vanish: ["old-woman"], face: { "old-woman": INSIDE_THE_DOOR } },
       { seconds: 2.3, away: null, enter: { witch: by(IN.x + 0.1, DOOR.middle) }, walk: { witch: by(1.35, 1.7) }, elli: { face: by(IN.x, DOOR.middle, 1.2) } },
       { seconds: 0.6, objects: { "house-door": { state: "shut" } }, face: { witch: BOYS_SEAT } },

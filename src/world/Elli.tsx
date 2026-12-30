@@ -51,6 +51,8 @@ import { hangOnArm, type Basket } from "./hangOnArm";
 export interface ElliMotion {
   /** Measured horizontal speed in metres per second. */
   speed: number;
+  /** In a level, whether she steps backwards. */
+  backs?: boolean;
   grounded: boolean;
   jumped: boolean;
   airTime: number;
@@ -784,7 +786,8 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
           }
           state.current = next;
           const action = actions.get(next.clip);
-          if (action) action.timeScale = playbackRate(next.clip, m.speed, clipSpeed.get(next.clip), figure.height / ADULT.height);
+          // Backwards, her walk plays backwards.
+          if (action) action.timeScale = (m.backs ? -1 : 1) * playbackRate(next.clip, m.speed, clipSpeed.get(next.clip), figure.height / ADULT.height);
           mixer.update(dt);
         }
         for (const u of unposed) u.turn.copy(u.bone.quaternion);

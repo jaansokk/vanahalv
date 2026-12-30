@@ -272,6 +272,24 @@ describe("a staged moment", () => {
     expect(lasts(45, 5).seconds).toBeCloseTo(1, 1);
   });
 
+  it("waits in a beat for Elli to step off the ground she leaves, and not where she stands clear of it", () => {
+    const leaves = { x: [47, 49], z: [-1, 1] } as const;
+    const lasts = (x: number, waits?: number) => {
+      const beats = [{ seconds: 0.5, elli: { face: { x: 47, z: 0 }, leaves }, waits }, { seconds: 0.5 }];
+      const m = walkLevel({ moments: [{ id: "back", beats }] });
+      const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+      const here: Place = { location: "green", x, z: 0 };
+      return actOut(m, s, gather(m, s, here, "on-green"), "back", here);
+    };
+    expect(lasts(48).seconds).toBeCloseTo(1, 1);
+    const waited = lasts(48, 5);
+    expect(waited.feet.x).toBeGreaterThan(49);
+    expect(waited.seconds).toBeGreaterThan(1.5);
+    expect(waited.seconds).toBeLessThan(4);
+    expect(lasts(48, 0.4).seconds).toBeCloseTo(1.4, 1);
+    expect(lasts(50, 5)).toMatchObject({ seconds: expect.closeTo(1, 1), feet: { x: 50, z: 0 } });
+  });
+
   it("has one that only walks walk in a beat that runs, and keep walking into the next until it is there", () => {
     const beats = [{ seconds: 1, enter: { ash: { x: 41, z: -4 } }, walk: { ash: { x: 45, z: -4 } }, run: true }, { seconds: 3.5 }];
     const here: Place = { location: "green", x: 48, z: 0 };

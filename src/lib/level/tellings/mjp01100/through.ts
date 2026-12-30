@@ -71,7 +71,7 @@ export function through(level: LevelModule): Passed[] {
   walks(STANDS.byTheLowDoor, STANDS.byTheStick, STANDS.atTheDoor);
   act("open-the-house-door");
   step("the-way-out");
-  walks(spot(2.2, 1.6), spot(4.2, 1.6));
+  walks(spot(2.2, 1.6), spot(6.6, 1.6));
   step("out-in-the-night");
   walks([SEAM.farBank - 1, REEDS.far.z + 0.8]);
   act("call-the-ducks");

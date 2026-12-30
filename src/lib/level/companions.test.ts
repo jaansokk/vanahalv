@@ -307,6 +307,24 @@ describe("keeping out of Elli's way", () => {
     expect(o.wrong).toEqual([]);
   });
 
+  it("gives up while she stands in the only doorway to its place, and goes there once she has left it", () => {
+    const wall = (id: string, z: [number, number]): ShapeDef => block(id, [2, 2.2], z);
+    const o = outing(walkLevel({ shapes: [wall("left", [-8, -0.45]), wall("right", [0.45, 8])], companions: [FIVE[0]!] }));
+    goTo(o, { x: 2.1, z: 0 }, WALK(), 5);
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 5, z: 3 } } } });
+    stand(o, 10);
+    expect(walker(o, "ash").x).toBeLessThan(2);
+    const kept = spots(o);
+    // A step isn't enough: it doesn't set off anew each time she stirs.
+    goTo(o, { x: 2.4, z: 0 }, WALK(), 2);
+    stand(o, 3);
+    expect(from(o, "ash", kept[0]!)).toBeLessThan(0.1);
+    goTo(o, { x: 4.5, z: -3 }, WALK(), 8);
+    stand(o, 6);
+    expect(from(o, "ash", { x: 5, z: 3 })).toBeLessThan(0.15);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("steps back to where it was told to wait once she has gone by", () => {
     const o = outing(walkLevel());
     tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 3, z: 0 } } } });

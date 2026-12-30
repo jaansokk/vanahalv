@@ -5,9 +5,10 @@
 import type { RapierCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
 import { Quaternion, Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
-import type { Id, Restriction, SeatDef, SweepDef } from "../lib/level/contract";
+import type { Area, Id, Restriction, SeatDef, SweepDef } from "../lib/level/contract";
 import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
 import { holdAt, inTakenHand, stepHaul, takenPlace, takenPose, type Hauling, type HaulNow, type Hold, type Taken } from "../lib/level/grapple";
+import { stepLeaving, type Leaving } from "../lib/level/leaving";
 import type { Hoop } from "../lib/level/onArm";
 import { TIPTOE } from "../lib/level/reach";
 import type { Water } from "../lib/level/melting";
@@ -115,6 +116,9 @@ export interface TraversalSetup {
   /** How far what glides in a staged moment has taken her along (../lib/level/moments.ts `carriedIn`), or null, and where she stood as it set off. */
   carried: Vec3 | null;
   carriedFrom: Vec3 | null;
+  /** The ground a staged moment has her step off (../lib/level/moments.ts `leavesIn`), or null, and how far she is with it. */
+  leaves: Area | null;
+  leaving: Leaving | null;
   /** What a staged moment has her sit on (../lib/level/moments.ts `seatIn`), or null, the corners she walks round to it, and how far she is with it. */
   seat: SeatDef | null;
   /** How far a staged moment has turned her to water (../lib/level/moments.ts `waterIn`), or null. She stays so under a failure, until she is put back. */
@@ -179,6 +183,8 @@ export function createTraversal(
     watch: null,
     carried: null,
     carriedFrom: null,
+    leaves: null,
+    leaving: null,
     seat: null,
     water: null,
     way: [],
@@ -201,6 +207,7 @@ export function createTraversal(
       setup.read = null;
       setup.watch = null;
       setup.carried = setup.carriedFrom = null;
+      setup.leaves = setup.leaving = null;
       setup.seat = null;
       setup.water = null;
       setup.sunk = 0;
@@ -426,6 +433,10 @@ export function traverseFrame(f: Frame): void {
   const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
   const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
   if (turns) drive = { ...drive, face: aside! };
+  // Or has her step off ground that is needed, backwards where she can: once her hands are done too.
+  const leaves = tr.leaving && state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepLeaving(tr.leaving, feet, f.anim.yaw, tr.watch, dt) : null;
+  if (leaves) tr.leaving = leaves.next;
+  if (leaves?.velocity) drive = { ...drive, velocity: { ...leaves.velocity, y: drive.velocity.y }, face: leaves.face };
   tr.carriedFrom = tr.carried ? (tr.carriedFrom ?? { ...feet }) : null;
   if (tr.carriedFrom) tr.sitting = takenAlong(tr.sitting, tr.carriedFrom);
   // Or has her sit down: she walks to before the seat, and stays there while she is drawn on it, out of everyone's way.
@@ -512,7 +523,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || taken || sat?.face || hauls?.face ? 6 : drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || taken || leaves?.face || sat?.face || hauls?.face ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -560,6 +571,7 @@ export function traverseFrame(f: Frame): void {
   // As she goes clear she slows, and as ice she stands still.
   f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
+    backs: leaves?.backs,
     grounded: sense.grounded || taken !== null,
     jumped: drive.jumped,
     airTime: state.airTime,

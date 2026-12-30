@@ -183,7 +183,7 @@ describe("the pale house", () => {
   });
 
   it("waits for the boy at the end too, with its door open until he is out", () => {
-    const out = clearing([by(4.4, 0).x, by(0, 1.6).z]);
+    const out = clearing([by(6.6, 0).x, by(0, 1.6).z]);
     const alone = comes(level, at("the-way-out"), out, "standing", { boy: { location: "room", ...by(0, -0.6) } }).state;
     expect([alone.world.solved.includes("out-of-the-house"), alone.world.objects["house-door"]!.state]).toEqual([false, "open"]);
     const both = comes(level, alone, out).state;
