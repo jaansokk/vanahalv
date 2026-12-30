@@ -2,7 +2,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { Quaternion, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from "three";
+import { Quaternion, Vector3, type Group, type Mesh, type Object3D, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
@@ -27,7 +27,7 @@ import { elliNow, playerState } from "./input";
 import { Icing } from "./ice";
 import { cameraNow, fade } from "./LevelGuidance";
 import { PUT } from "./LevelWorld";
-import { mutedFor, prepareModel } from "./libraryModel";
+import { mutedFor, ownCopies, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Person, type PersonMotion } from "./made/Person";
 
@@ -241,17 +241,6 @@ export function LevelCompanions({ module, company, world }: { module: LevelModul
       ))}
     </>
   );
-}
-
-/** Gives every mesh of `model` copies of its own materials, each once, and returns them. */
-function ownCopies(model: Object3D): MeshStandardMaterial[] {
-  const copies = new Map<Material, Material>();
-  const copyOf = (m: Material) => copies.get(m) ?? copies.set(m, m.clone()).get(m)!;
-  model.traverse((o) => {
-    const mesh = o as Mesh;
-    if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copyOf) : copyOf(mesh.material);
-  });
-  return [...copies.values()] as MeshStandardMaterial[];
 }
 
 /** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. */

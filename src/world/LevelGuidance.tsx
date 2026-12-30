@@ -15,7 +15,8 @@ import { companyParts, type Company } from "../lib/level/companions";
 import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
-import { prepareModel } from "./libraryModel";
+import { useDetail } from "./detail";
+import { ownCopies, prepareModel } from "./libraryModel";
 import { playerState } from "./input";
 import { feetPlace } from "./LevelWorld";
 import { ModelBoundary } from "./ModelBoundary";
@@ -29,6 +30,8 @@ const DEG = Math.PI / 180;
 /** A guide's tone: lighter than the muted cast, so a small animal reads against the ground, with a faint warmth for dusk. *Claude's choice, to revisit.* */
 const GUIDE_COLOUR = "#b8a27e";
 const GUIDE_GLOW = "#3a2a14";
+/** How much of its own colours one drawn in them gives off, so that it still reads against the ground at night. */
+const GUIDE_OWN = 0.2;
 /** How many leaves a stir twirls, and their colour unless the level gives one. */
 const LEAVES = 6;
 const LEAF = "#d4a63a";
@@ -233,9 +236,18 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
   const group = useRef<Group>(null);
-  const { model, mixer, material, draw } = useMemo(() => {
-    const material = new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
-    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
+  const detail = useDetail();
+  const { model, mixer, materials, draw } = useMemo(() => {
+    const plain = detail ? null : new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, plain);
+    // Copies of its own, so it fades and glows without any other of its kind.
+    const materials = plain ? [plain] : ownCopies(model);
+    if (!plain)
+      for (const m of materials) {
+        m.emissive.copy(m.color);
+        m.emissiveMap = m.map;
+        m.emissiveIntensity = GUIDE_OWN;
+      }
     const size = box.max.y - box.min.y || 1;
     const height = def.height ?? GUIDE.height;
     const scale = height / size;
@@ -262,18 +274,18 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
       if (carrier) carrier.carry(mixer, dt, how);
       else mixer.update(dt);
     };
-    return { model, mixer, material, draw };
-  }, [gltf, def, figure]);
+    return { model, mixer, materials, draw };
+  }, [gltf, def, figure, detail]);
   useEffect(() => {
     const g = group.current;
     if (!g) return;
-    into.current.set(def.id, { group: g, materials: [material], draw });
+    into.current.set(def.id, { group: g, materials, draw });
     return () => {
       into.current.delete(def.id);
       mixer.stopAllAction();
-      material.dispose();
+      for (const m of materials) m.dispose();
     };
-  }, [def.id, into, material, mixer, draw]);
+  }, [def.id, into, materials, mixer, draw]);
   return (
     <group ref={group} visible={false}>
       <primitive object={model} />
