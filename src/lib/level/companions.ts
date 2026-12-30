@@ -699,13 +699,21 @@ class Stepping {
     w.rest = COMPANIONS.rest;
     w.stuck = 0;
     const others = passes(w) ? [] : this.walkers.filter((o) => o.id !== w.id && !gone(o) && o.speed < 0.1).map((o) => this.post(o));
-    const round = (still: readonly Post[]) => wayRound(this.groundOf(w), w, goal, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap));
+    const round = (still: readonly Post[], to: Spot = goal, near?: number) => wayRound(this.groundOf(w), w, to, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap), near);
     // Round the others too if it can. Where they stand in the only way it goes through them, and they
     // make room as it comes, or a few who each wait for the next to move would stand there for good.
-    const found = round([this.elli[0]!, ...others]) ?? (others.length > 0 ? round([this.elli[0]!]) : null);
+    const found = round([this.elli[0]!, ...others]) ?? (others.length > 0 ? round([this.elli[0]!]) : null) ?? this.toHer(w, round);
     // As good as there, it only has the last bit to go.
     w.path = found && found.length === 0 ? [{ x: goal.x, y: w.y, z: goal.z }] : (found ?? []);
     w.noWay = found ? null : { x: goal.x, z: goal.z };
+  }
+
+  /** The way straight to Elli for one that follows her and has none to where her way goes on, as where she squeezed through and now stands in the only way round. Null where there is none to beside her either, or it is there. */
+  toHer(w: Walker, round: (still: readonly Post[], to: Spot, near: number) => Vec3[] | null): Vec3[] | null {
+    if (w.doing !== "following" || groundDistance(w, this.feet) < COMPANIONS.apart + COMPANIONS.slack) return null;
+    const way = round([this.elli[0]!], this.feet, COMPANIONS.apart);
+    // Beside her, and not behind a wall that she stands by.
+    return way?.length && walksStraight(this.groundOf(w), way.at(-1)!, this.feet) ? way : null;
   }
 
   /**
