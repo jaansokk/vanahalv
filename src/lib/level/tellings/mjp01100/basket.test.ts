@@ -60,8 +60,8 @@ describe("her basket in the house", () => {
     s = does(level, comes(level, s, GOLD).state, "fill-the-basket", GOLD);
     expect(basket(s).state).toBe("gold");
     expect(basket(does(level, resumed(level, s), "open-the-house-door", DOOR)).state).toBe("gold");
-    // And as often as she likes.
-    expect(offered(level, s, GOLD)).toBe("fill-the-basket");
+    // Once is enough.
+    expect(offered(level, s, GOLD)).toBeNull();
   });
 });
 

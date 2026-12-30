@@ -7,6 +7,10 @@ import { elliParts, nearest } from "../../bodies";
 import { companyParts, gather, stepCompany, type Company } from "../../companions";
 import { actOut, goTo, outing, WALK } from "../../companionsTesting";
 import { comes, does, offered, resumed, together } from "../../playTesting";
+import { worldTerrain } from "../../reach";
+import { body } from "../../../traversal/body";
+import { roomFor } from "../../../traversal/terrain";
+import { walkable } from "../../walking";
 import { beforeSeat, stepSeated, UPRIGHT, wayToSeat } from "../../sitting";
 import { arrivalAt, arrive, commitStaged, interact, type Staged } from "../../state";
 import { SHE_LIES_FOR } from "./room";
@@ -19,6 +23,8 @@ const here = ([x, z]: readonly [number, number]): Place => ({ location: "room", 
 const [HAT, PLATE, DOOR, OVEN, WOOD, HANDLE, STICK, LOW] = [STANDS.byTheHat, STANDS.byThePlate, STANDS.atTheDoor, STANDS.byTheOven, STANDS.byTheWood, STANDS.byTheHandle, STANDS.byTheStick, STANDS.byTheLowDoor].map(here) as [Place, Place, Place, Place, Place, Place, Place, Place];
 const SEAT = level.moments!.find((m) => m.id === "they-empty-the-bowl")!.beats.find((b) => b.elli?.sit)!.elli!.sit!;
 const STOOL = { location: "room", ...beforeSeat(SEAT) };
+/** A spot this far from the table's middle. */
+const spotAt = (x: number, z: number) => [by(0.25 + x, 0).x, by(0, 1.1 + z).z] as const;
 const everywhere = [HAT, PLATE, DOOR, OVEN, WOOD, HANDLE, STICK, LOW, STOOL];
 
 /** The moment that doing `id` at `where` stages. */
@@ -39,9 +45,24 @@ describe("what is held out to her", () => {
     expect(everywhere.map((p) => offered(level, at("in-the-house"), p)).filter((id) => id !== null && id !== "empty-the-bowl" && id !== "eat-the-wall")).toEqual([]);
   });
 
-  it("is the player's to choose: nothing is offered where she has sat", () => {
-    expect([offered(level, first, STOOL), offered(level, first, HAT), offered(level, first, DOOR)]).toEqual([null, "give-the-twig", "give-the-finger"]);
-    expect([offered(level, second, STOOL), offered(level, second, PLATE), offered(level, second, DOOR)]).toEqual([null, "give-the-bone", "give-the-finger"]);
+  it("is offered all round the table, from its far side and the oven's too, and the finger right at the door", () => {
+    // A step off each side of it, and where she has sat.
+    const round = [...[-0.6, 0, 0.6].flatMap((x) => [here(spotAt(x, 0.9)), here(spotAt(x, -0.75))]), here(spotAt(1.1, 0)), here(spotAt(1.1, 0.35)), STOOL, HAT, PLATE];
+    expect(round.map((p) => [offered(level, first, p), offered(level, second, p)])).toEqual(round.map(() => ["give-the-twig", "give-the-bone"]));
+    expect([offered(level, first, DOOR), offered(level, second, DOOR)]).toEqual(["give-the-finger", "give-the-finger"]);
+  });
+
+  it("never turns from the one into the other at one small step", () => {
+    for (const [s, right] of [[first, "give-the-twig"], [second, "give-the-bone"]] as const) {
+      const [table, door]: [Place[], Place[]] = [[], []];
+      for (let x = -0.9; x <= 2.3; x += 0.1) for (let z = 0; z <= 2.6; z += 0.1) {
+        const p = here([by(x, z).x, by(x, z).z]);
+        const id = offered(level, s, p);
+        if (id === right) table.push(p);
+        if (id === "give-the-finger") door.push(p);
+      }
+      expect(Math.min(...door.flatMap((a) => table.map((b) => Math.hypot(a.x - b.x, a.z - b.z))))).toBeGreaterThan(0.15);
+    }
   });
 
   it("is what the boy looks at from his finger, for as long as it is hers to choose", () => {
@@ -165,6 +186,25 @@ describe("the gold", () => {
     expect([tried.world.objects["low-door"]!.state, tried.world.solved]).toEqual(["shut", shut.world.solved]);
     const keyed = does(level, tried, "take-the-key", STICK);
     expect(does(level, keyed, "open-the-low-door", LOW).world.objects["low-door"]!.state).toBe("open");
+  });
+
+  it("fills her basket once, and then there is no more to do", () => {
+    const filled = does(level, at("the-gold-is-open"), "fill-the-basket", here(STANDS.inTheGold));
+    expect(filled.world.objects.basket!.state).toBe("gold");
+    expect(offered(level, filled, { ...here(STANDS.inTheGold), location: "gold-room" })).toBeNull();
+  });
+
+  it("leaves nowhere among its heaps where she stands and can't walk away from", () => {
+    const s = at("the-gold-is-open");
+    const start = by(-1.4, -2.2);
+    const walks = walkable(level, s.world, start, { x: [by(-2.5, 0).x, by(2.5, 0).x], z: [by(0, -3.84).z, by(0, -1.2).z] });
+    const near = (p: { x: number; z: number }) => walks.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < 0.15);
+    const [t, r] = [worldTerrain(level, s.world), body.radius];
+    for (let x = -2.5; x <= 2.5; x += 0.05) for (let z = -3.8; z <= -1.4; z += 0.05) {
+      const p = by(x, z);
+      const fits = roomFor(t, { x: p.x - r, y: 0.06, z: p.z - r }, { x: p.x + r, y: body.height, z: p.z + r }, new Set());
+      if (fits) expect(near(p), `${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(true);
+    }
   });
 
   it("comes before the way out", () => {

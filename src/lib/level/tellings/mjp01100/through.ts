@@ -17,7 +17,7 @@ export const STANDS = {
   beyondTheTable: spot(1.4, 1.2),
   byTheHat: spot(-0.1, 1.8),
   byThePlate: spot(0.2, 1.8),
-  atTheDoor: spot(1.6, 1.5),
+  atTheDoor: spot(1.95, 1.5),
   byTheWood: spot(-0.2, 3.35),
   byTheOven: spot(-0.4, 2.3),
   byTheHandle: spot(1.6, 2.4),

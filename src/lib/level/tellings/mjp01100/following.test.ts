@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { LevelContext, LevelState } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { goTo, outing, stand, strolls, walker, WALK, type Outing } from "../../companionsTesting";
+import { groundBelow } from "../../../traversal/terrain";
+import { worldTerrain } from "../../reach";
 import { STANDS, through } from "./through";
-import { by } from "./way";
+import { by, SEAM } from "./way";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
@@ -17,6 +19,25 @@ const spot = (x: number, z: number) => [by(x, z).x, by(x, z).z] as const;
 const DOORWAY = [spot(3.8, 1.6), spot(2.2, 1.6)] as const;
 
 describe("the boy, going with Elli", () => {
+  it.each([
+    ["the near shore", "the-ducks-are-called", SEAM.bank, -1],
+    ["the far shore", "out-in-the-night", SEAM.farBank, 1],
+  ] as const)("waits at the water's edge with no more than wet feet while she wades out: %s", (_, step, bank, out) => {
+    const s = at(step);
+    const state = { ...s, world: { ...s.world, companions: { ...s.world.companions, boy: { doing: "following" as const } } } };
+    const o = outing(level, state.checkpoint, 1.6, state);
+    const water = worldTerrain(level, state.world);
+    let deepest = 0;
+    for (const [x, z] of [[bank - out * 0.8, 3], [bank + out * 2, 5], [bank + out * 3.6, 7], [bank + out * 2.4, 9], [bank + out * 1.2, 4]] as const) {
+      goTo(o, { x, z }, WALK(), 4);
+      stand(o, 3);
+      const boy = walker(o, "boy");
+      deepest = Math.max(deepest, -0.1 - groundBelow(water, boy.x, boy.z, 0.5));
+    }
+    expect(deepest).toBeLessThan(0.055);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("comes in after her through the front door", () => {
     const o = outing(level, "by-the-house", 1.6, at("the-walls-are-torn"));
     walks(o, ...DOORWAY, STANDS.inTheRoom);

@@ -9,13 +9,15 @@ import { LAND_KINDS } from "../../landscape/contract";
 import { landOf, topOf } from "../../landscape/land";
 import { plantsOf, TUFT, tuftsOf } from "../../landscape/planting";
 import { basketNow } from "../../onArm";
+import { routeFor, runAt, startRun, stepRun, type GuideRun } from "../../guidance";
+import { hopOnto } from "../../onto";
 import { worldTerrain } from "../../reach";
 import { begin, comes, does, goes, offered, resumed } from "../../playTesting";
 import { AT_HER_BERRIES } from "./house";
 import { edgeAt, LANDINGS, REEDS, STRIP } from "./lake";
 import { STANDS, through } from "./through";
 import { ACROSS, by, SEAM } from "./way";
-import { BY_THE_WATER, FIRST_BERRIES, HOMEWARD, STOPS } from "./wood";
+import { BERRIES, BOOK_STONE, BY_THE_WATER, FIRST_BERRIES, HOMEWARD, ON_THE_LIMB, START as SET_OUT, STOPS } from "./wood";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
@@ -31,6 +33,39 @@ describe("the berry wood", () => {
     const s = does(level, START, `pick-${FIRST_BERRIES.id}`, wood(x, z - 0.6));
     expect(s.world.solved).toEqual([]);
     expect(offered(level, s, wood(x, z - 0.6))).toBe(`pick-${FIRST_BERRIES.id}`);
+  });
+
+  it("has berries that lead from where they set out to the lake, by each place where the boy stops, and none that lead elsewhere", () => {
+    // The book lies on its stone between the first two.
+    const way = [[SET_OUT.x, SET_OUT.z] as const, BERRIES[0]!, [BOOK_STONE.x, BOOK_STONE.z] as const, ...BERRIES.slice(1), [BY_THE_WATER.x, BY_THE_WATER.z] as const];
+    way.reduce((a, b) => (expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${a} to ${b}`).toBeLessThan(4.8), expect(b[0]).toBeLessThan(a[0]), b));
+    for (const s of STOPS.slice(0, -1)) expect(Math.min(...BERRIES.map(([x, z]) => Math.hypot(x - s.x, z - s.z))), `${s.x}`).toBeCloseTo(0.8, 1);
+  });
+
+  it("offers the book and no berries in front of its stone", () => {
+    const round = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+    const offers = (far: number) => round.map((a) => offered(level, START, wood(BOOK_STONE.x + far * Math.cos(a), BOOK_STONE.z + far * Math.sin(a))));
+    expect(new Set(offers(0.85))).toEqual(new Set(["read:wood-book"]));
+    for (const id of offers(1.6)) expect(id ?? "").not.toMatch(/^pick/);
+  });
+
+  it("has an owl wait for them on a bare limb towards home, until they come", () => {
+    const owl = level.guidance!.guides.find((g) => g.id === "owl")!;
+    const last = owl.path.at(-1)!;
+    expect(last).toEqual(ON_THE_LIMB);
+    // Ahead of where they come ashore, in the picture from there, and beside the way.
+    expect(last.x - SEAM.bank).toBeGreaterThan(6);
+    expect(last.x - SEAM.bank).toBeLessThan(11);
+    const route = routeFor(level, at("home-over-the-lake"), owl, wood(SEAM.bank + 1.4, 0), new Set(), () => true)!;
+    expect(route.points[route.end]).toMatchObject(ON_THE_LIMB);
+    expect(route.leaves).toBe(true);
+    // As long as it takes, and then on homeward.
+    const step = (r: GuideRun, seconds: number, x: number) => Array.from({ length: seconds * 10 }).reduce<GuideRun | null>((now) => now && stepRun(now, 0.1, { x, z: 0 }), r);
+    const waits = step(startRun(route, owl.speed), 60, SEAM.bank + 1.4)!;
+    expect(waits.phase).toBe("wait");
+    const on = step(waits, 2, last.x - 1)!;
+    expect(on.phase).toBe("leave");
+    expect(runAt(on, { x: last.x, z: 0 }).x).toBeGreaterThan(last.x + 2);
   });
 
   it("has the boy go ahead from stop to stop to the water, and hurry after her where she has run past him", () => {
@@ -113,7 +148,7 @@ describe("the ducks", () => {
 
   it("are called from close by, by both", () => {
     expect(offered(level, there, BESIDE)).toBe("call-the-ducks");
-    expect(offered(level, there, wood(SEAM.bank + 6, 0))).toBeNull();
+    expect(offered(level, there, wood(SEAM.bank + 6, 0))).not.toBe("call-the-ducks");
     expect(offered(level, there, BESIDE, undefined, { boy: wood(42, 0) })).toBeNull();
   });
 
@@ -150,6 +185,29 @@ describe("the ducks", () => {
     const over = comes(level, s, on).state;
     expect(over.world.solved).toContain("over-the-lake");
     expect(resumed(level, over).checkpoint).toBe("on-the-far-bank");
+  });
+
+  it("carry them once she only touches them, from the water at their sides or at their end, and she gets up on her side of them first", () => {
+    for (const [name, side, bank, out] of [["the-ducks-are-called", "wood", SEAM.bank, -1], ["home-over", "far", SEAM.farBank, 1]] as const) {
+      const s = side === "wood" ? at(name) : does(level, at("out-in-the-night"), "call-the-ducks", clearing([SEAM.farBank - 1, REEDS.far.z + 0.8]));
+      const [location, x] = [side === "wood" ? "wood" : "clearing", LANDINGS[side].x];
+      const boy = { boy: { location, x: bank - out * 0.6, z: -0.4 } };
+      const counts = (dx: number, z: number, y = 0) => comes(level, s, { location, x: x + dx, y, z }, "standing", boy).happened.length > 0;
+      for (const [dx, z] of [[0, 1.2], [0.6, -1.2], [-0.6, 1.2], [out * 1.42, 0], [out * 1.4, 0.8], [-out * 1.1, 0], [0, -0.9]] as const) expect(counts(dx, z, -0.4), `${side} ${dx}, ${z}`).toBe(true);
+      // On the bank before them, and in the water beside them.
+      for (const [dx, z] of [[-out * 1.5, 0], [0, 1.6], [out * 1.8, 0]] as const) expect(counts(dx, z), `${side} ${dx}, ${z}`).toBe(false);
+      const ride = level.moments!.find((m) => m.id === `over-from-${side}`)!;
+      const { onto } = ride.beats[0]!.elli!;
+      const boys = ride.beats[0]!.walk!.boy!;
+      for (const [dx, z] of [[0, 1.2], [out * 0.45, -1.2], [out * 1.42, 0], [out * 0.45, -0.6]] as const) {
+        const { to } = hopOnto(onto!, { x: x + dx, y: -0.4, z })!;
+        expect(to.y).toBe(0);
+        expect(Math.hypot(to.x - boys.x, to.z - boys.z)).toBeGreaterThan(0.45);
+        expect(Math.max(Math.abs(to.x - x) - 1.2, Math.abs(to.z) - 1)).toBeLessThan(-0.15);
+      }
+      // One who stands on them well enough already stays where she is.
+      expect(hopOnto(onto!, { x: x - out * 0.4, y: 0, z: 0.3 })).toBeNull();
+    }
   });
 
   it("sleep on the far side by the time they come out, and are called again", () => {

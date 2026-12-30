@@ -1,9 +1,10 @@
-// The berry wood, at sunset and again at night. It is wide, and berries grow all over it. The boy goes
-// ahead, picking now here and now there, and so to the lake, and at night he goes ahead home. Nothing
-// here has to be solved. On the way back their home stands not far from where they set out: at
+// The berry wood, at sunset and again at night. It is wide, and berries grow one here and one there, from
+// each to the next all the way to the lake. The boy goes ahead along them, picking now on this side and
+// now on that, and at night he goes ahead home. Nothing here has to be solved. On the way back their home stands not far from where they set out: at
 // sunset an unseen boundary holds them just before it would come into the picture.
 
 import { bound, flat, placeBook, placeBuilding, placeMade, type ArrivalDef, type InteractionDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { PERCH } from "../../../made/things/dryPine";
 import { ACROSS, AIR, RIGHT_ACROSS, SEAM, tuft } from "./way";
 
 const PLACE = "wood";
@@ -15,16 +16,20 @@ export const BOOK_STONE = { x: 71.7, z: -0.3 } as const;
 /** Where he stops at the water's edge, looking at the ducks. */
 export const BY_THE_WATER = { x: 26.9, z: 1.7 } as const;
 /** Where the boy stops to pick on the way out, now to one side and now to the other, 0.8 m from the middle of a tuft, and in the sun at the first. He waits at each until Elli comes near. */
-export const STOPS = [{ x: 74.11, z: 1.19 }, { x: 68.91, z: -5.46 }, { x: 58.91, z: 4.54 }, { x: 48.41, z: -3.96 }, { x: 37.91, z: 3.54 }, BY_THE_WATER] as const;
+export const STOPS = [{ x: 74.11, z: 2.94 }, { x: 68.91, z: -5.46 }, { x: 58.91, z: 4.54 }, { x: 48.41, z: -3.96 }, { x: 37.91, z: 3.54 }, BY_THE_WATER] as const;
 /** And on the way home, a little ahead of her, so that she knows which way it is. */
 export const HOMEWARD = [{ x: 36, z: -1.5 }, { x: 47, z: 2.5 }, { x: 58, z: -2 }, { x: 69, z: 2 }, { x: 80, z: -0.5 }, { x: 89, z: -0.3 }, { x: SEAM.home - 3.7, z: 1 }] as const;
 
-/** The berries, all over the wood, and one tuft where he stops each time. */
-const BERRIES: readonly (readonly [x: number, z: number])[] = [
-  [88.4, -4.6], [84.5, 2.5], [80.1, 7.6], [77.7, 3.4], [76.6, 3.6], [72.6, -3.6], [73.4, 1.55], [68.2, -5.1], [67.1, -6.9], [68.2, 3.3], [66.8, 2], [63.4, 1.8], [62.4, -1.3], [61.4, 6], [60.3, 3.2],
-  [58.2, 4.9], [58.6, 6.6], [55.7, -4], [51.2, 1.6], [51, 6], [47.7, -3.6], [46.4, -5.2], [46.1, 0.5], [45.3, 4.8], [40.2, -5.4], [37.2, 3.9], [35.6, 2.3], [33.4, 0.9], [31.8, 3.9], [30.2, -4.2],
+/**
+ * The berries. They lead: from each tuft the next is in sight, three or four metres on, and so they wind from
+ * where the children set out to the lake, by every place where the boy stops. None grow behind them, nor far
+ * to either side, where there are only shrubs. None is so near the book's stone that it is offered there instead.
+ */
+export const BERRIES: readonly (readonly [x: number, z: number])[] = [
+  [73.4, 3.3], [70.3, -3.1], [68.2, -5.1], [65.3, -2.4], [62.9, 0.2], [60.9, 2.3], [58.2, 4.9], [55.2, 3.2], [53.3, 0.6],
+  [50.4, -1.8], [47.7, -3.6], [44.6, -2.1], [42.9, 0.4], [39.9, 2.1], [37.2, 3.9], [34.2, 3.1], [31.9, 1.2], [29.3, 2.3],
 ];
-export const FIRST_BERRIES = { id: "wood-berries-4", at: { x: BERRIES[4]![0], z: BERRIES[4]![1] } } as const;
+export const FIRST_BERRIES = { id: "wood-berries-0", at: { x: BERRIES[0]![0], z: BERRIES[0]![1] } } as const;
 
 /** How Elli's basket stands once she has set it down, for each way it hangs from her arm then: she does that only once, before there is any gold in it (./room.ts). */
 export const BASKET_STANDS: Readonly<Record<string, string>> = { "half-full": "half-full-down", full: "full-down" };
@@ -87,7 +92,7 @@ const at = (kind: string, spots: readonly (readonly [x: number, z: number])[], s
 const trunk = () => ({ size: [0.34, 2.8, 0.34], colour: "#5d4a3a" }) as const;
 const PINES = at("pine", [
   [87.3, -12], [85.3, -4.9], [83.3, -11.8], [82, -7.4], [78.5, -11.4], [77.2, -6.1], [74.6, -12.7], [71, -6.2], [68.9, -11.8], [68.5, -2], [64.1, -6.3], [60.5, -4.4],
-  [59.2, -10.3], [55.7, -9.4], [52.5, -6.2], [52.2, -11.3], [48.3, -6.4], [46.1, -11.5], [42.3, -10.7], [42, -1.7], [38.2, -12.6], [35.7, -4.1], [34.6, -9.2], [30.6, -7.6], [29.3, -12.8],
+  [59.2, -10.3], [55.7, -9.4], [52.5, -6.2], [52.2, -11.3], [48.3, -6.4], [46.1, -11.5], [42.3, -10.7], [42, -1.7], [38.2, -12.6], [34.6, -9.2], [30.6, -7.6], [29.3, -12.8],
   [89.2, -8.4], [80.3, -9.2], [76.4, -9.7], [72.3, -7.9], [70.1, -9.6], [66.4, -8.2], [66.2, -13.2], [62.9, -9.4], [57.8, -7.1], [57.2, -12.2], [54.3, -4.7], [50.2, -8.6], [49.6, -12.9], [45.9, -7.1], [44.2, -12.9], [40.6, -7.6], [36.6, -10.6], [32.6, -11.4], [33.3, -6.1],
 ], trunk);
 const SPRUCES = at("spruce", [[109.4, -9.8], [86.1, -8.6], [73.6, -9.1], [65.3, -9.8], [62.4, -12.6], [55.4, -13.1], [44.8, -8], [38.3, -8.8], [33.4, -13.1]], trunk);
@@ -97,12 +102,18 @@ const SAPLINGS = at("sapling", [
 ], () => ({ size: [0.16, 1.4, 0.16], colour: "#5d4a3a" }));
 const LOGS = at("log", [[87.4, 8.2], [73.5, 8.6], [70.4, 5], [52.5, 9.1], [45.2, 9.7], [30.9, -2.9], [62, -7.6]], (i) => ({ size: i % 2 ? [0.44, 0.44, 3] : [3, 0.4, 0.4], colour: "#5a6440" }));
 const STONES = at("stone", [[88.7, 3.6], [81.9, 9.4], [82.6, 4.6], [78.6, -3.4], [63.2, 6.9], [61, 8.4], [58.4, 0.5], [49.2, 4.9], [39.9, 5], [35, 5.5], [30.3, 6], [66.2, -3.8]], (i) => ({ size: [0.7 + (i % 3) * 0.3, 0.45 + (i % 4) * 0.12, 0.6 + (i % 5) * 0.14], colour: "#6c7064" }));
+/**
+ * The tree where the owl waits for them on their way home: dead and bare, so that whatever sits on its one limb
+ * is seen from afar. The limb points to the way, and the owl sits out on it.
+ */
+const DRY_PINE = { x: 33.1, z: -4.1 } as const;
+export const ON_THE_LIMB = { x: DRY_PINE.x, z: DRY_PINE.z + PERCH.x, y: PERCH.y } as const;
 /** Where the wood's floor is overgrown, a little past where they can go. */
 const UNDER_TREES = { x: [SEAM.bank + 1.5, SEAM.home - 8], z: [ACROSS[0] - 9, ACROSS[1] + 5] } as const;
 /** Drifts of berry shrubs: one round each tuft that has berries on it, and others that have none. */
 const DRIFTS = [
   ...BERRIES.map(([x, z], i) => ({ at: { x: x + ((i * 7) % 5) * 0.3 - 0.6, z: z + ((i * 3) % 5) * 0.3 - 0.6 }, radius: 1.5 + ((i * 5) % 4) * 0.35 })),
-  ...([[86, -1.6, 2.6], [81.4, -10, 2.8], [75.4, -8.4, 2.4], [70.2, 1.2, 1.9], [71.6, -12.2, 2.8], [66, 6.6, 2.6], [64.4, -3.8, 2.2], [60.6, -8, 2.8], [57, 1.6, 2.2], [54, -1.2, 2.4], [53.4, -9, 2.8], [49.6, 8.6, 2.4], [48.6, -9.6, 2.6], [43.4, 1.8, 2.4], [43.6, -5.8, 2.4], [40.4, 8.6, 2.6], [39.6, -10, 2.8], [35.6, -6.6, 2.4], [31.4, 0.2, 2], [32, -10.4, 2.6], [34, 8.8, 2.4]] as const).map(([x, z, radius]) => ({ at: { x, z }, radius })),
+  ...([[88.4, -4.6, 2.1], [84.5, 2.5, 1.9], [80.1, 7.6, 2.4], [77.4, 3.5, 1.8], [72.6, -3.6, 1.7], [67.4, 3, 2], [61, 6.4, 2], [55.7, -4, 1.9], [51, 5.6, 2.2], [45.6, 4.6, 2], [40.2, -5.4, 2.3], [30.6, -4.6, 1.8], [86, -1.6, 2.6], [81.4, -10, 2.8], [75.4, -8.4, 2.4], [70.2, 1.2, 1.9], [71.6, -12.2, 2.8], [66, 6.6, 2.6], [64.4, -3.8, 2.2], [60.6, -8, 2.8], [57, 1.6, 2.2], [54, -1.2, 2.4], [53.4, -9, 2.8], [49.6, 8.6, 2.4], [48.6, -9.6, 2.6], [43.4, 1.8, 2.4], [43.6, -5.8, 2.4], [40.4, 8.6, 2.6], [39.6, -10, 2.8], [35.6, -6.6, 2.4], [31.4, 0.2, 2], [32, -10.4, 2.6], [34, 8.8, 2.4]] as const).map(([x, z, radius]) => ({ at: { x, z }, radius })),
 ];
 const ids = (shapes: readonly ShapeDef[]) => shapes.map((s) => s.id);
 const BOUNDS = [
@@ -120,6 +131,7 @@ export const woodScene: Scene = {
     fence: ["the fence", "aed"],
     home: ["home", "kodu"],
     stone: ["a stone", "kivi"],
+    tree: ["a dead tree", "kuivanud puu"],
     pick: ["Pick berries", "Korja marju"],
     "ending-home": ["Home again.", "Jälle kodus."],
   },
@@ -145,6 +157,7 @@ export const woodScene: Scene = {
     // On Elli's arm, but while they eat: `basket` in ../mjp01100.level.ts.
     placeMade("berry-basket", { id: "basket", name: "basket", location: PLACE, at: { x: START.x, z: START.z - 0.5 }, state: "half-full", solidIn: [] }).object,
     ...BERRIES.map((at, i) => tuft(`wood-berries-${i}`, PLACE, at, i)),
+    placeMade("dry-pine", { id: "dry-pine", name: "tree", location: PLACE, at: DRY_PINE, yaw: 270 }).object,
     ...FENCES.map((f) => f.object),
     // Nobody sees it: it holds them short of home until they have been over the lake.
     { id: "short-of-home", name: "home", location: PLACE, at: { x: SEAM.hold, z: RIGHT_ACROSS.z }, state: "shut", undrawn: true, boxes: [{ at: [0, 2, 0], size: [0.2, 4, RIGHT_ACROSS.deep] }], solidIn: ["shut"] },
@@ -178,15 +191,16 @@ export const woodScene: Scene = {
   ],
   endings: [{ id: "home", text: "ending-home" }],
   guidance: {
-    // An owl, once, soon after they have come ashore: in from the water and round them, down on the log before them, and on ahead of them.
+    // An owl, once, soon after they have come ashore: in from the water and round them, and on ahead to a bare limb by the way home. There it waits until they come, and flies on that way.
     guides: [
       {
         id: "owl",
         asset: "library:animal_owl",
         height: 0.8,
         flies: true,
-        path: [{ x: 24.6, z: -5.6, y: 2.6 }, { x: 26.2, z: 1.6, y: 2 }, { x: 29.8, z: 1.2, y: 1.6 }, { x: 30.9, z: -2.1, y: 0.47 }],
-        leave: [{ x: 36, z: 1, y: 1.9 }, { x: 46, z: 1.4, y: 2.4 }, { x: 60, z: 0, y: 4 }],
+        path: [{ x: 24.6, z: -5.6, y: 2.6 }, { x: 26.2, z: 1.6, y: 2 }, { x: 29.8, z: 0.8, y: 1.9 }, { x: 33, z: -1.9, y: 2.5 }, ON_THE_LIMB],
+        waits: 4.6,
+        leave: [{ x: 38, z: -0.4, y: 2.6 }, { x: 48, z: 1, y: 2.8 }, { x: 62, z: 0, y: 4.2 }],
         speed: 3.8,
       },
     ],

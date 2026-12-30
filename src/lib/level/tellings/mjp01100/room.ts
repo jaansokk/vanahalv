@@ -6,7 +6,7 @@
 // time she doesn't wait for it, and it is the witch who comes in.
 //
 
-import { placeMade, type Area, type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type ObjectChange, type ObjectDef, type Outcome, type Scene, type SeatDef, type WorldState } from "@vanahalv/level";
+import { bound, placeMade, type Area, type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type ObjectChange, type ObjectDef, type Outcome, type Scene, type SeatDef, type WorldState } from "@vanahalv/level";
 import { AT_HER_BERRIES, AT_THE_KEYHOLE, BEHIND_THE_KEYHOLE, BY_THE_DOOR, DOOR, DOORSTEP, DUCKS_ASLEEP, farFromTheDoor, IN, INSIDE_THE_DOOR, KEYHOLE, LOW_DOOR, PICKS } from "./house";
 import { ACROSS, by, SEAM } from "./way";
 import { BASKET_STANDS } from "./wood";
@@ -113,6 +113,13 @@ const GOLD_HEAPS: readonly ObjectDef[] = ([
   ["gold-by-a-wall", 1.98, -2.44, 270],
   ["gold-heap", 0.62, -2.42, 40],
 ] as const).map(([made, x, z, yaw], i) => placeMade(made, { id: `gold-${i + 1}`, name: "gold", location: GOLD, at: by(x, z), yaw }).object);
+
+/** The corner between two of them, and the gaps behind the heap in the middle: too narrow to stand in, so that nobody who jumps over it lands there and is wedged. */
+const GOLD_GAPS = ([
+  ["gold-corner", [1.86, 2.5], [-3.84, -3.3]],
+  ["gold-behind", [1.1, 1.62], [-2.95, -1.35]],
+  ["gold-beside", [0.3, 1.15], [-1.9, -1.35]],
+] as const).map(([id, [x0, x1], [z0, z1]]) => bound(id, [by(x0, 0).x, by(x1, 0).x], [by(0, z0).z, by(0, z1).z], [0, 2.4]));
 
 /** What sticks out of the keyhole, seen from outside. */
 const throughTheKeyhole = placeMade("through-the-keyhole", { id: "through-the-keyhole", name: "keyhole", location: "clearing", at: KEYHOLE, yaw: 90, solidIn: [] }).object;
@@ -252,9 +259,9 @@ const WITH_GOLD = { hat: { state: "in-his-hands" } } as const;
 const twigNow = (ctx: LevelContext) => ctx.solved("bowl-empty") && !ctx.solved("twig-shown");
 const boneNow = (ctx: LevelContext) => ctx.solved("bird-eaten") && !ctx.solved("bone-shown");
 const AT_THE_TABLE = "at-the-table";
-/** The twig and the bone are held out from anywhere along the table's near side: neither is offered where she has sat, and she has to go round to it, as she has to go to the door. */
-const CHOICE = 1.2;
-const HELD_OUT = { ...inRoom(TABLE.x - 0.1, TABLE.z + 0.42), y: TABLE.top + 0.05 };
+/** The twig and the bone are offered all round the table, from a step off it too, and the finger only right at the door: a small step never turns the one into the other. */
+const CHOICE = { held: 1.6, finger: 0.9 } as const;
+const HELD_OUT = { ...inRoom(TABLE.x, TABLE.z), y: TABLE.top + 0.05 };
 
 /** The witch as she lies on the peel, and as they carry it, heave by heave, to a spot. */
 const SHE_LIES = { does: { witch: "lie" }, face: { witch: by(20, OVEN.z) } } as const;
@@ -327,6 +334,8 @@ export const roomScene: Scene = {
     lowDoor.object,
     ...GOLD_HEAPS,
   ],
+  shapes: GOLD_GAPS,
+  land: { bounds: GOLD_GAPS.map((b) => b.id) },
   interactions: [
     {
       id: "empty-the-bowl",
@@ -350,14 +359,14 @@ export const roomScene: Scene = {
       prompt: "eat-the-pie",
       reach: 2.2,
       offered: (ctx) => ctx.solved("bone-shown") && !ctx.solved("she-came-in"),
-      act: () => ({ stage: "she-comes-anyway", objects: { "stick-outside": { state: "taken" } }, companions: { boy: sits, "old-woman": { doing: "away" }, witch: waits(1.35, 1.7) }, solve: "she-came-in" }),
+      act: () => ({ stage: "she-comes-anyway", objects: { "stick-outside": { state: "taken" }, pie: { state: "cut" } }, companions: { boy: sits, "old-woman": { doing: "away" }, witch: waits(1.35, 1.7) }, solve: "she-came-in" }),
     },
     {
       // Her own hand does nothing here: the boy looks at his finger, and goes.
       id: "give-the-finger",
       target: { place: { ...inRoom(IN.x - 0.08, 1.5), y: 0.95 } },
       prompt: "give-the-finger",
-      reach: 1.7,
+      reach: CHOICE.finger,
       offered: (ctx) => twigNow(ctx) || boneNow(ctx),
       act: (ctx): Outcome => {
         const what = dish(ctx);
@@ -374,7 +383,7 @@ export const roomScene: Scene = {
       id: "give-the-twig",
       target: { place: HELD_OUT },
       prompt: "give-the-twig",
-      reach: CHOICE,
+      reach: CHOICE.held,
       offered: twigNow,
       act: () => ({ stage: "twig-held-out", objects: { ...laid("twig"), hat: { state: "plain" }, "twig-on-the-doorstep": { state: "rest" } }, companions: { boy: sits, "old-woman": PICKS }, solve: "twig-shown", checkpoint: AT_THE_TABLE }),
     },
@@ -382,7 +391,7 @@ export const roomScene: Scene = {
       id: "give-the-bone",
       target: { place: HELD_OUT },
       prompt: "give-the-bone",
-      reach: CHOICE,
+      reach: CHOICE.held,
       offered: boneNow,
       act: () => ({ stage: "bone-held-out", objects: laid("bone"), companions: { boy: sits, "old-woman": PICKS }, solve: "bone-shown", checkpoint: AT_THE_TABLE }),
     },
@@ -439,13 +448,13 @@ export const roomScene: Scene = {
       act: ({ world }) => ({ stage: "nothing-to-put-it-in", facts: { scooped: (world.facts.scooped as number) + 1 } }),
     },
     {
-      // This is what they go home with, and as often as she likes.
+      // This is what they go home with. Once is enough: the gold stands high over its rim.
       id: "fill-the-basket",
       target: { place: AT_THE_HEAP },
       prompt: "fill-the-basket",
       reach: TO_THE_GOLD,
       gesture: "scoop",
-      offered: (ctx) => !stands(ctx.world),
+      offered: (ctx) => !stands(ctx.world) && ctx.world.objects.basket?.state !== "gold",
       act: (ctx) => ({
         facts: { scooped: (ctx.world.facts.scooped as number) + 1 },
         objects: { basket: { state: "gold" } },
@@ -591,6 +600,7 @@ export const roomScene: Scene = {
     sheLooks("bone"),
     ...fingerGiven("bone"),
     eats("she-comes-anyway", [
+      { seconds: 1.6, objects: { pie: { state: "cut" } }, ...EATS },
       { seconds: 1.5, away: FROM_OUTSIDE, does: { "old-woman": "pick" } },
       { seconds: 2.4, waits: 2.5, quote: "she-went-in", walk: { "old-woman": BY_THE_DOOR }, face: { "old-woman": INSIDE_THE_DOOR } },
       // Neither goes on eating as she comes in.
@@ -602,7 +612,7 @@ export const roomScene: Scene = {
       id: "she-bends-over-him",
       beats: [
         { seconds: 1.8, walk: { witch: by(-0.2, 1.85) }, elli: { face: by(-0.7, 1.2, 1) } },
-        { seconds: 3.4, quote: "a-witch", face: { witch: BOYS_SEAT }, elli: { face: by(-0.7, 1.2, 1) } },
+        { seconds: 5.9, quote: "a-witch", face: { witch: BOYS_SEAT }, elli: { face: by(-0.7, 1.2, 1) } },
         { seconds: 2.4, quote: "heat-the-oven", walk: { witch: by(-0.1, 1.95) }, face: { witch: by(OVEN.mouth, OVEN.z) }, elli: { face: by(OVEN.mouth, OVEN.z, 0.8) } },
       ],
     },

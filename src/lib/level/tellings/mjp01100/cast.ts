@@ -13,7 +13,7 @@ export const BOY_STARTS = { location: "wood", ...STOPS[0] } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
   // His hat lies on the table while they eat, and he brings it home full of gold (./room.ts).
-  { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS, hat: { object: "hat", worn: ["worn"], brings: { "with-berries": "bring-light", "in-his-hands": "bring" }, full: { "with-berries": "berries", "in-his-hands": "gold" } } },
+  { ...person("boy", "boy"), starts: "waiting", waits: BOY_STARTS, wades: 0.05, hat: { object: "hat", worn: ["worn"], brings: { "with-berries": "bring-light", "in-his-hands": "bring" }, full: { "with-berries": "berries", "in-his-hands": "gold" } } },
   person("old-woman", "woman-old"),
   // She leans her stick on the wall before she lies down.
   { ...person("witch", "witch"), stick: { object: "stick", held: ["with-her"] } },

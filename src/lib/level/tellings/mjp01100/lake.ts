@@ -101,7 +101,8 @@ const ride = (from: Side, to: Side): MomentDef => {
   return {
     id: `over-from-${from}`,
     beats: [
-      { seconds: 1.2, waits: 2, walk: { boy }, ...looks },
+      // If she only touches it, or stands where he goes, she gets up onto her side of it.
+      { seconds: 1.2, waits: 2, walk: { boy }, face: looks.face, elli: { ...looks.elli, onto: hers(from) } },
       { seconds: 7.5, objects: { flock: { state: "swims" } }, glides: { flock: { to: { ...b, y: AFLOAT }, with: ["boy"], elli: true } }, ...looks },
       // They close up against the other bank.
       { seconds: 0.7, objects: { flock: { state: "closed" } }, ...looks },
@@ -112,12 +113,15 @@ const ride = (from: Side, to: Side): MomentDef => {
 const sideOf = (ctx: Pick<LevelContext, "solved">): Side => (ctx.solved("over-the-lake") ? "far" : "wood");
 /** Whether he is on the ducks, or right behind her: then he steps on as they set off. */
 const byTheFlock = (side: Side, at: Spot | null) => at !== null && Math.hypot(at.x - LANDINGS[side].x, at.z) < 2.8;
-/** Where she stands on it, but for its very edge: wherever she can, or she would stand on their backs and nothing would come of it. */
+/** Where she is on it or touches it, from the water too, but for the bank it lies against: how far beyond its sides, by her own breadth. */
+const TOUCHES = 0.27;
 const raftArea = (side: Side) => {
   const [x, out] = [LANDINGS[side].x, side === "wood" ? -1 : 1];
-  const [near, far] = [x - out * 0.85, x + out * 1.1];
-  return { x: [Math.min(near, far), Math.max(near, far)], z: [-1, 1] } as const;
+  const [near, far] = [x - out * (RAFT.x / 2 - 0.05), x + out * (RAFT.x / 2 + TOUCHES)];
+  return { x: [Math.min(near, far), Math.max(near, far)], z: [-RAFT.z / 2 - TOUCHES, RAFT.z / 2 + TOUCHES] } as const;
 };
+/** The side of it that is hers: the boy stands on the other. */
+const hers = (side: Side) => ({ area: { x: [LANDINGS[side].x - RAFT.x / 2, LANDINGS[side].x + RAFT.x / 2], z: [-0.2, RAFT.z / 2] }, y: BACK }) as const;
 
 /** A stretch of a shore, as wide as `width`, along the water's edge from z to z. */
 const alongTheEdge = (side: Side, from: number, to: number, width: number) => {
