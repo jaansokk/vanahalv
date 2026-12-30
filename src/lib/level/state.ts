@@ -381,6 +381,30 @@ export function offersNear(module: LevelModule, state: LevelState, at: Place, sw
   });
 }
 
+/** What is in her reach at `at` as it is, of which Interact means one (`offerAt`). */
+export function inReachAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}, list = offersNear(module, state, at, stance.sweeps, stance.stands)): (Offer & { place: Place })[] {
+  const terrain = worldTerrain(module, state.world);
+  const feet = { x: at.x, y: at.y ?? 0, z: at.z };
+  // A solid thing too wide for her to put down and take again isn't hers to pick up.
+  const tooWide = (o: Offer) => {
+    const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
+    return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);
+  };
+  const standing = stance.standing ?? true;
+  return list.filter(
+    (o): o is Offer & { place: Place } =>
+      o.place !== null &&
+      !stance.withheld?.(o) &&
+      !(stance.swimming === true && o.kind === "take") &&
+      !(o.kind === "read" && (stance.swimming === true || !standing)) &&
+      !tooWide(o) &&
+      within(terrain, feet, o.place, o.reach, standing, o.kind === "put" ? undefined : o.object),
+  );
+}
+
+const within = (terrain: ReturnType<typeof worldTerrain>, feet: { x: number; y: number; z: number }, place: Place, reach: number, standing: boolean, object?: Id) =>
+  groundDistance(place, feet) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);
+
 /**
  * What Interact means with Elli at `at` now, from the state as it is. Of the targets within their
  * reach on the ground, with nothing solid between her shoulders and the target, and not too high or
@@ -393,26 +417,11 @@ export function offersNear(module: LevelModule, state: LevelState, at: Place, sw
  */
 export function offerAt(module: LevelModule, state: LevelState, at: Place, stance: Stance = {}): Offer | null {
   const list = offersNear(module, state, at, stance.sweeps, stance.stands);
-  const terrain = worldTerrain(module, state.world);
   const feet = { x: at.x, y: at.y ?? 0, z: at.z };
   const facing = stance.facing ?? null;
   const withheld = stance.withheld;
-  // A solid thing too wide for her to put down and take again isn't hers to pick up.
-  const tooWide = (o: Offer) => {
-    const object = o.kind === "take" ? module.objects?.find((d) => d.id === o.object) : undefined;
-    return object !== undefined && !liftable(object, state.world.objects[object.id]?.state);
-  };
   const standing = stance.standing ?? true;
-  const within = (place: Place, reach: number, object?: Id) => groundDistance(place, at) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);
-  const inReach = list.filter(
-    (o): o is Offer & { place: Place } =>
-      o.place !== null &&
-      !withheld?.(o) &&
-      !(stance.swimming === true && o.kind === "take") &&
-      !(o.kind === "read" && (stance.swimming === true || !standing)) &&
-      !tooWide(o) &&
-      within(o.place, o.reach, o.kind === "put" ? undefined : o.object),
-  );
+  const inReach = inReachAt(module, state, at, stance, list);
   const reads = inReach.some((o) => o.kind === "read");
   const chosen = choose(reads && stance.laid ? inReach.filter((o) => o.id !== `take:${stance.laid}`) : inReach, at, facing, stance.current ?? null);
   if (chosen) return chosen;
@@ -423,7 +432,7 @@ export function offerAt(module: LevelModule, state: LevelState, at: Place, stanc
   const spot = spotFor(module, state.world, feet, facing, object, safe);
   if (!spot) return null;
   // Her hands are full beside a book she could read: the prompt says what putting this down is for.
-  const toRead = standing && booksSeen(module, state.world).some((b) => within(b.place, DEFAULT_REACH, b.object) && !withheld?.({ id: `read:${b.object}`, kind: "read", prompt: READ, name: null, place: b.place, reach: DEFAULT_REACH, object: b.object }));
+  const toRead = standing && booksSeen(module, state.world).some((b) => within(worldTerrain(module, state.world), feet, b.place, DEFAULT_REACH, standing, b.object) && !withheld?.({ id: `read:${b.object}`, kind: "read", prompt: READ, name: null, place: b.place, reach: DEFAULT_REACH, object: b.object }));
   return { ...put, place: spot, ...(toRead ? { prompt: PUT_TO_READ } : {}) };
 }
 

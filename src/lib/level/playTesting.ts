@@ -3,17 +3,41 @@
 // frames: for how she jumps and climbs there, see ../traversal/testing.ts.
 
 import { groundBelow } from "../traversal/terrain";
-import type { Id, LevelModule, LevelState, Outcome, Place } from "./contract";
+import type { Id, LevelModule, LevelState, Outcome, Place, Spot, WorldState } from "./contract";
 import { checkpointsAt, locationAt } from "./place";
 import { worldTerrain } from "./reach";
-import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Stands, type Step } from "./state";
+import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Staged, type Stands, type Step } from "./state";
 import { restartSweeps, stepSweeps, type Sweeps } from "./sweeps";
+import { walkable } from "./walking";
+
+/** Where Elli is on a way through a level, and the state then, with the sweeps she acts among and the moment that is staged there, if either is so. */
+export interface Stop {
+  state: LevelState;
+  at: Place;
+  sweeps?: Sweeps;
+  staged?: Staged;
+  /** The last step the way has named by then. */
+  after?: string;
+}
+let stops: Stop[] | null = null;
+
+/** Every state that the way `through` a level goes by, also those between its named steps, in order. */
+export function stopsOn(level: LevelModule, through: (level: LevelModule) => unknown): Stop[] {
+  const mine: Stop[] = (stops = []);
+  try {
+    through(level);
+  } finally {
+    stops = null;
+  }
+  return mine;
+}
 
 /** What a step leaves, once any moment it stages is over. It throws for a step that went wrong. */
 export function after(level: LevelModule, step: Step): LevelState {
   const wrong = step.events.find((e) => e.kind === "ignored" || e.kind === "error");
   if (wrong) throw new Error(JSON.stringify(wrong));
   const staged = step.events.find((e) => e.kind === "staged");
+  if (staged?.staged.at) stops?.push({ state: step.state, at: staged.staged.at, staged: staged.staged });
   return staged ? after(level, commitStaged(level, step.state, staged.staged)) : step.state;
 }
 
@@ -86,6 +110,22 @@ export const goes = (level: LevelModule, state: LevelState, ...places: Place[]):
 export const caught = (level: LevelModule, state: LevelState, at: Place): boolean =>
   hazardAt(level, state, { x: at.x, y: at.y ?? 0, z: at.z }) !== null || comes(level, state, at).state.kept.restored > state.kept.restored;
 
+/** Every other spot of the grid that Elli can walk to from `at` in `world`, up to `round` metres round `ends`, and in a side view on her lane. */
+export function groundAbout(level: LevelModule, world: WorldState, at: Place, ends: readonly Spot[], round: number): Place[] {
+  const area = {
+    x: [Math.min(...ends.map((p) => p.x)) - round, Math.max(...ends.map((p) => p.x)) + round],
+    z: [Math.min(...ends.map((p) => p.z)) - round, Math.max(...ends.map((p) => p.z)) + round],
+  } as const;
+  return walkable(level, world, at, area).flatMap(({ x, y, z }): Place[] => {
+    const even = [x - at.x, z - at.z].every((d) => Math.abs(Math.round(d / 0.2) * 0.2 - d) < 0.01);
+    const location = locationAt(level.locations, { x, z });
+    if (!even || location === null) return [];
+    const lane = level.locations.find((l) => l.id === location)!;
+    if (lane.view === "side" && Math.abs(z - (lane.lane ?? 0)) > 0.11) return [];
+    return [{ location, x, z, ...(Math.abs(y) < 0.01 ? {} : { y }) }];
+  });
+}
+
 /** A step of the way through a level, by name, and the state it leaves. */
 export interface Passed {
   name: string;
@@ -114,6 +154,9 @@ export interface Playthrough {
 /** A playthrough of `level` from its start, for its way through: see tellings/mjp01006/through.ts. */
 export function playthrough(level: LevelModule): Playthrough {
   const start = level.checkpoints.find((c) => c.id === level.start)!;
+  const stop = (sweeps?: Sweeps) => {
+    if (sweeps || stops?.at(-1)?.state !== her.state) stops?.push({ state: her.state, at: her.at, sweeps, after: her.passed.at(-1)?.name });
+  };
   const her: Playthrough = {
     state: begin(level),
     at: { location: start.location, ...start.at },
@@ -126,6 +169,7 @@ export function playthrough(level: LevelModule): Playthrough {
       const caught = hazardAt(level, her.state, { x: to.x, y: to.y ?? 0, z: to.z });
       if (caught || her.state.kept.restored > failed) throw new Error(`${caught?.id ?? "something"} catches her at ${to.x}, ${to.z}`);
       her.at = to;
+      stop();
     },
     walks(...spots) {
       for (const [x, z] of spots) {
@@ -140,8 +184,17 @@ export function playthrough(level: LevelModule): Playthrough {
         }
       }
     },
-    act: (id, sweeps) => void (her.state = does(level, her.state, id, her.at, sweeps)),
-    read: (book) => void (her.state = reads(level, her.state, book, her.at)),
+    act(id, sweeps) {
+      stop(sweeps);
+      her.state = does(level, her.state, id, her.at, sweeps);
+      stop();
+    },
+    read(book) {
+      stop();
+      her.state = reads(level, her.state, book, her.at);
+      stop();
+    },
   };
+  stop();
   return her;
 }

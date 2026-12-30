@@ -47,6 +47,19 @@ export function staysFor(view: PassageView, longer = 0): number {
   return Math.min(STAYS.most, Math.max(STAYS.least, 3000 + letters * 48)) + longer * 1000;
 }
 
+/**
+ * What a quote needs before another takes its place, as trial values: `least` seconds in any case, or
+ * `comes`, which it loses to coming out of its blur behind the one before it and going back into it,
+ * and then a second for every `letters` letters, spaces and marks.
+ */
+export const QUOTED = Object.freeze({ least: 4, comes: 1.5, letters: 13 });
+
+/** How many seconds `p` needs as a quote to be read once: in the longest of the languages it may be shown in, since the player chooses. */
+export function readIn(p: Pick<PassageDef, "original" | "readings">): number {
+  const texts = [p.original ?? "", ...Object.values(p.readings ?? {}).map((r) => r.text)];
+  return Math.max(QUOTED.least, QUOTED.comes + Math.max(...texts.map((t) => t.length)) / QUOTED.letters);
+}
+
 /** A reading as shown: its text and language, whether it stands in for the player's language, who made it and its review. */
 export interface ShownReading {
   text: string;

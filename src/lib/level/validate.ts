@@ -22,13 +22,14 @@ import { LEAVES, wayOff } from "./leaving";
 import { MAX_DIM } from "./light";
 import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
 import { checkLandscape } from "./landscape/check";
-import { MOMENTS } from "./moments";
+import { MOMENTS, quotesIn } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
 import { ROOM_LIGHT, roomsOf, sourceRoom } from "./roomLight";
 import { basketNow } from "./onArm";
 import { AWAY } from "./turns";
 import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } from "./place";
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
+import { readIn } from "./passages";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 import { HOLDS, sizeOf } from "./holding";
@@ -1467,6 +1468,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
 
   // Behaviour, only once the data holds together: start a playthrough with each option of each
   // variation, and ask every check about it.
+  if (problems.length === 0) checkQuotes(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBuildings(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
@@ -2068,6 +2070,28 @@ function checkBehaviour(module: LevelModule, catalog: AssetCatalog, add: (code: 
       if (JSON.stringify([...world.solved].sort()) !== JSON.stringify([...was.solved].sort())) once("bad-variation", "variations", `Solved work starts differently, though ${by} may change only movers and objects,`, label);
     }
   }
+}
+
+/**
+ * The quotes known to be gone too soon, as `level/moment/passage`, each until its level gives it longer.
+ * Only take from this list: ./staged.test.ts says when one no longer belongs on it.
+ */
+export const TOO_SOON: ReadonlySet<string> = new Set(["mjp01100/she-asks-them-in/my-walls"]);
+
+/** That what a moment has said can be read before something takes its place. The last of a moment has all its time, unless the level ends with it. */
+export function checkQuotes(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void, known: ReadonlySet<string> = TOO_SOON): void {
+  const said = new Map((module.passages ?? []).map((p) => [p.id, p]));
+  const ends = (id: Id) => {
+    const after = said.get(id)?.after;
+    return after !== undefined && "ending" in after;
+  };
+  module.moments?.forEach((moment, i) => {
+    for (const { passage, beat, seconds } of quotesIn(moment, ends)) {
+      const needs = readIn(said.get(passage)!);
+      if (seconds > needs - 0.05 || known.has(`${module.id}/${moment.id}/${passage}`)) continue;
+      add("bad-moment", `moments[${i}].beats[${beat}].quote`, `"${passage}" is gone after ${seconds.toFixed(1)} s and takes ${needs.toFixed(1)} s to read: give the beats until then longer.`);
+    }
+  });
 }
 
 /** Whether the ground segment from `a` to `b` touches `area` anywhere along it. */
