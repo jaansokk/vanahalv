@@ -25,6 +25,9 @@ const BERRIES: readonly (readonly [x: number, z: number])[] = [
 ];
 export const FIRST_BERRIES = { id: "wood-berries-4", at: { x: BERRIES[4]![0], z: BERRIES[4]![1] } } as const;
 
+/** How Elli's basket stands once she has set it down, for each way it hangs from her arm then: she does that only once, before there is any gold in it (./room.ts). */
+export const BASKET_STANDS: Readonly<Record<string, string>> = { "half-full": "half-full-down", full: "full-down" };
+
 /** Picking solves nothing: a handful goes into the basket, which is full after a few, or, of every other tuft, into her mouth. */
 export const picks = (id: string, i: number): InteractionDef => ({
   id: `pick-${id}`,
@@ -138,8 +141,8 @@ export const woodScene: Scene = {
   objects: [
     placeMade("old-stump", { id: "wood-stump", name: "stump", location: PLACE, at: STUMP, yaw: 30 }).object,
     book.object,
-    // On Elli's arm from first to last: `basket` in ../mjp01100.level.ts.
-    placeMade("berry-basket", { id: "basket", name: "basket", location: PLACE, at: { x: START.x, z: START.z - 0.5 }, state: "half-full" }).object,
+    // On Elli's arm, but while they eat: `basket` in ../mjp01100.level.ts.
+    placeMade("berry-basket", { id: "basket", name: "basket", location: PLACE, at: { x: START.x, z: START.z - 0.5 }, state: "half-full", solidIn: [] }).object,
     ...BERRIES.map((at, i) => tuft(`wood-berries-${i}`, PLACE, at, i)),
     ...FENCES.map((f) => f.object),
     // Nobody sees it: it holds them short of home until they have been over the lake.

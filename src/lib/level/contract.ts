@@ -701,6 +701,8 @@ export interface CompanionDef {
 export interface BasketDef {
   object: Id;
   hung: readonly string[];
+  /** The state it stands in once she has set it down, for each it hangs in from which a moment has her do so (`BeatDef.basket`). */
+  stands?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -822,6 +824,13 @@ export interface BeatDef {
    * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
    */
   elli?: { face?: Spot; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  /**
+   * Elli's own basket (`LevelModule.basket`): she walks to `stand` and from there sets it `down` at a spot at
+   * arm's length, turned by `yaw` degrees, or, without `down`, takes it up on her arm from where it stands.
+   * The beat lasts until her hand has done it, and from the next one on it stands there, or hangs. Only
+   * shown, as `objects` are: name in the outcome its state, and where it stands.
+   */
+  basket?: { stand: Spot; down?: Spot & { yaw?: number } };
   /**
    * How hard the place shakes as the beat begins, from 0 to 1: the picture jolts and settles, unless the
    * player asks for less motion, and indoors dust falls from the ceiling.

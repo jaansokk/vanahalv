@@ -19,8 +19,10 @@ describe("the berry basket", () => {
 
   it("shows berries, more berries, and gold on them, each in its state", () => {
     const shown = (state: string) => ["half", "full", "coins"].filter((part) => !poseOf(basket, state, part)?.hidden);
-    expect(Object.keys(statesOf(basket))).toEqual(["half-full", "full", "gold", "empty"]);
+    expect(Object.keys(statesOf(basket))).toEqual(["half-full", "full", "gold", "empty", "half-full-down", "full-down"]);
     expect(["half-full", "full", "gold", "empty"].map(shown)).toEqual([["half"], ["full"], ["full", "coins"], []]);
+    // Set down, it shows what is in it as it did on an arm.
+    expect(["half-full-down", "full-down"].map(shown)).toEqual([["half"], ["full"]]);
     // The full one is heaped over its rim, and the half full one isn't up to it.
     expect(boxOf("half").max.y).toBeLessThan(0.124);
     expect(boxOf("full").max.y).toBeGreaterThan(0.13);

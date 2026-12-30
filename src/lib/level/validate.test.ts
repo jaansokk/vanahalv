@@ -118,6 +118,11 @@ describe("ids and references", () => {
     expect(basket({ object: "basket", hung: ["empty"] })).toEqual([["basket.hung", "unknown-reference"]]);
     expect(basket({ object: "basket", hung: [] })).toEqual([["basket.hung", "malformed"]]);
     expect(basket("basket")).toEqual([["basket.object", "unknown-reference"], ["basket.hung", "malformed"]]);
+    // Set down, it is in a state of its own for each it hangs in.
+    const down = { states: ["half", "full", "half-down"] };
+    expect(basket({ object: "basket", hung: ["half", "full"], stands: { half: "half-down" } }, down)).toEqual([]);
+    for (const stands of [{}, "half-down", { half: "full" }, { "half-down": "half-down" }]) expect(basket({ object: "basket", hung: ["half", "full"], stands }, down)).toEqual([["basket.stands", "malformed"]]);
+    expect(basket({ object: "basket", hung: ["half", "full"], stands: { half: "gone" } }, down)).toEqual([["basket.stands", "unknown-reference"]]);
   });
 
   it("takes the way she faces at a checkpoint in degrees", () => {
@@ -1401,6 +1406,27 @@ describe("companions, arrivals and staged moments", () => {
     const of = (appears: unknown) => found((m) => (at(m, "objects").appears = appears)).map(([code, path]) => [code, path!.replace(/^objects\[\d+\]/, "")]);
     for (const good of [true, false, { seconds: 2.5 }]) expect(of(good)).toEqual([]);
     for (const bad of ["slowly", {}, { seconds: 0 }, { seconds: 7 }, { seconds: 60 }]) expect(of(bad)).toEqual([["malformed", ".appears"]]);
+  });
+
+  it("has her set down her basket, or take it up, where she can stand and within her reach", () => {
+    const of = (sets: unknown, stands: unknown = { full: "full-down" }, extra: Loose = {}) =>
+      found((m) => {
+        (m.objects as object[]).push(placeMade("berry-basket", { id: "basket", name: "pail", location: "lane", at: { x: 13, z: 0.4 }, state: "full", solidIn: [] }).object);
+        m.basket = { object: "basket", hung: ["full"], ...(stands ? { stands } : {}) };
+        Object.assign(beat(m), { basket: sets }, extra);
+      });
+    const path = "moments[0].beats[0].basket";
+    const [stand, down] = [{ x: 13, z: 0.9 }, { x: 13, y: 0.5, z: 0.5, yaw: 90 }];
+    expect(of({ stand, down })).toEqual([]);
+    expect(of({ stand })).toEqual([]);
+    expect(of({ stand, down }, null)).toEqual([["bad-moment", path]]);
+    for (const sets of [null, true, { stand, on: down }, { stand, down: { ...down, yaw: "east" } }]) expect(of(sets)).toEqual([["malformed", path]]);
+    expect(of({ down })).toEqual([["bad-geometry", `${path}.stand`]]);
+    expect(of({ stand, down: { x: 13 } })).toEqual([["bad-geometry", `${path}.down`]]);
+    expect(of({ stand, down: { ...down, z: 0.2 } })).toEqual([["bad-moment", `${path}.down`]]);
+    expect(of({ stand, down }, undefined, { elli: { sit: { x: 12.7, y: 0.45, z: 0.46, yaw: 0 } } }).map(([, at]) => at)).toContain(path);
+    // Nowhere to stand: no ground there.
+    expect(of({ stand: { x: 13, z: 40 } }).map(([, at]) => at)).toContain(`${path}.stand`);
   });
 
   it("has Elli and a companion who can sit down on a seat they can get to, and refuses one they can't", () => {

@@ -43,6 +43,7 @@ import { bookRoom, layoutBook, type BookLayout, type BookLeaf, type BookRoom } f
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { basketNow, hoopOf } from "./lib/level/onArm";
+import { SETS, basketHanded, setsIn } from "./lib/level/setDown";
 import { groundDistance, locationAt } from "./lib/level/place";
 import { levelSources, loadLevel, loadStep, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, openStep, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
@@ -612,6 +613,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       }
       if (!now) traversal.carried = null;
       if (!now && stateRef.current.world.ending !== null) return;
+      traversal.sets = now && setsIn(module, stateRef.current, actedRef.current!, now, feetNow(), companyParts(module, company.current));
       const seat = now && seatIn(module, now);
       if (seat && seat !== traversal.seat) {
         traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
@@ -828,7 +830,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     (dt: number) => {
       const now = moment.current;
       if (!now) return;
-      const next = play(module, shownNow(), company.current, now.staging, dt, bodiesNow());
+      const next = play(module, shownNow(), company.current, now.staging, dt, bodiesNow(), traversal.sets?.done === false);
       company.current = next.company;
       if (next.staging.beat !== now.staging.beat && !next.over) showBeat(next.staging);
       now.staging = next.staging;
@@ -1039,8 +1041,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     }
     // What changes hands is told from the world she will see: a failure's, not the checkpoint's it restores.
     const world = stateRef.current.world;
-    const hands = handover(world, worldShown(world, step), reachPoint(o.place), feet);
-    const point = hands?.way === "give" ? hands.thing : reachPoint(o.place);
+    const handed = basketHanded(module, world, worldShown(world, step));
+    const hands = handed?.hands ?? handover(world, worldShown(world, step), reachPoint(o.place), feet);
+    const point = handed?.at ?? (hands?.way === "give" ? hands.thing : reachPoint(o.place));
     // With her whole body where the level says so: struck with what she carries, or taken hold of with empty hands.
     const how = o.kind === "level" ? module.interactions?.find((i) => i.id === o.id)?.gesture : undefined;
     const carried = module.objects?.find((x) => x.id === world.carrying);
@@ -1060,7 +1063,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     };
     if (mode !== "ground") return;
     // Work she puts her weight to has her come nearer, where there is room.
-    const arm = works ? WORK_ARM[how] : undefined;
+    const arm = works ? WORK_ARM[how] : handed ? SETS.arm : undefined;
     const nearer = arm === undefined ? null : stepToward(module, before, feet, o.place, safe, alongX, sized(arm));
     const to = o.kind === "put" ? null : (nearer ?? stepToward(module, before, feet, o.place, safe, alongX));
     traversal.approach = approach(feet, o.place, to);
@@ -1414,7 +1417,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
   const objectsWorld = useMemo(() => givingWay(module, withBook(resting, inHand, openNow), pose.hangs), [module, resting, inHand, openNow, pose.hangs]);
   // The basket on her arm, as the world on show has it, so that a beat or an outcome fills it.
   const { object: basket, state: basketState } = basketNow(module, objectsWorld) ?? {};
-  useEffect(() => {
+  useLayoutEffect(() => {
     traversal.basket = basket && basketState !== undefined ? hoopOf(basket, basketState) : null;
   }, [traversal, basket, basketState]);
 

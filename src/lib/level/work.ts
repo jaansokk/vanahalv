@@ -651,6 +651,24 @@ function pick(t: number, { ahead, height, basket }: Task): Omit<WorkPose, "weigh
   return { ...stance, roll: 0, heels: 0, shrug: 0, nod, look, hands: { l: hanging(1, shoulders, 0.18 + 0.06 * stance.down), r }, ...(basket && { bears: { offers: aside } }), tool: null };
 }
 
+/**
+ * How she sets the basket on her left arm down, or takes it up (./setDown.ts): her left hand over its
+ * handle, whose middle is at `handle`, up to `over` above it while it is on its way there, up to `back`
+ * from it nearer to her, and `up` from it as she lets go of it. The grown Elli's, `sized`.
+ */
+const HANDLE = { over: 0.18, back: 0.2, up: 0.06, low: 0.35 } as const;
+export function atHandle(handle: Vec3, { hand, over, back, open }: { hand: number; over: number; back: number; open: number }): WorkPose {
+  const at = vec(handle.x, handle.y + sized(HANDLE.over * over + HANDLE.up * open), handle.z - sized(HANDLE.back * back));
+  // Down on it from above where it is low, and from this side where it is high.
+  const low = 1 - clamp((handle.y - sized(HANDLE.low)) / sized(0.8), 0, 1);
+  const along = tidy(three(vec(0, mix(-0.08, -0.8, low), mix(0.95, 0.6, low))).normalize());
+  const wrist = add(add(at, along, -sized(PALM.out)), vec(0, along.z, -along.y), sized(PALM.side));
+  const stance = stoopFor({ l: wrist, r: vec(-wrist.x, wrist.y, wrist.z) });
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  const l: WorkHand = { wrist: inArmsReach(wrist, shoulders, 1), along, across: vec(1, 0, 0), curl: mix(1, 0.3, open) };
+  return { weight: hand, ...stance, roll: 0, heels: 0, shrug: 0, hands: { l, r: hanging(-1, shoulders) }, tool: null };
+}
+
 const HOW = { strike, heave, bore, eat, scoop, pick } as const;
 
 /** How she stands `t` seconds into `task`, or, asked to go on when she was `kept` seconds into it, as she then stood on her way back from there. */

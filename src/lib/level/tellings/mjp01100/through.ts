@@ -16,11 +16,12 @@ export const STANDS = {
   atTheTable: spot(1.1, 0.3),
   beyondTheTable: spot(1.4, 1.2),
   byTheHat: spot(-0.1, 1.8),
-  byThePlate: spot(0.7, 1.8),
+  byThePlate: spot(0.2, 1.8),
   atTheDoor: spot(1.6, 1.5),
   byTheWood: spot(-0.2, 3.35),
   byTheOven: spot(-0.4, 2.3),
   byTheHandle: spot(1.6, 2.4),
+  byTheBasket: spot(1.15, 0.9),
   byTheStick: spot(1.3, -0.4),
   byTheLowDoor: spot(-1.5, -0.6),
   inTheGold: spot(-1.4, -2.2),
@@ -62,7 +63,9 @@ export function through(level: LevelModule): Passed[] {
   walks(spot(0.9, 3.4), STANDS.byTheHandle);
   act("push-the-peel");
   step("the-oven-is-shut");
-  walks(STANDS.inTheRoom, STANDS.byTheStick);
+  walks(STANDS.inTheRoom, STANDS.byTheBasket);
+  act("take-the-basket");
+  walks(STANDS.byTheStick);
   act("take-the-key");
   walks(STANDS.byTheLowDoor);
   act("open-the-low-door");
