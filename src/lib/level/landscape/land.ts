@@ -30,6 +30,8 @@ export const LAND = Object.freeze({
   under: 0.08,
   /** How far under a side view's camera the land lies, and how far before the lane it has come down to that, so that she stands on a hill and not behind one. */
   fore: { under: 1.9, by: 9.5 },
+  /** How high over the water a peat shore is bare all over, and how high it is all overgrown, but for how much higher or lower that is from place to place. */
+  peat: { from: 0.02, to: 0.14, uneven: 0.07 },
 });
 
 /** A land shape's top: a level or tilted plane over a rectangle. */
@@ -96,8 +98,8 @@ export interface Land {
   extent: Area;
   /** The ground someone can stand on, where the land is true to the shapes. */
   firm: readonly Area[];
-  /** Its still water: each surface's height and stretch, and whether it is the landscape's own, beyond play. */
-  waters: readonly { y: number; area: Area; ours: boolean; dark: boolean }[];
+  /** Its still water: each surface's height and stretch, whether it is the landscape's own, beyond play, and whether its shore is peat. */
+  waters: readonly { y: number; area: Area; ours: boolean; dark: boolean; peaty: boolean }[];
   /** The top she walks on, or null off the land's shapes. */
   walked(x: number, z: number): number | null;
   /** How far it is to the firm ground, 0 on it. */
@@ -336,7 +338,10 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     for (const p of patches) turn(out, p.kind, ease(-0.5, 0.5, p.at.inside(px, pz) + 0.6 * rolls(px, pz, 1.9)));
     for (const v of waters) {
       const deep = depthIn(v.area, px, pz);
-      if (deep > -2.5) turn(out, v.shore, ease(0.34, 0.08, height(px, pz) - v.y + 0.14 * rolls(px, pz, 1.4)) * ease(-1.2, -0.2, deep + 0.7 * rolls(px, pz, 2.6)) * (v.ours ? ease(0, 0.6, loose(px, pz)) : 1));
+      if (deep <= -2.5) continue;
+      const over = height(px, pz) - v.y;
+      const bared = v.shore === PEAT ? ease(LAND.peat.to, LAND.peat.from, over + LAND.peat.uneven * rolls(px, pz, 2.4)) : ease(0.34, 0.08, over + 0.14 * rolls(px, pz, 1.4));
+      turn(out, v.shore, bared * ease(-1.2, -0.2, deep + 0.7 * rolls(px, pz, 2.6)) * (v.ours ? ease(0, 0.6, loose(px, pz)) : 1));
     }
     return out;
   };
@@ -384,7 +389,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     play,
     extent,
     firm,
-    waters: waters.map(({ y, area, ours, dark }) => ({ y, area, ours, dark })),
+    waters: waters.map(({ y, area, ours, dark, shore }) => ({ y, area, ours, dark, peaty: shore === PEAT })),
     walked,
     loose,
     height,
@@ -398,6 +403,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
 }
 
 const STONES = kindIndex("stream-bed");
+const PEAT = kindIndex("peat");
 
 /** Whether the line `b` starts about where `a` ends, and goes on the same way. */
 function runsOn(a: readonly { x: number; z: number }[], b: readonly { x: number; z: number }[]): boolean {
