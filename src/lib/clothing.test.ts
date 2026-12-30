@@ -447,20 +447,26 @@ describe("the nightgown's skirt on the six-year-old", () => {
     console.log("skirt, on her: the furthest a point is from where it hangs:", [...most].map(([clip, far]) => `${clip} ${cm(far)}`).join(", "), "; and its hem:", [...hem].map(([clip, far]) => `${clip} ${cm(far)}`).join(", "));
   });
 
-  it("is placed in a fraction of a frame", () => {
-    const she = dress();
-    const cloth = skirt(she.mesh, { pattern: she.pattern, limbs: [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs] })!;
-    let spent = 0;
-    let poses = 0;
-    through(she.model, she.fitted, 20, () => {
-      const from = performance.now();
-      cloth.hang();
-      spent += performance.now() - from;
-      poses++;
+  it("is placed with little work, in every pose", () => {
+    const she = stand();
+    // A limb gives its stations once each time a point is held against its shape, which is nearly all that hanging it costs.
+    let looks = 0;
+    const limbs = [...legsOf(she.mesh, false), ...wellies(she.mesh)!.limbs].map((limb) => {
+      const { stations } = limb;
+      return Object.defineProperty(limb, "stations", { get: () => (looks++, stations) });
     });
-    console.log(`skirt: ${(spent / poses).toFixed(2)} ms a pose, here`);
-    // A frame is 16 ms. Generous, since a busy machine runs tests slowly.
-    expect(spent / poses).toBeLessThan(8);
+    const cloth = skirt(she.mesh, { pattern: she.pattern, rest: she.rest, limbs })!;
+    const points = cloth.rings * AROUND;
+    let most = { clip: "", looks: 0 };
+    through(she.model, she.fitted, 20, (clip) => {
+      looks = 0;
+      cloth.hang();
+      if (looks > most.looks) most = { clip, looks };
+    });
+    console.log(`skirt: at most ${most.looks} looks at a limb for its ${points} points, in ${most.clip}`);
+    expect(most.looks).toBeGreaterThan(points);
+    // 37,409 as it was written. More of them is a slower frame on every device, so raise this only for something worth that.
+    expect(most.looks, most.clip).toBeLessThan(45_000);
   });
 
   it("hangs the same for the same pose, whatever pose came before", () => {
