@@ -12,7 +12,7 @@ const nothing = () => {};
 const says = (text: string): Words => [{ text, lang: "en", fallback: false }];
 const over = (more: Partial<Props>) =>
   renderToStaticMarkup(
-    <LevelHud language="en" title={says("A level")} place={says("A room")} prompt={says("Strike")} input="keys" hint={null} line={null} ending={null} passage={null} onClosePassage={nothing} onAgain={nothing} onMenu={nothing} {...more} />,
+    <LevelHud language="en" prompt={says("Strike")} input="keys" hint={null} line={null} ending={null} passage={null} onClosePassage={nothing} onAgain={nothing} onMenu={nothing} {...more} />,
   );
 const prompt = (html: string) => html.match(/<p class="level-prompt"[^>]*>.*?<\/p>/)?.[0] ?? null;
 

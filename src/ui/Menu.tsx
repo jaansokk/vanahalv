@@ -3,11 +3,13 @@ import { isDraft } from "../lib/language/catalogue";
 import { MODES, OFFERED, type ModeId } from "../lib/language/modes";
 import { QUOTES, type QuotesId } from "../lib/language/quotes";
 import { KEY_WORDS, controlsGuide, type GuideLine } from "../lib/dev";
-import { uiPlain } from "../lib/language/text";
+import { uiPlain, type Words as WordRuns } from "../lib/language/text";
 import { menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
-import { Ui } from "./Words";
+import { Ui, Words } from "./Words";
 
 interface MenuProps {
+  /** The level's title, which stands over the list, or undefined in the walk, which shows its own. */
+  title?: WordRuns;
   view: MenuView;
   /** Developer mode, from ?dev, whose keys the card of controls lists too. */
   dev: boolean;
@@ -120,7 +122,7 @@ function Choice<T extends string>({ title, mode, options, chosen, first = false,
  * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
@@ -175,6 +177,11 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, quote
     <div className="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" lang={MODES[language].tag} ref={box} onKeyDown={onKeyDown}>
       {view === "list" && (
         <nav className="menu-list" aria-labelledby="menu-title">
+          {title && (
+            <h1>
+              <Words words={title} mode={language} />
+            </h1>
+          )}
           <h2 id="menu-title">
             <Ui k="menu.title" mode={language} />
           </h2>

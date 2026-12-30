@@ -1030,6 +1030,8 @@ export interface PassageDef {
   /** Who to credit, as the source asks. */
   credit: string;
   permission: Permission;
+  /** How many seconds longer it stays as a quote than its length gives it, above 0. */
+  longer?: number;
   /** Marks an invented placeholder, which no tale supports. A public fixture's passages all are. */
   invented?: boolean;
 }
@@ -1197,6 +1199,8 @@ export interface LevelModule {
   buildings?: readonly BuildingDef[];
   /** What its country looks like: land drawn over its shapes, plants, water and backdrops. Only drawn, never solid. */
   landscape?: LandscapeDef;
+  /** Draws its people and animals in their own colours and faces, and not in the one muted, dark tone the cast has otherwise. */
+  detail?: true;
   actors?: readonly ActorDef[];
   objects?: readonly ObjectDef[];
   interactions?: readonly InteractionDef[];

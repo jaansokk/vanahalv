@@ -232,6 +232,10 @@ describe("how long a passage stays by itself", () => {
     expect(staysFor(view(160))).toBeCloseTo(3000 + 160 * 48);
     expect(staysFor(view(900))).toBe(STAYS.most);
   });
+
+  it("is longer by what the level gives it, whatever its length", () => {
+    for (const letters of [10, 160, 900]) expect(staysFor(view(letters), 2)).toBeCloseTo(staysFor(view(letters)) + 2000);
+  });
 });
 
 describe("the original's spelling", () => {

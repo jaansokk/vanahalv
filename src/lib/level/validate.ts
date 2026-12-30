@@ -1264,6 +1264,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (typeof p.credit !== "string" || p.credit === "") add("bad-passage", `${path}.credit`, "A passage names who to credit.");
     if (p.lang !== undefined && (typeof p.lang !== "string" || p.lang === "")) add("bad-passage", `${path}.lang`, "lang is a language tag, if given.");
     if (p.invented !== undefined && typeof p.invented !== "boolean") add("bad-passage", `${path}.invented`, "invented is true or false, if given.");
+    if (p.longer !== undefined && !(isNumber(p.longer) && p.longer > 0)) add("bad-passage", `${path}.longer`, "longer is how many seconds longer it stays as a quote, more than 0, if given.");
     if (p.permission === "reference") {
       // Text that may not be shown has no place in a module, which a build could carry.
       if (p.original !== undefined) add("bad-passage", `${path}.original`, "A passage whose permission covers the reference only carries no original.");

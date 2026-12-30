@@ -543,6 +543,11 @@ describe("passages and review", () => {
     expect(problem(validateLevel(level((m) => (m.passages = [passage({ permission: "public" })]))), "bad-passage")?.path).toBe("passages[0].permission");
   });
 
+  it("takes a passage that stays longer, by more than nothing", () => {
+    expect(problem(validateLevel(level((m) => (m.passages = [passage({ longer: 2 })]))), "bad-passage")).toBeUndefined();
+    for (const longer of [0, -1, "2"]) expect(problem(validateLevel(level((m) => (m.passages = [passage({ longer })]))), "bad-passage")?.path).toBe("passages[0].longer");
+  });
+
   it("checks each reading and review", () => {
     const v = validateLevel(
       level((m) => {

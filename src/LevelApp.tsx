@@ -104,7 +104,7 @@ import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Landscape } from "./world/landscape/Landscape";
 import { DayClock } from "./world/DayClock";
-import { setDetail, useDetail } from "./world/detail";
+import { setDetail } from "./world/detail";
 import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
 import { glides } from "./world/glides";
 import { elliTakes, playerState } from "./world/input";
@@ -172,7 +172,6 @@ type Phase =
   | { phase: "play"; module: LevelModule; opened: Opened; validation: LevelValidation; fogSwitch: boolean };
 
 export default function LevelApp({ options }: { options: LevelOptions }) {
-  useEffect(() => setDetail(options.detail === true), [options]);
   const [phase, setPhase] = useState<Phase>({ phase: "loading" });
   useEffect(() => {
     let current = true;
@@ -190,6 +189,8 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
         return setPhase({ phase: "problems", id, message: null, problems: validation.problems });
       }
       const module = loaded.module as LevelModule;
+      // Before anybody in it is drawn.
+      setDetail(options.detail ?? module.detail === true);
       // On the dev server, ?step opens it at a step of its way through, and leaves what the device keeps alone.
       const name = import.meta.env.DEV ? params.get("step") : null;
       if (name) {
@@ -222,7 +223,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} firstQuotes={startQuotes(options.quotes, store)} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} detailSwitch={options.detail !== null} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} firstQuotes={startQuotes(options.quotes, store)} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} />;
 }
 
 interface LevelPlayProps {
@@ -235,8 +236,6 @@ interface LevelPlayProps {
   /** Whether this test level shows a switch that clears its fog, and how it starts. */
   fogSwitch: boolean;
   firstFog: boolean;
-  /** Whether to offer the switch for the characters' own detail. */
-  detailSwitch: boolean;
 }
 
 /** A failure being shown: its timeline, the phase it is in, the world on show until Elli is put back, and where she failed. */
@@ -255,7 +254,7 @@ interface Timing {
   controlMs: number;
 }
 
-function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, validation, fogSwitch, firstFog, detailSwitch }: LevelPlayProps) {
+function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, validation, fogSwitch, firstFog }: LevelPlayProps) {
   const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
@@ -362,7 +361,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const [passages] = useState(() =>
     createPassageShow(setFresh, (id) => {
       const passage = (module.passages ?? []).find((p) => p.id === id);
-      return passage ? staysFor(quoteView(passage, languageRef.current, quotesRef.current)) : 0;
+      return passage ? staysFor(quoteView(passage, languageRef.current, quotesRef.current), passage.longer) : 0;
     }),
   );
   useEffect(() => () => passages.clear(), [passages]);
@@ -379,7 +378,6 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const lightingRef = useRef(lighting);
   // A test level's switch clears the fog. It is part of the page, never of the playthrough.
   const [fog, setFog] = useState(!fogSwitch || firstFog);
-  const detail = useDetail();
   const daylight = useRef<Daylight>(null as unknown as Daylight);
   daylight.current ??= daylightOf(lighting.time);
   // The times of day the light has any of now: one, or while it turns, those it goes between.
@@ -1573,8 +1571,6 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
         )}
         <LevelHud
           language={language}
-          title={t(module.title)}
-          place={t(where.name)}
           prompt={page ? turns && t(turns) : !open || shown || staged ? null : offer ? t(offer.prompt, offer.name) : waiting && t(waiting.prompt)}
           moment={!page && waiting && (offer === null || offer.id === waiting.id) ? (offer ? "now" : "waits") : null}
           reading={page && { full: page.full }}
@@ -1592,7 +1588,6 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           onAgain={again}
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
-          detail={detailSwitch ? { on: detail, onChange: setDetail } : null}
         />
         <FirstControls
           active={open && !ended && !paused && !shown && !staged}
@@ -1611,6 +1606,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       </div>
       {menu && (
         <Menu
+          title={t(module.title)}
           view={menu}
           dev={false}
           leave={ended ? null : "level"}
