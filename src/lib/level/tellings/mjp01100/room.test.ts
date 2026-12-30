@@ -108,7 +108,7 @@ describe("the oven", () => {
     const down = commitStaged(level, lying.state, staged).state;
     expect(can(down)).toEqual(new Set(["push-the-peel"]));
     const inside = does(level, down, "push-the-peel", HANDLE);
-    expect(can(inside)).toEqual(new Set(["take-the-key", "try-the-low-door"]));
+    expect(can(inside)).toEqual(new Set(["take-the-basket", "take-the-key", "try-the-low-door"]));
     expect([inside.world.companions!.witch!.doing, inside.world.objects.oven!.state]).toEqual(["away", "shut"]);
   });
 
@@ -129,7 +129,7 @@ describe("the gold", () => {
   });
 
   it("comes before the way out", () => {
-    for (const s of [shut, at("the-gold-is-open")]) expect(offered(level, s, DOOR)).toBeNull();
+    for (const s of [shut, at("the-gold-is-open")]) expect(offered(level, s, DOOR)).not.toBe("open-the-house-door");
     expect(offered(level, at("the-way-out"), DOOR)).toBeNull();
     expect(at("the-way-out").world.objects["house-door"]!.state).toBe("open");
   });

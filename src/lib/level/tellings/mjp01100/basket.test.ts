@@ -8,13 +8,13 @@ import { applyOutcome } from "../../state";
 import { after, comes, does, offered, resumed } from "../../playTesting";
 import level from "../mjp01100.level";
 import { STANDS, through } from "./through";
-import { SEAM } from "./way";
+import { by, SEAM } from "./way";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
 const inside = ([x, z]: readonly [number, number]): Place => ({ location: "room", x, y: 0, z });
 const [TABLE, BY_IT, DOOR, GOLD] = [inside(STANDS.atTheTable), inside(STANDS.byTheBasket), inside(STANDS.atTheDoor), { ...inside(STANDS.inTheGold), location: "gold-room" }];
-const basket = ({ world }: LevelState) => world.objects.basket!;
+const basket = ({ world }: LevelState) => world.objects.basket! as { state: string; place: Place };
 const holds = (state: LevelState) => basketNow(level, state.world) !== null;
 
 /** `state`, with her basket heaped full, as after some picking. */
@@ -51,7 +51,10 @@ describe("her basket in the house", () => {
       expect([s.world.facts.scooped, s.world.solved]).toEqual([times, open.world.solved]);
     }
     expect(basket(s)).toEqual(basket(without(open)));
-    expect(offered(level, s, DOOR)).toBeNull();
+    expect(offered(level, s, DOOR)).not.toBe("open-the-house-door");
+    // She looks round to it, and is offered it anywhere on the way from the one door to the other.
+    expect(level.moments!.find((m) => m.id === "nothing-to-put-it-in")!.beats.at(-1)!.elli!.face).toMatchObject({ x: basket(s).place.x, z: basket(s).place.z });
+    expect([-0.2, 0.2, 0.6, 1, 1.4].map((x) => offered(level, s, inside([by(x, 0).x, by(0, 0.05 + 0.35 * x).z])))).toContain("take-the-basket");
     // She goes back for it.
     s = does(level, s, "take-the-basket", BY_IT);
     s = does(level, comes(level, s, GOLD).state, "fill-the-basket", GOLD);

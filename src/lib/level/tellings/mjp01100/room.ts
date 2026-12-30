@@ -385,14 +385,14 @@ export const roomScene: Scene = {
       act: (ctx) => ({ facts: { tried: (ctx.world.facts.tried as number) + 1 } }),
     },
     {
-      // With nothing to put it in, it runs out of her hands again.
+      // With nothing to put it in, it runs out of her hands again, and she looks round to where her basket stands.
       id: "scoop-gold",
       target: { place: AT_THE_HEAP },
       prompt: "scoop-gold",
       reach: TO_THE_GOLD,
       gesture: "scoop",
       offered: (ctx) => stands(ctx.world),
-      act: ({ world }) => ({ facts: { scooped: (world.facts.scooped as number) + 1 } }),
+      act: ({ world }) => ({ stage: "nothing-to-put-it-in", facts: { scooped: (world.facts.scooped as number) + 1 } }),
     },
     {
       // This is what they go home with, and as often as she likes.
@@ -409,11 +409,11 @@ export const roomScene: Scene = {
       }),
     },
     {
-      // There as soon as nobody needs the table any more.
+      // There as soon as nobody needs the table any more, and from wide enough that she is offered it on her way between the doors.
       id: "take-the-basket",
       target: { object: "basket" },
       prompt: "take-the-basket",
-      reach: 0.95,
+      reach: 1.45,
       offered: (ctx) => ctx.solved("oven-shut") && stands(ctx.world),
       act: ({ world }) => ({ objects: { basket: onHerArm(world) } }),
     },
@@ -572,6 +572,8 @@ export const roomScene: Scene = {
         { seconds: 2.4, does: { witch: "lie" }, face: { witch: by(20, OVEN.z), boy: PEEL.out } },
       ],
     },
+    // It starts as her hands come up.
+    { id: "nothing-to-put-it-in", beats: [{ seconds: 1.5, elli: { face: AT_THE_HEAP } }, { seconds: 1.3, elli: { face: BASKET.at } }] },
     {
       id: "in-she-goes",
       beats: [
