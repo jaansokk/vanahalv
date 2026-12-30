@@ -18,10 +18,7 @@ const KNOWN: Readonly<Record<Id, readonly string[]>> = {
     "round-the-bench: Elli sits down away from her seat",
   ],
   mjp01100: [
-    // Elli stands in the recess of the shut door as she gives it, isn't asked to step out of there, and is in the way of whoever comes in.
-    "he-is-lost-twig: witch isn't there yet to beckon",
-    "he-is-lost-bone: witch isn't there yet to beckon",
-    // From beside the oven the way to the peel is past him. The stand-in goes through him, since the two who take hold don't count for each other, and in play he would hold her back.
+    // From between the boy and the oven, where only the stand-in gets to: in play he keeps her from it, and where he stops her nothing is offered.
     "in-she-goes: boy is in Elli",
   ],
 };

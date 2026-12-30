@@ -146,14 +146,14 @@ export const houseScene: Scene = {
       id: "she-asks-them-in",
       beats: [
         // They go on eating, until she stands there.
-        { seconds: 1, objects: { "boys-hole": { state: "torn" } }, ...AT_HIS_PLACE, elli: { face: HOLES.elli } },
+        { seconds: 0.9, objects: { "boys-hole": { state: "torn" } }, ...AT_HIS_PLACE, elli: { face: HOLES.elli } },
         // It is heard at the door. Elli backs out of its way before it opens, wherever she stands.
         { seconds: 0.8, waits: 2.4, ...AT_HIS_PLACE, away: AT_THE_DOOR, elli: { face: by(OUT.x, DOOR.middle, 1.3), leaves: BEFORE_THE_DOOR } },
         { seconds: 0.4, objects: { "house-door": { state: "open" } }, enter: { "old-woman": INSIDE_THE_DOOR }, does: { boy: "stand" }, face: { "old-woman": DOORSTEP, boy: DOORSTEP } },
         // Out after it, and not into it.
         { seconds: 1.4, waits: 0.8, walk: { "old-woman": DOORSTEP }, face: { boy: DOORSTEP } },
         // The telling speaks three times here, one after another, so each of the first two gets 4 seconds and more to be read.
-        { seconds: 4.1, quote: "my-walls", face: { "old-woman": HOLES.elli, boy: DOORSTEP }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
+        { seconds: 4.5, quote: "my-walls", face: { "old-woman": HOLES.elli, boy: DOORSTEP }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
         // She beckons, turns to the open door, and goes to the keyhole in it.
         { seconds: 2.5, quote: "come-in", does: { "old-woman": "beckon" }, face: { "old-woman": HOLES.elli } },
         { seconds: 0.8, face: { "old-woman": INSIDE_THE_DOOR }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },

@@ -364,7 +364,7 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
     const off = stepLeaving(leaving, feet, yaw, watch, dt);
     leaving = off.next;
     if (off.face) turn(off.face);
-    if (off.velocity) goes(off.velocity, 0.3, false);
+    if (off.velocity) goes(off.velocity, 0.3, true);
     if (st.beat !== beat) {
       beat = st.beat;
       [setting, reached] = [setsIn(m, s, shown.world, st, feet, companyParts(m, c)), 0];

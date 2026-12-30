@@ -2076,7 +2076,7 @@ function checkBehaviour(module: LevelModule, catalog: AssetCatalog, add: (code: 
  * The quotes known to be gone too soon, as `level/moment/passage`, each until its level gives it longer.
  * Only take from this list: ./staged.test.ts says when one no longer belongs on it.
  */
-export const TOO_SOON: ReadonlySet<string> = new Set(["mjp01100/she-asks-them-in/my-walls"]);
+export const TOO_SOON: ReadonlySet<string> = new Set([]);
 
 /** That what a moment has said can be read before something takes its place. The last of a moment has all its time, unless the level ends with it. */
 export function checkQuotes(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void, known: ReadonlySet<string> = TOO_SOON): void {

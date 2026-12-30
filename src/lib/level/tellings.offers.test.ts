@@ -10,7 +10,6 @@ import { levelSources, loadLevel } from "./registry";
 /** Choices that cost an attempt and are known to be within one step of something else. Take a line out once it is put right: the check says so. */
 const KNOWN: Readonly<Record<Id, readonly string[]>> = {
   mjp01006: ["ask-in-the-clearing or sit-on-the-bench"],
-  mjp01100: ["eat-the-wall or give-the-finger", "give-the-finger or give-the-twig", "give-the-bone or give-the-finger"],
 };
 
 const WAYS = import.meta.glob<{ through: (level: LevelModule) => Passed[] }>("./tellings/*/through.ts");

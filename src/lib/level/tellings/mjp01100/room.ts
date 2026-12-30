@@ -56,8 +56,10 @@ const BY_THE_MOUTH = by(-0.5, 1.86);
 /** Where the boy stands beside it before he gets on, and where the witch stands over him. */
 const BY_THE_PEEL = by(0, 2);
 const OVER_THE_PEEL = by(1.15, 1.75);
-/** The way in to the peel, and round it: Elli steps back from it, to where the doorway doesn't hide her. */
-const THEIR_WAY: Area = { x: [by(0.2, 0).x, by(IN.x, 0).x], z: [by(0, -0.3).z, by(0, IN.south).z] };
+/** The way in to the peel, from the recess of the door, and round it: Elli steps back from it, to where the doorway doesn't hide her. */
+const THEIR_WAY: Area = { x: [by(0.2, 0).x, by(IN.x + IN.wall + 0.1, 0).x], z: [by(0, -0.3).z, by(0, IN.south).z] };
+/** Right at the shut door and in its recess, where the boy goes to the keyhole: she makes way for him, or he couldn't get there, and she not out again. */
+const AT_THE_KEYHOLE_INSIDE: Area = { x: [by(1.75, 0).x, by(IN.x + IN.wall + 0.1, 0).x], z: [by(0, 0.75).z, by(0, 2.25).z] };
 /** Where the witch and the boy go to and fro at the peel, and all this side of it, where Elli would hide him as he lies there. */
 const ROUND_THE_PEEL: Area = { x: [by(-0.2, 0).x, by(1.7, 0).x], z: [by(0, 1.5).z, by(0, IN.south).z] };
 /** How long the witch lies on the peel for them to take hold of it, in seconds of play. */
@@ -185,7 +187,7 @@ const fingerGiven = (what: Thing): MomentDef[] => [
   {
     id: `finger-given-${what}`,
     beats: [
-      { seconds: 2.8, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
+      { seconds: 2.8, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1), leaves: AT_THE_KEYHOLE_INSIDE } },
       { seconds: 1.4, away: FROM_OUTSIDE, objects: { "through-the-keyhole": { state: "finger" } }, does: { "old-woman": "pick" } },
       // Elli steps back from the door meanwhile, out of the way of whoever comes in.
       { seconds: 2.4, waits: 2.5, walk: { "old-woman": AT_THE_KEYHOLE }, face: AT_THE_KEYHOLE_LOOKS, objects: HEATED, elli: { leaves: THEIR_WAY } },
@@ -259,8 +261,8 @@ const WITH_GOLD = { hat: { state: "in-his-hands" } } as const;
 const twigNow = (ctx: LevelContext) => ctx.solved("bowl-empty") && !ctx.solved("twig-shown");
 const boneNow = (ctx: LevelContext) => ctx.solved("bird-eaten") && !ctx.solved("bone-shown");
 const AT_THE_TABLE = "at-the-table";
-/** The twig and the bone are offered all round the table, from a step off it too, and the finger only right at the door: a small step never turns the one into the other. */
-const CHOICE = { held: 1.6, finger: 0.9 } as const;
+/** The twig and the bone are offered all round the table, from a step off it too, and the finger only right at the door: one step never turns the one into the other. */
+const CHOICE = { held: 1.5, finger: 0.75 } as const;
 const HELD_OUT = { ...inRoom(TABLE.x, TABLE.z), y: TABLE.top + 0.05 };
 
 /** The witch as she lies on the peel, and as they carry it, heave by heave, to a spot. */
@@ -406,10 +408,10 @@ export const roomScene: Scene = {
     },
     {
       id: "push-the-peel",
-      // From wherever she may be as the witch lies down, by the wood too, since there is little time. She walks to her place at it by herself.
+      // From wherever she may be as the witch lies down, by the wood too, since there is little time. She walks to her place at it by herself. Not from beside the oven, where the boy would be in her way.
       target: { place: { ...inRoom(0.42, OVEN.z), y: 0.5 } },
       prompt: "take-hold",
-      reach: 2.4,
+      reach: 2.2,
       offered: (ctx) => ctx.solved("witch-lies-down") && !ctx.solved("oven-shut"),
       act: () => ({ stage: "in-she-goes", objects: { peel: { state: "blocks" }, oven: { state: "shut" }, hat: { state: "worn" } }, companions: { witch: { doing: "away" }, boy: waits(-0.75, -0.6) }, solve: "oven-shut", checkpoint: "by-the-oven" }),
     },
@@ -480,11 +482,11 @@ export const roomScene: Scene = {
       act: () => ({ objects: { "house-door": { state: "open" } } }),
     },
     {
-      // To play with: the walls are bread on this side too. Not while the witch is in, when it would come up beside the peel's handle.
+      // To play with: the walls are bread on this side too, more than a step from where the finger is offered. Not while the witch is in, when it would come up beside the peel's handle.
       id: "eat-the-wall",
-      target: { place: { ...inRoom(IN.x - 0.05, 3.1), y: 0.7 } },
+      target: { place: { ...inRoom(IN.x - 0.05, 3.3), y: 0.7 } },
       prompt: "break-off",
-      reach: 1.1,
+      reach: 0.95,
       offered: (ctx) => !ctx.solved("she-came-in") || ctx.solved("oven-shut"),
       act: (ctx) => ({ facts: { bites: (ctx.world.facts.bites as number) + 1 } }),
     },

@@ -52,7 +52,7 @@ describe("what is held out to her", () => {
     expect([offered(level, first, DOOR), offered(level, second, DOOR)]).toEqual(["give-the-finger", "give-the-finger"]);
   });
 
-  it("never turns from the one into the other at one small step", () => {
+  it("never turns from the one into the other at one step", () => {
     for (const [s, right] of [[first, "give-the-twig"], [second, "give-the-bone"]] as const) {
       const [table, door]: [Place[], Place[]] = [[], []];
       for (let x = -0.9; x <= 2.3; x += 0.1) for (let z = 0; z <= 2.6; z += 0.1) {
@@ -61,7 +61,7 @@ describe("what is held out to her", () => {
         if (id === right) table.push(p);
         if (id === "give-the-finger") door.push(p);
       }
-      expect(Math.min(...door.flatMap((a) => table.map((b) => Math.hypot(a.x - b.x, a.z - b.z))))).toBeGreaterThan(0.15);
+      expect(Math.min(...door.flatMap((a) => table.map((b) => Math.hypot(a.x - b.x, a.z - b.z))))).toBeGreaterThan(0.35);
     }
   });
 
