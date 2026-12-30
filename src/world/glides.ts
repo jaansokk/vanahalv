@@ -2,6 +2,6 @@
 // `glidingIn`). Empty outside a moment, when each is where the world has it.
 
 import type { Id } from "../lib/level/contract";
-import type { Vec3 } from "../lib/traversal/body";
+import type { Glided } from "../lib/level/moments";
 
-export const glides = new Map<Id, Vec3>();
+export const glides = new Map<Id, Glided>();

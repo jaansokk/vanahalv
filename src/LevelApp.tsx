@@ -29,9 +29,10 @@ import { setOff, wayOff } from "./lib/level/leaving";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
-import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, leavesIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
+import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, holdingIn, leavesIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
-import { eatsIn, tableBefore, wayToSeat } from "./lib/level/sitting";
+import { ELLI, hasHold } from "./lib/level/holding";
+import { eatsIn, tableBefore, wayTo, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
 import { lightAt, shade, type Lighting } from "./lib/level/light";
@@ -612,9 +613,11 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
         setSpoken(quote);
         passages.speak(quote);
       }
-      if (!now) traversal.carried = null;
+      if (!now) traversal.carried = traversal.holds = traversal.going = null;
       if (!now && stateRef.current.world.ending !== null) return;
       traversal.sets = now && setsIn(module, stateRef.current, actedRef.current!, now, feetNow(), companyParts(module, company.current));
+      traversal.holds = now && holdingIn(module, stateRef.current.world, now, ELLI);
+      if (traversal.holds && !hasHold(traversal.holds)) traversal.going = { way: wayTo(module, stagedState(module, stateRef.current, now), feetNow(), traversal.holds.place, companyParts(module, company.current), true), walked: 0 };
       const seat = now && seatIn(module, now);
       if (seat && seat !== traversal.seat) {
         traversal.way = wayToSeat(module, stateRef.current, feetNow(), seat, companyParts(module, company.current));
@@ -819,6 +822,7 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
     (now: Staging) => {
       for (const [id, at] of Object.entries(glidingIn(module, stateRef.current.world, now))) glides.set(id, at);
       traversal.carried = carriedIn(module, stateRef.current.world, now);
+      traversal.holds = holdingIn(module, stateRef.current.world, now, ELLI);
     },
     [module, traversal],
   );
@@ -1044,6 +1048,9 @@ function LevelPlay({ module, opened, firstLanguage, choices, validation, fogSwit
       apply(step);
       return;
     }
+    // What a moment has her take hold of with somebody she walks up to, and reaches for once she is there.
+    const stages = step.events.find((e) => e.kind === "staged");
+    if (stages && mode === "ground" && module.moments?.find((m) => m.id === stages.staged.moment)?.beats[0]?.holds?.elli) return apply(step);
     // What changes hands is told from the world she will see: a failure's, not the checkpoint's it restores.
     const world = stateRef.current.world;
     const handed = basketHanded(module, world, worldShown(world, step));

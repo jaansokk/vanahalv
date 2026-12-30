@@ -9,11 +9,12 @@ import { elliParts, heights, heldUp, inTheWay, nearest, type Part } from "./bodi
 import { COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
 import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
+import { comesTo, ELLI, hasHold, stepGoing, type Going, type Short, type Stand as Standing } from "./holding";
 import { setOff, stepLeaving, wayOff, type Leaving } from "./leaving";
-import { leavesIn, play, seatIn, settle, stage, stagedState, watched, type Staging } from "./moments";
+import { holdingIn, leavesIn, play, seatIn, settle, stage, stagedState, watched, type Staging } from "./moments";
 import { groundDistance, locationAt } from "./place";
 import { worldTerrain } from "./reach";
-import { stepSitting, type Sitting } from "./sitting";
+import { stepSitting, wayTo, type Sitting } from "./sitting";
 import { startLevel } from "./state";
 import { bandOf, bandVelocity, shotAt, shotPose } from "./turns";
 import { CELL, walkable, type Stand } from "./walking";
@@ -300,7 +301,7 @@ export function stand(o: Outing, seconds: number): void {
 export const walker = (o: Outing, id: Id): Walker => o.company.walkers.find((w) => w.id === id)!;
 export const distances = (o: Outing): number[] => o.company.walkers.map((w) => Math.hypot(w.x - o.feet.x, w.z - o.feet.z)).sort((a, b) => a - b);
 
-/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame and where her feet are. Elli stands at `at`, steps off the ground it has her leave, or goes to the seat it gives her. */
+/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame and where her feet are. Elli stands at `at`, steps off the ground it has her leave, or goes to the seat it gives her, or to what it has her take hold of. */
 export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging, feet: Vec3) => void) {
   const first = stage(m, s, company, id, elliParts({ x: at.x, y: at.y ?? 0, z: at.z }))!;
   let { staging: st, company: c } = first;
@@ -309,6 +310,7 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
   let feet = { x: at.x, y: at.y ?? 0, z: at.z };
   let sitting: Sitting | null = null;
   let [ground, leaving, yaw]: [Area | null, Leaving | null, number] = [null, null, 0];
+  let [going, short]: [Going | null, Short | undefined] = [null, undefined];
   for (;;) {
     const [leaves, watch, shown] = [leavesIn(m, st), watched(m, st), stagedState(m, s, st)];
     if (leaves && leaves !== ground) leaving = setOff(wayOff(m, shown, feet, leaves, watch, companyParts(m, c)), feet, watch);
@@ -325,6 +327,19 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
     sitting = sat.next;
     if (sat.velocity) feet = { ...feet, x: feet.x + sat.velocity.x * dt, z: feet.z + sat.velocity.z * dt };
     if (sat.place) feet = { ...sat.place };
+    const holds = holdingIn(m, s.world, st, ELLI);
+    if (holds && !hasHold(holds)) {
+      going ??= { way: wayTo(m, shown, feet, holds.place, companyParts(m, c), true), walked: 0 };
+      const goes = stepGoing(going, holds.place, feet, dt);
+      going = goes.next;
+      const [dx, dz] = goes.velocity ? [goes.velocity.x * dt, goes.velocity.z * dt] : [0, 0];
+      // She steps up on nothing on the way, so whatever is higher than the floor stops her, or she slides along it.
+      const next = [[dx, dz], [0, dz], [dx, 0]].map(([x, z]) => ({ ...feet, x: feet.x + x!, z: feet.z + z! })).find((p) => !heldUp(elliParts(feet), elliParts(p), inTheWay(m, shown.world, feet.y + 0.1, []), 0));
+      if (next) feet = next;
+    }
+    const holding: (Standing & { short: Short }) | null = holds && hasHold(holds) ? comesTo(holds, { x: feet.x, z: feet.z, yaw: (yaw * 180) / Math.PI }, short) : null;
+    short = holding?.short;
+    if (holding) [feet, yaw] = [{ ...feet, ...holding.place }, (holding.yaw * Math.PI) / 180];
     c = stepCompany(m, c, dt, { state: stagedState(m, s, st), elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
     const next = play(m, s, c, st, dt, elliParts(feet));
     ({ staging: st, company: c } = next);

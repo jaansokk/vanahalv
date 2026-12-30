@@ -6,13 +6,16 @@
 // Who is present, and who waits where, is the world's (./state.ts); where followers are between
 // checkpoints is only play's, and never saved. Pure, so it can be tested. See ./README.md, Companions.
 
+import type { Quaternion } from "three";
 import { SPEED } from "../locomotion";
 import { body, paced, type Flat, type Vec3 } from "../traversal/body";
 import { facing, go, shareOf, stand, turnsOf, type Turns } from "../turning";
 import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies";
 import type { CompanionDef, CompanionState, Id, LeapDef, LevelModule, LevelState, Place, SeatDef, Spot } from "./contract";
 import { figurePost, groundOf, laneAt, laneRoom, onHerLane, spotsAround, WALKS, walksStraight, wayRound, type Ground } from "./ground";
+import { alongWith, leanOf, lyingAt, type Way } from "./gliding";
 import { inFrame, type Camera } from "./guidance";
+import type { HoldNow, Short } from "./holding";
 import type { Clearing, Melting } from "./melting";
 import { groundDistance, locationAt } from "./place";
 import type { LevelEvent, Stands } from "./state";
@@ -109,8 +112,12 @@ export interface Walker extends Vec3 {
   };
   leap?: { from: Vec3; by: LeapDef; seconds: number; at: number };
   vanish?: { seconds: number; at: number };
-  /** What glides along with it on it: how far from where, and what it sat on and faced as that set off. */
-  ride?: { from: Vec3; by: Vec3; seconds: number; at: number; sit?: SeatDef; face?: Spot };
+  /** What glides along with it on it: that one's way and how it is turned, and where it was itself as that set off, what it sat on and faced. */
+  ride?: { from: Vec3; way: Way; turned: number; seconds: number; at: number; sit?: SeatDef; face?: Spot };
+  /** How what it lies on has tilted it, as a turn in the world. */
+  tilt?: Quaternion;
+  /** What it has hold of with both hands, and how (./holding.ts), and how far short it was of its place there as it took hold. */
+  holds?: { now: HoldNow; short: Short };
   /** One of its movements that it does where it stands. Under a failure and an ending too. */
   does?: string;
   /** How far it has turned to water (./melting.ts). Under a failure too. */
@@ -262,12 +269,6 @@ const newWalker = (id: Id, at: Vec3, yaw: number, doing: Walker["doing"], to: Sp
   off: null,
   noWay: null,
 });
-
-/** The share of its way that what glides has gone, `u` of the time it takes: setting off and stopping gently. */
-export const glideAt = (u: number): number => {
-  const t = Math.min(1, Math.max(0, u));
-  return t * t * (3 - 2 * t);
-};
 
 /** Whether `w` sits or lies where it waits, so it neither steps aside nor is moved. */
 const stays = (w: Walker): boolean => w.doing === "waiting" && (w.sit !== undefined || w.does !== undefined);
@@ -1049,11 +1050,13 @@ class Stepping {
   perform(w: Walker, dt: number): void {
     if (w.ride) {
       // Where what it is on has got to, through whatever is in the way.
-      const { from, by, seconds, sit, face } = w.ride;
+      const { from, way, turned, seconds, sit, face } = w.ride;
       w.ride.at = Math.min(seconds, w.ride.at + dt);
-      const u = glideAt(w.ride.at / seconds);
-      const along = <T extends Spot>(p: T): T => ({ ...p, x: p.x + by.x * u, z: p.z + by.z * u, ...(p.y !== undefined && { y: p.y + by.y * u }) });
-      Object.assign(w, along(from), sit && { sit: along(sit) }, face && { face: along(face) });
+      const now = lyingAt(way, w.ride.at / seconds);
+      const to = alongWith(from, way.from, now, turned);
+      const by = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+      const along = <T extends Spot>(p: T): T => ({ ...p, x: p.x + by.x, z: p.z + by.z, ...(p.y !== undefined && { y: p.y + by.y }) });
+      Object.assign(w, to, { tilt: now.tilt && leanOf(now.tilt, turned) }, sit && { sit: along(sit) }, face && { face: along(face) });
     } else if (w.leap) {
       const l = w.leap;
       const was = l.at / l.seconds;
@@ -1101,7 +1104,7 @@ class Stepping {
         continue;
       }
       const was = this.from.get(w.id)!;
-      const went = w.ride ? 0 : groundDistance(was, w) / dt;
+      const went = w.ride || w.holds ? 0 : groundDistance(was, w) / dt;
       w.speed += (went - w.speed) * (1 - Math.exp(-dt * 12));
       if (w.speed < 0.02) w.speed = 0;
       const turns = companionTurns(this.module, w.id);

@@ -7,11 +7,14 @@ import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
 import { BONES, rigFor, sourceOf } from "../../lib/figures/frame";
 import type { HangFrom } from "../../lib/figures/hang";
 import { takeUp } from "../../lib/figures/held";
+import { layHeld } from "../../lib/figures/holds";
 import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
+import { reachOf } from "../../lib/figures/posture";
 import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
 import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
+import type { HoldNow } from "../../lib/level/holding";
 import type { Water } from "../../lib/level/melting";
 import type { Look } from "../GalleryPane";
 import { Icing } from "../ice";
@@ -44,6 +47,8 @@ export interface PersonMotion {
   handsFree?: boolean;
   /** How it has its hat in its hands, if it does: by which of its movements it goes about with it, and what is in it. */
   hat?: Asked["hat"];
+  /** What they have hold of with both hands, and how. */
+  holds?: HoldNow;
   /** Holds it at one moment of the movement, from 0 to 1, for a still. */
   at?: number;
 }
@@ -106,10 +111,12 @@ function standUp(person: Made) {
   const performer = new Performer(person.tables, person.design.moves);
   const scale = person.design.scale ?? 1;
   const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
-  const step = (dt: number, asked: Asked) => {
+  const reach = reachOf(rig);
+  const step = (dt: number, { holds, ...asked }: Asked & Pick<PersonMotion, "holds">, drawn: number) => {
     // Their steps are as much smaller as they are.
     performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
     pose(rig, performer.pose);
+    if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
     net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
     takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
@@ -129,10 +136,11 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
   const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
   const ask = useRef(motion);
   ask.current = motion;
+  const size = (height / figure.height) * (figure.design.scale ?? 1);
   const copy = useMemo(() => {
     const c = standUp(person);
     // It stands as it is asked from the first, for whatever measures it before a frame is drawn.
-    c.step(0, ask.current());
+    c.step(0, ask.current(), size);
     return c;
   }, [person]);
   useEffect(() => () => copy.skeleton.dispose(), [copy]);
@@ -161,7 +169,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
     if (!mesh.visible) return;
     copy.performer.takes(now.handsFree ? person.handsFree() : person.tables, now.handsFree === true);
     const was = copy.performer.doing;
-    copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now);
+    copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now, size);
     // Measured again for a new movement, by whatever asks for its bounds.
     if (was !== copy.performer.doing) mesh.boundingBox = null as unknown as Box3;
     if (water) {
@@ -180,7 +188,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
     // Half gone, it casts no shadow.
     mesh.castShadow = shown > 0.5;
   });
-  return <primitive object={copy.mesh} scale={(height / figure.height) * (figure.design.scale ?? 1)} />;
+  return <primitive object={copy.mesh} scale={size} />;
 }
 
 useGLTF.preload(bodyUrl);

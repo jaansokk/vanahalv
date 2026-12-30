@@ -764,9 +764,9 @@ export interface BeatDef {
   /** How long it lasts, in seconds, more than 0. The same under reduced motion. */
   seconds: number;
   /**
-   * How many seconds longer it may last while somebody it has `walk` isn't there yet, or Elli isn't off the
-   * ground she `leaves`: it goes on as soon as they all are. For people who may be near or far as the
-   * moment begins, as when Elli has run ahead.
+   * How many seconds longer it may last while somebody it has `walk` isn't there yet, or isn't at what
+   * they are to take hold of (`holds`), or Elli isn't off the ground she `leaves`: it goes on as soon as
+   * they all are. For people who may be near or far as the moment begins, as when Elli has run ahead.
    */
   waits?: number;
   /** A line to show as it begins. */
@@ -812,6 +812,13 @@ export interface BeatDef {
    * raft, and who is on it. Only shown, as the states are: name in the outcome where it is left.
    */
   glides?: Readonly<Record<Id, GlideDef>>;
+  /**
+   * What Elli and companions have hold of with both hands from here on, as something too heavy for one, and
+   * where on it each has it. In the first beat that says so they walk to it, for which it `waits`, and in the
+   * next they bend down and take hold. They keep it then wherever it `glides`, on their own feet. A later beat
+   * that gives them other grips has them go over to those while it lasts, and null has them let go.
+   */
+  holds?: HoldsDef | null;
   /**
    * Elli's own part, any of them. `face`: the spot she turns to from here on, and looks at, `y`
    * being how high it is, 0.8 m above the ground by default. Hanging or sitting, she only looks. `sit`:
@@ -872,6 +879,30 @@ export interface GlideDef {
   with?: readonly Id[];
   /** Whether it takes Elli along. She is left where it brings her, so that has to be somewhere she can stand. */
   elli?: true;
+  /** That it is heavy, and in how many heaves it goes there: before each it stands, then it gives, dips and sways, and stands again. Those who hold it take a step in each. */
+  heaves?: number;
+  /** How it tilts once it is there, in degrees: its own +x end down, and its +z side down. As it was, without it. */
+  tilt?: readonly [ahead: number, aside: number];
+  /** The part of a made thing that goes, by name. The rest of it stays where it stands, as the blocks something lay on. */
+  part?: string;
+}
+
+/** Who has hold of an object, each with both hands: Elli, and companions that are made persons. */
+export interface HoldsDef {
+  object: Id;
+  elli?: GripDef;
+  with?: Readonly<Record<Id, GripDef>>;
+}
+
+/** Where one of those who hold a thing has it, in the thing's own space, in metres, its base's middle at the origin. */
+export interface GripDef {
+  /** Where they stand, and the way they face, in degrees from the way the thing does. */
+  stand: readonly [x: number, z: number];
+  yaw: number;
+  /** Where each palm is: under an edge, or with `round` over a bar, as a handle. */
+  l: readonly [x: number, y: number, z: number];
+  r: readonly [x: number, y: number, z: number];
+  round?: true;
 }
 
 /**

@@ -5,10 +5,12 @@
 // before it or after it. Pure, so it can be tested. See ./README.md, Staged moments.
 
 import type { Vec3 } from "../traversal/body";
-import { BODY, type Part } from "./bodies";
-import { COMPANIONS, companyGround, glideAt, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
+import { BODY, type Part, type Post } from "./bodies";
+import { COMPANIONS, companyGround, companyParts, enterWalker, freeAt, gone, heightIn, type Company, type Walker } from "./companions";
 import type { Area, AwayDef, BeatDef, Id, LevelModule, LevelState, MomentDef, SeatDef, Spot, TextKey, WorldState } from "./contract";
+import { lyingAt, type Lying, type Way } from "./gliding";
 import { onHerLane, spotsAround } from "./ground";
+import { comesTo, ELLI, graspOf, hasHold, holderAt, holdersOf, HOLDS, placeOf, sizeOf, type Holder, type Stand } from "./holding";
 import { hasToLeave } from "./leaving";
 import { elliWater, type Water } from "./melting";
 import { locationAt } from "./place";
@@ -71,25 +73,30 @@ function wayIn(module: LevelModule, state: LevelState, id: Id, spot: Spot, taken
   return null;
 }
 
-/** A spot far out the way someone on `seat` faces, to turn to on the way there. */
-function outFrom(seat: SeatDef): Spot {
+/** A spot far out the way someone on `seat`, or standing so, faces, to turn to on the way there. */
+function outFrom(seat: Omit<SeatDef, "y">): Spot {
   const ahead = seatAhead(seat);
   return { x: seat.x + ahead.x * 100, z: seat.z + ahead.z * 100 };
 }
 
-/** Whom the things that glide in beat `beat` of a moment take along, and how far. */
-function ridesIn(module: LevelModule, world: WorldState, moment: Id, beat: number): Map<Id, Vec3> {
-  const from = glidingIn(module, world, { moment, beat, at: 0, ran: 0 });
-  const rides = new Map<Id, Vec3>();
+/** A thing's way in a beat, and how it is turned. */
+interface Ride {
+  way: Way;
+  turned: number;
+}
+
+/** Whom the things that glide in beat `beat` of a moment take along, and on what way. */
+function ridesIn(module: LevelModule, world: WorldState, moment: Id, beat: number): Map<Id, Ride> {
+  const rides = new Map<Id, Ride>();
   for (const [id, g] of Object.entries(module.moments?.find((m) => m.id === moment)?.beats[beat]?.glides ?? {})) {
-    const at = from[id];
-    if (at) for (const who of g.with ?? []) rides.set(who, { x: g.to.x - at.x, y: (g.to.y ?? at.y) - at.y, z: g.to.z - at.z });
+    const way = wayOf(module, world, { moment, beat, at: 0, ran: 0 }, id);
+    if (way) for (const who of g.with ?? []) rides.set(who, { way, turned: world.objects[id]!.yaw });
   }
   return rides;
 }
 
-/** The companions as beat `b` begins, `at` seconds ago: those it brings in, clear of `taken` and of one another, and what it gives each to do. `rides` is how far each is taken along. */
-function begin(module: LevelModule, state: LevelState, company: Company, b: BeatDef, at: number, taken: readonly Part[], rides: ReadonlyMap<Id, Vec3>): Company {
+/** The companions as beat `b` begins, `at` seconds ago: those it brings in, clear of `taken` and of one another, and what it gives each to do. `rides` is the way of what takes each along, and `holds` where each goes to take hold of something. */
+function begin(module: LevelModule, state: LevelState, company: Company, b: BeatDef, at: number, taken: readonly Part[], rides: ReadonlyMap<Id, Ride>, holds: ReadonlyMap<Id, Stand>): Company {
   let walkers = landed(module, state, company);
   for (const [id, spot] of Object.entries(b.enter ?? {})) {
     // One already in the level, and not vanished, stays where it is.
@@ -116,11 +123,40 @@ function begin(module: LevelModule, state: LevelState, company: Company, b: Beat
     next.leap = b.leap?.[w.id] ? { from: { x: w.x, y: w.y, z: w.z }, by: b.leap[w.id]!, seconds: b.seconds, at } : undefined;
     if (b.walk?.[w.id]) next.walk = { to: b.walk[w.id]!, run: b.run === true, waited: b.waits !== undefined };
     if (b.vanish?.includes(w.id) && !w.vanish) next.vanish = { seconds: b.seconds, at };
-    const by = rides.get(w.id);
-    next.ride = by && { from: { x: w.x, y: w.y, z: w.z }, by, seconds: b.seconds, at, sit: next.sit, face: next.face };
+    const stand = holds.get(w.id);
+    if (stand) {
+      next.walk = { to: stand.place, run: false, waited: b.waits !== undefined };
+      next.face = outFrom({ ...stand.place, yaw: stand.yaw });
+    }
+    if (next.walk || next.leap) next.tilt = undefined;
+    const ride = rides.get(w.id);
+    next.ride = ride && { from: { x: w.x, y: w.y, z: w.z }, ...ride, seconds: b.seconds, at, sit: next.sit, face: next.face };
     return next;
   });
   return { ...company, walkers };
+}
+
+/** Where each stands whom the beat a moment is in has go and take hold of something, as it begins. */
+function goesTo(module: LevelModule, world: WorldState, staging: Staging): Map<Id, Stand> {
+  const b = module.moments?.find((m) => m.id === staging.moment)?.beats[staging.beat];
+  return new Map(holdersOf(b?.holds).flatMap((who) => {
+    const does = holdingIn(module, world, { ...staging, at: 0 }, who);
+    return does && !hasHold(does) ? [[who, does] as const] : [];
+  }));
+}
+
+/** Those who have hold of something where it has them stand now, each on their feet and in their hands. */
+function held(module: LevelModule, world: WorldState, staging: Staging, company: Company): Company {
+  if (!company.walkers.some((w) => w.holds) && !begun(module, staging).some((b) => b.holds)) return company;
+  return {
+    ...company,
+    walkers: company.walkers.map((w): Walker => {
+      const does = holdingIn(module, world, staging, w.id);
+      if (!does || !hasHold(does)) return w.holds ? { ...w, holds: undefined } : w;
+      const { place, yaw, now, short } = comesTo(does, w, w.holds?.short);
+      return { ...w, x: place.x, z: place.z, yaw: (yaw + 360) % 360, speed: 0, walk: undefined, path: [], holds: { now, short } };
+    }),
+  };
 }
 
 /**
@@ -140,7 +176,7 @@ export function stage(module: LevelModule, state: LevelState, company: Company, 
   const first = def?.beats[0];
   if (!def || !first) return null;
   const staging: Staging = { moment: id, beat: 0, at: 0, ran: 0 };
-  return { staging, company: begin(module, stagedState(module, state, staging), company, first, 0, taken, ridesIn(module, state.world, id, 0)), say: first.say === undefined ? [] : [first.say], over: false };
+  return { staging, company: begin(module, stagedState(module, state, staging), company, first, 0, taken, ridesIn(module, state.world, id, 0), goesTo(module, state.world, staging)), say: first.say === undefined ? [] : [first.say], over: false };
 }
 
 /**
@@ -160,16 +196,21 @@ export function play(module: LevelModule, state: LevelState, company: Company, s
   while (beat < def.beats.length && at >= def.beats[beat]!.seconds - 1e-9) {
     if (sets && beat === staging.beat && at < def.beats[beat]!.seconds + SETS.waits) break;
     const { seconds, waits = 0, walk = {}, elli } = def.beats[beat]!;
-    if (at < seconds + waits - 1e-9 && (hasToLeave(elli?.leaves, taken) || c.walkers.some((w) => w.walk && walk[w.id] && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there))) break;
+    const holds = waits > 0 ? goesTo(module, state.world, { ...staging, beat }) : null;
+    const [her, stands] = [taken.find((p): p is Post => p.id === ELLI), holds?.get(ELLI)?.place];
+    const far = her !== undefined && stands !== undefined && Math.hypot(her.x - stands.x, her.z - stands.z) > HOLDS.there;
+    if (at < seconds + waits - 1e-9 && (far || hasToLeave(elli?.leaves, taken) || c.walkers.some((w) => w.walk && (walk[w.id] || holds?.has(w.id)) && Math.hypot(w.x - w.walk.to.x, w.z - w.walk.to.z) > COMPANIONS.there))) break;
     // However long it waited, the next one begins now.
     at = Math.min(dt, Math.max(0, at - seconds));
     beat += 1;
     const next = def.beats[beat];
     if (!next) break;
-    c = begin(module, stagedState(module, state, { ...staging, beat, at }), c, next, at, taken, ridesIn(module, state.world, staging.moment, beat));
+    c = begin(module, stagedState(module, state, { ...staging, beat, at }), c, next, at, taken, ridesIn(module, state.world, staging.moment, beat), goesTo(module, state.world, { ...staging, beat }));
     if (next.say !== undefined) say.push(next.say);
   }
-  return { staging: { moment: staging.moment, beat, at, ran: staging.ran + dt }, company: c, say, over: beat >= def.beats.length };
+  const now = { moment: staging.moment, beat, at, ran: staging.ran + dt };
+  const over = beat >= def.beats.length;
+  return { staging: now, company: over ? c : held(module, state.world, now, c), say, over };
 }
 
 /** The beats of `staging`'s moment from its first to the one it is in. */
@@ -212,26 +253,53 @@ export function stagedState(module: LevelModule, state: LevelState, staging: Sta
 /** The last of them for each state, the same through a beat: the ground in a state is worked out once. */
 const stagedStates = new WeakMap<LevelState, { moment: Id; beat: number; state: LevelState }>();
 
+/** Where a thing that has glided is, and which part of it alone, if it isn't all of it. */
+export interface Glided extends Lying {
+  part?: string;
+}
+
 /** Where the things that have glided in the moment are now, by id: each from where `world` has it, beat after beat. */
-export function glidingIn(module: LevelModule, world: WorldState, staging: Staging): Record<Id, Vec3> {
-  const at: Record<Id, Vec3> = {};
+export const glidingIn = (module: LevelModule, world: WorldState, staging: Staging): Record<Id, Glided> => goneIn(module, world, staging).at;
+
+/** The way of object `id` in the beat the moment is in, or null where it goes nowhere in it. */
+export const wayOf = (module: LevelModule, world: WorldState, staging: Staging, id: Id): Way | null => goneIn(module, world, staging).ways[id] ?? null;
+
+function goneIn(module: LevelModule, world: WorldState, staging: Staging): { at: Record<Id, Glided>; ways: Record<Id, Way> } {
+  const at: Record<Id, Glided> = {};
+  const ways: Record<Id, Way> = {};
   const put: Record<Id, Spot> = {};
   begun(module, staging).forEach((b, i) => {
-    const u = i < staging.beat ? 1 : glideAt(staging.at / b.seconds);
+    const u = i < staging.beat ? 1 : staging.at / b.seconds;
     for (const [id, o] of Object.entries(b.objects ?? {})) {
       if (!o.at) continue;
       put[id] = o.at;
       // It has glided before, and is there no longer.
       if (at[id]) at[id] = { ...at[id]!, ...o.at };
     }
-    for (const [id, { to }] of Object.entries(b.glides ?? {})) {
+    for (const [id, { to, heaves, tilt, part }] of Object.entries(b.glides ?? {})) {
       const stood = world.objects[id]?.place;
       const place = typeof stood === "object" ? { ...stood, ...put[id] } : stood;
       const from = at[id] ?? (typeof place === "object" ? { x: place.x, y: place.y ?? 0, z: place.z } : null);
-      if (from) at[id] = { x: from.x + (to.x - from.x) * u, y: from.y + ((to.y ?? from.y) - from.y) * u, z: from.z + (to.z - from.z) * u };
+      if (!from) continue;
+      const way: Way = { from, to: { x: to.x, y: to.y ?? from.y, z: to.z, tilt: tilt ?? from.tilt }, heaves };
+      if (i === staging.beat) ways[id] = way;
+      at[id] = { ...lyingAt(way, u), part: part ?? at[id]?.part };
     }
   });
-  return at;
+  return { at, ways };
+}
+
+/** What `who`, a companion or `ELLI`, has hold of something for in the moment: where they stand for it, and how, once they are there. Null while they have hold of nothing. */
+export function holdingIn(module: LevelModule, world: WorldState, staging: Staging, who: Id): Stand | Holder | null {
+  const beats = begun(module, staging);
+  const does = graspOf(beats, staging.at, who);
+  const stood = does && world.objects[does.object];
+  if (!does || !stood || typeof stood.place !== "object") return null;
+  const { x, y = 0, z } = stood.place;
+  const { at, ways } = goneIn(module, world, staging);
+  const lying = at[does.object] ?? { x, y, z };
+  if (does.how === "goes") return { place: placeOf(does.grip, lying, stood.yaw), yaw: stood.yaw + does.grip.yaw };
+  return holderAt(does, lying, stood.yaw, ways[does.object] ?? null, staging.at / beats.at(-1)!.seconds, who === ELLI ? 1 : sizeOf(heightIn(module, who)));
 }
 
 /** How far what glides has taken Elli in the moment, or null where nothing has. */
@@ -303,6 +371,6 @@ export function asideFor(module: LevelModule, staging: Staging | null, her: { x:
 
 /** The company as a moment ends: nobody walks any more, those who vanished or ran away as water are out of the level, and the rest stay as they are, sitting or clear as ice, until play goes on. */
 export function settle(module: LevelModule, state: LevelState, company: Company): Company {
-  const walkers = landed(module, state, company).filter((w) => !w.vanish && !w.melt).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, ride: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
+  const walkers = landed(module, state, company).filter((w) => !w.vanish && !w.melt).map((w): Walker => ({ ...w, walk: undefined, leap: undefined, ride: undefined, tilt: undefined, holds: undefined, face: undefined, path: [], stuck: 0, trod: -Infinity }));
   return { ...company, walkers, file: company.file.filter((id) => walkers.some((w) => w.id === id)) };
 }

@@ -3,7 +3,7 @@
 
 import { BoxGeometry, BufferAttribute, BufferGeometry } from "three";
 import { hash3 } from "../../random";
-import type { MadeThing } from "../contract";
+import type { BodyBox, MadeThing } from "../contract";
 import { bent, cut, hewn, own, put, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { laid } from "./furniture";
@@ -132,7 +132,9 @@ const breadLoaf: MadeThing = {
   guessed: "Its size. No photograph of a farm loaf from here was found.",
 };
 
-/** Its blocks are so low that whoever is to lie on it can step up. */
+/** The two it rests on: where each is along it, how long that way, and how deep. */
+const BLOCKS = [[0.76, 0.17, 0.5], [-0.12, 0.15, 0.46]] as const;
+/** They are so low that whoever is to lie on it can step up. */
 const PEEL = { lift: 0.25, blade: [-0.4, 1.05] as V2, wide: 0.58, handle: -1.05 };
 const breadPeel: MadeThing = {
   id: "bread-peel",
@@ -150,13 +152,18 @@ const breadPeel: MadeThing = {
       // The handle, of one piece with the blade, thins out along it.
       { surface: "woodScrubbed", part: "peel", geometry: bent([[PEEL.handle, y, 0.004], [-0.85, y, -0.003], [-0.62, y, 0.002], [from - 0.05, y, 0], [from + 0.09, y + 0.001, 0], [from + 0.21, y - 0.006, 0]], (t) => (t < 0.02 ? 0.021 : t > 0.84 ? 0.024 - 0.05 * (t - 0.84) : 0.0235), 10, 26) },
     ];
-    for (const [x, long, deep] of [[0.76, 0.17, 0.5], [-0.12, 0.15, 0.46]] as const) out.push({ surface: "woodDark", part: "blocks", geometry: put(hewn(long, PEEL.lift + 0.0085, deep, 0.014, 0.003), [x, PEEL.lift / 2 + 0.0042, 0.01]) });
+    for (const [x, long, deep] of BLOCKS) out.push({ surface: "woodDark", part: "blocks", geometry: put(hewn(long, PEEL.lift + 0.0085, deep, 0.014, 0.003), [x, PEEL.lift / 2 + 0.0042, 0.01]) });
     return out;
   },
   states: {
     laid: { label: "Laid on two blocks" },
+    blocks: { label: "Only its blocks", parts: { peel: { hidden: true } } },
   },
-  body: [{ at: [(PEEL.blade[0] + PEEL.blade[1]) / 2, (PEEL.lift + 0.039) / 2, 0], size: [PEEL.blade[1] - PEEL.blade[0], PEEL.lift + 0.039, PEEL.wide] }],
+  body: [
+    { at: [(PEEL.blade[0] + PEEL.blade[1]) / 2, (PEEL.lift + 0.039) / 2, 0], size: [PEEL.blade[1] - PEEL.blade[0], PEEL.lift + 0.039, PEEL.wide], in: ["laid"] },
+    { at: [(PEEL.handle + PEEL.blade[0]) / 2, PEEL.lift + 0.024, 0], size: [PEEL.blade[0] - PEEL.handle, 0.05, 0.05], in: ["laid"] },
+    ...BLOCKS.map(([x, long, deep]): BodyBox => ({ at: [x, PEEL.lift / 2, 0.01], size: [long, PEEL.lift, deep], in: ["blocks"] })),
+  ],
   references: [
     { title: "Leivalabidas, AT _ 185 Aj 21:1", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425030", licence: "public domain", took: "Blade and round handle from one piece of wood, 1.59 m long, the handle 5 cm through and the blade 2 cm thick" },
     { title: "Leivalabidas, AT _ 160 Aj 6:5", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425239", licence: "public domain", took: "The blade's outline: straight sides, shoulders by the handle and rounded corners" },

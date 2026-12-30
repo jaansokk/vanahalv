@@ -77,6 +77,7 @@ export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, at: Fo
     // Her feet stay flat, or turned down about the balls of them as her heels come up.
     turnTo(leg.foot, leg.flat);
     if (goes) leanBone(leg.foot, across, goes.toes * w);
+    if (goes?.turn) leanBone(leg.foot, UP, goes.turn * w);
     const long = Math.hypot(leg.ball.x - leg.ankle.x, leg.ball.z - leg.ankle.z);
     if (heels > 0 && long > 1e-4) leanBone(leg.foot, across, Math.asin(Math.min(0.9, heels / long)));
   }
