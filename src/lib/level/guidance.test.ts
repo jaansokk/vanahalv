@@ -530,6 +530,18 @@ describe("a guide's run", () => {
     expect(stepRun(r, 0.1, { x: 2.5, z: 0 })!.phase).toBe("leave");
   });
 
+  it("goes on ahead of her where she has passed it out of its reach, and never waits behind her", () => {
+    const along: GuideRun["points"] = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 20, z: 0 }, { x: 40, z: 0 }];
+    let r = startRun({ guide: "bird", points: along, stops: [1, 2], end: 2, leaves: true, waits: 3 }, 5);
+    const play = (seconds: number, elli: Spot) => { for (let t = 0; t < seconds; t += 0.1) r = stepRun(r, 0.1, elli)!; };
+    play(30, { x: 8, z: 6 });
+    expect(r).toMatchObject({ at: 1, phase: "wait" });
+    play(30, { x: 13, z: 6 });
+    expect(r).toMatchObject({ at: 2, phase: "wait" });
+    play(1, { x: 22, z: 6 });
+    expect(r.phase).toBe("leave");
+  });
+
   it("fades where it stopped when its way was cut, never standing there as a second target", () => {
     let r: ReturnType<typeof stepRun> = startRun({ ...route, points: route.points.slice(0, 2), stops: [1], end: 1, leaves: false }, 3);
     for (let i = 0; i < 200 && r; i++) r = stepRun(r, 0.1, { x: -10, z: 0 });

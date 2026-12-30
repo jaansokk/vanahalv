@@ -199,7 +199,7 @@ export interface Route {
   end: number;
   /** Whether it leaves by its `leave` points, or fades where it last stopped, as before a door. */
   leaves: boolean;
-  /** How near she comes to a stop before it goes on, however long that takes (./contract.ts `GuideDef.waits`). */
+  /** How near she comes to a stop before it goes on, unless she passes it, however long that takes (./contract.ts `GuideDef.waits`). */
   waits?: number;
 }
 
@@ -402,7 +402,8 @@ export const guideGoes = (run: GuideRun): boolean => guideSpeed(run) > 0;
 /**
  * The guide `dt` seconds of play on, with Elli's feet at `elli`, or null once it is gone. It runs to
  * each stop and waits there, looking back, until she comes within `GUIDE.near` or `GUIDE.linger`
- * passes, or for as long as it takes her to come as near as it `waits` for. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
+ * passes. Where it `waits`, it does so for as long as it takes her to come that near, or to get past it, so
+ * that it is always ahead of her. After its last stop it leaves by its own way, or fades where it is, and is gone: it never
  * stays where it could be taken for a target. Given its `way`, it never runs into Elli, a character
  * or anything solid: it stands while one is in its way, and gives way and fades if one stays there
  * `GUIDE.giveWay`, or as soon as Elli or a mover comes into it, from behind or at a stop too.
@@ -416,6 +417,12 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
   const at = runAt(next, elli);
   const to = next.phase === "wait" ? (Math.atan2(elli.x - at.x, elli.z - at.z) * 180) / Math.PI : heading.yaw;
   return { ...next, heading: stand(heading, to, dt, turns) };
+}
+
+/** Whether she is past a guide that waits: nearer than it is to where it goes next, its next stop or the end of its way out. */
+function isPast(r: GuideRun, elli: Spot): boolean {
+  const next = r.points[r.stops.find((s) => s > r.at) ?? (r.leaves ? r.points.length - 1 : r.at)]!;
+  return groundDistance(elli, next) < groundDistance(r.points[r.at]!, next);
 }
 
 /** A guide `dt` seconds of play on along its way, facing as it did. */
@@ -432,7 +439,7 @@ function moveOn(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun
     if (r.phase === "wait") {
       r.waited += left;
       left = 0;
-      const met = groundDistance(elli, r.points[r.at]!) <= (r.waits ?? GUIDE.near);
+      const met = groundDistance(elli, r.points[r.at]!) <= (r.waits ?? GUIDE.near) || (r.waits !== undefined && isPast(r, elli));
       if (!met && (r.waits !== undefined || r.waited < GUIDE.linger)) return r;
       if (r.at < r.end) r = { ...r, phase: "run", waited: 0 };
       else r = { ...r, phase: r.leaves && r.end < r.points.length - 1 ? "leave" : "fade", waited: 0 };

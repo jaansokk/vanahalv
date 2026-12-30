@@ -1104,7 +1104,8 @@ export interface GuideDef {
   path: readonly Spot[];
   /**
    * That it waits at each stop for as long as it takes, until Elli has come this near, in metres, as an owl
-   * on a branch by the way home. Without it, until she is within 3 m or 6 s have passed.
+   * on a branch by the way home. Once she has got past it, out of its reach, it goes on ahead of her too.
+   * Without it, until she is within 3 m or 6 s have passed.
    */
   waits?: number;
   /** Where on its way it stops and looks back, by the points' indices. It always stops at its last. */
