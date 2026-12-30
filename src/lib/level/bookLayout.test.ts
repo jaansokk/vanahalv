@@ -3,9 +3,10 @@
 // levels themselves, which are only measured.
 import { describe, expect, it } from "vitest";
 import { MODES, type ModeId } from "../language/modes";
-import { PAGE_SHARE, TYPE, bookRoom, layoutBook, linesIn, roughly, unitsOf, type BookLayout, type Measure, type PassageText, type Unit } from "./bookLayout";
+import { QUOTES } from "../language/quotes";
+import { PAGE_SHARE, TYPE, bookRoom, layoutBook, linesIn, roughly, unitsOf, wordsIn, type BookLayout, type Measure, type PassageText, type Unit } from "./bookLayout";
 import type { LevelModule } from "./contract";
-import { pagePhrases, passageView } from "./passages";
+import { pagePhrases, quoteView } from "./passages";
 import { pairPhrases, type Phrase } from "./reading";
 import { levelSources, loadLevel } from "./registry";
 
@@ -107,20 +108,32 @@ describe("a book on the screen", () => {
     expect(high(tight)).toBeLessThanOrEqual(PHONE.height);
   });
 
+  it("has the same words on any screen and with or without lines that turn, and others in another language", () => {
+    const alone = (words: string) => Array.from({ length: 8 }, (_, i) => passage(`p${i}`, words, null));
+    const both = wordsIn(layoutBook(long(8), DESK));
+    expect(both).toBe(SENTENCE.repeat(8));
+    expect(wordsIn(layoutBook(long(8), bookRoom(320, 400)))).toBe(both);
+    expect(wordsIn(layoutBook(alone(SENTENCE), PHONE))).toBe(both);
+    expect(wordsIn(layoutBook(alone(READING), DESK))).toBe(READING.repeat(8));
+  });
+
   it("has nothing of nothing", () => {
     expect(layoutBook([], DESK).leaves).toEqual([]);
+    expect(wordsIn(layoutBook([], DESK))).toBe("");
   });
 });
 
 describe("the levels' books", () => {
-  it("are each whole on one page, on a computer and on a phone held sideways, in every language", async () => {
+  it("are each whole on one page, on a computer and on a phone held sideways, in every language, together and alone", async () => {
     for (const source of levelSources()) {
       const loaded = await loadLevel(source.id);
       const module = loaded.ok ? (loaded.module as LevelModule) : { books: [], passages: [] };
       for (const book of module.books ?? []) {
         for (const mode of Object.keys(MODES) as ModeId[]) {
-          const passages = book.passages.map((id) => passageView(module.passages!.find((p) => p.id === id)!, mode)).map((v) => ({ passage: v.id, phrases: pagePhrases(v) }));
-          for (const room of [DESK, PHONE]) expect([source.id, book.object, mode, layoutBook(passages, room, roughly).leaves.length]).toEqual([source.id, book.object, mode, 1]);
+          for (const quotes of QUOTES) {
+            const passages = book.passages.map((id) => quoteView(module.passages!.find((p) => p.id === id)!, mode, quotes)).map((v) => ({ passage: v.id, phrases: pagePhrases(v) }));
+            for (const room of [DESK, PHONE]) expect([source.id, book.object, mode, quotes, layoutBook(passages, room, roughly).leaves.length]).toEqual([source.id, book.object, mode, quotes, 1]);
+          }
         }
       }
     }

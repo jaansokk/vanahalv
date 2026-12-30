@@ -1439,23 +1439,42 @@ kbd {
   transition: color 0.2s;
 }
 
-/* The ember dot of the dream's choices marks the item under the mouse or the keyboard. */
-.menu-list button::before {
-  content: "·";
-  margin-right: 10px;
-  color: var(--ember);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
 .menu-list button:hover,
 .menu-list button:focus-visible {
   color: var(--ink);
 }
 
-.menu-list button:hover::before,
-.menu-list button:focus-visible::before {
-  opacity: 1;
+/* An item or an option turns bold under the mouse or the keyboard. Its bold letters, out of sight,
+   already hold the room they need, so nothing moves. */
+.menu-name {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.menu-name > span {
+  position: relative;
+}
+
+.menu-name::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+
+.menu button:hover > .menu-name,
+.menu button:focus-visible > .menu-name {
+  font-weight: 700;
+}
+
+/* A bullet stands before the option that is chosen. */
+.menu button[aria-pressed="true"] > .menu-name > span::before {
+  content: "•";
+  position: absolute;
+  right: calc(100% + 10px);
+  font-weight: 400;
+  color: var(--ember);
 }
 
 .menu button:focus-visible {
@@ -1999,6 +2018,27 @@ kbd {
   overflow-wrap: break-word;
 }
 
+/* The language settings. The game's and the quotes' stand side by side, so that a phone held sideways
+   shows them all, and one under the other where the screen is too narrow for that. */
+.menu-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 44px;
+}
+
+.menu-card:has(.menu-choices) {
+  width: min(620px, 100%);
+}
+
+.menu-choice h3 {
+  margin: 0 0 8px;
+  text-align: center;
+  font: 500 13px/1.3 var(--sans);
+  letter-spacing: 0.03em;
+  color: var(--ink-dim);
+}
+
 .menu-languages {
   margin: 0 0 20px;
   padding: 0;
@@ -2018,7 +2058,7 @@ kbd {
   font: clamp(20px, 2.2vw, 24px) / 1.35 var(--serif);
   color: var(--ink-dim);
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 8px;
   padding: 6px 16px;
   cursor: pointer;
@@ -2029,10 +2069,6 @@ kbd {
 .menu-languages button:focus-visible,
 .menu-languages button[aria-pressed="true"] {
   color: var(--ink);
-}
-
-.menu-languages button[aria-pressed="true"] {
-  border-color: var(--ember);
 }
 
 .menu-language-note {

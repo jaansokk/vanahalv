@@ -96,7 +96,7 @@ export function phrasesOf(text: string): string[] {
   return phrases;
 }
 
-/** A phrase of a page's original and the same phrase in its reading, or null where there is no reading. */
+/** A phrase of the words that come up on a page, the original's unless the player reads the reading alone, and the same phrase in the reading it turns into, or null where it turns into none. */
 export interface Phrase {
   original: string;
   reading: string | null;
@@ -220,13 +220,15 @@ export function openBook(book: BookDef, state: LevelState, pages: Pages = [book.
 
 /**
  * The book set anew in `pages`, as when a phone is turned round: she reads on where she was. Where that
- * page now holds other passages, its words come up again.
+ * page now holds other passages, its words come up again. So do they where the player chose to read it in
+ * other words, `reworded`, before they were all up: the time the old ones took says nothing of the new.
+ * A page that was up stays up.
  */
-export function setAnew(r: Reading, pages: Pages): Reading {
+export function setAnew(r: Reading, pages: Pages, reworded = false): Reading {
   const was = r.pages[r.page]!;
   const page = Math.max(0, pages.findIndex((p) => p.includes(was[0]!)));
   const same = pages[page]!.length === was.length && pages[page]!.every((id, i) => id === was[i]);
-  return { ...r, pages, page, ...(same ? {} : { words: 0, full: null, hurried: false }) };
+  return { ...r, pages, page, ...(same && !(reworded && r.full === null) ? {} : { words: 0, full: null, hurried: false }) };
 }
 
 /** The passages on her page, as play hears that they have been seen. */

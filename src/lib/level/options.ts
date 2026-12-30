@@ -8,6 +8,8 @@ export interface LevelOptions {
   level: string | null;
   /** `?lang=et` shows the level in a language its strings cover. */
   lang: string | null;
+  /** `?quotes=both`, `seto` or `reading` shows quotes and books so, over the player's own choice. */
+  quotes: string | null;
   /** `?vary=time:evening,wind:west` chooses variations for the playthrough. */
   vary: Record<string, string>;
   /** `?fog=off` starts a test level that has a fog switch with its fog cleared. */
@@ -41,5 +43,5 @@ export function readLevelOptions(search: string): LevelOptions {
     const [id, option, ...rest] = pair.split(":");
     if (id && option && rest.length === 0) vary[id] = option;
   }
-  return { level: params.get("level"), lang: params.get("lang"), vary, fog: params.get("fog") !== "off", detail: params.has("detail") ? params.get("detail") !== "off" : null };
+  return { level: params.get("level"), lang: params.get("lang"), quotes: params.get("quotes"), vary, fog: params.get("fog") !== "off", detail: params.has("detail") ? params.get("detail") !== "off" : null };
 }

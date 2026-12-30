@@ -37,10 +37,11 @@ describe("textOf", () => {
 });
 
 describe("readLevelOptions", () => {
-  it("reads the level, the language and the variations", () => {
-    expect(readLevelOptions("?level=practice-yard&lang=et&vary=time:evening,wind:west")).toEqual({
+  it("reads the level, the language, how quotes appear and the variations", () => {
+    expect(readLevelOptions("?level=practice-yard&lang=et&quotes=seto&vary=time:evening,wind:west")).toEqual({
       level: "practice-yard",
       lang: "et",
+      quotes: "seto",
       vary: { time: "evening", wind: "west" },
       fog: true,
       detail: null,

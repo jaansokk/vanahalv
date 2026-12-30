@@ -1323,8 +1323,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         if (its.length !== own.length)
           add("bad-book", at, `${JSON.stringify(id)} has ${own.length} phrases in its original and ${its.length} in its ${lang}, and each turns into the other: cut the reading where the original's fall, with phrases. The original's are ${own.map((x) => JSON.stringify(x.trim())).join(", ")}.`);
       }
-      // A page takes the room of both its languages, whichever it shows.
-      const lines = Math.max(...(readings.length > 0 ? readings.map(([, words, cut]) => linesOf(pairPhrases(original, words, cut))) : [linesOf(pairPhrases(original, null))]));
+      // A page takes the room of both its languages, whichever it shows, and may show either alone.
+      const lines = Math.max(linesOf(pairPhrases(original, null)), ...readings.flatMap(([, words, cut]) => [linesOf(pairPhrases(original, words, cut)), linesOf(pairPhrases(words, null))]));
       if (long.length === 0 && lines > PAGE_LINES) add("bad-book", at, `${JSON.stringify(id)} takes about ${lines} lines, and a page holds ${PAGE_LINES} on a phone: split it into passages of its own.`);
     });
   });

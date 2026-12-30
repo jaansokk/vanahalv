@@ -6,7 +6,8 @@ import { SETO_TAG } from "../language/modes";
 import { Passage } from "../../ui/Passage";
 import type { LevelModule, LevelState, PassageDef, Place } from "./contract";
 import yard from "./fixtures/practice-yard.level";
-import { experienced, newlyExperienced, passageView, showing, staysFor, STAYS, type PassageView } from "./passages";
+import readingYard from "./fixtures/reading-yard.level";
+import { booksTurn, experienced, newlyExperienced, pageHeard, pagePhrases, passageView, quoteView, showing, staysFor, STAYS, type PassageView } from "./passages";
 import { failAttempt, interact, reach, restoreSave, snapshot, startLevel } from "./state";
 import { validateLevel } from "./validate";
 
@@ -118,6 +119,70 @@ describe("passageView", () => {
         invented: true,
       });
     }
+  });
+});
+
+describe("quoteView", () => {
+  const greeting = passage("greeting");
+
+  it("shows both languages as the menu does, the original alone or the reading alone", () => {
+    for (const mode of ["en", "et"] as const) {
+      const whole = passageView(greeting, mode);
+      expect(quoteView(greeting, mode, "both")).toEqual(whole);
+      expect(quoteView(greeting, mode, "seto")).toEqual({ ...whole, reading: null });
+      expect(quoteView(greeting, mode, "reading")).toEqual({ ...whole, original: null });
+    }
+  });
+
+  it("has an English reading, marked, stand in for a missing one, and the original for no reading at all", () => {
+    expect(quoteView(passage("vanes-turned"), "et", "reading")).toMatchObject({ original: null, reading: { lang: "en", fallback: true } });
+    const bare: PassageDef = { ...greeting, readings: {} };
+    expect(quoteView(bare, "et", "reading")).toMatchObject({ original: { text: greeting.original }, reading: null, noReading: true });
+    // Whoever wants the original alone misses no reading.
+    expect(quoteView(bare, "et", "seto")).toMatchObject({ original: { text: greeting.original }, reading: null, noReading: false });
+  });
+
+  it("shows no more of a passage that may not show its text, and the original in entirely Seto", () => {
+    for (const quotes of ["both", "seto", "reading"] as const) {
+      expect(quoteView(passage("ditch-slip"), "en", quotes)).toEqual(passageView(passage("ditch-slip"), "en"));
+      expect(quoteView(greeting, "seto", quotes)).toMatchObject({ original: { text: greeting.original }, reading: null, noReading: false });
+    }
+  });
+
+  it("gives a book the phrases of what it shows, which turn only with both languages there", () => {
+    const cut: PassageDef = { ...greeting, original: "Üks, teine.", readings: { en: { ...greeting.readings!.en!, text: "One and another, or so. The end.", phrases: ["One ", "and another, or so. The end."] } } };
+    expect(pagePhrases(quoteView(cut, "en", "both"))).toEqual([
+      { original: "Üks, ", reading: "One " },
+      { original: "teine.", reading: "and another, or so. The end." },
+    ]);
+    expect(pagePhrases(quoteView(cut, "en", "seto"))).toEqual([
+      { original: "Üks, ", reading: null },
+      { original: "teine.", reading: null },
+    ]);
+    // At its own commas and ends, not where the level cuts it to match the original.
+    expect(pagePhrases(quoteView(cut, "en", "reading"))).toEqual([
+      { original: "One and another, ", reading: null },
+      { original: "or so. ", reading: null },
+      { original: "The end.", reading: null },
+    ]);
+    expect(pagePhrases(quoteView(passage("ditch-slip"), "en", "reading"))).toEqual([]);
+  });
+
+  it("has lines that turn only in a level whose books show both languages", () => {
+    expect((["en", "et"] as const).map((mode) => booksTurn(readingYard, mode, "both"))).toEqual([true, true]);
+    for (const quotes of ["seto", "reading"] as const) expect(booksTurn(readingYard, "en", quotes)).toBe(false);
+    // Entirely Seto shows no reading, whatever the player chose before.
+    for (const quotes of ["both", "seto", "reading"] as const) expect(booksTurn(readingYard, "seto", quotes)).toBe(false);
+    // Passages with readings, but no book.
+    expect(yard.books ?? []).toEqual([]);
+    expect(booksTurn(yard, "en", "both")).toBe(false);
+    const bare = { ...readingYard, passages: readingYard.passages!.map((p) => ({ ...p, readings: {} })) };
+    expect(booksTurn(bare, "en", "both")).toBe(false);
+  });
+
+  it("has a screen reader hear what is on the page", () => {
+    expect(pageHeard(quoteView(greeting, "en", "seto"))).toEqual({ text: greeting.original, lang: SETO_TAG, fallback: false });
+    expect(pageHeard(quoteView(greeting, "en", "reading"))).toMatchObject({ text: greeting.readings!.en!.text, lang: "en" });
   });
 });
 
