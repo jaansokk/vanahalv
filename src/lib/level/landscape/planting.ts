@@ -257,7 +257,7 @@ export interface Tufts {
 export const TUFT = 6;
 
 /** How thickly short grass grows on each kind of land, in the order of `LAND_KINDS`. */
-const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.04, "stream-bed": 0.03, sand: 0.05, cinders: 0.01, moss: 0.1 })[k]);
+const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.04, "stream-bed": 0.03, sand: 0.05, cinders: 0.01, moss: 0.1, peat: 0 })[k]);
 /** The side of the square each tuft has, on Elli's ground, in metres. */
 const TUFT_CELL = 0.38;
 

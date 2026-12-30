@@ -21,6 +21,8 @@ const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
   cinders: ["#3a3735", "#5b5652"],
   /** The bright cushions, and the dark hollows between them. */
   moss: ["#5b672b", "#38441f"],
+  /** Brown sand, and the black soil that shows through it. Both have little blue: under the moon's light a neutral brown turns violet. */
+  peat: ["#463c24", "#1c1810"],
 };
 
 const VERTEX_COMMON = /* glsl */ `
@@ -32,6 +34,10 @@ varying vec4 vKindsB;
 varying vec4 vWay;
 varying vec3 vLand;
 varying vec3 vLandNormal;
+#ifdef LAND_PEAT
+  attribute vec2 peat;
+  varying vec2 vPeat;
+#endif
 `;
 
 const VERTEX = /* glsl */ `
@@ -40,6 +46,9 @@ vKindsB = kindsB;
 vWay = way;
 vLand = transformed;
 vLandNormal = objectNormal;
+#ifdef LAND_PEAT
+  vPeat = peat;
+#endif
 `;
 
 const FRAGMENT_COMMON = /* glsl */ `
@@ -48,11 +57,14 @@ varying vec4 vKindsB;
 varying vec4 vWay;
 varying vec3 vLand;
 varying vec3 vLandNormal;
+#ifdef LAND_PEAT
+  varying vec2 vPeat;
+#endif
 uniform sampler2D uLandMap;
 uniform sampler2D uLandNormal;
 uniform sampler2D uLandStone;
-uniform vec3 uKind[ 8 ];
-uniform vec3 uKindToo[ 8 ];
+uniform vec3 uKind[ ${LAND_KINDS.length} ];
+uniform vec3 uKindToo[ ${LAND_KINDS.length} ];
 
 float lHash( vec2 p ) {
   vec3 q = fract( vec3( p.xyx ) * 0.1031 );
@@ -110,12 +122,19 @@ float lNear = 1.0 - smoothstep( 14.0, 34.0, length( vViewPosition ) );
 // What is where, its edges broken up: each kind stands out by a pattern of its own where two meet.
 vec4 lA = vKindsA;
 vec3 lB = vKindsB.xyz;
-// The kinds add up to one, so the last is what the others leave.
-float lC = smoothstep( 0.03, 0.97, 1.0 - dot( vKindsA, vec4( 1.0 ) ) - dot( vKindsB.xyz, vec3( 1.0 ) ) );
+// The kinds add up to one, so the moss is what the others leave.
+float lP = 0.0;
+float lLow = 0.0;
+#ifdef LAND_PEAT
+  lP = vPeat.x;
+  lLow = vPeat.y;
+#endif
+float lC = smoothstep( 0.03, 0.97, 1.0 - dot( vKindsA, vec4( 1.0 ) ) - dot( vKindsB.xyz, vec3( 1.0 ) ) - lP );
 float lEdge = lMid * 0.55 + lFine * 0.45;
 lA = pow( max( vec4( 0.0 ), lA * ( 0.45 + vec4( lEdge, 1.0 - lMid, 1.0 - lEdge, lMid ) * 1.1 ) ), vec4( 3.0 ) );
 lB = pow( max( vec3( 0.0 ), lB * ( 0.45 + vec3( 1.0 - lEdge, lEdge, 1.0 - lFine ) * 1.1 ) ), vec3( 3.0 ) );
 lC = pow( max( 0.0, lC * ( 0.45 + lMid * 1.1 ) ), 3.0 );
+lP = pow( max( 0.0, lP * ( 0.45 + ( 1.0 - lEdge ) * 1.1 ) ), 3.0 );
 
 // The road's two ruts, wandering a little and never as wide for long, and the grass that stands
 // between them, as wide as it has been left. A footpath is one rut.
@@ -131,10 +150,11 @@ float lFeet = smoothstep( 0.22, -0.12, abs( vWay.x ) - vWay.y * 0.6 + 0.3 * lRag
 float lRut = mix( lFeet, lWheels * ( 0.62 + 0.5 * lNoise( lp * 0.27 + ( vWay.x < 0.0 ? 5.0 : 37.0 ) ) ), vWay.z );
 lA.x += lStrip * lA.z * 1.7;
 lA.z *= 1.0 - 0.85 * lStrip;
-float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + lC + 1e-5;
+float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + lC + lP + 1e-5;
 lA /= lAll;
 lB /= lAll;
 lC /= lAll;
+lP /= lAll;
 
 // The photo at two sizes, turned, so that it is never seen to repeat, and down the side of a bank.
 vec3 lUp = normalize( vLandNormal );
@@ -196,9 +216,26 @@ if ( lC > 0.01 ) {
   float lLitterToo = smoothstep( 0.52, 0.68, lNoise( lp * 0.47 + 90.0 ) * 0.7 + lMid * 0.3 ) * ( 1.0 - 0.6 * lCushion );
   land += lC * mix( lMossy, lPhoto * uKind[ 1 ] * 0.9, lLitterToo );
 }
+#ifdef LAND_PEAT
+if ( lP > 0.004 ) {
+  // Brown sand, with black soil showing through it, more of it the nearer the water.
+  float lBlack = smoothstep( 0.4, 0.6, lNoise( lp * 0.62 + 12.0 ) * 0.5 + lMid * 0.3 + lFine * 0.2 + 0.45 * ( lLow - 0.55 ) );
+  vec3 lBank = mix( uKind[ 8 ] * ( 0.7 + 0.55 * lFine ), uKindToo[ 8 ] * ( 0.6 + 0.8 * lFine ), lBlack ) * mix( 1.0, lGrain, 0.6 );
+  // Needles and bits: strewn over the dry of it, and washed up in lines where the water stood.
+  float lWashed = smoothstep( 0.09, 0.0, abs( lLow - 0.62 + 0.3 * ( lMid - 0.5 ) ) ) + 0.7 * smoothstep( 0.07, 0.0, abs( lLow - 0.36 + 0.3 * ( lMid - 0.5 ) ) );
+  float lStrewnToo = smoothstep( 0.42, 0.7, lNoise( lp * 0.9 + 27.0 ) ) * ( 1.0 - lLow );
+  lBank = mix( lBank, vec3( 0.055, 0.038, 0.016 ), 0.8 * lNeedles( lp ) * min( 1.0, lWashed + lStrewnToo ) * mix( 0.5, 1.0, lNear ) );
+  // Black and wet along the water.
+  land += lP * lBank * ( 1.0 - 0.45 * smoothstep( 0.6, 1.0, lLow ) );
+}
+#endif
 // Bare earth and roots where a bank is too steep for grass.
 land = mix( land, uKindToo[ 2 ] * mix( 1.0, lGrain, 0.8 ) * 0.8, lSteep * ( 1.0 - lB.x ) * 0.85 );
 land *= 1.0 - 0.45 * vKindsB.w;
+#ifdef LAND_PEAT
+  // And what grows down to it is darker at its foot.
+  land *= 1.0 - 0.35 * ( 1.0 - lP ) * smoothstep( 0.5, 1.0, lLow );
+#endif
 diffuseColor.rgb = land;
 `;
 
@@ -208,24 +245,39 @@ roughnessFactor = mix( 0.95, 0.72, lA.w * 0.8 + 0.4 * lRut );
 roughnessFactor = mix( roughnessFactor, 0.6, vKindsB.w * 0.8 );
 `;
 
+/**
+ * Peat takes the light and gives none back as a shine, and nor does what grows right by the water. Any
+ * shine there is as strong as a low moon's light and as blue, so that dark ground looks like silver.
+ */
+const NO_SHINE = /* glsl */ `
+#ifdef LAND_PEAT
+{
+  float shines = 1.0 - 0.95 * max( lP, lLow );
+  material.specularColor *= shines;
+  material.specularF90 *= shines;
+}
+#endif
+`;
+
 const NORMAL = /* glsl */ `
 {
   vec3 tn = texture2D( uLandNormal, lp / 2.4 ).xyz * 2.0 - 1.0;
   // The photo's own relief, laid on the land's slope: strong on a forest's floor, slight on a road.
-  float strength = ( lA.x * 0.7 + lA.y + lA.z * 0.45 + lA.w * 0.35 + lB.x * 0.2 + lB.z * 0.6 + lC * 0.45 ) * ( 1.0 - lSteep );
+  float strength = ( lA.x * 0.7 + lA.y + lA.z * 0.45 + lA.w * 0.35 + lB.x * 0.2 + lB.z * 0.6 + lC * 0.45 + lP * 0.6 ) * ( 1.0 - lSteep );
   vec3 bent = normalize( vec3( lUp.x + tn.x * strength, lUp.y, lUp.z + tn.y * strength ) );
   normal = normalize( ( viewMatrix * vec4( bent, 0.0 ) ).xyz );
   float h = lB.x * max( lPeb.x * 0.02, lCob * lBig.x * 0.055 );
   h += lB.y * 0.006 * sin( lp.x * 21.0 + 5.0 * lMid + lp.y * 6.0 );
-  h += lA.z * ( 0.012 * lFine - 0.055 * lRut + 0.009 * lGrit ) + lA.w * 0.014 * lMid + lB.z * 0.02 * lFine;
+  h += lA.z * ( 0.012 * lFine - 0.055 * lRut + 0.009 * lGrit ) + lA.w * 0.014 * lMid + lB.z * 0.02 * lFine + lP * 0.02 * lFine;
   normal = lBump( - vViewPosition, normal, h * lNear, faceDirection );
 }
 `;
 
-/** The land's material. Its photos are the game's own, loaded once and shared. */
-export function groundMaterial(): MeshStandardMaterial {
+/** The land's material. Its photos are the game's own, loaded once and shared. Only land with `peat` in it pays for drawing that. */
+export function groundMaterial(peat = false): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1 });
   m.name = "land";
+  if (peat) m.defines = { ...m.defines, LAND_PEAT: "" };
   const uniforms = {
     uLandMap: { value: photoMaps("forrest_ground_03").map },
     uLandNormal: { value: photoMaps("forrest_ground_03").normal },
@@ -240,8 +292,9 @@ export function groundMaterial(): MeshStandardMaterial {
       .replace("#include <common>", `#include <common>\n${FRAGMENT_COMMON}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${COLOUR}`)
       .replace("#include <roughnessmap_fragment>", ROUGHNESS)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`);
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`)
+      .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${NO_SHINE}`);
   };
-  m.customProgramCacheKey = () => "land-3";
+  m.customProgramCacheKey = () => "land-4";
   return m;
 }

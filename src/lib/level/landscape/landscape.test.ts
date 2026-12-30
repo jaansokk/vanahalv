@@ -296,6 +296,65 @@ describe("a wood's floor by an invented lake", () => {
     // In the middle of each strip it is that strip.
     for (const i of [0, 1, 2]) expect(here.walked(12, -4 + i * wide)!).toBeCloseTo(landOf(wood())!.walked(12, -4 + i * wide)!, 3);
   });
+
+  describe("with a shore of peat", () => {
+    /** The same lake, drawn up to a hand under the floor's height, with grass on the land that the peat lies over. */
+    const surface = -0.1;
+    const shored = (shore: (typeof LAND_KINDS)[number]): LevelModule => ({
+      ...module,
+      shapes: module.shapes!.map((s) => (s.id === "lake" ? { ...s, at: [14, surface - 0.45, 0] as const } : s)),
+      landscape: { ...module.landscape!, ground: [{ shapes: ["floor", "strip-0", "strip-1", "strip-2"], of: "meadow" }, { shapes: ["bed"], of: shore }], water: [{ shape: "lake", shore, dark: true }] },
+    });
+    const peaty = shored("peat");
+    const land = landOf(peaty)!;
+    const share = (x: number, z: number) => land.kinds(x, z)[LAND_KINDS.indexOf("peat")]!;
+    const along = Array.from({ length: 56 }, (_, i) => -5.5 + i * 0.2);
+
+    it("is a level that holds together, and peat is named among the kinds where one is wrong", () => {
+      expect(validateLevel(peaty).problems.filter((i) => i.code === "bad-landscape")).toEqual([]);
+      const wrong = validateLevel(shored("turf" as "peat")).problems.filter((i) => i.code === "bad-landscape");
+      expect(wrong.map((i) => i.path)).toContain("landscape.water[0].shore");
+      expect(wrong[0]!.message).toContain("peat");
+    });
+
+    it("is bare under the water, and overgrown up the bank to no straight line", () => {
+      for (const z of along) {
+        expect(share(11.6, z), `${z}`).toBeGreaterThan(0.95);
+        expect(share(8.5, z), `${z}`).toBeLessThan(0.01);
+      }
+      // Half-way up from the water, one place is bare and another grown over.
+      const half = along.map((z) => share(10.15, z));
+      expect(Math.max(...half) - Math.min(...half)).toBeGreaterThan(0.5);
+      for (const z of along) expect(land.kinds(10.15, z).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
+    });
+
+    it("tells the drawing how low it lies, and never that it is wet, which shines", () => {
+      let [lowest, highest] = [1, 0];
+      for (const p of landPieces(land)) {
+        for (let i = 0; i < p.positions.length / 3; i++) {
+          expect(p.kindsB[i * 4 + 3]).toBe(0);
+          const [x, y, z] = p.positions.subarray(i * 3, i * 3 + 3) as unknown as [number, number, number];
+          if (x > 10 && x < 17 && Math.abs(z) < 6 && y < surface) lowest = Math.min(lowest, p.peat![i * 2 + 1]!);
+          if (x < 8) highest = Math.max(highest, p.peat![i * 2 + 1]!);
+        }
+      }
+      expect([lowest, highest]).toEqual([1, 0]);
+    });
+
+    it("costs a level without any nothing, and leaves its wet shores as they were", () => {
+      const muddy = landPieces(landOf(shored("mud"))!);
+      expect(muddy.every((p) => p.peat === null)).toBe(true);
+      expect(muddy.some((p) => p.kindsB.some((v, i) => i % 4 === 3 && v > 200))).toBe(true);
+      expect(pieces.every((p) => p.peat === null)).toBe(true);
+    });
+
+    it("has no short grass on it, and grass by it", () => {
+      const { data, count } = tuftsOf(peaty, land);
+      const by = Array.from({ length: count }, (_, i) => ({ x: data[i * TUFT]!, z: data[i * TUFT + 2]! })).filter((t) => Math.abs(t.z) < 6);
+      expect(by.filter((t) => t.x > 8 && t.x < 10).length).toBeGreaterThan(20);
+      for (const t of by) expect(share(t.x, t.z), `${t.x}, ${t.z}`).toBeLessThan(0.999);
+    });
+  });
 });
 
 describe("what is planted", () => {

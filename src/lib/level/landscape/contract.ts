@@ -4,8 +4,11 @@
 
 import type { Area, Id, Spot } from "../contract";
 
-/** What land can be made of. */
-export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss"] as const;
+/**
+ * What land can be made of. `peat` is the bare ground by a forest lake: brown sand with black soil
+ * showing through it and dropped needles on it, darkest by the water, and with no shine to it.
+ */
+export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss", "peat"] as const;
 export type LandKind = (typeof LAND_KINDS)[number];
 
 /** What can stand or lie on it. */
@@ -52,6 +55,8 @@ export interface RiseDef {
  * Still water: a stretch beyond play, under which the land goes down from a ragged shore, or a
  * `water` shape of the level's, drawn as the same water in place of its box. With `dark` it is a forest
  * lake's or a bog pool's: greenish black from a step off its shore, and it gives back little of the sky.
+ * A `shore` of `peat` is bare only where it lies low, and unevenly: what grows on the land under it comes
+ * down over it in tongues, here and there right to the water.
  */
 export type WaterDef = ({ in: Area; y: number } | { shape: Id }) & { shore?: LandKind; dark?: true };
 

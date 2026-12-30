@@ -24,20 +24,23 @@ const GRASS_PIECE = 20;
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 function LandMesh({ land }: { land: Land }) {
-  const material = useMemo(() => groundMaterial(), []);
+  const pieces = useMemo(() => landPieces(land), [land]);
+  const peaty = pieces.some((p) => p.peat !== null);
+  const material = useMemo(() => groundMaterial(peaty), [peaty]);
   const geometries = useMemo(
     () =>
-      landPieces(land).map((p) => {
+      pieces.map((p) => {
         const g = new BufferGeometry();
         g.setAttribute("position", new BufferAttribute(p.positions, 3));
         g.setAttribute("normal", new BufferAttribute(p.normals, 3));
         g.setAttribute("kindsA", new BufferAttribute(p.kindsA, 4, true));
         g.setAttribute("kindsB", new BufferAttribute(p.kindsB, 4, true));
+        if (p.peat) g.setAttribute("peat", new BufferAttribute(p.peat, 2));
         g.setAttribute("way", new BufferAttribute(p.way, 4));
         g.setIndex(new BufferAttribute(p.indices, 1));
         return g;
       }),
-    [land],
+    [pieces],
   );
   useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
   useEffect(() => () => material.dispose(), [material]);
