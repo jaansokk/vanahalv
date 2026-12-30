@@ -152,6 +152,32 @@ const eatSitting: Move = {
   ],
 };
 
+/** The forefinger of his left hand, up beside his face and out from him, where it stands clear of his clothes from any side. */
+const fingerUp = (up = 0): Hold => ({ at: [0.32, 0.3 + up, 0.52], from: "level", elbow: [0.5, -1, 0.5], palm: [-0.8, 0.1, -0.6], along: [-0.25, 1, 0.1], grip: 0.95 });
+/** At a table he holds up a finger and looks at it, then at what lies there, `towards` which his head turns, and then at who sits round the corner to his left. */
+const minds = (label: string, towards: V3): Move => ({
+  label,
+  loops: true,
+  seconds: 7.5,
+  enter: 0.6,
+  seat: 0.45,
+  tool: "finger",
+  keys: [
+    { ...seated, t: 0 },
+    { t: 0.06, lean: [2, 0, 0], l: { ...lifted, grip: 0.9 } },
+    { t: 0.15, lean: [0, 0, 0], back: [6, 0, 5], head: [-2, 0, 34], l: fingerUp() },
+    { t: 0.23, head: [1, 3, 32], l: fingerUp(0.05) },
+    { t: 0.34, head: [-2, -2, 34], l: fingerUp(0.01) },
+    { t: 0.42, lean: [5, 0, 0], back: [11, 0, towards[2] * 0.2], head: towards, l: fingerUp(-0.02) },
+    { t: 0.56, head: [towards[0] - 3, 0, towards[2]], l: fingerUp(-0.02) },
+    { t: 0.64, lean: [1, 0, 0], back: [6, 0, 8], head: [-3, 0, 48], l: fingerUp(-0.16) },
+    { t: 0.8, head: [0, 4, 50], l: fingerUp(-0.18) },
+    { t: 0.88, lean: seated.lean, back: seated.back, head: [2, 0, 14], l: { ...lifted, grip: 0.6 } },
+    { t: 0.94, head: seated.head, l: onSeat },
+    { ...seated, t: 1 },
+  ],
+});
+
 /** On one knee before a heap: `low` is how far he is bent to it, from 0 to 1, and `turn` how far he is turned to the left, where he has the hat. It rests on his knee, the left hand on its brim. */
 const kneels = (t: number, low: number, turn: number, r: Hold): Key => ({
   t, hips: [0, 0.46, -0.04 + 0.07 * low], lean: [6 + 26 * low, 0, turn * 0.5], back: [8 + 22 * low, 0, turn * 0.7], head: [8 - 20 * low, 0, turn * 0.4],
@@ -306,6 +332,9 @@ export const BOY: Readonly<Record<string, Move>> = {
   eat,
   "eat-one-handed": eatOneHanded,
   "eat-sitting": eatSitting,
+  // His hat stands on the table to his right, and the plate before him.
+  "finger-or-hat": minds("Look from his finger to his hat", [22, 0, -30]),
+  "finger-or-plate": minds("Look from his finger to the plate", [25, 0, 6]),
   fill,
   bring,
   "bring-light": bringLight,

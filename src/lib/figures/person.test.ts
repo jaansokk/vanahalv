@@ -1036,6 +1036,41 @@ describe("what one of them does", () => {
     }
   });
 
+  it("the old woman puts a fingertip to what is at the height of her chest, an arm's length ahead of her", () => {
+    const one = standing(person("woman-old"));
+    one.show("point", 1);
+    const joint = one.held[one.person.held.indexOf("finger")]!;
+    const tip = new Vector3(0, 0.1, 0).applyMatrix4(joint);
+    expect(Math.abs(tip.x)).toBeLessThan(0.08);
+    expect(Math.abs(tip.y - 0.98)).toBeLessThan(0.05);
+    expect(Math.abs(tip.z - 0.75)).toBeLessThan(0.06);
+    expect(new Vector3().setFromMatrixColumn(joint, 1).z).toBeGreaterThan(0.9);
+  });
+
+  it.each([["finger-or-hat", -1], ["finger-or-plate", 0]] as const)("the boy sits and looks from his finger to what lies there, and to who sits at his left (%s)", (does, aside) => {
+    const one = standing(person("boy"));
+    /** Where his face is turned: to his left, and up. */
+    const looks = (t: number) => {
+      one.show(does, t);
+      const head = one.rig.bones.get("Head")!.matrixWorld.clone().multiply(one.person.inverses[boneNumber("Head")]!);
+      return new Vector3(0, 0, 1).transformDirection(head);
+    };
+    looks(0.23);
+    const joint = one.held[one.person.held.indexOf("finger")]!;
+    const [tip, head] = [new Vector3(0, 0.1, 0).applyMatrix4(joint), at(one.rig, "Head")];
+    // Up beside his face, clear of it, and he looks at it.
+    expect(new Vector3().setFromMatrixColumn(joint, 1).y).toBeGreaterThan(0.8);
+    expect(tip.y - head.y).toBeGreaterThan(0);
+    expect(tip.x - head.x).toBeGreaterThan(0.17);
+    expect(looks(0.23).angleTo(tip.clone().sub(head).setY(0).normalize())).toBeLessThan(0.45);
+    const [there, her] = [looks(0.5), looks(0.75)];
+    expect(there.y).toBeLessThan(-0.3);
+    if (aside) expect(there.x).toBeLessThan(-0.3);
+    else expect(Math.abs(there.x)).toBeLessThan(0.25);
+    expect(her.x).toBeGreaterThan(0.5);
+    expect(her.y).toBeGreaterThan(there.y + 0.2);
+  });
+
   it("the old woman's hand reaches the ground, and comes up before her face", () => {
     const one = standing(person("woman-old"));
     one.show("lift", 0.47);

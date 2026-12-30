@@ -77,6 +77,8 @@ const FELT: readonly (readonly [share: number, out: number, y: number])[] = [
 const BAND = [0.115, 0.098] as const;
 /** How far from its middle the hands have its brim. */
 export const BRIM_HELD = 0.155;
+/** How far from the hand's middle its first finger is, towards the thumb, in lengths of the palm (`hands` in ./body.ts). */
+const BY_THE_THUMB = 0.3;
 /** How far off the palm the brim is: less than a shaft, since it is thin. */
 const OFF_BRIM = 0.018;
 
@@ -186,6 +188,8 @@ const TOOLS = {
     { surface: "ironWorn", geometry: cut([[-0.121, -1.02], [-0.085, -1.03], [-0.07, -1.09], [0, -1.115], [0.07, -1.09], [0.085, -1.03], [0.121, -1.02], [0.116, -1.13], [0.07, -1.2], [0, -1.225], [-0.07, -1.2], [-0.116, -1.13]], 0.044, [], 0.012) },
   ],
   twig: (): Drawn[] => [{ surface: "wood", geometry: bent([[0, -0.05, 0], [0.003, 0.02, 0.002], [-0.002, 0.08, -0.002], [0.001, 0.15, 0.003]], knotted(0.0085, 0.0065, [0.35, 0.68], 0.3), 7, 18) }],
+  // The hands' fingers bend all together, so one that points is a finger of its own, out of the closed left hand where the first one is. A little longer and thicker than life, or it is lost at the game's distance.
+  finger: (): Drawn[] => [{ surface: "skin", geometry: bent([[0, -0.012, 0], [0, 0.034, 0.002], [0, 0.07, 0], [0, 0.1, -0.004]], (t) => 0.013 - 0.003 * t - (t > 0.9 ? 0.004 : 0), 6, 5) }],
   hat: felt,
 } as const;
 export type Tool = keyof typeof TOOLS;
@@ -274,6 +278,15 @@ export function takeUp(rig: Rig, performer: Performer, held: readonly Held[], jo
       const [hand, fingers] = [rig.bones.get("hand_l")!, rig.bones.get("fingers_l")!];
       along.setFromMatrixPosition(fingers.matrixWorld).sub(edge.setFromMatrixPosition(hand.matrixWorld)).normalize();
       stand(joint, lower, along);
+    } else if (what === "finger") {
+      // On from the knuckle by the thumb, the way the hand points.
+      const [hand, fingers] = [rig.bones.get("hand_l")!, rig.bones.get("fingers_l")!];
+      hand.getWorldQuaternion(turn).multiply(rest.copy(rig.world.get("hand_l")!).invert());
+      upper.setFromMatrixPosition(fingers.matrixWorld);
+      along.copy(upper).sub(lower.setFromMatrixPosition(hand.matrixWorld));
+      const palm = along.length();
+      along.normalize();
+      stand(joint, upper.addScaledVector(side.set(0, 0, 1).applyQuaternion(turn), palm * BY_THE_THUMB), along);
     } else if (what === "hat") {
       // Its brim is in the left hand and the rest of it to the right of that, as the chest is turned, or behind it as far as the posture turns it.
       rig.bones.get("spine_03")!.getWorldQuaternion(turn).multiply(rest.copy(rig.world.get("spine_03")!).invert());

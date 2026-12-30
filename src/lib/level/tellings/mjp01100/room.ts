@@ -61,6 +61,9 @@ const WOOD = { x: -0.7, z: 3.55 } as const;
 const STICK = { x: 1.25, z: -0.93 } as const;
 
 const sits: CompanionChange = { doing: "waiting", place: { location: ROOM, ...BY_HIS_STOOL }, stays: { sit: BOYS_SEAT } };
+/** While it is for Elli to choose, he looks from his finger to what there is instead of it, and to her, again and again. */
+const MINDS = { twig: "finger-or-hat", bone: "finger-or-plate" } as const;
+const minds = (what: Thing): CompanionChange => ({ ...sits, stays: { sit: BOYS_SEAT, does: MINDS[what] } });
 /** The old woman, before the house, while they eat. */
 const picks: CompanionChange = { doing: "waiting", place: { location: "clearing", ...AT_HER_BERRIES }, stays: { does: "pick", yaw: 60 } };
 const waits = (x: number, z: number): CompanionChange => ({ doing: "waiting", place: inRoom(x, z) });
@@ -310,7 +313,7 @@ export const roomScene: Scene = {
       prompt: "sit-and-eat",
       reach: 2.2,
       offered: (ctx) => ctx.solved("in-the-house") && !ctx.solved("bowl-empty"),
-      act: ({ world }) => ({ stage: "they-empty-the-bowl", objects: { bowl: { state: "empty" }, basket: setDown(world) }, companions: { boy: sits }, solve: "bowl-empty", checkpoint: AT_THE_TABLE }),
+      act: ({ world }) => ({ stage: "they-empty-the-bowl", objects: { bowl: { state: "empty" }, basket: setDown(world) }, companions: { boy: minds("twig") }, solve: "bowl-empty", checkpoint: AT_THE_TABLE }),
     },
     {
       id: "eat-the-bird",
@@ -318,7 +321,7 @@ export const roomScene: Scene = {
       prompt: "eat-the-bird",
       reach: 2.2,
       offered: (ctx) => ctx.solved("twig-shown") && !ctx.solved("bird-eaten"),
-      act: () => ({ stage: "they-eat-the-bird", objects: { bird: { state: "eaten" } }, companions: { boy: sits }, solve: "bird-eaten", checkpoint: AT_THE_TABLE }),
+      act: () => ({ stage: "they-eat-the-bird", objects: { bird: { state: "eaten" } }, companions: { boy: minds("bone") }, solve: "bird-eaten", checkpoint: AT_THE_TABLE }),
     },
     {
       id: "eat-the-pie",
@@ -548,13 +551,13 @@ export const roomScene: Scene = {
     comeIn("they-are-at-the-table", { walk: { "old-woman": AT_HER_BERRIES }, does: { "old-woman": "pick" } }, {}),
     // Or something has held her up at the door, or in the house. Nobody sees her as it falls shut, and she is at her berries.
     comeIn("she-is-at-her-berries", { vanish: ["old-woman"] }, { enter: { "old-woman": AT_HER_BERRIES }, does: { "old-woman": "pick" } }),
-    eats("they-empty-the-bowl", [{ seconds: 2, objects: { bowl: { state: "empty" } }, ...EATS }, { seconds: 1.6, does: { boy: "sit" }, elli: { face: { ...HAT } } }], [
+    eats("they-empty-the-bowl", [{ seconds: 2, objects: { bowl: { state: "empty" } }, ...EATS }, { seconds: 2.4, does: { boy: MINDS.twig }, elli: { face: { ...HAT } } }], [
       // He has begun already. She sets her basket down first.
       { seconds: 0.5, does: EATS.does, basket: { stand: BASKET.stand, down: BASKET.at } },
     ]),
     sheLooks("twig"),
     ...fingerGiven("twig"),
-    eats("they-eat-the-bird", [{ seconds: 2, objects: { bird: { state: "eaten" } }, ...EATS }, { seconds: 1.2, does: { boy: "sit" }, elli: { face: { ...DISH.eaten } } }]),
+    eats("they-eat-the-bird", [{ seconds: 2, objects: { bird: { state: "eaten" } }, ...EATS }, { seconds: 2.4, does: { boy: MINDS.bone }, elli: { face: { ...DISH.eaten } } }]),
     sheLooks("bone"),
     ...fingerGiven("bone"),
     eats("she-comes-anyway", [

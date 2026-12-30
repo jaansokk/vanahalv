@@ -42,6 +42,15 @@ describe("what is held out to her", () => {
     expect([offered(level, second, STOOL), offered(level, second, PLATE), offered(level, second, DOOR)]).toEqual([null, "give-the-bone", "give-the-finger"]);
   });
 
+  it("is what the boy looks at from his finger, for as long as it is hers to choose", () => {
+    const boy = (s: LevelState) => s.world.companions!.boy!.stays;
+    expect([boy(first)?.does, boy(second)?.does]).toEqual(["finger-or-hat", "finger-or-plate"]);
+    expect(boy(resumed(level, first))).toEqual(boy(first));
+    // Seated all the while, and no longer at it once she has chosen.
+    expect(boy(first)?.sit).toEqual(boy(at("the-twig-is-shown"))?.sit);
+    expect([boy(at("in-the-house"))?.does, boy(at("the-twig-is-shown"))?.does, boy(at("the-bone-is-shown"))?.does]).toEqual([undefined, undefined, undefined]);
+  });
+
   it("is offered all along the table's near side, however she comes to it", () => {
     const alongside = [-0.65, -0.45, -0.25, 0, 0.25, 0.5].map((x) => ({ location: "room", ...by(0.25 + x, 1.1 + 0.62) }));
     expect(alongside.map((p) => [offered(level, first, p), offered(level, second, p)])).toEqual(alongside.map(() => ["give-the-twig", "give-the-bone"]));

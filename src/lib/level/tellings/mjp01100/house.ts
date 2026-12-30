@@ -36,8 +36,8 @@ export const SWING = { ...by(OUT.x + 0.065, DOOR.to), reach: 1.08 } as const;
 export const BY_THE_DOOR = by(OUT.x + 0.55, 0.55);
 /** What has to be clear before it opens: its swing, where the old woman comes out and stands, and the boy's place at the wall. */
 const BEFORE_THE_DOOR: Area = { x: [by(IN.x, 0).x, by(4.3, 0).x], z: [by(0, 0.2).z, by(0, 3.3).z] };
-/** Beside the open door, where she shows them the keyhole. */
-const AT_THE_OPEN_KEYHOLE = by(OUT.x + 0.7, OPEN_LOCK - 0.4);
+/** Beside the open door, an arm's length from the keyhole, where she puts a fingertip to it. */
+const AT_THE_OPEN_KEYHOLE = by(OUT.x + 0.84, OPEN_LOCK - 0.55);
 /** Where the boy tears at the wall, and where Elli does, beside him: the house has its two bites there. */
 const HOLES = { boy: by(OUT.x + 0.15, 0.54, 0.97), elli: by(OUT.x + 0.15, -0.08, 0.67) } as const;
 const BOY_EATS = by(OUT.x + 0.5, 0.5);
@@ -139,7 +139,7 @@ export const houseScene: Scene = {
   ],
   moments: [
     {
-      // She asks why they tear at her walls, and has them in to eat. She shows them the keyhole in the open
+      // She asks why they tear at her walls, and has them in to eat. She puts a finger to the keyhole in the open
       // door, for a finger once they have eaten, and goes off to her berries.
       id: "she-asks-them-in",
       beats: [
@@ -151,8 +151,11 @@ export const houseScene: Scene = {
         // Out after it, and not into it.
         { seconds: 1.4, waits: 2, walk: { "old-woman": DOORSTEP }, face: { boy: DOORSTEP } },
         { seconds: 2.1, quote: "my-walls", face: { "old-woman": HOLES.elli, boy: DOORSTEP }, elli: { face: { ...DOORSTEP, y: 1.3 } } },
-        { seconds: 2.4, quote: "come-in", face: { "old-woman": INSIDE_THE_DOOR }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },
-        { seconds: 2.8, quote: "a-finger", walk: { "old-woman": AT_THE_OPEN_KEYHOLE }, face: { "old-woman": OPEN_KEYHOLE }, elli: { face: OPEN_KEYHOLE } },
+        // She beckons, and turns to the open door.
+        { seconds: 1.7, quote: "come-in", does: { "old-woman": "beckon" }, face: { "old-woman": HOLES.elli } },
+        { seconds: 0.8, face: { "old-woman": INSIDE_THE_DOOR }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },
+        // Her finger goes to the keyhole as soon as she is there.
+        { seconds: 3.2, waits: 1, quote: "a-finger", walk: { "old-woman": AT_THE_OPEN_KEYHOLE }, does: { "old-woman": "point" }, face: { "old-woman": OPEN_KEYHOLE }, elli: { face: OPEN_KEYHOLE } },
         { seconds: 0.8, away: null, walk: { "old-woman": AT_HER_BERRIES }, elli: { face: { ...INSIDE_THE_DOOR, y: 0.9 } } },
       ],
     },

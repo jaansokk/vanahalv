@@ -72,8 +72,42 @@ const pick: Move = {
   }),
 };
 
+/** Waves somebody nearer with an empty hand: out, and in to her. */
+const waved: Hold = { at: [0.16, 0.02, 0.88], from: "level", elbow: [0.6, -1, 0], palm: [-0.2, 1, 0], along: [-0.15, 0.15, 1], grip: 0.08 };
+const drawn: Hold = { at: [0.08, 0.12, 0.44], from: "level", elbow: [0.7, -1, 0.2], palm: [-0.2, 0.3, -1], along: [-0.2, 1, 0.1], grip: 0.5 };
+const beckon: Move = {
+  label: "Beckon",
+  loops: true,
+  seconds: 1.5,
+  enter: 0.45,
+  keys: [
+    { t: 0, lean: [4, 0, 0], head: [-6, 0, -4], r: waved },
+    { t: 0.42, back: [-1, 0, 4], head: [-2, 0, -6], r: drawn },
+    { t: 0.55, r: { ...drawn, grip: 0.65 } },
+    { t: 1, back: [2, 0, 0], head: [-6, 0, -4], r: waved },
+  ],
+};
+
+/** Puts a fingertip of her left hand to something at the height of her chest and a step ahead, taps it twice, and leaves it there. */
+const touches = (off: number): Hold => ({ at: [-0.04, 1.4, 0.8 - off], from: "place", elbow: [1, -0.6, -0.2], palm: [-0.7, -0.7, 0], along: [0, 0, 1], grip: 0.95 });
+const point: Move = {
+  label: "Put a finger to it",
+  loops: false,
+  seconds: 1.6,
+  enter: 0.4,
+  tool: "finger",
+  keys: [
+    { t: 0 },
+    { t: 0.4, hips: [0, 0.97, 0.03], lean: [8, 0, -10], back: [4, 0, -8], head: [0, 0, 8], l: touches(0.14) },
+    { t: 0.55, l: touches(0) },
+    { t: 0.68, l: touches(0.09) },
+    { t: 0.8, l: touches(0) },
+    { t: 1, l: touches(0) },
+  ],
+};
+
 /** An old woman's movements, without a stick. */
-export const OLD_WOMAN: Readonly<Record<string, Move>> = { sit: sitsHandsInLap, carry: WOMAN.carry!, lift, pick };
+export const OLD_WOMAN: Readonly<Record<string, Move>> = { sit: sitsHandsInLap, carry: WOMAN.carry!, lift, pick, beckon, point };
 
 /** The stooped woman's with the gnarled stick: she waves somebody nearer, tries with her teeth how thin something is, and lies down to show how. `mouth` is how high and how far out her hand comes to it, from her head. */
 export const witchMoves = (stick: Stick, b: Build, mouth: readonly [number, number] = [0, 0.36]): Readonly<Record<string, Move>> => {
