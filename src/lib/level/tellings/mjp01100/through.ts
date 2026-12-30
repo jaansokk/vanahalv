@@ -5,7 +5,7 @@ import type { LevelModule } from "@vanahalv/level";
 import { playthrough, type Passed } from "../../playTesting";
 import { LANDINGS, REEDS } from "./lake";
 import { by, SEAM } from "./way";
-import { HOMEWARD, STOPS, STUMP } from "./wood";
+import { BOOK_STONE, HOMEWARD, STOPS } from "./wood";
 
 type Spot = readonly [x: number, z: number];
 const spot = (x: number, z: number): Spot => [by(x, z).x, by(x, z).z];
@@ -29,7 +29,7 @@ export const STANDS = {
 export function through(level: LevelModule): Passed[] {
   const { step, walks, act, read, passed } = playthrough(level);
   step("start");
-  walks([STUMP.x, STUMP.z + 0.7]);
+  walks([BOOK_STONE.x, BOOK_STONE.z + 0.7]);
   read("wood-book");
   walks(...STOPS.map(({ x }): Spot => [x, 0]), [SEAM.bank + 0.4, REEDS.wood.z + 1]);
   act("call-the-ducks");

@@ -188,6 +188,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["woodshed", "the woodshed", "puukuur", 195, 50.6],
   // Beside them, what grows on a wood's floor, ducks that lie on the grass here, and a room's worth of gold.
   ["old-stump", "the old stump", "vana känd", 207.4, 49],
+  ["flat-stone", "the pale stone", "hele kivi", 205.4, 48.6],
   ["armful-of-wood", "the armful of wood", "sületäis puid", 209, 49],
   ["blueberry-shrub", "the blueberries", "mustikad", 211, 49],
   ["lingonberry-shrub", "the lingonberries", "pohlad", 212.6, 49],

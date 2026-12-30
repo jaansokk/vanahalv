@@ -1916,6 +1916,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.
 
+### Broad pale stone with a level top
+
+`flat-stone`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a field stone of the common kind, broken by ice and split level across its top, with no moss or lichen on it.
+
 ### Robbers' forest house
 
 `robbers-house`. Pending Kaisa Langer's review. Jaan gave a preliminary yes to following farm buildings, without carved ornament.

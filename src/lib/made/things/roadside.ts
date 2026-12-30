@@ -1,7 +1,7 @@
 // What lies and waits along a road: a dark hump that opens its eyes at night, the print of a foot far
 // too large, and stones to rest on.
 
-import type { BufferGeometry } from "three";
+import type { BufferAttribute, BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
 import type { MadeThing } from "../contract";
 import { deadwood } from "../deadwood";
@@ -9,6 +9,7 @@ import { eyes, shutEyes, type EyePair } from "../eyes";
 import { Leaves, clamp, ease, mix, plus, ridged, rolls, skin, stem, toned } from "../growing";
 import { bent, merged, put, rod, smooth, type Drawn, type V2, type V3 } from "../kit";
 import { grownIn, restStone } from "../stones";
+import { boulder } from "./shore";
 
 const PI = Math.PI;
 
@@ -299,4 +300,36 @@ const stoneSeat: MadeThing = {
   guessed: "All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.",
 };
 
-export default [nightDevil, giantFootprint, giantFootprintLeft, hitchingPosts, poleFence, shortFence, stoneSeat];
+/** Broad enough for something to lie on it and be seen from afar. */
+const FLAT = { w: 1.02, h: 0.42, d: 0.84 };
+
+/** A boulder split across: broken faces round it, and a top level enough for a book to lie on. */
+function splitBoulder(): BufferGeometry {
+  const g = boulder(0.56, [1, 0.86, 0.84], 5, 5);
+  const at = g.getAttribute("position") as BufferAttribute;
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i) + 0.08, at.getZ(i)];
+    const top = FLAT.h + 0.006 * rolls(x * 5, 2, z * 5) - 0.12 * ease(0.27, 0.5, Math.hypot(x, z * 1.2));
+    at.setY(i, y > top - 0.04 ? top - 0.04 + 0.04 * Math.tanh((y - top + 0.04) / 0.04) : y);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+const flatStone: MadeThing = {
+  id: "flat-stone",
+  name: "Broad pale stone with a level top",
+  category: "prop",
+  settings: ["forest", "road", "yard", "water"],
+  // Its sides pale, so that it is seen from afar, and its top greyer with the weather, so that what lies on it stands out.
+  draw: () => [
+    { surface: "granite", geometry: toned(splitBoulder(), (x, y, z) => (1.5 - 0.95 * ease(FLAT.h - 0.05, FLAT.h - 0.01, y)) * (0.8 + 0.2 * ease(0, 0.12, y)) * (1 + 0.1 * rolls(x * 4, y * 4 + 7, z * 4))) },
+    { surface: "grass", geometry: grownIn(FLAT.w, FLAT.d, 33, 20) },
+  ],
+  body: [{ at: [0, FLAT.h / 2, 0], size: [FLAT.w * 0.9, FLAT.h, FLAT.d * 0.9] }],
+  references: [],
+  changed: "",
+  guessed: "All of it: a field stone of the common kind, broken by ice and split level across its top, with no moss or lichen on it.",
+};
+
+export default [nightDevil, giantFootprint, giantFootprintLeft, hitchingPosts, poleFence, shortFence, stoneSeat, flatStone];

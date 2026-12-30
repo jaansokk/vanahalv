@@ -9,7 +9,8 @@ import { ACROSS, RIGHT_ACROSS, SEAM, tuft } from "./way";
 const PLACE = "wood";
 const EAST = 112;
 export const START = { x: 76, z: 0 } as const;
-export const STUMP = { x: 74.9, z: -2.6 } as const;
+/** The stone that the book lies on, ahead of her as she sets out: bare, and in the sun, so that nobody misses it. */
+export const BOOK_STONE = { x: 71.7, z: -0.3 } as const;
 
 /** Where he stops at the water's edge, looking at the ducks. */
 export const BY_THE_WATER = { x: 26.9, z: 1.7 } as const;
@@ -38,7 +39,7 @@ export const picks = (id: string, i: number): InteractionDef => ({
   },
 });
 
-const book = placeBook({ id: "wood-book", name: "book", location: PLACE, at: { ...STUMP, y: 0.4 }, yaw: 60, passages: ["berry-picking"] });
+const book = placeBook({ id: "wood-book", name: "book", location: PLACE, at: { ...BOOK_STONE, y: 0.42 }, yaw: 60, passages: ["berry-picking"] });
 
 /**
  * The boy goes on from his stop at `from` to `to` as Elli comes near him, out to the lake or `home`. Once she
@@ -115,7 +116,7 @@ export const woodScene: Scene = {
     book: ["a book", "raamat"],
     fence: ["the fence", "aed"],
     home: ["home", "kodu"],
-    stump: ["the old stump", "vana känd"],
+    stone: ["a stone", "kivi"],
     pick: ["Pick berries", "Korja marju"],
     "ending-home": ["Home again.", "Jälle kodus."],
   },
@@ -136,7 +137,7 @@ export const woodScene: Scene = {
     ...BOUNDS,
   ],
   objects: [
-    placeMade("old-stump", { id: "wood-stump", name: "stump", location: PLACE, at: STUMP, yaw: 30 }).object,
+    placeMade("flat-stone", { id: "book-stone", name: "stone", location: PLACE, at: BOOK_STONE, yaw: 30 }).object,
     book.object,
     // On Elli's arm from first to last: `basket` in ../mjp01100.level.ts.
     placeMade("berry-basket", { id: "basket", name: "basket", location: PLACE, at: { x: START.x, z: START.z - 0.5 }, state: "half-full" }).object,
