@@ -18,12 +18,11 @@ import type { ArrivalDef, Id, LevelModule, LevelState, Place, SeatDef, Spot, Wor
 import { eased } from "./gliding";
 import { glidingIn, seatIn, stagedState, wayOf, type Staging } from "./moments";
 import { groundDistance, inArea, locationAt } from "./place";
-import { stopsOn, sweepsWhen, together, type Stop } from "./playTesting";
+import { groundAbout, stopsOn, sweepsWhen, together, type Stop } from "./playTesting";
 import { boxesIn, worldTerrain } from "./reach";
 import { SIT, UPRIGHT, beforeSeat, seatAhead, stepSeated, wayTo, type Seated } from "./sitting";
 import { arrivalAt, arrive, commitStaged, dueFor, failStaged, finishBook, hazardsNow, interact, offerAt, offers, seePage, type Due, type Staged, type Stands, type Step } from "./state";
 import { stepSweeps } from "./sweeps";
-import { walkable } from "./walking";
 
 /** How it plays, in metres and seconds. */
 const PLAYS = {
@@ -276,27 +275,13 @@ class Cues {
     return [...(fits(at) ? [at] : []), ...this.ground(state, at, to ? [at, to] : [at], PLAYS.round).filter(fits)];
   }
 
-  /** Every other spot of the grid that she can walk to from `at`, up to `round` metres round `ends`. */
+  /** `groundAbout`, once for each world. */
   private ground({ world }: LevelState, at: Place, ends: readonly Spot[], round: number): readonly Place[] {
-    const area = {
-      x: [Math.min(...ends.map((p) => p.x)) - round, Math.max(...ends.map((p) => p.x)) + round],
-      z: [Math.min(...ends.map((p) => p.z)) - round, Math.max(...ends.map((p) => p.z)) + round],
-    } as const;
     let known = this.grounds.get(world);
     if (!known) this.grounds.set(world, (known = new Map()));
-    const key = JSON.stringify([at, area]);
+    const key = JSON.stringify([at, ends, round]);
     let all = known.get(key);
-    if (!all) {
-      all = walkable(this.level, world, at, area).flatMap(({ x, y, z }): Place[] => {
-        const even = [x - at.x, z - at.z].every((d) => Math.abs(Math.round(d / 0.2) * 0.2 - d) < 0.01);
-        const location = locationAt(this.level.locations, { x, z });
-        if (!even || location === null) return [];
-        const lane = this.level.locations.find((l) => l.id === location)!;
-        if (lane.view === "side" && Math.abs(z - (lane.lane ?? 0)) > 0.11) return [];
-        return [{ location, x, z, ...(Math.abs(y) < 0.01 ? {} : { y }) }];
-      });
-      known.set(key, all);
-    }
+    if (!all) known.set(key, (all = groundAbout(this.level, world, at, ends, round)));
     return all;
   }
 }

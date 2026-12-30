@@ -3,11 +3,12 @@
 // frames: for how she jumps and climbs there, see ../traversal/testing.ts.
 
 import { groundBelow } from "../traversal/terrain";
-import type { Id, LevelModule, LevelState, Outcome, Place } from "./contract";
+import type { Id, LevelModule, LevelState, Outcome, Place, Spot, WorldState } from "./contract";
 import { checkpointsAt, locationAt } from "./place";
 import { worldTerrain } from "./reach";
 import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Staged, type Stands, type Step } from "./state";
 import { restartSweeps, stepSweeps, type Sweeps } from "./sweeps";
+import { walkable } from "./walking";
 
 /** Where Elli is on a way through a level, and the state then, with the sweeps she acts among and the moment that is staged there, if either is so. */
 export interface Stop {
@@ -15,6 +16,8 @@ export interface Stop {
   at: Place;
   sweeps?: Sweeps;
   staged?: Staged;
+  /** The last step the way has named by then. */
+  after?: string;
 }
 let stops: Stop[] | null = null;
 
@@ -107,6 +110,22 @@ export const goes = (level: LevelModule, state: LevelState, ...places: Place[]):
 export const caught = (level: LevelModule, state: LevelState, at: Place): boolean =>
   hazardAt(level, state, { x: at.x, y: at.y ?? 0, z: at.z }) !== null || comes(level, state, at).state.kept.restored > state.kept.restored;
 
+/** Every other spot of the grid that Elli can walk to from `at` in `world`, up to `round` metres round `ends`, and in a side view on her lane. */
+export function groundAbout(level: LevelModule, world: WorldState, at: Place, ends: readonly Spot[], round: number): Place[] {
+  const area = {
+    x: [Math.min(...ends.map((p) => p.x)) - round, Math.max(...ends.map((p) => p.x)) + round],
+    z: [Math.min(...ends.map((p) => p.z)) - round, Math.max(...ends.map((p) => p.z)) + round],
+  } as const;
+  return walkable(level, world, at, area).flatMap(({ x, y, z }): Place[] => {
+    const even = [x - at.x, z - at.z].every((d) => Math.abs(Math.round(d / 0.2) * 0.2 - d) < 0.01);
+    const location = locationAt(level.locations, { x, z });
+    if (!even || location === null) return [];
+    const lane = level.locations.find((l) => l.id === location)!;
+    if (lane.view === "side" && Math.abs(z - (lane.lane ?? 0)) > 0.11) return [];
+    return [{ location, x, z, ...(Math.abs(y) < 0.01 ? {} : { y }) }];
+  });
+}
+
 /** A step of the way through a level, by name, and the state it leaves. */
 export interface Passed {
   name: string;
@@ -136,7 +155,7 @@ export interface Playthrough {
 export function playthrough(level: LevelModule): Playthrough {
   const start = level.checkpoints.find((c) => c.id === level.start)!;
   const stop = (sweeps?: Sweeps) => {
-    if (sweeps || stops?.at(-1)?.state !== her.state) stops?.push({ state: her.state, at: her.at, sweeps });
+    if (sweeps || stops?.at(-1)?.state !== her.state) stops?.push({ state: her.state, at: her.at, sweeps, after: her.passed.at(-1)?.name });
   };
   const her: Playthrough = {
     state: begin(level),
