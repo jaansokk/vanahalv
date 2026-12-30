@@ -1,6 +1,5 @@
 // The hole in the box, made from a telling (ERA II 174, 221/3 (5), 1938). Its scenes are in ./mjp01100,
-// one file each, and this joins them. A rough build: boxes stand in for what isn't made yet. Pending an
-// expert's review of the reading.
+// one file each, and this joins them. Pending an expert's review of the reading.
 
 import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
 import { COMPANIONS, NAMES } from "./mjp01100/cast";
