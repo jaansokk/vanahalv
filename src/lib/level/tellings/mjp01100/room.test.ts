@@ -9,6 +9,7 @@ import { actOut, goTo, outing, WALK } from "../../companionsTesting";
 import { comes, does, offered, resumed, together } from "../../playTesting";
 import { beforeSeat, stepSeated, UPRIGHT, wayToSeat } from "../../sitting";
 import { arrivalAt, arrive, commitStaged, interact, type Staged } from "../../state";
+import { SHE_LIES_FOR } from "./room";
 import { STANDS, through } from "./through";
 import { by } from "./way";
 
@@ -89,8 +90,9 @@ describe("what is held out to her", () => {
     }
   });
 
-  it.each([["he-is-lost-twig", first], ["he-is-lost-bone", second], ["he-is-lost-again-twig", first], ["he-is-lost-again-bone", second]] as const)("has him on top of the peel as he lies there, in its middle: %s", (id, before) => {
-    const s = id.includes("again") ? gives(before) : does(level, before, "give-the-finger", DOOR);
+  const lying = comes(level, does(level, at("the-witch-is-in"), "put-wood-in-the-oven", WOOD), WOOD).state;
+  it.each([["he-is-lost-twig", first], ["he-is-lost-bone", second], ["he-is-lost-again-twig", first], ["he-is-lost-again-bone", second], ["she-gets-up", lying]] as const)("has him on top of the peel as he lies there, in its middle: %s", (id, before) => {
+    const s = id === "she-gets-up" ? lying : id.includes("again") ? gives(before) : does(level, before, "give-the-finger", DOOR);
     const { beats } = level.moments!.find((m) => m.id === id)!;
     const lay: { y: number; off: number }[] = [];
     actOut(level, s, gather(level, s, DOOR, s.checkpoint), id, DOOR, 1 / 60, (company, staging) => {
@@ -120,6 +122,33 @@ describe("the oven", () => {
     const inside = does(level, down, "push-the-peel", HANDLE);
     expect(can(inside)).toEqual(new Set(["take-the-basket", "take-the-key", "try-the-low-door"]));
     expect([inside.world.companions!.witch!.doing, inside.world.objects.oven!.state]).toEqual(["away", "shut"]);
+  });
+
+  describe("with the witch on the peel", () => {
+    const lit = does(level, s, "put-wood-in-the-oven", WOOD);
+    const down = comes(level, lit, WOOD).state;
+
+    it("gives them five seconds to take hold of it, wherever she stands, and then it is he who is lost, and they are shown again", () => {
+      for (const where of [WOOD, HANDLE, HAT, DOOR, STOOL]) {
+        expect(comes(level, down, where, { stays: SHE_LIES_FOR - 0.1 }).state).toBe(down);
+        const late = comes(level, down, where, { stays: SHE_LIES_FOR });
+        expect(late.happened).toEqual(["nobody-takes-hold"]);
+        // Back where the boy had shown it wrong: with her there it goes on by itself.
+        expect([late.state.checkpoint, late.state.world]).toEqual(["by-the-oven", lit.world]);
+        const again = comes(level, late.state, WOOD).state;
+        expect(again.world).toEqual(down.world);
+        expect(offered(level, again, HANDLE)).toBe("push-the-peel");
+      }
+    });
+
+    it("doesn't have her get up once they have pushed", () => {
+      const inside = does(level, down, "push-the-peel", HANDLE);
+      expect(comes(level, inside, WOOD, { stays: 60 }).state).toBe(inside);
+    });
+
+    it("can be told from wherever she is as the witch lies down", () => {
+      for (const where of [WOOD, OVEN, HANDLE, here(STANDS.beyondTheTable)]) expect(offered(level, down, where)).toBe("push-the-peel");
+    });
   });
 
   it("has Elli out of the peel's way as she puts the wood in", () => {

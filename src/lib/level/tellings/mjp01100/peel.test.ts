@@ -143,14 +143,15 @@ describe("the peel", () => {
       let begun = 0;
       let apart = 0;
       played(from, (c, st, feet) => {
-        if (st.beat === 0) begun = st.at;
-        else if (st.beat === 1 && apart === 0) {
+        if (st.beat < 2) begun = st.ran;
+        else if (st.beat === 2 && apart === 0) {
           const boy = c.walkers.find((w) => w.id === "boy")!;
           const [hers, his] = [heldBy(st, ELLI)!.place, heldBy(st, "boy")!.place];
           apart = Math.max(Math.hypot(feet.x - hers.x, feet.z - hers.z), Math.hypot(boy.x - his.x, boy.z - his.z), 1e-9);
         }
       });
-      expect([from, begun < 3.5, apart < 0.15]).toEqual([from, true, true]);
+      // Longer only from beside the oven, where she has to go round everything.
+      expect([from, begun < (from.x < by(-0.95, 0).x ? 4.4 : 3.5), apart < 0.15]).toEqual([from, true, true]);
     }
   }, 30_000);
 
