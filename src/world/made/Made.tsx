@@ -102,10 +102,13 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
   });
   const casting = castingsOf(thing, part, layers);
   return (
-    <group ref={ref} position={start.at} quaternion={start.turn} scale={start.scale} visible={start.shown}>
-      {layers.map((l, i) => (
-        <mesh key={l.surface} {...casting[i]!} material={materialOf(l.surface)} receiveShadow={shaded(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
-      ))}
+    // By its name it can be moved apart from the rest (../LevelWorld.tsx `Gliding`).
+    <group name={part}>
+      <group ref={ref} position={start.at} quaternion={start.turn} scale={start.scale} visible={start.shown}>
+        {layers.map((l, i) => (
+          <mesh key={l.surface} {...casting[i]!} material={materialOf(l.surface)} receiveShadow={shaded(l.surface)} renderOrder={shades(l.surface) ? 0 : 1} />
+        ))}
+      </group>
     </group>
   );
 }

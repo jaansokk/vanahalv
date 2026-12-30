@@ -6,7 +6,7 @@
 
 import { body, paced, sized, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow } from "../traversal/terrain";
-import { BODY, type Post } from "./bodies";
+import { BODY, elliParts, heights, nearest, type Post } from "./bodies";
 import type { LevelModule, LevelState, SeatDef, WorldState } from "./contract";
 import { STEP_SPEED } from "./gesture";
 import { groundOf, wayRound } from "./ground";
@@ -58,7 +58,7 @@ const ease = (u: number) => {
 };
 
 /** The way someone on `seat` faces, a unit direction on the ground. */
-export const seatAhead = ({ yaw }: SeatDef): Flat => ({ x: Math.sin(yaw * DEG), z: Math.cos(yaw * DEG) });
+export const seatAhead = ({ yaw }: Pick<SeatDef, "yaw">): Flat => ({ x: Math.sin(yaw * DEG), z: Math.cos(yaw * DEG) });
 
 /** Where Elli stands before `seat`. */
 export function beforeSeat(seat: SeatDef): Flat {
@@ -66,15 +66,25 @@ export function beforeSeat(seat: SeatDef): Flat {
   return { x: seat.x + ahead.x * sized(SIT.before), z: seat.z + ahead.z * sized(SIT.before) };
 }
 
+/** How high above her feet what is under her can be without her stepping up on it, and how far she keeps from what is higher. */
+const [STEPS_UP, CLEAR_OF] = [0.1, 0.05];
+
 /**
  * The corners Elli walks round, from `feet`, on her way to stand at `spot`, clear of what stands
  * still. And clear of `others`, unless that is a long way about: then she goes close by them. None
- * where there is no way to find.
+ * where there is no way to find. With `round` she goes round what she could step up on too, as what she
+ * goes to lift.
  */
-export function wayTo(module: LevelModule, state: LevelState, feet: Vec3, spot: Flat, others: readonly Post[]): readonly Flat[] {
+export function wayTo(module: LevelModule, state: LevelState, feet: Vec3, spot: Flat, others: readonly Post[], round = false): readonly Flat[] {
   const ground = groundOf(module, state, body.height);
+  // What she could step up on is ground to that, so here it is in her way instead.
+  const low = round ? worldTerrain(module, state.world).solids.filter((o) => heights(o)[1] > feet.y + STEPS_UP) : [];
+  const clear = (p: Vec3) => low.every((o) => nearest(elliParts({ ...p, y: feet.y }), o) > CLEAR_OF);
   // Nothing fits between a table and a stool pulled up to it: then she comes to the stool's side.
-  const way = (clear: (p: Vec3) => boolean) => wayRound(ground, feet, spot, clear, 0.5) ?? wayRound(ground, feet, spot, clear, 0.85) ?? [];
+  const way = (free: (p: Vec3) => boolean) => {
+    const passes = (p: Vec3) => clear(p) && free(p);
+    return wayRound(ground, feet, spot, passes, 0.5) ?? wayRound(ground, feet, spot, passes, 0.85) ?? [];
+  };
   const long = (corners: readonly Flat[]) => corners.reduce((sum, p, i) => sum + Math.hypot(p.x - (corners[i - 1] ?? feet).x, p.z - (corners[i - 1] ?? feet).z), 0);
   const straight = way(() => true);
   const about = way((p) => !others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + body.radius + BODY.ground));

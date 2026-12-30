@@ -18,6 +18,7 @@ import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
 import { sweptBy, type Sweeps } from "../lib/level/sweeps";
+import { leanOf } from "../lib/level/gliding";
 import { glidersOf } from "../lib/level/moments";
 import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
@@ -497,22 +498,38 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   );
 }
 
-/** Draws what is in it where a staged moment has it glide to, in place of where it stands (./glides.ts). */
-function Gliding({ id, at, children }: { id: Id; at: Vec3; children: ReactNode }) {
+/** Draws what is in it where a staged moment has it glide to, and tilted as that has it, in place of where it stands (./glides.ts): all of it, or the one part that goes. */
+function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; children: ReactNode }) {
   const ref = useRef<Group>(null);
+  const gone = useRef<Object3D | null>(null);
   useFrame(() => {
     const now = glides.get(id);
-    if (now) ref.current?.position.set(now.x - at.x, now.y - at.y, now.z - at.z);
-    else ref.current?.position.set(0, 0, 0);
+    const goes = now && ref.current ? (now.part === undefined ? ref.current : (ref.current.getObjectByName(now.part) ?? null)) : null;
+    if (gone.current && gone.current !== goes) gone.current.position.set(0, 0, 0), gone.current.quaternion.identity();
+    gone.current = goes;
+    if (!now || !goes) return;
+    goes.quaternion.copy(leanOf(now.tilt, yaw));
+    goes.position.set(now.x, now.y, now.z);
+    if (now.part === undefined) goes.position.sub(tilted.set(at.x, at.y, at.z).applyQuaternion(goes.quaternion));
+    else {
+      // A part goes in the thing's own space, which stands where it stood and is turned as that is.
+      const turn = facesNow.setFromAxisAngle(UP, yaw * DEG);
+      goes.quaternion.multiply(turn);
+      turn.invert();
+      goes.quaternion.premultiply(turn);
+      goes.position.sub(tilted.set(at.x, at.y, at.z)).applyQuaternion(turn);
+    }
   });
   return <group ref={ref}>{children}</group>;
 }
+const tilted = new Vector3();
+const facesNow = new Quaternion();
 
 function LevelObject({ def, state, stands, door, glides }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean }) {
   const shown = <ObjectShown def={def} state={state} door={door} />;
   return (
     <>
-      {glides && typeof state.place === "object" ? <Gliding id={def.id} at={{ x: state.place.x, y: state.place.y ?? 0, z: state.place.z }}>{shown}</Gliding> : shown}
+      {glides && typeof state.place === "object" ? <Gliding id={def.id} at={{ x: state.place.x, y: state.place.y ?? 0, z: state.place.z }} yaw={state.yaw}>{shown}</Gliding> : shown}
       <ObjectSolid def={def} state={stands} />
     </>
   );

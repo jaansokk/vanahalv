@@ -7,6 +7,7 @@ import { Quaternion, Vector3, type Group, type Mesh, type MeshBasicMaterial } fr
 import { SIDE_PLANE_Z, type View } from "../lib/controls";
 import type { Area, Id, Restriction, SeatDef, SweepDef } from "../lib/level/contract";
 import { MOVE, busy, gesturePose, gripsAt, handedAt, handedWeight, handsMeet, heldAt, hesitate, hurried, reachFor, readAt, stepApproach, stepGesture, type Approach, type CarriedThing, type Gesture } from "../lib/level/gesture";
+import { comesTo, elliHolds, hasHold, stepGoing, type Going, type Holder, type Short, type Stand } from "../lib/level/holding";
 import { holdAt, inTakenHand, stepHaul, takenPlace, takenPose, type Hauling, type HaulNow, type Hold, type Taken } from "../lib/level/grapple";
 import { stepLeaving, type Leaving } from "../lib/level/leaving";
 import type { Hoop } from "../lib/level/onArm";
@@ -136,6 +137,10 @@ export interface TraversalSetup {
   haul: (HaulNow & { stand: Flat; face: Flat }) | null;
   hauling: Hauling | null;
   hold: { sweep: string; at: Hold } | null;
+  /** What a staged moment has her take hold of with somebody (../lib/level/holding.ts): where she stands for it, and how, once she is there, or null. How far she is on her way there, and how far short of it she took hold. */
+  holds: Stand | Holder | null;
+  going: Going | null;
+  short: Short | undefined;
   /** The sweep that has her, and how it carries her off, or null. */
   taken: { def: SweepDef; now: Taken } | null;
   /** Which way the player pushes now, and how far, from 0 to 1, though she is held where she is: how she walks away from a book. */
@@ -199,6 +204,9 @@ export function createTraversal(
     haul: null,
     hauling: null,
     hold: null,
+    holds: null,
+    going: null,
+    short: undefined,
     taken: null,
     push: { x: 0, y: 0 },
     reset() {
@@ -222,12 +230,15 @@ export function createTraversal(
       setup.table = null;
       setup.eating = null;
       setup.haul = setup.hauling = setup.hold = setup.taken = null;
+      setup.holds = setup.going = null;
+      setup.short = undefined;
     },
   };
   return setup;
 }
 
 type Rapier = ReturnType<typeof useRapier>;
+const DEG = Math.PI / 180;
 
 /**
  * A jump for what is over her: from how near the spot under it she jumps, in metres, how long she takes
@@ -436,7 +447,7 @@ export function traverseFrame(f: Frame): void {
   // A staged moment has her watch something: once she is done with what she was doing, she turns to it.
   const watches = tr.watch !== null && !busy(tr.gesture);
   const aside = watches ? { x: tr.watch!.x - feet.x, z: tr.watch!.z - feet.z } : null;
-  const turns = aside !== null && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
+  const turns = aside !== null && !tr.holds && state.mode.kind === "ground" && !tr.approach && Math.hypot(aside.x, aside.z) > 0.1;
   if (turns) drive = { ...drive, face: aside! };
   // Or has her step off ground that is needed, backwards where she can: once her hands are done too.
   const leaves = tr.leaving && state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? stepLeaving(tr.leaving, feet, f.anim.yaw, tr.watch, dt) : null;
@@ -471,6 +482,20 @@ export function traverseFrame(f: Frame): void {
   tr.hauling = hauls?.next ?? null;
   if (hauls?.velocity) drive = { ...drive, velocity: { ...hauls.velocity, y: drive.velocity.y }, face: hauls.face };
   tr.hold = hauls?.pose && hauls.next ? { sweep: hauls.next.now.sweep, at: holdAt(hauls.pose, hauls.next, feet, f.anim.yaw) } : null;
+  // Or has her take hold of something with somebody: she walks to it, and from then on goes with it, her feet where the rules have them.
+  const stands = state.mode.kind === "ground" && !tr.approach && !busy(tr.gesture) ? tr.holds : null;
+  const holds = stands && hasHold(stands) ? comesTo(stands, { x: feet.x, z: feet.z, yaw: f.anim.yaw / DEG }, tr.short) : null;
+  tr.short = holds?.short;
+  if (stands && !holds) {
+    const { next, velocity } = stepGoing(tr.going ?? { way: [], walked: 0 }, stands.place, feet, dt);
+    tr.going = next;
+    const ahead = { x: Math.sin(stands.yaw * DEG), z: Math.cos(stands.yaw * DEG) };
+    drive = { ...drive, velocity: { ...(velocity ?? { x: 0, z: 0 }), y: drive.velocity.y }, face: velocity ? null : ahead };
+  }
+  if (holds) {
+    drive = { ...drive, place: { ...holds.place, y: feet.y }, velocity: { x: 0, y: 0, z: 0 }, gravity: 0, solid: false, face: null };
+    f.anim.yaw = holds.yaw * DEG;
+  }
   // Or a sweep has caught her, and she goes where it takes her, through whatever is in the way.
   if (tr.taken) tr.taken = { ...tr.taken, now: { ...tr.taken.now, u: Math.min(1, tr.taken.now.u + dt / tr.taken.now.seconds) } };
   const taken = tr.taken && { ...takenPlace(tr.taken.def, tr.taken.now), pose: takenPose(tr.taken.now) };
@@ -540,7 +565,7 @@ export function traverseFrame(f: Frame): void {
   if (face) {
     let d = Math.atan2(face.x, face.z) - a.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || taken || leaves?.face || sat?.face || hauls?.face ? 6 : drive.face ? 20 : 10)));
+    a.yaw += d * (1 - Math.exp(-dt * (reads || turns || taken || leaves?.face || sat?.face || hauls?.face || stands ? 6 : drive.face ? 20 : 10)));
   }
   if (f.turn) f.turn.rotation.y = a.yaw;
 
@@ -612,7 +637,7 @@ export function traverseFrame(f: Frame): void {
     toes: sized(TIPTOE.heels) * gesture.toes,
     reach: g?.kind === "reach" && gesture.reach > 0 ? { at: g.at, weight: gesture.reach } : null,
     crouch: gesture.crouch > 0 ? { depth: sized(MOVE.squat.depth) * gesture.crouch, lean: MOVE.squat.lean * gesture.crouch } : null,
-    work: pose ?? reaches ?? taken?.pose ?? hauls?.pose ?? seated,
+    work: pose ?? reaches ?? taken?.pose ?? (holds ? elliHolds(holds.now) : null) ?? hauls?.pose ?? seated,
     seat: tr.sitting?.from ? along(tr.sitting.seat) : null,
     look,
   });

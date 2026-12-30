@@ -107,8 +107,9 @@ interface Gait {
   turning: boolean;
   /** How far its figure is from where it stands, on its way to a seat or on it. */
   seated: Seated;
-  /** What a moment has it do where it stands, and how far it has turned to water. */
+  /** What a moment has it do where it stands, or have hold of, and how far it has turned to water. */
   does: string | null;
+  holds: PersonMotion["holds"];
   water: Water | null;
   /** Draws the figure `dt` seconds on, once it is where it goes: its feet stay where they stand on the ground. */
   draw: ((dt: number) => void) | null;
@@ -138,7 +139,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
   const group = useRef<Group>(null);
   const body = useRef<RapierRigidBody>(null);
   const solid = useRef(true);
-  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, does: null, water: null, draw: null });
+  const gait = useRef<Gait>({ on: false, shown: 0, speed: 0, went: 0, leaps: 0, how: { yaw: 0, bend: 0, look: 0, bank: 0, walks: false }, turning: false, seated: UPRIGHT, does: null, holds: undefined, water: null, draw: null });
   const figure = useRef<Group>(null);
   const height = heightIn(module, def.id);
   const made = madeId(def.asset);
@@ -168,7 +169,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
     } else {
       // Taken along on what glides, it takes no step of its own.
       const moved = Math.hypot(w.x - g.position.x, w.z - g.position.z);
-      const went = w.ride ? 0 : moved;
+      const went = w.ride || w.holds ? 0 : moved;
       const way = Math.atan2(w.x - g.position.x, w.z - g.position.z) / DEG;
       const put = !l.on || moved > PUT;
       const was = b.translation();
@@ -178,6 +179,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
       l.on = true;
       l.shown = w.shown;
       l.does = w.does && l.speed < 0.1 ? w.does : null;
+      l.holds = w.holds?.now;
       l.water = waterOf(w.clear, w.melt);
       l.went = put ? 0 : went;
       l.speed = put ? 0 : l.speed + (went / dt - l.speed) * (1 - Math.exp(-dt * 12));
@@ -186,6 +188,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
       const y = put || w.leap || w.ride ? w.y : g.position.y + (w.y - g.position.y) * (1 - Math.exp(-dt * 14));
       g.position.set(w.x, y, w.z);
       g.rotation.set(0, w.yaw * DEG, 0);
+      if (w.tilt) g.quaternion.premultiply(w.tilt);
       if (seat !== undefined && figure.current) {
         l.seated = stepSeated(put ? UPRIGHT : l.seated, w, height, seat, dt);
         const { x, y, z } = l.seated.off;
@@ -213,7 +216,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves), water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />

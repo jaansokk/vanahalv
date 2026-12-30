@@ -128,6 +128,13 @@ export interface WorkHand {
   elbow?: Vec3;
 }
 
+/** Where one of her ankles goes, how far its toes hang down, and how far the foot is turned from the way she faces, to her left, in radians. */
+export interface FootPose {
+  at: Vec3;
+  toes: number;
+  turn?: number;
+}
+
 /**
  * How she stands at one moment of the work, in her own space: x to her left, y up from the ground, z
  * the way she faces, in metres and radians.
@@ -147,8 +154,8 @@ export interface WorkPose {
   /** How far her head is bowed, in radians, below 0 raised, and what she looks at, where that isn't what she works at. */
   nod?: number;
   look?: Vec3;
-  /** Where her ankles go, and how far her toes hang down, in radians, when her feet don't stay where they stand, as sitting (./sitting.ts). */
-  feet?: { l: { at: Vec3; toes: number }; r: { at: Vec3; toes: number } };
+  /** Where her feet go, when they don't stay where they stand, as sitting (./sitting.ts). */
+  feet?: { l: FootPose; r: FootPose };
   hands: { l: WorkHand; r: WorkHand };
   /** That her left arm keeps the basket that hangs from it, and how: then its hand goes with that, and not where `hands` has it. */
   bears?: Bearing;
@@ -211,6 +218,14 @@ export function stoopFor(wrists: { l: Vec3; r: Vec3 }, leastLean = 0, drawn = 0)
       if (cost < least) [best, least] = [s, cost];
     }
   return best;
+}
+
+/** How far her hips go down for her wrists to come to `wrists`, her back leaning so and drawn back so far: her arms are straight then. */
+export function sinkFor(wrists: { l: Vec3; r: Vec3 }, back: number, lean: number): number {
+  const [z, y] = shouldersAt(0, back, lean);
+  const arm = sized(FRAME.arm) * STRAIGHT;
+  const from = (w: Vec3, side: 1 | -1) => y - w.y - Math.sqrt(Math.max(0, arm * arm - (w.z - z) ** 2 - (w.x - side * sized(FRAME.half)) ** 2));
+  return Math.max(0, from(wrists.l, 1), from(wrists.r, -1));
 }
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));

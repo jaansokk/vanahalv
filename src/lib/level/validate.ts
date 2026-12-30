@@ -5,7 +5,7 @@
 
 import { ASSETS } from "../casting";
 import { HAT_FILLS, type HatFill } from "../figures/held";
-import { PEOPLE, THINGS } from "../made/catalogue";
+import { layersOf, PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
 import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
@@ -13,7 +13,7 @@ import { body, sized } from "../traversal/body";
 import { swimsAt, wetsBasket } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
-import { companyGround, placesBeside } from "./companions";
+import { COMPANION_HEIGHT, companyGround, placesBeside } from "./companions";
 import { TURN } from "./daylight";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { wallHiddenFrom } from "./fading";
@@ -31,6 +31,7 @@ import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } fr
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
+import { HOLDS, sizeOf } from "./holding";
 import { SETS } from "./setDown";
 import { beforeSeat, SIT } from "./sitting";
 import { SWEEPS, fairFrom, readSweeps, spineOf, stillSweeps, sweptBy } from "./sweeps";
@@ -737,6 +738,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   const sitters = new Map<string, number>();
   /** What each made person can do, by the names of their movements. */
   const movements = new Map<string, ReadonlySet<string>>();
+  /** How tall each is. */
+  const tall = new Map<string, number>();
   list("companions", false).forEach((c, i) => {
     const path = `companions[${i}]`;
     if (!isRecord(c)) return add("malformed", path, "A companion must be an object.");
@@ -745,6 +748,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (claim(c.id, `${path}.id`)) {
       companions.add(c.id);
       movements.set(c.id, new Set(person?.moves));
+      tall.set(c.id, isNumber(c.height) ? c.height : COMPANION_HEIGHT);
       if (high !== undefined) sitters.set(c.id, high);
     }
     text(c.name, `${path}.name`);
@@ -843,6 +847,62 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (spot(v, path) && !isNumber((v as { y?: unknown }).y)) add("bad-geometry", path, "Water runs to a spot in a water: give y, how high its surface is there.");
   };
 
+  /** The parts of the made thing that object `id` is, by name. */
+  const partsOf = (id: string): string[] => {
+    const o = (Array.isArray(m.objects) ? (m.objects as unknown[]) : []).find((x): x is Record<string, unknown> => isRecord(x) && x.id === id);
+    const thing = THINGS.find((t) => `made:${t.id}` === o?.asset);
+    return thing ? layersOf(thing).map((l) => l.part) : [];
+  };
+
+  /** What Elli and companions have hold of through a moment's beats, each where they can reach it from, and long enough before it goes anywhere. */
+  const holding = (beats: readonly unknown[], path: string) => {
+    /** Who has hold of it, and for how long they have had to bend down to it, null in the beat they walk there or go over in. */
+    let who: string[] = [];
+    let object: unknown = null;
+    let had = 0;
+    beats.forEach((b, i) => {
+      if (!isRecord(b)) return;
+      const at = `${path}[${i}]`;
+      const h = b.holds;
+      const goes = h !== undefined;
+      if (goes) {
+        const with_ = isRecord(h) && isRecord(h.with) ? h.with : {};
+        if (h !== null && (!isRecord(h) || (h.with !== undefined && !isRecord(h.with)) || (h.elli === undefined && Object.keys(with_).length === 0))) return add("malformed", `${at}.holds`, "holds is { object, elli, with }: what they have hold of, how Elli has it, and companions with how each does. Or it is null, and they let go.");
+        const grips = isRecord(h) ? [...(h.elli === undefined ? [] : [["@elli", h.elli, `${at}.holds.elli`] as const]), ...Object.entries(with_).map(([id, g]) => [id, g, `${at}.holds.with.${id}`] as const)] : [];
+        if (isRecord(h) && (typeof h.object !== "string" || !objects.has(h.object))) add("unknown-reference", `${at}.holds.object`, `There is no object ${JSON.stringify(h.object)}.`);
+        for (const [id, g, p] of grips) {
+          const her = id === "@elli";
+          if (!her && !companions.has(id)) add("unknown-reference", p, `There is no companion ${JSON.stringify(id)}.`);
+          else if (!her && !movements.get(id)?.size) add("bad-moment", p, `"${id}" can't take hold of anything: only a made person can.`);
+          if (!isRecord(g) || !Array.isArray(g.stand) || g.stand.length !== 2 || !g.stand.every(isNumber) || !isNumber(g.yaw) || !isTriple(g.l) || !isTriple(g.r) || (g.round !== undefined && g.round !== true)) {
+            add("malformed", p, "A grip is { stand, yaw, l, r, round }, in the thing's own space: where one stands, the way they face, where each palm is, and round for a bar.");
+            continue;
+          }
+          const [x, z] = g.stand as [number, number];
+          const size = her ? 1 : sizeOf(tall.get(id) ?? COMPANION_HEIGHT);
+          for (const s of ["l", "r"] as const) {
+            const [px, py, pz] = g[s] as [number, number, number];
+            if (Math.hypot(px - x, pz - z) > HOLDS.reach * size) add("bad-geometry", `${p}.${s}`, `That hand is ${Math.hypot(px - x, pz - z).toFixed(2)} m from where ${her ? "Elli" : `"${id}"`} stands: at most ${(HOLDS.reach * size).toFixed(2)} m can be reached.`);
+            if (py > HOLDS.high * size) add("bad-geometry", `${p}.${s}`, `What they bend down to is at most ${(HOLDS.high * size).toFixed(2)} m high.`);
+          }
+        }
+        // Who has it already goes over to another grip in the beat, and has it as that ends.
+        had = who.length > 0 && who.length === grips.length ? Infinity : -(isNumber(b.seconds) ? b.seconds : 0);
+        who = grips.map(([id]) => id);
+        object = isRecord(h) ? h.object : null;
+      }
+      if (who.length === 0) return;
+      const moved = isRecord(b.glides) && typeof object === "string" && b.glides[object] !== undefined;
+      if (moved && (goes || had < HOLDS.takes - 1e-9)) add("bad-moment", `${at}.glides.${object as string}`, `It goes nowhere while they walk to it, go over to another grip, or take hold, for which they have ${HOLDS.takes} s in the beat after.`);
+      for (const key of ["walk", "leap", "sit", "enter", "vanish"]) {
+        const v = b[key];
+        for (const id of who) if (Array.isArray(v) ? v.includes(id) : isRecord(v) && id in v) add("bad-moment", `${at}.${key}`, `"${id}" has hold of something: have them let go first, with holds: null.`);
+      }
+      if (who.includes("@elli") && ((isRecord(b.elli) && ["leaves", "sit", "haul", "taken"].some((k) => (b.elli as Record<string, unknown>)[k])) || b.basket !== undefined)) add("bad-moment", `${at}.elli`, "She has hold of something: have her let go first, with holds: null.");
+      had += isNumber(b.seconds) ? b.seconds : 0;
+    });
+  };
+
   // Staged moments: beats that each last a while, and all together not too long, for companions the level has.
   list("moments", false).forEach((x, i) => {
     const path = `moments[${i}]`;
@@ -858,7 +918,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (b.waits !== undefined) {
         if (!(isNumber(b.waits) && b.waits > 0)) add("malformed", `${at}.waits`, "waits is how many seconds longer a beat may last, more than 0.");
         else sum += b.waits;
-        if (b.walk === undefined && !(isRecord(b.elli) && b.elli.leaves !== undefined)) add("bad-moment", `${at}.waits`, "A beat waits for those it has walk, and for Elli to step off the ground she leaves: give it one of them, or leave waits out.");
+        if (b.walk === undefined && !isRecord(b.holds) && !(isRecord(b.elli) && b.elli.leaves !== undefined)) add("bad-moment", `${at}.waits`, "A beat waits for those it has walk or take hold of something, and for Elli to step off the ground she leaves: give it one of them, or leave waits out.");
       }
       if (b.say !== undefined) text(b.say, `${at}.say`);
       if (b.run !== undefined && typeof b.run !== "boolean") add("malformed", `${at}.run`, "run is true or false.");
@@ -924,6 +984,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           add("malformed", path, "An object glides { to } a spot, { with } a list of companions, and { elli: true } to take her along.");
           continue;
         }
+        if (g.heaves !== undefined && !(Number.isInteger(g.heaves) && (g.heaves as number) > 0)) add("malformed", `${path}.heaves`, "heaves is in how many heaves it goes there, a whole number above 0.");
+        if (g.tilt !== undefined && !(Array.isArray(g.tilt) && g.tilt.length === 2 && g.tilt.every((n) => isNumber(n) && Math.abs(n) <= 45))) add("bad-geometry", `${path}.tilt`, "tilt is how far its own +x end and its +z side come down, two numbers of degrees up to 45.");
+        if (g.part !== undefined && !partsOf(id).includes(g.part as string)) add("unknown-reference", `${path}.part`, `${JSON.stringify(id)} has no part ${JSON.stringify(g.part)}: only a made thing has parts.`);
         spot(g.to, `${path}.to`);
         for (const [k, who] of ((g.with as unknown[]) ?? []).entries()) {
           named(who, `${path}.with[${k}]`);
@@ -980,6 +1043,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
     });
+    holding(x.beats, `${path}.beats`);
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
   });
 
