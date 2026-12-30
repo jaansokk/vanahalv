@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { elliParts, nearest } from "../../bodies";
-import { companyParts, gather } from "../../companions";
+import { companyParts, gather, stepCompany, type Company } from "../../companions";
 import { actOut, goTo, outing, WALK } from "../../companionsTesting";
 import { comes, does, offered, resumed, together } from "../../playTesting";
-import { beforeSeat, wayToSeat } from "../../sitting";
+import { beforeSeat, stepSeated, UPRIGHT, wayToSeat } from "../../sitting";
 import { arrivalAt, arrive, commitStaged, interact, type Staged } from "../../state";
 import { STANDS, through } from "./through";
 import { by } from "./way";
@@ -149,7 +149,7 @@ describe("the boy on his stool", () => {
   const first = at("the-bowl-is-empty");
   const second = does(level, at("the-twig-is-shown"), "eat-the-bird", STOOL);
   /** Where he stood before he sat down, and gets up again. */
-  const { place, stays } = first.world.companions!.boy! as { place: Place; stays: { sit: { x: number; z: number } } };
+  const { place, stays } = first.world.companions!.boy! as { place: Place; stays: { sit: { x: number; y: number; z: number } } };
 
   it("is in Elli's way where he is seen, and not where he stood before he sat down", () => {
     const o = outing(level, "at-the-table", 16 / 9, first);
@@ -177,6 +177,60 @@ describe("the boy on his stool", () => {
       if (st.beat < 3) expect(nearest(elliParts(feet), companyParts(level, c).find((p) => p.id === "boy")!), `beat ${st.beat}`).toBeGreaterThan(-0.02);
     });
     expect(up).toBeGreaterThan(60);
+  });
+
+  /** How deep the boy is seen in the table on his way to his stool or from it, at most, with the picture inside: through `staged` in `s`, from `company`, with Elli at `where`, and for some seconds after. */
+  const inTheTable = (s: LevelState, staged: Staged, company: Company, where: Place): number => {
+    const height = level.companions!.find((c) => c.id === "boy")!.height!;
+    const { beats } = level.moments!.find((m) => m.id === staged.moment)!;
+    const table = by(0.25, 1.1);
+    let [seated, deep, first] = [UPRIGHT, 0, true];
+    const see = (c: Company, hidden: boolean) => {
+      const boy = c.walkers.find((w) => w.id === "boy");
+      if (!boy) return;
+      seated = stepSeated(seated, boy, height, stays.sit.y, first ? Infinity : 1 / 60);
+      first = false;
+      // A body 0.16 m round, and the table 1.3 by 0.75 m.
+      const [x, z] = [Math.abs(boy.x + seated.off.x - table.x), Math.abs(boy.z + seated.off.z - table.z)];
+      if (!seated.sits && !hidden) deep = Math.max(deep, Math.min(0.65 + 0.16 - x, 0.375 + 0.16 - z));
+    };
+    // As it is before anything begins: a moment may have him get up at once.
+    see(company, false);
+    const done = actOut(level, s, company, staged.moment, { ...where, y: 0 }, 1 / 60, (c, st) => {
+      const begun = beats.slice(0, st.beat + 1);
+      see(c, !!begun.reduce<unknown>((now, b) => (b.away === undefined ? now : b.away), null) || begun.at(-1)!.dark === true);
+    });
+    const after = commitStaged(level, s, staged).state;
+    let c = done.company;
+    for (let i = 0; i < 360; i++) see((c = stepCompany(level, c, 1 / 60, { state: after, elli: { feet: done.feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true })), false);
+    return deep;
+  };
+
+  it.each([
+    ["the bowl", at("in-the-house"), "empty-the-bowl", [here(STANDS.beyondTheTable), here(STANDS.atTheTable), HAT]],
+    ["the twig", first, "give-the-twig", [HAT, PLATE, { ...place }]],
+    ["the bird", at("the-twig-is-shown"), "eat-the-bird", [here(STANDS.beyondTheTable), HAT]],
+    ["the bone", second, "give-the-bone", [HAT, PLATE, { ...place }]],
+    ["the pie", at("the-bone-is-shown"), "eat-the-pie", [here(STANDS.beyondTheTable), PLATE]],
+    ["his finger at the first dish", first, "give-the-finger", [DOOR]],
+    ["his finger at the second", second, "give-the-finger", [DOOR]],
+  ] as const)("goes round the table and never through it, before and after: %s", (_, state, id, spots) => {
+    for (const where of spots) {
+      const company = gather(level, state, here(STANDS.beyondTheTable), state.checkpoint);
+      expect(inTheTable(state, stages(state, id, where), company, where), `from ${where.x}, ${where.z}`).toBeLessThan(0.02);
+    }
+  });
+
+  it("goes round it as he comes in, wherever he was by the door", () => {
+    const torn = at("the-walls-are-torn");
+    const where = here(STANDS.inTheRoom);
+    for (const p of [by(2.6, 1.6), by(1.9, 1.6), by(1.4, 0.4), by(0.9, 2.5), by(1.2, 3.2)]) {
+      const people = { boy: { location: "room", ...p }, "old-woman": torn.world.companions!["old-woman"]!.place! };
+      const { staged } = arrive(level, torn, arrivalAt(level, torn, where, true, null, people)!.id, where, people).events.find((e) => e.kind === "staged")!;
+      const company = gather(level, torn, { location: "clearing", ...by(3.8, 1.6) }, torn.checkpoint);
+      const inside = { ...company, walkers: company.walkers.map((w) => (w.id === "boy" ? { ...w, ...p, y: 0 } : w)) };
+      expect(inTheTable(torn, staged, inside, where), `from ${p.x}, ${p.z}`).toBeLessThan(0.02);
+    }
   });
 });
 

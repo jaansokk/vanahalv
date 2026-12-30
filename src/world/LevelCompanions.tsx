@@ -13,7 +13,7 @@ import type { CompanionDef, Id, LevelModule, LevelState, WorldState } from "../l
 import { waterOf, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
-import { stepSeated, UPRIGHT, type Seated } from "../lib/level/sitting";
+import { doesSeated, stepSeated, UPRIGHT, type Seated } from "../lib/level/sitting";
 import { footingOf, type Carriage } from "../lib/footing";
 import { clipMoves, STANDS } from "../lib/moves";
 import { findPerson, madeId } from "../lib/made/catalogue";
@@ -128,8 +128,8 @@ function hasOn({ hat, stick }: CompanionDef, world: WorldState): Has {
   const by = hat?.brings?.[now!];
   return { bareheaded: hat !== undefined && !hat.worn.includes(now!), handsFree: stick !== undefined && !stick.held.includes(of(stick.object)), hat: by === undefined ? undefined : { by, full: hat!.full?.[now!] } };
 }
-/** What a person does now: seated, only what is done on a seat; else what they are given to do. How they do it with a hat in their hands is theirs (../lib/figures/performer.ts). */
-const doesNow = ({ seated, does }: Gait, moves: MadeFigure["moves"] | undefined): string => (seated.sits ? (does !== null && moves?.[does]?.seat ? does : "sit") : (does ?? "stand"));
+/** What a person does now. How they do it with a hat in their hands is theirs (../lib/figures/performer.ts). */
+const doesNow = ({ seated, does }: Gait, moves: MadeFigure["moves"] | undefined): string => doesSeated(seated.sits, does, (id) => moves?.[id]?.seat !== undefined);
 
 /**
  * A companion where the rules have taken it, a body Elli can't walk through, as tall as it is. Put
@@ -194,7 +194,8 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
       g.rotation.set(0, w.yaw * DEG, 0);
       if (w.tilt) g.quaternion.premultiply(w.tilt);
       if (seat !== undefined && figure.current) {
-        l.seated = stepSeated(put ? UPRIGHT : l.seated, w, height, seat, dt);
+        // Put there, as by a restore, it is on its seat at once.
+        l.seated = put ? stepSeated(UPRIGHT, w, height, seat, Infinity) : stepSeated(l.seated, w, height, seat, dt);
         const { x, y, z } = l.seated.off;
         figure.current.position.set(x, y, z).applyAxisAngle(UP, -w.yaw * DEG);
       }

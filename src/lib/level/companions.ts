@@ -18,6 +18,7 @@ import { inFrame, type Camera } from "./guidance";
 import type { HoldNow, Short } from "./holding";
 import type { Clearing, Melting } from "./melting";
 import { groundDistance, locationAt } from "./place";
+import { SIT, toSeat } from "./sitting";
 import type { LevelEvent, Stands } from "./state";
 
 /** How companions keep with Elli, as trial values in metres, metres a second and seconds. */
@@ -126,6 +127,8 @@ export interface Walker extends Vec3 {
   face?: Spot;
   /** What it sits on once it has walked where it goes. Only its figure sits: it stands there for everything else. Under an ending too. */
   sit?: SeatDef;
+  /** How far its figure is from where it stands, on its seat or on the way to it or back. It goes nowhere until it is back, or its figure would cut across whatever stands by the seat. */
+  seatward?: Flat;
 }
 
 /** A point of the way Elli came, `s` metres along it. */
@@ -279,6 +282,19 @@ const stays = (w: Walker): boolean => w.doing === "waiting" && (w.sit !== undefi
  */
 export const bodyAt = (w: Walker): Vec3 => (stays(w) && w.sit && !w.walk ? { x: w.sit.x, y: w.y, z: w.sit.z } : w);
 
+/** Whether `w` has got up, but isn't back yet where it stands. */
+const rises = (w: Walker): boolean => w.seatward !== undefined && (!w.sit || w.walk !== undefined);
+
+/** `w.seatward` `dt` seconds on, as its figure steps (./sitting.ts `stepSeated`). */
+function stepSeatward(w: Walker, height: number, dt: number): Flat | undefined {
+  const sits = w.sit && !w.walk;
+  if (!sits && !w.seatward) return undefined;
+  const [now, to] = [w.seatward ?? { x: 0, z: 0 }, sits ? toSeat(w.sit!, w, height) : { x: 0, z: 0 }];
+  const far = Math.hypot(to.x - now.x, to.z - now.z);
+  const share = far < 1e-4 ? 1 : Math.min(1, (SIT.step * dt) / far);
+  return !sits && share === 1 ? undefined : { x: now.x + (to.x - now.x) * share, z: now.z + (to.z - now.z) * share };
+}
+
 /** How far from its place one may be and still sit down, or do there what it does. */
 const BY_ITS_PLACE = 0.5;
 
@@ -368,6 +384,8 @@ export function gather(module: LevelModule, state: LevelState, at: Place, restar
       continue;
     }
     const w = staying(newWalker(c.id, spot, s.stays?.sit?.yaw ?? s.stays?.yaw ?? yawTo(spot, at), "waiting", s.place!, 1), s);
+    // One that stays seated is on its seat already.
+    if (w.sit) w.seatward = toSeat(w.sit, w, heightOf(c));
     walkers.push(w);
     taken.push(figurePost(c.id, bodyAt(w), heightOf(c)));
   }
@@ -758,14 +776,14 @@ class Stepping {
     const pace = Math.hypot(going.x, going.z);
     const far = (id: Id) => Math.min(Math.max(2.2, 1.3 * pace), this.most(id)) * dt;
     for (const w of this.walkers) {
-      const aim = gone(w) || stays(w) ? null : this.outOfHerWay(w, far(w.id));
+      const aim = gone(w) || stays(w) || rises(w) ? null : this.outOfHerWay(w, far(w.id));
       if (aim) this.aside.set(w.id, aim);
     }
     // The nearest to her first, each time again, as a Map keeps what is added while it is gone through.
     for (const [id, aim] of this.aside) {
       const w = this.walkers.find((o) => o.id === id)!;
       for (const o of this.walkers) {
-        if (this.aside.has(o.id) || gone(o) || stays(o)) continue;
+        if (this.aside.has(o.id) || gone(o) || stays(o) || rises(o)) continue;
         const ahead = (o.x - w.x) * aim.x + (o.z - w.z) * aim.z;
         const off = Math.abs((o.z - w.z) * aim.x - (o.x - w.x) * aim.z);
         if (ahead > 0 && ahead < 2 * BODY.figure + 0.4 && off < 2 * BODY.figure + BODY.gap) this.aside.set(o.id, { ...this.wayFrom(o, w), by: far(o.id) });
@@ -1092,7 +1110,7 @@ class Stepping {
       // As far as nothing stops it: under a roof on below it, and against a wall or another only up and down.
       const to = [next, ...(under === null || under <= w.y ? [{ ...next, y: w.y }] : []), { ...next, x: w.x, z: w.z }].find(goes);
       if (to) ({ x: w.x, y: w.y, z: w.z } = to);
-    } else if (w.walk) {
+    } else if (w.walk && !rises(w)) {
       const to = w.walk.to;
       this.walk(w, to, w.walk.run && !onlyWalks(this.module, w.id) ? paced(SPEED.run) : paced(SPEED.walk), dt);
       const left = groundDistance(w, to);
@@ -1134,10 +1152,12 @@ class Stepping {
         Object.assign(w, heads === null ? stand(w, yawTo(w, w.face ?? this.feet), dt, turns) : go(w, heads, Math.max(w.speed, paced(SPEED.walk)), dt, turns));
         continue;
       }
-      const goal = went > 0.3 ? yawTo(was, w) : yawTo(w, w.face ?? this.feet);
+      // Up from its seat it turns the way it steps.
+      const back = rises(w) ? w.seatward! : null;
+      const goal = back ? yawTo(back, { x: 0, z: 0 }) : went > 0.3 ? yawTo(was, w) : yawTo(w, w.face ?? this.feet);
       const d = ((goal - w.yaw + 540) % 360) - 180;
       // Feeling its way past something it turns slowly, or it would shake its shoulders with every try.
-      w.yaw = (w.yaw + d * (1 - Math.exp(-dt * (went <= 0.3 ? 4 : w.stuck > 0.1 ? 3 : 10))) + 360) % 360;
+      w.yaw = (w.yaw + d * (1 - Math.exp(-dt * (went <= 0.3 && !back ? 4 : w.stuck > 0.1 ? 3 : 10))) + 360) % 360;
     }
   }
 }
@@ -1193,6 +1213,7 @@ function stepOnce(module: LevelModule, company: Company, dt: number, around: Aro
     if (!w.vanish) w.shown = Math.min(1, w.shown + dt / COMPANIONS.appear);
     if (afresh) w.trod = -Infinity;
     follows(trail, w);
+    w.seatward = stepSeatward(w, s.height(w.id), dt);
   }
   if (staged) {
     for (const w of s.walkers) s.perform(w, dt);
@@ -1216,11 +1237,12 @@ function stepOnce(module: LevelModule, company: Company, dt: number, around: Aro
   const walks = runs ? paced(SPEED.run) : paced(SPEED.walk);
   file.forEach((id, place) => {
     const w = byId.get(id)!;
+    if (rises(w)) return;
     if (!s.aside.has(id)) s.follow(w, place, walks, dt);
     s.catchUp(w, dt);
   });
   for (const w of s.walkers) {
-    if (w.doing !== "waiting") continue;
+    if (w.doing !== "waiting" || rises(w)) continue;
     // Whatever way it had made, she has just undone.
     if (s.aside.has(w.id)) w.tries = undefined;
     else s.wait(w, dt);

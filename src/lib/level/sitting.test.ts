@@ -6,7 +6,7 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather, stepCompany, type Company } from "./companions";
 import type { LevelModule, Place, SeatDef } from "./contract";
 import { seatIn, stage } from "./moments";
-import { beforeSeat, eatsIn, EATS, seatedAt, SIT, stepEating, stepSeated, stepSitting, tableBefore, takenAlong, UPRIGHT, wayToSeat, type Eating, type Seated, type Sitting } from "./sitting";
+import { beforeSeat, doesSeated, eatsIn, EATS, seatedAt, SIT, stepEating, stepSeated, stepSitting, tableBefore, takenAlong, UPRIGHT, wayToSeat, type Eating, type Seated, type Sitting } from "./sitting";
 import type { Vec3 } from "../traversal/body";
 
 const DT = 1 / 60;
@@ -218,6 +218,27 @@ describe("a companion sitting down", () => {
     expect(seen.some((x) => x.seated.sits)).toBe(true);
     expect(seen.at(-1)!.seated.sits).toBe(false);
     expect(ash(company).sit).toBeUndefined();
+    // Straight back where it stood before it walks on: it is never drawn across what stands by the seat.
+    const steps = seen.map(({ x, z, seated }) => ({ off: Math.hypot(seated.off.x, seated.off.z), stands: { x: x - seated.off.x, z: z - seated.off.z } }));
+    const up = seen.findIndex((_, i) => i > 0 && seen[i - 1]!.seated.sits && !seen[i]!.seated.sits);
+    const back = steps.findIndex((p, i) => i > up && p.off === 0);
+    expect(back).toBeGreaterThan(up + 10);
+    for (const p of steps.slice(up, back)) expect(Math.hypot(p.stands.x - steps[up]!.stands.x, p.stands.z - steps[up]!.stands.z)).toBeLessThan(0.03);
+    expect(Math.hypot(steps.at(-1)!.stands.x - steps[up]!.stands.x, steps.at(-1)!.stands.z - steps[up]!.stands.z)).toBeGreaterThan(0.3);
+  });
+
+  it("is on its seat at once where it is put there, as when a level opens", () => {
+    const w = { x: 48.1, y: 0, z: SEAT.z + 0.8, yaw: SEAT.yaw, sit: { ...SEAT, x: 48.1 } };
+    const put = stepSeated(UPRIGHT, w, height, 0.45, Infinity);
+    expect(put).toMatchObject({ sits: true, speed: 0 });
+    expect(put.off).toEqual(stepSeated(UPRIGHT, w, height, 0.45, 60).off);
+  });
+
+  it("does what is done on a seat only once it sits there, and on it nothing else", () => {
+    const seats = (does: string) => does === "eat-sitting";
+    expect([doesSeated(false, "eat-sitting", seats), doesSeated(true, "eat-sitting", seats)]).toEqual(["stand", "eat-sitting"]);
+    expect([doesSeated(false, "beckon", seats), doesSeated(true, "beckon", seats)]).toEqual(["beckon", "sit"]);
+    expect([doesSeated(false, null, seats), doesSeated(true, null, seats)]).toEqual(["stand", "sit"]);
   });
 
   it("stands again, with nothing left over, when the level starts again from a checkpoint", () => {

@@ -23,8 +23,8 @@ const onTable = (x: number, z: number) => by(TABLE.x + x, TABLE.z + z, TABLE.top
 /** They sit round one corner of it, so near that both their hands come down on the dish between them. */
 const ELLIS_SEAT: SeatDef = { ...by(TABLE.x - 0.35, TABLE.z - 0.82), y: 0.42, yaw: 0 };
 const BOYS_SEAT: SeatDef = { ...by(TABLE.x - 0.95, TABLE.z - 0.115), y: 0.42, yaw: 90 };
-/** Where the boy stands for everything but his drawing, beside his stool. */
-const BY_HIS_STOOL = by(TABLE.x - 0.7, TABLE.z + 0.8);
+/** Where the boy stands for everything but his drawing, beside his stool: straight along the table's end from it, so that he steps there clear of the corner. */
+const BY_HIS_STOOL = by(TABLE.x - 0.85, TABLE.z + 0.8);
 const HAT = onTable(-0.42, 0.2);
 /** Where whatever they eat stands, the next dish, and one that has to wait or is empty. */
 const DISH = { eaten: onTable(-0.34, -0.185), next: onTable(0.08, -0.175), aside: onTable(0.36, 0.185) } as const;
@@ -129,7 +129,8 @@ const sheLooks = (what: Thing): MomentDef => ({
   beats: [
     // He takes his finger down, and Elli steps out of his way if she stands where he gets up.
     { seconds: 0.6, waits: 2, does: { boy: "sit" }, elli: { face: by(TABLE.x - 0.95, TABLE.z - 0.115, 1), leaves: WHERE_HE_GETS_UP } },
-    { seconds: 2.2, objects: what === "twig" ? { hat: { state: "plain" } } : { bird: { state: "bare" } }, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
+    // He gets up, and is on his way to the door.
+    { seconds: 3, objects: what === "twig" ? { hat: { state: "plain" } } : { bird: { state: "bare" } }, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
     // It comes out while she is still picking, and she looks up.
     { seconds: 1.5, away: FROM_OUTSIDE, objects: { "through-the-keyhole": { state: what } }, does: { "old-woman": "pick" } },
     // Elli goes back to her stool meanwhile, out of the boy's way to his.
@@ -168,7 +169,7 @@ const fingerGiven = (what: Thing): MomentDef[] => [
   {
     id: `finger-given-${what}`,
     beats: [
-      { seconds: 2, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
+      { seconds: 2.8, walk: { boy: BEHIND_THE_KEYHOLE }, does: { "old-woman": "pick" }, elli: { face: by(IN.x, 1.4, 1) } },
       { seconds: 1.4, away: FROM_OUTSIDE, objects: { "through-the-keyhole": { state: "finger" } }, does: { "old-woman": "pick" } },
       // Elli steps back from the door meanwhile, out of the way of whoever comes in.
       { seconds: 2.4, waits: 2.5, walk: { "old-woman": AT_THE_KEYHOLE }, face: AT_THE_KEYHOLE_LOOKS, objects: HEATED, elli: { leaves: THEIR_WAY } },

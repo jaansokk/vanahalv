@@ -311,6 +311,22 @@ function sitsAt(seat: SeatDef, floor: number, down: number): WorkPose {
 /** How far before a seat's edge a made person's place is as they sit on it, for each metre of their height: their hips are that far over it (../figures/moves.ts `sitting`). */
 const PLACE_AHEAD = 0.1;
 
+/**
+ * What a companion's figure does that is told to do `does`, or nothing: on its seat only what is done
+ * on one (`seats`), else it just sits there, and on its feet, as on its way to the seat, nothing that
+ * is done on one.
+ */
+export function doesSeated(sits: boolean, does: string | null, seats: (does: string) => boolean): string {
+  const fits = does !== null && seats(does) === sits;
+  return fits ? does : sits ? "sit" : "stand";
+}
+
+/** How far a companion `height` metres tall that stands at `w` is from its place on `seat`, over the floor. */
+export function toSeat(seat: SeatDef, w: Flat, height: number): Flat {
+  const ahead = seatAhead(seat);
+  return { x: seat.x + ahead.x * PLACE_AHEAD * height - w.x, z: seat.z + ahead.z * PLACE_AHEAD * height - w.z };
+}
+
 /** A companion's figure as it goes to sit: how far it is drawn from where the companion stands, how fast it steps there now, and whether it sits. */
 export interface Seated {
   off: Vec3;
@@ -322,13 +338,13 @@ export const UPRIGHT: Seated = Object.freeze({ off: Object.freeze({ x: 0, y: 0, 
 /**
  * A companion's figure `dt` seconds on, `height` metres tall, for a person who sits down on something
  * `high` metres high. Once the companion stands where it walked to, its figure steps to its place on
- * its seat, turns its back to it and sits down. With no seat any more it gets up and steps back.
+ * its seat, turns its back to it and sits down. With no seat any more it gets up and steps back, and
+ * goes nowhere until it is back (./companions.ts `Walker.seatward`). With no end to `dt` it is there at once.
  */
 export function stepSeated(now: Seated, w: Vec3 & { yaw: number; sit?: SeatDef; walk?: unknown }, height: number, high: number, dt: number): Seated {
   const seat = w.walk ? undefined : w.sit;
   if (!seat && now === UPRIGHT) return now;
-  const ahead = seat && seatAhead(seat);
-  const to = seat && ahead ? { x: seat.x + ahead.x * PLACE_AHEAD * height - w.x, y: seat.y - high - w.y, z: seat.z + ahead.z * PLACE_AHEAD * height - w.z } : UPRIGHT.off;
+  const to = seat ? { ...toSeat(seat, w, height), y: seat.y - high - w.y } : UPRIGHT.off;
   const d = { x: to.x - now.off.x, y: to.y - now.off.y, z: to.z - now.off.z };
   const far = Math.hypot(d.x, d.z);
   const share = far < 1e-4 ? 1 : Math.min(1, (SIT.step * dt) / far);
