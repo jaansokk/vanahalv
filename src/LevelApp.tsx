@@ -1457,9 +1457,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const targets = useMemo<LookTarget[]>(() => (look ? [look] : []), [look]);
   const where = module.locations.find((l) => l.id === location)!;
   // A passage just acted out would cover a book, a staged moment or the ending. See passageShow.ts.
-  const putBy = page !== null || (staged && (fresh === null || fresh !== spoken)) || state.world.ending !== null;
-  useEffect(() => passages.hold({ putBy, paused }), [passages, putBy, paused]);
-  const freshPassage = putBy || paused ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
+  const putBy = page !== null || state.world.ending !== null;
+  useEffect(() => passages.hold({ putBy, staged, paused }), [passages, putBy, staged, paused]);
+  const freshPassage = putBy || paused || (staged && fresh !== spoken) ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
   quoted.current = freshPassage !== null && where.view === "side" && window.innerHeight <= LOW_SCREEN;
   const pagePassages = page?.passages;
   const pageViews = useMemo(
