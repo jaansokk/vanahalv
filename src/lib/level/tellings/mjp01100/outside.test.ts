@@ -183,6 +183,18 @@ describe("the pale house", () => {
     expect(open.world.companions!["old-woman"]).toMatchObject({ doing: "waiting", place: { location: "clearing", ...AT_HER_BERRIES }, stays: { does: "pick" } });
   });
 
+  it("gives what is said at the door, one thing after another, 4 seconds at least before the next", () => {
+    const { beats } = level.moments!.find((m) => m.id === "she-asks-them-in")!;
+    const said: { quote: string; seconds: number }[] = [];
+    for (const b of beats) {
+      if (b.quote) said.push({ quote: b.quote, seconds: 0 });
+      if (said.length > 0) said.at(-1)!.seconds += b.seconds;
+    }
+    expect(said.map((s) => s.quote)).toEqual(["my-walls", "come-in", "a-finger"]);
+    // The last goes on after the moment, over play.
+    for (const s of said.slice(0, -1)) expect(s.seconds, s.quote).toBeGreaterThanOrEqual(4);
+  });
+
   it("waits for the boy at the end too, with its door open until he is out", () => {
     const out = clearing([by(6.6, 0).x, by(0, 1.6).z]);
     const alone = comes(level, at("the-way-out"), out, "standing", { boy: { location: "room", ...by(0, -0.6) } }).state;

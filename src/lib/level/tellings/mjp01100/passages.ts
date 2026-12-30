@@ -7,9 +7,9 @@ import type { Enactment, PassageDef } from "@vanahalv/level";
 const REF = "ERA II 174, 221/3 (5), 1938";
 const CREDIT = "Told by Maria Reinola, written down by Anna and Mihkel Reinola. Estonian Folklore Archives, Estonian Literary Museum";
 
-const page = (id: string, original: string, en: readonly string[], et: readonly string[], after?: Enactment): PassageDef => {
+const page = (id: string, original: string, en: readonly string[], et: readonly string[], after?: Enactment, longer?: number): PassageDef => {
   const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: { status: "unreviewed" as const } });
-  return { id, original, readings: { en: reading(en), et: reading(et) }, ref: REF, credit: CREDIT, permission: "text", ...(after ? { after } : {}) };
+  return { id, original, readings: { en: reading(en), et: reading(et) }, ref: REF, credit: CREDIT, permission: "text", ...(after ? { after } : {}), ...(longer ? { longer } : {}) };
 };
 
 export const PASSAGES: readonly PassageDef[] = [
@@ -22,7 +22,7 @@ export const PASSAGES: readonly PassageDef[] = [
   page("carry-us", "partsih veege meid ar üle …", ["Ducks, carry us across …"], ["Pardid, viige meid üle …"], { solved: "ducks-called" }),
   page("my-walls", "latseh mis tii mu sainu kakude", ["Children, why are you tearing my walls?"], ["Lapsed, miks te mu seinu kisute?"], { solved: "walls-torn" }),
   page("come-in", "ja kuts latsĕh tarrĕ", ["And she called the children in."], ["Ja kutsus lapsed tuppa."], { solved: "walls-torn" }),
-  page("a-finger", "Käsk poisikĕsĕl sõrme ütest mulgust vällä tsusada.", ["She told the boy to put a finger out through a hole."], ["Käskis poisil sõrme ühest august välja pista."], { solved: "walls-torn" }),
+  page("a-finger", "Käsk poisikĕsĕl sõrme ütest mulgust vällä tsusada.", ["She told the boy to put a finger out through a hole."], ["Käskis poisil sõrme ühest august välja pista."], { solved: "walls-torn" }, 2),
   page("go-on-feeding", "Ja käsk tütärlatsĕl edesi süütä", ["And she told the girl to go on feeding him."], ["Ja käskis tüdrukul edasi sööta."], { solved: "twig-shown" }),
   page("a-long-time", "Sis läts jo veiga pallo aigu", ["Then a very long time went by."], ["Siis läks juba väga palju aega."], { solved: "bone-shown" }),
   page(

@@ -33,5 +33,6 @@ export default defineLevel({
   basket: { object: "basket", hung: ["half-full", "full", "gold"], stands: BASKET_STANDS },
   ...lists,
   landscape: { seed: 11, around: "forest", ...land },
+  detail: true,
   start: "at-the-start",
 });
