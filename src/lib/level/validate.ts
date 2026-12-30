@@ -1877,7 +1877,9 @@ export function unknownInOutcome(module: LevelModule, outcome: unknown): string 
   for (const [id, change] of isRecord(outcome.companions) ? Object.entries(outcome.companions) : []) {
     const does = isRecord(change) && isRecord(change.stays) ? change.stays.does : undefined;
     const asset = module.companions!.find((c) => c.id === id)!.asset;
-    if (typeof does === "string" && !(asset.startsWith("made:") && PEOPLE.find((p) => p.id === asset.slice(5))?.moves[does])) return `the movement "${does}" of "${id}"`;
+    const move = typeof does !== "string" ? undefined : asset.startsWith("made:") ? PEOPLE.find((p) => p.id === asset.slice(5))?.moves[does] : undefined;
+    if (typeof does === "string" && !move) return `the movement "${does}" of "${id}"`;
+    if (move && isRecord(change) && isRecord(change.stays) && change.stays.sit !== undefined && !move.seat) return `the movement "${does}" of "${id}" on a seat`;
   }
   for (const change of [outcome.companions, outcome.objects].flatMap((c) => (isRecord(c) ? Object.values(c) : []))) {
     for (const p of isRecord(change) ? [change.place, change.from] : []) if (isRecord(p) && !module.locations.some((l) => l.id === p.location)) return `the location ${JSON.stringify(p.location)}`;

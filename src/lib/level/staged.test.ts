@@ -176,6 +176,15 @@ describe("a companion that stays", () => {
     expect(w.yaw).toBeCloseTo(90, 0);
   });
 
+  it("does on its seat what is done on one, through play and a restore", () => {
+    const does: Outcome = { companions: { ash: { doing: "waiting", place, stays: { sit: BENCH, does: "eat-sitting" } } }, checkpoint: "start" };
+    const s = step(m, started(m), does).state;
+    expect(ash(plays(s, company(s)))).toMatchObject({ sit: BENCH, does: "eat-sitting", x: 3, z: -3.7 });
+    const back = restoreSave(m, JSON.parse(JSON.stringify(snapshot(s))));
+    if (!back.ok) throw new Error(back.message);
+    expect(ash(company(back.state))).toMatchObject({ sit: BENCH, does: "eat-sitting" });
+  });
+
   it("comes back seated after a save and a restore", () => {
     const s = step(m, started(m), { ...seated, checkpoint: "start" }).state;
     const back = restoreSave(m, JSON.parse(JSON.stringify(snapshot(s))));
@@ -196,7 +205,7 @@ describe("a companion that stays", () => {
   });
 
   it("is refused where it doesn't wait, or doesn't say how", () => {
-    for (const change of [{ doing: "following", stays: { sit: BENCH } }, { doing: "waiting", stays: {} }, { doing: "waiting", stays: { sit: BENCH, does: "lie" } }]) {
+    for (const change of [{ doing: "following", stays: { sit: BENCH } }, { doing: "waiting", stays: {} }]) {
       const r = step(m, started(m), { companions: { ash: change as never } });
       expect(r.events).toContainEqual(expect.objectContaining({ kind: "error" }));
       expect(r.state.world.companions!.ash).toEqual({ doing: "following" });

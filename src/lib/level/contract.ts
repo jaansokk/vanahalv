@@ -1259,14 +1259,14 @@ export interface CompanionState {
 
 /**
  * How a companion that waits stays, until it is told something else: seated, or doing one of its
- * movements where it stands, as one that lies down. It doesn't step aside for Elli then.
+ * movements where it stands, as one that lies down, or both: what it does on the seat. It doesn't step aside for Elli then.
  */
 export interface StaysDef {
   /** What it sits on: a made person who can `sit`, waiting just before the seat. */
   sit?: SeatDef;
-  /** The name of the movement it does, for a made person that has it. */
+  /** The name of the movement it does, for a made person that has it. With `sit`, one that is done on a seat. */
   does?: string;
-  /** With `does`, the way it faces, in degrees as an object's yaw: towards Elli by default. */
+  /** With `does` alone, the way it faces, in degrees as an object's yaw: towards Elli by default. */
   yaw?: number;
 }
 

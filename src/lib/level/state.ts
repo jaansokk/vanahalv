@@ -483,7 +483,7 @@ const isStays = (v: unknown): v is StaysDef =>
   (v.sit === undefined || (isRecord(v.sit) && [v.sit.x, v.sit.y, v.sit.z, v.sit.yaw].every(Number.isFinite))) &&
   (v.does === undefined || typeof v.does === "string") &&
   (v.yaw === undefined || Number.isFinite(v.yaw)) &&
-  (v.sit === undefined) !== (v.does === undefined);
+  (v.sit !== undefined || v.does !== undefined);
 
 /**
  * Applies `changes` to what companions do, noting in `events` who came back, who left and what it
@@ -503,7 +503,7 @@ function changeCompanions(module: LevelModule, world: WorldState, changes: Reado
       continue;
     }
     if (c.stays !== undefined && !(c.doing === "waiting" && isStays(c.stays))) {
-      events.push({ kind: "error", message: `"${id}" can't stay as ${JSON.stringify(c.stays)}: one that waits sits, or does one of its movements.` });
+      events.push({ kind: "error", message: `"${id}" can't stay as ${JSON.stringify(c.stays)}: one that waits sits, or does one of its movements, or one it does on a seat.` });
       continue;
     }
     // One that already waits stays at its place, unless it is given another. One that comes back waits
