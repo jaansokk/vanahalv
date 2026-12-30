@@ -671,6 +671,7 @@ describe("encounters, movers and kinds of failure", () => {
           fire({ id: "e", states: { lit: 1 } }),
           fire({ id: "f", at: undefined }),
           fire({ id: "g", object: "pail", states: { full: 2 } }),
+          fire({ id: "h", rises: 0.2 }),
         ];
       }),
     );
@@ -682,6 +683,7 @@ describe("encounters, movers and kinds of failure", () => {
       "malformed sources[4].states",
       "bad-geometry sources[5]",
       "malformed sources[6].states",
+      "malformed sources[7].rises",
     ]);
   });
 

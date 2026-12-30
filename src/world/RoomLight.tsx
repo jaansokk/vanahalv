@@ -4,8 +4,7 @@ import { Color, type Material, type Mesh, type WebGLProgramParametersWithUniform
 import type { Id, LevelModule, LevelState } from "../lib/level/contract";
 import type { Shares } from "../lib/level/daylight";
 import { heldAt } from "../lib/level/gesture";
-import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, type Feet, type Shining } from "../lib/level/roomLight";
-import { easeStep } from "../lib/move";
+import { ROOM_LIGHT, glowShares, roomsLit, roomsOf, shiningAt, strengthAfter, type Feet, type Shining } from "../lib/level/roomLight";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { body } from "../lib/traversal/body";
 import { elliNow, playerState } from "./input";
@@ -37,15 +36,11 @@ function teach(m: Material): void {
 const lit = (m: Material): boolean =>
   "isMeshStandardMaterial" in m || "isMeshLambertMaterial" in m || "isMeshPhongMaterial" in m || "isMeshToonMaterial" in m;
 
-/** How fast a source comes up or goes down. */
-const COMES_UP = 3;
-const near = (v: number, to: number) => (Math.abs(v - to) < 0.005 ? to : v);
-
-/** The sources `was` shining, `step` of the way to those that shine `now`: where they are now, and only their strength eased. */
-function eased(was: ReadonlyMap<Id, Shining>, now: readonly Shining[], step: number): Map<Id, Shining> {
-  const next = new Map(now.map((s) => [s.id, { ...s, strength: near((was.get(s.id)?.strength ?? 0) * (1 - step) + s.strength * step, s.strength) }]));
+/** The sources `was` shining, `dt` seconds on their way to those that shine `now`: where they are now, and only their strength eased. */
+function eased(was: ReadonlyMap<Id, Shining>, now: readonly Shining[], dt: number): Map<Id, Shining> {
+  const next = new Map(now.map((s) => [s.id, { ...s, strength: strengthAfter(was.get(s.id)?.strength ?? 0, s.strength, dt, s.rises) }]));
   for (const s of was.values()) {
-    const strength = near(s.strength * (1 - step), 0);
+    const strength = strengthAfter(s.strength, 0, dt);
     if (!next.has(s.id) && strength > 0) next.set(s.id, { ...s, strength });
   }
   return next;
@@ -85,7 +80,7 @@ export function feetNow(): Feet {
 /**
  * The level's rooms and the sources shining now, for every lit material in the scene. Only mounted
  * for a level with rooms or sources. `state` is the playthrough as shown, and `day` the times of day lit, by their shares.
- * A source that starts or stops shining comes up or goes down in about a second, unless the screen is dark, `settling`.
+ * A source that starts or stops shining comes up or goes down in about a second, or in its own time (`LightSourceDef.rises`), unless the screen is dark, `settling`.
  */
 export function RoomLight({ module, state, day, settling }: { module: LevelModule; state: () => LevelState; day: () => Shares; settling: boolean }) {
   const scene = useThree((s) => s.scene);
@@ -129,12 +124,11 @@ export function RoomLight({ module, state, day, settling }: { module: LevelModul
       uniforms.uRoomExisting.value[i]!.set(existing.r, existing.g, existing.b).multiplyScalar(own);
     });
     // What glows with a source, as a lamp's pane, glows as it shines: every source, not only those shining here.
-    const step = easeStep(dt, COMES_UP, settling || shines.current === null);
+    const passed = settling || shines.current === null ? Infinity : dt;
     for (const [id, share] of Object.entries(glowShares(module, now, light))) {
-      const was = sourceShares.get(id) ?? 0;
-      sourceShares.set(id, near(was + (share - was) * step, share));
+      sourceShares.set(id, strengthAfter(sourceShares.get(id) ?? 0, share, passed, module.sources?.find((s) => s.id === id)?.rises));
     }
-    shines.current = eased(shines.current ?? new Map(), shiningAt(module, now, light, feetNow()), step);
+    shines.current = eased(shines.current ?? new Map(), shiningAt(module, now, light, feetNow()), passed);
     shine([...shines.current.values()]);
   });
   return null;

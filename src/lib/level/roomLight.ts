@@ -4,6 +4,7 @@
 // soft light of its own. Worked out from the world, the time of day and where Elli stands, never
 // saved. Pure, so it can be tested. See ./README.md.
 
+import { easeStep } from "../move";
 import type { TimeOfDay } from "../timeOfDay";
 import type { Vec3 } from "../traversal/body";
 import type { Id, KeptState, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
@@ -28,6 +29,9 @@ export const ROOM_LIGHT = {
   /** The brightest a source may be, and how far one may reach, in metres. */
   strength: 20,
   reach: [0.5, 12] as const,
+  /** How fast a source comes up or goes down, as a rate a second, and how many seconds one may take to come up. */
+  comes: 3,
+  rises: [1, 20] as const,
   /**
    * The least strength, after its shares, at which one source counts as lighting a room: what
    * lights the floor round it as daylight does. A room where no light the player could get reaches
@@ -94,6 +98,8 @@ export interface Shining {
   strength: number;
   reach: number;
   room: number;
+  /** How long it takes to come up, where the level says. */
+  rises?: number;
 }
 
 /**
@@ -205,13 +211,20 @@ export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDa
     const at = whereFrom(s, module, state.world, feet);
     if (!at || at === "carried") continue;
     const reach = Math.min(ROOM_LIGHT.reach[1], Math.max(ROOM_LIGHT.reach[0], s.reach));
-    all.push({ id: s.id, at, colour: s.colour, strength, reach, room: roomAt(rooms, ...at) });
+    all.push({ id: s.id, at, colour: s.colour, strength, reach, room: roomAt(rooms, ...at), rises: s.rises });
   }
   const far = (s: Shining) => (feet ? Math.hypot(s.at[0] - feet.x, s.at[2] - feet.z) : 0);
   return all.filter((s) => {
     const nearer = all.filter((o) => o.room === s.room && (far(o) < far(s) || (far(o) === far(s) && all.indexOf(o) < all.indexOf(s))));
     return nearer.length < ROOM_LIGHT.most;
   });
+}
+
+/** How strong a source is `dt` seconds on, from `was` on its way to `to`: soon there, or evenly over the seconds it `rises`, if it is coming up. */
+export function strengthAfter(was: number, to: number, dt: number, rises?: number): number {
+  if (rises !== undefined && to > was) return Math.min(to, was + (to * dt) / rises);
+  const next = was + (to - was) * easeStep(dt, ROOM_LIGHT.comes, false);
+  return Math.abs(next - to) < 0.005 ? to : next;
 }
 
 /**

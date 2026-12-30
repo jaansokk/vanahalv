@@ -1067,6 +1067,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     const [near, far] = ROOM_LIGHT.reach;
     if (!(isNumber(s.reach) && s.reach >= near && s.reach <= far)) add("malformed", `${path}.reach`, `A source reaches from ${near} to ${far} m.`);
     if (s.window !== undefined && typeof s.window !== "boolean") add("malformed", `${path}.window`, "window is true or false.");
+    const [soon, slow] = ROOM_LIGHT.rises;
+    if (s.rises !== undefined && !(isNumber(s.rises) && s.rises >= soon && s.rises <= slow)) add("malformed", `${path}.rises`, `A source comes up over ${soon} to ${slow} seconds.`);
     fn(s.active, `${path}.active`, false);
     if (s.object !== undefined && (typeof s.object !== "string" || !objects.has(s.object))) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(s.object)}.`);
     if (s.states !== undefined) {

@@ -177,6 +177,8 @@ export interface LightSourceDef {
   states?: Readonly<Record<string, number>>;
   /** A window or a doorway: its light follows the time of day, full by day and none at night. */
   window?: boolean;
+  /** How long it takes to come up to its full strength, in seconds, from 1 to 20, as a fire that catches: about one by default, which is how long it always takes to go down. */
+  rises?: number;
   /** Whether it shines, as a lamp only once it is lit: always by default. Its context's `at` is null. */
   active?: (ctx: LevelContext) => boolean;
 }
