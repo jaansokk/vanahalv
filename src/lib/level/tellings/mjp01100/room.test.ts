@@ -5,8 +5,7 @@ import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { gather } from "../../companions";
 import { actOut } from "../../companionsTesting";
-import { lengthOf } from "../../moments";
-import { does, offered, resumed, together } from "../../playTesting";
+import { comes, does, offered, resumed, together } from "../../playTesting";
 import { beforeSeat, wayToSeat } from "../../sitting";
 import { arrivalAt, arrive, commitStaged, interact, type Staged } from "../../state";
 import { STANDS, through } from "./through";
@@ -26,6 +25,9 @@ function stages(s: LevelState, id: string, where: Place): Staged {
   if (!staged) throw new Error(`${id} stages nothing`);
   return staged.staged;
 }
+
+/** The boy gives his finger, and all that comes of it. */
+const gives = (s: LevelState): LevelState => comes(level, does(level, s, "give-the-finger", DOOR), DOOR).state;
 
 describe("what is held out to her", () => {
   const first = at("the-bowl-is-empty");
@@ -50,20 +52,47 @@ describe("what is held out to her", () => {
     ["bone", second, "give-the-bone", PLATE],
   ] as const)("puts them back at the table after the finger, and she can still hold out the %s", (what, before, right, where) => {
     expect(stages(before, "give-the-finger", DOOR).moment).toBe(`finger-given-${what}`);
-    let s = does(level, before, "give-the-finger", DOOR);
+    let s = gives(before);
     expect(s.world).toEqual(before.world);
     expect(s.checkpoint).toBe("at-the-table");
-    // The next time only its end is shown, also after a break.
+    // The next time it is shown from the peel on, also after a break.
     s = resumed(level, s);
-    expect(stages(s, "give-the-finger", DOOR).moment).toBe(`only-the-hat-${what}`);
-    s = does(level, does(level, s, "give-the-finger", DOOR), "give-the-finger", DOOR);
+    expect(stages(s, "give-the-finger", DOOR).moment).toBe(`he-is-lost-again-${what}`);
+    s = gives(gives(s));
     expect(s.world).toEqual(before.world);
     expect(does(level, s, right, where).world.solved.length).toBe(before.world.solved.length + 1);
   });
 
-  it("shows the finger's end much sooner the second time", () => {
-    const seconds = (id: string) => lengthOf(level.moments!.find((m) => m.id === id)!);
-    for (const what of ["twig", "bone"]) expect(seconds(`only-the-hat-${what}`)).toBeLessThan(seconds(`finger-given-${what}`) / 2);
+  it("shows all of what the finger brings on once at each dish", () => {
+    const wiser = does(level, does(level, gives(first), "give-the-twig", HAT), "eat-the-bird", STOOL);
+    expect(stages(wiser, "give-the-finger", DOOR).moment).toBe("finger-given-bone");
+  });
+
+  it("has the boy lie down on the peel every time, and sooner once it has been shown", () => {
+    const beats = (id: string) => level.moments!.find((m) => m.id === id)!.beats;
+    const until = (id: string) => beats(id).slice(0, beats(id).findIndex((b) => b.does?.boy === "lie")).reduce((sum, b) => sum + b.seconds, 0);
+    for (const what of ["twig", "bone"]) {
+      // They are indoors for a while before that, with the walls gone from before them.
+      expect(until(`he-is-lost-${what}`)).toBeGreaterThan(3);
+      expect(until(`he-is-lost-again-${what}`)).toBeLessThan(until(`he-is-lost-${what}`));
+      for (const id of [`he-is-lost-${what}`, `he-is-lost-again-${what}`]) expect(beats(id).find((b) => b.does?.boy === "lie")!.seconds).toBeGreaterThan(3);
+    }
+  });
+
+  it.each([["he-is-lost-twig", first], ["he-is-lost-bone", second], ["he-is-lost-again-twig", first], ["he-is-lost-again-bone", second]] as const)("has him on top of the peel as he lies there, in its middle: %s", (id, before) => {
+    const s = id.includes("again") ? gives(before) : does(level, before, "give-the-finger", DOOR);
+    const { beats } = level.moments!.find((m) => m.id === id)!;
+    const lay: { y: number; off: number }[] = [];
+    actOut(level, s, gather(level, s, DOOR, s.checkpoint), id, DOOR, 1 / 60, (company, staging) => {
+      if (beats[staging.beat]?.does?.boy !== "lie") return;
+      const boy = company.walkers.find((w) => w.id === "boy")!;
+      lay.push({ y: boy.y, off: Math.hypot(boy.x - by(0.12, 2.6).x, boy.z - by(0.12, 2.6).z) });
+    });
+    expect(lay.length).toBeGreaterThan(20);
+    for (const { y, off } of lay) {
+      expect(y).toBeGreaterThan(0.25);
+      expect(off).toBeLessThan(0.1);
+    }
   });
 });
 

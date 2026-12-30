@@ -71,6 +71,7 @@ export function through(level: LevelModule): Passed[] {
   act("open-the-low-door");
   step("the-gold-is-open");
   walks(STANDS.inTheGold);
+  act("fill-the-basket");
   walks(STANDS.byTheLowDoor, STANDS.byTheStick, STANDS.atTheDoor);
   act("open-the-house-door");
   step("the-way-out");

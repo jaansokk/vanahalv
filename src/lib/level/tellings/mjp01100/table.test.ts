@@ -12,7 +12,7 @@ import { PEOPLE } from "../../../made/catalogue";
 import { sized } from "../../../traversal/body";
 import type { LevelState, MomentDef, Place, SeatDef, WorldState } from "../../contract";
 import { shownIn } from "../../moments";
-import { does, resumed } from "../../playTesting";
+import { comes, does, resumed } from "../../playTesting";
 import { boxesIn } from "../../reach";
 import { EATS, UPRIGHT, beforeSeat, seatAhead, seatedAt, stepSeated, tableBefore } from "../../sitting";
 import { PALM } from "../../work";
@@ -136,7 +136,7 @@ describe("the table", () => {
   });
 
   it("is the same again after the boy's finger, and as the bird and then the pie are eaten", () => {
-    for (const before of [at("the-bowl-is-empty"), birdEaten]) expect(laid(does(level, before, "give-the-finger", here(STANDS.atTheDoor)).world)).toEqual(laid(before.world));
+    for (const before of [at("the-bowl-is-empty"), birdEaten]) expect(laid(comes(level, does(level, before, "give-the-finger", here(STANDS.atTheDoor)), here(STANDS.atTheDoor)).state.world)).toEqual(laid(before.world));
     expect(laid(birdEaten.world).map(({ id, x, z }) => ({ id, x, z }))).toEqual(laid(at("the-twig-is-shown").world).map(({ id, x, z }) => ({ id, x, z })));
     expect(laid(at("the-witch-is-in").world)).toEqual(laid(at("the-bone-is-shown").world));
   });

@@ -350,7 +350,7 @@ const oven: MadeThing = {
   ],
   states: {
     cold: { label: "Cold", parts: { board: LEANS, wood: { at: [0, 0, 0.5], hidden: true }, glow: DARK, flames: SUNK, chink: WITHIN } },
-    burning: { label: "Burning", seconds: 1.5, takes: { wood: 0.5 }, parts: { board: LEANS, flames: { at: FLAMES }, chink: WITHIN } },
+    burning: { label: "Burning", seconds: 4, takes: { wood: 0.5 }, parts: { board: LEANS, flames: { at: FLAMES }, chink: WITHIN } },
     shut: { label: "Shut with its board", seconds: 0.9, parts: { board: { about: BOARD.at, arc: OVER }, wood: HIDDEN, glow: HIDDEN, flames: HIDDEN } },
   },
   flickers: ["flames"],

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LevelContext, LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { playGuided } from "../../guidanceTesting";
-import { offered } from "../../playTesting";
+import { does, offered } from "../../playTesting";
 import { arrivalAt, arrive } from "../../state";
 import { through } from "./through";
 import { by, SEAM } from "./way";
@@ -53,7 +53,7 @@ describe("Elli at the wall of bread", () => {
 });
 
 describe("the basket on Elli's arm", () => {
-  const does = (id: string, step: string, facts: Record<string, number> = {}) => {
+  const holding = (id: string, step: string, facts: Record<string, number> = {}) => {
     const { world: was, kept } = at(step);
     const world = { ...was, facts: { ...was.facts, ...facts } };
     const ctx: LevelContext = { world, kept, variation: {}, at: null, solved: (x) => world.solved.includes(x), sweep: () => null, companion: () => null };
@@ -61,11 +61,11 @@ describe("the basket on Elli's arm", () => {
   };
   it("is half full to begin with, full after a few handfuls, and has gold in it once she scoops some up", () => {
     expect(at("start").world.objects.basket!.state).toBe("half-full");
-    expect(does("pick-wood-berries-4", "start")).toBeUndefined();
-    expect(does("pick-wood-berries-4", "start", { picked: 2 })).toBe("full");
+    expect(holding("pick-wood-berries-4", "start")).toBeUndefined();
+    expect(holding("pick-wood-berries-4", "start", { picked: 2 })).toBe("full");
     // What she eats isn't in it.
-    expect(does("pick-wood-berries-5", "start", { picked: 2 })).toBeUndefined();
-    expect(does("scoop-gold", "the-gold-is-open")).toBe("gold");
+    expect(holding("pick-wood-berries-5", "start", { picked: 2 })).toBeUndefined();
+    expect(holding("fill-the-basket", "the-gold-is-open")).toBe("gold");
   });
   it("is on her arm in every scene, but while they are at the table and until she takes it up from there", () => {
     const down = ["the-bowl-is-empty", "the-twig-is-shown", "the-bone-is-shown", "the-witch-is-in", "the-oven-is-shut"];
@@ -77,8 +77,8 @@ describe("the gold", () => {
   it("can be scooped from just inside the door, and not from its threshold, over nothing but floor", () => {
     const state = at("the-gold-is-open");
     const offers = (x: number, z: number) => offered(level, state, { location: z < by(0, -1.17).z ? "gold-room" : "room", x, y: 0, z });
-    expect(offers(-14.4, -4)).toBe("scoop-gold");
-    expect(offers(-13.8, -4.5)).toBe("scoop-gold");
+    expect(offers(-14.4, -4)).toBe("fill-the-basket");
+    expect(offers(-13.8, -4.5)).toBe("fill-the-basket");
     expect(offers(-14.5, -3)).toBeNull();
     expect(offers(-14.5, -3.4)).toBeNull();
   });
@@ -88,6 +88,9 @@ describe("the boy with his gold", () => {
   const IN_THE_ROOM = { location: "room", ...by(-1.5, -0.7) };
   const AT_THE_HEAP = { location: "gold-room", ...by(-0.22, -1.88) };
   const inTheGold: Place = { location: "gold-room", ...by(-1.4, -2) };
+
+  /** Elli's basket is full, so that she can go. */
+  const filled = (state: LevelState): LevelState => (state.world.solved.includes("gold-found") ? state : does(level, state, "fill-the-basket", inTheGold));
 
   /** What comes of it with Elli and the boy standing there, one arrival after another. */
   const goesOn = (state: LevelState, elli: Place, boy: Place): { state: LevelState; came: string[] } => {
@@ -108,7 +111,7 @@ describe("the boy with his gold", () => {
     const inFirst = goesOn(at("the-gold-is-open"), inTheGold, IN_THE_ROOM);
     expect(inFirst.state.world.companions!.boy!.doing).toBe("following");
     // She has run out again before he is at the heap, so he goes there by himself.
-    const early = goesOn(inFirst.state, elli, IN_THE_ROOM);
+    const early = goesOn(filled(inFirst.state), elli, IN_THE_ROOM);
     expect(early.state.world.companions!.boy).toMatchObject({ doing: "waiting", place: { location: "gold-room" } });
     const full = goesOn(early.state, elli, AT_THE_HEAP);
     expect(full.came.slice(-2)).toEqual(["he-fills-his-hat", "enough-gold"]);
@@ -122,16 +125,18 @@ describe("the boy with his gold", () => {
   it("comes to the lake whatever held him up at the house", () => {
     const seen = goesOn(at("the-gold-is-open"), inTheGold, IN_THE_ROOM);
     for (const boy of [IN_THE_ROOM, AT_THE_HEAP, { location: "gold-room", ...by(-1.2, -1.3) }]) {
-      const { state } = goesOn(seen.state, { location: "clearing", x: SEAM.farBank + 1, z: 0 }, boy);
+      const { state } = goesOn(filled(seen.state), { location: "clearing", x: SEAM.farBank + 1, z: 0 }, boy);
       expect(state.world.companions!.boy!.doing).toBe("following");
       expect(state.world.objects.hat!.state).toBe("in-his-hands");
     }
   });
 
-  it("stays at the heap for as long as she is in there", () => {
+  it("stays at the heap for as long as she is in there, or has nothing in her basket yet", () => {
     const { came, state } = goesOn(goesOn(at("the-gold-is-open"), inTheGold, IN_THE_ROOM).state, inTheGold, AT_THE_HEAP);
     expect(came).toEqual(["he-goes-to-the-heap", "he-fills-his-hat"]);
     expect(state.world.companions!.boy!.stays?.does).toBe("fill");
+    const { came: more } = goesOn(state, { location: "room", ...by(1.2, 0.9) }, AT_THE_HEAP);
+    expect(more).toEqual([]);
   });
 });
 

@@ -1,11 +1,11 @@
 // Elli's basket while they are in the house: set down as she sits down to eat, taken up again once the
-// witch is in the oven, or as she leaves at the latest. So whatever she does and leaves undone in there,
-// she is never outside without it.
+// witch is in the oven, and needed for the gold, without which she doesn't leave. So whatever she does
+// and leaves undone in there, she is never outside without it.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "../../contract";
 import { basketNow } from "../../onArm";
-import { applyOutcome, interact } from "../../state";
-import { after, comes, does, offered, resumed, together } from "../../playTesting";
+import { applyOutcome } from "../../state";
+import { after, comes, does, offered, resumed } from "../../playTesting";
 import level from "../mjp01100.level";
 import { STANDS, through } from "./through";
 import { SEAM } from "./way";
@@ -26,10 +26,10 @@ describe("her basket in the house", () => {
     let s = does(level, start, "empty-the-bowl", TABLE);
     const down = basket(s);
     expect(down).toMatchObject({ state: `${held}-down`, place: { location: "room", y: 0.75 } });
-    s = does(level, resumed(level, s), "give-the-finger", DOOR);
+    s = gives(resumed(level, s));
     expect(basket(s)).toEqual(down);
     s = does(level, does(level, s, "give-the-twig", inside(STANDS.byTheHat)), "eat-the-bird", TABLE);
-    s = does(level, does(level, s, "give-the-finger", DOOR), "give-the-bone", inside(STANDS.byThePlate));
+    s = does(level, gives(s), "give-the-bone", inside(STANDS.byThePlate));
     s = comes(level, does(level, s, "eat-the-pie", TABLE), inside(STANDS.beyondTheTable)).state;
     s = comes(level, does(level, resumed(level, s), "put-wood-in-the-oven", inside(STANDS.byTheWood)), inside(STANDS.byTheHandle)).state;
     expect(basket(s)).toEqual(down);
@@ -43,29 +43,27 @@ describe("her basket in the house", () => {
     expect(offered(level, taken, BY_IT)).not.toBe("take-the-basket");
   });
 
-  it("has gold in it only if she scoops that up with it on her arm", () => {
+  it("is what she gets the gold in: without it she only lifts some and lets it go, and the front door has nothing for her", () => {
     const open = at("the-gold-is-open");
-    expect(basket(does(level, open, "scoop-gold", GOLD)).state).toBe("gold");
-    const forgotten = without(open);
-    const scooped = does(level, forgotten, "scoop-gold", GOLD);
-    expect(scooped.world.facts.scooped).toBe(1);
-    expect(basket(scooped)).toEqual(basket(forgotten));
-    const out = does(level, comes(level, scooped, GOLD).state, "open-the-house-door", DOOR);
-    expect(basket(out).state).toBe("half-full");
-  });
-
-  it("is fetched as she opens the front door, by her own walk to it, only where it still stands", () => {
-    const stage = (s: LevelState) => interact(level, s, "open-the-house-door", DOOR, undefined, together(s, DOOR)).events.find((e) => e.kind === "staged")?.staged.moment;
-    const found = comes(level, at("the-gold-is-open"), GOLD).state;
-    expect(stage(found)).toBeUndefined();
-    const forgotten = without(found);
-    expect(stage(forgotten)).toMatch(/^she-fetches-her-basket/);
-    const { beats } = level.moments!.find((m) => m.id === stage(forgotten))!;
-    // The door gives first, and then she turns back.
-    expect(beats[0]!.objects).toEqual({ "house-door": { state: "open" } });
-    expect(beats.at(-1)!.basket).toEqual({ stand: expect.anything() });
+    let s = without(open);
+    for (const times of [1, 2]) {
+      s = comes(level, does(level, s, "scoop-gold", GOLD), GOLD).state;
+      expect([s.world.facts.scooped, s.world.solved]).toEqual([times, open.world.solved]);
+    }
+    expect(basket(s)).toEqual(basket(without(open)));
+    expect(offered(level, s, DOOR)).toBeNull();
+    // She goes back for it.
+    s = does(level, s, "take-the-basket", BY_IT);
+    s = does(level, comes(level, s, GOLD).state, "fill-the-basket", GOLD);
+    expect(basket(s).state).toBe("gold");
+    expect(basket(does(level, resumed(level, s), "open-the-house-door", DOOR)).state).toBe("gold");
+    // And as often as she likes.
+    expect(offered(level, s, GOLD)).toBe("fill-the-basket");
   });
 });
+
+/** The boy gives his finger, and all that comes of it. */
+const gives = (s: LevelState): LevelState => comes(level, does(level, s, "give-the-finger", DOOR), DOOR).state;
 
 /** `state` as it would be had she left her basket where it stood when the oven was shut. */
 function without(state: LevelState): LevelState {
@@ -84,7 +82,7 @@ describe("whatever she does in the house", () => {
     // Every state there is from her coming in, by all she can be offered wherever she may stand, and by breaks and mistakes. What only counts, how often she has bitten or scooped, is left out.
     const key = ({ world, checkpoint, kept }: LevelState) => {
       const { key: has } = world.facts;
-      return JSON.stringify([has, world.objects, world.solved, world.companions, world.arrived, checkpoint, (kept.attempts["give-the-finger"] ?? 0) > 0]);
+      return JSON.stringify([has, world.objects, world.solved, world.companions, world.arrived, checkpoint, Object.keys(kept.attempts).sort()]);
     };
     const seen = new Map<string, LevelState>();
     const next: LevelState[] = [at("in-the-house"), heaped(at("in-the-house"))];
@@ -105,13 +103,14 @@ describe("whatever she does in the house", () => {
         if (OUT.includes(place)) expect(holds(came), `outside with it ${basket(came).state}`).toBe(true);
         next.push(came);
         const what = offered(level, came, place);
-        if (what !== null) next.push(does(level, came, what, place));
+        // What goes on by itself does so where she stands.
+        if (what !== null) next.push(comes(level, does(level, came, what, place), place).state);
       }
       next.push(resumed(level, s));
     }
     // She got everywhere, with it and without.
     expect([...withoutIt].sort()).toEqual(["full-down", "half-full-down"]);
-    expect([...doors].sort()).toEqual(["full", "gold", "half-full"]);
+    expect([...doors]).toEqual(["gold"]);
     expect(seen.size).toBeGreaterThan(50);
   });
 });
