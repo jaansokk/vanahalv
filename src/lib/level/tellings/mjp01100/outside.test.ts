@@ -1,7 +1,7 @@
 // The wood, the lake and the pale house from outside, by the level's rules: that nothing goes on until
 // both children are there, and what is only there to play with.
 import { describe, expect, it } from "vitest";
-import type { LevelState, Place } from "@vanahalv/level";
+import type { LevelState, Place, Spot } from "@vanahalv/level";
 import level from "../mjp01100.level";
 import { FOV, ISO_OFFSET } from "../../../controls";
 import { wetsBasket } from "../../../traversal/step";
@@ -17,7 +17,7 @@ import { AT_HER_BERRIES } from "./house";
 import { edgeAt, LANDINGS, REEDS, STRIP } from "./lake";
 import { STANDS, through } from "./through";
 import { ACROSS, by, SEAM } from "./way";
-import { BERRIES, BOOK_STONE, BY_THE_WATER, FIRST_BERRIES, HOMEWARD, ON_THE_LIMB, START as SET_OUT, STOPS } from "./wood";
+import { BERRIES, BOOK_STONE, BY_THE_WATER, FIRST_BERRIES, HOMEWARD, ON_THE_LIMBS, START as SET_OUT, STOPS } from "./wood";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
@@ -49,23 +49,32 @@ describe("the berry wood", () => {
     for (const id of offers(1.6)) expect(id ?? "").not.toMatch(/^pick/);
   });
 
-  it("has an owl wait for them on a bare limb towards home, until they come", () => {
+  describe("the owl", () => {
     const owl = level.guidance!.guides.find((g) => g.id === "owl")!;
-    const last = owl.path.at(-1)!;
-    expect(last).toEqual(ON_THE_LIMB);
-    // Ahead of where they come ashore, in the picture from there, and beside the way.
-    expect(last.x - SEAM.bank).toBeGreaterThan(6);
-    expect(last.x - SEAM.bank).toBeLessThan(11);
+    const [first, second] = ON_THE_LIMBS as [Spot, Spot];
     const route = routeFor(level, at("home-over-the-lake"), owl, wood(SEAM.bank + 1.4, 0), new Set(), () => true)!;
-    expect(route.points[route.end]).toMatchObject(ON_THE_LIMB);
-    expect(route.leaves).toBe(true);
-    // As long as it takes, and then on homeward.
-    const step = (r: GuideRun, seconds: number, x: number) => Array.from({ length: seconds * 10 }).reduce<GuideRun | null>((now) => now && stepRun(now, 0.1, { x, z: 0 }), r);
-    const waits = step(startRun(route, owl.speed), 60, SEAM.bank + 1.4)!;
-    expect(waits.phase).toBe("wait");
-    const on = step(waits, 2, last.x - 1)!;
-    expect(on.phase).toBe("leave");
-    expect(runAt(on, { x: last.x, z: 0 }).x).toBeGreaterThan(last.x + 2);
+
+    it("waits on two bare limbs, over the way home", () => {
+      expect(route.stops.map((s) => route.points[s])).toMatchObject([first, second]);
+      expect(route.leaves).toBe(true);
+      // Ahead of where they come ashore, and in the picture from there.
+      expect(first.x - SEAM.bank).toBeGreaterThan(6);
+      expect(first.x - SEAM.bank).toBeLessThan(11);
+      for (const { z } of [first, second]) expect(Math.abs(z)).toBeLessThan(2);
+    });
+
+    it.each([-7, -4, 0, 4, 7])("is never left behind them, wherever they go home, at z %s", (z) => {
+      let r: GuideRun | null = startRun(route, owl.speed);
+      // It gets there first, and then waits for as long as they stand by the water.
+      for (let t = 0; t < 60; t += 0.1) r = stepRun(r!, 0.1, { x: SEAM.bank + 1.4, z });
+      expect(r!.phase).toBe("wait");
+      for (let x = SEAM.bank + 1.4; r && x < SEAM.home; x += 0.16) {
+        r = stepRun(r, 0.1, { x, z });
+        // A few steps past it at most, out at the sides, by when it opens its wings.
+        if (r?.phase === "wait") expect(runAt(r, { x, z }).x, `with Elli at ${x.toFixed(1)}`).toBeGreaterThan(x - 2.5);
+      }
+      expect(r).toBeNull();
+    });
   });
 
   it("has the boy go ahead from stop to stop to the water, and hurry after her where she has run past him", () => {

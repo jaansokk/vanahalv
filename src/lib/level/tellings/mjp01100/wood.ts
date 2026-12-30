@@ -103,11 +103,12 @@ const SAPLINGS = at("sapling", [
 const LOGS = at("log", [[87.4, 8.2], [73.5, 8.6], [70.4, 5], [52.5, 9.1], [45.2, 9.7], [30.9, -2.9], [62, -7.6]], (i) => ({ size: i % 2 ? [0.44, 0.44, 3] : [3, 0.4, 0.4], colour: "#5a6440" }));
 const STONES = at("stone", [[88.7, 3.6], [81.9, 9.4], [82.6, 4.6], [78.6, -3.4], [63.2, 6.9], [61, 8.4], [58.4, 0.5], [49.2, 4.9], [39.9, 5], [35, 5.5], [30.3, 6], [66.2, -3.8]], (i) => ({ size: [0.7 + (i % 3) * 0.3, 0.45 + (i % 4) * 0.12, 0.6 + (i % 5) * 0.14], colour: "#6c7064" }));
 /**
- * The tree where the owl waits for them on their way home: dead and bare, so that whatever sits on its one limb
- * is seen from afar. The limb points to the way, and the owl sits out on it.
+ * The trees where the owl waits for them on their way home, the second further on: dead and bare, so that whatever
+ * sits on their one limb is seen from afar. They stand just off the way with the limb over it and before the
+ * trunk, so that from where they come ashore the owl is seen just where home is, down to the right.
  */
-const DRY_PINE = { x: 33.1, z: -4.1 } as const;
-export const ON_THE_LIMB = { x: DRY_PINE.x, z: DRY_PINE.z + PERCH.x, y: PERCH.y } as const;
+const DRY_PINES = [{ x: 34, z: -1.3 }, { x: 51, z: -0.6 }] as const;
+export const ON_THE_LIMBS = DRY_PINES.map(({ x, z }) => ({ x, z: z + PERCH.x, y: PERCH.y }));
 /** Where the wood's floor is overgrown, a little past where they can go. */
 const UNDER_TREES = { x: [SEAM.bank + 1.5, SEAM.home - 8], z: [ACROSS[0] - 9, ACROSS[1] + 5] } as const;
 /** Drifts of berry shrubs: one round each tuft that has berries on it, and others that have none. */
@@ -157,7 +158,7 @@ export const woodScene: Scene = {
     // On Elli's arm, but while they eat: `basket` in ../mjp01100.level.ts.
     placeMade("berry-basket", { id: "basket", name: "basket", location: PLACE, at: { x: START.x, z: START.z - 0.5 }, state: "half-full", solidIn: [] }).object,
     ...BERRIES.map((at, i) => tuft(`wood-berries-${i}`, PLACE, at, i)),
-    placeMade("dry-pine", { id: "dry-pine", name: "tree", location: PLACE, at: DRY_PINE, yaw: 270 }).object,
+    ...DRY_PINES.map((at, i) => placeMade("dry-pine", { id: `dry-pine-${i}`, name: "tree", location: PLACE, at, yaw: 270 }).object),
     ...FENCES.map((f) => f.object),
     // Nobody sees it: it holds them short of home until they have been over the lake.
     { id: "short-of-home", name: "home", location: PLACE, at: { x: SEAM.hold, z: RIGHT_ACROSS.z }, state: "shut", undrawn: true, boxes: [{ at: [0, 2, 0], size: [0.2, 4, RIGHT_ACROSS.deep] }], solidIn: ["shut"] },
@@ -191,16 +192,17 @@ export const woodScene: Scene = {
   ],
   endings: [{ id: "home", text: "ending-home" }],
   guidance: {
-    // An owl, once, soon after they have come ashore: in from the water and round them, and on ahead to a bare limb by the way home. There it waits until they come, and flies on that way.
+    // An owl, once, soon after they have come ashore: in from the water and round them, and on ahead to a bare limb over the way home. There it waits until they come, or pass it, flies on to the next, and then away towards home.
     guides: [
       {
         id: "owl",
         asset: "library:animal_owl",
         height: 0.8,
         flies: true,
-        path: [{ x: 24.6, z: -5.6, y: 2.6 }, { x: 26.2, z: 1.6, y: 2 }, { x: 29.8, z: 0.8, y: 1.9 }, { x: 33, z: -1.9, y: 2.5 }, ON_THE_LIMB],
+        path: [{ x: 24.6, z: -5.6, y: 2.6 }, { x: 26.2, z: 1.6, y: 2 }, { x: 29.8, z: 1.6, y: 1.9 }, { x: 32.4, z: 1, y: 2.5 }, ON_THE_LIMBS[0]!, { x: 36.5, z: 0.5, y: 2.7 }, { x: 44, z: 0.8, y: 2.8 }, { x: 49.2, z: 1, y: 2.6 }, ON_THE_LIMBS[1]!],
+        stops: [4],
         waits: 4.6,
-        leave: [{ x: 38, z: -0.4, y: 2.6 }, { x: 48, z: 1, y: 2.8 }, { x: 62, z: 0, y: 4.2 }],
+        leave: [{ x: 54, z: 0.8, y: 2.7 }, { x: 62, z: 0, y: 3.2 }, { x: 74, z: 0, y: 4.4 }],
         speed: 3.8,
       },
     ],
