@@ -305,10 +305,26 @@ export function swimsAt(t: Terrain, at: Vec3): boolean {
   return water !== null && water.depth >= sized(SWIM_FROM);
 }
 
-/** Whether the basket on her arm would hang in water if she went on to `at` and came down there. */
-export function wetsBasket(t: Terrain, at: Vec3): boolean {
+/** How deep she would stand in water if she went on to `at` and came down there: 0 where there is none. */
+function wouldStandIn(t: Terrain, at: Vec3): number {
   const ground = groundBelow(t, at.x, at.z, at.y + 0.3);
-  return t.water.some((w) => at.x >= w.min.x && at.x <= w.max.x && at.z >= w.min.z && at.z <= w.max.z && at.y >= w.min.y - 0.5 && w.max.y - Math.max(ground, w.min.y) >= sized(BASKET_FROM));
+  return Math.max(0, ...t.water.filter((w) => at.x >= w.min.x && at.x <= w.max.x && at.z >= w.min.z && at.z <= w.max.z && at.y >= w.min.y - 0.5).map((w) => w.max.y - Math.max(ground, w.min.y)));
+}
+
+/** Whether the basket on her arm would hang in water if she went on to `at` and came down there. */
+export const wetsBasket = (t: Terrain, at: Vec3): boolean => wouldStandIn(t, at) >= sized(BASKET_FROM);
+
+/**
+ * What holds her back with a basket on her arm, with her feet at `feet`. As she presses along a
+ * sloping shore her feet slip down it, a little past the line at last. From there every way is shut
+ * that doesn't lead up out of it, or she would be free to swim. Where she would swim already, put
+ * there by a level, she goes as she likes.
+ */
+function basketHolds(feet: Vec3): (t: Terrain, at: Vec3) => boolean {
+  return (t, at) => {
+    const now = wouldStandIn(t, feet);
+    return now < sized(BASKET_FROM) ? wetsBasket(t, at) : now < sized(SWIM_FROM) && wouldStandIn(t, at) >= now - 0.01;
+  };
 }
 
 /**
@@ -514,8 +530,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   // the direction, and the controls are told for as long as the deep is just ahead of her.
   const shallows = sense.laden === true && water !== null && !swimsAt(t, feet);
   // With a basket on her arm it holds her everywhere, in a jump too, which shows only once she stands.
-  // Put in it by a level all the same, she goes as she likes.
-  const kept = sense.basket ? (wetsBasket(t, feet) ? wish : heldToShallows(t, feet, wish, dt, wetsBasket)) : shallows ? heldToShallows(t, feet, wish, dt) : wish;
+  const kept = sense.basket ? heldToShallows(t, feet, wish, dt, basketHolds(feet)) : shallows ? heldToShallows(t, feet, wish, dt) : wish;
   const balked = kept !== wish && (grounded || !sense.basket);
   const vx = kept.x;
   const vz = kept.z;
@@ -565,7 +580,9 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     const follow = surfaceRise(slope, { x: vx, z: vz });
     const still = (speed === 0 || stopped) && Math.hypot(carry.x, carry.z) < 0.05;
     const above = aboveSlope(slope, feet);
-    const vy = still ? (above > 0 ? -above / SLOPE_SETTLE : 0) : follow - 0.1 - Math.max(0, above - SLOPE_RIDE) / SLOPE_SETTLE;
+    const settles = above > 0 ? -above / SLOPE_SETTLE : 0;
+    // Along the deep that holds her she isn't pressed onto it as well, or she would creep down into it.
+    const vy = still ? settles : kept !== wish ? follow + settles : follow - 0.1 - Math.max(0, above - SLOPE_RIDE) / SLOPE_SETTLE;
     return {
       state: { ...common, mode: { kind: "ground" }, jumped, jumpWait },
       drive: drive({ velocity: { x: vx, y: vy, z: vz }, gravity: 0, face, pose: wading ? "wade" : "stand", refused, tooDeep }),

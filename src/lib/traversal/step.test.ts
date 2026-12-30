@@ -700,6 +700,24 @@ describe("what she carries", () => {
       expect(put.feet.x).toBeLessThan(1);
     });
 
+    it("gets no deeper once she has slipped past that line, however she presses on, and comes out as she turns back", () => {
+      const slope: ShapeDef[] = [{ id: "bank", at: [-4, -0.5, 0], size: [8, 1, 40] }, { id: "ramp", at: [5, -2.2, 0], size: [10.4, 1, 40], slope: { down: "+x", degrees: 15 } }, { id: "lake", at: [6, -1.75, 0], size: [12, 3.5, 40], water: true }];
+      const slipped = () => {
+        const w = play(withBasket(slope, { x: 0.5, y: -0.4, z: 0 }, "iso"), EAST, seconds(5));
+        // As a sloping shore has her slip while she is held.
+        while (waterAt(w.t, w.feet)!.depth < BASKET_FROM + 0.03) w.feet = { ...w.feet, x: w.feet.x + 0.01, y: w.feet.y - 0.01 * Math.tan((15 * Math.PI) / 180) };
+        return w;
+      };
+      for (const on of [EAST, keys("KeyD"), keys("KeyS"), keys("KeyW")]) {
+        const w = slipped();
+        const from = waterAt(w.t, w.feet)!.depth;
+        play(w, on, seconds(5));
+        expect(swam(w)).toBe(false);
+        expect(waterAt(w.t, w.feet)?.depth ?? 0).toBeLessThan(from + 0.02);
+      }
+      expect(play(slipped(), WEST, seconds(5)).feet.x).toBeLessThan(0.5);
+    });
+
     it("jumps over a gap that is dry or shallow, and stands on what lies over the deep", () => {
       const ditch: ShapeDef[] = [{ id: "near", at: [-4, -0.5, 0], size: [8, 1, 40] }, { id: "far", at: [5.2, -0.5, 0], size: [8, 1, 40] }, { id: "bottom", at: [0.6, -1.2, 0], size: [1.2, 1, 40] }, { id: "ditch-water", at: [0.6, -0.4, 0], size: [1.2, 0.6, 40], water: true }];
       const over = withBasket(ditch, { x: -2, y: 0, z: 0 });
