@@ -6,7 +6,7 @@ import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, t
 import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS } from "./cast";
 import { doorStands, richHousePlan, windowsAre } from "./houses";
 import { LATCH_AT } from "../../../made/things/richHouse";
-import { AIR, ASH, BLOCK, near, RICH, RICH_DOOR, SEAM } from "./way";
+import { ASH, BLOCK, near, RICH, RICH_DOOR, SEAM } from "./way";
 
 const PLACE = "rich-yard";
 const EDGE = { west: -47, east: SEAM.richYard, north: -19, south: 8 } as const;
@@ -172,9 +172,4 @@ export const richScene: Scene = {
   moments,
   checkpoints: [{ id: "in-the-rich-yard", location: PLACE, at: { x: D.x + 1, z: D.z + 4 }, yaw: 60 }],
   endings: [{ id: "own-fire", text: "ending-own-fire" }],
-  land: {
-    ground: [{ shapes: ["rich-yard-ground", "hollow-ground"], of: "snow" }],
-    bounds: ["beyond-the-hollow", "behind-the-house", "porch-rail-west", "porch-rail-east", "over-the-porch", "rich-yard-west", "rich-yard-north", "rich-yard-south", "rich-yard-east-north", "rich-yard-east-south"],
-    places: { [PLACE]: { ...AIR, light: 3 }, [HOLLOW]: { ...AIR, backdrop: "snowy-fields", light: 3 } },
-  },
 };

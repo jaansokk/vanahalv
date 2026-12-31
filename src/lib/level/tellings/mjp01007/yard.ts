@@ -8,7 +8,7 @@
 
 import { bound, flat, placeMade, type ArrivalDef, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene } from "@vanahalv/level";
 import { FOLLOWS, waitsAt, type Who } from "./cast";
-import { AIR, BEFORE_THEM, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
+import { BEFORE_THEM, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
 
 const PLACE = "poor-yard";
 export const EDGE = { west: SEAM.poorYard, east: 8, north: -14, south: 9 } as const;
@@ -198,9 +198,4 @@ export const yardScene: Scene = {
     { id: "in-the-yard", location: PLACE, at: { x: FENCE + 3.4, z: 0.8 }, yaw: 90 },
     { id: "on-the-step", location: PLACE, at: { x: STEP.x + 0.4, z: STEP.z + 1.4 }, yaw: 270 },
   ],
-  land: {
-    ground: [{ shapes: ["poor-yard-ground"], of: "snow" }],
-    bounds: ["poor-yard-north", "poor-yard-south", "poor-yard-east", "beyond-the-fence-north", "beyond-the-fence-south", "over-the-fence-north", "over-the-fence-south"],
-    places: { [PLACE]: { ...AIR, light: 3 } },
-  },
 };

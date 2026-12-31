@@ -5,7 +5,7 @@
 
 import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, waitsAt } from "./cast";
-import { AIR, ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
+import { ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
 import { windowsAre } from "./houses";
 import { BEFORE_HIS_DOOR } from "./rich";
@@ -135,11 +135,4 @@ export const laneScene: Scene = {
     { id: "by-the-fire", location: PLACE, at: { x: FIRE.x + 0.4, z: 0 }, yaw: 270 },
     { id: "by-the-fire-again", location: PLACE, at: { x: FIRE.x + 1.9, z: 0 }, yaw: 270 },
   ],
-  land: {
-    ground: [{ shapes: ["lane-ground"], of: "snow" }],
-    roads: [{ line: [{ x: -9, z: 0 }, { x: SEAM.richYard, z: 0 }, { x: -38, z: -1.6 }, { x: -60, z: -1 }], width: 2.2 }],
-    bounds: ["lane-north", "lane-south"],
-    keepClear: [{ line: [{ x: -26, z: -3 }, { x: -27.5, z: -12 }], width: 9 }],
-    places: { [PLACE]: { ...AIR, backdrop: "snowy-fields", open: true, light: 3 } },
-  },
 };
