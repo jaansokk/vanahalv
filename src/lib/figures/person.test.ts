@@ -755,7 +755,7 @@ describe("a shirt that coals are carried in", () => {
 describe("what the two brothers do one after another", () => {
   const brother = (id: string) => standing(PEOPLE.find((p) => p.id === id)!);
   const ORDERS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-    "man-poor": [["sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "offer-bowl", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
+    "man-poor": [["sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "watch", "lift-low", "set-one", "set-down", "take-up", "offer-bowl", "set-down", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
     "man-rich": [["open-latch", "hide-bread", "pull-shut"], ["stand", "raise-rail", "hold-rail", "lower-rail", "stamp", "try-fold", "bear-shirt", "empty-palm", "ask-fire", "gather-shirt", "elbow-latch", "tip-out", "stand"], ["sit", "bowl-up", "bowl-down", "take-bread", "spoon"]],
   };
 
@@ -785,22 +785,6 @@ describe("what the two brothers do one after another", () => {
       performer.step(1 / 60, { does, speed });
       expect(performer.pose[GATHERED], does).toBeCloseTo(1);
     }
-  });
-
-  it("a bowl he takes up stands on the table until his hands are on it", () => {
-    const s = brother("man-rich");
-    for (let i = 0; i < 120; i++) s.performer.step(1 / 60, { does: "sit", speed: 0 });
-    for (let i = 0; i < 30; i++) {
-      s.performer.step(1 / 60, { does: "bowl-up", speed: 0 });
-      expect(s.performer.seated).toBe(1);
-      pose(s.rig, s.performer.waits!);
-      takeUp(s.rig, s.performer, s.person.held, s.held);
-      const at = new Vector3().setFromMatrixPosition(s.held[s.person.held.indexOf("bowl")]!);
-      expect(Math.abs(at.y - 0.75)).toBeLessThan(0.02);
-      expect(Math.abs(at.z - 0.36)).toBeLessThan(0.03);
-    }
-    for (let i = 0; i < 30; i++) s.performer.step(1 / 60, { does: "bowl-up", speed: 0 });
-    expect(s.performer.waits).toBeNull();
   });
 
   it("has the bread only once it is given him, as high as the other holds it out", () => {

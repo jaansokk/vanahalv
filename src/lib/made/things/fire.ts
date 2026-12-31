@@ -140,12 +140,13 @@ const rollingIn: Swarm = {
   count: 80,
   shownIn: ["rolling-in"],
   moving: { "rolling-in": ROLLS },
-  comes: () => 1,
+  comes: (_, state, u) => (state === "rolling-in" || state === "glowing" ? 1 : u),
   at: (i, state, seconds) => {
     // Of its own kind: the even ones burn.
     const { at, turn, size } = KINDS[i % 2]![(i >> 1) % KINDS[i % 2]!.length]!;
     const c = (k: number) => hash3(i + 0.3, k, 4.4);
-    if (state !== "rolling-in") return { at, turn: turned(...turn), size: size / ROLLER };
+    // From where they rolled they give way to what lies still, which is drawn by itself, and between other states they aren't there.
+    if (state !== "rolling-in") return { at, turn: turned(...turn), size: state === "glowing" ? size / ROLLER : 0.001 };
     const begins = 0.28 * c(1);
     const t = Math.min(1, Math.max(0, (seconds - begins) / (ROLLS - 0.28) / (0.55 + 0.45 * c(2))));
     const k = 1 - (1 - t) ** 2.2;
@@ -584,7 +585,8 @@ const things: MadeThing[] = [
       "rolling-in": { label: "Rolling apart", seconds: 0, parts: { hot: HIDDEN, still: HIDDEN, ashes: HIDDEN, dull: HIDDEN, last: HIDDEN, dead: HIDDEN, one: HIDDEN } },
       dull: { label: "Nearly out", seconds: 2, parts: { hot: HIDDEN, dead: HIDDEN, one: HIDDEN } },
       "one-red": { label: "Dead but for one", seconds: 2, parts: { hot: HIDDEN, last: HIDDEN } },
-      cold: { label: "Cold", seconds: 2, parts: { hot: HIDDEN, last: HIDDEN, one: HIDDEN } },
+      // The one goes out faster, as under a hand.
+      cold: { label: "Cold", seconds: 2, takes: { one: 0.6 }, parts: { hot: HIDDEN, last: HIDDEN, one: HIDDEN } },
     },
     swarm: rollingIn,
     body: [{ at: [0, 0.03, 0], size: [1.1, 0.06, 1.1] }],

@@ -57,7 +57,6 @@ const wakeUp: Move = {
 
 /** The right hand at the bowl's rim, with the bowl's middle so far to the left, its foot so high and so far ahead. */
 const rimRight = (x: number, y: number, z: number, more: Partial<Hold> = {}): Hold => hand(0.146 - x, y + 0.08, z - 0.08, { elbow: [0.8, -0.6, -0.6], palm: [-1, 0.15, 0], along: [-0.05, 0.05, 1], grip: 0.55, ...more });
-const rims = (y: number, z: number): Hold => rimRight(0, y, z);
 
 /** On a table or a chest 0.6 m high, its middle 0.42 m ahead. */
 const LOW = [0.6, 0.42] as const;
@@ -81,44 +80,105 @@ const turnBowl: Move = {
     { t: 1 },
   ],
 };
+/** Both hands at the two sides of something as wide as a bowl of a table's, 30 cm, its foot so high and its middle so far ahead. What it is stands on the level, and he has it in his hands from there on (../level/bearing.ts). */
+const sides = (foot: number, ahead: number, grip = 0.5, wide = 0.148): Hold => hand(wide + 0.024, foot + 0.082, ahead - 0.055, { elbow: [0.9, -0.3, -0.7], palm: [-1, 0.12, 0], along: [-0.02, -0.1, 1], grip });
+/** Before him, as high and as far as `carry` has it, so that he goes off with it as he stands. */
+const BEFORE_HIM: Partial<Key> = { hips: [0, 0.985, 0], lean: [0, 0, 0], back: [-5, 0, 0], head: [6, 0, 0], both: sides(1.026, 0.417), left: { at: [0.02, 0, 0] }, right: { at: [0.02, 0, 0] } };
+
+/** How far ahead of him something is that he takes up from the floor, and how far on a table, whose board is so high, in metres. */
+export const TAKES = { floor: 0.62, table: 0.74, foot: 0.6 } as const;
+const STOOPS: Partial<Key> = { hips: [0, 0.46, -0.16], lean: [44, 0, 0], back: [38, 0, 0], head: [-18, 0, 0], left: { at: [0.12, 0, 0.1], out: 16 }, right: { at: [0.13, 0, -0.14], out: 26, down: 14 } };
+const OVER_TABLE: Partial<Key> = { hips: [0, 0.94, 0.01], lean: [36, 0, 0], back: [26, 0, 0], head: [-8, 0, 0], left: { at: [0.06, 0, 0.12], out: 10 }, right: { at: [0.07, 0, -0.14], out: 22, down: 6 } };
+/** His hands are on it from 0.5 of the time, and it comes up with them. */
+const liftLow: Move = {
+  label: "Take something up from the floor",
+  loops: false,
+  seconds: 1.5,
+  keys: [
+    { t: 0 },
+    { t: 0.24, hips: [0, 0.82, -0.12], lean: [28, 0, 0], back: [24, 0, 0], head: [-8, 0, 0], both: sides(0.22, 0.52, 0.15, 0.2), left: { at: [0.1, 0, 0.08], out: 14 }, right: { at: [0.1, 0, -0.1], out: 22 } },
+    { t: 0.46, ...STOOPS, both: sides(0.035, TAKES.floor - 0.02, 0.2, 0.1) },
+    { t: 0.54, both: sides(0.035, TAKES.floor - 0.02, 0.5, 0.1) },
+    { t: 0.8, hips: [0, 0.88, -0.08], lean: [16, 0, 0], back: [12, 0, 0], head: [6, 0, 0], both: sides(0.68, 0.42) },
+    { t: 1, ...BEFORE_HIM },
+  ],
+};
+/** The same from a table. */
+const takeUp: Move = {
+  label: "Take something up from a table",
+  loops: false,
+  seconds: 1.3,
+  keys: [{ t: 0 }, { t: 0.42, ...OVER_TABLE, both: sides(TAKES.foot, TAKES.table, 0.2) }, { t: 0.5, both: sides(TAKES.foot, TAKES.table) }, { t: 0.62, both: sides(TAKES.foot + 0.08, TAKES.table - 0.06) }, { t: 1, ...BEFORE_HIM }],
+};
+/** It stands there from 0.5 of the time on, and he takes his hands off it. */
+const setDown: Move = {
+  label: "Set something down on a table",
+  loops: false,
+  seconds: 1.2,
+  enter: 0.2,
+  keys: [{ t: 0, ...BEFORE_HIM }, { t: 0.36, ...OVER_TABLE, both: sides(TAKES.foot + 0.07, TAKES.table - 0.05) }, { t: 0.48, both: sides(TAKES.foot, TAKES.table) }, { t: 0.56, both: sides(TAKES.foot, TAKES.table, 0.15) }, { t: 0.68, both: sides(TAKES.foot + 0.05, TAKES.table - 0.06, 0.15, 0.21) }, { ...STAND, t: 1 }],
+};
+/** With a pile of them: he sets it down, and takes it up again at 0.5 of the time without the lowest. */
+const setOne: Move = {
+  label: "Set down the lowest of a pile",
+  loops: false,
+  seconds: 1,
+  enter: 0.2,
+  keys: [{ t: 0, ...BEFORE_HIM }, { t: 0.46, ...OVER_TABLE, both: sides(TAKES.foot + 0.03, TAKES.table) }, { t: 0.54, both: sides(TAKES.foot + 0.05, TAKES.table) }, { t: 1, ...BEFORE_HIM }],
+};
+/** Holds what he has in his hands a little way out, and draws it back. */
 const offerBowl: Move = {
   label: "Hold a bowl out",
   loops: false,
-  seconds: 1.4,
-  tool: "bowl",
+  seconds: 1.9,
   keys: [
-    { t: 0, ...FEET, both: rims(0.96, 0.3) },
-    { t: 1, hips: [0, 0.975, 0.02], lean: [6, 0, 0], back: [4, 0, 0], head: [6, 0, 0], both: rims(0.9, 0.48) },
+    { t: 0, ...BEFORE_HIM },
+    { t: 0.4, hips: [0, 0.975, 0.02], lean: [8, 0, 0], back: [4, 0, 0], head: [8, 0, 0], both: sides(0.86, 0.56), left: { at: [0.05, 0, 0.12], out: 10 }, right: { at: [0.06, 0, -0.1], out: 20 } },
+    { t: 0.62, head: [2, 0, 0], both: sides(0.88, 0.57) },
+    { t: 1, ...BEFORE_HIM },
   ],
 };
 
-// Seated at a table 0.75 m high. A bowl's middle is 0.36 m ahead of his place, which is itself up to
-// 17 cm before the seat's front edge.
+/** Looks at something for as long as it takes, and shifts his weight. */
+const watch: Move = {
+  label: "Stand and look at something",
+  loops: true,
+  seconds: 5.2,
+  enter: 0.5,
+  keys: [
+    { ...STAND, t: 0, head: [-2, 0, 0] },
+    { t: 0.3, hips: [0.012, 0.985, 0], head: [-5, 0, 5] },
+    { t: 0.62, hips: [-0.012, 0.985, 0], head: [-2, 0, -4] },
+    { t: 1, hips: STAND.hips!, head: [-2, 0, 0] },
+  ],
+};
+
+// Seated at a table 0.6 m high, 15 cm over the seat. A bowl's middle is 0.47 m ahead of his place, which is itself 17 cm
+// before the seat's front edge.
 
 const SEAT = 0.45;
 const seated = sitting({}, 0.1, SEAT).keys[2]!;
 const atTable: Key = { ...seated, t: 0, lean: [6, 0, 0], back: [12, 0, 0], head: [4, 0, 0] };
-const [onBoard, raised] = [rims(0.77, 0.36), rims(0.94, 0.26)];
-const REST: Partial<Key> = { both: hand(0.2, 0.8, 0.1, { elbow: [1, 0, -0.5], palm: [-0.2, -1, 0], along: [-0.5, -0.05, 0.9], grip: 0.3 }) };
+const [onBoard, raised] = [sides(0.6, 0.47), sides(0.84, 0.3)];
+const REST: Partial<Key> = { both: hand(0.16, 0.6, 0.12, { elbow: [1, 0, -0.5], palm: [-0.2, -1, 0], along: [-0.4, -0.1, 0.9], grip: 0.3 }) };
+/** It is in his hands from 0.4 of the time. */
 const bowlUp: Move = {
   label: "Take up a bowl",
   loops: false,
   seconds: 1.6,
-  enter: 0.6,
+  enter: 0.3,
   seat: SEAT,
   seated: true,
-  tool: "bowl",
-  waits: true,
-  keys: [{ ...atTable, lean: [14, 0, 0], back: [14, 0, 0], both: onBoard, load: 1 }, { t: 0.2 }, { t: 0.85, lean: [0, 0, 0], back: [12, 0, 0], head: [12, 0, 0], both: raised }, { t: 1, head: [8, 0, 0] }],
+  keys: [{ ...atTable, ...REST }, { t: 0.34, lean: [20, 0, 0], back: [18, 0, 0], head: [4, 0, 0], both: { ...onBoard, grip: 0.2 } }, { t: 0.42, both: onBoard }, { t: 0.85, lean: [0, 0, 0], back: [12, 0, 0], head: [14, 0, 0], both: raised }, { t: 1, head: [10, 0, 0] }],
 };
+/** It stands again from 0.5 of the time. */
 const bowlDown: Move = {
   label: "Put a bowl down",
   loops: false,
-  seconds: 1.4,
+  seconds: 1.6,
   seat: SEAT,
   seated: true,
-  tool: "bowl",
-  keys: [{ ...atTable, lean: [0, 0, 0], head: [8, 0, 0], both: raised, load: 1 }, { t: 0.8, lean: [14, 0, 0], back: [14, 0, 0], head: [4, 0, 0], both: onBoard }, { t: 1 }],
+  keys: [{ ...atTable, lean: [0, 0, 0], head: [10, 0, 0], both: raised }, { t: 0.46, lean: [20, 0, 0], back: [18, 0, 0], head: [2, 0, 0], both: onBoard }, { t: 0.56, both: { ...onBoard, grip: 0.15 } }, { t: 1, lean: [4, 0, 0], back: [12, 0, 0], head: [-6, 0, -14], ...REST }],
 };
 
 // Bread.
@@ -401,7 +461,12 @@ export const POOR: Readonly<Record<string, Move>> = {
   ...BOTH,
   "one-finger": oneFinger,
   "spare-shirt": spareShirt,
+  watch,
   "offer-bowl": offerBowl,
+  "lift-low": liftLow,
+  "take-up": takeUp,
+  "set-down": setDown,
+  "set-one": setOne,
   whisper,
   "show-fold": showFold,
   "tear-bread": tearBread,

@@ -8,6 +8,7 @@ import { PEOPLE } from "../made/catalogue";
 import { Bearing, type Palms } from "./borne";
 import { rigFor, sourceOf, type Source } from "./frame";
 import { inHand } from "./held";
+import { TAKES } from "./houseMoves";
 import type { Move } from "./moves";
 import { Performer } from "./performer";
 import { makePerson } from "./person";
@@ -135,6 +136,21 @@ describe("what is borne in both hands", () => {
       was = between;
     }
     expect(most).toBeGreaterThan(0.4);
+  });
+
+  it("is taken up from where it stands and set down where it goes, his two hands at its sides", () => {
+    const rim: Palms = { l: [0.148, 0.048, 0], r: [-0.148, 0.048, 0] };
+    // Where the foot of a bowl is as his hands come to it, or leave it: how high, and how far ahead of his place.
+    for (const [id, does, at, high, ahead] of [["man-poor", "lift-low", 0.5, 0.05, TAKES.floor], ["man-poor", "take-up", 0.5, TAKES.foot, TAKES.table], ["man-poor", "set-down", 0.5, TAKES.foot, TAKES.table], ["man-poor", "set-one", 0.5, TAKES.foot + 0.03, TAKES.table], ["man-rich", "bowl-up", 0.4, 0.6, 0.47], ["man-rich", "bowl-down", 0.5, 0.6, 0.47]] as const) {
+      const one = bearer(id);
+      one.performer.step(0, { does, speed: 0, at });
+      pose(one.rig, one.performer.pose);
+      one.bearing.lay(one.rig, rim, 0, false);
+      const foot = new Vector3().setFromMatrixPosition(one.bearing.at);
+      expect(Math.abs(foot.y - high), does).toBeLessThan(0.02);
+      expect(Math.abs(foot.z - ahead), does).toBeLessThan(0.04);
+      for (const far of one.off(rim)) expect(far, does).toBeLessThan(0.07);
+    }
   });
 
   it("stays before one who sits down with it", () => {

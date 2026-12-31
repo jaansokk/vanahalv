@@ -75,6 +75,9 @@ const STATES: Readonly<Record<string, MadeState>> = {
   empty: { label: "Empty", parts: { porridge: SUNK, spoon: HIDDEN } },
   steaming: { label: "Filling, among the coals", seconds: 1.6, parts: { spoon: HIDDEN } },
   full: { label: "Full, a spoon in it", seconds: 0.3 },
+  /** The spoon is in the hand of whoever eats. */
+  eating: { label: "Full, somebody eating from it", seconds: 0.3, parts: { spoon: HIDDEN } },
+  held: { label: "Empty, in somebody's hands", seconds: 0.3, parts: { porridge: SUNK, spoon: HIDDEN } },
   brought: { label: "Full, in somebody's hands", seconds: 0.3 },
   eaten: { label: "Eaten", seconds: 0.8, parts: { porridge: SCRAPED, spoon: { turn: [0.5, 0.4, 0.62], about: [-0.03, 0.085, -0.02], at: [-0.03, -0.018, 0] } } },
 };
@@ -157,7 +160,12 @@ const cleanBowl: MadeThing = {
 const NEST = 0.034;
 /** Where the uppermost of `n` nested bowls stands, for whoever takes it off: how high its foot is over the pile's. */
 export const topOf = (n: number): number => (n - 1) * NEST;
-const straight = (n: number): Readonly<Record<string, PartPose>> => Object.fromEntries([2, 3, 4].flatMap((k) => (k > n ? [[`bowl-${k}`, HIDDEN]] : [])));
+/** So many of them, straight in one another, and porridge in the uppermost if it is `hot`. */
+const straight = (n: number, hot = false): Readonly<Record<string, PartPose>> => ({
+  ...Object.fromEntries([2, 3, 4].flatMap((k) => (k > n ? [[`bowl-${k}`, HIDDEN]] : []))),
+  porridge: hot ? { at: [0, topOf(n), 0] } : { ...SUNK, at: [0, topOf(n) - 0.052, 0] },
+});
+const COUNTS = [["four", 4], ["three", 3], ["two", 2], ["one", 1]] as const;
 
 const bowlStack: MadeThing = {
   id: "bowl-stack",
@@ -165,15 +173,18 @@ const bowlStack: MadeThing = {
   category: "prop",
   settings: ["house"],
   carry: true,
-  draw: () => [1, 2, 3, 4].map((k) => ({ surface: "woodScrubbed", part: `bowl-${k}`, geometry: put(bowl({ tone: 1.14 + 0.1 * (k % 2), dark: 0.84 }), [0, (k - 1) * NEST, 0], [0, k * 1.3, 0]) })),
+  draw: () => [...[1, 2, 3, 4].map((k) => ({ surface: "woodScrubbed" as const, part: `bowl-${k}`, geometry: put(bowl({ tone: 1.14 + 0.1 * (k % 2), dark: 0.84 }), [0, (k - 1) * NEST, 0], [0, k * 1.3, 0]) })), porridge()[0]!],
   states: {
     // The top one lies askew, for a hand to take, and the others lean a little with it.
-    four: { label: "Four, the top one askew", parts: { "bowl-4": { turn: [0.05, 0, -0.2], about: [0, 3 * NEST, 0], at: [0.012, 0.016, 0.004] }, "bowl-3": { turn: [0, 0, 0.03], about: [0, 2 * NEST, 0] } } },
+    four: { label: "Four, the top one askew", parts: { ...straight(4), "bowl-4": { turn: [0.05, 0, -0.2], about: [0, 3 * NEST, 0], at: [0.012, 0.016, 0.004] }, "bowl-3": { turn: [0, 0, 0.03], about: [0, 2 * NEST, 0] } } },
     three: { label: "Three, settled", seconds: 0.35, parts: straight(3) },
     two: { label: "Two", seconds: 0.35, parts: straight(2) },
     one: { label: "One", seconds: 0.35, parts: straight(1) },
+    "hot-three": { label: "Three, filling among the coals", seconds: 1.6, parts: straight(3, true) },
+    ...Object.fromEntries(COUNTS.slice(1).map(([name, n]) => [`brought-${name}`, { label: `${name[0]!.toUpperCase()}${name.slice(1)}, in somebody's hands`, seconds: 0.2, parts: straight(n, true) }])),
   },
-  body: ([["four", 4], ["three", 3], ["two", 2], ["one", 1]] as const).map(([state, n]) => ({ at: [0, (BOWL.high + topOf(n)) / 2, 0] as V3, size: [0.296, BOWL.high + topOf(n), 0.29] as V3, in: [state] })),
+  swarm: steam(FILLED.y + topOf(3), ["hot-three"]),
+  body: COUNTS.map(([name, n]) => ({ at: [0, (BOWL.high + topOf(n)) / 2, 0] as V3, size: [0.296, BOWL.high + topOf(n), 0.29] as V3, in: [name, ...(n < 4 ? [`brought-${name}`] : []), ...(n === 3 ? ["hot-three"] : [])] })),
   references: REFERENCES,
   changed: "Four alike, one inside the next.",
   guessed: "How they stand.",
