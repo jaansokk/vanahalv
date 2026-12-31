@@ -2090,6 +2090,34 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Longer, for three who sit side by side with room between them.
 - Guessed: The measures.
 
+### Door frame and gallery of the farmhouse, in the light from the snow
+
+`farmhouse-doorway`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, to fit the house's doorway: the frame is paler and broader than such a door had, so that the way out shows from above, and how far the snow's light reaches in.
+
+### Snow trodden to a slope before a gallery
+
+`trodden-bank`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a slope that a child walks up from the front and from both sides.
+
+### Firelight from the farmhouse's open door, over its gallery and the snow
+
+`farmhouse-door-fire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light from the snow in at the farmhouse's open door
+
+`farmhouse-door-snowlight`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
 ### Light in the two windows of the farmhouse
 
 `farmhouse-panes`. Pending Kaisa Langer's review.

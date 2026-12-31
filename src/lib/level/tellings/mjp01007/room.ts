@@ -408,7 +408,7 @@ export const roomScene: Scene = {
     { id: "at-the-start", location: ROOM, at: by(-2.0, 0.3, FLOOR), yaw: 200 },
     { id: "he-is-awake", location: ROOM, at: by(-1.75, 0.25, FLOOR), yaw: 200 },
     { id: "at-the-door", location: ROOM, at: by(-1.75, 0.3, FLOOR), yaw: 0 },
-    { id: "in-the-room", location: ROOM, at: by(-3.4, 0.3, FLOOR), yaw: 140 },
-    { id: "in-the-new-room", location: ROOM, at: by(-3.4, 0.35, FLOOR), yaw: 130 },
+    { id: "in-the-room", location: ROOM, at: by(-3.15, 0.35, FLOOR), yaw: 140 },
+    { id: "in-the-new-room", location: ROOM, at: by(-3.15, 0.35, FLOOR), yaw: 130 },
   ],
 };

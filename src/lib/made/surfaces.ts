@@ -359,6 +359,8 @@ const recipes = {
   /** Light from a fire behind it: through a window's panes, and where it falls on snow or a floor. */
   paneGlow: light("#ff8a2a", 0.95),
   lightFallen: light("#ff9a48", 0.4),
+  /** Light from snow by night, where it falls in under a roof. */
+  snowLightFallen: light("#86a9ea", 0.34),
   /** Fire seen through the cloth it is held in. */
   clothGlow: light("#ff5a1a", 1.5),
   /** The blue of a winter evening, seen through a gap in a wall. */

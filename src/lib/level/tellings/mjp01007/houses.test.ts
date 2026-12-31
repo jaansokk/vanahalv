@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defineLevel, placePerson, validateLevel, type Box, type LevelModule, type ObjectDef } from "@vanahalv/level";
 import { WALK_INS } from "../../../walkIn";
 import { findThing } from "../../../made/catalogue";
+import { goTo, outing, WALK } from "../../companionsTesting";
 import { MENDS, ROOM, TABLE } from "../../../made/things/poorHouse";
 import { BOWLS, doorStands, MENDED, MENDING, ON_TABLE, POOR, POOR_IDS, poorRoomPlan, RICH_IDS, richHousePlan, SEATS, windowsAre } from "./houses";
 
@@ -93,7 +94,7 @@ describe("the two houses", () => {
 
   it("leave out only parts the houses have", () => {
     for (const [plan, id, out] of [
-      [poor, "heritage_farmhouse", ["wall-west", "stand-in-floor", "stand-in-sill-west", "stand-in-partition", "stand-in-bench"]],
+      [poor, "heritage_farmhouse", ["step", "wall-west", "stand-in-floor", "stand-in-sill-west", "stand-in-partition", "stand-in-bench"]],
       [rich, "house_two_rooms", ["holy-corner", "east-corner", "hall-lantern", "things-west", "things-east", "oven-west", "oven-east", "loom", "ceiling-west", "ceiling-east"]],
     ] as const) {
       const parts = WALK_INS.find((b) => b.id === id)!.parts.map((p) => p.name);
@@ -153,8 +154,22 @@ describe("the two houses", () => {
 
   it("put out every light of the rich house with its windows, and stay within four sources to a room", () => {
     expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => o.glowsWith === RICH_IDS.fire)).toBe(true);
-    // One of the four is left for the coals.
+    // One of the four is left for the coals. The two at the door shine outside, and cost the room none.
     expect(poor.sources.filter((l) => l.at!.z < POOR_FRONT)).toHaveLength(3);
     expect(rich.sources.length).toBeLessThanOrEqual(4);
+  });
+
+  it.each([
+    ["the front", -1.45, 5],
+    ["the left", -4, 3.5],
+    ["the left, close by the wall", -4, 3.35],
+    ["the right", 0.6, 3.5],
+  ])("have Elli walk up the snow to the gallery from %s", (_, x, z) => {
+    const o = { ...outing(level), feet: { x, y: 0, z } };
+    // Straight on, with nothing but the way there held.
+    goTo(o, { x: -1.42, z: Math.min(z, 3.5) }, WALK());
+    goTo(o, { x: -1.42, z: 2.4 }, WALK());
+    expect(o.feet.y).toBeCloseTo(ROOM.floor, 1);
+    expect(o.feet.z).toBeLessThan(2.6);
   });
 });

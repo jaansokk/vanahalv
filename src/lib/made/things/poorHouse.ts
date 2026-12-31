@@ -459,10 +459,10 @@ const lowShelf: MadeThing = {
   draw: () => {
     const { long, deep, high } = SHELF;
     const out: Drawn[] = [];
-    for (const [y, tone] of [[high, 1.05], [0.2, 0.85]] as const) for (const s of [-1, 1]) out.push({ surface: "wood", geometry: toned(put(board(long, deep / 2 - 0.004, 0.032, 81 + s + y * 10, 0.003), [0, y - 0.016, s * (deep / 4)]), tone) });
+    for (const [y, tone] of [[high, 1.05], [0.2, 0.85]] as const) for (const s of [-1, 1]) out.push({ surface: "woodPale", geometry: toned(put(board(long, deep / 2 - 0.004, 0.032, 81 + s + y * 10, 0.003), [0, y - 0.016, s * (deep / 4)]), tone) });
     // One end is a board from the floor up. At the other two legs stand far back, so that hands go in under the top.
-    out.push({ surface: "wood", geometry: toned(put(hewn(0.034, high - 0.032, deep, 0.006, 0.002), [long / 2 - 0.05, (high - 0.032) / 2, 0]), 0.9) });
-    for (const s of [-1, 1]) out.push({ surface: "wood", geometry: toned(put(leg(high - 0.032, 0.045, [0, 0], 0.9), [-long / 2 + 0.26, 0, s * (deep / 2 - 0.035)]), 0.9) });
+    out.push({ surface: "woodPale", geometry: toned(put(hewn(0.034, high - 0.032, deep, 0.006, 0.002), [long / 2 - 0.05, (high - 0.032) / 2, 0]), 0.9) });
+    for (const s of [-1, 1]) out.push({ surface: "woodPale", geometry: toned(put(leg(high - 0.032, 0.045, [0, 0], 0.9), [-long / 2 + 0.26, 0, s * (deep / 2 - 0.035)]), 0.9) });
     return out;
   },
   states: COMES_UP,
@@ -488,6 +488,134 @@ const longBench: MadeThing = {
   references: [seto1953("The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top")],
   changed: "Longer, for three who sit side by side with room between them.",
   guessed: "The measures.",
+};
+
+// ---- The way in: from the snow up a bank, over the gallery and in at the door.
+
+/** The doorway in the front wall, and the gallery before it, with the gap between its post and its right wall. */
+const DOORWAY = { from: house.doors[0]!.from, to: house.doors[0]!.to, high: house.doors[0]!.top - ROOM.floor } as const;
+const GALLERY = { left: house.floors[0]!.min[0] + 0.12, right: house.floors[0]!.max[0] - 0.12, end: house.floors[0]!.max[2], gap: -1.42 } as const;
+/** Snow trodden to a slope before that gap, over the ground: its top as wide as `from` to `to`, and down to `foot`. It falls off to both sides too, over `side`. */
+export const BANK = { from: -2.75, to: -0.55, top: GALLERY.end + 0.02, foot: GALLERY.end + 0.86, side: 0.8, high: ROOM.floor } as const;
+/** How high it is at a place, which nobody has to climb. */
+export const bankAt = (x: number, z: number): number => {
+  const down = (BANK.foot - z) / (BANK.foot - BANK.top);
+  const aside = Math.min(x - BANK.from + BANK.side, BANK.to + BANK.side - x) / BANK.side;
+  return BANK.high * Math.max(0, Math.min(1, down, aside));
+};
+
+/** Light on a floor, a wall or snow: `at` lays it out, and `tone` says how much falls at a place. */
+const fallen = (surface: SurfaceId, steps: V2, at: (u: number, v: number) => V3, tone: (x: number, y: number, z: number) => number, flip = false): Drawn => ({ surface, geometry: toned(flatTone(sheet(steps[0], steps[1], at, { flip })), (x, y, z) => Math.min(1, Math.max(0, tone(x, y, z)))) });
+const fades = (from: number, to: number, x: number) => ease((x - from) / (to - from));
+
+const doorway: MadeThing = {
+  id: "farmhouse-doorway",
+  name: "Door frame and gallery of the farmhouse, in the light from the snow",
+  category: "building",
+  settings: ["house", "yard"],
+  draw: () => {
+    const { from, to, high } = DOORWAY;
+    // Slight, so that whoever stands behind a post still shows.
+    const [wide, deep, front] = [0.1, 0.15, FRONT + 0.075];
+    const jambs = [from - wide / 2, to + wide / 2];
+    const pale = (g: BufferGeometry, tone: number): Drawn => ({ surface: "plankOld", geometry: toned(g, tone) });
+    return [
+      ...jambs.map((x) => pale(put(hewn(wide, high + 0.02, deep, 0.012, 0.005), [x, high / 2, FRONT]), 1.25)),
+      pale(put(hewn(to - from + 2 * wide + 0.16, 0.13, deep, 0.014, 0.006), [(from + to) / 2, high + 0.07, FRONT]), 1.3),
+      // The sill, trodden pale.
+      pale(put(hewn(to - from, 0.05, deep + 0.06, 0.012, 0.004), [(from + to) / 2, FLOOR - 0.012, FRONT + 0.01]), 1.4),
+      // The wall goes away with the room's others, but for its lowest log on both sides of the door.
+      ...([[GALLERY.left, from - wide], [to + wide, GALLERY.right]] as const).map(([a, b]) => pale(put(hewn(b - a, 0.17, 0.2, 0.05, 0.008), [(a + b) / 2, 0.085, FRONT]), 0.85)),
+      // On what faces the snow, and over the gallery's boards, most at the gap by its post.
+      ...jambs.map((x) => fallen("snowLightFallen", [1, 6], (u, v) => [x + (u - 0.5) * (wide - 0.02), 0.01 + v * high, front + 0.012], (_x, y) => 0.75 - 0.2 * y, true)),
+      ...jambs.map((x) => fallen("snowLightFallen", [1, 6], (u, v) => [x + wide / 2 + 0.008, 0.01 + v * high, front - u * deep], (_x, y) => 0.45 - 0.15 * y, true)),
+      fallen("snowLightFallen", [6, 1], (u, v) => [from - wide - 0.06 + u * (to - from + 2 * wide + 0.12), high + 0.015 + v * 0.11, front + 0.012], () => 0.5, true),
+      fallen("snowLightFallen", [22, 14], (u, v) => [GALLERY.left + u * (GALLERY.right - GALLERY.left), 0.012, FRONT + 0.12 + v * (GALLERY.end - FRONT - 0.13)], (x, _y, z) => 1.15 - 0.6 * Math.hypot((x - GALLERY.gap) * 0.75, z - GALLERY.end) ),
+    ];
+  },
+  body: [
+    { at: [(DOORWAY.from + DOORWAY.to) / 2, DOORWAY.high / 2, FRONT], size: [DOORWAY.to - DOORWAY.from + 0.2, DOORWAY.high, 0.2] },
+  ],
+  references: [],
+  changed: "",
+  guessed: "All of it, to fit the house's doorway: the frame is paler and broader than such a door had, so that the way out shows from above, and how far the snow's light reaches in.",
+};
+
+const trodden: MadeThing = {
+  id: "trodden-bank",
+  name: "Snow trodden to a slope before a gallery",
+  category: "terrain",
+  settings: ["yard"],
+  draw: () => {
+    const { from, to, side, top, foot } = BANK;
+    const [x0, x1, z1] = [from - side - 0.12, to + side + 0.12, foot + 0.14];
+    const rough = (x: number, z: number) => 0.02 * (smooth(x * 4, z * 4, 5) - 0.5);
+    // Up the middle feet have gone, and beside that it is higher and softer.
+    const path = (x: number) => fades(0.62, 0.34, Math.abs(x - GALLERY.gap));
+    return [
+      { surface: "snowTrodden", geometry: toned(sheet(34, 14, (u, v) => {
+        const [x, z] = [x0 + u * (x1 - x0), top - 0.03 + v * (z1 - top + 0.03)];
+        const y = bankAt(x, z);
+        return [x, y > 0 ? y + rough(x, z) * Math.min(1, y * 9) + 0.012 : -0.03, z];
+      }), (x) => 1.2 - 0.14 * path(x)) },
+    ];
+  },
+  body: [{ at: [(BANK.from + BANK.to) / 2, 0.1, (BANK.top + BANK.foot) / 2], size: [BANK.to - BANK.from, 0.2, BANK.foot - BANK.top] }],
+  references: [],
+  changed: "",
+  guessed: "All of it: a slope that a child walks up from the front and from both sides.",
+};
+
+/** Along the way from the door: its middle and half its width at `z`, and how high the floor or the snow is there over the ground. */
+const wayAt = (z: number) => {
+  const mid = (DOORWAY.from + DOORWAY.to) / 2;
+  return { x: mid + (GALLERY.gap - mid) * ease((z - FRONT) / (GALLERY.end - FRONT)), half: 0.4 + 0.16 * Math.max(0, z - GALLERY.end), y: z <= GALLERY.end ? ROOM.floor : bankAt(GALLERY.gap, z) + 0.02 };
+};
+const doorwayFire: MadeThing = {
+  id: "farmhouse-door-fire",
+  name: "Firelight from the farmhouse's open door, over its gallery and the snow",
+  category: "building",
+  settings: ["yard"],
+  draw: () => {
+    const far = BANK.foot + 1.5;
+    const lay = (near: number, to: number, rows: number) => fallen("lightFallen", [14, rows], (u, v) => {
+      const z = near + v * (to - near);
+      const { x, half, y } = wayAt(z);
+      return [x + (u - 0.5) * 2 * half, y + 0.018, z];
+    }, (x, _y, z) => {
+      const { x: mid, half } = wayAt(z);
+      return fades(0, 0.3, 1 - Math.abs(x - mid) / half) * fades(0, 1.7, far - z) * 1.2;
+    });
+    return [lay(FRONT - 0.1, GALLERY.end - 0.005, 12), lay(GALLERY.end + 0.01, far, 16)];
+  },
+  body: [{ at: [-1.7, 0.24, 3.2], size: [1, 0.48, 3.4] }],
+  references: [],
+  changed: "",
+  guessed: "How far it reaches and how soft it is.",
+};
+const doorwaySnow: MadeThing = {
+  id: "farmhouse-door-snowlight",
+  name: "Light from the snow in at the farmhouse's open door",
+  category: "building",
+  settings: ["house"],
+  draw: () => {
+    const mid = (DOORWAY.from + DOORWAY.to) / 2;
+    const [near, far] = [FRONT + 0.14, FRONT - 2.3];
+    const half = (z: number) => 0.41 + 0.1 * (near - z);
+    return [
+      fallen("snowLightFallen", [14, 16], (u, v) => [mid + (u - 0.5) * 2 * half(near + v * (far - near)), 0.022, near + v * (far - near)], (x, _y, z) => 1.3 * fades(0, 0.3, 1 - Math.abs(x - mid) / half(z)) * fades(0, 1.9, z - far), true),
+      // And once more over the gallery, on the way to it.
+      fallen("snowLightFallen", [12, 12], (u, v) => {
+        const z = FRONT + 0.14 + v * (GALLERY.end - FRONT - 0.15);
+        const { x, half: h } = wayAt(z);
+        return [x + (u - 0.5) * 2 * h, 0.018, z];
+      }, (x, _y, z) => fades(0, 0.35, 1 - Math.abs(x - wayAt(z).x) / wayAt(z).half)),
+    ];
+  },
+  body: [{ at: [-2, 0.01, 1], size: [1, 0.02, 3.6] }],
+  references: [],
+  changed: "",
+  guessed: "How far it reaches and how soft it is.",
 };
 
 // ---- The windows from the yard.
@@ -516,4 +644,4 @@ const farmhousePanes: MadeThing = {
   guessed: "How bright they are.",
 };
 
-export default [poorRoom, looseShutter, longTable, bedLow, lowShelf, longBench, farmhousePanes];
+export default [poorRoom, looseShutter, longTable, bedLow, lowShelf, longBench, doorway, trodden, doorwayFire, doorwaySnow, farmhousePanes];
