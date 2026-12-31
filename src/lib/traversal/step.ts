@@ -537,7 +537,9 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const g = stepGait(s.gait, intent, ground, sense.pace, dt);
   const landed = grounded && sense.velocity.y <= 0.5;
   // Off the ground she is no faster than the ice she left let her be, or a hop on it would be a run-up.
-  const ice = grounded && !wading ? iceAt(t.ice, feet) !== null : !grounded && s.ice;
+  // And what she only comes up over, as a puddle's rim, she isn't on until her feet are down on it: as
+  // long as she rises she can't glide, and then the run that brought her would be spent.
+  const ice = landed ? !wading && iceAt(t.ice, feet) !== null : s.ice;
   const speed = g.speed * (wading ? WADE_SHARE : 1) * (ice ? ICE.share : 1);
   const own = leap ? 0 : speed;
   const glides = landed && ice && !sense.busy ? gliding(s, sense, ground, view) : null;
