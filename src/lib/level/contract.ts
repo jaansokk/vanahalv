@@ -460,10 +460,11 @@ export type Target = { actor: Id } | { object: Id } | { place: Place } | { sweep
  * lets what is in them run out again; `pick`, where she gets down to something low, plucks from it a few times and
  * lets it all fall into the basket on her arm; `knock`, with her right knuckles on a door, three times; `hem`, where she
  * takes the front of her nightgown by the hem in both hands and lifts it into a lap, and looks up at whom she shows it to;
- * `beckon`, where she waves somebody in with her right hand, twice; or `hoist`, where she takes hold of one end of a rail
- * and lifts it over her head as high as she reaches (`ObjectDef.hoisted`). See ./README.md, Work.
+ * `beckon`, where she waves somebody in with her right hand, twice; `hoist`, where she takes hold of one end of a rail
+ * and lifts it over her head as high as she reaches (`ObjectDef.hoisted`); or `latch`, where she lifts a door's latch
+ * with her right hand and pushes the door from her. See ./README.md, Work.
  */
-export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop" | "pick" | "knock" | "hem" | "beckon" | "hoist";
+export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop" | "pick" | "knock" | "hem" | "beckon" | "hoist" | "latch";
 
 /**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
@@ -497,6 +498,11 @@ export interface InteractionDef {
    * and has room to, no higher than she could jump. With a `gesture`.
    */
   onto?: { area: Area; y: number };
+  /**
+   * Where she stands for it, as beside a latch and not before it: one press has her walk there by herself,
+   * round what is in the way, turn to the target and do it. If she can't get there she does it from where she is.
+   */
+  stands?: Spot;
   /**
    * That it is a jump: she steps up to the target, a spot on the ground, and jumps straight up from it,
    * to catch hold of what is over it. For a grip whose place is hard to judge from above. Nothing else

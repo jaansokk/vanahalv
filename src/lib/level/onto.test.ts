@@ -5,7 +5,7 @@ import { body, type Vec3 } from "../traversal/body";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather } from "./companions";
 import { groundOf } from "./ground";
-import { hopOnto, ONTO, stepHop, upTo, wayUpTo } from "./onto";
+import { hopOnto, ONTO, stepHop, upTo, wayToStand, wayUpTo } from "./onto";
 
 const RAFT = { area: { x: [46, 48.4], z: [-1, 1] }, y: 0.2 } as const;
 
@@ -66,6 +66,18 @@ describe("getting up onto something", () => {
     expect(far(way.at(-1)!)).toBeLessThan(0.95);
     expect(wayUpTo(top, ground, { ...way.at(-1)!, y: 0 }, () => true)).toEqual([]);
     expect(wayUpTo(top, ground, { x: -0.5, y: 0, z: 0.25 }, (p) => p.x < 0.5)).toBeNull();
+  });
+
+  it("has her walk to where she is to stand for a press, round what is in the way, and none where she is there", () => {
+    const wall = { id: "wall", at: [1, 1, 0.25], size: [0.2, 2, 3] } as const;
+    const m = walkLevel({ shapes: [...walkLevel().shapes!, wall] });
+    const ground = groundOf(m, started(m), body.height);
+    // Nearer to the wall than a way is looked for.
+    const stand = { x: 1.35, z: 0.25 };
+    const way = wayToStand(stand, ground, { x: -0.5, y: 0, z: 0.25 }, () => true)!;
+    expect(way.length).toBeGreaterThan(2);
+    expect(way.at(-1)).toEqual(stand);
+    expect(wayToStand(stand, ground, { x: 1.4, y: 0, z: 0.2 }, () => true)).toEqual([]);
   });
 
   it("is done as the beat that asks for it begins, and once", () => {

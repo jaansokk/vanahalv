@@ -48,6 +48,7 @@ const TASKS: Readonly<Record<string, Task>> = {
   "berries from a low shrub": { how: "pick", ahead: 0.51, height: 0.33, tool: null },
   "berries from a shrub she stands in": { how: "pick", ahead: 0.3, height: 0.28, tool: null },
   "a knock at a door": { how: "knock", ahead: 0.39, height: 1, tool: null },
+  "a latch as high as her head": { how: "latch", ahead: 0.38, height: 1.05, tool: null },
   "a wave": { how: "beckon", ahead: 2, height: 1, tool: null },
   "her hem in both hands": { how: "hem", ahead: 0.8, height: 1, tool: null },
   "a rail that goes up": { how: "hoist", ahead: 0.25, height: 0.7, tool: null },

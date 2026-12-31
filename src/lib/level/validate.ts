@@ -763,6 +763,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else area(x.onto.area, `${path}.onto.area`);
       if (x.gesture === undefined) add("malformed", `${path}.onto`, "She gets up onto something for what she then does with her whole body: give it a gesture.");
     }
+    if (x.stands !== undefined) {
+      const at = x.stands;
+      if (!isRecord(at) || !isNumber(at.x) || !isNumber(at.z)) add("malformed", `${path}.stands`, "stands is { x, z }: where she stands for it.");
+      else if (x.onto !== undefined) add("malformed", `${path}.stands`, "She does it from up on something: leave stands out.");
+      else if (![...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && inArea(l.area as never, at as never))) add("bad-geometry", `${path}.stands`, "Where she is to stand is outside every location.");
+    }
     if (x.jumps !== undefined && typeof x.jumps !== "boolean") add("malformed", `${path}.jumps`, "jumps is true or false.");
     if (x.jumps === true && x.gesture !== undefined) add("malformed", `${path}.jumps`, "She jumps with empty hands: leave gesture out.");
     if (x.waits !== undefined && typeof x.waits !== "boolean") add("malformed", `${path}.waits`, "waits is true or false.");

@@ -19,6 +19,8 @@ export const ONTO = Object.freeze({
   level: 0.05,
   /** From how far off its top's edge she hops for a press: from further she walks up to it first. */
   beside: 0.65,
+  /** How near where she is to stand for a press counts as there. */
+  stands: 0.12,
 });
 
 /** What she gets onto: its top, from edge to edge, and how high that is. */
@@ -58,6 +60,14 @@ export function wayUpTo({ area }: Onto, ground: Ground, feet: Vec3, passable: (p
   const middle = { x: (area.x[0] + area.x[1]) / 2, z: (area.z[0] + area.z[1]) / 2 };
   const near = Math.min(area.x[1] - area.x[0], area.z[1] - area.z[0]) / 2 + ONTO.beside;
   return Math.hypot(feet.x - middle.x, feet.z - middle.z) <= near + 0.1 ? [] : wayRound(ground, feet, middle, passable, near);
+}
+
+/** The corners she walks round on `ground` from `feet` to `to`, where she is to stand for a press, none where she stands there. Null with no way there. */
+export function wayToStand(to: Flat, ground: Ground, feet: Vec3, passable: (p: Vec3) => boolean): readonly Flat[] | null {
+  if (Math.hypot(feet.x - to.x, feet.z - to.z) <= ONTO.stands) return [];
+  // The last of it on her own, as she fits nearer to a wall than a way is looked for.
+  const way = wayRound(ground, feet, to, passable, 0.4);
+  return way && [...way, { x: to.x, z: to.z }];
 }
 
 /** One frame of it: where she is now, the way she goes, and what is left of it, null once she is there. */

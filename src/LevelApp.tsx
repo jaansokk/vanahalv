@@ -34,7 +34,7 @@ import { asideFor, awayIn, carriedIn, darkIn, doesIn, glidingIn, heldIn, holding
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { ELLI, hasHold } from "./lib/level/holding";
 import { goesUp, hoistedAt } from "./lib/level/hoisting";
-import { ONTO, hopOnto, upTo, wayUpTo, type Hop } from "./lib/level/onto";
+import { ONTO, hopOnto, upTo, wayToStand, wayUpTo, type Hop } from "./lib/level/onto";
 import { eatsIn, tableBefore, wayBeside, wayTo, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
@@ -1073,9 +1073,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       traversal.leaping = { to: { x: o.place.x, z: o.place.z }, at: -1 };
       return;
     }
-    // Up onto something first, from further off: she walks up to it, and the press counts once she stands beside it.
-    const onto = mode === "ground" && o.kind === "level" ? module.interactions?.find((i) => i.id === o.id)?.onto : undefined;
-    const way = onto ? wayUpTo(onto, groundOf(module, seen(stateRef.current), inPlay.height), feet, safe) : null;
+    // Up onto something first, or where she stands for it, from further off: she walks there, and the press counts once she has.
+    const { onto, stands } = (mode === "ground" && o.kind === "level" && module.interactions?.find((i) => i.id === o.id)) || {};
+    const ground = groundOf(module, seen(stateRef.current), inPlay.height);
+    const way = onto ? wayUpTo(onto, ground, feet, safe) : stands && !beside ? wayToStand(stands, ground, feet, safe) : null;
     if (way?.length) {
       const going = beside ? null : setOff(way, feet, null);
       if (going) traversal.comes = { going, then: () => act(true) };
