@@ -51,11 +51,13 @@ export const SEATS = {
   bench: [0.05, 0.75, 1.45].map((x) => ({ x, z: POOR.bench.z + BENCH.deep / 2, y: BENCH.high, yaw: 0, from: { x, z: -2.39 } })),
   bed: { x: -2.2, z: POOR.bed.z + BED.deep / 2, y: BED.high, yaw: 0, from: { x: -2.2, z: -1.6 } },
 } as const;
+/** Where he lies asleep: a movement of his own, done from the middle of the bed's edge. */
+export const IN_BED = { x: POOR.bed.x, z: POOR.bed.z + BED.deep / 2, y: BED.high, yaw: 0, from: { x: POOR.bed.x, z: -1.62 } } as const;
 /** Where a grown man lies on the bed, his head by the hearth, and which way he is turned. */
 export const LIES = { x: -1.5, z: POOR.bed.z, y: BED.high + 0.01, yaw: 90 } as const;
 
 /** The ids of what the room is made of, for a level's outcomes and beats. */
-export const POOR_IDS = { room: "poor-inside", shutter: "loose-shutter", hearth: "hearth", bed: "poor-bed", table: "poor-table", bench: "long-bench", guest: "guest-stool", host: "host-stool", shelf: "low-shelf" } as const;
+export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", bed: "bed", table: "table", bench: "bench", guest: "guest-stool", host: "host-stool", shelf: "shelf" } as const;
 
 /** Everything in the poor house, for a house put at `at`, unturned. `names` are the keys of the names the player reads. */
 export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; at: Spot; room: Id; outside: Id; door: Id; names: Record<keyof typeof POOR_IDS, string> }) {
@@ -80,8 +82,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       { id: "gaps-light", at: { ...spot({ x: -2.3, z: -0.9 }), y: base + floor + 2.2 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#7f9fdc", strength: 15, reach: 9 },
       { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
       // The long room is warm to its far end.
-      { id: "table-light", at: { ...spot({ x: 0.2, z: -0.1 }), y: base + floor + 1.9 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 9, reach: 8, rises: 4 },
-      { id: "far-light", at: { ...spot({ x: 3.6, z: -1.2 }), y: base + floor + 1.6 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 5, reach: 5, rises: 5 },
+      { id: "table-light", at: { ...spot({ x: 1, z: -0.2 }), y: base + floor + 2 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 11, reach: 9, rises: 5 },
     ] as LightSourceDef[],
     shapes: [
       ...without(placed.shapes, ...LEFT_OUT),
@@ -94,7 +95,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       ...placed.objects,
       put("poor-room", "room", { x: 0, z: 0 }),
       put("loose-shutter", "shutter", POOR.shutter, { yaw: 90, glowsWith: "hearth-light" }, SILL),
-      put("open-hearth", "hearth", POOR.hearth),
+      put("open-hearth", "hearth", POOR.hearth, { state: "stick" }),
       put("bed-low", "bed", POOR.bed),
       put("long-table", "table", POOR.table),
       put("long-bench", "bench", POOR.bench, { state: "below" }),
@@ -132,7 +133,7 @@ export const RICH = {
 } as const;
 
 /** The ids of what the house has, for a level's outcomes and beats: each `state` of the door is given to its light too (`doorStands`). */
-export const RICH_IDS = { door: "rich-door", windows: "rich-windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light" } as const;
+export const RICH_IDS = { door: "rich-door", windows: "windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light" } as const;
 
 /** The door in one of its states, its light with it. */
 export const doorStands = (state: "shut" | "shaken" | "latch-up" | "open"): NonNullable<BeatDef["objects"]> => {

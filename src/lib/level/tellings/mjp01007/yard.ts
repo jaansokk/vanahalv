@@ -7,7 +7,7 @@
 // goes through first and lifts it from the house's side, and later she lifts it for the rich brother.
 
 import { bound, flat, placeMade, type ArrivalDef, type BeatDef, type LevelContext, type MomentDef, type Outcome, type Scene } from "@vanahalv/level";
-import { FOLLOWS, his, ROLLED, waitsAt, type Who } from "./cast";
+import { FOLLOWS, waitsAt, type Who } from "./cast";
 import { AIR, BEFORE_THEM, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
 
 const PLACE = "poor-yard";
@@ -70,7 +70,7 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 0.4, waits: 4, walk: { poor: LIFTS.house }, objects: { rail: { state: "out" } }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [LIFTS.house.x - 0.45, LIFTS.house.x + 0.5], z: [-0.4, 0.85] } } },
       { seconds: 1.1, objects: { rail: { state: "tried" } }, face: { poor: FORK }, elli: { face: { ...FORK, y: 1.6 } } },
-      { seconds: 1.8, does: { poor: his("poor", "raise-rail") }, objects: { rail: { state: "high" } }, face: { poor: FORK }, elli: { face: { ...FORK, y: 1.9 } } },
+      { seconds: 1.8, does: { poor: "raise-rail" }, objects: { rail: { state: "high" } }, face: { poor: FORK }, elli: { face: { ...FORK, y: 1.9 } } },
     ],
   },
   { id: "too-high", beats: TRIED },
@@ -78,14 +78,14 @@ const moments: MomentDef[] = [
   {
     // He begins to stoop under it, the coals roll, and he straightens.
     id: "coals-roll",
-    beats: [{ seconds: 3.2, does: { poor: his("poor", "coals-roll") }, face: { poor: { x: FENCE + 1, z: 0.3 } }, objects: { shirt: { state: ROLLED } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }],
+    beats: [{ seconds: 3.2, does: { poor: "coals-roll" }, face: { poor: { x: FENCE + 1, z: 0.3 } }, objects: { shirt: { state: "rolled" } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }],
   },
 ];
 
 const lift = (ctx: LevelContext): Outcome => {
   const who = goes(ctx);
   // With somebody whose hands are free, they do it together, from whichever side she takes hold.
-  if (who?.who === "poor" && !who.full) return { stage: "together", facts: { "rail-tried": true }, objects: { rail: { state: "high" } }, companions: { poor: waitsAt(LIFTS.house, { does: his("poor", "stand") }) }, solve: "rail-up", checkpoint: "at-the-rail" };
+  if (who?.who === "poor" && !who.full) return { stage: "together", facts: { "rail-tried": true }, objects: { rail: { state: "high" } }, companions: { poor: waitsAt(LIFTS.house, { does: "stand" }) }, solve: "rail-up", checkpoint: "at-the-rail" };
   if (!fromTheHouse(ctx)) return { stage: "too-high", objects: { rail: { state: "low-marked" } } };
   if (!who) return { stage: "propped", objects: { rail: { state: "high" } } };
   if (who.who === "poor") return { stage: "propped", objects: { rail: { state: "high" } }, companions: { poor: waitsAt(THROUGH.house) } };

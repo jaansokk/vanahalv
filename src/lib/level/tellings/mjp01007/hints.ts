@@ -28,7 +28,7 @@ const guides: GuideDef[] = [
 ];
 
 const steps: GuidanceStepDef[] = [
-  { id: "read-the-book", objective: "woken", target: { object: "book" }, clue: ["book"], stir: snow(ROOM, by(TABLE.left + 0.6, TABLE.z, FLOOR + TABLE.low)), guides: [] },
+  { id: "read-the-book", objective: "woken", target: { object: "book" }, clue: ["book"], stir: snow(ROOM, by(TABLE.left + 0.6, TABLE.z, FLOOR + TABLE.high)), guides: [] },
   { id: "go-out", objective: "door-open", target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
   { id: "lift-it-together", objective: "rail-up", target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "ask-his-brother", objective: "refused", target: place("rich-yard", { x: RICH_DOOR.x - 0.1, z: RICH_DOOR.z + 0.15, y: RICH_DOOR.floor + 0.8 }), clue: ["windows"], stir: snow("rich-yard", { x: RICH_DOOR.x + 0.9, z: RICH_DOOR.z + 2.2 }), guides: ["hare-to-the-windows"] },
@@ -38,11 +38,11 @@ const steps: GuidanceStepDef[] = [
   { id: "bring-it-home", objective: "coals-down", target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door"], stir: snow("poor-yard", { x: STEP.x, z: STEP.z + 0.6 }), guides: [] },
   { id: "try-the-stick-again", objective: "fire-lit", target: { object: "hearth" }, clue: ["hearth"], stir: { location: ROOM, at: by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.3), colour: ASHES }, guides: [] },
   // The draught takes sparks from the grate to the shutter.
-  { id: "shut-the-draught-out", objective: "new-house", target: place(ROOM, by(SHUTTER.x + 0.1, SHUTTER.z, SHUTTER.y + 0.3)), clue: ["shutter"], stir: sparks(ROOM, by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.5), by(-3.4, -0.6, FLOOR + 0.8), by(SHUTTER.x + 0.35, SHUTTER.z, SHUTTER.y + 0.1)), guides: [] },
+  { id: "shut-the-draught-out", objective: "new-house", target: place(ROOM, by(SHUTTER.x + 0.25, SHUTTER.z, SHUTTER.y - 0.1)), clue: ["shutter"], stir: sparks(ROOM, by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.5), by(-3.9, -1.2, FLOOR + 0.9), by(SHUTTER.x + 0.35, SHUTTER.z, SHUTTER.y)), guides: [] },
   { id: "bring-the-bowl", objective: "first-bowl", when: (ctx) => carries(ctx, "bowl"), target: place(ROOM, by(COALS.x, COALS.z, FLOOR + 0.05)), clue: ["coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR)), guides: [] },
-  { id: "take-the-bowl", objective: "first-bowl", target: { object: "bowl" }, clue: ["bowl", "coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR + 0.1), by(-1.6, -0.6, FLOOR + 0.6), by(TABLE.left + 0.3, TABLE.z, FLOOR + 0.6)), guides: [] },
+  { id: "take-the-bowl", objective: "first-bowl", target: { object: "bowl" }, clue: ["bowl", "coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR + 0.1), by(-2.2, -0.7, FLOOR + 0.7), by(TABLE.left + 0.18, TABLE.z, FLOOR + 0.75)), guides: [] },
   { id: "bring-the-others", objective: "enough", when: (ctx) => carries(ctx, "bowl", "top-bowl", "nest"), target: place(ROOM, by(COALS.x, COALS.z, FLOOR + 0.05)), clue: ["coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR)), guides: [] },
-  { id: "take-the-others", objective: "enough", target: place(ROOM, by(SHELF.x, SHELF.z, FLOOR + 0.5)), clue: ["nest", "top-bowl", "coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR + 0.1), by(1, 0.4, FLOOR + 0.9), by(SHELF.x - 0.4, SHELF.z, FLOOR + 0.6)), guides: [] },
+  { id: "take-the-others", objective: "enough", target: place(ROOM, by(SHELF.x, SHELF.z, FLOOR + 0.5)), clue: ["nest", "top-bowl", "coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR + 0.1), by(1, -0.1, FLOOR + 1), by(SHELF.x - 0.3, SHELF.z + 0.4, FLOOR + 0.8)), guides: [] },
   { id: "go-out-to-them", objective: "guests-in", when: inside, target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
   { id: "call-them-in", objective: "guests-in", target: place("poor-yard", { x: POOR_DOOR.x + 0.3, z: STEP.z + 0.3 }), clue: ["rail"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "go-up-to-him", objective: "confided", target: place("poor-yard", HE_WAITS), clue: ["poor-door"], stir: snow("poor-yard", { x: HE_WAITS.x + 0.6, z: HE_WAITS.z + 0.5 }), guides: [] },

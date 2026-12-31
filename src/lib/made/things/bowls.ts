@@ -78,6 +78,9 @@ const STATES: Readonly<Record<string, MadeState>> = {
   eaten: { label: "Eaten", seconds: 0.8, parts: { porridge: SCRAPED, spoon: { turn: [0.5, 0.4, 0.62], about: [-0.03, 0.085, -0.02], at: [-0.03, -0.018, 0] } } },
 };
 
+/** Turned upside down on its rim. */
+const OVER: MadeState = { label: "Turned over", seconds: 0.7, parts: { bowl: { turn: [Math.PI, 0, 0], about: [0, BOWL.high / 2, 0], arc: [0, 0.16, 0] }, porridge: SUNK, spoon: HIDDEN } };
+
 /** How many wisps of steam there are, how long each lasts, in seconds, and how far it goes up. */
 const STEAM = { count: 7, lasts: 3.6, up: 0.34 } as const;
 
@@ -125,8 +128,8 @@ const chippedBowl: MadeThing = {
   category: "prop",
   settings: ["house", "yard"],
   carry: true,
-  draw: () => [{ surface: "woodVessel", geometry: bowl({ chip: true, tone: 0.86, dark: 0.6 }) }, ...porridge()],
-  states: STATES,
+  draw: () => [{ surface: "woodVessel", part: "bowl", geometry: bowl({ chip: true, tone: 0.86, dark: 0.6 }) }, ...porridge()],
+  states: { ...STATES, over: OVER },
   swarm: steam(FILLED.y, ["steaming"]),
   body: [BODY],
   references: REFERENCES,

@@ -3,7 +3,7 @@
 // The light from the door comes just as far as the chopping block both times.
 
 import { bound, flat, placeBuilding, placeMade, without, type ArrivalDef, type AwayDef, type MomentDef, type Scene, type ShapeDef } from "@vanahalv/level";
-import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS, his } from "./cast";
+import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS } from "./cast";
 import { thing } from "./standin";
 import { AIR, ASH, BLOCK, near, RICH, RICH_DOOR, SEAM, WINDOWS } from "./way";
 
@@ -63,8 +63,8 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 0.8, waits: 5, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, ASKS.x + 0.6], z: [D.z, D.z + 2.2] } } },
       { seconds: 1.2, enter: { rich: INSIDE }, walk: { rich: ON_THE_SILL }, objects: { "rich-door": { state: "latch-up" } }, face: { poor: AT_THE_DOOR } },
-      { seconds: 4.8, objects: { "rich-door": { state: "open" } }, quote: "to-his-brother", does: { poor: his("poor", "ask-fire") }, face: { poor: ON_THE_SILL, rich: ASKS } },
-      { seconds: 3.4, quote: "i-wont", does: { rich: his("rich", "hide-bread"), poor: his("poor", "ask-fire") }, face: { poor: ON_THE_SILL, rich: ASKS } },
+      { seconds: 4.8, objects: { "rich-door": { state: "open" } }, quote: "to-his-brother", does: { poor: "ask-fire" }, face: { poor: ON_THE_SILL, rich: ASKS } },
+      { seconds: 3.4, quote: "i-wont", does: { rich: "hide-bread", poor: "ask-fire" }, face: { poor: ON_THE_SILL, rich: ASKS } },
       { seconds: 1.6, objects: { "rich-door": { state: "shut" } }, vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
       // Far down the lane a second light has come up.
       { seconds: 2.6, away: FROM_THE_LANE, objects: { "ash-fire": { state: "burning" } } },
@@ -79,7 +79,7 @@ const moments: MomentDef[] = [
       { seconds: 1.8, elli: { face: { ...BEFORE_HIS_DOOR, y: D.floor + 1.5 } } },
     ],
   },
-  { id: "elbow", beats: [{ seconds: 3, does: { rich: his("rich", "elbow-latch") }, face: { rich: LATCH }, elli: { face: LATCH } }] },
+  { id: "elbow", beats: [{ seconds: 3, does: { rich: "elbow-latch" }, face: { rich: LATCH }, elli: { face: LATCH } }] },
   {
     // In he goes sideways, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
     id: "his-own-fire",
@@ -89,9 +89,9 @@ const moments: MomentDef[] = [
       { seconds: 1, objects: { "rich-door": { state: "open" } }, elli: { face: AT_THE_DOOR }, away: { location: HOLLOW, at: { x: -30.4, z: -10.2, y: 0.9 }, distance: 1 } },
       { seconds: 0.8, waits: 2, walk: { rich: { x: D.x, z: D.z + 0.55, y: D.floor } } },
       { seconds: 1.6, waits: 2, walk: { rich: INSIDE } },
-      { seconds: 2.4, does: { rich: his("rich", "tip-out") }, face: { rich: { x: D.x, z: D.z + 3 } }, objects: { shirt: { state: "spilt" }, "hall-coals": { state: "rolling" } } },
+      { seconds: 2.4, does: { rich: "tip-out" }, face: { rich: { x: D.x, z: D.z + 3 } }, objects: { shirt: { state: "spilt" }, "hall-coals": { state: "rolling" } } },
       { seconds: 2.2, objects: { windows: { state: "lit" }, "hall-coals": { state: "gone" } } },
-      { seconds: 4.5, does: { rich: his("rich", "empty-palm") }, face: { rich: { x: D.x, z: D.z + 3 } } },
+      { seconds: 4.5, does: { rich: "empty-palm" }, face: { rich: { x: D.x, z: D.z + 3 } } },
     ],
   },
 ];
@@ -164,7 +164,7 @@ export const richScene: Scene = {
       reach: 1.6,
       act: (ctx) =>
         !ctx.solved("refused") && near(ctx, "poor", D, 9)
-          ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: FOLLOWS, rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: his("bent", "warm-hands") }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
+          ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: FOLLOWS, rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
           : ctx.solved("second-gift")
             ? { stage: "nobody-in" }
             : { stage: "knock-again" },

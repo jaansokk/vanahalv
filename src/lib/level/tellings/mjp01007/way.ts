@@ -3,7 +3,7 @@
 // runs towards -x, where the view from above looks: the rail, the fire under the ash and the lit windows
 // all lie ahead in the picture. The lane runs along z 0, and the ground is flat at height 0 all the way.
 
-import type { LevelContext, LightDef } from "@vanahalv/level";
+import type { LevelContext, LightDef, SeatDef } from "@vanahalv/level";
 
 /** The seams along x, from the rich house to the poor one. At each the ground is clear for 2.5 m to either side of the lane. */
 export const SEAM = {
@@ -22,6 +22,9 @@ export const by = (x: number, z: number, y?: number) => ({ x: POOR.x + x, z: POO
 /** The poor house's door, its floor, and the boulder before its gallery, which is the step. */
 export const POOR_DOOR = { ...by(-2.125, 1.4), floor: 0.45 } as const;
 export const STEP = by(-1.45, 3.5);
+/** A seat in the poor house as the level has it, and where whoever sits down on it stands first. */
+export const seatAt = ({ x, z, y, yaw }: { x: number; z: number; y: number; yaw: number }): SeatDef => ({ ...by(x, z), y: POOR_DOOR.floor + y, yaw });
+export const beforeIt = ({ from }: { from: { x: number; z: number } }) => by(from.x, from.z, POOR_DOOR.floor);
 /** The rich house's door, in the front wall, and the block that the light from it just reaches. */
 export const RICH_DOOR = { x: -33.2, z: -12, floor: 0.47 } as const;
 export const BLOCK = { x: -33, z: -8.2 } as const;

@@ -4,7 +4,7 @@
 // both are in one steady picture from before he asks until he turns for home.
 
 import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
-import { BY_THE_FIRE, his, ROLLED, TIPPING, waitsAt } from "./cast";
+import { BY_THE_FIRE, waitsAt } from "./cast";
 import { thing } from "./standin";
 import { AIR, ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
@@ -28,11 +28,11 @@ const moments: MomentDef[] = [
     // He comes up to them and asks for one ember. The tall one lifts a whole shovelful, and he snatches his shirt away.
     id: "asks",
     beats: [
-      { seconds: 1, waits: 3, walk: { poor: ASKS }, does: { tall: his("tall", "shovel-rest") }, elli: { face: THE_FIRE }, away: NEARER },
+      { seconds: 1, waits: 3, walk: { poor: ASKS }, does: { tall: "shovel-rest" }, elli: { face: THE_FIRE }, away: NEARER },
       { seconds: 5.8, quote: "angels", face: { poor: TALL, tall: ASKS, bent: ASKS } },
-      { seconds: 4, quote: "one-ember", does: { poor: his("poor", "one-finger") }, face: { poor: TALL, tall: ASKS, bent: ASKS } },
-      { seconds: 2.4, does: { tall: his("tall", "scoop"), poor: his("poor", "one-finger") }, objects: { shovel: { state: "coals" } }, face: { tall: THE_FIRE, poor: TALL } },
-      { seconds: 2.6, does: { poor: his("poor", "spare-shirt"), tall: his("tall", "shovel-rest") }, face: { poor: TALL, tall: ASKS } },
+      { seconds: 4, quote: "one-ember", does: { poor: "one-finger" }, face: { poor: TALL, tall: ASKS, bent: ASKS } },
+      { seconds: 2.4, does: { tall: "scoop", poor: "one-finger" }, objects: { shovel: { state: "coals" } }, face: { tall: THE_FIRE, poor: TALL } },
+      { seconds: 2.6, does: { poor: "spare-shirt", tall: "shovel-rest" }, face: { poor: TALL, tall: ASKS } },
     ],
   },
   {
@@ -40,22 +40,22 @@ const moments: MomentDef[] = [
     id: "the-gift",
     beats: [
       { seconds: 1.4, face: { poor: { x: FIRE.x, z: 0.4 }, tall: ASKS }, away: NEARER },
-      { seconds: 1.8, does: { poor: his("poor", "gather-shirt") }, face: { poor: TALL, tall: ASKS } },
-      { seconds: 1.6, does: { tall: his("tall", "tip-shovel") }, objects: { shovel: { state: TIPPING }, shirt: { state: "full" } }, face: { poor: TALL, tall: ASKS } },
-      { seconds: 2.6, does: { poor: his("poor", "arms-length"), tall: his("tall", "shovel-rest") }, objects: { shovel: { state: "empty" } }, face: { poor: TALL, tall: ASKS } },
-      { seconds: 1.6, away: null, does: { bent: his("bent", "sit-down"), tall: his("tall", "sit-down") }, face: { poor: { x: 0, z: 0 } } },
+      { seconds: 1.8, does: { poor: "gather-shirt" }, face: { poor: TALL, tall: ASKS } },
+      { seconds: 1.6, does: { tall: "tip-shovel" }, objects: { shovel: { state: "tipping" }, shirt: { state: "full" } }, face: { poor: TALL, tall: ASKS } },
+      { seconds: 2.6, does: { poor: "arms-length", tall: "shovel-rest" }, objects: { shovel: { state: "empty" } }, face: { poor: TALL, tall: ASKS } },
+      { seconds: 1.6, away: null, does: { bent: "sit-down", tall: "sit-down" }, face: { poor: { x: 0, z: 0 } } },
     ],
   },
   {
     // The same once more. The camera is there before he steps up, and doesn't move again.
     id: "his-turn",
     beats: [
-      { seconds: 1.6, waits: 5.5, walk: { rich: ASKS }, away: SHIRT_AND_WINDOWS, does: { tall: his("tall", "shovel-rest") } },
-      { seconds: 4, quote: "me-too", does: { rich: his("rich", "gather-shirt") }, face: { rich: TALL, tall: ASKS }, objects: { shirt: { state: "empty" } } },
-      { seconds: 2, does: { tall: his("tall", "scoop") }, objects: { shovel: { state: "coals" } }, face: { tall: THE_FIRE, rich: TALL } },
+      { seconds: 1.6, waits: 5.5, walk: { rich: ASKS }, away: SHIRT_AND_WINDOWS, does: { tall: "shovel-rest" } },
+      { seconds: 4, quote: "me-too", does: { rich: "gather-shirt" }, face: { rich: TALL, tall: ASKS }, objects: { shirt: { state: "empty" } } },
+      { seconds: 2, does: { tall: "scoop" }, objects: { shovel: { state: "coals" } }, face: { tall: THE_FIRE, rich: TALL } },
       // As they fall into his shirt the windows go out.
-      { seconds: 2, does: { tall: his("tall", "tip-shovel") }, objects: { shovel: { state: TIPPING }, shirt: { state: "full" }, windows: { state: "dark" } }, face: { rich: TALL, tall: ASKS } },
-      { seconds: 2.4, does: { rich: his("rich", "arms-length"), tall: his("tall", "bank-fire") }, objects: { shovel: { state: "empty" }, "ash-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
+      { seconds: 2, does: { tall: "tip-shovel" }, objects: { shovel: { state: "tipping" }, shirt: { state: "full" }, windows: { state: "dark" } }, face: { rich: TALL, tall: ASKS } },
+      { seconds: 2.4, does: { rich: "arms-length", tall: "bank-fire" }, objects: { shovel: { state: "empty" }, "ash-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
       { seconds: 2, face: { rich: { x: BEFORE_HIS_DOOR.x, z: 0 } } },
     ],
   },
@@ -66,7 +66,7 @@ const arrivals: ArrivalDef[] = [
     id: "by-the-ash",
     area: BY_THEM,
     active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", { x: ctx.at!.x, z: 0 }, 3),
-    act: () => ({ stage: "asks", companions: { poor: waitsAt(ASKS, { does: his("poor", "spare-shirt") }), bent: waitsAt(BENT, { does: his("bent", "hold-corners") }), tall: waitsAt(TALL, { does: his("tall", "shovel-rest") }) }, objects: { shovel: { state: "coals" } }, solve: "asked", checkpoint: "by-the-fire" }),
+    act: () => ({ stage: "asks", companions: { poor: waitsAt(ASKS, { does: "spare-shirt" }), bent: waitsAt(BENT, { does: "hold-corners" }), tall: waitsAt(TALL, { does: "shovel-rest" }) }, objects: { shovel: { state: "coals" } }, solve: "asked", checkpoint: "by-the-fire" }),
   },
   {
     id: "he-steps-up",
@@ -94,7 +94,7 @@ export const laneScene: Scene = {
   locations: [{ id: PLACE, name: "lane", kind: "exterior", view: "side", lane: 0, area: { x: [SEAM.richYard, SEAM.poorYard], z: [-3, 3] } }],
   sources: [
     { id: "fire-light", object: "ash-fire", at: { x: FIRE.x, z: FIRE.z + 0.2, y: 0.5 }, colour: "#ff8a3c", strength: 6, reach: 5.5, states: { out: 0, banked: 0.08, scooped: 0.85 } },
-    { id: "shirt-light", object: "shirt", colour: "#ff7a30", strength: 6, reach: 4.5, states: { empty: 0, spilt: 0, worn: 0, [ROLLED]: 1 } },
+    { id: "shirt-light", object: "shirt", colour: "#ff7a30", strength: 6, reach: 4.5, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } },
   ],
   shapes: [
     flat("lane-ground", [SEAM.richYard, SEAM.poorYard], [-3, 3]),
@@ -114,7 +114,7 @@ export const laneScene: Scene = {
     ]),
     // The tall one has it in his hands. Until he can, it lies by him.
     borne(placeMade("fire-shovel", { id: "shovel", name: "shovel", location: PLACE, at: { x: TALL.x - 0.4, z: TALL.z + 0.15, y: 0.8 }, yaw: 0, state: "empty", solidIn: [] }).object),
-    borne(placeMade("shirt-of-coals", { id: "shirt", name: "shirt", location: PLACE, at: { ...ASKS, y: 0.8 }, yaw: 90, state: "worn", hiddenIn: ["worn", "spilt"], solidIn: [] }).object),
+    borne(placeMade("coals-in-shirt", { id: "shirt", name: "shirt", location: PLACE, at: { ...ASKS, y: 0.8 }, yaw: 90, state: "worn", hiddenIn: ["worn", "spilt"], solidIn: [] }).object),
   ],
   encounters: [
     { id: "asked", area: BY_THEM },

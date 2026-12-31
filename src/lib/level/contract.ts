@@ -711,6 +711,8 @@ export interface CompanionDef {
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
   waits?: Place;
+  /** How it stays there then, as asleep in its bed, until it is told something else. */
+  stays?: StaysDef;
 }
 
 /**

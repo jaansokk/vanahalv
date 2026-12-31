@@ -32,7 +32,7 @@ import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } fr
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { readIn } from "./passages";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
-import { contextOf, isFailureKind, isJson, startLevel } from "./state";
+import { contextOf, isFailureKind, isJson, isStays, startLevel } from "./state";
 import { HOLDS, sizeOf } from "./holding";
 import { SETS } from "./setDown";
 import { beforeSeat, SIT } from "./sitting";
@@ -828,6 +828,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
     else if (c.starts === "waiting") add("bad-companion", `${path}.waits`, "A companion that starts waiting needs a place to wait at.");
+    if (c.stays !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.stays`, 'Only a companion that starts "waiting" has a way it stays there.');
+    else if (c.stays !== undefined && !isStays(c.stays)) add("malformed", `${path}.stays`, "One that waits sits, or does one of its movements, or one it does on a seat.");
   });
 
   // The basket on Elli's arm.
@@ -1890,6 +1892,8 @@ function checkCompanions(module: LevelModule, state: LevelState, add: (code: Pro
     if (c.doing !== "waiting" || !c.place) continue;
     const i = module.companions.findIndex((x) => x.id === id);
     stands("bad-companion", c.place, module.companions[i]!.waits ? `companions[${i}].waits` : "begin", `"${id}" waits`);
+    const unknown = c.stays && unknownInOutcome(module, { companions: { [id]: c } });
+    if (unknown) add("unknown-reference", `companions[${i}].stays`, `There isn't ${unknown}.`);
   }
   module.moments?.forEach((x, i) =>
     x.beats.forEach((b, j) => {

@@ -163,7 +163,7 @@ export function initialWorld(module: LevelModule): WorldState {
   const world: WorldState = { carrying: null, objects, solved: [], facts: structuredClone(module.facts ?? {}), ending: null };
   if (module.companions?.length) {
     world.companions = Object.fromEntries(
-      module.companions.map((c): [Id, CompanionState] => [c.id, c.starts === "waiting" && c.waits ? { doing: "waiting", place: { ...c.waits } } : { doing: c.starts ?? "following" }]),
+      module.companions.map((c): [Id, CompanionState] => [c.id, c.starts === "waiting" && c.waits ? { doing: "waiting", place: { ...c.waits }, ...(c.stays && { stays: { ...c.stays } }) } : { doing: c.starts ?? "following" }]),
     );
   }
   return world;
@@ -487,7 +487,7 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
 const DOINGS = ["following", "waiting", "away"];
 
 /** Whether `v` says how one that waits stays, as a save can hold it. */
-const isStays = (v: unknown): v is StaysDef =>
+export const isStays = (v: unknown): v is StaysDef =>
   isRecord(v) &&
   (v.sit === undefined || (isRecord(v.sit) && [v.sit.x, v.sit.y, v.sit.z, v.sit.yaw].every(Number.isFinite))) &&
   (v.does === undefined || typeof v.does === "string") &&
