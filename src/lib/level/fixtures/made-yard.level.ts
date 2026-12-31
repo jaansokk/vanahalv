@@ -210,6 +210,10 @@ const ROAD_THINGS: readonly Row[] = [
   ["porridge-steam", "the steam", "aur", 205, 61],
   ["traveller-fire", "the traveller's fire", "rändaja lõke", 206.6, 61],
   ["coal-runners", "the rolling coals", "veerevad söed", 208.2, 61],
+  ["chopping-block", "the chopping block", "raiepakk", 200, 64],
+  ["woodpile-snow", "the snowy woodpile", "lumine puuriit", 197, 64],
+  ["apple-tree-winter", "the bare apple tree", "raagus õunapuu", 192, 64],
+  ["apple-tree-winter-bent", "the bent apple tree", "kõver õunapuu", 187, 64],
   // A room's oven, by itself. Its mouth is towards the green.
   ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];

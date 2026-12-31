@@ -2447,6 +2447,39 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The front is small for its mound, and the mound is shorter and steeper in its middle than a real one. The steps begin right behind the sill, without a room between, so that they are seen through the door.
 - Guessed: The great flat stone, how it leans on the door and where it is shoved to. The stair, its thirteen steps and how deep it goes: 2.4 m, to a dark end where the level takes over. She can walk up the mound's foot but not over its top, because the stair is under it: its body is taller than it is drawn.
 
+### Chopping block, half brushed clear of snow
+
+`chopping-block`. Pending Kaisa Langer's review.
+
+- raiepakk (MTM _ 1 E 1), maker not stated, 1880–1967. Mahtra Talurahvamuuseum. [Source](https://www.muis.ee/museaalview/450240) · Licence: none stated. Taken from it: Its top, hacked hollow and frayed along the edge.
+- raiepakk (HKM _ 6250:3), maker not stated, used about 1970–1980. Hiiumaa Muuseumid. [Source](https://www.muis.ee/museaalview/3017410) · Licence: none stated. Taken from it: A plain length of a trunk in its bark, standing on its end.
+- Changed: Larger, for splitting firewood on: 0.5 m high and nearly as wide.
+- Guessed: The snow on it.
+
+### Firewood stacked under an eave, in snow
+
+`woodpile-snow`. Pending Kaisa Langer's review.
+
+- Puuriit talvel (ERM Fk 2991:16), Karl Ander Adami, 2013. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/2880046) · Licence: CC BY-NC 4.0. Taken from it: By eye only: split wood with its ends out under an eave, and snow only on the outer pieces.
+- Changed: Shorter and lower, with a stake at each end.
+- Guessed: How far in the snow is blown.
+
+### Old apple tree in winter, wide
+
+`apple-tree-winter`. Pending Kaisa Langer's review.
+
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: Crooked limbs that arch over, with a line of snow along the top of each, and straight shoots standing up all along them.
+- Changed: Smaller, about 3 m high, with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean and where its limbs are.
+
+### Old apple tree in winter, bent over
+
+`apple-tree-winter-bent`. Pending Kaisa Langer's review.
+
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: Crooked limbs that arch over, with a line of snow along the top of each, and straight shoots standing up all along them.
+- Changed: Smaller, about 3 m high, with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean and where its limbs are.
+
 ### Small axe with a long handle
 
 `small-axe`. Pending Kaisa Langer's review.
