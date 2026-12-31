@@ -9,7 +9,7 @@ import { locationAt } from "../../place";
 import { does, resumed } from "../../playTesting";
 import { arrivalAt, arrive, commitStaged, dueFor, type Due } from "../../state";
 import { SEATS } from "./houses";
-import { ROOM } from "./room";
+import { COALS, ROOM, TABLE } from "./room";
 import { STANDS, through } from "./through";
 import { beforeIt, by, HE_WAITS, POOR_DOOR, STEP } from "./way";
 
@@ -128,5 +128,13 @@ describe("his stool, pulled out for him", () => {
     play.o.company = over.company;
     expect(until(play, "the-bread-goes-round", 2)).toBe(true);
     expect(play.o.state.world.ending).toBe("shared-table");
+  });
+
+  it.each([["by the stool", by(TABLE.left - 0.9, TABLE.z + 0.6)], ["on his way", by(-2.1, 0.6)], ["among the coals", by(COALS.x, COALS.z)]])("has her watch from the wall by the shutter, off the coals and not behind him, as he comes in: %s", (_, at) => {
+    const feet = { ...at, y: 0.45 };
+    const play = begins(pulled, feet);
+    const { feet: ends } = actOut(level, pulled, play.o.company, "his-stool", { location: ROOM, ...feet });
+    expect(ends.x).toBeLessThan(by(COALS.x - 0.6, 0).x);
+    expect(locationAt(level.locations, ends)).toBe(ROOM);
   });
 });

@@ -8,7 +8,7 @@
 import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Place, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, waitsAt } from "./cast";
 import { POOR as HOUSE, SEATS } from "./houses";
-import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
+import { BY_HIS_PLACE, COALS, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
 import { ASH, beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, seatAt, STEP, THE_HOST } from "./way";
 import { LIFTS } from "./yard";
 
@@ -56,9 +56,11 @@ const THEIRS = { kinsman: "at-fourth", kinswoman: "at-second" } as const;
 
 /** The ground from inside the door out to him, so wide that the nearest way off it for her is in at the door. */
 const BEFORE_THE_HOUSE = { x: [POOR_DOOR.x - 3, STEP.x + 3], z: [POOR_DOOR.z - 0.75, STEP.z + 3] } as const;
+/** From the door to his stool, and on over the coals, to the hearth and far out before the house, so that she ends by the shutter's wall: not among the coals, nor behind his head, nor out of the house. */
+const HIS_WAY = { x: [by(COALS.x - 0.45, 0).x, by(TABLE.right, 0).x], z: [GUESTS_SEAT.z - 1.4, POOR_DOOR.z + 3.5] } as const;
 /** He goes to his stool, with her out of his way, and sits down on it. */
 const sitsDown = (waits: number): BeatDef[] => [
-  { seconds: 0.6, waits, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [POOR_DOOR.x - 0.75, GUESTS_SEAT.x + 2.4], z: [GUESTS_SEAT.z - 0.4, POOR_DOOR.z + 0.2] } } },
+  { seconds: 0.6, waits, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: HIS_WAY } },
   { seconds: 2.4, sit: { rich: GUESTS_SEAT }, away: AT_HIS_END },
 ];
 
@@ -205,7 +207,7 @@ const arrivals: ArrivalDef[] = [
     active: (ctx) => f(ctx).chosen === "the-stool" && !f(ctx)["he-sits"] && (ctx.companion("rich")?.location === ROOM || near(ctx, "rich", STEP, 3)),
     act: () => ({ stage: "his-stool-past-her", ...HE_SITS }),
   },
-  { id: "the-bread-goes-round", area: IN_THE_HOUSE, active: (ctx) => f(ctx)["he-sits"] === true, act: () => ({ stage: "the-bread", objects: { "host-bread": { state: "torn" } }, end: "shared-table" }) },
+  { id: "the-bread-goes-round", area: IN_THE_HOUSE, active: (ctx) => f(ctx)["he-sits"] === true, act: () => ({ stage: "the-bread", objects: { "host-bread": { state: "torn" }, "at-guest": { state: "full" } }, end: "shared-table" }) },
   ...whereabouts,
 ];
 

@@ -2,6 +2,7 @@
 // and a bowl left lying anywhere can be fetched again.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
+import { findThing } from "../../../made/catalogue";
 import level from "../mjp01007.level";
 import { comes, does, offered, resumed } from "../../playTesting";
 import { COALS as COALS_AT, SETS } from "./room";
@@ -58,10 +59,22 @@ describe("the bowls", () => {
       expect(comes.map(({ i }) => i), id).toEqual([...new Set(comes.map(({ i }) => i))]);
       expect(comes[0]!.i, id).toBeGreaterThan(gone);
       expect(comes.length, id).toBe(id.endsWith("-3") ? 3 : 1);
-      for (const { p, i } of comes) expect(set[i + 1]![p]?.state, id).toBe("warm");
+      for (const { p, i } of comes) expect(set[i + 1]![p]?.state, id).toBe("landed");
       expect(beats.every((b) => !b.walk && !b.does), id).toBe(true);
       expect(beats.reduce((t, b) => t + b.seconds, 0), id).toBeLessThan(7);
     }
+  });
+
+  it("spark only as they go and come, and not again once they stand there, as after a reload", () => {
+    for (const id of ["clean-bowl", "chipped-bowl"]) {
+      const swarm = findThing(id)!.swarm!;
+      const sparks = (state: string, seconds: number) => Array.from({ length: swarm.count }, (_, i) => i).filter((i) => i % swarm.kinds().length === 0 && (swarm.at(i, state, seconds).size as number) > 0.1).length;
+      expect([sparks("going", 0.8), sparks("coming", 0.2), sparks("landed", 0.1)].every((n) => n > 20), id).toBe(true);
+      for (const t of [0, 0.1, 0.5, 2]) expect(sparks("warm", t), id).toBe(0);
+    }
+    // What stands before the guest when all is over is as the last scene leaves it.
+    const bread = level.arrivals!.find((a) => a.id === "the-bread-goes-round")!;
+    expect(bread.act({} as never)).toMatchObject({ objects: { "at-guest": { state: "full" } } });
   });
 
   it("stand where she set them until the sparks take them", () => {

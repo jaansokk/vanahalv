@@ -134,7 +134,7 @@ const comesOfThem = (load: Load, places: readonly At[], flies: number): BeatDef[
     return [
       ...(i === 0 ? [{ seconds: flies, objects: { [load]: { state: "none" }, sparks: { state: "flying" } }, glides: { sparks: { to: overPlace(p) } }, away: ALONG(Math.max(-0.2, PLACES[p].x + 0.35 * (places.length - 1))), ...looks }] : []),
       { seconds: 0.35, objects: { sparks: { state: "none" }, [`at-${p}`]: { state: "coming" } }, ...looks },
-      { seconds: next ? 0.55 : 1.3, objects: { sparks: { state: next ? "flying" : "none" }, [`at-${p}`]: { state: "warm" } }, ...(next ? { glides: { sparks: { to: overPlace(next) } } } : {}), ...looks },
+      { seconds: next ? 0.55 : 1.3, objects: { sparks: { state: next ? "flying" : "none" }, [`at-${p}`]: { state: "landed" } }, ...(next ? { glides: { sparks: { to: overPlace(next) } } } : {}), ...looks },
     ];
   });
 /** The places laid after the first `from`, nearest the coals first, as the sparks go along the table. */

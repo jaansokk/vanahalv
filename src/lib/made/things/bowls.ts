@@ -85,6 +85,7 @@ const STATES: Readonly<Record<string, MadeState>> = {
   empty: { label: "Empty", parts: { porridge: SUNK, spoon: HIDDEN } },
   ...sparked("bowl"),
   full: { label: "Full, a spoon in it", seconds: 0.3 },
+  landed: { label: "Full, the sparks it came in flying apart", seconds: 0.3 },
   warm: { label: "Full, its steam rising", seconds: 0.3 },
   /** The spoon is in the hand of whoever eats. */
   eating: { label: "Full, somebody eating from it", seconds: 0.3, parts: { spoon: HIDDEN } },
@@ -168,7 +169,7 @@ const sparkAt = (i: number, state: string, seconds: number): PiecePose => {
     return { at: mix([x, y + SPARKS.over, z], [Math.cos(at) * r, 0.03 + 0.1 * c(5), Math.sin(at) * r], t * t * (3 - 2 * t)), turn, size: (0.6 + 0.6 * c(4)) * Math.min(1, 0.2 + t * 3) };
   }
   const lasts = 0.6 + 0.6 * c(6);
-  if (state !== "warm" || seconds >= lasts) return { at: [0, 0.1, 0], turn, size: GONE };
+  if (state !== "landed" || seconds >= lasts) return { at: [0, 0.1, 0], turn, size: GONE };
   const out = 1 - Math.exp(-3.4 * seconds);
   const far = r + (0.08 + 0.2 * c(7)) * out;
   return { at: [Math.cos(a + 0.7 * out) * far, Math.max(0.01, 0.03 + 0.1 * c(5) + (0.18 + 0.4 * c(8)) * out - 0.5 * seconds * seconds), Math.sin(a + 0.7 * out) * far], turn, size: (0.6 + 0.6 * c(4)) * (1 - (seconds / lasts) ** 2) };
@@ -177,12 +178,12 @@ const sparkAt = (i: number, state: string, seconds: number): PiecePose => {
 const hotAndSparks: Swarm = {
   kinds: () => [spark(), wisps()],
   count: 2 * SPARKS.count,
-  shownIn: ["going", "coming", "warm"],
-  moving: { going: GOES.seconds, coming: Infinity, warm: Infinity },
+  shownIn: ["going", "coming", "landed", "warm"],
+  moving: { going: GOES.seconds, coming: Infinity, landed: Infinity, warm: Infinity },
   comes: () => 1,
   at: (i, state, seconds) => {
     if (i % 2 === 0) return sparkAt(i >> 1, state, seconds);
-    return i >> 1 < STEAM.count ? wisp(i >> 1, FILLED.y, seconds, state === "warm") : { at: [0, FILLED.y, 0], turn: [0, 0, 0, 1], size: GONE };
+    return i >> 1 < STEAM.count ? wisp(i >> 1, FILLED.y, seconds, state === "landed" || state === "warm") : { at: [0, FILLED.y, 0], turn: [0, 0, 0, 1], size: GONE };
   },
 };
 
