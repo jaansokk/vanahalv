@@ -109,9 +109,9 @@ describe("the lantern bearer", () => {
   });
 
   it("has the rail stay low for a try from the ground, and go up from the stump", () => {
-    const tried = press(start(), "try-rail", { location: "lane", x: 13.3, z: 4.4 }).state;
-    expect(tried.world.objects.rail!.state).toBe("low");
-    const from = { location: "lane", x: 12.2, z: 4.4 };
+    const tried = press(start(), "try-rail", { location: "lane", x: 12.5, z: 4.4 }).state;
+    expect(tried.world.objects.rail!.state).toBe("low-marked");
+    const from = { location: "lane", x: 12.4, z: 4.4 };
     expect(offerAt(yard, start(), from)?.id).not.toBe("lift-rail");
     expect(press(tried, "lift-rail", from).state.world.objects.rail!.state).toBe("high");
   });

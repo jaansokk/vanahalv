@@ -584,7 +584,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (v.part === undefined) return;
     const thing = isMade(o.asset) ? findThing((o.asset as string).slice(5)) : undefined;
     if (!thing) add("malformed", `${path}.part`, "Only a made asset has parts.");
-    else if (!layersOf(thing).some((l) => l.part === v.part)) add("unknown-reference", `${path}.part`, `${JSON.stringify(o.asset)} has no part ${JSON.stringify(v.part)}.`);
+    else if (Array.isArray(v.part) && v.part.length === 0) add("malformed", `${path}.part`, "Name a part, or leave part out.");
+    else for (const part of [v.part].flat()) if (!layersOf(thing).some((l) => l.part === part)) add("unknown-reference", `${path}.part`, `${JSON.stringify(o.asset)} has no part ${JSON.stringify(part)}.`);
     if (byState) add("malformed", `${path}.grip`, "A made asset's part goes where its state has it, and the grip with it: give one grip, as it is made.");
   };
 

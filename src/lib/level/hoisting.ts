@@ -13,21 +13,29 @@ import type { Staged } from "./state";
 export const HOISTS = {
   /** How near its end has to be to what she takes hold of, in metres. */
   near: 0.6,
+  /** How much higher its end has to be in its new state for it to have gone up, in metres. */
+  up: 0.05,
   /** How long it takes from her hands to where it comes to lie once she lets go, in seconds. */
   lies: 0.3,
+  /** How long it may stay there until its own way there is done, as a made thing's of 0.8 s, in seconds. */
+  waits: 1.5,
 } as const;
+
+/** The parts of a made thing that go up with her hands, the one that she has hold of first. None where all of it goes. */
+export const partsOf = (def: ObjectDef): readonly string[] => (def.hoisted?.part === undefined ? [] : [def.hoisted.part].flat());
 
 /** Where the end of `def` is in `state`, in its own space, before anybody lifts it. Null for one she can't hoist, or without a place for her hands then. */
 export function endIn(def: ObjectDef, state: string): Vector3 | null {
-  const { grip, part } = def.hoisted ?? {};
+  const { grip } = def.hoisted ?? {};
   if (!grip) return null;
   const own = "0" in grip ? grip : (grip as Readonly<Record<string, readonly [number, number, number]>>)[state];
   if (!own) return null;
   const end = new Vector3(...(own as readonly [number, number, number]));
   const made = def.asset === undefined ? null : madeId(def.asset);
-  const thing = made === null || part === undefined ? null : findThing(made);
+  const held = partsOf(def)[0];
+  const thing = made === null || held === undefined ? null : findThing(made);
   if (!thing) return end;
-  const { at, turn, scale } = placing(poseOf(thing, state, part!));
+  const { at, turn, scale } = placing(poseOf(thing, state, held!));
   return end.multiply(scale).applyQuaternion(turn).add(at);
 }
 
@@ -49,17 +57,27 @@ export function hoistedAt(module: LevelModule, world: WorldState, at: Vec3): Id 
   return best;
 }
 
-/** Whether what she does with `id` leaves it in another state, at once, in what is staged or as that ends. If not, it is still too high for her, and she lets it down again. */
+/** Whether what she does with `id` leaves its end higher than it was, at once or as what is staged ends. If not, as in a state that only shows that somebody had hold of it, it is still too high for her, and she lets it down again. */
 export function goesUp(module: LevelModule, world: WorldState, id: Id, after: WorldState, staged?: Staged): boolean {
+  const def = module.objects?.find((o) => o.id === id);
   const was = world.objects[id]?.state;
   const beats = staged ? (module.moments?.find((m) => m.id === staged.moment)?.beats ?? []) : [];
-  return [after.objects[id]?.state, staged?.outcome.objects?.[id]?.state, ...beats.map((b) => b.objects?.[id]?.state)].some((s) => s !== undefined && s !== was);
+  const now = [after.objects[id]?.state, ...beats.map((b) => b.objects?.[id]?.state), staged?.outcome.objects?.[id]?.state].filter((s) => s !== undefined).pop();
+  if (!def || was === undefined || now === undefined || now === was) return false;
+  const [from, to] = [endIn(def, was), endIn(def, now)];
+  return !from || !to || to.y > from.y + HOISTS.up;
 }
 
 const [from, to] = [new Vector3(), new Vector3()];
-/** The turn about `pin` that takes what is at `end` as near as it goes to `hands`, `by` of the way there. */
-export function hoistedTurn(pin: Vector3, end: Vector3, hands: Vector3, by: number, into: Quaternion): Quaternion {
+/** Raises `hands` to where they have the end no lower than `rest`, where it was as she took hold: she may have hold of it from below, and it doesn't sink into what it lies on. */
+export function noLower(pin: Vector3, hands: Vector3, rest: Vector3): Vector3 {
+  const flat = (v: Vector3) => Math.hypot(v.x - pin.x, v.z - pin.z);
+  hands.y = Math.max(hands.y, pin.y + ((rest.y - pin.y) * flat(hands)) / Math.max(flat(rest), 1e-6));
+  return hands;
+}
+/** The turn about `pin` that takes what is at `end` as near as it goes to `there`. */
+export function hoistedTurn(pin: Vector3, end: Vector3, there: Vector3, into: Quaternion): Quaternion {
   from.copy(end).sub(pin).normalize();
-  to.copy(hands).lerp(end, 1 - by).sub(pin).normalize();
+  to.copy(there).sub(pin).normalize();
   return into.setFromUnitVectors(from, to);
 }

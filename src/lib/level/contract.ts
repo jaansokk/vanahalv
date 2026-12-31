@@ -350,8 +350,8 @@ export interface HaftDef {
 
 /** Where a thing turns and where she has hold of it as she hoists one end of it, in its own space, in metres, its base's middle at the origin. */
 export interface HoistedDef {
-  /** The part of a made asset that goes up, by name: all of it by default. */
-  part?: string;
+  /** The part of a made asset that goes up, by name: all of it by default. A list where others lie on it and go with it, the one that she has hold of first. */
+  part?: string | readonly string[];
   pin: readonly [x: number, y: number, z: number];
   /**
    * Where she takes hold of it, before any state moves its part. For a thing drawn from boxes, or a made

@@ -10,7 +10,7 @@
 //
 // Ground: the yard is x -8 to 8 and z -3 to 7, with the fence at z 1.6 and its gap at x 0. The shed
 // is x -3 to 3 and z -8 to -3, its doorway in the south at x 0. The ember pit is at x 5, z 4.4. The lane runs
-// x 8 to 18 along z = 4.4, the rail at x 12.1 to 14.8, and the stump at x 12.75.
+// x 8 to 18 along z = 4.4, the rail at x 12.25 to 14.55, and the stump at x 12.99.
 
 import { defineLevel, placeMade, placePerson, type ObjectDef } from "@vanahalv/level";
 
@@ -19,7 +19,6 @@ const FENCE = "#4a3f33";
 const WALL = "#6a5843";
 const ROOF = "#3f342b";
 const WOOD = "#6b563f";
-const PALE = "#a08a66";
 const IRON = "#3b3d40";
 const FLAME = "#ffcf86";
 
@@ -31,8 +30,9 @@ const PIT = { x: 5, z: 4.4 };
 const STOKER = { x: 5, z: 3.4 };
 const PORTER = { x: 6.05, z: 3.4 };
 const LANE = 4.4;
-/** The rail lies before her as she stands on the lane. */
-const RAIL = { x: 14.8, z: LANE + 0.26, low: 0.7, high: 1.9 };
+/** The rail hangs before its posts, on her side of them as she stands on the lane. She has hold of it at `x`, where its snow comes off, and the stump is under her there. */
+const RAIL = { posts: 13.4, x: 12.99, z: LANE - 0.4, y: 1 };
+const GRIP = [-0.41, 0.995, 0.14] as const;
 const HEARTH = { x: -1.8, z: -7 };
 /** The shed's door swung into the shed, against the wall beside the doorway. */
 const OPEN = { state: "open", place: { location: "shed", x: 0.6, z: -3.55, y: 0.7 }, yaw: 90 };
@@ -53,9 +53,6 @@ const lantern: ObjectDef = {
     { at: [0, 0.31, 0], size: [0.2, 0.06, 0.2], colour: IRON },
   ],
 };
-
-/** The rail in short lengths, from its pin to an end `end` high. */
-const rail = (state: string, end: number): ObjectDef["boxes"] => Array.from({ length: 27 }, (_, i) => ({ at: [-0.05 - 0.1 * i, RAIL.low + ((end - RAIL.low) * (i + 0.5)) / 27, 0], size: [0.1, 0.1, 0.08], colour: PALE, in: [state] }));
 
 export default defineLevel({
   format: 1,
@@ -167,10 +164,6 @@ export default defineLevel({
     { id: "fence-east-south", at: [8, 0.5, 6.1], size: [0.15, 1, 1.8], colour: FENCE },
     { id: "lane-ground", at: [13, -0.25, LANE], size: [10, 0.5, 4], colour: GROUND },
     { id: "lane-end", at: [18, 0.6, LANE], size: [0.15, 1.2, 4], colour: FENCE },
-    { id: "pin-post", at: [RAIL.x + 0.05, 0.45, RAIL.z - 0.02], size: [0.16, 0.9, 0.14], colour: WOOD },
-    { id: "notch-post", at: [RAIL.x - 2.74, 1.1, RAIL.z + 0.14], size: [0.14, 2.2, 0.14], colour: WOOD, solid: false },
-    { id: "low-notch", at: [RAIL.x - 2.68, RAIL.low - 0.1, RAIL.z], size: [0.1, 0.09, 0.24], colour: WOOD, solid: false },
-    { id: "high-notch", at: [RAIL.x - 2.68, RAIL.high - 0.14, RAIL.z], size: [0.1, 0.09, 0.24], colour: WOOD, solid: false },
     { id: "fence-south", at: [0, 0.4, 7], size: [16, 0.8, 0.15], colour: FENCE },
     { id: "fence-north-west", at: [-5.5, 0.5, -3], size: [5, 1, 0.15], colour: FENCE },
     { id: "fence-north-east", at: [5.5, 0.5, -3], size: [5, 1, 0.15], colour: FENCE },
@@ -204,8 +197,8 @@ export default defineLevel({
     { ...placeMade("coals-in-shirt", { id: "coals", name: "coals", location: "yard", at: PORTER, state: "tipped" }).object, carry: undefined, solidIn: undefined },
     placeMade("coals-scattered", { id: "pit", name: "pit", location: "yard", at: PIT, state: "glowing" }).object,
     placeMade("coals-scattered", { id: "hearth", name: "hearth", location: "shed", at: HEARTH, state: "dull" }).object,
-    { id: "rail", name: "rail", location: "lane", at: { x: RAIL.x, z: RAIL.z }, state: "low", states: ["low", "high"], boxes: [...rail("low", RAIL.low)!, ...rail("high", RAIL.high)!], hoisted: { pin: [0, RAIL.low, 0], grip: { low: [-2.1, RAIL.low, 0], high: [-2.1, RAIL.low + ((RAIL.high - RAIL.low) * 2.1) / 2.7, 0] } } },
-    { id: "stump", name: "stump", location: "lane", at: { x: 12.75, z: LANE }, solidIn: ["rest"], boxes: [{ at: [0, 0.225, 0], size: [0.5, 0.45, 0.46], colour: WOOD }] },
+    { ...placeMade("lane-rail", { id: "rail", name: "rail", location: "lane", at: { x: RAIL.posts, z: RAIL.z - GRIP[2] }, state: "low" }).object, hoisted: { part: ["rail", "strip"], pin: [1.15, 1.5, GRIP[2]], grip: GRIP } },
+    placeMade("stump-snow", { id: "stump", name: "stump", location: "lane", at: { x: RAIL.x, z: LANE - 0.08 } }).object,
     { id: "shed-door", name: "door", location: "shed", at: { x: 0, z: -3, y: 0.7 }, state: "shut", states: ["shut", "open"], solidIn: ["shut"], boxes: [{ at: [0, 0.35, 0], size: [1, 2.05, 0.08], colour: "#8a6a45" }] },
   ],
   interactions: [
@@ -229,19 +222,19 @@ export default defineLevel({
     // From the ground it goes up as high as she reaches and comes down again. After that she looks for something to stand on.
     {
       id: "try-rail",
-      target: { place: { location: "lane", x: 13.2, z: RAIL.z, y: RAIL.low } },
+      target: { place: { location: "lane", x: RAIL.x - 0.45, z: RAIL.z, y: RAIL.y - 0.15 } },
       prompt: "hoist",
       gesture: "hoist",
-      offered: (ctx) => ctx.world.facts.tried !== true && ctx.world.objects.rail!.state === "low",
-      act: () => ({ say: "too-high", facts: { tried: true } }),
+      offered: (ctx) => ctx.world.facts.tried !== true,
+      act: () => ({ say: "too-high", objects: { rail: { state: "low-marked" } }, facts: { tried: true } }),
     },
     {
       id: "lift-rail",
-      target: { place: { location: "lane", x: 12.75, z: RAIL.z, y: RAIL.low } },
+      target: { place: { location: "lane", x: RAIL.x, z: RAIL.z, y: RAIL.y } },
       prompt: "hoist",
       gesture: "hoist",
-      onto: { area: { x: [12.5, 13], z: [LANE - 0.23, LANE + 0.23] }, y: 0.45 },
-      offered: (ctx) => ctx.world.facts.tried === true && ctx.world.objects.rail!.state === "low",
+      onto: { area: { x: [RAIL.x - 0.21, RAIL.x + 0.21], z: [LANE - 0.29, LANE + 0.13] }, y: 0.45 },
+      offered: (ctx) => ctx.world.facts.tried === true && ctx.world.objects.rail!.state !== "high",
       act: () => ({ objects: { rail: { state: "high" } }, say: "is-up", checkpoint: "by-the-rail" }),
     },
     {

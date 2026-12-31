@@ -1619,6 +1619,11 @@ describe("companions, arrivals and staged moments", () => {
     expect(by({ ...good, grip: { low: [-1, 0.7, 0], high: [-1, 1.5, 0] } })).toEqual([]);
     for (const bad of [true, {}, { pin: [1, 1], grip: [0, 0, 0] }, { ...good, grip: {} }, { ...good, grip: { low: [1] } }]) expect(by(bad)).toEqual(["malformed .hoisted"]);
     expect(by({ ...good, part: "arm" })).toEqual(["malformed .hoisted.part"]);
+    const rail = (part: unknown) => found((m) => Object.assign(at(m, "objects"), { asset: "made:lane-rail", state: "low", states: undefined, carry: undefined, hoisted: { ...good, part } })).filter(([, path]) => path!.endsWith(".hoisted.part")).map(([code]) => code);
+    expect(rail("rail")).toEqual([]);
+    expect(rail(["rail", "strip"])).toEqual([]);
+    expect(rail(["rail", "arm"])).toEqual(["unknown-reference"]);
+    expect(rail([])).toEqual(["malformed"]);
   });
 
   it("refuses a variation that lists what it changes and changes who starts with her too", () => {
