@@ -8,7 +8,7 @@
 import type { GuideDef, GuidanceStepDef, LevelContext, Scene, Spot, StirDef } from "@vanahalv/level";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, STOOL_OUT, TABLE } from "./room";
 import type { Whereabouts } from "./feast";
-import { ASH, by, FENCE, FIELD, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SPRUCE, STEP, STUMP, WAY_IN } from "./way";
+import { ASH, by, FENCE, FIELD, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SPRUCE, STEP, STUMP } from "./way";
 
 const ASHES = "#b9b2a8";
 const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow" });
@@ -41,7 +41,7 @@ const guides: GuideDef[] = [
   }),
   // From behind the spruce home along the fence, in at the gap and as far as the stump, and then home behind the house.
   hare("hare-through-the-gap", {
-    path: [BEHIND_THE_SPRUCE, { x: SPRUCE.x - 0.7, z: SPRUCE.z + 2.4 }, { x: WAY_IN + 0.4, z: -13.6 }, { x: WAY_IN + 0.9, z: -3.4 }, { x: FENCE - 0.9, z: GAP.middle }, { x: FENCE + 0.45, z: GAP.middle + 0.35 }, { x: STUMP.x + 0.6, z: STUMP.z + 1 }],
+    path: [BEHIND_THE_SPRUCE, { x: SPRUCE.x - 0.7, z: SPRUCE.z + 2.4 }, { x: FENCE - 2, z: -13.6 }, { x: FENCE - 1.5, z: -3.4 }, { x: FENCE - 0.9, z: GAP.middle }, { x: FENCE + 0.45, z: GAP.middle + 0.35 }, { x: STUMP.x + 0.6, z: STUMP.z + 1 }],
     stops: [2, 4],
     leave: [{ x: -8, z: -1.4 }, { x: -5.7, z: -5.4 }, { x: -5.2, z: -8.2 }],
   }),

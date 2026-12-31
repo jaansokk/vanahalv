@@ -244,7 +244,7 @@ export const yardScene: Scene = {
   },
   facts: { out: null, heaves: null, ahead: null, along: null, crossing: null, crossed: null, chosen: null },
   locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } }],
-  turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-18, -14.5], z: [-2.5, 2.5] }, begins: { x: -14.6, z: 0 }, settles: { x: -17.8, z: 0 } }],
+  turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-19.6, -16.1], z: [-2.5, 2.5] }, begins: { x: -16.2, z: 0 }, settles: { x: -19.4, z: 0 } }],
   shapes: [
     flat("poor-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
     { ...flat("puddle", PUDDLE.x, PUDDLE.z, 0.015, 0.03), ice: true },

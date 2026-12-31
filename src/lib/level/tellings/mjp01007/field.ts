@@ -31,7 +31,8 @@ const isSeen = ({ at }: LevelContext) => at !== null && !behindThem(fromTheFire(
 const isWithThem = (ctx: LevelContext) => {
   if (!isSeen(ctx)) return false;
   const { right, nearer } = fromTheFire(ctx.at!);
-  return right > -3.1 && right < 2.2 && nearer > -1.2 && nearer < 3.2;
+  // On the right the nearer she is the further out she is seen, and there the phone's buttons are.
+  return right > -3.1 && right + 0.5 * nearer < 2.2 && nearer > -1.2 && nearer < 3.2;
 };
 /** Before the front of his shirt as he holds it up there: what flies into it comes to here, and not through him. */
 const HIS_SHIRT = byTheFire(-0.45, 1.1);

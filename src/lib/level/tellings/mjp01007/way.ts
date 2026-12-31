@@ -10,7 +10,7 @@ import type { AwayDef, LevelContext, LightDef, SeatDef } from "@vanahalv/level";
 export const SEAM = {
   /** From the rich yard, seen from above, to the lane, seen from the side: a turn over -36 to -31.2. */
   richYard: -31.35,
-  /** From the lane to the poor yard, seen from above: a turn over -18 to -14.5. */
+  /** From the lane to the poor yard, seen from above: a turn over -19.6 to -16.1, clear of the way into the field. */
   poorYard: -16.2,
 } as const;
 
@@ -46,8 +46,8 @@ export const ASH = { x: -21.2, z: 0 } as const;
 
 /** The field, seen from above like the two yards: from the low fence along the lane back to the forest, and from the lit windows to the fence with the rail, which goes on along it. */
 export const FIELD = { id: "field", west: SEAM.richYard, east: FENCE, front: -3, back: -25.6 } as const;
-/** How far the low fence along the lane comes: from there to the fence with the rail one goes in. */
-export const WAY_IN = -14.45;
+/** How far the low fence along the lane comes: from there to the fence with the rail one goes in. So wide that whoever comes out by the rail and only pushes up is through it, and doesn't slide along the lane. */
+export const WAY_IN = -16.6;
 /** The tall spruce that stands by itself before the forest, to the right of the rich house from the lane, and the travellers' fire beside it and behind it. From above it stands to the left of them. */
 export const SPRUCE = { x: -20.5, z: -17.8 } as const;
 export const FIRE = { x: -17.6, z: -20.9 } as const;
