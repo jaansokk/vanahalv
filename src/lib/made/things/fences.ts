@@ -7,6 +7,7 @@ import { hash3, mulberry32 } from "../../random";
 import type { BodyBox, MadeState, MadeThing, PartPose, Reference, Swarm } from "../contract";
 import { cross, ease, mix, plus, ridged, rolls, skin, stem, strewn, every, toned, unit } from "../growing";
 import { ball, bent, rod, put, sheet, type Drawn, type V2, type V3 } from "../kit";
+import { endAt, FORKS, LIES, LOWERED, LOWERS, OVER, RAIL, RAISED, RAISES, TIPS, type End, type Step } from "../railWay";
 
 /**
  * Snow lying along a pole of radius `r` between two points: as thick as the pole itself, higher here and
@@ -50,31 +51,16 @@ const foot = (at: V3, r: number, high: number): BufferGeometry => put(ball(1, [r
 /** The posts' middles are so far from the thing's own. The pin's post is at +x, and the one with the forks at -x. */
 const POST = { x: 1.15, r: 0.078, pin: 1.86, fork: 2.12 } as const;
 /** How far before the posts the rail hangs, on the side it is lifted off to. */
-const BEFORE = 0.14;
+const BEFORE = RAIL.before;
 /** Where the rail turns. */
-const PIN: V3 = [POST.x, 1.5, BEFORE];
-const RAIL = { r: 0.055, butt: 0.3, past: 0.13 } as const;
-/** How high the underside of the rail lies over the ground in each fork. */
-export const FORKS = { low: 0.7, high: 1.9 } as const;
-/** How high the forks' tips stand over that. */
-const TIPS = { low: 0.2, high: 0.2 } as const;
+const PIN: V3 = [POST.x, RAIL.pin, BEFORE];
+const POLE = { butt: 0.3, past: 0.13 } as const;
 
-/** Where the rail's middle is at the post with the forks: how high, and how far out from where the forks hold it. */
-interface End {
-  y: number;
-  out: number;
-}
-const LIES: Readonly<Record<string, End>> = {
-  low: { y: FORKS.low + RAIL.r, out: 0 },
-  "low-marked": { y: FORKS.low + RAIL.r, out: 0 },
-  // Just over the low fork's tip, and before it.
-  out: { y: FORKS.low + TIPS.low + RAIL.r + 0.05, out: 0.28 },
-  tried: { y: 1.4, out: 0.28 },
-  high: { y: FORKS.high + RAIL.r, out: 0 },
-};
-const LONG = 2 * POST.x;
+/** Which way it lies in each state, the last two and the low ones alike but for how it comes there. */
+const ENDS: Readonly<Record<string, End>> = { ...LIES, "low-marked": LIES.low, lowered: LIES.low, slipped: LIES.low, raised: LIES.high };
+const LONG = RAIL.long;
 const rises = (y: number) => Math.atan((y - PIN[1]) / LONG);
-const LOW = rises(LIES.low!.y);
+const LOW = rises(LIES.low.y);
 
 /** The rail turned on its pin, so that its other end is there. */
 const railAt = ({ y, out }: End): PartPose => ({ turn: [0, Math.atan(out / LONG), LOW - rises(y)], about: PIN });
@@ -82,38 +68,35 @@ const railAt = ({ y, out }: End): PartPose => ({ turn: [0, Math.atan(out / LONG)
 /**
  * How long the rail takes, in seconds, so that a person's hands can go with it: out of the low fork, from
  * there up to a child's stretch or into the high fork, and down again. A fall is in three: it rocks out
- * of the notch, drops, and bounces.
+ * of the notch, drops, and bounces. It `slips` by itself: that rocking goes on for more than a second first.
  */
-export const RAIL_TAKES = { out: 0.3, up: 0.8, down: 1.05 } as const;
+export const RAIL_TAKES = { out: 0.3, up: 0.8, down: 1.05, slips: 3 } as const;
 
-/** A place on the rail's way, with so much of the time gone, and how it comes there: easing, or as something falls or is thrown up. */
-type Step = readonly [u: number, end: End, how?: "falls" | "thrown"];
-function along(steps: readonly Step[], u: number): PartPose {
-  const i = Math.max(1, steps.findIndex(([at]) => u <= at));
-  const [[u0, a], [u1, b, how]] = [steps[i - 1]!, steps[i]!];
-  const t = (u - u0) / (u1 - u0);
-  const k = how === "falls" ? t * t : how === "thrown" ? 1 - (1 - t) ** 2 : ease(0, 1, t);
-  return railAt({ y: mix(a.y, b.y, k), out: mix(a.out, b.out, how ? k * t : k) });
-}
-/** Just clear of the high fork's tip. */
-const OVER = FORKS.high + TIPS.high + RAIL.r + 0.08;
-const { low: lies, out: lifted, tried, high } = LIES as Record<"low" | "out" | "tried" | "high", End>;
-const WAYS: Readonly<Record<"out" | "high" | "down", (u: number, was: string) => PartPose | null>> = {
+const along = (steps: readonly Step[], u: number): PartPose => railAt(endAt(steps, u));
+const { low: lies, out: lifted, tried, high } = LIES;
+const isDown = (was: string) => ENDS[was] === lies;
+const isUp = (was: string) => ENDS[was] === high;
+const bounced: End = { y: lies.y + 0.075, out: 0 };
+/** Rocked in its notch by nobody, a little further each time, until it is over the tip. */
+const SLIPS: readonly Step[] = [[0, high], [0.05, { y: high.y + 0.03, out: 0.02 }], [0.1, high], [0.16, high], [0.23, { y: high.y + 0.055, out: 0.035 }], [0.3, high], [0.36, high], [0.45, { y: high.y + 0.09, out: 0.04 }], [0.51, { y: high.y + 0.07, out: 0.04 }], [0.59, { y: OVER + 0.02, out: 0.06 }], [0.665, { y: OVER - 0.02, out: 0.3 }], [0.87, lies, "falls"], [0.915, bounced, "thrown"], [0.96, lies, "falls"], [1, lies]];
+const WAYS: Readonly<Record<"out" | "high" | "down" | "raised" | "lowered" | "slipped", (u: number, was: string) => PartPose | null>> = {
   // Up over the fork's tip, and then out from it. From above it comes down the same way.
-  out: (u, was) => (was === "low" || was === "low-marked" ? along([[0, lies], [0.65, { y: lifted.y, out: 0.04 }], [1, lifted]], u) : was === "high" ? along([[0, high], [0.25, { y: OVER, out: 0.02 }], [0.4, { y: OVER - 0.01, out: 0.3 }], [1, lifted]], u) : null),
+  out: (u, was) => (isDown(was) ? along([[0, lies], [0.65, { y: lifted.y, out: 0.04 }], [1, lifted]], u) : isUp(was) ? along([[0, high], [0.25, { y: OVER, out: 0.02 }], [0.4, { y: OVER - 0.01, out: 0.3 }], [1, lifted]], u) : null),
   // Up before the post until it is over the high fork, and then in and down.
-  high: (u, was) => (was === "out" || was === "tried" ? along([[0, LIES[was]!], [0.72, { y: OVER, out: 0.3 }], [0.88, { y: OVER, out: 0.02 }], [1, high]], u) : null),
+  high: (u, was) => (was === "out" || was === "tried" ? along([[0, LIES[was]], [0.72, { y: OVER, out: 0.3 }], [0.88, { y: OVER, out: 0.02 }], [1, high]], u) : null),
   down: (u, was) => {
-    const low: End = { y: lies.y + 0.075, out: 0 };
-    if (was === "high") return along([[0, high], [0.09, { y: high.y + 0.03, out: 0.03 }], [0.17, { y: high.y, out: 0 }], [0.3, { y: OVER, out: 0.12 }], [0.36, { y: OVER - 0.02, out: 0.3 }], [0.72, lies, "falls"], [0.83, low, "thrown"], [0.94, lies, "falls"], [1, lies]], u);
-    if (was === "tried") return along([[0, tried], [0.15, { y: tried.y, out: 0.1 }], [0.45, lies, "falls"], [0.6, low, "thrown"], [0.75, lies, "falls"], [1, lies]], u);
+    if (isUp(was)) return along([[0, high], [0.09, { y: high.y + 0.03, out: 0.03 }], [0.17, { y: high.y, out: 0 }], [0.3, { y: OVER, out: 0.12 }], [0.36, { y: OVER - 0.02, out: 0.3 }], [0.72, lies, "falls"], [0.83, bounced, "thrown"], [0.94, lies, "falls"], [1, lies]], u);
+    if (was === "tried") return along([[0, tried], [0.15, { y: tried.y, out: 0.1 }], [0.45, lies, "falls"], [0.6, bounced, "thrown"], [0.75, lies, "falls"], [1, lies]], u);
     return was === "out" ? along([[0, lifted], [0.2, { y: lifted.y, out: 0.02 }], [0.45, lies, "falls"], [1, lies]], u) : null;
   },
+  raised: (u, was) => (isDown(was) ? along(RAISED, u) : null),
+  lowered: (u, was) => (isUp(was) ? along(LOWERED, u) : null),
+  slipped: (u, was) => (isUp(was) ? along(SLIPS, u) : null),
 };
 
 /** A point on the rail as it lies in the low fork, so far from its pin and so far above its middle. */
 const onRail = (s: number, over = 0): V3 => [PIN[0] - Math.cos(LOW) * s + Math.sin(LOW) * over, PIN[1] + Math.sin(LOW) * s + Math.cos(LOW) * over, PIN[2]];
-const TIP = LONG / Math.cos(LOW) + RAIL.past;
+const TIP = LONG / Math.cos(LOW) + POLE.past;
 /** How far from the pin the snow is gone where somebody held it, one place for each hand. */
 const HANDS: readonly V2[] = [[1.3, 1.56], [1.72, 1.98]];
 
@@ -140,7 +123,7 @@ function rail(): Drawn[] {
     snow.push(cap(plus(line[4]!, [0, 0.012, 0]), 0.05));
   }
   // The rail, its bark long gone, thicker at the end that hangs over behind the pin.
-  const pole = bent([onRail(-RAIL.butt), onRail(0.5, 0.008), onRail(1.4, -0.012), onRail(TIP)], (t) => RAIL.r * (1.2 - 0.24 * t), 9, 12);
+  const pole = bent([onRail(-POLE.butt), onRail(0.5, 0.008), onRail(1.4, -0.012), onRail(TIP)], (t) => RAIL.r * (1.2 - 0.24 * t), 9, 12);
   const lying = (from: number, to: number, deep: number, seed: number) => laidSnow(onRail(from), onRail(to), RAIL.r * 0.98, deep, seed, Math.max(3, Math.round((to - from) / 0.17)));
   const [a, b] = HANDS as [V2, V2];
   return [
@@ -159,18 +142,19 @@ function rail(): Drawn[] {
 
 /** Snow shaken off the rail: it falls where the rail comes loose or lands, and lies there. */
 const CRUMBS = 16;
+/** As the rail is knocked: when it is lifted out, and when it lands again after it has dropped or been laid down. */
+const LATE: Readonly<Record<string, number>> = { "low-marked": RAIL_TAKES.down * 0.72, out: 0.08, raised: RAISES.seconds * RAISES.has + 0.08, lowered: LOWERS.seconds * LOWERS.lies, slipped: RAIL_TAKES.slips * 0.87 };
 const crumbs: Swarm = {
   kinds: () => [{ surface: "snow", geometry: ball(0.034, [1, 0.7, 1], 0.3, 1) }],
   count: CRUMBS,
-  shownIn: ["low-marked", "out", "tried", "high"],
-  moving: { "low-marked": 1.7, out: 0.9 },
+  shownIn: ["low-marked", "out", "tried", "high", "raised", "lowered", "slipped"],
+  moving: { "low-marked": 1.7, out: 0.9, raised: 1.6, lowered: LOWERS.seconds + 0.4, slipped: RAIL_TAKES.slips + 0.4 },
   comes: () => 1,
   at: (i, state, seconds) => {
     const c = (k: number) => hash3(i * 1.7 + 0.3, k, 5.1);
     const s = 0.5 + 1.95 * ((i + c(1)) / CRUMBS);
     const from = onRail(s, RAIL.r + 0.02);
-    // As the rail is knocked: at once when it is lifted out, and when it lands again after it has dropped.
-    const late = state === "low-marked" ? RAIL_TAKES.down * 0.72 : state === "out" ? 0.08 : -9;
+    const late = LATE[state] ?? -9;
     const size = state === "low" ? 0 : 0.7 + 0.8 * c(2);
     const t = Math.max(0, seconds - late - 0.12 * c(3));
     const y = Math.max(0.015, from[1] - 4.9 * t * t);
@@ -183,20 +167,21 @@ const crumbs: Swarm = {
 const railState = (label: string, state: string, more: Partial<MadeState> = {}): MadeState => ({
   label,
   ...more,
-  parts: { ...(state === "low" ? {} : { strip: { hidden: true } }), rail: railAt(LIES[state]!) },
+  parts: { ...(state === "low" ? {} : { strip: { hidden: true } }), rail: railAt(ENDS[state]!) },
 });
 
 /** The rail as boxes along it, each as high as it is there: whoever is lower goes under. */
 const RAILED = 4;
 const bars = (state: string): BodyBox[] => {
-  const a = rises(LIES[state]!.y);
+  const a = rises(ENDS[state]!.y);
   const from = POST.x - 0.08;
-  const long = LONG + RAIL.past - 0.12;
-  return Array.from({ length: RAILED }, (_, i): BodyBox => {
+  const long = LONG + POLE.past - 0.12;
+  // In the high fork it bars nobody there, but by its pin it is still too low for a man's head.
+  return Array.from({ length: state === "high" ? 1 : RAILED }, (_, i): BodyBox => {
     const [x0, x1] = [from - (long * i) / RAILED, from - (long * (i + 1)) / RAILED];
     const y = (x: number) => PIN[1] + Math.tan(a) * (POST.x - x);
     const [low, top] = [Math.min(y(x0), y(x1)) - RAIL.r, Math.max(y(x0), y(x1)) + RAIL.r];
-    return { at: [(x0 + x1) / 2, (low + top) / 2, BEFORE], size: [x0 - x1, top - low, 0.12], in: state === "low" ? ["low", "low-marked"] : [state] };
+    return { at: [(x0 + x1) / 2, (low + top) / 2, BEFORE], size: [x0 - x1, top - low, 0.12], in: state === "low" ? Object.keys(ENDS).filter(isDown) : state === "high" ? Object.keys(ENDS).filter(isUp) : [state] };
   });
 };
 
@@ -231,6 +216,10 @@ const laneRail: MadeThing = {
     out: railState("Lifted out", "out", { seconds: RAIL_TAKES.out, goes: { rail: WAYS.out } }),
     tried: railState("As high as a child reaches", "tried", { seconds: RAIL_TAKES.up }),
     high: railState("In the high fork", "high", { seconds: RAIL_TAKES.up, goes: { rail: WAYS.high } }),
+    // As a man takes it there and back, in the time his own movement has.
+    raised: railState("Raised into the high fork", "raised", { seconds: RAISES.seconds, goes: { rail: WAYS.raised } }),
+    lowered: railState("Lowered into the low fork", "lowered", { seconds: LOWERS.seconds, goes: { rail: WAYS.lowered } }),
+    slipped: railState("Rocked out of the high fork by itself", "slipped", { seconds: RAIL_TAKES.slips, goes: { rail: WAYS.slipped } }),
   },
   swarm: crumbs,
   body: [
@@ -239,6 +228,7 @@ const laneRail: MadeThing = {
     ...bars("low"),
     ...bars("out"),
     ...bars("tried"),
+    ...bars("high"),
   ],
   references: [{ ...KURGJA, took: "Round poles with their bark off and snow lying along them as thick as they are, and stakes with a knob of snow on top" }],
   changed: "One rail in place of a gate, longer and thicker than a fence's poles.",
