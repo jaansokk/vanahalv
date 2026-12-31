@@ -30,6 +30,8 @@ export const STANDS = {
   atTheLatch: [RICH_DOOR.x - 0.4, RICH_DOOR.z + 0.65],
 } as const satisfies Record<string, Spot>;
 const S = STANDS;
+/** She stays where she is for so many seconds of play. */
+const waits = (p: Playthrough, seconds: number) => p.come(p.at, { stays: seconds });
 
 function upToTheChoice(p: Playthrough): void {
   const { step, walks, act, read } = p;
@@ -58,6 +60,7 @@ function upToTheChoice(p: Playthrough): void {
   walks(S.gap, S.houseSide);
   act("lift-the-rail");
   walks([FENCE + 3, 1]);
+  waits(p, 2);
   step("he-is-through");
   walks(S.onTheStep, [-2.125, -3], S.byTheDoor, spot(-3.4, 0.2));
   step("the-coals-are-cold");
@@ -81,7 +84,9 @@ function upToTheChoice(p: Playthrough): void {
   act("beckon");
   step("the-guests-come");
   // While she is about the yard, his kin go in, one and then the other.
-  walks([1, 1], [2, 1], [1, 1], [HE_WAITS.x + 0.2, HE_WAITS.z + 1]);
+  walks([1, 1], [2, 1], [1, 1]);
+  waits(p, 4);
+  walks([HE_WAITS.x + 0.2, HE_WAITS.z + 1]);
   step("the-choice");
 }
 
@@ -92,6 +97,7 @@ export function through(level: LevelModule): Passed[] {
   walks(S.houseSide);
   act("lift-the-rail-for-him");
   walks([FENCE + 1.4, 1.7]);
+  waits(p, 2);
   step("the-rail-for-him");
   walks(S.gap, [FENCE - 1.5, 1.2], [-18, 0], [FIRE.x + 1.6, 0]);
   step("the-second-gift");

@@ -31,9 +31,9 @@ export const beforeIt = ({ from }: { from: { x: number; z: number } }) => by(fro
 export const RICH_DOOR = { x: -33.2, z: -12, floor: 0.47 } as const;
 export const BLOCK = { x: -33, z: -8.2 } as const;
 
-/** The fence across the lane, and its rail: the pin at one end, the two forks at the other, which is nearer the camera. */
+/** The fence across the lane, and its rail: the pin at one end, the two forks at the other, which is nearer the camera. It hangs a hand's breadth before the posts, on the house's side. */
 export const FENCE = -12;
-export const RAIL = { pin: -1.2, fork: 1.1, middle: -0.05 } as const;
+export const RAIL = { pin: -1.2, fork: 1.1, middle: -0.05, before: 0.14 } as const;
 /** Beside the forks only a child gets through. The stump stands on the house's side of it. */
 export const GAP = { from: 1.2, to: 1.75, middle: 1.48 } as const;
 export const STUMP = { x: -11.46, z: 0.9, high: 0.45 } as const;
