@@ -3,11 +3,12 @@
 // house go dark across the snow as his shirt lights up, and all of it is in one steady picture, from before
 // he asks until he turns for home.
 
-import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
+import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, THE_FIRE, waitsAt } from "./cast";
-import { BEFORE_THEM, byTheFire, FENCE, FIELD, FIRE, near, OVER_THE_FIELD, SEAM } from "./way";
+import { FIRE_FLIES } from "../../../made/things/fire";
+import { BEFORE_THEM, byTheFire, FENCE, FIELD, FIRE, HIS_WINDOWS, near, OVER_THE_FIELD, RICH as RICH_AT, SEAM } from "./way";
 import { BEFORE_THE_RAIL, EDGE as POOR_YARD } from "./yard";
-import { windowsAre } from "./houses";
+import { GO_OUT, windowsAre } from "./houses";
 import { BEFORE_HIS_DOOR } from "./rich";
 
 const PLACE = FIELD.id;
@@ -22,6 +23,8 @@ const HER_HEM = byTheFire(-1.5, 1.5);
 const BY_THEM = { x: [FIRE.x - 4, FIRE.x + 3.6], z: [FIRE.z - 1.8, FIRE.z + 5.4] } as const;
 /** Between the three of them, and before them as they are looked at. */
 const THEIR_MIDST = { x: [FIRE.x - 0.9, FIRE.x + 1.5], z: [FIRE.z - 1.3, FIRE.z + 1.6] } as const;
+/** Where the front of his shirt is as he holds it up there. */
+const HIS_SHIRT = byTheFire(-0.45, 0.75);
 /** Near enough to tell a hand from a sleeve: the three of them, and with Elli beside them. */
 const THE_THREE: AwayDef = { location: PLACE, at: { ...byTheFire(0, 0.2), y: 0.8 }, distance: 0.27 };
 const AND_ELLI: AwayDef = { location: PLACE, at: { ...byTheFire(-0.5, 0.5), y: 0.8 }, distance: 0.3 };
@@ -31,7 +34,15 @@ const coalsOf = (id: string): ObjectDef => {
   const { carry: _, hands: __, ...rest } = placeMade("coals-in-shirt", { id, name: "shirt", location: PLACE, at: { ...ASKS, y: 0.8 }, yaw: 129, state: "worn", hiddenIn: ["worn", "spilt"], solidIn: [] }).object;
   return rest;
 };
-const shirtLight = (object: string): LightSourceDef => ({ id: `${object}-light`, object, colour: "#ff7a30", strength: 6, reach: 4.8, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
+const shirtLight = (object: string, more: Partial<LightSourceDef> = {}): LightSourceDef => ({ ...more, id: `${object}-light`, object, colour: "#ff7a30", strength: 6, reach: 4.8, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
+
+/** Out of the window that goes dark, round the corner of the house and into his shirt. */
+const FROM_WINDOWS = [{ x: RICH_AT.x + 4.6, z: RICH_AT.z + 3.3 }, { x: RICH_AT.x + 7.1, z: RICH_AT.z + 3.3 }, { x: RICH_AT.x + 10.2, z: RICH_AT.z + 0.9 }] as const;
+const looksOver: Pick<BeatDef, "does" | "face"> = { does: { rich: "bear-shirt", tall: "tip-shovel", bent: "warm-hands" }, face: { rich: TALL, tall: ASKS, bent: HIS_WINDOWS } };
+const flies = (i: number, state: (typeof GO_OUT)[number]): BeatDef[] => [
+  { seconds: FIRE_FLIES, ...looksOver, objects: { ...windowsAre(state), "his-fire": { state: i === 2 ? "far" : "very-far", at: { ...FROM_WINDOWS[i]!, y: 1.5 } } }, glides: { "his-fire": { to: { ...HIS_SHIRT, y: 0.95 } } } },
+  { seconds: 0.45, ...looksOver, objects: { "his-fire": { state: "gone" }, "his-shirt": { state: "full" } } },
+];
 
 const moments: MomentDef[] = [
   {
@@ -61,16 +72,16 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // The same once more. The camera is there before he steps up, and doesn't move again.
+    // The same once more. The camera is there before he steps up, and doesn't move again. As they fall into his
+    // shirt his windows go out, one after the other. All but he look over to them: he has eyes only for his coals.
     id: "his-turn",
     beats: [
-      { seconds: 3.4, waits: 3, walk: { rich: ASKS }, elli: { leaves: THEIR_MIDST }, away: OVER_THE_FIELD, does: { tall: "scoop" }, face: { tall: THE_FIRE, rich: TALL } },
-      { seconds: 4, quote: "me-too", does: { rich: "gather-shirt", tall: "scoop" }, face: { rich: TALL, tall: ASKS } },
-      { seconds: 2.3, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "empty" } }, face: { rich: TALL, tall: ASKS } },
-      // As they fall into his shirt the windows go out.
-      { seconds: 2.4, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "full" }, ...windowsAre("dark") }, face: { rich: TALL, tall: ASKS } },
-      { seconds: 2.8, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "travellers-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
-      { seconds: 1.4, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: BEFORE_HIS_DOOR.z }, tall: THE_FIRE } },
+      { seconds: 2.2, waits: 2.6, quote: "me-too", walk: { rich: ASKS }, elli: { leaves: THEIR_MIDST }, away: OVER_THE_FIELD, does: { tall: "scoop" }, face: { tall: THE_FIRE, rich: TALL } },
+      { seconds: 2.4, does: { rich: "gather-shirt", tall: "scoop" }, face: { rich: TALL, tall: ASKS } },
+      { seconds: 2.2, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "empty" } }, face: { rich: TALL, tall: ASKS, bent: HIS_WINDOWS }, elli: { face: HIS_WINDOWS } },
+      ...GO_OUT.flatMap((state, i) => flies(i, state)),
+      { seconds: 2.6, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "travellers-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
+      { seconds: 1.2, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: BEFORE_HIS_DOOR.z }, tall: THE_FIRE } },
     ],
   },
 ];
@@ -111,7 +122,8 @@ export const fieldScene: Scene = {
   sources: [
     { id: "fire-light", object: "travellers-fire", at: { x: FIRE.x, z: FIRE.z + 0.2, y: 0.5 }, colour: "#ff8a3c", strength: 6, reach: 7.5, states: { out: 0, banked: 0.08, scooped: 0.85 } },
     shirtLight("shirt"),
-    shirtLight("his-shirt"),
+    // It comes up as his windows go out.
+    shirtLight("his-shirt", { rises: 4 }),
   ],
   shapes: [
     flat("field-ground", [FIELD.west, SEAM.poorYard], [FIELD.back, FIELD.front]),
@@ -128,6 +140,7 @@ export const fieldScene: Scene = {
     // What each brother has in the front of his shirt.
     coalsOf("shirt"),
     coalsOf("his-shirt"),
+    placeMade("flying-fire", { id: "his-fire", name: "shirt", location: PLACE, at: { ...HIS_SHIRT, y: 0.95 }, yaw: 42, state: "gone", solidIn: [] }).object,
   ],
   encounters: [
     { id: "asked", area: BY_THEM },

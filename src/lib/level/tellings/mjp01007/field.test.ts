@@ -72,3 +72,36 @@ describe("the field by the forest", () => {
     }
   });
 });
+
+describe("the second gift, which is his own fire", () => {
+  const beatsOf = (id: string) => level.moments!.find((m) => m.id === id)!.beats;
+  const shown = (id: string, object: string) => beatsOf(id).flatMap((b) => b.objects?.[object]?.state ?? []);
+
+  it("puts his windows out one after the other as his shirt fills, and lights them again in that order as he empties it", () => {
+    expect([...new Set(shown("his-turn", "windows"))]).toEqual(["one-out", "two-out", "dark"]);
+    expect(shown("his-own-fire", "windows")).toEqual(["one-back", "two-back", "lit"]);
+    // None goes out before the coals fall, and none comes back before they are on his floor.
+    const first = (id: string, object: string, state: string) => beatsOf(id).findIndex((b) => b.objects?.[object]?.state === state);
+    expect(first("his-turn", "his-shirt", "empty")).toBeLessThan(first("his-turn", "windows", "one-out"));
+    expect(first("his-turn", "his-shirt", "full")).toBeLessThan(first("his-turn", "windows", "two-out"));
+    expect(first("his-own-fire", "his-shirt", "tipped")).toBeLessThan(first("his-own-fire", "windows", "one-back"));
+  });
+
+  it("shows the shirt and all three windows in one picture that keeps still, and Elli looking over to them", () => {
+    const beats = beatsOf("his-turn");
+    const pictures = beats.filter((b) => b.away !== undefined);
+    expect(pictures).toHaveLength(1);
+    expect(beats.indexOf(pictures[0]!)).toBe(0);
+    const dark = beats.findIndex((b) => b.objects?.windows);
+    expect(beats.slice(0, dark).some((b) => b.elli?.face && b.elli.face.x < RICH.x + 11)).toBe(true);
+    // He has eyes only for his coals.
+    expect(beats.slice(dark, dark + 6).every((b) => b.face!.rich!.x > FIRE.x)).toBe(true);
+  });
+
+  it("holds the last picture long enough to compare", () => {
+    const beats = beatsOf("his-own-fire");
+    const lit = beats.findIndex((b) => b.objects?.windows?.state === "lit");
+    expect(beats.slice(lit).reduce((n, b) => n + b.seconds, 0)).toBeGreaterThanOrEqual(5);
+    expect(beats.slice(lit).every((b) => b.away === undefined)).toBe(true);
+  });
+});

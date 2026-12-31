@@ -527,6 +527,32 @@ function shovel(): Drawn[] {
   ];
 }
 
+/** How long fire is on its way from one place to another, in seconds. */
+export const FIRE_FLIES = 1.15;
+const FLYING = 80;
+/** Its ways: how long each is, how far to the side it bows out, and how high over the straight line it goes, in metres. What flies further is seen from further off, so its sparks are larger. */
+const FLIES: Readonly<Record<string, { far: number; out: number; up: number; size: number }>> = { near: { far: 6, out: 1, up: 0.5, size: 0.55 }, far: { far: 9, out: 2.6, up: 0.9, size: 0.8 }, "very-far": { far: 13, out: 5, up: 1.1, size: 1 } };
+/** A handful of bright sparks with a long tail: whoever sends it glides the thing itself, and this has it bow out to its own +z side, with its tail along the way it came. */
+const flyingFire: Swarm = {
+  kinds: () => [{ surface: "flame", geometry: hewn(0.12, 0.12, 0.12, 0.035, 0.005) }, { surface: "flameEdge", geometry: hewn(0.15, 0.13, 0.13, 0.035, 0.005) }],
+  count: FLYING,
+  shownIn: Object.keys(FLIES),
+  moving: Object.fromEntries(Object.keys(FLIES).map((state) => [state, FIRE_FLIES])),
+  comes: () => 1,
+  at: (i, state, seconds) => {
+    const way = FLIES[state];
+    const c = (k: number) => hash3(i + 0.7, k, 5.7);
+    // The last of them are a fifth of the way's time behind the first.
+    const behind = 0.2 * (i / FLYING) ** 1.5;
+    const gone = (u: number) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
+    const [all, own] = [gone(seconds / FIRE_FLIES), gone(seconds / FIRE_FLIES - behind)];
+    const turn = turned(i * 1.7 + seconds * 3, i * 2.3, 0);
+    if (!way) return { at: [0, 0, 0], turn, size: 0.001 };
+    const [a, r, bow] = [c(1) * 2 * Math.PI + seconds * (3 + 3 * c(2)), (0.04 + 0.13 * c(3)) * (1 + 6 * behind), Math.sin(Math.PI * own)];
+    return { at: [way.far * (own - all) + Math.cos(a) * r, way.up * bow + 0.13 * Math.sin(c(4) * 6.28 + seconds * 4), way.out * bow + Math.sin(a) * r], turn, size: way.size * (0.7 + 0.6 * c(5)) * (1 - 3 * behind) };
+  },
+};
+
 const EMBERS = {
   title: "Afterglowing fire.JPG",
   maker: "Marcus Kircher MKir 13",
@@ -639,6 +665,19 @@ const things: MadeThing[] = [
     references: [EMBERS],
     changed: "A few of the same coals, by themselves.",
     guessed: "How they roll: 2.5 m towards +x, a little apart, and they lie where they stop.",
+  },
+  {
+    id: "flying-fire",
+    name: "Fire that flies over to another place",
+    category: "prop",
+    settings: ["house", "yard", "field"],
+    draw: () => [],
+    states: { gone: { label: "Not there", seconds: 0 }, near: { label: "Flying a few metres", seconds: 0 }, far: { label: "Flying round a corner", seconds: 0 }, "very-far": { label: "Flying over a field", seconds: 0 } },
+    swarm: flyingFire,
+    body: [{ at: [0, 0, 0], size: [0.1, 0.1, 0.1] }],
+    references: [],
+    changed: "",
+    guessed: "All of it: a handful of sparks with a long tail.",
   },
   {
     id: "shirt-of-coals",

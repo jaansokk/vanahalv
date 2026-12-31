@@ -2,11 +2,12 @@
 // again. In the end he stands before it himself with his arms full, and only Elli can lift the latch.
 // The light from the door comes just as far as the chopping block both times.
 
-import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
+import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
-import { doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
+import { COME_BACK, doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
-import { LATCH_AT } from "../../../made/things/richHouse";
+import { FIRE_FLIES } from "../../../made/things/fire";
+import { LATCH_AT, LIT } from "../../../made/things/richHouse";
 import { BLOCK, FIELD, FROM_HIS_PORCH, near, RICH, RICH_DOOR, SEAM } from "./way";
 import { BY_THE_RAIL } from "./yard";
 
@@ -62,11 +63,15 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 // ---- What happens.
 
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
-const HIS_FRONT: AwayDef = { location: BEHIND, at: { x: EDGE.east + 0.4, z: -15.2, y: 0.8 }, distance: 1.25 };
+const HIS_FRONT: AwayDef = { location: BEHIND, at: { x: EDGE.east + 1.6, z: -15.2, y: 0.95 }, distance: 1.25 };
 const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -15.2, y: 1.73 }, distance: 0.87 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
-/** Straight at whoever looks on from there. */
-const OUT_TO_US = { x: D.x + 1.2, z: D.z + 5 } as const;
+/** Where the fire flies out at his door, and where to from there: the window by the porch, the next one, and round the corner to the gable's. */
+const OUT_AT_THE_DOOR = { x: D.x + 0.1, z: D.z - 0.1, y: 1 } as const;
+const TO_WINDOWS: readonly Spot[] = [{ x: RICH.x + LIT.front[0]!, z: D.z + 0.2, y: 1.6 }, { x: RICH.x + LIT.front[1]!, z: D.z + 0.2, y: 1.6 }, { x: RICH.x + LIT.gable[0]!.x + 0.7, z: D.z - 1.4, y: 1.4 }];
+/** Where he comes out to at last, over the sill with the light on him and clear of the porch's posts, and which way whoever looks on is from there. */
+const COMES_OUT = { x: D.x + 0.05, z: D.z + 0.1, y: D.floor } as const;
+const OUT_TO_US = { x: D.x + 2.6, z: D.z + 6 } as const;
 /** He stands at the rail, with it down before him. */
 const AT_THE_RAIL: AwayDef = { location: "poor-yard", at: { ...BY_THE_RAIL, y: 1 }, distance: 0.6 };
 /** The porch, and the snow before its steps: she reaches his latch from here. */
@@ -111,21 +116,29 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // In he goes, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
+    // In he goes, and tips it out in the cold hall. It flies back to where it came from: one window after the
+    // other lights up as it was, in the order they went out in, and his palm stays empty.
     id: "his-own-fire",
     beats: [
       // Her hand is under the latch already. She lifts it, and pushes the door from her.
-      { seconds: 0.8, elli: { face: LATCH }, away: HIS_PORCH },
+      { seconds: 0.6, elli: { face: LATCH }, away: HIS_PORCH },
       { seconds: 0.25, objects: doorStands("latch-up"), elli: { face: LATCH } },
       { seconds: 0.9, objects: doorStands("open"), elli: { face: AT_THE_DOOR } },
-      { seconds: 0.6, waits: 2, walk: { rich: { x: D.x - 0.1, z: D.z + 0.55, y: D.floor } }, elli: { face: AT_THE_DOOR, leaves: { x: [D.x - 0.4, D.x + 1.2], z: [D.z, D.z + 2.6] } } },
-      { seconds: 1.4, waits: 2, walk: { rich: TIPS_IT } },
+      { seconds: 0.5, waits: 1.5, walk: { rich: { x: D.x - 0.1, z: D.z + 0.55, y: D.floor } }, elli: { face: AT_THE_DOOR, leaves: { x: [D.x - 0.4, D.x + 1.2], z: [D.z, D.z + 2.6] } } },
+      { seconds: 1.2, waits: 1.8, walk: { rich: TIPS_IT } },
       // To his right, between him and the open door: they fall where they are seen, and roll away past it.
       { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT } },
       { seconds: 0.35, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped", at: FALLS_AT } } },
-      { seconds: 1.6, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "hall-coals": { state: "rolling" } } },
-      { seconds: 1.6, waits: 1, walk: { rich: { x: D.x, z: D.z - 0.95, y: D.floor } }, objects: { ...windowsAre("lit"), "his-shirt": { state: "spilt" } }, away: HIS_FRONT },
-      { seconds: 6.4, does: { rich: "empty-palm" }, face: { rich: OUT_TO_US }, away: HIS_PORCH },
+      { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "hall-coals": { state: "rolling" } }, away: HIS_FRONT },
+      ...COME_BACK.flatMap((state, i): BeatDef[] => {
+        // As the last of it flies he comes out to his door, and then all of it is in the picture as it was at first.
+        const he: Pick<BeatDef, "does" | "face" | "walk"> = i < 2 ? { does: { rich: "tip-out" }, face: { rich: FALLS_AT } } : { walk: { rich: COMES_OUT } };
+        return [
+          { seconds: FIRE_FLIES, ...he, objects: { "fire-back": { state: i < 2 ? "near" : "far", at: OUT_AT_THE_DOOR } }, glides: { "fire-back": { to: TO_WINDOWS[i]! } }, elli: { face: TO_WINDOWS[1]! } },
+          { seconds: 0.35, ...he, ...(i === 2 && { waits: 1.6 }), objects: { "fire-back": { state: "gone" }, ...windowsAre(state) } },
+        ];
+      }),
+      { seconds: 4.8, does: { rich: "empty-palm" }, face: { rich: OUT_TO_US } },
     ],
   },
 ];
@@ -166,7 +179,7 @@ export const richScene: Scene = {
   },
   locations: [
     { id: PLACE, name: "rich-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } },
-    { id: BEHIND, name: "rich-yard", kind: "exterior", view: "side", lane: -15.2, area: { x: [D.x - 1, EDGE.east + 0.8], z: [-15.7, -14.7] } },
+    { id: BEHIND, name: "rich-yard", kind: "exterior", view: "side", lane: -15.2, area: { x: [D.x - 1, EDGE.east + 2], z: [-15.7, -14.7] } },
     ...house.locations,
   ],
   // Far enough up into the yard that wherever she leaves it there, by the low fence too, it has all turned.
@@ -196,6 +209,7 @@ export const richScene: Scene = {
   ],
   objects: [
     ...house.objects,
+    placeMade("flying-fire", { id: "fire-back", name: "hall-coals", location: PLACE, at: OUT_AT_THE_DOOR, state: "gone", solidIn: [] }).object,
     placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: HALL, at: FALLS_AT, yaw: 73, state: "waiting", solidIn: [] }).object,
     placeMade("chopping-block", { id: "block", name: "block", location: PLACE, at: BLOCK, yaw: 25 }).object,
     placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: FIELD.id, at: { x: D.x + 2.8, z: D.z + 0.55 } }).object,

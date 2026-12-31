@@ -2,7 +2,7 @@
 // from outside, by night: a door with a wooden latch a child can lift, and panes behind every sash, dark
 // but for the two of the east room, where a fire burns.
 
-import type { MadeThing, PartPose, Reference, Swarm } from "../contract";
+import type { MadeState, MadeThing, PartPose, Reference, Swarm } from "../contract";
 import { DOOR as HUNG, HELD_OPEN, pulledAt, PULLS, pushedAt, PUSHES } from "../doorSwing";
 import { ball, cut, hewn, mirrored, put, rod, sheet, smooth, type Drawn, type V2, type V3 } from "../kit";
 import { plankDoor, toned } from "../logs";
@@ -116,8 +116,14 @@ export const PANES = WINDOW.bottom - 0.05;
 const windowsOf = Object.values(WALLS).flatMap((w) => w.windows);
 /** Those of the east room that aren't at its back: two in front, and one in its gable. */
 const lit = windowsOf.filter((w) => w.at > 0 && (w.axis === "z" || w.mid > 0));
-/** Where they are: along the front, and along the gable. */
+/** Where they are: along the front from the porch on, and along the gable. */
 export const LIT = { front: lit.filter((w) => w.axis === "x").map((w) => w.mid), gable: lit.filter((w) => w.axis === "z").map((w) => ({ x: w.at, z: w.mid })) } as const;
+
+/** Which of the lit ones are dark in each state, counted from the porch on and round to the gable: they go out in that order, and come back in it. */
+const DARK: Readonly<Record<string, readonly number[]>> = { lit: [], "one-out": [0], "two-out": [0, 1], dark: [0, 1, 2], "one-back": [1, 2], "two-back": [2] };
+/** How strongly the lit window `i` shines in each state, from 0 to 1, for a level's lights that come out of it. */
+export const shines = (i: number): Record<string, number> => Object.fromEntries(Object.entries(DARK).map(([state, dark]) => [state, dark.includes(i) ? 0 : 1]));
+const windowState = (label: string, state: string): MadeState => ({ label, seconds: 0.7, parts: Object.fromEntries(DARK[state]!.map((i) => [`lit-${i}`, { light: 0 }])) });
 
 const richWindows: MadeThing = {
   id: "rich-windows",
@@ -138,13 +144,17 @@ const richWindows: MadeThing = {
       out.push({ surface: "paneDark", geometry: pane(0.036, 1) });
       if (!lit.includes(w)) continue;
       // The fire is low and to one side of the room: they are brightest at the foot, and unevenly so.
-      out.push({ surface: "paneGlow", part: "lit", geometry: toned(flatTone(pane(0.044, 10)), (x, y) => 0.62 + 0.3 * (1 - y / tall) + 0.16 * (smooth(x * 3, y * 3, 4) - 0.5)) });
+      out.push({ surface: "paneGlow", part: `lit-${lit.indexOf(w)}`, geometry: toned(flatTone(pane(0.044, 10)), (x, y) => 0.62 + 0.3 * (1 - y / tall) + 0.16 * (smooth(x * 3, y * 3, 4) - 0.5)) });
     }
     return out;
   },
   states: {
-    lit: { label: "Lit", seconds: 1 },
-    dark: { label: "Dark", seconds: 1, parts: { lit: { light: 0 } } },
+    lit: windowState("Lit", "lit"),
+    "one-out": windowState("The one by the porch gone dark", "one-out"),
+    "two-out": windowState("Both in front gone dark", "two-out"),
+    dark: windowState("Dark", "dark"),
+    "one-back": windowState("The one by the porch lit again", "one-back"),
+    "two-back": windowState("Both in front lit again", "two-back"),
   },
   body: lit.map((w) => ({ at: w.axis === "x" ? [w.mid, WINDOW.bottom - PANES + 0.58, w.at + 0.05] : [w.at + 0.05, WINDOW.bottom - PANES + 0.58, w.mid], size: w.axis === "x" ? [WINDOW.wide, 1.16, 0.04] : [0.04, 1.16, WINDOW.wide] })),
   references: [],

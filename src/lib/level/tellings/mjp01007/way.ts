@@ -59,8 +59,10 @@ export const BEFORE_THEM = byTheFire(-1.6, 3);
 export const THEIR_FIRE: AwayDef = { location: FIELD.id, at: { ...byTheFire(-1.8, 0.4), y: 0.8 }, distance: 0.8 };
 /** The way from the rich brother's lit windows round the corner of his house to the fire, as one picture. */
 export const FROM_HIS_PORCH: AwayDef = { location: FIELD.id, at: { ...byTheFire(-6.3, 0.6), y: 0.8 }, distance: 1.25 };
-/** The shirt, and the window in the gable of his house with its light on the snow. */
-export const OVER_THE_FIELD: AwayDef = { location: FIELD.id, at: { ...byTheFire(-4, 1.2), y: 0.8 }, distance: 0.92 };
+/** The shirt, and across the snow all three lit windows of his house: two in its front, and the one in its gable. */
+export const OVER_THE_FIELD: AwayDef = { location: FIELD.id, at: { ...byTheFire(-6.2, 1.4), y: 0.8 }, distance: 0.97 };
+/** The middle of those windows, for whoever looks over to them. */
+export const HIS_WINDOWS = { x: RICH.x + 9.5, z: RICH.z + 2.5, y: 1.6 } as const;
 
 /** The ice: a small puddle by the apple trees, and a long one right across the lane. */
 export const PUDDLE = { x: [-7.5, -4.5], z: [3.4, 5.6] } as const;
