@@ -13,6 +13,7 @@ import type { CompanionDef, Id, LevelModule, LevelState, WorldState } from "../l
 import { waterOf, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
+import type { Treading } from "../lib/level/tracks";
 import { doesSeated, stepSeated, UPRIGHT, type Seated } from "../lib/level/sitting";
 import { footingOf, type Carriage } from "../lib/footing";
 import { clipMoves, STANDS } from "../lib/moves";
@@ -31,6 +32,7 @@ import { PUT } from "./LevelWorld";
 import { mutedFor, ownCopies, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Person, type PersonMotion } from "./made/Person";
+import { feetOf, walks } from "./walks";
 
 // The level's companions: figures that go with Elli. The rules are in ../lib/level/companions.ts and
 // ../lib/level/moments.ts; this only steps them each frame and draws where they are. A figure
@@ -152,6 +154,10 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
   const seat = moves?.sit?.seat;
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
+  // What has no feet, or flies, leaves no prints.
+  const footless = turns !== null && (turns.free || turns.air > 0);
+  /** Their feet as a made person's bones have them: a frame behind, or none. */
+  const feet = useRef<Treading["feet"]>(null);
   useFrame((_, rawDt) => {
     const g = group.current;
     const b = body.current;
@@ -215,6 +221,10 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
     }
     g.visible = l.shown > 0.01;
     l.draw?.(dt);
+    if (walks.asked && !footless) {
+      const on = w !== undefined && l.on && l.shown > 0.5 && !w.ride && !l.water;
+      walks.of.set(def.id, { at: { x: g.position.x, y: w?.y ?? 0, z: g.position.z }, yaw: g.rotation.y, height, walks: on, ground: !w?.leap, glides: false, feet: feet.current, paws: turns !== null });
+    }
   });
   return (
     <>
@@ -225,7 +235,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true || gait.current.short, short: gait.current.short, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} drawn={(bones, to) => void (feet.current = walks.asked ? feetOf(bones, group.current!.position.y, to) : null)} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true || gait.current.short, short: gait.current.short, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />

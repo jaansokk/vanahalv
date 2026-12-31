@@ -143,6 +143,8 @@ export interface LandscapeDef {
   borders?: readonly BorderDef[];
   /** How thick the meadows' short grass is, from 0 to 2: 1 by default. */
   grass?: number;
+  /** Whether whoever walks on snow leaves prints in it (../tracks.ts): true by default, where there is any. */
+  tracks?: boolean;
   planting?: readonly PlantingDef[];
   standing?: readonly StandingDef[];
   /** Where nothing is planted, such as the line of sight to a landmark. */

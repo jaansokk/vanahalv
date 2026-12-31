@@ -65,6 +65,8 @@ export interface PersonProps {
   /** How tall it stands here, in metres. */
   height: number;
   motion: () => PersonMotion;
+  /** Told each frame of their bones as they are drawn, whose places `to` takes into the world. */
+  drawn?: (bones: ReadonlyMap<string, Object3D>, to: Matrix4) => void;
 }
 
 const made = new Map<string, { of: MadeFigure; person: Made }>();
@@ -132,7 +134,7 @@ function standUp(person: Made) {
     takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
   };
-  return { mesh, skeleton, performer, step };
+  return { mesh, skeleton, bones: rig.bones, performer, step };
 }
 
 export function Person({ id, ...how }: PersonProps) {
@@ -141,12 +143,14 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
-function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
+function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
   const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
   const ask = useRef(motion);
   ask.current = motion;
+  const tell = useRef(drawn);
+  tell.current = drawn;
   const size = (height / figure.height) * (figure.design.scale ?? 1);
   const copy = useMemo(() => {
     const c = standUp(person);
@@ -181,6 +185,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
     copy.performer.takes(now.handsFree ? person.handsFree() : person.tables, now.handsFree === true);
     const was = copy.performer.doing;
     copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now, size);
+    tell.current?.(copy.bones, mesh.matrixWorld);
     // Measured again for a new movement, by whatever asks for its bounds.
     if (was !== copy.performer.doing) mesh.boundingBox = null as unknown as Box3;
     if (water) {

@@ -634,6 +634,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `borders` | A low thicket right `along` some of the `bounds`, so that what stops her is something she sees. It has bushes with tall grass between them unless its `mix` says otherwise, of `bush`, `tall-grass`, `reeds` and `stone`, and the `size` of what stands right at the wall is `[0.5, 0.75]`, which leaves her in the picture when she stands against it. Behind that it is up to 3 m deep here and thin there, its bushes up to 1.75 times as large, where she can't get to: that is worked out from the checkpoints and the solid shapes ([borders.ts](landscape/borders.ts)). It leaves out roads and water, and covers no object. |
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
+| `tracks` | `false` keeps the snow clean of prints: see [Tracks](#tracks). |
 | `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; `mist` and `fog`, from 0.25 to 2 of the time of day's, or a share for each time of day that needs its own, as `fog: { evening: 1.4, night: 1.5 }`; `pale`, from 0 to 1, how pale both are, the same way: a night's own are nearly black, and only darken a place that has more `light`; and `light`, from 0.5 to 10 of its own light, which leaves its sky, its fires and its lamps as they are. |
 | `seed` | A whole number that picks where each plant stands. The same level looks the same on every load. |
 
@@ -668,6 +669,18 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 **What validation says.** `bad-landscape` for a kind, plant or plate there isn't, a stretch, line or number that makes no sense, a shape drawn two ways, ground that isn't solid, a bound that can be climbed, too many plants, and a backdrop or a foreground in a location seen from above. A name of no shape or location is an `unknown-reference`.
 
 **Limits.** All its values are trials. There is one plant of each kind, turned, sized and shaded differently. Trees further than 17 m from play are simpler and cast no shadow, and tall grass and reeds are simpler from 2 m. Water doesn't flow and mirrors only the sky's colour, well above the horizon's glow. Land over a ledge's own side is a steep bank, not an overhang, and the land has no caves. A turn's area has to be flat enough to walk, as before.
+
+### Tracks
+
+Whoever walks over `snow` leaves prints in it, with nothing to ask for: Elli and her companions, each by their own height. They are only drawn, and no rule reads them. `tracks: false` turns them off for a level.
+
+- *When.* A print falls where a foot stands as it is drawn, so Elli's lie further apart as she runs, and a made person's as they stride. A library figure's fall at each step of the way it has gone, and an animal's are small and round. A jump leaves the last push and the landing, a glide over [ice](#ice) nothing until she is off it, and somebody who stands leaves no more than they have.
+- *Where.* On snow out of doors, shallower on a trodden lane. Ice, boards, stone, any other land and the inside of rooms and buildings stay clean. Movers, actors and what swims or flies leave none, and nor does anybody who is put somewhere, or carried.
+- *For how long.* As long as the page is open: while Elli is indoors, after a failure, a restore and a new start. They aren't saved, so after a reload the snow is unbroken. The newest 3,000 are kept (`TRACKS.most`), about 1.4 km of Elli's walk with nobody along. On a spot trodden again and again no more than two lie on each other.
+- *Staging.* A trail that has to be there before anybody walks, as a clue, is a thing of the level's own: these come only from who walks.
+- *What they cost.* One instanced mesh, one more draw call. All 3,000 are 6,000 triangles and 108 kB, and took 0.1 ms of a frame of 4.5 at 1280 × 800 on the laptop they were measured on.
+
+The rules are in [tracks.ts](tracks.ts), the drawing in [LevelTracks.tsx](../../world/LevelTracks.tsx). Sizes and strengths are trials: a print is a little larger than life, to be read from above.
 
 ## Buildings in levels
 
@@ -873,7 +886,7 @@ The constants are in [intent.ts](../traversal/intent.ts), [step.ts](../traversal
 
 ### Ice
 
-A frozen puddle is a thin solid shape with `ice`, its top level with the ground round it or up to 3 cm over it. A slippery slope is something else: that takes her down whatever she does, and ice changes only how she goes. It is there to be played with, and nothing in it can go wrong.
+A frozen puddle is a thin solid shape with `ice`, its top level with the ground round it or up to 3 cm over it. A slippery slope is something else: that takes her down whatever she does, and ice changes only how she goes. It is there to be played with, and nothing in it can go wrong. Two sheets give no more than 0.1 ms to a frame together.
 
 ```ts
 { id: "puddle", at: [24.75, -0.04, 0], size: [5.7, 0.08, 2], ice: { mirrors: ["window-light"], leaf: { x: 23, z: 0.4 } } },
@@ -1023,6 +1036,7 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [workYard.test.ts](workYard.test.ts) | The work yard played through: the bench split at the second blow, only shown until its moment ends and whole again after a reload in it; the lid, the barrel and its trough, the nail that leaves her hands as it lands, the peg and the bar; the pole that dips once she hangs still from it, not as she catches it or goes along it, and the gate it lifts |
 | [oneHand.test.ts](oneHand.test.ts) | A tool by her side: in the palm of her right hand, there still as a blow begins, its head off the ground, its handle clear of her, and how little it swings |
 | [work.test.ts](work.test.ts), [workPose.test.ts](../workPose.test.ts) | Work with her whole body: one effect, after her step; where a blow lands with the axe, the nail, anything else and her fists, both hands on the tool all the way; the heave's hold and the bore's turns; and, on her own bones, her hands within 2 cm of where they should be, her feet where they stand, her elbows and hands clear of her body and head, and no joint that jumps |
+| [tracks.test.ts](tracks.test.ts), [walks.test.ts](../../world/walks.test.ts) | Prints in snow: left and right in turn, at 60 frames a second and at 15, on Elli's own walk and run; a jump, a glide, somebody put elsewhere; which ground takes them; and that the oldest go first |
 | [icePose.test.ts](../icePose.test.ts) | Her glide on her own bones: both boots on the ice, one ahead, her arms out, and into it without a jump. Short steps, as much shorter as they are asked to be |
 | [slidePose.test.ts](../slidePose.test.ts) | Her slide on her own bones, on slopes of several angles: one foot before the other and both on the slope, her knees bent, one hand by the ground and out of it, the other ahead |
 | [hangCrossing.test.ts](hangCrossing.test.ts) | The hanging crossing, played by the rules: the bough over plain ground; along the thorny block over the ditch and round its corner to the landing with one direction held; the lane's boughs, the second over the hedgehog, which never catches her there; the wall beside the lane from bank to bank, and into the ditch where she lets go |

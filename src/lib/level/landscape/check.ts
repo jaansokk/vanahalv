@@ -36,10 +36,11 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     bad(key, `${key} must be a list.`);
     return [];
   };
-  const known = ["seed", "ground", "around", "patches", "roads", "rises", "water", "gaps", "bounds", "borders", "grass", "planting", "standing", "keepClear", "places"];
+  const known = ["seed", "ground", "around", "patches", "roads", "rises", "water", "gaps", "bounds", "borders", "grass", "tracks", "planting", "standing", "keepClear", "places"];
   for (const key of Object.keys(landscape)) if (!known.includes(key)) bad(key, `A landscape has no ${JSON.stringify(key)}. It can have ${known.join(", ")}.`);
 
   if (landscape.seed !== undefined && !(Number.isInteger(landscape.seed) && (landscape.seed as number) >= 0)) bad("seed", "seed is a whole number from 0.");
+  if (landscape.tracks !== undefined && typeof landscape.tracks !== "boolean") bad("tracks", "tracks is true or false.");
   if (landscape.grass !== undefined && !isIn(LIMITS.grass, landscape.grass)) bad("grass", "grass is a number from 0 to 2.");
   const kind = (v: unknown, at: string) => void (oneOf(LAND_KINDS, v) || bad(at, `Land is of ${LAND_KINDS.join(", ")}, not ${JSON.stringify(v)}.`));
   if (landscape.around !== undefined) kind(landscape.around, "around");
