@@ -1486,6 +1486,39 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it, as such things commonly are in Estonia, after no one source.
 
+### Rail across a lane, with a low fork and a high one
+
+`lane-rail`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: Round poles with their bark off and snow lying along them as thick as they are, and stakes with a knob of snow on top.
+- Changed: One rail in place of a gate, longer and thicker than a fence's poles.
+- Guessed: That a single rail bars the way, its pin, its two forks and how high they are, as they suit a child of six and a grown man. No picture of such a rail from here was found.
+
+### Fence of poles, in snow
+
+`pole-fence-snow`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row.
+- Guessed: Its height. That a farm in the south-east had this kind: the pictures are from Pärnumaa and Saaremaa, as none from Setomaa or Võrumaa could be seen.
+
+### End of a fence of poles, its post worn smooth
+
+`pole-fence-end`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row.
+- Guessed: Its height, and its end post, rubbed smooth by those who squeeze past it.
+
+### Old stump, wiped clear of snow by boots
+
+`stump-snow`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a broad old stump of a child's knee height, level on top, its wood wet and dark where boots have wiped the snow off.
+
 ### Fiddle and bow
 
 `fiddle`. Pending Kaisa Langer's review.

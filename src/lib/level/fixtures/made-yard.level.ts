@@ -197,6 +197,11 @@ const ROAD_THINGS: readonly Row[] = [
   ["gold-heap", "the heap of gold", "kullahunnik", 221, 50],
   ["gold-by-a-wall", "the gold by a wall", "kuld seina ääres", 224.6, 50],
   ["flood-trunk", "the trunk a flood left", "suurveest jäänud puutüvi", 206, 50],
+  // In the far corner, a farm in winter.
+  ["lane-rail", "the rail across the lane", "latt üle tee", 208, 64, 0, { reach: 1.8 }],
+  ["stump-snow", "the wiped stump", "puhtaks pühitud känd", 204.6, 64],
+  ["pole-fence-end", "the fence's end post", "aia otsapost", 212.4, 64],
+  ["pole-fence-snow", "the snowy fence", "lumine aed", 216, 64],
   // A room's oven, by itself. Its mouth is towards the green.
   ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];
