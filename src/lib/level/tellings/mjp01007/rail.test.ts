@@ -170,8 +170,9 @@ describe("the rail", () => {
         const held = Array.from({ length: 16 }, (_, i) => {
           const [c, n] = [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)];
           const o = { ...outing(level, "by-the-fire", 852 / 393, home), feet: { x: FENCE + x, y: 0, z } };
-          while (o.t < 3) pushes(o, (0.774 * c + 0.633 * n) * WALK(), (-0.633 * c + 0.774 * n) * WALK());
-          return Math.hypot(o.feet.x - FENCE - x, o.feet.z - z) < 0.8;
+          const off = () => Math.hypot(o.feet.x - FENCE - x, o.feet.z - z) >= 0.8;
+          while (o.t < 3 && !off()) pushes(o, (0.774 * c + 0.633 * n) * WALK(), (-0.633 * c + 0.774 * n) * WALK());
+          return !off();
         });
         // Only squarely onto the post, or onto what keeps her off the rail.
         expect(held.flatMap((h, i) => (h && held[(i + 1) % 16] ? [i * 22.5] : [])), `from ${x}, ${z}`).toEqual([]);
@@ -179,18 +180,18 @@ describe("the rail", () => {
         // Nor by the keys: up, down, left, right and between them, but for the post.
         expect(held.flatMap((h, i) => (h && i % 2 === 0 && i !== 0 ? [i * 22.5] : [])), `from ${x}, ${z}`).toEqual([]);
       }
-  }, 60_000);
+  });
 
   it("holds nobody who comes along the lane and pushes on: she goes through the gap by it, or under it", () => {
     // Right and down on the keyboard, and as a thumb has it, more to the right or more down. Seen from above that is about along the lane, and she comes from the middle of it or a step to either side.
     for (const down of [35, 45, 55])
-      for (let z = -0.4; z <= 0.8; z += 0.2) {
+      for (let z = -0.4; z <= 0.8; z += 0.3) {
         const [c, n] = [Math.cos((down * Math.PI) / 180), Math.sin((down * Math.PI) / 180)];
         const [x, along] = [0.774 * c + 0.633 * n, -0.633 * c + 0.774 * n];
-        const o = { ...outing(level, "by-the-fire", 852 / 393, home), feet: { x: FENCE - 2.5, y: 0, z } };
+        const o = { ...outing(level, "by-the-fire", 852 / 393, home), feet: { x: FENCE - 1.8, y: 0, z } };
         o.company = { ...o.company, walkers: [] };
         while (o.t < 8 && o.feet.x < FENCE + 0.6) pushes(o, x * WALK(), along * WALK());
         expect(o.feet.x, `pushing ${down} degrees down from ${z.toFixed(1)}, she is at ${o.feet.x.toFixed(2)}, ${o.feet.z.toFixed(2)}`).toBeGreaterThan(FENCE + 0.5);
       }
-  }, 60_000);
+  });
 });

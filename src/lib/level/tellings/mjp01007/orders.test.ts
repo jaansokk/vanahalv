@@ -121,7 +121,7 @@ const begun = (name: string, place: string): Node => {
 };
 
 describe("whatever order she does it in", () => {
-  it("he gets out to his brother's and to the fire, and home again with his shirt full", { timeout: 60_000 }, () => {
+  it("he gets out to his brother's and to the fire, and home again with his shirt full", () => {
     const out = stuck([begun("the-door-is-open", "porch")], (s) => s.world.solved.includes("gift"), ["inside", "porch", "before", "house", "lane", "past", "far", "fire", "yard", "door"]);
     expect(out.lost.slice(0, 3)).toEqual([]);
     expect(out.ends.length).toBeGreaterThan(0);
@@ -130,7 +130,7 @@ describe("whatever order she does it in", () => {
     expect(home.lost.slice(0, 3)).toEqual([]);
   });
 
-  it("the other one gets out to the travellers, unless she chooses his stool", { timeout: 60_000 }, () => {
+  it("the other one gets out to the travellers, unless she chooses his stool", () => {
     const ways = stuck([begun("the-guests-come", "porch")], (s) => s.world.solved.includes("second-gift"), ["porch", "him", "before", "house", "lane", "past", "far", "fire", "door"]);
     expect(ways.lost.slice(0, 3)).toEqual([]);
     expect(ways.ends.length).toBeGreaterThan(0);
