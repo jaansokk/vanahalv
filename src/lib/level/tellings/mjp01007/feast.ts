@@ -128,6 +128,21 @@ const moments: MomentDef[] = [
   },
 ];
 
+/**
+ * Where she is, from the last bowl on, for the hints: a hint isn't asked where she stands, and what stirs
+ * out by the rail is lost on somebody at the table. By the rail begins and ends with some ground between,
+ * so that walking to and fro there doesn't start the hint over.
+ */
+export type Whereabouts = "in" | "yard" | "rail";
+const whereabouts: ArrivalDef[] = (
+  [
+    { id: "she-is-in-the-house", to: "in", from: ["yard", "rail"], area: { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 1.2).z] } },
+    { id: "she-is-out-of-the-house", to: "yard", from: ["in"], area: { x: [FENCE + 4, 8], z: [POOR_DOOR.z + 0.5, 9] } },
+    { id: "she-is-by-the-rail", to: "rail", from: ["in", "yard"], area: { x: [-16.2, FENCE + 4], z: [-14, 9] } },
+    { id: "she-is-back-from-the-rail", to: "yard", from: ["rail"], area: { x: [FENCE + 6, 8], z: [-14, 9] } },
+  ] as const satisfies readonly { id: string; to: Whereabouts; from: readonly Whereabouts[]; area: ArrivalDef["area"] }[]
+).map(({ id, to, from, area }) => ({ id, area, active: (ctx) => from.some((w) => w === f(ctx).where), act: () => ({ facts: { where: to } }) }));
+
 const HE_SITS = { companions: { rich: seated(SEATS.guest) }, facts: { "he-sits": true } } as const;
 const arrivals: ArrivalDef[] = [
   // Once they are past him he comes in under it himself, and it falls behind the last of them.
@@ -191,6 +206,7 @@ const arrivals: ArrivalDef[] = [
     act: () => ({ stage: "his-stool-past-her", ...HE_SITS }),
   },
   { id: "the-bread-goes-round", area: IN_THE_HOUSE, active: (ctx) => f(ctx)["he-sits"] === true, act: () => ({ stage: "the-bread", objects: { "host-bread": { state: "torn" } }, end: "shared-table" }) },
+  ...whereabouts,
 ];
 
 export const feastScene: Scene = {
@@ -199,7 +215,7 @@ export const feastScene: Scene = {
     "pull-stool": ["Pull out his stool", "Tõmba talle järi välja"],
     "ending-shared-table": ["The end", "Lõpp"],
   },
-  facts: { "he-is-in": null, "he-sits": null },
+  facts: { "he-is-in": null, "he-sits": null, where: null },
   encounters: [
     { id: "guests-in", area: { x: [-14, 8], z: [-8, 9] } },
     { id: "confided", area: { x: [-6, 4], z: [-8, 4] } },
@@ -217,6 +233,7 @@ export const feastScene: Scene = {
         objects: { rail: { state: "high" } },
         companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
         solve: "guests-in",
+        facts: { where: "yard" },
         checkpoint: "on-the-step",
       }),
     },

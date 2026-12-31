@@ -7,6 +7,7 @@
 
 import type { GuideDef, GuidanceStepDef, LevelContext, Scene, Spot, StirDef } from "@vanahalv/level";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, STOOL_OUT, TABLE } from "./room";
+import type { Whereabouts } from "./feast";
 import { by, FENCE, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SEAM, STEP, STUMP } from "./way";
 
 const ASHES = "#b9b2a8";
@@ -14,11 +15,10 @@ const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow
 const sparks = (location: string, at: Spot, ...drift: Spot[]): StirDef => ({ location, at, of: "sparks", ...(drift.length ? { drift } : {}) });
 
 const carries = (ctx: LevelContext, ...ids: string[]) => ids.some((id) => ctx.world.carrying === id);
-const inside = (ctx: LevelContext) => ctx.at?.location === ROOM;
+/** Where she is once the bowls are laid, as the feast notes it: a step isn't asked where she stands (`ctx.at` is null). */
+const is = (ctx: LevelContext, where: Whereabouts) => ctx.world.facts.where === where;
 /** Before she has chosen: his stool, or the rail. */
 const chooses = (ctx: LevelContext) => ctx.world.facts.chosen === null;
-/** Out by the rail, where the house is out of sight. */
-const byTheRail = (ctx: LevelContext) => (ctx.at?.x ?? 0) < FENCE + 5;
 const place = (location: string, { x, z, y }: Spot) => ({ place: { location, x, z, ...(y === undefined ? {} : { y }) } });
 
 const hare = (id: string, way: Omit<GuideDef, "id" | "asset" | "height" | "speed">): GuideDef => ({ id, asset: "library:animal_hare", height: 0.45, speed: 2.6, ...way });
@@ -45,15 +45,18 @@ const steps: GuidanceStepDef[] = [
   { id: "take-the-bowl", objective: "first-bowl", target: { object: "bowl" }, clue: ["bowl", "coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR + 0.1), by(-2.2, -0.7, FLOOR + 0.7), by(TABLE.left + 0.18, TABLE.z, FLOOR + 0.75)), guides: [] },
   { id: "bring-the-others", objective: "enough", when: (ctx) => carries(ctx, "bowl", "top-bowl", "nest"), target: place(ROOM, by(COALS.x, COALS.z, FLOOR + 0.05)), clue: ["coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR)), guides: [] },
   { id: "take-the-others", objective: "enough", target: place(ROOM, by(SHELF.x, SHELF.z, FLOOR + 0.5)), clue: ["nest", "top-bowl", "coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR + 0.1), by(1, -0.1, FLOOR + 1), by(SHELF.x - 0.3, SHELF.z + 0.4, FLOOR + 0.8)), guides: [] },
-  { id: "go-out-to-them", objective: "guests-in", when: inside, target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
+  // The warmth of the room draws out at the open door, where he has gone ahead of her. The door itself can't be the target, since it offers nothing once it stands open.
+  { id: "go-out-to-them", objective: "guests-in", when: (ctx) => is(ctx, "in"), target: place(ROOM, { x: POOR_DOOR.x, z: POOR_DOOR.z - 0.2, y: FLOOR }), clue: ["poor-door"], stir: sparks(ROOM, by(-1.9, 0, FLOOR + 0.5), { x: POOR_DOOR.x, z: POOR_DOOR.z - 0.1, y: FLOOR + 0.8 }, { x: STEP.x - 0.2, z: STEP.z + 0.2, y: 1 }), guides: [] },
   { id: "call-them-in", objective: "guests-in", target: place("poor-yard", { x: POOR_DOOR.x + 0.3, z: STEP.z + 0.3 }), clue: ["rail"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "go-up-to-him", objective: "confided", target: place("poor-yard", HE_WAITS), clue: ["poor-door"], stir: snow("poor-yard", { x: HE_WAITS.x + 0.6, z: HE_WAITS.z + 0.5 }), guides: [] },
   // The warmth of his place goes out at the door, and from the door on towards the rail.
-  { id: "his-place-or-the-rail", objective: "rail-for-him", when: (ctx) => chooses(ctx) && inside(ctx), target: place(ROOM, { x: STOOL_OUT.x, z: STOOL_OUT.z, y: FLOOR + 0.5 }), clue: ["guest-stool", "at-guest"], stir: sparks(ROOM, by(TABLE.left + 0.2, TABLE.z + 0.2, FLOOR + 0.8), by(-1.9, -0.2, FLOOR + 1.1), { x: POOR_DOOR.x, z: POOR_DOOR.z - 0.2, y: FLOOR + 1 }), guides: [] },
-  { id: "the-rail-or-his-place", objective: "rail-for-him", when: (ctx) => chooses(ctx) && byTheRail(ctx), target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
+  { id: "his-place-or-the-rail", objective: "rail-for-him", when: (ctx) => chooses(ctx) && is(ctx, "in"), target: place(ROOM, { x: STOOL_OUT.x, z: STOOL_OUT.z, y: FLOOR + 0.5 }), clue: ["guest-stool", "at-guest"], stir: sparks(ROOM, by(TABLE.left + 0.2, TABLE.z + 0.2, FLOOR + 0.8), by(-1.9, -0.2, FLOOR + 1.1), { x: POOR_DOOR.x, z: POOR_DOOR.z - 0.2, y: FLOOR + 1 }), guides: [] },
+  { id: "the-rail-or-his-place", objective: "rail-for-him", when: (ctx) => chooses(ctx) && is(ctx, "rail"), target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "in-at-the-door-or-out", objective: "rail-for-him", when: chooses, target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door", "rail"], stir: sparks("poor-yard", { x: POOR_DOOR.x, z: POOR_DOOR.z + 0.5, y: FLOOR + 0.9 }, { x: STEP.x - 0.6, z: STEP.z + 0.4, y: 1 }, { x: STEP.x - 3.4, z: STEP.z + 1.4, y: 0.9 }), guides: [] },
   // Once she has made her choice, the fire shows him and her the way.
   { id: "his-turn-at-the-fire", objective: "second-gift", when: (ctx) => ctx.solved("rail-for-him"), target: place("lane", { x: FIRE.x, z: -0.6 }), clue: ["ash-fire", "windows"], stir: sparks("lane", { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
 ];
 
+/** Sooner than the game's own 15 seconds: the rooms are small, and whoever has looked round one has soon seen all there is. */
+export const TIMING = { stir: 10 } as const;
 export const hintsScene: Scene = { text: {}, guidance: { guides, steps } };

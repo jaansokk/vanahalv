@@ -20,7 +20,7 @@ const IN_THE_DOORWAY = { x: POOR_DOOR.x, z: POOR_DOOR.z + 0.2, y: POOR_DOOR.floo
 
 interface Play {
   o: Outing;
-  /** What has happened, with the second it did, and which saves were made. */
+  /** What has happened, with the second it did, but for where she is, and which saves were made. */
   happened: { id: Id; t: number }[];
   saves: LevelState[];
 }
@@ -47,7 +47,7 @@ function until(play: Play, id: Id, most: number): boolean {
     if (step.state.saved !== o.state.saved) play.saves.push(step.state);
     o.state = step.state;
     o.company = join(o.company, step.events);
-    play.happened.push({ id: next.id, t: o.t });
+    if (!next.id.startsWith("she-is-")) play.happened.push({ id: next.id, t: o.t });
     if (next.id === id) return true;
   }
   return false;

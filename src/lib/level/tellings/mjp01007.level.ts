@@ -5,7 +5,7 @@
 import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
 import { COMPANIONS, NAMES } from "./mjp01007/cast";
 import { feastScene } from "./mjp01007/feast";
-import { hintsScene } from "./mjp01007/hints";
+import { hintsScene, TIMING } from "./mjp01007/hints";
 import { COUNTRY, landScene } from "./mjp01007/land";
 import { laneScene } from "./mjp01007/lane";
 import { PASSAGES } from "./mjp01007/passages";
@@ -33,6 +33,7 @@ export default defineLevel({
   companions: COMPANIONS,
   ...lists,
   encounters: ORDER.map((id) => lists.encounters!.find((e) => e.id === id)!),
+  guidance: { ...lists.guidance!, timing: TIMING },
   landscape: { ...COUNTRY, ...land },
   detail: true,
   start: "at-the-start",

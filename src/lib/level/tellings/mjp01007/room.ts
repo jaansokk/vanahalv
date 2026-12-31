@@ -318,6 +318,7 @@ const arrivals: ArrivalDef[] = [
       stage: "it-is-enough",
       objects: { coals: { state: "cold" }, bread: { state: "split" }, "host-bread": { state: "half", place: { location: ROOM, ...HALVES["host-bread"] } }, "guest-bread": { state: "half", place: { location: ROOM, ...HALVES["guest-bread"] } } },
       // He goes out ahead of her, and looks towards them from beside the step.
+      facts: { where: "in" },
       companions: { poor: waitsAt(THE_HOST, { does: "watch", yaw: towards(THE_HOST, { x: FENCE, z: 0 }) }), ...GUESTS },
       solve: "enough",
       checkpoint: "in-the-new-room",
