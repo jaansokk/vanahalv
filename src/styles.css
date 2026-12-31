@@ -2446,7 +2446,7 @@ kbd {
 
 /* Over a book's page only how to turn a line is there, between its last line and Elli's head. */
 .first-controls[data-page="turns"]:not([data-input="touch"]) {
-  bottom: 25%;
+  bottom: 32%;
 }
 
 .first-controls[data-page="turns"] .first-control:not([data-part="translate"]) {
@@ -2550,7 +2550,7 @@ kbd {
 
 .first-controls[data-input="touch"] [data-part="translate"] {
   left: 50%;
-  bottom: 25%;
+  bottom: 32%;
   width: max-content;
   transform: translateX(-50%);
 }
