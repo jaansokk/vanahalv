@@ -5,13 +5,13 @@
 //
 // Pending review: that he takes the bread and stays isn't in the telling.
 
-import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Place, type Scene } from "@vanahalv/level";
+import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Outcome, type Place, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { POOR as HOUSE, SEATS } from "./houses";
 import { BY_HIS_PLACE, COALS, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
 import { beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, RAIL, seatAt, STEP, THE_HOST, THEIR_FIRE } from "./way";
-import { EDGE, LIFTS } from "./yard";
+import { EDGE, fromTheStump, isLow, LIFTS } from "./yard";
 
 const YARD = "poor-yard";
 const GUESTS_SEAT = seatAt(SEATS.guest);
@@ -37,6 +37,8 @@ const BY_ITS_SEAT: HoldsDef = { object: "guest-stool", elli: { stand: [-0.42, 0]
 /** The way in: over the snow before the gallery, the gallery, and inside the door. Nobody goes in while she stands there. */
 const THE_WAY_IN = { x: [POOR_DOOR.x - 0.8, STEP.x + 0.8], z: [POOR_DOOR.z - 1.1, STEP.z + 0.5] } as const;
 const leavesTheWay = ({ at }: LevelContext): boolean => at === null || at.x < THE_WAY_IN.x[0] || at.x > THE_WAY_IN.x[1] || at.z < THE_WAY_IN.z[0] || at.z > THE_WAY_IN.z[1];
+/** Anywhere outside but on the lane. */
+const OUT_THERE = { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } as const;
 /** What his kin and the rich one cross on their way in and to the window. She steps out of it towards the yard, no further than she has to. */
 const BEFORE_THE_STEP = { x: [-3, THE_HOST.x + 0.5], z: [-4.6, -0.2] } as const;
 /** Where his kin gather before they go in, one after the other: behind the bench nobody gets past anybody. */
@@ -82,6 +84,14 @@ const sitsDown = (waits: number): BeatDef[] => [
   { seconds: 2.4, sit: { rich: GUESTS_SEAT }, away: AT_HIS_END },
 ];
 
+/** Under the rail and round it, where they go through: from the stump she needn't get down. */
+const THROUGH_IT = { x: [FENCE - 1, FENCE + 2.5], z: [RAIL.pin, 0.6] } as const;
+/** The last of them steps through, and the rail rocks in its notch and falls behind him. */
+const HE_COMES_LAST: readonly BeatDef[] = [
+  { seconds: 1.2, waits: 2.5, walk: { rich: { x: FENCE + 1.3, z: -0.15 } }, camera: AT_THE_RAIL },
+  { seconds: 2.7, walk: { rich: HE_WAITS }, objects: { rail: { state: "slipped" } }, camera: AT_THE_RAIL },
+];
+
 const moments: MomentDef[] = [
   {
     // The one who shut his door holds the rail for the others.
@@ -94,10 +104,21 @@ const moments: MomentDef[] = [
       { seconds: THEY_SET_OFF, does: { rich: "raise-rail" }, face: { rich: THE_RAIL }, walk: BY_THE_STEP, camera: AT_THE_RAIL },
       { seconds: 1.7, does: { rich: "hold-rail" }, objects: { rail: { state: "high" } }, face: { rich: THE_RAIL }, camera: AT_THE_RAIL },
       { seconds: 1.1, does: { rich: "leave-rail" }, face: { rich: THE_RAIL }, camera: AT_THE_RAIL },
-      // He steps through after them, and it rocks in its notch and falls behind him.
-      { seconds: 1.3, walk: { rich: HE_WAITS }, camera: AT_THE_RAIL },
-      { seconds: 2.7, objects: { rail: { state: "slipped" } }, camera: AT_THE_RAIL },
+      ...HE_COMES_LAST,
     ],
+  },
+  {
+    // She has laid it up for them herself, and that is an invitation too: his kin first, he behind them.
+    id: "they-come-under-it",
+    beats: [
+      { seconds: 0.4, quote: "all-his-kin", elli: { face: OUT_TO_THEM, leaves: THROUGH_IT } },
+      { seconds: 3.2, walk: BY_THE_STEP },
+      ...HE_COMES_LAST,
+    ],
+  },
+  {
+    id: "out-of-their-way",
+    beats: [{ seconds: 0.5, waits: 2, elli: { face: { x: STEP.x - 2, z: STEP.z + 0.6, y: 1.2 }, leaves: { x: [-3, STEP.x + 1.2], z: [POOR_DOOR.z - 2.5, -0.6] } } }],
   },
   {
     // Out by the window he bends to his ear, and shows him the two corners. Then both are there to see: the free place at the table, and the fire.
@@ -169,10 +190,26 @@ const whereabouts: ArrivalDef[] = (
     { id: "she-is-by-the-rail", to: "rail", from: ["in", "yard"], area: { x: [-16.2, FENCE + 4], z: [-14, 9] } },
     { id: "she-is-back-from-the-rail", to: "yard", from: ["rail"], area: { x: [FENCE + 6, 8], z: [-14, 9] } },
   ] as const satisfies readonly { id: string; to: Whereabouts; from: readonly Whereabouts[]; area: ArrivalDef["area"] }[]
-).map(({ id, to, from, area }) => ({ id, area, active: (ctx) => from.some((w) => w === f(ctx).where), act: () => ({ facts: { where: to } }) }));
+).map(({ id, to, from, area }) => ({ id, area, again: true, active: (ctx) => from.some((w) => w === f(ctx).where), act: () => ({ facts: { where: to } }) }));
 
+/** They are asked in, by her hand from the step or by the rail laid up for them, and come. */
+const asksThemIn = (stage: "they-come" | "they-come-under-it", where: Whereabouts, checkpoint: string): Outcome => ({
+  stage,
+  // What stands there has had time to cool, but for the place that is still free.
+  objects: { rail: { state: "slipped" }, "at-host": { state: "full" }, "at-third": { state: "full" } },
+  companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
+  facts: { where, "he-is-in": true },
+  solve: "guests-in",
+  checkpoint,
+});
 const HE_SITS = { companions: { rich: seated(SEATS.guest) }, facts: { "he-sits": true } } as const;
+/** One of them can't get in or out at the door for her, who stands in the way. */
+const waitsForHer = (ctx: LevelContext): boolean =>
+  ctx.solved("guests-in") && !ctx.solved("confided") && (bothIn(ctx) ? near(ctx, "poor", THE_HOST, 2) : near(ctx, "kinsman", BY_THE_STEP.kinsman, 0.6) || near(ctx, "kinswoman", BY_THE_STEP.kinswoman, 0.6));
 const arrivals: ArrivalDef[] = [
+  { id: "she-laid-it-up-for-them", area: OUT_THERE, active: (ctx) => ctx.at?.location === YARD && ctx.solved("enough") && !ctx.solved("guests-in") && !isLow(ctx), act: () => asksThemIn("they-come-under-it", "rail", "by-the-stump") },
+  // She sees after a moment that they wait for her, and steps aside.
+  { id: "she-lets-them-by", area: THE_WAY_IN, after: 1.5, again: true, active: waitsForHer, act: () => ({ stage: "out-of-their-way" }) },
   {
     id: "the-first-goes-in",
     area: { x: [-16.2, 8], z: [-14, 9] },
@@ -195,7 +232,7 @@ const arrivals: ArrivalDef[] = [
   {
     id: "the-confidence",
     // Wherever she is out there, beside him against the wall too, or far off: the picture goes to them by itself. Only on the porch or the step she would stand in the host's way in.
-    area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
+    area: OUT_THERE,
     active: (ctx) => ctx.at?.location === YARD && leavesTheWay(ctx) && f(ctx)["he-is-in"] === true && !ctx.solved("confided") && bothIn(ctx) && near(ctx, "poor", THE_HOST, 2) && near(ctx, "rich", HE_WAITS, COMES_UP),
     act: () => ({
       stage: "confidence",
@@ -250,16 +287,9 @@ export const feastScene: Scene = {
       reach: 2.6,
       gesture: "beckon",
       offered: (ctx) => ctx.solved("enough") && !ctx.solved("guests-in") && ctx.world.carrying === null,
-      act: () => ({
-        stage: "they-come",
-        // What stands there has had time to cool, but for the place that is still free.
-        objects: { rail: { state: "slipped" }, "at-host": { state: "full" }, "at-third": { state: "full" } },
-        companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
-        facts: { where: "yard", "he-is-in": true },
-        solve: "guests-in",
-        checkpoint: "on-the-step",
-      }),
+      act: () => asksThemIn("they-come", "yard", "on-the-step"),
     },
+    { id: "lift-the-rail-for-them", prompt: "lift-rail", ...fromTheStump, offered: (ctx) => isLow(ctx) && ctx.solved("enough") && !ctx.solved("guests-in"), act: () => ({ objects: { rail: { state: "high" } } }) },
     {
       id: "pull-out-the-stool",
       target: { place: { location: ROOM, ...by(TABLE.left - 0.05, TABLE.z + 0.28, FLOOR + 0.45) } },

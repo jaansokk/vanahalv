@@ -112,6 +112,9 @@ describe("the bowls", () => {
       for (const p of [yard!, lane!]) expect(offered(level, comes(level, out, p).state, p), JSON.stringify(p)).toBeNull();
       const back = goes(level, out, porch!, inRoom(STANDS.byTheDoor));
       expect(offered(level, back, inRoom([by(2.8, 0).x, by(0, 0.9).z]))).toMatch(/^put:/);
+      // As often as she goes out and in.
+      const [again, home] = [goes(level, back, porch!, yard!), goes(level, back, porch!, yard!, porch!, inRoom(STANDS.byTheDoor))];
+      expect([offered(level, again, yard!), offered(level, home, inRoom([by(2.8, 0).x, by(0, 0.9).z]))]).toEqual([null, expect.stringMatching(/^put:/)]);
     }
   });
 

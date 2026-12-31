@@ -89,7 +89,10 @@ function upToTheChoice(p: Playthrough): void {
   }
   settles();
   step("enough");
-  walks(S.byTheDoor, [-2.125, -3], S.onTheStep);
+  walks(S.byTheDoor, [-2.125, -3], S.onTheStep, S.houseSide);
+  // From here too they come in, under the rail that she lays up for them.
+  step("the-guests-wait");
+  walks(S.onTheStep);
   act("beckon");
   step("the-guests-come");
   // While she is about the yard, his kin go in, one and then the other.
