@@ -37,8 +37,27 @@ export const HER_HAND = { x: D.x - 0.68, z: D.z + 0.42, y: D.floor } as const;
 // Its rooms aren't entered. The west one with all that hangs in it stays dark and shut.
 const SNOW = { snow: { lies: "thick" } } as const;
 const house = richHousePlan({ id: "rich-house", at: RICH, outside: PLACE, hall: HALL, eastOf: { x: EDGE.east, location: HOLLOW }, names: { door: "rich-door", light: "windows", hall: "rich-hall" } });
-const barn = placeBuilding("hay_barn", { id: "hay-barn", at: { x: -60, z: 1 }, yaw: 90, outside: PLACE, ...SNOW });
-const smithy = placeBuilding("smithy_fieldstone", { id: "smithy", at: { x: -50.5, z: -10 }, yaw: 0, outside: PLACE, ...SNOW });
+const barn = placeBuilding("hay_barn", { id: "hay-barn", at: { x: -60, z: 1 }, yaw: 90, outside: PLACE, doors: { gate: { id: "barn-gate", name: "barn-gate" } }, ...SNOW });
+const smithy = placeBuilding("smithy_fieldstone", { id: "smithy", at: { x: -50.5, z: -10 }, yaw: 0, outside: PLACE, doors: { entrance: { id: "smithy-door", name: "smithy-door" } }, ...SNOW });
+
+/** The low fence that shuts the yard in: along the lane from behind the ash, up to the porch, where the woodpile fills the last of it, and on the far side from the house's corner. */
+const GARDEN = { front: -3.35, east: EDGE.east - 0.1, west: -42.75 } as const;
+/** How long each of its pieces is. */
+const PIECE = 5;
+const fence = [
+  ...[0, 1].map((i) => ({ x: GARDEN.east + PIECE * (i + 0.5), z: GARDEN.front, yaw: 0, location: HOLLOW })),
+  { x: GARDEN.east, z: GARDEN.front - PIECE / 2, yaw: 90, location: PLACE },
+  ...[0, 1, 2, 3].map((i) => ({ x: GARDEN.west, z: D.z + PIECE * (i + 0.5), yaw: 90, location: PLACE })),
+].map(({ x, z, yaw, location }, i) => placeMade("garden-fence-snow", { id: `garden-fence-${i}`, name: "garden-fence", location, at: { x, z }, yaw }).object);
+
+/** Snow banked up beside the porch's steps and as steep, so that whoever comes at them from the side walks up it and isn't held there. */
+const banked = (id: string, x: readonly [number, number]): ShapeDef => {
+  const run = 0.89;
+  const long = Math.hypot(run, D.floor);
+  // Its top goes from the foot of the steps to the edge of the porch's floor, and it is 0.3 m thick under that.
+  const at = [(x[0] + x[1]) / 2, D.floor / 2 - (0.15 * run) / long, D.z + 1.47 + run / 2 - (0.15 * D.floor) / long] as const;
+  return { id, at, size: [x[1] - x[0], 0.3, long], colour: "#dfe6ee", slope: { down: "+z", degrees: (Math.atan2(D.floor, run) * 180) / Math.PI } };
+};
 
 /** A wall that nobody sees, up against the house. */
 const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "rich-house" } });
@@ -139,6 +158,9 @@ export const richScene: Scene = {
     "hall-coals": ["the coals", "söed"],
     block: ["the chopping block", "raiepakk"],
     woodpile: ["the woodpile", "puuriit"],
+    "garden-fence": ["the garden fence", "aiaaed"],
+    "barn-gate": ["the barn’s gate", "küüni värav"],
+    "smithy-door": ["the smithy’s door", "sepikoja uks"],
     knock: ["Knock", "Koputa"],
     latch: ["Lift the latch", "Tõsta riiv üles"],
     "ending-own-fire": ["The end", "Lõpp"],
@@ -158,10 +180,12 @@ export const richScene: Scene = {
     flat("rich-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
     flat("hollow-ground", [EDGE.east, -22.6], [EDGE.north, -3]),
     ...house.shapes,
+    banked("snow-by-the-steps", [D.x - 1.35, D.x - 0.74]),
+    banked("snow-by-the-woodpile", [D.x + 0.74, D.x + 1.35]),
     ...barn.shapes,
     ...smithy.shapes,
-    bound("rich-yard-west", [EDGE.west - 0.2, EDGE.west], [EDGE.north, EDGE.south]),
-    ofTheHouse(bound("rich-yard-north", [EDGE.west, -41.9], [-12.2, -12])),
+    ofTheHouse(bound("rich-yard-west", [GARDEN.west - 0.1, GARDEN.west + 0.1], [EDGE.north, EDGE.south])),
+    ofTheHouse(bound("rich-yard-north", [GARDEN.west, -41.9], [-12.2, -12])),
     // The porch's rails and its roof are no way up onto the house.
     ofTheHouse(bound("porch-rail-west", [D.x - 1.35, D.x - 1.2], [D.z, D.z + 1.55], [1.2, 5])),
     ofTheHouse(bound("porch-rail-east", [D.x + 1.2, D.x + 1.35], [D.z, D.z + 1.55], [1.2, 5])),
@@ -176,7 +200,10 @@ export const richScene: Scene = {
     ...house.objects,
     placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: HALL, at: FALLS_AT, yaw: 73, state: "waiting", solidIn: [] }).object,
     placeMade("chopping-block", { id: "block", name: "block", location: PLACE, at: BLOCK, yaw: 25 }).object,
-    placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: PLACE, at: { x: BLOCK.x - 4.6, z: BLOCK.z - 1.4 }, yaw: 0 }).object,
+    placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: PLACE, at: { x: GARDEN.east + 0.05, z: D.z + 2.65 }, yaw: 90 }).object,
+    ...fence,
+    ...barn.objects,
+    ...smithy.objects,
   ],
   encounters: [
     { id: "refused", area: { x: [EDGE.west, EDGE.east], z: [-12, -7.1] } },

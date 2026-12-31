@@ -239,14 +239,16 @@ const laneRail: MadeThing = {
 
 const FENCE = { long: 2.5, high: 1.15 } as const;
 
-/** A length of fence: poles that lie between pairs of stakes, held up by a withy round each pair, from `from` to `to` along x. `worn` has no stakes at its +x end, where a post stands instead. */
-function poles(from: number, to: number, stakes: readonly number[], seed: number): Drawn[] {
+/** Round a garden: so low that a window behind it is seen over it from the road. */
+const LOW_FENCE = { long: 5, high: 0.74 } as const;
+
+/** A length of fence: poles that lie between pairs of stakes, held up by a withy round each pair, from `from` to `to` along x. Five of them, or as many as `rows` says, up to `high`. */
+function poles(from: number, to: number, stakes: readonly number[], seed: number, { high, rows }: { high: number; rows: number } = { high: FENCE.high, rows: 5 }): Drawn[] {
   const random = mulberry32(seed);
   const wood: BufferGeometry[] = [];
   const snow: BufferGeometry[] = [];
-  const rows = 5;
   for (let i = 0; i < rows; i++) {
-    const y = 0.16 + ((FENCE.high - 0.21) * i) / (rows - 1);
+    const y = 0.16 + ((high - 0.21) * i) / (rows - 1);
     const r = 0.036 + 0.009 * random();
     // Each goes on past the next one's end, at one side of it or the other.
     const at = (x: number, k: number): V3 => [x, y + 0.05 * (hash3(i, k, seed) - 0.5), (i % 2 ? 0.012 : -0.012) + 0.02 * (hash3(k, i, seed) - 0.5)];
@@ -259,13 +261,13 @@ function poles(from: number, to: number, stakes: readonly number[], seed: number
   }
   for (const [k, x] of stakes.entries()) {
     for (const s of [1, -1]) {
-      const top = FENCE.high + 0.16 + 0.32 * random();
+      const top = high * (1.14 + 0.28 * random());
       const tip: V3 = [x + 0.05 * s + 0.1 * (random() - 0.5), top, 0.055 * s];
       wood.push(toned(rod([x + 0.02 * s, -0.12, 0.078 * s], tip, 0.03, 0.02, 6), 0.72 + 0.2 * random()));
       snow.push(cap(tip, 0.028));
     }
     // The withies that carry the poles, twisted round both stakes.
-    for (const y of [0.34 + 0.05 * k, 0.86 - 0.04 * k]) wood.push(toned(bent([[x - 0.045, y, 0.085], [x + 0.05, y + 0.03, 0.09], [x + 0.055, y + 0.02, -0.09], [x - 0.045, y - 0.02, -0.085]], 0.011, 4, 8, true), 0.62));
+    for (const y of [(0.3 + 0.04 * (k % 2)) * high, (0.75 - 0.035 * (k % 2)) * high]) wood.push(toned(bent([[x - 0.045, y, 0.085], [x + 0.05, y + 0.03, 0.09], [x + 0.055, y + 0.02, -0.09], [x - 0.045, y - 0.02, -0.085]], 0.011, 4, 8, true), 0.62));
   }
   return [...wood.map((geometry): Drawn => ({ surface: "woodGrey", geometry })), ...snow.map((geometry): Drawn => ({ surface: "snow", geometry }))];
 }
@@ -287,6 +289,21 @@ const poleFence: MadeThing = {
   body: [{ at: [0, FENCE.high / 2 + 0.03, 0], size: [FENCE.long, FENCE.high + 0.06, 0.2] }],
   ...FENCE_CREDITS,
   guessed: "Its height. That a farm in the south-east had this kind: the pictures are from Pärnumaa and Saaremaa, as none from Setomaa or Võrumaa could be seen.",
+};
+
+const gardenFence: MadeThing = {
+  id: "garden-fence-snow",
+  name: "Low garden fence of poles, in snow",
+  category: "prop",
+  settings: ["yard", "field", "road", "village"],
+  draw: () => {
+    const [half, low] = [LOW_FENCE.long / 2, { high: LOW_FENCE.high, rows: 3 }];
+    return [...poles(-half, 0, [-1.88, -0.63], 23, low), ...poles(0, half, [0.62, 1.87], 41, low)];
+  },
+  body: [{ at: [0, LOW_FENCE.high / 2 + 0.03, 0], size: [LOW_FENCE.long, LOW_FENCE.high + 0.06, 0.2] }],
+  ...FENCE_CREDITS,
+  changed: `${FENCE_CREDITS.changed} Three poles instead of five.`,
+  guessed: "Its height, and that a garden had such a fence.",
 };
 
 /** The first post of the fence beyond the gap: stout, and rubbed smooth and pale where a child squeezes by. */
@@ -361,4 +378,4 @@ const stumpSnow: MadeThing = {
   guessed: "All of it: a broad old stump of a child's knee height, level on top, its wood wet and dark where boots have wiped the snow off.",
 };
 
-export default [laneRail, poleFence, poleFenceEnd, stumpSnow];
+export default [laneRail, poleFence, gardenFence, poleFenceEnd, stumpSnow];

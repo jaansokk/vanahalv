@@ -441,6 +441,15 @@ describe("where a cue can start", () => {
     expect(routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), () => false)).toBeNull();
   });
 
+  it("has one that enters come from the point before it, out of sight", () => {
+    const s = (startLevel(meadow) as { state: LevelState }).state;
+    const hare = { ...meadow.guidance!.guides[0]!, enters: true as const };
+    const from = (sees: (p: { x: number }) => boolean) => routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), sees);
+    expect(from((p) => p.x > -2)!.points[0]).toEqual(hare.path[0]);
+    expect(from(() => true)!.points[0]).toEqual(hare.path[0]);
+    expect(from(() => false)).toBeNull();
+  });
+
   it("sees through a roof faded out over the room Elli is in, never through one that shows", () => {
     const roofed = { ...meadow, shapes: [...meadow.shapes!, { id: "shed-roof", at: [7, 2.6, 5] as const, size: [4.4, 0.2, 4.4] as const, hiddenFrom: ["shed"] }] };
     const s = (startLevel(roofed) as { state: LevelState }).state;

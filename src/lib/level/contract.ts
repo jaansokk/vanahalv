@@ -1196,6 +1196,11 @@ export interface GuideDef {
   waits?: number;
   /** Where on its way it stops and looks back, by the points' indices. It always stops at its last. */
   stops?: readonly number[];
+  /**
+   * That it comes in from out of sight, from the point of its way before the first one the player sees, as from
+   * behind a tree or a fence. Without it, and where they see the first of all, it is there from one moment to the next.
+   */
+  enters?: true;
   /** Where it goes after its last stop, out of sight: one or more points, each in a location. */
   leave: readonly Spot[];
   /** In metres a second. */

@@ -1507,6 +1507,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (x.height !== undefined && !(isNumber(x.height) && x.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
       if (x.flies !== undefined && typeof x.flies !== "boolean") add("malformed", `${path}.flies`, "flies is true or false.");
       if (!(isNumber(x.speed) && x.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
+      if (x.enters !== undefined && x.enters !== true) add("malformed", `${path}.enters`, "enters is true, or left out.");
       if (x.waits !== undefined && !(isNumber(x.waits) && x.waits > 0)) add("bad-geometry", `${path}.waits`, "waits is how near she comes before it goes on, in metres, above 0.");
       if (!Array.isArray(x.path) || x.path.length < 2) add("bad-geometry", `${path}.path`, "A guide's way has at least two points.");
       else x.path.forEach((p, j) => inSome(p, `${path}.path[${j}]`));

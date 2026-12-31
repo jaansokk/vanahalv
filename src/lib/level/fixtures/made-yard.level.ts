@@ -204,6 +204,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["stump-snow", "the wiped stump", "puhtaks pühitud känd", 204.6, 64],
   ["pole-fence-end", "the fence's end post", "aia otsapost", 212.4, 64],
   ["pole-fence-snow", "the snowy fence", "lumine aed", 216, 64],
+  ["garden-fence-snow", "the snowy garden fence", "lumine aiaaed", 221, 64],
   ["chipped-bowl", "the chipped bowl", "täkkega kauss", 199, 61],
   ["clean-bowl", "the clean bowl", "puhas kauss", 200.2, 61],
   ["bowl-stack", "the pile of bowls", "kausivirn", 201.4, 61],

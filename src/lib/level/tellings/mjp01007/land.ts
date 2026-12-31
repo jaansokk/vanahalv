@@ -30,14 +30,15 @@ export const landScene: Scene = {
   text: {},
   shapes: [...birches, ...spruces, ...bushes],
   land: {
-    ground: [{ shapes: ["poor-yard-ground", "lane-ground", "rich-yard-ground", "hollow-ground"], of: "snow" }],
+    ground: [{ shapes: ["poor-yard-ground", "lane-ground", "rich-yard-ground", "hollow-ground", "snow-by-the-steps", "snow-by-the-woodpile"], of: "snow" }],
     bounds: [
       ...["poor-yard-north", "poor-yard-south", "poor-yard-east", "beyond-the-fence-north", "beyond-the-fence-south", "over-the-fence-north", "over-the-fence-south"],
       ...["lane-north", "lane-south"],
       ...["beyond-the-hollow", "behind-the-house", "porch-rail-west", "porch-rail-east", "over-the-porch", "rich-yard-west", "rich-yard-north", "rich-yard-south", "rich-yard-east-north", "rich-yard-east-south"],
     ],
     roads: [
-      { line: [{ x: FENCE + 1.6, z: 0 }, { x: SEAM.richYard, z: 0 }, { x: -38, z: -1.6 }, { x: -60, z: -1 }], width: 2.2 },
+      // It ends in the rich brother's yard, up at the porch. Nobody has been over to the barn and the smithy since the snow came.
+      { line: [{ x: FENCE + 1.6, z: 0 }, { x: SEAM.richYard, z: 0 }, { x: -37, z: -0.7 }, { x: -39.8, z: -3.6 }, { x: -39.2, z: -7.2 }, { x: -36.6, z: -9 }, { x: -34.4, z: -8.8 }], width: 2.2 },
       // Trodden by one man from his step to the rail.
       { line: [{ x: STEP.x, z: STEP.z + 0.3 }, { x: -4.6, z: -0.7 }, { x: -7.6, z: 0.2 }, { x: FENCE + 1, z: 0 }], width: 0.5, ruts: false },
       // From the lane past the chopping block to the porch.

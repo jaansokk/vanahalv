@@ -6,7 +6,7 @@
 
 import type { GuideDef, GuidanceStepDef, LevelContext, Scene, Spot, StirDef } from "@vanahalv/level";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, TABLE } from "./room";
-import { by, FENCE, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SEAM, STEP, STUMP } from "./way";
+import { ASH, by, FENCE, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, STEP, STUMP } from "./way";
 
 const ASHES = "#b9b2a8";
 const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow" });
@@ -16,12 +16,22 @@ const carries = (ctx: LevelContext, ...ids: string[]) => ids.some((id) => ctx.wo
 const inside = (ctx: LevelContext) => ctx.at?.location === ROOM;
 const place = (location: string, { x, z, y }: Spot) => ({ place: { location, x, z, ...(y === undefined ? {} : { y }) } });
 
-const hare = (id: string, way: Omit<GuideDef, "id" | "asset" | "height" | "speed">): GuideDef => ({ id, asset: "library:animal_hare", height: 0.45, speed: 2.6, ...way });
+const hare = (id: string, way: Pick<GuideDef, "path" | "stops" | "leave">): GuideDef => ({ id, asset: "library:animal_hare", height: 0.45, speed: 2.6, enters: true, ...way });
+/** Where nobody sees it from the lane, nor from the yards. */
+const BEHIND_THE_ASH: Spot = { x: ASH.x + 0.1, z: ASH.z - 1.05 };
 const guides: GuideDef[] = [
-  // Down the lane to where the light from the windows falls, and off past the house.
-  hare("hare-to-the-windows", { path: [{ x: -21, z: 1.6 }, { x: -25, z: 1.7 }, { x: -31.6, z: 1.4 }, { x: -34.6, z: -2.4 }, { x: -35, z: -7.6 }], stops: [1, 3], leave: [{ x: -38, z: -9 }, { x: -45, z: -6 }] }),
-  // Back towards home, in at the gap and as far as the stump.
-  hare("hare-through-the-gap", { path: [{ x: SEAM.poorYard + 0.8, z: 1.9 }, { x: FENCE - 0.9, z: GAP.middle }, { x: FENCE + 0.45, z: GAP.middle + 0.35 }, { x: STUMP.x + 0.6, z: STUMP.z + 1 }], stops: [1], leave: [{ x: -8, z: 4.5 }, { x: 2, z: 8 }] }),
+  // Down the lane and into the yard as far as the porch, and in behind it.
+  hare("hare-to-the-windows", {
+    path: [BEHIND_THE_ASH, { x: -22.6, z: 1.5 }, { x: -25, z: 1.7 }, { x: -31.6, z: 1.6 }, { x: -34.6, z: -2.4 }, { x: -34.6, z: -8.7 }],
+    stops: [2, 4],
+    leave: [{ x: RICH_DOOR.x - 1.9, z: RICH_DOOR.z + 1.4 }, { x: RICH_DOOR.x - 2, z: RICH_DOOR.z + 0.5 }],
+  }),
+  // Back towards home, in at the gap and as far as the stump, and then home behind the house.
+  hare("hare-through-the-gap", {
+    path: [BEHIND_THE_ASH, { x: ASH.x + 1.6, z: -0.9 }, { x: -16, z: 1.7 }, { x: FENCE - 0.9, z: GAP.middle }, { x: FENCE + 0.45, z: GAP.middle + 0.35 }, { x: STUMP.x + 0.6, z: STUMP.z + 1 }],
+    stops: [3],
+    leave: [{ x: -8, z: -1.4 }, { x: -5.7, z: -5.4 }, { x: -5.2, z: -8.2 }],
+  }),
 ];
 
 const steps: GuidanceStepDef[] = [
