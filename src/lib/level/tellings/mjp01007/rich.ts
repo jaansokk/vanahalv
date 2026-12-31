@@ -3,7 +3,7 @@
 // The light from the door comes just as far as the chopping block both times.
 
 import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
-import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
+import { AWAY, BY_THE_FIRE, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
 import { LATCH_AT } from "../../../made/things/richHouse";
@@ -225,7 +225,7 @@ export const richScene: Scene = {
           return {
             stage: "refusal",
             objects: { ...doorStands("slammed"), "ash-fire": { state: "burning" } },
-            companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) },
+            companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall, KEEPS_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, KEEPS_THE_FIRE.bent) },
             solve: "refused",
             checkpoint: "in-the-rich-yard",
           };

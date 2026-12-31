@@ -140,7 +140,7 @@ export class Performer {
     // What is carried stays before them as they go.
     if (carries) {
       const table = tables.get(carries)!;
-      sample(table, (this.stood / table.seconds) % 1, this.other);
+      sample(table, goes && load?.inStep ? this.round : (this.stood / table.seconds) % 1, this.other);
       const arms = this.moves[carries]?.arms === "left" ? LEFT_ARM : ARMS;
       for (let i = 0; i < BONES.length; i++) if (arms[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
       this.next[HELD + 3] = this.other[HELD + 3]!;

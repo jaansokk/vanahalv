@@ -152,9 +152,13 @@ describe("the two houses", () => {
   });
 
   it("put out every light of the rich house with its windows, and stay within four sources to a room", () => {
-    expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => o.glowsWith === RICH_IDS.fire)).toBe(true);
+    expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => (RICH_IDS.fires as readonly string[]).includes(o.glowsWith!))).toBe(true);
+    for (const id of RICH_IDS.fires) expect(rich.sources.find((l) => l.id === id)).toMatchObject({ object: RICH_IDS.windows, states: { dark: 0 } });
     // One of the four is left for the coals.
     expect(poor.sources.filter((l) => l.at!.z < POOR_FRONT)).toHaveLength(3);
-    expect(rich.sources.length).toBeLessThanOrEqual(4);
+    // Out of doors one of them is left for the fire by the lane, or for the coals.
+    const outside = rich.sources.filter((l) => !l.id.startsWith("hall"));
+    expect(outside).toHaveLength(3);
+    expect(rich.sources.length - outside.length).toBeLessThanOrEqual(4);
   });
 });

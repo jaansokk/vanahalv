@@ -356,7 +356,7 @@ describe.each(PEOPLE.filter((p) => p.design.stick).map((p) => [p.id, p] as const
     const { performer, show } = standing(figure);
     for (const id of Object.keys(figure.design.moves)) {
       show(id, 0.5);
-      const both = ["carry", "shovel", "lie", "get-up", "bite", "scoop", "tip-shovel", "shovel-rest", "bank-fire", "warm-hands", "hold-corners", "sit-down", "stamp"].includes(id);
+      const both = ["carry", "shovel", "lie", "get-up", "bite", "scoop", "hold-shovel", "raise-shovel", "tip-shovel", "shovel-rest", "bank-fire", "warm-hands", "hold-corners", "sit-down", "stamp"].includes(id);
       expect(performer.holds === "stick", id).toBe(!both);
     }
   });

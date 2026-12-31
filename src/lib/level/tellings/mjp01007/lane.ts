@@ -4,16 +4,22 @@
 // both are in one steady picture from before he asks until he turns for home.
 
 import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
-import { BY_THE_FIRE, waitsAt } from "./cast";
+import { BY_THE_FIRE, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
-import { windowsAre } from "./houses";
+import { RICH_IDS, windowsAre } from "./houses";
 import { BEFORE_HIS_DOOR } from "./rich";
 
 const PLACE = "lane";
 const { tall: TALL, bent: BENT, asks: ASKS } = BY_THE_FIRE;
 /** The fire as somebody looks at it. */
 const THE_FIRE = { x: FIRE.x, z: FIRE.z, y: 0.3 } as const;
+const KEEPING = { tall: KEEPS_THE_FIRE.tall.does, bent: KEEPS_THE_FIRE.bent.does } as const;
+const KEPT = { tall: THE_FIRE, bent: THE_FIRE } as const;
+/** Where she stands on the lane to hold out her hem, and where she turns with it: her side to us and a little of her front, so that the cloth between her hands is seen. */
+const HOLDS_IT_OUT = { x: ASKS.x - 0.75, z: 0 } as const;
+const BEFORE_HER = { x: HOLDS_IT_OUT.x + 1.2, z: 0.45, y: 0.6 } as const;
+const HER_HEM = { x: HOLDS_IT_OUT.x + 0.2, z: 0 } as const;
 /** On the lane, level with the fire: from here on either side she is with them. */
 const BY_THEM = { x: [FIRE.x - 2.7, FIRE.x + 2.9], z: [-1.4, 1.4] } as const;
 /** The shirt and both windows, at once: also on a phone held upright, where 4.6 m of the lane show, and 8.5 m of the house behind it. */
@@ -32,20 +38,22 @@ const moments: MomentDef[] = [
     // He comes up to them and asks for one ember. The tall one lifts a whole shovelful, and he snatches his shirt away.
     id: "asks",
     beats: [
-      { seconds: 1, waits: 3, walk: { poor: ASKS }, does: { tall: "shovel-rest" }, elli: { face: THE_FIRE }, away: NEARER },
-      { seconds: 5.8, quote: "angels", face: { poor: TALL, tall: ASKS, bent: ASKS } },
-      { seconds: 4.2, quote: "one-ember", does: { poor: "one-finger", tall: "scoop" }, face: { poor: TALL, tall: THE_FIRE, bent: ASKS } },
-      { seconds: 2.6, does: { poor: "spare-shirt", tall: "scoop", bent: "hold-corners" }, face: { poor: TALL, tall: ASKS, bent: ASKS } },
+      { seconds: 1, waits: 3, walk: { poor: ASKS }, does: KEEPING, face: KEPT, elli: { face: THE_FIRE }, away: NEARER },
+      { seconds: 5.8, quote: "angels", does: KEEPING, face: { ...KEPT, poor: TALL, tall: ASKS } },
+      { seconds: 3.4, quote: "one-ember", does: { poor: "one-finger", tall: "scoop" }, face: { poor: TALL, tall: THE_FIRE, bent: ASKS } },
+      // The shovel sinks to the fire again, so that the other one is seen as he shows how to hold the hem.
+      { seconds: 0.8, does: { poor: "one-finger", tall: "hold-shovel" }, face: { poor: TALL, tall: ASKS, bent: ASKS } },
+      { seconds: 2.6, does: { poor: "spare-shirt", tall: "hold-shovel", bent: "hold-corners" }, face: { poor: TALL, tall: ASKS, bent: ASKS } },
     ],
   },
   {
-    // Elli holds hers out. He looks from her to the shovel, and gathers up his own.
+    // Elli holds hers out, half turned to us. He looks from her to the shovel, and gathers up his own.
     id: "the-gift",
     beats: [
       // She steps out from before him first.
-      { seconds: 0.1, waits: 2, elli: { leaves: { x: [ASKS.x - 0.5, FIRE.x + 1.4], z: [-1.4, 1.4] } }, does: { tall: "scoop" }, away: NEARER },
-      { seconds: 1, face: { poor: { x: FIRE.x, z: 0.4 }, tall: ASKS }, does: { tall: "scoop" }, elli: { does: "hem", face: { ...ASKS, y: 1.3 } }, away: NEARER },
-      { seconds: 1.6, does: { poor: "gather-shirt", tall: "scoop" }, face: { poor: TALL, tall: ASKS } },
+      { seconds: 0.1, waits: 2, elli: { leaves: { x: [ASKS.x - 0.5, FIRE.x + 1.4], z: [-1.4, 1.4] } }, does: { tall: "hold-shovel" }, away: NEARER },
+      { seconds: 1, face: { poor: HER_HEM, tall: ASKS }, does: { tall: "hold-shovel" }, elli: { does: "hem", face: BEFORE_HER }, away: NEARER },
+      { seconds: 1.6, does: { poor: "gather-shirt", tall: "raise-shovel" }, face: { poor: TALL, tall: ASKS } },
       { seconds: 2.3, does: { tall: "tip-shovel" }, objects: { shirt: { state: "empty" } }, face: { poor: TALL, tall: ASKS } },
       { seconds: 2.1, does: { tall: "tip-shovel" }, objects: { shirt: { state: "full" } }, elli: { does: null }, face: { poor: TALL, tall: ASKS } },
       { seconds: 2.8, does: { poor: "arms-length", tall: "shovel-rest" }, face: { poor: TALL, tall: ASKS } },
@@ -62,7 +70,7 @@ const moments: MomentDef[] = [
       // As they fall into his shirt the windows go out.
       { seconds: 2.4, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "full" }, ...windowsAre("dark") }, face: { rich: TALL, tall: ASKS } },
       { seconds: 2.8, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "ash-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
-      { seconds: 1.4, face: { rich: { x: BEFORE_HIS_DOOR.x, z: 0 } } },
+      { seconds: 1.4, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: 0 }, tall: THE_FIRE } },
     ],
   },
 ];
@@ -72,7 +80,7 @@ const arrivals: ArrivalDef[] = [
     id: "by-the-ash",
     area: BY_THEM,
     active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", { x: ctx.at!.x, z: 0 }, 3),
-    act: () => ({ stage: "asks", companions: { poor: waitsAt(ASKS, { does: "spare-shirt" }), bent: waitsAt(BENT, { does: "hold-corners" }), tall: waitsAt(TALL, { does: "scoop" }) }, solve: "asked", checkpoint: "by-the-fire" }),
+    act: () => ({ stage: "asks", companions: { poor: waitsAt(ASKS, { does: "spare-shirt" }), bent: waitsAt(BENT, { does: "hold-corners" }), tall: waitsAt(TALL, { does: "hold-shovel" }) }, solve: "asked", checkpoint: "by-the-fire" }),
   },
   {
     id: "he-steps-up",
@@ -82,7 +90,7 @@ const arrivals: ArrivalDef[] = [
     act: () => ({
       stage: "his-turn",
       // There he stands his ground, or he would make room for her right before the latch.
-      companions: { rich: waitsAt(BEFORE_HIS_DOOR, { does: "stand" }), tall: waitsAt(TALL, { does: "shovel-rest" }), bent: waitsAt(BENT) },
+      companions: { rich: waitsAt(BEFORE_HIS_DOOR, { does: "stand" }), tall: waitsAt(TALL, KEEPS_THE_FIRE.tall), bent: waitsAt(BENT, KEEPS_THE_FIRE.bent) },
       objects: { "his-shirt": { state: "full" }, ...windowsAre("dark"), "ash-fire": { state: "banked" } },
       solve: "second-gift",
       checkpoint: "by-the-fire-again",
@@ -106,7 +114,7 @@ export const laneScene: Scene = {
   ],
   shapes: [
     flat("lane-ground", [SEAM.richYard, SEAM.poorYard], [-3, 3]),
-    { ...flat("long-ice", LONG_ICE.x, LONG_ICE.z, 0.015, 0.03), ice: { mirrors: ["oven-light", "his-shirt-light", "fire-light"] } },
+    { ...flat("long-ice", LONG_ICE.x, LONG_ICE.z, 0.015, 0.03), ice: { mirrors: [...RICH_IDS.fires, "his-shirt-light", "fire-light"] } },
     bound("lane-north", [SEAM.richYard, SEAM.poorYard], [-3.2, -3]),
     bound("lane-south", [SEAM.richYard, SEAM.poorYard], [3, 3.2]),
   ],
@@ -125,12 +133,13 @@ export const laneScene: Scene = {
   interactions: [
     {
       id: "hold-out-the-hem",
-      target: { place: { location: PLACE, x: FIRE.x - 0.2, z: -0.45, y: 0.6 } },
+      target: { place: { location: PLACE, ...BEFORE_HER } },
+      stands: HOLDS_IT_OUT,
       prompt: "hold-out-hem",
-      reach: 2.4,
+      reach: 3.2,
       gesture: "hem",
       offered: (ctx) => ctx.solved("asked") && !ctx.solved("gift"),
-      act: () => ({ stage: "the-gift", companions: { poor: waitsAt(BEFORE_THE_RAIL), bent: waitsAt(BENT, { does: "warm-hands" }), tall: waitsAt(TALL, { does: "shovel-rest" }) }, objects: { shirt: { state: "full" } }, solve: "gift", checkpoint: "by-the-fire" }),
+      act: () => ({ stage: "the-gift", companions: { poor: waitsAt(BEFORE_THE_RAIL), bent: waitsAt(BENT, KEEPS_THE_FIRE.bent), tall: waitsAt(TALL, KEEPS_THE_FIRE.tall) }, objects: { shirt: { state: "full" } }, solve: "gift", checkpoint: "by-the-fire" }),
     },
   ],
   arrivals,

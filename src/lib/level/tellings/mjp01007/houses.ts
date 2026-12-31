@@ -140,7 +140,7 @@ export const RICH = {
 } as const;
 
 /** The ids of what the house has, for a level's outcomes and beats: each `state` of the door is given to its light too (`doorStands`). */
-export const RICH_IDS = { door: "rich-door", windows: "windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light" } as const;
+export const RICH_IDS = { door: "rich-door", windows: "windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light", fires: ["oven-light", "oven-light-2"] } as const;
 
 type DoorState = "shut" | "shaken" | "shaken-again" | "latch-up" | "held" | "slammed" | "open";
 /** The door in one of its states by itself, and the light that falls out of it. */
@@ -179,7 +179,7 @@ export function richHousePlan({ id, at, outside, hall, snow = 0, porch = true, e
     ] as ShapeDef[],
     sources: [
       // The oven's fire, as it falls through the two windows. All light from the house goes with it.
-      { id: RICH_IDS.fire, at: spot((LIT[0]! + LIT[1]!) / 2, 4.6, 1.5), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9d4d", strength: 3, reach: 5 },
+      ...LIT.map((x, i) => ({ id: RICH_IDS.fires[i]!, at: spot(x, 4.6, 1.5), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9d4d", strength: 1.8, reach: 4.6 })),
       { id: "door-fire", at: spot(0.15, 3.4, 1.75), object: RICH_IDS.porchLight, states: { shut: 0, open: 1 }, active: (ctx) => ctx.world.objects[RICH_IDS.windows]?.state !== "dark", colour: "#ff9d4d", strength: 3, reach: 4.5 },
       // Black, so it lights nothing: with no light of its own at all a room is given one, and this hall is to be dark once the fire is out.
       { id: "hall-dark", at: spot(0, 0, 1.5), colour: "#000000", strength: 4, reach: 0.5 },
@@ -189,7 +189,7 @@ export function richHousePlan({ id, at, outside, hall, snow = 0, porch = true, e
     objects: [
       put("latch-door", RICH_IDS.door, names.door, spot(door.x, door.z, floor)),
       put("rich-windows", RICH_IDS.windows, names.light, spot(0, 0, PANES), { solidIn: [] }),
-      ...LIT.map((x, i) => put("window-light", `window-light-${i + 1}`, names.light, spot(x, door.z, lies), LIGHT)),
+      ...LIT.map((x, i) => put("window-light", `window-light-${i + 1}`, names.light, spot(x, door.z, lies), { ...LIGHT, glowsWith: RICH_IDS.fires[i]! })),
       put("door-light", RICH_IDS.porchLight, names.light, spot(door.x, door.z, floor), LIGHT),
       put("door-light-snow", RICH_IDS.snowLight, names.light, spot(door.x, door.z, lies), LIGHT),
       put("floor-light", "hall-floor-light", names.light, spot(2.7, 0.78, floor + 0.004), { ...LIGHT, yaw: 270 }),

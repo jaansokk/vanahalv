@@ -6,7 +6,7 @@
 // Pending review: that he takes the bread and stays isn't in the telling.
 
 import { type ArrivalDef, type AwayDef, type CompanionChange, type LevelContext, type MomentDef, type Scene } from "@vanahalv/level";
-import { BY_THE_FIRE, waitsAt } from "./cast";
+import { BY_THE_FIRE, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { SEATS } from "./houses";
 import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
@@ -108,8 +108,8 @@ const arrivals: ArrivalDef[] = [
         ...KIN,
         poor: HOST_SITS,
         rich: waitsAt(HE_WAITS, { does: "try-fold" }),
-        tall: waitsAt(BY_THE_FIRE.tall),
-        bent: waitsAt(BY_THE_FIRE.bent, { does: "warm-hands" }),
+        tall: waitsAt(BY_THE_FIRE.tall, KEEPS_THE_FIRE.tall),
+        bent: waitsAt(BY_THE_FIRE.bent, KEEPS_THE_FIRE.bent),
       },
       objects: { "ash-fire": { state: "burning" } },
       solve: "confided",

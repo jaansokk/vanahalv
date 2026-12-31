@@ -43,6 +43,8 @@ export interface Move extends Omit<MadeMove, "arms"> {
   seated?: true;
   /** It is done with the arms alone, so the person can walk with it, or with the left arm alone, and the right one swings. */
   arms?: boolean | "left";
+  /** With `arms`, once round is one stride as the person goes, so that what they carry sways and dips with their steps. */
+  inStep?: true;
   /** Something is in the hands (./held.ts) while it lasts. */
   tool?: Tool;
   /** What is in the hands lies where they take it up until they have come to it: a bowl on a table. */

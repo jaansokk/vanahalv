@@ -19,9 +19,16 @@ const cast = (id: Who): CompanionDef => {
 /** By the fire under the ash, seen from the side: the tall one across from whoever asks, as far from him and from the fire as his shovel reaches, and the bent one behind it. */
 export const BY_THE_FIRE = {
   tall: { x: FIRE.x + 0.74, z: FIRE.z + 0.6 },
-  bent: { x: FIRE.x + 0.06, z: FIRE.z - 0.73 },
+  bent: { x: FIRE.x + 0.22, z: FIRE.z - 0.73 },
   /** Where each brother in turn stands to ask, with his own way home, or his windows, behind him. */
   asks: { x: FIRE.x - 0.6, z: FIRE.z + 0.65 },
+} as const;
+
+const towardsIt = ({ x, z }: Spot) => Math.round((Math.atan2(FIRE.x - x, FIRE.z - z) * 180) / Math.PI + 360) % 360;
+/** What each of them does there by himself, turned to the fire: he rests on his shovel, and the other warms his hands. */
+export const KEEPS_THE_FIRE = {
+  tall: { does: "shovel-rest", yaw: towardsIt(BY_THE_FIRE.tall) },
+  bent: { does: "warm-hands", yaw: towardsIt(BY_THE_FIRE.bent) },
 } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
