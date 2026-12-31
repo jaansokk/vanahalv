@@ -46,7 +46,7 @@ import { booksTurn, canTurn, experienced, newlyExperienced, pagePhrases, passage
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { bookRoom, layoutBook, wordsIn, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
-import { ARM, PUT_AHEAD, STEP_MAX, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
+import { ARM, PUT_AHEAD, STEP_MAX, carriedOf, preventsOf, reachPoint, stepToward, walkToward, worldTerrain } from "./lib/level/reach";
 import { basketNow, hoopOf } from "./lib/level/onArm";
 import { SETS, basketHanded, setsIn } from "./lib/level/setDown";
 import { groundDistance, locationAt } from "./lib/level/place";
@@ -1129,7 +1129,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     const place = o.place;
     const beyond = (from: { x: number; z: number }) => groundDistance(from, place) > sized(ARM) + STEP_MAX;
     if (o.kind === "level" && module.interactions?.find((i) => i.id === o.id)?.walksUp && beyond(feet)) {
-      const near = stepToward(module, before, feet, place, safe, alongX, undefined, Infinity);
+      const near = walkToward(module, before, feet, place, safe, alongX);
       const does = traversal.pending;
       if (!near) {
         dropReach(traversal);

@@ -134,7 +134,8 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
     objects: [
       ...placed.objects,
       put("poor-room", "room", { x: 0, z: 0 }),
-      put("loose-shutter", "shutter", POOR.shutter, { yaw: 90, glowsWith: "hearth-light" }, SILL),
+      // Nothing to walk into, since the wall behind it is: its corner would stand in the way of whoever leans there.
+      put("loose-shutter", "shutter", POOR.shutter, { yaw: 90, glowsWith: "hearth-light", solidIn: [] }, SILL),
       put("open-hearth", "hearth", POOR.hearth, { state: "stick" }),
       put("bed-low", "bed", POOR.bed),
       put("long-table", "table", POOR.table),

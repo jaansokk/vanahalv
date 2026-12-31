@@ -387,9 +387,9 @@ const STEP_SAMPLE = 0.02;
  * she isn't already in, onto a hazard, over an edge or a step, or out of every location. In a side
  * view she steps along the lane only (`alongX`). The physics still keeps her out of anything solid.
  * She steps to `arm` from it, her arm's length unless what she does there takes her nearer, and no
- * further than `most`.
+ * further than `most`. `slips` is how much of her side a corner may brush, which she slides past.
  */
-export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false, arm = sized(ARM), most = STEP_MAX): Flat | null {
+export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false, arm = sized(ARM), most = STEP_MAX, slips = 0): Flat | null {
   const dx = target.x - feet.x;
   const dz = alongX ? 0 : target.z - feet.z;
   const d = Math.hypot(dx, dz);
@@ -398,7 +398,7 @@ export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, ta
   const dir = { x: dx / d, z: dz / d };
   const wet = waterAt(terrain, feet) !== null;
   const rise = sized(STEP_RISE);
-  const r = body.radius;
+  const r = body.radius - slips;
   // Every 2 cm of the way, and where it ends, as her feet will pass each.
   const samples = Math.ceil(travel / STEP_SAMPLE);
   for (let i = 1; i <= samples; i++) {
@@ -412,6 +412,31 @@ export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, ta
     if (!roomFor(terrain, { x: p.x - r, y: ground + 0.05, z: p.z - r }, { x: p.x + r, y: ground + body.height, z: p.z + r })) return null;
   }
   return { x: feet.x + dir.x * travel, z: feet.z + dir.z * travel };
+}
+
+/** How far round a target she looks for a clear way up to it, on either side, in degrees. */
+const ROUND = [15, 30, 45, 60, 75, 90];
+/** How much of her side may brush a corner on a walk up to something, in metres. */
+const SLIPS = 0.03;
+
+/**
+ * Where walking all the way up to `target` takes Elli, for an interaction that `walksUp`: straight
+ * there, or, where a corner is in that way, to the nearest place round it that is as near the target
+ * and that she can walk straight to. Null if none is.
+ */
+export function walkToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false): Flat | null {
+  const straight = stepToward(module, terrain, feet, target, safe, alongX, undefined, Infinity, SLIPS);
+  if (straight || alongX) return straight;
+  const keeps = sized(ARM) - 0.05;
+  if (Math.hypot(target.x - feet.x, target.z - feet.z) <= sized(ARM)) return null;
+  const from = Math.atan2(feet.z - target.z, feet.x - target.x);
+  for (const off of ROUND.flatMap((d) => [d, -d])) {
+    const angle = from + (off * Math.PI) / 180;
+    const end = { x: target.x + Math.cos(angle) * keeps, z: target.z + Math.sin(angle) * keeps };
+    const to = stepToward(module, terrain, feet, end, safe, false, 0.05, Infinity, SLIPS);
+    if (to) return to;
+  }
+  return null;
 }
 
 /** How high above her feet she looks from: the grown Elli's eyes, `sized` where she looks. */

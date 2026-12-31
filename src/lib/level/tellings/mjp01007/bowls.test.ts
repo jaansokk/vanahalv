@@ -3,8 +3,11 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import { findThing } from "../../../made/catalogue";
+import { body } from "../../../traversal/body";
+import { roomFor } from "../../../traversal/terrain";
 import level from "../mjp01007.level";
 import { comes, does, offered, resumed } from "../../playTesting";
+import { walkToward, worldTerrain } from "../../reach";
 import { COALS as COALS_AT, SETS } from "./room";
 import { STANDS, through } from "./through";
 import { by } from "./way";
@@ -41,7 +44,7 @@ describe("the bowls", () => {
 
   it("can be set down among the coals from anywhere round them, and put down only further off", () => {
     const holds = does(level, NEW, "take:bowl", TABLE);
-    const round = (far: number) => Array.from({ length: 36 }, (_, i) => (i * Math.PI) / 18).map((a) => ({ x: COALS_AT.x + far * Math.sin(a), z: COALS_AT.z + far * Math.cos(a) })).filter((p) => p.x > -4.7 && p.z > -2.8 && p.z < 1.3).map((p) => inRoom([by(p.x, 0).x, by(0, p.z).z]));
+    const round = (far: number) => Array.from({ length: 36 }, (_, i) => (i * Math.PI) / 18).map((a) => ({ x: COALS_AT.x + far * Math.sin(a), z: COALS_AT.z + far * Math.cos(a) })).filter((p) => p.x > -4.7 && p.z > -1.95 && p.z < 1.3).map((p) => inRoom([by(p.x, 0).x, by(0, p.z).z]));
     for (const far of [0.4, 1, 1.7, 2.35]) for (const p of round(far)) expect(offered(level, holds, p), `${far} m: ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBe(SETS.bowl);
     expect(offered(level, holds, inRoom(STANDS.byThePile))).toBe("put:bowl");
     // And he needn't be back by them.
@@ -63,6 +66,25 @@ describe("the bowls", () => {
       expect(beats.every((b) => !b.walk && !b.does), id).toBe(true);
       expect(beats.reduce((t, b) => t + b.seconds, 0), id).toBeLessThan(7);
     }
+  });
+
+  it("can be set among the coals from wherever that is offered, also with her back to a wall", () => {
+    const holds = does(level, at("the-first-bowl"), "take-them-all", PILE);
+    const terrain = worldTerrain(level, holds.world);
+    const r = body.radius;
+    const stands = (p: Place) => roomFor(terrain, { x: p.x - r, y: 0.5, z: p.z - r }, { x: p.x + r, y: 0.45 + body.height, z: p.z + r });
+    const coals = by(COALS_AT.x, COALS_AT.z);
+    let from = 0;
+    // As near the end wall as she can lean, and from beside the hearth to the front wall.
+    for (let x = -4.68 + r + 0.005; x <= 0; x += 0.1) {
+      for (let z = -2.4; z <= 1.2; z += 0.05) {
+        const p: Place = { location: "poor-room", ...by(x, z), y: 0.45 };
+        if (!stands(p) || Math.hypot(p.x - coals.x, p.z - coals.z) < 1.1 || offered(level, holds, p) !== SETS.nest) continue;
+        from += 1;
+        expect(walkToward(level, terrain, { x: p.x, y: 0.45, z: p.z }, coals, () => true), `${x.toFixed(1)}, ${z.toFixed(1)}`).not.toBeNull();
+      }
+    }
+    expect(from).toBeGreaterThan(600);
   });
 
   it("spark only as they go and come, and not again once they stand there, as after a reload", () => {

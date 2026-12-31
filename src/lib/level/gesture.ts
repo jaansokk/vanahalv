@@ -497,7 +497,7 @@ export function approach(feet: Flat, target: Flat, to: Flat | null): Approach {
 /** Somewhere further off she walks all the way to before her hands do anything: the approach, and how long before its hand arrives the gesture then begins, in seconds. */
 export function walkUp(feet: Flat, target: Flat, to: Flat): { approach: Approach; before: number } {
   const before = Math.hypot(to.x - feet.x, to.z - feet.z) / paced(STEP_SPEED);
-  return { approach: { ...approach(feet, target, to), left: APPROACH_S + before }, before };
+  return { approach: { ...approach(to, target, to), left: APPROACH_S + before }, before };
 }
 
 /**

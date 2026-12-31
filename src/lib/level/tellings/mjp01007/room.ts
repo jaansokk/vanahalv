@@ -432,6 +432,8 @@ export const roomScene: Scene = {
       prompt: "into-coals",
       reach: 2.62,
       walksUp: true,
+      // Not out of the nook beside the hearth, or from between it and the bed: the hearth is before her there.
+      from: { x: [by(COALS.x - 2, 0).x, by(COALS.x + 3, 0).x], z: [by(0, HEARTH.z + 0.35).z, by(0, COALS.z + 3).z] },
       offered: (ctx) => newRoom(ctx) && ctx.world.carrying === load,
       act: () => ({ objects: { [load]: { place: { location: ROOM, ...AMONG_THEM } } } }),
     })),
