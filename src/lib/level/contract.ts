@@ -1162,7 +1162,7 @@ export interface GuidanceStepDef {
   /** The persistent clue: shapes and objects of the level that mark the way, there from the start. */
   clue: readonly Id[];
   stir: StirDef;
-  /** The guides permitted for it, in order: the first leads, the next repeats it, and a retry moves one on. None, where the one a discovery reveals is all there is. */
+  /** The guides permitted for it, in order: the first leads, the next repeats it, and a retry moves one on. None, where the one a discovery reveals is all there is, or where nothing leads, as in a small room: then the stir comes again in their place. */
   guides: readonly Id[];
   discoveries?: readonly DiscoveryDef[];
 }

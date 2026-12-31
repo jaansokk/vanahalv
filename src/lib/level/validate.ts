@@ -1422,8 +1422,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           else st.drift.forEach((p, j) => inSome(p, `${path}.stir.drift[${j}]`));
         }
       }
-      const reveals = Array.isArray(x.discoveries) && x.discoveries.some((d) => isRecord(d) && d.reveals !== undefined);
-      if (!Array.isArray(x.guides) || (x.guides.length === 0 && !reveals)) add("bad-guidance", `${path}.guides`, "A step permits one or more guides, in order, or none where a discovery reveals one.");
+      if (!Array.isArray(x.guides)) add("malformed", `${path}.guides`, "guides must be a list, empty where nothing leads and only the stir comes.");
       else for (const id of x.guides) if (typeof id !== "string" || !guideIds.has(id)) add("unknown-reference", `${path}.guides`, `There is no guide ${JSON.stringify(id)}.`);
       if (x.discoveries === undefined) return;
       if (!Array.isArray(x.discoveries)) return add("malformed", `${path}.discoveries`, "discoveries must be a list.");

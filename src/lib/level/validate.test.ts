@@ -1121,7 +1121,6 @@ describe("guidance, watchers and what a variation may change", () => {
       ["unknown-reference", "guidance.steps[1].guides"],
       ["bad-guidance", "guidance.steps[2].target"],
       ["bad-guidance", "guidance.steps[2].clue"],
-      ["bad-guidance", "guidance.steps[2].guides"],
       ["bad-guidance", "guidance.steps[2].discoveries[0].after"],
     ]);
   });
