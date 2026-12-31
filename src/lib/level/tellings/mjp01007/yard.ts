@@ -71,7 +71,8 @@ const itself = made("lane-rail", "rail", { x: FENCE, z: RAIL.middle }, 90, "low"
  * goes along it to the gap, or under the rail beyond. The grown ones who have hold of it stand further along, and
  * once it is up the way is clear for them.
  */
-const TO_THE_GAP = { z: [0.1, 1.2], steps: 28, y: [0.1, 0.8], in: ["low", "low-marked", "lowered", "slipped"] } as const;
+// It begins where the rail gets too low for her: any later, and there is a nook between the two that holds her.
+const TO_THE_GAP = { z: [0.02, 1.2], steps: 30, y: [0.1, 0.8], in: ["low", "low-marked", "lowered", "slipped"] } as const;
 /** How far out from the fence that is: least where the post ends, and from there on more and more. */
 const keptOff = (z: number) => 0.09 + 0.2 * (1.2 - z) + 0.17 * Math.max(0, 1.01 - z);
 const toTheGap: ObjectBox[] = Array.from({ length: TO_THE_GAP.steps }, (_, i) => {

@@ -163,6 +163,22 @@ describe("the rail", () => {
         }
   });
 
+  it("holds nobody by its pin either, with him waiting there: whoever pushes on is off, or by pushing a little to one side", () => {
+    for (const x of [-0.7, -0.5, -0.36])
+      for (const z of [-0.8, -0.55, -0.3, -0.2]) {
+        // To the right, down and to the right, down, and on round, as it is seen from above.
+        const held = Array.from({ length: 16 }, (_, i) => {
+          const [c, n] = [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)];
+          const o = { ...outing(level, "by-the-fire", 852 / 393, home), feet: { x: FENCE + x, y: 0, z } };
+          while (o.t < 3) pushes(o, (0.774 * c + 0.633 * n) * WALK(), (-0.633 * c + 0.774 * n) * WALK());
+          return Math.hypot(o.feet.x - FENCE - x, o.feet.z - z) < 0.8;
+        });
+        // Only squarely onto a post.
+        expect(held.flatMap((h, i) => (h && held[(i + 1) % 16] ? [i * 22.5] : [])), `from ${x}, ${z}`).toEqual([]);
+        expect(held.filter(Boolean).length, `from ${x}, ${z}`).toBeLessThanOrEqual(1);
+      }
+  }, 60_000);
+
   it("holds nobody who comes along the lane and pushes on: she goes through the gap by it, or under it", () => {
     // Right and down on the keyboard, and as a thumb has it, more to the right or more down. Seen from above that is about along the lane, and she comes from the middle of it or a step to either side.
     for (const down of [35, 45, 55])
