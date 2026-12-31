@@ -66,7 +66,9 @@ export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", be
 const BANK_ROWS = 4;
 /** What goes with the house's door as it opens: as long as it is shut, that shows from inside too, where the front wall is out of the way. */
 const LOW_DOOR = "door-low";
-export const OPENED = { [LOW_DOOR]: { state: "open" } } as const;
+/** What of the evening then falls in through it. */
+const FALLS_IN = "light-at-the-door";
+export const OPENED = { [LOW_DOOR]: { state: "open" }, [FALLS_IN]: { state: "in" } } as const;
 /** The poor house's windows from the yard. */
 const HOME_WINDOWS = "home-windows";
 
@@ -84,6 +86,8 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
     undrawn: true,
     of: { building: id },
   });
+  /** The same for the wall that goes away while she is in the room: nothing is there then to hide her. */
+  const goes = (...as: Parameters<typeof plain>): ShapeDef => ({ ...plain(...as), hiddenFrom: [room] });
   const { left, right, front, back, floor } = ROOM;
   /** The trodden bank before the gallery, to walk up from the front and from both sides, where it is lower the further out one comes to it. */
   const slope = (name: string, { at: [x, y, z], size, slope: falls }: ReturnType<typeof ramp>): ShapeDef => ({ id: `${id}-${name}`, at: [at.x + x, base + y, at.z + z], size, ...(falls ? { slope: falls } : {}), undrawn: true, of: { building: id } });
@@ -104,11 +108,11 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
     sources: [
       // The evening through the gaps and the shutter, from the open side, so that faces show. It goes as they close.
       { id: "gaps-light", at: { ...spot({ x: -1.1, z: 0.3 }), y: base + floor + 1.9 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#8fabdf", strength: 20, reach: 10 },
-      { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, poked: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
-      // The long room is warm to its far end. From the open side, so that faces show, and the shelf and what stands on it.
-      { id: "table-light", at: { ...spot({ x: 1.1, z: 1.32 }), y: base + floor + 1.7 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb66e", strength: 20, reach: 9, rises: 5 },
-      // At the open door: the snow's light comes in while the room is dark, and the fire's goes out once it is new. Both are outside, and light nothing in the room.
-      { id: "home-door-snow", at: { x: at.x + DOOR.x, z: at.z + front + 0.9, y: base + 1.6 }, object: door, states: { shut: 0, open: 1 }, active: (ctx) => ctx.world.objects[POOR_IDS.room]?.state !== "new", colour: "#9db8ee", strength: 1.6, reach: 3.5 },
+      { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, poked: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 14, reach: 8.5, rises: 3 },
+      // The long room is warm to its far end. It comes from the far end of the open side, so that it falls on the side of people that is seen, also of whoever stands right at the front.
+      { id: "table-light", at: { ...spot({ x: 2.9, z: 1.33 }), y: base + floor + 1.8 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb66e", strength: 20, reach: 12, rises: 5 },
+      // Before the door. The snow's light lies on the gallery while the room is dark, so that from inside there is seen to be a way out, and most once the door is open. The fire's goes out there once the house is new. Both are outside, and light nothing in the room.
+      { id: "home-door-snow", at: { x: at.x + DOOR.x, z: at.z + front + 0.9, y: base + 1.6 }, object: door, states: { shut: 0.8, open: 1 }, active: (ctx) => ctx.world.objects[POOR_IDS.room]?.state !== "new", colour: "#9db8ee", strength: 3.4, reach: 4 },
       { id: "home-door-fire", at: { x: at.x + DOOR.x + 0.3, z: at.z + front + 0.9, y: base + 1.6 }, object: door, states: { shut: 0, open: 1 }, active: (ctx) => ctx.world.objects[POOR_IDS.room]?.state === "new", colour: "#ff9d4d", strength: 3, reach: 5 },
       { id: "home-light", at: { x: at.x + (YARD_WINDOWS[0]!.x + YARD_WINDOWS[1]!.x) / 2, z: at.z + YARD_WINDOWS[0]!.z + 1.3, y: base + 1.3 }, object: HOME_WINDOWS, states: { dark: 0, lit: 1 }, colour: "#ff9d4d", strength: 3.5, reach: 5 },
     ] as LightSourceDef[],
@@ -116,11 +120,11 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       ...without(placed.shapes, ...LEFT_OUT),
       plain("floor", [left, right], [house.plinths[0]!.max[1], floor], [back, front]),
       plain("left-wall", [left - 0.12, left + 0.12], [0.4, TOP], [house.walls[2]!.from, house.walls[2]!.to]),
-      plain("front-left", [left, -3.6], [floor, TOP], [front - 0.05, front + 0.05]),
-      plain("front-right", [-0.8, right], [floor, TOP], [front - 0.05, front + 0.05]),
+      goes("front-left", [left, -3.6], [floor, TOP], [front - 0.05, front + 0.05]),
+      goes("front-right", [-0.8, right], [floor, TOP], [front - 0.05, front + 0.05]),
       ...bank,
       // Nobody steps from it onto the stones under the wall.
-      plain("over-the-stones", [-1, right], [floor, 1], [house.walls[1]!.at, house.plinths[0]!.max[2]]),
+      goes("over-the-stones", [-1, right], [floor, 1], [house.walls[1]!.at, house.plinths[0]!.max[2]]),
     ],
     objects: [
       ...placed.objects,
@@ -134,9 +138,10 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       put("plain-stool", "host", POOR.host, { state: "below" }),
       put("low-shelf", "shelf", POOR.shelf, { state: "below" }),
       // The way in and out, seen from both sides.
-      ...([["farmhouse-doorway", "doorway", undefined, floor], ["farmhouse-door-snowlight", "doorway-snow", "home-door-snow", floor], ["farmhouse-door-fire", "doorway-fire", "home-door-fire", 0], ["trodden-bank", "trodden", undefined, 0]] as const).map(
+      ...([["farmhouse-doorway", "doorway", undefined, floor], ["farmhouse-door-fire", "doorway-fire", "home-door-fire", 0], ["trodden-bank", "trodden", undefined, 0]] as const).map(
         ([made, key, glowsWith, y]) => placeMade(made, { id: `${id}-${key}`, name: names.room, location: outside, at: { x: at.x, z: at.z, y: base + y }, solidIn: [], ...(glowsWith ? { glowsWith } : {}) }).object,
       ),
+      placeMade("farmhouse-door-snowlight", { id: FALLS_IN, name: names.room, location: outside, at: { x: at.x, z: at.z, y: base + floor }, state: "shut-out", solidIn: [], glowsWith: "home-door-snow" }).object,
       { ...placeMade("farmhouse-door-low", { id: LOW_DOOR, name: names.room, location: room, at: { x: at.x, z: at.z, y: base + floor }, state: "shut", solidIn: [] }).object, hiddenFrom: [outside] },
       // From the yard, once the house is new, the fire shows in its windows too.
       { ...placeMade("farmhouse-panes", { id: HOME_WINDOWS, name: names.light, location: outside, at: { x: at.x, z: at.z, y: base + HOME_PANES }, solidIn: [] }).object, hiddenFrom: [room] },

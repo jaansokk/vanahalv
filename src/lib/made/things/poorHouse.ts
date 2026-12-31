@@ -638,6 +638,7 @@ const doorwaySnow: MadeThing = {
       }, (x, _y, z) => fades(0, 0.35, 1 - Math.abs(x - wayAt(z).x) / wayAt(z).half)),
     ];
   },
+  states: { in: { label: "In at the open door", seconds: 0.5 }, "shut-out": { label: "Shut out", parts: { body: { light: 0 } } } },
   body: [{ at: [-2, 0.01, 1], size: [1, 0.02, 3.6] }],
   references: [],
   changed: "",

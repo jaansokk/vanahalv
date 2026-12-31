@@ -1,9 +1,14 @@
 // The cold room by the level's rules: what is offered at its table and its hearth, before he is awake and after.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
+import { madeCover } from "../../../made/cover";
+import { ELLI } from "../../../traversal/body";
 import level from "../mjp01007.level";
+import { stepFades } from "../../fading";
+import { CONCEALMENT, bodyHidden, hiddenBy, occluders } from "../../occlusion";
 import { does, offered } from "../../playTesting";
-import { TABLE } from "./room";
+import { shotAt, shotPose } from "../../turns";
+import { SHELF, TABLE } from "./room";
 import { through } from "./through";
 import { by } from "./way";
 
@@ -44,5 +49,37 @@ describe("the stick in the cold ash", () => {
   it("is offered again once the coals are in the room", () => {
     expect(isOffered(at("the-coals-are-cold"))).toBe(true);
     expect(held(at("the-coals-are-cold")).world.solved).toContain("fire-lit");
+  });
+});
+
+describe("Elli in the room", () => {
+  /** Her head, shoulders, hands, hips, knees and feet, as a grown body's, so far aside and so high, turned to the camera. */
+  const JOINTS = [[0, 1.66], [0, 1.48], [-0.2, 1.36], [0.2, 1.36], [-0.24, 0.84], [0.24, 0.84], [-0.1, 0.92], [0.1, 0.92], [-0.1, 0.48], [0.1, 0.48], [-0.1, 0.08], [0.1, 0.08]] as const;
+  /** What of her the camera doesn't see where she stands at `p`: how many of her points, and whether she counts as hidden. */
+  const seenAt = (state: LevelState, p: Place) => {
+    const feet = { x: p.x, y: 0.45, z: p.z };
+    const shot = shotAt(level, p.location, feet);
+    const eye = shotPose(shot, feet).position;
+    const solids = hiddenBy(occluders(level, state.world, stepFades(level, state.world, shot)));
+    const cover = madeCover(level, state.world);
+    const sight = (from: typeof eye, to: typeof eye) => solids(from, to) || cover(from, to);
+    const points = JOINTS.map(([aside, up]) => ({ x: p.x + aside * ELLI.scale * 0.7, y: 0.45 + up * ELLI.scale, z: p.z - aside * ELLI.scale * 0.7 }));
+    return { hidden: points.filter((to) => sight(eye, to)).length, concealed: bodyHidden({ eye, points }, sight, CONCEALMENT.enter) };
+  };
+  const along = (from: number, to: number) => Array.from({ length: Math.floor((to - from) / 0.4) + 1 }, (_, i) => from + i * 0.4);
+
+  it.each(["start", "the-coals-are-cold", "the-new-house", "enough", "the-choice"])("is never taken for hidden on its floor, and nothing at all is before her in the front half: %s", (step) => {
+    const state = at(step);
+    const right = step === "start" || step === "the-coals-are-cold" ? -0.6 : 4.3;
+    for (const x of along(-4.2, right)) {
+      for (const z of along(-2.4, 1.1)) {
+        // Where the shelf or the table stands she can't be.
+        if (Math.abs(x - SHELF.x) < 0.8 && z > 0.6) continue;
+        const { hidden, concealed } = seenAt(state, inRoom(x, z));
+        expect(concealed, `${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+        // But for the frame of the door, and the shelf.
+        if (z > -0.3 && x > 1.6) expect(hidden, `${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(0);
+      }
+    }
   });
 });
