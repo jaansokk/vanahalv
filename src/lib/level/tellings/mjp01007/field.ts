@@ -69,7 +69,7 @@ const moments: MomentDef[] = [
       { seconds: 2.3, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "empty" } }, face: { rich: TALL, tall: ASKS } },
       // As they fall into his shirt the windows go out.
       { seconds: 2.4, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "full" }, ...windowsAre("dark") }, face: { rich: TALL, tall: ASKS } },
-      { seconds: 2.8, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "ash-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
+      { seconds: 2.8, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "travellers-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
       { seconds: 1.4, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: BEFORE_HIS_DOOR.z }, tall: THE_FIRE } },
     ],
   },
@@ -91,7 +91,7 @@ const arrivals: ArrivalDef[] = [
       stage: "his-turn",
       // There he stands his ground, or he would make room for her right before the latch.
       companions: { rich: waitsAt(BEFORE_HIS_DOOR, { does: "stand" }), tall: waitsAt(TALL, KEEPS_THE_FIRE.tall), bent: waitsAt(BENT, KEEPS_THE_FIRE.bent) },
-      objects: { "his-shirt": { state: "full" }, ...windowsAre("dark"), "ash-fire": { state: "banked" } },
+      objects: { "his-shirt": { state: "full" }, ...windowsAre("dark"), "travellers-fire": { state: "banked" } },
       solve: "second-gift",
       checkpoint: "by-the-fire-again",
     }),
@@ -101,7 +101,7 @@ const arrivals: ArrivalDef[] = [
 export const fieldScene: Scene = {
   text: {
     field: ["The field by the forest", "Põld metsa ääres"],
-    "ash-fire": ["the fire", "lõke"],
+    "travellers-fire": ["the fire", "lõke"],
     shirt: ["the coals in his shirt", "söed särgis"],
     "hold-out-hem": ["Hold out your hem", "Hoia särgisaba välja"],
   },
@@ -109,7 +109,7 @@ export const fieldScene: Scene = {
     { id: PLACE, name: "field", kind: "exterior", view: "iso", area: { x: [FIELD.west, FIELD.east], z: [FIELD.back, FIELD.front] } },
   ],
   sources: [
-    { id: "fire-light", object: "ash-fire", at: { x: FIRE.x, z: FIRE.z + 0.2, y: 0.5 }, colour: "#ff8a3c", strength: 6, reach: 7.5, states: { out: 0, banked: 0.08, scooped: 0.85 } },
+    { id: "fire-light", object: "travellers-fire", at: { x: FIRE.x, z: FIRE.z + 0.2, y: 0.5 }, colour: "#ff8a3c", strength: 6, reach: 7.5, states: { out: 0, banked: 0.08, scooped: 0.85 } },
     shirtLight("shirt"),
     shirtLight("his-shirt"),
   ],
@@ -122,7 +122,7 @@ export const fieldScene: Scene = {
     bound("field-west", [-23.4, -23.2], [FIELD.back, -17]),
   ],
   objects: [
-    placeMade("traveller-fire", { id: "ash-fire", name: "ash-fire", location: PLACE, at: FIRE, yaw: 39, state: "out", hiddenIn: ["out"] }).object,
+    placeMade("traveller-fire", { id: "travellers-fire", name: "travellers-fire", location: PLACE, at: FIRE, yaw: 39, state: "out", hiddenIn: ["out"] }).object,
     // The fence with the rail goes on along the field.
     ...Array.from({ length: 5 }, (_, i) => placeMade("pole-fence-snow", { id: `field-fence-${i}`, name: "fence", location: PLACE, at: { x: FENCE, z: POOR_YARD_ENDS + 0.2 - 2.5 * (i + 0.5) }, yaw: 90 }).object),
     // What each brother has in the front of his shirt.

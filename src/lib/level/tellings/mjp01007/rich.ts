@@ -95,7 +95,7 @@ const moments: MomentDef[] = [
       { seconds: 1.1, objects: doorLightIs("shut"), does: { rich: "pull-shut" }, face: { rich: ASKS }, walk: { poor: TURNED_AWAY } },
       { seconds: 0.4, vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
       // Across the field, by the forest, a second light has come up.
-      { seconds: 2.9, away: FROM_HIS_PORCH, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
+      { seconds: 2.9, away: FROM_HIS_PORCH, objects: { "travellers-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
     ],
   },
   ...(["shaken", "shaken-again"] as const).flatMap((state): MomentDef[] => [
@@ -222,7 +222,7 @@ export const richScene: Scene = {
         if (!ctx.solved("refused") && near(ctx, "poor", D, 5))
           return {
             stage: "refusal",
-            objects: { ...doorStands("slammed"), "ash-fire": { state: "burning" } },
+            objects: { ...doorStands("slammed"), "travellers-fire": { state: "burning" } },
             companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall, KEEPS_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, KEEPS_THE_FIRE.bent) },
             solve: "refused",
             checkpoint: "in-the-rich-yard",

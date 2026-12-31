@@ -331,7 +331,7 @@ const arrivals: ArrivalDef[] = [
     id: "home-with-the-fire",
     area: { x: [by(-4.7, 0).x, by(-0.5, 0).x], z: [by(0, -2.8).z, by(0, 1.2).z] },
     active: (ctx) => ctx.solved("rail-home") && !ctx.solved("coals-down") && ctx.companion("poor")?.location === ROOM,
-    act: () => ({ stage: "coals-tipped-out", objects: { shirt: { state: "spilt" }, coals: { state: "cold" }, "ash-fire": { state: "out" } }, companions: { poor: waitsAt(BY_THE_COALS), tall: AWAY, bent: AWAY }, solve: "coals-down", checkpoint: "in-the-room" }),
+    act: () => ({ stage: "coals-tipped-out", objects: { shirt: { state: "spilt" }, coals: { state: "cold" }, "travellers-fire": { state: "out" } }, companions: { poor: waitsAt(BY_THE_COALS), tall: AWAY, bent: AWAY }, solve: "coals-down", checkpoint: "in-the-room" }),
   },
 ];
 

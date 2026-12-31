@@ -52,8 +52,8 @@ const steps: GuidanceStepDef[] = [
   { id: "go-out", objective: "door-open", target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
   { id: "raise-the-rail", objective: "rail-up", target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "ask-his-brother", objective: "refused", target: place("rich-yard", { x: RICH_DOOR.x - 0.1, z: RICH_DOOR.z + 0.15, y: RICH_DOOR.floor + 0.8 }), clue: ["windows"], stir: snow("rich-yard", { x: RICH_DOOR.x + 0.9, z: RICH_DOOR.z + 2.2 }), guides: ["hare-to-the-windows"] },
-  { id: "see-the-fire", objective: "asked", target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["ash-fire"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: ["hare-to-the-fire"] },
-  { id: "show-the-fold", objective: "gift", target: place(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1.45, y: 0.6 }), clue: ["ash-fire"], stir: sparks(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1, y: 0.5 }), guides: [] },
+  { id: "see-the-fire", objective: "asked", target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["travellers-fire"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: ["hare-to-the-fire"] },
+  { id: "show-the-fold", objective: "gift", target: place(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1.45, y: 0.6 }), clue: ["travellers-fire"], stir: sparks(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1, y: 0.5 }), guides: [] },
   { id: "go-in-first", objective: "rail-home", target: place("poor-yard", { x: STUMP.x, z: STUMP.z }), clue: ["stump", "rail"], stir: snow("poor-yard", { x: STUMP.x, z: STUMP.z, y: STUMP.high }), guides: ["hare-through-the-gap"] },
   { id: "bring-it-home", objective: "coals-down", target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door"], stir: snow("poor-yard", { x: STEP.x, z: STEP.z + 0.6 }), guides: [] },
   { id: "try-the-stick-again", objective: "fire-lit", target: place(ROOM, by(HEARTH.x + 0.08, HEARTH.z + 0.66, FLOOR + 0.3)), clue: ["hearth"], stir: { ...snow(ROOM, by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.3)), colour: ASHES }, guides: [] },
@@ -74,7 +74,7 @@ const steps: GuidanceStepDef[] = [
   { id: "the-rail-or-his-place", objective: "rail-for-him", when: (ctx) => chooses(ctx) && is(ctx, "rail"), target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "in-at-the-door-or-out", objective: "rail-for-him", when: chooses, target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door", "rail"], stir: sparks("poor-yard", { x: POOR_DOOR.x, z: POOR_DOOR.z + 0.5, y: FLOOR + 0.9 }, { x: STEP.x - 0.6, z: STEP.z + 0.4, y: 1 }, { x: STEP.x - 3.4, z: STEP.z + 1.4, y: 0.9 }), guides: [] },
   // Once she has made her choice, the fire shows him and her the way.
-  { id: "his-turn-at-the-fire", objective: "second-gift", when: (ctx) => ctx.solved("rail-for-him"), target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["ash-fire", "windows"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
+  { id: "his-turn-at-the-fire", objective: "second-gift", when: (ctx) => ctx.solved("rail-for-him"), target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["travellers-fire", "windows"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
 ];
 
 /** Sooner than the game's own 15 seconds: the rooms are small, and whoever has looked round one has soon seen all there is. */

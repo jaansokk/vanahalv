@@ -93,7 +93,7 @@ const moments: MomentDef[] = [
       // In at the door he looks, and out along the lane.
       { seconds: 0.7, face: { rich: IN_AT_THE_DOOR, poor: IN_AT_THE_DOOR } },
       { seconds: 2, away: THE_FREE_END },
-      { seconds: 2, away: THEIR_FIRE, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, does: KEEPING.does, face: { ...KEEPING.face, rich: { x: FENCE, z: 0 } } },
+      { seconds: 2, away: THEIR_FIRE, objects: { "travellers-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, does: KEEPING.does, face: { ...KEEPING.face, rich: { x: FENCE, z: 0 } } },
       { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },
@@ -185,7 +185,7 @@ const arrivals: ArrivalDef[] = [
         bent: waitsAt(BY_THE_FIRE.bent, KEEPS_THE_FIRE.bent),
       },
       // The fire is there to see all the while, and so is his place, with its steam.
-      objects: { "ash-fire": { state: "burning" } },
+      objects: { "travellers-fire": { state: "burning" } },
       solve: "confided",
       checkpoint: "on-the-step",
     }),
