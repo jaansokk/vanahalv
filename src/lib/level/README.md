@@ -684,7 +684,7 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 - The dark `foreground` stays under that line too, and all but its grass has its foot below the picture.
 - Through a turn, the backdrop and the foreground give way with the camera, and the fog thins with it. Side views that adjoin have the same backdrop, since another country behind her comes too suddenly there; it changes only with the time of day, or where a stretch seen from above lies between. From above there is no backdrop.
 - A night is drawn dark for a large screen. On a phone out of doors little of it can be seen, so give a place played by night more `light`, about 2, and look at it at 667 × 375.
-- `mist` and `fog` never clear a sky: the floors of [atmosphere.ts](../atmosphere.ts) hold. Mist thins where it lies before her.
+- `mist` and `fog` never clear a sky: the floors of [atmosphere.ts](../atmosphere.ts) hold. Mist thins where it lies before her, and there is none while she is in a room, which stands open to it from above.
 - Under reduced motion the grass and the water are still.
 
 **How to lay out a landscape.**
