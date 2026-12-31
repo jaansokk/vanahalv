@@ -8,20 +8,20 @@ import type { LevelContext, LightDef } from "@vanahalv/level";
 /** The seams along x, from the rich house to the poor one. At each the ground is clear for 2.5 m to either side of the lane. */
 export const SEAM = {
   /** From the rich yard, seen from above, to the lane, seen from the side: a turn over -36 to -31.2. */
-  richYard: -31.4,
+  richYard: -31.35,
   /** From the lane to the poor yard, seen from above: a turn over -18 to -14.5. */
   poorYard: -16.2,
 } as const;
 
-/** The middle of each house. Both fronts face +z, towards the camera. */
-export const POOR = { x: 0, z: -5 } as const;
+/** The middle of each house. Both fronts face +z, towards the camera. Grown people look for their way on a grid of 0.3 m, and with the poor house 4 cm aside a line of it goes in between the gallery's post and wall. */
+export const POOR = { x: -0.04, z: -5 } as const;
 export const RICH = { x: -33.2, z: -15 } as const;
 /** A spot by the middle of the poor house. */
 export const by = (x: number, z: number, y?: number) => ({ x: POOR.x + x, z: POOR.z + z, ...(y === undefined ? {} : { y }) });
 
 /** The poor house's door, its floor, and the boulder before its gallery, which is the step. */
-export const POOR_DOOR = { x: -2.125, z: -3.6, floor: 0.45 } as const;
-export const STEP = { x: -1.45, z: -1.5 } as const;
+export const POOR_DOOR = { ...by(-2.125, 1.4), floor: 0.45 } as const;
+export const STEP = by(-1.45, 3.5);
 /** The rich house's door, in the front wall, and the block that the light from it just reaches. */
 export const RICH_DOOR = { x: -33.2, z: -12, floor: 0.47 } as const;
 export const BLOCK = { x: -33, z: -8.2 } as const;
@@ -35,9 +35,11 @@ export const RAIL = { pin: -1.2, fork: 1.1, middle: -0.05 } as const;
 export const GAP = { from: 1.2, to: 1.75, middle: 1.48 } as const;
 export const STUMP = { x: -11.45, z: 1.35, high: 0.45 } as const;
 
-/** The ash behind the lane, and the travellers' fire before its trunk. */
+/** The ash behind the lane, and the travellers' fire by its trunk, far enough back for people to pass between it and Elli on her line. */
 export const ASH = { x: -21.2, z: 0 } as const;
-export const FIRE = { x: -23.2, z: -1.2 } as const;
+export const FIRE = { x: -23.2, z: -2 } as const;
+/** Where the rich brother stops before he steps up to them. */
+export const BEFORE_THEM = { x: -19.4, z: -0.85 } as const;
 
 /** The ice: a small puddle by the apple trees, and a long one right across the lane. */
 export const PUDDLE = { x: [-7.5, -4.5], z: [3.4, 5.6] } as const;

@@ -7,17 +7,19 @@ import { FIRE, SEAM } from "./way";
 export const MADE = { poor: person("man-poor", "man-bareheaded"), rich: person("man-rich", "man-stout"), kinsman: "man-young", kinswoman: "woman-plain", tall: "traveller-tall", bent: "traveller-bent" } as const;
 export type Who = keyof typeof MADE;
 
+/** The poor house's door is 1.7 m high, and nobody bends their head yet. */
+const UNDER_THE_LINTEL = 1.68;
 const cast = (id: Who): CompanionDef => {
   const { asset, height } = placePerson(MADE[id]);
-  return { id, name: id, asset: asset!, height, walks: true, starts: "away" };
+  return { id, name: id, asset: asset!, height: id === "tall" ? height : Math.min(height, UNDER_THE_LINTEL), walks: true, starts: "away" };
 };
 
 /** By the fire under the ash, seen from the side: the tall one across the fire from whoever asks, the bent one behind it. */
 export const BY_THE_FIRE = {
   tall: { x: FIRE.x + 1.05, z: FIRE.z + 0.25 },
-  bent: { x: FIRE.x + 0.1, z: FIRE.z - 0.75 },
+  bent: { x: FIRE.x + 0.1, z: FIRE.z - 0.65 },
   /** Where each brother in turn stands to ask, with his own way home, or his windows, behind him. */
-  asks: { x: FIRE.x - 0.95, z: FIRE.z + 0.35 },
+  asks: { x: FIRE.x - 0.95, z: FIRE.z + 0.45 },
 } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [

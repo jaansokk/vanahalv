@@ -9,7 +9,7 @@
 import { bound, flat, type ArrivalDef, type BeatDef, type LevelContext, type MomentDef, type ObjectBox, type Outcome, type Scene } from "@vanahalv/level";
 import { FOLLOWS, his, ROLLED, waitsAt, type Who } from "./cast";
 import { thing } from "./standin";
-import { AIR, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
+import { AIR, BEFORE_THEM, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
 
 const PLACE = "poor-yard";
 export const EDGE = { west: SEAM.poorYard, east: 8, north: -14, south: 9 } as const;
@@ -29,11 +29,13 @@ const rail = (ctx: LevelContext) => ctx.world.objects.rail!.state;
 export const isLow = (ctx: LevelContext) => rail(ctx) !== "high";
 const fromTheHouse = (ctx: LevelContext) => (ctx.at?.x ?? 0) > FENCE;
 
+/** Whether the rail may be lifted for the rich brother: until she has pulled out his stool. */
+const forHim = (ctx: LevelContext) => ctx.solved("confided") && !ctx.solved("rail-for-him") && f(ctx).chosen !== "the-stool";
 /** Who has to get through now, and which way: out to his brother's, or home with his shirt full, or, later on, out to the travellers. */
 const goes = (ctx: LevelContext): { who: Who; to: "lane" | "house"; full: boolean } | null => {
   if (!f(ctx).crossed) return { who: "poor", to: "lane", full: false };
   if (ctx.solved("gift") && !ctx.solved("rail-home")) return { who: "poor", to: "house", full: true };
-  if (ctx.solved("confided") && !ctx.solved("rail-for-him")) return { who: "rich", to: "lane", full: false };
+  if (forHim(ctx)) return { who: "rich", to: "lane", full: false };
   return null;
 };
 
@@ -123,7 +125,7 @@ const arrivals: ArrivalDef[] = [
     id: "out-through-the-rail",
     area: { x: [EDGE.west - 14, EDGE.east], z: [EDGE.north, EDGE.south] },
     active: (ctx) => ctx.solved("confided") && !ctx.solved("rail-for-him") && f(ctx).chosen === "the-rail" && near(ctx, "rich", THROUGH.lane, 0.6) && clear(ctx),
-    act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt({ x: -20.6, z: -0.95 }) }, solve: "rail-for-him", checkpoint: "in-the-yard" }),
+    act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt(BEFORE_THEM) }, solve: "rail-for-him", checkpoint: "in-the-yard" }),
   },
   // Nobody has to get through any more, or yet, and she has propped it for the fun of it: it rocks out of its notch.
   { id: "it-drops", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] }, after: 6, active: (ctx) => !isLow(ctx) && goes(ctx) === null && clear(ctx), act: () => ({ objects: { rail: { state: "low-marked" } } }) },
@@ -172,11 +174,11 @@ export const yardScene: Scene = {
       target: { place: { location: PLACE, x: FENCE, z: RAIL.fork, y: 0.7 } },
       prompt: "lift-rail",
       reach: 1.7,
-      offered: (ctx) => isLow(ctx) && !(ctx.solved("confided") && !ctx.solved("rail-for-him") && fromTheHouse(ctx)) && (goes(ctx)?.full !== false || goes(ctx)?.who !== "poor" || ctx.solved("door-open")),
+      offered: (ctx) => isLow(ctx) && !(forHim(ctx) && fromTheHouse(ctx)) && (goes(ctx)?.full !== false || goes(ctx)?.who !== "poor" || ctx.solved("door-open")),
       act: lift,
     },
     // The choice has words of its own, and a place of its own: only from the house's side.
-    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, x: FENCE + 0.2, z: RAIL.fork, y: 0.7 } }, prompt: "lift-rail-for-him", reach: 1.5, consequential: true, offered: (ctx) => isLow(ctx) && ctx.solved("confided") && !ctx.solved("rail-for-him") && fromTheHouse(ctx), act: lift },
+    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, x: FENCE + 0.2, z: RAIL.fork, y: 0.7 } }, prompt: "lift-rail-for-him", reach: 1.5, consequential: true, offered: (ctx) => isLow(ctx) && forHim(ctx) && fromTheHouse(ctx), act: lift },
   ],
   arrivals,
   moments,

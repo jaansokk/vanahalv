@@ -5,6 +5,7 @@
 import { defineLevel, joinScenes, type Scene } from "@vanahalv/level";
 import { COMPANIONS, NAMES } from "./mjp01007/cast";
 import { feastScene } from "./mjp01007/feast";
+import { hintsScene } from "./mjp01007/hints";
 import { laneScene } from "./mjp01007/lane";
 import { PASSAGES } from "./mjp01007/passages";
 import { richScene } from "./mjp01007/rich";
@@ -14,7 +15,7 @@ import { yardScene } from "./mjp01007/yard";
 
 const common: Scene = { text: { title: ["A shirtful of fire", "Särgitäis tuld"], ...NAMES }, lights: LIGHTS };
 
-const { strings, land, ...lists } = joinScenes([common, roomScene, yardScene, richScene, laneScene, feastScene]);
+const { strings, land, ...lists } = joinScenes([common, roomScene, yardScene, richScene, laneScene, feastScene, hintsScene]);
 
 /** The order in which they are solved, whichever scene each belongs to. */
 const ORDER = ["woken", "door-open", "rail-up", "refused", "asked", "gift", "rail-home", "coals-down", "fire-lit", "new-house", "first-bowl", "enough", "guests-in", "confided", "rail-for-him", "second-gift"];

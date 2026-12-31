@@ -18,7 +18,9 @@ export const STANDS = {
   byTheShutter: spot(-4.1, 0.4),
   byTheBowl: spot(TABLE.left + 0.2, TABLE.z + 0.8),
   byTheCoals: spot(COALS.x - 0.5, COALS.z + 0.85),
+  /** At its open end, and before it. */
   byTheShelf: spot(3.2, 0.55),
+  beforeTheShelf: spot(3.85, 1.25),
   byTheStool: spot(TABLE.left - 0.35, TABLE.z + 0.35),
   onTheStep: [STEP.x - 0.2, STEP.z + 0.5],
   houseSide: [FENCE + 0.75, 1.75],
@@ -105,6 +107,7 @@ export function throughTheStool(level: LevelModule): Passed[] {
   const { step, walks, act, passed } = p;
   walks([-2.125, -3], S.byTheDoor, S.byTheStool);
   act("pull-out-the-stool");
+  walks(S.byTheDoor);
   step("the-end");
   return passed;
 }

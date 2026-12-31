@@ -61,7 +61,7 @@ const moments: MomentDef[] = [
     // He opens, and the light falls out to the block. One holds out his hands, and the other puts his bread behind him.
     id: "refusal",
     beats: [
-      { seconds: 0.8, waits: 3, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, ASKS.x + 0.42], z: [D.z, D.z + 2.2] } } },
+      { seconds: 0.8, waits: 5, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, ASKS.x + 0.6], z: [D.z, D.z + 2.2] } } },
       { seconds: 1.2, enter: { rich: INSIDE }, walk: { rich: ON_THE_SILL }, objects: { "rich-door": { state: "latch-up" } }, face: { poor: AT_THE_DOOR } },
       { seconds: 4.8, objects: { "rich-door": { state: "open" } }, quote: "to-his-brother", does: { poor: his("poor", "ask-fire") }, face: { poor: ON_THE_SILL, rich: ASKS } },
       { seconds: 3.4, quote: "i-wont", does: { rich: his("rich", "hide-bread"), poor: his("poor", "ask-fire") }, face: { poor: ON_THE_SILL, rich: ASKS } },
@@ -84,9 +84,11 @@ const moments: MomentDef[] = [
     // In he goes sideways, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
     id: "his-own-fire",
     beats: [
-      { seconds: 0.7, objects: { "rich-door": { state: "latch-up" } }, elli: { face: LATCH } },
-      { seconds: 1, objects: { "rich-door": { state: "open" } }, elli: { leaves: { x: [D.x - 0.9, D.x + 0.4], z: [D.z, D.z + 2.6] }, face: AT_THE_DOOR }, away: { location: HOLLOW, at: { x: -30.4, z: -10.2, y: 0.9 }, distance: 1 } },
-      { seconds: 2, waits: 2.5, walk: { rich: INSIDE } },
+      // She steps aside while it is still shut, or she would back into his hall.
+      { seconds: 0.9, waits: 2, objects: { "rich-door": { state: "latch-up" } }, elli: { leaves: { x: [D.x - 0.9, D.x + 0.4], z: [D.z, D.z + 2.6] }, face: LATCH } },
+      { seconds: 1, objects: { "rich-door": { state: "open" } }, elli: { face: AT_THE_DOOR }, away: { location: HOLLOW, at: { x: -30.4, z: -10.2, y: 0.9 }, distance: 1 } },
+      { seconds: 0.8, waits: 2, walk: { rich: { x: D.x, z: D.z + 0.55, y: D.floor } } },
+      { seconds: 1.6, waits: 2, walk: { rich: INSIDE } },
       { seconds: 2.4, does: { rich: his("rich", "tip-out") }, face: { rich: { x: D.x, z: D.z + 3 } }, objects: { shirt: { state: "spilt" }, "hall-coals": { state: "runners" } } },
       { seconds: 2.2, objects: { windows: { state: "lit" }, "hall-coals": { state: "gone" } } },
       { seconds: 4.5, does: { rich: his("rich", "empty-palm") }, face: { rich: { x: D.x, z: D.z + 3 } } },

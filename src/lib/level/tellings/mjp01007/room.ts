@@ -7,7 +7,7 @@
 // its place as it fills. Five places are enough.
 
 import { openDoors, placeBook, placeBuilding, placeMade, without, type ArrivalDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene } from "@vanahalv/level";
-import { AWAY, FOLLOWS, his, waitsAt } from "./cast";
+import { AWAY, comesTo, FOLLOWS, his, waitsAt } from "./cast";
 import { thing } from "./standin";
 import { by, near, POOR } from "./way";
 
@@ -20,7 +20,7 @@ const inRoom = (x: number, z: number, y = FLOOR) => ({ location: ROOM, ...by(x, 
 export const HEARTH = { x: -2.55, z: -2.3 } as const;
 /** Before the hearth, where he tips them out. */
 export const COALS = { x: -2.35, z: -0.95 } as const;
-const SHUTTER = { x: -4.72, z: 0.35, y: FLOOR + 0.72 } as const;
+export const SHUTTER = { x: -4.72, z: 0.35, y: FLOOR + 0.72 } as const;
 const BED = { x: -4.1, z: -1.75 } as const;
 /** The table grows to the right from its left end, which stays. */
 export const TABLE = { left: -1.15, z: -0.75, short: 0.8, long: 3.4, low: 0.5, high: 0.62 } as const;
@@ -28,18 +28,18 @@ const top = (x: number, z: number, high: number = TABLE.high) => by(TABLE.left +
 /** The five places: the guest's by the door end, the host's at the far end, and three along the bench behind. */
 export const PLACES = { host: { x: TABLE.long - 0.3, z: 0 }, second: { x: 2.35, z: -0.16 }, third: { x: 1.6, z: -0.16 }, fourth: { x: 0.95, z: -0.16 }, guest: { x: 0.3, z: 0 } } as const;
 export const STOOLS = {
-  host: { ...by(TABLE.left + TABLE.long + 0.28, TABLE.z), y: FLOOR },
+  host: { ...by(TABLE.left + TABLE.long + 0.52, TABLE.z), y: FLOOR },
   tucked: { ...by(TABLE.left + 0.12, TABLE.z), y: FLOOR },
-  out: { ...by(TABLE.left - 0.35, TABLE.z), y: FLOOR },
+  out: { ...by(TABLE.left - 0.52, TABLE.z), y: FLOOR },
 } as const;
 export const BENCH = { x: TABLE.left + 1.75, z: TABLE.z - 0.68 } as const;
 /** Along the table, well away from the stool. */
 const BOOK_AFTER = top(1.95, 0.2);
-const SHELF = { x: 3.95, z: 0.55 } as const;
+export const SHELF = { x: 3.95, z: 0.55 } as const;
 /** Where he stands: by the coals, to one side of them and out of her way, and by the hearth. */
 const BY_THE_COALS = by(COALS.x + 0.95, COALS.z + 0.75, FLOOR);
 const BY_THE_HEARTH = by(HEARTH.x + 0.75, HEARTH.z + 0.85, FLOOR);
-export const BY_HIS_PLACE = by(TABLE.left + TABLE.long + 0.35, TABLE.z + 0.75, FLOOR);
+export const BY_HIS_PLACE = by(TABLE.left + TABLE.long + 0.52, TABLE.z + 0.75, FLOOR);
 
 const f = (ctx: LevelContext) => ctx.world.facts;
 
@@ -107,7 +107,7 @@ const book = placeBook({ id: "book", name: "book", location: ROOM, at: top(0.6, 
 const LOADS = ["bowl", "top-bowl", "nest"] as const;
 type Load = (typeof LOADS)[number];
 const loadOf = (ctx: LevelContext): Load | null => LOADS.find((id) => ctx.world.carrying === id) ?? null;
-/** How many places are laid: his own first, and then the next one along. */
+/** How many of the four places beside his own are laid, one after the next along the table. */
 const laid = (ctx: LevelContext) => (f(ctx).laid as number | null) ?? 0;
 const NEXT = ["second", "third", "fourth", "guest"] as const;
 
@@ -115,35 +115,29 @@ const COALS_AT = { ...by(COALS.x, COALS.z), y: FLOOR + 0.1 } as const;
 const HOT: BeatDef = { seconds: 1.8, objects: { coals: { state: "glowing" } }, elli: { face: COALS_AT, leaves: { x: [by(COALS.x - 0.5, 0).x, by(COALS.x + 0.5, 0).x], z: [by(0, COALS.z - 0.5).z, by(0, COALS.z + 0.5).z] } } };
 /** He covers the last red one with his hand. */
 const ENOUGH: BeatDef[] = [
-  { seconds: 1.6, objects: { bread: { state: "split" }, "host-bread": { state: "rest" }, "guest-bread": { state: "rest" }, coals: { state: "one-red" } }, waits: 2, walk: { poor: BY_THE_COALS } },
+  { seconds: 1.6, elli: { face: top(1.7, 0.18) }, objects: { bread: { state: "split" }, "host-bread": { state: "rest" }, "guest-bread": { state: "rest" }, coals: { state: "one-red" } }, waits: 2, walk: { poor: BY_THE_COALS } },
   { seconds: 4.2, quote: "now-enough", does: { poor: his("poor", "palm-down") }, face: { poor: COALS_AT }, elli: { face: COALS_AT } },
 ];
-/** What comes of a load set among the coals, for each way the last of them can come. */
-const fills = (id: string, states: BeatDef["objects"], last: boolean): MomentDef => ({
-  id,
-  beats: [HOT, { seconds: 2.4, waits: 2, walk: { poor: by(TABLE.left + 1.4, TABLE.z + 0.75, FLOOR) }, objects: states! }, ...(last ? ENOUGH : [{ seconds: 1.4, walk: { poor: BY_THE_COALS } }])],
+/** What comes of a load set among the coals: `many` places laid after the first `from`. */
+const fills = (from: number, many: number): MomentDef => ({
+  id: `fills-${from}-${many}`,
+  beats: [HOT, { seconds: 2.4, waits: 2, walk: { poor: by(TABLE.left + 1.4, TABLE.z + 0.75, FLOOR) }, objects: seen(NEXT.slice(from, from + many)) }, { seconds: 1.4, walk: { poor: BY_THE_COALS } }],
 });
 const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) => [`at-${p}`, { state: "full" }]));
 const GUESTS = {
-  rich: waitsAt({ x: -13.3, z: 0.35 }),
-  kinsman: waitsAt({ x: -14.4, z: -0.5 }),
-  kinswoman: waitsAt({ x: -14.9, z: 0.6 }),
+  rich: comesTo({ x: -13.3, z: 0.35 }),
+  kinsman: comesTo({ x: -14.4, z: -0.5 }),
+  kinswoman: comesTo({ x: -14.9, z: 0.6 }),
 };
+/** Each load fills as many places as it has bowls, in whatever order they come. */
 const setDown = (ctx: LevelContext): Outcome => {
   const load = loadOf(ctx);
   if (!load) return {};
-  if (load === "bowl") return { stage: "first-fills", objects: { bowl: { state: "full", place: { location: ROOM, ...top(PLACES.host.x, PLACES.host.z) } }, coals: { state: "glowing" } }, companions: { poor: waitsAt(BY_THE_COALS) }, facts: { laid: 1 }, solve: "first-bowl", checkpoint: "in-the-new-room" };
-  // Each load fills as many places as it has bowls, whichever comes first.
-  const from = Math.max(0, laid(ctx) - 1);
+  const rest: Outcome = { companions: { poor: waitsAt(BY_THE_COALS) }, checkpoint: "in-the-new-room" };
+  if (load === "bowl") return { ...rest, stage: "his-own", objects: { bowl: { state: "full", place: { location: ROOM, ...top(PLACES.host.x, PLACES.host.z) } } }, solve: "first-bowl" };
+  const from = laid(ctx);
   const many = load === "top-bowl" ? 1 : ctx.world.objects.nest!.state === "four" ? 4 : 3;
-  const places = NEXT.slice(from, from + many);
-  const done = from + many === NEXT.length;
-  return {
-    stage: `fills-${from}-${many}`,
-    objects: { [load]: { state: load === "nest" ? "set-out" : "none", place: "gone" }, ...seen(places), ...(done ? { coals: { state: "one-red" }, bread: { state: "split" }, "host-bread": { state: "rest" }, "guest-bread": { state: "rest" } } : {}) },
-    facts: { laid: laid(ctx) + places.length },
-    ...(done ? { solve: "enough", checkpoint: "in-the-new-room", companions: { poor: waitsAt(BY_THE_COALS), ...GUESTS } } : { companions: { poor: waitsAt(BY_THE_COALS) }, checkpoint: "in-the-new-room" }),
-  };
+  return { ...rest, stage: `fills-${from}-${many}`, objects: { [load]: { state: load === "nest" ? "set-out" : "none", place: "gone" }, ...seen(NEXT.slice(from, from + many)) }, facts: { laid: from + many } };
 };
 
 // ---- What happens.
@@ -153,7 +147,8 @@ const moments: MomentDef[] = [
     id: "he-wakes",
     beats: [
       { seconds: 2.4, does: { poor: his("poor", "wake-up", "sit") }, elli: { face: { ...by(BED.x, BED.z), y: 1 } } },
-      { seconds: 1.6, waits: 2, walk: { poor: by(TABLE.left - 0.35, TABLE.z + 0.45, FLOOR) } },
+      // Behind the table, so that his face shows.
+      { seconds: 1.6, waits: 3, walk: { poor: by(TABLE.left + 0.2, TABLE.z - 0.65, FLOOR) }, elli: { face: top(0.3, 0.05), leaves: { x: [by(TABLE.left - 0.25, 0).x, by(TABLE.left + 0.65, 0).x], z: [by(0, TABLE.z - 1.15).z, by(0, TABLE.z - 0.35).z] } } },
       { seconds: 2.6, does: { poor: his("poor", "turn-bowl") }, face: { poor: top(0.3, 0.05) } },
       { seconds: 1.4, waits: 2, walk: { poor: BY_THE_HEARTH } },
     ],
@@ -186,7 +181,7 @@ const moments: MomentDef[] = [
     // He asks, and it catches from end to end. This time he has to draw his hands back.
     id: "it-catches",
     beats: [
-      { seconds: 1.2, waits: 3, walk: { poor: BY_THE_HEARTH }, elli: { face: { ...by(HEARTH.x, HEARTH.z), y: 0.6 } } },
+      { seconds: 1.2, waits: 3, walk: { poor: BY_THE_HEARTH }, elli: { face: { ...by(HEARTH.x, HEARTH.z), y: 0.6 }, leaves: { x: [BY_THE_HEARTH.x - 0.4, BY_THE_HEARTH.x + 0.5], z: [BY_THE_HEARTH.z - 0.5, BY_THE_HEARTH.z + 0.5] } } },
       { seconds: 4.4, quote: "light-a-fire", objects: { hearth: { state: "lit" }, coals: { state: "glowing" } }, does: { poor: his("poor", "warm-hands") }, face: { poor: by(HEARTH.x, HEARTH.z) } },
       { seconds: 2.2, objects: { shutter: { state: "swung" } }, does: { poor: his("poor", "draw-back") }, face: { poor: by(HEARTH.x, HEARTH.z) } },
     ],
@@ -203,8 +198,8 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // A curl of steam comes over the rim. He takes it to his place, tastes it, and gets up again.
-    id: "first-fills",
+    // The one with the chip is his. A curl of steam comes over the rim. He takes it to his place, tastes it, and gets up again.
+    id: "his-own",
     beats: [
       { ...HOT, objects: { coals: { state: "glowing" }, bowl: { state: "steaming", at: COALS_AT } } },
       { seconds: 2.2, waits: 3, walk: { poor: BY_HIS_PLACE }, objects: { bowl: { state: "full", at: top(PLACES.host.x, PLACES.host.z) } } },
@@ -213,7 +208,8 @@ const moments: MomentDef[] = [
     ],
   },
   // The top one alone, before or after the other three, or all four at once.
-  ...([[0, 1], [3, 1], [0, 3], [1, 3], [0, 4]] as const).map(([from, many]) => fills(`fills-${from}-${many}`, seen(NEXT.slice(from, from + many)), from + many === NEXT.length)),
+  ...([[0, 1], [3, 1], [0, 3], [1, 3], [0, 4]] as const).map(([from, many]) => fills(from, many)),
+  { id: "it-is-enough", beats: ENOUGH },
 ];
 
 const arrivals: ArrivalDef[] = [
@@ -222,6 +218,19 @@ const arrivals: ArrivalDef[] = [
     area: { x: [-4.8, 4.8], z: [-7.9, 9] },
     active: (ctx) => ctx.solved("woken") && !ctx.solved("door-open") && ctx.world.objects["poor-door"]!.state === "open",
     act: () => ({ companions: { poor: FOLLOWS }, solve: "door-open", checkpoint: "at-the-door" }),
+  },
+  // All five places are laid.
+  {
+    id: "all-five",
+    area: { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 2.8).z] },
+    active: (ctx) => ctx.solved("first-bowl") && laid(ctx) === NEXT.length && !ctx.solved("enough"),
+    act: () => ({
+      stage: "it-is-enough",
+      objects: { coals: { state: "one-red" }, bread: { state: "split" }, "host-bread": { state: "rest" }, "guest-bread": { state: "rest" } },
+      companions: { poor: waitsAt(BY_THE_COALS), ...GUESTS },
+      solve: "enough",
+      checkpoint: "in-the-new-room",
+    }),
   },
   {
     id: "home-with-the-fire",
@@ -269,6 +278,7 @@ export const roomScene: Scene = {
     "light-stick": ["Light the stick", "Süüta pulk"],
     "try-shutter": ["Push the shutter to", "Lükka luuk kinni"],
     "turn-bowl": ["Turn the bowl over", "Pööra kauss ümber"],
+    "take-top": ["Take the top bowl", "Võta pealmine kauss"],
     "take-all": ["Take them all", "Võta kõik"],
     "into-coals": ["Set it among the coals", "Pane söte sekka"],
     "eat-bread": ["Tear off some bread", "Murra leiba"],
@@ -319,6 +329,8 @@ export const roomScene: Scene = {
           : { stage: "it-swings" },
     },
     { id: "turn-the-bowl", target: { object: "old-bowl" }, prompt: "turn-bowl", offered: (ctx) => ctx.solved("woken") && !newRoom(ctx), act: (ctx) => ({ facts: { "bowl-turned": f(ctx)["bowl-turned"] !== true } }) },
+    // From before the shelf the top one, and from its open end the whole lot.
+    { id: "take-the-top-one", target: { place: inRoom(SHELF.x - 0.1, SHELF.z + 0.32, FLOOR + 0.66) }, prompt: "take-top", offered: (ctx) => ctx.world.carrying === null && ctx.world.objects["top-bowl"]!.state === "empty" && at(ctx, "top-bowl", SHELF.x - 0.1), act: () => ({ objects: { "top-bowl": { place: "carried" } } }) },
     { id: "take-them-all", target: { object: "nest" }, prompt: "take-all", offered: (ctx) => ctx.world.carrying === null && nestOnShelf(ctx), act: takeAll },
     {
       id: "set-among-the-coals",

@@ -6,7 +6,7 @@
 import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, his, ROLLED, TIPPING, waitsAt } from "./cast";
 import { thing } from "./standin";
-import { AIR, ASH, FIRE, LONG_ICE, near, SEAM } from "./way";
+import { AIR, ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
 import { AT_THE_RAIL } from "./yard";
 import { BEFORE_HIS_DOOR } from "./rich";
 
@@ -71,7 +71,7 @@ const arrivals: ArrivalDef[] = [
   {
     id: "he-steps-up",
     area: BY_THEM,
-    active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", { x: -20.6, z: -0.95 }, 0.7),
+    active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", BEFORE_THEM, 0.7),
     act: () => ({
       stage: "his-turn",
       companions: { rich: waitsAt(BEFORE_HIS_DOOR), tall: waitsAt(TALL), bent: waitsAt(BENT) },
@@ -103,7 +103,10 @@ export const laneScene: Scene = {
     bound("lane-south", [SEAM.richYard, SEAM.poorYard], [3, 3.2]),
   ],
   objects: [
-    placeMade("old-ash-snow", { id: "ash", name: "ash", location: PLACE, at: ASH }).object,
+    thing("ash-by-the-lane-snow", { id: "ash", name: "ash", location: PLACE, at: ASH, yaw: 0, state: "rest", solidIn: ["rest"] }, [
+      { at: [0, 1.4, -1.7], size: [1, 2.8, 1], colour: "#6d6a66" },
+      { at: [0.4, 3.6, -1.5], size: [4.5, 1.2, 1.6], colour: "#87878a" },
+    ]),
     thing("traveller-fire", { id: "ash-fire", name: "ash-fire", location: PLACE, at: FIRE, yaw: 0, state: "out", solidIn: ["out", "burning", "scooped", "banked"] }, [
       { at: [0, 0.06, 0], size: [0.6, 0.12, 0.6], colour: "#2c2a28" },
       { at: [0, 0.22, 0], size: [0.42, 0.3, 0.42], colour: "#ff8a3c", glow: "#ff8a3c", in: ["burning", "scooped"] },
