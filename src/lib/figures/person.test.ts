@@ -14,7 +14,7 @@ import { BRIM_HELD, gatheredIn, takeUp } from "./held";
 import { Performer, poseAt } from "./performer";
 import { makePerson, type Made } from "./person";
 import { IN_HAND } from "./posture";
-import { HELD, LIFTED_CLOTH, LOAD, POSE, TRAILING, pose, sample } from "./tables";
+import { GATHERED, HELD, LIFTED_CLOTH, LOAD, POSE, TRAILING, pose, sample } from "./tables";
 
 const read = (name: string) => {
   const bytes = readFileSync(new URL(`../../../assets/elli/${name}`, import.meta.url));
@@ -144,7 +144,8 @@ describe.each(PEOPLE.map((p) => [p.id, p] as const))("%s", (_, figure) => {
     const net = made.person.net()?.joints.length ?? 0;
     const tall = figure.height / (figure.design.scale ?? 1);
     for (const [id, { loops, lies }] of Object.entries(figure.moves)) {
-      if (loops) continue;
+      // Who kneels with a palm on the floor is up on his feet again in a moment.
+      if (loops || id === "palm-down") continue;
       made.show(id, 1);
       // What fell from the hands isn't the body.
       const points = made.points().filter((_, i) => index.getX(i) < BONES.length + net).map((p) => p.divideScalar(tall));
@@ -747,6 +748,83 @@ describe("a shirt that coals are carried in", () => {
     expect(low).toBeLessThan(0.6);
     s.show("tip-out", 1);
     expect(gatheredIn(s.rig, s.performer.pose)).toBeNull();
+  });
+});
+
+describe("what the two brothers do one after another", () => {
+  const brother = (id: string) => standing(PEOPLE.find((p) => p.id === id)!);
+  const ORDERS: Readonly<Record<string, readonly (readonly string[])[]>> = {
+    "man-poor": [["sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "offer-bowl", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
+    "man-rich": [["open-latch", "hide-bread", "pull-shut"], ["stand", "raise-rail", "hold-rail", "lower-rail", "stamp", "try-fold", "bear-shirt", "empty-palm", "ask-fire", "gather-shirt", "elbow-latch", "tip-out", "stand"], ["sit", "bowl-up", "bowl-down", "take-bread", "spoon"]],
+  };
+
+  it.each(Object.keys(ORDERS))("%s goes from each to the next without a jump", (id) => {
+    for (const order of ORDERS[id]!) {
+      const { performer, person } = brother(id);
+      const last = new Float32Array(POSE);
+      let [most, where] = [0, ""];
+      order.forEach((does, n) => {
+        for (let i = 0; i < (person.design.moves[does]?.seconds ?? 1) * 60 + 40; i++) {
+          performer.step(1 / 60, { does, speed: 0 });
+          if (n || i) for (let b = 0; b < BONES.length; b++) {
+            const by = 2 * Math.acos(Math.min(1, Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + last[b * 4 + k]! * performer.pose[b * 4 + k]!, 0))));
+            if (by > most) [most, where] = [by, `${does} at ${(i / 60).toFixed(2)}: ${BONES[b]}`];
+          }
+          last.set(performer.pose.subarray(0, POSE));
+        }
+      });
+      expect(most, where).toBeLessThan(0.4);
+    }
+  });
+
+  it("the cloth stays in his hands from the gathering up to the tipping out", () => {
+    const { performer } = brother("man-poor");
+    for (let i = 0; i < 120; i++) performer.step(1 / 60, { does: "gather-shirt", speed: 0 });
+    for (const [does, speed] of [["bear-shirt", 0], ["bear-shirt", 1.1], ["arms-length", 0], ["coals-roll", 0]] as const) for (let i = 0; i < 60; i++) {
+      performer.step(1 / 60, { does, speed });
+      expect(performer.pose[GATHERED], does).toBeCloseTo(1);
+    }
+  });
+
+  it("a bowl he takes up stands on the table until his hands are on it", () => {
+    const s = brother("man-rich");
+    for (let i = 0; i < 120; i++) s.performer.step(1 / 60, { does: "sit", speed: 0 });
+    for (let i = 0; i < 30; i++) {
+      s.performer.step(1 / 60, { does: "bowl-up", speed: 0 });
+      expect(s.performer.seated).toBe(1);
+      pose(s.rig, s.performer.waits!);
+      takeUp(s.rig, s.performer, s.person.held, s.held);
+      const at = new Vector3().setFromMatrixPosition(s.held[s.person.held.indexOf("bowl")]!);
+      expect(Math.abs(at.y - 0.75)).toBeLessThan(0.02);
+      expect(Math.abs(at.z - 0.36)).toBeLessThan(0.03);
+    }
+    for (let i = 0; i < 30; i++) s.performer.step(1 / 60, { does: "bowl-up", speed: 0 });
+    expect(s.performer.waits).toBeNull();
+  });
+
+  it("has the bread only once it is given him, as high as the other holds it out", () => {
+    const [rich, poor] = [brother("man-rich"), brother("man-poor")];
+    const bread = (s: typeof rich) => new Vector3().setFromMatrixPosition(s.held[s.person.held.indexOf("bread")]!);
+    rich.show("take-bread", 0.45);
+    expect(rich.performer.holds).toBeNull();
+    rich.show("take-bread", 0.52);
+    expect(rich.performer.holds).toBe("bread");
+    poor.show("give-bread", 1);
+    expect(Math.abs(bread(rich).y - bread(poor).y)).toBeLessThan(0.05);
+  });
+
+  it("they have the rail in both hands at the heights it goes between", () => {
+    for (const id of ["man-poor", "man-rich"]) {
+      const s = brother(id);
+      for (const [does, at, high] of [["raise-rail", 0.25, 0.9], ["raise-rail", 1, 1.9], ["hold-rail", 0.5, 1.9], ["lower-rail", 0, 1.9], ["lower-rail", 0.75, 0.7]] as const) {
+        s.show(does, at);
+        for (const side of ["l", "r"] as const) {
+          const palm = s.rig.bones.get(`hand_${side}`)!.getWorldPosition(new Vector3()).lerp(s.rig.bones.get(`fingers_${side}`)!.getWorldPosition(new Vector3()), IN_HAND[0]);
+          expect(Math.abs(palm.y - high), `${id} ${does} ${at}`).toBeLessThan(0.07);
+          expect(Math.abs(palm.z - 0.36), `${id} ${does} ${at}`).toBeLessThan(0.06);
+        }
+      }
+    }
   });
 });
 

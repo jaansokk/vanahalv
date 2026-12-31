@@ -161,7 +161,7 @@ type Load = keyof typeof LOADS;
 const LOADED: Partial<Record<string, Load>> = { shovel: "coals", bowl: "porridge", loaf: "torn" };
 
 /** A piece torn off a dark loaf. */
-const crusty = (r: number, scale: V3, seed: number): Drawn[] => [{ surface: "breadCrumb", geometry: toned(ball(r, scale, 0.3, 2), (x, y, z) => (y > r * 0.2 ? 0.55 : 1) * (0.9 + 0.2 * hash3(x * 40, y * 40 + seed, z * 40))) }];
+const crusty = (r: number, scale: V3, seed: number): Drawn[] => [{ surface: "breadCrumb", geometry: toned(ball(r, scale, 0.3, 2), (x, y, z) => (y > r * 0.2 ? 0.34 : 0.55) * (0.9 + 0.2 * hash3(x * 40, y * 40 + seed, z * 40))) }];
 
 /**
  * A tool as it is held: along y from the lower hand, the left, to the upper one, which is at the
@@ -227,7 +227,7 @@ const TOOLS = {
   /** Half a loaf in both hands: most of it in the left, and what is torn off it in the right. */
   loaf: (): Drawn[] => crusty(0.088, [0.92, 0.72, 1.1], 3),
   /** A wooden spoon in the right hand, its bowl past the thumb. */
-  spoon: (): Drawn[] => [{ surface: "woodVessel", geometry: merged([bent([[0, -0.05, 0], [0, 0.04, 0], [0, 0.105, 0.006]], (t) => 0.0075 - 0.0015 * t, 6, 6), put(ball(0.03, [0.85, 1.25, 0.42], 0, 1), [0, 0.135, 0.004])]) }],
+  spoon: (): Drawn[] => [{ surface: "woodPale", geometry: merged([bent([[0, -0.05, 0], [0, 0.04, 0], [0, 0.105, 0.006]], (t) => 0.0075 - 0.0015 * t, 6, 6), put(ball(0.03, [0.85, 1.25, 0.42], 0, 1), [0, 0.135, 0.004])]) }],
 } as const;
 export type Tool = keyof typeof TOOLS;
 

@@ -64,6 +64,7 @@ const YARD: readonly Row[] = [
   ["coals-scattered", "the scattered coals", "laiali söed", -17, 1.4],
   ["campfire", "the fire by the road", "lõke tee ääres", -12.8, 1.4],
   ["shirt-of-coals", "the shirt of coals", "särgitäis süsi", -15, 1.4, 0, { state: "full" }],
+  ["coals-in-shirt", "the coals for a shirt", "söed särgi jaoks", -16, 2.4],
   ["fire-shovel", "the fire shovel", "söelabidas", -13, 1.4],
   // A board that is bored through, with the auger in it, and a bench for four.
   ["bored-board", "the board in the wall", "laud seinas", -9.8, 0.6],
@@ -210,6 +211,8 @@ const PEOPLE: readonly Person[] = [
   ["man-bareheaded", "the bareheaded man", "paljapäine mees", -20.5, 6.4, "carry", 20],
   ["man-young", "the young man", "noor mees", -18.5, 5, "pull", 90],
   ["man-stout", "the stout man", "tüse mees", -21, -2.99, "sit", 0],
+  ["man-poor", "the poor man", "vaene mees", -15.6, 6.9, "bear-shirt", 30],
+  ["man-rich", "the rich man", "rikas mees", -13.2, 6.1, "try-fold", 60],
   ["woman-plain", "the woman", "naine", -16.5, 6.4, "carry", 30],
   ["woman-young", "the young woman", "noor naine", -18.6, -2.17, "sit", 0],
   ["woman-tall", "the tall woman", "pikk naine", -14.5, 5, "pray", 60],

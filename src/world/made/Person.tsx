@@ -115,10 +115,15 @@ function standUp(person: Made) {
   const step = (dt: number, { holds, ...asked }: Asked & Pick<PersonMotion, "holds">, drawn: number) => {
     // Their steps are as much smaller as they are.
     performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
+    const { waits } = performer;
+    if (waits) {
+      pose(rig, waits);
+      takeUp(rig, performer, person.held, held);
+    }
     pose(rig, performer.pose);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
     net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH], gatheredIn(rig, performer.pose));
-    takeUp(rig, performer, person.held, held);
+    if (!waits) takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
   };
   return { mesh, skeleton, performer, step };

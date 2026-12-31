@@ -127,9 +127,9 @@ const drawBack: Move = {
     { t: 0, ...STOOPED, both: warmed(...HEARTH) },
     { t: 0.42, both: warmed(HEARTH[0] - 0.03, HEARTH[1] + 0.02) },
     // Too hot: they fly up to his chest, and he straightens a little.
-    { t: 0.52, ease: "out", hips: [0, 0.72, -0.2], lean: [18, 0, 0], back: [18, 0, 0], head: [-6, 0, 0], both: { at: [0.12, -0.3, 0.42], elbow: [1, -0.3, -0.6], palm: [0, 0.1, 1], along: [-0.1, 1, 0.15], grip: 0.1 } },
+    { t: 0.52, ease: "out", hips: [0, 0.72, -0.2], lean: [18, 0, 0], back: [18, 0, 0], head: [-6, 0, 0], both: { at: [0.1, -0.12, 0.52], from: "level", elbow: [0.6, -1, -0.3], palm: [-0.2, 0.1, 1], along: [-0.05, 1, 0.25], grip: 0.1 } },
     { t: 0.66, head: [4, 0, 0] },
-    { t: 0.84, hips: [0, 0.7, -0.18], lean: [22, 0, 0], back: [22, 0, 0], both: { at: [0.1, -0.34, 0.5], elbow: [1, -0.3, -0.6], palm: [0, -0.4, 1], along: [-0.1, 0.8, 0.6], grip: 0.15 } },
+    { t: 0.84, hips: [0, 0.7, -0.18], lean: [22, 0, 0], back: [22, 0, 0], both: { at: [0.06, -0.22, 0.56], from: "level", elbow: [0.6, -1, -0.3], palm: [-0.3, -0.1, 1], along: [-0.1, 1, 0.45], grip: 0.2 } },
     { t: 1, head: [-4, 0, 0] },
   ],
 };
@@ -142,8 +142,8 @@ const palmDown: Move = {
   leave: 0.8,
   keys: [
     { t: 0 },
-    { t: 0.45, hips: [0, 0.52, -0.08], lean: [16, 0, 0], back: [18, 0, 0], head: [8, 0, 0], l: { at: [-0.02, 0.2, -0.1], from: "knee", elbow: [1, 0.1, -0.5], palm: [0, -1, 0], along: [-0.3, -0.2, 1], grip: 0.3 }, r: { at: [0.1, 0.5, 0.5], from: "place", elbow: [1, 0.2, -0.4], palm: [0, -1, 0.1], along: [-0.1, -0.4, 1], grip: 0.1 }, left: { at: [0.1, 0, 0.36], out: 14, knee: [0.35, 0.3, 1] }, right: { at: [0.03, 0, -0.42], down: 60, knee: [0.15, -0.4, 1] } },
-    { t: 0.72, hips: [0, 0.44, 0.02], lean: [30, 0, -8], back: [34, 0, -12], head: [4, 0, 4], r: { at: [0.1, 0.075, 0.74], from: "place", elbow: [1, 0.2, -0.4], palm: [0, -1, 0], along: [-0.12, 0.05, 1], grip: 0 }, right: { at: [0.03, -0.012, -0.46], down: 150, out: 0, knee: [0.12, -1, 0.35] } },
+    { t: 0.45, hips: [0, 0.52, -0.08], lean: [16, 0, 0], back: [18, 0, 0], head: [8, 0, 0], l: { at: [0, 0.33, -0.06], from: "knee", elbow: [1, -0.1, -0.7], palm: [0, -1, 0], along: [-0.3, -0.2, 1], grip: 0.3 }, r: { at: [0.1, 0.5, 0.5], from: "place", elbow: [1, 0.2, -0.4], palm: [0, -1, 0.1], along: [-0.1, -0.4, 1], grip: 0.1 }, left: { at: [0.1, 0, 0.36], out: 14, knee: [0.35, 0.3, 1] }, right: { at: [0.03, 0.17, -0.4], down: 60, knee: [0.15, -0.4, 1] } },
+    { t: 0.72, hips: [0, 0.41, 0], lean: [40, -8, 4], back: [36, -14, 4], head: [-4, 6, -2], l: { at: [0, 0.3, 0.02], from: "knee", elbow: [1, 0, -1], palm: [0, -1, 0], along: [-0.35, -0.3, 1], grip: 0.3 }, r: { at: [0.1, 0.05, 0.7], from: "place", elbow: [1, 0.2, -0.4], palm: [0, -1, 0], along: [-0.12, 0.05, 1], grip: 0 }, left: { at: [0.12, 0, 0.48], out: 14, knee: [0.35, 0.3, 1] }, right: { at: [0.03, -0.012, -0.46], down: 150, out: 0, knee: [0.12, -1, 0.35] } },
     { t: 1, head: [10, 0, 2] },
   ],
 };
