@@ -13,7 +13,7 @@ import { reshapeClips } from "../reshape";
 import { BONES, rigFor, type Build, type Source } from "./frame";
 import { momentOf, whole, type Gait, type Move } from "./moves";
 import type { Stick } from "./held";
-import { STOOP_BACK, STOOP_HEAD, STOOP_HIPS, curl, grasp, reachOf, settle, settleArms, settleAt, stoopBack, turnTo } from "./posture";
+import { STOOP_BACK, STOOP_HEAD, STOOP_HIPS, curl, grasp, reachOf, settle, settleArms, settleAt, stoopBack, turnTo, type Posture } from "./posture";
 
 const DEG = Math.PI / 180;
 
@@ -48,8 +48,8 @@ export interface Manner {
 /** Someone who walks as most do. */
 export const PLAIN: Manner = { step: 1.2, lift: 0.4, swing: 0.75, armOut: 8, elbows: 0.45, sway: 0.012, roll: 2, apart: -0.01, toeOut: 7, lean: 2, chin: 4 };
 
-/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, how far a shaft is turned about its length or what is borne is tipped, how far the stick is out of the hand and which way it lies then, how far a robe is gathered up, and how a long beard trails. */
-export const POSE = BONES.length * 4 + 14;
+/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, how far a shaft is turned about its length or what is borne is tipped, how far the stick is out of the hand and which way it lies then, how far a robe is gathered up, how a long beard trails, how the hands have the front of a shirt, and how much lies on a tool. */
+export const POSE = BONES.length * 4 + 18;
 const HIPS = BONES.length * 4;
 /** Where a pose has what is in the hands: the stick's foot, then the shaft's turn in radians, how much the stick lies by itself, from 0 to 1, and its way from its foot. */
 export const HELD = HIPS + 3;
@@ -57,6 +57,10 @@ export const HELD = HIPS + 3;
 export const LIFTED_CLOTH = HELD + 8;
 /** Where it has how far a long beard is drawn out behind, and after that how far it hangs from above. */
 export const TRAILING = LIFTED_CLOTH + 1;
+/** Where it has how far the left hand and the right have the front of what hangs, and how far that is tipped out. */
+export const GATHERED = TRAILING + 2;
+/** Where it has how much lies on the tool. */
+export const LOAD = GATHERED + 3;
 const RATE = 30;
 
 /** A movement as poses at even moments, `POSE` numbers each. A round one ends as it starts. */
@@ -195,10 +199,19 @@ function fromMove(move: Move, rig: Rig, build: Build): Table {
     poses[f * POSE + HELD + 3] = mix(a.shaft ?? a.brim ?? a.tips ?? 0, b.shaft ?? b.brim ?? b.tips ?? 0, u) * DEG;
     poses[f * POSE + HELD + 4] = mix(a.laid ? 1 : 0, b.laid ? 1 : 0, u);
     poses[f * POSE + LIFTED_CLOTH] = mix(a.lifted ?? 0, b.lifted ?? 0, u);
+    taken(poses, f * POSE, a, b, u);
     poses[f * POSE + TRAILING] = mix(a.beard?.pull ?? 0, b.beard?.pull ?? 0, u);
     poses[f * POSE + TRAILING + 1] = mix(a.beard?.caught ?? 0, b.beard?.caught ?? 0, u);
   }
   return { seconds: move.seconds, loops: move.loops, frames, poses, stick: keys.every((k) => k.posture.stick ?? k.posture.laid) };
+}
+
+/** Writes down how the hands have the front of a shirt between two postures, and what lies on the tool in them. */
+function taken(to: Float32Array, at: number, a: Posture, b: Posture, u: number): void {
+  to[at + GATHERED] = mix(a.gathered?.l ?? 0, b.gathered?.l ?? 0, u);
+  to[at + GATHERED + 1] = mix(a.gathered?.r ?? 0, b.gathered?.r ?? 0, u);
+  to[at + GATHERED + 2] = mix(a.gathered?.spilt ?? 0, b.gathered?.spilt ?? 0, u);
+  to[at + LOAD] = mix(a.load ?? 0, b.load ?? 0, u);
 }
 
 /** The shared walk or run under a load: the person bent and stepping as it makes them, and their arms holding it. */
@@ -211,6 +224,7 @@ function loaded(clip: AnimationClip, move: Move, gait: Gait, rig: Rig, build: Bu
     settleArms(rig, reach, posture);
     readPose(rig, table.poses, f * POSE);
     table.poses[f * POSE + LIFTED_CLOTH] = posture.lifted ?? 0;
+    taken(table.poses, f * POSE, posture, posture, 0);
   }
   return table;
 }

@@ -148,6 +148,7 @@ function keepsClear(module: LevelModule, land: Land): (id: PlantId, x: number, y
 }
 
 const MOSS = LAND_KINDS.indexOf("moss");
+const SNOW = LAND_KINDS.indexOf("snow");
 /** That a stone or a trunk is `mossy`, where the ground it lies on is. */
 const overgrown = (land: Land, id: PlantId, x: number, z: number): Pick<Plant, "mossy"> => ((id === "stone" || id === "fallen-wood") && land.kinds(x, z)[MOSS]! > 0.4 ? { mossy: true } : {});
 
@@ -257,7 +258,7 @@ export interface Tufts {
 export const TUFT = 6;
 
 /** How thickly short grass grows on each kind of land, in the order of `LAND_KINDS`. */
-const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.04, "stream-bed": 0.03, sand: 0.05, cinders: 0.01, moss: 0.1, peat: 0 })[k]);
+const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.04, "stream-bed": 0.03, sand: 0.05, cinders: 0.01, moss: 0.1, peat: 0, snow: 0 })[k]);
 /** The side of the square each tuft has, on Elli's ground, in metres. */
 const TUFT_CELL = 0.38;
 
@@ -300,6 +301,8 @@ export function roadStonesOf(land: Land): Plant[] {
     // Further off they are too small to see. By a footpath there are fewer.
     if (land.loose(x, z) > 9 || random() > half * 1.4 || roll(x / 1.7 + 3, z / 1.7) < 0.45) continue;
     if (land.gap(x, z) || land.water(x, z) !== null || land.def.gaps?.some((g) => outside(g, x, z) < 0.2)) continue;
+    // Under snow they don't show.
+    if (land.kinds(x, z)[SNOW]! > 0.3) continue;
     out.push({ id: "stone", x, y: land.height(x, z) - 0.3 * size, z, yaw, size: [size, size * 0.75, size * (0.8 + 0.4 * random())], lean: [lx * 0.5, lz * 0.5], tone, far: true });
   }
   return out;
@@ -338,6 +341,7 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
       const share = ease(27, 3, off);
       if (c > share) continue;
       const kinds = land.kinds(px, pz);
+      if (kinds[SNOW]! > 0.95) continue;
       let grows = 0;
       for (let k = 0; k < kinds.length; k++) grows += kinds[k]! * GROWS[k]!;
       if (d > grows * (0.45 + 0.9 * roll(px / 2.3, pz / 2.3))) continue;
@@ -363,9 +367,9 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
     const way = land.way(p.x, p.z);
     const out = way ? Math.abs(way.side) - way.half : 0;
     if (a > ease(-0.4, 0.15, out + 0.5 * (roll(p.x / 1.5 + 21, p.z / 1.5) - 0.5)) * (0.15 + 1.1 * roll(p.x / 1.9, p.z / 1.9 + 13))) continue;
-    // Stones, sand and mud don't turn green because a road runs by.
+    // Stones, sand, mud and snow don't turn green because a road runs by.
     const kinds = land.kinds(p.x, p.z);
-    if (b < kinds[LAND_KINDS.indexOf("stream-bed")]! + kinds[LAND_KINDS.indexOf("mud")]! + kinds[LAND_KINDS.indexOf("cinders")]!) continue;
+    if (b < kinds[LAND_KINDS.indexOf("stream-bed")]! + kinds[LAND_KINDS.indexOf("mud")]! + kinds[LAND_KINDS.indexOf("cinders")]! + kinds[SNOW]! * 1.1) continue;
     stand(p.x, p.z, off, (0.45 + 0.75 * b) * (out < 0 ? 0.75 : 1), c * 40, c * 2 - 1);
   }
   return { data: new Float32Array(data), count: data.length / TUFT };

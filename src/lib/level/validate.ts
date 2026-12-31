@@ -10,6 +10,7 @@ import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
 import { bearsOf, LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
+import { iceOf, isOn, MIRRORS } from "../traversal/ice";
 import { swimsAt, wetsBasket } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
 import { palmsOn, WIDEST } from "./bearing";
@@ -151,6 +152,11 @@ const GESTURES = Object.keys(WORK);
 /** How near and how far a location's camera may stand, as a share of its view's distance. */
 export const MIN_DISTANCE = 0.5;
 export const MAX_DISTANCE = 1.25;
+
+/** How thick ice may be, how high over the ground its top may lie, and the least width of it, in metres. */
+const ICE_THICK = 0.3;
+const ICE_OVER = 0.03;
+const ICE_LEAST = 0.6;
 
 /** The steepest slope Elli walks, and the steepest she slides down, in degrees. */
 export const MAX_WALK = 40;
@@ -387,6 +393,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (!water && s.grip !== undefined && s.slope !== undefined) add("bad-terrain", `${path}.grip`, "A slope's edges can't be caught: catch an untilted shape.");
     if (s.slippery === true && s.slope === undefined) add("bad-terrain", `${path}.slippery`, "A slide needs a slope to run down: give the shape a slope.");
     if (s.slippery === true && !water && !solid) add("bad-terrain", `${path}.slippery`, "Only a solid slope can be slid down.");
+    if (s.ice !== undefined) ice(s, path);
     if (s.slope === undefined) return;
     const slope = s.slope;
     if (!isRecord(slope) || !["+x", "-x", "+z", "-z"].includes(slope.down as string) || !isNumber(slope.degrees)) {
@@ -413,6 +420,37 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
   };
 
+  // Level ice: a thin solid shape that lies on the ground, whose light sources are looked up once those are known.
+  const mirrored: { id: unknown; path: string }[] = [];
+  const ice = (s: Record<string, unknown>, path: string) => {
+    if (s.ice !== true && !isRecord(s.ice)) return add("malformed", `${path}.ice`, "ice is true, or { mirrors, leaf }.");
+    const bad = (message: string) => add("bad-terrain", `${path}.ice`, message);
+    if (s.water === true) bad("Water isn't ice: give it a shape of its own over the ground.");
+    else if (s.solid === false) bad("Ice is solid, or nobody could stand on it.");
+    if (s.slope !== undefined || s.slippery === true || s.grip !== undefined) bad("Ice lies level, and can't be caught: leave out slope, slippery and grip. A slope to slide down is slippery without ice.");
+    if (isRecord(s.ice)) {
+      const { mirrors, leaf } = s.ice;
+      strings(mirrors, `${path}.ice.mirrors`);
+      (Array.isArray(mirrors) ? mirrors : []).forEach((id, i) => mirrored.push({ id, path: `${path}.ice.mirrors[${i}]` }));
+      if (Array.isArray(mirrors) && mirrors.length > MIRRORS) add("bad-terrain", `${path}.ice.mirrors`, `Ice gives back at most ${MIRRORS} light sources.`);
+      if (leaf !== undefined && spot(leaf, `${path}.ice.leaf`) && isTriple(s.at) && isTriple(s.size) && !isOn(iceOf("", s.at, s.size), leaf.x, leaf.z)) add("bad-terrain", `${path}.ice.leaf`, "Its leaf lies outside it: put it nearer its middle.");
+    }
+    if (!isTriple(s.at) || !isTriple(s.size)) return;
+    const [at, size] = [s.at, s.size];
+    if (size[1] > ICE_THICK) bad(`Ice is at most ${ICE_THICK} m thick.`);
+    if (Math.min(size[0], size[2]) < ICE_LEAST) bad(`Ice is at least ${ICE_LEAST} m wide and long, or no step of hers falls on it.`);
+    // On the ground under it, or as good as level with it, or she would walk on that instead, or stumble up onto the ice.
+    const top = at[1] + size[1] / 2;
+    const under = (Array.isArray(m.shapes) ? (m.shapes as unknown[]) : []).reduce<number>((y, o) => {
+      if (!isRecord(o) || o === s || o.water === true || o.solid === false || o.ice !== undefined || o.slope !== undefined || !isTriple(o.at) || !isTriple(o.size)) return y;
+      const over = Math.abs(o.at[0] - at[0]) <= o.size[0] / 2 && Math.abs(o.at[2] - at[2]) <= o.size[2] / 2;
+      const its = o.at[1] + o.size[1] / 2;
+      return over && its < top + 0.5 && its > y ? its : y;
+    }, -Infinity);
+    if (under > top + 1e-6) bad(`Its top is ${((under - top) * 100).toFixed(1)} cm under the ground there, so nobody would walk on it: lay it level with the ground, or up to ${ICE_OVER * 100} cm higher.`);
+    else if (under > -Infinity && top - under > ICE_OVER + 1e-6) bad(`Its top is ${((top - under) * 100).toFixed(1)} cm over the ground there: lay it level with the ground, or up to ${ICE_OVER * 100} cm higher.`);
+  };
+
   // What makes ground a challenge, which a turn of the camera keeps clear of.
   const challenges: { area: { x: readonly [number, number]; z: readonly [number, number] }; what: string; path: string }[] = [];
   list("shapes", false).forEach((s, i) => {
@@ -428,8 +466,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
     }
     terrain(s, path);
-    if ((s.water === true || s.slippery === true || s.grip !== undefined) && isTriple(s.at) && isTriple(s.size)) {
-      const what = s.water === true ? "water" : s.slippery === true ? "a slide" : "a grip";
+    if ((s.water === true || s.slippery === true || s.grip !== undefined || s.ice !== undefined) && isTriple(s.at) && isTriple(s.size)) {
+      const what = s.water === true ? "water" : s.slippery === true ? "a slide" : s.ice !== undefined ? "ice" : "a grip";
       challenges.push({ area: { x: [s.at[0] - s.size[0] / 2, s.at[0] + s.size[0] / 2], z: [s.at[2] - s.size[2] / 2, s.at[2] + s.size[2] / 2] }, what, path });
     }
   });
@@ -1491,8 +1529,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           else st.drift.forEach((p, j) => inSome(p, `${path}.stir.drift[${j}]`));
         }
       }
-      const reveals = Array.isArray(x.discoveries) && x.discoveries.some((d) => isRecord(d) && d.reveals !== undefined);
-      if (!Array.isArray(x.guides) || (x.guides.length === 0 && !reveals)) add("bad-guidance", `${path}.guides`, "A step permits one or more guides, in order, or none where a discovery reveals one.");
+      if (!Array.isArray(x.guides)) add("malformed", `${path}.guides`, "guides must be a list, empty where nothing leads and only the stir comes.");
       else for (const id of x.guides) if (typeof id !== "string" || !guideIds.has(id)) add("unknown-reference", `${path}.guides`, `There is no guide ${JSON.stringify(id)}.`);
       if (x.discoveries === undefined) return;
       if (!Array.isArray(x.discoveries)) return add("malformed", `${path}.discoveries`, "discoveries must be a list.");
@@ -1518,6 +1555,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   }
 
   // What glows with a light source names one.
+  for (const { id, path } of mirrored) if (typeof id === "string" && !owner(id).startsWith("sources[")) add("unknown-reference", path, `There is no light source ${JSON.stringify(id)} to give back.`);
   for (const g of glowing) if (!owner(g.id).startsWith("sources[")) add("unknown-reference", g.path, `There is no light source ${JSON.stringify(g.id)} to glow with.`);
 
   if (m.facts !== undefined && !(isRecord(m.facts) && isJson(m.facts))) add("bad-initial-state", "facts", "The facts must be plain JSON: no functions, undefined or non-finite numbers.");

@@ -226,6 +226,7 @@ const recipes = {
   coalAshy: { colors: ["#4a4642", "#2a2725", "#8d8981"], scale: 20, bump: 0.01, accent: 0.34, accentScale: 24, roughness: [0.95, 1] },
   /** Coal smoke, drawn in many thin layers one inside the other, so that its edge is soft. */
   smoke: { colors: ["#6f6d69", "#5d5b58", "#85827d"], scale: 1.6, bump: 0, accent: 0.1, accentScale: 0.9, detail: 0.2, roughness: [1, 1], clear: 0.87 },
+  steam: { colors: ["#b9bcbd", "#a9adaf", "#c9cccc"], scale: 1.6, bump: 0, accent: 0.1, accentScale: 0.9, detail: 0.2, roughness: [1, 1], clear: 0.8, bothSides: true },
   ash: { colors: ["#8d8981", "#6c6861", "#b0aca3"], scale: 16, bump: 0.008, roughness: [0.98, 1] },
   soot: { colors: ["#2a2725", "#191716", "#3b3733"], scale: 9, bump: 0.004, roughness: [0.92, 1] },
 

@@ -26,7 +26,8 @@ const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)"
 function LandMesh({ land }: { land: Land }) {
   const pieces = useMemo(() => landPieces(land), [land]);
   const peaty = pieces.some((p) => p.peat !== null);
-  const material = useMemo(() => groundMaterial(peaty), [peaty]);
+  const snowy = pieces.some((p) => p.snow !== null);
+  const material = useMemo(() => groundMaterial(peaty, snowy), [peaty, snowy]);
   const geometries = useMemo(
     () =>
       pieces.map((p) => {
@@ -36,6 +37,7 @@ function LandMesh({ land }: { land: Land }) {
         g.setAttribute("kindsA", new BufferAttribute(p.kindsA, 4, true));
         g.setAttribute("kindsB", new BufferAttribute(p.kindsB, 4, true));
         if (p.peat) g.setAttribute("peat", new BufferAttribute(p.peat, 2));
+        if (p.snow) g.setAttribute("snow", new BufferAttribute(p.snow, 2));
         g.setAttribute("way", new BufferAttribute(p.way, 4));
         g.setIndex(new BufferAttribute(p.indices, 1));
         return g;

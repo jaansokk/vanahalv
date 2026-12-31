@@ -39,10 +39,16 @@ export interface Move extends Omit<MadeMove, "arms"> {
   keys: readonly Key[];
   /** How high the seat is that the person sits on, in metres. Its front edge is at the person's place. */
   seat?: number;
+  /** It is done on that seat from the first, by somebody who sits or lies there already: not by sitting down. */
+  seated?: true;
   /** It is done with the arms alone, so the person can walk with it, or with the left arm alone, and the right one swings. */
   arms?: boolean | "left";
   /** Something is in the hands (./held.ts) while it lasts. */
   tool?: Tool;
+  /** What is in the hands lies where they take it up until they have come to it: a bowl on a table. */
+  waits?: true;
+  /** It is in the hands only from here on, from 0 to 1, as what somebody else gives them. */
+  takes?: number;
   /** What the hat in the hands is full of, where nobody says otherwise. */
   full?: HatFill;
   /** The movement they do instead of this one while they have their hat in a hand. */
@@ -139,6 +145,45 @@ const drinks = (t: number, low: number, up: number): Key => {
 /** Kneels down to a water before them and drinks out of their hands, again and again. */
 const DRINK: Move = { label: "Kneel and drink", loops: true, seconds: 3.4, enter: 1.1, keys: [drinks(0, 1, 0), drinks(0.2, 1, 0), drinks(0.45, 0.35, 1), drinks(0.68, 0.3, 1), drinks(1, 1, 0)] };
 
+/** Stamps the snow off: each foot twice, up at the knee and down hard. */
+const stamps = (t: number, up: number, s: "left" | "right"): Key => {
+  const lifted = { at: [0.03, 0.02 + 0.2 * up, 0.12 * up] as V3, down: 10 * up, out: 10, knee: [0.2, 0.2, 1] as V3 };
+  return { t, ease: up ? "out" : "in", hips: [(s === "left" ? -0.05 : 0.05) * (up ? 1 : 0.6), 0.965, 0], lean: [4 + 4 * up, 0, 0], back: [6, 0, 0], head: [up ? 12 : 8, 0, 0], both: { at: [0.2, -0.86, 0.16], from: "level", elbow: [0.8, 0, -1], grip: 0.4 }, left: { at: [0.03, 0, 0], out: 10 }, right: { at: [0.03, 0, 0], out: 10 }, [s]: up ? lifted : { at: [0.03, 0, 0.02], out: 10 } };
+};
+const STAMP: Move = {
+  label: "Stamp the snow off",
+  loops: false,
+  seconds: 2.8,
+  keys: [{ t: 0 }, ...(["left", "left", "right", "right"] as const).flatMap((s, i) => [stamps(0.12 + i * 0.22, 1, s), stamps(0.2 + i * 0.22, 0, s)]), { ...STAND, t: 1 }],
+};
+
+/** At a table 0.75 m high he has a bowl by its rim with the left hand and eats out of it with a spoon. Its middle is 0.36 m ahead of their place. */
+const SPOON: Move = (() => {
+  const { t: _, ...sits } = sitting({}, 0.08).keys[2]!;
+  const rim: Hold = { at: [0.2, 1.07, 0.32], from: "place", elbow: [1, -0.2, -0.5], palm: [-0.7, -0.7, 0], along: [-0.35, -0.1, 1], grip: 0.4 };
+  const dips = (out: number, up: number, ahead: number): Hold => ({ at: [out, up, ahead], from: "place", elbow: [1, -0.1, -0.4], palm: [-0.75, -0.5, -0.2], along: [-0.45, -0.75, 0.75], grip: 0.8 });
+  const tastes: Hold = { at: [0.27, -0.09, 0.47], from: "head", elbow: [1, -0.4, 0.2], palm: [0, -0.25, -1], along: [-1, 0.1, -0.2], grip: 0.8 };
+  return {
+    label: "Eat with a spoon",
+    loops: true,
+    seconds: 4.2,
+    enter: 0.8,
+    seat: 0.45,
+    tool: "spoon",
+    keys: [
+      { t: 0, ...sits, lean: [12, 0, 0], back: [16, 0, 0], head: [10, 0, 0], l: rim, r: dips(0.2, 1.24, 0.32) },
+      { t: 0.1, r: dips(0.2, 1.17, 0.35) },
+      { t: 0.18, r: dips(0.17, 1.18, 0.38) },
+      { t: 0.26, r: { ...dips(0.18, 1.27, 0.32), along: [-0.7, -0.3, 0.6], palm: [-0.4, -0.6, -0.6] } },
+      { t: 0.44, lean: [9, 0, 0], back: [16, 0, 0], head: [8, 0, 0], r: tastes },
+      { t: 0.5, head: [13, 0, 0] },
+      { t: 0.58, head: [6, 0, 0] },
+      { t: 0.7, head: [0, 0, 6], r: { ...dips(0.2, 1.3, 0.31), along: [-0.7, -0.3, 0.6], palm: [-0.4, -0.6, -0.6] } },
+      { t: 1, ...sits, lean: [12, 0, 0], back: [16, 0, 0], head: [10, 0, 0], l: rim, r: dips(0.2, 1.24, 0.32) },
+    ],
+  };
+})();
+
 /** A man's movements. */
 export const MAN: Readonly<Record<string, Move>> = {
   sit: sitting({ both: { at: [0, 0.23, -0.24], from: "knee", elbow: [1, 0.1, -0.6], palm: [0, -1, 0], along: [-0.35, -0.35, 1], grip: 0.25 } }, 0.1),
@@ -172,6 +217,8 @@ export const MAN: Readonly<Record<string, Move>> = {
     ],
   },
   drink: DRINK,
+  stamp: STAMP,
+  spoon: SPOON,
   climb: { label: "Climb", loops: true, seconds: 1.7, keys: [climbs(0), mirrored(climbs(0.5)), climbs(1)] },
   carry: {
     label: "Carry",
@@ -256,6 +303,8 @@ const guards = (t: number, look: number): Key => ({ t, hips: [0, 0.965, 0], lean
 /** A woman's movements. */
 export const WOMAN: Readonly<Record<string, Move>> = {
   drink: DRINK,
+  stamp: STAMP,
+  spoon: SPOON,
   pray: { label: "Pray", loops: true, seconds: 4.4, enter: 0.9, keys: [kneeling(0, 0), kneeling(0.5, 9), kneeling(1, 0)] },
   sit: sitting({ both: { at: [-0.2, 0.37, -0.42], from: "knee", elbow: [1, 0, -0.6], palm: [0, -1, 0], along: [-0.9, -0.1, 0.55], grip: 0.3 } }, 0),
   carry: {

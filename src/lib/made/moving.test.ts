@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { findThing, layersOf, poseOf, statesOf, THINGS } from "./catalogue";
-import { changeOf, during, openAt, placing, stirred, swarming, type Placing } from "./moving";
+import { changeOf, during, openAt, placing, stirred, swarming, under, type Placing } from "./moving";
 import type { Swarm } from "./contract";
 
 /** How far apart two placings put the corners of a box about the origin, at most. */
@@ -153,6 +153,19 @@ describe("a part that stirs", () => {
         }
       }
     }
+  });
+});
+
+describe("a part with a way of its own", () => {
+  const change = { ...changeOf(placing(null), null, { at: [2, 0, 0] }), goes: (u: number) => ({ at: [2 * u, Math.sin(u * Math.PI), 0] as const }) };
+  it("goes that way, by the time gone, and ends where the state has it", () => {
+    expect(under(change, 0.25).at.x).toBeCloseTo(0.5);
+    expect(under(change, 0.5).at.y).toBeCloseTo(1);
+    expect(under(change, 1).at.toArray()).toEqual([2, 0, 0]);
+  });
+  it("goes straight there, easing, without one", () => {
+    expect(under({ ...change, goes: undefined }, 0.25).at.toArray()).toEqual([2 * 0.15625, 0, 0]);
+    expect(under({ ...change, goes: () => null }, 0.5).at.toArray()).toEqual([1, 0, 0]);
   });
 });
 

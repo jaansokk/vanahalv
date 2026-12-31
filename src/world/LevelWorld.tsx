@@ -40,6 +40,7 @@ import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
 import { HANDS_LATE } from "./inHands";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
+import { LevelIce } from "./LevelIce";
 import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
@@ -429,12 +430,13 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
         ))}
       </RigidBody>
       {/* A shape that stands for a part of a building shows that part's own drawing, not its box, a made place draws its own ground, and a landscape its land (./landscape/). */}
-      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn && !land.has(s.id)).map((s) => (
+      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn && !s.ice && !land.has(s.id)).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
       ))}
       {shapes.filter((s) => land.has(s.id) && s.grip === "ledge").map((s) => (
         <LedgeMarks key={s.id} shape={s} />
       ))}
+      <LevelIce module={module} />
       {module.buildings && <LevelBuildings module={module} />}
     </>
   );

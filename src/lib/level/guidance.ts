@@ -96,6 +96,9 @@ export function discoveriesAt(step: GuidanceStepDef, state: LevelState, at: Plac
   return found.filter((d) => (d.area === undefined || inArea(d.area, at)) && (d.when === undefined || holds(() => d.when!(ctx))));
 }
 
+/** Whether nothing ever leads in `step`, as in a small room: the stir comes again where a guide would. */
+export const stirsAlone = (step: GuidanceStepDef): boolean => step.guides.length === 0 && !step.discoveries?.some((d) => d.reveals !== undefined);
+
 /** The guide of `step` for a cue: the first permitted, moved on by one for the repeat and by one for each failed try at its encounter. */
 export function guideFor(step: GuidanceStepDef, repeat: boolean, tries: number, available: (guide: Id) => boolean = () => true): Id | null {
   const n = step.guides.length;
@@ -732,7 +735,7 @@ export function advance(g: GuidanceState, w: Watch, input: GuidanceInput, module
   if (!s.cue && due !== null && s.clock >= due) {
     const stage = (s.shown + 1) as 1 | 2 | 3;
     let cue: Cue | null = null;
-    if (stage === 1) {
+    if (stage === 1 || stirsAlone(stepDef)) {
       if (input.stirReady()) cue = { kind: "stir", stage, step: stepDef.id, made: cueFor(w), ran: 0 };
     } else {
       const guide = guideFor(stepDef, stage === 3, input.tries, input.available);

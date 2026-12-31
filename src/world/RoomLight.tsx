@@ -4,13 +4,13 @@ import { Color, type Material, type Mesh, type WebGLProgramParametersWithUniform
 import type { LevelModule, LevelState } from "../lib/level/contract";
 import type { Shares } from "../lib/level/daylight";
 import { heldAt } from "../lib/level/gesture";
-import { ROOM_LIGHT, eased, glowShares, roomsLit, roomsOf, shinesFrom, shiningAt, strengthAfter, type Easing, type Feet } from "../lib/level/roomLight";
+import { ROOM_LIGHT, allShining, eased, glowShares, roomsLit, roomsOf, shinesFrom, shiningAt, strengthAfter, type Easing, type Feet } from "../lib/level/roomLight";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { body } from "../lib/traversal/body";
 import { handsNow, LIGHTS_LATE } from "./inHands";
 import { elliNow, playerState } from "./input";
 import { ROOMS, roomShaders, shine, uniforms } from "./roomShaders";
-import { sourceShares } from "./sourceGlow";
+import { sourceShares, sourceSpots } from "./sourceGlow";
 
 // A room's own light, drawn: every lit material in the level's scene is taught, as it is first
 // drawn, to keep sun and sky out of the level's rooms, down to a low floor, and to add the light of
@@ -76,6 +76,7 @@ export function feetNow(): Feet {
 export function RoomLight({ module, state, day, settling }: { module: LevelModule; state: () => LevelState; day: () => Shares; settling: boolean }) {
   const scene = useThree((s) => s.scene);
   const rooms = useMemo(() => roomsOf(module), [module]);
+  const mirrored = useMemo(() => module.shapes?.some((s) => typeof s.ice === "object" && s.ice.mirrors) === true, [module]);
 
   useEffect(() => {
     rooms.slice(0, ROOMS).forEach((r, i) => {
@@ -89,6 +90,7 @@ export function RoomLight({ module, state, day, settling }: { module: LevelModul
       shine([]);
       for (const c of uniforms.uRoomExisting.value) c.set(0, 0, 0);
       sourceShares.clear();
+      sourceSpots.clear();
     };
   }, [rooms]);
 
@@ -121,6 +123,7 @@ export function RoomLight({ module, state, day, settling }: { module: LevelModul
       sourceShares.set(id, strengthAfter(sourceShares.get(id) ?? 0, share, passed, rises, falls, 1));
     }
     const feet = feetNow();
+    if (mirrored) for (const s of allShining(module, now, light, feet)) sourceSpots.set(s.id, s.at);
     shines.current = eased(shines.current ?? new Map(), shiningAt(module, now, light, feet), passed, (id) => shinesFrom(module, now.world, feet, id));
     shine([...shines.current.values()]);
   }, LIGHTS_LATE);

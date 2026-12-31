@@ -27,6 +27,17 @@ export const jacket = (of: SurfaceId): Worn[] => [
   { piece: "hanging", of, ...JACKET },
 ];
 
+/** A shirt worn loose outside the trousers without a belt, so that its front can be gathered up by the hem. */
+const LOOSE = { folds: 8, deep: 0.016, at: 0.01 };
+export const looseShirt = (of: SurfaceId, ease = 0.016): Worn[] => [
+  { piece: "bodice", of, ease, loose: 1, belted: false, collar: 0.02, into: LOOSE },
+  { piece: "sleeves", of, ease: 0.014, full: 0.024 },
+  { piece: "hanging", of, ...LOOSE },
+];
+
+/** A waistcoat worn open over a shirt, down to the belt. */
+export const waistcoat = (of: SurfaceId): Worn => ({ piece: "bodice", of, ease: 0.034, loose: 0.9, belted: false, open: 0.5, collar: 0 });
+
 /** A long coat that falls straight from the shoulders to the person's hem, closed in front. */
 export const coat = (of: SurfaceId, folds = 9, deep = 0.026): Worn[] => {
   const falls = { folds, deep, at: 0.024 };

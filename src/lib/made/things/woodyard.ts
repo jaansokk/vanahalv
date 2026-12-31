@@ -187,7 +187,7 @@ function boards(x0: number, x1: number, high: (x: number) => number, seed: numbe
 }
 
 /** Firewood stacked with its ends out, from `x0` to `x1`, up to `high(x)`: each piece `long`, its front end at about z 0. */
-function stack(x0: number, x1: number, high: (x: number) => number, long: number): Drawn[] {
+export function stack(x0: number, x1: number, high: (x: number) => number, long: number): Drawn[] {
   const random = mulberry32(131);
   const parts = { bark: [] as BufferGeometry[], birchBark: [] as BufferGeometry[], woodPale: [] as BufferGeometry[] };
   const R = 0.082;

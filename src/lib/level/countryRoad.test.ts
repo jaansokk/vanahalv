@@ -58,7 +58,7 @@ describe("a landscape that can't be drawn", () => {
   it("is told apart by what is wrong with it", () => {
     expect(problems({ seed: -1 })).toEqual(["bad-landscape landscape.seed"]);
     expect(problems({ grass: 3 })).toEqual(["bad-landscape landscape.grass"]);
-    expect(problems({ around: "snow" })).toEqual(["bad-landscape landscape.around"]);
+    expect(problems({ around: "lava" })).toEqual(["bad-landscape landscape.around"]);
     expect(problems({ patches: [{ of: "mud", in: { x: [4, 2], z: [0, 1] } }] })).toEqual(["bad-landscape landscape.patches[0].in"]);
     expect(problems({ roads: [{ line: [{ x: 0, z: 0 }], width: 40 }] })).toEqual(["bad-landscape landscape.roads[0].line", "bad-landscape landscape.roads[0].width"]);
     expect(problems({ rises: [{ line: [{ x: 0, z: -40 }], spread: 20 }] })).toEqual(["bad-landscape landscape.rises[0].line"]);

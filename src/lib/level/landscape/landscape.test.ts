@@ -358,6 +358,73 @@ describe("a wood's floor by an invented lake", () => {
   });
 });
 
+describe("an invented country under snow", () => {
+  const { landscape } = road;
+  /** The country road in winter: all of its ground snow, but a patch of bare forest floor. */
+  const winter: LevelModule = {
+    ...road,
+    landscape: {
+      ...landscape!,
+      around: "snow",
+      ground: landscape!.ground.map((g) => ({ ...g, of: g.of === "meadow" ? "snow" : g.of })),
+      patches: [{ of: "forest", in: { at: { x: 8, z: -9 }, radius: 3 } }],
+    },
+  };
+  const white = landOf(winter)!;
+  const [SNOW, ROAD, FOREST] = (["snow", "road", "forest"] as const).map((k) => LAND_KINDS.indexOf(k)) as [number, number, number];
+
+  it("is a level that holds together", () => {
+    expect(validateLevel(winter).problems).toEqual([]);
+  });
+
+  it("is snow right through a road over it, which is a trodden lane and no sand", () => {
+    for (let x = 1; x < 34; x += 0.7) {
+      const k = white.kinds(x, 0.2);
+      expect(k[SNOW]).toBeGreaterThan(0.95);
+      expect(k[ROAD]).toBeLessThan(0.05);
+      expect(white.way(x, 0.2)).not.toBeNull();
+      expect(white.way(x, 0.2)!.grown).toBe(0);
+    }
+  });
+
+  it("is sand there as soon as a level says so", () => {
+    const [first, ...rest] = landscape!.roads!;
+    const sanded = landOf({ ...winter, landscape: { ...winter.landscape!, roads: [{ ...first!, of: "road" }, ...rest] } })!;
+    expect(sanded.kinds(5, 0)[ROAD]).toBeGreaterThan(0.8);
+  });
+
+  it("has no grass and no road stones on it", () => {
+    const { data, count } = tuftsOf(winter, white);
+    expect(count).toBeLessThan(tuftsOf(road, land).count / 20);
+    for (let i = 0; i < count; i++) expect(white.kinds(data[i * TUFT]!, data[i * TUFT + 2]!)[SNOW]).toBeLessThan(0.97);
+    for (const s of roadStonesOf(white)) expect(white.kinds(s.x, s.z)[SNOW]).toBeLessThanOrEqual(0.3);
+  });
+
+  it("meets other ground in a broken edge, not a round one", () => {
+    const edge = Array.from({ length: 72 }, (_, i) => {
+      const a = (i / 72) * Math.PI * 2;
+      let r = 0;
+      while (r < 6 && white.kinds(8 + Math.cos(a) * r, -9 + Math.sin(a) * r)[FOREST]! > 0.5) r += 0.02;
+      return r;
+    });
+    expect(Math.max(...edge) - Math.min(...edge)).toBeGreaterThan(0.25);
+  });
+
+  it("lies as near to what is walked on as other land does", () => {
+    for (const s of spots(0.9)) expect(Math.abs(white.height(s.x, s.z) - land.height(s.x, s.z))).toBeLessThan(0.02);
+  });
+
+  it("tells the drawing where it is and where it is trodden, and costs a level without any nothing", () => {
+    expect(pieces.every((p) => p.snow === null)).toBe(true);
+    let trodden = 0;
+    for (const p of landPieces(white)) {
+      expect(p.snow).toHaveLength((p.positions.length / 3) * 2);
+      for (let i = 0; i < p.snow!.length; i += 2) if (p.snow![i]! > 0.9 && p.snow![i + 1]! < 0) trodden++;
+    }
+    expect(trodden).toBeGreaterThan(500);
+  });
+});
+
 describe("what is planted", () => {
   it("is the same on every load, and other with another seed", () => {
     expect(plantsOf(road, land)).toEqual(plants);

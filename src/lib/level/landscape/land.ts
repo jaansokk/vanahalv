@@ -183,7 +183,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const floors = [...gaps, ...(module.buildings ?? []).map((b) => b.area)];
   const firm = firmOf(module, tops);
   const patches = (def.patches ?? []).map((p) => ({ kind: kindIndex(p.of), at: stretch(p.in) }));
-  const roads = (def.roads ?? []).map((r) => ({ kind: kindIndex(r.of ?? "road"), half: r.width / 2, ruts: (r.ruts ?? r.width >= 1.8) ? 1 : 0, at: track(r.line, r.width / 2 + 3) }));
+  const roads = (def.roads ?? []).map((r) => ({ kind: kindIndex(r.of ?? "road"), plain: r.of === undefined, half: r.width / 2, ruts: (r.ruts ?? r.width >= 1.8) ? 1 : 0, at: track(r.line, r.width / 2 + 3) }));
   const leadsOn = roads.map((a) => roads.map((b) => runsOn(a.at.points, b.at.points) || runsOn(b.at.points, a.at.points)));
   const rises = (def.rises ?? []).map((r) => ({ spread: r.spread, at: track(r.line, r.spread * 1.15) }));
   const waters = (def.water ?? []).flatMap((w) => {
@@ -350,11 +350,12 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     const out = bare(x, z);
     // Where a road fords a stream's bed, its stones show through.
     const stones = 1 - 0.7 * out[STONES]!;
+    const snow = out[SNOW]!;
     for (const r of roads) {
       const near = r.at.near(x, z);
       // Its edge frays, the more the wider it is: what grows beside it comes in over it, and a footpath stays whole.
       const fray = Math.min(1, r.half / 0.6);
-      if (near) turn(out, r.kind, ease(-0.35, 0.5 * fray, r.half - near.away + 0.3 * fray * rolls(x, z, 1.1)) * stones);
+      if (near) turn(out, r.kind, ease(-0.35, 0.5 * fray, r.half - near.away + 0.3 * fray * rolls(x, z, 1.1)) * stones * (r.plain ? 1 - snow : 1));
     }
     return out;
   };
@@ -380,6 +381,8 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     if (second < 1) best.ruts *= ease(0, 1, second);
     if (best.ruts > 0 && least < 1) best.ruts *= 1 - bare(x, z)[STONES]!;
     if (best.ruts > 0) best.grown = best.ruts * ease(0.36, 0.64, 0.62 * roll(x / 3.1 + 11, z / 3.1) + 0.38 * roll(x / 1.1, z / 1.1 + 7));
+    // Nothing grows between the ruts of a lane trodden in snow.
+    if (best.grown > 0 && roads[which]!.plain) best.grown *= 1 - bare(x, z)[SNOW]!;
     return best;
   };
 
@@ -404,6 +407,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
 
 const STONES = kindIndex("stream-bed");
 const PEAT = kindIndex("peat");
+const SNOW = kindIndex("snow");
 
 /** Whether the line `b` starts about where `a` ends, and goes on the same way. */
 function runsOn(a: readonly { x: number; z: number }[], b: readonly { x: number; z: number }[]): boolean {

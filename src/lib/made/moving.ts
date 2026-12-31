@@ -41,6 +41,8 @@ export interface Change {
   pivot: Vector3;
   /** How far off the straight line that point goes half-way. */
   arc?: Vector3;
+  /** The part's own way there, with so much of the time gone. */
+  goes?: (u: number) => PartPose | null;
 }
 
 /**
@@ -66,6 +68,14 @@ export function during({ from, to, pivot, arc }: Change, u: number): Placing {
   const point = pointAt(from, pivot).lerp(pointAt(to, pivot), u);
   if (arc) point.addScaledVector(arc, 4 * u * (1 - u));
   return { at: point.sub(pivot.clone().multiply(scale).applyQuaternion(turn)), turn, scale, shown: from.shown || to.shown };
+}
+
+const eased = (u: number): number => u * u * (3 - 2 * u);
+
+/** Where the part is with `u` of a change's time gone: on a way of its own if it has one, and else straight there, easing at both ends. */
+export function under(change: Change, u: number): Placing {
+  const own = u < 1 ? change.goes?.(u) : null;
+  return own ? placing(own) : during(change, eased(u));
 }
 
 /** Where a part that is at `now` is once it has been turned by `turned` radians, clockwise as Elli sees it. */

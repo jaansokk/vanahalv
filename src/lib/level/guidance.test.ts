@@ -282,6 +282,17 @@ describe("discoveries", () => {
     expect(h.starts().filter((x) => x.kind === "guide").map((x) => [x.guide, x.clock])).toEqual([["hare-burrow", 6.25]]);
   });
 
+  it("stirs again where a guide would have come, in a step that has none", () => {
+    const { guides, steps } = meadow.guidance!;
+    const [first, ...rest] = steps;
+    const alone: GuidanceStepDef = { ...first!, guides: [], discoveries: [] };
+    const h = playGuided({ ...meadow, guidance: { guides, steps: [alone, ...rest] } });
+    h.begin();
+    h.play(200);
+    const { stir, guide, repeat } = GUIDANCE_TRIAL;
+    expect(h.starts().map((x) => [x.kind, x.stage, Math.round(x.clock)])).toEqual([["stir", 1, stir], ["stir", 2, guide], ["stir", 3, repeat]]);
+  });
+
   it("keeps a revealed guide waiting until its way can be seen, and gives it again after a return cuts it short", () => {
     const h = playGuided(meadow);
     h.begin();
