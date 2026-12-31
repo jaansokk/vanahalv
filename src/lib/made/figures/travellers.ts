@@ -5,6 +5,7 @@
 
 import type { Build } from "../../figures/frame";
 import type { Stick } from "../../figures/held";
+import { SHOWS, STOKES } from "../../figures/fireMoves";
 import { traveller } from "../../figures/oldMoves";
 import { from } from "../../figures/sources";
 import { BARE, MAN_BUILD, PLAIN, coat, movesOf } from "../../figures/wardrobe";
@@ -15,7 +16,7 @@ const staff = from("oldMenSitting", "The staff, a long thin branch with its bark
 
 const upright: Build = { ...MAN_BUILD, height: 1.78, heads: 7.6, legs: 0.52, shoulders: 0.325, chest: [0.29, 0.205], waist: [0.27, 0.2], seat: [0.305, 0.205], neck: 0.104, neckLength: 0.064, upperArm: 0.08, thigh: 0.146 };
 const tallStaff: Stick = { kind: "staff", long: 1.62, hand: 1.08, out: 0.36, ahead: 0.25 };
-const tallMoves = traveller(tallStaff, upright);
+const tallMoves = { ...traveller(tallStaff, upright), ...STOKES };
 
 const tall: MadeFigure = {
   id: "traveller-tall",
@@ -54,7 +55,7 @@ const tall: MadeFigure = {
 
 const stooped: Build = { ...MAN_BUILD, height: 1.71, heads: 7.3, legs: 0.505, shoulders: 0.33, chest: [0.305, 0.215], waist: [0.29, 0.21], seat: [0.32, 0.215], neck: 0.108, neckLength: 0.054, upperArm: 0.084, thigh: 0.15, stoop: 31, knees: 0.02 };
 const bentStaff: Stick = { kind: "staff", long: 1.42, hand: 0.98, out: 0.35, ahead: 0.28 };
-const bentMoves = traveller(bentStaff, stooped);
+const bentMoves = { ...traveller(bentStaff, stooped), ...SHOWS };
 
 const bent: MadeFigure = {
   id: "traveller-bent",

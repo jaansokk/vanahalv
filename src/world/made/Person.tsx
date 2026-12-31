@@ -6,7 +6,7 @@ import bodyUrl from "../../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
 import { BONES, rigFor, sourceOf } from "../../lib/figures/frame";
 import type { HangFrom } from "../../lib/figures/hang";
-import { takeUp } from "../../lib/figures/held";
+import { gatheredIn, takeUp } from "../../lib/figures/held";
 import { layHeld } from "../../lib/figures/holds";
 import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
@@ -117,7 +117,7 @@ function standUp(person: Made) {
     performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
     pose(rig, performer.pose);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
-    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
+    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH], gatheredIn(rig, performer.pose));
     takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
   };

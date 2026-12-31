@@ -904,6 +904,24 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: No embroidery on the shirt, a plain leather belt, and no moustache. The hair is cut short.
 - Guessed: His build, the colours, how the boots are cut at the back, how he walks and all he does.
 
+### Poor man
+
+`man-poor`. Pending Kaisa Langer's review.
+
+- Hesdosi is manufacturing the kannel SUK127 69, Armas Otto Väisänen, 1912. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Hesdosi_is_manufacturing_the_kannel_SUK127_69.jpg) · Licence: CC BY 4.0. Taken from it: The coarse shirt hanging loose outside the trousers without a belt, its wide sleeves, the cloths wound round the shins, and the soft shoes tied over them.
+- Miihkali Perttunen, Ladvozero, 1894 (1), I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Miihkali_Perttunen,_Ladvozero,_1894_(1).jpg) · Licence: public domain. Taken from it: How a thin beard that is never trimmed grows along the jaw.
+- Changed: The shirt is of one plain tone and longer, to the middle of the thigh, and it is shut in front. He is younger, and has no hat.
+- Guessed: Who he is, his build, the colours, the darn and where it is, how he walks and all he does. How his shirt folds when he carries coals in it: no source shows it.
+
+### Rich man
+
+`man-rich`. Pending Kaisa Langer's review.
+
+- SUK127 115, Armas Otto Väisänen, 1912 to 1914. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_115.jpg) · Licence: CC BY-SA 4.0. Taken from it: The dark waistcoat over a white shirt, the shirt worn outside the trousers under it, and the dark trousers that bag over high black boots.
+- Petseri laat, kaks meest (TLM Fn 10612:308), Carl Sarap, 1936. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367260) · Licence: CC BY 4.0. Taken from it: The shirt's thick white cloth, how it hangs, and the boots' shafts.
+- Changed: The waistcoat hangs open and has no buttons or chain. The shirt has no belt and no embroidery, and is longer. He has no hat, so that his likeness to his brother shows.
+- Guessed: Who he is, his build, his beard, the colours, how he walks and all he does. How his shirt folds when he carries coals in it: no source shows it.
+
 ### Stout man
 
 `man-stout`. Pending Kaisa Langer's review.
@@ -1538,6 +1556,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
 - Changed: Only the front of the shirt, from the breast to the hem, without sleeves or collar. Its cloth is plain.
 - Guessed: How it folds when it is held out by the hem at two points, and the coals in it: a design, as no source shows it.
+
+### Coals in somebody's shirt
+
+`coals-in-shirt`. Pending Kaisa Langer's review.
+
+- Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
+- Changed: A small heap, with large coals for its size, so that they show.
+- Guessed: How they lie in the front of a shirt held up by the hem, and how they roll: a design, as no source shows it. The shirt is its wearer's own.
 
 ### Long fire shovel
 

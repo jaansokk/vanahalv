@@ -5,7 +5,7 @@
 import { BONES, boneNumber } from "./frame";
 import type { HatFill, Tool } from "./held";
 import type { Move } from "./moves";
-import { HELD, POSE, between, sample, type Tables } from "./tables";
+import { GATHERED, HELD, LOAD, POSE, between, sample, type Tables } from "./tables";
 
 /** What a person is asked to do now. */
 export interface Asked {
@@ -129,6 +129,7 @@ export class Performer {
       const arms = load!.arms === "left" ? LEFT_ARM : ARMS;
       for (let i = 0; i < BONES.length; i++) if (arms[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
       this.next[HELD + 3] = this.other[HELD + 3]!;
+      for (let k = GATHERED; k <= LOAD; k++) this.next[k] = this.other[k]!;
       stick = table.stick;
     }
     const leaps = asked.leaps ?? 0;

@@ -9,7 +9,9 @@
 // is in its way it is swung outwards until it lies on the outside of it. Between the legs the net
 // lies over a line from one to the other, as cloth does, so a lap stays a lap. Where the cloth meets
 // the ground, or the seat a person sits on, it lies on it, and over the feet of someone kneeling.
-// Lying down, it lies along the legs. Nothing is remembered from one pose to the next: the same pose
+// Lying down, it lies along the legs. Its front can be gathered up in both hands by two points of the
+// hem, as a man takes up the front of his shirt to carry something in it: it runs from the belt down
+// into a hollow and up again to the hands. Nothing is remembered from one pose to the next: the same pose
 // hangs the same. Pure three.js, so it can be tested without a renderer, and nothing is made as it
 // runs.
 
@@ -48,6 +50,26 @@ export interface HangFrom {
   legs: readonly [readonly Rod[], readonly Rod[]];
 }
 
+/** The front of what hangs, held up by two points of its hem. */
+export interface Gathered {
+  /** How far each hand has its point of the hem, from 0, where that hangs as it does by itself, to 1. */
+  l: number;
+  r: number;
+  /** How far the hollow has gone out of it, from 0 to 1, as it is tipped out. */
+  spilt: number;
+  /** Where the middle of each hand is, in the person's own space. */
+  palms: { l: Vector3; r: Vector3 };
+}
+
+/** How many lines from the front the hands have the hem at. The cloth on the next two beside them goes some of the way with it. */
+const HELD_AT = 3;
+const BESIDE = [0.4, 0.12];
+/** The hollow's floor under and behind the line between the hands, and its front: how far down and how far ahead each is, in metres. */
+const HOLLOW = { floor: [0.195, -0.035], front: [0.13, 0.085], hem: [0.055, 0.09] } as const;
+/** How long a shirt is below the belt, in metres, and how much deeper a hollow is for each metre more. */
+const [SHIRT, DEEPER] = [0.45, 1.3];
+const AXES = [[0, "x"], [1, "y"], [2, "z"]] as const;
+
 /** How far the cloth stays off a leg, in metres. */
 const CLEAR = 0.012;
 /** How many lines the cloth between two legs is held up by, besides the legs themselves. */
@@ -68,8 +90,8 @@ export interface Net {
   /** For each joint, row by row: what takes a point from the pose the cloth was cut in to the joint's own space, and the joint now. */
   inverses: Matrix4[];
   joints: Matrix4[];
-  /** Hangs the net for the pose the bones are in. `seated` is how far there is a seat under the person, from 0 to 1, `seat` metres high, behind their place. `lifted` is how much of the cloth's length is gathered up. */
-  hang(from: HangFrom, seated: number, seat: number, lifted?: number): void;
+  /** Hangs the net for the pose the bones are in. `seated` is how far there is a seat under the person, from 0 to 1, `seat` metres high, behind their place. `lifted` is how much of the cloth's length is gathered up, and `gathered` its front in the hands. */
+  hang(from: HangFrom, seated: number, seat: number, lifted?: number, gathered?: Gathered | null): void;
 }
 
 const [round, fall, outward] = [new Vector3(), new Vector3(), new Vector3()];
@@ -145,7 +167,7 @@ export function netFor(cut: NetCut): Net {
   }
 
   let kept = 1;
-  function hang(from: HangFrom, seated: number, seat: number, lifted = 0): void {
+  function hang(from: HangFrom, seated: number, seat: number, lifted = 0, gathered: Gathered | null = null): void {
     kept = 1 - lifted;
     fixed.multiplyMatrices(from.bones.get(cut.bone)!.matrixWorld, from.inverse);
     const e = fixed.elements;
@@ -171,6 +193,7 @@ export function netFor(cut: NetCut): Net {
       }
       for (let c = 0; c < columns; c++) lay(r, c, evened[c]!, seated, seat, lying);
     }
+    if (gathered && Math.max(gathered.l, gathered.r) > 0) gather(gathered);
     frames(now, joints, columns, rows);
     for (let c = 0; c < columns; c++) joints[c]!.multiplyMatrices(fixed, restFrames[c]!);
   }
@@ -235,6 +258,88 @@ export function netFor(cut: NetCut): Net {
     now[i * 3 + 1] = y;
     now[i * 3 + 2] = z;
     return by;
+  }
+
+  /** How far down the front each row is, as a share of its length from the belt to the hem. */
+  const sofar = Array.from({ length: rows }, (_, r) => Array.from({ length: r }, (_, i) => long[(i + 1) * columns]!).reduce((a, b) => a + b, 0));
+  const front = sofar[rows - 1]!;
+  const corners = { l: new Vector3(), r: new Vector3() };
+  const line = Array.from({ length: 5 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3];
+  const [hem, between, before] = [new Vector3(), new Vector3(), new Vector3()];
+  const joint = (r: number, c: number) => (r * columns + ((c + columns) % columns)) * 3;
+
+  /** Moves a point of the front out of the legs, as over the knees of somebody who stoops. */
+  function clear(p: Vector3): void {
+    for (let k = 0; k < ballCount; k++) {
+      const n = k * 4;
+      const [x, y, z, thick] = [p.x - balls[n]!, p.y - balls[n + 1]!, p.z - balls[n + 2]!, balls[n + 3]! + CLEAR];
+      const far = Math.hypot(x, y, z);
+      if (far < thick) p.set(balls[n]! + (x / far) * thick, balls[n + 1]! + (y / far) * thick, balls[n + 2]! + (z / far) * thick);
+    }
+  }
+
+  /** Takes up the front, which hangs already, by the two points of its hem that the hands have. */
+  function gather({ l, r, spilt, palms }: Gathered): void {
+    const much = smooth(0, 0.3, Math.max(l, r));
+    const last = rows - 1;
+    corners.l.fromArray(now, joint(last, HELD_AT)).lerp(palms.l, l);
+    corners.r.fromArray(now, joint(last, -HELD_AT)).lerp(palms.r, r);
+    // Out from between the hands, level, once both have it.
+    between.copy(corners.l).sub(corners.r).setY(0);
+    ahead.setY(0).normalize();
+    if (between.lengthSq() > 0.01) ahead.lerp(between.set(-between.z, 0, between.x).normalize(), Math.min(l, r)).normalize();
+    const deep = 1 + Math.max(0, front - SHIRT) * DEEPER;
+    for (let c = -HELD_AT; c <= HELD_AT; c++) {
+      const s = c / HELD_AT;
+      const has = r + ((l - r) * (s + 1)) / 2;
+      const middle = 1 - Math.abs(s) ** 2.6;
+      between.lerpVectors(corners.r, corners.l, (s + 1) / 2);
+      hem.fromArray(now, joint(last, c));
+      // There is no hollow yet while the hands are as low as the hem hangs.
+      const hollow = has * (1 - spilt) * middle * smooth(0.03, 0.2, between.y - hem.y);
+      hem.lerp(between, has);
+      hem.addScaledVector(ahead, HOLLOW.hem[1] * has * middle).setY(hem.y - HOLLOW.hem[0] * has * middle);
+      // From the belt down before the body, over the floor of the hollow, and up its front to the hem.
+      const [belt, falls, floor, rises, end] = line;
+      belt.fromArray(now, joint(0, c));
+      line.forEach((p, i) => void (i && p.lerpVectors(belt, hem, i / 4)));
+      end.copy(hem);
+      if (hollow > 0) {
+        before.copy(between).addScaledVector(ahead, HOLLOW.floor[1]).setY(between.y - HOLLOW.floor[0] * deep);
+        floor.lerp(before, hollow);
+        before.set(belt.x + (before.x - belt.x) * 0.3, belt.y + (before.y - belt.y) * 0.68, belt.z + (before.z - belt.z) * 0.3);
+        falls.lerp(before, hollow);
+        before.copy(between).addScaledVector(ahead, HOLLOW.front[1]).setY(between.y - HOLLOW.front[0] * deep);
+        rises.lerp(before, hollow);
+      }
+      for (let n = 1; n < rows; n++) {
+        const t = (sofar[n]! / front) * 4;
+        const i = Math.min(3, Math.floor(t));
+        const u = t - i;
+        // Smoothly through all five.
+        const [p, q, v, w] = [line[Math.max(0, i - 1)]!, line[i]!, line[i + 1]!, line[Math.min(4, i + 2)]!];
+        const at = joint(n, c);
+        for (const [, axis] of AXES) {
+          const [a0, a1, a2, a3] = [p[axis], q[axis], v[axis], w[axis]];
+          before[axis] = 0.5 * (2 * a1 + (a2 - a0) * u + (2 * a0 - 5 * a1 + 4 * a2 - a3) * u * u + (3 * a1 - a0 - 3 * a2 + a3) * u ** 3);
+        }
+        for (const [k, axis] of AXES) {
+          const by = (before[axis] - now[at + k]!) * much;
+          now[at + k] = now[at + k]! + by;
+          // What hangs beside the hands is drawn after them.
+          if (Math.abs(c) === HELD_AT) BESIDE.forEach((share, j) => (now[joint(n, c + Math.sign(c) * (j + 1)) + k]! += by * share));
+        }
+      }
+    }
+    const all = HELD_AT + BESIDE.length;
+    for (let c = -all; c <= all; c++) {
+      // Where the hands have it, it stays in them.
+      for (let n = 1; n < (Math.abs(c) === HELD_AT ? last : rows); n++) {
+        before.fromArray(now, joint(n, c));
+        clear(before);
+        before.toArray(now, joint(n, c));
+      }
+    }
   }
 
   /** How far what lies on the ground at a place, a kneeling person's feet, lifts the cloth over it. */
