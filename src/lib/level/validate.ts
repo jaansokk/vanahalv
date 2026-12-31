@@ -588,6 +588,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     strings(o.solidIn, `${path}.solidIn`);
     strings(o.hiddenIn, `${path}.hiddenIn`);
     strings(o.hiddenFrom, `${path}.hiddenFrom`);
+    if (o.glowsWith !== undefined) glowing.push({ id: o.glowsWith, path: `${path}.glowsWith` });
     for (const l of Array.isArray(o.hiddenFrom) ? o.hiddenFrom : []) {
       if (!locations.has(l as string)) add("unknown-reference", `${path}.hiddenFrom`, `There is no location ${JSON.stringify(l)}.`);
     }

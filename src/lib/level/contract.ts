@@ -377,6 +377,11 @@ export interface ObjectDef {
   /** Locations from inside which it is hidden, as a shape is: for what leans outside on a wall that goes while she is in the room. */
   hiddenFrom?: readonly Id[];
   /**
+   * The light source that the light a made asset lays over things shines with, by the same shares, as a
+   * window's on the snow (../made/surfaces.ts `lightens`). Without it that light is as its state has it.
+   */
+  glowsWith?: Id;
+  /**
    * Whether its boxes are never drawn, and hide nothing: a wall that isn't seen, there in the states in
    * `solidIn`, as a way that shuts behind Elli for good. Only for an object without an asset.
    */

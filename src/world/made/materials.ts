@@ -1,4 +1,4 @@
-import { Color, DoubleSide, type MeshStandardMaterial } from "three";
+import { AdditiveBlending, Color, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils, type MeshStandardMaterial } from "three";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
 import { surfaceMaterial } from "../surface";
 import { teachWater } from "./water";
@@ -53,6 +53,52 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
   if (open > 0) glitters(m, open);
   made.set(key, m);
   return m;
+}
+
+/** A light's own material: it adds its colour to what is drawn behind it, by its pieces' tone, less through fog, and is lit by nothing. */
+export function lightMaterial(id: SurfaceId): ShaderMaterial {
+  const { colour, strength } = SURFACES[id].glow!;
+  const m = new ShaderMaterial({
+    name: id,
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { uLight: { value: new Color(colour).multiplyScalar(strength) }, uShines: { value: 1 } }]),
+    vertexShader: /* glsl */ `
+      attribute vec4 grain;
+      varying float vTone;
+      #include <fog_pars_vertex>
+      void main() {
+        vTone = grain.w;
+        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uLight;
+      uniform float uShines;
+      varying float vTone;
+      #include <fog_pars_fragment>
+      void main() {
+        float falls = uShines * smoothstep( 0.0, 1.0, vTone );
+        #ifdef FOG_EXP2
+          falls *= exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+        #endif
+        gl_FragColor = vec4( uLight * falls, 1.0 );
+      }`,
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    // It lies on something else, close enough to flicker with it from afar.
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  return m;
+}
+
+/** Has a light shine this strongly, from 0 to 1. With none it isn't drawn. */
+export function shine(m: ShaderMaterial, by: number): void {
+  m.uniforms.uShines!.value = by;
+  m.visible = by > 0.002;
 }
 
 /** Whether a surface casts a shadow: not what gives light or lets it through. */

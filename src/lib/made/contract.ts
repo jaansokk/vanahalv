@@ -39,6 +39,8 @@ export interface PartPose {
   hidden?: boolean;
   /** How far off the straight line the part goes half-way to this pose, in metres, where it goes over something on its way: straight by default. */
   arc?: V3;
+  /** How strongly the light it lays over things shines (./surfaces.ts `lightens`), from 0, none, to 1, by default. */
+  light?: number;
 }
 
 /**
@@ -69,6 +71,8 @@ export interface MadeState {
   seconds?: number;
   /** How long it takes for a part that needs longer or shorter than the rest, in seconds, as a pond fills again long after its gate has dropped. */
   takes?: Readonly<Record<string, number>>;
+  /** How long a part waits before it sets off, in seconds, so that one thing happens after another. None by default. */
+  waits?: Readonly<Record<string, number>>;
   /** Parts that keep moving in it. They hold still under reduced motion, so the poses alone have to say it. */
   stirs?: Readonly<Record<string, Stir>>;
 }

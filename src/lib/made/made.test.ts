@@ -71,6 +71,13 @@ describe("the made assets", () => {
 });
 
 describe.each(THINGS.map((t) => [t.id, t] as const))("%s", (_, t) => {
+  it("times only parts it has", () => {
+    const parts = new Set([...layersOf(t).map((d) => d.part ?? "body"), "body"]);
+    for (const [name, s] of Object.entries(t.states ?? {})) {
+      for (const part of [...Object.keys(s.waits ?? {}), ...Object.keys(s.takes ?? {})]) expect(parts.has(part), `${name}: ${part}`).toBe(true);
+    }
+  });
+
   it("is built of whole pieces, the same each time, within its budget", () => {
     const build = () => (layersOf(t).length > 0 ? drawnOf(t) : (t.swarm?.kinds() ?? []));
     const drawn = build();
