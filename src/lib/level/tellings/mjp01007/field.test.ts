@@ -160,6 +160,15 @@ describe("the scenes at the fire", () => {
 });
 
 describe("the second gift, which is his own fire", () => {
+  it("begins once he is there, also where she has stopped further off", () => {
+    const state = at("the-rail-for-him");
+    const stands = { rich: { location: FIELD.id, ...BEFORE_THEM } };
+    for (const [x, z] of [[-17, -15.3], [-14.5, -13.5], [-20.5, -13], [-24, -11], [-13, -10.5]] as const)
+      expect(comes(level, state, { location: FIELD.id, x, z }, "standing", stands).happened, `${x}, ${z}`).toContain("he-steps-up");
+    // Not before he is.
+    expect(comes(level, state, { location: FIELD.id, x: -17, z: -15.3 }, "standing", { rich: { location: FIELD.id, x: -13.5, z: -8 } }).happened).toEqual([]);
+  });
+
   const beatsOf = (id: string) => level.moments!.find((m) => m.id === id)!.beats;
   const shown = (id: string, object: string) => beatsOf(id).flatMap((b) => b.objects?.[object]?.state ?? []);
 

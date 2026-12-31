@@ -22,6 +22,8 @@ const HER_HEM = byTheFire(-1.5, 1.5);
 /** Round the fire: from here on every side she is with them. */
 const BY_THEM = { x: [FIRE.x - 4, FIRE.x + 3.6], z: [FIRE.z - 1.8, FIRE.z + 5.4] } as const;
 const ROUND_THE_FIRE = { x: [FIRE.x - 5, FENCE], z: [BY_THEM.z[0], FIRE.z + 5.4] } as const;
+/** All of the field but its near end, where she only passes: from here the picture goes to the fire by itself. */
+const IN_THE_FIELD = { x: [FIELD.west, FENCE], z: [BY_THEM.z[0], FIRE.z + 11] } as const;
 /** Between the three of them, and before them as they are looked at. */
 const THEIR_MIDST = { x: [FIRE.x - 0.9, FIRE.x + 1.5], z: [FIRE.z - 1.3, FIRE.z + 1.6] } as const;
 /** Whether she is hidden behind the two by the fire as they are looked at. Nothing begins there: she comes out on either side of them first. */
@@ -106,8 +108,8 @@ const arrivals: ArrivalDef[] = [
   },
   {
     id: "he-steps-up",
-    // The camera goes to them, so she may stand further off.
-    area: ROUND_THE_FIRE,
+    // The camera goes to them, so she may stand far off: he waits there, and nothing says that she has to come nearer.
+    area: IN_THE_FIELD,
     active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && isSeen(ctx) && near(ctx, "rich", BEFORE_THEM, 1.6),
     act: () => ({
       stage: "his-turn",
