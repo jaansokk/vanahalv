@@ -33,7 +33,8 @@ export const POOR = {
   /** The guest's stool, pushed in under the table's near end, and drawn out from it. */
   guest: { in: { x: -1.14, z: -0.95 }, out: { x: -1.92, z: -0.95 } },
   host: { x: 2.72, z: -0.95 },
-  shelf: { x: 3.55, z: -2.55 },
+  /** Against the front wall, across from the table's middle: near the coals, and in the light over the table. Its open end is towards the door. */
+  shelf: { x: 0.72, z: 1.1 },
 } as const;
 
 /** What stands on the table in both states, never moved by it: the bowl at the near end, and the book beyond it. */
@@ -64,7 +65,7 @@ const HOME_WINDOWS = "home-windows";
 
 /** Everything in the poor house, for a house put at `at`, unturned. `names` are the keys of the names the player reads. */
 export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; at: Spot; room: Id; outside: Id; door: Id; names: Record<keyof typeof POOR_IDS | "light", string> }) {
-  const placed = placeBuilding("heritage_farmhouse", { id, at, outside, snow: { lies: "thin", thawed: [{ x: POOR.hearth.x, z: -0.9, radius: 1.3 }] }, rooms: { room: { id: room, name: names.room, view: "iso", distance: 0.8 } }, doors: { entrance: { id: door, name: door } } });
+  const placed = placeBuilding("heritage_farmhouse", { id, at, outside, snow: { lies: "thin", thawed: [{ x: POOR.hearth.x, z: -0.9, radius: 1.3 }] }, rooms: { room: { id: room, name: names.room, view: "iso", distance: 0.68 } }, doors: { entrance: { id: door, name: door } } });
   const base = at.y ?? 0;
   const spot = (p: { x: number; z: number }, over = 0): Spot => ({ x: at.x + p.x, z: at.z + p.z, y: base + ROOM.floor + over });
   const put = (made: string, key: keyof typeof POOR_IDS, p: { x: number; z: number }, more: Partial<Placing> = {}, over = 0) => placeMade(made, { id: POOR_IDS[key], name: names[key], location: room, at: spot(p, over), ...more }).object;
@@ -85,7 +86,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       { id: "gaps-light", at: { ...spot({ x: -1.1, z: 0.3 }), y: base + floor + 1.9 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#8fabdf", strength: 20, reach: 10 },
       { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
       // The long room is warm to its far end.
-      { id: "table-light", at: { ...spot({ x: 0.3, z: 0 }), y: base + floor + 2 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 11, reach: 9, rises: 5 },
+      { id: "table-light", at: { ...spot({ x: 0.9, z: 0.1 }), y: base + floor + 2 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb66e", strength: 16, reach: 9, rises: 5 },
       { id: "home-light", at: { x: at.x + (YARD_WINDOWS[0]!.x + YARD_WINDOWS[1]!.x) / 2, z: at.z + YARD_WINDOWS[0]!.z + 1.3, y: base + 1.3 }, object: HOME_WINDOWS, states: { dark: 0, lit: 1 }, colour: "#ff9d4d", strength: 3.5, reach: 5 },
     ] as LightSourceDef[],
     shapes: [

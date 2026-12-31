@@ -3,13 +3,15 @@
 // shutter fits, the cracks close, the partition goes down into the floor and the table runs out over new
 // boards. The hearth, the shutter and the bowl with the chip stay where they are.
 //
-// The bowls: she carries them to the coals one after another, or the whole nest at once. He takes each to
-// its place as it fills. Five places are enough.
+// The bowls: she sets them down among the coals, one or a whole pile at a time. There they fill, and he
+// takes them to their places. Five places are enough. Whatever he carries is an object of the level's that
+// is in his hands in some of its states (./cast.ts), so that it leaves the floor and the table with them.
 
-import { openDoors, placeBook, placeMade, type ArrivalDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene } from "@vanahalv/level";
+import { openDoors, placeBook, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
 import { AWAY, comesTo, FOLLOWS, waitsAt } from "./cast";
+import { TAKES } from "../../../figures/houseMoves";
 import { BOWLS, MENDED, MENDING, POOR as HOUSE, poorRoomPlan, SEATS } from "./houses";
-import { beforeIt, by, near, POOR, POOR_DOOR } from "./way";
+import { beforeIt, by, FENCE, POOR, POOR_DOOR, THE_HOST } from "./way";
 
 export const ROOM = "poor-room";
 export const FLOOR = POOR_DOOR.floor;
@@ -29,13 +31,19 @@ export const BY_HIS_PLACE = beforeIt(SEATS.host);
 const OLD_BOWL = top(-1.12, -0.95);
 const BOOK = top(-0.7, -0.98);
 const BOOK_AFTER = top(0.95, -0.8);
-/** Where he stands: at the table's end, by the coals, close enough to lay his hand among them, and at the hearth, beside whoever lights it. */
+/** In the new house he puts it down further along, where nobody's place is. */
+const HIS_BOWL = top(-0.6, -0.95);
+/** Where he stands: at the table's end, by the coals, close enough to lay his hand among them, and to the left of the hearth as it is seen, clear of the shutter, so that he hides neither the fire nor his hands. */
 const AT_THE_END = by(TABLE.left - 0.36, TABLE.z, FLOOR);
 const BY_THE_COALS = by(COALS.x + 0.52, COALS.z - 0.35, FLOOR);
-const BY_THE_HEARTH = by(HEARTH.x + 0.38, HEARTH.z + 0.84, FLOOR);
-/** The nest on the shelf, three high without the top one, which stands on them. */
-const NEST = by(SHELF.x - 0.1, SHELF.z, FLOOR + 0.5);
-const TOP_BOWL = { ...NEST, y: FLOOR + 0.602 } as const;
+const BY_THE_HEARTH = by(HEARTH.x - 0.86, HEARTH.z + 0.6, FLOOR);
+/** Three clean bowls in one another on the shelf, and one more beside them. */
+const NEST = by(SHELF.x - 0.24, SHELF.z, FLOOR + 0.5);
+const ONE_BOWL = by(SHELF.x + 0.22, SHELF.z, FLOOR + 0.5);
+/** Which way something is from somewhere, in degrees as an object's yaw. */
+const towards = (from: { x: number; z: number }, to: { x: number; z: number }): number => (Math.round((Math.atan2(to.x - from.x, to.z - from.z) * 180) / Math.PI) + 360) % 360;
+/** He warms his hands at the hearth, and keeps his face to it whatever Elli does. */
+const WARMS = waitsAt(BY_THE_HEARTH, { does: "warm-hands", yaw: towards(BY_THE_HEARTH, by(HEARTH.x, HEARTH.z + 0.1)) });
 
 /** The loaf in the middle of the table, and where its halves go. */
 const LOAF = top(0.4, -0.76);
@@ -56,64 +64,107 @@ const small = (made: string, id: string, at: { x: number; z: number; y?: number 
 const objects: ObjectDef[] = [
   ...placed.objects,
   { ...small("coals-scattered", "coals", by(COALS.x, COALS.z, FLOOR), "none", ["none"]), solidIn: [] },
-  // The bowl with the chip, the top one of the nest, and the three below it.
+  // The bowl with the chip, one clean one, and three in a pile.
   // Until the new house it only stands there: she turns it over, and doesn't take it.
   small("chipped-bowl", "old-bowl", OLD_BOWL, "empty", ["none"]),
   small("chipped-bowl", "bowl", OLD_BOWL, "none", ["none"], { carry: true }),
   // Once he has set it down at his place, it stays there.
   small("chipped-bowl", "at-host", top(PLACES.host.x, PLACES.host.z), "none", ["none"]),
-  small("clean-bowl", "top-bowl", TOP_BOWL, "none", ["none"], { carry: true }),
+  small("clean-bowl", "top-bowl", ONE_BOWL, "none", ["none"], { carry: true }),
   small("bowl-stack", "nest", NEST, "none", ["none", "set-out"], { carry: true }),
   ...(["second", "third", "fourth", "guest"] as const).map((p) => small("clean-bowl", `at-${p}`, top(PLACES[p].x, PLACES[p].z), "none", ["none"])),
   small("bread-loaf", "bread", LOAF, "none", ["none", "split"]),
   small("bread-half", "host-bread", { ...LOAF, x: LOAF.x + 0.062 }, "none", ["none"]),
   small("bread-half", "guest-bread", { ...LOAF, x: LOAF.x - 0.062 }, "none", ["none"], { yaw: 180 }),
 ];
-const book = placeBook({ id: "book", name: "book", location: ROOM, at: BOOK, yaw: 10, passages: ["two-brothers", "until-christmas"], read: (ctx) => (ctx.solved("woken") ? {} : { stage: "he-wakes", companions: { poor: waitsAt(BY_THE_HEARTH, { does: "warm-hands", yaw: 200 }) }, solve: "woken", checkpoint: "he-is-awake" }) });
+const book = placeBook({ id: "book", name: "book", location: ROOM, at: BOOK, yaw: 10, passages: ["two-brothers", "until-christmas"], read: (ctx) => (ctx.solved("woken") ? {} : { stage: "he-wakes", companions: { poor: WARMS }, solve: "woken", checkpoint: "he-is-awake" }) });
 
 /** What comes with the new house, but for what the house itself is made of. */
-const SET_OUT = { nest: { state: "three" }, "top-bowl": { state: "empty" }, bread: { state: "whole" }, "old-bowl": { state: "none" }, bowl: { state: "empty" } } as const;
+const SET_OUT = { nest: { state: "three" }, "top-bowl": { state: "empty" }, bread: { state: "whole" }, "old-bowl": { state: "none" }, bowl: { state: "empty", place: { location: ROOM, ...HIS_BOWL } } } as const;
 
 // ---- The bowls.
 
 const LOADS = ["bowl", "top-bowl", "nest"] as const;
 type Load = (typeof LOADS)[number];
-const loadOf = (ctx: LevelContext): Load | null => LOADS.find((id) => ctx.world.carrying === id) ?? null;
-/** How many of the four places beside his own are laid, one after the next along the table. */
+/** What she does with each at the coals. */
+export const SETS: Readonly<Record<Load, string>> = { bowl: "set-the-bowl", "top-bowl": "set-the-one", nest: "set-the-pile" };
+/** How many of the four places beside his own are laid, one after the next along the table, and the guest's last. */
 const laid = (ctx: LevelContext) => (f(ctx).laid as number | null) ?? 0;
-const NEXT = ["second", "third", "fourth", "guest"] as const;
+const NEXT = ["fourth", "third", "second", "guest"] as const;
+type At = keyof typeof PLACES;
 
 const COALS_AT = { ...by(COALS.x, COALS.z), y: FLOOR + 0.1 } as const;
+/** A bowl among them stands on the lowest. */
+const AMONG_THEM = by(COALS.x, COALS.z, FLOOR + 0.05);
+const amongThem = (ctx: LevelContext, load: Load): boolean => {
+  const { place } = ctx.world.objects[load]!;
+  return typeof place === "object" && place.location === ROOM && Math.hypot(place.x - AMONG_THEM.x, place.z - AMONG_THEM.z) < 0.05;
+};
 /** Where the coals lie, and he beside them. */
 const OVER_THE_COALS = { x: [by(COALS.x - 0.55, 0).x, BY_THE_COALS.x + 0.4], z: [BY_THE_COALS.z - 0.3, by(0, COALS.z + 0.5).z] } as const;
-const HOT: BeatDef = { seconds: 1.8, objects: { coals: { state: "glowing" } }, elli: { face: COALS_AT, leaves: OVER_THE_COALS } };
-/** He covers the last red one with his hand. */
-const ENOUGH: BeatDef[] = [
-  { seconds: 0.9, elli: { face: LOAF }, objects: { bread: { state: "split" }, "host-bread": { state: "half" }, "guest-bread": { state: "half" }, coals: { state: "one-red" } } },
-  { seconds: 1.6, waits: 2, walk: { poor: BY_THE_COALS }, objects: { "host-bread": { state: "half", at: HALVES["host-bread"] }, "guest-bread": { state: "half", at: HALVES["guest-bread"] } } },
-  { seconds: 4.2, quote: "now-enough", does: { poor: "palm-down" }, face: { poor: COALS_AT }, elli: { face: COALS_AT } },
+/** Where he stands to set something down at a place, on the open side of the table, and what he looks at. */
+const beforePlace = (p: { x: number; z: number }) => by(p.x, p.z + TAKES.table, FLOOR);
+
+/** The ground he needs to go from there to the table's open side. */
+const HIS_WAY = { x: [OVER_THE_COALS.x[0], by(TABLE.left + 0.3, 0).x], z: [OVER_THE_COALS.z[0], by(0, 0.35).z] } as const;
+
+/** Close by the coals, so that it is seen to fill. */
+const CLOSE_BY: AwayDef = { location: ROOM, at: by(COALS.x + 0.2, COALS.z - 0.15, FLOOR + 0.4), distance: 0.38 };
+/** It fills where she has set it down, with steam over it. Then he bends to it, and once his hands are on it, it comes up with them. */
+const fillsAndLifts = (load: Load, hot: string, brought: string): BeatDef[] => [
+  { seconds: 1.7, waits: 3, walk: { poor: BY_THE_COALS }, objects: { coals: { state: "glowing" }, [load]: { state: hot } }, elli: { face: COALS_AT, leaves: HIS_WAY }, away: CLOSE_BY },
+  { seconds: 0.75, does: { poor: "lift-low" }, face: { poor: COALS_AT } },
+  { seconds: 0.75, does: { poor: "lift-low" }, face: { poor: COALS_AT }, objects: { [load]: { state: brought } } },
 ];
-/** What comes of a load set among the coals: `many` places laid after the first `from`. She is free again before he is back. */
-const fills = (from: number, many: number): MomentDef => ({
-  id: `fills-${from}-${many}`,
-  beats: [HOT, { seconds: 2.4, waits: 2, walk: { poor: by(TABLE.left + 1.4, TABLE.z + 0.7, FLOOR) }, objects: seen(NEXT.slice(from, from + many)) }],
-});
+/** He goes to a place with what he has, and sets it down there, or the lowest of a pile, which goes on as `rest`. It stands there from when it touches the table. */
+const setsDown = (at: At, load: Load, rest: string | null, here: Record<string, { state: string }>, waits: number): BeatDef[] => {
+  const place = PLACES[at];
+  const face = { poor: top(place.x, place.z) };
+  const does = { poor: rest === null ? "set-down" : "set-one" };
+  const elli = { face: { ...top(place.x, place.z), y: FLOOR + 1 } };
+  const camera = top(Math.max(0, place.x - 0.4), 0);
+  return [
+    { seconds: 0.5, waits, walk: { poor: beforePlace(place) }, elli, camera, away: null },
+    { seconds: rest === null ? 0.58 : 0.5, does, face, camera },
+    { seconds: rest === null ? 0.7 : 0.5, does, face, camera, objects: { [load]: { state: rest ?? "none" }, ...here } },
+  ];
+};
+/** The places laid after the first `from`, nearest the coals first, as he goes along the table. */
+const nextPlaces = (from: number, many: number) => [...NEXT.slice(from, from + many)].sort((a, b) => PLACES[a].x - PLACES[b].x);
+const LEFT = ["brought-two", "brought-one", null] as const;
+/** The one alone, before or after the other three. */
+const FILLS = [{ load: "top-bowl", from: 0, many: 1 }, { load: "top-bowl", from: 3, many: 1 }, { load: "nest", from: 0, many: 3 }, { load: "nest", from: 1, many: 3 }] as const;
+const fills = ({ load, from, many }: (typeof FILLS)[number]): MomentDef => {
+  const [hot, brought] = many === 1 ? ["steaming", "brought"] : ["hot-three", "brought-three"];
+  const places = nextPlaces(from, many);
+  return {
+    id: `fills-${from}-${many}`,
+    beats: [...fillsAndLifts(load, hot, brought), ...places.flatMap((p, i) => setsDown(p, load, many === 1 ? null : LEFT[i]!, { [`at-${p}`]: { state: "full" } }, i === 0 ? 5 : 1.6))],
+  };
+};
 const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) => [`at-${p}`, { state: "full" }]));
+
+/** The one that is still red, and where he kneels to it, so that his right palm comes down on it. */
+const RED_ONE = by(COALS.x + 0.19, COALS.z + 0.24, FLOOR + 0.03);
+const BY_THE_RED_ONE = by(COALS.x + 0.67, COALS.z - 0.06, FLOOR);
+/** The way they look: at the house. */
+const HOME = { x: POOR.x, z: POOR_DOOR.z, y: 1 } as const;
 const GUESTS = {
   rich: comesTo({ x: -13.3, z: 0.7 }),
   kinsman: comesTo({ x: -14.3, z: -0.1 }),
   kinswoman: comesTo({ x: -15, z: 0.4 }),
 };
-/** Each load fills as many places as it has bowls, in whatever order they come. */
-const setDown = (ctx: LevelContext): Outcome => {
-  const load = loadOf(ctx);
-  if (!load) return {};
-  const rest: Outcome = { companions: { poor: waitsAt(BY_THE_COALS) }, checkpoint: "in-the-new-room" };
-  if (load === "bowl") return { ...rest, stage: "his-own", objects: { bowl: { state: "none", place: "gone" }, "at-host": { state: "full" } }, solve: "first-bowl" };
-  const from = laid(ctx);
-  const many = load === "top-bowl" ? 1 : ctx.world.objects.nest!.state === "four" ? 4 : 3;
-  return { ...rest, stage: `fills-${from}-${many}`, objects: { [load]: { state: load === "nest" ? "set-out" : "none", place: "gone" }, ...seen(NEXT.slice(from, from + many)) }, facts: { laid: from + many } };
-};
+/** Inside the door, where whoever goes in or out needs room. */
+export const IN_THE_DOORWAY = { x: [POOR_DOOR.x - 0.7, POOR_DOOR.x + 0.7], z: [POOR_DOOR.z - 1.2, POOR_DOOR.z + 0.3] } as const;
+/** The loaf splits, and each half goes to an end of the table. He covers the last red coal with his hand, and it goes out under it. And there, before the rail, stand three. */
+const ENOUGH: BeatDef[] = [
+  { seconds: 0.9, elli: { face: LOAF }, objects: { bread: { state: "split" }, "host-bread": { state: "half" }, "guest-bread": { state: "half" }, coals: { state: "one-red" } } },
+  // She leaves him the way out.
+  { seconds: 1.6, waits: 4, walk: { poor: BY_THE_RED_ONE }, elli: { face: LOAF, leaves: IN_THE_DOORWAY }, glides: { "host-bread": { to: HALVES["host-bread"] }, "guest-bread": { to: HALVES["guest-bread"] } } },
+  { seconds: 1.75, quote: "now-enough", does: { poor: "palm-down" }, face: { poor: RED_ONE }, elli: { face: RED_ONE }, away: CLOSE_BY },
+  { seconds: 2.45, does: { poor: "palm-down" }, face: { poor: RED_ONE }, objects: { coals: { state: "cold" } } },
+  { seconds: 2.6, away: { location: "poor-yard", at: { x: -13.6, z: 0.3, y: 1 }, distance: 0.7 }, enter: Object.fromEntries(Object.entries(GUESTS).map(([id, { from }]) => [id, { x: from!.x, z: from!.z }])), face: { rich: HOME, kinsman: HOME, kinswoman: HOME } },
+];
 
 // ---- What happens.
 
@@ -122,7 +173,10 @@ const THE_HEARTH = by(HEARTH.x, HEARTH.z, FLOOR + 0.2);
 /** What he needs free to stand at the table's end, and at the hearth. */
 const about = ({ x, z }: { x: number; z: number }, far = 0.45) => ({ x: [x - far, x + far], z: [z - far, z + far] }) as const;
 /** Where the shutter goes as it swings into the room. */
-const ITS_SWING = { x: [by(SHUTTER.x, 0).x, by(SHUTTER.x + 0.62, 0).x], z: [by(0, SHUTTER.z - 0.35).z, by(0, SHUTTER.z + 0.6).z] } as const;
+const ITS_SWING = { x: [by(SHUTTER.x, 0).x, by(SHUTTER.x + 0.7, 0).x], z: [by(0, SHUTTER.z - 0.4).z, by(0, SHUTTER.z + 0.6).z] } as const;
+const BY_HIS_BOWL = beforePlace({ x: OLD_BOWL.x - POOR.x, z: OLD_BOWL.z - POOR.z });
+/** The states of an outcome's objects, for a beat to show. */
+const shown = (objects: Readonly<Record<string, { state: string }>>) => Object.fromEntries(Object.entries(objects).map(([id, { state }]) => [id, { state }]));
 const moments: MomentDef[] = [
   {
     // He gets up, and turns his bowl over. There is nothing in it.
@@ -177,27 +231,48 @@ const moments: MomentDef[] = [
       { seconds: 0.2, waits: 1.5, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
       { seconds: 0.8, objects: { shutter: { state: "shut" } } },
       { seconds: MENDING[0]!.seconds, quote: "make-me-a-house", objects: MENDING[0]!.objects!, elli: { face: by(0.6, -0.6, FLOOR + 0.6) }, camera: by(0.8, -0.6) },
-      { seconds: MENDING[1]!.seconds, objects: MENDED, glides: { book: { to: BOOK_AFTER } }, camera: by(0.8, -0.6) },
-      { seconds: 1.4, waits: 2, walk: { poor: AT_THE_END }, objects: SET_OUT, camera: by(0.8, -0.6) },
-      { seconds: 2, does: { poor: "offer-bowl" }, face: { poor: COALS_AT }, objects: { bowl: { state: "none" } } },
-      { seconds: 0.4, objects: { bowl: { state: "empty" } } },
+      { seconds: MENDING[1]!.seconds, objects: MENDED, glides: { book: { to: BOOK_AFTER } }, walk: { poor: BY_HIS_BOWL }, camera: by(0.8, -0.6) },
+      // He takes his bowl up, holds it out, and puts it down where she can have it.
+      { seconds: 0.6, waits: 2.5, walk: { poor: BY_HIS_BOWL }, objects: { ...shown(SET_OUT), bowl: { state: "empty", at: OLD_BOWL } }, camera: by(0.8, -0.6) },
+      { seconds: 0.65, does: { poor: "take-up" }, face: { poor: OLD_BOWL } },
+      { seconds: 0.65, does: { poor: "take-up" }, face: { poor: OLD_BOWL }, objects: { bowl: { state: "held", at: HIS_BOWL } } },
+      { seconds: 1.9, does: { poor: "offer-bowl" }, face: { poor: COALS_AT } },
+      { seconds: 0.4, waits: 1, walk: { poor: beforePlace({ x: -0.6, z: -0.95 }) } },
+      { seconds: 0.58, does: { poor: "set-down" }, face: { poor: HIS_BOWL } },
+      { seconds: 0.7, does: { poor: "set-down" }, face: { poor: HIS_BOWL }, objects: { bowl: { state: "empty", at: HIS_BOWL } } },
     ],
   },
   {
-    // The one with the chip is his. A curl of steam comes over the rim. He takes it to his place.
+    // The one with the chip is his, and he takes it to his place. From there he looks round at the shelf.
     id: "his-own",
     beats: [
-      { ...HOT, objects: { coals: { state: "glowing" }, bowl: { state: "steaming", at: COALS_AT } } },
-      { seconds: 2.2, waits: 3, walk: { poor: BY_HIS_PLACE }, objects: { bowl: { state: "brought" } } },
-      { seconds: 1.6, face: { poor: top(PLACES.host.x, PLACES.host.z) }, objects: { bowl: { state: "none" }, "at-host": { state: "full" } }, elli: { face: { ...BY_HIS_PLACE, y: 1.2 } } },
+      ...fillsAndLifts("bowl", "steaming", "brought"),
+      ...setsDown("host", "bowl", null, { "at-host": { state: "full" } }, 6),
+      { seconds: 1.4, face: { poor: { ...NEST, y: FLOOR + 0.6 } }, elli: { face: { ...NEST, y: FLOOR + 0.6 } }, camera: NEST },
     ],
   },
-  // The top one alone, before or after the other three, or all four at once.
-  ...([[0, 1], [3, 1], [0, 3], [1, 3], [0, 4]] as const).map(([from, many]) => fills(from, many)),
+  ...FILLS.map(fills),
   { id: "it-is-enough", beats: ENOUGH },
 ];
 
+/** Where he is once a bowl has filled: back by the coals, and as long as there are places to lay he looks at the shelf. */
+const LOOKS_AT_THE_SHELF = waitsAt(BY_THE_COALS, { does: "watch", yaw: towards(BY_THE_COALS, NEST) });
+const BY_THEM = { x: [by(COALS.x - 1.2, 0).x, by(COALS.x + 1.4, 0).x], z: [by(0, COALS.z - 1.2).z, by(0, COALS.z + 1.4).z] } as const;
+const set = { companions: { poor: LOOKS_AT_THE_SHELF }, checkpoint: "in-the-new-room" } as const;
+const GONE = { state: "none", place: "gone" } as const;
+/** What comes of a load once it stands among the coals. The clean ones fill as many places as there are of them, after the `from` that are laid already. */
+const itsFull: readonly ArrivalDef[] = [
+  { id: "his-bowl-fills", area: BY_THEM, active: (ctx) => newRoom(ctx) && amongThem(ctx, "bowl"), act: () => ({ ...set, stage: "his-own", objects: { bowl: GONE, "at-host": { state: "full" } }, solve: "first-bowl" }) },
+  ...FILLS.map(({ load, from, many }): ArrivalDef => ({
+    id: `${load}-fills-after-${from}`,
+    area: BY_THEM,
+    active: (ctx) => newRoom(ctx) && amongThem(ctx, load) && laid(ctx) === from,
+    act: () => ({ ...set, stage: `fills-${from}-${many}`, objects: { [load]: GONE, ...seen(NEXT.slice(from, from + many)) }, facts: { laid: from + many } }),
+  })),
+];
+
 const arrivals: ArrivalDef[] = [
+  ...itsFull,
   {
     id: "they-go-out",
     area: { x: [-4.8, 4.8], z: [-8, 9] },
@@ -207,12 +282,13 @@ const arrivals: ArrivalDef[] = [
   // All five places are laid.
   {
     id: "all-five",
-    area: { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 2.8).z] },
+    area: { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 1.2).z] },
     active: (ctx) => ctx.solved("first-bowl") && laid(ctx) === NEXT.length && !ctx.solved("enough"),
     act: () => ({
       stage: "it-is-enough",
-      objects: { coals: { state: "one-red" }, bread: { state: "split" }, "host-bread": { state: "half", place: { location: ROOM, ...HALVES["host-bread"] } }, "guest-bread": { state: "half", place: { location: ROOM, ...HALVES["guest-bread"] } } },
-      companions: { poor: waitsAt(BY_THE_COALS), ...GUESTS },
+      objects: { coals: { state: "cold" }, bread: { state: "split" }, "host-bread": { state: "half", place: { location: ROOM, ...HALVES["host-bread"] } }, "guest-bread": { state: "half", place: { location: ROOM, ...HALVES["guest-bread"] } } },
+      // He goes out ahead of her, and looks towards them from beside the step.
+      companions: { poor: waitsAt(THE_HOST, { does: "watch", yaw: towards(THE_HOST, { x: FENCE, z: 0 }) }), ...GUESTS },
       solve: "enough",
       checkpoint: "in-the-new-room",
     }),
@@ -226,13 +302,11 @@ const arrivals: ArrivalDef[] = [
 ];
 
 const newRoom = (ctx: LevelContext) => ctx.solved("new-house");
-const at = (ctx: LevelContext, id: string, x: number) => {
-  const { place } = ctx.world.objects[id]!;
-  return typeof place === "object" && Math.abs(place.x - by(x, 0).x) < 0.02;
+/** Whether something stands where it was set out, and she sees it. */
+const onShelf = (ctx: LevelContext, id: Load, spot: { x: number; z: number }) => {
+  const { place, state } = ctx.world.objects[id]!;
+  return newRoom(ctx) && state !== "none" && typeof place === "object" && Math.hypot(place.x - spot.x, place.z - spot.z) < 0.02;
 };
-const nestOnShelf = (ctx: LevelContext) => newRoom(ctx) && ctx.world.objects.nest!.state === "three" && at(ctx, "nest", SHELF.x - 0.1);
-/** The nest from below, with the top one still on it, if it is. */
-const takeAll = (ctx: LevelContext): Outcome => (at(ctx, "top-bowl", SHELF.x - 0.1) ? { objects: { nest: { place: "carried", state: "four" }, "top-bowl": { state: "none", place: "gone" } } } : { objects: { nest: { place: "carried" } } });
 
 const doors = openDoors(placed, "open-door");
 export const roomScene: Scene = {
@@ -251,7 +325,7 @@ export const roomScene: Scene = {
     coals: ["the coals", "söed"],
     bowl: ["the bowl", "kauss"],
     "old-bowl": ["the bowl", "kauss"],
-    "top-bowl": ["the top bowl", "pealmine kauss"],
+    "top-bowl": ["the bowl", "kauss"],
     nest: ["the bowls", "kausid"],
     "at-host": ["the bowl", "kauss"],
     "at-second": ["the bowl", "kauss"],
@@ -264,8 +338,8 @@ export const roomScene: Scene = {
     "light-stick": ["Light the stick", "Süüta pulk"],
     "try-shutter": ["Push the shutter to", "Lükka luuk kinni"],
     "turn-bowl": ["Turn the bowl over", "Pööra kauss ümber"],
-    "take-top": ["Take the top bowl", "Võta pealmine kauss"],
-    "take-all": ["Take them all", "Võta kõik"],
+    "take-top": ["Take a bowl", "Võta kauss"],
+    "take-all": ["Take the pile of bowls", "Võta kausivirn"],
     "into-coals": ["Set it among the coals", "Pane söte sekka"],
     "eat-bread": ["Tear off some bread", "Murra leiba"],
   },
@@ -300,7 +374,7 @@ export const roomScene: Scene = {
       prompt: "light-stick",
       reach: 1.5,
       offered: (ctx) => ctx.world.objects.hearth!.state === "stick" && ctx.world.carrying === null && (!ctx.solved("door-open") || ctx.solved("coals-down")),
-      act: (ctx) => (ctx.solved("coals-down") ? { stage: "it-catches", objects: { hearth: { state: "lit" }, coals: { state: "glowing" }, shutter: { state: "swung" } }, companions: { poor: waitsAt(BY_THE_HEARTH, { does: "warm-hands", yaw: 200 }) }, solve: "fire-lit", checkpoint: "in-the-room" } : { stage: "no-fire" }),
+      act: (ctx) => (ctx.solved("coals-down") ? { stage: "it-catches", objects: { hearth: { state: "lit" }, coals: { state: "glowing" }, shutter: { state: "swung" } }, companions: { poor: WARMS }, solve: "fire-lit", checkpoint: "in-the-room" } : { stage: "no-fire" }),
     },
     {
       id: "push-the-shutter",
@@ -314,17 +388,18 @@ export const roomScene: Scene = {
           : { stage: "it-swings" },
     },
     { id: "turn-the-bowl", target: { object: "old-bowl" }, prompt: "turn-bowl", offered: (ctx) => ctx.solved("woken") && !newRoom(ctx), act: (ctx) => ({ objects: { "old-bowl": { state: ctx.world.objects["old-bowl"]!.state === "over" ? "empty" : "over" } } }) },
-    // From before the shelf the top one, and from its open end the whole lot.
-    { id: "take-the-top-one", target: { place: inRoom(SHELF.x - 0.1, SHELF.z + 0.32, FLOOR + 0.65) }, prompt: "take-top", offered: (ctx) => ctx.world.carrying === null && ctx.world.objects["top-bowl"]!.state === "empty" && at(ctx, "top-bowl", SHELF.x - 0.1), act: () => ({ objects: { "top-bowl": { place: "carried" } } }) },
-    { id: "take-them-all", target: { place: inRoom(SHELF.x - 0.52, SHELF.z, FLOOR + 0.55) }, prompt: "take-all", offered: (ctx) => ctx.world.carrying === null && nestOnShelf(ctx), act: takeAll },
-    {
-      id: "set-among-the-coals",
+    { id: "take-the-top-one", target: { object: "top-bowl" }, prompt: "take-top", offered: (ctx) => ctx.world.carrying === null && onShelf(ctx, "top-bowl", ONE_BOWL), act: () => ({ objects: { "top-bowl": { place: "carried" } } }) },
+    { id: "take-them-all", target: { object: "nest" }, prompt: "take-all", offered: (ctx) => ctx.world.carrying === null && onShelf(ctx, "nest", NEST), act: () => ({ objects: { nest: { place: "carried" } } }) },
+    // From anywhere round them within 2.4 m of her, who reaches less far than a grown body. She sets it down right there, and what comes of that is an arrival's (`itsFull`).
+    ...LOADS.map((load): InteractionDef => ({
+      id: SETS[load],
       target: { place: inRoom(COALS.x, COALS.z, FLOOR + 0.05) },
       prompt: "into-coals",
-      reach: 1.6,
-      offered: (ctx) => newRoom(ctx) && loadOf(ctx) !== null && near(ctx, "poor", by(COALS.x, COALS.z), 4.5),
-      act: setDown,
-    },
+      reach: 2.62,
+      walksUp: true,
+      offered: (ctx) => newRoom(ctx) && ctx.world.carrying === load,
+      act: () => ({ objects: { [load]: { place: { location: ROOM, ...AMONG_THEM } } } }),
+    })),
     { id: "eat-the-bread", target: { object: "host-bread" }, prompt: "eat-bread", gesture: "eat", offered: (ctx) => ctx.solved("enough") && ctx.world.carrying === null, act: () => ({}) },
   ],
   arrivals,

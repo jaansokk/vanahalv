@@ -38,7 +38,7 @@ const PLAYS = {
   /** How far off something that happens where she comes may be. */
   far: 20,
   /** How many things she does beside the way, one after another, to bring on what nothing on it does, and from how many different states she tries each. */
-  aside: 3,
+  aside: 4,
   tries: 6,
   /** And in how many moments of a sweep's swinging, 0.7 s apart. */
   swings: 24,

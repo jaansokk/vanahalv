@@ -116,7 +116,7 @@ describe("the two houses", () => {
     for (const half of [0.18, 0.25]) {
       const gets = reached(blocks(MENDED), half);
       // Before the table, beyond its end, and behind its bench from both sides.
-      for (const [x, z] of [[0.5, -0.2], [3.4, -1.05], [0.75, -2.39], [2.6, -2.2], [POOR.guest.out.x - 0.5, POOR.guest.out.z], [POOR.shelf.x - 0.85, POOR.shelf.z + 0.1]] as const) expect(gets(x, z), `${half}: ${x}, ${z}`).toBe(true);
+      for (const [x, z] of [[0.5, -0.2], [3.4, -1.05], [0.75, -2.39], [2.6, -2.2], [POOR.guest.out.x - 0.5, POOR.guest.out.z], [POOR.shelf.x, POOR.shelf.z - 0.5]] as const) expect(gets(x, z), `${half}: ${x}, ${z}`).toBe(true);
     }
   });
 

@@ -9,7 +9,7 @@ import { type ArrivalDef, type AwayDef, type CompanionChange, type LevelContext,
 import { BY_THE_FIRE, waitsAt } from "./cast";
 import { SEATS } from "./houses";
 import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
-import { ASH, beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, seatAt, STEP } from "./way";
+import { ASH, beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, seatAt, STEP, THE_HOST } from "./way";
 import { LIFTS } from "./yard";
 
 const YARD = "poor-yard";
@@ -20,8 +20,6 @@ const BY_HIS_STOOL = beforeIt(SEATS.guest);
 const BREAD_AT = { x: GUESTS_SEAT.x + 0.25, z: GUESTS_SEAT.z + 0.3 } as const;
 const HE_BRINGS_IT = { x: BREAD_AT.x - 0.26, z: BREAD_AT.z + 0.5, y: FLOOR } as const;
 const AT_HIS_END: AwayDef = { location: ROOM, at: { x: GUESTS_SEAT.x + 0.7, z: GUESTS_SEAT.z + 0.4, y: FLOOR + 0.75 }, distance: 0.45 };
-/** Where the host comes out to him, side by side with him as they are seen from above. */
-const THE_HOST = { x: HE_WAITS.x - 0.44, z: HE_WAITS.z + 0.44 } as const;
 const THE_TWO: AwayDef = { location: YARD, at: { x: HE_WAITS.x - 0.2, z: HE_WAITS.z + 0.2, y: 1 }, distance: 0.5 };
 /** Where his kin gather before they go in, one after the other: behind the bench nobody gets past anybody. */
 const BY_THE_STEP = { kinsman: { x: STEP.x - 1.45, z: STEP.z + 0.45 }, kinswoman: { x: STEP.x - 2.4, z: STEP.z + 0.75 } } as const;

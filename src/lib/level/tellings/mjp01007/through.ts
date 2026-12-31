@@ -4,7 +4,7 @@
 
 import type { LevelModule } from "@vanahalv/level";
 import { playthrough, type Passed, type Playthrough } from "../../playTesting";
-import { COALS, HEARTH, TABLE } from "./room";
+import { COALS, HEARTH, SETS, SHELF, TABLE } from "./room";
 import { by, FENCE, FIRE, HE_WAITS, RICH_DOOR, STEP } from "./way";
 
 type Spot = readonly [x: number, z: number];
@@ -12,14 +12,14 @@ const spot = (x: number, z: number): Spot => [by(x, z).x, by(x, z).z];
 /** Where Elli stands for what she does. */
 export const STANDS = {
   byTheBook: spot(-0.75, -0.25),
-  byTheHearth: spot(HEARTH.x - 0.3, HEARTH.z + 0.85),
+  byTheHearth: spot(HEARTH.x + 0.25, HEARTH.z + 0.95),
   byTheDoor: spot(-2.1, 0.75),
   byTheShutter: spot(-4.1, -0.4),
-  byTheBowl: spot(TABLE.left + 0.2, TABLE.z + 0.7),
+  byTheBowl: spot(-0.6, TABLE.z + 0.7),
   byTheCoals: spot(COALS.x - 0.2, COALS.z + 0.9),
-  /** At its open end, and before it. */
-  byTheShelf: spot(2.8, -2.35),
-  beforeTheShelf: spot(3.45, -1.95),
+  /** Before the pile, and before the one beside it. */
+  byThePile: spot(SHELF.x - 0.3, SHELF.z - 0.55),
+  byTheOne: spot(SHELF.x + 0.3, SHELF.z - 0.55),
   byTheStool: spot(TABLE.left + 0.05, TABLE.z + 0.7),
   onTheStep: [STEP.x - 0.2, STEP.z + 0.5],
   beforeTheRail: [FENCE + 0.85, 0.3],
@@ -33,6 +33,8 @@ const S = STANDS;
 
 function upToTheChoice(p: Playthrough): void {
   const { step, walks, act, read } = p;
+  /** She stays where she is, and what comes of what she did comes. */
+  const settles = () => p.come(p.at);
   step("start");
   walks(S.byTheBook);
   read("book");
@@ -70,12 +72,17 @@ function upToTheChoice(p: Playthrough): void {
   walks(S.byTheBowl);
   act("take:bowl");
   walks(S.byTheCoals);
-  act("set-among-the-coals");
+  act(SETS.bowl);
+  settles();
   step("the-first-bowl");
-  walks(S.byTheShelf);
-  act("take-them-all");
-  walks(S.byTheCoals);
-  act("set-among-the-coals");
+  for (const [stand, take, set] of [[S.byTheOne, "take-the-top-one", SETS["top-bowl"]], [S.byThePile, "take-them-all", SETS.nest]] as const) {
+    walks(stand);
+    act(take);
+    walks(S.byTheCoals);
+    act(set);
+    settles();
+  }
+  settles();
   step("enough");
   walks(S.byTheDoor, [-2.125, -3], S.onTheStep);
   act("beckon");
