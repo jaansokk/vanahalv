@@ -71,18 +71,21 @@ const itself = made("lane-rail", "rail", { x: FENCE, z: RAIL.middle }, 90, "low"
  * goes along it to the gap, or under the rail beyond. The grown ones who have hold of it stand further along, and
  * once it is up the way is clear for them.
  */
-// It begins where the rail gets too low for her: any later, and there is a nook between the two that holds her.
-const TO_THE_GAP = { z: [0.02, 1.2], steps: 30, y: [0.1, 0.8], in: ["low", "low-marked", "lowered", "slipped"] } as const;
+const TO_THE_GAP = { z: [0.1, 1.2], steps: 28, y: [0.1, 0.8], in: ["low", "low-marked", "lowered", "slipped"] } as const;
 /** How far out from the fence that is: least where the post ends, and from there on more and more. */
 const keptOff = (z: number) => 0.09 + 0.2 * (1.2 - z) + 0.17 * Math.max(0, 1.01 - z);
-const toTheGap: ObjectBox[] = Array.from({ length: TO_THE_GAP.steps }, (_, i) => {
-  const { z: [from, to], steps, y: [low, top] } = TO_THE_GAP;
-  const long = (to - from) / steps;
-  const z = from + long * (i + 0.5);
-  // In the rail's own space: along the lane is its z, and across it, towards the pin, its x.
-  const [far, near] = [-keptOff(z), RAIL.before - 0.06];
-  return { at: [RAIL.middle - z, (low + top) / 2, (far + near) / 2], size: [long, top - low, near - far], in: TO_THE_GAP.in };
-});
+/** Before its far end a slant by the fence leads in under the rail where that is just high enough for her: without it there is a nook between the two that holds her. No wider, for him who stands before it to let the rail down. */
+const SLANT = { z: [0.03, 0.1], steps: 7, out: (z: number) => 0.25 - 4.7 * (0.1 - z) } as const;
+const pieces = ({ z: [from, to], steps }: { z: readonly [number, number]; steps: number }, out: (z: number) => number): ObjectBox[] =>
+  Array.from({ length: steps }, (_, i) => {
+    const { y: [low, top] } = TO_THE_GAP;
+    const long = (to - from) / steps;
+    const z = from + long * (i + 0.5);
+    // In the rail's own space: along the lane is its z, and across it, towards the pin, its x.
+    const [far, near] = [-out(z), RAIL.before - 0.06];
+    return { at: [RAIL.middle - z, (low + top) / 2, (far + near) / 2], size: [long, top - low, near - far], in: TO_THE_GAP.in };
+  });
+const toTheGap: ObjectBox[] = [...pieces(SLANT, SLANT.out), ...pieces(TO_THE_GAP, keptOff)];
 /** What she reaches for from up on the stump: right at the post, which then never stands before it, and near enough for her to take hold of the rail. */
 const FROM_THE_STUMP = { x: FENCE + 0.1, z: RAIL.fork - 0.07, y: GRIP.y } as const;
 const railThing: ObjectDef = { ...itself, boxes: [...itself.boxes!, ...toTheGap], hoisted: { part: ["rail", "strip"], pin: [1.15, 1.5, 0.14], grip: [-0.9, GRIP.y, 0.14] } };

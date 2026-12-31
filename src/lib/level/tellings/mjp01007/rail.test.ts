@@ -173,9 +173,11 @@ describe("the rail", () => {
           while (o.t < 3) pushes(o, (0.774 * c + 0.633 * n) * WALK(), (-0.633 * c + 0.774 * n) * WALK());
           return Math.hypot(o.feet.x - FENCE - x, o.feet.z - z) < 0.8;
         });
-        // Only squarely onto a post.
+        // Only squarely onto the post, or onto what keeps her off the rail.
         expect(held.flatMap((h, i) => (h && held[(i + 1) % 16] ? [i * 22.5] : [])), `from ${x}, ${z}`).toEqual([]);
-        expect(held.filter(Boolean).length, `from ${x}, ${z}`).toBeLessThanOrEqual(1);
+        expect(held.filter(Boolean).length, `from ${x}, ${z}`).toBeLessThanOrEqual(2);
+        // Nor by the keys: up, down, left, right and between them, but for the post.
+        expect(held.flatMap((h, i) => (h && i % 2 === 0 && i !== 0 ? [i * 22.5] : [])), `from ${x}, ${z}`).toEqual([]);
       }
   }, 60_000);
 
