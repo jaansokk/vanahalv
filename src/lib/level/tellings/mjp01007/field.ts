@@ -85,7 +85,7 @@ const arrivals: ArrivalDef[] = [
   {
     id: "he-steps-up",
     // The camera goes to them, so she may stand further off.
-    area: { x: [FIRE.x - 5, FENCE], z: [BY_THEM.z[0], FIRE.z + 5.2] },
+    area: { x: [FIRE.x - 5, FENCE], z: [BY_THEM.z[0], FIRE.z + 4.8] },
     active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", BEFORE_THEM, 1.6),
     act: () => ({
       stage: "his-turn",
@@ -124,7 +124,7 @@ export const fieldScene: Scene = {
   objects: [
     placeMade("traveller-fire", { id: "ash-fire", name: "ash-fire", location: PLACE, at: FIRE, yaw: 39, state: "out", hiddenIn: ["out"] }).object,
     // The fence with the rail goes on along the field.
-    ...Array.from({ length: 3 }, (_, i) => placeMade("pole-fence-snow", { id: `field-fence-${i}`, name: "fence", location: PLACE, at: { x: FENCE, z: POOR_YARD_ENDS + 0.2 - 2.5 * (i + 0.5) }, yaw: 90 }).object),
+    ...Array.from({ length: 5 }, (_, i) => placeMade("pole-fence-snow", { id: `field-fence-${i}`, name: "fence", location: PLACE, at: { x: FENCE, z: POOR_YARD_ENDS + 0.2 - 2.5 * (i + 0.5) }, yaw: 90 }).object),
     // What each brother has in the front of his shirt.
     coalsOf("shirt"),
     coalsOf("his-shirt"),

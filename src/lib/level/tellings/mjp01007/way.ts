@@ -58,7 +58,7 @@ export const THEIR_FIRE: AwayDef = { location: FIELD.id, at: { ...byTheFire(-1.8
 /** The rich brother's porch at the one side and the fire at the other, with the field between them. */
 export const FROM_HIS_PORCH: AwayDef = { location: FIELD.id, at: { ...byTheFire(-6.3, 0.6), y: 0.8 }, distance: 1.25 };
 /** The shirt, and the window in the gable of his house with its light on the snow. */
-export const OVER_THE_FIELD: AwayDef = { location: FIELD.id, at: { ...byTheFire(-4, 0), y: 0.8 }, distance: 0.92 };
+export const OVER_THE_FIELD: AwayDef = { location: FIELD.id, at: { ...byTheFire(-4, 1.2), y: 0.8 }, distance: 0.92 };
 
 /** The ice: a small puddle by the apple trees, and a long one right across the lane. */
 export const PUDDLE = { x: [-7.5, -4.5], z: [3.4, 5.6] } as const;

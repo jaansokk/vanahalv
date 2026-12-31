@@ -28,9 +28,9 @@ const guides: GuideDef[] = [
     stops: [2, 4],
     leave: [{ x: RICH_DOOR.x - 2.3, z: RICH_DOOR.z + 1.5 }, { x: RICH_DOOR.x - 1.95, z: RICH_DOOR.z + 0.5 }],
   }),
-  // From the lit windows round the corner of the house, and behind the spruce by the fire.
+  // Up to the porch, and back past the lit windows and round the corner of the house, to go behind the spruce by the fire.
   hare("hare-to-the-fire", {
-    path: [{ x: SPRUCE.x + 0.6, z: SPRUCE.z + 3.2 }, BY_THE_GABLE, { x: RICH_DOOR.x + 4, z: RICH_DOOR.z + 2.7 }, BY_THE_GABLE, { x: SPRUCE.x + 0.2, z: SPRUCE.z + 2.6 }],
+    path: [{ x: SPRUCE.x + 0.6, z: SPRUCE.z + 3.2 }, BY_THE_GABLE, { x: RICH_DOOR.x + 1.2, z: RICH_DOOR.z + 3 }, BY_THE_GABLE, { x: SPRUCE.x + 0.2, z: SPRUCE.z + 2.6 }],
     stops: [2, 3],
     leave: [{ x: SPRUCE.x - 1.5, z: SPRUCE.z + 0.6 }, BEHIND_THE_SPRUCE],
   }),

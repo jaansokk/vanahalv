@@ -24,17 +24,24 @@ const BUSHES: readonly At[] = [[-6.4, -8.2, 0.9], [6.4, 0.2, 0.8]];
 const TALL: readonly At[] = [[SPRUCE.x, SPRUCE.z, 1.05]];
 const FOREST: readonly At[] = [[-12.6, -28.2, 0.95], [-15.4, -26.9, 0.75], [-18.3, -28.4, 1.1], [-21.4, -26.6, 0.8], [-24.4, -28.6, 1], [-27.2, -26.4, 0.7]];
 
+/** Young ones close together where the open snow ends: along the forest, and from the rich house's corner back to it. */
+const YOUNG: readonly At[] = [
+  ...([[-13, -26.3, 0.36], [-14, -26, 0.3], [-16.7, -26.4, 0.42], [-17.8, -26.1, 0.3], [-19, -26.5, 0.45], [-20, -26.1, 0.3], [-22.7, -26.2, 0.4]] as const),
+  ...([[-24, -18.9, 0.34], [-24.2, -20.1, 0.45], [-23.9, -21.3, 0.3], [-24.2, -22.4, 0.42], [-23.9, -23.6, 0.32], [-24, -24.8, 0.45]] as const),
+];
+
 const trunks = (of: string, list: readonly At[]): ShapeDef[] => list.map(([x, z, size], i) => ({ id: `${of}-${i}`, at: [x, 1.2, z], size: [0.24 * size, 2.4, 0.24 * size], colour: "#4d4034" }));
 const birches = trunks("yard-birch", BIRCHES);
 const spruces = trunks("yard-spruce", SPRUCES);
 const tall = trunks("tall-spruce", TALL);
 const forest = trunks("forest-spruce", FOREST);
+const young = trunks("young-spruce", YOUNG);
 const bushes: readonly ShapeDef[] = BUSHES.map(([x, z, size], i) => ({ id: `yard-bush-${i}`, at: [x, 0.4 * size, z], size: [size, 0.8 * size, size], colour: "#4d4034" }));
 const ids = (shapes: readonly ShapeDef[]) => shapes.map((s) => s.id);
 
 export const landScene: Scene = {
   text: {},
-  shapes: [...birches, ...spruces, ...tall, ...forest, ...bushes],
+  shapes: [...birches, ...spruces, ...tall, ...forest, ...young, ...bushes],
   land: {
     ground: [{ shapes: ["poor-yard-ground", "lane-ground", "rich-yard-ground", "field-ground", "field-ground-east", "snow-by-the-steps", "snow-by-the-woodpile"], of: "snow" }],
     bounds: [
@@ -57,6 +64,7 @@ export const landScene: Scene = {
       { shapes: ids(spruces), of: "spruce-snow", size: 0.3 },
       ...TALL.map(([, , size], i) => ({ shapes: [tall[i]!.id], of: "spruce-snow" as const, size })),
       ...FOREST.map(([, , size], i) => ({ shapes: [forest[i]!.id], of: "spruce-snow" as const, size })),
+      ...YOUNG.map(([, , size], i) => ({ shapes: [young[i]!.id], of: "spruce-snow" as const, size })),
       { shapes: ids(bushes), of: "bush-snow" },
     ],
     // Fields that swell a little on their way to the wood.
