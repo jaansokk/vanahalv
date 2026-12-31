@@ -7,9 +7,10 @@ import type { Area, Id, Spot } from "../contract";
 
 /**
  * What land can be made of. `peat` is the bare ground by a forest lake: brown sand with black soil
- * showing through it and dropped needles on it, darkest by the water, and with no shine to it.
+ * showing through it and dropped needles on it, darkest by the water, and with no shine to it. `snow`
+ * lies soft, uneven and unbroken, and nothing grows through it but what is planted there.
  */
-export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss", "peat"] as const;
+export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss", "peat", "snow"] as const;
 export type LandKind = (typeof LAND_KINDS)[number];
 
 /** What can stand or lie on it. */
@@ -35,7 +36,7 @@ export interface RoadDef {
   line: readonly Spot[];
   /** From edge to edge, in metres. */
   width: number;
-  /** What it is trodden or worn of: `road` by default. */
+  /** What it is trodden or worn of: `road` by default, and where it runs over snow the snow itself, packed and greyer, with a softer ridge between its ruts. */
   of?: LandKind;
   /** Two wheel ruts, with grass between them: from 1.8 m wide by default. */
   ruts?: boolean;
