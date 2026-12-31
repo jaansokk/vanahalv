@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { body, type Vec3 } from "../traversal/body";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather } from "./companions";
-import { hopOnto, ONTO, stepHop } from "./onto";
+import { hopOnto, ONTO, stepHop, upTo } from "./onto";
 
 const RAFT = { area: { x: [46, 48.4], z: [-1, 1] }, y: 0.2 } as const;
 
@@ -40,6 +40,17 @@ describe("getting up onto something", () => {
     // But for one who stands beside it as high as it is, or below it.
     expect(hopOnto(RAFT, { x: 47, y: 0.2, z: 1.4 })).not.toBeNull();
     expect(hopOnto(RAFT, { x: 47, y: 0, z: 0.4 })).not.toBeNull();
+  });
+
+  it("comes down an arm's length from what a press has her do there, and stays put once she is on it", () => {
+    const top = { area: { x: [0, 0.6], z: [0, 0.6] }, y: 0.45 } as const;
+    const rail = { x: 0.3, z: 0.6 };
+    const hop = upTo(top, { x: -0.8, y: 0, z: 0.3 }, rail, 0.25)!;
+    expect(hop.from).toEqual({ x: -0.8, y: 0, z: 0.3 });
+    expect(hop.to.y).toBe(0.45);
+    expect(Math.hypot(hop.to.x - rail.x, hop.to.z - rail.z)).toBeGreaterThan(0.2);
+    expect(hop.to.x).toBeGreaterThan(0);
+    expect(upTo(top, { ...hop.to }, rail, 0.25)).toBeNull();
   });
 
   it("is done as the beat that asks for it begins, and once", () => {

@@ -21,6 +21,7 @@ export const playerState: {
   beside: { tool: Tool; handing: Handing | null } | null;
   going: { x: number; z: number };
   bores: { t: number; at: { x: number; y: number; z: number } } | null;
+  hoists: { object: string; by: number; at: { x: number; y: number; z: number } } | null;
 } = {
   position: new Vector3(0, 0.8, 0),
   /**
@@ -46,6 +47,8 @@ export const playerState: {
   going: { x: 0, z: 0 },
   /** In a level, how many seconds she has bored at a place (../lib/level/work.ts `boredAt`), or null: what stands there turns with her hands. */
   bores: null,
+  /** In a level, what she lifts by its end (../lib/level/hoisting.ts), how far she has hold of it, from 0 to 1, and where between her palms it is, or null. */
+  hoists: null,
 };
 
 const putTo = new Vector3();

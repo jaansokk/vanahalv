@@ -5,7 +5,7 @@
 
 import { ASSETS } from "../casting";
 import { HAT_FILLS, type HatFill } from "../figures/held";
-import { layersOf, PEOPLE, THINGS } from "../made/catalogue";
+import { findThing, layersOf, PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
 import { bearsOf, LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
@@ -35,6 +35,7 @@ import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./
 import { contextOf, isFailureKind, isJson, startLevel } from "./state";
 import { HOLDS, sizeOf } from "./holding";
 import { SETS } from "./setDown";
+import { WORK } from "./work";
 import { beforeSeat, SIT } from "./sitting";
 import { SWEEPS, fairFrom, readSweeps, spineOf, stillSweeps, sweptBy } from "./sweeps";
 
@@ -144,6 +145,8 @@ export interface ValidateOptions {
   /** The id its file's name gives, `ID.level.ts`, which the module's id must match. */
   file?: Id;
 }
+
+const GESTURES = Object.keys(WORK);
 
 /** How near and how far a location's camera may stand, as a share of its view's distance. */
 export const MIN_DISTANCE = 0.5;
@@ -534,6 +537,19 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (v.part !== undefined && typeof v.part !== "string") add("malformed", `${path}.part`, "A part is a name.");
   };
 
+  /** A thing whose end she hoists: where it turns, and where she has hold of it, in each of its states or in all. */
+  const hoisted = (o: Record<string, unknown>, v: unknown, path: string) => {
+    const triple = (t: unknown) => Array.isArray(t) && t.length === 3 && t.every(isNumber);
+    const byState = isRecord(v) && isRecord(v.grip) ? Object.entries(v.grip) : null;
+    if (!isRecord(v) || !triple(v.pin) || !(byState ? byState.length > 0 && byState.every(([, t]) => triple(t)) : triple(v.grip))) return add("malformed", path, "hoisted is { pin, grip, part? }: where it turns and where she has hold of it, each as [x, y, z] in its own space, the grip by state if it needs to be.");
+    if (o.carry === true) add("malformed", path, "Something she carries in her hands isn't also hoisted by one end: leave carry or hoisted out.");
+    if (v.part === undefined) return;
+    const thing = isMade(o.asset) ? findThing((o.asset as string).slice(5)) : undefined;
+    if (!thing) add("malformed", `${path}.part`, "Only a made asset has parts.");
+    else if (!layersOf(thing).some((l) => l.part === v.part)) add("unknown-reference", `${path}.part`, `${JSON.stringify(o.asset)} has no part ${JSON.stringify(v.part)}.`);
+    if (byState) add("malformed", `${path}.grip`, "A made asset's part goes where its state has it, and the grip with it: give one grip, as it is made.");
+  };
+
   const objects = new Set<string>();
   /** What a companion ever bears, which has places for hands whether or not Elli can carry it. */
   const borne = new Set((Array.isArray(m.companions) ? (m.companions as unknown[]) : []).flatMap((c) => (isRecord(c) ? [c.bears].flat() : [])).map((b) => (isRecord(b) ? b.object : undefined)));
@@ -605,6 +621,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (o.undrawn === true && o.asset !== undefined) add("malformed", `${path}.undrawn`, "Only an object of rough boxes can go undrawn: leave asset out.");
     if (o.fades !== undefined && typeof o.fades !== "boolean") add("malformed", `${path}.fades`, "fades is true or false.");
     if (o.pulled !== undefined) gives(o, o.pulled, `${path}.pulled`);
+    if (o.hoisted !== undefined) hoisted(o, o.hoisted, `${path}.hoisted`);
     if (o.appears !== undefined && typeof o.appears !== "boolean") {
       if (!isRecord(o.appears) || !isNumber(o.appears.seconds) || o.appears.seconds < 0.5 || o.appears.seconds > 6) add("malformed", `${path}.appears`, "appears is true, or { seconds }, from 0.5 to 6.");
     }
@@ -695,7 +712,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     fn(x.act, `${path}.act`, true);
     fn(x.offered, `${path}.offered`, false);
     if (x.consequential !== undefined && typeof x.consequential !== "boolean") add("malformed", `${path}.consequential`, "consequential is true or false.");
-    if (x.gesture !== undefined && x.gesture !== "strike" && x.gesture !== "heave" && x.gesture !== "bore" && x.gesture !== "eat" && x.gesture !== "scoop" && x.gesture !== "pick") add("malformed", `${path}.gesture`, 'gesture is "strike", "heave", "bore", "eat", "scoop" or "pick".');
+    if (x.gesture !== undefined && !(GESTURES as readonly unknown[]).includes(x.gesture)) add("malformed", `${path}.gesture`, `gesture is ${GESTURES.slice(0, -1).map((g) => JSON.stringify(g)).join(", ")} or ${JSON.stringify(GESTURES.at(-1))}.`);
+    if (x.onto !== undefined) {
+      if (!isRecord(x.onto) || !isNumber(x.onto.y)) add("malformed", `${path}.onto`, "onto is { area, y }: the top she gets up onto first, and how high it is.");
+      else area(x.onto.area, `${path}.onto.area`);
+      if (x.gesture === undefined) add("malformed", `${path}.onto`, "She gets up onto something for what she then does with her whole body: give it a gesture.");
+    }
     if (x.jumps !== undefined && typeof x.jumps !== "boolean") add("malformed", `${path}.jumps`, "jumps is true or false.");
     if (x.jumps === true && x.gesture !== undefined) add("malformed", `${path}.jumps`, "She jumps with empty hands: leave gesture out.");
     if (x.waits !== undefined && typeof x.waits !== "boolean") add("malformed", `${path}.waits`, "waits is true or false.");
@@ -935,6 +957,24 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     });
   };
 
+  /** Whether Elli has her hands and her feet to herself while she holds up her hem or beckons. */
+  const showing = (beats: readonly unknown[], path: string) => {
+    let up = false;
+    let taken: string | null = null;
+    beats.forEach((b, i) => {
+      if (!isRecord(b)) return;
+      const e = isRecord(b.elli) ? b.elli : {};
+      if (e.sit !== undefined) taken = "sits";
+      else if (e.taken !== undefined) taken = "is taken";
+      else if (e.haul !== undefined) taken = e.haul === null ? null : "hauls at something";
+      if (b.holds !== undefined) taken = isRecord(b.holds) && b.holds.elli !== undefined ? "has hold of something" : null;
+      if (e.does !== undefined) up = e.does === "hem";
+      const now = up || e.does === "beckon";
+      const also = taken ?? (e.leaves !== undefined ? "steps off ground" : e.onto !== undefined ? "gets up onto something" : b.basket !== undefined ? "sees to her basket" : null);
+      if (now && also) add("bad-moment", `${path}[${i}].elli.does`, `She does it where she stands, with empty hands, and here she ${also}: end it first, with does: null, or leave it out.`);
+    });
+  };
+
   // Staged moments: beats that each last a while, and all together not too long, for companions the level has.
   list("moments", false).forEach((x, i) => {
     const path = `moments[${i}]`;
@@ -1026,9 +1066,9 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
         }
       }
       if (b.elli !== undefined) {
-        const parts = ["face", "leaves", "onto", "sit", "eats", "clear", "melt", "haul", "taken"];
+        const parts = ["face", "leaves", "onto", "sit", "eats", "clear", "melt", "haul", "taken", "does"];
         const e = b.elli;
-        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what ground she steps off, what she gets up onto, what she sits on, whether she eats there, how she turns to water, and what she hauls at or is taken by, as { face, leaves, onto, sit, eats, clear, melt, haul, taken }.");
+        if (!isRecord(e) || Object.keys(e).some((k) => !parts.includes(k))) add("malformed", `${at}.elli`, "Elli's part in a beat is only where she looks, what ground she steps off, what she gets up onto, what she sits on, whether she eats there, how she turns to water, what she hauls at or is taken by, and what she does where she stands, as { face, leaves, onto, sit, eats, clear, melt, haul, taken, does }.");
         else {
           if (e.face !== undefined || parts.every((k) => e[k] === undefined)) spot(e.face, `${at}.elli.face`);
           if (e.leaves !== undefined) area(e.leaves, `${at}.elli.leaves`);
@@ -1052,6 +1092,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
             if (!isRecord(e.haul) || (e.haul.hard !== undefined && typeof e.haul.hard !== "boolean")) add("malformed", `${at}.elli.haul`, "haul is { sweep, hard }, or null to let go.");
             else sweep(e.haul.sweep, `${at}.elli.haul.sweep`);
           }
+          if (e.does !== undefined && e.does !== null && e.does !== "hem" && e.does !== "beckon") add("malformed", `${at}.elli.does`, 'does is "hem" or "beckon", or null to let go.');
           if (e.taken !== undefined && (e.haul || e.sit !== undefined)) add("bad-moment", `${at}.elli`, "Taken, she neither hauls nor sits.");
         }
       }
@@ -1082,6 +1123,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       }
     });
     holding(x.beats, `${path}.beats`);
+    showing(x.beats, `${path}.beats`);
     if (sum > MOMENTS.longest) add("bad-moment", `${path}.beats`, `It holds Elli for ${sum} seconds: a staged moment lasts at most ${MOMENTS.longest}.`);
   });
 

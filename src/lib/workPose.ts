@@ -5,8 +5,9 @@
 // be tested on her body without a renderer.
 
 import { Quaternion, Vector3, type Object3D } from "three";
+import type { Gather } from "./drape";
 import { basketHand, heldFrom, type Bearing } from "./level/onArm";
-import { LEAN_HIPS, type WorkHand, type WorkPose } from "./level/work";
+import { LEAN_HIPS, PALM, type WorkHand, type WorkPose } from "./level/work";
 import { aimLimb, bendLeg, layHand, leanBone } from "./pose";
 import { sized, type Vec3 } from "./traversal/body";
 
@@ -24,6 +25,7 @@ const UP = new Vector3(0, 1, 0);
 const scaleNow = new Vector3();
 const place = new Vector3();
 const spot = new Vector3();
+const rolled = new Vector3();
 const turn = new Quaternion();
 const parentQ = new Quaternion();
 
@@ -72,14 +74,17 @@ export function bodyAtWork(model: Object3D, bones: Bones, pose: WorkPose, at: Fo
   for (const leg of legs) {
     const goes = pose.feet?.[leg.side];
     if (goes) leg.ankle.lerp(standing(goes.at, at, spot), w);
+    const long = Math.hypot(leg.ball.x - leg.ankle.x, leg.ball.z - leg.ankle.z);
+    const up = heels > 0 && long > 1e-4 ? Math.asin(Math.min(0.9, heels / long)) : 0;
+    // Up over the ball of her foot, which stays where it is.
+    if (up > 0) leg.ankle.addScaledVector(ahead, spot.copy(leg.ball).sub(leg.ankle).dot(ahead) - rolled.copy(spot).applyAxisAngle(across, up).dot(ahead));
     leg.ankle.y += heels;
     bendLeg(leg.thigh, leg.calf, leg.foot, leg.ankle, ahead);
     // Her feet stay flat, or turned down about the balls of them as her heels come up.
     turnTo(leg.foot, leg.flat);
     if (goes) leanBone(leg.foot, across, goes.toes * w);
     if (goes?.turn) leanBone(leg.foot, UP, goes.turn * w);
-    const long = Math.hypot(leg.ball.x - leg.ankle.x, leg.ball.z - leg.ankle.z);
-    if (heels > 0 && long > 1e-4) leanBone(leg.foot, across, Math.asin(Math.min(0.9, heels / long)));
+    if (up > 0) leanBone(leg.foot, across, up);
   }
   const [low, high] = [bones.get("spine_01"), bones.get("spine_03")];
   if (low) leanBone(low, across, pose.lean * (1 - LEAN_HIPS) * w);
@@ -189,6 +194,18 @@ export function handNow(bones: Bones): WorkHand | null {
   const knuckles = last.getWorldPosition(new Vector3()).sub(first.getWorldPosition(place));
   const across = knuckles.addScaledVector(out, -knuckles.dot(out)).normalize();
   return { wrist, along: out, across };
+}
+
+const HEM = { l: new Vector3(), r: new Vector3() };
+/** The front of her gown in both her hands by its hem, as her bones have them now, `by` of the way there (./drape.ts). Null where the rig lacks a joint of them. */
+export function hemInHands(bones: Bones, by: number): Gather | null {
+  for (const side of SIDES) {
+    const [hand, middle] = [bones.get(`hand_${side}`), bones.get(`middle_01_${side}`)];
+    if (!hand || !middle) return null;
+    hand.getWorldPosition(place);
+    HEM[side].copy(middle.getWorldPosition(way)).sub(place).setLength(sized(PALM.out)).add(place);
+  }
+  return { ...HEM, by };
 }
 
 /** Her left arm with a basket on it, as she bears it, her shoulder where her bones have it now. */

@@ -4,9 +4,9 @@ import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Vec3 } from "../traversal/body";
 import type { GestureKind, ObjectDef } from "./contract";
-import { APPROACH_S, busy, gesturePose, handedAt, handsMeet, hurried, stepGesture, workFor, type Gesture } from "./gesture";
+import { APPROACH_S, beckoned, busy, doingNow, gesturePose, handedAt, handsMeet, hurried, stepDoing, stepGesture, workFor, type Doing, type Gesture } from "./gesture";
 import type { Hoop } from "./onArm";
-import { PLUCKS, WORK, toolOf, topOf, workAt, type Task, type Tool, type WorkPose, boredAt } from "./work";
+import { HELD_UP, PLUCKS, WORK, spanOf, toolOf, topOf, workAt, type Task, type Tool, type WorkPose, boredAt } from "./work";
 
 const KINDS = Object.keys(WORK) as GestureKind[];
 const thing = (more: Partial<ObjectDef>): ObjectDef => ({ id: "thing", name: "thing", location: "yard", at: { x: 0, z: 0 }, ...more });
@@ -37,8 +37,8 @@ describe.each(KINDS)("to %s", (how) => {
     expect(at).toBeGreaterThan(APPROACH_S);
   });
 
-  it("lasts some two seconds, or a little more for both hands full of gold and for berries into a basket, during which further presses wait and she looks at it", () => {
-    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" || how === "pick" ? 2.6 : 2.1);
+  it("lasts some two seconds, or a little more for both hands full of gold, for berries into a basket and to show somebody her hem, during which further presses wait and she looks at it", () => {
+    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" || how === "pick" || how === "hem" ? 2.6 : 2.1);
     expect(busy(g)).toBe(true);
     expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" });
     expect(stepGesture(g, WORK[how].s)).toBeNull();
@@ -71,7 +71,7 @@ describe("with a basket on her left arm", () => {
     each(how, (bare, _, t) => {
       expect(bare).toEqual(workAt({ how, ahead: 0.4, height: 0.4, tool: null, basket: null }, t));
       expect(bare.bears).toBeUndefined();
-      expect(bare.hands.r.basket ?? bare.hands.l.elbow).toBeUndefined();
+      expect(bare.hands.r.basket).toBeUndefined();
     });
   });
 
@@ -111,6 +111,132 @@ describe("with a basket on her left arm", () => {
       }
       was = p;
     }
+  });
+});
+
+describe("knocking", () => {
+  it("brings her knuckles to the boards three times, and takes effect with the last", () => {
+    const task: Task = { how: "knock", ahead: 0.39, height: 1, tool: null };
+    const near = Array.from({ length: 100 }, (_, i) => ({ t: 0.3 + i / 100, z: workAt(task, 0.3 + i / 100).hands.r.wrist.z })).filter(({ t }) => t < WORK.knock.out);
+    const raps = near.filter(({ z }, i) => i > 0 && i < near.length - 1 && z > near[i - 1]!.z && z >= near[i + 1]!.z);
+    expect(raps).toHaveLength(3);
+    expect(raps[2]!.t).toBeCloseTo(WORK.knock.contact, 1);
+    for (const { z } of raps) {
+      expect(z).toBeLessThan(0.39);
+      expect(z).toBeGreaterThan(0.25);
+    }
+  });
+});
+
+describe("showing her hem", () => {
+  const task: Task = { how: "hem", ahead: 0.8, height: 1, tool: null };
+
+  it("takes it low, lifts it before her with a hand at either side, and lets it go before her hands are down", () => {
+    expect(workAt(task, 0.4).hem).toBe(0);
+    const [took, holds] = [workAt(task, 0.6), workAt(task, HELD_UP)];
+    expect([took.hem! > 0.5, holds.hem]).toEqual([true, 1]);
+    expect(mid(holds, "y")).toBeGreaterThan(mid(took, "y") + 0.05);
+    expect(holds.hands.l.wrist.x - holds.hands.r.wrist.x).toBeGreaterThan(0.18);
+    // Up at whom she shows it to.
+    expect(holds.look!.y).toBeGreaterThan(1.1);
+    expect(took.look!.y).toBeLessThan(0.7);
+    expect(workAt(task, WORK.hem.out + 0.25).hem).toBe(0);
+  });
+
+  it("stands quite still between, so that a moment can have her hold it as long as it likes", () => {
+    for (const t of [WORK.hem.contact + 0.05, HELD_UP, WORK.hem.out - 0.01]) expect(workAt(task, t)).toEqual(workAt(task, HELD_UP));
+  });
+});
+
+describe("what a beat has her do", () => {
+  const run = (d: Doing | null, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) d = stepDoing(d, 1 / 60);
+    return d;
+  };
+
+  it("holds her hem up until a beat says otherwise, and then lets it fall", () => {
+    const up = run(doingNow(null, null, "hem"), 20)!;
+    expect(up).toEqual({ how: "hem", t: HELD_UP, held: true });
+    expect(doingNow(up, null, "hem")).toBe(up);
+    const down = doingNow(up, null, null)!;
+    expect(down).toEqual({ how: "hem", t: WORK.hem.out, held: false });
+    expect(run(down, 1)).toBeNull();
+  });
+
+  it("goes on from the hem that a press had her take, without letting go of it", () => {
+    const g = { ...workFor("hem", { x: 0, y: 1, z: 1 }), t: 1.3 };
+    expect(doingNow(null, g, "hem")).toEqual({ how: "hem", t: 1.3, held: true });
+    expect(doingNow(null, { ...g, how: "heave" }, "hem")!.t).toBe(0);
+  });
+
+  it("lets go of a hem she has hardly taken from where she is with it", () => {
+    expect(doingNow({ how: "hem", t: 0.3, held: true }, null, null)).toEqual({ how: "hem", t: 0.3, held: false });
+  });
+
+  it("waves twice for each beat that has her, and doesn't stop half-way for the next", () => {
+    const waves = doingNow(null, null, "beckon")!;
+    expect(doingNow({ ...waves, t: 0.8 }, null, null)!.t).toBe(0.8);
+    expect(run(waves, WORK.beckon.s + 0.1)).toBeNull();
+    expect(doingNow(null, workFor("beckon", { x: 0, y: 1, z: 1 }), "beckon")).toBeNull();
+  });
+});
+
+describe("beckoning", () => {
+  const world = (doing: "following" | "waiting") => ({ carrying: null, objects: {}, solved: [], facts: {}, ending: null, companions: { ash: { doing: "following" as const }, birch: { doing } } });
+
+  it("draws her hand in to her twice, over the top", () => {
+    const out = Array.from({ length: 130 }, (_, i) => workAt({ how: "beckon", ahead: 2, height: 1, tool: null }, 0.35 + i / 100).hands.r.wrist.z);
+    const ins = out.filter((z, i) => i > 0 && i < out.length - 1 && z < out[i - 1]! && z <= out[i + 1]!);
+    expect(ins).toHaveLength(2);
+    expect(Math.max(...out) - Math.min(...out)).toBeGreaterThan(0.1);
+  });
+
+  it("is meant for the companion who comes along by it, and for nobody where none does", () => {
+    const stands = { ash: { x: 1, z: 1 }, birch: { x: 4, z: 2 } };
+    expect(beckoned(world("waiting"), world("following"), stands)).toEqual({ x: 4, z: 2 });
+    expect(beckoned(world("waiting"), world("waiting"), stands)).toBeNull();
+    expect(beckoned(world("waiting"), world("following"), {})).toBeNull();
+  });
+});
+
+describe("hoisting", () => {
+  const task: Task = { how: "hoist", ahead: 0.25, height: 0.7, tool: null };
+  const held = (task: Task, t: number) => workAt(task, t).hoists!;
+
+  it("has hold of the rail where it lies, and takes it up past her face to over her head, on her toes", () => {
+    expect(held(task, 0.3).by).toBe(0);
+    const [low, high] = [held(task, 0.48), held(task, WORK.hoist.contact)];
+    expect([low.by, high.by]).toEqual([1, 1]);
+    expect(low.at.y).toBeCloseTo(0.7, 1);
+    // From the ground she gets it about 1.35 m up.
+    expect(high.at.y).toBeGreaterThan(1.28);
+    expect(high.at.y).toBeLessThan(1.42);
+    expect(workAt(task, WORK.hoist.contact).heels).toBeGreaterThan(0.05);
+    // Her face is 0.95 to 1.1 m up, some 0.1 m before her.
+    for (let t = 0.48; t < WORK.hoist.contact; t += 0.02) if (Math.abs(held(task, t).at.y - 1.02) < 0.1) expect(held(task, t).at.z, `at ${t.toFixed(2)}`).toBeGreaterThan(0.16);
+  });
+
+  it("lets go of it there, or, where it is too high for her, lets it down to where it was", () => {
+    expect(held(task, WORK.hoist.out + 0.02).by).toBe(0);
+    const sinks: Task = { ...task, sinks: true };
+    const { s, out } = spanOf(sinks);
+    expect(held(sinks, WORK.hoist.contact).at.y).toBeCloseTo(held(task, WORK.hoist.contact).at.y, 1);
+    expect(held(sinks, out - 0.05).by).toBe(1);
+    expect(held(sinks, out - 0.05).at.y).toBeCloseTo(held(sinks, 0.48).at.y, 2);
+    expect(workAt(sinks, s).weight).toBe(0);
+  });
+
+  it("isn't hurried while she lets it down", () => {
+    const g = { ...workFor("hoist", { x: 0, y: 0.7, z: 0.3 }), sinks: true as const };
+    expect(hurried({ ...g, t: 2 })).toMatchObject({ t: 2 });
+    expect(hurried({ ...workFor("hoist", g.at), t: 1.53 })).toMatchObject({ t: WORK.hoist.out });
+  });
+
+  it("bends over for one that is low from up on a stump, and gets it as high over that", () => {
+    const up: Task = { ...task, height: 0.25 };
+    expect(workAt(up, 0.48).lean).toBeGreaterThan(0.8);
+    expect(held(up, 0.48).at.y).toBeCloseTo(0.27, 1);
+    expect(held(up, WORK.hoist.contact).at.y).toBeCloseTo(held(task, WORK.hoist.contact).at.y, 5);
   });
 });
 

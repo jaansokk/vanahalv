@@ -26,6 +26,13 @@ import { bodyLimb, boneIndex, insideLimb, outOfLimb, skinMatrix, type Limb } fro
 import { AROUND, TRUNK, type Pattern } from "./gown";
 import type { SeatDef } from "./level/contract";
 
+/** The front of the skirt taken up by its hem: where each hand has it, in the world, and how far it is there, from 0, hanging, to 1. */
+export interface Gather {
+  l: Vector3;
+  r: Vector3;
+  by: number;
+}
+
 /** How the cloth behaves, as trial values, in the body's own units. */
 export const DRAPE = {
   /** How far the cloth stays off a leg. */
@@ -52,6 +59,9 @@ export const DRAPE = {
   lies: 0.012,
   edge: 0.05,
   spread: 0.12,
+  /** Gathered up: as far round from the front as this it goes up whole, and from that on less and less, to none, in degrees; and how much of its way from her hips to the hem stays as it hangs, over her thighs. */
+  front: [38, 108],
+  stays: 0.5,
 };
 
 /** The furthest the cloth is swung from hanging straight down to lie on a leg: nearly straight up. */
@@ -63,8 +73,8 @@ export interface Skirt {
   geometry: BufferGeometry;
   /** How many rings it has, top to hem, each of `AROUND` points. */
   rings: number;
-  /** Places every point for the pose the body's skeleton is in now, on `seat` if she sits. Its bones' places in the world must be up to date. */
-  hang(seat?: SeatDef | null): void;
+  /** Places every point for the pose the body's skeleton is in now, on `seat` if she sits, or its front in her hands as far as she has `gathered` it. Its bones' places in the world must be up to date. */
+  hang(seat?: SeatDef | null, gathered?: Gather | null): void;
   /** How far each point is from where it would hang with no leg in its way, after the last `hang`. */
   moved: Float32Array;
   /** How long the cloth is at rest between each point and the one above it in its line, and 0 for the top ring. */
@@ -386,7 +396,50 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
     base[i + 2] = base[i + 2]! + dz * short;
   }
 
-  function hang(seat: SeatDef | null = null): void {
+  const [left, right, across, hem, top] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  /**
+   * Takes the front of the skirt up into her hands by its hem: each line of points there goes from over her thighs to
+   * the edge between her two hands, and what cloth is left over hangs between as a lap. What is beside it is
+   * drawn part of the way, and its back hangs as it did.
+   */
+  function gather({ l, r, by }: Gather): void {
+    const array = position.array as Float32Array;
+    left.copy(l).applyMatrix4(meshInverse);
+    right.copy(r).applyMatrix4(meshInverse);
+    const wide = across.copy(left).sub(right).length();
+    if (wide < 1e-4) return;
+    across.divideScalar(wide);
+    const from = Math.round(Math.max(0, first) + (rings - 1 - Math.max(0, first)) * DRAPE.stays);
+    const [whole, none] = [DRAPE.front[0]!, DRAPE.front[1]!];
+    for (let a = 0; a < AROUND; a++) {
+      const round = Math.abs(((a / AROUND + 0.5) % 1) - 0.5) * 360;
+      const share = Math.min(1, Math.max(0, (none - round) / (none - whole)));
+      const much = by * share * share * (3 - 2 * share);
+      if (much === 0) continue;
+      const above = (from * AROUND + a) * 3;
+      top.fromArray(array, above);
+      let long = 0;
+      for (let k = from + 1; k < rings; k++) long += length[k * AROUND + a]!;
+      // Its own place along the edge between her hands, or as near it as they are.
+      const along = hem.fromArray(array, ((rings - 1) * AROUND + a) * 3).sub(right).dot(across);
+      hem.copy(right).addScaledVector(across, Math.min(wide, Math.max(0, along)));
+      const straight = Math.min(long, hem.sub(top).length());
+      hem.setLength(straight);
+      // As deep as a cord of that length hangs between two places so far apart.
+      const deep = Math.sqrt((3 * straight * (long - straight)) / 8);
+      let gone = 0;
+      for (let k = from + 1; k < rings; k++) {
+        const i = (k * AROUND + a) * 3;
+        gone += length[k * AROUND + a]!;
+        const u = gone / long;
+        for (let c = 0; c < 3; c++) point[c] = array[i + c]! + (top.getComponent(c) + hem.getComponent(c) * u - (c === 1 ? 4 * deep * u * (1 - u) : 0) - array[i + c]!) * much;
+        if (caught(point[0]!, point[1]!, point[2]!)) clear();
+        array.set(point, i);
+      }
+    }
+  }
+
+  function hang(seat: SeatDef | null = null, gathered: Gather | null = null): void {
     meshInverse.copy(mesh.matrixWorld).invert();
     high = 0;
     if (seat) {
@@ -425,6 +478,7 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
     // The top ring is sewn to her bodice: it stays where it hangs.
     push.fill(0, 0, AROUND);
     lay();
+    if (gathered && gathered.by > 0) gather(gathered);
     position.needsUpdate = true;
     geometry.computeVertexNormals();
   }

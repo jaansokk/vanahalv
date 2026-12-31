@@ -1383,6 +1383,16 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (m.shapes = [...(m.shapes as unknown[]), { id: "block", at: [10, 1, 0.8], size: [0.5, 2, 1] }]))).toEqual([["bad-moment", "moments[0].beats[0].walk.ash"]]);
   });
 
+  it("has a beat have Elli do something where she stands, with empty hands and nothing else to do", () => {
+    const of = (...elli: Loose[]) => found((m) => ((at(m, "moments").beats as unknown[]) = elli.map((e) => ({ seconds: 1, ...e }))));
+    expect(of({ elli: { does: "hem" } }, {}, { elli: { does: null } }, { elli: { does: "beckon", face: { x: 12, z: 3 } } })).toEqual([]);
+    expect(of({ elli: { does: "bow" } })).toEqual([["malformed", "moments[0].beats[0].elli.does"]]);
+    const onto = { area: { x: [11, 13], z: [2, 4] }, y: 0.4 };
+    expect(of({ elli: { does: "hem" } }, { elli: { onto } })).toEqual([["bad-moment", "moments[0].beats[1].elli.does"]]);
+    expect(of({ elli: { does: "hem" } }, { elli: { does: null, onto } })).toEqual([]);
+    expect(of({ elli: { does: "beckon" } }, { elli: { onto } })).toEqual([]);
+  });
+
   it("has a beat turn companions and Elli to water, into a water whose height it knows", () => {
     const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
     const pool = { x: 12, y: -0.1, z: 3 };
@@ -1550,8 +1560,21 @@ describe("companions, arrivals and staged moments", () => {
     expect(jumps({ gesture: "heave" })).toContain("malformed interactions[0].jumps");
     expect(jumps({ target: { object: "any" } })).toContain("malformed interactions[0].jumps");
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
-    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick"]) expect(by(gesture)).toEqual([]);
+    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick", "knock", "hem", "beckon", "hoist"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);
+    const onto = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: "hoist", onto: { area: { x: [1, 2], z: [1, 2] }, y: 0.4 } }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(onto({})).toEqual([]);
+    expect(onto({ gesture: undefined })).toEqual(["malformed interactions[0].onto"]);
+    expect(onto({ onto: { area: { x: [1, 2], z: [1, 2] } } })).toEqual(["malformed interactions[0].onto"]);
+  });
+
+  it("has a thing she hoists by one end say where it turns and where she holds it", () => {
+    const by = (hoisted: unknown) => found((m) => Object.assign(at(m, "objects"), { carry: undefined, hoisted })).map(([code, path]) => `${code} ${path!.replace(/^objects\[\d+\]/, "")}`);
+    const good = { pin: [1, 1, 0], grip: [-1, 0.7, 0] };
+    expect(by(good)).toEqual([]);
+    expect(by({ ...good, grip: { low: [-1, 0.7, 0], high: [-1, 1.5, 0] } })).toEqual([]);
+    for (const bad of [true, {}, { pin: [1, 1], grip: [0, 0, 0] }, { ...good, grip: {} }, { ...good, grip: { low: [1] } }]) expect(by(bad)).toEqual(["malformed .hoisted"]);
+    expect(by({ ...good, part: "arm" })).toEqual(["malformed .hoisted.part"]);
   });
 
   it("refuses a variation that lists what it changes and changes who starts with her too", () => {

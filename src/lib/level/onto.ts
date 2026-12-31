@@ -1,5 +1,5 @@
 // Elli getting up onto something low in a staged moment (./contract.ts `BeatDef.elli` `onto`), as from the
-// water onto what floats beside her: one short hop to the nearest place on it, with nothing in between to
+// water onto what floats beside her, or for a press on what she can't reach from the ground (`InteractionDef.onto`): one short hop to the nearest place on it, with nothing in between to
 // stop her, where walking she would only push against its side. Pure, so it can be tested. See ./README.md,
 // Staged moments.
 
@@ -11,6 +11,8 @@ export const ONTO = Object.freeze({
   /** How long the hop takes, and how far it goes up over the higher of its ends. */
   s: 0.55,
   up: 0.12,
+  /** How long she takes to come up from her landing before she sets to what she got up there for. */
+  lands: 0.3,
   /** How far in from the edge she comes down, beyond half her width, and how nearly she stands on it already. */
   in: 0.05,
   level: 0.05,
@@ -38,6 +40,14 @@ export function hopOnto({ area, y }: Onto, feet: Vec3): Hop | null {
   const on = (v: number, [from, to]: readonly [number, number]) => v >= from && v <= to;
   if (Math.abs(feet.y - y) < ONTO.level && on(feet.x, area.x) && on(feet.z, area.z)) return null;
   return { from: { ...feet }, to: { x: inside(area.x, feet.x), y, z: inside(area.z, feet.z) }, t: 0 };
+}
+
+/** Her hop onto it for what she is to do there at `at`: to where on it she has that `arm` ahead of her, or as near as there is room. Null where she stands on it already. */
+export function upTo(onto: Onto, feet: Vec3, at: { x: number; z: number }, arm: number): Hop | null {
+  const far = Math.hypot(feet.x - at.x, feet.z - at.z) || 1;
+  const spot = { x: at.x + ((feet.x - at.x) * arm) / far, y: feet.y, z: at.z + ((feet.z - at.z) * arm) / far };
+  const hop = hopOnto(onto, feet) && hopOnto(onto, { ...spot, y: onto.y + 1 });
+  return hop && { ...hop, from: { ...feet } };
 }
 
 /** One frame of it: where she is now, the way she goes, and what is left of it, null once she is there. */

@@ -5,11 +5,12 @@ import { gather } from "./companions";
 import type { Id, LevelState, Place } from "./contract";
 import yard from "./fixtures/lantern-bearer.level";
 import { inHandsOf } from "./bearing";
-import { play, shownIn, stage, type Staging } from "./moments";
+import { doesIn, play, shownIn, stage, type Staging } from "./moments";
 import { glowShares, roomsLit } from "./roomLight";
 import { commitStaged, interact, offerAt, restoreSave, returnToCheckpoint, snapshot, startLevel, type Staged, type Step } from "./state";
 import { validateLevel } from "./validate";
 
+const BEFORE_THE_DOOR: Place = { location: "yard", x: 0, z: -2.3 };
 const BY_THE_BLOCK: Place = { location: "shed", x: 0.9, z: -5 };
 const BY_THE_PIT: Place = { location: "yard", x: 3.9, z: 4.3 };
 const BY_THE_HEARTH: Place = { location: "shed", x: -0.9, z: -6.4 };
@@ -42,7 +43,9 @@ function watch(s: LevelState, id: Id, at: Place) {
   }
   return { during: step.state, beats: beats.map(hands), shown: beats, after: commitStaged(yard, s, held).state };
 }
-const setDown = () => watch(start(), "set-down", BY_THE_BLOCK).after;
+/** With the shed's door open, as it is once she has knocked. */
+const inside = () => press(start(), "knock", BEFORE_THE_DOOR).state;
+const setDown = () => watch(inside(), "set-down", BY_THE_BLOCK).after;
 const filled = () => watch(setDown(), "fill", BY_THE_PIT).after;
 
 describe("the lantern bearer", () => {
@@ -51,7 +54,7 @@ describe("the lantern bearer", () => {
   });
 
   it("has the carter go with the lantern from the start, set it down, and the herder take it up", () => {
-    const s = start();
+    const s = inside();
     expect(hands(s.world)).toEqual({ carter: "lantern", herder: null });
     // Its light can come in with him, so the dark shed has none of its own.
     expect(roomsLit(yard, s, "night")[0]!.existing).toBe(false);
@@ -61,7 +64,7 @@ describe("the lantern bearer", () => {
     expect(down.shown[1]!.objects.lantern!.place).toMatchObject({ x: 1.6, z: -5.2, y: 0.42 });
     expect(down.after.world.objects.lantern!.place).toMatchObject({ x: 1.6, z: -5.2, y: 0.42 });
     const over = watch(down.after, "hand-over", BY_THE_BLOCK);
-    expect(over.beats).toEqual([{ carter: null, herder: null }, { carter: null, herder: "lantern" }]);
+    expect(over.beats).toEqual([{ carter: null, herder: null }, { carter: null, herder: "lantern" }, { carter: null, herder: "lantern" }]);
     expect(hands(over.after.world)).toEqual({ carter: null, herder: "lantern" });
     for (const world of [s.world, down.after.world, over.after.world]) expect(glowShares(yard, { ...s, world }, "night")["lantern-light"]).toBe(1);
   });
@@ -89,8 +92,31 @@ describe("the lantern bearer", () => {
     expect(hands(returnToCheckpoint(press(s, "tip", BY_THE_HEARTH).state).state.world).carter).toBe("shirt");
   });
 
+  it("has its door opened by her knock", () => {
+    expect(start().world.objects["shed-door"]!.state).toBe("shut");
+    expect(inside().world.objects["shed-door"]).toMatchObject({ state: "open", yaw: 90 });
+  });
+
+  it("has her hold up her hem through the moment she shows it in, until the beat that has her let go", () => {
+    const at: Place = { location: "shed", x: 1.2, z: -6.1 };
+    const s = inside();
+    const step = press(s, "show-hem", at);
+    const { moment } = step.events.find((e): e is { kind: "staged"; staged: Staged } => e.kind === "staged")!.staged;
+    const does = [0, 1, 2].map((beat) => doesIn(yard, { ...stage(yard, s, gather(yard, s, at, "start"), moment)!.staging, beat }));
+    expect(does).toEqual([{ how: "hem", since: 0 }, { how: "hem", since: 0 }, null]);
+    expect(commitStaged(yard, s, step.events.find((e) => e.kind === "staged")!.staged).state.world.facts.shown).toBe(true);
+  });
+
+  it("has the rail stay low for a try from the ground, and go up from the stump", () => {
+    const tried = press(start(), "try-rail", { location: "lane", x: 13.3, z: 4.4 }).state;
+    expect(tried.world.objects.rail!.state).toBe("low");
+    const from = { location: "lane", x: 12.2, z: 4.4 };
+    expect(offerAt(yard, start(), from)?.id).not.toBe("lift-rail");
+    expect(press(tried, "lift-rail", from).state.world.objects.rail!.state).toBe("high");
+  });
+
   it("has him wait with the lantern where he stands, and come on with it", () => {
-    const by: Place = { location: "yard", x: 0.6, z: 1.1 };
+    const by: Place = { location: "yard", x: 0.85, z: 2.5 };
     const waits = press(start(), "wait", by).state;
     expect([waits.world.companions!.carter!.doing, hands(waits.world).carter]).toEqual(["waiting", "lantern"]);
     const comes = press(waits, "follow", by).state;

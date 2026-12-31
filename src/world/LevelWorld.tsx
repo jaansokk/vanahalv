@@ -15,6 +15,7 @@ import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
+import { HOISTS, endIn, hoistedTurn } from "../lib/level/hoisting";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
 import { arrivalAt, dueFor, encounterAt, footing, offerAt, offersNear, type Due, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
@@ -36,6 +37,7 @@ import { layInHand } from "./besideHand";
 import { useDetail } from "./detail";
 import { glides } from "./glides";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
+import { HANDS_LATE } from "./inHands";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
 import { ModelBoundary } from "./ModelBoundary";
@@ -523,14 +525,46 @@ function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; chi
   });
   return <group ref={ref}>{children}</group>;
 }
+/** Draws what is in it with its end between Elli's palms while she hoists that, turned about its pin, and from them on its way to where it lies once she lets go: all of it, or the one part that goes (../lib/level/hoisting.ts). */
+function Hoisted({ def, state, at, children }: { def: ObjectDef; state: ObjectState; at: Vec3; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  const lift = useRef<{ hands: Vector3; by: number; let: number } | null>(null);
+  useFrame((_, rawDt) => {
+    const { part, pin, grip } = def.hoisted!;
+    const g = part === undefined ? ref.current : ref.current?.getObjectByName(part);
+    if (!g) return;
+    const { hoists, restartedAt } = playerState;
+    if (performance.now() - restartedAt < 300) lift.current = null;
+    if (hoists?.object === def.id && !(lift.current && hoists.by < lift.current.by)) lift.current = { hands: (lift.current?.hands ?? new Vector3()).copy(hoists.at as Vector3), by: hoists.by, let: 0 };
+    else if (lift.current && (lift.current.let += Math.min(rawDt, 1 / 20)) >= HOISTS.lies) lift.current = null;
+    g.quaternion.identity();
+    g.position.set(0, 0, 0);
+    const own = lift.current && (part === undefined ? endIn(def, state.state) : pinned.fromArray(grip as readonly number[]).applyMatrix4((g.children[0]!.updateMatrix(), g.children[0]!.matrix)));
+    if (!lift.current || !own) return;
+    const u = 1 - lift.current.let / HOISTS.lies;
+    const by = lift.current.by * u * u * (3 - 2 * u);
+    // All of it stands in the level, and a part in the thing's own space.
+    const turn = facesNow.setFromAxisAngle(UP, state.yaw * DEG);
+    const inLevel = (v: Vector3) => v.applyQuaternion(turn).add(at as Vector3);
+    const from = tilted.set(...pin);
+    const [end, hands] = [own, lift.current.hands.clone()];
+    if (part === undefined) inLevel(from), inLevel(end);
+    else hands.sub(at as Vector3).applyQuaternion(turn.clone().invert());
+    hoistedTurn(from, end, hands, by, g.quaternion);
+    g.position.copy(from).sub(pinned.copy(from).applyQuaternion(g.quaternion));
+  }, HANDS_LATE);
+  return <group ref={ref}>{children}</group>;
+}
+const pinned = new Vector3();
 const tilted = new Vector3();
 const facesNow = new Quaternion();
 
 function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
   const shown = handed ? null : <ObjectShown def={def} state={state} door={door} />;
+  const at = typeof state.place === "object" ? { x: state.place.x, y: state.place.y ?? 0, z: state.place.z } : null;
   return (
     <>
-      {glides && typeof state.place === "object" ? <Gliding id={def.id} at={{ x: state.place.x, y: state.place.y ?? 0, z: state.place.z }} yaw={state.yaw}>{shown}</Gliding> : shown}
+      {glides && at ? <Gliding id={def.id} at={at} yaw={state.yaw}>{shown}</Gliding> : def.hoisted && at ? <Hoisted def={def} state={state} at={at}>{shown}</Hoisted> : shown}
       <ObjectSolid def={def} state={stands} />
     </>
   );

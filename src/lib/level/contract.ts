@@ -334,6 +334,18 @@ export interface HaftDef {
   lands: readonly [x: number, y: number, z: number];
 }
 
+/** Where a thing turns and where she has hold of it as she hoists one end of it, in its own space, in metres, its base's middle at the origin. */
+export interface HoistedDef {
+  /** The part of a made asset that goes up, by name: all of it by default. */
+  part?: string;
+  pin: readonly [x: number, y: number, z: number];
+  /**
+   * Where she takes hold of it, before any state moves its part. For a thing drawn from boxes, or a made
+   * one without a `part`, by state where its end isn't in the same place in each.
+   */
+  grip: readonly [x: number, y: number, z: number] | Readonly<Record<string, readonly [x: number, y: number, z: number]>>;
+}
+
 /**
  * A thing in the level: a model of the asset library or rough boxes, one or the other. A made asset,
  * `made:ID`, has both: it draws itself, by its state, and its boxes are its body. `placeMade`
@@ -393,6 +405,12 @@ export interface ObjectDef {
    */
   pulled?: { by: Id; states: Readonly<Record<string, string>>; part?: string };
   /**
+   * That Elli can lift one end of it while the rest stays at its `pin`, as a rail with its other end on a post:
+   * as she does the `hoist` of an interaction whose place is within 0.6 m of that end, it goes with her hands, and
+   * from them to where the state it then has puts it. See ./README.md, Work.
+   */
+  hoisted?: HoistedDef;
+  /**
    * Whether it comes out of a puff of smoke when it goes from a state in `hiddenIn` to one that shows it,
    * all light at first, and is there whole after `seconds`, 2.6 by default. Otherwise it is there at
    * once, as it always is where play begins from a save. Only how it is drawn. See ./README.md, Things that appear.
@@ -418,10 +436,13 @@ export type Target = { actor: Id } | { object: Id } | { place: Place } | { sweep
  * where she takes hold low before her with both hands and pulls until it gives, leaning far back; `bore`, with both
  * hands on a crossbar at her chest, turning it and leaning in; `eat`, where one hand breaks or picks a piece off, brings
  * it to her mouth, and she chews; `scoop`, where she digs both hands into a heap, lifts them cupped to her chest and
- * lets what is in them run out again; or `pick`, where she gets down to something low, plucks from it a few times and
- * lets it all fall into the basket on her arm. See ./README.md, Work.
+ * lets what is in them run out again; `pick`, where she gets down to something low, plucks from it a few times and
+ * lets it all fall into the basket on her arm; `knock`, with her right knuckles on a door, three times; `hem`, where she
+ * takes the front of her nightgown by the hem in both hands and lifts it into a lap, and looks up at whom she shows it to;
+ * `beckon`, where she waves somebody in with her right hand, twice; or `hoist`, where she takes hold of one end of a rail
+ * and lifts it over her head as high as she reaches (`ObjectDef.hoisted`). See ./README.md, Work.
  */
-export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop" | "pick";
+export type GestureKind = "strike" | "heave" | "bore" | "eat" | "scoop" | "pick" | "knock" | "hem" | "beckon" | "hoist";
 
 /**
  * Something Elli can do with Interact. Of the targets in her reach, with nothing solid between her
@@ -444,9 +465,15 @@ export interface InteractionDef {
   /**
    * How she does it, with her whole body: a reach by default. What it does takes effect as the blow
    * lands, as what she heaves at gives, or as the bar comes round the second time. She plays a plain
-   * reach where she doesn't stand on the ground, and for a heave or a bore with her hands full.
+   * reach where she doesn't stand on the ground, and for all but a strike with her hands full.
    */
   gesture?: GestureKind;
+  /**
+   * What she gets up onto first, by its top and how high that is, as a stump under what she can't reach
+   * from the ground: one press has her hop onto it, turn to the target and do it. For something she can stand on
+   * and has room to, no higher than she could jump. With a `gesture`.
+   */
+  onto?: { area: Area; y: number };
   /**
    * That it is a jump: she steps up to the target, a spot on the ground, and jumps straight up from it,
    * to catch hold of what is over it. For a grip whose place is hard to judge from above. Nothing else
@@ -868,8 +895,11 @@ export interface BeatDef {
    * pulls again and again with all her strength. She lets go in a beat that says null, or as play goes on.
    * `taken`: that sweep winds round her, lifts her and drags her into its root, over the beats from this
    * one to the moment's last, as for a sweep's `catches.stage`. Nothing else of hers.
+   * `does`: what she does where she stands, with empty hands. `hem` holds up the front of her nightgown until
+   * a beat says null or something else of this, or the moment is over, and goes on from an interaction's own `hem` without letting go.
+   * `beckon` waves twice as the beat begins, turned to its `face`.
    */
-  elli?: { face?: Spot; leaves?: Area; onto?: { area: Area; y: number }; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id };
+  elli?: { face?: Spot; leaves?: Area; onto?: { area: Area; y: number }; sit?: SeatDef; eats?: true; clear?: true; melt?: Spot; haul?: { sweep: Id; hard?: boolean } | null; taken?: Id; does?: "hem" | "beckon" | null };
   /**
    * Elli's own basket (`LevelModule.basket`): she walks to `stand` and from there sets it `down` at a spot at
    * arm's length, turned by `yaw` degrees, or, without `down`, takes it up on her arm from where it stands.
