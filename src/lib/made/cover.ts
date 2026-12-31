@@ -28,6 +28,8 @@ interface PartCover {
   part: string;
   bounds: Box3;
   size: readonly [number, number, number];
+  /** How far it goes, in cells: less than `size`, whose last cells reach past it. */
+  goes: readonly [number, number, number];
   filled: Uint8Array;
 }
 
@@ -50,7 +52,8 @@ export function coverOf(thing: MadeThing): readonly PartCover[] {
     const area = new Float32Array(size[0] * size[1] * size[2]);
     for (const { geometry } of layers) spread(geometry.getAttribute("position").array as Float32Array, geometry.index?.array ?? null, bounds, size, area);
     const least = COVER.fill * COVER.cell * COVER.cell;
-    return { part, bounds, size, filled: Uint8Array.from(area, (a) => (a >= least ? 1 : 0)) };
+    const goes = [across.x / COVER.cell, across.y / COVER.cell, across.z / COVER.cell] as const;
+    return { part, bounds, size, goes, filled: Uint8Array.from(area, (a) => (a >= least ? 1 : 0)) };
   });
   covers.set(thing.id, all);
   return all;
@@ -83,7 +86,7 @@ function spread(at: ArrayLike<number>, index: ArrayLike<number> | null, { min }:
 }
 
 /** Whether the line from `from` to `to`, in the part's own space, passes through a filled cell. */
-function crossed({ bounds: { min }, size, filled }: PartCover, from: Vector3, to: Vector3): boolean {
+function crossed({ bounds: { min }, size, goes, filled }: PartCover, from: Vector3, to: Vector3): boolean {
   const { cell } = COVER;
   const start = [(from.x - min.x) / cell, (from.y - min.y) / cell, (from.z - min.z) / cell] as const;
   const way = [(to.x - from.x) / cell, (to.y - from.y) / cell, (to.z - from.z) / cell] as const;
@@ -92,11 +95,11 @@ function crossed({ bounds: { min }, size, filled }: PartCover, from: Vector3, to
   let leave = 1;
   for (let k = 0; k < 3; k++) {
     if (Math.abs(way[k]!) < 1e-9) {
-      if (start[k]! < 0 || start[k]! > size[k]!) return false;
+      if (start[k]! < 0 || start[k]! > goes[k]!) return false;
       continue;
     }
     const a = -start[k]! / way[k]!;
-    const b = (size[k]! - start[k]!) / way[k]!;
+    const b = (goes[k]! - start[k]!) / way[k]!;
     enter = Math.max(enter, Math.min(a, b));
     leave = Math.min(leave, Math.max(a, b));
   }

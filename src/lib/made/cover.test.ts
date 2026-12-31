@@ -43,6 +43,15 @@ describe("what a made thing hides", () => {
     for (const [x, z] of [[-0.6, -0.8], [-0.3, -0.4], [0, -0.7]] as const) expect(hidden("ladder", x, z), `${x},${z}`).toBeLessThan(4);
   });
 
+  it("is no wider than what is drawn, though it is far slighter than a cell", () => {
+    // Behind the left post of a door frame, 8 cm wide, and a hand's breadth to either side of that.
+    const [post, front, back] = [-2.585, 1.4, 0.8];
+    const behind = (aside: number) => hidden("farmhouse-doorway", post - (back * ISO_OFFSET.x) / ISO_OFFSET.z + aside, front - back);
+    expect(behind(0)).toBe(4);
+    // But for her feet, behind the log by the sill.
+    for (const aside of [-0.3, -0.2, -0.12, 0.12, 0.2, 0.3]) expect(behind(aside), `${aside}`).toBeLessThanOrEqual(1);
+  });
+
   it("goes with the thing's state, and with one that isn't shown", () => {
     // The apple tree's crown, up and lying on the ground.
     const standing = hidden("apple-tree", -1.3, -1.6);

@@ -519,13 +519,14 @@ const doorway: MadeThing = {
   settings: ["house", "yard"],
   draw: () => {
     const { from, to, high } = DOORWAY;
-    // Slight, so that whoever stands behind a post still shows.
-    const [wide, deep, front] = [0.1, 0.15, FRONT + 0.075];
+    // Slight, so that whoever stands behind a post still shows. Each is a part of its own, or it would count as wide as a cell of what hides Elli (../cover.ts).
+    const [wide, deep] = [0.07, 0.08];
+    const front = FRONT + deep / 2;
     const jambs = [from - wide / 2, to + wide / 2];
-    const pale = (g: BufferGeometry, tone: number): Drawn => ({ surface: "plankOld", geometry: toned(g, tone) });
+    const pale = (g: BufferGeometry, tone: number, part?: string): Drawn => ({ surface: "plankOld", geometry: toned(g, tone), ...(part && { part }) });
     return [
-      ...jambs.map((x) => pale(put(hewn(wide, high + 0.02, deep, 0.012, 0.005), [x, high / 2, FRONT]), 1.25)),
-      pale(put(hewn(to - from + 2 * wide + 0.16, 0.13, deep, 0.014, 0.006), [(from + to) / 2, high + 0.07, FRONT]), 1.3),
+      ...jambs.map((x, i) => pale(put(hewn(wide, high + 0.02, deep, 0.01, 0.004), [x, high / 2, FRONT]), 1.25, i ? "post-right" : "post-left")),
+      pale(put(hewn(to - from + 2 * wide + 0.14, 0.09, deep, 0.012, 0.005), [(from + to) / 2, high + 0.05, FRONT]), 1.3, "lintel"),
       // The sill, trodden pale.
       pale(put(hewn(to - from, 0.05, deep + 0.06, 0.012, 0.004), [(from + to) / 2, FLOOR - 0.012, FRONT + 0.01]), 1.4),
       // The wall goes away with the room's others, but for its lowest log on both sides of the door.
@@ -533,7 +534,7 @@ const doorway: MadeThing = {
       // On what faces the snow, and over the gallery's boards, most at the gap by its post.
       ...jambs.map((x) => fallen("snowLightFallen", [1, 6], (u, v) => [x + (u - 0.5) * (wide - 0.02), 0.01 + v * high, front + 0.012], (_x, y) => 0.75 - 0.2 * y, true)),
       ...jambs.map((x) => fallen("snowLightFallen", [1, 6], (u, v) => [x + wide / 2 + 0.008, 0.01 + v * high, front - u * deep], (_x, y) => 0.45 - 0.15 * y, true)),
-      fallen("snowLightFallen", [6, 1], (u, v) => [from - wide - 0.06 + u * (to - from + 2 * wide + 0.12), high + 0.015 + v * 0.11, front + 0.012], () => 0.5, true),
+      fallen("snowLightFallen", [6, 1], (u, v) => [from - wide - 0.05 + u * (to - from + 2 * wide + 0.1), high + 0.012 + v * 0.076, front + 0.012], () => 0.5, true),
       fallen("snowLightFallen", [22, 14], (u, v) => [GALLERY.left + u * (GALLERY.right - GALLERY.left), 0.012, FRONT + 0.12 + v * (GALLERY.end - FRONT - 0.13)], (x, _y, z) => 1.15 - 0.6 * Math.hypot((x - GALLERY.gap) * 0.75, z - GALLERY.end) ),
     ];
   },
