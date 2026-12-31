@@ -115,6 +115,7 @@ const LANE_THINGS: readonly Row[] = [
   ["work-sledge", "the work sledge", "tööregi", 121.6, -2.3, 0, { reach: 3 }],
   ["snowy-spruce", "the snowy spruce", "lumine kuusk", 109, -4.6],
   ["snowy-birch", "the snowy birch", "lumine kask", 123, -4],
+  ["ash-by-the-lane-snow", "the ash by the lane", "saar tee ääres", 126, 0, 0, { reach: 2.4 }],
 ];
 
 /** Whole places, on a green seen from above behind the lane. */
