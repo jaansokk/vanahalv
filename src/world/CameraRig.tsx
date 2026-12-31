@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
 import type { MutableRefObject } from "react";
 import { cameraPose, type Mode, type Vec3, type View } from "../lib/controls";
+import { cuts } from "../lib/level/turns";
 import { easeStep } from "../lib/move";
 import { sized } from "../lib/traversal/body";
 import { playerState } from "./input";
@@ -31,7 +32,8 @@ const STILL = [0, 0, 0] as const;
  * move between scenes settles under the veil, it cuts to the new pose instead. In a level, `close`
  * can bring the view close to Elli's eyes, looking the way the play camera looks, and `pose` gives
  * the play camera's pose in place of the view's, as through a turn (../lib/level/turns.ts). There it
- * also cuts to her from the first frame on, and wherever she is put.
+ * also cuts to her from the first frame on, and wherever she is put, and to and from a place that a
+ * staged moment leaves her for if that is far off (`cuts`).
  */
 export function CameraRig({
   mode,
@@ -62,6 +64,7 @@ export function CameraRig({
   const eye = useRef(new Vector3());
   const ahead = useRef(new Vector3());
   const before = useRef<Vector3 | null>(null);
+  const wanted = useRef<{ position: Vec3; target: Vec3 } | null>(null);
   const gone = useRef({ x: 0, y: 0, z: 0 });
   const thrown = useRef(new Vector3());
 
@@ -69,6 +72,7 @@ export function CameraRig({
     // From where it would be if nothing shook.
     camera.position.sub(thrown.current);
     let fov: number;
+    let far = false;
     if (mode === "dream") {
       const t = state.clock.elapsedTime;
       pos.current.set(6.4 + Math.sin(t * 0.045) * 1.2, 1.4 + Math.sin(t * 0.07) * 0.12, 14.6 + Math.cos(t * 0.04) * 0.5);
@@ -79,6 +83,8 @@ export function CameraRig({
       pos.current.set(p.position.x, p.position.y, p.position.z);
       target.current.set(p.target.x, p.target.y, p.target.z);
       fov = p.fov;
+      far = wanted.current !== null && cuts(wanted.current, p);
+      wanted.current = p;
       const w = close?.current.weight ?? 0;
       if (w > 0) {
         // Her eyes, looking level the way the play camera faces.
@@ -91,7 +97,7 @@ export function CameraRig({
         fov += (CLOSE_FOV - fov) * w;
       }
     }
-    const cut = pose !== undefined && (before.current === null || before.current.distanceTo(playerState.position) > CUT);
+    const cut = pose !== undefined && (before.current === null || far || before.current.distanceTo(playerState.position) > CUT);
     before.current = (before.current ?? new Vector3()).copy(playerState.position);
     if (aside) {
       const to = aside();
