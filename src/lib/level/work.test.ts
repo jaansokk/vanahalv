@@ -196,6 +196,9 @@ describe("beckoning", () => {
     expect(beckoned(world("waiting"), world("following"), stands)).toEqual({ x: 4, z: 2 });
     expect(beckoned(world("waiting"), world("waiting"), stands)).toBeNull();
     expect(beckoned(world("waiting"), world("following"), {})).toBeNull();
+    // Where the level says who is meant, that is where she waves.
+    expect(beckoned(world("waiting"), world("following"), stands, { x: -8, z: 0 })).toEqual({ x: -8, z: 0 });
+    expect(beckoned(world("waiting"), world("waiting"), stands, { x: -8, z: 0 })).toEqual({ x: -8, z: 0 });
   });
 });
 

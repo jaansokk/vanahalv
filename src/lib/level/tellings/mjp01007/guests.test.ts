@@ -7,7 +7,7 @@ import { goTo, RUN, walker } from "../../companionsTesting";
 import { goes, offered } from "../../playTesting";
 import { plays } from "./plays";
 import { STANDS, through } from "./through";
-import { FENCE, HE_WAITS } from "./way";
+import { FENCE, HE_WAITS, POOR_DOOR } from "./way";
 
 const enough = through(level).find((s) => s.name === "enough")!.state;
 const here = (x: number, z: number): Place => ({ location: "poor-yard", x, z });
@@ -17,6 +17,16 @@ const GUESTS = ["rich", "kinsman", "kinswoman"] as const;
 const out = goes(level, enough, here(-2.125, -3), STEP);
 
 describe("the guests, asked in", () => {
+  it("are whom she waves to, out by the rail, and not the porch beside her", () => {
+    const { calls } = level.interactions!.find((i) => i.id === "beckon")!;
+    const to = (at: { x: number; z: number }) => Math.atan2(at.x - STEP.x, at.z - STEP.z);
+    for (const id of GUESTS) {
+      const { place } = out.world.companions![id]!;
+      expect(Math.cos(to(place!) - to(calls!)), id).toBeGreaterThan(0.95);
+    }
+    expect(Math.cos(to(POOR_DOOR) - to(calls!))).toBeLessThan(0.7);
+  });
+
   it.each([
     ["by her hand from the step", STEP, "beckon"],
     ["by the rail that she lays up for them", HOUSE, "lift-the-rail-for-them"],

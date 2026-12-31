@@ -517,6 +517,11 @@ export interface InteractionDef {
    */
   stands?: Spot;
   /**
+   * With `beckon`, whom she waves in, as the spot where they wait: for somebody who comes by a staged moment.
+   * Without it she turns to the companion who follows her by it, or else to the target.
+   */
+  calls?: Spot;
+  /**
    * That it is a jump: she steps up to the target, a spot on the ground, and jumps straight up from it,
    * to catch hold of what is over it. For a grip whose place is hard to judge from above. Nothing else
    * comes of it, so `act` returns nothing: an arrival that `hangs` says what holding on does.
@@ -1211,6 +1216,11 @@ export interface GuideDef {
   boxes?: readonly Box[];
   /** Whether it flies, at the heights its points give, rather than running on the ground. */
   flies?: boolean;
+  /**
+   * For a bird that `flies`: that it comes down at each stop and stands there, as on a post or on the snow, so give
+   * the stop the height of what it stands on. Without it, it waits in the air, on the wing.
+   */
+  lands?: true;
   /** Its way, from where it appears to where it waits nearest the target: two or more points, each in a location. */
   path: readonly Spot[];
   /**

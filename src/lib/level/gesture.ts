@@ -232,8 +232,9 @@ export function stepGesture(g: Gesture | null, dt: number): Gesture | null {
   return t >= (g.kind === "hesitate" ? HESITATE_S : movementOf(g).s) ? null : { ...g, t };
 }
 
-/** Whom she waves in as she beckons: the companion who follows her by `after` and didn't in `before`, where they stand now. Null where there is none, as for somebody who only then comes. */
-export function beckoned(before: WorldState, after: WorldState, stands: Readonly<Record<string, Flat | undefined>>): Flat | null {
+/** Whom she waves in as she beckons: where the level says that they wait, `calls`, or else the companion who follows her by `after` and didn't in `before`, where they stand now. Null where there is none, as for somebody who only then comes. */
+export function beckoned(before: WorldState, after: WorldState, stands: Readonly<Record<string, Flat | undefined>>, calls?: Flat): Flat | null {
+  if (calls) return calls;
   const id = Object.keys(after.companions ?? {}).find((c) => after.companions![c]!.doing === "following" && before.companions?.[c]?.doing !== "following");
   return (id !== undefined && stands[id]) || null;
 }

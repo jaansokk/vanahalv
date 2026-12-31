@@ -1216,6 +1216,8 @@ describe("guidance, watchers and what a variation may change", () => {
     for (const waits of [0, "long"]) expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { waits }))).problems.map((p) => [p.code, p.path])).toEqual([["bad-geometry", "guidance.guides[0].waits"]]);
     // A bird flies over both.
     expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { flies: true, path: [{ x: 1, z: 2.5, y: 1.5 }, { x: 3.5, z: 3.5, y: 1.5 }], leave: [{ x: 0.5, z: 3.5, y: 1.5 }] }))).problems).toEqual([]);
+    // Only a bird lands.
+    for (const lands of [true, "often"]) expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { lands }))).problems.map((p) => [p.code, p.path])).toEqual([["malformed", "guidance.guides[0].lands"]]);
     const outside = validateLevel(guided((m) => (guidance(m).guides[0]!.leave = [{ x: 9, z: 9 }])));
     expect(codes(outside)).toEqual(["bad-geometry"]);
     // A hazard narrower than any sampling, across the way, is still found.
@@ -1627,6 +1629,11 @@ describe("companions, arrivals and staged moments", () => {
     expect(holdsOn({ stays: 0.6 })).toEqual([]);
     for (const over of [{ stays: 0 }, { stays: 3 }, { stays: 0.6, gesture: "heave" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].stays"]);
     expect(holdsOn({ gesture: "eat", bite: "bread-piece" })).toEqual([]);
+    // Whom she waves in, where the level has a place for them, and only as she waves.
+    expect(holdsOn({ gesture: "beckon", calls: { x: 1, z: 1 } })).toEqual([]);
+    expect(holdsOn({ gesture: "knock", calls: { x: 1, z: 1 } })).toEqual(["malformed interactions[0].calls"]);
+    expect(holdsOn({ gesture: "beckon", calls: { x: 1 } })).toEqual(["malformed interactions[0].calls"]);
+    expect(holdsOn({ gesture: "beckon", calls: { x: 900, z: 1 } })).toEqual(["bad-geometry interactions[0].calls"]);
     for (const over of [{ gesture: "eat", bite: "nothing-such" }, { bite: "bread-piece" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].bite"]);
     for (const over of [{ walksUp: 1 }, { gesture: "heave" }]) expect(walksUp(over)).toEqual(["malformed interactions[0].walksUp"]);
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));

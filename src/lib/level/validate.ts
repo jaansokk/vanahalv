@@ -22,7 +22,7 @@ import { wallHiddenFrom } from "./fading";
 import { groundOf, laneAt, onHerLane, WALKS } from "./ground";
 import { LEAVES, wayOff } from "./leaving";
 import { MAX_DIM } from "./light";
-import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
+import { GUIDANCE_TRIAL, GUIDE, wallsOfAir } from "./guidance";
 import { checkLandscape } from "./landscape/check";
 import { MOMENTS, quotesIn } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
@@ -768,6 +768,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!isRecord(x.onto) || !isNumber(x.onto.y)) add("malformed", `${path}.onto`, "onto is { area, y }: the top she gets up onto first, and how high it is.");
       else area(x.onto.area, `${path}.onto.area`);
       if (x.gesture === undefined) add("malformed", `${path}.onto`, "She gets up onto something for what she then does with her whole body: give it a gesture.");
+    }
+    if (x.calls !== undefined) {
+      const at = x.calls;
+      if (!isRecord(at) || !isNumber(at.x) || !isNumber(at.z)) add("malformed", `${path}.calls`, "calls is { x, z }: where those wait whom she waves in.");
+      else if (x.gesture !== "beckon") add("malformed", `${path}.calls`, "Only a beckon calls somebody.");
+      else if (![...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && inArea(l.area as never, at as never))) add("bad-geometry", `${path}.calls`, "Where those wait whom she waves in is outside every location.");
     }
     if (x.stands !== undefined) {
       const at = x.stands;
@@ -1527,6 +1533,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       }
       if (x.height !== undefined && !(isNumber(x.height) && x.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
       if (x.flies !== undefined && typeof x.flies !== "boolean") add("malformed", `${path}.flies`, "flies is true or false.");
+      if (x.lands !== undefined && (x.lands !== true || x.flies !== true)) add("malformed", `${path}.lands`, "lands is true, for a guide that flies, or left out.");
       if (!(isNumber(x.speed) && x.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
       if (x.enters !== undefined && x.enters !== true) add("malformed", `${path}.enters`, "enters is true, or left out.");
       if (x.waits !== undefined && !(isNumber(x.waits) && x.waits > 0)) add("bad-geometry", `${path}.waits`, "waits is how near she comes before it goes on, in metres, above 0.");
@@ -1780,7 +1787,7 @@ function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string,
       const a = way[j]!;
       const b = way[j + 1]!;
       const path = j < guide.path.length - 1 ? `guidance.guides[${i}].path[${j + 1}]` : `guidance.guides[${i}].leave[${j + 1 - guide.path.length}]`;
-      const wall = terrain.solids.find((s) => segmentBlocked({ ...terrain, solids: [s] }, at(a, flies), at(b, flies)));
+      const wall = terrain.solids.find((s) => !(flies && wallsOfAir(module).has(s.id)) && segmentBlocked({ ...terrain, solids: [s] }, at(a, flies), at(b, flies)));
       if (wall) {
         add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) through "${wall.id}".`);
         continue;

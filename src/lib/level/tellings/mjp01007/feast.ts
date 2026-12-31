@@ -286,6 +286,8 @@ export const feastScene: Scene = {
       prompt: "beckon",
       reach: 2.6,
       gesture: "beckon",
+      // They wait beyond the rail.
+      calls: OUT_TO_THEM,
       offered: (ctx) => ctx.solved("enough") && !ctx.solved("guests-in") && ctx.world.carrying === null,
       act: () => asksThemIn("they-come", "yard", "on-the-step"),
     },
