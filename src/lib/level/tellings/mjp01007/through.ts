@@ -50,6 +50,7 @@ function upToTheChoice(p: Playthrough): void {
   step("the-door-is-open");
   walks([-2.125, -3], S.onTheStep, S.beforeTheRail);
   act("lift-it-together");
+  settles();
   step("the-rail-is-up");
   walks([FENCE + 0.6, 1.75], S.gap, [FENCE - 1, 1], [FENCE - 3, 0]);
   step("on-the-lane");

@@ -7,7 +7,7 @@
 // spills the coals if he stoops. So on the way home she goes through first and lifts it from the
 // house's side, and later she lifts it for the rich brother. Then it slips out of its notch by itself.
 
-import { bound, flat, placeMade, type ArrivalDef, type LevelContext, type MomentDef, type ObjectDef, type Outcome, type Scene } from "@vanahalv/level";
+import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type InteractionDef, type LevelContext, type MomentDef, type ObjectBox, type ObjectDef, type Outcome, type Scene } from "@vanahalv/level";
 import { FOLLOWS, waitsAt, type Who } from "./cast";
 import { BY_RAIL } from "../../../figures/houseMoves";
 import { LOWERS as LOWERING, RAISES } from "../../../made/railWay";
@@ -42,6 +42,8 @@ const UNDER = { x: [FENCE - 0.6, FENCE + 0.6], z: [RAIL.pin, RAIL.fork] } as con
 
 const f = (ctx: LevelContext) => ctx.world.facts;
 export const isLow = (ctx: LevelContext) => ctx.world.objects.rail!.state !== "high";
+/** It takes both her hands. With something in them it isn't hers to lift. */
+const canLift = (ctx: LevelContext) => isLow(ctx) && ctx.world.carrying === null;
 /** By itself, a while after nobody is by it any more. */
 const SLIPS: Outcome["objects"] = { rail: { state: "slipped" } };
 
@@ -62,7 +64,27 @@ const made = (thing: string, id: string, at: { x: number; z: number }, yaw = 0, 
 const LENGTH = 2.5;
 /** Where she has hold of it, near its end: over the stump, and lower down from the ground. It hangs a hand's breadth on the house's side of the posts. */
 const GRIP = { x: FENCE + 0.14, z: RAIL.middle + 0.9, y: 0.836 } as const;
-const railThing: ObjectDef = { ...made("lane-rail", "rail", { x: FENCE, z: RAIL.middle }, 90, "low"), hoisted: { part: ["rail", "strip"], pin: [1.15, 1.5, 0.14], grip: [-0.9, GRIP.y, 0.14] } };
+const itself = made("lane-rail", "rail", { x: FENCE, z: RAIL.middle }, 90, "low");
+/**
+ * Nothing holds her on the lane between the rail, where that is too low for her, and the post with its forks: while
+ * the rail is down she is kept off it a little, and the further from the gap the more, so that whoever pushes on
+ * goes along it to the gap, or under the rail beyond. The grown ones who have hold of it stand further along, and
+ * once it is up the way is clear for them.
+ */
+const TO_THE_GAP = { z: [0.1, 1.2], steps: 28, y: [0.1, 0.8], in: ["low", "low-marked", "lowered", "slipped"] } as const;
+/** How far out from the fence that is: least where the post ends, and from there on more and more. */
+const keptOff = (z: number) => 0.09 + 0.2 * (1.2 - z) + 0.17 * Math.max(0, 1.01 - z);
+const toTheGap: ObjectBox[] = Array.from({ length: TO_THE_GAP.steps }, (_, i) => {
+  const { z: [from, to], steps, y: [low, top] } = TO_THE_GAP;
+  const long = (to - from) / steps;
+  const z = from + long * (i + 0.5);
+  // In the rail's own space: along the lane is its z, and across it, towards the pin, its x.
+  const [far, near] = [-keptOff(z), RAIL.before - 0.06];
+  return { at: [RAIL.middle - z, (low + top) / 2, (far + near) / 2], size: [long, top - low, near - far], in: TO_THE_GAP.in };
+});
+/** What she reaches for from up on the stump: right at the post, which then never stands before it, and near enough for her to take hold of the rail. */
+const FROM_THE_STUMP = { x: FENCE + 0.1, z: RAIL.fork - 0.07, y: GRIP.y } as const;
+const railThing: ObjectDef = { ...itself, boxes: [...itself.boxes!, ...toTheGap], hoisted: { part: ["rail", "strip"], pin: [1.15, 1.5, 0.14], grip: [-0.9, GRIP.y, 0.14] } };
 const fence = [
   ...Array.from({ length: 5 }, (_, i) => made("pole-fence-snow", `fence-${i}`, { x: FENCE, z: RAIL.pin - 0.1 - LENGTH * (i + 0.5) }, 90)),
   made("pole-fence-end", "fence-5", { x: FENCE, z: GAP.to + LENGTH * 0.5 }, 90),
@@ -71,12 +93,15 @@ const fence = [
 
 // ---- What happens at it.
 
+/** Near enough to tell hands on it, from the forks to its pin. */
+const BY_THEIR_HANDS: AwayDef = { location: PLACE, at: { x: FENCE, z: 0.2, y: 1 }, distance: 0.38 };
+
 const moments: MomentDef[] = [
   {
-    // She heaves it over her head, and can't hold it there. He steps up and walks it into the high fork.
+    // She has heaved it over her head, strains, and can't hold it there. He steps up and walks it into the high fork.
     id: "together",
     beats: [
-      { seconds: 1.1, waits: 6, walk: { poor: LIFTS.house }, objects: { rail: { state: "low-marked" } }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [LIFTS.house.x - 0.5, LIFTS.house.x + 0.5], z: [LIFTS.house.z - 0.5, LIFTS.house.z + 0.5] } } },
+      { seconds: 1.5, waits: 5, away: BY_THEIR_HANDS, walk: { poor: LIFTS.house }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [LIFTS.house.x - 0.5, LIFTS.house.x + 0.5], z: [LIFTS.house.z - 0.5, LIFTS.house.z + 0.5] } } },
       { seconds: 0.4, face: { poor: itFrom(LIFTS.house) } },
       // It goes up in his hands, and lies in the fork before he lets go.
       { seconds: RAISES.seconds, does: { poor: "raise-rail" }, face: { poor: itFrom(LIFTS.house) }, objects: { rail: { state: "raised" } }, elli: { face: { ...FORK, y: 1.9 } } },
@@ -87,16 +112,17 @@ const moments: MomentDef[] = [
     // Through after her, he turns and lets it down again.
     id: "lets-it-down",
     beats: [
-      { seconds: 0.2, waits: 3, walk: { poor: LOWERS.lane }, elli: { face: { ...FORK, y: 1.6 }, leaves: { x: [LOWERS.lane.x - 0.5, LOWERS.lane.x + 0.5], z: [LOWERS.lane.z - 0.5, LOWERS.lane.z + 0.5] } } },
+      // She makes room for him, and where it comes down.
+      { seconds: 0.2, waits: 3, away: BY_THEIR_HANDS, walk: { poor: LOWERS.lane }, elli: { face: { ...FORK, y: 1.6 }, leaves: { x: [LOWERS.lane.x - 0.5, FENCE + 0.2], z: [LOWERS.lane.z - 0.5, RAIL.fork] } } },
       { seconds: 0.4, face: { poor: itFrom(LOWERS.lane) } },
       { seconds: LOWERING.seconds, does: { poor: "lower-rail" }, face: { poor: itFrom(LOWERS.lane) }, objects: { rail: { state: "lowered" } }, elli: { face: { ...FORK, y: 1 } } },
       { seconds: 0.4, objects: { rail: { state: "low-marked" } } },
     ],
   },
   {
-    // He begins to stoop under it, the coals roll, and he straightens.
+    // He begins to stoop under it, the coals roll, and he straightens. She is held for it, so it is looked at.
     id: "coals-roll",
-    beats: [{ seconds: 3.2, does: { poor: "coals-roll" }, face: { poor: { x: FENCE + 1, z: 0.1 } }, objects: { shirt: { state: "rolled" } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }, { seconds: 0.6, objects: { shirt: { state: "full" } } }],
+    beats: [{ seconds: 0.9, away: BY_THEIR_HANDS, face: { poor: { x: FENCE + 1, z: 0.1 } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }, { seconds: 3.2, does: { poor: "coals-roll" }, face: { poor: { x: FENCE + 1, z: 0.1 } }, objects: { shirt: { state: "rolled" } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }, { seconds: 0.6, objects: { shirt: { state: "full" } } }],
   },
 ];
 
@@ -130,6 +156,13 @@ const letsDown = (who: Who, { yaw, ...at }: { x: number; z: number; yaw: number 
 
 const arrivals: ArrivalDef[] = [
   { id: "out-of-doors", area: { x: [-14, EDGE.east], z: [-3.3, EDGE.south] }, act: () => ({ facts: { out: true } }) },
+  // She has it over her head and can't hold it there: he comes up to it, wherever he is.
+  {
+    id: "he-helps-her",
+    area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
+    active: (ctx) => f(ctx).heaves === true && !ctx.solved("rail-up"),
+    act: () => ({ stage: "together", objects: { rail: { state: "high" } }, companions: { poor: waitsAt(STANDS_BACK) }, facts: { heaves: false }, solve: "rail-up", checkpoint: "at-the-rail" }),
+  },
   // Out: she goes first, and he comes after her, turns and lets it down behind them.
   { id: "she-is-through", area: LANE_SIDE, active: (ctx) => ctx.solved("rail-up") && !f(ctx).crossed, act: () => ({ companions: { poor: waitsAt(LOWERS.lane, { does: "stand", yaw: LOWERS.lane.yaw }) }, facts: { crossing: true } }) },
   {
@@ -147,7 +180,7 @@ const arrivals: ArrivalDef[] = [
   // Home: he waits before it with his shirt full.
   {
     id: "he-cant-stoop",
-    area: { x: [EDGE.west, FENCE + 4], z: [-6, 6] },
+    area: { x: [EDGE.west, FENCE + 4], z: [-5, 5] },
     active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && isLow(ctx) && near(ctx, "poor", BEFORE_THE_RAIL, 1.2),
     act: () => ({ stage: "coals-roll" }),
   },
@@ -183,14 +216,21 @@ function clear(ctx: LevelContext): boolean {
   return !at || at.x < UNDER.x[0] || at.x > UNDER.x[1] || at.z > UNDER.z[1] + 0.05 || at.z < UNDER.z[0] - 0.05;
 }
 
-/** She heaves, and he raises it. */
+/** She heaves, and it is too heavy for her: he sees it, comes up and raises it ("he-helps-her"). */
 const withHim = {
   target: { place: { location: PLACE, x: GRIP.x, z: 0.45, y: 0.95 } },
   prompt: "lift-rail",
   reach: 1.7,
   gesture: "hoist",
-  act: (): Outcome => ({ stage: "together", objects: { rail: { state: "high" } }, companions: { poor: waitsAt(STANDS_BACK) }, solve: "rail-up", checkpoint: "at-the-rail" }),
+  act: (): Outcome => ({ objects: { rail: { state: "low-marked" } }, facts: { heaves: true } }),
 } as const;
+
+/** In the gap, on either side of the fence. There the post stands between her and the rail, and she reaches for that and goes round it. */
+const IN_THE_GAP = { house: { x: [FENCE, FENCE + 0.45], z: [1.1, GAP.to + 0.2] }, lane: { x: [FENCE - 0.45, FENCE], z: [1.1, GAP.to + 0.2] } } as const;
+const THE_POST = { x: FENCE + 0.02, z: RAIL.fork - 0.05, y: GRIP.y } as const;
+const alsoInTheGap = (def: InteractionDef, side: keyof typeof IN_THE_GAP, stands: { x: number; z: number }): InteractionDef[] => [def, { ...def, id: `${def.id}-by-the-gap`, target: { place: { location: PLACE, ...THE_POST } }, from: IN_THE_GAP[side], reach: 1.2, stands }];
+/** Square to the rail, where she does it from. */
+const SQUARE = { house: { x: FENCE + 0.42, z: 0.44 }, lane: { x: FENCE - 0.34, z: 0.8 } } as const;
 
 export const yardScene: Scene = {
   text: {
@@ -202,7 +242,7 @@ export const yardScene: Scene = {
     fence: ["the fence", "aed"],
     "apple-tree": ["the apple tree", "õunapuu"],
   },
-  facts: { out: null, ahead: null, along: null, crossing: null, crossed: null, chosen: null },
+  facts: { out: null, heaves: null, ahead: null, along: null, crossing: null, crossed: null, chosen: null },
   locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } }],
   turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-18, -14.5], z: [-2.5, 2.5] }, begins: { x: -14.6, z: 0 }, settles: { x: -17.8, z: 0 } }],
   shapes: [
@@ -234,22 +274,26 @@ export const yardScene: Scene = {
   ],
   interactions: [
     // From the yard, he beside her. From the lane, once he waits there for her.
-    { id: "lift-it-together", ...withHim, from: INSIDE, offered: (ctx) => isLow(ctx) && together(ctx) && ctx.solved("door-open") },
-    { id: "lift-it-from-the-lane", ...withHim, from: OUTSIDE, offered: (ctx) => isLow(ctx) && together(ctx) && f(ctx).ahead === true },
+    ...alsoInTheGap({ id: "lift-it-together", ...withHim, from: INSIDE, offered: (ctx) => canLift(ctx) && together(ctx) && ctx.solved("door-open") }, "house", SQUARE.house),
+    ...alsoInTheGap({ id: "lift-it-from-the-lane", ...withHim, from: OUTSIDE, offered: (ctx) => canLift(ctx) && together(ctx) && f(ctx).ahead === true }, "lane", SQUARE.lane),
     // From the ground on the lane's side it is too high for her, and it comes down again.
-    {
-      id: "try-the-rail",
-      target: { place: { location: PLACE, x: GRIP.x, z: 0.7, y: GRIP.y } },
-      prompt: "lift-rail",
-      reach: 1.5,
-      from: OUTSIDE,
-      gesture: "hoist",
-      offered: (ctx) => isLow(ctx) && !(together(ctx) && f(ctx).ahead === true),
-      act: () => ({ objects: { rail: { state: "low-marked" } } }),
-    },
-    { id: "lift-the-rail", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail", ...fromTheStump, offered: (ctx) => isLow(ctx) && !together(ctx) && !forHim(ctx), act: propped },
+    ...alsoInTheGap(
+      {
+        id: "try-the-rail",
+        target: { place: { location: PLACE, x: GRIP.x, z: 0.7, y: GRIP.y } },
+        prompt: "lift-rail",
+        reach: 1.5,
+        from: OUTSIDE,
+        gesture: "hoist",
+        offered: (ctx) => canLift(ctx) && !(together(ctx) && f(ctx).ahead === true),
+        act: () => ({ objects: { rail: { state: "low-marked" } } }),
+      },
+      "lane",
+      SQUARE.lane,
+    ),
+    { id: "lift-the-rail", target: { place: { location: PLACE, ...FROM_THE_STUMP } }, prompt: "lift-rail", ...fromTheStump, offered: (ctx) => canLift(ctx) && !together(ctx) && !forHim(ctx), act: propped },
     // The choice has words of its own, and a place of its own: only from the house's side.
-    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail-for-him", ...fromTheStump, offered: (ctx) => isLow(ctx) && forHim(ctx), act: propped },
+    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, ...FROM_THE_STUMP } }, prompt: "lift-rail-for-him", ...fromTheStump, offered: (ctx) => canLift(ctx) && forHim(ctx), act: propped },
   ],
   arrivals,
   moments,

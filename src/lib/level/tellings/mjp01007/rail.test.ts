@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { comes, does, offered, resumed } from "../../playTesting";
+import { frame, outing, WALK, type Outing } from "../../companionsTesting";
 import { STANDS, through } from "./through";
-import { FENCE, HE_WAITS } from "./way";
+import { FENCE, GAP as THE_GAP, HE_WAITS } from "./way";
 import { BEFORE_THE_RAIL, LOWERS, THROUGH } from "./yard";
 
 const steps = through(level);
@@ -13,6 +14,18 @@ const here = ([x, z]: readonly [number, number]): Place => ({ location: "poor-ya
 const [HOUSE, LANE, GAP] = [here(STANDS.houseSide), here(STANDS.laneSide), here(STANDS.gap)];
 const rail = (s: LevelState) => s.world.objects.rail!.state;
 const place = (s: LevelState, id: string) => s.world.companions![id]!.place;
+
+/** One frame of pushing at (`vx`, `vz`): along whatever stops her, as she slides along it in play, and the slower the squarer she pushes at it. */
+function pushes(o: Outing, vx: number, vz: number): void {
+  for (const degrees of [0, 8, -8, 16, -16, 24, -24, 32, -32, 45, -45, 60, -60, 75, -75, 83, -83]) {
+    const [c, n] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+    const [x, z] = [(vx * c - vz * n) * c, (vx * n + vz * c) * c];
+    const then = { ...o };
+    frame(then, x, z);
+    if (Math.hypot(then.feet.x - o.feet.x, then.feet.z - o.feet.z) > 0.95 * Math.hypot(x, z) / 60) return void Object.assign(o, then);
+  }
+  o.t += 1 / 60;
+}
 
 describe("the rail", () => {
   // Home from the fire, his shirt full, and she still beside him.
@@ -34,7 +47,7 @@ describe("the rail", () => {
     expect(place(ahead, "poor")!.x).toBeGreaterThan(FENCE);
     expect(comes(level, ahead, here([-9, 1])).state.world.companions!.poor!.doing).toBe("following");
     expect(offered(level, ahead, LANE)).toBe("lift-it-from-the-lane");
-    const up = does(level, ahead, "lift-it-from-the-lane", LANE);
+    const up = comes(level, does(level, ahead, "lift-it-from-the-lane", LANE), LANE).state;
     expect([rail(up), up.world.solved.includes("rail-up")]).toEqual(["high", true]);
   });
 
@@ -124,4 +137,40 @@ describe("the rail", () => {
     expect(offered(level, back, HOUSE)).toBe("lift-the-rail");
     expect(rail(does(level, back, "lift-the-rail", HOUSE))).toBe("high");
   });
+
+  it("isn't hers to lift with something in her hands, from either side", () => {
+    for (const from of [home, at("the-guests-come"), at("the-choice")])
+      for (const spot of [HOUSE, LANE, GAP]) {
+        const low: LevelState = { ...from, world: { ...from.world, objects: { ...from.world.objects, rail: { ...from.world.objects.rail!, state: "low" } } } };
+        expect(offered(level, low, spot)).toMatch(/rail/);
+        const carries: LevelState = { ...low, world: { ...low.world, carrying: "bowl" } };
+        expect(offered(level, carries, spot) ?? "").not.toMatch(/rail/);
+      }
+  });
+
+  it("is offered from wherever she can stand by it, on the side that she stands on", () => {
+    const early = comes(level, at("the-door-is-open"), here([-2, 1])).state;
+    const ahead = comes(level, early, here([-14, 0.4])).state;
+    // On the lane, in the gap and in the yard, once it is hers to lift with him and once by herself.
+    for (const [state, onTheLane, inTheYard] of [[ahead, /^lift-it-from-the-lane/, /^lift-it-together/], [home, /^try-the-rail/, /^lift-the-rail$/]] as const)
+      for (let z = 0.1; z <= THE_GAP.middle + 0.05; z += 0.12)
+        for (const x of [-0.75, -0.6, -0.45, -0.3, -0.15, -0.02, 0.02, 0.15, 0.3]) {
+          // Not where the rail, the post or the stump is.
+          if (z < THE_GAP.from + 0.19 && x > -0.35) continue;
+          expect(offered(level, state, here([FENCE + x, z])) ?? "nothing", `${(FENCE + x).toFixed(2)}, ${z.toFixed(2)}`).toMatch(x < 0 ? onTheLane : inTheYard);
+        }
+  });
+
+  it("holds nobody who comes along the lane and pushes on: she goes through the gap by it, or under it", () => {
+    // Right and down on the keyboard, and as a thumb has it, more to the right or more down. Seen from above that is about along the lane, and she comes from the middle of it or a step to either side.
+    for (const down of [35, 45, 55])
+      for (let z = -0.4; z <= 0.8; z += 0.2) {
+        const [c, n] = [Math.cos((down * Math.PI) / 180), Math.sin((down * Math.PI) / 180)];
+        const [x, along] = [0.774 * c + 0.633 * n, -0.633 * c + 0.774 * n];
+        const o = { ...outing(level, "by-the-fire", 852 / 393, home), feet: { x: FENCE - 2.5, y: 0, z } };
+        o.company = { ...o.company, walkers: [] };
+        while (o.t < 8 && o.feet.x < FENCE + 0.6) pushes(o, x * WALK(), along * WALK());
+        expect(o.feet.x, `pushing ${down} degrees down from ${z.toFixed(1)}, she is at ${o.feet.x.toFixed(2)}, ${o.feet.z.toFixed(2)}`).toBeGreaterThan(FENCE + 0.5);
+      }
+  }, 60_000);
 });

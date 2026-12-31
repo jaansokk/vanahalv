@@ -171,7 +171,9 @@ const railState = (label: string, state: string, more: Partial<MadeState> = {}):
 });
 
 /** The rail as boxes along it, each as high as it is there: whoever is lower goes under. */
-const RAILED = 4;
+const RAILED = 8;
+/** Where it is no more than a hand's breadth too low for a child, she ducks: from there up it is as high as she is. */
+const DUCKS = { from: 1.03, to: 1.17 } as const;
 const bars = (state: string): BodyBox[] => {
   const a = rises(ENDS[state]!.y);
   const from = POST.x - 0.08;
@@ -180,7 +182,8 @@ const bars = (state: string): BodyBox[] => {
   return Array.from({ length: state === "high" ? 1 : RAILED }, (_, i): BodyBox => {
     const [x0, x1] = [from - (long * i) / RAILED, from - (long * (i + 1)) / RAILED];
     const y = (x: number) => PIN[1] + Math.tan(a) * (POST.x - x);
-    const [low, top] = [Math.min(y(x0), y(x1)) - RAIL.r, Math.max(y(x0), y(x1)) + RAIL.r];
+    const [under, top] = [Math.min(y(x0), y(x1)) - RAIL.r, Math.max(y(x0), y(x1)) + RAIL.r];
+    const low = under > DUCKS.from ? Math.min(Math.max(under, DUCKS.to), top - RAIL.r) : under;
     return { at: [(x0 + x1) / 2, (low + top) / 2, BEFORE], size: [x0 - x1, top - low, 0.12], in: state === "low" ? Object.keys(ENDS).filter(isDown) : state === "high" ? Object.keys(ENDS).filter(isUp) : [state] };
   });
 };
@@ -224,7 +227,8 @@ const laneRail: MadeThing = {
   swarm: crumbs,
   body: [
     { at: [POST.x, POST.pin / 2, 0.07], size: [0.18, POST.pin, 0.34] },
-    { at: [-POST.x, POST.fork / 2, 0], size: [0.18, POST.fork, 0.24] },
+    // Its forks stand out from it on the rail's side alone.
+    { at: [-POST.x, POST.fork / 2, 0.015], size: [0.18, POST.fork, 0.21] },
     ...bars("low"),
     ...bars("out"),
     ...bars("tried"),
