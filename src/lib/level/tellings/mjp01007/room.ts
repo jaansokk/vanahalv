@@ -123,12 +123,14 @@ const goesInSparks = (load: Load): BeatDef[] => [
   { seconds: 0.7, waits: 2.2, objects: { coals: { state: "glowing" } }, face: { poor: COALS_AT }, elli: { face: COALS_AT, leaves: BEFORE_THEM }, away: CLOSE_BY },
   { seconds: GOES.seconds, objects: { [load]: { state: "going" } }, face: { poor: COALS_AT }, elli: { face: COALS_AT } },
 ];
+/** What those places are left with. */
+const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) => [`at-${p}`, { state: "warm" }]));
 /**
  * The sparks go over to the table, and at one place after the other a full bowl comes out of them. He
  * stays where he is, and looks from the coals to the table.
  */
-const comesOfThem = (load: Load, places: readonly At[], flies: number): BeatDef[] =>
-  places.flatMap((p, i): BeatDef[] => {
+const comesOfThem = (load: Load, places: readonly At[], flies: number): BeatDef[] => [
+  ...places.flatMap((p, i): BeatDef[] => {
     const looks = { face: { poor: top(PLACES[p].x, PLACES[p].z) }, elli: { face: { ...top(PLACES[p].x, PLACES[p].z), y: FLOOR + 1 } } };
     const next = places[i + 1];
     return [
@@ -136,13 +138,15 @@ const comesOfThem = (load: Load, places: readonly At[], flies: number): BeatDef[
       { seconds: 0.35, objects: { sparks: { state: "none" }, [`at-${p}`]: { state: "coming" } }, ...looks },
       { seconds: next ? 0.55 : 1.3, objects: { sparks: { state: next ? "flying" : "none" }, [`at-${p}`]: { state: "landed" } }, ...(next ? { glides: { sparks: { to: overPlace(next) } } } : {}), ...looks },
     ];
-  });
+  }),
+  // The last of the sparks have gone out by now, and only the steam is left.
+  { seconds: 0.1, objects: seen(places) },
+];
 /** The places laid after the first `from`, nearest the coals first, as the sparks go along the table. */
 const nextPlaces = (from: number, many: number) => [...NEXT.slice(from, from + many)].sort((a, b) => PLACES[a].x - PLACES[b].x);
 /** The one alone, before or after the other three. */
 const FILLS = [{ load: "top-bowl", from: 0, many: 1 }, { load: "top-bowl", from: 3, many: 1 }, { load: "nest", from: 0, many: 3 }, { load: "nest", from: 1, many: 3 }] as const;
 const fills = ({ load, from, many }: (typeof FILLS)[number]): MomentDef => ({ id: `fills-${from}-${many}`, beats: [...goesInSparks(load), ...comesOfThem(load, nextPlaces(from, many), 0.9)] });
-const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) => [`at-${p}`, { state: "warm" }]));
 
 /** The one that is still red, and where he kneels to it, so that his right palm comes down on it. */
 const RED_ONE = by(COALS.x + 0.19, COALS.z + 0.24, FLOOR + 0.03);

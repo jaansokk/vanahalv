@@ -230,6 +230,13 @@ const ROAD_THINGS: readonly Row[] = [
   ["floor-light", "light on a floor", "valgus põrandal", 186.2, 60],
   ["farmhouse-panes", "the farmhouse's windows", "talumaja aknad", 172, 55, 0, { reach: 5 }],
   ["rich-windows", "the rich house's windows", "rikka maja aknad", 152, 55, 0, { reach: 8 }],
+  // And the poor house's door as it is seen from the room, with the light at it.
+  ["flying-sparks", "the flying sparks", "lendavad sädemed", 188.6, 60],
+  ["farmhouse-doorway", "the farmhouse's door frame", "talumaja ukseraam", 179, 55, 0, { reach: 4 }],
+  ["farmhouse-door-low", "the farmhouse's door, cut low", "talumaja madalaks lõigatud uks", 183, 55, 0, { reach: 4 }],
+  ["farmhouse-door-snowlight", "light from the snow at a door", "lume valgus uksel", 187, 55, 0, { reach: 4 }],
+  ["farmhouse-door-fire", "firelight from a door", "tulevalgus uksest", 191, 55, 0, { reach: 4 }],
+  ["trodden-bank", "the trodden snow", "tallatud lumi", 196, 57, 0, { reach: 4 }],
   // A room's oven, by itself. Its mouth is towards the green.
   ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];

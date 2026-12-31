@@ -57,8 +57,10 @@ describe("the feast", () => {
   it("fills by itself: one goes in after the other, each sits down to a bowl, and the host shows him the fold", () => {
     const play = begins(beckoned, ASIDE);
     expect(until(play, "the-confidence", 60), JSON.stringify(play.happened)).toBe(true);
-    expect(play.happened.map(({ id }) => id)).toEqual(["he-comes-in-after-them", "the-first-goes-in", "the-second-goes-in", "kinsman-sits", "kinswoman-sits", "the-confidence"].filter((id) => play.happened.some((h) => h.id === id)));
-    expect(play.happened).toHaveLength(6 - (beckoned.world.facts["he-is-in"] ? 1 : 0));
+    const goesOn = ["the-first-goes-in", "the-second-goes-in", "kinsman-sits", "kinswoman-sits", "the-confidence"];
+    expect(play.happened.map(({ id }) => id).filter((id) => goesOn.includes(id))).toEqual(goesOn);
+    // By then he is in at the rail himself, and not only on his way: whatever else the fact says first, it says true now.
+    expect(play.o.state.world.facts["he-is-in"]).toBe(true);
     // Nobody waits about for long.
     expect(play.o.t).toBeLessThan(30);
   });
