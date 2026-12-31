@@ -118,6 +118,8 @@ export interface Offer extends Placed {
   consequential?: boolean;
   /** Ground she must stand on for it: see `InteractionDef.from`. */
   from?: Area;
+  /** Where a press has her walk to first: see `InteractionDef.stands`. */
+  stands?: Spot;
 }
 
 /**
@@ -308,6 +310,7 @@ function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = sti
     if ("sweep" in i.target) offer.sweep = i.target.sweep;
     if (i.consequential === true) offer.consequential = true;
     if (i.from) offer.from = i.from;
+    if (i.stands) offer.stands = i.stands;
     list.push(offer);
   }
   const carrying = state.world.carrying;
@@ -403,9 +406,12 @@ export function inReachAt(module: LevelModule, state: LevelState, at: Place, sta
       !(stance.swimming === true && o.kind === "take") &&
       !(o.kind === "read" && (stance.swimming === true || !standing)) &&
       !tooWide(o) &&
-      within(terrain, feet, o.place, o.reach, standing, o.kind === "put" ? undefined : o.object),
+      within(terrain, standsUp(feet, o.stands), o.place, o.reach, standing, o.kind === "put" ? undefined : o.object),
   );
 }
+
+/** From below where she is to stand for it, as at the foot of some steps, how high she reaches is asked from up there: she walks up first. */
+const standsUp = (feet: { x: number; y: number; z: number }, stands: Spot | undefined): typeof feet => (stands?.y !== undefined && stands.y > feet.y ? { ...feet, y: stands.y } : feet);
 
 const within = (terrain: ReturnType<typeof worldTerrain>, feet: { x: number; y: number; z: number }, place: Place, reach: number, standing: boolean, object?: Id) =>
   groundDistance(place, feet) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);

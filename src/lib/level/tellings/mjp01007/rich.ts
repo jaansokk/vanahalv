@@ -69,6 +69,8 @@ const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 const OUT_TO_US = { x: D.x + 1.2, z: D.z + 5 } as const;
 /** He stands at the rail, with it down before him. */
 const AT_THE_RAIL: AwayDef = { location: "poor-yard", at: { ...BY_THE_RAIL, y: 1 }, distance: 0.6 };
+/** The porch, and the snow before its steps: she reaches his latch from here. */
+const BY_HIS_STEPS = { x: [D.x - 1.4, D.x + 1.2], z: [D.z, D.z + 3.4] } as const;
 /** The whole porch and its steps are his as he comes and goes. */
 const THE_PORCH = { x: [D.x - 1.2, D.x + 1.2], z: [D.z, D.z + 2.5] } as const;
 /** A knock that nobody answers: snow comes off the lintel, seen from before the house, since the porch hides it from above. */
@@ -138,9 +140,9 @@ const arrivals: ArrivalDef[] = [
     act: () => ({ companions: { poor: FOLLOWS } }),
   },
   {
-    // As she comes up to the porch, and not from the end of the lane, where she couldn't see what he does.
+    // As she comes up to the steps, and not from further off: where he leaves her the latch is hers to lift.
     id: "he-tries-the-latch",
-    area: { x: [D.x - 5, D.x + 1.8], z: [D.z, D.z + 6] },
+    area: BY_HIS_STEPS,
     active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.5),
     act: () => ({ stage: "elbow" }),
   },
@@ -235,11 +237,11 @@ export const richScene: Scene = {
       id: "lift-the-latch",
       target: { place: { location: PLACE, x: LATCH.x, z: LATCH.z, y: LATCH.y } },
       prompt: "latch",
-      // From anywhere on the porch before the door, past him where he stands: she goes to it by herself.
-      reach: 2.1,
+      // From the foot of the steps, where he leaves her as he steps back, and from anywhere on the porch: she goes past him to it by herself.
+      reach: 3.8,
       stands: HER_HAND,
       gesture: "latch",
-      from: { x: [D.x - 1, D.x + 1.2], z: [D.z, D.z + 2] },
+      from: BY_HIS_STEPS,
       consequential: true,
       offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
       act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire" }),
