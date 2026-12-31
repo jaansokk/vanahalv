@@ -184,7 +184,7 @@ The validator refuses `prevents` on a thing she can't carry or with anything but
 
 ## The playthrough
 
-A playthrough starts when the player starts a level. Walking into a room, a failure and a resume continue it. Completing the level and choosing Play again, or Start the level again in the menu, starts a new one. `?fresh` does too.
+A playthrough starts when the player starts a level. Walking into a room, a failure and a resume continue it. Completing the level and choosing Play again, or Start the level again in the menu, starts a new one. `?fresh` does too, and so does [a dream](../../../_specs/game-client.md#the-camp-and-its-dreams) the first time it opens the level.
 
 **Local saves.** [saves.ts](saves.ts) keeps each level's playthrough in the browser's local storage, under `vanahalv:level-save:ID`, apart from the language preference. The record is `{ version, playthrough, started, saved, state }`: `version` is the save's own (`SAVE_VERSION`, 1), `playthrough` counts the level's playthroughs on the device, and `state` is `snapshot`. No sign-in, server or dream is involved, and nothing is sent anywhere.
 

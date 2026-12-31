@@ -12,6 +12,8 @@ import type { WebGLRenderer } from "three";
 import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, type Preset } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
+import { campAddress } from "./lib/journey/address";
+import { levelEnds, levelOpens } from "./lib/journey/follow";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, keepQuotes, localStore, startLanguage, startQuotes } from "./lib/language/preference";
 import type { QuotesId } from "./lib/language/quotes";
@@ -206,9 +208,12 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       }
       // The playthrough kept on the device resumes; otherwise a new one starts and is saved at once.
       // A level whose time follows the player's starts a new playthrough at their own time of day.
-      const opened = openPlaythrough(store, module, options.vary, new Date(), fresh, playerTimeOfDay());
+      // In a dream, a level the dream hasn't opened yet starts afresh too.
+      const opened = openPlaythrough(store, module, options.vary, new Date(), (options.dream && levelOpens(store, id)) || fresh, playerTimeOfDay());
       if (!opened.ok) return setPhase({ phase: "problems", id, message: opened.message, problems: [] });
       const o = opened.opened;
+      // An ending the dream didn't hear of, as when the page closed at that very moment.
+      if (options.dream && o.state.world.ending !== null) levelEnds(store, id);
       if (o.setAside) console.warn(`The save for ${id} couldn't be resumed and was ${o.setAside.kept ? "set aside" : "left as it was"}: ${o.setAside.message}`);
       if (o.how === "resumed" && Object.keys(options.vary).length > 0) console.info(`${id} resumes with the variations it was saved with; ?fresh starts a new playthrough with ?vary.`);
       // A reload resumes rather than starting afresh again.
@@ -223,13 +228,24 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
     };
   }, [options]);
 
+  // Its end counts in the dream it is played in.
+  useEffect(() => {
+    if (!options.dream) return;
+    const onEnd = (e: Event) => levelEnds(store, (e as CustomEvent<LevelEnd>).detail.level);
+    window.addEventListener(LEVEL_END_EVENT, onEnd);
+    return () => window.removeEventListener(LEVEL_END_EVENT, onEnd);
+  }, [options]);
+
   if (phase.phase === "index") return <LevelIndex sources={phase.sources} />;
   if (phase.phase === "problems") return <LevelProblems id={phase.id} message={phase.message} problems={phase.problems} />;
   if (phase.phase === "loading") return null;
   // The language: ?lang, or the player's earlier choice, or English. Entirely Seto only on the dev server.
   const language = startLanguage(options.lang, store, import.meta.env.DEV);
-  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} firstQuotes={startQuotes(options.quotes, store)} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} />;
+  return <LevelPlay module={phase.module} opened={phase.opened} firstLanguage={language} firstQuotes={startQuotes(options.quotes, store)} choices={options.vary} validation={phase.validation} fogSwitch={phase.fogSwitch} firstFog={options.fog} onCamp={options.dream ? toCamp : undefined} />;
 }
+
+/** From a level played in a dream back to the camp, which loads anew. */
+const toCamp = () => window.location.assign(campAddress(window.location));
 
 interface LevelPlayProps {
   module: LevelModule;
@@ -241,6 +257,8 @@ interface LevelPlayProps {
   /** Whether this test level shows a switch that clears its fog, and how it starts. */
   fogSwitch: boolean;
   firstFog: boolean;
+  /** Leads back to the camp, for a level played in a dream. */
+  onCamp?: () => void;
 }
 
 /** A failure being shown: its timeline, the phase it is in, the world on show until Elli is put back, and where she failed. */
@@ -259,7 +277,7 @@ interface Timing {
   controlMs: number;
 }
 
-function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, validation, fogSwitch, firstFog }: LevelPlayProps) {
+function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, validation, fogSwitch, firstFog, onCamp }: LevelPlayProps) {
   const start = opened.state;
   const [state, setState] = useState(start);
   const stateRef = useRef(start);
@@ -1634,6 +1652,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           passage={freshPassage && quoteView(freshPassage, language, quotes)}
           onClosePassage={passages.close}
           onAgain={again}
+          onCamp={onCamp}
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
         />
@@ -1671,6 +1690,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}
           onLeave={again}
+          onCamp={onCamp}
           restoreFocus={ended}
         />
       )}
