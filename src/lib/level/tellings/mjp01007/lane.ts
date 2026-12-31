@@ -7,7 +7,7 @@ import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type MomentDef, 
 import { BY_THE_FIRE, his, ROLLED, TIPPING, waitsAt } from "./cast";
 import { thing } from "./standin";
 import { AIR, ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
-import { AT_THE_RAIL } from "./yard";
+import { BEFORE_THE_RAIL } from "./yard";
 import { BEFORE_HIS_DOOR } from "./rich";
 
 const PLACE = "lane";
@@ -98,7 +98,7 @@ export const laneScene: Scene = {
   ],
   shapes: [
     flat("lane-ground", [SEAM.richYard, SEAM.poorYard], [-3, 3]),
-    { ...flat("long-ice", LONG_ICE.x, LONG_ICE.z, 0.004, 0.02), colour: "#5b6b7d" },
+    { ...flat("long-ice", LONG_ICE.x, LONG_ICE.z, 0.015, 0.03), ice: { mirrors: ["windows-light", "shirt-light", "fire-light"] } },
     bound("lane-north", [SEAM.richYard, SEAM.poorYard], [-3.2, -3]),
     bound("lane-south", [SEAM.richYard, SEAM.poorYard], [3, 3.2]),
   ],
@@ -128,7 +128,7 @@ export const laneScene: Scene = {
       prompt: "hold-out-hem",
       reach: 2.4,
       offered: (ctx) => ctx.solved("asked") && !ctx.solved("gift"),
-      act: () => ({ stage: "the-gift", companions: { poor: waitsAt(AT_THE_RAIL.lane), bent: waitsAt(BENT), tall: waitsAt(TALL) }, objects: { shirt: { state: "full" }, shovel: { state: "empty" } }, solve: "gift", checkpoint: "by-the-fire" }),
+      act: () => ({ stage: "the-gift", companions: { poor: waitsAt(BEFORE_THE_RAIL), bent: waitsAt(BENT), tall: waitsAt(TALL) }, objects: { shirt: { state: "full" }, shovel: { state: "empty" } }, solve: "gift", checkpoint: "by-the-fire" }),
     },
   ],
   arrivals,
@@ -138,7 +138,7 @@ export const laneScene: Scene = {
     { id: "by-the-fire-again", location: PLACE, at: { x: FIRE.x + 1.9, z: 0 }, yaw: 270 },
   ],
   land: {
-    ground: [{ shapes: ["lane-ground"], of: "meadow" }],
+    ground: [{ shapes: ["lane-ground"], of: "snow" }],
     roads: [{ line: [{ x: -9, z: 0 }, { x: SEAM.richYard, z: 0 }, { x: -38, z: -1.6 }, { x: -60, z: -1 }], width: 2.2 }],
     bounds: ["lane-north", "lane-south"],
     keepClear: [{ line: [{ x: -26, z: -3 }, { x: -27.5, z: -12 }], width: 9 }],

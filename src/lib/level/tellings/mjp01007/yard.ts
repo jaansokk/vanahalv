@@ -13,8 +13,9 @@ import { AIR, BEFORE_THEM, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } f
 const PLACE = "poor-yard";
 export const EDGE = { west: SEAM.poorYard, east: 8, north: -14, south: 9 } as const;
 
-/** Where a grown one stands to lift it or before he goes through, on either side, near the end that goes up, and where he goes to once through. */
-export const AT_THE_RAIL = { house: { x: FENCE + 0.75, z: 0.35 }, lane: { x: FENCE - 1.15, z: 0.35 } } as const;
+/** Where a grown one stands to lift it, close before it on either side, where he waits before it on the lane, and where he goes to once through. */
+export const LIFTS = { house: { x: FENCE + 0.58, z: 0.2 }, lane: { x: FENCE - 0.36, z: 0.2 } } as const;
+export const BEFORE_THE_RAIL = { x: FENCE - 1.15, z: 0.35 } as const;
 export const THROUGH = { house: { x: FENCE + 2.4, z: -0.3 }, lane: { x: FENCE - 2.6, z: -0.9 } } as const;
 /** Round the fence, clear of the turn onto the lane and of the step. */
 const AT_THE_FENCE = { x: [-14.4, -5], z: [EDGE.north, EDGE.south] } as const;
@@ -67,7 +68,7 @@ const moments: MomentDef[] = [
     // She heaves, and he takes it from her and walks it up.
     id: "together",
     beats: [
-      { seconds: 0.4, waits: 4, walk: { poor: AT_THE_RAIL.house }, objects: { rail: { state: "out" } }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [AT_THE_RAIL.house.x - 0.45, AT_THE_RAIL.house.x + 0.5], z: [-0.4, 0.85] } } },
+      { seconds: 0.4, waits: 4, walk: { poor: LIFTS.house }, objects: { rail: { state: "out" } }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [LIFTS.house.x - 0.45, LIFTS.house.x + 0.5], z: [-0.4, 0.85] } } },
       { seconds: 1.1, objects: { rail: { state: "tried" } }, face: { poor: FORK }, elli: { face: { ...FORK, y: 1.6 } } },
       { seconds: 1.8, does: { poor: his("poor", "raise-rail") }, objects: { rail: { state: "high" } }, face: { poor: FORK }, elli: { face: { ...FORK, y: 1.9 } } },
     ],
@@ -77,14 +78,14 @@ const moments: MomentDef[] = [
   {
     // He begins to stoop under it, the coals roll, and he straightens.
     id: "coals-roll",
-    beats: [{ seconds: 3.2, does: { poor: his("poor", "coals-roll") }, face: { poor: { x: FENCE + 1, z: 0.3 } }, objects: { shirt: { state: ROLLED } }, elli: { face: { ...AT_THE_RAIL.lane, y: 1 } } }],
+    beats: [{ seconds: 3.2, does: { poor: his("poor", "coals-roll") }, face: { poor: { x: FENCE + 1, z: 0.3 } }, objects: { shirt: { state: ROLLED } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }],
   },
 ];
 
 const lift = (ctx: LevelContext): Outcome => {
   const who = goes(ctx);
   // With somebody whose hands are free, they do it together, from whichever side she takes hold.
-  if (who?.who === "poor" && !who.full) return { stage: "together", facts: { "rail-tried": true }, objects: { rail: { state: "high" } }, companions: { poor: waitsAt(AT_THE_RAIL.house, { does: his("poor", "stand") }) }, solve: "rail-up", checkpoint: "at-the-rail" };
+  if (who?.who === "poor" && !who.full) return { stage: "together", facts: { "rail-tried": true }, objects: { rail: { state: "high" } }, companions: { poor: waitsAt(LIFTS.house, { does: his("poor", "stand") }) }, solve: "rail-up", checkpoint: "at-the-rail" };
   if (!fromTheHouse(ctx)) return { stage: "too-high", objects: { rail: { state: "low-marked" } } };
   if (!who) return { stage: "propped", objects: { rail: { state: "high" } } };
   if (who.who === "poor") return { stage: "propped", objects: { rail: { state: "high" } }, companions: { poor: waitsAt(THROUGH.house) } };
@@ -105,7 +106,7 @@ const arrivals: ArrivalDef[] = [
   {
     id: "he-cant-stoop",
     area: { x: [EDGE.west, FENCE + 4], z: [-6, 6] },
-    active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && isLow(ctx) && near(ctx, "poor", AT_THE_RAIL.lane, 0.6),
+    active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && isLow(ctx) && near(ctx, "poor", BEFORE_THE_RAIL, 0.6),
     act: () => ({ stage: "coals-roll" }),
   },
   {
@@ -144,7 +145,7 @@ export const yardScene: Scene = {
   turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-18, -14.5], z: [-2.5, 2.5] }, begins: { x: -14.6, z: 0 }, settles: { x: -17.8, z: 0 } }],
   shapes: [
     flat("poor-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
-    { ...flat("puddle", PUDDLE.x, PUDDLE.z, 0.004, 0.02), colour: "#5b6b7d" },
+    { ...flat("puddle", PUDDLE.x, PUDDLE.z, 0.015, 0.03), ice: true },
     bound("poor-yard-north", [EDGE.west, EDGE.east], [EDGE.north - 0.2, EDGE.north]),
     bound("poor-yard-south", [EDGE.west, EDGE.east], [EDGE.south, EDGE.south + 0.2]),
     bound("poor-yard-east", [EDGE.east, EDGE.east + 0.2], [EDGE.north, EDGE.south]),
@@ -190,7 +191,7 @@ export const yardScene: Scene = {
     { id: "on-the-step", location: PLACE, at: { x: STEP.x + 0.4, z: STEP.z + 1.4 }, yaw: 270 },
   ],
   land: {
-    ground: [{ shapes: ["poor-yard-ground"], of: "meadow" }],
+    ground: [{ shapes: ["poor-yard-ground"], of: "snow" }],
     bounds: ["poor-yard-north", "poor-yard-south", "poor-yard-east", "beyond-the-fence-north", "beyond-the-fence-south", "over-the-fence-north", "over-the-fence-south"],
     places: { [PLACE]: { ...AIR, light: 3 } },
   },

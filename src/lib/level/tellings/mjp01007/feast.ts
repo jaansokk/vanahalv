@@ -9,7 +9,7 @@ import { type ArrivalDef, type CompanionChange, type LevelContext, type MomentDe
 import { BY_THE_FIRE, his, waitsAt } from "./cast";
 import { BENCH, BY_HIS_PLACE, FLOOR, PLACES, ROOM, STOOLS, TABLE } from "./room";
 import { ASH, by, FENCE, near, POOR_DOOR, STEP } from "./way";
-import { AT_THE_RAIL } from "./yard";
+import { LIFTS } from "./yard";
 
 const YARD = "poor-yard";
 const seatOf = ({ x, z, y }: { x: number; z: number; y: number }, yaw: number, ahead: number): SeatDef => ({ x: x + ahead * Math.sin((yaw * Math.PI) / 180), z: z + ahead * Math.cos((yaw * Math.PI) / 180), y: y + 0.42, yaw });
@@ -39,7 +39,7 @@ const moments: MomentDef[] = [
     id: "they-come",
     beats: [
       { seconds: 1.6, waits: 3, quote: "all-his-kin", elli: { face: { x: FENCE, z: 0, y: 1.4 }, leaves: { x: [-3, THE_HOST.x + 0.5], z: [-4.6, THE_HOST.z + 0.5] } }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 2, waits: 2, walk: { rich: AT_THE_RAIL.lane }, camera: { x: FENCE + 1, z: 0 } },
+      { seconds: 2, waits: 2, walk: { rich: LIFTS.lane }, camera: { x: FENCE + 1, z: 0 } },
       { seconds: 1.6, does: { rich: his("rich", "raise-rail") }, objects: { rail: { state: "high" } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 1, z: 0 } },
       { seconds: 1.8, waits: 4.5, does: { rich: his("rich", "hold-rail") }, walk: { kinsman: { x: FENCE + 3, z: -0.4 }, kinswoman: { x: FENCE + 1.8, z: -0.1 } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 2, z: 0 } },
     ],

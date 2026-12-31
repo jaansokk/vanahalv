@@ -5,7 +5,7 @@ import level from "../mjp01007.level";
 import { comes, does, offered, resumed } from "../../playTesting";
 import { STANDS, through } from "./through";
 import { FENCE } from "./way";
-import { AT_THE_RAIL, THROUGH } from "./yard";
+import { BEFORE_THE_RAIL, THROUGH } from "./yard";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
@@ -22,7 +22,7 @@ describe("the rail", () => {
     const tried = does(level, home, "lift-the-rail", LANE);
     expect(rail(tried)).toBe("low-marked");
     expect(tried.world.solved).not.toContain("rail-home");
-    expect(place(tried, "poor")).toMatchObject(AT_THE_RAIL.lane);
+    expect(place(tried, "poor")).toMatchObject(BEFORE_THE_RAIL);
     // And as often as she likes.
     expect(offered(level, tried, LANE)).toBe("lift-the-rail");
   });
