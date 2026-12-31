@@ -46,7 +46,7 @@ export function CameraRig({
   view: View;
   settling: boolean;
   close?: MutableRefObject<{ weight: number; seat: number }>;
-  pose?: (p: Vec3, aspect: number) => { position: Vec3; target: Vec3; fov: number };
+  pose?: (p: Vec3) => { position: Vec3; target: Vec3; fov: number };
   /**
    * How far to one side of Elli the picture is to be, along x and z, for what a staged moment shows, and
    * how far up or down, as so that she stands clear of what is written at its foot.
@@ -75,7 +75,7 @@ export function CameraRig({
       target.current.copy(DREAM_TARGET);
       fov = DREAM_FOV;
     } else {
-      const p = pose ? pose(playerState.position, camera.aspect) : cameraPose(view, playerState.position);
+      const p = pose ? pose(playerState.position) : cameraPose(view, playerState.position);
       pos.current.set(p.position.x, p.position.y, p.position.z);
       target.current.set(p.target.x, p.target.y, p.target.z);
       fov = p.fov;

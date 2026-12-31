@@ -38,16 +38,6 @@ describe("a picture that leaves Elli", () => {
     for (const k of ["x", "y", "z"] as const) expect(near.position[k] - near.target[k]).toBeCloseTo(0.4 * (far.position[k] - far.target[k]), 9);
   });
 
-  it("stands further back in a narrow picture, until it sees as wide as it asks", () => {
-    const wide = { ...green, wide: 8 };
-    const across = (pose: ReturnType<typeof awayPose>, aspect: number) => 2 * Math.hypot(...(["x", "y", "z"] as const).map((k) => pose.position[k] - pose.target[k])) * Math.tan((pose.fov * Math.PI) / 360) * aspect;
-    expect(across(awayPose(m, green, 0.46), 0.46)).toBeLessThan(8);
-    expect(across(awayPose(m, wide, 0.46), 0.46)).toBeCloseTo(8, 9);
-    // In a picture wide enough it stands where it did.
-    expect(awayPose(m, wide, 4)).toEqual(awayPose(m, green, 4));
-    expect(codes(level([{ seconds: 1, away: { ...green, wide: 0 } }]))).toEqual([["bad-geometry", "moments[0].beats[0].away.wide"]]);
-  });
-
   it("shows what stands there as it is seen from there, and not from where she is", () => {
     // A roof hidden from the room she is in is whole again, seen from the green.
     expect(hiddenIn(shotAway(m, green), ["yard"])).toBe(0);

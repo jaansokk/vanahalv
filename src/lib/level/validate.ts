@@ -1160,13 +1160,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (b.camera !== undefined) spot(b.camera, `${at}.camera`);
       if (b.away !== undefined && b.away !== null) {
         const a = b.away;
-        if (!isRecord(a)) add("malformed", `${at}.away`, "away is { at, location, distance, wide }, or null to come back to Elli.");
+        if (!isRecord(a)) add("malformed", `${at}.away`, "away is { at, location, distance }, or null to come back to Elli.");
         else {
           const from = typeof a.location === "string" ? locations.get(a.location) : undefined;
           if (!from) add("unknown-reference", `${at}.away.location`, `There is no location ${JSON.stringify(a.location)}.`);
           if (spot(a.at, `${at}.away.at`) && from && isRecord(from.area) && isPair(from.area.x) && isPair(from.area.z) && !inArea(from.area as never, a.at as never)) add("bad-geometry", `${at}.away.at`, `The spot isn't in "${a.location as string}", the location it is seen from.`);
           if (a.distance !== undefined && !(isNumber(a.distance) && a.distance >= AWAY.near && a.distance <= AWAY.far)) add("bad-geometry", `${at}.away.distance`, `The camera stands from ${AWAY.near} to ${AWAY.far} of its view's distance away.`);
-          if (a.wide !== undefined && !(isNumber(a.wide) && a.wide >= 1 && a.wide <= 30)) add("bad-geometry", `${at}.away.wide`, "It sees from 1 to 30 m across.");
           if (b.camera !== undefined) add("bad-moment", `${at}.camera`, "While the picture is away from Elli it can't also move to one side of her: leave camera or away out.");
         }
       }

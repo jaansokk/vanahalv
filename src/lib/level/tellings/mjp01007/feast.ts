@@ -19,7 +19,7 @@ const BY_HIS_STOOL = beforeIt(SEATS.guest);
 /** Where the bread is held out to him: before his right hand, and his brother stands across from it, on the open side of the table, where he hides neither the guest nor his hand from above. */
 const BREAD_AT = { x: GUESTS_SEAT.x + 0.25, z: GUESTS_SEAT.z + 0.3 } as const;
 const HE_BRINGS_IT = { x: BREAD_AT.x - 0.26, z: BREAD_AT.z + 0.5, y: FLOOR } as const;
-const AT_HIS_END: AwayDef = { location: ROOM, at: { x: GUESTS_SEAT.x + 0.7, z: GUESTS_SEAT.z + 0.4, y: FLOOR + 0.75 }, distance: 0.45, wide: 4.5 };
+const AT_HIS_END: AwayDef = { location: ROOM, at: { x: GUESTS_SEAT.x + 0.7, z: GUESTS_SEAT.z + 0.4, y: FLOOR + 0.75 }, distance: 0.45 };
 /** Where the rich brother waits for her, to one side of the way in, and where the host comes out to him behind the post. */
 // In the light of the first window, side by side as they are seen from above.
 export const HE_WAITS = { x: STEP.x + 2.36, z: STEP.z + 0.24 } as const;
@@ -58,7 +58,7 @@ const moments: MomentDef[] = [
       { seconds: 0.8, waits: 3, walk: { poor: THE_HOST }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [THE_HOST.x - 0.5, HE_WAITS.x + 1.5], z: [HE_WAITS.z - 0.6, THE_HOST.z + 1.5] } }, away: THE_TWO },
       { seconds: 2.2, does: { poor: "whisper" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
-      { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8, wide: 9 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent } },
+      { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent } },
       { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },

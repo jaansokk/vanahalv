@@ -36,10 +36,10 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 
 // ---- What happens.
 
-const FROM_THE_LANE: AwayDef = { location: "lane", at: { x: ASH.x - 1.4, z: 0, y: 1.6 }, distance: 0.8, wide: 9 };
+const FROM_THE_LANE: AwayDef = { location: "lane", at: { x: ASH.x - 1.4, z: 0, y: 1.6 }, distance: 0.8 };
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
-const HIS_FRONT: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.4, z: -10, y: 1.7 }, distance: 0.8, wide: 7.6 };
-const HIS_PORCH: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.05, z: -10, y: 1.5 }, distance: 0.45, wide: 5.8 };
+const HIS_FRONT: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.4, z: -10, y: 1.7 }, distance: 0.8 };
+const HIS_PORCH: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.05, z: -10, y: 1.5 }, distance: 0.45 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 const moments: MomentDef[] = [
   {

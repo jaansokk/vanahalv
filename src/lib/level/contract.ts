@@ -1002,12 +1002,6 @@ export interface AwayDef {
   location: Id;
   /** How near the camera comes, as a share of its view's distance, from 0.15 to 1.25: the location's own by default. */
   distance?: number;
-  /**
-   * How many metres to see across at the spot, from 1 to 30, however narrow the picture: on a phone held
-   * upright the camera stands further back for it. Give it wherever something off the middle has to be
-   * seen, as a door to the left and a window to the right.
-   */
-  wide?: number;
 }
 
 /**

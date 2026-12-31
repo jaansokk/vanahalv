@@ -146,7 +146,7 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 0.4, waits: 1.5, objects: { shutter: { state: "shut" } }, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
       { seconds: 0.9, objects: { shutter: { state: "swung" } } },
-      { seconds: 3.2, objects: { shutter: { state: "swung" } }, away: { location: "lane", at: { x: -26.5, z: 0, y: 1.8 }, distance: 1.25, wide: 7 } },
+      { seconds: 3.2, objects: { shutter: { state: "swung" } }, away: { location: "lane", at: { x: -26.5, z: 0, y: 1.8 }, distance: 1.25 } },
       { seconds: 1.1, away: null, objects: { shutter: { state: "ajar" } } },
     ],
   },
