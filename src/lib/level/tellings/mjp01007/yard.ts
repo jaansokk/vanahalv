@@ -6,9 +6,8 @@
 // Whoever carries fire has no hand for it, and spills the coals if he stoops. So on the way home she
 // goes through first and lifts it from the house's side, and later she lifts it for the rich brother.
 
-import { bound, flat, type ArrivalDef, type BeatDef, type LevelContext, type MomentDef, type ObjectBox, type Outcome, type Scene } from "@vanahalv/level";
+import { bound, flat, placeMade, type ArrivalDef, type BeatDef, type LevelContext, type MomentDef, type Outcome, type Scene } from "@vanahalv/level";
 import { FOLLOWS, his, ROLLED, waitsAt, type Who } from "./cast";
-import { thing } from "./standin";
 import { AIR, BEFORE_THEM, FENCE, GAP, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
 
 const PLACE = "poor-yard";
@@ -39,20 +38,15 @@ const goes = (ctx: LevelContext): { who: Who; to: "lane" | "house"; full: boolea
   return null;
 };
 
-// The rail along z, its forks at the camera's end: a box for each state, and its two posts.
-const bar = (state: string, low: number, high: number): ObjectBox => ({ at: [0, (low + high) / 2, RAIL.middle], size: [0.1, 0.1 + (high - low), RAIL.fork - RAIL.pin], colour: "#8d8576", in: [state] });
-const railThing = thing(
-  "lane-rail",
-  { id: "rail", name: "rail", location: PLACE, at: { x: FENCE, z: RAIL.middle }, yaw: 90, state: "low", solidIn: ["low", "low-marked", "out", "tried"] },
-  [],
-);
-const roughRail: ObjectBox[] = [
-  { at: [0, 0.8, RAIL.pin - RAIL.middle], size: [0.16, 1.6, 0.16], colour: "#6d6558" },
-  { at: [0, 1.05, RAIL.fork - RAIL.middle], size: [0.16, 2.1, 0.16], colour: "#6d6558" },
-  ...([["low", 0.7], ["low-marked", 0.7], ["out", 0.85], ["tried", 1.4], ["high", 1.9]] as const).map(([s, y]) => ({ ...bar(s, y - 0.05, y + 0.05), at: [0, y, 0] as const })),
+// All of it runs along z, with the rail's forks and the fence's open end towards the gap.
+const made = (thing: string, id: string, at: { x: number; z: number }, yaw = 0, state?: string) => placeMade(thing, { id, name: id.replace(/-\d+$/, ""), location: PLACE, at, yaw, ...(state === undefined ? {} : { state }) }).object;
+const LENGTH = 2.5;
+const railThing = made("lane-rail", "rail", { x: FENCE, z: RAIL.middle }, 90, "low");
+const fence = [
+  ...Array.from({ length: 5 }, (_, i) => made("pole-fence-snow", `fence-${i}`, { x: FENCE, z: RAIL.pin - 0.1 - LENGTH * (i + 0.5) }, 90)),
+  made("pole-fence-end", "fence-5", { x: FENCE, z: GAP.to + LENGTH * 0.5 }, 90),
+  ...Array.from({ length: 2 }, (_, i) => made("pole-fence-snow", `fence-${6 + i}`, { x: FENCE, z: GAP.to + LENGTH * (i + 1.5) }, 90)),
 ];
-
-const fence = (id: string, z0: number, z1: number) => ({ id, at: [FENCE, 0.58, (z0 + z1) / 2] as const, size: [0.18, 1.16, z1 - z0] as const, colour: "#7a7263" });
 
 // ---- What happens at it.
 
@@ -142,6 +136,8 @@ export const yardScene: Scene = {
     "lift-rail": ["Lift the rail", "Tõsta latt üles"],
     "lift-rail-for-him": ["Lift the rail for him", "Tõsta talle latt üles"],
     stump: ["the stump", "känd"],
+    fence: ["the fence", "aed"],
+    "apple-tree": ["the apple tree", "õunapuu"],
   },
   facts: { out: null, crossing: null, crossed: null, "rail-tried": null, chosen: null },
   locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } }],
@@ -155,14 +151,19 @@ export const yardScene: Scene = {
     // Beyond the fence she keeps to the lane, but for a few steps.
     bound("beyond-the-fence-north", [EDGE.west, FENCE], [-3.2, -3]),
     bound("beyond-the-fence-south", [EDGE.west, FENCE], [3, 3.2]),
-    fence("fence-north", EDGE.north, RAIL.pin - 0.1),
-    fence("fence-south", GAP.to, EDGE.south),
     // The fence can't be climbed: there is a gap for her.
     bound("over-the-fence-north", [FENCE - 0.08, FENCE + 0.08], [EDGE.north, RAIL.pin], [0.9, 4]),
     bound("over-the-fence-south", [FENCE - 0.08, FENCE + 0.08], [GAP.to, EDGE.south], [0.9, 4]),
-    { id: "stump", at: [STUMP.x, STUMP.high / 2, STUMP.z], size: [0.46, STUMP.high, 0.46], colour: "#5a4c3c" },
   ],
-  objects: [railThing.asset ? railThing : { ...railThing, yaw: 0, boxes: roughRail }],
+  objects: [
+    railThing,
+    ...fence,
+    made("stump-snow", "stump", STUMP),
+    // The apple trees, either side of the little puddle and before it.
+    made("apple-tree-winter-bent", "apple-tree-0", { x: -8.9, z: 5.6 }, 30),
+    made("apple-tree-winter", "apple-tree-1", { x: -2.9, z: 6.9 }, 200),
+    made("apple-tree-winter", "apple-tree-2", { x: 3.6, z: 5.2 }, 80),
+  ],
   encounters: [
     { id: "rail-up", area: AT_THE_FENCE },
     { id: "rail-home", area: AT_THE_FENCE },

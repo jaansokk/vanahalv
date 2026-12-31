@@ -41,6 +41,9 @@ const BY_THE_COALS = by(COALS.x + 0.95, COALS.z + 0.75, FLOOR);
 const BY_THE_HEARTH = by(HEARTH.x + 0.75, HEARTH.z + 0.85, FLOOR);
 export const BY_HIS_PLACE = by(TABLE.left + TABLE.long + 0.52, TABLE.z + 0.75, FLOOR);
 
+/** The loaf in the middle of the table, and where its halves go. */
+const LOAF = top(1.7, 0.18);
+const HALVES = { "host-bread": top(PLACES.host.x - 0.02, 0.24), "guest-bread": top(PLACES.guest.x, 0.24) } as const;
 const f = (ctx: LevelContext) => ctx.world.facts;
 
 // ---- The house.
@@ -84,7 +87,7 @@ const objects: ObjectDef[] = [
   { ...placeMade("plain-stool", { id: "host-stool", name: "stool", location: ROOM, at: STOOLS.host, state: "none", hiddenIn: ["none"], solidIn: ["rest"] }).object },
   { ...placeMade("plain-stool", { id: "guest-stool", name: "stool", location: ROOM, at: STOOLS.tucked, state: "none", hiddenIn: ["none"], solidIn: ["rest"] }).object },
   thing("low-shelf", { id: "shelf", name: "shelf", location: ROOM, at: { ...by(SHELF.x, SHELF.z), y: FLOOR }, yaw: 0, state: "none", hiddenIn: ["none"], solidIn: ["rest"] }, [{ at: [0, 0.47, 0], size: [0.9, 0.06, 0.4], colour: "#a88c64" }, { at: [0.4, 0.23, 0], size: [0.06, 0.46, 0.4], colour: "#a88c64" }]),
-  thing("coals-on-floor", { id: "coals", name: "coals", location: ROOM, at: { ...by(COALS.x, COALS.z), y: FLOOR }, state: "none", hiddenIn: ["none"], solidIn: [] }, [
+  thing("coals-scattered", { id: "coals", name: "coals", location: ROOM, at: { ...by(COALS.x, COALS.z), y: FLOOR }, state: "none", hiddenIn: ["none"], solidIn: [] }, [
     { at: [0, 0.03, 0], size: [0.9, 0.05, 0.9], colour: "#2a2624", in: ["cold", "one-red"] },
     { at: [0, 0.03, 0], size: [0.9, 0.05, 0.9], colour: "#ff6a2a", glow: "#e2561c", in: ["glowing"] },
     { at: [0.2, 0.06, 0.1], size: [0.1, 0.06, 0.1], colour: "#ff6a2a", glow: "#ff6a2a", in: ["one-red"] },
@@ -93,12 +96,12 @@ const objects: ObjectDef[] = [
   // Until the new house it only stands there: she turns it over, and doesn't take it.
   small("chipped-bowl", "old-bowl", top(0.3, 0.05, TABLE.low), "empty", bowlBoxes(1, []), { hiddenIn: ["none"] }),
   small("chipped-bowl", "bowl", top(0.3, 0.05), "none", bowlBoxes(1, ["full"]), { carry: true, hiddenIn: ["none"] }),
-  small("clean-bowl", "top-bowl", by(SHELF.x - 0.1, SHELF.z, FLOOR + 0.66), "none", bowlBoxes(1, ["full"]), { carry: true, hiddenIn: ["none"] }),
+  small("clean-bowl", "top-bowl", by(SHELF.x - 0.1, SHELF.z, FLOOR + 0.56), "none", bowlBoxes(1, ["full"]), { carry: true, hiddenIn: ["none"] }),
   small("bowl-stack", "nest", by(SHELF.x - 0.1, SHELF.z, FLOOR + 0.5), "none", [...bowlBoxes(3, []), { at: [0.02, 0.2, 0], size: [0.24, 0.08, 0.24], colour: "#a98c62", in: ["four"] }], { carry: true, hiddenIn: ["none", "set-out"] }),
   ...(["second", "third", "fourth", "guest"] as const).map((p) => small("clean-bowl", `at-${p}`, top(PLACES[p].x, PLACES[p].z), "none", bowlBoxes(1, ["full"]), { hiddenIn: ["none"] })),
-  small("bread-halves", "bread", top(1.7, 0.18), "none", [{ at: [0, 0.07, 0], size: [0.34, 0.14, 0.28], colour: "#6e4a2a" }], { hiddenIn: ["none", "split"] }),
-  small("bread-half", "host-bread", top(PLACES.host.x - 0.02, 0.24), "none", [{ at: [0, 0.06, 0], size: [0.18, 0.12, 0.26], colour: "#6e4a2a" }], { hiddenIn: ["none"] }),
-  small("bread-half", "guest-bread", top(PLACES.guest.x, 0.24), "none", [{ at: [0, 0.06, 0], size: [0.18, 0.12, 0.26], colour: "#6e4a2a" }], { hiddenIn: ["none"] }),
+  small("bread-loaf", "bread", LOAF, "none", [], { carry: undefined, hiddenIn: ["none", "split"] }),
+  small("bread-half", "host-bread", { ...LOAF, x: LOAF.x + 0.062 }, "none", [], { carry: undefined, hiddenIn: ["none"] }),
+  small("bread-half", "guest-bread", { ...LOAF, x: LOAF.x - 0.062 }, "none", [], { carry: undefined, hiddenIn: ["none"], yaw: 180 }),
 ];
 const book = placeBook({ id: "book", name: "book", location: ROOM, at: top(0.6, -0.08, TABLE.low), yaw: 10, passages: ["two-brothers", "until-christmas"], read: (ctx) => (ctx.solved("woken") ? {} : { stage: "he-wakes", companions: { poor: waitsAt(BY_THE_HEARTH, { does: his("poor", "warm-hands") }) }, solve: "woken", checkpoint: "he-is-awake" }) });
 
@@ -115,7 +118,8 @@ const COALS_AT = { ...by(COALS.x, COALS.z), y: FLOOR + 0.1 } as const;
 const HOT: BeatDef = { seconds: 1.8, objects: { coals: { state: "glowing" } }, elli: { face: COALS_AT, leaves: { x: [by(COALS.x - 0.5, 0).x, by(COALS.x + 0.5, 0).x], z: [by(0, COALS.z - 0.5).z, by(0, COALS.z + 0.5).z] } } };
 /** He covers the last red one with his hand. */
 const ENOUGH: BeatDef[] = [
-  { seconds: 1.6, elli: { face: top(1.7, 0.18) }, objects: { bread: { state: "split" }, "host-bread": { state: "rest" }, "guest-bread": { state: "rest" }, coals: { state: "one-red" } }, waits: 2, walk: { poor: BY_THE_COALS } },
+  { seconds: 0.9, elli: { face: LOAF }, objects: { bread: { state: "split" }, "host-bread": { state: "half" }, "guest-bread": { state: "half" }, coals: { state: "one-red" } } },
+  { seconds: 1.6, waits: 2, walk: { poor: BY_THE_COALS }, objects: { "host-bread": { state: "half", at: HALVES["host-bread"] }, "guest-bread": { state: "half", at: HALVES["guest-bread"] } } },
   { seconds: 4.2, quote: "now-enough", does: { poor: his("poor", "palm-down") }, face: { poor: COALS_AT }, elli: { face: COALS_AT } },
 ];
 /** What comes of a load set among the coals: `many` places laid after the first `from`. */
@@ -172,7 +176,7 @@ const moments: MomentDef[] = [
     id: "coals-tipped-out",
     beats: [
       { seconds: 1, waits: 4, walk: { poor: BY_THE_COALS }, elli: { face: COALS_AT, leaves: { x: [by(COALS.x - 0.6, 0).x, by(COALS.x + 1.4, 0).x], z: [by(0, COALS.z - 0.6).z, by(0, COALS.z + 1.2).z] } } },
-      { seconds: 2, does: { poor: his("poor", "tip-out") }, face: { poor: COALS_AT }, objects: { shirt: { state: "spilt" }, coals: { state: "glowing" } } },
+      { seconds: 2, does: { poor: his("poor", "tip-out") }, face: { poor: COALS_AT }, objects: { shirt: { state: "spilt" }, coals: { state: "rolling-in" } } },
       { seconds: 1.4, objects: { coals: { state: "cold" } }, face: { poor: COALS_AT } },
       { seconds: 4.2, quote: "what-trick", does: { poor: his("poor", "palm-down") }, face: { poor: COALS_AT } },
     ],
@@ -226,7 +230,7 @@ const arrivals: ArrivalDef[] = [
     active: (ctx) => ctx.solved("first-bowl") && laid(ctx) === NEXT.length && !ctx.solved("enough"),
     act: () => ({
       stage: "it-is-enough",
-      objects: { coals: { state: "one-red" }, bread: { state: "split" }, "host-bread": { state: "rest" }, "guest-bread": { state: "rest" } },
+      objects: { coals: { state: "one-red" }, bread: { state: "split" }, "host-bread": { state: "half", place: { location: ROOM, ...HALVES["host-bread"] } }, "guest-bread": { state: "half", place: { location: ROOM, ...HALVES["guest-bread"] } } },
       companions: { poor: waitsAt(BY_THE_COALS), ...GUESTS },
       solve: "enough",
       checkpoint: "in-the-new-room",

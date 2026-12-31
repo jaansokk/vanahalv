@@ -33,7 +33,7 @@ export const FENCE = -12;
 export const RAIL = { pin: -1.2, fork: 1.1, middle: -0.05 } as const;
 /** Beside the forks only a child gets through. The stump stands on the house's side of it. */
 export const GAP = { from: 1.2, to: 1.75, middle: 1.48 } as const;
-export const STUMP = { x: -11.45, z: 1.35, high: 0.45 } as const;
+export const STUMP = { x: -11.42, z: 0.92, high: 0.45 } as const;
 
 /** The ash behind the lane, and the travellers' fire by its trunk, far enough back for people to pass between it and Elli on her line. */
 export const ASH = { x: -21.2, z: 0 } as const;

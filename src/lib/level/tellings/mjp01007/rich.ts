@@ -2,7 +2,7 @@
 // again. In the end he stands before it himself with his arms full, and only Elli can lift the latch.
 // The light from the door comes just as far as the chopping block both times.
 
-import { bound, flat, placeBuilding, without, type ArrivalDef, type AwayDef, type MomentDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { bound, flat, placeBuilding, placeMade, without, type ArrivalDef, type AwayDef, type MomentDef, type Scene, type ShapeDef } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS, his } from "./cast";
 import { thing } from "./standin";
 import { AIR, ASH, BLOCK, near, RICH, RICH_DOOR, SEAM, WINDOWS } from "./way";
@@ -89,7 +89,7 @@ const moments: MomentDef[] = [
       { seconds: 1, objects: { "rich-door": { state: "open" } }, elli: { face: AT_THE_DOOR }, away: { location: HOLLOW, at: { x: -30.4, z: -10.2, y: 0.9 }, distance: 1 } },
       { seconds: 0.8, waits: 2, walk: { rich: { x: D.x, z: D.z + 0.55, y: D.floor } } },
       { seconds: 1.6, waits: 2, walk: { rich: INSIDE } },
-      { seconds: 2.4, does: { rich: his("rich", "tip-out") }, face: { rich: { x: D.x, z: D.z + 3 } }, objects: { shirt: { state: "spilt" }, "hall-coals": { state: "runners" } } },
+      { seconds: 2.4, does: { rich: his("rich", "tip-out") }, face: { rich: { x: D.x, z: D.z + 3 } }, objects: { shirt: { state: "spilt" }, "hall-coals": { state: "rolling" } } },
       { seconds: 2.2, objects: { windows: { state: "lit" }, "hall-coals": { state: "gone" } } },
       { seconds: 4.5, does: { rich: his("rich", "empty-palm") }, face: { rich: { x: D.x, z: D.z + 3 } } },
     ],
@@ -112,6 +112,7 @@ export const richScene: Scene = {
     windows: ["the lit windows", "valged aknad"],
     "hall-coals": ["the coals", "söed"],
     block: ["the chopping block", "raiepakk"],
+    woodpile: ["the woodpile", "puuriit"],
     knock: ["Knock", "Koputa"],
     latch: ["Lift the latch", "Tõsta riiv üles"],
     "ending-own-fire": ["The end", "Lõpp"],
@@ -132,7 +133,6 @@ export const richScene: Scene = {
     ...without(house.shapes, "loom"),
     ...barn.shapes,
     ...smithy.shapes,
-    { id: "chopping-block", at: [BLOCK.x, 0.25, BLOCK.z], size: [0.55, 0.5, 0.55], colour: "#6b5c49" },
     bound("rich-yard-west", [EDGE.west - 0.2, EDGE.west], [EDGE.north, EDGE.south]),
     ofTheHouse(bound("rich-yard-north", [EDGE.west, -41.9], [-12.2, -12])),
     // The porch's rails and its roof are no way up onto the house.
@@ -149,7 +149,9 @@ export const richScene: Scene = {
     ...house.objects,
     door,
     windows,
-    thing("coal-runners", { id: "hall-coals", name: "hall-coals", location: PLACE, at: { x: D.x, z: D.z - 1, y: D.floor }, yaw: 0, state: "gone", hiddenIn: ["gone"], solidIn: [] }, [{ at: [0.5, 0.05, 0], size: [1.6, 0.06, 0.3], colour: "#ff6a2a", glow: "#ff6a2a", in: ["runners"] }]),
+    placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: PLACE, at: { x: D.x, z: D.z - 1, y: D.floor }, yaw: 0, state: "waiting", hiddenIn: ["waiting", "gone"], solidIn: [] }).object,
+    placeMade("chopping-block", { id: "block", name: "block", location: PLACE, at: BLOCK, yaw: 25 }).object,
+    placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: PLACE, at: { x: BLOCK.x - 4.6, z: BLOCK.z - 1.4 }, yaw: 0 }).object,
   ],
   encounters: [
     { id: "refused", area: { x: [EDGE.west, EDGE.east], z: [-12, -4.2] } },
