@@ -312,9 +312,9 @@ function stalks(count: number, tall: number): BufferGeometry {
     for (let k = 0; k < sides; k++) {
       const [b, c] = [(k / sides) * 6.28, ((k + 1) / sides) * 6.28];
       const rim = (w: number) => [x + bx + Math.cos(w) * wide, high + 0.02, z + bz + Math.sin(w) * wide];
-      point([x + bx, high - 0.02, z + bz], stem, [0, -0.3, 0.95]);
-      point(rim(b), stem, [0, -0.3, 0.95]);
-      point(rim(c), stem, [0, -0.3, 0.95]);
+      point([x + bx, high + 0.008, z + bz], stem, [0, 0.5, 0.85]);
+      point(rim(b), stem, [0, 0.5, 0.85]);
+      point(rim(c), stem, [0, 0.5, 0.85]);
       point([x + bx, high + 0.05, z + bz], frost, [0, 1, 0]);
       point(rim(c), frost, [0, 1, 0]);
       point(rim(b), frost, [0, 1, 0]);
