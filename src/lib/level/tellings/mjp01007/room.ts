@@ -317,11 +317,28 @@ const itsFull: readonly ArrivalDef[] = [
   })),
 ];
 
+const HOMES: Readonly<Record<Load, ReturnType<typeof by>>> = { bowl: HIS_BOWL, "top-bowl": ONE_BOWL, nest: NEST };
+/**
+ * One left out there is back where it stood once she is in the house without it, as after going back to
+ * the last safe place with it in her hands. She can't put one down outside, but a save from before that may have one there.
+ */
+const comeHome = LOADS.map((load): ArrivalDef => ({
+  id: `${load}-is-home`,
+  area: { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 1.2).z] },
+  again: true,
+  active: (ctx) => {
+    const { place } = ctx.world.objects[load]!;
+    return newRoom(ctx) && typeof place === "object" && place.location !== ROOM;
+  },
+  act: () => ({ objects: { [load]: { place: { location: ROOM, ...HOMES[load] } } } }),
+}));
+
 /** The yard and the house, and the step from which he sees the open door. */
 const HER_WAY_HOME = { x: [FENCE + 0.5, 8], z: [-14, 9] } as const;
 const BEFORE_THE_DOOR = { x: STEP.x - 0.25, z: STEP.z + 0.35 } as const;
 const arrivals: ArrivalDef[] = [
   ...itsFull,
+  ...comeHome,
   {
     id: "they-go-out",
     area: { x: [-4.8, 4.8], z: [-8, 9] },

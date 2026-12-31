@@ -131,6 +131,20 @@ describe("the bowls", () => {
     expect(again.world.solved).toContain("first-bowl");
   });
 
+  it("are back where they stood once she is in the house without them", () => {
+    const beside: Place = { location: "poor-yard", x: -14, z: 1 };
+    const { bowl, nest } = NEW.world.objects;
+    const out = (id: "bowl" | "nest", o: typeof bowl): LevelState => ({ ...NEW, world: { ...NEW.world, facts: { ...NEW.world.facts, where: "yard" }, objects: { ...NEW.world.objects, [id]: { ...o!, place: { location: "poor-yard", x: -14.4, z: 1 } } } } });
+    for (const [id, o, stand] of [["bowl", bowl, TABLE], ["nest", nest, PILE]] as const) {
+      // As the last safe place has it, which is in the house.
+      const home = comes(level, resumed(level, out(id, o)), inRoom(STANDS.byTheDoor)).state;
+      expect(home.world.objects[id]!.place, id).toEqual(o!.place);
+      expect(offered(level, home, stand), id).toBe(id === "bowl" ? "take:bowl" : "take-them-all");
+      // In her hands it stays there.
+      expect(goes(level, does(level, out(id, o), `take:${id}`, beside), inRoom(STANDS.byTheDoor)).world.carrying, id).toBe(id);
+    }
+  });
+
   it("are among the coals for good once she has set them there, also after a reload", () => {
     for (const [take, from, load] of [["take:bowl", TABLE, "bowl"], ["take-them-all", PILE, "nest"], ["take-the-top-one", ONE, "top-bowl"]] as const) {
       const back = resumed(level, does(level, does(level, NEW, take, from), SETS[load], COALS));
