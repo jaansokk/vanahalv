@@ -8,7 +8,7 @@
 import { placeBuilding, placeMade, without, type BeatDef, type Id, type LightSourceDef, type LocationDef, type Placing, type ShapeDef, type Spot } from "@vanahalv/level";
 import { BUILDINGS, wallTop } from "../../../buildings";
 import { LIT, PANES } from "../../../made/things/richHouse";
-import { BANK, bankAt, BED, BENCH, HOME_PANES, OPENING, ROOM, SILL, TABLE, TABLE_LONG, YARD_WINDOWS } from "../../../made/things/poorHouse";
+import { BANK, BED, BENCH, HOME_PANES, OPENING, ROOM, SILL, TABLE, TABLE_LONG, YARD_WINDOWS } from "../../../made/things/poorHouse";
 import { ramp } from "../../../walkIn/building";
 
 const house = BUILDINGS.heritage_farmhouse;
@@ -32,8 +32,8 @@ export const POOR = {
   tableTo: { short: -0.89 + TABLE.first / 2, long: -0.89 - TABLE.first / 2 + TABLE_LONG },
   tableHigh: TABLE.high,
   bench: { x: 0.75, z: -1.85 },
-  /** The guest's stool, pushed in under the table's near end, and drawn out from it. */
-  guest: { in: { x: -1.14, z: -0.95 }, out: { x: -1.92, z: -0.95 } },
+  /** The guest's stool, pushed in under the table's near end but for a hand's breadth, so that it shows, and drawn out from it. */
+  guest: { in: { x: -1.24, z: -0.95 }, out: { x: -1.92, z: -0.95 } },
   host: { x: 2.72, z: -0.95 },
   /** Against the front wall, across from the table's middle: near the coals, and in the light over the table. Its open end is towards the door. */
   shelf: { x: 0.72, z: 1.1 },
@@ -62,6 +62,8 @@ export const LIES = { x: -1.5, z: POOR.bed.z, y: BED.high + 0.01, yaw: 90 } as c
 /** The ids of what the room is made of, for a level's outcomes and beats. */
 export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", bed: "bed", table: "table", bench: "bench", guest: "guest-stool", host: "host-stool", shelf: "shelf" } as const;
 
+/** How many rows of slopes the bank before the gallery is walked on as. */
+const BANK_ROWS = 4;
 /** The poor house's windows from the yard. */
 const HOME_WINDOWS = "home-windows";
 
@@ -82,16 +84,17 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
   const { left, right, front, back, floor } = ROOM;
   /** The trodden bank before the gallery, to walk up from the front and from both sides, where it is lower the further out one comes to it. */
   const slope = (name: string, { at: [x, y, z], size, slope: falls }: ReturnType<typeof ramp>): ShapeDef => ({ id: `${id}-${name}`, at: [at.x + x, base + y, at.z + z], size, ...(falls ? { slope: falls } : {}), undrawn: true, of: { building: id } });
-  const sides = [0, 1, 2].flatMap((i) => {
-    const deep = (BANK.foot - BANK.top) / 4;
-    const [from, to] = [BANK.top + deep * i, BANK.top + deep * (i + 1)];
-    const y = bankAt((BANK.from + BANK.to) / 2, to);
-    const run = (y / BANK.high) * BANK.side;
+  /** In rows from the gallery out: each goes down to the front, and to its two ends up to where that is as high. */
+  const bank = Array.from({ length: BANK_ROWS }, (_, i) => {
+    const [from, to] = [i, i + 1].map((n) => BANK.top + ((BANK.foot - BANK.top) * n) / BANK_ROWS) as [number, number];
+    const [high, low] = [from, to].map((z) => BANK.high * ((BANK.foot - z) / (BANK.foot - BANK.top))) as [number, number];
+    const run = (low / BANK.high) * BANK.side;
+    const [left, right] = [BANK.from - BANK.side, BANK.to + BANK.side];
     return [
-      slope(`bank-left-${i + 1}`, ramp("x", [from, to], { at: BANK.from - BANK.side, y: 0 }, { at: BANK.from - BANK.side + run, y })),
-      slope(`bank-right-${i + 1}`, ramp("x", [from, to], { at: BANK.to + BANK.side, y: 0 }, { at: BANK.to + BANK.side - run, y })),
+      slope(`bank-${i + 1}`, ramp("z", [left + run, right - run], { at: to, y: low }, { at: from, y: high })),
+      ...(low > 0.01 ? [slope(`bank-left-${i + 1}`, ramp("x", [from, to], { at: left, y: 0 }, { at: left + run, y: low })), slope(`bank-right-${i + 1}`, ramp("x", [from, to], { at: right, y: 0 }, { at: right - run, y: low }))] : []),
     ];
-  });
+  }).flat();
   return {
     ...placed,
     // The house's own lights are a bare room's.
@@ -112,8 +115,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       plain("left-wall", [left - 0.12, left + 0.12], [0.4, TOP], [house.walls[2]!.from, house.walls[2]!.to]),
       plain("front-left", [left, -3.6], [floor, TOP], [front - 0.05, front + 0.05]),
       plain("front-right", [-0.8, right], [floor, TOP], [front - 0.05, front + 0.05]),
-      slope("bank", ramp("z", [BANK.from, BANK.to], { at: BANK.foot, y: 0 }, { at: BANK.top, y: BANK.high })),
-      ...sides,
+      ...bank,
       // Nobody steps from it onto the stones under the wall.
       plain("over-the-stones", [-1, right], [floor, 1], [house.walls[1]!.at, house.plinths[0]!.max[2]]),
     ],

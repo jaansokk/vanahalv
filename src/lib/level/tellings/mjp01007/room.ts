@@ -47,7 +47,7 @@ const WARMS = waitsAt(BY_THE_HEARTH, { does: "warm-hands", yaw: towards(BY_THE_H
 
 /** The loaf in the middle of the table, and where its halves go. */
 const LOAF = top(0.4, -0.76);
-const HALVES = { "host-bread": top(PLACES.host.x - 0.02, TABLE.z + 0.2), "guest-bread": top(PLACES.guest.x + 0.32, TABLE.z + 0.12) } as const;
+export const HALVES = { "host-bread": top(PLACES.host.x - 0.02, TABLE.z + 0.2), "guest-bread": top(PLACES.guest.x + 0.32, TABLE.z + 0.12) } as const;
 const f = (ctx: LevelContext) => ctx.world.facts;
 
 // ---- The house.
