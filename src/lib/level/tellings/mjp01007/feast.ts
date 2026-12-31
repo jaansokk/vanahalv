@@ -5,33 +5,31 @@
 //
 // Pending review: that he takes the bread and stays isn't in the telling.
 
-import { type ArrivalDef, type CompanionChange, type LevelContext, type MomentDef, type Scene, type SeatDef } from "@vanahalv/level";
-import { BY_THE_FIRE, his, waitsAt } from "./cast";
-import { BENCH, BY_HIS_PLACE, FLOOR, PLACES, ROOM, STOOLS, TABLE } from "./room";
-import { ASH, by, FENCE, near, POOR_DOOR, STEP } from "./way";
+import { type ArrivalDef, type CompanionChange, type LevelContext, type MomentDef, type Scene } from "@vanahalv/level";
+import { BY_THE_FIRE, waitsAt } from "./cast";
+import { SEATS } from "./houses";
+import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
+import { ASH, beforeIt, by, FENCE, near, POOR_DOOR, seatAt, STEP } from "./way";
 import { LIFTS } from "./yard";
 
 const YARD = "poor-yard";
-const seatOf = ({ x, z, y }: { x: number; z: number; y: number }, yaw: number, ahead: number): SeatDef => ({ x: x + ahead * Math.sin((yaw * Math.PI) / 180), z: z + ahead * Math.cos((yaw * Math.PI) / 180), y: y + 0.42, yaw });
-const HOSTS_SEAT = seatOf(STOOLS.host, 270, 0.16);
-const GUESTS_SEAT = seatOf(STOOLS.out, 90, 0.16);
-const onBench = (x: number): SeatDef => ({ ...by(TABLE.left + x, BENCH.z + 0.14), y: FLOOR + 0.42, yaw: 0 });
-const SECOND = onBench(PLACES.second.x);
-const FOURTH = onBench(PLACES.fourth.x);
-/** Where each stands before sitting down: he behind the bench, since there is no way in between it and the table, and she by its near end, where he gets past her. They sit down while Elli is outdoors. */
-const BY_THE_BENCH = { kinsman: by(TABLE.left + PLACES.second.x, BENCH.z - 0.55, FLOOR), kinswoman: by(TABLE.left + 0.2, BENCH.z, FLOOR) } as const;
-
+const GUESTS_SEAT = seatAt(SEATS.guest);
 /** Beside his stool, once she has pulled it out for him. */
-const BY_HIS_STOOL = by(TABLE.left - 0.5, TABLE.z + 0.65, FLOOR);
+const BY_HIS_STOOL = beforeIt(SEATS.guest);
+/** Where the bread is held out to him: before his right hand, and his brother stands across from it, on the open side of the table. */
+const BREAD_AT = { x: GUESTS_SEAT.x + 0.25, z: GUESTS_SEAT.z + 0.3 } as const;
+const HE_BRINGS_IT = { x: BREAD_AT.x + 0.42, z: BREAD_AT.z + 0.38, y: FLOOR } as const;
 /** Where the rich brother waits for her, to one side of the way in, and where the host comes out to him behind the post. */
 export const HE_WAITS = { x: STEP.x + 1.15, z: STEP.z + 0.75 } as const;
 const THE_HOST = { x: STEP.x + 0.55, z: STEP.z + 0.6 } as const;
 const f = (ctx: LevelContext) => ctx.world.facts;
 const THE_ASH = { x: ASH.x - 1, z: 0, y: 1.2 } as const;
 
-const seated = (at: { x: number; z: number }, sit: SeatDef, does?: string): CompanionChange => waitsAt(at, { sit, ...(does ? { does } : {}) });
-const HOST_SITS = seated(BY_HIS_PLACE, HOSTS_SEAT);
-const KIN = { kinsman: seated(BY_THE_BENCH.kinsman, SECOND, his("kinsman", "spoon", "sit")), kinswoman: seated(BY_THE_BENCH.kinswoman, FOURTH, his("kinswoman", "spoon", "sit")) };
+const seated = (seat: (typeof SEATS)["host" | "guest"] | (typeof SEATS)["bench"][number], does?: string): CompanionChange => waitsAt(beforeIt(seat), { sit: seatAt(seat), ...(does ? { does } : {}) });
+const HOST_SITS = seated(SEATS.host);
+/** The first in goes along behind the bench to its far place, and the second sits down by its end. Between them is room for one more. They sit down while Elli is outdoors. */
+const [FAR, , BY_THE_END] = SEATS.bench;
+const KIN = { kinsman: seated(FAR!, "spoon"), kinswoman: seated(BY_THE_END!, "spoon") };
 
 const moments: MomentDef[] = [
   {
@@ -40,8 +38,8 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 1.6, waits: 3, quote: "all-his-kin", elli: { face: { x: FENCE, z: 0, y: 1.4 }, leaves: { x: [-3, THE_HOST.x + 0.5], z: [-4.6, THE_HOST.z + 0.5] } }, camera: { x: FENCE + 1, z: 0 } },
       { seconds: 2, waits: 2, walk: { rich: LIFTS.lane }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 1.6, does: { rich: his("rich", "raise-rail") }, objects: { rail: { state: "high" } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 1.8, waits: 4.5, does: { rich: his("rich", "hold-rail") }, walk: { kinsman: { x: FENCE + 3, z: -0.4 }, kinswoman: { x: FENCE + 1.8, z: -0.1 } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 2, z: 0 } },
+      { seconds: 1.6, does: { rich: "raise-rail" }, objects: { rail: { state: "high" } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 1, z: 0 } },
+      { seconds: 1.8, waits: 4.5, does: { rich: "hold-rail" }, walk: { kinsman: { x: FENCE + 3, z: -0.4 }, kinswoman: { x: FENCE + 1.8, z: -0.1 } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 2, z: 0 } },
     ],
   },
   {
@@ -49,22 +47,24 @@ const moments: MomentDef[] = [
     id: "confidence",
     beats: [
       { seconds: 0.8, waits: 2, walk: { poor: THE_HOST }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [STEP.x - 0.4, HE_WAITS.x + 0.5], z: [STEP.z - 0.5, HE_WAITS.z + 0.4] } } },
-      { seconds: 2.2, does: { poor: his("poor", "whisper") }, face: { poor: HE_WAITS, rich: THE_HOST } },
-      { seconds: 2.4, does: { poor: his("poor", "show-fold") }, face: { poor: HE_WAITS, rich: THE_HOST } },
+      { seconds: 2.2, does: { poor: "whisper" }, face: { poor: HE_WAITS, rich: THE_HOST } },
+      { seconds: 2.4, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent } },
-      { seconds: 4.2, away: null, quote: "the-same", does: { rich: his("rich", "try-fold") }, face: { rich: { x: FENCE, z: 0 } } },
+      { seconds: 4.2, away: null, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },
+  // Out from under the table's end it comes.
+  { id: "a-place-for-him", beats: [{ seconds: 0.3, waits: 2, elli: { face: { ...STOOL_OUT, y: FLOOR + 0.4 }, leaves: { x: [STOOL_OUT.x - 0.35, by(TABLE.left, 0).x], z: [STOOL_OUT.z - 0.3, STOOL_OUT.z + 0.3] } } }, { seconds: 1.1, glides: { "guest-stool": { to: STOOL_OUT } } }] },
   {
     // By his stool he lets go of his shirt, and sits. His brother comes round the table with bread, and holds it out.
     id: "his-stool",
     beats: [
-      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [by(TABLE.left - 1.1, 0).x, BY_HIS_PLACE.x + 0.4], z: [by(0, TABLE.z - 0.5).z, by(0, TABLE.z + 1.15).z] } } },
-      { seconds: 2, sit: { rich: GUESTS_SEAT } },
-      { seconds: 1.8, sit: { rich: GUESTS_SEAT }, does: { rich: his("rich", "bowl-up", "sit"), poor: his("poor", "tear-bread") } },
-      { seconds: 2, waits: 2.5, walk: { poor: by(TABLE.left + 0.35, TABLE.z + 0.75, FLOOR) } },
-      { seconds: 2.4, does: { poor: his("poor", "give-bread"), rich: his("rich", "bowl-down", "sit") }, face: { poor: by(TABLE.left - 0.3, TABLE.z) } },
-      { seconds: 3.4, does: { poor: his("poor", "give-bread"), rich: his("rich", "take-bread", "sit") }, face: { poor: by(TABLE.left - 0.3, TABLE.z) } },
+      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [GUESTS_SEAT.x - 0.5, HE_BRINGS_IT.x + 0.4], z: [GUESTS_SEAT.z - 0.4, HE_BRINGS_IT.z + 0.4] } } },
+      { seconds: 2, sit: { rich: GUESTS_SEAT }, walk: { poor: BY_HIS_PLACE } },
+      { seconds: 2.2, does: { rich: "bowl-up", poor: "tear-bread" }, face: { poor: GUESTS_SEAT }, objects: { "at-guest": { state: "none" }, "host-bread": { state: "torn" } } },
+      { seconds: 1.6, waits: 3, walk: { poor: HE_BRINGS_IT } },
+      { seconds: 1.6, does: { poor: "give-bread", rich: "bowl-down" }, face: { poor: BREAD_AT } },
+      { seconds: 3.4, does: { poor: "give-bread", rich: "take-bread" }, objects: { "at-guest": { state: "full" } }, face: { poor: BREAD_AT } },
     ],
   },
 ];
@@ -88,9 +88,9 @@ const arrivals: ArrivalDef[] = [
       companions: {
         ...KIN,
         poor: HOST_SITS,
-        rich: waitsAt(HE_WAITS, { does: his("rich", "try-fold") }),
+        rich: waitsAt(HE_WAITS, { does: "try-fold" }),
         tall: waitsAt(BY_THE_FIRE.tall),
-        bent: waitsAt(BY_THE_FIRE.bent, { does: his("bent", "warm-hands") }),
+        bent: waitsAt(BY_THE_FIRE.bent, { does: "warm-hands" }),
       },
       objects: { "ash-fire": { state: "burning" } },
       solve: "confided",
@@ -127,19 +127,19 @@ export const feastScene: Scene = {
       act: () => ({
         stage: "they-come",
         objects: { rail: { state: "high" } },
-        companions: { kinsman: waitsAt(BY_THE_BENCH.kinsman), kinswoman: waitsAt(BY_THE_BENCH.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
+        companions: { kinsman: waitsAt(beforeIt(FAR!)), kinswoman: waitsAt(beforeIt(BY_THE_END!)), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
         solve: "guests-in",
         checkpoint: "on-the-step",
       }),
     },
     {
       id: "pull-out-the-stool",
-      target: { object: "guest-stool" },
+      target: { place: { location: ROOM, ...by(TABLE.left - 0.05, TABLE.z + 0.28, FLOOR + 0.45) } },
       prompt: "pull-stool",
       reach: 1.2,
       consequential: true,
       offered: (ctx) => ctx.solved("confided") && f(ctx).chosen === null && ctx.world.carrying === null,
-      act: () => ({ objects: { "guest-stool": { place: { location: ROOM, ...STOOLS.out } } }, companions: { rich: waitsAt(BY_HIS_STOOL) }, facts: { chosen: "the-stool" } }),
+      act: () => ({ stage: "a-place-for-him", objects: { "guest-stool": { place: { location: ROOM, ...STOOL_OUT } } }, companions: { rich: waitsAt(BY_HIS_STOOL) }, facts: { chosen: "the-stool" } }),
     },
   ],
   arrivals,

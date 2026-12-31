@@ -1,10 +1,10 @@
 // Those who go with Elli, and those she meets.
 
 import { placePerson, type CompanionChange, type CompanionDef, type Line, type Spot } from "@vanahalv/level";
-import { move, person, stateOf } from "./standin";
-import { FIRE, SEAM } from "./way";
+import { IN_BED } from "./houses";
+import { beforeIt, FIRE, seatAt, SEAM } from "./way";
 
-export const MADE = { poor: person("man-poor", "man-bareheaded"), rich: person("man-rich", "man-stout"), kinsman: "man-young", kinswoman: "woman-plain", tall: "traveller-tall", bent: "traveller-bent" } as const;
+export const MADE = { poor: "man-poor", rich: "man-rich", kinsman: "man-young", kinswoman: "woman-plain", tall: "traveller-tall", bent: "traveller-bent" } as const;
 export type Who = keyof typeof MADE;
 
 /** The poor house's door is 1.7 m high, and nobody bends their head yet. */
@@ -23,7 +23,7 @@ export const BY_THE_FIRE = {
 } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
-  { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", x: -3.1, z: -5.4, y: 0.45 } },
+  { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", ...beforeIt(IN_BED) }, stays: { sit: seatAt(IN_BED), does: "sleep-cold" } },
   cast("rich"),
   cast("kinsman"),
   cast("kinswoman"),
@@ -39,13 +39,6 @@ export const NAMES: Readonly<Record<string, Line>> = {
   tall: ["the tall traveller", "pikk rändaja"],
   bent: ["the bent traveller", "küürus rändaja"],
 };
-
-/** The coals gathered to the brink of the shirt, and falling off the shovel. */
-export const ROLLED = stateOf("shirt-of-coals", "rolled", "full");
-export const TIPPING = stateOf("fire-shovel", "tipping", "coals");
-
-/** A person's movement by name, or a plainer one until it is built. */
-export const his = (who: Who, name: string, instead?: string): string => move(MADE[who], name, instead);
 
 /** Which location a spot is in, for whoever is told to wait there. */
 export const whereabouts = ({ x, z }: Spot): string => {

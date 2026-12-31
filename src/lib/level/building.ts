@@ -9,6 +9,7 @@ import type { Panel } from "../buildings";
 import { leafBoxes } from "../walkIn/door";
 import { partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type PartBox, type WalkIn } from "../walkIn/building";
 import type { Covering } from "../walkIn/coverings";
+import type { RoofSnow } from "../walkIn/roofSnow";
 import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LevelContext, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
 
 /** How a level uses one of a building's rooms: the location it becomes. */
@@ -29,6 +30,8 @@ export interface BuildingUse {
   yaw?: 0 | 90 | 180 | 270;
   /** Its roof's covering, one of those the building says suit it: its usual one by default. Give every building of a location the same. */
   covering?: Covering;
+  /** Snow on its roofs, `thin` or `thick`, and where it is `thawed`: none by default. */
+  snow?: RoofSnow;
   /** The location its outer doorways open onto. */
   outside: Id;
   /** The rooms the level uses, by the building's names for them. One left out has no location, sill or light. */
@@ -299,7 +302,7 @@ export function writeOut(b: WalkIn, use: BuildingUse): PlacedBuilding {
       ...(l.window ? { window: true } : {}),
     });
   }
-  placed.buildings.push({ id: use.id, building: b.id, at: use.at, yaw: use.yaw ?? 0, ...(use.covering ? { covering: use.covering } : {}), area: areaIn(f, groundOf(b)), ...(doorways.length ? { doorways } : {}) });
+  placed.buildings.push({ id: use.id, building: b.id, at: use.at, yaw: use.yaw ?? 0, ...(use.covering ? { covering: use.covering } : {}), ...(use.snow ? { snow: use.snow } : {}), area: areaIn(f, groundOf(b)), ...(doorways.length ? { doorways } : {}) });
   return placed;
 }
 

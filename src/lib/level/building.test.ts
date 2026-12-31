@@ -355,6 +355,24 @@ describe("a roof's covering", () => {
   });
 });
 
+describe("snow on a roof", () => {
+  const uses = use({ rooms: {} });
+  const snow = { lies: "thin", thawed: [{ x: 1, z: 0, radius: 1.2 }] } as const;
+
+  it("is written down when a level asks for it", () => {
+    expect(writeOut(twoRooms, uses).buildings[0]).not.toHaveProperty("snow");
+    expect(writeOut(twoRooms, { ...uses, snow }).buildings[0]!.snow).toEqual(snow);
+  });
+
+  it("is a problem where it lies in a way there isn't, or is thawed nowhere in particular", () => {
+    const { opened: _, leaves: __, ...placed } = writeOut(twoRooms, { ...uses, snow });
+    const lying = (s: unknown) => said(level({ ...placed, buildings: placed.buildings.map((b) => ({ ...b, snow: s }) as typeof b) }), { catalog: { ...LIBRARY_CATALOG, buildings: [twoRooms] } });
+    expect(lying(snow)).toEqual([]);
+    expect(lying({ lies: "deep" })).toEqual([expect.stringMatching(/^malformed .*thin or thick/)]);
+    expect(lying({ lies: "thin", thawed: [{ x: 1, z: 0 }] })).toEqual([expect.stringMatching(/^malformed .*radius/)]);
+  });
+});
+
 describe("a walk level", () => {
   it("has the building in a yard and across a lane, with a door to open at each doorway", () => {
     const m = walkLevel("heritage_farmhouse");

@@ -8,7 +8,7 @@ import type { ShapeDef } from "../contract";
 import { LAND_KINDS, PLANT_IDS } from "./contract";
 import { stretch } from "./lines";
 import { BORDER } from "./borders";
-import { isUndergrowth, MOST_PLANTS } from "./planting";
+import { formOf, isUndergrowth, MOST_PLANTS } from "./planting";
 
 type Add = (code: "bad-landscape" | "unknown-reference", path: string, message: string) => void;
 type Obj = Record<string, unknown>;
@@ -146,7 +146,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
       if (used.get(id as string) !== "a bound" || !s) bad(`${at}.along[${j}]`, `${JSON.stringify(id)} isn't one of the bounds.`);
       else plants += Math.max(s.size[0], s.size[2]) * BORDER.plants;
     });
-    const low = PLANT_IDS.filter((p) => p === "bush" || p === "tall-grass" || p === "reeds" || p === "stone");
+    const low = PLANT_IDS.filter((p) => ["bush", "tall-grass", "reeds", "stone"].includes(formOf(p)));
     if (b.mix !== undefined && !(isObj(b.mix) && Object.keys(b.mix).length > 0 && Object.entries(b.mix).every(([id, share]) => oneOf(low, id) && isNum(share) && share > 0))) bad(`${at}.mix`, `mix names what grows in it, of ${low.join(", ")}, each with its share.`);
     if (b.size !== undefined && !(isPair(b.size) && isIn(LIMITS.border, b.size[0]) && isIn(LIMITS.border, b.size[1]))) bad(`${at}.size`, `size is [least, most], from ${LIMITS.border.join(" to ")}.`);
   });
@@ -154,7 +154,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
   list("standing").forEach((s, i) => {
     const at = `standing[${i}]`;
     if (!isObj(s)) return bad(at, "Standing is { shapes, of }.");
-    const stands = PLANT_IDS.filter((p) => p !== "tall-grass" && p !== "reeds" && !isUndergrowth(p));
+    const stands = PLANT_IDS.filter((p) => formOf(p) !== "tall-grass" && p !== "reeds" && !isUndergrowth(p));
     if (!oneOf(stands, s.of)) bad(`${at}.of`, `A shape can be drawn as ${stands.join(", ")}, not ${JSON.stringify(s.of)}.`);
     if (s.size !== undefined && !isIn(LIMITS.tree, s.size)) bad(`${at}.size`, `size is a number from ${LIMITS.tree.join(" to ")}.`);
     names(s, at).forEach((id, j) => {

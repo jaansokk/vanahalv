@@ -85,6 +85,15 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 
 - The two boards along each hip, where the boards of both slopes end.
 
+**Snow on any of them: shape references**
+
+- [File:Piiri kõrts talvel.JPG, an old inn at Vastseliina](https://commons.wikimedia.org/wiki/File:Piiri_k%C3%B5rts_talvel.JPG). Ivo Kruusamägi, 2008, Wikimedia Commons. CC BY-SA 3.0. Taken from it: how thin snow goes first along the ridge and high up, and holds in ragged patches lower down.
+- [File:Võõpsu alevik 1921.jpg](https://commons.wikimedia.org/wiki/File:V%C3%B5%C3%B5psu_alevik_1921.jpg). Maker not stated, 1921, Wikimedia Commons. Public domain. Taken from it: roofs evenly white to their edges over dark walls.
+
+**Snow on any of them: guessed**
+
+- How it lies on thatch, how deep it is and its edge at the eaves: no photo of a thatched roof under snow was found.
+
 ### House with two heated rooms
 
 `house_two_rooms`. A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
@@ -2297,6 +2306,16 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: How snow lies along the top of bare branches and leaves their undersides dark.
 - Changed: Bent over much further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.
 - Guessed: Its lean, its two forks, its roots and their hollows. The rail and the stones that hold its foot.
+
+### Old crooked ash beside a lane, in snow, with a hollow for a fire between its roots
+
+`ash-by-the-lane-snow`. Pending Kaisa Langer's review.
+
+- File:Jesion wyniosły w Bobrownikach Śląskich (2).jpg, PanRedaktor, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Jesion_wynios%C5%82y_w_Bobrownikach_%C5%9Al%C4%85skich_(2).jpg) · Licence: CC BY-SA 4.0. Taken from it: An old ash in winter: a trunk that divides low into bent limbs, an open crown, and thick twigs that turn up.
+- File:20171209Fraxinus excelsior1.jpg, AnRo0002, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20171209Fraxinus_excelsior1.jpg) · Licence: CC0. Taken from it: How a young ash's lower branches arch down and turn up again, and its grey bark.
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: How snow lies along the top of bare branches and leaves their undersides dark.
+- Changed: Bent over further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean, its forks and its roots, with the hollow between two of them.
 
 ### Spruce bent under snow
 

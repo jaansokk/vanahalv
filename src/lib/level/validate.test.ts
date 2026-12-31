@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { placeMade } from "../made/place";
 import type { LevelModule, ObjectDef } from "./contract";
 import yard from "./fixtures/practice-yard.level";
+import { startLevel } from "./state";
 import { validateLevel, type LevelValidation, type ProblemCode } from "./validate";
 
 /** A small valid level, with `change` applied to a copy. */
@@ -1351,6 +1352,19 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (at(m, "companions").walks = true))).toEqual([]);
     for (const wades of [-0.1, 0.4, "deep"]) expect(found((m) => (at(m, "companions").wades = wades))).toEqual([["bad-geometry", "companions[0].wades"]]);
     expect(found((m) => (at(m, "companions").wades = 0.05))).toEqual([]);
+  });
+
+  it("takes one that starts asleep or seated, and refuses what it can't do, or doesn't start waiting for", () => {
+    const seat = { x: 8, y: 0.4, z: 0.6, yaw: 0 };
+    const stays = (how: unknown) => found((m) => (at(m, "companions", 1).stays = how));
+    expect(stays({ sit: seat })).toEqual([]);
+    expect(stays({ does: "stand" })).toEqual([]);
+    expect(stays({ does: "melts" })).toEqual([["unknown-reference", "companions[1].stays"]]);
+    expect(stays({ sit: seat, does: "stand" })).toEqual([["unknown-reference", "companions[1].stays"]]);
+    expect(stays("asleep")).toContainEqual(["malformed", "companions[1].stays"]);
+    expect(found((m) => (at(m, "companions").stays = { sit: seat }))).toContainEqual(["bad-companion", "companions[0].stays"]);
+    const started = startLevel(joined((m) => (at(m, "companions", 1).stays = { sit: seat })) as unknown as LevelModule);
+    expect(started.ok && started.state.world.companions!.birch).toEqual({ doing: "waiting", place: { location: "lane", x: 8, z: 0.8 }, stays: { sit: seat } });
   });
 
   it("refuses a checkpoint without room beside it for everyone", () => {

@@ -27,7 +27,7 @@ const level: LevelModule = defineLevel({
   sources: [...poor.sources, ...rich.sources],
   shapes: [{ id: "ground", at: [-20, -0.25, -3], size: [62, 0.5, 26] }, ...poor.shapes, ...rich.shapes],
   objects: [...poor.objects, ...rich.objects],
-  companions: ["host", "one", "two", "three", "bed"].map((id) => ({ id, name: "thing", ...placePerson("man-plain"), starts: "waiting" as const, waits: { location: "poor-room", x: -2.1, z: 0.5, y: ROOM.floor } })),
+  companions: ["host", "one", "two", "three", "sleeper"].map((id) => ({ id, name: "thing", ...placePerson("man-plain"), starts: "waiting" as const, waits: { location: "poor-room", x: -2.1, z: 0.5, y: ROOM.floor } })),
   interactions: [
     { id: "eat", target: { object: POOR_IDS.table }, prompt: "thing", offered: (c) => c.world.objects[POOR_IDS.room]?.state === "new", act: () => ({ stage: "supper" }) },
     { id: "open", target: { object: "poor-door" }, prompt: "thing", offered: (c) => c.world.objects["poor-door"]?.state === "shut", act: () => ({ objects: { "poor-door": poor.opened["poor-door"]! } }) },
@@ -41,9 +41,9 @@ const level: LevelModule = defineLevel({
         {
           seconds: 6,
           objects: { ...MENDED, [POOR_IDS.guest]: { state: "there", at: { ...POOR.guest.out, y: ROOM.floor } } },
-          walk: { host: before(SEATS.host), one: before(SEATS.bench[0]!), two: before(SEATS.bench[1]!), three: before(SEATS.bench[2]!), bed: before(SEATS.bed) },
+          walk: { host: before(SEATS.host), one: before(SEATS.bench[0]!), two: before(SEATS.bench[1]!), three: before(SEATS.bench[2]!), sleeper: before(SEATS.bed) },
         },
-        { seconds: 4, elli: { sit: seat(SEATS.guest), eats: true }, sit: { host: seat(SEATS.host), one: seat(SEATS.bench[0]!), two: seat(SEATS.bench[1]!), three: seat(SEATS.bench[2]!), bed: seat(SEATS.bed) } },
+        { seconds: 4, elli: { sit: seat(SEATS.guest), eats: true }, sit: { host: seat(SEATS.host), one: seat(SEATS.bench[0]!), two: seat(SEATS.bench[1]!), three: seat(SEATS.bench[2]!), sleeper: seat(SEATS.bed) } },
       ],
     },
     { id: "mending", beats: MENDING }, { id: "opens", beats: [{ seconds: 1, objects: doorStands("shaken") }, { seconds: 2, objects: doorStands("open") }, { seconds: 2, objects: windowsAre("dark") }] },
@@ -151,7 +151,8 @@ describe("the two houses", () => {
 
   it("put out every light of the rich house with its windows, and stay within four sources to a room", () => {
     expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => o.glowsWith === RICH_IDS.fire)).toBe(true);
-    expect(poor.sources).toHaveLength(4);
+    // One of the four is left for the coals.
+    expect(poor.sources).toHaveLength(3);
     expect(rich.sources.length).toBeLessThanOrEqual(4);
   });
 });

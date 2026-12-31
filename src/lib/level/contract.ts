@@ -280,6 +280,8 @@ export interface BuildingDef {
   yaw?: number;
   /** What its roof is covered with, for a catalogue building that can take more than one: its usual covering by default. */
   covering?: "thatch" | "shingle" | "plank";
+  /** Snow on its roofs, thin and patchy or thick and even: none by default. It lies on no chimney, and `thawed` keeps it off other places in the building's own frame, as over a hearth. */
+  snow?: { lies: "thin" | "thick"; thawed?: readonly { x: number; z: number; radius: number }[] };
   /** The ground its walls stand round. Nothing else of the level stands across its edge. */
   area: Area;
   doorways?: readonly DoorwayDef[];
@@ -742,6 +744,8 @@ export interface CompanionDef {
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
   waits?: Place;
+  /** How it stays there then, as asleep in its bed, until it is told something else. */
+  stays?: StaysDef;
 }
 
 /**

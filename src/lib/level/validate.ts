@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { HAT_FILLS, type HatFill } from "../figures/held";
 import { findThing, layersOf, PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
-import { WALK_INS, type WalkIn } from "../walkIn";
+import { SNOW_LOADS, WALK_INS, type WalkIn } from "../walkIn";
 import { bearsOf, LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { iceOf, isOn, MIRRORS } from "../traversal/ice";
@@ -33,7 +33,7 @@ import { DEFAULT_REACH, groundDistance, inArea, locationAt, LOCATION_MARGIN } fr
 import { booksSeen, clearReach, ownerOf, REACH_HIGH, REACH_LIFT, reachOf, reachPoint, tiptoeGain, worldTerrain } from "./reach";
 import { readIn } from "./passages";
 import { PACE, PAGE_LINES, PAGE_MOST, linesOf, pairPhrases, phrasesOf } from "./reading";
-import { contextOf, isFailureKind, isJson, startLevel } from "./state";
+import { contextOf, isFailureKind, isJson, isStays, startLevel } from "./state";
 import { HOLDS, sizeOf } from "./holding";
 import { SETS } from "./setDown";
 import { WORK } from "./work";
@@ -502,6 +502,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
     const found = (catalog.buildings ?? WALK_INS).find((x) => x.id === b.building);
     if (found && b.covering !== undefined && !(found.coverings as readonly unknown[] | undefined)?.includes(b.covering)) add("bad-building", `${path}.covering`, `${b.building} doesn't take ${JSON.stringify(b.covering)} on its roof: it takes ${found.coverings?.join(", ") ?? "only its own thatch"}.`);
+    if (b.snow !== undefined) {
+      const thawed = isRecord(b.snow) ? (b.snow.thawed ?? []) : null;
+      const placed = Array.isArray(thawed) && thawed.every((t) => isRecord(t) && isNumber(t.x) && isNumber(t.z) && isNumber(t.radius) && t.radius > 0);
+      if (!isRecord(b.snow) || !(SNOW_LOADS as readonly unknown[]).includes(b.snow.lies) || !placed) add("malformed", `${path}.snow`, `Snow on a roof is { lies, thawed? }: lies is ${SNOW_LOADS.join(" or ")}, and thawed a list of { x, z, radius } in the building's own frame.`);
+    }
     if (!found) add("missing-asset", `${path}.building`, `The catalogue has no building ${JSON.stringify(b.building)} to walk into. Hold its place with rough boxes, and say what it is in proposed.`);
     else if (known) buildings.set(b.id as string, found);
   });
@@ -877,6 +882,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
     else if (c.starts === "waiting") add("bad-companion", `${path}.waits`, "A companion that starts waiting needs a place to wait at.");
+    if (c.stays !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.stays`, 'Only a companion that starts "waiting" has a way it stays there.');
+    else if (c.stays !== undefined && !isStays(c.stays)) add("malformed", `${path}.stays`, "One that waits sits, or does one of its movements, or one it does on a seat.");
   });
 
   // The basket on Elli's arm.
@@ -1974,6 +1981,8 @@ function checkCompanions(module: LevelModule, state: LevelState, add: (code: Pro
     if (c.doing !== "waiting" || !c.place) continue;
     const i = module.companions.findIndex((x) => x.id === id);
     stands("bad-companion", c.place, module.companions[i]!.waits ? `companions[${i}].waits` : "begin", `"${id}" waits`);
+    const unknown = c.stays && unknownInOutcome(module, { companions: { [id]: c } });
+    if (unknown) add("unknown-reference", `companions[${i}].stays`, `There isn't ${unknown}.`);
   }
   module.moments?.forEach((x, i) =>
     x.beats.forEach((b, j) => {

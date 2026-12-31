@@ -62,6 +62,61 @@ const slope = (s: keyof typeof SLOPES) => Math.atan(SLOPES[s]);
 const ASH_LINE: V3[] = [[0, -0.25, -1.62], [-0.05, 0.45, -1.68], [-0.13, 1.2, -1.62], [-0.1, 1.9, -1.36], [0, 2.5, -1.02], [0.04, 3.05, -0.74], [-0.12, 3.8, -0.38], [-0.42, 4.6, -0.12], [-0.5, 5.4, -0.15], [-0.2, 6.3, -0.4], [-0.12, 7.2, -0.35], [-0.45, 8.1, -0.55]];
 const ASH_ROOTS: readonly Root[] = [[0.2, 1.9, 0.16], [1.25, 1.1, 0.12], [2.2, 1.2, 0.13], [3.2, 1.9, 0.16], [4.05, 1.95, 0.18], [5.35, 1.9, 0.18]];
 
+/** What sets one old ash apart from another: its trunk, its lowest limbs, its roots and the stubs of its dead branches. The rest of its crown is the same. */
+interface AshForm {
+  line: V3[];
+  /** Where its roots leave it, on the ground. */
+  foot: V3;
+  roots: readonly Root[];
+  /** Great roots that go their own way, besides those. The trunk swells towards them as towards the others. */
+  great: readonly Branch[];
+  swells: readonly Root[];
+  low: readonly Branch[];
+  stubs: readonly Branch[];
+  /** How finely its trunk is made: round it, and along it. */
+  fine: readonly [sides: number, steps: number];
+}
+
+const OVER_LANE: AshForm = {
+  line: ASH_LINE,
+  foot: [0, 0, -1.62],
+  roots: ASH_ROOTS,
+  great: [],
+  swells: [],
+  low: [
+    // The great limb over the lane, and the branch whose crotch is the low fork, are set by where the rail lies in them.
+    branch([[-0.02, 2.4, -1.12], [0.48, 2.7, -0.85], [0.88, 2.98, -0.52], [1.18, 3.3, 0.2], [1.2, 3.5, 1.0], [1.45, 3.45, 1.7], [1.75, 3.7, 2.35], [1.8, 4.25, 2.8]], 0.23, 0.035, 1, 0.38),
+    branch([[0.0, 1.55, -1.4], [0.46, 1.86, -1.08], [0.74, 2.18, -1.02], [0.86, 2.7, -1.15], [1.15, 3.2, -1.4], [1.35, 3.95, -1.5]], 0.125, 0.025, 1, 0.4),
+  ],
+  stubs: [
+    // The stub of a branch long dead, where the rail catches when it falls, and another higher up.
+    branch([[0, 0.78, -1.62], [0.34, 0.9, -1.36], [0.62, 0.995, -1.2]], 0.1, 0.075, 1, 0.42, true),
+    branch([[-0.1, 2.1, -1.3], [-0.5, 2.4, -1.05], [-0.72, 2.75, -1.0]], 0.13, 0.085, 1, 0.38, true),
+  ],
+  fine: [100, 62],
+};
+
+/**
+ * The same ash a step further back, with nothing in the lane or low over it. On its left two great roots
+ * part round a hollow where a small fire can burn: the higher one runs behind it, and the short one ends beside it.
+ */
+const BY_LANE: AshForm = {
+  line: [[0, -0.25, -1.76], [-0.05, 0.45, -1.82], [-0.13, 1.2, -1.82], [-0.1, 1.9, -1.72], [0, 2.5, -1.42], [0.04, 3.05, -0.94], ...ASH_LINE.slice(6)],
+  foot: [0, 0, -1.76],
+  roots: [[0.35, 1.7, 0.16], [1.45, 0.62, 0.12], [4.6, 1.6, 0.17], [5.6, 1.9, 0.18]],
+  great: [
+    branch([[-0.1, 0.3, -1.98], [-0.6, 0.24, -2.22], [-1.15, 0.19, -2.43], [-1.75, 0.17, -2.54], [-2.3, 0.08, -2.5], [-2.8, 0.02, -2.6], [-3.3, -0.16, -2.56]], 0.34, 0.11, 1, 0.42),
+    branch([[-0.1, 0.24, -1.62], [-0.55, 0.15, -1.48], [-0.95, 0.09, -1.42], [-1.3, 0.02, -1.38], [-1.62, -0.11, -1.4]], 0.24, 0.08, 1, 0.4),
+  ],
+  swells: [[3.5, 3, 0.2], [2.75, 1.5, 0.15]],
+  low: [
+    branch([[-0.02, 2.45, -1.46], [0.48, 2.77, -1.12], [0.88, 3.05, -0.68], [1.18, 3.32, 0.1], [1.2, 3.52, 0.95], [1.45, 3.47, 1.7], [1.75, 3.7, 2.35], [1.8, 4.25, 2.8]], 0.23, 0.035, 1, 0.38),
+    branch([[0.0, 1.7, -1.66], [0.48, 2.02, -1.58], [0.8, 2.36, -1.6], [0.95, 2.86, -1.72], [1.22, 3.4, -1.85], [1.4, 4.1, -1.9]], 0.125, 0.025, 1, 0.4),
+  ],
+  stubs: [branch([[-0.1, 2.15, -1.5], [-0.46, 2.4, -1.34], [-0.64, 2.66, -1.28]], 0.12, 0.08, 1, 0.38, true)],
+  fine: [72, 46],
+};
+
 interface Grown {
   trunk: Branch;
   limbs: Branch[];
@@ -69,15 +124,11 @@ interface Grown {
   roots: Branch[];
 }
 
-function ashGrown(): Grown {
+function ashGrown(form: AshForm): Grown {
   const random = mulberry32(4107);
-  const t = branch(ASH_LINE, 0.5, 0.05);
-  // The great limb over the lane, and the branch whose crotch is the low fork, are set by where the rail lies in them.
-  const great = branch([[-0.02, 2.4, -1.12], [0.48, 2.7, -0.85], [0.88, 2.98, -0.52], [1.18, 3.3, 0.2], [1.2, 3.5, 1.0], [1.45, 3.45, 1.7], [1.75, 3.7, 2.35], [1.8, 4.25, 2.8]], 0.23, 0.035, 1, 0.38);
-  const low = branch([[0.0, 1.55, -1.4], [0.46, 1.86, -1.08], [0.74, 2.18, -1.02], [0.86, 2.7, -1.15], [1.15, 3.2, -1.4], [1.35, 3.95, -1.5]], 0.125, 0.025, 1, 0.4);
+  const t = branch(form.line, 0.5, 0.05);
   const limbs = [
-    great,
-    low,
+    ...form.low,
     branch([[0, 3.1, -0.75], [-0.6, 3.55, -0.95], [-1.35, 3.85, -1.25], [-2.1, 4.35, -1.2], [-2.6, 5.15, -1.35], [-2.75, 6.0, -1.25]], 0.2, 0.03, 1, 0.33),
     branch([[-0.3, 4.3, -0.2], [0.4, 4.85, -0.35], [1.2, 5.25, -0.3], [1.75, 5.95, -0.5], [1.95, 6.9, -0.45]], 0.16, 0.03, 1, 0.26),
     branch([[-0.45, 4.8, -0.1], [-0.95, 5.35, 0.35], [-1.55, 5.7, 0.7], [-2.0, 6.4, 0.7], [-2.1, 7.2, 0.85]], 0.14, 0.03, 1, 0.24),
@@ -95,24 +146,34 @@ function ashGrown(): Grown {
   const last = sprout(top, random, { count: 6, from: 0.3, angle: [0.5, 0.9], long: 0.38, thick: 0.5, tip: 0.014, crook: 0.2, lift: 0.35, up: 0.8 });
   twigs.push(...last);
   for (const s of last) twigs.push(...sprout(s, random, { count: 6, from: 0.3, angle: [0.5, 0.95], long: 0.5, thick: 0.6, tip: 0.011, crook: 0.14, lift: 0.5, up: 0.85, pairs: true, steps: 3 }));
-  return { trunk: t, limbs, twigs, roots: rootsOf([0, 0, -1.62], ASH_ROOTS, random) };
+  return { trunk: t, limbs, twigs, roots: [...form.great, ...rootsOf(form.foot, form.roots, random)] };
 }
 
 const ashThick = (t: number) => mix(0.5, 0.34, ease(0, 0.4, t)) * mix(1, 0.14, ease(0.32, 1, t));
 
-/** The ash and its rail, bare or with snow lying on it. */
-export function ash(snow: boolean): Drawn[] {
-  const { limbs, twigs, roots, trunk: t } = ashGrown();
+/** An ash's wood, and the snow on it if it has any. */
+function ashWood(form: AshForm, snow: boolean): { wood: Drawn[]; snow: Drawn[] } {
+  const { limbs, twigs, roots, trunk: t } = ashGrown(form);
+  const [sides, steps] = form.fine;
   const wood: BufferGeometry[] = [
-    trunk(ASH_LINE, ashThick, 9.2, ASH_ROOTS, { steps: 62, seed: 3 }),
+    trunk(form.line, ashThick, 9.2, [...form.roots, ...form.swells], { sides, steps, seed: 3 }),
     ...limbs.map((l, i) => wooden(l, i + 11, undefined, 26)),
     ...roots.map((r, i) => wooden(r, i + 31, undefined, 10)),
     ...twigs.map((b, i) => wooden(b, i + 60)),
-    // The stub of a branch long dead, where the rail catches when it falls, and another higher up.
-    wooden(branch([[0, 0.78, -1.62], [0.34, 0.9, -1.36], [0.62, 0.995, -1.2]], 0.1, 0.075, 1, 0.42, true), 7, 9, 5),
-    wooden(branch([[-0.1, 2.1, -1.3], [-0.5, 2.4, -1.05], [-0.72, 2.75, -1.0]], 0.13, 0.085, 1, 0.38, true), 8, 9, 5),
+    ...form.stubs.map((b, i) => wooden(b, i + 7, 9, 5)),
   ];
-  const out: Drawn[] = wood.map((geometry) => ({ surface: "barkGrey", geometry }));
+  return { wood: wood.map((geometry) => ({ surface: "barkGrey", geometry })), snow: snow ? ashSnow([t, ...limbs], twigs, roots, form.great.length, form.stubs[form.stubs.length - 1]!) : [] };
+}
+
+/** The ash that stands clear of the lane, in snow. */
+export const ashByLane = (): Drawn[] => {
+  const { wood, snow } = ashWood(BY_LANE, true);
+  return [...wood, ...snow];
+};
+
+/** The ash and its rail, bare or with snow lying on it. */
+export function ash(snow: boolean): Drawn[] {
+  const { wood: out, snow: lying } = ashWood(OVER_LANE, snow);
   // On the near side the rail's foot stands on a flat stone, and against a bigger one.
   out.push(
     { surface: "fieldstone", geometry: put(ball(1, [0.3, 0.17, 0.24], 0.16, 3, 1.3), [0.5, 0.135, 1.44]) },
@@ -123,19 +184,23 @@ export function ash(snow: boolean): Drawn[] {
   const way = (s: number, dy = 0): V3 => [RAIL.x, RAIL.y + Math.sin(a) * s + Math.cos(a) * dy, RAIL.z - Math.cos(a) * s + Math.sin(a) * dy];
   out.push({ part: "rail", surface: "woodPale", geometry: rod(way(-0.08), way(RAIL.long - 0.08), RAIL.r, RAIL.r * 0.8, 9, 0.006) });
   for (const [s, k] of [[0.7, 1], [1.35, -1], [2.05, 1], [2.75, -1]] as const) out.push({ part: "rail", surface: "wood", geometry: put(ball(0.03, [1, 1, 1.2], 0.2, 1), plus(way(s, 0.022), [0.03 * k, 0, 0])) });
-  if (snow) out.push(...ashSnow([t, ...limbs], twigs, roots));
+  out.push(...lying);
+  // On the two bigger stones.
+  if (snow) for (const geometry of [put(ball(1, [0.31, 0.1, 0.2], 0.14, 2, 1.4), [0.56, 0.415, 1.83]), put(ball(1, [0.13, 0.05, 0.11], 0.14, 2, 1.4), [0.12, 0.185, 1.66])]) out.push({ surface: "snow", geometry });
   return out;
 }
 
-function ashSnow(big: Branch[], twigs: Branch[], roots: Branch[]): Drawn[] {
+function ashSnow(big: Branch[], twigs: Branch[], roots: Branch[], great: number, stub: Branch): Drawn[] {
   const pads: (BufferGeometry | null)[] = [];
   const [t, ...limbs] = big;
   pads.push(snowOn({ ...t!, r0: 0.42, r1: 0.06 }, 0.07, 1, 0.3, 0.98));
   limbs.forEach((l, i) => pads.push(snowOn(l, 0.13, i + 2, 0.12, 0.97)));
-  roots.forEach((r, i) => pads.push(snowOn({ ...r, r0: r.r0 * 1.12 }, 0.075, i + 20, 0.3, 0.85)));
+  // The great roots come first, and carry it from the trunk on.
+  roots.forEach((r, i) => pads.push(snowOn({ ...r, r0: r.r0 * 1.12 }, i < great ? 0.09 : 0.075, i + 20, i < great ? 0.14 : 0.3, 0.85)));
   twigs.forEach((b, i) => pads.push(snowOn(b, b.r0 > 0.03 ? 0.08 : 0.05, i + 40, 0.08, 0.95)));
-  // On the two bigger stones, and on the broken stub up on the left.
-  pads.push(put(ball(1, [0.31, 0.1, 0.2], 0.14, 2, 1.4), [0.56, 0.415, 1.83]), put(ball(1, [0.13, 0.05, 0.11], 0.14, 2, 1.4), [0.12, 0.185, 1.66]), put(ball(1, [0.09, 0.06, 0.09], 0.14, 1), [-0.72, 2.77, -1.0]));
+  // On the broken stub up on the left.
+  const [x, y, z] = stub.line[2]!;
+  pads.push(put(ball(1, [0.09, 0.06, 0.09], 0.14, 1), [x, y + 0.02, z]));
   return pads.filter((g): g is BufferGeometry => g !== null).map((geometry) => ({ surface: "snow", geometry }));
 }
 

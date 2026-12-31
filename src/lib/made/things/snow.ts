@@ -1,12 +1,12 @@
 // Winter: snow on the ground and drifted against a wall, a spruce and a birch under snow and
-// frost, and the old ash (./trees.ts) with snow lying on it.
+// frost, and the old ash (./trees.ts), over a lane and beside one, with snow lying on it.
 
 import type { BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
 import type { MadeThing, Reference } from "../contract";
 import { rod, type Drawn, type V3 } from "../kit";
 import { bough, branch, cross, ease, every, grown, Leaves, mix, plus, rolls, skin, stem, strewn, toned, unit, wooden, type Random } from "../growing";
-import { ash, ASH_BODY, ASH_REFERENCES, ASH_STATES } from "./trees";
+import { ash, ASH_BODY, ASH_REFERENCES, ASH_STATES, ashByLane } from "./trees";
 
 const commons = (file: string) => `https://commons.wikimedia.org/wiki/File:${file}`;
 const COMMONS = "Wikimedia Commons";
@@ -14,6 +14,8 @@ const COMMONS = "Wikimedia Commons";
 const haanja: Reference = { title: "File:Haanja looduspark 2014 11 02.jpg", maker: "Vaido Otsar", year: "2014", collection: COMMONS, url: commons("Haanja_looduspark_2014_11_02.jpg"), licence: "CC BY-SA 4.0", took: "" };
 const madara: Reference = { title: "File:Lumine Mädara mets.jpg", maker: "Karl Adami", year: "2016", collection: COMMONS, url: commons("Lumine_M%C3%A4dara_mets.jpg"), licence: "CC BY-SA 4.0", took: "" };
 const saaremaa: Reference = { title: "File:Saaremaa mets.JPG", maker: "Karin Tein", year: "2010", collection: COMMONS, url: commons("Saaremaa_mets.JPG"), licence: "CC BY-SA 3.0", took: "" };
+
+const orchard: Reference = { title: "File:Orchard - Flickr - ms.Tea.jpg", maker: "tracy ducasse from Massachusetts, usa", year: "2005", collection: COMMONS, url: commons("Orchard_-_Flickr_-_ms.Tea.jpg"), licence: "CC BY 2.0", took: "How snow lies along the top of bare branches and leaves their undersides dark" };
 
 // ---- The ash in snow. ----
 
@@ -39,9 +41,43 @@ const ashSnow: MadeThing = {
   ],
   states: ASH_STATES,
   body: ASH_BODY,
-  references: [...ASH_REFERENCES, { title: "File:Orchard - Flickr - ms.Tea.jpg", maker: "tracy ducasse from Massachusetts, usa", year: "2005", collection: COMMONS, url: commons("Orchard_-_Flickr_-_ms.Tea.jpg"), licence: "CC BY 2.0", took: "How snow lies along the top of bare branches and leaves their undersides dark" }],
+  references: [...ASH_REFERENCES, orchard],
   changed: "Bent over much further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.",
   guessed: "Its lean, its two forks, its roots and their hollows. The rail and the stones that hold its foot.",
+};
+
+/** The middle of the hollow between its two great roots, where a fire keeps the snow away. */
+const HOLLOW = { x: -2, z: -1.2 } as const;
+const ashByLaneSnow: MadeThing = {
+  id: "ash-by-the-lane-snow",
+  name: "Old crooked ash beside a lane, in snow, with a hollow for a fire between its roots",
+  category: "foliage",
+  settings: ["road", "forest", "yard"],
+  draw: () => [
+    ...ashByLane(),
+    {
+      surface: "snowField",
+      // Drifted against its back and the far side of its great root, thin before it, and none in the hollow.
+      geometry: strewn(every(-3.9, 2.4, 0.12), every(-3.9, -0.7, 0.11), (x, z) => {
+        const near = Math.hypot(Math.max(0, Math.abs(x + 0.9) - 0.9), z + 2.75);
+        const behind = 0.3 * ease(1.3, 0.2, near + 0.3 * rolls(x * 1.6, 3, z * 1.6)) * ease(-2.5, -2.85, z);
+        const before = 0.09 * ease(1.05, 0.5, Math.hypot(x - 0.1, z + 1.7) + 0.2 * rolls(x * 2.1, 5, z * 2.1));
+        const thawed = ease(1.02, 0.7, Math.hypot(x - HOLLOW.x, (z - HOLLOW.z) * 1.15) + 0.12 * rolls(x * 2.7, 8, z * 2.7));
+        return Math.max(behind, before) * (1 - thawed) - 0.02 - 0.03 * thawed + 0.012 * rolls(x * 5, 9, z * 5);
+      }, (x, z) => 0.96 + 0.06 * rolls(x * 2, 1, z * 2), 73),
+    },
+  ],
+  body: [
+    { at: [-0.05, 1.1, -1.78], size: [1.05, 2.2, 1.0] },
+    { at: [0.0, 2.9, -1.1], size: [0.8, 0.9, 0.8] },
+    // The great root behind the hollow, and the short one that ends beside it.
+    { at: [-1.1, 0.19, -2.42], size: [1.1, 0.38, 0.3] },
+    { at: [-2.3, 0.12, -2.55], size: [1.1, 0.24, 0.26] },
+    { at: [-0.95, 0.1, -1.42], size: [0.8, 0.2, 0.26] },
+  ],
+  references: [...ASH_REFERENCES, orchard],
+  changed: "Bent over further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.",
+  guessed: "Its lean, its forks and its roots, with the hollow between two of them.",
 };
 
 // ---- A spruce bent under its snow, and a birch white with frost. ----
@@ -295,4 +331,4 @@ const snowDrift: MadeThing = {
   guessed: "Its shape. No source shows a drift against a wall.",
 };
 
-export default [ashSnow, snowySpruce, snowyBirch, snowGround, snowDrift];
+export default [ashSnow, ashByLaneSnow, snowySpruce, snowyBirch, snowGround, snowDrift];

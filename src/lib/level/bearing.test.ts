@@ -20,7 +20,7 @@ describe("what a companion bears", () => {
     expect(borneIn(yard, "lantern", "set-down")).toBeNull();
     expect(borneIn(yard, "lantern", "constructor")).toBeNull();
     expect(borneIn(yard, "block", "rest")).toBeNull();
-    expect(everBorne(yard)).toEqual(new Set(["lantern", "shirt"]));
+    expect(everBorne(yard)).toEqual(new Set(["lantern", "coals"]));
     expect(inHandsOf(who("carter"), world("carters"))).toEqual({ object: "lantern", how: "carry" });
     for (const state of ["set-down", "herders"]) expect(inHandsOf(who("carter"), world(state))).toBeNull();
     expect(inHandsOf(who("herder"), world("herders"))).toEqual({ object: "lantern", how: "carry" });
@@ -41,7 +41,7 @@ describe("what a companion bears", () => {
 
   it("isn't where the world has it while somebody bears it", () => {
     expect(yard.objects!.find((o) => o.id === "lantern")!.hiddenIn).toEqual(["carters", "herders"]);
-    expect(yard.objects!.find((o) => o.id === "shirt")!.hiddenIn).toEqual(["empty", "full"]);
+    expect(yard.objects!.find((o) => o.id === "coals")!.hiddenIn).toEqual(["empty", "full", "rolled"]);
     expect(yard.objects!.find((o) => o.id === "block")!.hiddenIn).toBeUndefined();
     // One without a companion or a basket is given back as it is.
     const plain = { objects: [], companions: [{ id: "a" }] } as unknown as LevelModule;

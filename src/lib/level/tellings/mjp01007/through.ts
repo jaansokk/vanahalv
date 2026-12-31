@@ -12,16 +12,16 @@ type Spot = readonly [x: number, z: number];
 const spot = (x: number, z: number): Spot => [by(x, z).x, by(x, z).z];
 /** Where Elli stands for what she does. */
 export const STANDS = {
-  byTheBook: spot(TABLE.left - 0.1, TABLE.z + 0.75),
-  byTheHearth: spot(HEARTH.x - 0.2, HEARTH.z + 0.95),
+  byTheBook: spot(-0.75, -0.25),
+  byTheHearth: spot(HEARTH.x - 0.3, HEARTH.z + 0.85),
   byTheDoor: spot(-2.1, 0.75),
-  byTheShutter: spot(-4.1, 0.4),
-  byTheBowl: spot(TABLE.left + 0.2, TABLE.z + 0.8),
-  byTheCoals: spot(COALS.x - 0.5, COALS.z + 0.85),
+  byTheShutter: spot(-4.1, -0.4),
+  byTheBowl: spot(TABLE.left + 0.2, TABLE.z + 0.7),
+  byTheCoals: spot(COALS.x - 0.2, COALS.z + 0.9),
   /** At its open end, and before it. */
-  byTheShelf: spot(3.2, 0.55),
-  beforeTheShelf: spot(3.85, 1.25),
-  byTheStool: spot(TABLE.left - 0.35, TABLE.z + 0.35),
+  byTheShelf: spot(2.8, -2.35),
+  beforeTheShelf: spot(3.45, -1.95),
+  byTheStool: spot(TABLE.left + 0.05, TABLE.z + 0.7),
   onTheStep: [STEP.x - 0.2, STEP.z + 0.5],
   houseSide: [FENCE + 0.75, 1.75],
   laneSide: [FENCE - 0.6, 0.75],
