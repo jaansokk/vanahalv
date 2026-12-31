@@ -4,13 +4,17 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { companyGround, freeAt, gather, stepCompany, type Company } from "../../companions";
-import { actOut, frame, outing, RUN, type Outing } from "../../companionsTesting";
+import { ELLI } from "../../../traversal/body";
+import { actOut, frame, outing, RUN, WALK, type Outing } from "../../companionsTesting";
+import { hiddenBy, occluders, SEEN, stepConcealment } from "../../occlusion";
+import { locationAt } from "../../place";
 import { comes, offered } from "../../playTesting";
+import { movementView, shotAt, shotPose } from "../../turns";
 import { walkable } from "../../walking";
 import { BY_THE_FIRE, FOLLOWS, waitsAt, type Who } from "./cast";
 import { BEFORE_HIS_DOOR } from "./rich";
 import { through } from "./through";
-import { BEFORE_THEM, FENCE, FIELD, FIRE, fromTheFire, RICH } from "./way";
+import { BEFORE_THEM, FENCE, FIELD, FIRE, fromTheFire, RICH, SPRUCE } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
 
 const steps = through(level);
@@ -72,6 +76,56 @@ describe("the field by the forest", () => {
       expect(Math.hypot(him.x - o.feet.x, him.z - o.feet.z), `she is at ${o.feet.x.toFixed(1)}, ${o.feet.z.toFixed(1)}`).toBeLessThan(4);
       expect(o.wrong).toEqual([]);
     }
+  });
+});
+
+describe("the way into the field", () => {
+  it("is taken from the lane beside the rail by only pushing up, seen from above all the while", () => {
+    const state = at("refused");
+    // Before the rail and beside its forks, as she comes out. Further along the lane is the lane's own view.
+    for (const x of [-0.75, -1, -1.3])
+      for (const z of [-0.6, 0, 0.4]) {
+        const o: Outing = { ...outing(level, "beyond-the-rail", 852 / 393, state), feet: { x: FENCE + x, y: 0, z } };
+        o.company = { ...o.company, walkers: [] };
+        const views = new Set<string>();
+        for (let i = 0; i < 6 * 60 && o.feet.z > FIELD.front - 1; i++) {
+          frame(o, -0.633 * RUN(), -0.774 * RUN());
+          views.add(movementView(shotAt(level, locationAt(level.locations, o.feet)!, o.feet)));
+        }
+        expect([o.feet.z <= FIELD.front - 1, ...views], `from ${(FENCE + x).toFixed(1)}, ${z}`).toEqual([true, "iso"]);
+      }
+  });
+});
+
+describe("her glow", () => {
+  /** How often it turns as she walks along `way`, and whether she is hidden at each turn. */
+  const turns = (way: readonly Spot[]) => {
+    const { world } = at("refused");
+    const sight = hiddenBy(occluders(level, world, new Map()));
+    let c = SEEN;
+    const seen: boolean[] = [];
+    for (let i = 1; i < way.length; i++) {
+      const [a, b] = [way[i - 1]!, way[i]!];
+      const steps = Math.ceil((Math.hypot(b.x - a.x, b.z - a.z) / WALK()) * 60);
+      for (let k = 0; k < steps; k++) {
+        const [x, z] = [a.x + ((b.x - a.x) * k) / steps, a.z + ((b.z - a.z) * k) / steps];
+        const eye = shotPose(shotAt(level, FIELD.id, { x, y: 0, z }), { x, y: ELLI.center, z }).position;
+        const points = [0.06, 0.25, 0.45, 0.65, 0.85, 1, 1.1].flatMap((y) => [-0.1, 0.1].map((out) => ({ x: x + 0.774 * out, y, z: z - 0.633 * out })));
+        c = stepConcealment(c, { eye, points }, sight, 1 / 60);
+        if (c.concealed !== (seen.at(-1) ?? false)) seen.push(c.concealed);
+      }
+    }
+    return seen;
+  };
+
+  it("shows behind the tall spruce, whose lowest branches hang to the snow, and goes once as she comes out", () => {
+    const S = SPRUCE;
+    expect(turns([{ x: S.x - 2.1, z: S.z + 2.4 }, { x: S.x - 1.9, z: S.z }, { x: S.x - 1.1, z: S.z - 1.1 }, { x: S.x, z: S.z - 1.4 }, { x: S.x + 0.9, z: S.z - 0.6 }, { x: S.x + 1.6, z: S.z + 0.6 }])).toEqual([true, false]);
+  });
+
+  it("doesn't come before the forest, nor before the young trees by his house", () => {
+    expect(turns([{ x: -22.6, z: -24.9 }, { x: -13.2, z: -24.9 }])).toEqual([]);
+    expect(turns([{ x: -22.9, z: -24.8 }, { x: -22.9, z: -22.6 }])).toEqual([]);
   });
 });
 

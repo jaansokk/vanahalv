@@ -173,6 +173,7 @@ export const richScene: Scene = {
     block: ["the chopping block", "raiepakk"],
     woodpile: ["the woodpile", "puuriit"],
     "garden-fence": ["the garden fence", "aiaaed"],
+    snowdrift: ["the snowdrift", "lumehang"],
     "barn-gate": ["the barn’s gate", "küüni värav"],
     "smithy-door": ["the smithy’s door", "sepikoja uks"],
     knock: ["Knock", "Koputa"],
@@ -198,6 +199,8 @@ export const richScene: Scene = {
     ...smithy.shapes,
     ofTheHouse(bound("rich-yard-west", [GARDEN.west - 0.1, GARDEN.west + 0.1], [EDGE.north, EDGE.south])),
     ofTheHouse(bound("rich-yard-north", [GARDEN.west, -41.9], [-12.2, -12])),
+    // In the corner to the left of the porch, where that would hide her, the snow has drifted.
+    ofTheHouse(bound("drifted-corner", [D.x - 2.3, D.x - 1.35], [D.z, D.z + 1.45])),
     // The porch's rails and its roof are no way up onto the house.
     ofTheHouse(bound("porch-rail-west", [D.x - 1.35, D.x - 1.2], [D.z, D.z + 1.55], [1.2, 5])),
     ofTheHouse(bound("porch-rail-east", [D.x + 1.2, D.x + 1.35], [D.z, D.z + 1.55], [1.2, 5])),
@@ -215,6 +218,8 @@ export const richScene: Scene = {
     placeMade("flying-fire", { id: "fire-back", name: "hall-coals", location: PLACE, at: OUT_AT_THE_DOOR, state: "gone", solidIn: [] }).object,
     placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: HALL, at: FALLS_AT, yaw: 73, state: "waiting", solidIn: [] }).object,
     placeMade("chopping-block", { id: "block", name: "block", location: PLACE, at: BLOCK, yaw: 25 }).object,
+    placeMade("snow-drift", { id: "drift-by-the-porch", name: "snowdrift", location: PLACE, at: { x: D.x - 2.05, z: D.z + 0.62 }, solidIn: [] }).object,
+    placeMade("snow-drift", { id: "drift-against-the-porch", name: "snowdrift", location: PLACE, at: { x: D.x - 1.9, z: D.z + 0.75 }, yaw: 270, solidIn: [] }).object,
     placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: FIELD.id, at: { x: D.x + 2.8, z: D.z + 0.55 } }).object,
     ...fence,
     ...barn.objects,
@@ -258,8 +263,8 @@ export const richScene: Scene = {
       reach: 4.9,
       stands: HER_HAND,
       gesture: "latch",
+      // Not `consequential`, though it ends the level: she has chosen already, and nothing else is offered here that it could be taken for. Whoever comes up at a slant isn't quite turned to it, and would find nothing to do.
       from: REACHES_IT,
-      consequential: true,
       offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
       act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire", checkpoint: "by-his-steps" }),
     },

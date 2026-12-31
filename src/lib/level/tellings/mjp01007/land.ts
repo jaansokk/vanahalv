@@ -47,7 +47,7 @@ export const landScene: Scene = {
     bounds: [
       ...["poor-yard-north", "poor-yard-south", "poor-yard-east", "beyond-the-fence-south", "over-the-fence-north", "over-the-fence-south"],
       ...["lane-north", "lane-south", "field-back", "field-east", "field-west"],
-      ...["behind-the-house", "porch-rail-west", "porch-rail-east", "over-the-porch", "lit-front", "lit-gable", "rich-yard-west", "rich-yard-north", "rich-yard-south", "rich-yard-east-north", "rich-yard-east-south"],
+      ...["behind-the-house", "porch-rail-west", "drifted-corner", "porch-rail-east", "over-the-porch", "lit-front", "lit-gable", "rich-yard-west", "rich-yard-north", "rich-yard-south", "rich-yard-east-north", "rich-yard-east-south"],
     ],
     roads: [
       // It ends in the rich brother's yard, up at the porch. Nobody has been over to the barn and the smithy since the snow came.
