@@ -60,6 +60,8 @@ const objects: ObjectDef[] = [
   // Until the new house it only stands there: she turns it over, and doesn't take it.
   small("chipped-bowl", "old-bowl", OLD_BOWL, "empty", ["none"]),
   small("chipped-bowl", "bowl", OLD_BOWL, "none", ["none"], { carry: true }),
+  // Once he has set it down at his place, it stays there.
+  small("chipped-bowl", "at-host", top(PLACES.host.x, PLACES.host.z), "none", ["none"]),
   small("clean-bowl", "top-bowl", TOP_BOWL, "none", ["none"], { carry: true }),
   small("bowl-stack", "nest", NEST, "none", ["none", "set-out"], { carry: true }),
   ...(["second", "third", "fourth", "guest"] as const).map((p) => small("clean-bowl", `at-${p}`, top(PLACES[p].x, PLACES[p].z), "none", ["none"])),
@@ -107,7 +109,7 @@ const setDown = (ctx: LevelContext): Outcome => {
   const load = loadOf(ctx);
   if (!load) return {};
   const rest: Outcome = { companions: { poor: waitsAt(BY_THE_COALS) }, checkpoint: "in-the-new-room" };
-  if (load === "bowl") return { ...rest, stage: "his-own", objects: { bowl: { state: "full", place: { location: ROOM, ...top(PLACES.host.x, PLACES.host.z) } } }, solve: "first-bowl" };
+  if (load === "bowl") return { ...rest, stage: "his-own", objects: { bowl: { state: "none", place: "gone" }, "at-host": { state: "full" } }, solve: "first-bowl" };
   const from = laid(ctx);
   const many = load === "top-bowl" ? 1 : ctx.world.objects.nest!.state === "four" ? 4 : 3;
   return { ...rest, stage: `fills-${from}-${many}`, objects: { [load]: { state: load === "nest" ? "set-out" : "none", place: "gone" }, ...seen(NEXT.slice(from, from + many)) }, facts: { laid: from + many } };
@@ -186,7 +188,7 @@ const moments: MomentDef[] = [
     beats: [
       { ...HOT, objects: { coals: { state: "glowing" }, bowl: { state: "steaming", at: COALS_AT } } },
       { seconds: 2.2, waits: 3, walk: { poor: BY_HIS_PLACE }, objects: { bowl: { state: "brought" } } },
-      { seconds: 2.4, face: { poor: top(PLACES.host.x, PLACES.host.z) }, objects: { bowl: { state: "full", at: top(PLACES.host.x, PLACES.host.z) } }, elli: { face: { ...BY_HIS_PLACE, y: 1.2 } } },
+      { seconds: 2.4, face: { poor: top(PLACES.host.x, PLACES.host.z) }, objects: { bowl: { state: "none" }, "at-host": { state: "full" } }, elli: { face: { ...BY_HIS_PLACE, y: 1.2 } } },
       { seconds: 2, waits: 2, walk: { poor: BY_THE_COALS } },
     ],
   },
@@ -251,6 +253,7 @@ export const roomScene: Scene = {
     "old-bowl": ["the bowl", "kauss"],
     "top-bowl": ["the top bowl", "pealmine kauss"],
     nest: ["the bowls", "kausid"],
+    "at-host": ["the bowl", "kauss"],
     "at-second": ["the bowl", "kauss"],
     "at-third": ["the bowl", "kauss"],
     "at-fourth": ["the bowl", "kauss"],
@@ -292,9 +295,10 @@ export const roomScene: Scene = {
     { id: "try-the-door", target: { place: inRoom(-2.0, 1.3, FLOOR + 0.7) }, prompt: "open-door", offered: (ctx) => !ctx.solved("woken"), act: () => ({ stage: "he-stirs" }) },
     {
       id: "light-the-stick",
-      target: { object: "hearth" },
+      // Before its stones, so that it is the hearth she turns to from over the coals, and not the shutter.
+      target: { place: inRoom(HEARTH.x + 0.08, HEARTH.z + 0.66, FLOOR + 0.3) },
       prompt: "light-stick",
-      reach: 1.6,
+      reach: 1.5,
       offered: (ctx) => ctx.world.objects.hearth!.state === "stick" && ctx.world.carrying === null && (!ctx.solved("door-open") || ctx.solved("coals-down")),
       act: (ctx) => (ctx.solved("coals-down") ? { stage: "it-catches", objects: { hearth: { state: "lit" }, coals: { state: "glowing" }, shutter: { state: "swung" } }, companions: { poor: waitsAt(BY_THE_HEARTH, { does: "warm-hands", yaw: 200 }) }, solve: "fire-lit", checkpoint: "in-the-room" } : { stage: "no-fire" }),
     },
@@ -302,7 +306,7 @@ export const roomScene: Scene = {
       id: "push-the-shutter",
       target: { place: inRoom(SHUTTER.x + 0.25, SHUTTER.z, SHUTTER.y - 0.1) },
       prompt: "try-shutter",
-      reach: 1.4,
+      reach: 1.1,
       offered: (ctx) => ctx.world.carrying === null && !newRoom(ctx),
       act: (ctx) =>
         ctx.solved("fire-lit")

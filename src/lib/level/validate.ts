@@ -1534,6 +1534,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else {
         standsIn(st.location, st.at, `${path}.stir`);
         if (st.colour !== undefined && typeof st.colour !== "string") add("malformed", `${path}.stir.colour`, "A colour is a CSS colour.");
+        if (st.of !== undefined && !["leaves", "snow", "sparks"].includes(st.of as string)) add("malformed", `${path}.stir.of`, "What stirs is leaves, snow or sparks.");
         if (st.drift !== undefined) {
           if (!Array.isArray(st.drift) || st.drift.length === 0) add("bad-geometry", `${path}.stir.drift`, "A drifting leaf floats from where the stir is along one or more points.");
           else st.drift.forEach((p, j) => inSome(p, `${path}.stir.drift[${j}]`));

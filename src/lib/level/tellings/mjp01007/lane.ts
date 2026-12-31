@@ -15,7 +15,7 @@ const { tall: TALL, bent: BENT, asks: ASKS } = BY_THE_FIRE;
 /** The fire as somebody looks at it. */
 const THE_FIRE = { x: FIRE.x, z: FIRE.z, y: 0.3 } as const;
 /** On the lane, level with the fire: from here on either side she is with them. */
-const BY_THEM = { x: [FIRE.x - 3.4, FIRE.x + 3.6], z: [-1.4, 1.4] } as const;
+const BY_THEM = { x: [FIRE.x - 2.7, FIRE.x + 2.9], z: [-1.4, 1.4] } as const;
 /** The shirt and both windows, at once: also on a phone held upright, where 4.6 m of the lane show, and 8.5 m of the house behind it. */
 const SHIRT_AND_WINDOWS: AwayDef = { location: PLACE, at: { x: -25.7, z: 0, y: 1.35 }, distance: 1.25 };
 const NEARER: AwayDef = { location: PLACE, at: { x: FIRE.x - 0.1, z: 0, y: 0.95 }, distance: 0.45 };
@@ -25,7 +25,7 @@ const coalsOf = (id: string): ObjectDef => {
   const { carry: _, hands: __, ...rest } = placeMade("coals-in-shirt", { id, name: "shirt", location: PLACE, at: { ...ASKS, y: 0.8 }, yaw: 90, state: "worn", hiddenIn: ["worn", "spilt"], solidIn: [] }).object;
   return rest;
 };
-const shirtLight = (object: string): LightSourceDef => ({ id: `${object}-light`, object, colour: "#ff7a30", strength: 6, reach: 4.5, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
+const shirtLight = (object: string): LightSourceDef => ({ id: `${object}-light`, object, colour: "#ff7a30", strength: 8, reach: 4.8, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
 
 const moments: MomentDef[] = [
   {
@@ -42,6 +42,8 @@ const moments: MomentDef[] = [
     // Elli holds hers out. He looks from her to the shovel, and gathers up his own.
     id: "the-gift",
     beats: [
+      // She steps out from before him first.
+      { seconds: 0.1, waits: 2, elli: { leaves: { x: [ASKS.x - 0.5, FIRE.x + 1.4], z: [-1.4, 1.4] } }, does: { tall: "scoop" }, away: NEARER },
       { seconds: 1, face: { poor: { x: FIRE.x, z: 0.4 }, tall: ASKS }, does: { tall: "scoop" }, elli: { does: "hem", face: { ...ASKS, y: 1.3 } }, away: NEARER },
       { seconds: 1.6, does: { poor: "gather-shirt", tall: "scoop" }, face: { poor: TALL, tall: ASKS } },
       { seconds: 2.3, does: { tall: "tip-shovel" }, objects: { shirt: { state: "empty" } }, face: { poor: TALL, tall: ASKS } },

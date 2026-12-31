@@ -1199,7 +1199,9 @@ export interface StirDef {
   location: Id;
   at: Spot;
   drift?: readonly Spot[];
-  /** The leaves' CSS colour. */
+  /** What stirs: leaves by default. Snow whirls up and settles and sparks rise and go out, each a handful of specks, and with `drift` they go along its points one after another. */
+  of?: "leaves" | "snow" | "sparks";
+  /** Its CSS colour, unless it has that of leaves, snow or sparks. */
   colour?: string;
 }
 

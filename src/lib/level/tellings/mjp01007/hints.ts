@@ -9,11 +9,9 @@ import { HE_WAITS } from "./feast";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, TABLE } from "./room";
 import { by, FENCE, FIRE, GAP, POOR_DOOR, RAIL, RICH_DOOR, SEAM, STEP, STUMP } from "./way";
 
-const SNOW = "#e9eff7";
-const SPARKS = "#ff9b45";
 const ASHES = "#b9b2a8";
-const snow = (location: string, at: Spot): StirDef => ({ location, at, colour: SNOW });
-const sparks = (location: string, at: Spot, ...drift: Spot[]): StirDef => ({ location, at, colour: SPARKS, ...(drift.length ? { drift } : {}) });
+const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow" });
+const sparks = (location: string, at: Spot, ...drift: Spot[]): StirDef => ({ location, at, of: "sparks", ...(drift.length ? { drift } : {}) });
 
 const carries = (ctx: LevelContext, ...ids: string[]) => ids.some((id) => ctx.world.carrying === id);
 const inside = (ctx: LevelContext) => ctx.at?.location === ROOM;
@@ -36,7 +34,7 @@ const steps: GuidanceStepDef[] = [
   { id: "show-the-fold", objective: "gift", target: place("lane", { x: FIRE.x - 0.2, z: -0.45, y: 0.6 }), clue: ["ash-fire", "ash"], stir: sparks("lane", { x: FIRE.x - 0.2, z: -0.9, y: 0.5 }), guides: [] },
   { id: "go-in-first", objective: "rail-home", target: place("poor-yard", { x: STUMP.x, z: STUMP.z }), clue: ["stump", "rail"], stir: snow("poor-yard", { x: STUMP.x, z: STUMP.z, y: STUMP.high }), guides: ["hare-through-the-gap"] },
   { id: "bring-it-home", objective: "coals-down", target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door"], stir: snow("poor-yard", { x: STEP.x, z: STEP.z + 0.6 }), guides: [] },
-  { id: "try-the-stick-again", objective: "fire-lit", target: { object: "hearth" }, clue: ["hearth"], stir: { location: ROOM, at: by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.3), colour: ASHES }, guides: [] },
+  { id: "try-the-stick-again", objective: "fire-lit", target: place(ROOM, by(HEARTH.x + 0.08, HEARTH.z + 0.66, FLOOR + 0.3)), clue: ["hearth"], stir: { ...snow(ROOM, by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.3)), colour: ASHES }, guides: [] },
   // The draught takes sparks from the grate to the shutter.
   { id: "shut-the-draught-out", objective: "new-house", target: place(ROOM, by(SHUTTER.x + 0.25, SHUTTER.z, SHUTTER.y - 0.1)), clue: ["shutter"], stir: sparks(ROOM, by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.5), by(-3.9, -1.2, FLOOR + 0.9), by(SHUTTER.x + 0.35, SHUTTER.z, SHUTTER.y)), guides: [] },
   { id: "bring-the-bowl", objective: "first-bowl", when: (ctx) => carries(ctx, "bowl"), target: place(ROOM, by(COALS.x, COALS.z, FLOOR + 0.05)), clue: ["coals"], stir: sparks(ROOM, by(COALS.x, COALS.z, FLOOR)), guides: [] },

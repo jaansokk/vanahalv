@@ -1,7 +1,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { DoubleSide, MeshStandardMaterial, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
+import { DoubleSide, Matrix4, MeshStandardMaterial, Vector3, type Group, type InstancedMesh, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
@@ -15,6 +15,7 @@ import { companyParts, type Company } from "../lib/level/companions";
 import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
+import { alongPoints, SPECKS, speckAt } from "../lib/level/stirring";
 import { useDetail } from "./detail";
 import { ownCopies, prepareModel } from "./libraryModel";
 import { playerState } from "./input";
@@ -35,6 +36,8 @@ const GUIDE_OWN = 0.2;
 /** How many leaves a stir twirls, and their colour unless the level gives one. */
 const LEAVES = 6;
 const LEAF = "#d4a63a";
+/** The colours of a stir of snow or sparks, unless the level gives one, and how much of it they give off. */
+const SPECK = { snow: { colour: "#eef3fa", glows: 0.25 }, sparks: { colour: "#ff9b45", glows: 3 } } as const;
 
 /** A figure drawn for a guide: its group, the materials it fades, and how to show it going or still. */
 interface Figure {
@@ -99,6 +102,7 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
   const missing = useRef(new Set<Id>());
   const fading = useRef(new Map<Id, Fading>());
   const leaves = useRef<Group>(null);
+  const specks = useRef<InstancedMesh>(null);
   const stirFade = useRef(0);
   const reduced = useMemo(prefersReducedMotion, []);
   const steps = useMemo(() => new Map((module.guidance?.steps ?? []).map((s) => [s.id, s])), [module]);
@@ -147,17 +151,20 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
     }
     // The stir: leaves twirling up near the relevant place, or one drifting along its way.
     const g = leaves.current;
-    if (!g) return;
+    const s = specks.current;
+    if (!g || !s) return;
     const step = cue?.kind === "stir" ? steps.get(cue.step) : undefined;
     if (!step || !cue) {
       if (stirFade.current > 0) {
         stirFade.current -= dt;
-        for (const m of g.children as Mesh[]) fade([m.material as MeshStandardMaterial], Math.max(0, stirFade.current / 0.4));
-      } else g.visible = false;
+        for (const m of [...(g.children as Mesh[]), s]) fade([m.material as MeshStandardMaterial], Math.max(0, stirFade.current / 0.4));
+      } else g.visible = s.visible = false;
       return;
     }
-    g.visible = true;
-    showStir(g, step, cue, reduced);
+    s.visible = step.stir.of === "snow" || step.stir.of === "sparks";
+    g.visible = !s.visible;
+    if (s.visible) showSpecks(s, step, cue, reduced);
+    else showStir(g, step, cue, reduced);
   });
 
   if (!module.guidance) return null;
@@ -180,8 +187,28 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
           </mesh>
         ))}
       </group>
+      <instancedMesh ref={specks} args={[undefined, undefined, SPECKS]} visible={false} frustumCulled={false}>
+        <icosahedronGeometry args={[0.5, 0]} />
+        <meshStandardMaterial roughness={0.9} transparent />
+      </instancedMesh>
     </>
   );
+}
+
+const placed = new Matrix4();
+/** Places a stir's snow or sparks for `cue`. */
+function showSpecks(m: InstancedMesh, { stir }: GuidanceStepDef, cue: Cue, reduced: boolean) {
+  const kind = SPECK[stir.of === "sparks" ? "sparks" : "snow"];
+  const material = m.material as MeshStandardMaterial;
+  material.color.set(stir.colour ?? kind.colour);
+  material.emissive.set(stir.colour ?? kind.colour);
+  material.emissiveIntensity = kind.glows;
+  material.opacity = 1;
+  for (let i = 0; i < SPECKS; i++) {
+    const p = speckAt(stir, i, cue.ran / GUIDE.stir, reduced);
+    m.setMatrixAt(i, placed.makeScale(p.size, p.size, p.size).setPosition(p.x, p.y, p.z));
+  }
+  m.instanceMatrix.needsUpdate = true;
 }
 
 /** Places a stir's leaves for `cue`: twirling up and settling at its spot, or one leaf drifting along its way. Under reduced motion they rise and fall without spinning. */
@@ -213,22 +240,6 @@ function showStir(g: Group, step: GuidanceStepDef, cue: Cue, reduced: boolean) {
     m.position.set(stir.at.x + Math.cos(turn) * radius, (stir.at.y ?? 0) + 0.08 + rise * (0.7 + 0.3 * ((i * 37) % 10) / 10), stir.at.z + Math.sin(turn) * radius);
     m.rotation.set(-0.9 + 0.35 * Math.sin(cue.ran * (2 + i * 0.3)), reduced ? turn : cue.ran * 4 + i, 0.3 * Math.sin(cue.ran * 3 + i));
   });
-}
-
-/** The point a share `t` of the way along `points`. */
-function alongPoints(points: readonly Spot[], t: number): Spot {
-  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.z - points[i]!.z));
-  let left = Math.max(0, Math.min(1, t)) * lengths.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < lengths.length; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    if (left <= lengths[i]! || i === lengths.length - 1) {
-      const k = lengths[i]! === 0 ? 0 : Math.min(1, left / lengths[i]!);
-      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k };
-    }
-    left -= lengths[i]!;
-  }
-  return points[0]!;
 }
 
 /** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing. */

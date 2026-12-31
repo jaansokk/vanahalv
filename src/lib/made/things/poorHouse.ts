@@ -180,6 +180,8 @@ const EACH = 10;
 /** One row of floor to a new board, over the whole house beyond the partition, and three short ones where old ones had gone. */
 const NEW_ROWS = OLD_BOARDS;
 const LONG = IN.right + 0.03 - SPLIT;
+/** How far the new boards may go back over the old ones. */
+const OVER = 1.9;
 const PLANKS = 10;
 /** How high each board of the partition stands, from the back wall on. Most are broken off, so that they don't hide the room. */
 const PLANK_TOP = [1.95, 1.5, 0.98, 0.82, 0.9, 0.72, 0.86, 0.95, 0.78, 0.88] as const;
@@ -199,8 +201,8 @@ function pieceAt(i: number, mended: boolean): PiecePose {
   const { kind, n } = which(i);
   if (kind === "boardA" || kind === "boardB") {
     const row = n * 2 + (kind === "boardA" ? 0 : 1);
-    // Each runs out from where the partition stood. The last ones fill the holes in the old floor.
-    const [z, from, to] = row < NEW_ROWS ? [rowAt(row), SPLIT, IN.right + 0.03] : row - NEW_ROWS < HOLES.length ? [rowAt(HOLES[row - NEW_ROWS]!.row), HOLES[row - NEW_ROWS]!.from, HOLES[row - NEW_ROWS]!.to] : [0, 0, 0];
+    // Each runs out from where the partition stood, and back over the old floor, one further than the next, so that no line is left there. The last ones fill the holes in the old floor.
+    const [z, from, to] = row < NEW_ROWS ? [rowAt(row), mended ? SPLIT - OVER * hash3(row, 3, 3) : SPLIT, IN.right + 0.03] : row - NEW_ROWS < HOLES.length ? [rowAt(HOLES[row - NEW_ROWS]!.row), HOLES[row - NEW_ROWS]!.from, HOLES[row - NEW_ROWS]!.to] : [0, 0, 0];
     if (from === to) return NONE;
     const share = mended ? (to - from) / LONG : 0.002;
     return { at: [from + (LONG * share) / 2, FLOOR - 0.016, z], turn: [0, 0, 0, 1], size: [share, mended ? 1 : 0.5, 1] };
@@ -235,8 +237,8 @@ const mending: Swarm = {
   kinds: () => {
     const fresh = log({ long: 1, up: LOG.rise * 0.53, deep: 0.135, seed: 77, bow: 0.003, tone: 1.08, sides: 10 });
     return [
-      { surface: "woodPale", geometry: toned(board(LONG, ROW - 0.01, 0.03, 301, 0.003), 0.94) },
-      { surface: "woodPale", geometry: toned(board(LONG, ROW - 0.016, 0.03, 302, 0.004), 1.06) },
+      { surface: "woodPale", geometry: toned(board(LONG, ROW - 0.01, 0.03, 301, 0.003), 0.8) },
+      { surface: "woodPale", geometry: toned(board(LONG, ROW - 0.016, 0.03, 302, 0.004), 0.92) },
       // A board of the partition, its top broken off aslant.
       { surface: "plankOld", geometry: toned(put(cut([[-0.19, 0], [0.19, 0], [0.188, 0.95], [0.1, 0.985], [0.04, 0.93], [-0.05, 1], [-0.12, 0.955], [-0.19, 0.975]], 0.04, [], 0.004), [0, 0, 0], [0, Math.PI / 2, 0]), (_x, y) => 0.6 + 0.3 * y) },
       // A strip of split wood that is driven into a gap: 1 m long.

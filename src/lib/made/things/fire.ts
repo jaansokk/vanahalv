@@ -8,7 +8,9 @@ import { hash3, mulberry32 } from "../../random";
 import type { MadeState, MadeThing, PartPose, PiecePose, Swarm } from "../contract";
 import { ball, bent, box, cut, hewn, own, put, rod, sheet, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
+import { toned } from "../logs";
 import { loft, settled, shell, squareRing } from "./iron";
+import { flatTone } from "./light";
 
 const TURN = Math.PI * 2;
 const HIDDEN: PartPose = { hidden: true };
@@ -408,7 +410,14 @@ function inShirt(): Drawn[] {
   });
   // The three that come loose when it is held askew lie on top, and all burn.
   const loose = ([[0.02, 0.135, 0.02, 0.05], [-0.035, 0.13, -0.015, 0.046], [0.055, 0.125, -0.02, 0.043]] as const).map(([x, y, z, size], i): Lying => ({ at: [x, y, z], turn: [0.3 * i, 1.1 * i, 0.2], size, kind: "burning", last: false }));
+  // The fold round them shines through, most where they lie against it, and not at its rim.
+  const fold = sheet(20, 16, (u, v) => {
+    const [x, z] = [(u - 0.5) * 0.4, (v - 0.5) * 0.34];
+    return [x, under(x, z) - 0.035, z];
+  }, { flip: true });
+  const shining: Drawn = { surface: "clothGlow", part: "hot", geometry: toned(flatTone(fold), (x, y) => Math.max(0, 0.95 - 0.35 * (Math.abs(x) / 0.2) ** 2 - Math.max(0, y) / 0.22)) };
   return [
+    shining,
     ...coals(lying, () => [put(ball(0.07, [1.15, 0.4, 0.78], 0.12, 2), [0, 0.078, 0])], 72, "hot"),
     ...coals(loose, () => [], 73).map((d) => ({ ...d, part: d.part === "dull" ? "dull" : "loose" })),
   ].filter((d) => d.part !== "dull");

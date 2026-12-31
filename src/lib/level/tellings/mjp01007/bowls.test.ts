@@ -13,7 +13,7 @@ const NEW = at("the-new-house");
 
 /** Takes a load by `take`, sets it among the coals, and lets come what comes. */
 const brings = (s: LevelState, take: string): LevelState => comes(level, does(level, does(level, s, take, { "take:bowl": TABLE, "take-the-top-one": BEFORE }[take] ?? SHELF), "set-among-the-coals", COALS), COALS).state;
-const full = (s: LevelState) => ["bowl", "at-second", "at-third", "at-fourth", "at-guest"].filter((id) => s.world.objects[id]!.state === "full").length;
+const full = (s: LevelState) => ["at-host", "at-second", "at-third", "at-fourth", "at-guest"].filter((id) => s.world.objects[id]!.state === "full").length;
 
 describe("the bowls", () => {
   it.each([

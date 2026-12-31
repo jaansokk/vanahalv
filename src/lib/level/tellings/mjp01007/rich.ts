@@ -3,7 +3,7 @@
 // The light from the door comes just as far as the chopping block both times.
 
 import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type Scene, type ShapeDef } from "@vanahalv/level";
-import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS } from "./cast";
+import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { doorStands, richHousePlan, windowsAre } from "./houses";
 import { LATCH_AT } from "../../../made/things/richHouse";
 import { AIR, ASH, BLOCK, near, RICH, RICH_DOOR, SEAM } from "./way";
@@ -84,6 +84,13 @@ const moments: MomentDef[] = [
 
 const arrivals: ArrivalDef[] = [
   {
+    // He stands out in the yard until she comes down to him from the porch.
+    id: "back-to-the-lane",
+    area: { x: [EDGE.west, EDGE.east], z: [D.z + 2.2, EDGE.south] },
+    active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", TURNED_AWAY, 0.6),
+    act: () => ({ companions: { poor: FOLLOWS } }),
+  },
+  {
     id: "he-tries-the-latch",
     area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
     active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.6),
@@ -153,7 +160,7 @@ export const richScene: Scene = {
       offered: (ctx) => !(ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.8)),
       act: (ctx) =>
         !ctx.solved("refused") && near(ctx, "poor", D, 9)
-          ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: FOLLOWS, rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
+          ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
           : ctx.solved("second-gift")
             ? { stage: "nobody-in" }
             : { stage: "knock-again" },

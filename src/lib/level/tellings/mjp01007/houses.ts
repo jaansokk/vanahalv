@@ -78,8 +78,8 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
     ...placed,
     // The house's own lights are a bare room's.
     sources: [
-      // The evening through the gaps and the shutter. It goes as they close.
-      { id: "gaps-light", at: { ...spot({ x: -2.3, z: -0.9 }), y: base + floor + 2.2 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#7f9fdc", strength: 15, reach: 9 },
+      // The evening through the gaps and the shutter, from the open side, so that faces show. It goes as they close.
+      { id: "gaps-light", at: { ...spot({ x: -1.3, z: 0.9 }), y: base + floor + 2.3 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#8fabdf", strength: 17, reach: 9 },
       { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
       // The long room is warm to its far end.
       { id: "table-light", at: { ...spot({ x: 1, z: -0.2 }), y: base + floor + 2 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 11, reach: 9, rises: 5 },

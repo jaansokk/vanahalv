@@ -519,7 +519,7 @@ Guidance leads the player to the current step without solving it. It is optional
 
 - `target`: where the cues lead, as an interaction's target. An actor or an object is a target only while something it offers is offered.
 - `clue`: the persistent clue, ids of shapes and objects that mark the way from the start, as a line of pale stones and a lamp on a gatepost. It is the level's own geometry, so it is there whether or not the player sees a cue.
-- `stir`: the small movement near the relevant place, a few leaves that twirl up `at` a spot, or with `drift` one leaf that floats from there along its points.
+- `stir`: the small movement near the relevant place, a few leaves that twirl up `at` a spot, or with `drift` one leaf that floats from there along its points. `of: "snow"` or `of: "sparks"` stirs a handful of those instead, where leaves don't belong.
 - `guides`: the permitted guides, by id, in order. `guidance.guides` defines them: a library figure or boxes, on the ground or flying, a `path` from where it appears to where it waits nearest the target, `stops` where it looks back, `leave` points out of sight, and a `speed`. At each stop it goes on once she is within 3 m or 6 s have passed. With `waits: 4.5` it stays until she has come that near, however long she takes, as an owl on a branch by the way. If she passes it further off, nearer to its next stop than it is, it goes on ahead of her, so it never waits behind her back. A library figure walks, runs or flies as fast as it goes, slower into a corner, so its feet keep up with the ground ([moves.ts](../moves.ts)).
 - `discoveries`: the relevant first discoveries and first visits, each an `area` for Elli's feet or a `when` check, or both. A discovery can `reveal` a guide at once.
 
