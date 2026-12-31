@@ -16,9 +16,10 @@ const YARD = "poor-yard";
 const GUESTS_SEAT = seatAt(SEATS.guest);
 /** Beside his stool, once she has pulled it out for him. */
 const BY_HIS_STOOL = beforeIt(SEATS.guest);
-/** Where the bread is held out to him: before his right hand, and his brother stands across from it, on the open side of the table. */
+/** Where the bread is held out to him: before his right hand, and his brother stands across from it, on the open side of the table, where he hides neither the guest nor his hand from above. */
 const BREAD_AT = { x: GUESTS_SEAT.x + 0.25, z: GUESTS_SEAT.z + 0.3 } as const;
-const HE_BRINGS_IT = { x: BREAD_AT.x + 0.42, z: BREAD_AT.z + 0.38, y: FLOOR } as const;
+const HE_BRINGS_IT = { x: BREAD_AT.x - 0.26, z: BREAD_AT.z + 0.5, y: FLOOR } as const;
+const AT_HIS_END: AwayDef = { location: ROOM, at: { x: GUESTS_SEAT.x + 0.7, z: GUESTS_SEAT.z + 0.4, y: FLOOR + 0.75 }, distance: 0.45 };
 /** Where the rich brother waits for her, to one side of the way in, and where the host comes out to him behind the post. */
 // In the light of the first window, side by side as they are seen from above.
 export const HE_WAITS = { x: STEP.x + 2.36, z: STEP.z + 0.24 } as const;
@@ -68,8 +69,8 @@ const moments: MomentDef[] = [
     id: "his-stool",
     beats: [
       { seconds: 0.1, waits: 2, elli: { leaves: { x: [BY_HIS_PLACE.x - 0.45, BY_HIS_PLACE.x + 0.45], z: [BY_HIS_PLACE.z - 0.45, BY_HIS_PLACE.z + 0.45] } } },
-      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [GUESTS_SEAT.x - 0.5, HE_BRINGS_IT.x + 0.4], z: [GUESTS_SEAT.z - 0.4, HE_BRINGS_IT.z + 0.4] } } },
-      { seconds: 2, sit: { rich: GUESTS_SEAT }, walk: { poor: BY_HIS_PLACE } },
+      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [GUESTS_SEAT.x - 0.9, GUESTS_SEAT.x + 2.4], z: [GUESTS_SEAT.z - 0.4, HE_BRINGS_IT.z + 0.45] } } },
+      { seconds: 2, sit: { rich: GUESTS_SEAT }, walk: { poor: BY_HIS_PLACE }, away: AT_HIS_END },
       { seconds: 2.2, does: { rich: "bowl-up", poor: "tear-bread" }, face: { poor: GUESTS_SEAT }, objects: { "at-guest": { state: "none" }, "host-bread": { state: "torn" } } },
       { seconds: 1.6, waits: 3, walk: { poor: HE_BRINGS_IT } },
       { seconds: 1.6, does: { poor: "give-bread", rich: "bowl-down" }, face: { poor: BREAD_AT } },

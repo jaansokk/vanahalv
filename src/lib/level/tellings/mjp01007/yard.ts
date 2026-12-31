@@ -186,9 +186,9 @@ export const yardScene: Scene = {
       offered: isLow,
       act: () => ({ objects: { rail: { state: "low-marked" } } }),
     },
-    { id: "lift-the-rail", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail", reach: 1.6, from: INSIDE, ...fromTheStump, offered: (ctx) => isLow(ctx) && !together(ctx) && !forHim(ctx), act: propped },
+    { id: "lift-the-rail", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail", reach: 1.9, from: INSIDE, ...fromTheStump, offered: (ctx) => isLow(ctx) && !together(ctx) && !forHim(ctx), act: propped },
     // The choice has words of its own, and a place of its own: only from the house's side.
-    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail-for-him", reach: 1.5, from: INSIDE, ...fromTheStump, consequential: true, offered: (ctx) => isLow(ctx) && forHim(ctx), act: propped },
+    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail-for-him", reach: 1.9, from: INSIDE, ...fromTheStump, consequential: true, offered: (ctx) => isLow(ctx) && forHim(ctx), act: propped },
   ],
   arrivals,
   moments,
