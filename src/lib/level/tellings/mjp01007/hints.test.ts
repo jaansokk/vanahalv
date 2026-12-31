@@ -33,10 +33,12 @@ function hintAt(from: LevelState, feet: Spot): { hint: Id | null; seen: boolean;
 
 describe("the hints about the feast", () => {
   it.each([
+    ["out in the yard before any bowl is filled, with one or without", "the-new-house", byTheStep, "back-in-with-it-first-bowl"],
+    ["by the rail between two bowls", "the-first-bowl", byTheRail, "back-in-with-it-enough"],
     ["by the coals, with all the bowls laid", "enough", byTheCoals!, "go-out-to-them"],
     ["at the table's far end then", "enough", atTheFarEnd, "go-out-to-them"],
     ["by the step then", "enough", byTheStep, "call-them-in"],
-    ["by the rail then, where nothing but the rail is offered", "enough", byTheRail, "back-to-the-step"],
+    ["by the rail then, where they come in under it once she lays it up", "enough", byTheRail, "lift-it-for-them"],
     ["by the step, with the choice before her", "the-choice", byTheStep, "in-at-the-door-or-out"],
     ["by the stool then", "the-choice", byTheStool!, "his-place-or-the-rail"],
     ["by the rail then", "the-choice", byTheRail, "the-rail-or-his-place"],
@@ -53,14 +55,11 @@ describe("the hints about the feast", () => {
     expect(hintAt(choice, { x: HE_WAITS.x, z: HE_WAITS.z + 1.4 }).hint).toBe("in-at-the-door-or-out");
   });
 
-  it("lead whoever has gone up to the guests back to the step, where they are beckoned from", () => {
+  it("point whoever has gone up to the guests to the rail between them, and to the step once she is back there", () => {
     const { hint, state } = hintAt(at("enough"), byTheRail);
-    const { stir, target } = level.guidance!.steps.find((s) => s.id === hint)!;
-    const step = "place" in target ? target.place : null;
-    const far = (p: Spot) => Math.hypot(p.x - step!.x, p.z - step!.z);
-    const way = [stir!.at as Spot, ...stir!.drift!];
-    expect(way.map(far)).toEqual([...way.map(far)].sort((a, b) => b - a));
-    expect(Math.hypot(way[0]!.x - byTheRail.x, way[0]!.z - byTheRail.z)).toBeLessThan(1.5);
+    const { target } = level.guidance!.steps.find((s) => s.id === hint)!;
+    const rail = "place" in target ? target.place : null;
+    expect(Math.hypot(rail!.x - byTheRail.x, rail!.z - byTheRail.z)).toBeLessThan(1.5);
     expect(hintAt(state, byTheStep).hint).toBe("call-them-in");
   });
 

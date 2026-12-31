@@ -8,7 +8,7 @@ import type { BeatDef, LevelModule, LevelState, ObjectDef, Outcome, PassageDef, 
 import { awayIn, carriedIn, darkIn, glidersOf, glidingIn, quoteIn, type Staging } from "./moments";
 import { loadLevel } from "./registry";
 import { applyOutcome, restoreSave, snapshot } from "./state";
-import { awayPose, hiddenIn, shotAway } from "./turns";
+import { awayPose, cuts, hiddenIn, shotAt, shotAway, shotPose } from "./turns";
 import { checkQuotes, TOO_SOON, validateLevel } from "./validate";
 
 const RAFT: ObjectDef = { id: "raft", name: "t", location: "yard", at: { x: 2, z: 5 }, boxes: [{ at: [0, 0.05, 0], size: [2, 0.1, 2] }] };
@@ -42,6 +42,20 @@ describe("a picture that leaves Elli", () => {
     // A roof hidden from the room she is in is whole again, seen from the green.
     expect(hiddenIn(shotAway(m, green), ["yard"])).toBe(0);
     expect(hiddenIn(shotAway(m, green), ["green"])).toBe(1);
+  });
+
+  it("glides to what is near for what the two pictures show, and cuts to what is far off", () => {
+    const her = (x: number) => shotPose(shotAt(m, "green", { x, y: 0, z: 0 }), { x, y: 0, z: 0 });
+    const [wide, close] = [1, 0.2].map((distance) => (x: number) => awayPose(m, { ...green, at: { x, z: 0 }, distance }));
+    const glides = (from: Parameters<typeof cuts>[0], to: Parameters<typeof cuts>[0]) => !cuts(from, to) && !cuts(to, from);
+    // Out to something near by and back, and between two pictures that both take in a lot.
+    expect(glides(her(42), close!(56))).toBe(true);
+    expect(glides(wide!(42), wide!(58))).toBe(true);
+    // From close by one thing to close by another, that far apart, it would go through whatever stands between them.
+    expect(glides(close!(42), close!(47))).toBe(true);
+    expect(cuts(close!(42), close!(56))).toBe(true);
+    // And as she goes along it never does.
+    expect(cuts(her(42), her(42.2))).toBe(false);
   });
 
   it("is refused for a place the level doesn't have, a spot outside it, or a camera too near", () => {

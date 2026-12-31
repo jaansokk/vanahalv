@@ -58,7 +58,7 @@ describe("the rail", () => {
     expect(offered(level, waits, HOUSE)).toBe("lift-the-rail");
     expect(offered(level, waits, LANE)).toBe("try-the-rail");
     const through = comes(level, does(level, waits, "lift-the-rail", HOUSE), HOUSE, { stays: 2 }).state;
-    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.doing]).toEqual([true, "following"]);
+    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.place?.location]).toEqual([true, "poor-room"]);
   });
 
   it("lets him through where she has propped it before he came to it", () => {
@@ -91,16 +91,18 @@ describe("the rail", () => {
     expect([rail(done), done.world.companions!.poor!.doing, done.world.facts.crossed]).toEqual(["low-marked", "following", true]);
   });
 
-  it("is let down by the guest too, once he and all his kin are through, and before he goes on to the house", () => {
-    const before = at("the-guests-come");
-    expect(rail(before)).toBe("high");
-    const kin = (x: number) => ({ rich: { ...HOUSE, ...LOWERS.house }, kinsman: { ...HOUSE, x }, kinswoman: { ...HOUSE, x: x + 1 } });
+  it("has come down behind the guests once they are in, also for whoever left while he was still to let it down himself", () => {
+    const now = at("the-guests-come");
+    expect([rail(now), place(now, "rich")]).toEqual(["slipped", expect.objectContaining(HE_WAITS)]);
+    // As it was saved before he came in within the staged moment.
+    const { yaw: _, ...before } = LOWERS.house;
+    const { facts, objects, companions } = now.world;
+    const then: LevelState = { ...now, world: { ...now.world, facts: { ...facts, "he-is-in": null }, objects: { ...objects, rail: { ...objects.rail!, state: "high" } }, companions: { ...companions, rich: { doing: "waiting", place: { location: "poor-yard", ...before } } } } };
+    const kin = (x: number) => ({ rich: { ...HOUSE, ...before }, kinsman: { ...HOUSE, x }, kinswoman: { ...HOUSE, x: x + 1 } });
     const step = here(STANDS.onTheStep);
-    expect(rail(comes(level, before, step, { stays: 9 }, kin(FENCE + 0.4)).state)).toBe("high");
-    const lowers = comes(level, before, step, "standing", kin(FENCE + 3)).state;
-    expect([rail(lowers), place(lowers, "rich")!.x]).toEqual(["lowered", LOWERS.house.x]);
-    const done = comes(level, lowers, step, { stays: 9 }, kin(FENCE + 3)).state;
-    expect([rail(done), place(done, "rich")!.x]).toEqual(["low-marked", HE_WAITS.x]);
+    expect(rail(comes(level, then, step, { stays: 9 }, kin(FENCE + 0.4)).state)).toBe("high");
+    const done = comes(level, then, step, "standing", kin(FENCE + 3)).state;
+    expect([rail(done), place(done, "rich")!.x, done.world.facts["he-is-in"]]).toEqual(["slipped", HE_WAITS.x, true]);
   });
 
   it("doesn't come down on her", () => {

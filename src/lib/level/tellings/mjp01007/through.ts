@@ -15,7 +15,7 @@ export const STANDS = {
   byTheHearth: spot(HEARTH.x + 0.25, HEARTH.z + 0.95),
   byTheDoor: spot(-2.1, 0.75),
   byTheShutter: spot(-4.1, -0.4),
-  byTheBowl: spot(-0.6, TABLE.z + 0.7),
+  byTheBowl: spot(-0.75, TABLE.z + 0.7),
   byTheCoals: spot(COALS.x - 0.2, COALS.z + 0.9),
   /** Before the pile, and before the one beside it. */
   byThePile: spot(SHELF.x - 0.3, SHELF.z - 0.55),
@@ -89,7 +89,10 @@ function upToTheChoice(p: Playthrough): void {
   }
   settles();
   step("enough");
-  walks(S.byTheDoor, [-2.125, -3], S.onTheStep);
+  walks(S.byTheDoor, [-2.125, -3], S.onTheStep, S.houseSide);
+  // From here too they come in, under the rail that she lays up for them.
+  step("the-guests-wait");
+  walks(S.onTheStep);
   act("beckon");
   step("the-guests-come");
   // While she is about the yard, his kin go in, one and then the other.

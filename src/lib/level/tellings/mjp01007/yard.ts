@@ -111,7 +111,7 @@ const propped = (ctx: LevelContext): Outcome => {
 /** His hands are free, and he hasn't been through yet. */
 const together = (ctx: LevelContext) => goes(ctx)?.full === false && goes(ctx)?.who === "poor" && !ctx.solved("rail-up");
 /** From anywhere on the house's side by the forks or the stump, whichever way she faces: she goes up to it, and up onto it. */
-const fromTheStump = { reach: 2.6, from: INSIDE, gesture: "hoist", onto: { area: { x: [STUMP.x - 0.21, STUMP.x + 0.21], z: [STUMP.z - 0.21, STUMP.z + 0.21] }, y: STUMP.high } } as const;
+export const fromTheStump = { target: { place: { location: PLACE, ...GRIP } }, reach: 2.6, from: INSIDE, gesture: "hoist", onto: { area: { x: [STUMP.x - 0.21, STUMP.x + 0.21], z: [STUMP.z - 0.21, STUMP.z + 0.21] }, y: STUMP.high } } as const;
 
 const [KIN, ANYWHERE] = [["kinsman", "kinswoman"], { x: [-47, EDGE.east], z: [FIELD.back, EDGE.south] }] as const;
 /** How long nobody has been by it before it slips, in seconds. */
@@ -125,6 +125,8 @@ const goesOut = (ctx: LevelContext) => f(ctx).crossing === true && !f(ctx).cross
 const crossed: Outcome = { objects: { rail: { state: "low-marked" } }, companions: { poor: FOLLOWS }, facts: { crossed: true }, checkpoint: "beyond-the-rail" };
 /** She has called them in, and he isn't through with it yet. */
 const guestsCome = (ctx: LevelContext) => ctx.solved("guests-in") && f(ctx)["he-is-in"] !== true;
+/** From the last bowl until the two have talked it is the guests', who come in under it (./feast.ts). */
+const isTheirs = (ctx: LevelContext) => ctx.solved("enough") && !ctx.solved("confided");
 /** One of them, stood before it already, lets it down in play: it takes as long as his movement. */
 const letsDown = (who: Who, { yaw, ...at }: { x: number; z: number; yaw: number }): Outcome => ({ objects: { rail: { state: "lowered" } }, companions: { [who]: waitsAt(at, { does: "lower-rail", yaw }) } });
 
@@ -170,13 +172,12 @@ const arrivals: ArrivalDef[] = [
     act: () => ({ objects: SLIPS, companions: { rich: waitsAt(BEFORE_THEM) }, solve: "rail-for-him", checkpoint: "in-the-yard" }),
   },
   // Nobody has to get through any more, or yet, and she has propped it for the fun of it.
-  { id: "it-slips", area: ANYWHERE, again: true, after: 6, active: (ctx) => !isLow(ctx) && (goes(ctx) === null || undecided(ctx)) && !guestsCome(ctx) && clear(ctx), act: () => ({ objects: SLIPS }) },
+  { id: "it-slips", area: ANYWHERE, again: true, after: 6, active: (ctx) => !isLow(ctx) && (goes(ctx) === null || undecided(ctx)) && !isTheirs(ctx) && clear(ctx), act: () => ({ objects: SLIPS }) },
   // While the choice is open he comes along as she sets off for the lane, and goes back as she does. It decides nothing.
   { id: "he-comes-along", area: { x: [ANYWHERE.x[0], FENCE + 5], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along !== true, act: () => ({ companions: { rich: waitsAt(COMES_ALONG) }, facts: { along: true } }) },
   { id: "he-goes-back", area: { x: [FENCE + 7.5, EDGE.east], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along === true, act: () => ({ companions: { rich: waitsAt(HE_WAITS, { does: "try-fold" }) }, facts: { along: false } }) },
-  // His kin are through, and he comes in under it after them, turns and lets it down.
-  { id: "he-comes-in-after-them", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ ...letsDown("rich", LOWERS.house), facts: { "he-is-in": "lowers" } }) },
-  { id: "he-is-in", area: ANYWHERE, after: LOWERING.seconds, active: (ctx) => f(ctx)["he-is-in"] === "lowers", act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
+  // They come in under it within a staged moment (./feast.ts), which leaves it down. Whoever left before he had let it down himself finds him here, before it, on their return.
+  { id: "he-is-in", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ objects: SLIPS, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
 ];
 function clear(ctx: LevelContext): boolean {
   const at = ctx.at;
@@ -247,9 +248,9 @@ export const yardScene: Scene = {
       offered: (ctx) => isLow(ctx) && !(together(ctx) && f(ctx).ahead === true),
       act: () => ({ objects: { rail: { state: "low-marked" } } }),
     },
-    { id: "lift-the-rail", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail", ...fromTheStump, offered: (ctx) => isLow(ctx) && !together(ctx) && !forHim(ctx), act: propped },
+    { id: "lift-the-rail", prompt: "lift-rail", ...fromTheStump, offered: (ctx) => isLow(ctx) && !together(ctx) && !forHim(ctx) && !isTheirs(ctx), act: propped },
     // The choice has words of its own, and a place of its own: only from the house's side.
-    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail-for-him", ...fromTheStump, offered: (ctx) => isLow(ctx) && forHim(ctx), act: propped },
+    { id: "lift-the-rail-for-him", prompt: "lift-rail-for-him", ...fromTheStump, offered: (ctx) => isLow(ctx) && forHim(ctx), act: propped },
   ],
   arrivals,
   moments,

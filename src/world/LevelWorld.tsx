@@ -417,9 +417,9 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
 /**
  * The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her and
  * casts its shadow: `Occlusion` hides it. Water never blocks: the traversal (./traverse.ts) has her
- * wade and swim in it.
+ * wade and swim in it. Of it all, only the snow on a building's roofs goes by `world`.
  */
-export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
+export function LevelShapes({ module, location, world }: { module: LevelModule; location: Id; world: WorldState }) {
   const shapes = module.shapes ?? [];
   const land = landShapes(module);
   return (
@@ -437,7 +437,7 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
         <LedgeMarks key={s.id} shape={s} />
       ))}
       <LevelIce module={module} />
-      {module.buildings && <LevelBuildings module={module} />}
+      {module.buildings && <LevelBuildings module={module} world={world} />}
     </>
   );
 }
