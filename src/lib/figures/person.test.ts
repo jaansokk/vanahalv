@@ -755,7 +755,7 @@ describe("a shirt that coals are carried in", () => {
 describe("what the two brothers do one after another", () => {
   const brother = (id: string) => standing(PEOPLE.find((p) => p.id === id)!);
   const ORDERS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-    "man-poor": [["sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "watch", "lift-low", "set-one", "set-down", "take-up", "offer-bowl", "set-down", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
+    "man-poor": [["sleep-cold", "turn-over", "sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "watch", "lift-low", "set-one", "set-down", "take-up", "offer-bowl", "set-down", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
     "man-rich": [["open-latch", "hide-bread", "pull-shut"], ["stand", "raise-rail", "hold-rail", "lower-rail", "stamp", "try-fold", "bear-shirt", "empty-palm", "ask-fire", "gather-shirt", "elbow-latch", "tip-out", "stand"], ["sit", "bowl-up", "bowl-down", "take-bread", "spoon"]],
   };
 
@@ -775,6 +775,35 @@ describe("what the two brothers do one after another", () => {
         }
       });
       expect(most, where).toBeLessThan(0.4);
+    }
+  });
+
+  it("lies asleep from the first where nobody saw him before, and gets up from there", () => {
+    const { performer } = brother("man-poor");
+    const still = brother("man-poor");
+    still.show("sleep-cold", 0);
+    const off = () => Math.max(...BONES.map((_, b) => 1 - Math.abs([0, 1, 2, 3].reduce((s, k) => s + performer.pose[b * 4 + k]! * still.performer.pose[b * 4 + k]!, 0))));
+    performer.step(0, { does: "stand", speed: 0 });
+    performer.step(1 / 60, { does: "sleep-cold", speed: 0 });
+    expect(off()).toBeGreaterThan(0.1);
+    performer.unseen();
+    performer.step(1 / 60, { does: "sleep-cold", speed: 0 });
+    expect(off()).toBeLessThan(0.01);
+    expect(performer.seated).toBe(1);
+  });
+
+  it("the shirt lies over his thighs as he sits, and falls beside them", () => {
+    for (const [id, does] of [["man-poor", "wake-up"], ["man-poor", "sit"], ["man-rich", "sit"]] as const) {
+      const s = brother(id);
+      s.show(does, 1);
+      const by = s.person.geometry.getAttribute("skinIndex");
+      const net = s.person.net()!.joints.length;
+      const cloth = s.points().filter((_, i) => by.getX(i) >= BONES.length && by.getX(i) < BONES.length + net);
+      const knee = s.rig.bones.get("calf_l")!.getWorldPosition(new Vector3());
+      // Ahead of the seat, and no further out than a hand's breadth past the middle of the knee and what is round it.
+      const aside = Math.max(...cloth.filter((p) => p.z > 0).map((p) => Math.abs(p.x)));
+      expect(aside - Math.abs(knee.x), `${id} ${does}`).toBeLessThan(0.16);
+      expect(Math.min(...cloth.filter((p) => p.z > 0).map((p) => p.y)), `${id} ${does}`).toBeGreaterThan(0.25);
     }
   });
 

@@ -92,6 +92,12 @@ export class Performer {
     if (this.doing !== "") this.doing = " ";
   }
 
+  /** Begins afresh, as somebody nobody has seen yet: what they do next they are at from the first, and don't go over into. */
+  unseen(): void {
+    this.doing = "";
+    this.sat = 0;
+  }
+
   step(dt: number, asked: Asked): void {
     const { tables } = this;
     const goes = asked.speed > STILL;

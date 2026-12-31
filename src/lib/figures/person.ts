@@ -166,6 +166,7 @@ function netCut(t: Omit<Tailor, "hang">, { hem, flare, full = 0.02, straight = f
     rows,
     bone: "pelvis",
     taut,
+    limp: fine,
     heavy,
     at: (y, angle) => {
       const u = Math.max(0, (top - y) / (top - hem));

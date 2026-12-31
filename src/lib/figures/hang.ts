@@ -29,6 +29,8 @@ export interface NetCut {
   bone: string;
   /** Drawn straight by its own weight from the belt to a knee that pushes it out, instead of falling plumb first. So it hangs on someone who stands bent. */
   taut?: boolean;
+  /** Soft enough to fall down beside the thighs of somebody who sits, off the lap, instead of standing out over it. */
+  limp?: boolean;
   /** A wide heavy cloak, this thick in metres: when its wearer lies down it falls to the ground on both sides and flat over the legs. */
   heavy?: number;
 }
@@ -193,6 +195,8 @@ export function netFor(cut: NetCut): Net {
       }
       for (let c = 0; c < columns; c++) lay(r, c, evened[c]!, seated, seat, lying);
     }
+    // Not while they still lean far back, as in getting up from a bed.
+    if (cut.limp && seated > 0) fallBeside(from, seated * (1 - smooth(0.35, 0.65, e[9]!)), seat);
     if (gathered && Math.max(gathered.l, gathered.r) > 0) gather(gathered);
     frames(now, joints, columns, rows);
     for (let c = 0; c < columns; c++) joints[c]!.multiplyMatrices(fixed, restFrames[c]!);
@@ -258,6 +262,28 @@ export function netFor(cut: NetCut): Net {
     now[i * 3 + 1] = y;
     now[i * 3 + 2] = z;
     return by;
+  }
+
+  /** What stands out past the thighs of somebody who sits falls down beside them, as far as the seat. */
+  function fallBeside({ bones, legs }: HangFrom, much: number, seat: number): void {
+    legs.forEach((rods, n) => {
+      const { from: hip, to: knee, thick } = rods[0]!;
+      const s = n === 0 ? 1 : -1;
+      round.setFromMatrixPosition(bones.get(hip)!.matrixWorld);
+      fall.setFromMatrixPosition(bones.get(knee)!.matrixWorld).sub(round).setY(0);
+      const long = Math.max(0.05, fall.length());
+      fall.divideScalar(long);
+      for (let i = columns; i < count; i++) {
+        const [x, y, z] = [now[i * 3]!, now[i * 3 + 1]!, now[i * 3 + 2]!];
+        const u = Math.min(1, Math.max(0, ((x - round.x) * fall.x + (z - round.z) * fall.z) / long));
+        const beside = s * ((x - round.x) * fall.z - (z - round.z) * fall.x) - (thick[0] + (thick[1] - thick[0]) * u + CLEAR);
+        if (beside <= 0) continue;
+        const out = Math.min(0.14, beside) * much;
+        now[i * 3] = x - s * fall.z * out * 0.8;
+        now[i * 3 + 1] = Math.max(Math.min(y, LIES + seat * smooth(0.06, -0.02, z)), y - out);
+        now[i * 3 + 2] = z + s * fall.x * out * 0.8;
+      }
+    });
   }
 
   /** How far down the front each row is, as a share of its length from the belt to the hem. */

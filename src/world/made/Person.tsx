@@ -193,7 +193,8 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
     mesh.visible = shown > 0.01;
     mesh.geometry = (now.bareheaded ? person.bareheaded() : null) ?? person.geometry;
     if (!water || !mesh.visible) icing.step(null, () => null);
-    if (!mesh.visible) return;
+    // Who lies asleep as the level begins isn't seen to lie down.
+    if (!mesh.visible) return copy.performer.unseen();
     copy.performer.takes(now.handsFree ? person.handsFree() : person.tables, now.handsFree === true);
     const was = copy.performer.doing;
     copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now, size);

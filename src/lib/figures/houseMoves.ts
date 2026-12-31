@@ -35,6 +35,20 @@ const sits = sitting({}, 0.1, BED).keys[2]!;
 const onKnees: Hold = { at: [0, 0.23, -0.24], from: "knee", elbow: [1, 0.1, -0.6], palm: [0, -1, 0], along: [-0.35, -0.35, 1], grip: 0.25 };
 
 const sleepCold: Move = { label: "Sleep in the cold", loops: true, seconds: 4.8, enter: 1.2, seat: BED, seated: true, keys: [asleep(0, 0), asleep(0.45, 5), asleep(0.55, 5), asleep(1, 0)] };
+/** Rolled over to the room and curled up against the cold, `far` of the way from 0 to 1, and shaken `by` so many degrees. */
+const curled = (t: number, far: number, by: number): Key => ({
+  ...asleep(t, 0), lean: [-90, -24 - 30 * far + by, 90], back: [12 + 24 * far + by * 0.8, 0, 0], head: [16 + 14 * far - by, 0, -8],
+  left: { at: [0.56 - 0.12 * far, 0.49, -0.26 + 0.2 * far], out: 84, down: -12, knee: [0.3, 1, 0.1 + 0.5 * far] }, right: { at: [-0.86 + 0.16 * far, 0.49, -0.16 + 0.16 * far], out: -84, down: -12, knee: [-0.3, 1, 0.25 + 0.5 * far] },
+});
+/** He shivers, turns over and curls up, and shivers again. He doesn't wake. */
+const turnOver: Move = {
+  label: "Shiver and turn over asleep",
+  loops: true,
+  seconds: 3.4,
+  seat: BED,
+  seated: true,
+  keys: [asleep(0, 0), ...[-3, 3, -3, 3].map((by, i) => curled(0.07 + i * 0.03, 0.15, by)), curled(0.42, 1, 0), ...[-4, 4, -4, 4, -3, 3].map((by, i) => curled(0.47 + i * 0.03, 1, by)), curled(0.68, 1, 0), curled(0.76, 0.9, 0), asleep(1, 0)],
+};
 const wakeUp: Move = {
   label: "Wake up and sit on the bed",
   loops: false,
@@ -462,6 +476,7 @@ const BOTH: Readonly<Record<string, Move>> = { "ask-fire": askFire, "raise-rail"
 /** What the poor man does besides, and what the rich one does. */
 export const POOR: Readonly<Record<string, Move>> = {
   "sleep-cold": sleepCold,
+  "turn-over": turnOver,
   "wake-up": wakeUp,
   "turn-bowl": turnBowl,
   ...BOTH,
