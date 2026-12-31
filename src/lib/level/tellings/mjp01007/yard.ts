@@ -43,7 +43,7 @@ const UNDER = { x: [FENCE - 0.6, FENCE + 0.6], z: [RAIL.pin, RAIL.fork] } as con
 const f = (ctx: LevelContext) => ctx.world.facts;
 export const isLow = (ctx: LevelContext) => ctx.world.objects.rail!.state !== "high";
 /** It takes both her hands. With something in them it isn't hers to lift. */
-const canLift = (ctx: LevelContext) => isLow(ctx) && ctx.world.carrying === null;
+export const canLift = (ctx: LevelContext) => isLow(ctx) && ctx.world.carrying === null;
 /** By itself, a while after nobody is by it any more. */
 const SLIPS: Outcome["objects"] = { rail: { state: "slipped" } };
 
@@ -85,10 +85,11 @@ const toTheGap: ObjectBox[] = Array.from({ length: TO_THE_GAP.steps }, (_, i) =>
 /** What she reaches for from up on the stump: right at the post, which then never stands before it, and near enough for her to take hold of the rail. */
 const FROM_THE_STUMP = { x: FENCE + 0.1, z: RAIL.fork - 0.07, y: GRIP.y } as const;
 const railThing: ObjectDef = { ...itself, boxes: [...itself.boxes!, ...toTheGap], hoisted: { part: ["rail", "strip"], pin: [1.15, 1.5, 0.14], grip: [-0.9, GRIP.y, 0.14] } };
+/** It goes on past where anybody can walk, out of the picture. */
 const fence = [
   ...Array.from({ length: 5 }, (_, i) => made("pole-fence-snow", `fence-${i}`, { x: FENCE, z: RAIL.pin - 0.1 - LENGTH * (i + 0.5) }, 90)),
   made("pole-fence-end", "fence-5", { x: FENCE, z: GAP.to + LENGTH * 0.5 }, 90),
-  ...Array.from({ length: 2 }, (_, i) => made("pole-fence-snow", `fence-${6 + i}`, { x: FENCE, z: GAP.to + LENGTH * (i + 1.5) }, 90)),
+  ...Array.from({ length: 6 }, (_, i) => made("pole-fence-snow", `fence-${6 + i}`, { x: FENCE, z: GAP.to + LENGTH * (i + 1.5) }, 90)),
 ];
 
 // ---- What happens at it.
@@ -137,7 +138,7 @@ const propped = (ctx: LevelContext): Outcome => {
 /** His hands are free, and he hasn't been through yet. */
 const together = (ctx: LevelContext) => goes(ctx)?.full === false && goes(ctx)?.who === "poor" && !ctx.solved("rail-up");
 /** From anywhere on the house's side by the forks or the stump, whichever way she faces: she goes up to it, and up onto it. */
-const fromTheStump = { reach: 2.6, from: INSIDE, gesture: "hoist", onto: { area: { x: [STUMP.x - 0.21, STUMP.x + 0.21], z: [STUMP.z - 0.21, STUMP.z + 0.21] }, y: STUMP.high } } as const;
+export const fromTheStump = { target: { place: { location: PLACE, ...FROM_THE_STUMP } }, reach: 2.6, from: INSIDE, gesture: "hoist", onto: { area: { x: [STUMP.x - 0.21, STUMP.x + 0.21], z: [STUMP.z - 0.21, STUMP.z + 0.21] }, y: STUMP.high } } as const;
 
 const [KIN, ANYWHERE] = [["kinsman", "kinswoman"], { x: [-47, EDGE.east], z: [FIELD.back, EDGE.south] }] as const;
 /** How long nobody has been by it before it slips, in seconds. */
@@ -151,6 +152,8 @@ const goesOut = (ctx: LevelContext) => f(ctx).crossing === true && !f(ctx).cross
 const crossed: Outcome = { objects: { rail: { state: "low-marked" } }, companions: { poor: FOLLOWS }, facts: { crossed: true }, checkpoint: "beyond-the-rail" };
 /** She has called them in, and he isn't through with it yet. */
 const guestsCome = (ctx: LevelContext) => ctx.solved("guests-in") && f(ctx)["he-is-in"] !== true;
+/** From the last bowl until the two have talked it is the guests', who come in under it (./feast.ts). */
+const isTheirs = (ctx: LevelContext) => ctx.solved("enough") && !ctx.solved("confided");
 /** One of them, stood before it already, lets it down in play: it takes as long as his movement. */
 const letsDown = (who: Who, { yaw, ...at }: { x: number; z: number; yaw: number }): Outcome => ({ objects: { rail: { state: "lowered" } }, companions: { [who]: waitsAt(at, { does: "lower-rail", yaw }) } });
 
@@ -203,13 +206,12 @@ const arrivals: ArrivalDef[] = [
     act: () => ({ objects: SLIPS, companions: { rich: waitsAt(BEFORE_THEM) }, solve: "rail-for-him", checkpoint: "in-the-yard" }),
   },
   // Nobody has to get through any more, or yet, and she has propped it for the fun of it.
-  { id: "it-slips", area: ANYWHERE, again: true, after: 6, active: (ctx) => !isLow(ctx) && (goes(ctx) === null || undecided(ctx)) && !guestsCome(ctx) && clear(ctx), act: () => ({ objects: SLIPS }) },
+  { id: "it-slips", area: ANYWHERE, again: true, after: 6, active: (ctx) => !isLow(ctx) && (goes(ctx) === null || undecided(ctx)) && !isTheirs(ctx) && clear(ctx), act: () => ({ objects: SLIPS }) },
   // While the choice is open he comes along as she sets off for the lane, and goes back as she does. It decides nothing.
   { id: "he-comes-along", area: { x: [ANYWHERE.x[0], FENCE + 5], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along !== true, act: () => ({ companions: { rich: waitsAt(COMES_ALONG) }, facts: { along: true } }) },
   { id: "he-goes-back", area: { x: [FENCE + 7.5, EDGE.east], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along === true, act: () => ({ companions: { rich: waitsAt(HE_WAITS, { does: "try-fold" }) }, facts: { along: false } }) },
-  // His kin are through, and he comes in under it after them, turns and lets it down.
-  { id: "he-comes-in-after-them", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ ...letsDown("rich", LOWERS.house), facts: { "he-is-in": "lowers" } }) },
-  { id: "he-is-in", area: ANYWHERE, after: LOWERING.seconds, active: (ctx) => f(ctx)["he-is-in"] === "lowers", act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
+  // They come in under it within a staged moment (./feast.ts), which leaves it down. Whoever left before he had let it down himself finds him here, before it, on their return.
+  { id: "he-is-in", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ objects: SLIPS, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
 ];
 function clear(ctx: LevelContext): boolean {
   const at = ctx.at;
@@ -243,7 +245,8 @@ export const yardScene: Scene = {
     "apple-tree": ["the apple tree", "õunapuu"],
   },
   facts: { out: null, heaves: null, ahead: null, along: null, crossing: null, crossed: null, chosen: null },
-  locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } }],
+  // The fence goes on in it beyond where she can.
+  locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south + 11] } }],
   turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-19.6, -16.1], z: [-2.5, 2.5] }, begins: { x: -16.2, z: 0 }, settles: { x: -19.4, z: 0 } }],
   shapes: [
     flat("poor-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
@@ -291,9 +294,9 @@ export const yardScene: Scene = {
       "lane",
       SQUARE.lane,
     ),
-    { id: "lift-the-rail", target: { place: { location: PLACE, ...FROM_THE_STUMP } }, prompt: "lift-rail", ...fromTheStump, offered: (ctx) => canLift(ctx) && !together(ctx) && !forHim(ctx), act: propped },
+    { id: "lift-the-rail", prompt: "lift-rail", ...fromTheStump, offered: (ctx) => canLift(ctx) && !together(ctx) && !forHim(ctx) && !isTheirs(ctx), act: propped },
     // The choice has words of its own, and a place of its own: only from the house's side.
-    { id: "lift-the-rail-for-him", target: { place: { location: PLACE, ...FROM_THE_STUMP } }, prompt: "lift-rail-for-him", ...fromTheStump, offered: (ctx) => canLift(ctx) && forHim(ctx), act: propped },
+    { id: "lift-the-rail-for-him", prompt: "lift-rail-for-him", ...fromTheStump, offered: (ctx) => canLift(ctx) && forHim(ctx), act: propped },
   ],
   arrivals,
   moments,

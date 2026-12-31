@@ -210,6 +210,17 @@ export function awayPose(module: LevelModule, away: AwayDef): Pose {
   return { position: { ...position, y: position.y + up }, target: { ...target, y: target.y + up }, fov };
 }
 
+/**
+ * Whether the picture cuts from one place to the next, and doesn't glide there: where the two spots it
+ * looks at lie further apart than its two cameras together stand off from them. All that such a glide
+ * would show is what happens to be on the way, as the inside of a tree and a roof from close by. From
+ * nearer the one place comes into the picture as the other leaves it, and it is seen how they lie.
+ */
+export function cuts(from: Pick<Pose, "position" | "target">, to: Pick<Pose, "position" | "target">): boolean {
+  const off = ({ position: p, target: t }: Pick<Pose, "position" | "target">) => Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z);
+  return Math.hypot(to.target.x - from.target.x, to.target.z - from.target.z) > off(from) + off(to);
+}
+
 /** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */
 export const BOOK_VIEW = { near: 0.72, down: 0.22 } as const;
 

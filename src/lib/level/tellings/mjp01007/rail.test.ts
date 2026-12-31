@@ -71,7 +71,7 @@ describe("the rail", () => {
     expect(offered(level, waits, HOUSE)).toBe("lift-the-rail");
     expect(offered(level, waits, LANE)).toBe("try-the-rail");
     const through = comes(level, does(level, waits, "lift-the-rail", HOUSE), HOUSE, { stays: 2 }).state;
-    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.doing]).toEqual([true, "following"]);
+    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.place?.location]).toEqual([true, "poor-room"]);
   });
 
   it("lets him through where she has propped it before he came to it", () => {
@@ -104,16 +104,18 @@ describe("the rail", () => {
     expect([rail(done), done.world.companions!.poor!.doing, done.world.facts.crossed]).toEqual(["low-marked", "following", true]);
   });
 
-  it("is let down by the guest too, once he and all his kin are through, and before he goes on to the house", () => {
-    const before = at("the-guests-come");
-    expect(rail(before)).toBe("high");
-    const kin = (x: number) => ({ rich: { ...HOUSE, ...LOWERS.house }, kinsman: { ...HOUSE, x }, kinswoman: { ...HOUSE, x: x + 1 } });
+  it("has come down behind the guests once they are in, also for whoever left while he was still to let it down himself", () => {
+    const now = at("the-guests-come");
+    expect([rail(now), place(now, "rich")]).toEqual(["slipped", expect.objectContaining(HE_WAITS)]);
+    // As it was saved before he came in within the staged moment.
+    const { yaw: _, ...before } = LOWERS.house;
+    const { facts, objects, companions } = now.world;
+    const then: LevelState = { ...now, world: { ...now.world, facts: { ...facts, "he-is-in": null }, objects: { ...objects, rail: { ...objects.rail!, state: "high" } }, companions: { ...companions, rich: { doing: "waiting", place: { location: "poor-yard", ...before } } } } };
+    const kin = (x: number) => ({ rich: { ...HOUSE, ...before }, kinsman: { ...HOUSE, x }, kinswoman: { ...HOUSE, x: x + 1 } });
     const step = here(STANDS.onTheStep);
-    expect(rail(comes(level, before, step, { stays: 9 }, kin(FENCE + 0.4)).state)).toBe("high");
-    const lowers = comes(level, before, step, "standing", kin(FENCE + 3)).state;
-    expect([rail(lowers), place(lowers, "rich")!.x]).toEqual(["lowered", LOWERS.house.x]);
-    const done = comes(level, lowers, step, { stays: 9 }, kin(FENCE + 3)).state;
-    expect([rail(done), place(done, "rich")!.x]).toEqual(["low-marked", HE_WAITS.x]);
+    expect(rail(comes(level, then, step, { stays: 9 }, kin(FENCE + 0.4)).state)).toBe("high");
+    const done = comes(level, then, step, "standing", kin(FENCE + 3)).state;
+    expect([rail(done), place(done, "rich")!.x, done.world.facts["he-is-in"]]).toEqual(["slipped", HE_WAITS.x, true]);
   });
 
   it("doesn't come down on her", () => {
@@ -139,10 +141,10 @@ describe("the rail", () => {
   });
 
   it("isn't hers to lift with something in her hands, from either side", () => {
-    for (const from of [home, at("the-guests-come"), at("the-choice")])
+    for (const from of [home, at("enough"), at("the-choice")])
       for (const spot of [HOUSE, LANE, GAP]) {
         const low: LevelState = { ...from, world: { ...from.world, objects: { ...from.world.objects, rail: { ...from.world.objects.rail!, state: "low" } } } };
-        expect(offered(level, low, spot)).toMatch(/rail/);
+        expect(offered(level, low, spot) ?? "nothing", `${spot.x}, ${spot.z}, ${JSON.stringify(from.world.solved)}`).toMatch(/rail/);
         const carries: LevelState = { ...low, world: { ...low.world, carrying: "bowl" } };
         expect(offered(level, carries, spot) ?? "").not.toMatch(/rail/);
       }
@@ -152,7 +154,7 @@ describe("the rail", () => {
     const early = comes(level, at("the-door-is-open"), here([-2, 1])).state;
     const ahead = comes(level, early, here([-14, 0.4])).state;
     // On the lane, in the gap and in the yard, once it is hers to lift with him and once by herself.
-    for (const [state, onTheLane, inTheYard] of [[ahead, /^lift-it-from-the-lane/, /^lift-it-together/], [home, /^try-the-rail/, /^lift-the-rail$/]] as const)
+    for (const [state, onTheLane, inTheYard] of [[ahead, /^lift-it-from-the-lane/, /^lift-it-together/], [home, /^try-the-rail/, /^lift-the-rail$/], [at("enough"), /^try-the-rail/, /^lift-the-rail-for-them$/]] as const)
       for (let z = 0.1; z <= THE_GAP.middle + 0.05; z += 0.12)
         for (const x of [-0.75, -0.6, -0.45, -0.3, -0.15, -0.02, 0.02, 0.15, 0.3]) {
           // Not where the rail, the post or the stump is.

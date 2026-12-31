@@ -39,13 +39,13 @@ const house = richHousePlan({ id: "rich-house", at: RICH, outside: PLACE, hall: 
 const barn = placeBuilding("hay_barn", { id: "hay-barn", at: { x: -60, z: 1 }, yaw: 90, outside: PLACE, doors: { gate: { id: "barn-gate", name: "barn-gate" } }, ...SNOW });
 const smithy = placeBuilding("smithy_fieldstone", { id: "smithy", at: { x: -50.5, z: -10 }, yaw: 0, outside: PLACE, doors: { entrance: { id: "smithy-door", name: "smithy-door" } }, ...SNOW });
 
-/** The low fence about the yard: on from the one along the lane towards the porch, with a way past its end and the lit windows into the field, and on the far side from the house's corner. */
+/** The low fence about the yard: on from the one along the lane towards the porch, with a way past its end and the lit windows into the field, and on the far side from the house's corner, on past where anybody can walk and out of the picture. */
 const GARDEN = { front: -3.35, east: EDGE.east - 0.1, west: -42.75 } as const;
 /** How long each of its pieces is. */
 const PIECE = 5;
 const fence = [
   { x: GARDEN.east, z: GARDEN.front - PIECE / 2 },
-  ...[0, 1, 2, 3].map((i) => ({ x: GARDEN.west, z: D.z + PIECE * (i + 0.5) })),
+  ...[0, 1, 2, 3, 4, 5].map((i) => ({ x: GARDEN.west, z: D.z + PIECE * (i + 0.5) })),
 ].map(({ x, z }, i) => placeMade("garden-fence-snow", { id: `garden-fence-${i}`, name: "garden-fence", location: PLACE, at: { x, z }, yaw: 90 }).object);
 
 /** Snow banked up beside the porch's steps and as steep, so that whoever comes at them from the side walks up it and isn't held there. */
@@ -180,7 +180,8 @@ export const richScene: Scene = {
     "ending-own-fire": ["The end", "Lõpp"],
   },
   locations: [
-    { id: PLACE, name: "rich-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } },
+    // The fence goes on in it beyond where she can.
+    { id: PLACE, name: "rich-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south + 11] } },
     { id: BEHIND, name: "rich-yard", kind: "exterior", view: "side", lane: -15.2, area: { x: [D.x - 1, EDGE.east + 2], z: [-15.7, -14.7] } },
     ...house.locations,
   ],

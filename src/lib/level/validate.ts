@@ -478,6 +478,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // and a stand-in part, is noted as temporary, which is no problem.
   const buildings = new Map<string, WalkIn | null>();
   const temporary = (path: string, message: string) => void (result.temporary ??= []).push({ path, message });
+  const snowLies = (v: unknown, path: string) => {
+    const thawed = isRecord(v) ? (v.thawed ?? []) : null;
+    const placed = Array.isArray(thawed) && thawed.every((t) => isRecord(t) && isNumber(t.x) && isNumber(t.z) && isNumber(t.radius) && t.radius > 0);
+    if (!isRecord(v) || !(SNOW_LOADS as readonly unknown[]).includes(v.lies) || !placed) add("malformed", path, `Snow on a roof is { lies, thawed? }: lies is ${SNOW_LOADS.join(" or ")}, and thawed a list of { x, z, radius } in the building's own frame.`);
+  };
+  /** Snow that may lie by an object's states, checked against the objects once they are all known. */
+  const snows: { snow: Record<string, unknown>; path: string }[] = [];
   list("buildings", false).forEach((b, i) => {
     const path = `buildings[${i}]`;
     if (!isRecord(b)) return add("malformed", path, "A building must be an object.");
@@ -503,9 +510,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     const found = (catalog.buildings ?? WALK_INS).find((x) => x.id === b.building);
     if (found && b.covering !== undefined && !(found.coverings as readonly unknown[] | undefined)?.includes(b.covering)) add("bad-building", `${path}.covering`, `${b.building} doesn't take ${JSON.stringify(b.covering)} on its roof: it takes ${found.coverings?.join(", ") ?? "only its own thatch"}.`);
     if (b.snow !== undefined) {
-      const thawed = isRecord(b.snow) ? (b.snow.thawed ?? []) : null;
-      const placed = Array.isArray(thawed) && thawed.every((t) => isRecord(t) && isNumber(t.x) && isNumber(t.z) && isNumber(t.radius) && t.radius > 0);
-      if (!isRecord(b.snow) || !(SNOW_LOADS as readonly unknown[]).includes(b.snow.lies) || !placed) add("malformed", `${path}.snow`, `Snow on a roof is { lies, thawed? }: lies is ${SNOW_LOADS.join(" or ")}, and thawed a list of { x, z, radius } in the building's own frame.`);
+      snowLies(b.snow, `${path}.snow`);
+      if (isRecord(b.snow)) snows.push({ snow: b.snow, path: `${path}.snow` });
     }
     if (!found) add("missing-asset", `${path}.building`, `The catalogue has no building ${JSON.stringify(b.building)} to walk into. Hold its place with rough boxes, and say what it is in proposed.`);
     else if (known) buildings.set(b.id as string, found);
@@ -1287,6 +1293,17 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!(isRecord(s.at) && isNumber(s.at.x) && isNumber(s.at.z) && (s.at.y === undefined || isNumber(s.at.y)))) add("bad-geometry", `${path}.at`, "at is a spot: x and z, and y if it isn't 1 m up.");
     } else if (s.object === undefined) add("bad-geometry", path, "A source shines from a spot, at, or from where its object is.");
   });
+
+  for (const { snow, path } of snows) {
+    if (snow.object !== undefined && (typeof snow.object !== "string" || !objects.has(snow.object))) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(snow.object)}.`);
+    if (snow.states === undefined) continue;
+    if (snow.object === undefined) add("malformed", `${path}.states`, "Only snow with an object lies by its states.");
+    if (!isRecord(snow.states)) add("malformed", `${path}.states`, "states says how the snow lies, by the object's state.");
+    else for (const [state, lies] of Object.entries(snow.states)) {
+      snowLies(lies, `${path}.states.${state}`);
+      if (typeof snow.object === "string") stateOf(snow.object, state, `${path}.states`);
+    }
+  }
 
   // Movers: a way of two or more points in their location, a speed, and rough boxes.
   const movers: { restart: unknown; path: string }[] = [];

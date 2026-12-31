@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import type { Group } from "three";
-import { quarterOf } from "../lib/level/building";
-import type { BuildingDef, Id, LevelModule } from "../lib/level/contract";
+import { quarterOf, snowIn } from "../lib/level/building";
+import type { BuildingDef, Id, LevelModule, WorldState } from "../lib/level/contract";
 import { wallsKey } from "../lib/level/fading";
 import { WALK_INS, type BuildingPart, type Covering, type RoofSnow, type WalkIn } from "../lib/walkIn";
 import { HeritagePart } from "./HeritageBuildings";
@@ -12,17 +12,19 @@ import { useFader } from "./LevelWorld";
 // what fades is the shapes'.
 
 /** A part, which fades with the shapes that stand for it. */
-function Part({ building, part, covering, snow, hiddenFrom }: { building: WalkIn; part: BuildingPart; covering?: Covering; snow?: RoofSnow; hiddenFrom?: readonly Id[] }) {
+function Part({ building, part, covering, snows, lying, hiddenFrom }: { building: WalkIn; part: BuildingPart; covering?: Covering; snows: readonly RoofSnow[]; lying?: RoofSnow; hiddenFrom?: readonly Id[] }) {
   const ref = useRef<Group>(null);
   useFader(ref, wallsKey(hiddenFrom));
   return (
     <group ref={ref}>
-      <HeritagePart building={building} part={part} covering={covering} snow={snow} />
+      <HeritagePart building={building} part={part} covering={covering} snows={snows} lying={lying} />
     </group>
   );
 }
 
-function Placed({ module, def, building }: { module: LevelModule; def: BuildingDef; building: WalkIn }) {
+function Placed({ module, def, building, world }: { module: LevelModule; def: BuildingDef; building: WalkIn; world: WorldState }) {
+  const snows = useMemo(() => (def.snow ? [def.snow, ...Object.values(def.snow.states ?? {})] : []), [def]);
+  const lying = def.snow && snowIn(def.snow, world);
   const parts = useMemo(
     () =>
       building.parts.flatMap((part) => {
@@ -34,18 +36,18 @@ function Placed({ module, def, building }: { module: LevelModule; def: BuildingD
   return (
     <group position={[def.at.x, def.at.y ?? 0, def.at.z]} rotation={[0, (quarterOf(building.front, def.yaw) * Math.PI) / 2, 0]}>
       {parts.map(({ part, hiddenFrom }) => (
-        <Part key={part.name} building={building} part={part} covering={def.covering} snow={def.snow} hiddenFrom={hiddenFrom} />
+        <Part key={part.name} building={building} part={part} covering={def.covering} snows={snows} lying={lying} hiddenFrom={hiddenFrom} />
       ))}
     </group>
   );
 }
 
-export function LevelBuildings({ module }: { module: LevelModule }) {
+export function LevelBuildings({ module, world }: { module: LevelModule; world: WorldState }) {
   return (
     <>
       {module.buildings?.map((def) => {
         const building = WALK_INS.find((b) => b.id === def.building);
-        return building && <Placed key={def.id} module={module} def={def} building={building} />;
+        return building && <Placed key={def.id} module={module} def={def} building={building} world={world} />;
       })}
     </>
   );
