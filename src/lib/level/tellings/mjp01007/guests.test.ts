@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { join, standsOf } from "../../companions";
-import { actOut, DT, frame, outing, walker, type Outing } from "../../companionsTesting";
+import { actOut, DT, frame, goTo, outing, RUN, walker, type Outing } from "../../companionsTesting";
 import { does, goes } from "../../playTesting";
 import { arrivalAt, arrive, commitStaged, dueFor, interact, type Due, type Step } from "../../state";
 import { STANDS, through } from "./through";
-import { FENCE } from "./way";
+import { FENCE, HE_WAITS } from "./way";
 
 const enough = through(level).find((s) => s.name === "enough")!.state;
 const here = (x: number, z: number): Place => ({ location: "poor-yard", x, z });
@@ -88,4 +88,23 @@ describe("the guests, from her beckoning until the brothers talk", () => {
       // It has slipped by itself after a while with nobody by it, and he lifts it himself as they come.
       comeIn(lifted, delay, delay > 6 ? "slipped" : "high");
     });
+});
+
+describe("the talk by the window", () => {
+  const out = goes(level, enough, here(-2.125, -3), STEP);
+  const { x, z } = HE_WAITS;
+  it.each([
+    ["to the right of the two, close by the wall", [[x + 0.8, z + 2.2], [x + 0.8, z + 0.4], [x + 0.7, z - 0.5]]],
+    ["where he is to stand", [[x, z + 2.2], [x, z]]],
+    ["along the wall from them", [[x + 2.6, z + 2.2], [x + 2.6, z - 0.5]]],
+    ["out by the rail", [[-5, 0.2], [FENCE + 1.5, 0.5]]],
+    ["on the far side of the yard", [[x, z + 2.2], [x + 4.5, z + 5]]],
+  ] as const)("begins with her %s, where she ran as soon as they were called in", { timeout: 60_000 }, (_, way) => {
+    const play = onTheStep(out);
+    play.does("beckon");
+    for (const [x, z] of way) goTo(play.o, { x, z }, RUN());
+    const talks = () => play.happened.some((h) => h.id === "the-confidence");
+    play.runs(50, talks);
+    expect(talks(), JSON.stringify({ at: play.o.feet, happened: play.happened })).toBe(true);
+  });
 });

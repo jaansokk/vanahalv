@@ -11,7 +11,7 @@ import { POOR as HOUSE, SEATS } from "./houses";
 import { BY_HIS_PLACE, COALS, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
 import { beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, RAIL, seatAt, STEP, THE_HOST, THEIR_FIRE } from "./way";
-import { LIFTS } from "./yard";
+import { EDGE, LIFTS } from "./yard";
 
 const YARD = "poor-yard";
 const GUESTS_SEAT = seatAt(SEATS.guest);
@@ -194,9 +194,9 @@ const arrivals: ArrivalDef[] = [
   })),
   {
     id: "the-confidence",
-    // Down in the yard: on the porch or the step she would stand in the host’s way in. Wide enough that she needn't stir from where she beckoned.
-    area: { x: [HE_WAITS.x - 5.5, HE_WAITS.x + 3.5], z: [STEP.z + 0.4, HE_WAITS.z + 3.5] },
-    active: (ctx) => f(ctx)["he-is-in"] === true && !ctx.solved("confided") && bothIn(ctx) && near(ctx, "poor", THE_HOST, 2) && near(ctx, "rich", HE_WAITS, COMES_UP),
+    // Wherever she is out there, beside him against the wall too, or far off: the picture goes to them by itself. Only on the porch or the step she would stand in the host's way in.
+    area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
+    active: (ctx) => ctx.at?.location === YARD && leavesTheWay(ctx) && f(ctx)["he-is-in"] === true && !ctx.solved("confided") && bothIn(ctx) && near(ctx, "poor", THE_HOST, 2) && near(ctx, "rich", HE_WAITS, COMES_UP),
     act: () => ({
       stage: "confidence",
       companions: {
