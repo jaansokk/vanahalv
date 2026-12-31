@@ -18,7 +18,7 @@ const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " 
 describe("the first controls", () => {
   it("name moving, running, jumping, acting and turning a line with their keys", () => {
     expect(words(over("keys"))).toBe("W A S D or ↑ ← ↓ → Move hold Shift Run Space Jump E Act Hover to translate");
-    expect(words(over("keys", "et"))).toMatch(/Liigu.*Jookse.*Hüppa.*Tee.*tõlkida/);
+    expect(words(over("keys", "et"))).toMatch(/Liigu.*Jookse.*Hüppa.*Tegutse.*tõlkida/);
     expect(words(over("keys", "en", true, { books: false }))).toBe("W A S D or ↑ ← ↓ → Move hold Shift Run Space Jump E Act");
   });
 

@@ -1842,6 +1842,8 @@ kbd {
   pointer-events: auto;
   position: absolute;
   touch-action: none;
+  /* The browser's own is wide on an iPhone, and would break a long word in two. */
+  padding: 0;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--veil);
