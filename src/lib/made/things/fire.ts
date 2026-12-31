@@ -388,6 +388,25 @@ function shirt(): Drawn[] {
   return [...out, ...load.filter((d) => d.part !== "dull")];
 }
 
+/**
+ * Coals for the front of a shirt that somebody wears, whose own cloth is gathered up under them
+ * (../../figures/hang.ts): only what lies in it, given from between the hands. The hollow is as deep
+ * there as the cloth is made.
+ */
+function inShirt(): Drawn[] {
+  const under = (x: number, z: number) => 0.04 + 0.16 * (Math.abs(x) / 0.18) ** 2.6 + 5 * z * z;
+  const lying = heaped(26, 0.105, 0.05, 0.05, 71).map((c): Lying => {
+    const [x, z] = [c.at[0] * 0.92, c.at[2] * 0.7 + 0.003];
+    return { ...c, at: [x, Math.max(c.at[1] + 0.045, under(x, z) + c.size * 0.42), z] };
+  });
+  // The three that come loose when it is held askew lie on top, and all burn.
+  const loose = ([[0.02, 0.135, 0.02, 0.05], [-0.035, 0.13, -0.015, 0.046], [0.055, 0.125, -0.02, 0.043]] as const).map(([x, y, z, size], i): Lying => ({ at: [x, y, z], turn: [0.3 * i, 1.1 * i, 0.2], size, kind: "burning", last: false }));
+  return [
+    ...coals(lying, () => [put(ball(0.07, [1.15, 0.4, 0.78], 0.12, 2), [0, 0.078, 0])], 72, "hot"),
+    ...coals(loose, () => [], 73).map((d) => ({ ...d, part: d.part === "dull" ? "dull" : "loose" })),
+  ].filter((d) => d.part !== "dull");
+}
+
 // The shovel.
 
 /** How far its lip goes down as it tips, in radians, about the middle between the hands, and how high above what the coals fall into it is held, in metres. */
@@ -596,6 +615,25 @@ const things: MadeThing[] = [
     ],
     changed: "Only the front of the shirt, from the breast to the hem, without sleeves or collar. Its cloth is plain.",
     guessed: "How it folds when it is held out by the hem at two points, and the coals in it: a design, as no source shows it.",
+  },
+  {
+    id: "coals-in-shirt",
+    name: "Coals in somebody's shirt",
+    category: "prop",
+    settings: ["house", "yard", "road", "underworld"],
+    carry: true,
+    hands: { l: [0.19, 0.2, 0.05], r: [-0.19, 0.2, 0.05] },
+    draw: inShirt,
+    states: {
+      full: { label: "Full", seconds: 0.5 },
+      empty: { label: "Empty", parts: { hot: { hidden: true, at: [0, 0.14, 0.02], scale: 0.8 }, loose: { hidden: true, at: [0, 0.16, 0.02] } } },
+      rolled: { label: "Rolled to one side", seconds: 0.4, parts: { hot: { at: [0.045, 0.012, 0.012], turn: [0, 0, 0.3], about: [0, 0.03, 0] }, loose: { at: [0.095, 0.05, 0.02], turn: [0.4, 0, -0.9], about: [0, 0.1, 0] } } },
+      tipped: { label: "Tipped out", seconds: 0.45, parts: { hot: { hidden: true, at: [0, -0.5, 0.14] }, loose: { hidden: true, at: [0.05, -0.5, 0.2] } } },
+    },
+    body: [{ at: [0, 0.1, 0], size: [0.32, 0.18, 0.22] }],
+    references: [EMBERS],
+    changed: "A small heap, with large coals for its size, so that they show.",
+    guessed: "How they lie in the front of a shirt held up by the hem, and how they roll: a design, as no source shows it. The shirt is its wearer's own.",
   },
   {
     id: "fire-shovel",

@@ -6,7 +6,7 @@ import bodyUrl from "../../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
 import { BONES, rigFor, sourceOf } from "../../lib/figures/frame";
 import type { HangFrom } from "../../lib/figures/hang";
-import { takeUp } from "../../lib/figures/held";
+import { gatheredIn, takeUp } from "../../lib/figures/held";
 import { layHeld } from "../../lib/figures/holds";
 import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
@@ -127,11 +127,16 @@ function standUp(person: Made) {
     stride += ((short ? ICE.share : 1) - stride) * (1 - Math.exp(-dt * SHORTENS));
     // Their steps are as much smaller as they are, and as much quicker on ice as they are short.
     performer.step(dt, scale * stride === 1 ? asked : { ...asked, speed: asked.speed / scale / stride });
+    const { waits } = performer;
+    if (waits) {
+      pose(rig, waits);
+      takeUp(rig, performer, person.held, held);
+    }
     pose(rig, performer.pose);
     if (stride < 0.99 && asked.speed > 0.1) shortSteps(rig.bones, AHEAD, stride);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
-    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
-    takeUp(rig, performer, person.held, held);
+    net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH], gatheredIn(rig, performer.pose));
+    if (!waits) takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
   };
   return { mesh, skeleton, bones: rig.bones, performer, step };

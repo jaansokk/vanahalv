@@ -59,11 +59,15 @@ export interface Posture {
   laid?: { at: V3; along: V3 };
   /** How much of what hangs below the belt is gathered up, as a share of its length: a long robe held clear of the feet. */
   lifted?: number;
+  /** The front of what hangs below the belt, taken up by its hem: how far each hand has it, from 0 to 1, and how far what was in its hollow is tipped out. */
+  gathered?: { l: number; r: number; spilt?: number };
+  /** How much there is of what lies on the tool in the hands, as coals on a shovel, from 0 to 1. */
+  load?: number;
   /** A beard that trails on the ground: how far it is drawn out straight behind them, and how far it hangs from where it is caught above them, from 0 to 1. */
   beard?: { pull?: number; caught?: number };
   /** Both hands close round one shaft, from the left hand to the right, turned about its length by this much to the left, in degrees. */
   shaft?: number;
-  /** How far round its brim to the front the left hand has the hat, from its left end, in degrees: the rest of the hat is as far behind it. */
+  /** How far round its brim to the front the left hand has the hat, from its left end, in degrees: the rest of the hat is as far behind it. Or how far a bowl is turned over, away from him. */
   brim?: number;
   /** Both hands close round the haft of what is swung, one below the other, whatever `l` and `r` say, so that it goes the way it is written and not the way the arms happen to lie. */
   haft?: Haft;
