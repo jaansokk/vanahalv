@@ -21,7 +21,7 @@ const isSpot = (v: unknown): v is { x: number; z: number; y?: number } => isObj(
 const oneOf = (list: readonly string[], v: unknown) => typeof v === "string" && list.includes(v);
 
 /** How far a landscape's numbers may go: metres, and shares of the usual. */
-export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], pale: [0, 1], light: [0.5, 10] } as const);
+export const LIMITS = Object.freeze({ road: [0.3, 12], spread: [0.5, 150], width: [0.2, 200], density: [0, 600], size: [0.1, 4], border: [0.2, 1.2], tree: [0.3, 2.5], grass: [0, 2], air: [0.25, 2], pale: [0, 1], light: [0.5, 10], moonSide: [-1.5, 1.5], moonUp: [0.1, 2] } as const);
 const isIn = ([least, most]: readonly [number, number], v: unknown) => isNum(v) && v >= least && v <= most;
 
 /** Checks `landscape` against the level's shapes and its locations' views, telling `add` what is wrong. */
@@ -36,12 +36,14 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
     bad(key, `${key} must be a list.`);
     return [];
   };
-  const known = ["seed", "ground", "around", "patches", "roads", "rises", "water", "gaps", "bounds", "borders", "grass", "tracks", "planting", "standing", "keepClear", "places"];
+  const known = ["seed", "ground", "around", "patches", "roads", "rises", "water", "gaps", "bounds", "borders", "grass", "tracks", "planting", "standing", "keepClear", "moon", "places"];
   for (const key of Object.keys(landscape)) if (!known.includes(key)) bad(key, `A landscape has no ${JSON.stringify(key)}. It can have ${known.join(", ")}.`);
 
   if (landscape.seed !== undefined && !(Number.isInteger(landscape.seed) && (landscape.seed as number) >= 0)) bad("seed", "seed is a whole number from 0.");
   if (landscape.tracks !== undefined && typeof landscape.tracks !== "boolean") bad("tracks", "tracks is true or false.");
   if (landscape.grass !== undefined && !isIn(LIMITS.grass, landscape.grass)) bad("grass", "grass is a number from 0 to 2.");
+  const { moon } = landscape;
+  if (moon !== undefined && !(isObj(moon) && isIn(LIMITS.moonSide, moon.side) && isIn(LIMITS.moonUp, moon.up))) bad("moon", `moon is { side, up }: side from ${LIMITS.moonSide.join(" to ")}, and up from ${LIMITS.moonUp.join(" to ")}, for a metre ahead.`);
   const kind = (v: unknown, at: string) => void (oneOf(LAND_KINDS, v) || bad(at, `Land is of ${LAND_KINDS.join(", ")}, not ${JSON.stringify(v)}.`));
   if (landscape.around !== undefined) kind(landscape.around, "around");
 

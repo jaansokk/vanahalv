@@ -149,6 +149,12 @@ export interface LandscapeDef {
   standing?: readonly StandingDef[];
   /** Where nothing is planted, such as the line of sight to a landmark. */
   keepClear?: readonly Region[];
+  /**
+   * Where the moon stands by night: how far to the right in a side view, less than 0 to the left, and how
+   * high, each for a metre ahead. Its light falls from there, so all shadows do too. By default low on the
+   * left, `{ side: -0.26, up: 0.22 }`, where it can lie right over a house with lit windows.
+   */
+  moon?: { side: number; up: number };
   /** How each location looks, by its id. */
   places?: Readonly<Record<Id, PlaceLook>>;
 }

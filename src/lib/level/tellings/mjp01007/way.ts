@@ -49,9 +49,6 @@ export const LONG_ICE = { x: [-30.4, -25.8], z: [-0.95, 0.95] } as const;
 /** Evening in the poor house, and night from the first step outside. */
 export const LIGHTS: readonly LightDef[] = [{ id: "nightfall", time: "night", over: 20, active: (ctx) => ctx.world.facts.out === true }];
 
-/** The cold air outdoors. */
-export const AIR = { fog: { evening: 1.1, night: 1 }, mist: { evening: 1.2, night: 1.1 }, pale: { evening: 0.3, night: 0.45 } } as const;
-
 /** Whether the companion `id` stands within `far` metres of a spot, now. */
 export const near = (ctx: LevelContext, id: string, at: { x: number; z: number }, far: number): boolean => {
   const his = ctx.companion(id);

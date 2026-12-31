@@ -464,6 +464,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   }, []);
   const aboveNow = useCallback(() => aboveOf(module, shotNow(feetNow())), [module, shotNow]);
   const follow = module.landscape ? feetNow : undefined;
+  const indoorsNow = useCallback(() => module.locations.find((l) => l.id === locationRef.current)?.kind === "interior", [module]);
   const urls = useMemo(() => levelModelUrls(module), [module]);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
   // then: their doors held shut, whatever the save says. The save itself is unchanged.
@@ -1584,7 +1585,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <LevelGuidance module={module} guidance={guidance} life={life} state={shownNow} location={locationRef} closed={closedRef} rounds={rounds} company={company} />
           <Occlusion module={module} shot={shotNow} world={objectsWorld} rounds={rounds} lost={() => failing.current !== null || moment.current?.held.outcome.fail !== undefined || awayNow() !== null} />
           {module.landscape && <Landscape module={module} look={lookNow} />}
-          <Mist follow={follow} />
+          <Mist follow={follow} indoors={indoorsNow} />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />

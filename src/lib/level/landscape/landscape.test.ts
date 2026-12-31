@@ -784,6 +784,15 @@ describe("how a place looks", () => {
     expect(more[0]).toBeGreaterThan(as[0]! * 1.5);
     expect(more[1]).toBeGreaterThan(as[1]! * 1.5);
   });
+  it("can have its moon stand elsewhere, by night alone, and its light fall from there", () => {
+    const under = (moon: { side: number; up: number }): LevelModule => ({ ...road, landscape: { ...road.landscape!, moon } });
+    const of = (time: TimeOfDay) => presetFor({ time, weather: "fog" }, airOf(under({ side: 0.5, up: 1 }), "lane", null, time)).keyPosition;
+    const [x, y, z] = of("night");
+    expect([x / -z, y / -z]).toEqual([0.5, 1]);
+    expect(of("evening")).toEqual(presetFor({ time: "evening", weather: "fog" }).keyPosition);
+    const told = (moon: { side: number; up: number }) => validateLevel(under(moon)).problems.filter((p) => p.path.endsWith("moon")).length;
+    expect([told({ side: 0.5, up: 1 }), told({ side: 0.5, up: 0 }), told({ side: 3, up: 1 })]).toEqual([0, 1, 1]);
+  });
   it("lets more light fall on a dark place, and leaves its sky and its fires as they are", () => {
     const night = { time: "night", weather: "fog" } as const;
     const lighter: LevelModule = { ...road, landscape: { ...road.landscape!, places: { meadow: { light: 2 } } } };

@@ -670,6 +670,7 @@ A level's ground is plain boxes. With `landscape` ([contract](landscape/contract
 | `keepClear`, `gaps` | Where nothing is planted, as before a landmark, and where no land is drawn, as under a made place that has its own ground. |
 | `grass` | How thick the meadows' short grass is, from 0 to 2: 1 by default. |
 | `tracks` | `false` keeps the snow clean of prints: see [Tracks](#tracks). |
+| `moon` | Where the moon stands by night: `side`, how far to the right in a side view, from -1.5 to 1.5, and `up`, how high, from 0.1 to 2, each for a metre ahead. By default low on the left, about `{ side: -0.26, up: 0.22 }`: its disc shows there, and a house throws a shadow five times as long as it is high, with an edge that can cross ground from which the house isn't seen. From about 0.35 up no side view shows its disc, and at 0.85 a shadow is a little longer than what casts it is high. |
 | `places` | For each location: a side view's `backdrop`, a plate of [backdrops.ts](../backdrops.ts) shown in its variant for the time of day; `open`, where the land falls away before that plate, as from a brow or over a lake, so that it shows down to its foot, and lower, its far ground below her eye; `foreground`, dark plants close to a side view's camera; `mist` and `fog`, from 0.25 to 2 of the time of day's, or a share for each time of day that needs its own, as `fog: { evening: 1.4, night: 1.5 }`; `pale`, from 0 to 1, how pale both are, the same way: a night's own are nearly black, and only darken a place that has more `light`; and `light`, from 0.5 to 10 of its own light, which leaves its sky, its fires and its lamps as they are. |
 | `seed` | A whole number that picks where each plant stands. The same level looks the same on every load. |
 
@@ -683,7 +684,7 @@ A stretch of ground is an area, `{ at, radius }` or `{ line, width }`.
 - The dark `foreground` stays under that line too, and all but its grass has its foot below the picture.
 - Through a turn, the backdrop and the foreground give way with the camera, and the fog thins with it. Side views that adjoin have the same backdrop, since another country behind her comes too suddenly there; it changes only with the time of day, or where a stretch seen from above lies between. From above there is no backdrop.
 - A night is drawn dark for a large screen. On a phone out of doors little of it can be seen, so give a place played by night more `light`, about 2, and look at it at 667 × 375.
-- `mist` and `fog` never clear a sky: the floors of [atmosphere.ts](../atmosphere.ts) hold. Mist thins where it lies before her.
+- `mist` and `fog` never clear a sky: the floors of [atmosphere.ts](../atmosphere.ts) hold. Mist thins where it lies before her, and there is none while she is in a room, which stands open to it from above.
 - Under reduced motion the grass and the water are still.
 
 **How to lay out a landscape.**
