@@ -4,7 +4,7 @@
 
 import type { ArrivalDef, Id, LevelModule } from "../level/contract";
 import { locationAt } from "../level/place";
-import { stopsOn } from "../level/playTesting";
+import { doneOn, type Done } from "../level/playTesting";
 import { FELL } from "../level/state";
 
 /** What a way through a level did. The rest of what the level has counts as optional. */
@@ -44,19 +44,14 @@ export function locationOf(level: LevelModule, { area }: Pick<ArrivalDef, "area"
 
 /** What the way `through` a level does. A book on it counts only if something comes of reading it. */
 export function requiredOn(level: LevelModule, through: (level: LevelModule) => unknown): Required {
-  const acts = new Set<Id>();
-  const arrivals = new Set<Id>();
-  const noted = <T extends { id: Id; act: (ctx: never) => unknown }>(list: readonly T[] | undefined, into: Set<Id>) =>
-    list?.map((d) => ({ ...d, act: (ctx: never) => (into.add(d.id), d.act(ctx)) }));
-  const watched = { ...level, interactions: noted(level.interactions, acts), arrivals: noted(level.arrivals, arrivals) } as LevelModule;
-  const stops = stopsOn(watched, through);
-  const matters = new Set((level.books ?? []).filter((b) => b.read).map((b) => b.object));
-  // Picking up and reading are the runtime's own, so they show only in the state they leave.
-  for (const { state } of stops) {
-    if (state.world.carrying !== null && state.world.pickedUp) acts.add(`take:${state.world.carrying}`);
-    for (const book of state.world.read ?? []) if (matters.has(book)) acts.add(`read:${book}`);
-  }
-  return { acts: sorted(acts), arrivals: sorted(arrivals), moments: sorted(stops.flatMap((s) => (s.staged ? [s.staged.moment] : []))) };
+  const matters = new Set((level.books ?? []).filter((b) => b.read).map((b) => `read:${b.object}`));
+  const done = doneOn(level, through);
+  const of = (kind: Done["kind"]) => sorted(done.flatMap((d) => (d.kind === kind ? [d.id] : [])));
+  return {
+    acts: of("act").filter((id) => !id.startsWith("put:") && (!id.startsWith("read:") || matters.has(id))),
+    arrivals: of("arrival"),
+    moments: of("moment"),
+  };
 }
 
 export function namesOf(level: LevelModule, through: (level: LevelModule) => unknown): LevelNames {

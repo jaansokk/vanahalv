@@ -247,7 +247,6 @@
      "strike-the-bench",
      "strike-tongue",
      "take-the-axe",
-     "take:axe",
      "take:nail"
     ],
     "arrivals": [
@@ -266,13 +265,16 @@
     ],
     "moments": [
      "brothers-come-forge",
+     "camp-eyes-shut",
      "camp-reached-fire",
      "hole-bored",
      "it-falls-to-dust",
      "it-stirs",
      "last-comes-forge",
+     "nail-comes-loose",
      "pond-dries",
      "round-the-bench",
+     "stream-they-come",
      "valley-they-follow",
      "wives-come-forge"
     ]
@@ -535,9 +537,7 @@
      "set-the-pile",
      "take-the-top-one",
      "take-them-all",
-     "take:bowl",
-     "take:nest",
-     "take:top-bowl"
+     "take:bowl"
     ],
     "arrivals": [
      "all-five",
@@ -576,6 +576,7 @@
      "elbow",
      "fills-0-1",
      "fills-1-3",
+     "he-wakes",
      "his-own",
      "his-own-fire",
      "his-turn",

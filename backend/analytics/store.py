@@ -1,10 +1,12 @@
 """The events in SQLite: one row for each, as it came.
 
 - **Copies.** The event's ID is the key, so a batch that is sent again stores nothing twice.
-- **A cap.** A batch whose new events don't fit under it is refused whole, before it fills the disk.
+- **A cap.** A batch whose new events don't fit under it is refused whole, before it fills the disk. The
+  events are counted once and then kept count of, so only one process may write to a file.
 - **Retention.** ``purge`` deletes what arrived more than the agreed number of days ago.
-- **Deletion.** ``forget`` deletes everything of a dream, or of a page load outside one, and for five
-  minutes refuses what was still on its way. The device empties its own queue before it asks.
+- **Deletion.** ``forget`` deletes everything of a session: a dream, or a page load outside one. For five
+  minutes it refuses what was still on its way from the same page loads. A player who agrees again plays
+  on under a new page load's ID, so that is taken.
 
 A lock serialises the writes here, and ``BEGIN IMMEDIATE`` those of another process.
 """
@@ -16,6 +18,8 @@ import sqlite3
 import threading
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +38,7 @@ CREATE TABLE IF NOT EXISTS events (
     data TEXT NOT NULL,
     received TEXT NOT NULL
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS events_dream ON events (dream);
-CREATE INDEX IF NOT EXISTS events_page ON events (page, n);
+CREATE INDEX IF NOT EXISTS events_session ON events (coalesce(dream, page), page, n);
 CREATE INDEX IF NOT EXISTS events_received ON events (received);
 CREATE TABLE IF NOT EXISTS forgotten (id TEXT PRIMARY KEY, since TEXT NOT NULL) WITHOUT ROWID;
 """
@@ -65,6 +68,7 @@ class Store:
         # What is deleted is overwritten, so that it can't be read out of the file.
         self.db.execute("PRAGMA secure_delete=ON")
         self.db.executescript(SCHEMA)
+        self._total: int | None = None
 
     def close(self) -> None:
         self.db.close()
@@ -74,22 +78,27 @@ class Store:
         with self._lock, self.db:
             self.db.execute("BEGIN IMMEDIATE")
             results: list[str] = []
+            # Only the day: the moment would tell which dreams' events came together.
+            received = stamp(now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0))
             for event in events:
                 if self.db.execute(
-                    "SELECT 1 FROM forgotten WHERE id IN (?, ?) AND since > ?",
-                    (event["dream"], event["page"], stamp(now - FORGOTTEN_FOR)),
+                    "SELECT 1 FROM forgotten WHERE id = ? AND since > ?", (event["page"], stamp(now - FORGOTTEN_FOR))
                 ).fetchone():
                     results.append("forgotten")
                     continue
-                row = {**event, "data": json.dumps(event["data"], sort_keys=True), "received": stamp(now)}
+                row = {**event, "data": json.dumps(event["data"], sort_keys=True), "received": received}
                 added = self.db.execute(
                     f"INSERT OR IGNORE INTO events VALUES ({', '.join('?' * len(COLUMNS))})",
                     [row[c] for c in COLUMNS],
                 ).rowcount
                 results.append("ok" if added else "copy")
-            if "ok" in results and self.count() > most:
+            new = results.count("ok")
+            if self._total is None:
+                self._total = self.count() - new
+            if new and self._total + new > most:
                 # Undoes the whole batch.
                 raise StoreFull
+            self._total += new
         return results
 
     def count(self) -> int:
@@ -99,20 +108,44 @@ class Store:
         """Deletes what arrived more than ``days`` ago. Says how many events."""
         with self._lock, self.db:
             self.db.execute("DELETE FROM forgotten WHERE since < ?", (stamp(now - FORGOTTEN_FOR),))
-            return self.db.execute(
-                "DELETE FROM events WHERE received < ?", (stamp(now - timedelta(days=days)),)
-            ).rowcount
+            return self._gone(
+                self.db.execute("DELETE FROM events WHERE received < ?", (stamp(now - timedelta(days=days)),)).rowcount
+            )
+
+    def _gone(self, events: int) -> int:
+        if self._total is not None:
+            self._total -= events
+        return events
 
     def forget(self, session: str, now: datetime) -> int:
         """Deletes everything of a dream, or of a page load outside one. Says how many events."""
         with self._lock, self.db:
-            self.db.execute("INSERT OR REPLACE INTO forgotten VALUES (?, ?)", (session, stamp(now)))
-            return self.db.execute(
-                "DELETE FROM events WHERE dream = ? OR (page = ? AND dream IS NULL)", (session, session)
-            ).rowcount
+            self.db.execute("BEGIN IMMEDIATE")
+            pages = self.db.execute("SELECT DISTINCT page FROM events WHERE coalesce(dream, page) = ?", (session,))
+            self.db.executemany(
+                "INSERT OR REPLACE INTO forgotten VALUES (?, ?)",
+                [(page, stamp(now)) for page in {session, *(page for (page,) in pages)}],
+            )
+            return self._gone(
+                self.db.execute("DELETE FROM events WHERE coalesce(dream, page) = ?", (session,)).rowcount
+            )
 
-    def rows(self) -> Iterator[dict[str, Any]]:
-        """Every event, each page load's in order."""
-        for row in self.db.execute(f"SELECT {', '.join(COLUMNS)} FROM events ORDER BY page, n"):
-            event = dict(zip(COLUMNS, row, strict=True))
-            yield {**event, "data": json.loads(event["data"])}
+    def sessions(self) -> Iterator[list[dict[str, Any]]]:
+        """Every session's events, one session at a time, each page load's in order."""
+        rows = self.db.execute(
+            f"SELECT coalesce(dream, page), {', '.join(COLUMNS)} FROM events ORDER BY coalesce(dream, page), page, n"
+        )
+        for _, session in groupby(rows, key=itemgetter(0)):
+            yield [
+                {**(event := dict(zip(COLUMNS, row[1:], strict=True))), "data": json.loads(event["data"])}
+                for row in session
+            ]
+
+    def causes(self) -> dict[tuple[str, str], set[str]]:
+        """What has set off each moment, by its level and its name, in any session."""
+        found: dict[tuple[str, str], set[str]] = {}
+        for level, moment, by in self.db.execute(
+            "SELECT DISTINCT level, json_extract(data, '$.moment'), json_extract(data, '$.by') FROM events WHERE event = 'staged'"
+        ):
+            found.setdefault((level, moment), set()).add(by)
+        return found

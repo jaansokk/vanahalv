@@ -1,22 +1,26 @@
 // What is recorded of play, when and how it is sent. The service, the storage and the clock are stand-ins.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createLifecycle } from "../level/lifecycle";
 import { browserOf, deviceOf, modelOf, systemOf } from "./device";
 import type { FrameSample, GameEvent } from "./events";
 import { createFrameSampler, LATER_MS } from "./frames";
-import { ANSWER_KEY, bounded, keepAnswer, MOST_WAITING, QUEUE_KEY, readAnswer, type KeptStore } from "./kept";
+import { ANSWER_KEY, bounded, keepAnswer, keepPutOff, MOST_WAITING, QUEUE_KEY, readAnswer, readPutOff, type KeptStore } from "./kept";
 import { createRecorder, type Around } from "./recorder";
 
-function memory(): KeptStore & { all: Map<string, string> } {
-  const all = new Map<string, string>();
+function memory(from?: Map<string, string>): KeptStore & { all: Map<string, string>; full: boolean } {
+  const all = new Map(from);
   return {
     all,
+    full: false,
     get length() {
       return all.size;
     },
     key: (i) => [...all.keys()][i] ?? null,
     getItem: (k) => all.get(k) ?? null,
-    setItem: (k, v) => void all.set(k, v),
+    setItem(k, v) {
+      if (this.full) throw new DOMException("full", "QuotaExceededError");
+      all.set(k, v);
+    },
     removeItem: (k) => void all.delete(k),
   };
 }
@@ -26,16 +30,20 @@ type Call = { method: string; url: string; events: GameEvent[] };
 function service(answers: (number | "offline")[] = [], on: number | "offline" = 200) {
   const calls: Call[] = [];
   let status = on;
+  let deletes: number | "offline" = 200;
   const fetch: Around["fetch"] = async (url, init) => {
     const method = init?.method ?? "GET";
     const events = method === "POST" ? (JSON.parse(String(init!.body)) as { events: GameEvent[] }).events : [];
     calls.push({ method, url, events });
-    const answer = method === "GET" ? status : method === "POST" ? (answers.shift() ?? 200) : 200;
+    const answer = method === "GET" ? status : method === "POST" ? (answers.shift() ?? 200) : deletes;
     if (answer === "offline") throw new TypeError("offline");
     return new Response(JSON.stringify(method === "GET" ? { on: true } : { results: [] }), { status: answer });
   };
-  return { fetch, calls, sent: () => calls.flatMap((c) => c.events), turn: (to: number | "offline") => (status = to) };
+  return { fetch, calls, sent: () => calls.flatMap((c) => c.events), turn: (to: number | "offline") => (status = to), turnDeletes: (to: number | "offline") => (deletes = to) };
 }
+const deletions = (calls: Call[]) => calls.filter((c) => c.method === "DELETE").map((c) => c.url.split("/").at(-1));
+const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST");
+const queued = (store: ReturnType<typeof memory>) => [...store.all].filter(([k]) => k.startsWith(QUEUE_KEY)).flatMap(([, v]) => JSON.parse(v) as GameEvent[]);
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -43,7 +51,7 @@ const settle = async () => {
 };
 
 function setUp(given: Partial<Around> & { answers?: (number | "offline")[]; on?: number | "offline" } = {}) {
-  const store = (given.store as ReturnType<typeof memory>) ?? memory();
+  const store = given.store === undefined ? memory() : (given.store as ReturnType<typeof memory>);
   const to = service(given.answers, given.on);
   const clock = { at: 0, now: Date.parse("2026-12-31T12:00:00Z") };
   let ids = 0;
@@ -122,9 +130,124 @@ describe("before a yes, and after a no", () => {
     recorder.tell("acted", { act: "knock" });
     recorder.refresh();
     recorder.tell("acted", { act: "knock" });
+    await settle();
     await recorder.send(true);
     expect(names(sent())).toEqual(["page"]);
     expect([...store.all.keys()]).toEqual([ANSWER_KEY]);
+  });
+
+  it("doesn't go back to an old yes where the device can't keep the no", async () => {
+    const { recorder, store } = setUp();
+    recorder.say("yes");
+    await settle();
+    store.full = true;
+    recorder.say("no");
+    recorder.refresh();
+    expect(recorder.answer).toBe("no");
+    // The next page asks again, rather than taking the yes.
+    expect(readAnswer(store)).toBeNull();
+    store.full = false;
+    await recorder.send();
+    expect(readAnswer(store)).toBe("no");
+  });
+
+  it("has everything deleted where the device keeps nothing at all", async () => {
+    const { recorder, calls } = setUp({ store: null });
+    recorder.open(CAMP, null, () => "a-dream");
+    recorder.say("yes");
+    await settle();
+    recorder.say("no");
+    await settle();
+    expect(deletions(calls)).toHaveLength(2);
+    expect(deletions(calls)).toContain("a-dream");
+  });
+
+  it("asks for the deletion again until the service has heard, also where it takes no more", async () => {
+    const { recorder, store, calls, turnDeletes } = setUp();
+    recorder.open(CAMP, null, () => "a-dream");
+    recorder.say("yes");
+    await settle();
+    turnDeletes("offline");
+    recorder.say("no");
+    await settle();
+    await recorder.send();
+    expect(deletions(calls)).toHaveLength(2);
+    // The page was closed, and the next one finds collection switched off.
+    const next = setUp({ store: memory(store.all), on: 404, build: "next" });
+    await settle();
+    expect(deletions(next.calls)).toContain("a-dream");
+    turnDeletes(200);
+    await recorder.send();
+    expect(deletions(calls)).toContain("a-dream");
+    const asked = calls.length;
+    await recorder.send();
+    expect(calls).toHaveLength(asked);
+  });
+
+  it("deletes the page loads before their dream, those of an earlier page too, so that nothing on its way is left", async () => {
+    const store = memory();
+    const first = setUp({ store, on: "offline", answers: ["offline"], build: "first" });
+    first.recorder.open(CAMP, null, () => "a-dream");
+    first.recorder.say("yes");
+    await settle();
+    await first.recorder.send(true);
+    const earlier = queued(store)[0]!.page;
+    const { recorder, calls } = setUp({ store, on: "offline", build: "second" });
+    recorder.open(CAMP, null, () => "a-dream");
+    await settle();
+    recorder.say("no");
+    await settle();
+    expect(deletions(calls)).toContain(earlier);
+    expect(deletions(calls).at(-1)).toBe("a-dream");
+  });
+
+  it("sends what follows a new yes only once the old is deleted, and as another page load", async () => {
+    const { recorder, calls, sent, turnDeletes } = setUp();
+    recorder.open(CAMP, null, () => "a-dream");
+    recorder.say("yes");
+    await settle();
+    const before = sent()[0]!.page;
+    turnDeletes("offline");
+    recorder.say("no");
+    await settle();
+    recorder.say("yes");
+    await settle();
+    await recorder.send();
+    await recorder.send(true);
+    await settle();
+    expect(sent()).toHaveLength(1);
+    turnDeletes(200);
+    await recorder.send();
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]!.page).not.toBe(before);
+    expect(calls.map((c) => c.method).lastIndexOf("DELETE")).toBeLessThan(calls.map((c) => c.method).lastIndexOf("POST"));
+  });
+
+  it("tells two dreams begun on one page as two page loads, each from its own beginning", async () => {
+    const { recorder, clock, sent } = setUp();
+    recorder.open(CAMP, null, () => null);
+    recorder.say("yes");
+    await settle();
+    clock.at = 5000;
+    recorder.dream({ kind: "dream-left", dream: "one", path: "wit" } as never);
+    clock.at = 9000;
+    recorder.dream({ kind: "dream-began", dream: "two", path: "wit" } as never);
+    await settle();
+    await recorder.send();
+    const [one, two] = ["one", "two"].map((d) => sent().filter((e) => e.dream === d));
+    expect(one!.map((e) => [e.event, e.at])).toEqual([["dream-left", 5000]]);
+    expect(two!.map((e) => [e.event, e.at])).toEqual([["dream-began", 0], ["page", 0]]);
+    expect(two![0]!.page).not.toBe(one![0]!.page);
+  });
+
+  it("closes the question even where the page's storage refuses", () => {
+    const refuses = () => {
+      throw new DOMException("no", "SecurityError");
+    };
+    expect(readPutOff(refuses)).toBe(false);
+    expect(() => keepPutOff(refuses)).not.toThrow();
+    expect(() => keepPutOff(() => ({ setItem: refuses }))).not.toThrow();
+    expect(readPutOff(() => ({ getItem: () => "yes" }))).toBe(true);
   });
 
   it("asks anew when more is kept than was agreed to", () => {
@@ -183,6 +306,28 @@ describe("a playthrough", () => {
     expect(late.sent().map((e) => e.data)).toEqual([{ how: "joined", checkpoint: "over", objective: "house", ending: null }, { why: "menu" }]);
   });
 
+  it("isn't told of what held play before the yes, and counts as new only if nothing was played", async () => {
+    const held = (life: ReturnType<typeof createLifecycle>) => {
+      life.emit({ kind: "begin", how: "new", checkpoint: "start", objective: "lake", ending: null });
+      for (const why of ["menu", "hidden"] as const) {
+        life.emit({ kind: "hold", why });
+        life.emit({ kind: "release", why });
+      }
+    };
+    for (const [seconds, how] of [[0, "new"], [12, "joined"]] as const) {
+      const { recorder, sent } = setUp();
+      const life = createLifecycle();
+      recorder.follow(life);
+      held(life);
+      life.tick(seconds);
+      life.emit({ kind: "hold", why: "menu" });
+      recorder.say("yes");
+      await settle();
+      await recorder.send();
+      expect(sent().map((e) => e.data)).toEqual([{ how, checkpoint: "start", objective: "lake", ending: null }, { why: "menu" }]);
+    }
+  });
+
   it("isn't told twice when React runs an effect twice", async () => {
     const { recorder, sent } = setUp();
     recorder.say("yes");
@@ -237,6 +382,81 @@ describe("sending", () => {
     const second = setUp({ store, build: "second" });
     await settle();
     expect(second.sent().map((e) => e.data)).toEqual([{ act: "knock" }]);
+  });
+
+  it("keeps an earlier page load's events where it can't send or keep them itself", async () => {
+    const store = memory();
+    const first = setUp({ store, on: "offline", answers: ["offline"], build: "first" });
+    first.recorder.say("yes");
+    first.recorder.tell("acted", { act: "knock" });
+    await settle();
+    await first.recorder.send(true);
+    for (const on of ["offline", 503] as const) {
+      for (const full of [false, true]) {
+        const now = memory(store.all);
+        now.full = full;
+        setUp({ store: now, on, build: "second" });
+        await settle();
+        expect(queued(now)).toHaveLength(1);
+      }
+    }
+    // A week later they are let go, and only their number is told.
+    const late = setUp({ store: memory(store.all), build: "late", now: () => Date.parse("2027-01-07T13:00:00Z") });
+    await settle();
+    expect(late.sent().map((e) => [e.event, e.data])).toEqual([["lost", { count: 1 }]]);
+  });
+
+  it("sends at a checkpoint and at an ending, with what comes at the same time", async () => {
+    const { recorder, calls } = setUp();
+    recorder.say("yes");
+    await settle();
+    const life = createLifecycle();
+    recorder.follow(life);
+    life.emit({ kind: "begin", how: "new", checkpoint: "start", objective: null, ending: null });
+    recorder.tell("acted", { act: "knock" });
+    await settle();
+    expect(posts(calls)).toHaveLength(0);
+    life.emit({ kind: "checkpoint", checkpoint: "over", objective: null });
+    recorder.tell("acted", { act: "read:book" });
+    await settle();
+    expect(posts(calls).map((c) => names(c.events))).toEqual([["begin", "acted", "checkpoint", "acted"]]);
+    life.emit({ kind: "ended", ending: "home" });
+    await settle();
+    expect(posts(calls)).toHaveLength(2);
+  });
+
+  it("doesn't send again, as the page closes, what is on its way", async () => {
+    const { recorder, calls } = setUp();
+    recorder.say("yes");
+    await settle();
+    recorder.tell("acted", { act: "knock" });
+    void recorder.send();
+    recorder.tell("acted", { act: "read:book" });
+    void recorder.send(true);
+    void recorder.send(true);
+    await settle();
+    expect(posts(calls).map((c) => c.events.map((e) => (e.data as { act: string }).act))).toEqual([["knock"], ["read:book"]]);
+  });
+
+  it("asks again where the service never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      const never: Around["fetch"] = (_, init) => {
+        asked++;
+        return new Promise((_, no) => init?.signal?.addEventListener("abort", () => no(new DOMException("", "AbortError"))));
+      };
+      const recorder = createRecorder({ store: memory(), fetch: never, url: "/a", build: "dev", at: () => 0, now: () => 0, randomId: () => "id", random: () => 0, device: () => new Promise(() => {}) });
+      recorder.say("yes");
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(asked).toBe(1);
+      await vi.advanceTimersByTimeAsync(2000);
+      void recorder.send();
+      expect(asked).toBe(2);
+      expect(recorder.taken).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks again after having been offline, and records meanwhile", async () => {

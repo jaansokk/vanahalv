@@ -68,7 +68,8 @@ export interface EventData {
   offered: { act: string };
   acted: { act: string };
   arrived: { arrival: Id };
-  staged: { moment: Id };
+  /** A moment, and the act, the arrival, the book or the hazard that set it off. */
+  staged: { moment: Id; by: Id };
   frames: FrameSample;
   /** Events the device had to let go. */
   lost: { count: number };

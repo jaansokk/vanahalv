@@ -67,9 +67,9 @@ class Levels:
         own = self.levels.get(level or "")
         if own is None:
             return False
-        if kind == "acts" and ":" in name:
-            does, _, thing = name.partition(":")
-            return does in ("take", "put", "read") and thing in own["objects"]
+        if kind == "acts" and name.startswith("put:"):
+            # What can be picked up can be put down.
+            return f"take:{name.removeprefix('put:')}" in own["acts"]
         if kind == "any":
             return any(name in own[k] for k in own if k not in ("revision", "required"))
         return name in own[kind]
@@ -97,10 +97,11 @@ class OneOf(Prop):
 @dataclass(frozen=True)
 class Whole(Prop):
     most: int
+    least: int = 0
     optional: bool = False
 
     def error(self, value: Any, level: str | None, levels: Levels) -> str | None:
-        return None if type(value) is int and 0 <= value <= self.most else "not a whole number within bounds"
+        return None if type(value) is int and self.least <= value <= self.most else "not a whole number within bounds"
 
 
 @dataclass(frozen=True)
@@ -186,12 +187,13 @@ EVENTS: dict[str, dict[str, Prop]] = {
     "offered": {"act": Name("acts")},
     "acted": {"act": Name("acts")},
     "arrived": {"arrival": Name("arrivals")},
-    "staged": {"moment": Name("moments")},
+    # What set a moment off is an act, an arrival or something that fails an attempt.
+    "staged": {"moment": Name("moments"), "by": Name("any")},
     # Frame times in a location: from its first second, or once a minute has been played in it.
     "frames": {
         "location": Name("locations"),
         "after": OneOf((0, 60)),
-        "ms": Whole(60_000),
+        "ms": Whole(60_000, least=1),
         "counts": Counts(),
         "worst": Whole(60_000),
     },
@@ -242,7 +244,12 @@ def problem(event: Any, now: datetime, levels: Levels) -> str | None:
     if level is None:
         if name not in AT_CAMP or event["revision"] is not None:
             return "level"
-    elif level not in levels.levels or type(event["revision"]) is not int or not 0 <= event["revision"] <= 100_000:
+    elif (
+        not isinstance(level, str)
+        or level not in levels.levels
+        or type(event["revision"]) is not int
+        or not 0 <= event["revision"] <= 100_000
+    ):
         return "level"
     if not isinstance(data, dict) or not set(data) <= set(props):
         return "data"

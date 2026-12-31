@@ -67,7 +67,13 @@ export function createRecorder(around: Around): Recorder {
   const { store } = around;
   let answer = readAnswer(store);
   let taken: boolean | null = null;
+  /** The queue this page load keeps on the device. It is never sent. */
+  const queue = around.randomId();
   let page = around.randomId();
+  /** When `page` began, which is another time than the page load's once the ID has changed. */
+  let since = 0;
+  /** The last dream that `page` told of. */
+  let dreamt: string | null = null;
   let n = 0;
   let lost = 0;
   let facts: PageFacts | null = null;
@@ -75,10 +81,17 @@ export function createRecorder(around: Around): Recorder {
   let level: { id: Id; revision: number } | null = null;
   let dreamNow: () => string | null = () => null;
   let waiting: GameEvent[] = [];
-  let sending: AbortController | null = null;
+  /** The requests under way, and the events in them. */
+  const requests = new Set<AbortController>();
+  const underWay = new Set<string>();
+  /** The sessions to delete that this page knows of, also where the device can't keep them, and those the service has deleted. */
+  const withdrawn = new Set<string>();
+  const deleted = new Set<string>();
   let most = EVENTS_A_BATCH;
   let wait = 0;
   let notBefore = 0;
+  /** Whether the device still has to keep the answer. */
+  let unkept = false;
   const seen = new Set<string>();
   const followed = new Map<Lifecycle, number>();
   const listeners = new Set<() => void>();
@@ -88,13 +101,29 @@ export function createRecorder(around: Around): Recorder {
   const keep = () => {
     if (keeping !== null) clearTimeout(keeping);
     keeping = null;
-    keepQueue(store, page, waiting);
+    keepQueue(store, queue, waiting);
+  };
+
+  /** From now on the service is told of another page load, which nothing links to the one before. */
+  const turnPage = () => {
+    page = around.randomId();
+    since = around.at();
+    dreamt = null;
+    n = 0;
+    seen.clear();
   };
 
   const record = (event: EventName, data: unknown, dream: string | null, where = level) => {
     if (!recording()) return;
+    // A page load at the camp can see one dream left and another begun.
+    if (dream !== null && dreamt !== null && dream !== dreamt) {
+      turnPage();
+      dreamt = dream;
+      tellPage(dream);
+    }
+    dreamt = dream ?? dreamt;
     // As JSON has it, without what is undefined.
-    waiting.push({ id: around.randomId(), dream, page, n: n++, at: Math.max(0, Math.round(around.at())), time: new Date(around.now()).toISOString(), build: around.build, level: where?.id ?? null, revision: where?.revision ?? null, event, data });
+    waiting.push({ id: around.randomId(), dream, page, n: n++, at: Math.max(0, Math.round(around.at() - since)), time: new Date(around.now()).toISOString(), build: around.build, level: where?.id ?? null, revision: where?.revision ?? null, event, data });
     const fits = bounded(waiting, around.now());
     waiting = fits.events;
     lost += fits.lost;
@@ -102,60 +131,101 @@ export function createRecorder(around: Around): Recorder {
   };
   const tell: Tell = (event, data) => record(event, data, dreamNow());
 
-  const tellPage = () => {
+  const tellPage = (dream = dreamNow()) => {
     if (!facts || !recording() || pageTold === page) return;
     pageTold = page;
-    const [about, mine, dream, where] = [facts, page, dreamNow(), level];
+    const [about, mine, where] = [facts, page, level];
     void around.device().then((device) => {
       if (page === mine) record("page", { ...about, ...device }, dream, where);
     });
   };
 
-  /** What `life` has gone through and nobody has been told: as it was where play hasn't gone on since it began, or else where it stands. */
+  /**
+   * What `life` has gone through and nobody has been told. Where nothing has been played since it
+   * began, it is told as it began, and otherwise as joined where it stands. Either way only what holds
+   * play now is told, and nothing of what came before.
+   */
   const catchUp = (life: Lifecycle) => {
     const told = followed.get(life) ?? 0;
     followed.set(life, life.log.length);
     const missed = life.log.slice(told);
     if (missed.length === 0) return;
-    if (told === 0 && missed.some((t) => t.kind !== "begin" && t.kind !== "hold" && t.kind !== "release")) {
-      const where = [...life.log].reverse().find((t) => "checkpoint" in t);
+    // Only its listener was gone for a moment, as when React runs an effect twice.
+    if (told > 0) return missed.forEach((t) => tellTransition(tell, t));
+    const latest = [...life.log].reverse();
+    const last = latest.find((t) => t.kind !== "hold" && t.kind !== "release");
+    if (last?.kind === "begin" && life.watch.active === 0) tellTransition(tell, last);
+    else {
+      const where = latest.find((t) => "checkpoint" in t);
       if (!where || !("checkpoint" in where) || life.watch.ended) return;
       tell("begin", { how: "joined", checkpoint: where.checkpoint, objective: life.watch.objective, ending: null });
-      for (const why of life.watch.held) tell("hold", { why });
-      return;
     }
-    for (const t of missed) tellTransition(tell, t);
+    for (const why of life.watch.held) tell("hold", { why });
+  };
+
+  const takeOver = () => {
+    const taken = takeQueues(store, queue, waiting, around.now());
+    waiting = taken.events;
+    lost += taken.lost;
   };
 
   const start = () => {
-    waiting = [...takeQueues(store), ...waiting];
+    takeOver();
     tellPage();
     for (const life of followed.keys()) catchUp(life);
     void send();
   };
 
   const stop = () => {
-    sending?.abort();
-    sending = null;
+    for (const request of requests) request.abort();
     waiting = [];
+    lost = 0;
     keep();
     dropQueues(store);
     // Another page load to the service, should the player say yes again.
-    page = around.randomId();
-    n = lost = 0;
-    seen.clear();
+    turnPage();
     for (const life of followed.keys()) followed.set(life, 0);
   };
 
-  const forget = async () => {
-    for (const session of readForget(store)) {
-      try {
-        const reply = await around.fetch(`${around.url}/sessions/${session}`, { method: "DELETE" });
-        if (!reply.ok) return;
-        keepForget(store, readForget(store).filter((s) => s !== session));
-      } catch {
-        return;
-      }
+  /** Stops, and has what this page and its dream have sent deleted. */
+  const withdraw = () => {
+    // The page loads first: the service then refuses what is still on its way from them, and the dream goes whole.
+    const dream = dreamNow();
+    const sessions = [...new Set([page, ...waiting.map((e) => e.page), ...(dream ? [dream] : [])])];
+    stop();
+    for (const session of sessions) {
+      deleted.delete(session);
+      withdrawn.add(session);
+    }
+    keepForget(store, [...readForget(store), ...sessions]);
+    void forget();
+  };
+
+  const toForget = () => [...new Set([...readForget(store), ...withdrawn])].filter((session) => !deleted.has(session));
+
+  /** Asks for the deletions that are still due. What fails is asked again with the next round, or on the next page load. */
+  const forgetOnce = async () => {
+    for (let session = toForget()[0]; session !== undefined; session = toForget()[0]) {
+      const reply = await request(`/sessions/${session}`, { method: "DELETE", keepalive: true });
+      // An ID that the service can't read is none of its sessions.
+      if (!reply?.ok && reply?.status !== 422) return;
+      deleted.add(session);
+      withdrawn.delete(session);
+      keepForget(store, readForget(store).filter((s) => s !== session));
+    }
+  };
+  let forgetting: Promise<void> | null = null;
+  const forget = (): Promise<void> => (forgetting ??= forgetOnce().finally(() => (forgetting = null)));
+
+  /** One request, given up after a while. Null where nothing answered. */
+  const request = async (path: string, init: RequestInit = {}, mine = new AbortController()): Promise<Response | null> => {
+    const timer = setTimeout(() => mine.abort(), GIVES_UP_MS);
+    try {
+      return await around.fetch(around.url + path, { ...init, signal: mine.signal });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
     }
   };
 
@@ -163,7 +233,7 @@ export function createRecorder(around: Around): Recorder {
   const batch = (): GameEvent[] => {
     const chosen: GameEvent[] = [];
     let bytes = 0;
-    for (const e of waiting.slice(0, most)) {
+    for (const e of waiting.filter((e) => !underWay.has(e.id)).slice(0, most)) {
       // Names are plain letters, so characters are bytes.
       bytes += JSON.stringify(e).length + 1;
       if (chosen.length > 0 && bytes > MOST_BYTES) break;
@@ -179,34 +249,40 @@ export function createRecorder(around: Around): Recorder {
   };
 
   const send = async (closing = false): Promise<void> => {
+    if (unkept) unkept = answer !== null && !keepAnswer(store, answer);
+    if (toForget().length > 0) {
+      const asked = forget();
+      // What a new yes brought waits until the old is gone, which would take it along.
+      if (closing) return keep();
+      await asked;
+      if (toForget().length > 0) return;
+    }
     if (!recording()) return;
     if (taken === null && !closing) return ask();
-    if (!closing && (sending || around.now() < notBefore)) return;
+    if (!closing && (underWay.size > 0 || around.now() < notBefore)) return;
+    const fits = bounded(waiting, around.now());
+    waiting = fits.events;
+    lost += fits.lost;
     if (lost > 0) {
       const count = lost;
       lost = 0;
       tell("lost", { count });
     }
+    keep();
+    // A page that closes sends what isn't on its way already.
     const events = batch();
     if (events.length === 0) return;
-    keep();
     const mine = new AbortController();
-    if (!closing) sending = mine;
-    const timer = setTimeout(() => mine.abort(), GIVES_UP_MS);
-    let status = 0;
-    let asked: string | null = null;
-    try {
-      const reply = await around.fetch(`${around.url}/events`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: VERSION, events }), keepalive: closing, signal: mine.signal });
-      status = reply.status;
-      asked = reply.headers.get("Retry-After");
-    } catch {
-      // Offline, given up or stopped: tried again later.
-    } finally {
-      clearTimeout(timer);
-      if (sending === mine) sending = null;
-    }
+    requests.add(mine);
+    for (const e of events) underWay.add(e.id);
+    // Kept alive, since the page may close at any time. One request is under the browser's bound on that.
+    const reply = await request("/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: VERSION, events }), keepalive: true }, mine);
+    requests.delete(mine);
+    for (const e of events) underWay.delete(e.id);
     // The player said no meanwhile.
     if (mine.signal.aborted && !waiting.includes(events[0]!)) return;
+    const status = reply?.status ?? 0;
+    const asked = reply?.headers.get("Retry-After") ?? null;
     if (status === 404 || status === 410) {
       taken = false;
       stop();
@@ -229,31 +305,29 @@ export function createRecorder(around: Around): Recorder {
     wait = notBefore = 0;
     if (!closing && waiting.length > 0) await send();
   };
+  /** Sends at a checkpoint or an ending, once everything that comes with it has been told. */
+  const sendSoon = () => queueMicrotask(() => void send());
 
   /** Asks the service whether it takes events. Offline it is asked again as something is sent, and what is recorded waits. */
   const askOnce = async () => {
-    try {
-      const reply = await around.fetch(around.url);
-      if (reply.status >= 500 || reply.status === 429) return;
-      taken = reply.ok && ((await reply.json()) as { on?: unknown }).on === true;
-    } catch (error) {
-      // A page that isn't JSON is no service of ours.
-      if (!(error instanceof SyntaxError)) return;
-      taken = false;
-    }
+    const reply = await request("");
+    if (!reply || reply.status >= 500 || reply.status === 429) return;
+    // A page that isn't JSON is no service of ours.
+    const said = reply.ok ? await reply.json().catch(() => null) : null;
+    taken = (said as { on?: unknown } | null)?.on === true;
     if (!taken) {
       waiting = [];
       dropQueues(store);
     }
     changed();
-    if (!taken) return;
-    void forget();
-    void send();
+    if (taken) void send();
   };
   let asking: Promise<void> | null = null;
   const ask = (): Promise<void> => (asking ??= askOnce().finally(() => (asking = null)));
-  if (answer === "yes") waiting = takeQueues(store);
+  if (answer === "yes") takeOver();
   void ask();
+  // Also where no more is taken in, what was sent before can be deleted.
+  void forget();
 
   return {
     get answer() {
@@ -275,27 +349,22 @@ export function createRecorder(around: Around): Recorder {
       level = where;
     },
     refresh() {
-      const now = readAnswer(store);
+      // What the device keeps is no newer than an answer it couldn't keep.
+      const now = unkept ? null : readAnswer(store);
       if (now === null || now === answer) return;
+      const was = answer;
       answer = now;
       if (now === "yes") start();
-      else stop();
+      else if (was === "yes") withdraw();
       changed();
     },
     say(said) {
       if (said === answer) return;
-      const [was, dream] = [answer, dreamNow()];
-      const mine = page;
+      const was = answer;
       answer = said;
-      keepAnswer(store, said);
+      unkept = !keepAnswer(store, said);
       if (said === "yes") start();
-      else {
-        stop();
-        if (was === "yes") {
-          keepForget(store, [...readForget(store), mine, ...(dream ? [dream] : [])]);
-          void forget();
-        }
-      }
+      else if (was === "yes") withdraw();
       changed();
     },
     tell,
@@ -306,6 +375,7 @@ export function createRecorder(around: Around): Recorder {
     },
     dream(told) {
       record(told.kind, dreamData(told), told.dream);
+      if (told.kind.endsWith("ended") || told.kind === "dream-left") sendSoon();
     },
     follow(life) {
       if (!followed.has(life)) followed.set(life, 0);
@@ -314,6 +384,7 @@ export function createRecorder(around: Around): Recorder {
         if (!recording()) return;
         followed.set(life, life.log.length);
         tellTransition(tell, t);
+        if (t.kind === "checkpoint" || t.kind === "ended") sendSoon();
       });
       return stopIt;
     },

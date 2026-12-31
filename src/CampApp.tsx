@@ -79,7 +79,7 @@ export default function CampApp() {
   }, []);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
   // A first-time player is asked before anything is recorded, and anybody can change the answer from the menu.
-  const { answer, taken, asks, putOff } = useAnswer(open && asleep === null);
+  const { answer, inMenu, asks, putOff } = useAnswer(open && asleep === null);
   const [records, setRecords] = useState(false);
   const asking = menu === null && (asks || records);
   // The question leads to the language settings, and back from them is the question again.
@@ -190,7 +190,7 @@ export default function CampApp() {
           language={language}
           onLanguage={chooseLanguage}
           onRecords={
-            taken
+            inMenu
               ? () => {
                   setMenu(null);
                   setRecords(true);

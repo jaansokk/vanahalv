@@ -1,9 +1,10 @@
 """Starts the service that takes in the game's events, on localhost.
 
-    ANALYTICS_ENABLED=1 uv run python -m analytics [--port 8010]
+    ANALYTICS_ENABLED=1 ANALYTICS_PATH=analytics/local/events.sqlite uv run python -m analytics [--port 8010]
 
 It needs no tales, no index and no model. The settings are in ``analytics.app.Settings``. Events past
-their days are deleted as it starts and once an hour.
+their days are deleted as it starts and once an hour, also while it takes no new ones. So keep it
+running with ``ANALYTICS_PATH`` set for as long as there are any.
 """
 
 from __future__ import annotations
@@ -48,11 +49,13 @@ def main(argv: list[str] | None = None) -> None:
         settings, limits = Settings.from_env(), Limits.from_env()
     except ValueError as error:
         raise SystemExit(str(error)) from error
-    store = Store(settings.path) if settings.enabled else None
+    # Switched off, it still deletes what is there, and makes no file where there is none.
+    store = Store(settings.path) if settings.path and (settings.enabled or settings.path.exists()) else None
     stop = threading.Event()
     if store:
         threading.Thread(target=keep_purged, args=(store, settings.days, stop), daemon=True).start()
-    print(f"Collection is {'on' if store else 'off'}.", file=sys.stderr)
+    kept = "" if settings.enabled or not store else ", and what was collected before is deleted when its days are over"
+    print(f"Collection is {'on' if settings.enabled else 'off'}{kept}.", file=sys.stderr)
     try:
         uvicorn.run(
             create_app(store, settings, Levels.load(), limits=limits), host="127.0.0.1", port=args.port,

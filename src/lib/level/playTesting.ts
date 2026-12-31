@@ -6,7 +6,7 @@ import { groundBelow } from "../traversal/terrain";
 import type { Id, LevelModule, LevelState, Outcome, Place, Spot, WorldState } from "./contract";
 import { checkpointsAt, locationAt } from "./place";
 import { worldTerrain } from "./reach";
-import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, hazardAt, interact, offerAt, reach, readThrough, restoreSave, snapshot, startLevel, type Staged, type Stands, type Step } from "./state";
+import { applyOutcome, arrivalAt, arrive, bookOf, commitStaged, dueFor, finishBook, hazardAt, interact, offerAt, reach, readThrough, restoreSave, seePage, snapshot, startLevel, type Staged, type Stands, type Step } from "./state";
 import { restartSweeps, stepSweeps, type Sweeps } from "./sweeps";
 import { walkable } from "./walking";
 
@@ -20,6 +20,26 @@ export interface Stop {
   after?: string;
 }
 let stops: Stop[] | null = null;
+
+/** What a way through a level did: an interaction or a thing picked up, by its offer, a book read, an arrival, and a moment staged. */
+export interface Done {
+  kind: "act" | "arrival" | "moment";
+  id: Id;
+  /** What set a moment off. */
+  by?: Id;
+}
+let done: Done[] | null = null;
+
+/** Everything that the way `through` a level does, in order. */
+export function doneOn(level: LevelModule, through: (level: LevelModule) => unknown): Done[] {
+  const mine: Done[] = (done = []);
+  try {
+    through(level);
+  } finally {
+    done = null;
+  }
+  return mine;
+}
 
 /** Every state that the way `through` a level goes by, also those between its named steps, in order. */
 export function stopsOn(level: LevelModule, through: (level: LevelModule) => unknown): Stop[] {
@@ -37,6 +57,7 @@ export function after(level: LevelModule, step: Step): LevelState {
   const wrong = step.events.find((e) => e.kind === "ignored" || e.kind === "error");
   if (wrong) throw new Error(JSON.stringify(wrong));
   const staged = step.events.find((e) => e.kind === "staged");
+  if (staged) done?.push({ kind: "moment", id: staged.staged.moment, by: staged.staged.by });
   if (staged?.staged.at) stops?.push({ state: step.state, at: staged.staged.at, staged: staged.staged });
   return staged ? after(level, commitStaged(level, step.state, staged.staged)) : step.state;
 }
@@ -62,10 +83,20 @@ export const offered = (level: LevelModule, state: LevelState, at: Place, sweeps
 export function does(level: LevelModule, state: LevelState, id: string, at: Place, sweeps?: Sweeps, stands = together(state, at)): LevelState {
   const now = offered(level, state, at, sweeps, stands);
   if (now !== id) throw new Error(`${id} isn't offered at ${at.x}, ${at.z}, but ${now}`);
+  done?.push({ kind: "act", id });
   return after(level, interact(level, state, id, at, undefined, stands, sweeps));
 }
 
-export const reads = (level: LevelModule, state: LevelState, book: string, at: Place, stands = together(state, at)): LevelState => after(level, readThrough(level, state, book, at, stands));
+export function reads(level: LevelModule, state: LevelState, book: string, at: Place, stands = together(state, at)): LevelState {
+  if (done) {
+    done.push({ kind: "act", id: `read:${book}` });
+    // `readThrough` has any moment the book stages over at once.
+    const seen = (bookOf(level, book)?.passages ?? []).reduce((now, page) => seePage(level, now, page), state);
+    const staged = finishBook(level, seen, book, at, stands).events.find((e) => e.kind === "staged");
+    if (staged) done.push({ kind: "moment", id: staged.staged.moment, by: staged.staged.by });
+  }
+  return after(level, readThrough(level, state, book, at, stands));
+}
 
 /** The level's sweeps once `until` holds of them, from where they are when play goes on from `state`. */
 export function sweepsWhen(level: LevelModule, state: LevelState, until: (sweeps: Sweeps) => boolean): Sweeps {
@@ -97,6 +128,7 @@ export function comes(level: LevelModule, state: LevelState, at: Place, how: Com
     // A failure put her back at the checkpoint, away from here.
     if (!next || happened.length > 5) return { state: s, happened };
     const before = s.kept.restored;
+    done?.push({ kind: "arrival", id: next.id });
     s = after(level, arrive(level, s, next.id, at, people));
     happened.push(next.id);
     if (s.kept.restored > before) return { state: s, happened };

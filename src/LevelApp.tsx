@@ -400,7 +400,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const asksRef = useRef(asksToTurn);
   // Whether to record what happens in play is asked at the camp, and here of who comes straight to the
   // level. Play waits for the answer from before the level is shown, so that all of it can be told.
-  const { answer, taken: collects, asks, putOff } = useAnswer(true);
+  const { answer, inMenu, asks, putOff } = useAnswer(true);
   const [records, setRecords] = useState(false);
   const asking = menu === null && !asksToTurn && (asks || records);
   // The question leads to the language settings, and back from them is the question again.
@@ -865,7 +865,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const text = first.say.at(-1);
       moment.current = { held, staging: first.staging, line: text === undefined ? null : { key: showLine(text, false), left: LINE_MS } };
       setStaged(true);
-      analytics?.tell("staged", { moment: held.moment });
+      analytics?.tell("staged", { moment: held.moment, by: held.by });
       showBeat(first.staging);
       life.emit({ kind: "hold", why: "moment" });
     },
@@ -1719,7 +1719,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />
           <WorldClock redraw={still} />
-          {analytics && <FrameSamples location={sampledAt} onSample={onSample} />}
+          {answer === "yes" && <FrameSamples location={sampledAt} onSample={onSample} />}
           <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
@@ -1814,7 +1814,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           onCheckpoint={ended ? undefined : backToCheckpoint}
           onView={(v) => (v === "list" ? backToList() : setMenu(v))}
           onRecords={
-            collects
+            inMenu
               ? () => {
                   setMenu(null);
                   setRecords(true);

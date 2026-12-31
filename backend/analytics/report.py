@@ -2,13 +2,17 @@
 
     uv run python -m analytics.report [--db PATH] [--json]
 
-- A *session* is a dream, or a page load where a level was opened outside one.
+- A *session* is a dream, or a page load where a level was opened outside one. They are read one at a
+  time, so the report fits in memory however many there are.
 - *Play* is the time between two events with nothing holding it. *With scenes* also counts staged
   moments and books. Neither counts loading, the menu, a hidden page or a failure being shown.
-- A *stretch* goes from one checkpoint to the next one reached. One that a reload or a late yes cut has
-  lost some of its time, so it is counted but left out of the medians.
+- A *stretch* goes from one checkpoint to the next other one reached. One that a reload or a late yes cut
+  has lost some of its time, so it is counted, with its failures, but left out of the medians.
+- From something Elli did, the time runs to the next save, also at the checkpoint she has already.
 - What the shortest way through a level does is *required* (``levels.json``). For the rest the report
-  tells apart who never got there, who got there and didn't, and who did.
+  tells apart who never got there, who got there and didn't, and who did. For a moment, getting there is
+  getting to something that has set it off, in anybody's play. Nobody knows that of one never seen.
+- A finished level that is only opened again isn't counted as played.
 
 It prints totals only. A session's ID is in none of them.
 """
@@ -18,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from statistics import median
@@ -30,80 +34,122 @@ from analytics.store import Store
 
 Event = dict[str, Any]
 SCENES = {"moment", "reading"}
-
-
-@dataclass
-class Stretch:
-    level: str
-    start: str
-    end: str
-    play: int
-    with_scenes: int
-    failures: int
-    cut: bool
-
-
-@dataclass
-class Wait:
-    """From something Elli did to the next checkpoint."""
-
-    level: str
-    act: str
-    checkpoint: str
-    play: int
-    with_scenes: int
+#: What a level's page tells without the level being played.
+NOT_PLAY = {"page", "hold", "release", "frames", "lost", "level-began", "level-ended"}
 
 
 @dataclass
 class Visit:
     """A session's play of one level."""
 
-    level: str
     last: str | None = None
     objective: str | None = None
     ended: bool = False
+    #: Whether anything was played, rather than a finished level opened again.
+    played: bool = False
     #: Any part of it without the level's beginning, so that what is missing may only be unknown.
     joined: bool = False
     locations: set[str] = field(default_factory=set)
-    offered: set[str] = field(default_factory=set)
+    #: What Elli could do or did.
+    near: set[str] = field(default_factory=set)
     acted: set[str] = field(default_factory=set)
     arrived: set[str] = field(default_factory=set)
     staged: set[str] = field(default_factory=set)
     failures: Counter[str] = field(default_factory=Counter)
+    #: The checkpoint play last left, with the clocks and the failures since.
+    since: dict[str, Any] | None = None
 
 
 @dataclass
-class Findings:
-    visits: dict[tuple[str, str], Visit] = field(default_factory=dict)
-    stretches: list[Stretch] = field(default_factory=list)
-    waits: list[Wait] = field(default_factory=list)
-    dreams: dict[str, dict[str, Any]] = field(default_factory=dict)
-    devices: dict[str, dict[str, Any]] = field(default_factory=dict)
-    frames: list[tuple[str, str, Event]] = field(default_factory=list)
+class Stretches:
+    """The stretches from one checkpoint to another."""
+
+    times: int = 0
+    cut: int = 0
+    failures: int = 0
+    play: list[int] = field(default_factory=list)
+    with_scenes: list[int] = field(default_factory=list)
+
+
+@dataclass
+class Found:
+    """How many sessions did something optional, got there and didn't, never got there, or can't be told."""
+
+    did: int = 0
+    there: int = 0
+    never: int = 0
+    unknown: int = 0
+
+    def add(self, did: bool, there: bool | None, joined: bool) -> None:
+        if did:
+            self.did += 1
+        elif there:
+            self.there += 1
+        # Who joined late may have got there unseen.
+        elif there is None or joined:
+            self.unknown += 1
+        else:
+            self.never += 1
+
+
+@dataclass
+class LevelTotals:
+    played: int = 0
+    finished: int = 0
+    stopped: Counter[str] = field(default_factory=Counter)
+    failures: Counter[str] = field(default_factory=Counter)
+    stretches: dict[tuple[str, str], Stretches] = field(default_factory=lambda: defaultdict(Stretches))
+    #: From something required that Elli did to the next save: its play, and that with scenes.
+    waits: dict[tuple[str, str], list[tuple[int, int]]] = field(default_factory=lambda: defaultdict(list))
+    optional: dict[tuple[str, str], Found] = field(default_factory=dict)
+    #: Each sample's frames a second, its share of slow ones and its worst, by location, time and device.
+    frames: dict[tuple[str, int, str], list[tuple[float, float, int]]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+
+
+@dataclass
+class Totals:
+    sessions: int = 0
     lost: int = 0
+    paths: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    devices: Counter[str] = field(default_factory=Counter)
+    levels: dict[str, LevelTotals] = field(default_factory=dict)
 
 
-def session_of(event: Event) -> str:
-    return event["dream"] or event["page"]
-
-
-def read(events: Iterable[Event], levels: Levels) -> Findings:
-    """Goes through each page load's events in order."""
-    found = Findings()
+def add_session(
+    events: list[Event], levels: Levels, causes: Mapping[tuple[str, str], set[str]], totals: Totals
+) -> None:
+    """Adds one session to the totals."""
     pages: dict[str, list[Event]] = defaultdict(list)
     for event in events:
         pages[event["page"]].append(event)
-    # In the order they were played, so that the last of a session is where it stopped.
+    totals.sessions += 1
+    device = _device(next((e["data"] for e in events if e["event"] == "page"), None))
+    if device != "unknown":
+        totals.devices[device] += 1
+    visits: dict[str, Visit] = {}
+    dream: dict[str, Any] = {}
+    # In the order they were played, so that the last is where the session stopped.
     for page in sorted(pages.values(), key=lambda p: min(e["time"] for e in p)):
-        _read_page(sorted(page, key=lambda e: e["n"]), levels, found)
-    return found
+        _add_page(sorted(page, key=lambda e: e["n"]), levels, device, visits, dream, totals)
+    if dream:
+        path = totals.paths[dream["path"]]
+        path["begun"] += 1
+        path["ended"] += dream["ended"]
+        path["left"] += dream["left"]
+        path[f"levels finished: {dream['levels']}"] += 1
+    for level, visit in visits.items():
+        if visit.played:
+            _add_visit(visit, levels.levels[level], level, causes, totals.levels.setdefault(level, LevelTotals()))
 
 
-def _read_page(events: list[Event], levels: Levels, found: Findings) -> None:
+def _add_page(
+    events: list[Event], levels: Levels, device: str, visits: dict[str, Visit], dream: dict[str, Any], totals: Totals
+) -> None:
     held: set[str] = set()
     play = with_scenes = 0
     before: int | None = None
-    since: dict[str, Any] | None = None  # the checkpoint play last left, and the clocks and failures since
     acts: list[tuple[str, int, int]] = []
     for event in events:
         name, data, level = event["event"], event["data"], event["level"]
@@ -112,40 +158,32 @@ def _read_page(events: list[Event], levels: Levels, found: Findings) -> None:
             play += passed if not held else 0
             with_scenes += passed if held <= SCENES else 0
         before = event["at"] if before is not None or name == "begin" else None
-        session = session_of(event)
-        if name == "page":
-            found.devices.setdefault(session, data)
-        elif name == "lost":
-            found.lost += data["count"]
-        elif name.startswith("dream-"):
-            dream = found.dreams.setdefault(session, {"path": data["path"], "ended": False, "left": False, "levels": 0})
-            dream["ended"] |= name == "dream-ended"
-            dream["left"] |= name == "dream-left"
-        elif name in ("level-began", "level-ended"):
-            dream = found.dreams.setdefault(session, {"path": data["path"], "ended": False, "left": False, "levels": 0})
-            dream["levels"] = max(dream["levels"], data["place"] if name == "level-ended" else data["place"] - 1)
+        if name == "lost":
+            totals.lost += data["count"]
+        elif name.startswith("dream-") or name in ("level-began", "level-ended"):
+            dream.setdefault("path", data["path"])
+            dream["ended"] = dream.get("ended", False) or name == "dream-ended"
+            dream["left"] = dream.get("left", False) or name == "dream-left"
+            finished = data["place"] - (name == "level-began") if "place" in data else 0
+            dream["levels"] = max(dream.get("levels", 0), finished)
         if level is None or level not in levels.levels:
             continue
         own = levels.levels[level]
-        visit = found.visits.setdefault((session, level), Visit(level))
-
-        def at_checkpoint(checkpoint: str, own: Mapping[str, Any] = own, visit: Visit = visit) -> None:
-            visit.last = checkpoint
-            visit.locations.add(own["checkpoints"].get(checkpoint, ""))
-
+        visit = visits.setdefault(level, Visit())
+        visit.played |= name not in NOT_PLAY and not (name == "begin" and data.get("ending") is not None)
         if "objective" in data:
             visit.objective = data["objective"]
+        if name in ("begin", "checkpoint"):
+            visit.last = data["checkpoint"]
+            visit.locations.add(own["checkpoints"].get(data["checkpoint"], ""))
         if name == "begin":
-            at_checkpoint(data["checkpoint"])
             visit.joined |= data["how"] == "joined"
-            visit.ended |= data.get("ending") is not None
-            since = {
-                "at": data["checkpoint"],
-                "play": play,
-                "with": with_scenes,
-                "failures": 0,
-                "cut": data["how"] != "new",
-            }
+            # The attempts at this checkpoint before a reload count with those after it.
+            again = data["how"] != "new" and visit.since is not None and visit.since["at"] == data["checkpoint"]
+            visit.since = None if data.get("ending") is not None else {
+                "at": data["checkpoint"], "play": play, "with": with_scenes, "cut": data["how"] != "new",
+                "failures": visit.since["failures"] if again and visit.since else 0,
+            }  # fmt: skip
             acts = []
         elif name == "hold":
             held.add(data["why"])
@@ -153,38 +191,80 @@ def _read_page(events: list[Event], levels: Levels, found: Findings) -> None:
             held.discard(data["why"])
         elif name in ("checkpoint", "ended"):
             end = data["checkpoint"] if name == "checkpoint" else f"end:{data['ending']}"
+            for act, at_play, at_with in acts:
+                if act in own["required"]["acts"]:
+                    waits = totals.levels.setdefault(level, LevelTotals()).waits
+                    waits[act, end].append((play - at_play, with_scenes - at_with))
+            acts = []
+            since = visit.since
             if since and end != since["at"]:
-                spent = (play - since["play"], with_scenes - since["with"])
-                found.stretches.append(Stretch(level, since["at"], end, *spent, since["failures"], since["cut"]))
-                for act, at_play, at_with in acts:
-                    found.waits.append(Wait(level, act, end, play - at_play, with_scenes - at_with))
-                since = {"at": end, "play": play, "with": with_scenes, "failures": 0, "cut": False}
-                acts = []
+                stretch = totals.levels.setdefault(level, LevelTotals()).stretches[since["at"], end]
+                stretch.times += 1
+                stretch.cut += since["cut"]
+                stretch.failures += since["failures"]
+                if not since["cut"]:
+                    stretch.play.append(play - since["play"])
+                    stretch.with_scenes.append(with_scenes - since["with"])
+                visit.since = {"at": end, "play": play, "with": with_scenes, "failures": 0, "cut": False}
             if name == "ended":
                 visit.ended = True
-            else:
-                at_checkpoint(end)
+                # Nothing is played after it, though the ending may save.
+                visit.since = None
         elif name == "moved":
             visit.locations |= {data["from"], data["to"]}
         elif name == "failed":
             visit.failures[data["by"]] += 1
-            if since:
-                since["failures"] += 1
+            if visit.since:
+                visit.since["failures"] += 1
             # What she did before it came to nothing.
             acts = []
         elif name == "returned":
             acts = []
         elif name == "offered":
-            visit.offered.add(data["act"])
+            visit.near.add(data["act"])
         elif name == "acted":
+            visit.near.add(data["act"])
             visit.acted.add(data["act"])
             acts.append((data["act"], play, with_scenes))
         elif name == "arrived":
             visit.arrived.add(data["arrival"])
         elif name == "staged":
             visit.staged.add(data["moment"])
-        elif name == "frames":
-            found.frames.append((session, level, data))
+        elif name == "frames" and data["ms"] > 0:
+            sample = (1000 * sum(data["counts"]) / data["ms"], _share(data["counts"], 34), data["worst"])
+            samples = totals.levels.setdefault(level, LevelTotals()).frames
+            samples[data["location"], data["after"], device].append(sample)
+
+
+def _near(cause: str, visit: Visit, own: Mapping[str, Any]) -> bool | None:
+    """Whether a session got to what can set a moment off, or None where that can't be told."""
+    for act in (cause, f"read:{cause}"):
+        if act in own["acts"]:
+            return act in visit.near
+    return own["arrivals"][cause] in visit.locations if cause in own["arrivals"] else None
+
+
+def _add_visit(
+    visit: Visit, own: Mapping[str, Any], level: str, causes: Mapping[tuple[str, str], set[str]], to: LevelTotals
+) -> None:
+    to.played += 1
+    to.finished += visit.ended
+    to.failures.update(visit.failures)
+    if not visit.ended:
+        to.stopped[f"{visit.last or 'before play'} → {visit.objective or 'no objective'}"] += 1
+    required = own["required"]
+    for act in own["acts"]:
+        if act not in required["acts"]:
+            to.optional.setdefault(("act", act), Found()).add(act in visit.acted, act in visit.near, visit.joined)
+    for arrival, where in own["arrivals"].items():
+        if arrival not in required["arrivals"]:
+            found = to.optional.setdefault(("arrival", arrival), Found())
+            found.add(arrival in visit.arrived, where in visit.locations, visit.joined)
+    for moment in own["moments"]:
+        if moment not in required["moments"]:
+            near = [_near(cause, visit, own) for cause in causes.get((level, moment), ())]
+            there = True if True in near else None if not near or None in near else False
+            to.optional.setdefault(("moment", moment), Found()).add(moment in visit.staged, there, visit.joined)
 
 
 def _seconds(values: list[int]) -> float | None:
@@ -208,92 +288,59 @@ def _share(counts: list[int], over: int) -> float:
     return round(sum(counts[first:]) / max(1, sum(counts)), 3)
 
 
-def report(events: Iterable[Event], levels: Levels) -> dict[str, Any]:
+def report(store: Store, levels: Levels) -> dict[str, Any]:
     """The answers, as totals."""
-    found = read(events, levels)
+    totals, causes = Totals(), store.causes()
+    for session in store.sessions():
+        add_session(session, levels, causes, totals)
     out: dict[str, Any] = {
-        "sessions": len({s for s, _ in found.visits} | set(found.dreams) | set(found.devices)),
-        "events lost on devices": found.lost,
+        "sessions": totals.sessions,
+        "events lost on devices": totals.lost,
+        "dreams": {path: dict(sorted(c.items())) for path, c in sorted(totals.paths.items())},
+        "devices": dict(totals.devices.most_common()),
+        "levels": {},
     }
-    paths: dict[str, Counter[str]] = defaultdict(Counter)
-    for dream in found.dreams.values():
-        paths[dream["path"]]["begun"] += 1
-        paths[dream["path"]]["ended"] += dream["ended"]
-        paths[dream["path"]]["left"] += dream["left"]
-        paths[dream["path"]][f"levels finished: {dream['levels']}"] += 1
-    out["dreams"] = {path: dict(sorted(c.items())) for path, c in sorted(paths.items())}
-    out["devices"] = dict(Counter(_device(f) for f in found.devices.values()).most_common())
-    out["levels"] = {}
-    for level, own in levels.levels.items():
-        visits = [v for (_, name), v in found.visits.items() if name == level]
-        if not visits:
+    for level in levels.levels:
+        own = totals.levels.get(level)
+        # A finished level opened again still tells how it ran.
+        if own is None or not (own.played or own.frames):
             continue
-        required = {k: set(own["required"][k]) for k in ("acts", "arrivals", "moments")}
-        stopped = Counter(f"{v.last or 'before play'} → {v.objective or 'no objective'}" for v in visits if not v.ended)
-        stretches: dict[tuple[str, str], list[Stretch]] = defaultdict(list)
-        for s in found.stretches:
-            if s.level == level:
-                stretches[s.start, s.end].append(s)
-        waits: dict[tuple[str, str], list[Wait]] = defaultdict(list)
-        for w in found.waits:
-            if w.level == level and w.act in required["acts"]:
-                waits[w.act, w.checkpoint].append(w)
-        samples: dict[tuple[str, int, str], list[Event]] = defaultdict(list)
-        for session, name, data in found.frames:
-            if name == level:
-                samples[data["location"], data["after"], _device(found.devices.get(session))].append(data)
         out["levels"][level] = {
-            "played by": len(visits),
-            "finished by": sum(v.ended for v in visits),
-            "stopped at": dict(stopped.most_common()),
-            "failures by": dict(sum((v.failures for v in visits), Counter()).most_common()),
+            "played by": own.played,
+            "finished by": own.finished,
+            "stopped at": dict(own.stopped.most_common()),
+            "failures by": dict(own.failures.most_common()),
             "between checkpoints": [
                 {
-                    "from": start, "to": end, "times": len(all_), "cut": sum(s.cut for s in all_),
-                    "play s": _seconds([s.play for s in all_ if not s.cut]),
-                    "with scenes s": _seconds([s.with_scenes for s in all_ if not s.cut]),
-                    "failures": sum(s.failures for s in all_),
+                    "from": start, "to": end, "times": s.times, "cut": s.cut,
+                    "play s": _seconds(s.play), "with scenes s": _seconds(s.with_scenes), "failures": s.failures,
                 }
-                for (start, end), all_ in stretches.items()
+                for (start, end), s in own.stretches.items()
             ],
-            "from a required act to a checkpoint": [
-                {"act": act, "to": end, "times": len(all_), "play s": _seconds([w.play for w in all_]), "with scenes s": _seconds([w.with_scenes for w in all_])}
-                for (act, end), all_ in waits.items()
+            "from a required act to the next save": [
+                {
+                    "act": act, "save": end, "times": len(all_),
+                    "play s": _seconds([w[0] for w in all_]), "with scenes s": _seconds([w[1] for w in all_]),
+                }
+                for (act, end), all_ in own.waits.items()
             ],
             "optional": [
-                *(_found("act", act, visits, lambda v, a=act: a in v.acted, lambda v, a=act: a in v.offered) for act in own["acts"] if act not in required["acts"]),
-                *(
-                    _found("arrival", arrival, visits, lambda v, a=arrival: a in v.arrived, lambda v, w=where: w in v.locations)
-                    for arrival, where in own["arrivals"].items() if arrival not in required["arrivals"]
-                ),
+                {
+                    "kind": kind, "name": name, "did": f.did, "got there and didn't": f.there,
+                    "never got there": f.never, "unknown": f.unknown,
+                }
+                for (kind, name), f in own.optional.items()
             ],
-            "optional moments played": {m: sum(m in v.staged for v in visits) for m in own["moments"] if m not in required["moments"]},
             "frames": [
                 {
                     "location": location, "after s": after, "device": device, "samples": len(all_),
-                    "fps": round(median(1000 * sum(d["counts"]) / d["ms"] for d in all_ if d["ms"]), 1),
-                    "over 34 ms": round(median(_share(d["counts"], 34) for d in all_), 3),
-                    "worst ms": max(d["worst"] for d in all_),
+                    "fps": round(median(s[0] for s in all_), 1), "over 34 ms": round(median(s[1] for s in all_), 3),
+                    "worst ms": max(s[2] for s in all_),
                 }
-                for (location, after, device), all_ in sorted(samples.items())
+                for (location, after, device), all_ in sorted(own.frames.items())
             ],
         }  # fmt: skip
     return out
-
-
-def _found(kind: str, name: str, visits: list[Visit], did: Any, got_there: Any) -> dict[str, Any]:
-    done = sum(bool(did(v)) for v in visits)
-    there = sum(bool(got_there(v)) and not did(v) for v in visits)
-    # Who joined late may have got there unseen.
-    unknown = sum(v.joined and not did(v) and not got_there(v) for v in visits)
-    return {
-        "kind": kind,
-        "name": name,
-        "did": done,
-        "got there and didn't": there,
-        "never got there": len(visits) - done - there - unknown,
-        "unknown": unknown,
-    }
 
 
 def as_text(result: Mapping[str, Any]) -> str:
@@ -325,23 +372,24 @@ def as_text(result: Mapping[str, Any]) -> str:
         counts("Stopped at (last checkpoint → objective)", own["stopped at"])
         counts("Failures by", own["failures by"])
         table("Between checkpoints", own["between checkpoints"])
-        table("From a required act to a checkpoint", own["from a required act to a checkpoint"])
+        table("From a required act to the next save", own["from a required act to the next save"])
         table("Optional", own["optional"])
-        counts("Optional moments played", own["optional moments played"])
         table("Frames", own["frames"])
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Reports what players did, in totals.")
-    parser.add_argument("--db", type=Path, default=Settings.from_env().path)
+    parser.add_argument("--db", type=Path, default=Settings.from_env().path, help="or ANALYTICS_PATH")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    if args.db is None:
+        parser.error("say where the events are, with --db or ANALYTICS_PATH")
     if not args.db.exists():
         raise SystemExit(f"There is nothing at {args.db}.")
     store = Store(args.db)
     try:
-        result = report(store.rows(), Levels.load())
+        result = report(store, Levels.load())
     finally:
         store.close()
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else as_text(result))

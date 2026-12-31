@@ -7,7 +7,8 @@
 - ``DELETE /api/analytics/sessions/{id}`` deletes a dream's events, or a page load's outside a dream.
   Only the player's own device knows the random ID.
 
-Switched off, which it is by default, every call gets 404, and the game asks and sends nothing.
+Switched off, which it is by default, it takes no events: the first two get 404, and the game records
+nothing. What was collected before can still be deleted, and is once its days are over.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,6 @@ from analytics.events import RANDOM_ID, VERSION, Levels, problem
 from analytics.store import Store, StoreFull
 from service.limits import AddressLimits, Limits, Resting
 
-LOCAL_DIR = Path(__file__).resolve().parent / "local"
 MAX_BODY_BYTES = 64 * 1024
 MAX_EVENTS = 100
 
@@ -40,7 +40,9 @@ class Settings:
     """``ANALYTICS_`` and each name in capitals, read from the environment."""
 
     enabled: bool = False
-    path: Path = field(default=LOCAL_DIR / "events.sqlite")
+    #: Where the events are kept. It has no default, so that nobody keeps them in a release's folder, which
+    #: the next release leaves empty and a later one deletes.
+    path: Path | None = None
     #: By the owner's decision of 31 December 2026, and as the question to the player says.
     days: int = 90
     most: int = 2_000_000
@@ -62,17 +64,20 @@ class Settings:
         on = env.get("ANALYTICS_ENABLED", "").strip().lower()
         if on not in ("", "0", "false", "no", "1", "true", "yes"):
             raise ValueError(f"ANALYTICS_ENABLED must be 1 or 0, not {on!r}")
+        enabled = on in ("1", "true", "yes")
+        path = env.get("ANALYTICS_PATH", "").strip()
+        if enabled and not path:
+            raise ValueError(
+                "ANALYTICS_PATH must say where the events are kept, outside the folder of any release, "
+                "such as /var/lib/vanahalv/analytics.sqlite"
+            )
         return cls(
-            enabled=on in ("1", "true", "yes"),
-            path=Path(env.get("ANALYTICS_PATH", "").strip() or cls.path_default()),
+            enabled=enabled,
+            path=Path(path) if path else None,
             days=whole("ANALYTICS_DAYS", cls.days),
             most=whole("ANALYTICS_MOST", cls.most),
             proxies=env.get("ANALYTICS_PROXIES", "").strip() or cls.proxies,
         )
-
-    @staticmethod
-    def path_default() -> Path:
-        return LOCAL_DIR / "events.sqlite"
 
 
 class Batch(BaseModel):
@@ -96,7 +101,7 @@ def create_app(
     clock: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
     app = FastAPI(title="Vanahalv analytics", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
-    if not settings.enabled or store is None:
+    if store is None:
         return app
     addresses = AddressLimits(limits or Limits(), clock)
 
@@ -109,11 +114,15 @@ def create_app(
 
     api = APIRouter(prefix="/api/analytics", dependencies=[Depends(count)], max_body_size=MAX_BODY_BYTES)
 
-    @api.get("")
+    def open_only() -> None:
+        if not settings.enabled:
+            raise HTTPException(404)
+
+    @api.get("", dependencies=[Depends(open_only)])
     def status() -> dict[str, Any]:
         return {"on": True, "version": VERSION}
 
-    @api.post("/events")
+    @api.post("/events", dependencies=[Depends(open_only)])
     def take(batch: Batch) -> Any:
         if batch.version != VERSION:
             raise HTTPException(422, "another version")

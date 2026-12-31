@@ -38,26 +38,38 @@ export const keepAnswer = (store: KeptStore | null, answer: Answer): boolean =>
   tried(() => {
     store?.setItem(ANSWER_KEY, JSON.stringify({ version: ASKED_VERSION, answer }));
     return store !== null;
-  }, false);
+  }, false) || (dropAnswer(store), false);
+
+/** Where a new answer can't be kept, the old one mustn't stand in for it: the player is asked again. */
+const dropAnswer = (store: KeptStore | null): void => tried(() => store?.removeItem(ANSWER_KEY), undefined);
+
+/** Set once the question is closed without an answer, so that it isn't put again until the next visit. */
+const PUT_OFF_KEY = "vanahalv:analytics-put-off";
+export const readPutOff = (visit: () => Pick<Storage, "getItem">): boolean => tried(() => visit().getItem(PUT_OFF_KEY) === "yes", false);
+export const keepPutOff = (visit: () => Pick<Storage, "setItem">): void => tried(() => visit().setItem(PUT_OFF_KEY, "yes"), undefined);
 
 const queues = (store: KeptStore): string[] => Array.from({ length: store.length }, (_, i) => store.key(i)).filter((k): k is string => k?.startsWith(QUEUE_KEY) === true);
 
-/** Keeps a page load's queue, or none of it once it is empty. */
-export const keepQueue = (store: KeptStore | null, page: string, events: readonly GameEvent[]): void =>
+/** Keeps the queue `mine`, or none of it once it is empty. Says whether it could. */
+export const keepQueue = (store: KeptStore | null, mine: string, events: readonly GameEvent[]): boolean =>
   tried(() => {
-    if (events.length === 0) store?.removeItem(QUEUE_KEY + page);
-    else store?.setItem(QUEUE_KEY + page, JSON.stringify(events));
-  }, undefined);
+    if (events.length === 0) store?.removeItem(QUEUE_KEY + mine);
+    else store?.setItem(QUEUE_KEY + mine, JSON.stringify(events));
+    return store !== null;
+  }, false);
 
-/** What earlier page loads left to send, which is then this one's to keep. */
-export const takeQueues = (store: KeptStore | null): GameEvent[] =>
-  tried(() => {
-    if (!store) return [];
-    const keys = queues(store);
-    const events = keys.flatMap((k) => tried(() => JSON.parse(store.getItem(k) ?? "[]") as GameEvent[], []));
-    for (const k of keys) store.removeItem(k);
-    return Array.isArray(events) ? events.filter((e) => typeof e?.id === "string" && typeof e.time === "string") : [];
-  }, []);
+/**
+ * Takes over what earlier page loads left to send, before `waiting`, into the queue `mine`. Theirs go
+ * only once it is kept. Where it can't be, they stay, and the service drops what then comes twice.
+ */
+export function takeQueues(store: KeptStore | null, mine: string, waiting: readonly GameEvent[], now: number): { events: GameEvent[]; lost: number } {
+  const others = tried(() => (store ? queues(store).filter((k) => k !== QUEUE_KEY + mine) : []), []);
+  const left = others.flatMap((k) => tried(() => JSON.parse(store?.getItem(k) ?? "[]") as GameEvent[], []));
+  const had = new Set(waiting.map((e) => e.id));
+  const taken = bounded([...left.filter((e) => typeof e?.id === "string" && typeof e.time === "string" && !had.has(e.id)), ...waiting], now);
+  if (keepQueue(store, mine, taken.events)) tried(() => others.forEach((k) => store?.removeItem(k)), undefined);
+  return taken;
+}
 
 export const dropQueues = (store: KeptStore | null): void =>
   tried(() => {

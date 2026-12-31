@@ -5,6 +5,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { deviceOf, type Agent } from "./lib/analytics/device";
 import type { PageFacts } from "./lib/analytics/events";
+import { keepPutOff, readPutOff } from "./lib/analytics/kept";
 import { EVERY_MS, createRecorder, type Recorder } from "./lib/analytics/recorder";
 import type { Told } from "./lib/journey/dream";
 import { DREAM_EVENT, dreamId } from "./lib/journey/follow";
@@ -40,27 +41,21 @@ export const analytics: Recorder | null = import.meta.env.VITE_ANALYTICS === "on
 /** What the page is, for whoever opens it. */
 export type { PageFacts };
 
-/** Set once the question is closed without an answer, so that it isn't put again until the next visit. */
-const PUT_OFF = "vanahalv:analytics-put-off";
-const session = (): Storage | null => {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-};
-
+const visit = (): Storage => window.sessionStorage;
 const subscribe = (listener: () => void) => analytics?.subscribe(listener) ?? (() => {});
 const answerNow = () => analytics?.answer ?? null;
 const takenNow = () => analytics?.taken === true;
 
-/** The player's answer so far, whether there is anything to ask, and whether to ask it now that the page is `ready`. */
+/**
+ * The player's answer so far, whether to ask it now that the page is `ready`, and whether the menu
+ * leads to it: where the service takes events, and always after a yes, which can be taken back offline.
+ */
 export function useAnswer(ready: boolean) {
   const answer = useSyncExternalStore(subscribe, answerNow);
   const taken = useSyncExternalStore(subscribe, takenNow);
-  const [putOff, setPutOff] = useState(() => session()?.getItem(PUT_OFF) === "yes");
+  const [putOff, setPutOff] = useState(() => readPutOff(visit));
   useEffect(() => {
-    if (putOff) session()?.setItem(PUT_OFF, "yes");
+    if (putOff) keepPutOff(visit);
   }, [putOff]);
-  return { answer, taken, asks: ready && taken && answer === null && !putOff, putOff: () => setPutOff(true) };
+  return { answer, inMenu: taken || answer === "yes", asks: ready && taken && answer === null && !putOff, putOff: () => setPutOff(true) };
 }
