@@ -1,9 +1,10 @@
 // What the level's scenes share: where things stand, where one scene hands Elli over to the next, and how
 // the light goes. The poor brother's house is on the right and the rich one's on the left, so the way out
-// runs towards -x, where the view from above looks: the rail, the fire under the ash and the lit windows
-// all lie ahead in the picture. The lane runs along z 0, and the ground is flat at height 0 all the way.
+// runs towards -x, where the view from above looks: the rail and the lit windows lie ahead in the picture.
+// The lane runs along z 0. Behind it, between the fence and the rich house, a field goes back to the edge
+// of the forest, where the travellers have their fire. The ground is flat at height 0 all the way.
 
-import type { LevelContext, LightDef, SeatDef } from "@vanahalv/level";
+import type { AwayDef, LevelContext, LightDef, SeatDef } from "@vanahalv/level";
 
 /** The seams along x, from the rich house to the poor one. At each the ground is clear for 2.5 m to either side of the lane. */
 export const SEAM = {
@@ -38,11 +39,26 @@ export const RAIL = { pin: -1.2, fork: 1.1, middle: -0.05, before: 0.14 } as con
 export const GAP = { from: 1.2, to: 1.75, middle: 1.48 } as const;
 export const STUMP = { x: -11.46, z: 0.9, high: 0.45 } as const;
 
-/** The ash behind the lane, and the travellers' fire by its trunk, far enough back for people to pass between it and Elli on her line. */
+/** The ash by the lane. */
 export const ASH = { x: -21.2, z: 0 } as const;
-export const FIRE = { x: -24.5, z: -1.9 } as const;
+
+/** The field, seen from above like the two yards: from the low fence along the lane back to the forest, and from the lit windows to the fence with the rail, which goes on along it. */
+export const FIELD = { id: "field", west: SEAM.richYard, east: FENCE, front: -3, back: -25.6 } as const;
+/** How far the low fence along the lane comes: from there to the fence with the rail one goes in. */
+export const WAY_IN = -14.45;
+/** The tall spruce that stands by itself before the forest, to the right of the rich house from the lane, and the travellers' fire beside it and behind it. From above it stands to the left of them. */
+export const SPRUCE = { x: -20.5, z: -17.8 } as const;
+export const FIRE = { x: -17.6, z: -20.9 } as const;
+/** A spot by the fire as it is seen from above: so far to the right of it, and so much nearer to whoever looks on. */
+export const byTheFire = (right: number, nearer: number) => ({ x: FIRE.x + 0.774 * right + 0.633 * nearer, z: FIRE.z - 0.633 * right + 0.774 * nearer });
 /** Where the rich brother stops before he steps up to them. */
-export const BEFORE_THEM = { x: -21.8, z: -0.85 } as const;
+export const BEFORE_THEM = byTheFire(-1.6, 3);
+/** The fire from far off, with the spruce it is by. */
+export const THEIR_FIRE: AwayDef = { location: FIELD.id, at: { ...byTheFire(-1.8, 0.4), y: 0.8 }, distance: 0.8 };
+/** The rich brother's porch at the one side and the fire at the other, with the field between them. */
+export const FROM_HIS_PORCH: AwayDef = { location: FIELD.id, at: { ...byTheFire(-6.3, 0.6), y: 0.8 }, distance: 1.25 };
+/** The shirt, and the window in the gable of his house with its light on the snow. */
+export const OVER_THE_FIELD: AwayDef = { location: FIELD.id, at: { ...byTheFire(-4, 0), y: 0.8 }, distance: 0.92 };
 
 /** The ice: a small puddle by the apple trees, and a long one right across the lane. */
 export const PUDDLE = { x: [-7.5, -4.5], z: [3.4, 5.6] } as const;

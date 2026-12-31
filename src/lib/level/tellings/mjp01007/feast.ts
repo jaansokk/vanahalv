@@ -10,7 +10,7 @@ import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { SEATS } from "./houses";
 import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
-import { ASH, beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, RAIL, seatAt, STEP } from "./way";
+import { beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, RAIL, seatAt, STEP, THEIR_FIRE } from "./way";
 import { LIFTS, LOWERS } from "./yard";
 
 const YARD = "poor-yard";
@@ -31,7 +31,6 @@ const roundTheTable = (his: { x: number; z: number } | null): boolean => his !==
 const f = (ctx: LevelContext) => ctx.world.facts;
 /** Where the picture goes as they come, and the rail before the one who lifts it. */
 const [AT_THE_RAIL, THE_RAIL] = [{ x: FENCE + 1, z: 0 }, { x: FENCE + RAIL.before, z: LIFTS.lane.z }] as const;
-const THE_ASH = { x: ASH.x - 1, z: 0, y: 1.2 } as const;
 
 const seated = (seat: (typeof SEATS)["host" | "guest"] | (typeof SEATS)["bench"][number], does?: string): CompanionChange => waitsAt(beforeIt(seat), { sit: seatAt(seat), ...(does ? { does } : {}) });
 const HOST_SITS = seated(SEATS.host);
@@ -61,7 +60,7 @@ const moments: MomentDef[] = [
       { seconds: 0.8, waits: 3, walk: { poor: THE_HOST, rich: HE_WAITS }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [THE_HOST.x - 0.5, HE_WAITS.x + 1.5], z: [HE_WAITS.z - 0.6, THE_HOST.z + 1.5] } }, away: THE_TWO },
       { seconds: 2.2, does: { poor: "whisper" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
-      { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
+      { seconds: 2.4, away: THEIR_FIRE, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
       { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },

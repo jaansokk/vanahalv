@@ -106,9 +106,9 @@ function travellerFire(): Drawn[] {
     // The snow round it, melted to a rounded lip, and level with the ground's own a little further out.
     { surface: "snowField", geometry: sheet(34, 6, (u, v) => {
       const a = -u * Math.PI * 2;
-      const far = edge(a) + 0.42 * v;
+      const far = edge(a) + 0.26 * v;
       const high = THAWED.high * (0.75 + 0.5 * rolls(Math.cos(a) * 2, 9, Math.sin(a) * 2));
-      return [Math.cos(a) * far, 0.012 + high * Math.sin(Math.PI * Math.min(1, v * 0.8 + 0.06)) ** 0.7 - 0.03 * v ** 3, Math.sin(a) * far];
+      return [Math.cos(a) * far, 0.012 + high * Math.sin(Math.PI * Math.min(1, v * 0.8 + 0.06)) ** 0.7 - 0.07 * v ** 3, Math.sin(a) * far];
     }) },
     { surface: "soot", geometry: smudge(0.36, 0.022, 14) },
     { surface: "ash", geometry: smudge(0.27, 0.036, 15) },

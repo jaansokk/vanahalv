@@ -1,12 +1,12 @@
 // What helps a player who doesn't see what to do, step by step. Each step has something lasting in the
-// scenery from the start, as the lit windows at the end of the lane, the fire under the ash, the stump by
+// scenery from the start, as the lit windows at the end of the lane, the fire by the forest, the stump by
 // the high fork, or a bowl set out within reach. If nothing comes of that for a while, something small
 // stirs at the place: snow sifts off it, or sparks drift there. Over the snow a hare goes ahead, which
 // fits through the gap by the fence just as Elli does. The choice at the end gets no hint.
 
 import type { GuideDef, GuidanceStepDef, LevelContext, Scene, Spot, StirDef } from "@vanahalv/level";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, TABLE } from "./room";
-import { ASH, by, FENCE, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, STEP, STUMP } from "./way";
+import { ASH, by, FENCE, FIELD, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SPRUCE, STEP, STUMP, WAY_IN } from "./way";
 
 const ASHES = "#b9b2a8";
 const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow" });
@@ -17,8 +17,10 @@ const inside = (ctx: LevelContext) => ctx.at?.location === ROOM;
 const place = (location: string, { x, z, y }: Spot) => ({ place: { location, x, z, ...(y === undefined ? {} : { y }) } });
 
 const hare = (id: string, way: Pick<GuideDef, "path" | "stops" | "leave">): GuideDef => ({ id, asset: "library:animal_hare", height: 0.45, speed: 2.6, enters: true, ...way });
-/** Where nobody sees it from the lane, nor from the yards. */
 const BEHIND_THE_ASH: Spot = { x: ASH.x + 0.1, z: ASH.z - 1.05 };
+const BEHIND_THE_SPRUCE: Spot = { x: SPRUCE.x - 1.2, z: SPRUCE.z - 1.6 };
+/** Round the corner of the rich house, by its lit gable. */
+const BY_THE_GABLE: Spot = { x: -22.3, z: -11 };
 const guides: GuideDef[] = [
   // Down the lane and into the yard as far as the porch, and in behind it.
   hare("hare-to-the-windows", {
@@ -26,10 +28,16 @@ const guides: GuideDef[] = [
     stops: [2, 4],
     leave: [{ x: RICH_DOOR.x - 2.3, z: RICH_DOOR.z + 1.5 }, { x: RICH_DOOR.x - 1.95, z: RICH_DOOR.z + 0.5 }],
   }),
-  // Back towards home, in at the gap and as far as the stump, and then home behind the house.
+  // From the lit windows round the corner of the house, and behind the spruce by the fire.
+  hare("hare-to-the-fire", {
+    path: [{ x: SPRUCE.x + 0.6, z: SPRUCE.z + 3.2 }, BY_THE_GABLE, { x: RICH_DOOR.x + 4, z: RICH_DOOR.z + 2.7 }, BY_THE_GABLE, { x: SPRUCE.x + 0.2, z: SPRUCE.z + 2.6 }],
+    stops: [2, 3],
+    leave: [{ x: SPRUCE.x - 1.5, z: SPRUCE.z + 0.6 }, BEHIND_THE_SPRUCE],
+  }),
+  // From behind the spruce home along the fence, in at the gap and as far as the stump, and then home behind the house.
   hare("hare-through-the-gap", {
-    path: [BEHIND_THE_ASH, { x: ASH.x + 1.6, z: -0.9 }, { x: -16, z: 1.7 }, { x: FENCE - 0.9, z: GAP.middle }, { x: FENCE + 0.45, z: GAP.middle + 0.35 }, { x: STUMP.x + 0.6, z: STUMP.z + 1 }],
-    stops: [3],
+    path: [BEHIND_THE_SPRUCE, { x: SPRUCE.x - 0.7, z: SPRUCE.z + 2.4 }, { x: WAY_IN + 0.4, z: -13.6 }, { x: WAY_IN + 0.9, z: -3.4 }, { x: FENCE - 0.9, z: GAP.middle }, { x: FENCE + 0.45, z: GAP.middle + 0.35 }, { x: STUMP.x + 0.6, z: STUMP.z + 1 }],
+    stops: [2, 4],
     leave: [{ x: -8, z: -1.4 }, { x: -5.7, z: -5.4 }, { x: -5.2, z: -8.2 }],
   }),
 ];
@@ -39,8 +47,8 @@ const steps: GuidanceStepDef[] = [
   { id: "go-out", objective: "door-open", target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
   { id: "raise-the-rail", objective: "rail-up", target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "ask-his-brother", objective: "refused", target: place("rich-yard", { x: RICH_DOOR.x - 0.1, z: RICH_DOOR.z + 0.15, y: RICH_DOOR.floor + 0.8 }), clue: ["windows"], stir: snow("rich-yard", { x: RICH_DOOR.x + 0.9, z: RICH_DOOR.z + 2.2 }), guides: ["hare-to-the-windows"] },
-  { id: "see-the-fire", objective: "asked", target: place("lane", { x: FIRE.x, z: -0.6 }), clue: ["ash-fire", "ash"], stir: sparks("lane", { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
-  { id: "show-the-fold", objective: "gift", target: place("lane", { x: FIRE.x - 0.2, z: -0.45, y: 0.6 }), clue: ["ash-fire", "ash"], stir: sparks("lane", { x: FIRE.x - 0.2, z: -0.9, y: 0.5 }), guides: [] },
+  { id: "see-the-fire", objective: "asked", target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["ash-fire"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: ["hare-to-the-fire"] },
+  { id: "show-the-fold", objective: "gift", target: place(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1.45, y: 0.6 }), clue: ["ash-fire"], stir: sparks(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1, y: 0.5 }), guides: [] },
   { id: "go-in-first", objective: "rail-home", target: place("poor-yard", { x: STUMP.x, z: STUMP.z }), clue: ["stump", "rail"], stir: snow("poor-yard", { x: STUMP.x, z: STUMP.z, y: STUMP.high }), guides: ["hare-through-the-gap"] },
   { id: "bring-it-home", objective: "coals-down", target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door"], stir: snow("poor-yard", { x: STEP.x, z: STEP.z + 0.6 }), guides: [] },
   { id: "try-the-stick-again", objective: "fire-lit", target: place(ROOM, by(HEARTH.x + 0.08, HEARTH.z + 0.66, FLOOR + 0.3)), clue: ["hearth"], stir: { ...snow(ROOM, by(HEARTH.x, HEARTH.z + 0.6, FLOOR + 0.3)), colour: ASHES }, guides: [] },
@@ -54,7 +62,7 @@ const steps: GuidanceStepDef[] = [
   { id: "call-them-in", objective: "guests-in", target: place("poor-yard", { x: POOR_DOOR.x + 0.3, z: STEP.z + 0.3 }), clue: ["rail"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "go-up-to-him", objective: "confided", target: place("poor-yard", HE_WAITS), clue: ["poor-door"], stir: snow("poor-yard", { x: HE_WAITS.x + 0.6, z: HE_WAITS.z + 0.5 }), guides: [] },
   // Once she has made her choice, the fire shows him and her the way.
-  { id: "his-turn-at-the-fire", objective: "second-gift", when: (ctx) => ctx.solved("rail-for-him"), target: place("lane", { x: FIRE.x, z: -0.6 }), clue: ["ash-fire", "windows"], stir: sparks("lane", { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
+  { id: "his-turn-at-the-fire", objective: "second-gift", when: (ctx) => ctx.solved("rail-for-him"), target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["ash-fire", "windows"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
 ];
 
 export const hintsScene: Scene = { text: {}, guidance: { guides, steps } };

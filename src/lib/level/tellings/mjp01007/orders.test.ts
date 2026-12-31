@@ -20,7 +20,7 @@ const SPOTS: Readonly<Record<string, Place>> = {
   lane: spot("poor-yard", ...STANDS.laneSide),
   past: spot("poor-yard", FENCE - 1.2, 1),
   far: spot("lane", -20, 0),
-  fire: spot("lane", FIRE.x - 0.6, 0),
+  fire: spot("field", FIRE.x - 0.6, FIRE.z + 2.6),
   yard: spot("rich-yard", -34.8, -4),
   door: { ...spot("rich-yard", ...STANDS.atTheDoor), y: 0.47 },
 };

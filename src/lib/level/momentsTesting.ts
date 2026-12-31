@@ -188,7 +188,13 @@ class Cues {
         const far = Math.max(1e-6, groundDistance(p, to));
         return far <= o.reach && offerAt(level, state, p, { sweeps, stands: together(state, p), facing: { x: (to.x - p.x) / far, z: (to.z - p.z) / far } })?.id === o.id;
       };
-      yield* cue(o.id, act(stop.at, here), () => this.spots(state, stop.at, to, offered), act);
+      // What she does from one place only, she walks to first.
+      const stands = level.interactions?.find((i) => i.id === o.id)?.stands;
+      const starts = () => {
+        const all = this.spots(state, stop.at, to, offered);
+        return stands && all.length > 0 ? [{ ...all[0]!, ...stands }] : all;
+      };
+      yield* cue(o.id, act(stop.at, here), starts, act);
     }
     for (const { object, passages } of level.books ?? []) {
       const lies = state.world.objects[object]?.place;

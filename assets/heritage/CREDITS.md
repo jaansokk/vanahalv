@@ -1589,6 +1589,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row.
 - Guessed: Its height. That a farm in the south-east had this kind: the pictures are from Pärnumaa and Saaremaa, as none from Setomaa or Võrumaa could be seen.
 
+### Low garden fence of poles, in snow
+
+`garden-fence-snow`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row. Three poles instead of five.
+- Guessed: Its height, and that a garden had such a fence.
+
 ### End of a fence of poles, its post worn smooth
 
 `pole-fence-end`. Pending Kaisa Langer's review.
@@ -2106,7 +2115,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The latch sits at 1.05 m, where a child reaches it, and its bar is a third larger than the one in the photograph.
 - Guessed: That a Seto house's front door had such a latch: the photograph is of an inner door from Hiiumaa. The snow.
 
-### Panes for a house with two rooms, two of them lit
+### Panes for a house with two rooms, those of one room lit
 
 `rich-windows`. Pending Kaisa Langer's review.
 

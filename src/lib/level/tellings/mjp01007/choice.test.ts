@@ -23,7 +23,7 @@ describe("the choice", () => {
   });
 
   it("isn't made by going through the gap, or to the fire, or to his door", () => {
-    const wandered = goes(level, choice, { location: "poor-yard", x: FENCE, z: 1.48 }, { location: "poor-yard", x: FENCE - 2, z: 0 }, { location: "lane", x: FIRE.x, z: 0 }, { location: "rich-yard", x: RICH_DOOR.x, z: -8 }, HOUSE);
+    const wandered = goes(level, choice, { location: "poor-yard", x: FENCE, z: 1.48 }, { location: "poor-yard", x: FENCE - 2, z: 0 }, { location: "field", x: FIRE.x, z: FIRE.z + 4 }, { location: "rich-yard", x: RICH_DOOR.x, z: -8 }, HOUSE);
     expect(wandered.world.facts.chosen).toBeNull();
     expect(both(wandered)).toEqual(["pull-out-the-stool", "lift-the-rail-for-him"]);
   });

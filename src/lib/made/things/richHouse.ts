@@ -114,12 +114,14 @@ const latchDoor: MadeThing = {
 /** The panes' foot over the ground, where the origin is, over the house's middle. */
 export const PANES = WINDOW.bottom - 0.05;
 const windowsOf = Object.values(WALLS).flatMap((w) => w.windows);
-/** The two in front of the east room. */
-export const LIT = windowsOf.filter((w) => w.axis === "x" && w.mid > 0).map((w) => w.mid);
+/** Those of the east room that aren't at its back: two in front, and one in its gable. */
+const lit = windowsOf.filter((w) => w.at > 0 && (w.axis === "z" || w.mid > 0));
+/** Where they are: along the front, and along the gable. */
+export const LIT = { front: lit.filter((w) => w.axis === "x").map((w) => w.mid), gable: lit.filter((w) => w.axis === "z").map((w) => ({ x: w.at, z: w.mid })) } as const;
 
 const richWindows: MadeThing = {
   id: "rich-windows",
-  name: "Panes for a house with two rooms, two of them lit",
+  name: "Panes for a house with two rooms, those of one room lit",
   category: "building",
   settings: ["house", "yard"],
   draw: () => {
@@ -134,7 +136,7 @@ const richWindows: MadeThing = {
         return w.axis === "x" ? [along, y, at] : [at, y, along];
       }, { flip: !flip });
       out.push({ surface: "paneDark", geometry: pane(0.036, 1) });
-      if (!(w.axis === "x" && w.mid > 0)) continue;
+      if (!lit.includes(w)) continue;
       // The fire is low and to one side of the room: they are brightest at the foot, and unevenly so.
       out.push({ surface: "paneGlow", part: "lit", geometry: toned(flatTone(pane(0.044, 10)), (x, y) => 0.62 + 0.3 * (1 - y / tall) + 0.16 * (smooth(x * 3, y * 3, 4) - 0.5)) });
     }
@@ -144,7 +146,7 @@ const richWindows: MadeThing = {
     lit: { label: "Lit", seconds: 1 },
     dark: { label: "Dark", seconds: 1, parts: { lit: { light: 0 } } },
   },
-  body: windowsOf.filter((w) => w.axis === "x" && w.mid > 0).map((w) => ({ at: [w.mid, WINDOW.bottom - PANES + 0.58, w.at + 0.05], size: [WINDOW.wide, 1.16, 0.04] })),
+  body: lit.map((w) => ({ at: w.axis === "x" ? [w.mid, WINDOW.bottom - PANES + 0.58, w.at + 0.05] : [w.at + 0.05, WINDOW.bottom - PANES + 0.58, w.mid], size: w.axis === "x" ? [WINDOW.wide, 1.16, 0.04] : [0.04, 1.16, WINDOW.wide] })),
   references: [],
   changed: "They fit the sashes of the catalogue's house, whose panes are open.",
   guessed: "How bright they are.",

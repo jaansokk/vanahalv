@@ -11,7 +11,7 @@ import { bound, flat, placeMade, type ArrivalDef, type LevelContext, type Moment
 import { FOLLOWS, waitsAt, type Who } from "./cast";
 import { BY_RAIL } from "../../../figures/houseMoves";
 import { LOWERS as LOWERING, RAISES } from "../../../made/railWay";
-import { BEFORE_THEM, FENCE, GAP, HE_WAITS, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
+import { BEFORE_THEM, FENCE, FIELD, GAP, HE_WAITS, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
 
 const PLACE = "poor-yard";
 export const EDGE = { west: SEAM.poorYard, east: 8, north: -14, south: 9 } as const;
@@ -34,8 +34,8 @@ const OUTSIDE = { x: [EDGE.west, FENCE], z: [EDGE.north, EDGE.south] } as const;
 const FORK = { x: FENCE, z: RAIL.fork } as const;
 /** Clear of the rail as it comes down: Elli on the lane's side, and on the house's. */
 const LANE_SIDE = { x: [EDGE.west - 1, FENCE - 0.7], z: [-3, 3] } as const;
-/** Anywhere beyond the fence, as far as the rich brother's yard: she may have run on. */
-const BEYOND = { x: [-47, FENCE - 0.7], z: [-19, 9] } as const;
+/** Anywhere beyond the fence, as far as the rich brother's yard and the forest: she may have run on. */
+const BEYOND = { x: [-47, FENCE - 0.7], z: [FIELD.back, 9] } as const;
 /** What a grown one looks at as he has it in his hands. */
 const itFrom = ({ z }: { z: number }) => ({ x: FENCE + RAIL.before, z });
 const UNDER = { x: [FENCE - 0.6, FENCE + 0.6], z: [RAIL.pin, RAIL.fork] } as const;
@@ -112,7 +112,7 @@ const together = (ctx: LevelContext) => goes(ctx)?.full === false && goes(ctx)?.
 /** From anywhere on the house's side by the forks or the stump, whichever way she faces: she goes up to it, and up onto it. */
 const fromTheStump = { reach: 2.6, from: INSIDE, gesture: "hoist", onto: { area: { x: [STUMP.x - 0.21, STUMP.x + 0.21], z: [STUMP.z - 0.21, STUMP.z + 0.21] }, y: STUMP.high } } as const;
 
-const [KIN, ANYWHERE] = [["kinsman", "kinswoman"], { x: [-47, EDGE.east], z: [-19, EDGE.south] }] as const;
+const [KIN, ANYWHERE] = [["kinsman", "kinswoman"], { x: [-47, EDGE.east], z: [FIELD.back, EDGE.south] }] as const;
 /** How long nobody has been by it before it slips, in seconds. */
 const SLIPS_AFTER = 1;
 /** Where he waits on the house's side while she has gone on without him. */
@@ -208,11 +208,10 @@ export const yardScene: Scene = {
     flat("poor-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
     { ...flat("puddle", PUDDLE.x, PUDDLE.z, 0.015, 0.03), ice: true },
     // Along the back of the house: behind it the roof would hide her.
-    bound("poor-yard-north", [EDGE.west, EDGE.east], [-8.9, -8.7]),
+    bound("poor-yard-north", [FENCE, EDGE.east], [-8.9, -8.7]),
     bound("poor-yard-south", [EDGE.west, EDGE.east], [EDGE.south, EDGE.south + 0.2]),
     bound("poor-yard-east", [EDGE.east, EDGE.east + 0.2], [EDGE.north, EDGE.south]),
-    // Beyond the fence she keeps to the lane, but for a few steps.
-    bound("beyond-the-fence-north", [EDGE.west, FENCE], [-3.2, -3]),
+    // Beyond the fence she keeps to the lane, but for a few steps. On its other side she can go into the field.
     bound("beyond-the-fence-south", [EDGE.west, FENCE], [3, 3.2]),
     // The fence can't be climbed: there is a gap for her.
     bound("over-the-fence-north", [FENCE - 0.08, FENCE + 0.08], [EDGE.north, RAIL.pin], [0.9, 4]),

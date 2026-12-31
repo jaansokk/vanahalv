@@ -2,19 +2,17 @@
 // again. In the end he stands before it himself with his arms full, and only Elli can lift the latch.
 // The light from the door comes just as far as the chopping block both times.
 
-import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
+import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
 import { LATCH_AT } from "../../../made/things/richHouse";
-import { ASH, BLOCK, near, RICH, RICH_DOOR, SEAM } from "./way";
+import { BLOCK, FIELD, FROM_HIS_PORCH, near, RICH, RICH_DOOR, SEAM } from "./way";
 import { BY_THE_RAIL } from "./yard";
 
 const PLACE = "rich-yard";
 const EDGE = { west: -47, east: SEAM.richYard, north: -19, south: 8 } as const;
-/** The hollow between the lane and the house's warm end: only looked at, and so is the porch from there. */
-const HOLLOW = "before-the-house";
-/** The dark rooms behind his door, looked at through it from before the porch: a place only for the camera, which stands as far off as their depth. */
+/** The dark rooms behind his front, looked at from before the porch, also through his door: a place only for the camera, which stands as far off as their depth. */
 const BEHIND = "behind-his-door";
 const HALL = "rich-hall";
 const D = RICH_DOOR;
@@ -36,19 +34,18 @@ export const HER_HAND = { x: D.x - 0.68, z: D.z + 0.42, y: D.floor } as const;
 
 // Its rooms aren't entered. The west one with all that hangs in it stays dark and shut.
 const SNOW = { snow: { lies: "thick" } } as const;
-const house = richHousePlan({ id: "rich-house", at: RICH, outside: PLACE, hall: HALL, eastOf: { x: EDGE.east, location: HOLLOW }, names: { door: "rich-door", light: "windows", hall: "rich-hall" } });
+const house = richHousePlan({ id: "rich-house", at: RICH, outside: PLACE, hall: HALL, eastOf: { x: EDGE.east, location: FIELD.id }, names: { door: "rich-door", light: "windows", hall: "rich-hall" } });
 const barn = placeBuilding("hay_barn", { id: "hay-barn", at: { x: -60, z: 1 }, yaw: 90, outside: PLACE, doors: { gate: { id: "barn-gate", name: "barn-gate" } }, ...SNOW });
 const smithy = placeBuilding("smithy_fieldstone", { id: "smithy", at: { x: -50.5, z: -10 }, yaw: 0, outside: PLACE, doors: { entrance: { id: "smithy-door", name: "smithy-door" } }, ...SNOW });
 
-/** The low fence that shuts the yard in: along the lane from behind the ash, up to the porch, where the woodpile fills the last of it, and on the far side from the house's corner. */
+/** The low fence about the yard: on from the one along the lane towards the porch, with a way past its end and the lit windows into the field, and on the far side from the house's corner. */
 const GARDEN = { front: -3.35, east: EDGE.east - 0.1, west: -42.75 } as const;
 /** How long each of its pieces is. */
 const PIECE = 5;
 const fence = [
-  ...[0, 1].map((i) => ({ x: GARDEN.east + PIECE * (i + 0.5), z: GARDEN.front, yaw: 0, location: HOLLOW })),
-  { x: GARDEN.east, z: GARDEN.front - PIECE / 2, yaw: 90, location: PLACE },
-  ...[0, 1, 2, 3].map((i) => ({ x: GARDEN.west, z: D.z + PIECE * (i + 0.5), yaw: 90, location: PLACE })),
-].map(({ x, z, yaw, location }, i) => placeMade("garden-fence-snow", { id: `garden-fence-${i}`, name: "garden-fence", location, at: { x, z }, yaw }).object);
+  { x: GARDEN.east, z: GARDEN.front - PIECE / 2 },
+  ...[0, 1, 2, 3].map((i) => ({ x: GARDEN.west, z: D.z + PIECE * (i + 0.5) })),
+].map(({ x, z }, i) => placeMade("garden-fence-snow", { id: `garden-fence-${i}`, name: "garden-fence", location: PLACE, at: { x, z }, yaw: 90 }).object);
 
 /** Snow banked up beside the porch's steps and as steep, so that whoever comes at them from the side walks up it and isn't held there. */
 const banked = (id: string, x: readonly [number, number]): ShapeDef => {
@@ -64,10 +61,9 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 
 // ---- What happens.
 
-const FROM_THE_LANE: AwayDef = { location: "lane", at: { x: ASH.x - 1.4, z: 0, y: 1.6 }, distance: 0.8 };
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
-const HIS_FRONT: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.4, z: -10, y: 1.7 }, distance: 0.8 };
-const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -16.5, y: 1.5 }, distance: 0.98 };
+const HIS_FRONT: AwayDef = { location: BEHIND, at: { x: EDGE.east + 0.4, z: -15.2, y: 0.8 }, distance: 1.25 };
+const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -15.2, y: 1.73 }, distance: 0.87 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 /** Straight at whoever looks on from there. */
 const OUT_TO_US = { x: D.x + 1.2, z: D.z + 5 } as const;
@@ -95,9 +91,9 @@ const moments: MomentDef[] = [
       { seconds: 1.1, objects: doorIs("slammed"), does: { rich: "pull-shut" }, face: { poor: INSIDE, rich: ASKS }, elli: { leaves: { x: [D.x - 0.9, D.x + 0.9], z: [D.z + 0.8, D.z + 2.4] } } },
       // As it comes to, he turns and goes.
       { seconds: 1.1, objects: doorLightIs("shut"), does: { rich: "pull-shut" }, face: { rich: ASKS }, walk: { poor: TURNED_AWAY } },
-      { seconds: 0.8, vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
-      // Far down the lane a second light has come up.
-      { seconds: 2.4, away: FROM_THE_LANE, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
+      { seconds: 0.4, vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
+      // Across the field, by the forest, a second light has come up.
+      { seconds: 2.9, away: FROM_HIS_PORCH, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
     ],
   },
   ...(["shaken", "shaken-again"] as const).flatMap((state): MomentDef[] => [
@@ -132,12 +128,13 @@ const moments: MomentDef[] = [
   },
 ];
 
+const onThePorch = ({ at }: LevelContext) => at !== null && at.x < EDGE.east && at.z < D.z + 2.2;
 const arrivals: ArrivalDef[] = [
   {
     // He stands out in the yard until she comes down from the porch, and then he is with her, also where she has run on.
     id: "back-to-the-lane",
-    area: { x: [EDGE.west, 8], z: [D.z + 2.2, EDGE.south] },
-    active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", TURNED_AWAY, 2),
+    area: { x: [EDGE.west, 8], z: [FIELD.back, EDGE.south] },
+    active: (ctx) => !onThePorch(ctx) && ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", TURNED_AWAY, 2),
     act: () => ({ companions: { poor: FOLLOWS } }),
   },
   {
@@ -167,18 +164,15 @@ export const richScene: Scene = {
   },
   locations: [
     { id: PLACE, name: "rich-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } },
-    // Seen straight from before it, and only looked at.
-    { id: HOLLOW, name: "rich-yard", kind: "exterior", view: "side", lane: -10, area: { x: [EDGE.east, -22.6], z: [EDGE.north, -3] } },
-    { id: BEHIND, name: "rich-yard", kind: "exterior", view: "side", lane: -16.5, area: { x: [D.x - 1, D.x + 1], z: [-17, -16] } },
+    { id: BEHIND, name: "rich-yard", kind: "exterior", view: "side", lane: -15.2, area: { x: [D.x - 1, EDGE.east + 0.8], z: [-15.7, -14.7] } },
     ...house.locations,
   ],
-  // Far enough up into the yard that wherever she leaves it there, by the garden's fence too, it has all turned.
+  // Far enough up into the yard that wherever she leaves it there, by the low fence too, it has all turned.
   turns: [{ id: "into-the-rich-yard", from: "lane", to: PLACE, area: { x: [-36, -31.2], z: [-7, 1.5] }, begins: { x: -31.3, z: 0 }, settles: { x: -34.8, z: -3.2 } }],
   sources: house.sources,
   buildings: [...house.buildings.map((b) => ({ ...b, ...SNOW })), ...barn.buildings, ...smithy.buildings],
   shapes: [
     flat("rich-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
-    flat("hollow-ground", [EDGE.east, -22.6], [EDGE.north, -3]),
     ...house.shapes,
     banked("snow-by-the-steps", [D.x - 1.35, D.x - 0.74]),
     banked("snow-by-the-woodpile", [D.x + 0.74, D.x + 1.35]),
@@ -189,18 +183,20 @@ export const richScene: Scene = {
     // The porch's rails and its roof are no way up onto the house.
     ofTheHouse(bound("porch-rail-west", [D.x - 1.35, D.x - 1.2], [D.z, D.z + 1.55], [1.2, 5])),
     ofTheHouse(bound("porch-rail-east", [D.x + 1.2, D.x + 1.35], [D.z, D.z + 1.55], [1.2, 5])),
+    // Nor are its lit windows a way in.
+    ofTheHouse(bound("lit-front", [D.x + 1.35, -23.1], [D.z - 0.1, D.z + 0.05])),
+    ofTheHouse(bound("lit-gable", [-23.15, -23], [-18, D.z])),
     bound("over-the-porch", [-43.3, -23.1], [D.z + 0.38, D.z + 0.5], [2.7, 8]),
-    bound("behind-the-house", [EDGE.west, -22.6], [EDGE.north, EDGE.north + 0.2], [0, 8]),
+    bound("behind-the-house", [EDGE.west, -23.2], [EDGE.north, EDGE.north + 0.2], [0, 8]),
     bound("rich-yard-south", [EDGE.west, EDGE.east], [EDGE.south, EDGE.south + 0.2]),
-    ofTheHouse(bound("rich-yard-east-north", [EDGE.east - 0.2, EDGE.east], [-12, -3])),
-    bound("beyond-the-hollow", [-22.8, -22.6], [EDGE.north, -3], [0, 8]),
+    ofTheHouse(bound("rich-yard-east-north", [EDGE.east - 0.2, EDGE.east], [GARDEN.front - PIECE, -3])),
     bound("rich-yard-east-south", [EDGE.east - 0.2, EDGE.east], [3, EDGE.south]),
   ],
   objects: [
     ...house.objects,
     placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: HALL, at: FALLS_AT, yaw: 73, state: "waiting", solidIn: [] }).object,
     placeMade("chopping-block", { id: "block", name: "block", location: PLACE, at: BLOCK, yaw: 25 }).object,
-    placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: PLACE, at: { x: GARDEN.east + 0.05, z: D.z + 2.65 }, yaw: 90 }).object,
+    placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: FIELD.id, at: { x: D.x + 2.8, z: D.z + 0.55 } }).object,
     ...fence,
     ...barn.objects,
     ...smithy.objects,
