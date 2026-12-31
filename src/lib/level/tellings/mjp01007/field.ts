@@ -91,7 +91,8 @@ const moments: MomentDef[] = [
       { seconds: 2.2, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "empty" } }, face: { rich: TALL, tall: ASKS, bent: HIS_WINDOWS }, elli: { face: HIS_WINDOWS } },
       ...GO_OUT.flatMap((state, i) => flies(i, state)),
       { seconds: 2.6, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "travellers-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
-      { seconds: 1.2, away: null, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: BEFORE_HIS_DOOR.z }, tall: THE_FIRE } },
+      // Off he goes, and first round to the near side of the spruce: behind it nobody would see what he carries.
+      { seconds: 1.2, waits: 0.8, away: null, does: { tall: "bank-fire" }, walk: { rich: BEFORE_THEM }, face: { tall: THE_FIRE } },
     ],
   },
 ];

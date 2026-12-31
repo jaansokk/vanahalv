@@ -14,7 +14,7 @@ import { walkable } from "../../walking";
 import { BY_THE_FIRE, FOLLOWS, waitsAt, type Who } from "./cast";
 import { BEFORE_HIS_DOOR } from "./rich";
 import { through } from "./through";
-import { BEFORE_THEM, FENCE, FIELD, FIRE, fromTheFire, RICH, SPRUCE } from "./way";
+import { BEFORE_THEM, FENCE, FIELD, FIRE, fromTheFire, RICH, RICH_DOOR, SPRUCE } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
 
 const steps = through(level);
@@ -183,10 +183,30 @@ describe("the second gift, which is his own fire", () => {
     expect(beats.slice(dark, dark + 6).every((b) => b.face!.rich!.x > FIRE.x)).toBe(true);
   });
 
+  it("has him go home on the near side of the spruce, where his glow is seen all the way", () => {
+    const o = outing(level, "by-the-fire-again", 852 / 393, at("the-second-gift"));
+    o.company = { ...o.company, walkers: o.company.walkers.map((w) => (w.id === "rich" ? { ...w, ...BEFORE_THEM, y: 0 } : w)) };
+    let passed = false;
+    for (let i = 0; i < 20 * 60 && !passed; i++) {
+      frame(o, 0, 0);
+      const now = o.company.walkers.find((w) => w.id === "rich")!;
+      if (Math.abs(now.x - SPRUCE.x) < 0.1) {
+        passed = true;
+        expect(now.z).toBeGreaterThan(SPRUCE.z + 0.6);
+      }
+    }
+    expect(passed).toBe(true);
+    expect(beatsOf("his-turn").at(-1)!.walk!.rich).toEqual(BEFORE_THEM);
+  }, 60_000);
+
   it("holds the last picture long enough to compare", () => {
     const beats = beatsOf("his-own-fire");
     const lit = beats.findIndex((b) => b.objects?.windows?.state === "lit");
     expect(beats.slice(lit).reduce((n, b) => n + b.seconds, 0)).toBeGreaterThanOrEqual(5);
-    expect(beats.slice(lit).every((b) => b.away === undefined)).toBe(true);
+    // Only as he shows his empty hand does it draw nearer, with the two windows beside him still in it, and then it stays.
+    const [last] = beats.slice(-1);
+    expect(beats.slice(lit, -1).every((b) => b.away === undefined)).toBe(true);
+    expect([last!.does!.rich, last!.seconds >= 4.5]).toEqual(["empty-palm", true]);
+    expect(last!.away!.at!.x).toBeGreaterThan(RICH_DOOR.x + 2);
   });
 });

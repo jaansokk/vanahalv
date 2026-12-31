@@ -1,12 +1,16 @@
 // The rich brother's door by the level's rules: every knock is answered in a way that can be seen, and it opens once, for his brother.
 import { describe, expect, it } from "vitest";
-import type { LevelState, Place } from "@vanahalv/level";
+import type { LevelState, Place, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { gather } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { comes, does, offered, resumed, stopsOn } from "../../playTesting";
+import { groundDistance } from "../../place";
+import { KEEP_MARGIN } from "../../reach";
 import type { Stands } from "../../state";
+import { walkable } from "../../walking";
 import { bandOf, bandVelocity, movementView, shotAt } from "../../turns";
+import { HER_HAND } from "./rich";
 import { STANDS, through } from "./through";
 import { FENCE, RICH_DOOR } from "./way";
 
@@ -86,11 +90,11 @@ describe("the rich brother's door", () => {
   it("offers its latch from the foot of the steps, where she is left as he steps back from trying it", () => {
     const given = at("the-second-gift");
     for (const [z, y] of [[0.8, RICH_DOOR.floor], [1.4, RICH_DOOR.floor], [2.6, 0], [3, 0]] as const)
-      for (const x of [-0.6, 0, 0.6]) expect(offered(level, given, { location: "rich-yard", x: RICH_DOOR.x + x, z: RICH_DOOR.z + z, y }), `${x}, ${z}`).toBe("lift-the-latch");
+      for (const x of [-0.6, 0, 0.6]) expect(offered(level, given, { location: "rich-yard", x: RICH_DOOR.x + x, z: RICH_DOOR.z + z, y }), `${x}, ${z}`).toMatch(/^lift-the-latch/);
     // From beside the steps too, and there he tries it first.
     const beside = { location: "rich-yard", x: RICH_DOOR.x + 1.6, z: RICH_DOOR.z + 2.2 };
     const tries = comes(level, given, beside);
-    expect([tries.happened, offered(level, tries.state, beside)]).toEqual([["he-tries-the-latch"], "lift-the-latch"]);
+    expect([tries.happened, offered(level, tries.state, beside)]).toEqual([["he-tries-the-latch"], expect.stringMatching(/^lift-the-latch/)]);
     expect(comes(level, given, { ...beside, x: RICH_DOOR.x + 2.6 }).happened).toEqual([]);
   });
 
@@ -100,13 +104,39 @@ describe("the rich brother's door", () => {
       for (const z of [0.9, 1.6, 2.4, 3.1]) {
         const her = { location: "rich-yard", x: RICH_DOOR.x + x, z: RICH_DOOR.z + z, y: z < 1.5 ? RICH_DOOR.floor : z < 2.4 ? 0.2 : 0 };
         const { feet } = actOut(level, given, gather(level, given, her, "by-his-steps"), "elbow", her, 1 / 30);
-        expect(offered(level, given, { location: "rich-yard", ...feet }), `from ${x}, ${z} to ${(feet.x - RICH_DOOR.x).toFixed(2)}, ${(feet.z - RICH_DOOR.z).toFixed(2)}`).toBe("lift-the-latch");
+        expect(offered(level, given, { location: "rich-yard", ...feet }), `from ${x}, ${z} to ${(feet.x - RICH_DOOR.x).toFixed(2)}, ${(feet.z - RICH_DOOR.z).toFixed(2)}`).toMatch(/^lift-the-latch/);
       }
   }, 60_000);
 
+  /** The spots about his steps, measured from his door, and those of them from where the latch isn't hers to lift. */
+  const notOffered = (state: LevelState, x: readonly [number, number], z: readonly [number, number]) => {
+    const { x: X, z: Z } = RICH_DOOR;
+    const spots = walkable(level, state.world, { x: X - 1.4, z: Z + 4.2, y: 0 }, { x: [X - 3, X + 3], z: [Z, Z + 5] }).filter((p) => p.x >= X + x[0] && p.x <= X + x[1] && p.z >= Z + z[0] && p.z <= Z + z[1]);
+    return { spots, without: spots.filter((p) => !(offered(level, state, { location: "rich-yard", x: p.x, z: p.z, y: p.y }) ?? "").startsWith("lift-the-latch")) };
+  };
+
+  it("offers it from everywhere before the steps, wherever the porch's posts stand", () => {
+    const given = at("the-second-gift");
+    const { spots, without } = notOffered(given, [-1.6, 1.6], [2.6, 4.2]);
+    expect(spots.length).toBeGreaterThan(100);
+    // No more than a hand's breadth here and there, which a step goes past.
+    expect(without.length / spots.length).toBeLessThan(0.03);
+    // He tries it as she comes up from either side, and there she is left.
+    for (const side of [[-1.95, -1.4], [1.4, 1.95]] as const) {
+      const left = notOffered(given, side, [2.5, 3.2]);
+      expect(left.spots.length).toBeGreaterThan(20);
+      expect(left.without.map((p) => [(p.x - RICH_DOOR.x).toFixed(2), (p.z - RICH_DOOR.z).toFixed(2)])).toEqual([]);
+    }
+  });
+
+  it("has her hand on the latch itself, from wherever she came", () => {
+    const [latch, past] = ["lift-the-latch", "lift-the-latch-past-a-post"].map((id) => level.interactions!.find((i) => i.id === id)!.target as { place: Spot });
+    expect(groundDistance(HER_HAND, past!.place) - groundDistance(HER_HAND, latch!.place)).toBeGreaterThan(KEEP_MARGIN + 0.05);
+  });
+
   it("is where she comes back to after its ending, and after his try", () => {
     const tried = comes(level, at("the-second-gift"), DOOR).state;
-    expect([tried.checkpoint, offered(level, resumed(level, tried), { location: "rich-yard", ...level.checkpoints.find((c) => c.id === tried.checkpoint)!.at })]).toEqual(["by-his-steps", "lift-the-latch"]);
+    expect([tried.checkpoint, offered(level, resumed(level, tried), { location: "rich-yard", ...level.checkpoints.find((c) => c.id === tried.checkpoint)!.at })]).toEqual(["by-his-steps", expect.stringMatching(/^lift-the-latch/)]);
     const over = resumed(level, at("the-end"));
     expect([over.checkpoint, over.world.ending]).toEqual(["by-his-steps", "own-fire"]);
   });

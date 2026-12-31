@@ -2,7 +2,7 @@
 // again. In the end he stands before it himself with his arms full, and only Elli can lift the latch.
 // The light from the door comes just as far as the chopping block both times.
 
-import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
+import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { COME_BACK, doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
@@ -64,14 +64,16 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
 const HIS_FRONT: AwayDef = { location: BEHIND, at: { x: EDGE.east + 1.6, z: -15.2, y: 0.95 }, distance: 1.25 };
+/** Somewhat nearer, with him at the door and the two windows beside him. */
+const HE_AND_HIS_WINDOWS: AwayDef = { location: BEHIND, at: { x: D.x + 3.1, z: -15.2, y: 1.25 }, distance: 0.98 };
 const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -15.2, y: 1.73 }, distance: 0.87 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 /** Where the fire flies out at his door, and where to from there: the window by the porch, the next one, and round the corner to the gable's. */
 const OUT_AT_THE_DOOR = { x: D.x + 0.1, z: D.z - 0.1, y: 1 } as const;
 const TO_WINDOWS: readonly Spot[] = [{ x: RICH.x + LIT.front[0]!, z: D.z + 0.2, y: 1.6 }, { x: RICH.x + LIT.front[1]!, z: D.z + 0.2, y: 1.6 }, { x: RICH.x + LIT.gable[0]!.x + 0.7, z: D.z - 1.4, y: 1.4 }];
 /** Where he comes out to at last, over the sill with the light on him and clear of the porch's posts, and which way whoever looks on is from there. */
-const COMES_OUT = { x: D.x + 0.05, z: D.z + 0.1, y: D.floor } as const;
-const OUT_TO_US = { x: D.x + 2.6, z: D.z + 6 } as const;
+const COMES_OUT = { x: D.x + 0.15, z: D.z + 1.4, y: D.floor } as const;
+const OUT_TO_US = { x: COMES_OUT.x, z: D.z + 7 } as const;
 /** He stands at the rail, with it down before him. */
 const AT_THE_RAIL: AwayDef = { location: "poor-yard", at: { ...BY_THE_RAIL, y: 1 }, distance: 0.6 };
 /** The porch, and the snow before and beside its steps. He tries his latch as she comes here, and a step further round it is hers to reach. */
@@ -140,7 +142,7 @@ const moments: MomentDef[] = [
           { seconds: 0.35, ...he, ...(i === 2 && { waits: 1.6 }), objects: { "fire-back": { state: "gone" }, ...windowsAre(state) } },
         ];
       }),
-      { seconds: 4.8, does: { rich: "empty-palm" }, face: { rich: OUT_TO_US } },
+      { seconds: 4.8, does: { rich: "empty-palm" }, face: { rich: OUT_TO_US }, away: HE_AND_HIS_WINDOWS },
     ],
   },
 ];
@@ -162,6 +164,22 @@ const arrivals: ArrivalDef[] = [
     act: () => ({ stage: "elbow", checkpoint: "by-his-steps" }),
   },
 ];
+
+const theLatch: InteractionDef = {
+  id: "lift-the-latch",
+  target: { place: { location: PLACE, x: LATCH.x, z: LATCH.z, y: LATCH.y } },
+  prompt: "latch",
+  // From the foot of the steps, where he leaves her as he steps back, and from anywhere on the porch: she goes past him to it by herself.
+  reach: 4.9,
+  stands: HER_HAND,
+  gesture: "latch",
+  // Not `consequential`, though it ends the level: she has chosen already, and nothing else is offered here that it could be taken for. Whoever comes up at a slant isn't quite turned to it, and would find nothing to do.
+  from: REACHES_IT,
+  offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
+  act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire", checkpoint: "by-his-steps" }),
+};
+/** From where one of the porch's posts stands before it she reaches for the door beside it. So far to the right that by her own spot the latch is the nearer one, and her hand goes to it. */
+const pastAPost: InteractionDef = { ...theLatch, id: "lift-the-latch-past-a-post", target: { place: { location: PLACE, x: LATCH.x + 0.38, z: LATCH.z, y: LATCH.y } } };
 
 export const richScene: Scene = {
   text: {
@@ -255,19 +273,8 @@ export const richScene: Scene = {
         return { stage: (asks && !comes ? HE_IS_THERE : KNOCKS)[state], objects: doorIs(state), ...(asks && comes && { companions: { poor: waitsAt(ASKS) } }) };
       },
     },
-    {
-      id: "lift-the-latch",
-      target: { place: { location: PLACE, x: LATCH.x, z: LATCH.z, y: LATCH.y } },
-      prompt: "latch",
-      // From the foot of the steps, where he leaves her as he steps back, and from anywhere on the porch: she goes past him to it by herself.
-      reach: 4.9,
-      stands: HER_HAND,
-      gesture: "latch",
-      // Not `consequential`, though it ends the level: she has chosen already, and nothing else is offered here that it could be taken for. Whoever comes up at a slant isn't quite turned to it, and would find nothing to do.
-      from: REACHES_IT,
-      offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
-      act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire", checkpoint: "by-his-steps" }),
-    },
+    theLatch,
+    pastAPost,
   ],
   arrivals,
   moments,
