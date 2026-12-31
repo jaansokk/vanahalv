@@ -32,8 +32,8 @@ export const POOR = {
   tableTo: { short: -0.89 + TABLE.first / 2, long: -0.89 - TABLE.first / 2 + TABLE_LONG },
   tableHigh: TABLE.high,
   bench: { x: 0.75, z: -1.85 },
-  /** The guest's stool, pushed in under the table's near end but for a hand's breadth, so that it shows, and drawn out from it. */
-  guest: { in: { x: -1.24, z: -0.95 }, out: { x: -1.92, z: -0.95 } },
+  /** The guest's stool: pushed in under the table's near end, half out from there once the house is new, so that it shows, and drawn out. */
+  guest: { in: { x: -1.14, z: -0.95 }, half: { x: -1.46, z: -0.95 }, out: { x: -1.92, z: -0.95 } },
   host: { x: 2.72, z: -0.95 },
   /** Against the front wall, across from the table's middle: near the coals, and in the light over the table. Its open end is towards the door. */
   shelf: { x: 0.72, z: 1.1 },
@@ -64,6 +64,9 @@ export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", be
 
 /** How many rows of slopes the bank before the gallery is walked on as. */
 const BANK_ROWS = 4;
+/** What goes with the house's door as it opens: as long as it is shut, that shows from inside too, where the front wall is out of the way. */
+const LOW_DOOR = "door-low";
+export const OPENED = { [LOW_DOOR]: { state: "open" } } as const;
 /** The poor house's windows from the yard. */
 const HOME_WINDOWS = "home-windows";
 
@@ -101,7 +104,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
     sources: [
       // The evening through the gaps and the shutter, from the open side, so that faces show. It goes as they close.
       { id: "gaps-light", at: { ...spot({ x: -1.1, z: 0.3 }), y: base + floor + 1.9 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#8fabdf", strength: 20, reach: 10 },
-      { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
+      { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, poked: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
       // The long room is warm to its far end. From the open side, so that faces show, and the shelf and what stands on it.
       { id: "table-light", at: { ...spot({ x: 1.1, z: 1.32 }), y: base + floor + 1.7 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb66e", strength: 20, reach: 9, rises: 5 },
       // At the open door: the snow's light comes in while the room is dark, and the fire's goes out once it is new. Both are outside, and light nothing in the room.
@@ -134,6 +137,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       ...([["farmhouse-doorway", "doorway", undefined, floor], ["farmhouse-door-snowlight", "doorway-snow", "home-door-snow", floor], ["farmhouse-door-fire", "doorway-fire", "home-door-fire", 0], ["trodden-bank", "trodden", undefined, 0]] as const).map(
         ([made, key, glowsWith, y]) => placeMade(made, { id: `${id}-${key}`, name: names.room, location: outside, at: { x: at.x, z: at.z, y: base + y }, solidIn: [], ...(glowsWith ? { glowsWith } : {}) }).object,
       ),
+      { ...placeMade("farmhouse-door-low", { id: LOW_DOOR, name: names.room, location: room, at: { x: at.x, z: at.z, y: base + floor }, state: "shut", solidIn: [] }).object, hiddenFrom: [outside] },
       // From the yard, once the house is new, the fire shows in its windows too.
       { ...placeMade("farmhouse-panes", { id: HOME_WINDOWS, name: names.light, location: outside, at: { x: at.x, z: at.z, y: base + HOME_PANES }, solidIn: [] }).object, hiddenFrom: [room] },
       ...YARD_WINDOWS.map((w, i) => ({ ...placeMade("window-light", { id: `home-light-${i + 1}`, name: names.light, location: outside, at: { x: at.x + w.x, z: at.z + w.z, y: base + 0.03 }, glowsWith: "home-light", solidIn: [] }).object, hiddenFrom: [room] })),

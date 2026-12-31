@@ -10,7 +10,7 @@
 import { openDoors, placeBook, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
 import { AWAY, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { TAKES } from "../../../figures/houseMoves";
-import { BOWLS, MENDED, MENDING, POOR as HOUSE, poorRoomPlan, SEATS } from "./houses";
+import { BOWLS, MENDED, MENDING, OPENED, POOR as HOUSE, poorRoomPlan, SEATS } from "./houses";
 import { beforeIt, by, FENCE, POOR, POOR_DOOR, THE_HOST } from "./way";
 
 export const ROOM = "poor-room";
@@ -26,6 +26,7 @@ const top = (x: number, z: number) => by(x, z, FLOOR + TABLE.high);
 /** Where the bowls stand. The guest's place is at the end by the door, the host's at the far one, and three are along the bench behind, from the far end on. */
 export const PLACES = { guest: BOWLS[0], fourth: BOWLS[1], third: BOWLS[2], second: BOWLS[3], host: BOWLS[4] } as const;
 export const STOOL_OUT = by(HOUSE.guest.out.x, HOUSE.guest.out.z, FLOOR);
+const STOOL_HALF_OUT = by(HOUSE.guest.half.x, HOUSE.guest.half.z, FLOOR);
 export const BY_HIS_PLACE = beforeIt(SEATS.host);
 /** The bowl with the chip and the book, on the end of the table that is always there. Once the table is long, the book goes along to its middle, well away from the stool. */
 const OLD_BOWL = top(-1.12, -0.95);
@@ -146,7 +147,9 @@ const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) =>
 
 /** The one that is still red, and where he kneels to it, so that his right palm comes down on it. */
 const RED_ONE = by(COALS.x + 0.19, COALS.z + 0.24, FLOOR + 0.03);
-const BY_THE_RED_ONE = by(COALS.x + 0.67, COALS.z - 0.06, FLOOR);
+const BY_THE_RED_ONE = by(COALS.x + 0.787, COALS.z - 0.035, FLOOR);
+/** He faces a little past it, as his right palm comes down to the right of his middle. */
+const PAST_THE_RED_ONE = by(COALS.x - 0.061, COALS.z + 0.495, FLOOR);
 /** The way they look: at the house. */
 const HOME = { x: POOR.x, z: POOR_DOOR.z, y: 1 } as const;
 const GUESTS = {
@@ -161,8 +164,8 @@ const ENOUGH: BeatDef[] = [
   { seconds: 0.9, elli: { face: LOAF }, objects: { bread: { state: "split" }, "host-bread": { state: "half" }, "guest-bread": { state: "half" }, coals: { state: "one-red" } } },
   // She leaves him the way out.
   { seconds: 1.6, waits: 4, walk: { poor: BY_THE_RED_ONE }, elli: { face: LOAF, leaves: IN_THE_DOORWAY }, glides: { "host-bread": { to: HALVES["host-bread"] }, "guest-bread": { to: HALVES["guest-bread"] } } },
-  { seconds: 1.75, quote: "now-enough", does: { poor: "palm-down" }, face: { poor: RED_ONE }, elli: { face: RED_ONE }, away: CLOSE_BY },
-  { seconds: 2.45, does: { poor: "palm-down" }, face: { poor: RED_ONE }, objects: { coals: { state: "cold" } } },
+  { seconds: 1.75, quote: "now-enough", does: { poor: "palm-down" }, face: { poor: PAST_THE_RED_ONE }, elli: { face: RED_ONE }, away: CLOSE_BY },
+  { seconds: 2.45, does: { poor: "palm-down" }, face: { poor: PAST_THE_RED_ONE }, objects: { coals: { state: "cold" } } },
   { seconds: 2.6, away: { location: "poor-yard", at: { x: -13.6, z: 0.3, y: 1 }, distance: 0.7 }, enter: Object.fromEntries(Object.entries(GUESTS).map(([id, { from }]) => [id, { x: from!.x, z: from!.z }])), face: { rich: HOME, kinsman: HOME, kinswoman: HOME } },
 ];
 
@@ -174,6 +177,27 @@ const THE_HEARTH = by(HEARTH.x, HEARTH.z, FLOOR + 0.2);
 const about = ({ x, z }: { x: number; z: number }, far = 0.45) => ({ x: [x - far, x + far], z: [z - far, z + far] }) as const;
 /** Where the shutter goes as it swings into the room. */
 const ITS_SWING = { x: [by(SHUTTER.x, 0).x, by(SHUTTER.x + 0.7, 0).x], z: [by(0, SHUTTER.z - 0.4).z, by(0, SHUTTER.z + 0.6).z] } as const;
+/** It is pushed to, and swings in again. */
+const ITS_SWINGING: readonly BeatDef[] = [
+  { seconds: 0.4, waits: 1.5, objects: { shutter: { state: "shut" } }, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
+  { seconds: 0.9, objects: { shutter: { state: "swung" } } },
+];
+/** She takes the stick by its end, pokes the ash twice with it and lays it back, all of it seen close by. `he` is what he does meanwhile. */
+function pokes(he: Pick<BeatDef, "does" | "face"> = {}): BeatDef[] {
+  const goes = (x: number, z: number, up: number): Pick<BeatDef, "glides"> => ({ glides: { hearth: { to: by(HEARTH.x - x, HEARTH.z + z, FLOOR), tilt: [up, 0], part: "stick" } } });
+  const beats: BeatDef[] = [
+    { seconds: 0.2, waits: 3, holds: { object: "hearth", elli: { stand: [-0.3, 0.63], yaw: 180, l: [-0.42, 0.215, 0.075], r: [-0.22, 0.187, 0.092], round: true } }, away: { location: ROOM, at: by(HEARTH.x + 0.15, HEARTH.z + 0.25, FLOOR + 0.35), distance: 0.24 } },
+    { seconds: 0.95 },
+    { seconds: 0.5, ...goes(0.17, 0.02, 7) },
+    { seconds: 0.35, ...goes(0.1, -0.03, 9), objects: { hearth: { state: "poked" } } },
+    { seconds: 0.35, ...goes(0.17, 0.02, 7) },
+    { seconds: 0.35, ...goes(0.1, -0.03, 9) },
+    { seconds: 1.3 },
+    { seconds: 0.55, ...goes(0, 0, 0) },
+    { seconds: 0.6, holds: null, objects: { hearth: { state: "stick" } } },
+  ];
+  return beats.map((b) => ({ ...b, ...he }));
+}
 const BY_HIS_BOWL = beforePlace({ x: OLD_BOWL.x - POOR.x, z: OLD_BOWL.z - POOR.z });
 /** The states of an outcome's objects, for a beat to show. */
 const shown = (objects: Readonly<Record<string, { state: string }>>) => Object.fromEntries(Object.entries(objects).map(([id, { state }]) => [id, { state }]));
@@ -188,18 +212,24 @@ const moments: MomentDef[] = [
       { seconds: 1.4, waits: 2, walk: { poor: BY_THE_HEARTH }, objects: { "old-bowl": { state: "empty" } } },
     ],
   },
-  { id: "he-stirs", beats: [{ seconds: 1.6, elli: { face: THE_BED } }] },
   {
-    // A little grey ash lifts and settles. He warms his hands all the same.
-    id: "no-fire",
-    beats: [{ seconds: 3.2, does: { poor: "warm-hands" }, face: { poor: THE_HEARTH }, elli: { face: THE_HEARTH } }],
+    // She lets go of the latch and looks round. He shivers and turns over in his sleep: she won't leave him like that.
+    id: "he-stirs",
+    beats: [
+      { seconds: 0.8, elli: { face: THE_BED } },
+      { seconds: 3.4, does: { poor: "turn-over" }, away: { location: ROOM, at: THE_BED, distance: 0.2 } },
+      { seconds: 0.7, away: null },
+    ],
   },
+  // A little grey ash lifts and settles. Once he is up he warms his hands all the same.
+  { id: "no-fire", beats: pokes() },
+  { id: "no-fire-for-him", beats: pokes({ does: { poor: "warm-hands" }, face: { poor: THE_HEARTH } }) },
+  { id: "it-swings-again", beats: [...ITS_SWINGING, { seconds: 1.1, objects: { shutter: { state: "ajar" } } }] },
   {
     // It swings in, and far up the lane two windows are lit.
     id: "it-swings",
     beats: [
-      { seconds: 0.4, waits: 1.5, objects: { shutter: { state: "shut" } }, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
-      { seconds: 0.9, objects: { shutter: { state: "swung" } } },
+      ...ITS_SWINGING,
       { seconds: 3.2, objects: { shutter: { state: "swung" } }, away: { location: "lane", at: { x: -26.5, z: 0, y: 1.8 }, distance: 1.25 } },
       { seconds: 1.1, away: null, objects: { shutter: { state: "ajar" } } },
     ],
@@ -236,7 +266,7 @@ const moments: MomentDef[] = [
       { seconds: 0.6, waits: 2.5, walk: { poor: BY_HIS_BOWL }, objects: { ...shown(SET_OUT), bowl: { state: "empty", at: OLD_BOWL } }, camera: by(0.8, -0.6) },
       { seconds: 0.65, does: { poor: "take-up" }, face: { poor: OLD_BOWL } },
       { seconds: 0.65, does: { poor: "take-up" }, face: { poor: OLD_BOWL }, objects: { bowl: { state: "held", at: HIS_BOWL } } },
-      { seconds: 1.9, does: { poor: "offer-bowl" }, face: { poor: COALS_AT } },
+      { seconds: 1.9, does: { poor: "offer-bowl" }, face: { poor: COALS_AT }, glides: { "guest-stool": { to: STOOL_HALF_OUT } } },
       { seconds: 0.4, waits: 1, walk: { poor: beforePlace({ x: -0.6, z: -0.95 }) } },
       { seconds: 0.58, does: { poor: "set-down" }, face: { poor: HIS_BOWL } },
       { seconds: 0.7, does: { poor: "set-down" }, face: { poor: HIS_BOWL }, objects: { bowl: { state: "empty", at: HIS_BOWL } } },
@@ -277,7 +307,7 @@ const arrivals: ArrivalDef[] = [
     id: "they-go-out",
     area: { x: [-4.8, 4.8], z: [-8, 9] },
     active: (ctx) => ctx.solved("woken") && !ctx.solved("door-open") && ctx.world.objects["poor-door"]!.state === "open",
-    act: () => ({ companions: { poor: FOLLOWS }, solve: "door-open", checkpoint: "at-the-door" }),
+    act: () => ({ companions: { poor: FOLLOWS }, objects: OPENED, solve: "door-open", checkpoint: "at-the-door" }),
   },
   // All five places are laid.
   {
@@ -301,6 +331,8 @@ const arrivals: ArrivalDef[] = [
   },
 ];
 
+/** How often she has poked the dead ash. */
+const tries = (ctx: LevelContext) => (f(ctx).tries as number | null) ?? 0;
 const newRoom = (ctx: LevelContext) => ctx.solved("new-house");
 /** Whether something stands where it was set out, and she sees it. */
 const onShelf = (ctx: LevelContext, id: Load, spot: { x: number; z: number }) => {
@@ -343,7 +375,7 @@ export const roomScene: Scene = {
     "into-coals": ["Set it among the coals", "Pane söte sekka"],
     "eat-bread": ["Tear off some bread", "Murra leiba"],
   },
-  facts: { laid: null },
+  facts: { laid: null, tries: null, "far-windows": null },
   locations: placed.locations,
   turns: placed.turns,
   sources: [
@@ -373,8 +405,9 @@ export const roomScene: Scene = {
       target: { place: inRoom(HEARTH.x + 0.08, HEARTH.z + 0.66, FLOOR + 0.3) },
       prompt: "light-stick",
       reach: 1.5,
-      offered: (ctx) => ctx.world.objects.hearth!.state === "stick" && ctx.world.carrying === null && (!ctx.solved("door-open") || ctx.solved("coals-down")),
-      act: (ctx) => (ctx.solved("coals-down") ? { stage: "it-catches", objects: { hearth: { state: "lit" }, coals: { state: "glowing" }, shutter: { state: "swung" } }, companions: { poor: WARMS }, solve: "fire-lit", checkpoint: "in-the-room" } : { stage: "no-fire" }),
+      // Until there are coals there is no fire to be had from it, and she has seen that after a try or two.
+      offered: (ctx) => ctx.world.objects.hearth!.state === "stick" && ctx.world.carrying === null && (ctx.solved("coals-down") || (!ctx.solved("door-open") && tries(ctx) < (ctx.solved("woken") ? 1 : 2))),
+      act: (ctx) => (ctx.solved("coals-down") ? { stage: "it-catches", objects: { hearth: { state: "lit" }, coals: { state: "glowing" }, shutter: { state: "swung" } }, companions: { poor: WARMS }, solve: "fire-lit", checkpoint: "in-the-room" } : { stage: ctx.solved("woken") ? "no-fire-for-him" : "no-fire", facts: { tries: tries(ctx) + 1 } }),
     },
     {
       id: "push-the-shutter",
@@ -384,10 +417,11 @@ export const roomScene: Scene = {
       offered: (ctx) => ctx.world.carrying === null && !newRoom(ctx),
       act: (ctx) =>
         ctx.solved("fire-lit")
-          ? { stage: "a-new-house", objects: { shutter: { state: "shut" }, ...MENDED, ...SET_OUT, book: { place: { location: ROOM, ...BOOK_AFTER } } }, companions: { poor: waitsAt(BY_THE_COALS) }, solve: "new-house", checkpoint: "in-the-new-room" }
-          : { stage: "it-swings" },
+          ? { stage: "a-new-house", objects: { shutter: { state: "shut" }, ...MENDED, ...SET_OUT, book: { place: { location: ROOM, ...BOOK_AFTER } }, "guest-stool": { place: { location: ROOM, ...STOOL_HALF_OUT } } }, companions: { poor: waitsAt(BY_THE_COALS) }, solve: "new-house", checkpoint: "in-the-new-room" }
+          : { stage: f(ctx)["far-windows"] ? "it-swings-again" : "it-swings", facts: { "far-windows": true } },
     },
-    { id: "turn-the-bowl", target: { object: "old-bowl" }, prompt: "turn-bowl", offered: (ctx) => ctx.solved("woken") && !newRoom(ctx), act: (ctx) => ({ objects: { "old-bowl": { state: ctx.world.objects["old-bowl"]!.state === "over" ? "empty" : "over" } } }) },
+    // From past the table's end only: everywhere else at the table it is the book, which she may want to read again.
+    { id: "turn-the-bowl", target: { object: "old-bowl" }, prompt: "turn-bowl", stays: 0.6, from: { x: [by(TABLE.left - 1.4, 0).x, by(TABLE.left - 0.08, 0).x], z: [by(0, TABLE.z - 1).z, by(0, TABLE.z + 1).z] }, offered: (ctx) => ctx.solved("woken") && !newRoom(ctx), act: (ctx) => ({ objects: { "old-bowl": { state: ctx.world.objects["old-bowl"]!.state === "over" ? "empty" : "over" } } }) },
     { id: "take-the-top-one", target: { object: "top-bowl" }, prompt: "take-top", offered: (ctx) => ctx.world.carrying === null && onShelf(ctx, "top-bowl", ONE_BOWL), act: () => ({ objects: { "top-bowl": { place: "carried" } } }) },
     { id: "take-them-all", target: { object: "nest" }, prompt: "take-all", offered: (ctx) => ctx.world.carrying === null && onShelf(ctx, "nest", NEST), act: () => ({ objects: { nest: { place: "carried" } } }) },
     // From anywhere round them within 2.4 m of her, who reaches less far than a grown body. She sets it down right there, and what comes of that is an arrival's (`itsFull`).
@@ -400,7 +434,7 @@ export const roomScene: Scene = {
       offered: (ctx) => newRoom(ctx) && ctx.world.carrying === load,
       act: () => ({ objects: { [load]: { place: { location: ROOM, ...AMONG_THEM } } } }),
     })),
-    { id: "eat-the-bread", target: { object: "host-bread" }, prompt: "eat-bread", gesture: "eat", offered: (ctx) => ctx.solved("enough") && ctx.world.carrying === null, act: () => ({}) },
+    { id: "eat-the-bread", target: { object: "host-bread" }, prompt: "eat-bread", gesture: "eat", bite: "bread-piece", offered: (ctx) => ctx.solved("enough") && ctx.world.carrying === null, act: () => ({}) },
   ],
   arrivals,
   moments,

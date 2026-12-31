@@ -26,7 +26,7 @@ const ALONG_THE_TABLE: AwayDef = { location: ROOM, at: { ...by(0.2, TABLE.z + 0.
 /** The host at his end of the table, his half loaf before him. */
 const AT_THE_HOSTS_END: AwayDef = { location: ROOM, at: { ...by(HOUSE.host.x - 0.45, HOUSE.host.z + 0.2), y: FLOOR + 0.8 }, distance: 0.3 };
 /** The place that nobody has: a full bowl and half a loaf, and the stool under the table. */
-const THE_FREE_END: AwayDef = { location: ROOM, at: { ...by(HOUSE.guest.in.x + 0.12, HOUSE.guest.in.z), y: FLOOR + 0.45 }, distance: 0.19 };
+const THE_FREE_END: AwayDef = { location: ROOM, at: { ...by(HOUSE.guest.half.x + 0.3, HOUSE.guest.half.z), y: FLOOR + 0.45 }, distance: 0.19 };
 const THE_TWO: AwayDef = { location: YARD, at: { x: HE_WAITS.x - 0.2, z: HE_WAITS.z + 0.2, y: 1 }, distance: 0.36 };
 /** Side by side with him, near enough for his ear, both with their faces to the open yard. */
 const BY_HIS_EAR = { x: HE_WAITS.x - 0.36, z: HE_WAITS.z + 0.36 } as const;

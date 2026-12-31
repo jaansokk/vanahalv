@@ -2097,6 +2097,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it, to fit the house's doorway: the frame is paler and broader than such a door had, so that the way out shows from above, and how far the snow's light reaches in.
 
+### Shut door of the farmhouse, cut low
+
+`farmhouse-door-low`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: plain boards, as the house's own door has.
+
 ### Snow trodden to a slope before a gallery
 
 `trodden-bank`. Pending Kaisa Langer's review.

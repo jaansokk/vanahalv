@@ -541,6 +541,28 @@ const doorway: MadeThing = {
   guessed: "All of it, to fit the house's doorway: the frame is paler and broader than such a door had, so that the way out shows from above, and how far the snow's light reaches in.",
 };
 
+/** How high the shut door is drawn from inside, where the wall it is in goes away: as high as a girl's waist, so that it hides nobody. */
+const LOW_DOOR = 0.62;
+const lowDoor: MadeThing = {
+  id: "farmhouse-door-low",
+  name: "Shut door of the farmhouse, cut low",
+  category: "building",
+  settings: ["house"],
+  draw: () => {
+    const { from, to } = DOORWAY;
+    const wide = (to - from) / 4;
+    return [
+      ...[0, 1, 2, 3].map((i): Drawn => ({ surface: "plankOld", part: "leaf", geometry: toned(put(hewn(wide - 0.012, LOW_DOOR - 0.03 * hash3(i, 2, 7), 0.045, 0.01, 0.004), [from + (i + 0.5) * wide, LOW_DOOR / 2 + 0.02, FRONT]), 1.05 + 0.12 * (i % 2)) })),
+      { surface: "plankOld", part: "leaf", geometry: toned(put(hewn(to - from - 0.08, 0.1, 0.03, 0.01, 0.004), [(from + to) / 2, 0.36, FRONT - 0.035]), 1.3) },
+    ];
+  },
+  states: { shut: { label: "Shut" }, open: { label: "Open", seconds: 0.25, parts: { leaf: { hidden: true } } } },
+  body: [{ at: [(DOORWAY.from + DOORWAY.to) / 2, LOW_DOOR / 2, FRONT], size: [DOORWAY.to - DOORWAY.from, LOW_DOOR, 0.08] }],
+  references: [],
+  changed: "",
+  guessed: "All of it: plain boards, as the house's own door has.",
+};
+
 const trodden: MadeThing = {
   id: "trodden-bank",
   name: "Snow trodden to a slope before a gallery",
@@ -644,4 +666,4 @@ const farmhousePanes: MadeThing = {
   guessed: "How bright they are.",
 };
 
-export default [poorRoom, looseShutter, longTable, bedLow, lowShelf, longBench, doorway, trodden, doorwayFire, doorwaySnow, farmhousePanes];
+export default [poorRoom, looseShutter, longTable, bedLow, lowShelf, longBench, doorway, lowDoor, trodden, doorwayFire, doorwaySnow, farmhousePanes];

@@ -84,7 +84,7 @@ const STATES: Readonly<Record<string, MadeState>> = {
 };
 
 /** Turned upside down on its rim. */
-const OVER: MadeState = { label: "Turned over", seconds: 0.7, parts: { bowl: { turn: [Math.PI, 0, 0], about: [0, BOWL.high / 2, 0], arc: [0, 0.16, 0] }, porridge: SUNK, spoon: HIDDEN } };
+const OVER: MadeState = { label: "Turned over", seconds: 0.5, parts: { bowl: { turn: [Math.PI, 0, 0], about: [0, BOWL.high / 2, 0], arc: [0, 0.16, 0] }, porridge: SUNK, spoon: HIDDEN } };
 
 /** How many wisps of steam there are, how long each lasts, in seconds, and how far it goes up. */
 const STEAM = { count: 7, lasts: 3.6, up: 0.34 } as const;

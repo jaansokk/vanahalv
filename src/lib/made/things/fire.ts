@@ -6,7 +6,7 @@ import { Euler, IcosahedronGeometry, Quaternion, Vector3, type BufferAttribute, 
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { hash3, mulberry32 } from "../../random";
 import type { MadeState, MadeThing, PartPose, PiecePose, Swarm } from "../contract";
-import { ball, bent, box, cut, hewn, own, put, rod, sheet, smooth, type Drawn, type V2, type V3 } from "../kit";
+import { ball, bent, box, cut, hewn, merged, own, put, rod, sheet, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { toned } from "../logs";
 import { loft, settled, shell, squareRing } from "./iron";
@@ -231,8 +231,38 @@ export function lick(at: V3, high: number, wide: number, lean: V2, seed: number)
   return [...both(1, 0).map((geometry): Drawn => ({ surface: "flameEdge", part: "flames", geometry })), ...both(0.62, 0.004).map((geometry): Drawn => ({ surface: "flame", part: "flames", geometry }))];
 }
 
+/** Ash that is stirred up from the middle of the hearth: flakes that jump and sink again, and grey dust over them that thins out as it rises. Nothing in it glows. */
+const PUFFS = 2.8;
+const stirredUp: Swarm = {
+  kinds: () => [
+    { surface: "ash", geometry: hewn(0.026, 0.008, 0.02, 0.003, 0.002) },
+    { surface: "steam", geometry: merged([0, 1].map((k) => sheet(8, 8, (u, v) => {
+      // A ragged round patch, and another across it.
+      const [r, a] = [0.055 * u * (0.8 + 0.4 * smooth(Math.cos(v * TURN) * 2 + 3, Math.sin(v * TURN) * 2, k * 5)), v * TURN];
+      return k === 0 ? [Math.cos(a) * r, Math.sin(a) * r * 0.8, 0] : [0, Math.sin(a) * r * 0.8, Math.cos(a) * r];
+    }))) },
+  ],
+  count: 44,
+  shownIn: ["poked"],
+  moving: { poked: PUFFS },
+  comes: () => 1,
+  at: (i, state, seconds) => {
+    const c = (k: number) => hash3(i + 0.2, k, 6.3);
+    // In two puffs, as the stick goes in twice.
+    const t = seconds - (i % 4 < 2 ? 0 : 0.7) - 0.25 * c(1);
+    const [a, far] = [c(2) * TURN, 0.05 + 0.17 * c(3)];
+    const out = 1 - Math.exp(-3 * Math.max(0, t));
+    const at = (y: number): V3 => [0.13 + Math.cos(a) * far * (0.3 + out), y, 0.06 + Math.sin(a) * far * (0.3 + out)];
+    const turn = turned(c(4) * 6 + t * 2, c(5) * 6 + t * 3, c(6) * 6);
+    if (state !== "poked" || t <= 0) return { at: at(FLOOR), turn, size: 0.001 };
+    if (i % 2 === 0) return { at: at(Math.max(FLOOR + 0.02, FLOOR + 0.04 + (0.2 + 0.24 * c(7)) * out - 0.13 * t * t)), turn, size: 0.7 + 0.8 * c(8) };
+    const u = Math.min(1, t / (1.5 + 0.5 * c(8)));
+    return { at: at(FLOOR + 0.05 + (0.16 + 0.24 * c(7)) * out), turn: turned(0, c(5) * 6 + t, 0), size: Math.max(0.001, (0.5 + 0.9 * out) * Math.sin(Math.PI * Math.min(1, u ** 0.6))) };
+  },
+};
+
 /** The end of the stick that catches first. */
-const RUNS: V3 = [-0.31, 0.1, 0.165];
+const RUNS: V3 = [0.31, 0.1, 0.165];
 /** Its flames before they have run along it, and after. */
 const NOT_YET: PartPose = { scale: [0.03, 0.4, 0.4], about: RUNS, hidden: true };
 
@@ -285,10 +315,10 @@ function hearth(): Drawn[] {
   }
 
   // One stick laid across, from the ash to the low stones at the side.
-  add("woodGrey", bent([[-0.33, 0.09, 0.17], [-0.12, 0.128, 0.12], [0.12, 0.165, 0.1], [0.34, 0.205, 0.08], [0.5, 0.224, 0.07]], (t) => 0.021 - 0.007 * t + 0.002 * Math.sin(t * 17), 8, 22), "stick");
-  add("woodGrey", bent([[0.1, 0.165, 0.1], [0.15, 0.205, 0.13], [0.2, 0.232, 0.17]], (t) => 0.011 - 0.005 * t, 6, 6), "stick");
+  add("woodGrey", bent([[0.33, 0.09, 0.17], [0.12, 0.128, 0.12], [-0.12, 0.165, 0.1], [-0.34, 0.205, 0.08], [-0.5, 0.224, 0.07]], (t) => 0.021 - 0.007 * t + 0.002 * Math.sin(t * 17), 8, 22), "stick");
+  add("woodGrey", bent([[-0.1, 0.165, 0.1], [-0.15, 0.205, 0.13], [-0.2, 0.232, 0.17]], (t) => 0.011 - 0.005 * t, 6, 6), "stick");
   // Small flames that run along it from the ash, once it has caught.
-  for (const [x, y, z, high, seed] of [[...RUNS, 0.1, 81], [-0.16, 0.13, 0.125, 0.13, 82], [0.02, 0.155, 0.108, 0.15, 83], [0.19, 0.185, 0.095, 0.13, 84], [0.35, 0.21, 0.08, 0.1, 85]] as const) out.push(...lick([x, y - 0.012, z], high, 0.075, [0.012, -0.01], seed).map((d) => ({ ...d, part: "run" })));
+  for (const [x, y, z, high, seed] of [[...RUNS, 0.1, 81], [0.16, 0.13, 0.125, 0.13, 82], [-0.02, 0.155, 0.108, 0.15, 83], [-0.19, 0.185, 0.095, 0.13, 84], [-0.35, 0.21, 0.08, 0.1, 85]] as const) out.push(...lick([x, y - 0.012, z], high, 0.075, [0.012, -0.01], seed).map((d) => ({ ...d, part: "run" })));
 
   // Lit: sticks leaned together over embers, burnt black where they meet.
   const top: V3 = [0.0, 0.2, -0.01];
@@ -516,10 +546,12 @@ const things: MadeThing[] = [
     states: {
       cold: { label: "Cold", parts: { run: NOT_YET, stick: HIDDEN, wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
       stick: { label: "A stick laid across", parts: { run: NOT_YET, wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
+      poked: { label: "Ash stirred up with the stick", seconds: 0.2, parts: { run: NOT_YET, wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
       caught: { label: "The stick burning from end to end", seconds: 1.8, parts: { wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
       lit: { label: "Lit", seconds: 1.2, parts: { run: HIDDEN, ends: HIDDEN, stick: HIDDEN } },
     },
     flickers: ["flames", "run"],
+    swarm: stirredUp,
     body: [
       { at: [0, 0.19, -0.345], size: [1.1, 0.38, 0.21] },
       { at: [-0.45, 0.14, 0.04], size: [0.2, 0.28, 0.56] },
